@@ -1,7 +1,7 @@
 //! Sidebar modes are real tabs; the Git view reads when seen, keeps one Tab stop in its tree, and posts what the person asks.
 import { expect, test } from 'bun:test'
 import { all, between, one, open, source, sure } from '../test-page'
-import type { Entry, State, Status } from './git-model'
+import type { Entry, State, Status } from '@localix-code/view/git'
 import type { mountGit } from './git-status'
 import type { mountSidebarViews } from './sidebar-views'
 
@@ -12,16 +12,44 @@ interface StripPage {
   chosen(index: number): void
 }
 /** A row of a system menu, as a page posts it. */
-interface MenuRow { label?: string; detail?: string; marked?: boolean }
+interface MenuRow {
+  label?: string
+  detail?: string
+  marked?: boolean
+}
 
-const entry = (path: string, status: Status, extra: Partial<Entry> = {}): Entry =>
-  ({ path, from: null, status, picture: 'rust', added: 2, removed: 1, ...extra })
+const entry = (path: string, status: Status, extra: Partial<Entry> = {}): Entry => ({
+  path,
+  from: null,
+  status,
+  picture: 'rust',
+  added: 2,
+  removed: 1,
+  ...extra,
+})
 const state = (seq: number, extra: Partial<State> = {}): State => ({
-  seq, repo: 'ok', branch: 'feature/x', head: 'abc1234', detached: false, upstream: 'origin/feature/x',
-  ahead: 1, behind: 0, remote: true, operation: null, lastCommit: { summary: 'Last', pushed: true },
-  branches: [{ name: 'main', current: false }, { name: 'feature/x', current: true }],
-  conflicts: [], staged: [entry('src/ui/a.rs', 'M')], changes: [entry('src/ui/a.rs', 'M'), entry('notes.md', 'U')],
-  more: 0, busy: null, error: null, ...extra,
+  seq,
+  repo: 'ok',
+  branch: 'feature/x',
+  head: 'abc1234',
+  detached: false,
+  upstream: 'origin/feature/x',
+  ahead: 1,
+  behind: 0,
+  remote: true,
+  operation: null,
+  lastCommit: { summary: 'Last', pushed: true },
+  branches: [
+    { name: 'main', current: false },
+    { name: 'feature/x', current: true },
+  ],
+  conflicts: [],
+  staged: [entry('src/ui/a.rs', 'M')],
+  changes: [entry('src/ui/a.rs', 'M'), entry('notes.md', 'U')],
+  more: 0,
+  busy: null,
+  error: null,
+  ...extra,
 })
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -30,7 +58,10 @@ async function page() {
   const { window, close } = open<StripPage>()
   const asset = (name: string) => source(`browser/${name}`)
   const [bundle, html, sheet, across] = await Promise.all([
-    asset('strip.bundle.js'), asset('strip.html'), asset('tree.css'), source('page/across.js'),
+    asset('strip.bundle.js'),
+    asset('strip.html'),
+    asset('tree.css'),
+    source('page/across.js'),
   ])
   const posted: string[] = []
   window.ipc = { postMessage: (text) => posted.push(text) }
@@ -49,7 +80,8 @@ async function page() {
   // What the page posted last.
   const last = () => sure(posted.at(-1), 'a post')
   // The row the tree's keyboard is on.
-  const picked = (tree: Element) => one(document, `#${sure(tree.getAttribute('aria-activedescendant'), 'a pick')}`)
+  const picked = (tree: Element) =>
+    one(document, `#${sure(tree.getAttribute('aria-activedescendant'), 'a pick')}`)
   return { window, document, posted, press, last, picked, close }
 }
 
@@ -60,7 +92,10 @@ test('sidebar tabs keep one keyboard stop, and Git reads only once it is seen', 
     const body = document.createElement('div')
     document.body.append(tabs, body)
     const git = window.mountGit(body, (name) => `#fi-${name}`)
-    const show = window.mountSidebarViews(tabs, (view) => { show(view); git.visible(view === 'git') })
+    const show = window.mountSidebarViews(tabs, (view) => {
+      show(view)
+      git.visible(view === 'git')
+    })
     const [sessions, files, checkout] = all(tabs, '[role=tab]')
     if (!sessions || !files || !checkout) throw new Error('three tabs')
     expect(window.getComputedStyle(one(sessions, 'span')).cursor).toBe('default')
@@ -101,7 +136,9 @@ test('the changes are one tree with one Tab stop, grouped, with keys that post t
     expect(tree.tabIndex).toBe(0)
     expect([...body.querySelectorAll('[tabindex="0"]')]).toEqual([tree])
     const items = () => all(tree, '[role=treeitem]')
-    expect(items().map((row) => [row.getAttribute('aria-level'), row.getAttribute('aria-label')])).toEqual([
+    expect(
+      items().map((row) => [row.getAttribute('aria-level'), row.getAttribute('aria-label')]),
+    ).toEqual([
       ['1', 'Staged Changes, 1 file'],
       ['2', 'src/ui, folder, 1 file, staged'],
       ['3', 'src/ui/a.rs, Modified, staged'],
@@ -110,7 +147,9 @@ test('the changes are one tree with one Tab stop, grouped, with keys that post t
       ['3', 'src/ui/a.rs, Modified, not staged'],
       ['2', 'notes.md, Untracked, not staged'],
     ])
-    expect(items().every((row) => all(row, 'button').every((button) => button.tabIndex === -1))).toBe(true)
+    expect(
+      items().every((row) => all(row, 'button').every((button) => button.tabIndex === -1)),
+    ).toBe(true)
     tree.focus()
     await settle()
     const picked = () => pickedIn(tree)
@@ -154,7 +193,7 @@ test('the changes are one tree with one Tab stop, grouped, with keys that post t
   }
 })
 
-test('the message commits with the keyboard, empties after HEAD moves, and the menus are the system\'s', async () => {
+test("the message commits with the keyboard, empties after HEAD moves, and the menus are the system's", async () => {
   const { window, document, posted, press, last, close } = await page()
   try {
     const body = document.createElement('div')
@@ -169,13 +208,18 @@ test('the message commits with the keyboard, empties after HEAD moves, and the m
     expect(button.parentElement).toBe(field.closest('.git-compose'))
     expect(button.disabled).toBe(true)
     expect(button.getAttribute('title')).toBe('Write a message to commit')
-    const setter = sure(Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set, 'the value setter')
+    const setter = sure(
+      Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set,
+      'the value setter',
+    )
     setter.call(field, 'Fix the thing')
     field.dispatchEvent(new window.Event('input', { bubbles: true }))
     expect(button.disabled).toBe(false)
     expect(button.className).toContain('go')
     await press(field, 'Enter', { metaKey: true })
-    expect(posted.at(-1)).toBe('git do {"op":"commit","message":"Fix the thing","amend":false,"tracked":false}')
+    expect(posted.at(-1)).toBe(
+      'git do {"op":"commit","message":"Fix the thing","amend":false,"tracked":false}',
+    )
     git.tell('p', state(2, { busy: 'commit' }))
     expect(button.textContent).toBe('Committing…')
     git.tell('p', state(3, { head: 'def5678', staged: [] }))
@@ -187,7 +231,12 @@ test('the message commits with the keyboard, empties after HEAD moves, and the m
     one(body, '.git-branch').click()
     const [x, y, ...items] = last().slice(2).split(' ')
     expect(last().startsWith('m ')).toBe(true)
-    expect((JSON.parse(items.join(' ')) as MenuRow[]).map((item) => item.label ?? '-')).toEqual(['main', 'feature/x', '-', 'New Branch…'])
+    expect((JSON.parse(items.join(' ')) as MenuRow[]).map((item) => item.label ?? '-')).toEqual([
+      'main',
+      'feature/x',
+      '-',
+      'New Branch…',
+    ])
     window.chosen(0)
     expect(posted.at(-1)).toBe('git do {"op":"checkout","branch":"main"}')
     expect([x, y].every((n) => !Number.isNaN(Number(n)))).toBe(true)
@@ -217,7 +266,13 @@ test('a project of several repositories shows one, picked from the system menu a
     expect(picker.getAttribute('aria-label')).toBe('Repository api, 1 other with changes')
     picker.click()
     const [, , , items] = sure(last().match(/^m (\S+) (\S+) (.*)$/), 'a menu')
-    expect((JSON.parse(sure(items, 'its items')) as MenuRow[]).map((item) => [item.label, item.detail, item.marked])).toEqual([
+    expect(
+      (JSON.parse(sure(items, 'its items')) as MenuRow[]).map((item) => [
+        item.label,
+        item.detail,
+        item.marked,
+      ]),
+    ).toEqual([
       ['workspace', 'main', false],
       ['api', 'feature/x · 3 Changes', true],
       ['web', 'Detached · 1 Change', false],
@@ -263,8 +318,10 @@ test('a narrow side scrolls the branch row sideways: the names whole, the sync a
     // own, an edge with more past it fades, a wheel turned up and down moves it.
     const names = one(row, '.git-names')
     expect(names.classList.contains('across')).toBe(true)
-    expect(all(names, ':scope > button').map((item) => item.className))
-      .toEqual(['btn plain git-repo', 'btn plain git-branch'])
+    expect(all(names, ':scope > button').map((item) => item.className)).toEqual([
+      'btn plain git-repo',
+      'btn plain git-branch',
+    ])
     expect(one(names, '.git-repo-name').textContent).toBe('localix-code')
     expect(one(names, '.git-branch-name').textContent).toBe('feature/narrow-sidebar')
     // Neither name is cut, and neither gives up its width: the row scrolls instead.
@@ -273,8 +330,10 @@ test('a narrow side scrolls the branch row sideways: the names whole, the sync a
     for (const item of all(names, ':scope > button'))
       expect(window.getComputedStyle(item).flexShrink).toBe('0')
     // The sync and More stay at the row's end, out of what scrolls.
-    expect(all(row, ':scope > button').map((item) => item.className))
-      .toEqual(['btn plain git-sync', 'btn plain ico git-more'])
+    expect(all(row, ':scope > button').map((item) => item.className)).toEqual([
+      'btn plain git-sync',
+      'btn plain ico git-more',
+    ])
   } finally {
     await close()
   }

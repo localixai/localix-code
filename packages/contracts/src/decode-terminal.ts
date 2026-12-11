@@ -5,7 +5,7 @@
 import type { Decoder } from './decode.ts'
 import { array, boolean, fields, literal, number, orNull, string, tagged } from './decode.ts'
 import type { TerminalKey } from './terminal.ts'
-import type { TerminalIntent } from './terminals.ts'
+import type { TerminalFindStep, TerminalIntent } from './terminals.ts'
 
 const mods = fields({ shift: boolean, ctrl: boolean, alt: boolean, meta: boolean })
 
@@ -21,6 +21,21 @@ const cells: Decoder<number> = (input) =>
     ? (input as number)
     : null
 
+/** What a find looks for, as the daemon takes it: 1 to 1024 characters. */
+const findText: Decoder<string> = (input) => {
+  if (typeof input !== 'string' || input === '') return null
+  let chars = 0
+  for (const _ of input) chars += 1
+  return chars <= 1024 ? input : null
+}
+
+const findStep: Decoder<TerminalFindStep> = tagged<'type', TerminalFindStep>('type', {
+  query: fields({ type: literal('query'), text: findText, case: boolean }),
+  next: fields({ type: literal('next') }),
+  previous: fields({ type: literal('previous') }),
+  close: fields({ type: literal('close') }),
+})
+
 /** The person's terminal intents, by their type: spread into the page's intent decoders. */
 export const TERMINAL_INTENTS: {
   readonly [T in TerminalIntent['type']]: Decoder<Extract<TerminalIntent, { type: T }>>
@@ -33,4 +48,5 @@ export const TERMINAL_INTENTS: {
   'term.size': fields({ type: literal('term.size'), cols: cells, rows: cells }),
   'term.scroll': fields({ type: literal('term.scroll'), by: orNull(number) }),
   'term.close': fields({ type: literal('term.close'), id: string }),
+  'term.find': fields({ type: literal('term.find'), find: findStep }),
 }

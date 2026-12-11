@@ -62,5 +62,10 @@ const ICON_NAMES = [
   'menu',
   'person',
   'updown',
+  'code',
+  'minus',
+  'sync',
+  'publish',
+  'folder-plus',
 ] as const
 export type IconName = (typeof ICON_NAMES)[number]

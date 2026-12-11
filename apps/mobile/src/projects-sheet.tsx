@@ -5,6 +5,7 @@
  * crumbs from `/` above them (a tap goes up), and at the foot the one action, opening the folder
  * shown. Opening a project starts the page again in it (`openProject`).
  */
+import { cn, PRESS } from '@localix-code/ui'
 import { Button } from '@localix-code/ui'
 import type { Request } from '@localix-code/runtime'
 import { Check, ChevronLeft, ChevronRight, Folder, FolderOpen, FolderPlus } from 'lucide-react'
@@ -13,8 +14,6 @@ import { useEffect, useState } from 'react'
 
 import type { Folder as Place } from './folders.ts'
 import { folderCrumbs, folderName, subfolders } from './folders.ts'
-import { PRESS } from './kit/shared/lib/kit.ts'
-import { cn } from './kit/shared/lib/utils.ts'
 import { MobileDrawer } from './kit/shared/ui/mobile-drawer.tsx'
 
 export interface ProjectsSheetProps {

@@ -29,28 +29,47 @@ describe('entries', () => {
   const all = entries(told, { 'key new chat': 'chat' })
 
   test("the project's own sessions are listed, not another project's, nor a session's documents", () => {
-    expect(all.filter((entry) => entry.scope === 'Sessions').map((entry) => entry.does))
-      .toEqual(['show t1', 'show w2'])
+    expect(all.filter((entry) => entry.scope === 'Sessions').map((entry) => entry.does)).toEqual([
+      'show t1',
+      'show w2',
+    ])
   })
 
   test('a session is named as the side names it', () => {
-    const terminal = nth(all, 0), work = nth(all, 1)
+    const terminal = nth(all, 0),
+      work = nth(all, 1)
     expect([terminal.title, terminal.detail]).toEqual(['add a cart button', ''])
     expect([work.title, work.detail]).toEqual(['Work Session 2', ''])
   })
 
   test('a command carries its keys and draws the glyph of what it opens', () => {
-    const terminal = sure(all.find((entry) => entry.id === 'c new-terminal'), 'New Terminal')
+    const terminal = sure(
+      all.find((entry) => entry.id === 'c new-terminal'),
+      'New Terminal',
+    )
     expect(terminal.keys).toBe('⌥⌘T')
     expect(terminal.look).toEqual({ glyph: 'term' })
-    expect(sure(all.find((entry) => entry.id === 'c chat'), 'the entry').look).toEqual({ glyph: 'chat' })
+    expect(
+      sure(
+        all.find((entry) => entry.id === 'c chat'),
+        'the entry',
+      ).look,
+    ).toEqual({ glyph: 'chat' })
   })
 
   test('a project is shown by its place in the list, its folder from home', () => {
-    const blog = sure(all.find((entry) => entry.id === 'p /p/blog'), 'the blog')
+    const blog = sure(
+      all.find((entry) => entry.id === 'p /p/blog'),
+      'the blog',
+    )
     expect(blog.does).toBe('project 1')
     expect(blog.detail).toBe('~/p/blog')
-    expect(sure(all.find((entry) => entry.id === 'p /p/shop'), 'the entry').detail).toBe('~/p/shop · open')
+    expect(
+      sure(
+        all.find((entry) => entry.id === 'p /p/shop'),
+        'the entry',
+      ).detail,
+    ).toBe('~/p/shop · open')
   })
 })
 

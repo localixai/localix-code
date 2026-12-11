@@ -15,9 +15,11 @@ import type {
   CursorShape,
   TerminalColors,
   TerminalCursor,
+  TerminalFound,
   TerminalFrame,
   TerminalKey,
   TerminalLook,
+  TerminalMark,
 } from '@localix-code/contracts'
 import { CURSOR_SHAPES } from '@localix-code/contracts'
 
@@ -80,6 +82,24 @@ export function frameOf(frame: TerminalsFrameNotification): TerminalFrame {
     colors: colorsOf(frame.colors),
     scroll: { total: frame.scroll.total, offset: frame.scroll.offset, len: frame.scroll.len },
     mouse: frame.mouseTaken === true,
+    found: foundOf(frame),
+  }
+}
+
+const markOf = (at: { y: number; from: number; to: number }): TerminalMark => ({
+  y: at.y,
+  from: at.from,
+  to: at.to,
+})
+
+/** The page's find as a frame tells it: the daemon sends its count on every frame while it has one. */
+function foundOf(frame: TerminalsFrameNotification): TerminalFound | null {
+  if (frame.found === undefined) return null
+  return {
+    marks: (frame.matches ?? []).map(markOf),
+    current: frame.current === undefined ? null : markOf(frame.current),
+    at: frame.found.at,
+    total: frame.found.total,
   }
 }
 

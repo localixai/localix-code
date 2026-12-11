@@ -22,11 +22,12 @@ export function repoFiles(): string[] {
  * `src-tauri/` keeps Rust's checks) and the browser's extension (`apps/chrome`). The app's own TypeScript (`apps/desktop`: its pages, editor and plugin; `site/`)
  * is outside, under its own checks.
  */
-export const WORKSPACE = /^(?:packages\/[^/]+|apps\/vscode\/[^/]+|apps\/mobile|apps\/chrome)\//
+export const WORKSPACE =
+  /^(?:packages\/[^/]+|apps\/vscode\/[^/]+|apps\/mobile|apps\/chrome|apps\/web)\//
 
 /** A workspace's tests folder. */
 export const WORKSPACE_TESTS =
-  /^(?:packages\/[^/]+|apps\/vscode\/[^/]+|apps\/mobile|apps\/chrome)\/tests\//
+  /^(?:packages\/[^/]+|apps\/vscode\/[^/]+|apps\/mobile|apps\/chrome|apps\/web)\/tests\//
 
 /** Code a generator wrote from a description (`src/generated/`): read by the compiler, not by these checks. */
 const GENERATED = /\/src\/generated\//

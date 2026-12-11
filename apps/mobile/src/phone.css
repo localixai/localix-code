@@ -292,21 +292,6 @@ html {
   color: #fff;
 }
 
-/* A file opened in its sheet: the code lies on the sheet itself, not on a block of its own, and
-   the line numbers keep the sheet's ground with a hairline, so code scrolled sideways passes
-   under them. */
-.phone-file-code .lx-codeview-pre {
-  padding: var(--lx-space-2) 0 var(--lx-space-6);
-  border-radius: 0;
-  background: transparent;
-  font-size: 13px;
-}
-
-.phone-file-code .lx-codeview-num {
-  background: var(--lx-bg);
-  box-shadow: inset -1px 0 0 var(--lx-line-soft);
-}
-
 /* The drawer as glass across the whole screen: the chat shows through it, blurred and darkened
    almost to the ground, so the system's bar above it and the glass read as one black, and the
    person keeps their place; nothing dims beside it.

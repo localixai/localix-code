@@ -30,6 +30,8 @@ export interface MenuProps {
   readonly className?: string
   /** The filter field's placeholder, for a list long enough to need one. */
   readonly filter?: string
+  /** The panel stands in the viewport by the trigger: for a trigger in a row that clips. */
+  readonly fixed?: boolean
 }
 
 interface MenuTriggerProps {
@@ -143,7 +145,14 @@ export function Menu(props: MenuProps) {
         'aria-expanded': open,
         onClick: () => setOpen((value) => !value),
       })}
-      <Popover open={open} close={close} anchor={root} side={side} align={align}>
+      <Popover
+        open={open}
+        close={close}
+        anchor={root}
+        side={side}
+        align={align}
+        fixed={props.fixed}
+      >
         <MenuPanel props={props} choose={choose} shut={shut} />
       </Popover>
     </div>

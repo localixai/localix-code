@@ -9,6 +9,20 @@ import { createContext, useContext } from 'react'
 import type { Product } from './welcome/products.ts'
 import type { SignIn } from './welcome/account.tsx'
 
+/** A page of the app a host may show in a place of its own: the plan usage, the agents, localixd. */
+export type AppPage = 'usage' | 'agents' | 'daemon'
+
+/**
+ * A host's own places for what the ui shows as panels over the screen: the web's workspace keeps
+ * the chats in its side and shows each page as a tab in its centre, so nothing lies over it.
+ */
+export interface HostPlaces {
+  /** Shows the host's own list of chats (and puts the keyboard in its search). */
+  readonly chats: () => void
+  /** Shows `page` in the host's place for it. */
+  readonly page: (page: AppPage) => void
+}
+
 /** A panel over the screen (the chats, usage, agents), for a host that frames it itself. */
 export interface HostPanel {
   readonly open: boolean
@@ -42,6 +56,12 @@ export interface Slots {
    * bottom); without it the ui draws them over the screen with a back button.
    */
   readonly panel?: (panel: HostPanel) => ReactNode
+  /** The host's own places for the chats and the app's pages: given, no panel opens over the
+   *  screen, each goes there (`HostPlaces`). Takes the place of `panel`. */
+  readonly places?: HostPlaces
+  /** The chat is a pane of a bigger window (the web's workspace): the model picker rises over the
+   *  composer, the chat's own width, rather than a drawer over the whole window. */
+  readonly pickerOverComposer?: boolean
   /**
    * The host's own way of adding agents, shown in the agents panel after those on the machine
    * (the phone puts the agents its own server installs there, each with its progress); none

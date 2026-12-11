@@ -1,0 +1,114 @@
+/**
+ * A project's files through localixd, as an editor and a tree need them: a file opened with its
+ * hash (`files/read`), or gone, or why it has no text; a save against the hash it was based on
+ * (`files/write`, `base`; null writes a file that must not exist), refused as a conflict when the
+ * disk moved; a new file or folder, a rename, a delete to the person's trash, and a search by
+ * name (`files/search`). A refusal comes back as one sentence for the person, never thrown.
+ */
+import { RpcError } from '@localix-ai/localixd-sdk'
+
+import type { Request } from './daemon-files.ts'
+import { describeError } from './log.ts'
+
+/** localixd's code for a write whose base is no longer the file's. */
+const CONFLICT = -32010
+
+/** A file opened: its text and hash, gone from the disk, or why it has no text to show. */
+export type Opened =
+  | { readonly text: string; readonly hash: string }
+  | { readonly gone: true }
+  | { readonly note: string }
+
+/** A save answered: kept (the disk's new hash), refused as the disk moved, or why not. */
+export type Saved =
+  | { readonly hash: string }
+  | { readonly conflict: true }
+  | { readonly why: string }
+
+export interface Found {
+  readonly matches: readonly { readonly path: string; readonly folder: boolean }[]
+  /** More matched than were sent. */
+  readonly more: boolean
+}
+
+/** Why a files call was refused, by the `kind` localixd puts in its error's data. */
+const WHY: Readonly<Record<string, string>> = {
+  outside: 'That place is outside the project.',
+  missing: 'Nothing is there any more.',
+  conflict: 'Something is already there.',
+  exists: 'Something is already there.',
+  'not-a-file': 'That is not a file.',
+  'not-a-folder': 'That is not a folder.',
+  'not-empty': 'That folder is not empty.',
+}
+
+const kindOf = (error: unknown): string | null => {
+  if (!(error instanceof RpcError)) return null
+  const data = error.data
+  const kind = typeof data === 'object' && data !== null ? (data as { kind?: unknown }).kind : null
+  return typeof kind === 'string' ? kind : null
+}
+
+/** The sentence a refusal is told in: its kind's, else localixd's own words. */
+const sayWhy = (error: unknown): string => WHY[kindOf(error) ?? ''] ?? describeError(error)
+
+const NOTES: Readonly<Record<'binary' | 'tooLarge', string>> = {
+  binary: 'This file has no text to show.',
+  tooLarge: 'This file is too large to show here.',
+}
+
+/** The kinds `files/search` names that a client opens: a file, or a folder to show. */
+const FOLDER: Readonly<Record<string, boolean>> = { file: false, dir: true }
+
+/** Null when `call` went through, else why it was refused. */
+const done = (call: Promise<unknown>): Promise<string | null> =>
+  call.then(
+    () => null,
+    (error: unknown) => sayWhy(error),
+  )
+
+export function filesOf(request: Request, root: string) {
+  return {
+    open: async (path: string): Promise<Opened> => {
+      try {
+        const read = await request('_ai.localix/files/read', { root, path })
+        if (read.text !== undefined) return { text: read.text, hash: read.hash }
+        return { note: read.tooLarge ? NOTES.tooLarge : NOTES.binary }
+      } catch (error) {
+        if (kindOf(error) === 'missing') return { gone: true }
+        return { note: `This file could not be read: ${sayWhy(error)}` }
+      }
+    },
+    save: async (path: string, text: string, base: string | null): Promise<Saved> => {
+      try {
+        const kept = await request('_ai.localix/files/write', { root, path, text, base })
+        return { hash: kept.hash }
+      } catch (error) {
+        if (error instanceof RpcError && error.code === CONFLICT) return { conflict: true }
+        return { why: sayWhy(error) }
+      }
+    },
+    /** A new empty file, or a folder; null once made, else why not. */
+    create: (path: string, what: 'file' | 'folder'): Promise<string | null> =>
+      done(
+        what === 'folder'
+          ? request('_ai.localix/files/mkdir', { root, path })
+          : request('_ai.localix/files/write', { root, path, text: '', base: null }),
+      ),
+    rename: (from: string, to: string): Promise<string | null> =>
+      done(request('_ai.localix/files/rename', { root, from, to })),
+    /** To the person's trash, a folder with what it holds. */
+    remove: (path: string): Promise<string | null> =>
+      done(request('_ai.localix/files/delete', { root, path, recursive: true, trash: true })),
+    search: async (query: string): Promise<Found> => {
+      const found = await request('_ai.localix/files/search', { root, query })
+      return {
+        matches: found.matches.flatMap((match) => {
+          const folder = FOLDER[match.kind]
+          return folder === undefined ? [] : [{ path: match.path, folder }]
+        }),
+        more: found.truncated,
+      }
+    },
+  }
+}

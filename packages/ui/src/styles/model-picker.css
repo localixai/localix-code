@@ -642,3 +642,14 @@
     border-color: transparent;
   }
 }
+
+/* The model picker risen over the composer (the web's chat pane): a popover the composer's width,
+   its panel filling it as the drawer's does. */
+.lx-popover.lx-picker-over {
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--lx-radius-4);
+}

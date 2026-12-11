@@ -16,12 +16,14 @@ import type { McpServer, Transport } from '@localix-ai/localixd-sdk'
 import type { Request } from '../daemon-files.ts'
 import { daemonFiles } from '../daemon-files.ts'
 import { effectHandlers } from '../handlers.ts'
+import { HostNotes } from '../host-notes.ts'
 import type { HostIntents } from '../intent-router.ts'
 import { hostAbilities, intentHandlers, routeIntent } from '../intent-router.ts'
 import { DaemonLink } from '../link.ts'
 import type { Log } from '../log.ts'
 import { describeError } from '../log.ts'
 import { createLoop } from '../loop.ts'
+import { ProjectWatch } from '../project-watch.ts'
 import type { Toolbox } from '../mcp/protocol.ts'
 import { runEffect } from '../registry.ts'
 import type { ContextReaders } from '../resolve-draft.ts'
@@ -71,6 +73,8 @@ export interface PageClient {
   readonly close: () => Promise<void>
   /** A request of the host's own to localixd (a file tree, the `@` list). */
   readonly request: Request
+  /** The project's folder followed through localixd: what changed in its files and its Git. */
+  readonly project: ProjectWatch
 }
 
 /** The folder as the core's workspace: the one folder new chats start in, no Git read. */
@@ -93,14 +97,17 @@ export function createPageClient(deps: PageClientDeps): PageClient {
     if (into.feed === null) queued.push(event)
     else into.feed(event)
   }
+  const notes = new HostNotes()
   const link = new DaemonLink({
     feed,
     log,
+    notes,
     client: deps.client,
     ...(deps.mcp === undefined ? {} : { mcp: deps.mcp.tools }),
   })
   const daemon = daemonPort({ feed, connect: deps.connect, open: (t) => link.open(t) })
   const request = link.request
+  const project = new ProjectWatch(request, notes, () => [deps.folder], log)
   let due: ReturnType<typeof setTimeout> | undefined
   const handlers = effectHandlers({
     feed,
@@ -142,8 +149,10 @@ export function createPageClient(deps: PageClientDeps): PageClient {
   return {
     act: (intent) => routeIntent(intents, deps.view, intent),
     request,
+    project,
     close: async () => {
       clearTimeout(due)
+      project.dispose()
       await daemon.stop()
     },
   }

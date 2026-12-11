@@ -2303,6 +2303,9 @@
   --lx-code-variable: #9cc4f0;
   --lx-code-tag: #e5847d;
   --lx-code-comment: var(--lx-fg-faint);
+  /* A find's matches, in the editor and a terminal alike: every match, and the one it is at. */
+  --lx-match: color-mix(in srgb, var(--lx-code-number) 28%, transparent);
+  --lx-match-current: color-mix(in srgb, var(--lx-code-number) 50%, transparent);
 
   /* Terminal output: the theme's sixteen colours. */
   --lx-ansi-0: #2e2e2c;
@@ -2363,26 +2366,34 @@
 }
 
 /*
- * The chat's own ground: everything here reaches the page through `.lx-app`, so a host that embeds
- * the chat keeps its own look outside it. `:where()` keeps each reset as weak as the bare element
+ * The chat's own ground: everything here reaches the page through `.lx-app` (and `.lx-ground`, the
+ * same ground for a host's frame around the workspace), so a host that embeds the chat keeps its
+ * own look outside it. `:where()` keeps each reset as weak as the bare element
  * it stands for, so the chat's own classes win over it as before. The document itself is
  * `page.css`'s, for a host whose page is the chat.
  */
-:where(.lx-app),
-:where(.lx-app) *,
-:where(.lx-app) *::before,
-:where(.lx-app) *::after {
+:where(.lx-app, .lx-ground),
+:where(.lx-app, .lx-ground) *,
+:where(.lx-app, .lx-ground) *::before,
+:where(.lx-app, .lx-ground) *::after {
   box-sizing: border-box;
 }
 
-.lx-app {
-  position: relative;
-  height: 100%;
+/* The ground the chat and the workspace around it stand on: the page's type and colour, and the
+   resets above and below reach every control on it. A host that draws the workspace gives its
+   frame this class; the chat's own `.lx-app` is the same ground. */
+.lx-app,
+.lx-ground {
   color: var(--lx-fg);
   font-family: var(--lx-font);
   font-size: var(--lx-text-base);
   line-height: var(--lx-leading);
   -webkit-font-smoothing: antialiased;
+}
+
+.lx-app {
+  position: relative;
+  height: 100%;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -2408,27 +2419,27 @@
   display: none;
 }
 
-:where(.lx-app) button,
-:where(.lx-app) input,
-:where(.lx-app) textarea,
-:where(.lx-app) select {
+:where(.lx-app, .lx-ground) button,
+:where(.lx-app, .lx-ground) input,
+:where(.lx-app, .lx-ground) textarea,
+:where(.lx-app, .lx-ground) select {
   font: inherit;
   color: inherit;
 }
 
-:where(.lx-app) button {
+:where(.lx-app, .lx-ground) button {
   cursor: pointer;
 }
 
-:where(.lx-app) ::selection {
+:where(.lx-app, .lx-ground) ::selection {
   background: var(--lx-selection);
 }
 
-:where(.lx-app) :focus {
+:where(.lx-app, .lx-ground) :focus {
   outline: none;
 }
 
-:where(.lx-app) :focus-visible {
+:where(.lx-app, .lx-ground) :focus-visible {
   outline: 1px solid var(--lx-focus);
   outline-offset: 1px;
 }
@@ -2470,9 +2481,9 @@
   font-size: var(--lx-text-sm);
 }
 
-:where(.lx-app) code,
-:where(.lx-app) kbd,
-:where(.lx-app) pre {
+:where(.lx-app, .lx-ground) code,
+:where(.lx-app, .lx-ground) kbd,
+:where(.lx-app, .lx-ground) pre {
   font-family: var(--lx-mono);
 }
 
@@ -2643,9 +2654,9 @@
     transform: none;
     filter: none;
   }
-  :where(.lx-app) *,
-  :where(.lx-app) *::before,
-  :where(.lx-app) *::after {
+  :where(.lx-app, .lx-ground) *,
+  :where(.lx-app, .lx-ground) *::before,
+  :where(.lx-app, .lx-ground) *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }
@@ -2695,6 +2706,21 @@
   .lx-button-block {
     height: 48px;
   }
+  /* A small button is still pressed by a finger: as tall as its bar lets it be. */
+  .lx-button.lx-button-small {
+    height: 32px;
+  }
+  /* A touch screen has no keys to press: a button's key hint says nothing there. */
+  .lx-button .lx-kbd {
+    display: none;
+  }
+}
+
+/* A small button: an action inside a thin bar or a notice row, the size of the text beside it. */
+.lx-button-small {
+  height: var(--lx-control-sm);
+  padding: 0 var(--lx-space-2);
+  font-size: var(--lx-text-sm);
 }
 
 .lx-button-label {
@@ -2881,6 +2907,13 @@
   transform-origin: top left;
 }
 
+.lx-popover[data-spot] {
+  width: min(560px, calc(100vw - 16px));
+  max-width: none;
+  padding: 0;
+  overflow: hidden;
+}
+
 .lx-popover[data-side='bottom'] {
   top: calc(100% + 4px);
 }
@@ -2908,6 +2941,12 @@
   color: var(--lx-fg-faint);
   font-size: var(--lx-text-xs);
   font-weight: 500;
+}
+
+.lx-list-divider {
+  height: 1px;
+  margin: var(--lx-space-1) var(--lx-space-2);
+  background: var(--lx-line);
 }
 
 .lx-list-entry {
@@ -3055,6 +3094,18 @@ textarea.lx-input {
   border-color: var(--lx-focus);
 }
 
+/* A field framing its own input and buttons (a find row's): the frame shows the focus, as a field
+   does, and the input in it draws no ring of its own. */
+.lx-input:has(> input:focus-visible) {
+  outline: 1px solid var(--lx-focus);
+  outline-offset: -1px;
+  border-color: var(--lx-focus);
+}
+
+.lx-input > input:focus-visible {
+  outline: none;
+}
+
 /* The settings row, every place's (the model's settings, the localixd panel): a name, then a
    value or a switch, then a chevron where it opens something. Every row is at least 28px, one
    line of text: switching, hovering or choosing never changes the area's height, and a name too
@@ -3174,7 +3225,18 @@ textarea.lx-input {
   font-size: var(--lx-text-sm);
 }
 
-.lx-segment[aria-checked='true'] {
+.lx-segmented[data-stretch] {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+}
+
+.lx-segment:hover {
+  color: var(--lx-fg);
+}
+
+.lx-segment[aria-checked='true'],
+.lx-segment[aria-selected='true'] {
   background: var(--lx-veil-3);
   color: var(--lx-fg);
 }
@@ -3481,6 +3543,21 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 
 /* The drawer: a sheet from the bottom of the page over the dialog's veil, as wide as the page up
    to a reading width and most of its height; what it holds scrolls inside it. */
+/* Fixed popovers (`popover.tsx`): over the drawer, since a drawer's rows open menus too; the
+ * layer itself takes no press, its panels do. */
+.lx-app.lx-float-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 2100;
+  height: auto;
+  container-type: normal;
+  pointer-events: none;
+}
+
+.lx-float-layer > * {
+  pointer-events: auto;
+}
+
 .lx-app.lx-drawer-layer {
   position: fixed;
   inset: 0;
@@ -3669,6 +3746,45 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   font-size: var(--lx-text-sm);
 }
 
+/* The edge a person moves (`controls/splitter.tsx`): a 7px place for the pointer over a hairline
+   at its middle, which is firmer under the pointer, held or under the keyboard, never wider. It
+   stands over its parent's edge, so the parent's own border is the line at rest. */
+.lx-splitter {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 5;
+  width: 7px;
+  margin-inline: -3px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.lx-splitter::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 1px;
+  background: transparent;
+  transition: background-color var(--lx-duration-micro) var(--lx-ease-standard);
+}
+
+.lx-splitter:hover::after,
+.lx-splitter:focus-visible::after,
+html.lx-resizing .lx-splitter:focus::after {
+  background: var(--lx-focus);
+  transition: none;
+}
+
+html.lx-resizing,
+html.lx-resizing * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+
 /* The home route: the new-chat line over the session list, and the connection screens. */
 .lx-home {
   flex: 1;
@@ -3847,6 +3963,46 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.lx-row-harness[data-turn='waiting'] {
+  color: var(--lx-warning);
+}
+
+/* A row a person may rename and delete: its "…" takes the time's place where it is pointed at. */
+.lx-session-row[data-managed] {
+  position: relative;
+}
+
+.lx-session-row .lx-row-menu-slot {
+  position: absolute;
+  top: var(--lx-space-1);
+  right: var(--lx-space-1);
+}
+
+.lx-session-row .lx-row-menu {
+  visibility: hidden;
+}
+
+.lx-session-row .lx-row-menu[aria-expanded='true'] {
+  visibility: visible;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lx-session-row[data-managed]:is(:hover, :focus-within) .lx-row-menu {
+    visibility: visible;
+  }
+
+  .lx-session-row[data-managed]:is(:hover, :focus-within) .lx-row-main > :last-child {
+    visibility: hidden;
+  }
+}
+
+.lx-row-rename {
+  /* As tall as a field must be, yet the row keeps its height: it stands in the title's line. */
+  height: var(--lx-control-sm);
+  margin-block: calc((1lh - var(--lx-control-sm)) / 2);
+  padding: 0 var(--lx-space-2);
 }
 
 .lx-row-harness + .lx-row-folder::before {
@@ -4030,6 +4186,13 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
     animation: none;
     opacity: 0.4;
   }
+}
+
+/* One of the app's pages as a tab of the web's centre: a document's page, its text starting at
+   the pane's edge as a file's does, as wide as it reads well. */
+.lx-page-doc-body {
+  max-width: 52rem;
+  padding: var(--lx-space-6) var(--lx-space-7) var(--lx-space-7);
 }
 
 /*
@@ -7189,6 +7352,17 @@ button.lx-chip-main:focus-visible {
   }
 }
 
+/* The model picker risen over the composer (the web's chat pane): a popover the composer's width,
+   its panel filling it as the drawer's does. */
+.lx-popover.lx-picker-over {
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--lx-radius-4);
+}
+
 /* flowdown on the ui's tokens: the editor's ink, faces and code colours. */
 .lx-markdown.flowdown {
   --fd-fg: var(--lx-fg);
@@ -7913,6 +8087,37 @@ img.lx-file-icon {
   width: 100%;
 }
 
+/* In a bar (the web's foot): a quiet button the bar's height, as its other buttons, the picture
+   small and the name in the bar's text; its menu opens above it. */
+.lx-acct[data-size='bar'] {
+  gap: var(--lx-space-2);
+  width: auto;
+  max-width: 14rem;
+  min-height: 24px;
+  height: 24px;
+  padding: 0 var(--lx-space-2);
+  border-radius: var(--lx-radius-2);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-xs);
+}
+
+@media (hover: hover) {
+  .lx-acct[data-size='bar']:hover {
+    color: var(--lx-fg);
+  }
+}
+
+.lx-acct[data-size='bar'] .lx-acct-pic,
+.lx-acct[data-size='bar'] .lx-acct-glyph {
+  width: 16px;
+  height: 16px;
+  font-size: 9px;
+}
+
+.lx-acct-menu:has(> .lx-acct[data-size='bar']) {
+  width: auto;
+}
+
 /*
  * Usage: plan windows as quiet rows (ink, warning from 80 %, error from 95 %), the usage card the
  * ring opens, the warning over the composer near a limit, and plan usage atop the history.
@@ -8238,6 +8443,73 @@ img.lx-file-icon {
   .lx-quota-narrow {
     display: block;
   }
+}
+
+/* The usage as a page (a tab of the web's centre): each agent a heading over its windows set side
+   by side as tiles, the share in large figures, the notes at the text's size, one group below. */
+.lx-page-doc .lx-quota-usage {
+  gap: var(--lx-space-2);
+}
+
+.lx-page-doc .lx-quota-usage-item + .lx-quota-usage-item {
+  margin-top: var(--lx-space-7);
+}
+
+.lx-page-doc .lx-quota-usage-item + .lx-quota-note {
+  margin-top: var(--lx-space-6);
+}
+
+.lx-page-doc .lx-quota-wide .lx-quota {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--lx-space-3);
+}
+
+.lx-page-doc .lx-quota-wide .lx-quota > :not(.lx-quota-card) {
+  grid-column: 1 / -1;
+}
+
+.lx-page-doc .lx-quota-who {
+  gap: var(--lx-space-3);
+  margin-bottom: var(--lx-space-1);
+}
+
+.lx-page-doc .lx-quota-wide .lx-quota-name {
+  font-size: var(--lx-text-xl);
+  font-weight: 600;
+}
+
+.lx-page-doc .lx-quota-whose,
+.lx-page-doc .lx-quota-note {
+  font-size: var(--lx-text-sm);
+}
+
+.lx-page-doc .lx-quota-card {
+  gap: var(--lx-space-2);
+  padding: var(--lx-space-4);
+  border-radius: var(--lx-radius-4);
+  background: var(--lx-veil-1);
+}
+
+.lx-page-doc .lx-quota-head {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--lx-space-1);
+  font-size: var(--lx-text-md);
+}
+
+.lx-page-doc .lx-quota-used {
+  font-size: var(--lx-text-display);
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.lx-page-doc .lx-quota-bar {
+  height: 4px;
+}
+
+.lx-page-doc .lx-quota-foot {
+  font-size: var(--lx-text-sm);
 }
 
 /* The agents panel (`home/agents-panel.tsx`): the panel's column (`.lx-history`), whose
@@ -8680,6 +8952,7 @@ img.lx-file-icon {
 }
 
 .lx-signin-screen {
+  position: relative;
   margin: 0;
   overflow: hidden;
   color: var(--lx-fg);
@@ -8690,8 +8963,27 @@ img.lx-file-icon {
 }
 
 .lx-signin-row {
+  /* Over a find's marks, which come before the rows: the text keeps its colour on a match. */
+  position: relative;
   display: block;
   min-height: 1.3em;
+}
+
+/* A find's match on the screen: its row's line and its columns' cells, under the text. */
+.lx-term-mark {
+  position: absolute;
+  top: calc(var(--lx-mark-y) * 1.3em);
+  left: calc(var(--lx-mark-x) * 1ch);
+  width: calc(var(--lx-mark-w) * 1ch);
+  height: 1.3em;
+  border-radius: 2px;
+  background: var(--lx-match);
+  pointer-events: none;
+}
+
+.lx-term-mark-current {
+  background: var(--lx-match-current);
+  outline: 1px solid color-mix(in srgb, var(--lx-code-number) 70%, transparent);
 }
 
 .lx-signin-cursor {
@@ -8742,6 +9034,14 @@ img.lx-file-icon {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
   background: var(--lx-bg);
   color: var(--lx-fg);
+}
+
+/* In a workspace's pane: it fills the pane, under what the page draws over it. */
+.lx-tty-view[data-frame='pane'] {
+  position: absolute;
+  z-index: auto;
+  height: auto;
+  padding: 0;
 }
 
 .lx-tty-head {
@@ -8814,6 +9114,31 @@ img.lx-file-icon {
   box-shadow: var(--lx-shadow-pop);
 }
 
+/* The find row under the screen, as the editor's: a hairline over it, the field taking what width
+   is left, the count at a width that does not move as it counts. */
+.lx-tty-find {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-1);
+  margin-top: var(--lx-space-2);
+  padding: var(--lx-space-2) var(--lx-space-2);
+  border-top: 1px solid var(--lx-line-soft);
+}
+
+.lx-tty-find > :first-child {
+  flex: 1;
+  max-width: 24rem;
+}
+
+.lx-tty-find-count {
+  min-width: 10ch;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .lx-tty-said {
   flex: none;
   margin: 0;
@@ -8867,6 +9192,21 @@ img.lx-file-icon {
 .lx-tty-key[aria-pressed='true'] {
   background: var(--lx-fg);
   color: var(--lx-bg);
+}
+
+/* A file shown to read (`files/file-text.tsx`): the code lies on the page's ground, not on a block
+   of its own, and the line numbers keep that ground with a hairline, so code scrolled sideways
+   passes under them. */
+.lx-file-code .lx-codeview-pre {
+  padding: var(--lx-space-2) 0 var(--lx-space-6);
+  border-radius: 0;
+  background: transparent;
+  font-size: 13px;
+}
+
+.lx-file-code .lx-codeview-num {
+  background: var(--lx-bg);
+  box-shadow: inset -1px 0 0 var(--lx-line-soft);
 }
 
 /* The localixd panel (`home/daemon-panel.tsx`): localixd's state at the top, then groups of the

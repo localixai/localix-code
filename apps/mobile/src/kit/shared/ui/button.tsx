@@ -4,10 +4,10 @@
  * Taken from Localix Remote's web client (`apps/web/src/shared/ui/button.tsx`), so the phone has Remote's own
  * touch behaviour and look.
  */
+import { cn } from '@localix-code/ui'
 import type { VariantProps } from 'class-variance-authority'
 import { Slot } from 'radix-ui'
 import type { ComponentProps, TouchEvent } from 'react'
-import { cn } from '../lib/utils.ts'
 import { buttonVariants } from './button-variants.ts'
 
 interface ButtonProps extends ComponentProps<'button'>, VariantProps<typeof buttonVariants> {

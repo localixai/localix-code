@@ -6,14 +6,13 @@
  * removed in its form, or, run on this phone, managed in its own sheet; "Add server" offers this
  * phone or another machine.
  */
+import { cn, PRESS } from '@localix-code/ui'
 import type { Phase } from '@localix-code/contracts'
 import type { PageStore } from '@localix-code/ui'
 import { Check, Pencil, Plus, Server, Smartphone } from 'lucide-react'
 import { useSyncExternalStore } from 'react'
 
 import type { Connection, Daemons } from './connections.ts'
-import { PRESS } from './kit/shared/lib/kit.ts'
-import { cn } from './kit/shared/lib/utils.ts'
 import { folderName } from './folders.ts'
 import { MobileDrawer } from './kit/shared/ui/mobile-drawer.tsx'
 import { nameOf } from './connection-name.ts'

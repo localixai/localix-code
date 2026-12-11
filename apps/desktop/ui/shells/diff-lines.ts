@@ -9,8 +9,12 @@ export type Line = { kind: Kind; old: number; new: number; text: string; noEol?:
 // A run of changed lines, as `git apply --unidiff-zero` takes it: a side with no lines starts at
 // the line before the place (0 at the top of the file), as Git's own zero-context ranges do.
 export type Block = {
-  from: number; to: number
-  oldStart: number; oldLines: number; newStart: number; newLines: number
+  from: number
+  to: number
+  oldStart: number
+  oldLines: number
+  newStart: number
+  newLines: number
   lines: string[]
 }
 
@@ -21,10 +25,17 @@ const NO_EOL = '\\ No newline at end of file'
 
 // The lines of a patch, whatever line ends it was written with. No header or range line is kept.
 export function parse(text: string): Parsed {
-  const lines: Line[] = [], gaps = new Set<number>()
+  const lines: Line[] = [],
+    gaps = new Set<number>()
   // Where each hunk begins, and the numbers of the lines just before it on each side.
   const heads = new Map<number, [number, number]>()
-  let old = 0, now = 0, left = 0, right = 0, binary = false, inside = false, expected = 1
+  let old = 0,
+    now = 0,
+    left = 0,
+    right = 0,
+    binary = false,
+    inside = false,
+    expected = 1
   for (const raw of text.split(/\r?\n/)) {
     const range = RANGE.exec(raw)
     if (range) {
@@ -70,9 +81,12 @@ export function parse(text: string): Parsed {
 
 function blocksOf(lines: Line[], gaps: Set<number>, heads: Map<number, [number, number]>): Block[] {
   const blocks: Block[] = []
-  let lastOld = 0, lastNew = 0, at = 0
+  let lastOld = 0,
+    lastNew = 0,
+    at = 0
   while (at < lines.length) {
-    const line = nth(lines, at), head = heads.get(at)
+    const line = nth(lines, at),
+      head = heads.get(at)
     if (head) [lastOld, lastNew] = head
     if (line.kind === ' ') {
       lastOld = line.old
@@ -83,12 +97,18 @@ function blocksOf(lines: Line[], gaps: Set<number>, heads: Map<number, [number, 
     const from = at
     while (at < lines.length && nth(lines, at).kind !== ' ' && (at === from || !gaps.has(at))) at++
     const run = lines.slice(from, at)
-    const removed = run.filter((one) => one.kind === '-'), added = run.filter((one) => one.kind === '+')
+    const removed = run.filter((one) => one.kind === '-'),
+      added = run.filter((one) => one.kind === '+')
     blocks.push({
-      from, to: at,
-      oldStart: removed[0]?.old ?? lastOld, oldLines: removed.length,
-      newStart: added[0]?.new ?? lastNew, newLines: added.length,
-      lines: run.flatMap((one) => one.noEol ? [one.kind + one.text, NO_EOL] : [one.kind + one.text]),
+      from,
+      to: at,
+      oldStart: removed[0]?.old ?? lastOld,
+      oldLines: removed.length,
+      newStart: added[0]?.new ?? lastNew,
+      newLines: added.length,
+      lines: run.flatMap((one) =>
+        one.noEol ? [one.kind + one.text, NO_EOL] : [one.kind + one.text],
+      ),
     })
     if (removed.length) lastOld = removed.at(-1)!.old
     if (added.length) lastNew = added.at(-1)!.new
@@ -110,7 +130,8 @@ export type Part =
   | { type: 'fold'; from: number; to: number; key: number }
   | { type: 'gap' }
 
-const CONTEXT = 3, LONG = 8
+const CONTEXT = 3,
+  LONG = 8
 
 export function fold(lines: Line[], gaps: Set<number>, open: ReadonlySet<number>): Part[] {
   const parts: Part[] = []
@@ -131,8 +152,10 @@ export function fold(lines: Line[], gaps: Set<number>, open: ReadonlySet<number>
     }
     let end = at + 1
     while (end < lines.length && nth(lines, end).kind === ' ' && !gaps.has(end)) end++
-    const head = at === 0 || gaps.has(at), tail = end === lines.length || gaps.has(end)
-    const from = head ? at : at + CONTEXT, to = tail ? end : end - CONTEXT
+    const head = at === 0 || gaps.has(at),
+      tail = end === lines.length || gaps.has(end)
+    const from = head ? at : at + CONTEXT,
+      to = tail ? end : end - CONTEXT
     const hide = changed && end - at > LONG && to > from && !(head && tail)
     if (hide && !open.has(nth(lines, from).old)) {
       shown(at, from)

@@ -19,10 +19,12 @@
  *                 webviews); the composition
  *   3 vscode-page apps/vscode/page: the page inside a webview, the bridge to    contracts, view, ui
  *                 the host and the ui
- *   3 mobile      apps/mobile: the phone's page, the core's whole host in a     contracts, core,
+ *   3 mobile      apps/mobile: the phone's page, the core's whole host in a     contracts,
  *                 WebView (localixd over its loopback WebSocket) and the ui     runtime, ui
  *   3 chrome      apps/chrome: the browser's extension, the chat in a side      contracts,
  *                 panel beside a tab (the same page client as the phone's)      runtime, ui
+ *   3 web         apps/web: Localix Code in a browser, the workspace over a     contracts,
+ *                 daemon's loopback port (the same page client)                 runtime, ui
  *
  * The wire is `@localix-ai/localixd-sdk`'s: its types, decoders and `readMeta` (no I/O) in the core,
  * its `connect` and JSON-RPC peer in the runtime, on the transport each host opens. The ui never
@@ -51,11 +53,39 @@ module.exports = {
     layer: 2,
     uses: [`${SCOPE}contracts`, `${SCOPE}view`],
     npm: [
+      '@codemirror/autocomplete',
+      '@codemirror/commands',
+      '@codemirror/lang-cpp',
+      '@codemirror/lang-css',
+      '@codemirror/lang-go',
+      '@codemirror/lang-html',
+      '@codemirror/lang-java',
+      '@codemirror/lang-javascript',
+      '@codemirror/lang-json',
+      '@codemirror/lang-markdown',
+      '@codemirror/lang-php',
+      '@codemirror/lang-python',
+      '@codemirror/lang-rust',
+      '@codemirror/lang-sql',
+      '@codemirror/lang-xml',
+      '@codemirror/lang-yaml',
+      '@codemirror/language',
+      '@codemirror/legacy-modes',
+      '@codemirror/search',
+      '@codemirror/state',
+      '@codemirror/view',
+      '@lezer/highlight',
       'react',
       'react-dom',
       'motion',
       '@localix-ai/flowdown',
       '@vscode/codicons',
+      // The pages' shared kit (src/kit): class names joined with later utilities winning, and the
+      // file and folder glyphs a tree draws when the host gives no icon theme (src/files).
+      'clsx',
+      'tailwind-merge',
+      '@iconify-icons/vscode-icons',
+      '@iconify/types',
       // Tailwind's theme and utilities and the animations its data-state variants use, the base a
       // page builds the ui's utility classes with (src/styles/tailwind).
       'tailwindcss',
@@ -83,11 +113,17 @@ module.exports = {
   [`${SCOPE}mobile`]: {
     dir: 'apps/mobile',
     layer: 3,
-    uses: [`${SCOPE}contracts`, `${SCOPE}core`, `${SCOPE}runtime`, `${SCOPE}ui`],
+    uses: [`${SCOPE}contracts`, `${SCOPE}runtime`, `${SCOPE}ui`],
     npm: '*',
   },
   [`${SCOPE}chrome`]: {
     dir: 'apps/chrome',
+    layer: 3,
+    uses: [`${SCOPE}contracts`, `${SCOPE}runtime`, `${SCOPE}ui`],
+    npm: '*',
+  },
+  [`${SCOPE}web`]: {
+    dir: 'apps/web',
     layer: 3,
     uses: [`${SCOPE}contracts`, `${SCOPE}runtime`, `${SCOPE}ui`],
     npm: '*',

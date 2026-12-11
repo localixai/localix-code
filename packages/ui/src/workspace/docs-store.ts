@@ -1,0 +1,88 @@
+/**
+ * Where a page keeps its work sessions' documents: in a store it gives (the browser's
+ * `localStorage`), under one key, read once and written on each change. What was kept and no
+ * longer reads (another version's, hand-edited) is left out, never a failure; a store that refuses
+ * a write (full, private mode) leaves the documents for this visit only, told once to the log.
+ */
+import { useCallback, useSyncExternalStore } from 'react'
+
+import type { Doc, WorkDocs } from './docs.ts'
+import { closed, fronted, NO_DOCS, opened, sessionsOf, withTerminals } from './docs.ts'
+
+export interface Keeping {
+  readonly getItem: (key: string) => string | null
+  readonly setItem: (key: string, value: string) => void
+}
+
+export interface DocsStore {
+  readonly subscribe: (listener: () => void) => () => void
+  readonly get: (session: string) => WorkDocs
+  readonly change: (session: string, how: (now: WorkDocs) => WorkDocs) => void
+  /** `how` applied to every session's documents: a file renamed follows in each. */
+  readonly changeEvery: (how: (now: WorkDocs) => WorkDocs) => void
+}
+
+function readKept(keeping: Keeping, key: string): Readonly<Record<string, WorkDocs>> {
+  const kept = keeping.getItem(key)
+  if (kept === null) return {}
+  try {
+    return sessionsOf(JSON.parse(kept))
+  } catch {
+    // Not JSON: something else wrote the key. Starting over is all there is to do.
+    return {}
+  }
+}
+
+export function createDocsStore(
+  keeping: Keeping,
+  key: string,
+  warn: (text: string) => void,
+): DocsStore {
+  let all = readKept(keeping, key)
+  let warned = false
+  const listeners = new Set<() => void>()
+  const store: DocsStore = {
+    subscribe: (listener) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    get: (session) => all[session] ?? NO_DOCS,
+    change: (session, how) => {
+      const now = all[session] ?? NO_DOCS
+      const next = how(now)
+      if (next === now) return
+      all = { ...all, [session]: next }
+      try {
+        keeping.setItem(key, JSON.stringify(all))
+      } catch (error) {
+        if (!warned)
+          warn(`The open files and terminals are kept for this visit only: ${String(error)}`)
+        warned = true
+      }
+      for (const listener of listeners) listener()
+    },
+    changeEvery: (how) => {
+      for (const session of Object.keys(all)) store.change(session, how)
+    },
+  }
+  return store
+}
+
+/** One session's documents, and the ways to change them. */
+export function useWorkDocs(store: DocsStore, session: string) {
+  const docs = useSyncExternalStore(store.subscribe, () => store.get(session))
+  const change = useCallback(
+    (how: (now: WorkDocs) => WorkDocs) => store.change(session, how),
+    [store, session],
+  )
+  return {
+    docs,
+    open: useCallback((doc: Doc) => change((now) => opened(now, doc)), [change]),
+    close: useCallback((key: string) => change((now) => closed(now, key)), [change]),
+    show: useCallback((key: string) => change((now) => fronted(now, key)), [change]),
+    keepTerminals: useCallback(
+      (live: ReadonlySet<string>) => change((now) => withTerminals(now, live)),
+      [change],
+    ),
+  }
+}

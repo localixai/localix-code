@@ -181,3 +181,42 @@ describe('the shown terminal', () => {
     expect(driver.view.terminals.shown?.state).toEqual({ at: 'failed', why: 'no terminal gone' })
   })
 })
+
+describe('a find in the shown terminal', () => {
+  test('a find goes to the shown terminal, and its frames say where it stands', () => {
+    const driver = new Driver().ready()
+    driver.intent({ type: 'term.show', id: 'mac-2', cols: 44, rows: 20 })
+    driver.intent({ type: 'term.find', find: { type: 'query', text: 'err', case: false } })
+    expect(driver.last('_ai.localix/terminals/find')?.params).toEqual({
+      terminalId: 'mac-2',
+      find: { type: 'query', text: 'err', case: false },
+    })
+    driver.intent({ type: 'term.find', find: { type: 'previous' } })
+    expect(driver.last('_ai.localix/terminals/find')?.params).toEqual({
+      terminalId: 'mac-2',
+      find: { type: 'previous' },
+    })
+    const found = frame('mac-2', 'an err and an err')
+    Object.assign(found.params, {
+      matches: [
+        { y: 0, from: 3, to: 5 },
+        { y: 0, from: 14, to: 16 },
+      ],
+      current: { y: 0, from: 14, to: 16 },
+      found: { at: 2, total: 7 },
+    })
+    driver.line(found)
+    expect(driver.view.terminals.shown?.screen.found).toEqual({
+      marks: [
+        { y: 0, from: 3, to: 5 },
+        { y: 0, from: 14, to: 16 },
+      ],
+      current: { y: 0, from: 14, to: 16 },
+      at: 2,
+      total: 7,
+    })
+    driver.intent({ type: 'term.find', find: { type: 'close' } })
+    driver.line(frame('mac-2', 'an err and an err'))
+    expect(driver.view.terminals.shown?.screen.found).toBeNull()
+  })
+})

@@ -4,14 +4,12 @@
  * server under it, and in a chat its menu (a new chat, rename, delete); a new chat says "New
  * chat" over the same line.
  */
-import type { SessionId } from '@localix-code/contracts'
-import type { PageStore } from '@localix-code/ui'
+import { cn, ICON_BUTTON } from '@localix-code/ui'
+import type { AskedChat, PageStore } from '@localix-code/ui'
 import { Menu, MoreVertical, Pencil, SquarePen, Trash2 } from 'lucide-react'
 import { useSyncExternalStore } from 'react'
 
 import { folderName } from './folders.ts'
-import { ICON_BUTTON } from './kit/shared/lib/kit.ts'
-import { cn } from './kit/shared/lib/utils.ts'
 import { BreadcrumbList, BreadcrumbRow } from './kit/shared/ui/breadcrumb-rows.tsx'
 import {
   DropdownMenu,
@@ -19,20 +17,14 @@ import {
   DropdownMenuTrigger,
 } from './kit/shared/ui/dropdown-menu.tsx'
 
-/** The chat open now, for its menu's actions. */
-export interface OpenChat {
-  readonly id: SessionId
-  readonly title: string
-}
-
 export interface TopBarProps {
   readonly store: PageStore
   readonly folder: string
   readonly server: string
   /** Opens the drawer. */
   readonly drawer: () => void
-  readonly rename: (chat: OpenChat) => void
-  readonly remove: (chat: OpenChat) => void
+  readonly rename: (chat: AskedChat) => void
+  readonly remove: (chat: AskedChat) => void
 }
 
 const BUTTON = cn(ICON_BUTTON.look, 'size-11 shrink-0')
@@ -47,7 +39,7 @@ function Titles({ title, place }: { readonly title: string; readonly place: stri
 }
 
 function ChatMenu(props: {
-  readonly chat: OpenChat
+  readonly chat: AskedChat
   readonly canDelete: boolean
   readonly newChat: () => void
   readonly rename: () => void
@@ -96,7 +88,7 @@ export function TopBar({ store, folder, server, drawer, rename, remove }: TopBar
     )
   }
   const row = view.sessions.find((each) => each.id === route.session)
-  const chat: OpenChat = { id: route.session, title: row?.title || 'Untitled chat' }
+  const chat: AskedChat = { id: route.session, title: row?.title || 'Untitled chat' }
   return (
     <>
       <button type="button" aria-label="Menu" className={BUTTON} onClick={drawer}>

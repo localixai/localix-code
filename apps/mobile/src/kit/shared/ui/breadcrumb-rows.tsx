@@ -4,10 +4,9 @@
  * Taken from Localix Remote's web client (`apps/web/src/shared/ui/breadcrumb-rows.tsx`), so the phone has Remote's own
  * touch behaviour and look.
  */
+import { cn, ROW } from '@localix-code/ui'
 import { Check } from 'lucide-react'
 import type { ComponentProps, PointerEvent, ReactNode } from 'react'
-import { ROW } from '../lib/kit.ts'
-import { cn } from '../lib/utils.ts'
 import { DropdownMenuItem } from './dropdown-menu.tsx'
 
 /** The rows' own scroll area, so a footer row stays in view under a long list. */

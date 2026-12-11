@@ -9,7 +9,10 @@ import type { Told } from './entries'
 import { type Host, Search } from './palette'
 import { searchStyle } from './style'
 
-interface State { told: Told; open: boolean }
+interface State {
+  told: Told
+  open: boolean
+}
 
 export function mountSearch(node: HTMLElement, host: Host & { commands: Told['commands'] }) {
   const style = document.createElement('style')
@@ -24,7 +27,12 @@ export function mountSearch(node: HTMLElement, host: Host & { commands: Told['co
     state = { ...state, ...next }
     for (const listener of listeners) listener()
   }
-  const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } }
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener)
+    return () => {
+      listeners.delete(listener)
+    }
+  }
   function open(want: boolean) {
     if (want === state.open) return
     set({ open: want })
@@ -33,11 +41,13 @@ export function mountSearch(node: HTMLElement, host: Host & { commands: Told['co
   function Mounted() {
     const now = useSyncExternalStore(subscribe, () => state)
     const setOpen = useCallback((want: boolean) => open(want), [])
-    return <MotionConfig reducedMotion="user">
-      <LazyMotion features={domAnimation} strict>
-        <Search told={now.told} open={now.open} host={host} setOpen={setOpen} />
-      </LazyMotion>
-    </MotionConfig>
+    return (
+      <MotionConfig reducedMotion="user">
+        <LazyMotion features={domAnimation} strict>
+          <Search told={now.told} open={now.open} host={host} setOpen={setOpen} />
+        </LazyMotion>
+      </MotionConfig>
+    )
   }
   createRoot(node).render(<Mounted />)
   return {
@@ -48,6 +58,8 @@ export function mountSearch(node: HTMLElement, host: Host & { commands: Told['co
     },
     open: () => open(true),
     /** The window says whether its menu is the search; closed there, it closes here, untold. */
-    shown(up: boolean) { if (!up && state.open) set({ open: false }) },
+    shown(up: boolean) {
+      if (!up && state.open) set({ open: false })
+    },
   }
 }

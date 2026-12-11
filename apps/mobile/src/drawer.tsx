@@ -11,7 +11,13 @@
  */
 import type { Request } from '@localix-code/runtime'
 import type { PageStore } from '@localix-code/ui'
-import { fitTerminal, SessionList, TerminalList, terminalFont } from '@localix-code/ui'
+import {
+  fitTerminal,
+  SessionList,
+  TerminalList,
+  terminalFont,
+  useSessionManage,
+} from '@localix-code/ui'
 import type { LucideIcon } from 'lucide-react'
 import { Coffee, FolderOpen, Search, Server, Settings, SquarePen, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
@@ -66,19 +72,24 @@ function Chats(props: {
 }) {
   const { store, query, close } = props
   const { view } = useSyncExternalStore(store.subscribe, store.snapshot)
+  const { manage, questions } = useSessionManage(store)
   return (
-    <SessionList
-      rows={view.sessions}
-      listing={view.listing}
-      harnesses={view.connection.harnesses}
-      folders={view.workspace.folders.map((folder) => folder.path)}
-      open={(row) => {
-        close()
-        store.host.navigate({ kind: 'session', session: row.id })
-      }}
-      start={null}
-      query={query}
-    />
+    <>
+      {questions}
+      <SessionList
+        rows={view.sessions}
+        listing={view.listing}
+        harnesses={view.connection.harnesses}
+        folders={view.workspace.folders.map((folder) => folder.path)}
+        open={(row) => {
+          close()
+          store.host.navigate({ kind: 'session', session: row.id })
+        }}
+        start={null}
+        query={query}
+        manage={manage}
+      />
+    </>
   )
 }
 

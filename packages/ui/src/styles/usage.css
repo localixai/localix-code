@@ -324,3 +324,70 @@
     display: block;
   }
 }
+
+/* The usage as a page (a tab of the web's centre): each agent a heading over its windows set side
+   by side as tiles, the share in large figures, the notes at the text's size, one group below. */
+.lx-page-doc .lx-quota-usage {
+  gap: var(--lx-space-2);
+}
+
+.lx-page-doc .lx-quota-usage-item + .lx-quota-usage-item {
+  margin-top: var(--lx-space-7);
+}
+
+.lx-page-doc .lx-quota-usage-item + .lx-quota-note {
+  margin-top: var(--lx-space-6);
+}
+
+.lx-page-doc .lx-quota-wide .lx-quota {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--lx-space-3);
+}
+
+.lx-page-doc .lx-quota-wide .lx-quota > :not(.lx-quota-card) {
+  grid-column: 1 / -1;
+}
+
+.lx-page-doc .lx-quota-who {
+  gap: var(--lx-space-3);
+  margin-bottom: var(--lx-space-1);
+}
+
+.lx-page-doc .lx-quota-wide .lx-quota-name {
+  font-size: var(--lx-text-xl);
+  font-weight: 600;
+}
+
+.lx-page-doc .lx-quota-whose,
+.lx-page-doc .lx-quota-note {
+  font-size: var(--lx-text-sm);
+}
+
+.lx-page-doc .lx-quota-card {
+  gap: var(--lx-space-2);
+  padding: var(--lx-space-4);
+  border-radius: var(--lx-radius-4);
+  background: var(--lx-veil-1);
+}
+
+.lx-page-doc .lx-quota-head {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--lx-space-1);
+  font-size: var(--lx-text-md);
+}
+
+.lx-page-doc .lx-quota-used {
+  font-size: var(--lx-text-display);
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.lx-page-doc .lx-quota-bar {
+  height: 4px;
+}
+
+.lx-page-doc .lx-quota-foot {
+  font-size: var(--lx-text-sm);
+}

@@ -22,5 +22,6 @@ export function applyFrame(screen: TerminalScreen, frame: TerminalFrame): Termin
     cursor: frame.cursor,
     colors: frame.colors ?? screen.colors,
     alternate: frame.alternate,
+    found: frame.found,
   }
 }

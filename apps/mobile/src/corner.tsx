@@ -7,15 +7,14 @@
  */
 import type { Request } from '@localix-code/runtime'
 import type { Intent } from '@localix-code/contracts'
-import type { PageStore } from '@localix-code/ui'
+import type { ChatQuestion, PageStore } from '@localix-code/ui'
+import { ChatQuestions } from '@localix-code/ui'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 
 import { PhoneDrawer } from './drawer.tsx'
 import { FileSheet } from './file-sheet.tsx'
 import { ProjectsSheet } from './projects-sheet.tsx'
 import { SettingsSheet } from './settings-sheet.tsx'
-import type { ChatQuestion } from './chat-sheets.tsx'
-import { ChatSheets } from './chat-sheets.tsx'
 import { chatFolders } from './folders.ts'
 import { TopBar } from './top-bar.tsx'
 import { PhoneTerminal } from './terminal.tsx'
@@ -100,7 +99,7 @@ export function PhoneCorner(props: CornerProps) {
         reconnect={reconnect}
       />
       <ServerSheets store={store} daemons={daemons} sheets={sheets} />
-      <ChatSheets store={store} question={question} close={() => setQuestion(null)} />
+      <ChatQuestions store={store} question={question} close={() => setQuestion(null)} />
       <PhoneTerminal store={store} />
       <SettingsSheet
         store={store}

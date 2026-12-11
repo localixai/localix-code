@@ -195,6 +195,7 @@ function program(rows: string[], state: SignInRunState): SignInTerminal {
       cursor: { x: 2, y: 1, shape: 'block', blinking: false },
       colors: null,
       alternate: false,
+      found: null,
     },
   }
 }

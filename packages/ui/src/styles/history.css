@@ -388,3 +388,34 @@ img.lx-file-icon {
   display: block;
   width: 100%;
 }
+
+/* In a bar (the web's foot): a quiet button the bar's height, as its other buttons, the picture
+   small and the name in the bar's text; its menu opens above it. */
+.lx-acct[data-size='bar'] {
+  gap: var(--lx-space-2);
+  width: auto;
+  max-width: 14rem;
+  min-height: 24px;
+  height: 24px;
+  padding: 0 var(--lx-space-2);
+  border-radius: var(--lx-radius-2);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-xs);
+}
+
+@media (hover: hover) {
+  .lx-acct[data-size='bar']:hover {
+    color: var(--lx-fg);
+  }
+}
+
+.lx-acct[data-size='bar'] .lx-acct-pic,
+.lx-acct[data-size='bar'] .lx-acct-glyph {
+  width: 16px;
+  height: 16px;
+  font-size: 9px;
+}
+
+.lx-acct-menu:has(> .lx-acct[data-size='bar']) {
+  width: auto;
+}

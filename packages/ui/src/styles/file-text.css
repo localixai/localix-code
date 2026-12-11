@@ -1,0 +1,14 @@
+/* A file shown to read (`files/file-text.tsx`): the code lies on the page's ground, not on a block
+   of its own, and the line numbers keep that ground with a hairline, so code scrolled sideways
+   passes under them. */
+.lx-file-code .lx-codeview-pre {
+  padding: var(--lx-space-2) 0 var(--lx-space-6);
+  border-radius: 0;
+  background: transparent;
+  font-size: 13px;
+}
+
+.lx-file-code .lx-codeview-num {
+  background: var(--lx-bg);
+  box-shadow: inset -1px 0 0 var(--lx-line-soft);
+}

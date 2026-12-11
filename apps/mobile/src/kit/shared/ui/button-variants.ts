@@ -4,8 +4,8 @@
  * Taken from Localix Remote's web client (`apps/web/src/shared/ui/button-variants.ts`), so the phone has Remote's own
  * touch behaviour and look.
  */
+import { PRESS } from '@localix-code/ui'
 import { cva } from 'class-variance-authority'
-import { PRESS } from '../lib/kit.ts'
 
 /**
  * Button variants: 8px radius, hairline control borders, the kit's press (`PRESS.button`: 0.98,

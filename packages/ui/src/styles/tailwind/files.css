@@ -1,0 +1,37 @@
+/*
+ * The Files tree and the changed files (`src/files`). Guides use their own token so they stay hairline-quiet in both themes (Localix
+ * `--tree-guide`); rows skip layout and paint while off screen (a folder can list 500 rows).
+ */
+:root {
+  --tree-row: 24px;
+}
+
+/* A finger gets 44px rows at any width (input capability): the tree's and the changes' rows. */
+@media (pointer: coarse) {
+  :root {
+    --tree-row: 44px;
+  }
+}
+
+.files-tree {
+  --tree-guide: color-mix(in oklch, var(--border) 85%, transparent);
+}
+
+.files-tree [data-tree-row] {
+  content-visibility: auto;
+  contain-intrinsic-size: auto var(--tree-row);
+}
+
+.files-tree .tree-guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--tree-guide);
+  pointer-events: none;
+}
+
+.files-tree:hover .tree-guide,
+.files-tree:focus-within .tree-guide {
+  background: color-mix(in oklch, var(--text-faint) 45%, transparent);
+}

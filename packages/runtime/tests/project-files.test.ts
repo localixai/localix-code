@@ -1,0 +1,117 @@
+/**
+ * A project's files through localixd, as an editor and a tree need them: a file opened with its
+ * hash (or gone, or why it has no text); a save against that hash, refused as a conflict when the
+ * disk moved; a new file and folder, a rename, a delete to the trash, a search by name; each
+ * refusal worded for the person.
+ */
+import { RpcError } from '@localix-ai/localixd-sdk'
+import { describe, expect, test } from 'bun:test'
+
+import { standIn } from '../src/daemon-files.ts'
+import { filesOf } from '../src/project-files.ts'
+
+const ROOT = '/work/shop'
+
+const refusal =
+  (code: number, kind: string, message = kind) =>
+  () => {
+    throw new RpcError(code, message, { kind, path: 'a.ts' })
+  }
+
+function daemon(answers: Record<string, (params: Record<string, unknown>) => unknown>) {
+  const asked: [string, unknown][] = []
+  const request = standIn(async (method, params) => {
+    asked.push([method, params])
+    const answer = answers[method.replace('_ai.localix/files/', '')]
+    if (answer === undefined) return {}
+    return answer(params as Record<string, unknown>)
+  })
+  return { files: filesOf(request, ROOT), asked }
+}
+
+describe('a project’s files through localixd', () => {
+  test('opens a file with its hash', async () => {
+    const { files, asked } = daemon({
+      read: () => ({
+        text: 'one\n',
+        hash: 'h1',
+        size: 4,
+        modified: 0,
+        binary: false,
+        tooLarge: false,
+      }),
+    })
+    expect(await files.open('src/a.ts')).toEqual({ text: 'one\n', hash: 'h1' })
+    expect(asked).toEqual([['_ai.localix/files/read', { root: ROOT, path: 'src/a.ts' }]])
+  })
+
+  test('a file that is not there is gone; one with no text says why', async () => {
+    expect(await daemon({ read: refusal(-32002, 'missing') }).files.open('a.ts')).toEqual({
+      gone: true,
+    })
+    const binary = daemon({ read: () => ({ hash: 'h', size: 9, binary: true, tooLarge: false }) })
+    expect(await binary.files.open('a.png')).toEqual({ note: 'This file has no text to show.' })
+    const large = daemon({ read: () => ({ hash: 'h', size: 9, binary: false, tooLarge: true }) })
+    expect(await large.files.open('a.log')).toEqual({
+      note: 'This file is too large to show here.',
+    })
+  })
+
+  test('saves against the hash it was based on and answers the new one', async () => {
+    const { files, asked } = daemon({ write: () => ({ hash: 'h2', size: 4 }) })
+    expect(await files.save('a.ts', 'two\n', 'h1')).toEqual({ hash: 'h2' })
+    expect(asked[0]).toEqual([
+      '_ai.localix/files/write',
+      { root: ROOT, path: 'a.ts', text: 'two\n', base: 'h1' },
+    ])
+  })
+
+  test('a save the disk moved under is a conflict; any other refusal says why', async () => {
+    expect(
+      await daemon({ write: refusal(-32010, 'conflict') }).files.save('a.ts', 'x', 'h1'),
+    ).toEqual({
+      conflict: true,
+    })
+    const full = daemon({ write: refusal(-32603, 'io', 'no space left on device') })
+    expect(await full.files.save('a.ts', 'x', 'h1')).toEqual({ why: 'no space left on device' })
+  })
+
+  test('makes, renames and deletes to the trash, each answered with why it was refused', async () => {
+    const { files, asked } = daemon({ mkdir: refusal(-32602, 'exists') })
+    expect(await files.create('src/b.ts', 'file')).toBeNull()
+    expect(await files.create('src/lib', 'folder')).toBe('Something is already there.')
+    expect(await files.rename('src/b.ts', 'src/c.ts')).toBeNull()
+    expect(await files.remove('src/c.ts')).toBeNull()
+    expect(asked).toEqual([
+      ['_ai.localix/files/write', { root: ROOT, path: 'src/b.ts', text: '', base: null }],
+      ['_ai.localix/files/mkdir', { root: ROOT, path: 'src/lib' }],
+      ['_ai.localix/files/rename', { root: ROOT, from: 'src/b.ts', to: 'src/c.ts' }],
+      ['_ai.localix/files/delete', { root: ROOT, path: 'src/c.ts', recursive: true, trash: true }],
+    ])
+  })
+
+  test('a new file is not written over one already there', async () => {
+    const { files } = daemon({ write: refusal(-32010, 'conflict') })
+    expect(await files.create('a.ts', 'file')).toBe('Something is already there.')
+  })
+
+  test('searches by name, files and folders, saying when there were more', async () => {
+    const { files } = daemon({
+      search: () => ({
+        matches: [
+          { path: 'src/cart.ts', kind: 'file' },
+          { path: 'src', kind: 'dir' },
+          { path: 'odd', kind: 'socket' },
+        ],
+        truncated: true,
+      }),
+    })
+    expect(await files.search('cart')).toEqual({
+      matches: [
+        { path: 'src/cart.ts', folder: false },
+        { path: 'src', folder: true },
+      ],
+      more: true,
+    })
+  })
+})

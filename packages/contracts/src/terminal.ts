@@ -59,6 +59,25 @@ export interface TerminalColors {
   readonly cursor: TerminalColor | null
 }
 
+/** A match of a find on the screen: its row from the top of what is shown, its first and last column. */
+export interface TerminalMark {
+  readonly y: number
+  readonly from: number
+  readonly to: number
+}
+
+/**
+ * Where this page's find in a terminal stands, as the daemon counts it again while output comes:
+ * the matches among the rows shown, the one it is at if shown, and the count (`at` from 1, 0 for
+ * none).
+ */
+export interface TerminalFound {
+  readonly marks: readonly TerminalMark[]
+  readonly current: TerminalMark | null
+  readonly at: number
+  readonly total: number
+}
+
 /** What a terminal shows now. */
 export interface TerminalScreen {
   readonly cols: number
@@ -71,6 +90,8 @@ export interface TerminalScreen {
   readonly colors: TerminalColors | null
   /** A full-screen program's own screen is shown. */
   readonly alternate: boolean
+  /** This page's find in it; null while it has none. */
+  readonly found: TerminalFound | null
 }
 
 /**
@@ -91,6 +112,8 @@ export interface TerminalFrame {
   readonly scroll: { readonly total: number; readonly offset: number; readonly len: number }
   /** The program reads the pointer: a drag goes to it rather than selecting. */
   readonly mouse: boolean
+  /** This page's find, whole on every frame while it has one; null: none. */
+  readonly found: TerminalFound | null
 }
 
 export interface TerminalMods {
@@ -156,6 +179,7 @@ export function blankScreen(cols: number, rows: number): TerminalScreen {
     cursor: null,
     colors: null,
     alternate: false,
+    found: null,
   }
 }
 

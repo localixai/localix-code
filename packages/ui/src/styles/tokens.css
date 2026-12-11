@@ -120,6 +120,9 @@
   --lx-code-variable: #9cc4f0;
   --lx-code-tag: #e5847d;
   --lx-code-comment: var(--lx-fg-faint);
+  /* A find's matches, in the editor and a terminal alike: every match, and the one it is at. */
+  --lx-match: color-mix(in srgb, var(--lx-code-number) 28%, transparent);
+  --lx-match-current: color-mix(in srgb, var(--lx-code-number) 50%, transparent);
 
   /* Terminal output: the theme's sixteen colours. */
   --lx-ansi-0: #2e2e2c;

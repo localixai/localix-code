@@ -153,6 +153,7 @@ export function intentHandlers(
     'term.size': toCore,
     'term.scroll': toCore,
     'term.close': toCore,
+    'term.find': toCore,
     'agent.add': toCore,
     'agent.define': toCore,
     'agent.remove': toCore,

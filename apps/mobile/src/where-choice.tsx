@@ -4,12 +4,11 @@
  * paste). The one choice the first screen and the sheet that adds a server both show, so the two
  * never say it differently.
  */
+import { cn, PRESS } from '@localix-code/ui'
 import { Laptop, Smartphone } from 'lucide-react'
 import type { ComponentType } from 'react'
 
 import { feel } from './haptics.ts'
-import { PRESS } from './kit/shared/lib/kit.ts'
-import { cn } from './kit/shared/lib/utils.ts'
 
 export interface WhereChoiceProps {
   /** Chosen: a server set up on this phone. */

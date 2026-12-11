@@ -4,10 +4,10 @@
  * Taken from Localix Remote's web client (`apps/web/src/shared/ui/dropdown-menu.tsx`), so the phone has Remote's own
  * touch behaviour and look.
  */
+import { cn } from '@localix-code/ui'
 import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui'
 import type { ComponentProps } from 'react'
 import { getActivePortalContainer } from '../lib/portal.ts'
-import { cn } from '../lib/utils.ts'
 import { MENU_SURFACE, createMenuRows, keepMovedFocus } from './menu/menu-parts.tsx'
 
 /** The Radix dropdown in the shared menu look, so a "⋯" menu and a right-click menu are one family. */

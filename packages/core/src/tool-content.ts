@@ -10,6 +10,8 @@ import { DIFF_OPS } from '@localix-code/contracts'
 import type { PatchFile } from '@localix-code/patch'
 import { parsePatch } from '@localix-code/patch'
 
+import { diffFileOf } from './diff-file.ts'
+
 import { markdownOf } from './content.ts'
 import type { TerminalBody } from './state.ts'
 import type { Obj } from './wire.ts'
@@ -37,23 +39,7 @@ function diffFile(change: Obj, patches: readonly PatchFile[]): [DiffFile, PatchF
   if (path === null) return null
   const op: DiffOp = within(DIFF_OPS, str(change, 'operation'), 'modify')
   const patch = patchFor(patches, path, ['delete'].includes(op))
-  const hunks = (patch?.hunks ?? []).map((hunk) => ({
-    header: hunk.header,
-    lines: hunk.lines.map((line) => ({
-      kind: line.kind,
-      text: line.text,
-      old: line.old,
-      new: line.new,
-    })),
-  }))
-  const file: DiffFile = {
-    path,
-    from: str(change, 'oldPath'),
-    op,
-    added: patch?.added ?? 0,
-    removed: patch?.removed ?? 0,
-    hunks,
-  }
+  const file = diffFileOf({ path, from: str(change, 'oldPath'), op }, patch)
   return [file, patch]
 }
 

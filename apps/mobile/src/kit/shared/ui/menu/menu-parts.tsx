@@ -4,13 +4,11 @@
  * Taken from Localix Remote's web client (`apps/web/src/shared/ui/menu/menu-parts.tsx`), so the phone has Remote's own
  * touch behaviour and look.
  */
+import { cn, PRESS, RADIX_FLOATING_TRANSITION_CLASS, SURFACE } from '@localix-code/ui'
 import { ChevronRight } from 'lucide-react'
 import type { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui'
 import type { ComponentProps, ComponentType, ReactNode } from 'react'
-import { PRESS, SURFACE } from '../../lib/kit.ts'
-import { RADIX_FLOATING_TRANSITION_CLASS } from '../../lib/motion.ts'
 import { getActivePortalContainer } from '../../lib/portal.ts'
-import { cn } from '../../lib/utils.ts'
 
 /**
  * The one look of every menu, right-click and dropdown alike (Localix `POPOVER_SURFACE` and

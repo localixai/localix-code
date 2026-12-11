@@ -4,7 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./git": "./src/git.ts",
+    "./draft": "./src/draft.ts",
+    "./language": "./src/language.ts",
+    "./search": "./src/search.ts"
   },
   "dependencies": {
     "@localix-code/contracts": "workspace:*"

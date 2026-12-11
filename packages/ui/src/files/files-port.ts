@@ -1,0 +1,38 @@
+/**
+ * What a page does to its project's files, given by the host: the runtime's `filesOf` over
+ * localixd answers it, and a test gives a stand-in. Each operation answers with what came of it,
+ * never throws for a refusal: a sentence the ui shows as it is.
+ */
+
+/** A file opened to edit: its text and the hash a save names as its base; none there; or why
+ * there is no text to edit (binary, too large, unreadable). */
+export type Opened =
+  | { readonly text: string; readonly hash: string }
+  | { readonly gone: true }
+  | { readonly note: string }
+
+/** A save: kept, with the disk's new hash; refused as the disk moved under it; or why not. */
+export type Saved =
+  | { readonly hash: string }
+  | { readonly conflict: true }
+  | { readonly why: string }
+
+/** Files and folders whose path holds a query, at most a page of them. */
+export interface Found {
+  readonly matches: readonly { readonly path: string; readonly folder: boolean }[]
+  readonly more: boolean
+}
+
+export interface FilesPort {
+  /** The project's folder, absolute, for Copy Path. */
+  readonly root: string
+  readonly open: (path: string) => Promise<Opened>
+  /** Writes `text` over the version `base` names; null base: the file must not exist. */
+  readonly save: (path: string, text: string, base: string | null) => Promise<Saved>
+  /** A new empty file or a folder; null once made, else why not. */
+  readonly create: (path: string, what: 'file' | 'folder') => Promise<string | null>
+  readonly rename: (from: string, to: string) => Promise<string | null>
+  /** To the trash, a folder with what it holds. */
+  readonly remove: (path: string) => Promise<string | null>
+  readonly search: (query: string) => Promise<Found>
+}

@@ -13,7 +13,7 @@ import type {
   TerminalsSecretNotification,
   TerminalsTitleNotification,
 } from '@localix-ai/localixd-sdk'
-import type { ShownTerminal, TerminalKey } from '@localix-code/contracts'
+import type { ShownTerminal, TerminalFindStep, TerminalKey } from '@localix-code/contracts'
 import { blankScreen, shownId } from '@localix-code/contracts'
 
 import type { CallError } from './link.ts'
@@ -97,6 +97,13 @@ export function scrollTerminal(tx: Tx, by: number | null): void {
   if (id === null || by === 0) return
   if (by === null) ask(tx, '_ai.localix/terminals/scrollTo', { terminalId: id }, 'other')
   else ask(tx, '_ai.localix/terminals/scroll', { terminalId: id, by: Math.trunc(by) }, 'other')
+}
+
+/** A step of the find in the shown terminal; the frames that follow carry where it stands. */
+export function findInTerminal(tx: Tx, step: TerminalFindStep): void {
+  const id = shownId(shownOf(tx))
+  if (id === null) return
+  ask(tx, '_ai.localix/terminals/find', { terminalId: id, find: step }, 'other')
 }
 
 export function closeTerminal(tx: Tx, id: string): void {

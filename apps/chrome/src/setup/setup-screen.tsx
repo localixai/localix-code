@@ -3,7 +3,8 @@
  * title, one sentence, and the one action that mends it at the foot. On a Mac that action is the
  * app's download, for a person who has never opened a terminal: once they open the app it puts
  * localixd in place for Chrome, and the command waits behind "Install with Terminal instead".
- * Elsewhere the command is the way, with how to open a terminal. Chrome starts localixd itself,
+ * On Linux the command is the way, with how to open a terminal. On Windows, which localixd has no
+ * release for yet, the panel says so and offers nothing to run. Chrome starts localixd itself,
  * so there is nothing more to type: the panel tries again whenever the person comes back to it
  * (it gains focus or shows again) and when they say they installed it, and opens the chat the
  * moment localixd answers. Before the first try settles it shows only the picture, and that
@@ -97,11 +98,11 @@ export function SetupScreen(props: SetupProps) {
         <h1 className="su-title">{words.title}</h1>
         <p className="su-lead">{words.lead}</p>
       </div>
-      {words.app ? (
+      {words.way === 'app' ? (
         <AppWay state={state} check={check} words={words} platform={props.platform} />
-      ) : (
+      ) : words.way === 'command' ? (
         <CommandWay state={state} check={check} words={words} platform={props.platform} />
-      )}
+      ) : null}
     </main>
   )
 }

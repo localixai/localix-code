@@ -178,6 +178,46 @@
   white-space: nowrap;
 }
 
+.lx-row-harness[data-turn='waiting'] {
+  color: var(--lx-warning);
+}
+
+/* A row a person may rename and delete: its "…" takes the time's place where it is pointed at. */
+.lx-session-row[data-managed] {
+  position: relative;
+}
+
+.lx-session-row .lx-row-menu-slot {
+  position: absolute;
+  top: var(--lx-space-1);
+  right: var(--lx-space-1);
+}
+
+.lx-session-row .lx-row-menu {
+  visibility: hidden;
+}
+
+.lx-session-row .lx-row-menu[aria-expanded='true'] {
+  visibility: visible;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lx-session-row[data-managed]:is(:hover, :focus-within) .lx-row-menu {
+    visibility: visible;
+  }
+
+  .lx-session-row[data-managed]:is(:hover, :focus-within) .lx-row-main > :last-child {
+    visibility: hidden;
+  }
+}
+
+.lx-row-rename {
+  /* As tall as a field must be, yet the row keeps its height: it stands in the title's line. */
+  height: var(--lx-control-sm);
+  margin-block: calc((1lh - var(--lx-control-sm)) / 2);
+  padding: 0 var(--lx-space-2);
+}
+
 .lx-row-harness + .lx-row-folder::before {
   content: '·';
   margin-right: var(--lx-space-2);
@@ -359,4 +399,11 @@
     animation: none;
     opacity: 0.4;
   }
+}
+
+/* One of the app's pages as a tab of the web's centre: a document's page, its text starting at
+   the pane's edge as a file's does, as wide as it reads well. */
+.lx-page-doc-body {
+  max-width: 52rem;
+  padding: var(--lx-space-6) var(--lx-space-7) var(--lx-space-7);
 }

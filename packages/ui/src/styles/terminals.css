@@ -15,6 +15,14 @@
   color: var(--lx-fg);
 }
 
+/* In a workspace's pane: it fills the pane, under what the page draws over it. */
+.lx-tty-view[data-frame='pane'] {
+  position: absolute;
+  z-index: auto;
+  height: auto;
+  padding: 0;
+}
+
 .lx-tty-head {
   display: flex;
   flex: none;
@@ -83,6 +91,31 @@
   bottom: var(--lx-space-2);
   background: var(--lx-popover-bg);
   box-shadow: var(--lx-shadow-pop);
+}
+
+/* The find row under the screen, as the editor's: a hairline over it, the field taking what width
+   is left, the count at a width that does not move as it counts. */
+.lx-tty-find {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-1);
+  margin-top: var(--lx-space-2);
+  padding: var(--lx-space-2) var(--lx-space-2);
+  border-top: 1px solid var(--lx-line-soft);
+}
+
+.lx-tty-find > :first-child {
+  flex: 1;
+  max-width: 24rem;
+}
+
+.lx-tty-find-count {
+  min-width: 10ch;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .lx-tty-said {

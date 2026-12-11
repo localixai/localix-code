@@ -8,14 +8,20 @@ const views = [
   { id: 'sf', panel: 'files-view', name: 'Files', view: 'files' },
   { id: 'sv-git', panel: 'git-view', name: 'Git', view: 'git' },
 ] as const
-export type View = typeof views[number]['view']
+export type View = (typeof views)[number]['view']
 
 function SidebarViews({ active, choose }: { active: View; choose: (view: View) => void }) {
   function move(event: React.KeyboardEvent<HTMLDivElement>) {
     const from = views.findIndex(({ id }) => id === (event.target as HTMLElement).id)
     const step = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0
-    const index = event.key === 'Home' ? 0 : event.key === 'End' ? views.length - 1 :
-      step ? (from + step + views.length) % views.length : -1
+    const index =
+      event.key === 'Home'
+        ? 0
+        : event.key === 'End'
+          ? views.length - 1
+          : step
+            ? (from + step + views.length) % views.length
+            : -1
     const next = views[index]
     if (!next || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
     event.preventDefault()
@@ -23,14 +29,33 @@ function SidebarViews({ active, choose }: { active: View; choose: (view: View) =
     event.currentTarget.querySelector<HTMLButtonElement>(`#${next.id}`)?.focus()
     if (next.view !== active) choose(next.view)
   }
-  return <div id="side-segments" role="tablist" aria-label="Sidebar views"
-    className="tw:grid tw:grid-cols-3 tw:gap-1" onKeyDown={move}>
-    {views.map((view) => <button key={view.id} id={view.id} type="button" role="tab" className="btn plain tw:min-w-0 tw:justify-center"
-      aria-selected={view.view === active} aria-controls={view.panel} tabIndex={view.view === active ? 0 : -1}
-      onClick={() => { if (view.view !== active) choose(view.view) }}>
-      <span className="tw:truncate">{view.name}</span>
-    </button>)}
-  </div>
+  return (
+    <div
+      id="side-segments"
+      role="tablist"
+      aria-label="Sidebar views"
+      className="tw:grid tw:grid-cols-3 tw:gap-1"
+      onKeyDown={move}
+    >
+      {views.map((view) => (
+        <button
+          key={view.id}
+          id={view.id}
+          type="button"
+          role="tab"
+          className="btn plain tw:min-w-0 tw:justify-center"
+          aria-selected={view.view === active}
+          aria-controls={view.panel}
+          tabIndex={view.view === active ? 0 : -1}
+          onClick={() => {
+            if (view.view !== active) choose(view.view)
+          }}
+        >
+          <span className="tw:truncate">{view.name}</span>
+        </button>
+      ))}
+    </div>
+  )
 }
 
 export function mountSidebarViews(node: HTMLElement, choose: (view: View) => void) {

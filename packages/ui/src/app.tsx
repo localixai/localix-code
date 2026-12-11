@@ -6,25 +6,20 @@
  * reduced-motion setting everywhere.
  */
 import type { Route, ViewState } from '@localix-code/contracts'
-import { MotionConfig } from 'motion/react'
 import type { FC } from 'react'
 import { useRef } from 'react'
 
-import { AbilitiesProvider } from './abilities.tsx'
-import { AgentsProvider } from './agents-context.tsx'
-import { FlagsProvider } from './flags.tsx'
 import type { AskedScreen, Place, UiHost } from './host.tsx'
-import { HostProvider, PlaceProvider, useHost } from './host.tsx'
+import { useHost } from './host.tsx'
 import { faceOf } from './home/connection-face.ts'
 import { ConnectionScreen } from './home/connection-screen.tsx'
-import { IconThemeProvider } from './controls/file-icon.tsx'
 import { DraftScreen } from './home/draft-screen.tsx'
 import { HistoryProvider } from './home/history.tsx'
 import { JoinAsks } from './home/account-section.tsx'
 import { SessionScreen } from './session/session-screen.tsx'
 import type { Slots } from './slots.tsx'
-import { Corner, SlotsProvider, useSlots } from './slots.tsx'
-import { placeOptions } from './lib/session-facts.ts'
+import { Corner, useSlots } from './slots.tsx'
+import { UiScope } from './scope.tsx'
 import { useWelcome } from './welcome/use-welcome.ts'
 import { Welcome } from './welcome/welcome.tsx'
 
@@ -83,35 +78,15 @@ export interface AppProps {
 }
 
 export function App({ state, route, asked = null, host, place, slots = {} }: AppProps) {
-  const draftModel = placeOptions(state.draft.options).model
   return (
-    <MotionConfig reducedMotion="user">
-      <HostProvider value={host}>
-        <AbilitiesProvider value={state.host}>
-          <PlaceProvider value={place}>
-            <SlotsProvider value={slots}>
-              <AgentsProvider
-                agents={state.agents}
-                harnesses={state.connection.harnesses}
-                draftModel={draftModel}
-                favourites={state.favourites}
-              >
-                <FlagsProvider value={state.flags}>
-                  <IconThemeProvider>
-                    <div className="lx-app">
-                      <Corner />
-                      <HistoryProvider state={state} route={route} asked={asked}>
-                        <Screen state={state} route={route} />
-                      </HistoryProvider>
-                      <JoinAsks account={state.account} />
-                    </div>
-                  </IconThemeProvider>
-                </FlagsProvider>
-              </AgentsProvider>
-            </SlotsProvider>
-          </PlaceProvider>
-        </AbilitiesProvider>
-      </HostProvider>
-    </MotionConfig>
+    <UiScope state={state} host={host} place={place} slots={slots}>
+      <div className="lx-app">
+        <Corner />
+        <HistoryProvider state={state} route={route} asked={asked}>
+          <Screen state={state} route={route} />
+        </HistoryProvider>
+        <JoinAsks account={state.account} />
+      </div>
+    </UiScope>
   )
 }

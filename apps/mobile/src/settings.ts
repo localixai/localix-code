@@ -5,16 +5,12 @@
  * nothing of it is in the build. A setting is parsed here once, so the rest of the app takes only a
  * complete, valid one (the runtime's `parseSettings`, which every page host shares).
  */
-import type { Settings, Typed } from '@localix-code/runtime'
+import type { Settings, Shelf, Typed } from '@localix-code/runtime'
 import { keptSettings } from '@localix-code/runtime'
 
-export type { Settings, Typed }
+export type { Settings, Shelf, Typed }
 
 /** The place the settings are kept: the WebView's `localStorage`, or a fake in a test. */
-export interface Shelf {
-  getItem(key: string): string | null
-  setItem(key: string, value: string): void
-}
 
 const KEY = 'localix.mobile.daemon'
 

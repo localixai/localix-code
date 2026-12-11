@@ -30,6 +30,11 @@
       "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts"],
       "ignore": ["src/generated/**"],
       "ignoreDependencies": ["react", "react-dom"]
+    },
+    "apps/web": {
+      "entry": ["src/main.tsx", "vite.config.ts"],
+      "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts"],
+      "ignoreDependencies": ["tailwindcss", "tw-animate-css"]
     }
   },
   "ignoreWorkspaces": ["localixd/sdk"],

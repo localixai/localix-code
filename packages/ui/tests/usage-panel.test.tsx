@@ -1,7 +1,9 @@
 /**
  * The usage ring's press opens the usage panel over the screen (its hover keeps the card), and the
  * chat history holds the chats alone: plan usage is the usage panel's. A chat the host shows (its
- * New Chat, a session a command opened) takes the place of a panel over the screen.
+ * New Chat, a session a command opened) takes the place of a panel over the screen. Where the host
+ * has its own places (the web's workspace), nothing is drawn over the screen: the chats go to its
+ * side and the usage to its tab.
  */
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { Window } from 'happy-dom'
@@ -16,6 +18,8 @@ import { UsageRing } from '../src/composer/usage-ring.tsx'
 import { HistoryProvider, useHistoryToggle } from '../src/home/history.tsx'
 import { HostProvider } from '../src/host.tsx'
 import type { UiHost } from '../src/host.tsx'
+import type { AppPage, HostPlaces } from '../src/slots.tsx'
+import { SlotsProvider } from '../src/slots.tsx'
 
 const page = new Window()
 
@@ -110,6 +114,24 @@ test('a chat the host shows, a new one too, closes the panel over the screen', a
   expect(dialog('Chat history')).not.toBeNull()
   await act(async () => root.render(tree({ kind: 'home' })))
   expect(dialog('Chat history')).toBeNull()
+  await act(async () => root.unmount())
+  element.remove()
+})
+
+test('where the host has its own places, the chats and the usage go there, nothing over the screen', async () => {
+  const went: (AppPage | 'chats')[] = []
+  const places: HostPlaces = { chats: () => went.push('chats'), page: (shown) => went.push(shown) }
+  const element = page.document.createElement('div')
+  page.document.body.appendChild(element)
+  const root = createRoot(element as unknown as Element)
+  await act(async () =>
+    root.render(<SlotsProvider value={{ places }}>{tree({ kind: 'home' })}</SlotsProvider>),
+  )
+  await act(async () => press(element, '.chats'))
+  await act(async () => press(element, '.lx-usage-button'))
+  expect(went).toEqual(['chats', 'usage'])
+  expect(dialog('Chat history')).toBeNull()
+  expect(dialog('Usage')).toBeNull()
   await act(async () => root.unmount())
   element.remove()
 })

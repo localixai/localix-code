@@ -4,11 +4,11 @@
  * Taken from Localix Remote's web client (`apps/web/src/shared/ui/mobile-drawer-parts.tsx`), so the phone has Remote's own
  * touch behaviour and look.
  */
+import { cn } from '@localix-code/ui'
 import { FocusScope } from '@radix-ui/react-focus-scope'
 import { X } from 'lucide-react'
 import type { ReactNode, RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
-import { cn } from '../lib/utils.ts'
 import { Button } from './button.tsx'
 import { DrawerClose, DrawerHeader, DrawerPortal, DrawerTitle } from './drawer.tsx'
 import { layerZ } from './layer-store.ts'

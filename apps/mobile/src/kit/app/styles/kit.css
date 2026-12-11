@@ -6,7 +6,6 @@
 @import '@localix-code/ui/tailwind.css';
 @import './dialog.css';
 @import './utilities.css';
-@import '../../entities/workspace-files/ui/tree.css';
 
 @source '../../../';
 

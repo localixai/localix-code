@@ -6,6 +6,7 @@
  * offers to start its first chat.
  */
 import type { HarnessView, Listing, SessionRow as Row } from '@localix-code/contracts'
+import type { RefObject } from 'react'
 import { useMemo, useState } from 'react'
 
 import { SkeletonRows } from '../controls/skeleton.tsx'
@@ -16,6 +17,7 @@ import { groupByDay } from '../lib/time.ts'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { useClock } from '../motion/use-clock.ts'
 import { SessionGroups } from './session-groups.tsx'
+import type { SessionManage } from './session-manage.tsx'
 
 /** The page preference that shows chats of every folder. */
 const ALL_FOLDERS = 'sessions.all-folders'
@@ -35,14 +37,28 @@ export interface SessionListProps {
    * absent, the list draws its own field above the chats.
    */
   readonly query?: string | undefined
+  /**
+   * Held to `folders`, with no switch to every folder: a host whose side stands under one project
+   * (the web's workspace), where another project is opened from the project's menu.
+   */
+  readonly held?: boolean
+  /** Rename and delete from each row; absent, rows only open their chats. */
+  readonly manage?: SessionManage | undefined
+  /** The list's own search field, for a key that puts the keyboard in it. */
+  readonly searchRef?: RefObject<HTMLInputElement | null> | undefined
 }
 
-function Search(props: { readonly query: string; readonly setQuery: (query: string) => void }) {
+function Search(props: {
+  readonly query: string
+  readonly setQuery: (query: string) => void
+  readonly field: RefObject<HTMLInputElement | null> | undefined
+}) {
   const { query, setQuery } = props
   return (
     <label className="lx-search">
       <Icon name="search" />
       <input
+        ref={props.field}
         type="search"
         value={query}
         placeholder="Search chats"
@@ -99,7 +115,7 @@ function EmptyWorkspace({
 interface NotesProps {
   /** The query that found nothing, or empty. */
   readonly query: string
-  readonly empty: 'all' | 'workspace' | null
+  readonly empty: 'all' | 'workspace' | 'held' | null
   readonly partial: boolean
   readonly start: (() => void) | null
   readonly showAll: () => void
@@ -115,6 +131,11 @@ function ListNotes({ query, empty, partial, start, showAll }: NotesProps) {
         </p>
       ) : null}
       {empty === 'workspace' ? <EmptyWorkspace start={start} showAll={showAll} /> : null}
+      {empty === 'held' ? (
+        <p className="lx-quiet lx-list-note" data-empty="">
+          No chats in this project yet.
+        </p>
+      ) : null}
       {empty === 'all' ? (
         <p className="lx-quiet lx-list-note" data-empty="">
           No chats yet.
@@ -130,9 +151,9 @@ function ListNotes({ query, empty, partial, start, showAll }: NotesProps) {
 }
 
 /** The rows a scope shows, and how many the workspace scope leaves out. */
-function useScoped(rows: readonly Row[], folders: readonly string[]) {
+function useScoped(rows: readonly Row[], folders: readonly string[], held: boolean) {
   const flag = usePageFlag(ALL_FOLDERS)
-  const all = flag.on
+  const all = flag.on && !held
   const scoped = folders.length > 0
   const inside = useMemo(
     () => (scoped ? rows.filter((row) => inFolders(row.cwd, folders)) : rows),
@@ -154,12 +175,20 @@ function useQuery(given: string | undefined) {
   return { query: given ?? own, setQuery, ownField: given === undefined }
 }
 
+/** The switch to every folder: only where the list is scoped and not held to its project. */
+const showsScope = (scoped: boolean, count: number, held: boolean | undefined): boolean =>
+  scoped && count > 0 && held !== true
+
+/** Which empty line the list says: held to its project, of every folder, or of this one. */
+const emptyKind = (held: boolean | undefined, all: boolean): 'held' | 'all' | 'workspace' =>
+  held === true ? 'held' : all ? 'all' : 'workspace'
+
 export function SessionList(props: SessionListProps) {
   const { rows, listing, harnesses, folders, open, start } = props
   const { query, setQuery, ownField } = useQuery(props.query)
   const [limit, setLimit] = useState(PAGE)
   const now = useClock(false)
-  const scope = useScoped(rows, folders)
+  const scope = useScoped(rows, folders, props.held === true)
   const found = useMemo(
     () =>
       scope.shown.filter((row) => matchesQuery(query, row.title, row.cwd, row.harness?.name ?? '')),
@@ -173,8 +202,10 @@ export function SessionList(props: SessionListProps) {
   const emptyHere = !loading && !query && found.length === 0 && listing !== 'loading'
   return (
     <section className="lx-sessions" aria-label="Chats">
-      {rows.length > 0 && ownField ? <Search query={query} setQuery={setQuery} /> : null}
-      {scope.scoped && rows.length > 0 ? (
+      {scope.shown.length > 0 && ownField ? (
+        <Search query={query} setQuery={setQuery} field={props.searchRef} />
+      ) : null}
+      {showsScope(scope.scoped, rows.length, props.held) ? (
         <Scope all={scope.all} hidden={scope.hidden} toggle={() => scope.setScope(!scope.all)} />
       ) : null}
       {loading ? <SkeletonRows count={6} /> : null}
@@ -184,6 +215,7 @@ export function SessionList(props: SessionListProps) {
         now={now}
         open={open}
         showFolder={scope.all || folders.length > 1}
+        manage={props.manage}
       />
       {found.length > limit ? (
         <button
@@ -196,7 +228,7 @@ export function SessionList(props: SessionListProps) {
       ) : null}
       <ListNotes
         query={found.length === 0 ? query : ''}
-        empty={emptyHere ? (scope.all ? 'all' : 'workspace') : null}
+        empty={emptyHere ? emptyKind(props.held, scope.all) : null}
         partial={listing === 'partial'}
         start={start}
         showAll={() => scope.setScope(true)}

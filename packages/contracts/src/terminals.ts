@@ -76,7 +76,19 @@ export const TERMINAL_INTENT_NAMES = [
   'term.size',
   'term.scroll',
   'term.close',
+  'term.find',
 ] as const
+
+/**
+ * A step of a find in the shown terminal: what to look for (case folded unless `case`), then
+ * `next`, the match above toward older output (a find starts at the newest, so it goes back as a
+ * terminal's does), `previous`, the match below, or `close`, the end of it.
+ */
+export type TerminalFindStep =
+  | { readonly type: 'query'; readonly text: string; readonly case: boolean }
+  | { readonly type: 'next' }
+  | { readonly type: 'previous' }
+  | { readonly type: 'close' }
 
 /** What a page asks of the person's terminals: the core does it on the daemon. */
 export type TerminalIntent =
@@ -109,3 +121,5 @@ export type TerminalIntent =
   | { readonly type: 'term.scroll'; readonly by: number | null }
   /** End terminal `id`'s program and let go of it on the daemon, on every device. */
   | { readonly type: 'term.close'; readonly id: string }
+  /** A step of the find in the shown terminal; the screen's `found` says where it stands. */
+  | { readonly type: 'term.find'; readonly find: TerminalFindStep }

@@ -35,3 +35,9 @@ export type {
   SettledEvent,
 } from './center.ts'
 export { attentionOf, hold, increment, NOTHING_HELD, once, shareOf } from './center.ts'
+export { diffFileOf, diffOfText } from './diff-file.ts'
+export type { DiffPlace } from './diff-file.ts'
+export { bareState, stateOf } from './git/state.ts'
+export { failure, refused } from './git/failure.ts'
+export type { Refusal } from './git/failure.ts'
+export type { Failure as GitFailure, GitOp, State as GitState } from '@localix-code/view/git'

@@ -3,9 +3,23 @@
 import { expect, test } from 'bun:test'
 import { one, open, source } from '../test-page'
 
-interface Row { state: string; name?: string | null; detail?: string | null; picture?: string | null; initial?: string | null }
-interface Entry { label?: string; head?: string; line?: true; run?: () => void }
-interface AccountPage { AC(row: Row | null): void; menus: Entry[][] }
+interface Row {
+  state: string
+  name?: string | null
+  detail?: string | null
+  picture?: string | null
+  initial?: string | null
+}
+interface Entry {
+  label?: string
+  head?: string
+  line?: true
+  run?: () => void
+}
+interface AccountPage {
+  AC(row: Row | null): void
+  menus: Entry[][]
+}
 
 async function page() {
   const { window, close } = open<AccountPage>()
@@ -34,27 +48,44 @@ test('before localixd says, there is no row', async () => {
   try {
     window.AC(null)
     expect(one(document, '#acct').hidden).toBe(true)
-  } finally { await close() }
+  } finally {
+    await close()
+  }
 })
 
 test('signed in: the picture and the name, a press opening the menu above it', async () => {
   const { window, document, button, posted, close } = await page()
   try {
-    window.AC({ state: 'signedIn', name: 'Rustam', detail: 'person@example.com', picture: 'data:image/png;base64,AAAA', initial: 'R' })
+    window.AC({
+      state: 'signedIn',
+      name: 'Rustam',
+      detail: 'person@example.com',
+      picture: 'data:image/png;base64,AAAA',
+      initial: 'R',
+    })
     expect(one(document, '#acct').hidden).toBe(false)
     expect(one(button, '.an').textContent).toBe('Rustam')
-    expect(one<HTMLImageElement>(button, '.av img').getAttribute('src')).toBe('data:image/png;base64,AAAA')
+    expect(one<HTMLImageElement>(button, '.av img').getAttribute('src')).toBe(
+      'data:image/png;base64,AAAA',
+    )
     expect(button.getAttribute('aria-haspopup')).toBe('menu')
     expect(button.getAttribute('aria-label')).toBe('Localix Account: Rustam, person@example.com')
     button.click()
     const menu = window.menus.at(-1) ?? []
-    expect(menu.map((entry) => entry.label ?? entry.head ?? '-')).toEqual(['person@example.com', 'Manage Account…', '-', 'Sign Out'])
+    expect(menu.map((entry) => entry.label ?? entry.head ?? '-')).toEqual([
+      'person@example.com',
+      'Manage Account…',
+      '-',
+      'Sign Out',
+    ])
     menu.at(-1)?.run?.()
     expect(posted).toEqual(['account signout'])
     // No picture kept: the initial in its place.
     window.AC({ state: 'signedIn', name: 'Rustam', initial: 'R' })
     expect(one(button, '.av').textContent).toBe('R')
-  } finally { await close() }
+  } finally {
+    await close()
+  }
 })
 
 test('signed out, a press signs in; a sign-in waiting offers its page and Cancel', async () => {
@@ -75,5 +106,7 @@ test('signed out, a press signs in; a sign-in waiting offers its page and Cancel
     expect(posted.at(-1)).toBe('account cancel')
     window.AC({ state: 'needsLogin' })
     expect(button.textContent).toBe('Sign In Again')
-  } finally { await close() }
+  } finally {
+    await close()
+  }
 })

@@ -1,5 +1,6 @@
 /**
- * The Localix Account at the foot of the chats, as the app's side has it: signed in, the
+ * The Localix Account at the foot of the chats, as the app's side has it, or in a bar (the web's
+ * foot): signed in, the
  * person's picture (else their initial) and name, a press opening a menu over the row with
  * Manage Account… (the account's page at its issuer) and Sign Out; signed out, Sign In, which
  * opens the sign-in in the browser; while it waits, Signing In…, whose menu opens the page again
@@ -40,6 +41,10 @@ function Avatar(props: { readonly account: LocalixAccountView; readonly name: st
   )
 }
 
+/** Where the account's control stands: a row at the foot of the chats, or a quiet button in a
+ *  bar (the web's foot), the same control either way. */
+type AcctSize = 'foot' | 'bar'
+
 /** A menu entry and what picking it does. */
 interface Act extends ListEntry {
   readonly act: () => void
@@ -47,6 +52,7 @@ interface Act extends ListEntry {
 
 /** The row's button with a menu over it, each entry doing its own act. */
 function MenuRow(props: {
+  readonly size: AcctSize
   readonly label: string
   readonly acts: readonly Act[]
   readonly title?: string
@@ -57,14 +63,20 @@ function MenuRow(props: {
     <Menu
       label={props.label}
       side="top"
-      align="start"
+      align={props.size === 'bar' ? 'end' : 'start'}
       className="lx-acct-menu"
       entries={acts}
       pick={(entry) => acts.find((one) => one.id === entry.id)?.act()}
       trigger={(trigger) => (
-        <button {...trigger} type="button" className="lx-acct" title={props.title}>
+        <button
+          {...trigger}
+          type="button"
+          className="lx-acct"
+          data-size={props.size}
+          title={props.title}
+        >
           {props.children}
-          <Icon name="updown" />
+          {props.size === 'foot' ? <Icon name="updown" /> : null}
         </button>
       )}
     />
@@ -72,7 +84,11 @@ function MenuRow(props: {
 }
 
 /** Signed in: the picture and name, and the menu headed by the email. */
-function SignedIn(props: { readonly account: LocalixAccountView; readonly name: string }) {
+function SignedIn(props: {
+  readonly account: LocalixAccountView
+  readonly name: string
+  readonly size: AcctSize
+}) {
   const host = useHost()
   const { account, name } = props
   const detail = account.email && account.email !== name ? account.email : null
@@ -90,7 +106,7 @@ function SignedIn(props: { readonly account: LocalixAccountView; readonly name: 
     },
   ]
   return (
-    <MenuRow label="Localix Account" acts={acts} title={detail ?? name}>
+    <MenuRow size={props.size} label="Localix Account" acts={acts} title={detail ?? name}>
       <Avatar account={account} name={name} />
       <span className="lx-acct-name">{name}</span>
     </MenuRow>
@@ -98,7 +114,7 @@ function SignedIn(props: { readonly account: LocalixAccountView; readonly name: 
 }
 
 /** A sign-in begun: its menu opens the page again or cancels it. */
-function SigningIn(props: { readonly account: LocalixAccountView }) {
+function SigningIn(props: { readonly account: LocalixAccountView; readonly size: AcctSize }) {
   const host = useHost()
   const url = props.account.attempt?.url
   const acts: Act[] = [
@@ -110,7 +126,7 @@ function SigningIn(props: { readonly account: LocalixAccountView }) {
     },
   ]
   return (
-    <MenuRow label="Sign-in" acts={acts}>
+    <MenuRow size={props.size} label="Sign-in" acts={acts}>
       <span className="lx-acct-glyph">
         <Icon name="person" />
       </span>
@@ -120,12 +136,13 @@ function SigningIn(props: { readonly account: LocalixAccountView }) {
 }
 
 /** Signed out, or asked to sign in again: one press opens the sign-in in the browser. */
-function SignIn(props: { readonly words: string }) {
+function SignIn(props: { readonly words: string; readonly size: AcctSize }) {
   const host = useHost()
   return (
     <button
       type="button"
       className="lx-acct"
+      data-size={props.size}
       onClick={() => host.post({ type: 'account.signin', how: 'browser' })}
     >
       <span className="lx-acct-glyph">
@@ -136,18 +153,29 @@ function SignIn(props: { readonly words: string }) {
   )
 }
 
-/** The row each place of the sign-in shows. */
-const ROWS: Readonly<Record<AccountState, (account: LocalixAccountView) => ReactNode>> = {
-  signedIn: (account) => {
+/** The control each state of the sign-in shows. */
+const ROWS: Readonly<
+  Record<AccountState, (account: LocalixAccountView, size: AcctSize) => ReactNode>
+> = {
+  signedIn: (account, size) => {
     const name = shownName(account)
-    return name ? <SignedIn account={account} name={name} /> : <SignIn words="Sign In" />
+    return name ? (
+      <SignedIn account={account} name={name} size={size} />
+    ) : (
+      <SignIn words="Sign In" size={size} />
+    )
   },
-  signingIn: (account) => <SigningIn account={account} />,
-  needsLogin: () => <SignIn words="Sign In Again" />,
-  signedOut: () => <SignIn words="Sign In" />,
+  signingIn: (account, size) => <SigningIn account={account} size={size} />,
+  needsLogin: (_account, size) => <SignIn words="Sign In Again" size={size} />,
+  signedOut: (_account, size) => <SignIn words="Sign In" size={size} />,
 }
 
 /** The account's row at the foot of the chats. */
 export function AccountFoot(props: { readonly account: LocalixAccountView }) {
-  return <div className="lx-acct-foot">{ROWS[props.account.state](props.account)}</div>
+  return <div className="lx-acct-foot">{ROWS[props.account.state](props.account, 'foot')}</div>
+}
+
+/** The account as a quiet button in a bar, its menu opening above it. */
+export function AccountButton(props: { readonly account: LocalixAccountView }) {
+  return ROWS[props.account.state](props.account, 'bar')
 }

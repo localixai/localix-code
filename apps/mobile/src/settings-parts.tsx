@@ -4,13 +4,12 @@
  * (a segmented control). Every choice is felt in the hand (`haptics.ts`): a segment ticks, a
  * switch taps.
  */
+import { cn, PRESS } from '@localix-code/ui'
 import { ChevronRight } from 'lucide-react'
 import type { ComponentType, ReactNode } from 'react'
 
 import { feel } from './haptics.ts'
-import { PRESS } from './kit/shared/lib/kit.ts'
 import { ProgressBar } from './local-steps.tsx'
-import { cn } from './kit/shared/lib/utils.ts'
 
 export type Glyph = ComponentType<{ className?: string }>
 

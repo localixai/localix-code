@@ -438,6 +438,7 @@
 }
 
 .lx-signin-screen {
+  position: relative;
   margin: 0;
   overflow: hidden;
   color: var(--lx-fg);
@@ -448,8 +449,27 @@
 }
 
 .lx-signin-row {
+  /* Over a find's marks, which come before the rows: the text keeps its colour on a match. */
+  position: relative;
   display: block;
   min-height: 1.3em;
+}
+
+/* A find's match on the screen: its row's line and its columns' cells, under the text. */
+.lx-term-mark {
+  position: absolute;
+  top: calc(var(--lx-mark-y) * 1.3em);
+  left: calc(var(--lx-mark-x) * 1ch);
+  width: calc(var(--lx-mark-w) * 1ch);
+  height: 1.3em;
+  border-radius: 2px;
+  background: var(--lx-match);
+  pointer-events: none;
+}
+
+.lx-term-mark-current {
+  background: var(--lx-match-current);
+  outline: 1px solid color-mix(in srgb, var(--lx-code-number) 70%, transparent);
 }
 
 .lx-signin-cursor {

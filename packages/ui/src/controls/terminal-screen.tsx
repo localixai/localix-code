@@ -6,8 +6,10 @@
  */
 import type {
   TerminalCursor,
+  TerminalFound,
   TerminalKey,
   TerminalLook,
+  TerminalMark,
   TerminalRow,
   TerminalScreen as Screen,
 } from '@localix-code/contracts'
@@ -108,6 +110,34 @@ function Row({ row, cursor }: { readonly row: TerminalRow; readonly cursor: numb
   )
 }
 
+const same = (a: TerminalMark, b: TerminalMark | null) =>
+  b !== null && a.y === b.y && a.from === b.from && a.to === b.to
+
+/** A find's matches over the rows, each a box at its row and columns; the current one stronger. */
+function Marks({ found }: { readonly found: TerminalFound | null }) {
+  if (found === null) return null
+  return (
+    <>
+      {found.marks.map((mark) => (
+        <span
+          key={`${mark.y}:${mark.from}`}
+          aria-hidden="true"
+          className={
+            same(mark, found.current) ? 'lx-term-mark lx-term-mark-current' : 'lx-term-mark'
+          }
+          style={
+            {
+              '--lx-mark-y': mark.y,
+              '--lx-mark-x': mark.from,
+              '--lx-mark-w': mark.to - mark.from + 1,
+            } as CSSProperties
+          }
+        />
+      ))}
+    </>
+  )
+}
+
 const cursorAt = (cursor: TerminalCursor | null, y: number): number | null =>
   cursor?.y === y ? cursor.x : null
 
@@ -161,6 +191,7 @@ export function TerminalScreen({
         onKeyDown={onKeyDown}
         onPaste={onPaste}
       >
+        <Marks found={screen.found} />
         {lines}
       </pre>
     </div>

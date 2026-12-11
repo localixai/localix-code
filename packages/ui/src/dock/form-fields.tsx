@@ -5,6 +5,7 @@
  */
 import type { FieldType, FieldValue, FormField } from '@localix-code/contracts'
 import type { FC } from 'react'
+import { Segmented } from '../controls/segmented.tsx'
 import { SwitchMark } from '../controls/switch.tsx'
 
 export interface FieldProps {
@@ -84,20 +85,13 @@ function ChoiceField({ field, value, id, set }: FieldProps) {
     )
   }
   return (
-    <div id={id} className="lx-segmented" role="radiogroup" aria-label={field.title}>
-      {field.choices.map((choice) => (
-        <button
-          key={choice.value}
-          type="button"
-          role="radio"
-          aria-checked={value === choice.value}
-          className="lx-segment"
-          onClick={() => set(choice.value)}
-        >
-          {choice.label}
-        </button>
-      ))}
-    </div>
+    <Segmented
+      id={id}
+      label={field.title}
+      choices={field.choices}
+      value={typeof value === 'string' ? value : null}
+      pick={set}
+    />
   )
 }
 

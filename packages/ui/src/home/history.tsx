@@ -16,20 +16,19 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { CrumbPath } from '../controls/crumb-path.tsx'
 import type { CrumbStep } from '../controls/crumb-path.tsx'
 import { AccountFoot } from './account-foot.tsx'
-import { AgentsPanel } from './agents-panel.tsx'
-import { DaemonPanel } from './daemon-panel.tsx'
+import { APP_PAGE_TITLE, AppPageBody } from './app-page.tsx'
 import { Page } from './daemon-rows.tsx'
 import { PanelHeadContext, type PanelHead } from './panel-head.tsx'
 import type { AskedScreen } from '../host.tsx'
 import { useHost } from '../host.tsx'
 import { denies } from '../lib/session-facts.ts'
-import { PlanUsageBlock } from './plan-usage.tsx'
 import { SessionList } from './session-list.tsx'
 import { touchFirst } from '../lib/caret.ts'
 import { useSlots } from '../slots.tsx'
+import type { AppPage, HostPlaces } from '../slots.tsx'
 
 /** Which panel is over the screen. */
-type Shown = 'chats' | 'usage' | 'agents' | 'daemon'
+type Shown = 'chats' | AppPage
 
 /** The panel each screen a host asks for opens. */
 const SHOWN_FOR: { readonly [S in Screen]: Shown } = {
@@ -44,9 +43,9 @@ const PANELS: {
   readonly [S in Shown]: { readonly title: string; readonly label: string; readonly close: string }
 } = {
   chats: { title: 'Chats', label: 'Chat history', close: 'Close history' },
-  usage: { title: 'Usage', label: 'Usage', close: 'Close usage' },
-  agents: { title: 'Agents', label: 'Agents', close: 'Close agents' },
-  daemon: { title: 'localixd', label: 'localixd', close: 'Close localixd' },
+  usage: { title: APP_PAGE_TITLE.usage, label: 'Usage', close: 'Close usage' },
+  agents: { title: APP_PAGE_TITLE.agents, label: 'Agents', close: 'Close agents' },
+  daemon: { title: APP_PAGE_TITLE.daemon, label: 'localixd', close: 'Close localixd' },
 }
 
 interface History {
@@ -76,24 +75,6 @@ export function useShowUsage(): (() => void) | null {
 /** Opens the agents panel; none where no panels are drawn (a part drawn alone). */
 export function useShowAgents(): (() => void) | null {
   return useContext(HistoryContext)?.showAgents ?? null
-}
-
-/**
- * Every harness's plan usage, or the one quiet line of an empty place (the block says which).
- * Opening it asks localixd to read the figures again and each harness which account it uses.
- */
-function Usage({ state }: { readonly state: ViewState }) {
-  const host = useHost()
-  useEffect(() => {
-    host.post({ type: 'usage.refresh' })
-  }, [host])
-  return (
-    <PlanUsageBlock
-      limits={state.limits}
-      harnesses={state.connection.harnesses}
-      accounts={state.agents.accounts}
-    />
-  )
 }
 
 interface PanelProps {
@@ -129,11 +110,7 @@ function PanelBody({ shown, state, close, go }: Omit<PanelProps, 'up'>) {
       }
   return (
     <>
-      {shown === 'usage' ? <Usage state={state} /> : null}
-      {shown === 'agents' ? <AgentsPanel state={state} /> : null}
-      {shown === 'daemon' ? (
-        <DaemonPanel state={state} showAgents={() => go('agents')} showUsage={() => go('usage')} />
-      ) : null}
+      {shown !== 'chats' ? <AppPageBody page={shown} state={state} go={go} /> : null}
       {shown === 'chats' ? (
         <SessionList
           rows={state.sessions}
@@ -255,6 +232,14 @@ function Panels(props: {
   )
 }
 
+/** `shown` sent to the host's own place for it, when it has one: true when it went there. */
+function elsewhere(places: HostPlaces | null, shown: Shown): boolean {
+  if (places === null) return false
+  if (shown === 'chats') places.chats()
+  else places.page(shown)
+  return true
+}
+
 /** Holds whether the history is open and draws it over whatever the page shows. */
 export function HistoryProvider(props: {
   readonly state: ViewState
@@ -265,13 +250,19 @@ export function HistoryProvider(props: {
   readonly children: ReactNode
 }) {
   const host = useHost()
+  const places = useSlots().places ?? null
   // The panel over the screen, and the one it was opened from (the localixd panel, for the agents
   // and the usage it opens), which Back comes back to.
   const [{ shown, from }, set] = useState<{ shown: Shown | null; from: Shown | null }>({
     shown: null,
     from: null,
   })
-  const setShown = useCallback((next: Shown | null) => set({ shown: next, from: null }), [])
+  const setShown = useCallback(
+    (next: Shown | null) => {
+      if (next === null || !elsewhere(places, next)) set({ shown: next, from: null })
+    },
+    [places],
+  )
   const close = useCallback(() => setShown(null), [setShown])
   useEffect(close, [props.route, close])
   // After the route's close, in the same pass: the ask that came with it stands.
@@ -279,13 +270,18 @@ export function HistoryProvider(props: {
   useEffect(() => {
     if (asked !== null) setShown(SHOWN_FOR[asked.screen])
   }, [asked?.n, asked?.screen, setShown])
-  const toggle = useCallback(
-    () => set((now) => ({ shown: now.shown === 'chats' ? null : 'chats', from: null })),
-    [],
-  )
+  const toggle = useCallback(() => {
+    if (!elsewhere(places, 'chats'))
+      set((now) => ({ shown: now.shown === 'chats' ? null : 'chats', from: null }))
+  }, [places])
   const showUsage = useCallback(() => setShown('usage'), [setShown])
   const showAgents = useCallback(() => setShown('agents'), [setShown])
-  const go = useCallback((next: Shown) => set((now) => ({ shown: next, from: now.shown })), [])
+  const go = useCallback(
+    (next: Shown) => {
+      if (!elsewhere(places, next)) set((now) => ({ shown: next, from: now.shown }))
+    },
+    [places],
+  )
   const back = useCallback(() => set((now) => ({ shown: now.from, from: null })), [])
   // The host's actions (VS Code's title bar and commands, the app's menu) ask for one by `show`.
   useEffect(

@@ -5,7 +5,7 @@
 import React, { useLayoutEffect, useRef } from 'react'
 import { AnimatePresence, m, useReducedMotion } from 'motion/react'
 import type { Look } from './entries'
-import type { Range } from './match'
+import type { Range } from '@localix-code/view/search'
 
 export const GLIDE = [0.22, 1, 0.36, 1] as const
 export const POP = { type: 'spring', stiffness: 520, damping: 30 } as const
@@ -13,7 +13,9 @@ export const POP = { type: 'spring', stiffness: 520, damping: 30 } as const
 export const SOFT = { type: 'spring', stiffness: 340, damping: 34 } as const
 
 /** What the strip page lends the search: its pictures, as it draws them in the side. */
-export interface Pictures { look(look: Look): Node }
+export interface Pictures {
+  look(look: Look): Node
+}
 
 /** An entry's picture, drawn by the strip's own code so it matches the side row for row. */
 export function Glyph({ look, pictures }: { look: Look; pictures: Pictures }) {
@@ -35,7 +37,11 @@ export function Marked({ text, ranges }: { text: string; ranges: readonly Range[
   let at = 0
   for (const [from, to] of ranges) {
     if (from > at) parts.push(text.slice(at, from))
-    parts.push(<b key={from} className="sx-mark">{text.slice(from, to)}</b>)
+    parts.push(
+      <b key={from} className="sx-mark">
+        {text.slice(from, to)}
+      </b>,
+    )
     at = to
   }
   parts.push(text.slice(at))
@@ -45,12 +51,19 @@ export function Marked({ text, ranges }: { text: string; ranges: readonly Range[
 /** A number that rolls up into place when it changes. */
 export function Count({ value }: { value: number }) {
   const still = useReducedMotion() ?? false
-  return <span className="sx-roll">
-    <AnimatePresence mode="popLayout" initial={false}>
-      <m.span key={value} initial={still ? { opacity: 0 } : { y: '80%', opacity: 0 }} animate={{ y: 0, opacity: 1 }}
-        exit={still ? { opacity: 0 } : { y: '-80%', opacity: 0 }} transition={{ duration: 0.22, ease: GLIDE }}>
-        {value}
-      </m.span>
-    </AnimatePresence>
-  </span>
+  return (
+    <span className="sx-roll">
+      <AnimatePresence mode="popLayout" initial={false}>
+        <m.span
+          key={value}
+          initial={still ? { opacity: 0 } : { y: '80%', opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={still ? { opacity: 0 } : { y: '-80%', opacity: 0 }}
+          transition={{ duration: 0.22, ease: GLIDE }}
+        >
+          {value}
+        </m.span>
+      </AnimatePresence>
+    </span>
+  )
 }

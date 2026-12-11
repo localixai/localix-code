@@ -1,429 +1,886 @@
 <!doctype html>
 <html>
-<head>
-<meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha384-{{hash}}'">
-<title>Settings</title>
-<style>
-/* The window's own Settings, drawn as the board is: the system's font and accent, and the frame's
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha384-{{hash}}'"
+    />
+    <title>Settings</title>
+    <style>
+      /* The window's own Settings, drawn as the board is: the system's font and accent, and the frame's
    ladders of ink, fill and accent (frame.css), so light, dark and the glass all hold. */
-:root{
-  --ctl:24px;
-  color:var(--fg);
-  font:13px/16px var(--ui-font,var(--ui-sys));
-  -webkit-font-smoothing:antialiased;
-}
-html:not([data-glass]) body{background:var(--ground)}
-body{margin:0;cursor:default;user-select:none;-webkit-user-select:none;overflow:auto!important;container-type:inline-size}
-main{max-width:680px;margin:0 auto;padding:26px 28px 48px}
-/* Narrower than a row on one line (a label of 160 beside its reset and its 196 pop-up, the
+      :root {
+        --ctl: 24px;
+        color: var(--fg);
+        font: 13px/16px var(--ui-font, var(--ui-sys));
+        -webkit-font-smoothing: antialiased;
+      }
+      html:not([data-glass]) body {
+        background: var(--ground);
+      }
+      body {
+        margin: 0;
+        cursor: default;
+        user-select: none;
+        -webkit-user-select: none;
+        overflow: auto !important;
+        container-type: inline-size;
+      }
+      main {
+        max-width: 680px;
+        margin: 0 auto;
+        padding: 26px 28px 48px;
+      }
+      /* Narrower than a row on one line (a label of 160 beside its reset and its 196 pop-up, the
    gaps and margins: 488, split.rs DOCS_BESIDE_CHAT), the control goes under its label at the
    row's width, and the page's margins narrow: a label never wraps a word to a line. */
-@container (max-width:487px){
-  main{padding:20px 16px 40px}
-  .row{flex-wrap:wrap;row-gap:6px;padding:8px 12px}
-  .row .l{flex:1 0 100%}
-  .row select{flex:1;width:auto;min-width:0}
-}
-h1{font-size:22px;line-height:26px;font-weight:600;text-wrap:balance;margin:0 0 4px}
-.lead{text-wrap:pretty;color:var(--ink-2);margin:0 0 22px}
-/* A section's name shares the left of the title over it and of its card under it. */
-h2{font-size:15px;line-height:20px;font-weight:600;text-wrap:balance;color:var(--fg);margin:28px 0 8px}
-.card{background:transparent;border-radius:var(--r-5);box-shadow:inset 0 0 0 1px var(--surface-edge);overflow:hidden}
-.row{display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 14px;box-sizing:border-box}
-/* Rows are parted by the frame's one line (--line), a full point under Increase Contrast. */
-.row+.row{box-shadow:0 -.5px 0 var(--line)}
-@media (prefers-contrast:more){.row+.row{box-shadow:0 -1px 0 var(--line)}}
-.row .l{flex:1;min-width:0}
-.row .l b{display:block;font-weight:500}
-.row .l small{display:block;color:var(--ink-2);font-size:11px;line-height:14px;margin-top:2px}
-/* One width for every pop-up, the longest choice's ("Download Automatically"), so the column of
+      @container (max-width:487px) {
+        main {
+          padding: 20px 16px 40px;
+        }
+        .row {
+          flex-wrap: wrap;
+          row-gap: 6px;
+          padding: 8px 12px;
+        }
+        .row .l {
+          flex: 1 0 100%;
+        }
+        .row select {
+          flex: 1;
+          width: auto;
+          min-width: 0;
+        }
+      }
+      h1 {
+        font-size: 22px;
+        line-height: 26px;
+        font-weight: 600;
+        text-wrap: balance;
+        margin: 0 0 4px;
+      }
+      .lead {
+        text-wrap: pretty;
+        color: var(--ink-2);
+        margin: 0 0 22px;
+      }
+      /* A section's name shares the left of the title over it and of its card under it. */
+      h2 {
+        font-size: 15px;
+        line-height: 20px;
+        font-weight: 600;
+        text-wrap: balance;
+        color: var(--fg);
+        margin: 28px 0 8px;
+      }
+      .card {
+        background: transparent;
+        border-radius: var(--r-5);
+        box-shadow: inset 0 0 0 1px var(--surface-edge);
+        overflow: hidden;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 44px;
+        padding: 6px 14px;
+        box-sizing: border-box;
+      }
+      /* Rows are parted by the frame's one line (--line), a full point under Increase Contrast. */
+      .row + .row {
+        box-shadow: 0 -0.5px 0 var(--line);
+      }
+      @media (prefers-contrast: more) {
+        .row + .row {
+          box-shadow: 0 -1px 0 var(--line);
+        }
+      }
+      .row .l {
+        flex: 1;
+        min-width: 0;
+      }
+      .row .l b {
+        display: block;
+        font-weight: 500;
+      }
+      .row .l small {
+        display: block;
+        color: var(--ink-2);
+        font-size: 11px;
+        line-height: 14px;
+        margin-top: 2px;
+      }
+      /* One width for every pop-up, the longest choice's ("Download Automatically"), so the column of
    them is straight on both edges. */
-select{font:inherit;font-size:13px;line-height:16px;color:inherit;background:transparent;border:0;box-shadow:inset 0 0 0 1px var(--surface-edge);border-radius:var(--r-2);height:var(--ctl);padding:0 28px 0 10px;-webkit-appearance:none;appearance:none;
-  background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
-  background-position:calc(100% - 13px) 52%,calc(100% - 9px) 52%;background-size:4px 4px;background-repeat:no-repeat;width:196px;transition:background-color var(--t-out) var(--ease)}
-select:hover{box-shadow:inset 0 0 0 1px var(--surface-hover);transition:none}
-select:active{background-color:var(--ov-1)}
-/* Chosen from, so its own line is a step firmer while it has the focus (frame.css), over the
+      select {
+        font: inherit;
+        font-size: 13px;
+        line-height: 16px;
+        color: inherit;
+        background: transparent;
+        border: 0;
+        box-shadow: inset 0 0 0 1px var(--surface-edge);
+        border-radius: var(--r-2);
+        height: var(--ctl);
+        padding: 0 28px 0 10px;
+        -webkit-appearance: none;
+        appearance: none;
+        background-image:
+          linear-gradient(45deg, transparent 50%, currentColor 50%),
+          linear-gradient(135deg, currentColor 50%, transparent 50%);
+        background-position:
+          calc(100% - 13px) 52%,
+          calc(100% - 9px) 52%;
+        background-size: 4px 4px;
+        background-repeat: no-repeat;
+        width: 196px;
+        transition: background-color var(--t-out) var(--ease);
+      }
+      select:hover {
+        box-shadow: inset 0 0 0 1px var(--surface-hover);
+        transition: none;
+      }
+      select:active {
+        background-color: var(--ov-1);
+      }
+      /* Chosen from, so its own line is a step firmer while it has the focus (frame.css), over the
    hairline above. */
-select:focus,select:focus:hover{box-shadow:var(--field-on)}
-.step{display:inline-flex;align-items:center;gap:2px;height:var(--ctl);border-radius:var(--r-2);background:transparent;box-shadow:inset 0 0 0 1px var(--surface-edge)}
-.step button{font:inherit;font-size:15px;line-height:1;width:28px;height:calc(var(--ctl) - 4px);border:0;background:none;color:inherit;border-radius:var(--r-1);transition:background-color var(--t-out) var(--ease)}
-.step button:hover:not(:disabled){background:var(--ov-2);transition:none}
-.step button:active{background:var(--ov-3)}
-.step span{min-width:44px;text-align:center;font-variant-numeric:tabular-nums}
-.preview{margin:0 14px 12px;padding:10px 12px;border-radius:var(--r-3);background:var(--ov-1);font-family:var(--mono,ui-monospace,Menlo,monospace);font-size:var(--mono-size,13px);line-height:calc(var(--mono-size,13px) + 5px);white-space:pre;overflow:hidden;user-select:text;-webkit-user-select:text}
-.preview .p{color:var(--green)}.preview .d{color:var(--ink-3)}
-/* Shortcuts. */
-/* The search is the window's text field (frame.css `.field`); here only its place and glyph. */
-#find{margin:0 0 10px}
-#find svg{width:13px;height:13px;fill:none;stroke:var(--ink-2);stroke-width:1.5}
-.group{font-size:12px;line-height:15px;font-weight:600;color:var(--ink-2);padding:12px 14px 4px}
-.k{min-height:38px}
-.row.k{transition:background-color var(--t-out) var(--ease)}
-.row.k:hover{background:var(--ov-1);transition:none}
-.row.k:active:not(:has(.ico:active)){background:var(--ov-2);transition:none}
-.chip{font:inherit;font-size:12px;line-height:15px;color:inherit;min-width:64px;height:24px;padding:0 9px;border-radius:var(--r-2);border:0;background:transparent;box-shadow:inset 0 0 0 1px var(--surface-edge);font-variant-numeric:tabular-nums;transition:background-color var(--t-out) var(--ease)}
-.chip:hover{box-shadow:inset 0 0 0 1px var(--surface-hover);transition:none}
-.chip:active{background:var(--ov-1);transition:none}
-.chip.has,.chip.has:hover{min-width:0;height:auto;padding:0;background:none;box-shadow:none}
-.chip.none{color:var(--ink-2)}
-/* Recording keys: it is typed in, so it takes a field's line (frame.css, --field-on) and a
+      select:focus,
+      select:focus:hover {
+        box-shadow: var(--field-on);
+      }
+      .step {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        height: var(--ctl);
+        border-radius: var(--r-2);
+        background: transparent;
+        box-shadow: inset 0 0 0 1px var(--surface-edge);
+      }
+      .step button {
+        font: inherit;
+        font-size: 15px;
+        line-height: 1;
+        width: 28px;
+        height: calc(var(--ctl) - 4px);
+        border: 0;
+        background: none;
+        color: inherit;
+        border-radius: var(--r-1);
+        transition: background-color var(--t-out) var(--ease);
+      }
+      .step button:hover:not(:disabled) {
+        background: var(--ov-2);
+        transition: none;
+      }
+      .step button:active {
+        background: var(--ov-3);
+      }
+      .step span {
+        min-width: 44px;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+      }
+      .preview {
+        margin: 0 14px 12px;
+        padding: 10px 12px;
+        border-radius: var(--r-3);
+        background: var(--ov-1);
+        font-family: var(--mono, ui-monospace, Menlo, monospace);
+        font-size: var(--mono-size, 13px);
+        line-height: calc(var(--mono-size, 13px) + 5px);
+        white-space: pre;
+        overflow: hidden;
+        user-select: text;
+        -webkit-user-select: text;
+      }
+      .preview .p {
+        color: var(--green);
+      }
+      .preview .d {
+        color: var(--ink-3);
+      }
+      /* Shortcuts. */
+      /* The search is the window's text field (frame.css `.field`); here only its place and glyph. */
+      #find {
+        margin: 0 0 10px;
+      }
+      #find svg {
+        width: 13px;
+        height: 13px;
+        fill: none;
+        stroke: var(--ink-2);
+        stroke-width: 1.5;
+      }
+      .group {
+        font-size: 12px;
+        line-height: 15px;
+        font-weight: 600;
+        color: var(--ink-2);
+        padding: 12px 14px 4px;
+      }
+      .k {
+        min-height: 38px;
+      }
+      .row.k {
+        transition: background-color var(--t-out) var(--ease);
+      }
+      .row.k:hover {
+        background: var(--ov-1);
+        transition: none;
+      }
+      .row.k:active:not(:has(.ico:active)) {
+        background: var(--ov-2);
+        transition: none;
+      }
+      .chip {
+        font: inherit;
+        font-size: 12px;
+        line-height: 15px;
+        color: inherit;
+        min-width: 64px;
+        height: 24px;
+        padding: 0 9px;
+        border-radius: var(--r-2);
+        border: 0;
+        background: transparent;
+        box-shadow: inset 0 0 0 1px var(--surface-edge);
+        font-variant-numeric: tabular-nums;
+        transition: background-color var(--t-out) var(--ease);
+      }
+      .chip:hover {
+        box-shadow: inset 0 0 0 1px var(--surface-hover);
+        transition: none;
+      }
+      .chip:active {
+        background: var(--ov-1);
+        transition: none;
+      }
+      .chip.has,
+      .chip.has:hover {
+        min-width: 0;
+        height: auto;
+        padding: 0;
+        background: none;
+        box-shadow: none;
+      }
+      .chip.none {
+        color: var(--ink-2);
+      }
+      /* Recording keys: it is typed in, so it takes a field's line (frame.css, --field-on) and a
    firmer fill, and the words say so; nothing pulses, and nothing is the accent. */
-.chip.rec,.chip.rec:hover{background:var(--ov-2);box-shadow:var(--field-on)}
-.chip.rec.short{color:var(--orange);box-shadow:inset 0 0 0 1.5px var(--orange)}
-.keys{display:inline-flex;align-items:center;gap:3px}
-.cap{box-sizing:border-box;min-width:22px;height:22px;padding:0 6px;display:inline-grid;place-items:center;font-size:12px;line-height:1;border-radius:var(--r-1);background:var(--ov-1);font-variant-numeric:tabular-nums}
-.chip.clash .cap{box-shadow:inset 0 0 0 2px var(--orange)}
-/* A row's secondary action is the window's icon button (frame.css `.btn.plain.ico`), at a row's
+      .chip.rec,
+      .chip.rec:hover {
+        background: var(--ov-2);
+        box-shadow: var(--field-on);
+      }
+      .chip.rec.short {
+        color: var(--orange);
+        box-shadow: inset 0 0 0 1.5px var(--orange);
+      }
+      .keys {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+      }
+      .cap {
+        box-sizing: border-box;
+        min-width: 22px;
+        height: 22px;
+        padding: 0 6px;
+        display: inline-grid;
+        place-items: center;
+        font-size: 12px;
+        line-height: 1;
+        border-radius: var(--r-1);
+        background: var(--ov-1);
+        font-variant-numeric: tabular-nums;
+      }
+      .chip.clash .cap {
+        box-shadow: inset 0 0 0 2px var(--orange);
+      }
+      /* A row's secondary action is the window's icon button (frame.css `.btn.plain.ico`), at a row's
    control height; one with nothing to do keeps its place, unseen, so the column stays straight. */
-.row .btn.ico{width:var(--ctl);height:var(--ctl);flex:none}
-.btn.ico svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.btn.ico.gone{visibility:hidden}
-.note{font-size:12px;line-height:15px;color:var(--orange);margin-top:2px}
-.ask{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 14px 10px;font-size:12px;line-height:15px}
-.ask span{flex:1;min-width:200px;color:var(--ink-2)}
-button:disabled,select:disabled{opacity:.4;cursor:default;pointer-events:none}
-.foot{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:10px}
-.foot span{color:var(--ink-2);font-size:11px;line-height:14px}
-.empty{padding:14px;color:var(--ink-2);text-align:center}
-/* A row's line that failed (the app's update, localixd) is in the status red; a download draws
+      .row .btn.ico {
+        width: var(--ctl);
+        height: var(--ctl);
+        flex: none;
+      }
+      .btn.ico svg {
+        width: 13px;
+        height: 13px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .btn.ico.gone {
+        visibility: hidden;
+      }
+      .note {
+        font-size: 12px;
+        line-height: 15px;
+        color: var(--orange);
+        margin-top: 2px;
+      }
+      .ask {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        padding: 8px 14px 10px;
+        font-size: 12px;
+        line-height: 15px;
+      }
+      .ask span {
+        flex: 1;
+        min-width: 200px;
+        color: var(--ink-2);
+      }
+      button:disabled,
+      select:disabled {
+        opacity: 0.4;
+        cursor: default;
+        pointer-events: none;
+      }
+      .foot {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .foot span {
+        color: var(--ink-2);
+        font-size: 11px;
+        line-height: 14px;
+      }
+      .empty {
+        padding: 14px;
+        color: var(--ink-2);
+        text-align: center;
+      }
+      /* A row's line that failed (the app's update, localixd) is in the status red; a download draws
    a hairline that fills, under its row. */
-.row small.failed{color:var(--red)}
-/* localixd: its path in the code font; an agent's row sits under the Agents row, its name in the
+      .row small.failed {
+        color: var(--red);
+      }
+      /* localixd: its path in the code font; an agent's row sits under the Agents row, its name in the
    body's weight. */
-#localixd .path{font:11px/14px var(--mono,ui-monospace,Menlo,monospace);overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
-#localixd .row.sub{min-height:36px;padding-left:28px}
-#localixd .row.sub .l b{font-weight:400}
-/* An agent localixd cannot run here says so in the status orange, as a key that clashes does. */
-#localixd small.off{color:var(--orange)}
-#u-bar{height:2px;background:var(--ov-2)}
-#u-bar i{display:block;height:100%;width:0;background:var(--accent);transition:width var(--t-move) var(--ease)}
-/* A notice of what happened: at the top, away from the window's bottom edge; it fades in and out
+      #localixd .path {
+        font: 11px/14px var(--mono, ui-monospace, Menlo, monospace);
+        overflow-wrap: anywhere;
+        user-select: text;
+        -webkit-user-select: text;
+      }
+      #localixd .row.sub {
+        min-height: 36px;
+        padding-left: 28px;
+      }
+      #localixd .row.sub .l b {
+        font-weight: 400;
+      }
+      /* An agent localixd cannot run here says so in the status orange, as a key that clashes does. */
+      #localixd small.off {
+        color: var(--orange);
+      }
+      #u-bar {
+        height: 2px;
+        background: var(--ov-2);
+      }
+      #u-bar i {
+        display: block;
+        height: 100%;
+        width: 0;
+        background: var(--accent);
+        transition: width var(--t-move) var(--ease);
+      }
+      /* A notice of what happened: at the top, away from the window's bottom edge; it fades in and out
    in place, stays while the pointer is on it, and closes on a click. A change turned down stands
    on the status orange, what went through on the ink; the ground's colour is the words on both,
    and a notice of two lines keeps room between them. */
-#err{position:fixed;left:50%;top:16px;transform:translateX(-50%);padding:8px 14px;border-radius:var(--r-3);max-width:min(480px,80vw);text-wrap:pretty;background:var(--orange);color:var(--on-acc);font-size:13px;line-height:19px;box-shadow:var(--sh-pop);opacity:0;visibility:hidden;transition:opacity var(--t-out) var(--ease),visibility 0s var(--t-out)}
-#err.on{opacity:1;visibility:visible;transition:opacity var(--t-in) var(--ease)}
-#err.ok{background:color-mix(in srgb,var(--fg) 90%,transparent)}
-input[type=text],input:not([type]),input[type=search]{cursor:text}
-</style>
-</head>
-<body>
-<!--REACT_SHELL-->
-<script>
-"use strict";
-// The settings come as P(data) (settings.rs `page`); each change goes back as one object
-// ("k" and its JSON, as a panel's page posts what the person does), and the answer is P again.
-// A change shows at once, here, and the answer overwrites it: a change turned down snaps back.
-const post = (change) => window.ipc && window.ipc.postMessage("k" + JSON.stringify(change));
-/*SETTINGS_REACT*/
-/*REVEAL_JS*/
-const preferences = window.mountPreferences(document.getElementById("preferences"), post);
-const RESET = ["M3.5 8a4.5 4.5 0 1 0 1.4-3.3", "M3.5 3v2.2h2.2"];
-// What the page shows of the settings, ahead of the answer, and what the person was last asking.
-let data = null, recording = null, asking = null, resetting = false;
-const el = (tag, cls, text) => {
-  const node = document.createElement(tag);
-  if (cls) node.className = cls;
-  if (text !== undefined) node.textContent = text;
-  return node;
-};
-const icon = (paths) => {
-  const NS = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(NS, "svg");
-  svg.setAttribute("viewBox", "0 0 16 16");
-  for (const d of paths) {
-    const path = document.createElementNS(NS, "path");
-    path.setAttribute("d", d);
-    svg.append(path);
-  }
-  return svg;
-};
-document.getElementById("q").addEventListener("input", drawKeys);
-addEventListener("desk-look", preferences.paint);
-
-// A chord as the person pressed it, in the settings' words (shortcuts.rs `Chord`): by the key's
-// place, not the character a layout or Option makes of it.
-const CODES = { BracketLeft: "[", BracketRight: "]", Comma: ",", Period: ".", Slash: "/", Semicolon: ";",
-  Quote: "'", Minus: "-", Equal: "=", Backquote: "`", Backslash: "\\", Enter: "enter", NumpadEnter: "enter",
-  Tab: "tab", Space: "space", Backspace: "backspace", Delete: "delete", ArrowUp: "up", ArrowDown: "down",
-  ArrowLeft: "left", ArrowRight: "right" };
-// For a row of places (a tab by its place), any digit stands for the row: `cmd+digit`.
-function chordOf(event, row) {
-  const digit = /^Digit[1-9]$/.test(event.code);
-  if (row && !digit) return null;
-  const key = row ? "digit" : /^Key[A-Z]$/.test(event.code) ? event.code.slice(3).toLowerCase()
-    : /^Digit\d$/.test(event.code) ? event.code.slice(5) : CODES[event.code];
-  if (!key || !(event.metaKey || event.ctrlKey || event.altKey)) return null;
-  return [event.ctrlKey && "ctrl", event.altKey && "alt", event.shiftKey && "shift", event.metaKey && "cmd", key]
-    .filter(Boolean).join("+");
-}
-const MARKS = { ctrl: "⌃", alt: "⌥", shift: "⇧", cmd: "⌘" };
-const NAMED = { enter: "↩", tab: "⇥", space: "Space", backspace: "⌫", delete: "⌦", escape: "⎋",
-  up: "↑", down: "↓", left: "←", right: "→" };
-function shown(keys) {
-  const parts = keys.split("+");
-  const key = parts.pop();
-  return parts.map((part) => MARKS[part]).join("") + (key === "digit" ? "1…8" : NAMED[key] || key.toUpperCase());
-}
-// A chord as keycaps, one for each modifier (in the system's order) and one for the key; a row
-// of places is one wide cap, "1…8".
-function caps(keys) {
-  const parts = keys.split("+");
-  const key = parts.pop();
-  const box = el("span", "keys");
-  box.setAttribute("aria-hidden", "true");
-  for (const mod of Object.keys(MARKS).filter((mod) => parts.includes(mod))) box.append(el("span", "cap", MARKS[mod]));
-  box.append(el("span", "cap", key === "digit" ? "1…8" : NAMED[key] || key.toUpperCase()));
-  return box;
-}
-// What the recording chip shows as the keys go down and up: the modifiers held (⌘⇧…), and a
-// key pressed without one, with what it needs.
-const MODIFIERS = ["Meta", "Shift", "Control", "Alt"];
-function held(event) {
-  return [event.ctrlKey && "ctrl", event.altKey && "alt", event.shiftKey && "shift", event.metaKey && "cmd"]
-    .filter(Boolean).map((part) => MARKS[part]).join("");
-}
-function preview(event) {
-  const chip = document.querySelector(".chip.rec");
-  if (!chip) return;
-  const mods = held(event);
-  chip.classList.remove("short");
-  if (MODIFIERS.includes(event.key) || event.type === "keyup") {
-    chip.textContent = mods ? mods + "…" : "Press keys…";
-    return;
-  }
-  const row = data.shortcuts.find((one) => one.id === recording)?.row;
-  if (row && !/^Digit[1-9]$/.test(event.code)) {
-    chip.textContent = (mods || "") + "1…8?";
-  } else if (!mods) {
-    const key = /^Key[A-Z]$/.test(event.code) ? event.code.slice(3) : NAMED[CODES[event.code]] || event.key.toUpperCase();
-    chip.textContent = key + ": add ⌘, ⌃ or ⌥";
-  } else {
-    return;
-  }
-  chip.classList.add("short");
-}
-addEventListener("keyup", (event) => recording && preview(event), true);
-// While a chip records, the keys are its: the window's own shortcuts wait.
-addEventListener("keydown", (event) => {
-  if (!recording) return;
-  event.preventDefault();
-  event.stopPropagation();
-  if (event.key === "Escape") return stop();
-  preview(event);
-  if ((event.key === "Backspace" || event.key === "Delete") && !(event.metaKey || event.ctrlKey || event.altKey)) {
-    const id = recording;
-    stop();
-    return post({ shortcut: [id, null] });
-  }
-  const id = recording;
-  const keys = chordOf(event, data.shortcuts.find((row) => row.id === id)?.row);
-  if (!keys) return;
-  stop();
-  const owner = data.shortcuts.find((row) => row.id !== id && row.keys && sameChord(row.keys, keys));
-  if (owner) {
-    asking = { id, keys, owner };
-    return drawKeys();
-  }
-  post({ shortcut: [id, keys] });
-}, true);
-// Whether two chords share a key: a row of places (`digit`) is each of 1 to 8.
-const each = (keys) => {
-  const parts = keys.split("+");
-  const key = parts.pop();
-  const mods = parts.sort().join("+");
-  return key === "digit" ? [1, 2, 3, 4, 5, 6, 7, 8].map((n) => mods + "+" + n) : [mods + "+" + key];
-};
-const sameChord = (a, b) => each(a).some((one) => each(b).includes(one));
-function stop() {
-  recording = null;
-  drawKeys();
-}
-addEventListener("blur", () => recording && stop());
-
-// What a search asks of the keys, when it can be read as keys: the modifiers named (cmd, ctrl,
-// alt or option, shift, apart or joined by +) and one key. More than one other word is a name.
-const ASKED = { cmd: "cmd", command: "cmd", ctrl: "ctrl", control: "ctrl", alt: "alt", option: "alt", opt: "alt", shift: "shift" };
-function queryKeys(typed) {
-  const mods = [];
-  let key = null;
-  for (const word of typed.split(/[\s+]+/).filter(Boolean)) {
-    if (ASKED[word]) mods.push(ASKED[word]);
-    else if (key === null) key = word;
-    else return null;
-  }
-  return mods.length || key !== null ? { mods, key } : null;
-}
-// Whether a shortcut answers a search: by its words, or by the keys asked (a row of places has
-// each of 1 to 8).
-function matches(row, typed, asked) {
-  if ((row.title + " " + (row.shown || "") + " " + row.group).toLowerCase().includes(typed)) return true;
-  if (!asked || !row.keys) return false;
-  const parts = row.keys.split("+");
-  const key = parts.pop();
-  return asked.mods.every((mod) => parts.includes(mod))
-    && (asked.key === null || key === asked.key || (key === "digit" && /^[1-8]$/.test(asked.key)));
-}
-
-// The shortcut rows, each made once and kept by id: only what changed is set, the list made
-// again only when the rows shown are others, so a hover or a focus is not lost.
-const rowNodes = new Map();
-let listed = null, footed = "";
-function keyRow(row) {
-  const line = el("div", "row k");
-  const label = el("div", "l");
-  label.append(el("b", "", row.title));
-  if (row.row) label.append(el("small", "", "1 to 8: the project's tabs in order. The last tab, the next and the search have their own keys below."));
-  const chip = el("button", "chip");
-  const reset = el("button", "btn plain ico");
-  reset.setAttribute("aria-label", "Reset " + row.title);
-  reset.append(icon(RESET));
-  reset.addEventListener("click", () => post({ reset: row.id }));
-  line.append(label, chip, reset);
-  // The whole row records; the chip is what the keyboard reaches (Enter or Space clicks it).
-  line.addEventListener("click", (event) => {
-    if (event.target.closest(".ico")) return;
-    asking = null;
-    recording = recording === row.id ? null : row.id;
-    drawKeys();
-  });
-  const node = { line, label, note: el("div", "note"), chip, reset, state: "" };
-  rowNodes.set(row.id, node);
-  return node;
-}
-function patchRow(node, row) {
-  const { chip } = node;
-  if (row.clash) {
-    const others = data.shortcuts.filter((other) => other.id !== row.id && other.keys && sameChord(other.keys, row.keys));
-    node.note.textContent = "Also " + others.map((other) => other.title).join(", ") + ": only one works";
-    if (!node.note.isConnected) node.label.append(node.note);
-  } else {
-    node.note.remove();
-  }
-  // The chip's look comes from the state alone: it is made again when that changes, and always
-  // while it records (the keys held were written into it).
-  const mode = recording === row.id ? "rec" : row.shown ? "keys" : "none";
-  const state = mode + "|" + (row.keys || "") + "|" + row.clash;
-  if (mode === "rec" || state !== node.state) {
-    node.state = state;
-    chip.className = "chip";
-    chip.replaceChildren();
-    if (mode === "rec") {
-      chip.classList.add("rec");
-      chip.textContent = "Press keys…";
-    } else if (mode === "keys") {
-      chip.classList.add("has");
-      if (row.clash) chip.classList.add("clash");
-      chip.append(caps(row.keys));
-    } else {
-      chip.classList.add("none");
-      chip.textContent = "None";
-    }
-  }
-  chip.setAttribute("aria-label", row.title + ": " + (row.shown || "none") + ". Press to change");
-  chip.title = mode === "rec"
-    ? (row.row ? "Press the modifiers with any digit. " : "") + "Press Esc to cancel or ⌫ to remove the shortcut"
-    : "Default: " + (row.default || "none");
-  node.reset.classList.toggle("gone", !row.changed);
-  node.reset.title = "Reset to " + (row.default || "none");
-}
-// The question of a chord another shortcut has, under the row asked about.
-function askRow(row) {
-  const ask = el("div", "ask");
-  ask.append(el("span", "", shown(asking.keys) + " is " + asking.owner.title + "'s. Give it to " + row.title + "?"));
-  const take = el("button", "btn go", "Use Here");
-  take.addEventListener("click", () => {
-    const { id, keys, owner } = asking;
-    asking = null;
-    post({ shortcut: [owner.id, null] });
-    post({ shortcut: [id, keys] });
-  });
-  const cancel = el("button", "btn", "Cancel");
-  cancel.addEventListener("click", () => { asking = null; drawKeys(); });
-  ask.append(take, cancel);
-  return ask;
-}
-const resetAll = el("button", "btn", "Reset All Shortcuts");
-resetAll.addEventListener("click", () => { resetting = true; drawKeys(); });
-function drawFoot() {
-  const foot = document.getElementById("foot");
-  resetAll.disabled = !data.shortcuts.some((row) => row.changed);
-  const now = resetting ? "ask" : "all";
-  if (now === footed) return;
-  footed = now;
-  if (!resetting) return foot.replaceChildren(resetAll);
-  const yes = el("button", "btn go", "Reset All");
-  yes.addEventListener("click", () => { resetting = false; post({ reset: "all" }); });
-  const no = el("button", "btn", "Cancel");
-  no.addEventListener("click", () => { resetting = false; drawKeys(); });
-  foot.replaceChildren(el("span", "", "Every shortcut back to its default?"), no, yes);
-}
-function drawKeys() {
-  if (!data) return;
-  const typed = document.getElementById("q").value.trim().toLowerCase();
-  const asked = typed ? queryKeys(typed) : null;
-  // The row asked about stays, though the search no longer shows it, with its question.
-  const rows = data.shortcuts.filter((row) => !typed || (asking && asking.id === row.id) || matches(row, typed, asked));
-  const nodes = rows.map((row) => rowNodes.get(row.id) || keyRow(row));
-  rows.forEach((row, at) => patchRow(nodes[at], row));
-  const list = document.getElementById("keys");
-  const seen = rows.map((row) => row.id).join() + "|" + (asking ? asking.id + " " + asking.keys : "");
-  if (seen !== listed) {
-    listed = seen;
-    if (!rows.length) {
-      list.replaceChildren(el("div", "empty", "No Matching Shortcuts"));
-    } else {
-      const out = [];
-      let group = null;
-      rows.forEach((row, at) => {
-        if (row.group !== group) {
-          group = row.group;
-          out.push(el("div", "group", group));
+      #err {
+        position: fixed;
+        left: 50%;
+        top: 16px;
+        transform: translateX(-50%);
+        padding: 8px 14px;
+        border-radius: var(--r-3);
+        max-width: min(480px, 80vw);
+        text-wrap: pretty;
+        background: var(--orange);
+        color: var(--on-acc);
+        font-size: 13px;
+        line-height: 19px;
+        box-shadow: var(--sh-pop);
+        opacity: 0;
+        visibility: hidden;
+        transition:
+          opacity var(--t-out) var(--ease),
+          visibility 0s var(--t-out);
+      }
+      #err.on {
+        opacity: 1;
+        visibility: visible;
+        transition: opacity var(--t-in) var(--ease);
+      }
+      #err.ok {
+        background: color-mix(in srgb, var(--fg) 90%, transparent);
+      }
+      input[type='text'],
+      input:not([type]),
+      input[type='search'] {
+        cursor: text;
+      }
+    </style>
+  </head>
+  <body>
+    <!--REACT_SHELL-->
+    <script>
+      'use strict'
+      // The settings come as P(data) (settings.rs `page`); each change goes back as one object
+      // ("k" and its JSON, as a panel's page posts what the person does), and the answer is P again.
+      // A change shows at once, here, and the answer overwrites it: a change turned down snaps back.
+      const post = (change) => window.ipc && window.ipc.postMessage('k' + JSON.stringify(change))
+      /*SETTINGS_REACT*/
+      /*REVEAL_JS*/
+      const preferences = window.mountPreferences(document.getElementById('preferences'), post)
+      const RESET = ['M3.5 8a4.5 4.5 0 1 0 1.4-3.3', 'M3.5 3v2.2h2.2']
+      // What the page shows of the settings, ahead of the answer, and what the person was last asking.
+      let data = null,
+        recording = null,
+        asking = null,
+        resetting = false
+      const el = (tag, cls, text) => {
+        const node = document.createElement(tag)
+        if (cls) node.className = cls
+        if (text !== undefined) node.textContent = text
+        return node
+      }
+      const icon = (paths) => {
+        const NS = 'http://www.w3.org/2000/svg'
+        const svg = document.createElementNS(NS, 'svg')
+        svg.setAttribute('viewBox', '0 0 16 16')
+        for (const d of paths) {
+          const path = document.createElementNS(NS, 'path')
+          path.setAttribute('d', d)
+          svg.append(path)
         }
-        out.push(nodes[at].line);
-        if (asking && asking.id === row.id) out.push(askRow(row));
-      });
-      list.replaceChildren(...out);
-    }
-  }
-  drawFoot();
-}
+        return svg
+      }
+      document.getElementById('q').addEventListener('input', drawKeys)
+      addEventListener('desk-look', preferences.paint)
 
-// The app's update (updates.rs `row`): the build that runs, how far an update is, and the one
-// act it takes now. The answer to a click comes as U again.
-function U(row) { preferences.update(row); }
-// localixd as the host found it, and its agents (localixd_settings.rs `section`).
-function D(daemon) { preferences.daemon(daemon); }
-function T(text, error) {
-  const toast = document.getElementById("err");
-  toast.textContent = text;
-  toast.setAttribute("role", error ? "alert" : "status");
-  toast.className = error ? "on" : "on ok";
-  T.wait = error ? 5000 : 3500;
-  T.later();
-}
-// The notice waits while the pointer is on it, and goes on a click.
-T.later = () => {
-  clearTimeout(T.hide);
-  T.hide = setTimeout(() => { document.getElementById("err").className = ""; }, T.wait);
-};
-{
-  const toast = document.getElementById("err");
-  toast.addEventListener("mouseenter", () => clearTimeout(T.hide));
-  toast.addEventListener("mouseleave", () => T.later());
-  toast.addEventListener("click", () => { clearTimeout(T.hide); toast.className = ""; });
-}
+      // A chord as the person pressed it, in the settings' words (shortcuts.rs `Chord`): by the key's
+      // place, not the character a layout or Option makes of it.
+      const CODES = {
+        BracketLeft: '[',
+        BracketRight: ']',
+        Comma: ',',
+        Period: '.',
+        Slash: '/',
+        Semicolon: ';',
+        Quote: "'",
+        Minus: '-',
+        Equal: '=',
+        Backquote: '`',
+        Backslash: '\\',
+        Enter: 'enter',
+        NumpadEnter: 'enter',
+        Tab: 'tab',
+        Space: 'space',
+        Backspace: 'backspace',
+        Delete: 'delete',
+        ArrowUp: 'up',
+        ArrowDown: 'down',
+        ArrowLeft: 'left',
+        ArrowRight: 'right',
+      }
+      // For a row of places (a tab by its place), any digit stands for the row: `cmd+digit`.
+      function chordOf(event, row) {
+        const digit = /^Digit[1-9]$/.test(event.code)
+        if (row && !digit) return null
+        const key = row
+          ? 'digit'
+          : /^Key[A-Z]$/.test(event.code)
+            ? event.code.slice(3).toLowerCase()
+            : /^Digit\d$/.test(event.code)
+              ? event.code.slice(5)
+              : CODES[event.code]
+        if (!key || !(event.metaKey || event.ctrlKey || event.altKey)) return null
+        return [
+          event.ctrlKey && 'ctrl',
+          event.altKey && 'alt',
+          event.shiftKey && 'shift',
+          event.metaKey && 'cmd',
+          key,
+        ]
+          .filter(Boolean)
+          .join('+')
+      }
+      const MARKS = { ctrl: '⌃', alt: '⌥', shift: '⇧', cmd: '⌘' }
+      const NAMED = {
+        enter: '↩',
+        tab: '⇥',
+        space: 'Space',
+        backspace: '⌫',
+        delete: '⌦',
+        escape: '⎋',
+        up: '↑',
+        down: '↓',
+        left: '←',
+        right: '→',
+      }
+      function shown(keys) {
+        const parts = keys.split('+')
+        const key = parts.pop()
+        return (
+          parts.map((part) => MARKS[part]).join('') +
+          (key === 'digit' ? '1…8' : NAMED[key] || key.toUpperCase())
+        )
+      }
+      // A chord as keycaps, one for each modifier (in the system's order) and one for the key; a row
+      // of places is one wide cap, "1…8".
+      function caps(keys) {
+        const parts = keys.split('+')
+        const key = parts.pop()
+        const box = el('span', 'keys')
+        box.setAttribute('aria-hidden', 'true')
+        for (const mod of Object.keys(MARKS).filter((mod) => parts.includes(mod)))
+          box.append(el('span', 'cap', MARKS[mod]))
+        box.append(el('span', 'cap', key === 'digit' ? '1…8' : NAMED[key] || key.toUpperCase()))
+        return box
+      }
+      // What the recording chip shows as the keys go down and up: the modifiers held (⌘⇧…), and a
+      // key pressed without one, with what it needs.
+      const MODIFIERS = ['Meta', 'Shift', 'Control', 'Alt']
+      function held(event) {
+        return [
+          event.ctrlKey && 'ctrl',
+          event.altKey && 'alt',
+          event.shiftKey && 'shift',
+          event.metaKey && 'cmd',
+        ]
+          .filter(Boolean)
+          .map((part) => MARKS[part])
+          .join('')
+      }
+      function preview(event) {
+        const chip = document.querySelector('.chip.rec')
+        if (!chip) return
+        const mods = held(event)
+        chip.classList.remove('short')
+        if (MODIFIERS.includes(event.key) || event.type === 'keyup') {
+          chip.textContent = mods ? mods + '…' : 'Press keys…'
+          return
+        }
+        const row = data.shortcuts.find((one) => one.id === recording)?.row
+        if (row && !/^Digit[1-9]$/.test(event.code)) {
+          chip.textContent = (mods || '') + '1…8?'
+        } else if (!mods) {
+          const key = /^Key[A-Z]$/.test(event.code)
+            ? event.code.slice(3)
+            : NAMED[CODES[event.code]] || event.key.toUpperCase()
+          chip.textContent = key + ': add ⌘, ⌃ or ⌥'
+        } else {
+          return
+        }
+        chip.classList.add('short')
+      }
+      addEventListener('keyup', (event) => recording && preview(event), true)
+      // While a chip records, the keys are its: the window's own shortcuts wait.
+      addEventListener(
+        'keydown',
+        (event) => {
+          if (!recording) return
+          event.preventDefault()
+          event.stopPropagation()
+          if (event.key === 'Escape') return stop()
+          preview(event)
+          if (
+            (event.key === 'Backspace' || event.key === 'Delete') &&
+            !(event.metaKey || event.ctrlKey || event.altKey)
+          ) {
+            const id = recording
+            stop()
+            return post({ shortcut: [id, null] })
+          }
+          const id = recording
+          const keys = chordOf(event, data.shortcuts.find((row) => row.id === id)?.row)
+          if (!keys) return
+          stop()
+          const owner = data.shortcuts.find(
+            (row) => row.id !== id && row.keys && sameChord(row.keys, keys),
+          )
+          if (owner) {
+            asking = { id, keys, owner }
+            return drawKeys()
+          }
+          post({ shortcut: [id, keys] })
+        },
+        true,
+      )
+      // Whether two chords share a key: a row of places (`digit`) is each of 1 to 8.
+      const each = (keys) => {
+        const parts = keys.split('+')
+        const key = parts.pop()
+        const mods = parts.sort().join('+')
+        return key === 'digit'
+          ? [1, 2, 3, 4, 5, 6, 7, 8].map((n) => mods + '+' + n)
+          : [mods + '+' + key]
+      }
+      const sameChord = (a, b) => each(a).some((one) => each(b).includes(one))
+      function stop() {
+        recording = null
+        drawKeys()
+      }
+      addEventListener('blur', () => recording && stop())
 
-// The answer to a change, or the first reading: it overwrites what the page showed ahead of
-// it, an error too (the settings are then as they were kept).
-function P(next, error) {
-  data = next;
-  preferences.settings(next);
-  drawKeys();
-  if (error) T(error, true);
-}
-</script>
-</body>
+      // What a search asks of the keys, when it can be read as keys: the modifiers named (cmd, ctrl,
+      // alt or option, shift, apart or joined by +) and one key. More than one other word is a name.
+      const ASKED = {
+        cmd: 'cmd',
+        command: 'cmd',
+        ctrl: 'ctrl',
+        control: 'ctrl',
+        alt: 'alt',
+        option: 'alt',
+        opt: 'alt',
+        shift: 'shift',
+      }
+      function queryKeys(typed) {
+        const mods = []
+        let key = null
+        for (const word of typed.split(/[\s+]+/).filter(Boolean)) {
+          if (ASKED[word]) mods.push(ASKED[word])
+          else if (key === null) key = word
+          else return null
+        }
+        return mods.length || key !== null ? { mods, key } : null
+      }
+      // Whether a shortcut answers a search: by its words, or by the keys asked (a row of places has
+      // each of 1 to 8).
+      function matches(row, typed, asked) {
+        if ((row.title + ' ' + (row.shown || '') + ' ' + row.group).toLowerCase().includes(typed))
+          return true
+        if (!asked || !row.keys) return false
+        const parts = row.keys.split('+')
+        const key = parts.pop()
+        return (
+          asked.mods.every((mod) => parts.includes(mod)) &&
+          (asked.key === null ||
+            key === asked.key ||
+            (key === 'digit' && /^[1-8]$/.test(asked.key)))
+        )
+      }
+
+      // The shortcut rows, each made once and kept by id: only what changed is set, the list made
+      // again only when the rows shown are others, so a hover or a focus is not lost.
+      const rowNodes = new Map()
+      let listed = null,
+        footed = ''
+      function keyRow(row) {
+        const line = el('div', 'row k')
+        const label = el('div', 'l')
+        label.append(el('b', '', row.title))
+        if (row.row)
+          label.append(
+            el(
+              'small',
+              '',
+              "1 to 8: the project's tabs in order. The last tab, the next and the search have their own keys below.",
+            ),
+          )
+        const chip = el('button', 'chip')
+        const reset = el('button', 'btn plain ico')
+        reset.setAttribute('aria-label', 'Reset ' + row.title)
+        reset.append(icon(RESET))
+        reset.addEventListener('click', () => post({ reset: row.id }))
+        line.append(label, chip, reset)
+        // The whole row records; the chip is what the keyboard reaches (Enter or Space clicks it).
+        line.addEventListener('click', (event) => {
+          if (event.target.closest('.ico')) return
+          asking = null
+          recording = recording === row.id ? null : row.id
+          drawKeys()
+        })
+        const node = { line, label, note: el('div', 'note'), chip, reset, state: '' }
+        rowNodes.set(row.id, node)
+        return node
+      }
+      function patchRow(node, row) {
+        const { chip } = node
+        if (row.clash) {
+          const others = data.shortcuts.filter(
+            (other) => other.id !== row.id && other.keys && sameChord(other.keys, row.keys),
+          )
+          node.note.textContent =
+            'Also ' + others.map((other) => other.title).join(', ') + ': only one works'
+          if (!node.note.isConnected) node.label.append(node.note)
+        } else {
+          node.note.remove()
+        }
+        // The chip's look comes from the state alone: it is made again when that changes, and always
+        // while it records (the keys held were written into it).
+        const mode = recording === row.id ? 'rec' : row.shown ? 'keys' : 'none'
+        const state = mode + '|' + (row.keys || '') + '|' + row.clash
+        if (mode === 'rec' || state !== node.state) {
+          node.state = state
+          chip.className = 'chip'
+          chip.replaceChildren()
+          if (mode === 'rec') {
+            chip.classList.add('rec')
+            chip.textContent = 'Press keys…'
+          } else if (mode === 'keys') {
+            chip.classList.add('has')
+            if (row.clash) chip.classList.add('clash')
+            chip.append(caps(row.keys))
+          } else {
+            chip.classList.add('none')
+            chip.textContent = 'None'
+          }
+        }
+        chip.setAttribute(
+          'aria-label',
+          row.title + ': ' + (row.shown || 'none') + '. Press to change',
+        )
+        chip.title =
+          mode === 'rec'
+            ? (row.row ? 'Press the modifiers with any digit. ' : '') +
+              'Press Esc to cancel or ⌫ to remove the shortcut'
+            : 'Default: ' + (row.default || 'none')
+        node.reset.classList.toggle('gone', !row.changed)
+        node.reset.title = 'Reset to ' + (row.default || 'none')
+      }
+      // The question of a chord another shortcut has, under the row asked about.
+      function askRow(row) {
+        const ask = el('div', 'ask')
+        ask.append(
+          el(
+            'span',
+            '',
+            shown(asking.keys) + ' is ' + asking.owner.title + "'s. Give it to " + row.title + '?',
+          ),
+        )
+        const take = el('button', 'btn go', 'Use Here')
+        take.addEventListener('click', () => {
+          const { id, keys, owner } = asking
+          asking = null
+          post({ shortcut: [owner.id, null] })
+          post({ shortcut: [id, keys] })
+        })
+        const cancel = el('button', 'btn', 'Cancel')
+        cancel.addEventListener('click', () => {
+          asking = null
+          drawKeys()
+        })
+        ask.append(take, cancel)
+        return ask
+      }
+      const resetAll = el('button', 'btn', 'Reset All Shortcuts')
+      resetAll.addEventListener('click', () => {
+        resetting = true
+        drawKeys()
+      })
+      function drawFoot() {
+        const foot = document.getElementById('foot')
+        resetAll.disabled = !data.shortcuts.some((row) => row.changed)
+        const now = resetting ? 'ask' : 'all'
+        if (now === footed) return
+        footed = now
+        if (!resetting) return foot.replaceChildren(resetAll)
+        const yes = el('button', 'btn go', 'Reset All')
+        yes.addEventListener('click', () => {
+          resetting = false
+          post({ reset: 'all' })
+        })
+        const no = el('button', 'btn', 'Cancel')
+        no.addEventListener('click', () => {
+          resetting = false
+          drawKeys()
+        })
+        foot.replaceChildren(el('span', '', 'Every shortcut back to its default?'), no, yes)
+      }
+      function drawKeys() {
+        if (!data) return
+        const typed = document.getElementById('q').value.trim().toLowerCase()
+        const asked = typed ? queryKeys(typed) : null
+        // The row asked about stays, though the search no longer shows it, with its question.
+        const rows = data.shortcuts.filter(
+          (row) => !typed || (asking && asking.id === row.id) || matches(row, typed, asked),
+        )
+        const nodes = rows.map((row) => rowNodes.get(row.id) || keyRow(row))
+        rows.forEach((row, at) => patchRow(nodes[at], row))
+        const list = document.getElementById('keys')
+        const seen =
+          rows.map((row) => row.id).join() + '|' + (asking ? asking.id + ' ' + asking.keys : '')
+        if (seen !== listed) {
+          listed = seen
+          if (!rows.length) {
+            list.replaceChildren(el('div', 'empty', 'No Matching Shortcuts'))
+          } else {
+            const out = []
+            let group = null
+            rows.forEach((row, at) => {
+              if (row.group !== group) {
+                group = row.group
+                out.push(el('div', 'group', group))
+              }
+              out.push(nodes[at].line)
+              if (asking && asking.id === row.id) out.push(askRow(row))
+            })
+            list.replaceChildren(...out)
+          }
+        }
+        drawFoot()
+      }
+
+      // The app's update (updates.rs `row`): the build that runs, how far an update is, and the one
+      // act it takes now. The answer to a click comes as U again.
+      function U(row) {
+        preferences.update(row)
+      }
+      // localixd as the host found it, and its agents (localixd_settings.rs `section`).
+      function D(daemon) {
+        preferences.daemon(daemon)
+      }
+      function T(text, error) {
+        const toast = document.getElementById('err')
+        toast.textContent = text
+        toast.setAttribute('role', error ? 'alert' : 'status')
+        toast.className = error ? 'on' : 'on ok'
+        T.wait = error ? 5000 : 3500
+        T.later()
+      }
+      // The notice waits while the pointer is on it, and goes on a click.
+      T.later = () => {
+        clearTimeout(T.hide)
+        T.hide = setTimeout(() => {
+          document.getElementById('err').className = ''
+        }, T.wait)
+      }
+      {
+        const toast = document.getElementById('err')
+        toast.addEventListener('mouseenter', () => clearTimeout(T.hide))
+        toast.addEventListener('mouseleave', () => T.later())
+        toast.addEventListener('click', () => {
+          clearTimeout(T.hide)
+          toast.className = ''
+        })
+      }
+
+      // The answer to a change, or the first reading: it overwrites what the page showed ahead of
+      // it, an error too (the settings are then as they were kept).
+      function P(next, error) {
+        data = next
+        preferences.settings(next)
+        drawKeys()
+        if (error) T(error, true)
+      }
+    </script>
+  </body>
 </html>

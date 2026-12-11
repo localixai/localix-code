@@ -4,12 +4,10 @@
  * Taken from Localix Remote's web client (`apps/web/src/shared/ui/drawer.tsx`), so the phone has Remote's own
  * touch behaviour and look.
  */
+import { cn, RADIX_OVERLAY_TRANSITION_CLASS, TYPE } from '@localix-code/ui'
 import { useState, type ComponentProps } from 'react'
 import { Drawer as DrawerPrimitive } from 'vaul'
-import { TYPE } from '../lib/kit.ts'
-import { RADIX_OVERLAY_TRANSITION_CLASS } from '../lib/motion.ts'
 import { getActivePortalContainer } from '../lib/portal.ts'
-import { cn } from '../lib/utils.ts'
 import { useSheetGestures, type DrawerEdge } from './drawer-gesture.ts'
 import { layerZ } from './layer-store.ts'
 

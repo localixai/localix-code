@@ -5,7 +5,10 @@
  * tap brings the keyboard up, and the keys the keyboard lacks under it (`terminal-keys-bar.tsx`).
  * Scrolled back into the history, a button goes back to the screen. While the program reads a
  * password, a line says what is typed is not shown. Back stops showing it here; the program goes
- * on. One that ended says how, and Close lets it go on every device.
+ * on. One that ended says how, and Close lets it go on every device. In a pane (`frame: 'pane'`,
+ * a workspace's tab that names it) it fills its place instead of the screen, with no head and no
+ * key bar: the device has a keyboard of its own. Find (⌘F, or the head's Find on a phone) opens a
+ * row under the screen (`terminal-find.tsx`) that searches the screen and its history.
  */
 import type { Intent, ShownTerminal, TerminalEntry, TerminalKey } from '@localix-code/contracts'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -14,9 +17,11 @@ import { Button, IconButton } from '../controls/button.tsx'
 import { TerminalScreen } from '../controls/terminal-screen.tsx'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { TerminalField } from './terminal-field.tsx'
+import { TerminalFind } from './terminal-find.tsx'
 import { TerminalKeysBar } from './terminal-keys-bar.tsx'
 import { terminalName } from './terminal-name.ts'
 import { usePad } from './terminal-pad.ts'
+import { useTerminalFind } from './use-terminal-find.ts'
 import type { Held } from './typed.ts'
 import { NONE_HELD } from './typed.ts'
 
@@ -25,6 +30,8 @@ export interface TerminalViewProps {
   /** Its entry in the list: where it runs and what runs in it; null until the list says. */
   readonly entry: TerminalEntry | null
   readonly post: (intent: Intent) => void
+  /** Where it is drawn: over the whole screen (the phone's), or filling a pane of a workspace. */
+  readonly frame?: 'screen' | 'pane'
 }
 
 /** How a program ended, in words. */
@@ -57,7 +64,46 @@ function Said({ shown, close }: { readonly shown: ShownTerminal; readonly close:
   return <p className="lx-tty-said">The program reads a password: what you type is not shown.</p>
 }
 
-export function TerminalView({ shown, entry, post }: TerminalViewProps) {
+/** Scrolled back into the history: back to the screen. */
+function Latest({ post }: { readonly post: (intent: Intent) => void }) {
+  return (
+    <Button
+      className="lx-tty-latest"
+      icon="chevron-down"
+      onClick={() => post({ type: 'term.scroll', by: null })}
+    >
+      Latest
+    </Button>
+  )
+}
+
+/** Over the phone's terminal: Back, its title and folder, and Find. */
+function Head(props: {
+  readonly title: string
+  readonly place: string | null
+  readonly back: () => void
+  readonly finding: boolean
+  readonly toggleFind: () => void
+}) {
+  const { title, place } = props
+  return (
+    <header className="lx-tty-head">
+      <IconButton icon="back" label="Back to the chat" onClick={props.back} />
+      <span className="lx-tty-titles">
+        <span className="lx-tty-title">{title}</span>
+        {place ? <span className="lx-tty-place">{`\u200e${place}\u200e`}</span> : null}
+      </span>
+      <IconButton
+        icon="search"
+        label="Find"
+        aria-pressed={props.finding}
+        onClick={props.toggleFind}
+      />
+    </header>
+  )
+}
+
+export function TerminalView({ shown, entry, post, frame = 'screen' }: TerminalViewProps) {
   const body = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLTextAreaElement>(null)
   const [held, setHeld] = useState<Held>(NONE_HELD)
@@ -78,23 +124,26 @@ export function TerminalView({ shown, entry, post }: TerminalViewProps) {
   useEffect(() => {
     if (running) field.current?.focus()
   }, [running, id])
+  const find = useTerminalFind(post, id, field)
   const release = useCallback(() => setHeld(NONE_HELD), [])
   const hold = (mod: keyof Held) => setHeld((was) => ({ ...was, [mod]: !was[mod] }))
   const title = terminalName(entry, shown.title)
-  const place = entry?.cwd ?? null
   return (
-    <section className="lx-tty-view" aria-label={title}>
-      <header className="lx-tty-head">
-        <IconButton
-          icon="back"
-          label="Back to the chat"
-          onClick={() => post({ type: 'term.hide' })}
+    <section
+      className="lx-tty-view"
+      data-frame={frame}
+      aria-label={title}
+      onKeyDownCapture={find.onKeyDownCapture}
+    >
+      {frame === 'pane' ? null : (
+        <Head
+          title={title}
+          place={entry?.cwd ?? null}
+          back={() => post({ type: 'term.hide' })}
+          finding={find.open}
+          toggleFind={find.toggle}
         />
-        <span className="lx-tty-titles">
-          <span className="lx-tty-title">{title}</span>
-          {place ? <span className="lx-tty-place">{`\u200e${place}\u200e`}</span> : null}
-        </span>
-      </header>
+      )}
       <div className="lx-tty-body" ref={body}>
         <TerminalScreen
           screen={shown.screen}
@@ -113,18 +162,20 @@ export function TerminalView({ shown, entry, post }: TerminalViewProps) {
             release={release}
           />
         ) : null}
-        {shown.back > 0 ? (
-          <Button
-            className="lx-tty-latest"
-            icon="chevron-down"
-            onClick={() => post({ type: 'term.scroll', by: null })}
-          >
-            Latest
-          </Button>
-        ) : null}
+        {shown.back > 0 ? <Latest post={post} /> : null}
       </div>
+      {find.open ? (
+        <TerminalFind
+          found={shown.screen.found}
+          step={find.step}
+          close={find.close}
+          field={find.field}
+        />
+      ) : null}
       <Said shown={shown} close={() => id !== null && post({ type: 'term.close', id })} />
-      {running ? <TerminalKeysBar type={type} held={held} hold={hold} release={release} /> : null}
+      {running && frame === 'screen' ? (
+        <TerminalKeysBar type={type} held={held} hold={hold} release={release} />
+      ) : null}
     </section>
   )
 }

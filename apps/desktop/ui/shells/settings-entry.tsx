@@ -14,7 +14,9 @@ export interface PreferencesMount {
 }
 
 declare global {
-  interface Window { mountPreferences: typeof mountPreferences }
+  interface Window {
+    mountPreferences: typeof mountPreferences
+  }
 }
 
 export function mountPreferences(node: Element, post: Post): PreferencesMount {
@@ -22,18 +24,38 @@ export function mountPreferences(node: Element, post: Post): PreferencesMount {
   let frame: SettingsFrame | undefined
   let update: UpdateRow | undefined
   let daemon: Daemon | undefined
-  const paint = () => flushSync(() => root.render(<Preferences frame={frame} update={update} daemon={daemon}
-    reduced={document.documentElement.hasAttribute('data-reduced')} post={post} change={(key, value) => {
-      if (!frame || frame.settings[key] === value) return
-      frame = { ...frame, settings: { ...frame.settings, [key]: value } }
-      paint()
-      post({ [key]: value })
-    }} />))
+  const paint = () =>
+    flushSync(() =>
+      root.render(
+        <Preferences
+          frame={frame}
+          update={update}
+          daemon={daemon}
+          reduced={document.documentElement.hasAttribute('data-reduced')}
+          post={post}
+          change={(key, value) => {
+            if (!frame || frame.settings[key] === value) return
+            frame = { ...frame, settings: { ...frame.settings, [key]: value } }
+            paint()
+            post({ [key]: value })
+          }}
+        />,
+      ),
+    )
   paint()
   return {
-    settings(next) { frame = next; paint() },
-    update(next) { update = next; paint() },
-    daemon(next) { daemon = next; paint() },
+    settings(next) {
+      frame = next
+      paint()
+    },
+    update(next) {
+      update = next
+      paint()
+    },
+    daemon(next) {
+      daemon = next
+      paint()
+    },
     paint,
   }
 }

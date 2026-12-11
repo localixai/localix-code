@@ -27,7 +27,7 @@ import '../setup/setup.css'
 
 import type { Intent, ViewId } from '@localix-code/contracts'
 import { viewId } from '@localix-code/contracts'
-import { consoleLog, createPageClient } from '@localix-code/runtime'
+import { consoleLog, createPageClient, pageActions } from '@localix-code/runtime'
 import { ChatCorner, createPageStore, mount } from '@localix-code/ui'
 import type { Transport } from '@localix-ai/localixd-sdk'
 import { createRoot } from 'react-dom/client'
@@ -40,7 +40,7 @@ import { browserHands } from '../hands/index.ts'
 import { agentTools } from './agent-tools.ts'
 import { takeAsks } from './asks-in.ts'
 import { chatFolderName, randomTail, withOwnFolders } from './chat-folder.ts'
-import { PANEL_DAEMON_ACTIONS, panelIntents, panelReaders } from './intents.ts'
+import { panelIntents, panelReaders } from './intents.ts'
 import { panelTab, watchTab } from './tab.ts'
 
 /** The panel's one view: the chat. */
@@ -94,7 +94,7 @@ async function chat(first: Opened): Promise<void> {
         VIEW,
       ),
     readers: panelReaders(consoleLog),
-    daemonActions: PANEL_DAEMON_ACTIONS,
+    daemonActions: pageActions(),
     log: consoleLog,
     mcp: agentTools(browserHands({ panelTab: tab, log: (text) => consoleLog.info(text) })),
   })
