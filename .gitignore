@@ -17,3 +17,8 @@ apps/vscode/extension/*.vsix
 coverage/
 *.log
 .secrets/
+
+# Local tools: other sessions' worktrees, the design checker's cache, the TypeScript build cache.
+.worktrees/
+.impeccable/
+*.tsbuildinfo
