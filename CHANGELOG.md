@@ -2,41 +2,10 @@
 
 ## Unreleased
 
-- A terminal in front of the web workspace is offered to the chat beside it, as the app and
-  VS Code offer theirs: its chip names it as its tab does (a second `zsh` is `zsh 2`), and a
-  message that carries it takes the terminal's screen, read from localixd. Before, a terminal
-  chip in the web workspace went as a note that nothing was captured.
-
-- The web workspace's Git shows a project of several repositories one at a time, as the app's
-  does: a picker beside the branch names the repository shown and how many others have changes,
-  and its status, the Files tree's marks and each file's diff come from the repository the file
-  is in.
-- A chat in the web workspace reaches the files around it: a path written in a reply is a link
-  when the project holds it, and opens the file at its lines with its row shown in the Files
-  tree; a chip shows its file, terminal, Git or page; Open Diff and Review All open a turn's
-  changes as a tab. The file in front, and the lines selected in it, are offered to the chat as
-  its context, as the app and VS Code offer their open file.
-- Reopen Closed Tab (⇧⌘T, or the palette) opens the web workspace's last closed tab again; a
-  terminal's tab, whose shell ended with it, is not kept.
-- A file's tab in the web workspace carries the file's own icon, as its row in the Files tree
-  does.
-- The Git side shows no message field and Commit button while there is nothing to commit, in the
-  app and the web workspace.
-
-- The web workspace keeps everything in its own places, nothing over it: Chat history opens the
-  side's chats with the keyboard in their search, Usage, Agents and localixd open as tabs beside
-  the files, the Localix Account is at the right of the bar below, and the model picker rises
-  over the composer at the chat's width.
-- The web workspace's side and the chat beside the documents are resized by dragging their edge
-  (or with the arrows when it has the focus; a double click sets it back), and the widths, the
-  side's tab and whether it shows are kept between visits.
-- A terminal in the web workspace and on the phone finds in its screen and history: ⌘F
-  (Ctrl+Shift+F off a Mac, or Find in the phone's head) opens a row under the screen with Match
-  Case and a count that follows the output; Return and ⌘G go back to older matches, the arrows
-  step the way they point, and the matches are marked under the text.
-- The web workspace opens more than one terminal: New Terminal (⌥⌘T, or the palette) adds a shell
-  in the project as a tab of its own beside the others, and Show Terminal (⌃`) brings the first
-  back.
+- The Git side shows no message field and Commit button while there is nothing to commit.
+- A terminal on the phone finds in its screen and history: Find in the phone's head opens a row
+  under the screen with Match Case and a count that follows the output; Return goes back to older
+  matches, the arrows step the way they point, and the matches are marked under the text.
 - Localix Code for VS Code has the Localix Account at the foot of Chats, as the app's side has
   it: the person's picture (else their initial) and name, a menu headed by their email with
   Manage Account… and Sign Out; signed out, Sign In; while a sign-in waits, Signing In… with

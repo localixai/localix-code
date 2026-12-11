@@ -1,7 +1,0 @@
-/*
- * The web client's Tailwind: the ui's base (its theme over the chat's tokens, with the account
- * cabinet's names for them) and this app's files as a source of class names.
- */
-@import '@localix-code/ui/tailwind.css';
-
-@source '../';

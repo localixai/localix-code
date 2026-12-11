@@ -128,24 +128,6 @@
         "vite": "8.4.1",
       },
     },
-    "apps/web": {
-      "name": "@localix-code/web",
-      "version": "0.1.0",
-      "dependencies": {
-        "@localix-ai/localixd-sdk": "workspace:*",
-        "@localix-code/contracts": "workspace:*",
-        "@localix-code/runtime": "workspace:*",
-        "@localix-code/ui": "workspace:*",
-        "react": "19.3.1",
-        "react-dom": "19.3.1",
-      },
-      "devDependencies": {
-        "@tailwindcss/vite": "4.3.4",
-        "@vitejs/plugin-react": "6.3.1",
-        "tailwindcss": "4.3.4",
-        "vite": "8.4.1",
-      },
-    },
     "localixd/sdk": {
       "name": "@localix-ai/localixd-sdk",
       "version": "0.8.0",
@@ -483,8 +465,6 @@
     "@localix-code/view": ["@localix-code/view@workspace:packages/view"],
 
     "@localix-code/vscode-page": ["@localix-code/vscode-page@workspace:apps/vscode/page"],
-
-    "@localix-code/web": ["@localix-code/web@workspace:apps/web"],
 
     "@marijn/find-cluster-break": ["@marijn/find-cluster-break@1.0.4", "", {}, "sha512-Wy0V7+SGUjnF9/TkiM1hKVDPj7jKXduPNboMVtHTA8dySMURWqfg/JZ9E2Sq8JgSJmkl7k7Qe9FLeMSrSraWmQ=="],
 
