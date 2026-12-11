@@ -22,7 +22,8 @@ use std::time::Duration;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::prefs::PrefsHearer;
+use super::account::AccountHeld;
+use super::prefs::PrefsHeld;
 use super::wire::{
     self, Incoming, Refused, TerminalsExitedNotification, TerminalsFrameNotification,
 };
@@ -54,10 +55,10 @@ pub(crate) trait Listener: Send + Sync {
 /// The client, shared: cloning it shares its connection.
 #[derive(Clone)]
 pub struct Client {
-    inner: Arc<Inner>,
+    pub(super) inner: Arc<Inner>,
 }
 
-struct Inner {
+pub(super) struct Inner {
     socket: PathBuf,
     start: Starter,
     /// The connection in use; none before the first and after one ended.
@@ -70,7 +71,9 @@ struct Inner {
     waiting: Mutex<BTreeMap<u64, SyncSender<Result<Value, Refused>>>>,
     heard: Mutex<BTreeMap<String, Weak<dyn Listener>>>,
     /// What hears the person's settings; none until the app asks for them.
-    prefs: Mutex<Option<PrefsHearer>>,
+    pub(super) prefs: PrefsHeld,
+    /// What hears where the account's sign-in stands; none until the app asks.
+    pub(super) account: AccountHeld,
     /// The person's projects: who hears them, and the one the window holds (`projects.rs`).
     pub(super) projects: super::projects::Held,
     /// The roots followed and their hearers (`files_watch.rs`).
@@ -102,7 +105,8 @@ impl Client {
             next: AtomicU64::new(1),
             waiting: Mutex::default(),
             heard: Mutex::default(),
-            prefs: Mutex::default(),
+            prefs: PrefsHeld::default(),
+            account: AccountHeld::default(),
             projects: super::projects::Held::default(),
             followed: super::files_watch::Followed::default(),
         };
@@ -183,10 +187,6 @@ impl Client {
     }
 
     /// `hearer` hears the person's settings from now on, in place of any before it.
-    pub(super) fn hear_prefs_by(&self, hearer: PrefsHearer) {
-        *lock(&self.inner.prefs) = Some(hearer);
-    }
-
     fn send(&self, line: String) -> Result<(), String> {
         let to = self.inner.connected()?;
         match to.try_send(Out::Text(line)) {
@@ -271,13 +271,8 @@ impl Inner {
                     listener.told(&told);
                 }
             }
-            Incoming::Prefs(changed) => {
-                // Cloned out: the hearer runs with no guard held.
-                let hearer = lock(&self.prefs).clone();
-                if let Some(hearer) = hearer {
-                    hearer(&changed.prefs.extra);
-                }
-            }
+            Incoming::Prefs(changed) => self.prefs.told(&changed.prefs.extra),
+            Incoming::Account(now) => self.account.told(&now),
             Incoming::Projects(changed) => self.projects.told(&changed),
             Incoming::Files(changed) => self.followed.told(&changed),
             Incoming::Other => {}
@@ -302,12 +297,12 @@ impl Inner {
         let shown: Vec<(String, Arc<dyn Listener>)> = (lock(&self.heard).iter())
             .filter_map(|(id, listener)| Some((id.clone(), listener.upgrade()?)))
             .collect();
-        let hearer = lock(&self.prefs).clone();
         let client = Client {
             inner: Arc::clone(self),
         };
         let followed = client.files_followed();
-        if shown.is_empty() && hearer.is_none() && !client.projects_wanted() && !followed {
+        let wanted = self.prefs.wanted() || self.account.wanted() || client.projects_wanted();
+        if shown.is_empty() && !wanted && !followed {
             return;
         }
         for (id, listener) in shown {
@@ -317,13 +312,8 @@ impl Inner {
                 listener.lost(&why);
             }
         }
-        if let Some(hearer) = hearer {
-            match client.prefs() {
-                Ok(prefs) => hearer(&prefs),
-                // The last settings read stay what the app holds until one is reached again.
-                Err(why) => log::warn!("localixd's settings were not read again: {why}"),
-            }
-        }
+        self.prefs.again(&client);
+        self.account.again(&client);
         client.projects_again();
         client.files_again();
     }

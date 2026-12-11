@@ -192,6 +192,8 @@ pub fn run(bound: &Bound, browser: Option<Browser>) -> i32 {
     let desk = Desk::new(browser, crate::paths::shots(), events, Arc::new(store));
     // The settings localixd keeps, read as the app opens: an agent goes on by them.
     desk.hear_settings();
+    // Where the Localix Account's sign-in stands: the side's row shows it.
+    desk.hear_account();
     // The person's projects localixd keeps for every client: the window's switcher lists them.
     desk.hear_projects();
     // The window's tools for the agents in its chats, served once the first chat asks.

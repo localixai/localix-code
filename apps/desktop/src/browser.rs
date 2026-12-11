@@ -1,6 +1,7 @@
 //! The window: a native window of tabs (terminals, files, the board, chats), its strip and side
 //! drawn by the system WebView. Web pages are not its: they open in the person's Chrome.
 
+mod account_row;
 mod alerts;
 #[cfg(target_os = "macos")]
 mod alerts_macos;
@@ -61,6 +62,8 @@ mod updates;
 mod welcome;
 mod windows;
 
+pub(crate) use account_row::opened as account_page_opened;
+pub use account_row::{AccountAsk, AccountTold};
 pub use capture::Shot;
 pub(crate) use file_icons::{drawing as file_drawing, of as file_picture, table as file_table};
 pub use guard::{drawn, loadable};

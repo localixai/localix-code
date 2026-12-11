@@ -40,6 +40,7 @@ export function Strip() {
     <div id="ft" role="tree" aria-label="Files" tabIndex={0}><div id="fr"></div></div>
   </div>
   <div id="git-view" className="side-body" role="tabpanel" aria-labelledby="sv-git" />
+  <div id="acct" hidden><button type="button" id="acb"></button></div>
 </div>
 <div id="status" role="toolbar" aria-label="Status">
   <div id="str">

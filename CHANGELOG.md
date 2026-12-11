@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The side's foot has the Localix Account: signed in, the person's picture (else their initial)
+  and name, a press opening Manage Account… and Sign Out; signed out, Sign In, which opens the
+  sign-in in the browser; while it waits, Signing In… with the page again and Cancel. A sign-in
+  or sign-out made anywhere on the machine shows in every window.
 - localixd's panel has the Localix Account: sign in through the browser or with a code, sign
   out, and the account's devices, each renamed or removed on its own page. A device asking to
   join comes up in a window over any screen, asking for the six digits it shows; Allow sends

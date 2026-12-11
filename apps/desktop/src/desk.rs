@@ -8,6 +8,7 @@
 //! in `actions`, a page in Chrome in `chrome`, a terminal's tab in `term`, the board's in
 //! `board`, and the tab of a kind that draws itself (`crate::kind`) in `made`.
 
+mod account;
 mod actions;
 mod agents;
 mod args;

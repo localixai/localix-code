@@ -2202,6 +2202,159 @@ pub struct TerminalsSecretNotificationType {
     pub extra: BTreeMap<String, serde_json::Value>,
 }
 
+pub type AuthStatusResult = AuthStatusResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct AuthStatusResultType {
+    /// A state a client does not know is shown as it came, with `account` and `attempt` when present.
+    pub state: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<LocalixAccount>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attempt: Option<AuthAttempt>,
+    /// A reason a client does not know is shown as the need to sign in again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended: Option<AuthEnded>,
+    /// What the person should know is wrong: the account could not be kept on disk, or read. Shown as it comes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<AuthStatusResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct AuthStatusResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type AuthBeginParams = AuthBeginParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct AuthBeginParamsType {
+    /// `browser`: the daemon listens on a loopback port and the person signs in in a browser of this machine; `code`: the person types a code at an address on any device.
+    pub how: AuthBeginParamsTypeHow,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<AuthBeginParamsTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub enum AuthBeginParamsTypeHow {
+    #[serde(rename = "browser")]
+    Browser,
+    #[serde(rename = "code")]
+    Code,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct AuthBeginParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type AuthBeginResult = AuthBeginResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct AuthBeginResultType {
+    #[serde(rename = "attemptId")]
+    pub attempt_id: String,
+    /// The address the person opens, always on the issuer's origin: the issuer's sign-in page for a browser, its page for typing the code for a code.
+    pub url: String,
+    /// The code the person types at `url`, for a sign-in by code.
+    #[serde(rename = "userCode", default, skip_serializing_if = "Option::is_none")]
+    pub user_code: Option<String>,
+    #[serde(rename = "expiresAt")]
+    pub expires_at: String,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<AuthBeginResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct AuthBeginResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type AuthCancelParams = AuthCancelParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct AuthCancelParamsType {
+    #[serde(rename = "attemptId")]
+    pub attempt_id: String,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<AuthCancelParamsTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct AuthCancelParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type AuthSignOutResult = AuthSignOutResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct AuthSignOutResultType {
+    /// Whether the server revoked the sign-in; false when it could not be reached, and the daemon forgot it all the same.
+    pub revoked: bool,
+    /// Why the server did not revoke it, in words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<AuthSignOutResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct AuthSignOutResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type AuthChangedNotification = AuthChangedNotificationType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct AuthChangedNotificationType {
+    /// A state a client does not know is shown as it came, with `account` and `attempt` when present.
+    pub state: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<LocalixAccount>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attempt: Option<AuthAttempt>,
+    /// A reason a client does not know is shown as the need to sign in again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended: Option<AuthEnded>,
+    /// What the person should know is wrong: the account could not be kept on disk, or read. Shown as it comes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(untagged)]
 pub enum Merged {
@@ -3098,6 +3251,64 @@ pub struct Merged5Object5 {
 pub enum Merged5Object5Kind {
     #[serde(rename = "settled")]
     Settled,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct LocalixAccount {
+    /// The issuer, `https://platform.localix.ai` unless `daemon.toml` names another.
+    pub issuer: String,
+    /// The account's id at the issuer (`sub` of its ID token).
+    pub subject: String,
+    /// Its email, when the issuer gave one (its ID token or its UserInfo endpoint).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub email: Option<String>,
+    /// Whether the issuer verified the email, when it said.
+    #[serde(rename = "emailVerified", default, skip_serializing_if = "Option::is_none")]
+    pub email_verified: Option<bool>,
+    /// Its name, when the issuer gave one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// The short name the person goes by at the issuer (`preferred_username`), when it gave one: what a client shows where there is no name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub login: Option<String>,
+    /// The person's picture as a `data:` URL (PNG, JPEG, GIF or WebP, at most 256 KiB), which the daemon fetched from the profile's `picture` and keeps: a client shows it as it is, fetching nothing itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub picture: Option<String>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct AuthAttempt {
+    #[serde(rename = "attemptId")]
+    pub attempt_id: String,
+    /// A way a client does not know is shown as it came; the attempt's `url` still opens.
+    pub how: String,
+    /// The address the person opens, always on the issuer's origin: the issuer's sign-in page for a browser, its page for typing the code for a code.
+    pub url: String,
+    /// The code the person types at `url`, for a sign-in by code.
+    #[serde(rename = "userCode", default, skip_serializing_if = "Option::is_none")]
+    pub user_code: Option<String>,
+    #[serde(rename = "expiresAt")]
+    pub expires_at: String,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct AuthEnded {
+    #[serde(rename = "attemptId")]
+    pub attempt_id: String,
+    /// A reason a client does not know is shown as the attempt having ended, with `message` when there is one.
+    pub why: String,
+    /// What went wrong, in words, when there is more to say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
 }
 
 /// A JSON integer: any number with no fraction, `1.0` and `1e20` among them. Exact from

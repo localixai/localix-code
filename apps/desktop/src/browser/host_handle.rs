@@ -180,6 +180,14 @@ impl Browser {
         let _ = self.proxy.send_event(Cmd::DaemonTold);
     }
 
+    /// localixd told where the Localix Account's sign-in stands: held, and every window's side
+    /// drawn again when its row changed.
+    pub fn account_said(&self, now: &super::super::AccountTold) {
+        if super::super::account_row::told(now) {
+            let _ = self.proxy.send_event(Cmd::Strip);
+        }
+    }
+
     /// A command the person typed in terminal `id` ended, after `took`, with `code` when the
     /// shell said one: the window decides at once whether they saw it end, and tells the app
     /// when they did not (`Heard::Unattended`).

@@ -3,7 +3,7 @@
 //! tells reaches a page only when it changed (`Deck::say`).
 
 use super::super::host::GitFor;
-use super::super::status_items;
+use super::super::{account_row, status_items};
 use super::{Deck, Part};
 
 impl Deck {
@@ -12,6 +12,13 @@ impl Deck {
         if let Some(status) = &self.status {
             let script = status_items::script(&status_items::now());
             self.say((Part::Status, status), "items", &script);
+        }
+    }
+
+    /// The Localix Account's row at the foot of the side, as held (`account_row.rs`).
+    pub(super) fn tell_account(&self) {
+        if let Some(side) = &self.side {
+            self.say((Part::Side, side), "account", &account_row::script());
         }
     }
 

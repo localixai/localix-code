@@ -30,6 +30,10 @@ pub(in crate::terminal) mod types {
 /// What the pointer did, as a `mouse` event says it: a press, a release, a move.
 pub(in crate::terminal) use types::Merged2ObjectAction as Pointed;
 pub use types::Project;
+pub(super) use types::{
+    AuthBeginParams, AuthBeginParamsTypeHow, AuthBeginResult, AuthCancelParams,
+    AuthChangedNotification,
+};
 pub(crate) use types::{
     Integer, TerminalColors, TerminalInput, TerminalLine, TerminalMark, TerminalMods,
     TerminalStyle, TerminalsCopyResult, TerminalsExitedNotification, TerminalsFindResult,
@@ -75,6 +79,11 @@ pub(in crate::terminal) const PROJECTS_OPEN: &str = "_ai.localix/projects/open";
 pub(in crate::terminal) const PROJECTS_CLOSE: &str = "_ai.localix/projects/close";
 pub(in crate::terminal) const PROJECTS_CHANGED: &str = "_ai.localix/projects/changed";
 pub(in crate::terminal) const FILES_CHANGED: &str = "_ai.localix/files/changed";
+pub(in crate::terminal) const AUTH_STATUS: &str = "_ai.localix/auth/status";
+pub(in crate::terminal) const AUTH_BEGIN: &str = "_ai.localix/auth/begin";
+pub(in crate::terminal) const AUTH_CANCEL: &str = "_ai.localix/auth/cancel";
+pub(in crate::terminal) const AUTH_SIGN_OUT: &str = "_ai.localix/auth/signOut";
+pub(in crate::terminal) const AUTH_CHANGED: &str = "_ai.localix/auth/changed";
 
 /// The ACP version spoken.
 const ACP_VERSION: u64 = 2;
@@ -195,6 +204,8 @@ pub(in crate::terminal) enum Incoming {
     Projects(ProjectsChangedNotification),
     /// A followed root's folders that changed.
     Files(types::FilesChangedNotification),
+    /// Where the account's sign-in stands, after a change of any client's.
+    Account(Box<AuthChangedNotification>),
     /// Anything else (another notification, a request to clients), which no one here needs.
     Other,
 }
@@ -226,6 +237,9 @@ pub(in crate::terminal) fn read(text: &str) -> Incoming {
         Some(PREFS_CHANGED) => serde_json::from_value(params).map(Incoming::Prefs),
         Some(PROJECTS_CHANGED) => serde_json::from_value(params).map(Incoming::Projects),
         Some(FILES_CHANGED) => serde_json::from_value(params).map(Incoming::Files),
+        Some(AUTH_CHANGED) => {
+            serde_json::from_value(params).map(|now| Incoming::Account(Box::new(now)))
+        }
         Some(method) => match super::told::read(method, params) {
             Some(Ok((terminal, told))) => return Incoming::Told { terminal, told },
             Some(Err(why)) => {

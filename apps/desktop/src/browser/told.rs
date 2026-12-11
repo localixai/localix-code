@@ -91,6 +91,9 @@ pub enum Heard<'a> {
         key: &'a str,
         value: &'a serde_json::Value,
     },
+    /// They picked an action on the Localix Account's row: the app asks localixd, which tells
+    /// every window how it went.
+    Account(super::AccountAsk),
 }
 
 /// What the person did in a project's tree of files. A folder is named by its path under the

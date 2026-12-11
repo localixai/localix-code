@@ -137,6 +137,13 @@ impl On<'_> {
             // The side's points are the strip's, once moved down by the strip's height: the
             // menus a click there opens are placed in the strip's view.
             Cmd::SideClicked(said) if self.tree_said(&said) || self.side_menu(&said) => {}
+            Cmd::SideClicked(said)
+                if let Some(picked) = crate::browser::account_row::said(&said) =>
+            {
+                if let crate::browser::account_row::Picked::Ask(ask) = picked {
+                    self.shared.heard("", Heard::Account(ask));
+                }
+            }
             Cmd::SideClicked(said) => self.clicked_below(&said, Deck::top),
             Cmd::NavClicked(said) => self.nav_clicked(&said),
             Cmd::DocsClicked(chats, said) => self.row_clicked(chats, &said),

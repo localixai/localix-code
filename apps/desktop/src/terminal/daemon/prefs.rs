@@ -5,7 +5,7 @@
 //! (the app's own keys, `browser/settings_daemon.rs`).
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 
@@ -20,12 +20,48 @@ pub type Prefs = BTreeMap<String, Value>;
 /// once a lost connection is made anew.
 pub type PrefsHearer = Arc<dyn Fn(&Prefs) + Send + Sync>;
 
+/// What hears the settings, held by the client: none until the app asks.
+#[derive(Default)]
+pub(super) struct PrefsHeld(Mutex<Option<PrefsHearer>>);
+
+impl PrefsHeld {
+    fn by(&self, hearer: PrefsHearer) {
+        *crate::lock(&self.0) = Some(hearer);
+    }
+
+    /// Whether anything hears them.
+    pub(super) fn wanted(&self) -> bool {
+        crate::lock(&self.0).is_some()
+    }
+
+    /// `prefs` as localixd told them after a change, handed to what hears them.
+    pub(super) fn told(&self, prefs: &Prefs) {
+        // Cloned out: the hearer runs with no guard held.
+        let hearer = crate::lock(&self.0).clone();
+        if let Some(hearer) = hearer {
+            hearer(prefs);
+        }
+    }
+
+    /// Read again through `client` on a connection made anew, for what hears them.
+    pub(super) fn again(&self, client: &Client) {
+        if !self.wanted() {
+            return;
+        }
+        match client.prefs() {
+            Ok(prefs) => self.told(&prefs),
+            // The last settings read stay what the app holds until one is reached again.
+            Err(why) => log::warn!("localixd's settings were not read again: {why}"),
+        }
+    }
+}
+
 impl Client {
     /// Every setting localixd keeps, read now; from then on `hearer` is given them after each
     /// change of any client's (`prefs/changed`) and as they are read again on a connection made
     /// anew (the daemon restarted), so what the app holds is never older than the daemon's.
     pub fn hear_prefs(&self, hearer: PrefsHearer) -> Result<Prefs, String> {
-        self.hear_prefs_by(hearer);
+        self.inner.prefs.by(hearer);
         self.prefs()
     }
 

@@ -129,6 +129,7 @@ impl Deck {
         self.tell_menus(strip, shared);
         self.tell_dialog(strip);
         self.tell_status();
+        self.tell_account();
     }
 
     /// The tabs `listed` as the strip's pages list them, tab `shown` the one the window shows:

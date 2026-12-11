@@ -10,6 +10,7 @@
 //! (`prefs.rs`), their projects (`projects.rs`), files (`files.rs`, `files_watch.rs`) and Git
 //! (`git.rs`). Tests meet a stand-in for the daemon (`stand_in.rs`).
 
+mod account;
 mod chrome;
 pub(super) mod client;
 mod files;
@@ -36,6 +37,7 @@ pub(crate) mod fake;
 
 use std::path::PathBuf;
 
+pub use account::{AccountHearer, AccountNow};
 pub use chrome::Unreached;
 pub use client::{Client, Starter};
 pub use files::FileRefused;

@@ -96,6 +96,7 @@ impl Desk {
             Heard::Unattended { code, took } => self.unattended(key, Some((code, took))),
             Heard::Rang => self.unattended(key, None),
             Heard::Setting { key, value } => self.setting_asked(key, value),
+            Heard::Account(ask) => super::account::account_asked(ask),
         }
     }
 
