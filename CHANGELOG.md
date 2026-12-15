@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Localix Code's site and docs are at localix.ai/code; code.localix.ai is Localix Code itself in a
+  browser, its relay at code.localix.ai/relay. Settings' Website, the first run's download and the
+  links to the docs and the Chrome extension's pages follow; the old addresses redirect.
+
 ## 0.11.1
 
 - The phone's own server installs localixd 0.9.0 (pinned with its digest and size; it was 0.8.0),

@@ -8,4 +8,4 @@
 export const INSTALL_COMMAND = 'curl -fsSL https://dl.localix.ai/install.sh | sh'
 
 /** Where the Mac app is downloaded from: the product's page, until a download of its own. */
-export const MAC_DOWNLOAD = 'https://code.localix.ai'
+export const MAC_DOWNLOAD = 'https://localix.ai/code'

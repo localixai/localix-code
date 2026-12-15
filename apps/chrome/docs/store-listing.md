@@ -128,6 +128,6 @@ Promo tiles: `store/promo/small-promo-tile-440x280.jpg` and
 
 ## Support
 
-- Homepage: `https://code.localix.ai/chrome`
+- Homepage: `https://localix.ai/code/chrome`
 - Source and issues: `https://github.com/localixai/localix-code`
-- Privacy policy: `https://code.localix.ai/chrome/privacy`
+- Privacy policy: `https://localix.ai/code/chrome/privacy`

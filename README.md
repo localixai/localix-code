@@ -24,10 +24,11 @@
 </p>
 
 <p align="center">
-  <a href="https://code.localix.ai">Download for Mac</a> ·
-  <a href="https://code.localix.ai/docs/getting-started">Documentation</a> ·
+  <a href="https://localix.ai/code">Download for Mac</a> ·
+  <a href="https://code.localix.ai">Open in a browser</a> ·
+  <a href="https://localix.ai/code/docs/getting-started">Documentation</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
-  <a href="https://code.localix.ai">code.localix.ai</a>
+  <a href="https://localix.ai/code">localix.ai/code</a>
 </p>
 
 <p align="center">
@@ -39,11 +40,11 @@
 
 | Place | What it is for | |
 | --- | --- | --- |
-| Mac | Agents, terminals, files, Git and web pages in one window; agents work in its pages, and in your Chrome when you allow it | [Download](https://code.localix.ai) |
-| Web | The same window in a browser | [Web](https://code.localix.ai/docs/web) |
-| Android | Agents running on the phone itself, or a chat on another machine | [Android](https://code.localix.ai/docs/phone) |
-| VS Code | An agent beside your code, your selection and a failed test | [VS Code](https://code.localix.ai/docs/vscode) |
-| Chrome | Ask about the page you are on, and let an agent work in it | [Chrome](https://code.localix.ai/docs/chrome) |
+| Mac | Agents, terminals, files, Git and web pages in one window; agents work in its pages, and in your Chrome when you allow it | [Download](https://localix.ai/code) |
+| Web | The same window in a browser, at code.localix.ai | [Open](https://code.localix.ai) |
+| Android | Agents running on the phone itself, or a chat on another machine | [Android](https://localix.ai/code/docs/phone) |
+| VS Code | An agent beside your code, your selection and a failed test | [VS Code](https://localix.ai/code/docs/vscode) |
+| Chrome | Ask about the page you are on, and let an agent work in it | [Chrome](https://localix.ai/code/docs/chrome) |
 
 Each of them talks to [localixd](localixd/README.md), a small daemon on the machine that runs
 your agents. Your projects stay on that machine, and every device that opens it sees the same
@@ -58,14 +59,14 @@ any ACP agent. Then give it a task:
 
 While it works, give the next task its own session (⌥⌘N) and switch between them with ⌘1–9.
 Questions from your agents and work waiting for review collect under the bell (⇧⌘E).
-[Getting started](https://code.localix.ai/docs/getting-started) walks through it.
+[Getting started](https://localix.ai/code/docs/getting-started) walks through it.
 
 ## Continue on another device
 
 Sign in with your Localix Account, approve the new device on one you already trust, and choose
 the machine. The agent keeps working where it runs, and the device you open catches up with what
 it missed. The hosted relay that joins devices on different networks is not running yet;
-[How devices sync](https://code.localix.ai/docs/sync) says what works today.
+[How devices sync](https://localix.ai/code/docs/sync) says what works today.
 
 ## Run agents on your phone
 
@@ -73,18 +74,18 @@ Localix Code for Android sets up Ubuntu inside the app, with localixd, the agent
 terminal, without root. Your agents then run on the phone itself. Web pages open inside the app as
 they do on the Mac, with Find, Comment on an Element and a page size of their own; the agent's
 hands in those pages are on the Mac only for now.
-[Your Android as a server](https://code.localix.ai/docs/android-server) covers setup, storage and
+[Your Android as a server](https://localix.ai/code/docs/android-server) covers setup, storage and
 repair.
 
 ## Documentation
 
-[Getting started](https://code.localix.ai/docs/getting-started) ·
-[How devices sync](https://code.localix.ai/docs/sync) ·
-[Connecting agents](https://code.localix.ai/docs/agents) ·
-[Your Android as a server](https://code.localix.ai/docs/android-server)<br>
-[Security](https://code.localix.ai/docs/security) ·
-[Configuration](https://code.localix.ai/docs/configuration) ·
-[All documentation](https://code.localix.ai/docs/getting-started)
+[Getting started](https://localix.ai/code/docs/getting-started) ·
+[How devices sync](https://localix.ai/code/docs/sync) ·
+[Connecting agents](https://localix.ai/code/docs/agents) ·
+[Your Android as a server](https://localix.ai/code/docs/android-server)<br>
+[Security](https://localix.ai/code/docs/security) ·
+[Configuration](https://localix.ai/code/docs/configuration) ·
+[All documentation](https://localix.ai/code/docs/getting-started)
 
 ## Support
 

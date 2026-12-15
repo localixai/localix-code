@@ -40,6 +40,6 @@ Load the zip's folder unpacked in a clean profile of the oldest Chrome the manif
 ## Store dashboard
 
 - [ ] Screenshots retaken (1280×800, `docs/store-listing.md`'s list), each looked at.
-- [ ] Privacy policy live at `https://code.localix.ai/chrome/privacy` and matching this build.
+- [ ] Privacy policy live at `https://localix.ai/code/chrome/privacy` and matching this build.
 - [ ] Data disclosure and Limited Use answered as `docs/store-listing.md` says.
 - [ ] Submitted; the review's answer written to map item CHR-001.

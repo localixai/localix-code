@@ -34,7 +34,7 @@ export const SUPPORT_URL = 'https://buymeacoffee.com/localix'
 
 /** Where the app and the lab live, and the lab's tip page. */
 const LINKS = [
-  { label: 'Website', detail: 'code.localix.ai', url: 'https://code.localix.ai' },
+  { label: 'Website', detail: 'localix.ai/code', url: 'https://localix.ai/code' },
   { label: 'Localix Lab', detail: 'localix.ai', url: 'https://localix.ai' },
   {
     label: 'GitHub',
