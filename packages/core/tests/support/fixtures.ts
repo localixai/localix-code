@@ -7,7 +7,7 @@ import { LOCALIX_PROTOCOL } from '@localix-ai/localixd-sdk'
 export const S = '6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03'
 const CWD = '/home/ana/shop'
 
-const GRANT = {
+export const GRANT = {
   'sessions.read': 'allow',
   'sessions.prompt': 'allow',
   'sessions.approve': 'allow',
@@ -24,6 +24,7 @@ const GRANT = {
   'mcp.local': 'allow',
   'daemon.update': 'allow',
   'devices.manage': 'allow',
+  'account.manage': 'allow',
   'terminals.shell': 'deny',
 }
 

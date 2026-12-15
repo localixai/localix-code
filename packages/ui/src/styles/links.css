@@ -7,7 +7,7 @@
 .lx-file-link {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: var(--lx-space-1);
   max-width: 100%;
   margin: 0 1px;
   padding: 0 5px;
@@ -69,8 +69,10 @@
   text-underline-offset: 2px;
 }
 
-.lx-file-link[data-label]:hover {
-  color: var(--lx-link-active);
+@media (hover: hover) {
+  .lx-file-link[data-label]:hover {
+    color: var(--lx-link-active);
+  }
 }
 
 /* ─── A code block's actions, and code in the theme's syntax hues ─── */
@@ -99,9 +101,13 @@
   transition: opacity var(--lx-duration-micro) var(--lx-ease-soft);
 }
 
-.lx-code:hover .lx-code-actions,
 .lx-code:focus-within .lx-code-actions {
   opacity: 1;
+}
+@media (hover: hover) {
+  .lx-code:hover .lx-code-actions {
+    opacity: 1;
+  }
 }
 
 .lx-code .fd-code-language + .lx-code-actions,

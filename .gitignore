@@ -2,12 +2,6 @@
 .DS_Store
 .llx/
 dist/
-# The packages the editor's vendored scripts are built from (apps/desktop/editor).
-apps/desktop/editor/node_modules/
-apps/desktop/ui/node_modules/
-# The benchmark crates are workspaces of their own, with their own builds.
-apps/desktop/bench/target/
-apps/desktop/bench/quick/target/
 .localix/
 # The TypeScript workspace (packages/, apps/vscode/): its installs, the extension's build and
 # package, coverage and logs.
@@ -17,3 +11,17 @@ apps/vscode/extension/*.vsix
 coverage/
 *.log
 .secrets/
+
+# Local tools: other sessions' worktrees, the design checker's cache, the TypeScript build cache.
+.worktrees/
+.impeccable/
+*.tsbuildinfo
+
+# The catalogue's layout runs (TERM-119).
+apps/catalog/test-results/
+apps/catalog/playwright-report/
+# The page's end-to-end runs (apps/web/tests/e2e).
+apps/web/test-results/
+apps/web/playwright-report/
+# The kit's packed tarball for a host outside the workspace (`bun run pack` in packages/ui-kit).
+packages/ui-kit/out/

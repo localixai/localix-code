@@ -14,6 +14,7 @@ use proptest::prelude::*;
 use proptest::test_runner::RngSeed;
 
 mod first_turn;
+mod replay;
 
 use super::listing::{Key, decode, encode, page_of};
 use super::rows::{Row, Rows};

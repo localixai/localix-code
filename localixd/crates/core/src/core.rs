@@ -9,7 +9,9 @@ use localixd_contracts::frame::AskId;
 use localixd_contracts::time::Now;
 
 use crate::access::{self, Access, Gate, HoldId};
+use crate::account::Account;
 use crate::auth::Auth;
+use crate::computer::Computer;
 use crate::daemon::Daemon;
 use crate::files::Files;
 use crate::git::Git;
@@ -20,11 +22,13 @@ use crate::io::WatchEvent;
 use crate::machine::{Caller, Event, Machine, Reply, Waiting};
 use crate::models::Models;
 use crate::prefs::Prefs;
+use crate::projects::Projects;
 use crate::protocol::Protocol;
 use crate::route::{Call, Note};
 use crate::sessions::Sessions;
 use crate::terminals::Terminals;
 use crate::usage::Usage;
+use crate::work::Work;
 use crate::world::{Dest, World};
 use crate::{Boot, ConnId, Effect, Level, Log, Peer, harnesses};
 
@@ -49,7 +53,11 @@ pub struct Core {
     terminals: Terminals,
     models: Models,
     prefs: Prefs,
+    work: Work,
+    computer: Box<Computer>,
+    projects: Projects,
     daemon: Daemon,
+    account: Account,
     held: BTreeMap<HoldId, (Caller, Call)>,
     /// [`Input::Retire`] was heard: the daemon shuts down once no turn is in flight (D6).
     retiring: bool,
@@ -60,6 +68,8 @@ impl Core {
     /// A core with nothing open.
     #[must_use]
     pub fn new(boot: Boot) -> Self {
+        let index = Index::hiding(boot.learn_in.as_ref().map(|learn| learn.folder.clone()))
+            .marking(&boot.rules);
         let sessions = Sessions::remembering(&boot.facts)
             .learning_in(boot.learn_in)
             .following(&boot.harnesses)
@@ -70,9 +80,9 @@ impl Core {
         world.paths = boot.access.paths;
         Self {
             world,
-            protocol: Protocol,
+            protocol: Protocol::default(),
             sessions,
-            index: Index::default(),
+            index,
             access: Access::new(boot.access.clone()),
             files: Files::default(),
             git: Git,
@@ -82,7 +92,11 @@ impl Core {
             terminals: Terminals::default(),
             models: Models::default(),
             prefs: Prefs::default(),
+            work: Work::default(),
+            computer: Box::default(),
+            projects: Projects::default(),
             daemon: Daemon::default(),
+            account: Account,
             held: BTreeMap::new(),
             retiring: false,
             exited: false,
@@ -174,6 +188,7 @@ impl Core {
             }
             Input::Grants(grants) => self.regranted(&grants),
             Input::Terminal(id, event) => self.terminals.heard(&mut self.world, &id, event),
+            Input::Computer(event) => self.computer.heard(&mut self.world, event),
             Input::Mcp(call) => self.sessions.mcp(&mut self.world, call),
             Input::Due => {
                 while let Some(due) = self.world.deadlines.take_due(self.world.now) {
@@ -200,6 +215,16 @@ impl Core {
                     Access::devices_back(&mut self.world, waiting, answer);
                 }
             }
+            Input::Account(ask, answer) => {
+                if let Some(asked) = self.world.asks.remove(&ask)
+                    && let Waiting::Account(waiting) = asked.waiting
+                {
+                    Account::back(&mut self.world, waiting, answer);
+                }
+            }
+            Input::AccountChanged(snapshot) => Account::changed(&mut self.world, &snapshot),
+            Input::TrustChanged(state) => Account::trust_changed(&mut self.world, &state),
+            Input::TrustRequest(note) => Account::trust_request(&mut self.world, &note),
         }
     }
 
@@ -247,6 +272,8 @@ impl Core {
                 self.host.closed(&mut self.world, conn);
                 self.usage.closed(&mut self.world, conn);
                 self.terminals.closed(&mut self.world, conn);
+                self.computer.closed(&mut self.world, conn);
+                self.projects.closed(&mut self.world, conn);
                 self.daemon.closed(&mut self.world, conn);
             }
         }
@@ -292,7 +319,10 @@ impl Core {
         self.sessions.event(&mut self.world, event);
         self.index.event(&mut self.world, event);
         self.access.event(&mut self.world, event);
+        self.files.event(&mut self.world, event);
         self.host.event(&mut self.world, event);
+        self.usage.event(&mut self.world, event);
+        self.computer.event(&mut self.world, event);
     }
 
     fn unparsed(&mut self, from: &'static str, error: &Error) {

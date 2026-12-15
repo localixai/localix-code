@@ -47,11 +47,17 @@ export { runEffect } from './registry.ts'
 export type { ContextSnapshot } from './mentions/context-rows.ts'
 export { contextRows, fileRow, folderRow, foldersOf, terminalRow } from './mentions/context-rows.ts'
 export type { Request } from './daemon-files.ts'
-export { daemonFiles } from './daemon-files.ts'
+export { HostNotes } from './host-notes.ts'
+export type { HostNoteHandlers } from './host-notes.ts'
+export { daemonFiles, OutsideFolders, placeIn, standIn } from './daemon-files.ts'
+export type { FileBytes, Place } from './daemon-files.ts'
 export type { MentionLevel } from './mentions/daemon-level.ts'
 export { mentionLevel } from './mentions/daemon-level.ts'
 export type { DirEntry } from './mentions/dir-level.ts'
 export { dirCrumbs, dirRows, joinPath } from './mentions/dir-level.ts'
+export type { MentionCard } from './mentions/board-rows.ts'
+export { boardCrumb, boardRow, cardRow } from './mentions/board-rows.ts'
+export { cardReader, cardText } from './mentions/board-level.ts'
 export type { MentionCommit, MentionRepo } from './mentions/git-rows.ts'
 export { commitRow, commitsRow, gitMenuRows, repoName, repoRows } from './mentions/git-rows.ts'
 export { ago, plural } from './mentions/labels.ts'
@@ -77,5 +83,44 @@ export type {
   WindowTool,
 } from './window/tool.ts'
 export { windowTool } from './window/tool.ts'
+export type { DaemonWindowParts, WindowDocs } from './window/daemon-window.ts'
+export { daemonWindow } from './window/daemon-window.ts'
+export { lineOf, MOST_INPUT, textOf, typed, waitOf } from './window/input.ts'
 export type { McpReply, ToolImage, ToolInfo, Toolbox, ToolOutput } from './mcp/protocol.ts'
 export { answer, respond, withWindow } from './mcp/protocol.ts'
+export { folderOf, insideRoot, NO_GIT, shownOf, statusOf, workspaceOf } from './workspace.ts'
+export type { Folder } from './folders.ts'
+export { chatFolders, commonFolder, folderBrowser, folderName, parentFolder } from './folders.ts'
+export type { BranchChanges, ResourceProblem, TaskRead, TaskReader } from './task-reader.ts'
+export { taskReader } from './task-reader.ts'
+export type { ShowsDeps, WorkspaceAnswers } from './loopback/workspace-shows.ts'
+export { projectPath, workspaceAnswers, workspacePorts } from './loopback/workspace-shows.ts'
+export { daemonTerminal } from './loopback/terminal-reader.ts'
+export type {
+  FileEntry,
+  FolderState,
+  GitFile,
+  GitStatus,
+  ProjectChange,
+  Shown,
+  Workspace,
+} from './workspace.ts'
+export { pageActions, pageIntents, pageReaders } from './loopback/intents.ts'
+export type { AttachAnswerDeps, PickedFile } from './loopback/attach-answers.ts'
+export { attachAnswers } from './loopback/attach-answers.ts'
+export { ATTACH_FOLDER, ATTACH_ROOT, MAX_FILE_BYTES, MAX_IMAGE_BYTES } from './loopback/attach.ts'
+export type { PageActions, PageIntentDeps } from './loopback/intents.ts'
+export { connectionsIn, defaultName } from './loopback/connections.ts'
+export type {
+  Connection,
+  Connections,
+  ConnectionsPlace,
+  ConnectionsShelf,
+  NewConnection,
+  Shelf,
+} from './loopback/connections.ts'
+export { ProjectWatch } from './project-watch.ts'
+export type { Git } from './git/actions.ts'
+export { branchName, gitOf } from './git/actions.ts'
+export type { ProjectGit } from './git/repos.ts'
+export { projectGit } from './git/repos.ts'

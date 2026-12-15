@@ -1,0 +1,317 @@
+/* The Git view (git-status.tsx): the branch row, the message and its push button, a failure,
+   then the changes as one tree whose rows are the Files tree's: 24 pt, a 16 pt chevron place, a
+   16 pt picture, the name, 12 pt further in for each level. */
+.lx-git {
+  --git-2: 2px;
+  --git-4: 4px;
+  --git-6: 6px;
+  --git-8: 8px;
+  --git-11: 11px;
+  --git-12: 12px;
+  --git-13: 13px;
+  --git-14: 14px;
+  --git-leading: 3px;
+  --git-16: 16px;
+  --git-20: 20px;
+  --git-24: 24px;
+  --git-28: 28px;
+  --git-168: 168px;
+  font-size: var(--git-13);
+  line-height: calc(1em + var(--git-leading));
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--git-8);
+}
+.lx-git .glyph {
+  flex: none;
+  width: var(--git-16);
+  height: var(--git-16);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+html[data-inactive] .lx-git .glyph,
+html[data-inactive] .lx-git .gr .fi {
+  opacity: 0.6;
+}
+:where(.lx-git) .git-branch-row {
+  min-width: 0;
+}
+/* The band under the side's tabs is the view's first row; the rows under it keep their own gap. */
+.lx-git > .side-band {
+  margin-bottom: calc(-1 * var(--git-4));
+}
+/* The repository picked (when the project holds several) and the branch: the sideways row
+   (`.across`), as tall as the band so nothing is clipped, each name whole at its own width; where
+   the side is narrow they scroll, an edge with more past it fading. A ring sits inside its
+   button, since the row clips what is outside it. */
+:where(.lx-git) .git-names {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--git-4);
+}
+:where(.lx-git) .git-names .btn {
+  flex: none;
+  height: var(--git-28);
+  gap: var(--git-4);
+  padding: 0 var(--git-8) 0 var(--git-4);
+  color: var(--lx-fg);
+  white-space: nowrap;
+}
+:where(.lx-git) .git-names .btn:focus-visible {
+  outline-offset: calc(-1 * var(--git-2));
+}
+:where(.lx-git) .git-branch-doing {
+  flex: none;
+  color: var(--lx-fg-soft);
+  font-size: var(--git-11);
+  line-height: calc(1em + var(--git-leading));
+  font-weight: 400;
+}
+:where(.lx-git) .git-sync.btn {
+  flex: none;
+  margin-left: auto;
+  height: var(--git-28);
+  gap: var(--git-2);
+  padding: 0 var(--git-6);
+  font-size: var(--git-12);
+  line-height: calc(1em + var(--git-leading));
+  font-variant-numeric: tabular-nums;
+}
+:where(.lx-git) .git-more.btn {
+  flex: none;
+  margin-left: auto;
+}
+:where(.lx-git) .git-sync + .git-more.btn {
+  margin-left: 0;
+}
+@keyframes git-turn {
+  to {
+    rotate: 360deg;
+  }
+}
+:where(.lx-git) .git-turning {
+  animation: git-turn 1s linear infinite;
+}
+:where(.lx-git) .git-compose {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--git-6);
+}
+:where(.lx-git) .git-field.field {
+  min-width: 0;
+  height: auto;
+  min-height: var(--git-28);
+  box-sizing: border-box;
+  align-items: flex-start;
+  padding: var(--git-6) var(--git-8);
+}
+:where(.lx-git) .git-field textarea {
+  flex: 1;
+  min-width: 0;
+  height: var(--git-16);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: var(--git-13);
+  line-height: calc(1em + var(--git-leading));
+  overflow-y: auto;
+  user-select: text;
+  -webkit-user-select: text;
+}
+:where(.lx-git) .git-field textarea::placeholder {
+  color: var(--lx-fg-faint);
+  opacity: 1;
+}
+:where(.lx-git) .git-commit.btn {
+  flex: none;
+  width: 100%;
+  height: var(--git-28);
+  justify-content: center;
+}
+:where(.lx-git) .git-commit.btn span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:where(.lx-git) .git-tree {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  margin-top: var(--git-4);
+  outline: 0;
+}
+:where(.lx-git) .gr {
+  --gr-indent: var(--git-12);
+  height: var(--git-24);
+  display: flex;
+  align-items: center;
+  gap: var(--git-4);
+  padding-left: calc(var(--git-4) + var(--gr-depth, 0) * var(--gr-indent));
+  padding-right: var(--git-4);
+  box-sizing: border-box;
+  border-radius: var(--lx-radius-2);
+  color: var(--lx-fg);
+  font-size: var(--git-13);
+  line-height: calc(1em + var(--git-leading));
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color var(--lx-out) var(--lx-ease);
+}
+@media (hover: hover) {
+  :where(.lx-git) .gr:hover {
+    background: var(--lx-veil-2);
+    transition: none;
+  }
+}
+:where(.lx-git) .gr:active {
+  background: var(--lx-veil-4);
+  transition: none;
+}
+:where(.lx-git) .gr .ch {
+  flex: none;
+  width: var(--git-16);
+  height: var(--git-16);
+  display: grid;
+  place-items: center;
+  color: var(--lx-fg-soft);
+  transition: rotate var(--lx-out) var(--lx-ease);
+}
+:where(.lx-git) .gr .ch svg {
+  width: var(--git-12);
+  height: var(--git-12);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:where(.lx-git) .gr[aria-expanded='false'] .ch {
+  rotate: -90deg;
+}
+:where(.lx-git) .gr .fi {
+  flex: none;
+  width: var(--git-16);
+  height: var(--git-16);
+  display: grid;
+  color: var(--lx-fg-soft);
+}
+:where(.lx-git) .gr .fi svg {
+  width: var(--git-16);
+  height: var(--git-16);
+}
+:where(.lx-git) .gr-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:where(.lx-git) .gr-title {
+  font-weight: 600;
+}
+:where(.lx-git) .gr-name[data-gone] {
+  color: var(--lx-fg-faint);
+  text-decoration: line-through;
+}
+:where(.lx-git) .gr-dir {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+  color: var(--lx-fg-soft);
+  font-size: var(--git-11);
+  line-height: calc(1em + var(--git-leading));
+}
+:where(.lx-git) .gr-end {
+  flex: none;
+  display: flex;
+  margin-left: auto;
+}
+:where(.lx-git) .gr-count {
+  color: var(--lx-fg-soft);
+  font-size: var(--git-11);
+  line-height: calc(1em + var(--git-leading));
+  font-variant-numeric: tabular-nums;
+}
+:where(.lx-git) .gr-letter {
+  flex: none;
+  width: var(--git-14);
+  text-align: center;
+  font-size: var(--git-11);
+  line-height: calc(1em + var(--git-leading));
+  font-weight: 700;
+}
+/* Pointed at or picked in the tree with the keyboard's focus, a row's counts give way to its
+   icon buttons; at rest they are out of the way, and of the Tab order always. */
+:where(.lx-git) .gr-acts {
+  flex: none;
+  display: none;
+  margin-left: auto;
+}
+:where(.lx-git) .gr-acts .btn.ico {
+  width: var(--git-20);
+  height: var(--git-20);
+  border-radius: var(--lx-radius-1);
+}
+:where(.lx-git) .git-tree:focus .gr[data-pick] .gr-acts {
+  display: flex;
+}
+@media (hover: hover) {
+  :where(.lx-git) .gr:hover .gr-acts {
+    display: flex;
+  }
+}
+:where(.lx-git) .git-tree:focus .gr[data-pick]:has(.gr-acts) .gr-end {
+  display: none;
+}
+@media (hover: hover) {
+  :where(.lx-git) .gr:has(.gr-acts):hover .gr-end {
+    display: none;
+  }
+}
+/* The pick: grey, and in the keyboard's ring where the tree has the keyboard, as the Files tree. */
+:where(.lx-git) .gr[data-pick] {
+  color: var(--lx-fg);
+  background: var(--lx-veil-3);
+}
+:where(.lx-git) .git-tree:focus-visible .gr[data-pick] {
+  box-shadow: inset 0 0 0 var(--git-2) var(--lx-focus);
+}
+:where(.lx-git) .gr-more {
+  padding-left: var(--git-24);
+  color: var(--lx-fg-soft);
+  pointer-events: none;
+}
+
+/* Under a finger a row's actions open by a long press (`row-sheet.tsx`); its ⋯ is kept for
+   assistive tools alone, out of sight, so a row carries its name, counts and letter and no more. */
+:where(.lx-git) .gr > .btn.ico.gr-sheet {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}

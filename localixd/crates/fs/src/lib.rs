@@ -32,6 +32,7 @@ pub mod archive;
 mod bounded;
 pub mod builds;
 pub mod command;
+mod copy;
 pub mod entries;
 mod error;
 pub mod git_dir;
@@ -43,6 +44,7 @@ pub mod watch;
 pub mod write;
 
 pub use bounded::bounded;
+pub use copy::{COPY_BYTES, COPY_DEPTH, COPY_ENTRIES};
 pub use error::Error;
 
 /// Bytes as lowercase hexadecimal, as Node's `digest('hex')` writes a hash.

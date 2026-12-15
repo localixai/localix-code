@@ -1,7 +1,7 @@
 /**
- * Where an agent's `url` opens, as the desktop's pages decide it: web addresses only (http or
- * https), https when no scheme is given but http for this machine, where a dev server serves
- * plain http. Anything else is refused with why, and nothing opens.
+ * Where an agent's `url` opens: web addresses only (http or https), https when no scheme is given
+ * but http for this machine, where a dev server serves plain http. Anything else is refused with
+ * why, and nothing opens.
  */
 
 const LOCAL = ['localhost', '0.0.0.0']

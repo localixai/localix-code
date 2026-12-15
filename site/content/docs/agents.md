@@ -1,6 +1,6 @@
 # Connecting agents
 
-Your coding agents work in the app's chat, through localixd, with nothing installed into them. The app has no model and no account of its own: the agents are the ones you already run.
+Your coding agents work in the app's chat, through localixd, with nothing installed into them. The app has no model of its own: the agents are the ones you already run, and the one account is your Localix ID.
 
 ## The window's tools
 

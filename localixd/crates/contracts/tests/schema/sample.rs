@@ -78,12 +78,14 @@ fn number(rng: &mut Rng, node: &Value) -> Value {
     json!(low + (high - low) * step)
 }
 
-/// What a `$ref` names.
+/// What a `$ref` names, followed to the end: a method's own def may be a `$ref` to a shape
+/// several methods answer (the fixtures' README, "No shape belongs to two methods").
 pub(crate) fn resolve<'a>(doc: &'a Value, node: &'a Value) -> &'a Value {
-    match node.get("$ref").and_then(Value::as_str) {
-        Some(target) => &doc["$defs"][target.trim_start_matches("#/$defs/")],
-        None => node,
+    let mut node = node;
+    while let Some(target) = node.get("$ref").and_then(Value::as_str) {
+        node = &doc["$defs"][target.trim_start_matches("#/$defs/")];
     }
+    node
 }
 
 /// The keywords sample.rs reads or may ignore: `x-side` and `x-method` only annotate the shape a

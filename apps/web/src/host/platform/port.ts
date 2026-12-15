@@ -1,0 +1,85 @@
+/**
+ * The page's one port to where it runs (TERM-120): each capability a field, null where the
+ * platform has none, so the page shows only what is there and never asks which system it is on
+ * (LS-TYPE-3). Two implementations: the browser's (`browser.ts`) and the app shell's (`tauri.ts`),
+ * whose fields follow the capabilities the shell says it has (`shell.ts`).
+ */
+import type { relayTransport } from '@localix-code/transport-relay'
+import type {
+  ComputerFiles,
+  HandTouch,
+  Keeper,
+  LinkActions,
+  OnDisk,
+  WaitingNotice,
+} from '@localix-code/ui'
+import type { Carry } from '@localix-code/ui'
+
+import type { UpdatesShell } from '../app-updates.ts'
+import type { KeptShell } from '../phone/kept.ts'
+import type { ServersShell } from '../phone/servers.ts'
+
+export interface Platform {
+  /** Plays the hand's touches; null where nothing can be felt. */
+  readonly haptics: ((touch: HandTouch) => void) | null
+  /** Links that leave the page, asked about and opened outside it; null where a link opens a tab. */
+  readonly links: LinkActions | null
+  /** Takes the system's Back key for the page (Android); null where Back is the browser's. */
+  readonly backKey: (() => void) | null
+  /** Tells the window the page's ground under the system's bars; null where it has none. */
+  readonly ground: ((light: boolean) => void) | null
+  /** Lays the page out again as the app comes back to the front; null in a browser. */
+  readonly resume: (() => void) | null
+  /** Tells the window's material whether the page is light (macOS: the dark or the light glass
+   *  under it); null where the window has no material. */
+  readonly look: ((light: boolean) => void) | null
+  /** This computer's own localixd as one of the page's machines, reached by the shell (macOS);
+   *  null where the page reaches machines only through the relay or a phone's own servers. */
+  readonly thisMachine: ThisMachine | null
+  /** The servers this phone runs for itself, through the shell's phone plugin (Android); null
+   *  where the app runs none, so nothing of them shows. */
+  readonly servers: ServersShell | null
+  /** The localixd this computer's app finds, installs and keeps up to date (macOS); null where the
+   *  app keeps none, so its status item and Settings rows do not show. */
+  readonly keeper: Keeper | null
+  /** The app's menu bar, made from the page's shortcut table (macOS); null where there is none. */
+  readonly menuBar: ((keeper: Keeper | null) => void) | null
+  /** Files dropped from the computer with their real places (macOS); null where a drop brings
+   *  only the browser's files. */
+  readonly computerFiles: ComputerFiles | null
+  /** Hears each address the app is opened by, the one it was opened by first (a sign-in coming
+   *  back by the app's own scheme, Android); null where nothing opens the app by an address. */
+  readonly returns: ((heard: (url: string) => void) => void) | null
+  /** The page's few secrets kept by the shell in the app's private files (an account's refresh
+   *  token, the other machines' tokens, Android); null where the page keeps its own. */
+  readonly kept: KeptShell | null
+  /** Says what waits for the person outside the window: the system's notices while they are in
+   *  another app, and the Dock's count (macOS); null where nothing is said outside the page. */
+  readonly notices: ((now: readonly WaitingNotice[]) => void) | null
+  /** Shows this computer's files in the Finder and opens them in their own app (macOS, where the
+   *  localixd it reaches runs here); null where a path is not this computer's. */
+  readonly onDisk: OnDisk | null
+  /** The app's own updates by the shell's commands (macOS: looked for, made ready, finished by a
+   *  restart); null where they come with another part (the phone's, with its servers) or not at
+   *  all, so Settings shows none of them. */
+  readonly updates: UpdatesShell | null
+  /** Opens another window of the page with a tab torn out of this one when `carry` names it
+   *  (`window-place.ts`): the app's own window (macOS), a browser's window in a browser; null
+   *  where the page has one window (a phone). */
+  readonly newWindow: ((carry: Carry | null) => void) | null
+  /** Keeps the window's own title to the page's (macOS: the Window menu lists the windows by
+   *  it); null where the page's title is the window's already (a browser tab). */
+  readonly followTitle: (() => void) | null
+}
+
+/** The SDK's transport, as the relay's is. */
+export type Transport = ReturnType<typeof relayTransport>
+
+/** This computer's localixd: a new connection each attempt, and the home its projects start in. */
+export interface ThisMachine {
+  readonly connect: () => Promise<Transport>
+  readonly home: () => Promise<string | null>
+  /** A new connection to another machine of the account through this one (the socket's
+   *  `/acp?machine=<device>`, macOS); null where the page reaches only this one. */
+  readonly other: ((device: string) => Promise<Transport>) | null
+}

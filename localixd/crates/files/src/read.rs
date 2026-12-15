@@ -3,7 +3,7 @@
 //! given up on after the daemon's 2 s); what to send is decided here.
 
 use localixd_contracts::ext::files::{FILE_READ_BYTES, FilesReadResult};
-use localixd_contracts::wire::{Count, NonNegative, WireError};
+use localixd_contracts::wire::{Base64, Count, NonNegative, WireError};
 
 /// How much of a file is looked at to tell text from binary: a NUL byte in it means binary.
 pub const SNIFF_BYTES: usize = 8000;
@@ -65,14 +65,20 @@ pub struct ReadFile {
 
 /// `files/read`'s answer for `file`, modified at `modified` (milliseconds since the epoch, with
 /// their fraction as `stat` gives it): text when it is text and no larger than
-/// [`FILE_READ_BYTES`], decoded as `TextDecoder` does (a byte that is not UTF-8 replaced).
+/// [`FILE_READ_BYTES`], decoded as `TextDecoder` does (a byte that is not UTF-8 replaced); with
+/// `bytes`, the bytes themselves too, under the same limit.
 ///
 /// # Errors
 /// A size past what the wire's numbers hold (2^53 bytes), which no file has.
-pub fn answer(file: ReadFile, modified: NonNegative) -> Result<FilesReadResult, WireError> {
+pub fn answer(
+    file: ReadFile,
+    modified: NonNegative,
+    bytes: bool,
+) -> Result<FilesReadResult, WireError> {
     let binary = !is_text(&file.bytes);
     let too_large = !read_whole(file.size);
     let size = Count::new(file.size)?;
+    let data = (bytes && !too_large).then(|| Base64::new(file.bytes.clone()));
     let text = (!binary && !too_large).then(|| match String::from_utf8(file.bytes) {
         Ok(text) => text,
         Err(bytes) => String::from_utf8_lossy(bytes.as_bytes()).into_owned(),
@@ -80,10 +86,34 @@ pub fn answer(file: ReadFile, modified: NonNegative) -> Result<FilesReadResult, 
     Ok(FilesReadResult {
         size,
         modified,
-        hash: file.hash,
+        hash: Some(file.hash),
         text,
         binary,
         too_large,
+        data,
+        meta: None,
+    })
+}
+
+/// `files/read`'s answer for a slice of a file of `size` bytes, modified at `modified`: the
+/// slice's bytes (empty past the end) and whether they look like text, never the file's text or
+/// its hash, which only a read of all of it gives.
+///
+/// # Errors
+/// A size past what the wire's numbers hold (2^53 bytes), which no file has.
+pub fn answer_slice(
+    size: u64,
+    modified: NonNegative,
+    slice: Vec<u8>,
+) -> Result<FilesReadResult, WireError> {
+    Ok(FilesReadResult {
+        size: Count::new(size)?,
+        modified,
+        hash: None,
+        text: None,
+        binary: !is_text(&slice),
+        too_large: false,
+        data: Some(Base64::new(slice)),
         meta: None,
     })
 }

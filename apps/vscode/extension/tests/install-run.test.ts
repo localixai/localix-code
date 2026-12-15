@@ -66,6 +66,26 @@ describe('an install', () => {
     expect(placed).toEqual(['/w/localixd@0.3.0'])
   })
 
+  // The notification's bar: each step says how far it is, never back, and the download's own
+  // body fills the stretch up to the check.
+  test('says how far it is, forward only and within 0 to 100, the download by its bytes', async () => {
+    const shares: number[] = []
+    const { ports: whole } = fake()
+    const ports: InstallPorts = {
+      ...whole,
+      progress: (_text, share) => void shares.push(share),
+      fetch: (url, max, onFraction) => {
+        if (url.endsWith(BUILD)) onFraction?.(0.5)
+        return whole.fetch(url, max)
+      },
+    }
+    await runInstall(ports, '0.3.0')
+    expect(shares.length).toBeGreaterThan(4)
+    expect(shares.toSorted((a, b) => a - b)).toEqual(shares)
+    expect(shares.every((share) => share >= 0 && share <= 100)).toBe(true)
+    expect(shares).toContain(50) // 15 + 0.5 * (85 - 15)
+  })
+
   // As localixd's install.sh ends: the placed program lets the Chromium browsers start it, so
   // Localix Code for Chrome finds the daemon a client installed.
   test('lets the browsers start the placed program, once, after it is placed', async () => {

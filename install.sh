@@ -1,10 +1,9 @@
 #!/bin/sh
 # Installs Localix Code, the app, which is all there is to install:
 #   curl -fsSL https://raw.githubusercontent.com/localixai/localix-code/main/install.sh | sh
-# macOS: Localix Code.app into ~/Applications. Linux: the program into ~/.local/share/localix-code
-# and its entry into the applications menu.
-# Nothing else is put anywhere.
-# LOCALIX_CODE_VERSION=0.1.0 picks a release. The download's checksum is verified against the
+# macOS on Apple silicon: Localix Code.app into ~/Applications. Nothing else is put anywhere.
+# Linux and Windows builds are to come; until then the app is built from source there.
+# LOCALIX_CODE_VERSION=0.10.0 picks a release. The download's checksum is verified against the
 # release's SHA256SUMS before anything is written.
 set -eu
 
@@ -44,7 +43,6 @@ main() {
 
   case "$(uname -s)/$arch" in
     Darwin/arm64) archive=Localix-Code-macos.zip ;;
-    Linux/x86_64) archive=localix-code-x86_64-unknown-linux-gnu.tar.gz ;;
     *)
       say "there is no release build for $(uname -s) $arch; build it from source (https://github.com/$REPO)"
       exit 1
@@ -65,55 +63,31 @@ main() {
   fetch "$url/SHA256SUMS" "$tmp/SHA256SUMS" || { say "could not download $url/SHA256SUMS"; exit 1; }
 
   want=$(awk -v f="$archive" '$2 == f { print $1 }' "$tmp/SHA256SUMS")
-  if command -v sha256sum >/dev/null 2>&1; then
-    got=$(sha256sum "$tmp/$archive" | awk '{ print $1 }')
-  else
-    got=$(shasum -a 256 "$tmp/$archive" | awk '{ print $1 }')
-  fi
+  got=$(shasum -a 256 "$tmp/$archive" | awk '{ print $1 }')
   if [ -z "$want" ] || [ "$want" != "$got" ]; then
     say "the download does not match its checksum; nothing was installed"
     exit 1
   fi
 
-  case "$archive" in
-    *.zip)
-      # A running app is the old one until it quits; the new one replaces it whole.
-      ditto -x -k "$tmp/$archive" "$tmp/app"
-      # The checksum comes from the same place as the zip: the signature and Apple's notarization
-      # are what say it is Localix Code. Nothing is moved until both hold.
-      if ! signed "$tmp/app/Localix Code.app" ||
-        ! spctl --assess --type execute "$tmp/app/Localix Code.app"; then
-        say "the app is not signed and notarized as it should be; nothing was installed"
-        exit 1
-      fi
-      mkdir -p "$HOME/Applications"
-      rm -rf "$HOME/Applications/Localix Code.app.old"
-      [ ! -e "$HOME/Applications/Localix Code.app" ] || mv "$HOME/Applications/Localix Code.app" "$HOME/Applications/Localix Code.app.old"
-      # If the new one cannot be put in place, the old one comes back.
-      mv "$tmp/app/Localix Code.app" "$HOME/Applications/Localix Code.app" || {
-        [ ! -e "$HOME/Applications/Localix Code.app.old" ] || mv "$HOME/Applications/Localix Code.app.old" "$HOME/Applications/Localix Code.app"
-        say "could not install the app"
-        exit 1
-      }
-      rm -rf "$HOME/Applications/Localix Code.app.old"
-      ;;
-    *)
-      tar -xzf "$tmp/$archive" -C "$tmp"
-      dir=${XDG_DATA_HOME:-$HOME/.local/share}/localix-code
-      mkdir -p "$dir"
-      mv -f "$tmp/localix-code" "$dir/localix-code"
-      chmod 0755 "$dir/localix-code"
-      program="$dir/localix-code"
-      # Opened from the applications menu, as any app is: the program has no command line.
-      apps=${XDG_DATA_HOME:-$HOME/.local/share}/applications
-      mkdir -p "$apps"
-      printf '[Desktop Entry]\nType=Application\nName=Localix Code\nExec="%s"\nTerminal=false\nCategories=Development;\n' \
-        "$program" > "$apps/localix-code.desktop"
-      if command -v ldd >/dev/null 2>&1 && ldd "$program" 2>/dev/null | grep -q 'not found'; then
-        say "pages need WebKitGTK 4.1 and GTK 3; on Debian and Ubuntu: sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0"
-      fi
-      ;;
-  esac
+  # A running app is the old one until it quits; the new one replaces it whole.
+  ditto -x -k "$tmp/$archive" "$tmp/app"
+  # The checksum comes from the same place as the zip: the signature and Apple's notarization
+  # are what say it is Localix Code. Nothing is moved until both hold.
+  if ! signed "$tmp/app/Localix Code.app" ||
+    ! spctl --assess --type execute "$tmp/app/Localix Code.app"; then
+    say "the app is not signed and notarized as it should be; nothing was installed"
+    exit 1
+  fi
+  mkdir -p "$HOME/Applications"
+  rm -rf "$HOME/Applications/Localix Code.app.old"
+  [ ! -e "$HOME/Applications/Localix Code.app" ] || mv "$HOME/Applications/Localix Code.app" "$HOME/Applications/Localix Code.app.old"
+  # If the new one cannot be put in place, the old one comes back.
+  mv "$tmp/app/Localix Code.app" "$HOME/Applications/Localix Code.app" || {
+    [ ! -e "$HOME/Applications/Localix Code.app.old" ] || mv "$HOME/Applications/Localix Code.app.old" "$HOME/Applications/Localix Code.app"
+    say "could not install the app"
+    exit 1
+  }
+  rm -rf "$HOME/Applications/Localix Code.app.old"
 
   say "installed. Open Localix Code from your applications."
 }

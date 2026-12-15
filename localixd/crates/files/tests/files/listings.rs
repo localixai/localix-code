@@ -1,6 +1,7 @@
 //! The listings searches share, and a root's listing from git or a walk: keystrokes close
 //! together share one listing and a later search reads again (here with the clock the test
-//! moves; the same case on a real root is `crates/fs/tests/fs/search.rs`).
+//! moves; the same case on a real root is `crates/fs/tests/fs/search.rs`). A warm root's listing
+//! is read before a search and kept until a change under it.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -8,7 +9,7 @@ use std::sync::Arc;
 use localixd_contracts::ext::files::SEARCH_FILES;
 use localixd_contracts::time::Now;
 use localixd_files::listing::{Listing, Walk, from_git, walks_below};
-use localixd_files::listings::{Ask, FRESH_MS, KEPT_ROOTS, Listings};
+use localixd_files::listings::{Ask, FRESH_MS, KEPT_ROOTS, Listings, WARM_ROOTS};
 
 fn at(millis: u64) -> Now {
     Now::from_millis(millis)
@@ -73,6 +74,64 @@ fn at_most_eight_roots_are_kept_the_one_read_longest_ago_going_first() {
     assert_eq!(listings.len(), KEPT_ROOTS);
     assert!(matches!(listings.ask(at(1), "/r0"), Ask::Start(_)));
     assert!(matches!(listings.ask(at(1), "/r2"), Ask::Ready(_)));
+}
+
+#[test]
+fn a_warm_root_is_read_before_any_search_and_serves_past_the_fresh_time_until_it_changes() {
+    let mut listings: Listings<u8> = Listings::new();
+    let Some(read) = listings.warm(at(0), "/p") else {
+        panic!("a root warmed is read at once");
+    };
+    assert_eq!(listings.warm(at(1), "/p"), None, "warm twice reads once");
+    let (one, waiting) = listings.listed(read, listing(&["a.rs"]));
+    assert_eq!(waiting, Vec::<u8>::new());
+    let Ask::Ready(kept) = listings.ask(at(FRESH_MS * 6), "/p") else {
+        panic!("a warm root's listing serves past the fresh time");
+    };
+    assert!(Arc::ptr_eq(&kept, &one));
+    listings.changed("/p");
+    assert!(
+        matches!(listings.ask(at(FRESH_MS * 6 + 1), "/p"), Ask::Start(_)),
+        "a change under it: read again at the next search"
+    );
+}
+
+#[test]
+fn a_root_cooled_ages_as_any_other_and_a_warm_one_is_never_dropped_for_room() {
+    let mut listings: Listings<()> = Listings::new();
+    let read = listings.warm(at(0), "/p").unwrap();
+    listings.listed(read, listing(&[]));
+    for n in 0..=KEPT_ROOTS {
+        let Ask::Start(ticket) = listings.ask(at(1), &format!("/r{n}")) else {
+            panic!("each new root reads");
+        };
+        listings.listed(ticket, listing(&[]));
+    }
+    assert!(matches!(
+        listings.ask(at(FRESH_MS * 2), "/p"),
+        Ask::Ready(_)
+    ));
+    listings.cool("/p");
+    assert!(!listings.is_warm("/p"));
+    assert!(matches!(
+        listings.ask(at(FRESH_MS * 3), "/p"),
+        Ask::Start(_)
+    ));
+}
+
+#[test]
+fn at_most_six_roots_are_warm_one_past_is_searched_as_any_other() {
+    let mut listings: Listings<()> = Listings::new();
+    for n in 0..WARM_ROOTS {
+        assert!(listings.warm(at(0), &format!("/w{n}")).is_some());
+    }
+    assert_eq!(listings.warm(at(0), "/past"), None);
+    assert!(!listings.is_warm("/past"));
+    listings.cool("/w0");
+    assert!(
+        listings.warm(at(0), "/past").is_some(),
+        "room once one cools"
+    );
 }
 
 #[test]

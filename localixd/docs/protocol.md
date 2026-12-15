@@ -21,7 +21,7 @@ what the contract names that the daemon does not serve yet. How to read
 `ai.localix.schema.json` is in [The schema of the extension](#the-schema-of-the-extension). A
 TypeScript client can take every type and decoder on this page ready-made from [the SDK](sdk.md).
 
-Related pages: [the link](link.md) for a service that relays browsers to the daemon,
+Related pages: [the link](link.md) for the relay that carries other devices to the daemon,
 [harnesses](harnesses.md) for the agents behind it, [quick start](quickstart.md) for the short
 paths.
 
@@ -121,9 +121,10 @@ an unknown one or a used ticket, 403 for an origin not allowed or a device that 
 
 ### A stream of the link
 
-A browser anywhere reaches the daemon through a service the person linked the machine to. The
-service relays binary frames it cannot read; each ACP message is one sealed frame. Everything on
-this page holds on such a stream; [link.md](link.md) has the framing and the handshakes.
+A browser, a phone or another machine of the same Localix Account reaches the daemon through the
+relay while the machine is signed in. The relay carries binary frames it cannot read; each ACP
+message is one sealed frame. Everything on this page holds on such a stream; [link.md](link.md)
+has the admission, the framing and the handshakes.
 
 ## Initialize and the version
 
@@ -132,7 +133,7 @@ capabilities:
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":2,"info":{"name":"my-client","version":"1.0.0"},"capabilities":{"_meta":{"ai.localix/protocol":5}}}}
-{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":2,"info":{"name":"localixd","title":"Localix","version":"0.1.0"},"capabilities":{"_meta":{"ai.localix/protocol":5},"session":{"delete":{},"mcp":{"acp":{},"http":{},"stdio":{}},"options":{},"prompt":{"embeddedContext":{},"image":{}}}},"authMethods":[],"_meta":{"ai.localix/daemon":{"version":"0.1.0","protocol":5,"harnesses":[{"id":"claude-acp","name":"Claude Code","source":"installed","state":"ready"},{"id":"codex-acp","name":"Codex","source":"installed","state":"ready"},{"id":"my-agent","name":"My agent","source":"config","state":"ready"}],"access":{"device":"local","name":"This machine","decisions":{"sessions.read":"allow","sessions.prompt":"allow","sessions.approve":"allow","sessions.cancel":"allow","sessions.start":"allow","sessions.configure":"allow","sessions.delete":"allow","fs.browse":"allow","files.read":"allow","files.write":"allow","git.write":"allow","usage.read":"allow","agents.login":"allow","mcp.local":"allow","terminals.shell":"allow","daemon.update":"allow","devices.manage":"allow"}},"browser":true}}}}
+{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":2,"info":{"name":"localixd","title":"Localix","version":"0.1.0"},"capabilities":{"_meta":{"ai.localix/protocol":5},"session":{"delete":{},"mcp":{"acp":{},"http":{},"stdio":{}},"options":{},"prompt":{"embeddedContext":{},"image":{}}}},"authMethods":[],"_meta":{"ai.localix/daemon":{"version":"0.1.0","protocol":5,"harnesses":[{"id":"claude-acp","name":"Claude Code","source":"installed","state":"ready"},{"id":"codex-acp","name":"Codex","source":"installed","state":"ready"},{"id":"my-agent","name":"My agent","source":"config","state":"ready"}],"access":{"device":"local","name":"This machine","decisions":{"sessions.read":"allow","sessions.prompt":"allow","sessions.approve":"allow","sessions.cancel":"allow","sessions.start":"allow","sessions.configure":"allow","sessions.delete":"allow","fs.browse":"allow","files.read":"allow","files.write":"allow","git.write":"allow","usage.read":"allow","agents.login":"allow","mcp.local":"allow","terminals.shell":"allow","daemon.update":"allow","devices.manage":"allow","account.manage":"allow"}},"browser":true}}}}
 ```
 
 The version follows ACP v2's rule: the highest the daemon speaks at or below the one asked. A
@@ -201,7 +202,7 @@ and a new value of an enum a client receives (every one is open) raise no number
 client must follow raises it, the daemon keeps serving the clients of the release before, and the
 daemon's version rises with any change to the contract (`scripts/version-check`). A client that puts it in its own request is sent the
 extension's notifications (`_ai.localix/sessions/changed`, `sessions/pending`, `harnesses/changed`,
-`harnesses/preparing`, `usage/changed`, `models/favorites_changed`, `prefs/changed`, `files/changed`, `session/gap`, `access/changed`) and, if its device may manage
+`harnesses/preparing`, `usage/changed`, `models/favorites_changed`, `prefs/changed`, `projects/changed`, `work/changed`, `work/deleted`, `work/projectChanged`, `files/changed`, `session/gap`, `access/changed`) and, if its device may manage
 devices, the `_ai.localix/access/ask` requests. A client without it gets plain ACP only;
 `_ai.localix/session/terminal` and `_ai.localix/session/state` go by their own markers,
 `ai.localix/terminals` and `ai.localix/state`, to a v1 client. Any client
@@ -226,8 +227,12 @@ params is refused with `-32602`, and the reason names the field.
 daemon, not an advertisement) is what the daemon says of itself and of this connection: its version,
 the protocol number, every harness as a name and an icon to show, the device's whole grant, and
 `browser: true` when it offers the machine's browser ([`_ai.localix/browser/serve` and
-`browser/call`](#_ailocalixbrowserserve-and-browsercall); absent from a daemon before it). A
-client hides what the grant denies.
+`browser/call`](#_ailocalixbrowserserve-and-browsercall); absent from a daemon before it), and
+`machine`: this machine's device id (32 hex characters, the first 16 bytes of SHA-256 of its
+device key, as `_ai.localix/machines/list` gives other machines), the same to a client on the
+machine and to one through the relay and kept across restarts, absent while the machine has no
+device key. A project is named across the person's machines by `(machine, projectId)` and a task
+by `(machine, projectId, workId)`. A client hides what the grant denies.
 
 ```json localix ai.localix/daemon
 {
@@ -255,8 +260,11 @@ client hides what the grant denies.
       "agents.login": "deny",
       "mcp.local": "deny",
       "terminals.shell": "deny",
+      "computer.use": "deny",
+      "computer.locked": "deny",
       "daemon.update": "deny",
-      "devices.manage": "deny"
+      "devices.manage": "deny",
+      "account.manage": "deny"
     },
     "folders": ["/home/ana/shop"]
   },
@@ -678,17 +686,24 @@ read from `access.toml` on every call (S1 in `AGENTS.md`). A grant decides each 
 | `agents.login`       | signing a harness in or out                                        | no     |
 | `mcp.local`          | naming stdio MCP servers, or ones on a loopback or private address | no     |
 | `terminals.shell`    | opening the person's own shell in a terminal                       | yes    |
+| `computer.use`       | a turn's tool call using an approved app of this machine           | no     |
+| `computer.locked`    | the same while the machine stays locked (with `computer.use`)      | no     |
 | `daemon.update`      | updating the daemon and the harnesses                              | no     |
 | `devices.manage`     | pairing, changing and revoking devices, answering their asks       | no     |
+| `account.manage`     | signing the machine in to a Localix Account, or out                | no     |
 
-The built-in profiles: `owner` allows everything but `terminals.shell`; `full` everything but
-`devices.manage` and `terminals.shell`; `chat` allows `sessions.read`, `sessions.prompt`,
-`sessions.approve`, `sessions.cancel`, `sessions.start`, `files.read` and `usage.read`; `approver`
-allows `sessions.read`, `sessions.approve` and `sessions.cancel`; `viewer` allows
-`sessions.read`, `files.read` and `usage.read`. No profile allows `terminals.shell`: a shell does
-anything the person can, so a device gets it only where `access.toml` allows it by name. The one
-exception is `local` while the file does not list it: it may do everything, a shell too, since
-only the person's own programs reach the daemon's socket (0600) and they already run as them. A
+The built-in profiles: `owner` allows everything but `terminals.shell`, `computer.use` and
+`computer.locked`; `full` everything but `devices.manage`, `account.manage`, `terminals.shell`,
+`computer.use` and `computer.locked`; `chat` allows `sessions.read`,
+`sessions.prompt`, `sessions.approve`, `sessions.cancel`, `sessions.start`, `files.read` and
+`usage.read`; `approver` allows `sessions.read`, `sessions.approve` and `sessions.cancel`; `viewer`
+allows `sessions.read`, `files.read` and `usage.read`. No profile allows `terminals.shell`: a shell
+does anything the person can, so a device gets it only where `access.toml` allows it by name. The
+one exception is `local` while the file does not list it: it may do everything, a shell too, since
+only the person's own programs reach the daemon's socket (0600) and they already run as them; but
+not use the computer, which no built-in grant allows (a program on the socket is not the person at
+the machine). A grant from a daemon before `computer.use` and `computer.locked` that leaves them out
+reads them as `deny`. A
 person's own profile extends one and lists what it allows, asks and denies (deny over ask over
 allow):
 
@@ -736,7 +751,17 @@ A call refused for want of a capability is `-32003`, its `data` the capability a
 | `revoked`       | the device was revoked while the call waited                        |
 
 A device revoked or narrowed out loses its connections at once; a link stream closes with
-`4403 revoked`.
+`4403 revoked`. What the daemon had for such a connection and had not yet handed its transport is
+dropped, never written after the revocation.
+
+A device whose grant narrows keeps its connections, is told `_ai.localix/access/changed`, and
+leaves every session the new grant does not cover: it is sent none of their updates or
+questions from then on.
+
+A client that stops reading holds no one else. The daemon keeps a bounded number of messages for
+each connection: past that, a message waits at most 250 ms for room, and a connection whose
+transport took nothing in that time is closed. Its turns go on; the client reconnects and resumes
+from its cursors as after any close.
 
 ### Asks
 
@@ -807,7 +832,9 @@ the ids whose state changed. Asked by a client, never run on a timer. Needs `ses
 
 Every agent the ACP registry lists, fetched now: how each would be installed on this machine
 (`install`), or why it cannot be (`unavailable`), and whether it is `added`. An `icon` is there
-when the daemon keeps one. Needs `daemon.update`.
+when the daemon keeps one. The list comes in the order to offer it: the agents of the daemon's
+`crates/registry/data/rank.json` first, in its order (the best known), then the rest as the
+registry lists them; a client keeps that order. Needs `daemon.update`.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":13,"method":"_ai.localix/harnesses/available","params":{}}
@@ -910,7 +937,9 @@ that names a call already answered, or another connection's call, does nothing.
 ### `_ai.localix/files/list`
 
 The entries of one folder inside a root, folders first, each by name; at most 5000, then
-`truncated`. `modified` is milliseconds since the epoch. Needs `files.read`.
+`truncated`, and `more` says how many were left out. `modified` is milliseconds since the
+epoch. A link is listed as a link, and its `target` says what it leads to (`dir` for a link a
+tree opens as a folder), absent when it leads nowhere. Needs `files.read`.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":12,"method":"_ai.localix/files/list","params":{"root":"/home/ana/shop","path":"src"}}
@@ -920,12 +949,27 @@ The entries of one folder inside a root, folders first, each by name; at most 50
 ### `_ai.localix/files/read`
 
 One file: its text when it is UTF-8 and at most 4 MiB, and always its size, modification time and
-SHA-256. `binary` or `tooLarge` say why there is no text. Needs `files.read`; a missing file is
-`-32002`.
+SHA-256. `binary` or `tooLarge` say why there is no text. With `"bytes": true` the answer also
+carries the file's bytes as `data` (base64, standard alphabet and padding) whatever they are,
+while the file is at most 4 MiB: what a client attaches of an image. Needs `files.read`; a
+missing file is `-32002`.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":13,"method":"_ai.localix/files/read","params":{"root":"/home/ana/shop","path":"src/main.ts"}}
 {"jsonrpc":"2.0","id":13,"result":{"size":15,"modified":1795953100000,"hash":"3879a5d930ae1999b278a3a498f7de3fd83ba8dae59330fcfa2db31c103ac21d","text":"console.log(1)\n","binary":false,"tooLarge":false}}
+```
+
+A larger file's bytes, a video or a sound, are read a slice at a time: with `"bytes": true`,
+`offset` (the first byte, 0 when absent) and `length` (1 to 4 MiB, 4 MiB when absent) answer at
+most `length` bytes from `offset` as `data` (fewer near the end, none past it), with the whole
+file's `size` and `modified`, and no `text` and no `hash`, which only a read of all of it gives;
+`binary` is said of the slice. The daemon reads that slice alone, never the rest of the file. A
+client reading slices compares `size` and `modified` to tell the file changed between them.
+`offset` or `length` without `bytes` is refused with `-32602`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":14,"method":"_ai.localix/files/read","params":{"root":"/home/ana/shop","path":"demo.mp4","bytes":true,"offset":4194304,"length":4}}
+{"jsonrpc":"2.0","id":14,"result":{"size":7900000,"modified":1795953100000,"data":"AAAAGA==","binary":true,"tooLarge":false}}
 ```
 
 ### `_ai.localix/files/write`
@@ -956,12 +1000,23 @@ A write that gives both `text` and `data` is answered:
 {"jsonrpc":"2.0","id":17,"error":{"code":-32602,"message":"Invalid params","data":"two contents: give `text` or `data`, not both"}}
 ```
 
-### `_ai.localix/files/mkdir`, `files/rename`, `files/delete`
+### `_ai.localix/files/mkdir`, `files/rename`, `files/copy`, `files/delete`
 
 `mkdir` makes a folder and the folders above it that are missing. `rename` moves a file, folder or
-link inside the root, never over something that exists; a link moves as a link. `delete` removes
-a file, a link (never what it points to) or a folder, for good: there is no trash, and a folder
-with anything in it needs `recursive`. The client confirms a delete first. Each needs
+link inside the root, never over something that exists; a link moves as a link. `copy` copies a
+file with its bytes and access, a folder with what it holds, or a link as a link (on Windows, a
+copy of the file it leads to), inside the root and never over something that exists (`exists`)
+nor a folder into itself (`outside`). The whole entry is looked at first and refused before
+anything is written when it holds a named pipe, a socket or a device (`not-a-file`, which a read
+could wait on forever) or more than a copy carries: folders over 64 deep, over 10 000 entries or
+over 1 GiB of files (the machine's refusal). Each new entry is made only where nothing is, so a
+name taken meanwhile stops the copy there and what was copied before it stays; a file is copied
+at most at the length it had when looked at. `delete` removes
+a file, a link (never what it points to) or a folder, for good, and a folder with anything in it
+needs `recursive`; with `trash: true` it moves the entry, a folder whole, to the person's trash
+instead, where they can put it back (Finder's on macOS, the freedesktop.org one on Linux, the
+Recycle Bin on Windows, which only a fixed drive has: on another the delete is refused, the entry
+left in place). The client confirms a delete first. Each needs
 `files.write` and answers `{}`.
 
 ```jsonl acp-v2
@@ -969,8 +1024,12 @@ with anything in it needs `recursive`. The client confirms a delete first. Each 
 {"jsonrpc":"2.0","id":16,"result":{}}
 {"jsonrpc":"2.0","id":17,"method":"_ai.localix/files/rename","params":{"root":"/home/ana/shop","from":"src/util","to":"src/helpers"}}
 {"jsonrpc":"2.0","id":17,"result":{}}
+{"jsonrpc":"2.0","id":20,"method":"_ai.localix/files/copy","params":{"root":"/home/ana/shop","from":"src/helpers","to":"src/helpers-copy"}}
+{"jsonrpc":"2.0","id":20,"result":{}}
 {"jsonrpc":"2.0","id":18,"method":"_ai.localix/files/delete","params":{"root":"/home/ana/shop","path":"src/helpers","recursive":true}}
 {"jsonrpc":"2.0","id":18,"result":{}}
+{"jsonrpc":"2.0","id":19,"method":"_ai.localix/files/delete","params":{"root":"/home/ana/shop","path":"notes.md","trash":true}}
+{"jsonrpc":"2.0","id":19,"result":{}}
 ```
 
 A refused files call is `-32602` with `data.kind`: `outside` (the path leaves the root),
@@ -1004,10 +1063,19 @@ free. Both answer `{}`.
 
 ### `_ai.localix/git/status`, `git/diff`, `git/branches`, `git/log`
 
-The folder's repository, read with the person's own git. `status` gives the branch, the distance
-from its upstream and every changed file (5000 at most). `diff` gives one file's unified diff: the
+The folder's repository, read with the person's own git. Every git call covers the folder and
+what is under it: a folder inside a repository sees only its own files, and paths, asked and
+answered, are the folder's. `status` gives the branch, the distance from its upstream and every
+changed file under the folder (5000 at most; a folder that is a repository of its own is no
+change of this one, and `repositories` lists it); with `counts`, each file's lines `staged` and
+`changed` (`added`, `removed`; none for a binary file); with `ignored`, what git ignores under the
+folder, its ignored folders whole. It also says the operation the repository is in the middle of
+(`operation`: `merge`, `rebase`, `cherry-pick`, `revert` or `bisect`), the `remote` a push
+goes to with its fetch address (`remoteUrl`, any user name and password of a URL left out) and
+the branch that remote's `HEAD` names (`defaultBranch`). `diff` gives one file's unified diff: the
 work tree against the index, or with `staged` the index against the head; an untracked file is
-its whole text as added (2 MiB at most). `branches` lists the local branches, the one checked out
+its whole text as added (2 MiB at most). With `whole` the file is shown whole around its changes,
+and `from` names where a staged rename came from. `branches` lists the local branches, the one checked out
 and how far each is from its upstream. `log` gives a page of the commits reachable from the head,
 newest first: `skip` of them left out, at most `limit` (50 unless said, 200 at most), `more` when
 there are others after. Each needs `files.read`.
@@ -1049,9 +1117,73 @@ needs `git.write`.
 {"jsonrpc":"2.0","id":31,"result":{}}
 ```
 
+`stage`, `unstage` and `discard` take `all: true` instead of `paths` for everything under the
+folder: one of the two, else `-32602`. `discard` with `trash: true` moves untracked files to the
+person's trash rather than deleting them. `commit` with `amend` makes the last commit again, its
+message kept when none is given (a new commit needs one), and with `all` stages every tracked file
+under the folder first.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":32,"method":"_ai.localix/git/discard","params":{"root":"/home/ana/shop","all":true,"trash":true}}
+{"jsonrpc":"2.0","id":32,"result":{}}
+{"jsonrpc":"2.0","id":33,"method":"_ai.localix/git/commit","params":{"root":"/home/ana/shop","amend":true}}
+{"jsonrpc":"2.0","id":33,"result":{"commit":"7b31d0e4a2c9"}}
+```
+
 Git's refusals are `-32011` with `data.kind`: `not-a-repository`, `nothing-staged`,
-`no-identity`, `unknown-branch`, `would-overwrite` (with the `paths`) or `failed`. A branch name
-git would not take, or a path outside the root, is `-32602`.
+`no-identity`, `unknown-branch`, `would-overwrite` (with the `paths`), `stale`, `no-remote`,
+`no-commit`, `no-git` (git is not installed where the daemon looks for it) or `failed`, which carries the end of what git said as `output` (its last 200 lines).
+A branch name git would not take, or a path outside the root, is `-32602`.
+
+### `_ai.localix/git/apply`
+
+One change block of a file's diff staged, unstaged or reverted (`action`: `stage`, `unstage`,
+`revert`), as the client saw it in `git/diff`: its `oldStart`, `oldLines`, `newStart`,
+`newLines` and its `lines`, each with its `+`, `-` or space. The daemon finds that block in the
+file's diff as it is now and applies it alone; a block no longer there is refused as `stale`, and
+the client reads the diff again. `from` names where a staged rename came from. Needs `git.write`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":34,"method":"_ai.localix/git/apply","params":{"root":"/home/ana/shop","path":"src/main.ts","action":"stage","block":{"oldStart":3,"oldLines":1,"newStart":3,"newLines":1,"lines":["-const port = 80","+const port = 8080"]}}}
+{"jsonrpc":"2.0","id":34,"result":{}}
+```
+
+### `_ai.localix/git/uncommit`, `git/branch`, `git/init`, `git/fetch`, `git/pull`, `git/push`
+
+`uncommit` undoes the last commit and leaves its changes staged (`no-commit` when there is none).
+`branch` makes a local branch at the head and switches to it. `init` makes the folder a
+repository. `fetch` fetches every remote, `pull` pulls the upstream (a merge it makes takes git's own
+message), `push` pushes the branch to its remote and makes that its upstream; each is refused
+as `no-remote` when there is nowhere to reach, and asks no question: a remote that wants a
+password the person has not saved is refused as `failed` within two minutes. Each needs
+`git.write` and answers `{}`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":35,"method":"_ai.localix/git/branch","params":{"root":"/home/ana/shop","branch":"feature"}}
+{"jsonrpc":"2.0","id":35,"result":{}}
+{"jsonrpc":"2.0","id":36,"method":"_ai.localix/git/push","params":{"root":"/home/ana/shop"}}
+{"jsonrpc":"2.0","id":36,"error":{"code":-32011,"message":"no remote to push to","data":{"kind":"no-remote","message":"no remote to push to"}}}
+```
+
+### `_ai.localix/git/patch`, `git/show`, `git/repositories`
+
+`patch` gives the changes under the folder as one unified diff, the work tree against the head
+or with `staged` what is staged, and the untracked files by name (none with `staged`), as a chat
+attaches them; with `base`, a branch local or remote-tracking, the head's commits since its merge
+base with it instead (a branch as a chat attaches it; not with `staged`); 2 MiB at most, then
+`truncated`. `log` with `base` pages only the head's commits that branch does not hold. A `base`
+that names no commit is refused `unknown-branch`. `show` gives one commit, named by its hash or
+the start of it (4 to 64 hex digits), as git shows it with its diff, cut the same way.
+`repositories` lists the repositories under the folder by their folders (`""` the folder itself),
+a few folders down and past hidden folders, `node_modules` and `target`: at most 32, then
+`truncated`. A folder that is the person's home, or holds it, is looked at alone, as a file search
+lists it (`files/search`): below a home lie the person's media and other apps' data, which the
+system may guard with a question of its own. Each needs `files.read`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":37,"method":"_ai.localix/git/repositories","params":{"root":"/home/ana/work"}}
+{"jsonrpc":"2.0","id":37,"result":{"repositories":["api","web"],"truncated":false}}
+```
 
 ### `_ai.localix/usage/list`, `usage/refresh`, `usage/watch`, `usage/unwatch`
 
@@ -1082,7 +1214,9 @@ harnesses the device may see are listed. Each needs `usage.read` but `unwatch`, 
 ### `_ai.localix/machine/info`
 
 The machine's system, release, kernel, processor, name, host name, processors and memory (bytes),
-and the daemon's version, start and uptime. Free.
+and the daemon's version, start and uptime. Free. `home` is the person's home folder, where a
+client's folder picker starts; it is told only to a device that may read files there
+(`files.read` on it), so a narrower device never learns the path.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":36,"method":"_ai.localix/machine/info","params":{}}
@@ -1095,6 +1229,10 @@ The changes to the session list after a cursor (from `session/list` or a
 `_ai.localix/sessions/changed`), the last one per session, that this client may list. `reset`
 says the changes are no longer kept or the cursor is of another daemon run: read `session/list`
 again. `pending` names the harnesses still being read for the first time, absent when none is.
+`ended` gives every turn that ended after the cursor in a session this client may list, oldest
+first, each once (its `sessionId`, `turnId`, `at`, `stopReason` when known, `source` and
+`confidence`, as `ai.localix/turn` says them), though `changes` gives only each session's last
+state: a client away through two turns learns that both ended, and why. Absent when none did.
 Needs `sessions.read`.
 
 ```jsonl acp-v2
@@ -1166,24 +1304,118 @@ last device of the `owner` profile. Needs `devices.manage`.
 {"jsonrpc":"2.0","id":44,"result":{}}
 ```
 
+### `_ai.localix/auth/status`, `auth/begin`, `auth/cancel`, `auth/signOut`
+
+The machine's sign-in to a Localix Account, which the daemon alone holds
+([account.md](account.md)). `status` answers where it stands, the same snapshot every
+`_ai.localix/auth/changed` carries: `state` is `signedOut`, `signingIn` (with `attempt`),
+`signedIn` (with `account`: the issuer, `subject`, and the `email`, `emailVerified` and `name`
+the issuer gave) or `needsLogin` (with `account` and `reason`, `refreshRefused` or
+`issuerChanged`); `ended` is the last attempt that ended without a sign-in and why (`cancelled`,
+`replaced`, `expired`, `denied`, `failed`), until another begins; `problem` is what the person
+should know is wrong (the account could not be kept on disk, or its profile read). Free.
+
+`begin` starts an attempt, `how` being `browser` (on this machine, through a loopback port) or
+`code` (a code typed at `url` on any device), and answers what the person opens. A second `begin`
+of the same `how` while one waits answers the same attempt; one of the other ends it as
+`replaced`. A machine already signed in is refused `-32600`. The attempt's end is told by
+`auth/changed`. `cancel` ends a waiting attempt (an unknown `attemptId` is `-32602`). `signOut`
+forgets the sign-in and asks the issuer to revoke it; `revoked` is false, with `message`, when the
+issuer could not be told. `begin`, `cancel` and `signOut` need `account.manage`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":45,"method":"_ai.localix/auth/status","params":{}}
+{"jsonrpc":"2.0","id":45,"result":{"state":"signedOut"}}
+{"jsonrpc":"2.0","id":46,"method":"_ai.localix/auth/begin","params":{"how":"code"}}
+{"jsonrpc":"2.0","id":46,"result":{"attemptId":"5f0c1e9a2b7d4c3e8a6f1d2b9c0e7a4f","url":"https://id.localix.ai/device?user_code=WDJB-MJHT","userCode":"WDJB-MJHT","expiresAt":"2026-12-10T12:10:00Z"}}
+{"jsonrpc":"2.0","id":47,"method":"_ai.localix/auth/signOut","params":{}}
+{"jsonrpc":"2.0","id":47,"result":{"revoked":true}}
+```
+
+A daemon that is not the folder's `serve` (`acp --embedded`) keeps no sign-in: each of the four
+is `-32603` with the reason `this daemon keeps no sign-in: run localixd serve`.
+
+### `_ai.localix/machines/list`
+
+The account's other machines that hold a link now and are devices of the account's trust log as
+this machine holds it ([link.md](link.md#connecting-to-a-machine)), this one left out, in the
+relay's order: each one's `device` id, `name`, `hostname`, `version` and `since` (when the relay
+said). Read with the account's own token, so it needs `account.manage`; from then on `localixd acp
+--machine <device>` reaches one.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":48,"method":"_ai.localix/machines/list","params":{}}
+{"jsonrpc":"2.0","id":48,"result":{"machines":[{"device":"34750f98bd59fcfc946da45aaabe933b","name":"ana-laptop","hostname":"ana-laptop.local","version":"0.9.0","since":"2026-12-10T09:30:00Z"}]}}
+```
+
+What the person puts right is `-32600` with the reason: the machine is not signed in, or the relay
+refused the account's token. An embedded daemon answers `-32603` as it does the sign-in's.
+
+### `_ai.localix/trust/*`
+
+The account's trust log as this machine holds it ([trust.md](trust.md)): `state` reads it, free
+to every device; the rest need `devices.manage`. Each call that changes the log answers its new
+state, the same every `_ai.localix/trust/changed` carries ([below](#notifications-of-the-extension)).
+
+- `state`: `standing` is `unknown` (signed out, or no log read yet; with `problem` when the
+  relay's log could not be read, until a read succeeds), `member`, `outside` (the
+  account has a log this machine is not in), `joining` (with `joining`: its request, and the
+  `code` to type once a device of the log answered), `conflict` or `split` (with `problem`, until
+  `trust/reset`); `device` is this machine's id; `logId`, `seq`, `head` and `fingerprint` say
+  where the log stands; `devices` and the `enrollKeys` not used yet list what it holds.
+- `requests`: the devices asking to join, each with its `rid`, `device`, `name`, `platform` and
+  `ready`, whether its code can be typed yet. `approve` takes the six digits the new device shows
+  (`rid` when more than one is ready), adds it, and answers once the relay took the entry; a code
+  that matches no request is `-32600`. `deny` ends one by its `rid`.
+- `remove` and `rename` name a device of the log; `remove` names an enrolment key not used too.
+- `enrollKey` writes a key a machine with no screen joins with once, `label` what it is for,
+  `ttlSeconds` how long it may be used (an hour unless said, a day at most), and answers the key,
+  `lxe_…`, shown this once.
+- `join` asks again to join (with `enrollKey`, joins with it at once); `reset` forgets the log kept
+  here and reads the relay's again.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":49,"method":"_ai.localix/trust/state","params":{}}
+{"jsonrpc":"2.0","id":49,"result":{"standing":"member","device":"34750f98bd59fcfc946da45aaabe933b","logId":"0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a","seq":2,"head":"8e1af80c9c01ed93f6649ff46b44ba37094ed4929c1595d241ade9b8d98d6c70","fingerprint":"4CYE-TXT4-4F3T-FY8J","devices":[{"device":"34750f98bd59fcfc946da45aaabe933b","name":"mac","platform":"macos","added":1,"this":true},{"device":"9c1d3f6a0e2b48d7a5c4b3e2f1a0d9c8","name":"vps","platform":"linux","added":2,"this":false}],"enrollKeys":[]}}
+{"jsonrpc":"2.0","id":50,"method":"_ai.localix/trust/requests","params":{}}
+{"jsonrpc":"2.0","id":50,"result":{"requests":[{"rid":"CwsLCwsLCwsLCwsLCwsLCw","device":"6d2b8e4f1a3c5d7e9f0a1b2c3d4e5f60","name":"box","platform":"linux","ready":true}]}}
+{"jsonrpc":"2.0","id":51,"method":"_ai.localix/trust/deny","params":{"rid":"CwsLCwsLCwsLCwsLCwsLCw"}}
+{"jsonrpc":"2.0","id":51,"result":{}}
+{"jsonrpc":"2.0","id":52,"method":"_ai.localix/trust/enrollKey","params":{"label":"ci","ttlSeconds":3600}}
+{"jsonrpc":"2.0","id":52,"result":{"device":"5e8a1c3b7d9f2e4a6c8b0d1f3a5c7e9b","key":"lxe_AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM","expiresAt":"2026-12-10T13:00:00Z"}}
+```
+
+A device id or request id that does not read as one is `-32602`. What the person puts right is
+`-32600` with the reason: the machine is not signed in or not in the log, the log is stopped by a
+problem, no request matches, the log holds no such device, or the relay refused the entry, in its
+words (`last_device`, `key_consumed`, `expired`…). An embedded daemon answers every one `-32603`
+as it does the sign-in's.
+
 ### `_ai.localix/terminals/*`
 
-`open`, `list`, `attach`, `detach`, `input`, `resize`, `scroll`, `scrollTo`, `select`, `copy`,
-`find`, `linkAt`, `text`, `snapshot`, `wait` and `close`: programs the daemon
+`open`, `list`, `follow`, `unfollow`, `attach`, `detach`, `input`, `resize`, `scroll`, `scrollTo`,
+`select`, `copy`, `find`, `linkAt`, `text`, `snapshot`, `wait`, `clear`, `ofProcess` and `close`: programs the daemon
 runs in a pseudo-terminal of their own, which any device that may reach one attaches to. The daemon
 keeps each one's screen: what it shows comes as `_ai.localix/terminals/frame` (the whole screen,
 then the rows that change) and its end as `_ai.localix/terminals/exited`, to the connections
 attached, and so is what its program says beyond its screen: `terminals/title`, `folder`, `bell`,
 `notice`, `status` and `step` (a shell's prompt and each command's start and end), the process
-in front of it (`foreground`, read from the system), and
+in front of it (`foreground`, read from the system), a line it reads unseen (`secret`, read from
+the system too), and
 `clipboard` to the one view that has the keyboard; `input` takes key events, text, pastes, the mouse, the wheel and focus, which the
 daemon encodes as the program asked, and a frame follows it at once. Each connection attached
 has its own view: its place in the history (`scroll`, `scrollTo`), its selection (`select`,
 `copy`) and its find (`find`), and asks what a cell it is shown links to (`linkAt`). A client reads one without attaching: its
 text (`text`), its whole screen as a frame (`snapshot`), and a wait for a text, a prompt, a
-command's end or the program's end (`wait`). `open` needs its source's capability (`sessions.start`, `agents.login` or
+command's end, the program's end, or for it to settle (`wait`). `clear` empties a terminal's
+history; `ofProcess` finds the terminal a process runs in, among those the device may reach.
+`follow` makes a connection hear what every terminal it may reach says beyond its screen (`title`,
+`folder`, `bell`, `notice`, `status`, `step`, `foreground` and `exited`), attached to none and never
+a frame, as a window's list of terminals and its notices need; `unfollow` stops it. A
+`commandEnded` step says how long the command ran (`ranMs`).
+`open` needs its source's capability (`sessions.start`, `agents.login` or
 `terminals.shell`); a call on an open terminal is decided against that same need, for every
-device but the one that opened it; `list` and `detach` are free. All of it is in
+device but the one that opened it; `list`, `follow`, `unfollow`, `detach` and `ofProcess` are free. All of it is in
 [terminals.md](terminals.md).
 
 ### `_ai.localix/models/favorites` and `models/favorite`
@@ -1240,6 +1472,244 @@ daemon accepts reads and changes the one map.
 {"jsonrpc":"2.0","id":50,"result":{"prefs":{"desktop.theme":"dark"}}}
 ```
 
+### `_ai.localix/work/list`, `work/get`, `work/create`, `work/update`, `work/delete`, `work/since`, `work/export`, `work/limit`
+
+The person's work: tasks kept in `daemon.db` for every client of the machine, so a task made on
+one device is there on another, with or without a chat. A task belongs to a project, which has
+an id of its own (`projectId`, made with its first task and kept while the daemon runs on that
+file) apart from the recent list of `projects/*`: forgetting a folder there leaves its tasks.
+A task has an id (`workId`), its project's root, a title (1 to 200 characters, one line), a
+`revision` (1 when made, one more at every change), when it was made and last changed, when it
+was archived if it is, and at most one chat (`sessionId`: one chat is one task's at most).
+
+`list` names a project by `projectId` or a folder by `root` (one of the two; a folder resolves
+to its project's root as `projects/open` does) and answers one page of its tasks, the last
+changed first, at most 100, with `nextPage` while more follow (sent back as `page`);
+`archived: true` lists the archived ones instead. A folder with no task yet answers an empty
+page and no `projectId`. `get` answers one task by `workId`. Every list carries `cursor`, the
+work's changes as it was read, apart from the page mark.
+
+A client keeps the first page's `cursor`, and after the last page, or when it comes back after
+being away, asks `since` with it: the answer is each task changed after the cursor that its
+device may read now, once, as it is now, the least recently changed first, and the `cursor` to
+ask with next; and `deleted`, each task deleted after the cursor in a project the device may
+read (its `workId`, `projectId`, `root` and the `revision` it went at), to forget. Each
+`work/changed` and `work/deleted` carries the cursor it moves the work to, so a client that heard
+a change asks from there. `since` answers `reset: true` and no task when the cursor is of
+another daemon run (the daemon restarted), ahead of this one, older than the last 1000 changes
+kept, or from before the grants changed: the client forgets every task it holds and reads the
+lists again. So a device whose grant narrowed is never left holding a task it may no longer
+read, and is given none of it after. The changes are kept in memory only.
+
+`create` makes a task in the project of `root` and `update` renames it (`title`), archives it
+(`archived: true`), restores it (`archived: false`), gives it a chat (`sessionId`, by the same
+rules as a create's) or takes its chat off (`detachChat: true`, the chat left as it is; not with
+`sessionId`), or adds and takes off its links (`addResources`, `removeResources`) at the
+`revision` the client read. `delete` deletes it at that revision: the task is
+gone from the store, its chat stays a session and is free for another task, and the answer is
+the task gone (`deleted`), told to the clients that may read the project as `work/deleted`. Each
+carries an `operationId` the client makes (1 to 64 of `A-Z a-z 0-9 _ -`): the same operation
+sent again by the same device within a day is answered as the first time, never done twice, and
+one sent with other params is refused with `-32602`. A device's receipts are its last 256 changes
+at most: past that, the oldest receipt goes before its day is out, and an operation sent again
+after it went is done anew. A client that lost an answer reads the work again (`since`) before it
+sends the change again. A change at another revision is refused with
+`-32013` and the task as it is now in `data` (`WorkConflict`); a change that changes nothing is
+answered with the task, written nowhere and told to no one. A project holds at most 1000 tasks
+and the daemon at most 1000 projects with tasks; past them a create is refused with `-32602`.
+A change is kept by the store, with its receipt, before it is answered; then every client that
+advertised the extension and may read the project is sent `_ai.localix/work/changed` with the
+task and its cursor, the one that made the change too. No one reads or hears a change before the
+store kept it. The work's changes are written one at a time; the others wait their turn (at
+most 64, past which a change is answered `-32603` to be sent again), so two changes of one task
+sent at once meet each other as kept: the second at the same revision is refused with `-32013`.
+A store that fails answers `-32603` and keeps nothing, its receipt included. A device whose
+grant narrows while its change is written is answered `-32003`, not with the task.
+
+Every client shows one board, the daemon's. A task is in a `column` (`backlog`, `todo`, `doing`,
+`review`, `done`, `discarded`; open: a client shows a column it does not know apart) at a place,
+`order`, a whole number the daemon gives: a client shows a column's tasks by it, the lowest
+first. A new task goes at the end of its column, `backlog` unless `create` names another. An
+`update` with `column` and/or `before` (the `workId` of a task of the same project in the column
+it goes to) moves it there, before that task or at the column's end; a place between two takes
+the middle of their gap (places are 2^20 apart at first), so a move changes no other task while
+there is room, and when there is none the column is numbered again: each task given a new place
+is a change of its own, at its next revision, told as `work/changed` after the one moved. A task
+also has a `note` (0 to 20 000 characters, any lines), the `worker` that holds it (a short name:
+1 to 40 of `A-Z a-z 0-9 - _ . :`, not `person` or `agent`), why it is `blocked` and the `result`
+handed in (0 to 2000 characters each); an update sets each, and an empty one clears it (`worker:
+""` releases the task). `comment` (1 to 2000 characters) is a step with those words, a change
+even alone. Each task keeps its last 50 `steps`, the oldest first: `{at, by, device, to?,
+text?}`. A move to another column is a step of its own (`to`), and so is each comment, result and
+reason given (`text`), in that order: an update that moves a task, comments and hands in leaves
+three. A result or a reason cleared (`""`), a note, a title or a worker set leaves none.
+
+`create`, `update` and `delete` take `actor`, who makes the change: `{"kind":"person"}` (absent,
+the same), `{"kind":"agent"}` (the main agent) or `{"kind":"worker","name":…}`. It is a label of
+the process, written in the step; what a device may do is still its grant's. A worker changes and
+deletes only its own task or one nobody holds, and names only itself as `worker`. Only a person
+moves a task into `done`. The agent or a worker moving a task into `doing` takes it: it holds it
+after (the agent holds the tasks with no worker), unless the update names the `worker` itself.
+For the agent or a worker, a change after which the task counts for its holder (in `doing`, not
+blocked, not archived) when it did not count for that holder before (a move, a worker named, a
+block cleared, a restore) is refused with `-32602` and the reason when the holder already holds
+the project's `doingLimit` of such tasks. A person may go past it. A task leaving `doing` is
+unblocked unless the update sets `blocked` itself. A move that numbers its column again is a
+change even when the task keeps its own place. `limit` sets a project's `doingLimit` (`doing`, 1 to 9;
+1 until set), the project by `projectId` or a folder (`root`; a folder with no task yet is given
+a project id), once per `operationId` like every change, with `sessions.configure` (and
+`sessions.read`) on its root. `list` answers the project's `doingLimit`; the change is told to
+the clients that may read the project as `work/projectChanged` with the project (`projectId`,
+`root`, `doingLimit`) and the cursor, and `since` gives each project changed after the cursor in
+`projects`.
+
+A task's `resources` are what it links to, at most 32, in the order added: a file or folder
+under its root (`{"kind":"file","path":"src/login.rs"}`, a path relative to the root with no `.`
+or `..` part), a branch of a repository there (`{"kind":"gitBranch","repoPath":"vendored",
+"branch":"fix/login"}`, `repoPath` absent for the root's own; a name Git takes) or a terminal of
+the daemon (`{"kind":"terminal","terminalId":…}`, open, reachable by the device and opened in the
+root or under it when added). A link is a reference only: nothing is made, read or deleted through
+it, one to a file, branch or terminal that is gone stays and harms nothing, and deleting the task
+leaves each as it is; a terminal's id is a run's own, so after a restart it names one that is
+gone. A device sees a file or branch link with `files.read` on the root and a terminal link with
+`terminals.shell` there, and adds or takes off only the links it sees (`-32003` for another), so
+its change never loses one it cannot see. A link held already is added once; one not held is
+taken off as nothing.
+
+`export` gives a project's tasks (by `projectId` or a folder in it, `root`) or one task
+(`workId` alone) whole for the client to save: `format` (1, raised with any change a reader of a
+saved export must follow), `projectId`, `root` and `work`, each task as `get` answers it to this
+device, archived ones too, never a file's content, a chat's history, a terminal's output or a
+secret; the daemon writes nothing. A project comes in pages of 100 in the order the tasks were
+made, with `nextPage` while more follow (sent back as `page`). Every page of one export is of the
+state the first page was read at: a change to the project or to the grants after it answers the
+next page with `reset: true` and no task, and the client exports again.
+
+Access is the project root's (S1): `sessions.read` to list, read or hear of a task,
+`sessions.start` and `sessions.read` to make one, `sessions.configure` to change one,
+`sessions.delete` to delete one. A task a
+device may not read is answered as one that does not exist (`-32602`), so its title is never
+shown; an operation sent again is checked against the grant before its receipt answers it. A
+task's chat (`sessionId`) must be one of the daemon's sessions, in the task's root or a folder
+under it, in a harness the device may list (`-32602` for an unknown chat or one elsewhere,
+`-32003` for a harness it may not list); a task is shown with its chat only to a device that
+may list that chat's harness, and without it to the others.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":51,"method":"_ai.localix/work/create","params":{"operationId":"op-1","root":"/Users/me/app","title":"Review the diff"}}
+{"jsonrpc":"2.0","id":51,"result":{"work":{"workId":"w-5b03c1d29e8f4a17","projectId":"p-02aa41c9d8e7f6b5","root":"/Users/me/app","title":"Review the diff","revision":1,"createdAt":"2026-12-12T10:00:00Z","updatedAt":"2026-12-12T10:00:00Z","column":"backlog","order":1048576,"steps":[{"at":"2026-12-12T10:00:00Z","by":{"kind":"person"},"device":"local","to":"backlog"}]}}}
+{"jsonrpc":"2.0","id":52,"method":"_ai.localix/work/update","params":{"operationId":"op-2","workId":"w-5b03c1d29e8f4a17","revision":1,"title":"Ship it"}}
+{"jsonrpc":"2.0","id":52,"result":{"work":{"workId":"w-5b03c1d29e8f4a17","projectId":"p-02aa41c9d8e7f6b5","root":"/Users/me/app","title":"Ship it","revision":2,"createdAt":"2026-12-12T10:00:00Z","updatedAt":"2026-12-12T10:05:00Z","column":"backlog","order":1048576,"steps":[{"at":"2026-12-12T10:00:00Z","by":{"kind":"person"},"device":"local","to":"backlog"}]}}}
+```
+
+A worker takes the task into `doing` (it holds it now), a second past the project's limit is
+refused, and a person raises the limit:
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":53,"method":"_ai.localix/work/update","params":{"operationId":"op-3","workId":"w-5b03c1d29e8f4a17","revision":2,"column":"doing","actor":{"kind":"worker","name":"tests"}}}
+{"jsonrpc":"2.0","id":53,"result":{"work":{"workId":"w-5b03c1d29e8f4a17","projectId":"p-02aa41c9d8e7f6b5","root":"/Users/me/app","title":"Ship it","revision":3,"createdAt":"2026-12-12T10:00:00Z","updatedAt":"2026-12-12T10:06:00Z","column":"doing","order":1048576,"worker":"tests","steps":[{"at":"2026-12-12T10:00:00Z","by":{"kind":"person"},"device":"local","to":"backlog"},{"at":"2026-12-12T10:06:00Z","by":{"kind":"worker","name":"tests"},"device":"local","to":"doing"}]}}}
+{"jsonrpc":"2.0","id":54,"method":"_ai.localix/work/update","params":{"operationId":"op-4","workId":"w-9e8f4a175b03c1d2","revision":1,"column":"doing","actor":{"kind":"worker","name":"tests"}}}
+{"jsonrpc":"2.0","id":54,"error":{"code":-32602,"message":"Invalid params","data":{"reason":"tests holds 1 task(s) in doing, the project's limit is 1: hand one in, block it or release it first"}}}
+{"jsonrpc":"2.0","id":55,"method":"_ai.localix/work/limit","params":{"operationId":"op-5","projectId":"p-02aa41c9d8e7f6b5","doing":2}}
+{"jsonrpc":"2.0","id":55,"result":{"project":{"projectId":"p-02aa41c9d8e7f6b5","root":"/Users/me/app","doingLimit":2}}}
+```
+
+### `_ai.localix/computer/status`, `computer/begin`, `computer/end`
+
+Using the computer from a turn: an agent's tool call working one approved app of this machine's
+own session while the person is away, and in the locked mode while the screen stays locked. The
+daemon decides and keeps the permit; acting on the screen is the machine's own component's, a
+separate local program, never the network daemon. This build has no component, so the state is
+`unavailable` and nothing begins. There is no call to unlock the machine, here or anywhere.
+
+Every call names the client's computer protocol (`version: 1`); another is refused with `-32014`
+and `reason: "version"`, and only a client that named it is told `_ai.localix/computer/changed`.
+`status` answers the state (`unavailable`, `off`, `ready`, `active`, `paused`, `check`), whether
+the owner turned on the locked mode, why the last permit ended, and the active permit's id to a
+device that may use the computer.
+
+`begin` asks for a permit for one tool call (`toolCallId`) of a session whose turn runs, for one
+app (`app`, a bundle id), locked or not. It is off by default; every condition must hold at once,
+and each failure is `-32014` with its reason: the device's grant allows `computer.use`, and
+`computer.locked` for the locked mode (no built-in grant allows either, the owner's and `local`'s
+included), and `sessions.prompt` in the session's folder and harness (`not_granted`); the
+component is there (`unavailable`), the owner turned the mode on, the locked mode too when asked
+(`off`); no person touched the machine since (`paused`) and the last end was confirmed
+(`check`); the owner approved the app (`app`); the turn runs (`no_turn`); no other permit is
+active on the machine (`busy`); the tool call had none in this turn (`repeated`). The caller is
+answered once the component says it began (within 5 s, else `expired`), with the permit and its
+last moment, at most 60 s on. A permit lives in memory only: a client back, a daemon run again
+or the call sent again never bring one back.
+
+A permit ends with its moment (`expired`), `end` (`stopped`, any device that may use the
+computer), its caller leaving (`left`), its turn ending (`turn_ended`), the device's grant no
+longer allowing it (`regranted`), or the component (`component`). A person's keyboard or pointer
+ends it (`touched`) and pauses everything (`paused`) until they unlock the machine by hand; the
+action is not done again. The machine counts as `active` until the component confirms the end;
+an end it does not confirm locked again leaves it to be looked at (`check`) until the person
+unlocks it. The log keeps the reason, the ids and the app's bundle id, never the screen, input,
+the clipboard or the tool call.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":60,"method":"_ai.localix/computer/status","params":{"version":1}}
+{"jsonrpc":"2.0","id":60,"result":{"version":1,"state":"unavailable","locked":false}}
+{"jsonrpc":"2.0","id":61,"method":"_ai.localix/computer/begin","params":{"version":1,"sessionId":"af4a1967-ae00-4173-b606-a2e68a8ccfac","toolCallId":"t-1","app":"com.example.Notes","locked":true}}
+{"jsonrpc":"2.0","id":61,"error":{"code":-32014,"message":"using the computer was refused","data":{"reason":"not_granted"}}}
+```
+
+### `_ai.localix/projects/list`, `projects/open`, `projects/close`, `projects/pin`, `projects/forget`
+
+The projects the person opened: one list for the machine, kept in `daemon.db` (it survives a
+restart), so every client shows the same recent and pinned projects and hears when another
+changes them. A project is a folder by its root: `open` takes any folder (`path`, absolute) and
+records the nearest folder at or above it that holds `.git` (a repository's folder, or a
+worktree's or submodule's file), else the folder itself, by its real path; the walk up stops
+below the person's home, so a home kept under git takes in no folder beneath it. A project is
+`path` (its root), `name` (the root's last segment), `pinned`, `openedAt` (when it was last
+opened) and `repo` (whether its root held `.git` then).
+
+The list is in one order: the pinned first, in the order they were pinned, then the rest by
+`openedAt`, the last opened first. `open` answers the project (`project`), made or with its
+`openedAt` brought to now; it stays first among the unpinned. `pin` with `pinned: true` puts a
+project last among the pinned, with `false` back among the rest by when it was opened; `forget`
+takes it off the list. Both answer the whole list (`projects`). The list holds at most 100
+projects; past that the one opened longest ago that is not pinned goes. At most 32 are pinned:
+a pin past that, or of a root not on the list, is refused with `-32602` and its reason in
+`data`. A folder that is not there, or a file, is `-32602` as any root is. A change that leaves
+the list as it was (pinning a pinned one, forgetting one not listed) is answered and neither
+written nor told. A change is kept by the store before it is answered; then every client that
+advertised the extension is sent `_ai.localix/projects/changed` with the list as its device may
+read it, the one that made the change too.
+
+The browser's chats' folder (`~/.localix/chrome`, which the daemon makes for this machine's
+browser), and any folder inside it, is that client's working place, not one of the person's
+projects: `open` there answers the project as above, but nothing is recorded, held, kept warm or
+told, and it never shows in the list.
+
+`open`, `pin` and `forget` need `files.read` for the root (scoped by the device's folders; a
+root found above a folder the device may read is refused with `-32003`). `list` is free and
+answers only the projects whose root the device may read. `close` is free: it lets go of this
+connection's hold of a project, as leaving does, and answers `{}`.
+
+A project some connection holds open (opened on it and not closed, the connection still there)
+is warm: the daemon follows its root with the same watch `files/watch` uses and keeps its
+`files/search` listing read and ready, so the first search in it answers at once and later ones
+never list it again until something under it changes. It cools when no connection holds it, or
+when it leaves the list. The person's home is never warm. Nothing about warmth is on the wire.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":51,"method":"_ai.localix/projects/open","params":{"path":"/Users/ana/code/shop/src"}}
+{"jsonrpc":"2.0","id":51,"result":{"project":{"path":"/Users/ana/code/shop","name":"shop","pinned":false,"openedAt":"2026-12-09T10:00:00.000Z","repo":true}}}
+{"jsonrpc":"2.0","id":52,"method":"_ai.localix/projects/pin","params":{"path":"/Users/ana/code/shop","pinned":true}}
+{"jsonrpc":"2.0","id":52,"result":{"projects":[{"path":"/Users/ana/code/shop","name":"shop","pinned":true,"openedAt":"2026-12-09T10:00:00.000Z","repo":true},{"path":"/Users/ana/notes","name":"notes","pinned":false,"openedAt":"2026-12-08T17:30:00.000Z","repo":false}]}}
+{"jsonrpc":"2.0","id":53,"method":"_ai.localix/projects/forget","params":{"path":"/Users/ana/notes"}}
+{"jsonrpc":"2.0","id":53,"result":{"projects":[{"path":"/Users/ana/code/shop","name":"shop","pinned":true,"openedAt":"2026-12-09T10:00:00.000Z","repo":true}]}}
+{"jsonrpc":"2.0","id":54,"method":"_ai.localix/projects/close","params":{"path":"/Users/ana/code/shop"}}
+{"jsonrpc":"2.0","id":54,"result":{}}
+{"jsonrpc":"2.0","id":55,"method":"_ai.localix/projects/list","params":{}}
+{"jsonrpc":"2.0","id":55,"result":{"projects":[{"path":"/Users/ana/code/shop","name":"shop","pinned":true,"openedAt":"2026-12-09T10:00:00.000Z","repo":true}]}}
+```
+
 ### `_ai.localix/daemon/info`, `daemon/restart`, `daemon/logs`, `daemon/logs/follow`
 
 The daemon itself, for whoever manages the machine: only a device with `devices.manage` (the
@@ -1250,7 +1720,7 @@ The daemon itself, for whoever manages the machine: only a device with `devices.
 `machine/info` says them), the newest protocol number it speaks, its process id, its folder, its
 log's file (absent when it logs to its error output), the socket and the TCP address it listens
 on (absent on stdio, and without a port), its store (path, format, bytes with its write-ahead
-log), its link (`off`, `up` or `down`, the service's address and since when; absent when this
+log), its link (`off`, `up` or `down`, the relay's address and since when; absent when this
 process keeps none; never a credential), its program's file and whether it lies under the
 daemon's own folder (`own`) or not (`elsewhere`), and `restartable`.
 
@@ -1476,6 +1946,42 @@ its value. Sent after a change that altered the map, not for one that changed no
 }
 ```
 
+`_ai.localix/computer/changed`: where using the computer stands changed, as `computer/status`
+answers it; only to a client that named the computer protocol.
+
+`_ai.localix/work/changed`: a task was made or changed, from any client: the task as `work/get`
+answers it (`work`) and the cursor `work/since` continues from (`cursor`). Sent only to clients whose device may read its project (`sessions.read`).
+
+`_ai.localix/work/deleted`: a task was deleted, from any client: the task gone (`deleted`: its
+`workId`, `projectId`, `root` and the `revision` it went at) and the cursor `work/since` continues
+from. Sent only to clients whose device may read its project.
+
+`_ai.localix/work/projectChanged`: a project's `doingLimit` changed, from any client: the project
+(`project`: its `projectId`, `root` and `doingLimit`) and the cursor `work/since` continues from.
+Sent only to clients whose device may read it.
+
+`_ai.localix/projects/changed`: the projects changed, from any client: the whole list in its
+order, as the device of the connection told may read it. Sent after a change that altered the
+list, not for one that changed nothing.
+
+```json acp-v2
+{
+  "jsonrpc": "2.0",
+  "method": "_ai.localix/projects/changed",
+  "params": {
+    "projects": [
+      {
+        "path": "/Users/ana/code/shop",
+        "name": "shop",
+        "pinned": true,
+        "openedAt": "2026-12-09T10:00:00.000Z",
+        "repo": true
+      }
+    ]
+  }
+}
+```
+
 `_ai.localix/daemon/log`: lines the daemon wrote, oldest first, sent only to the connections that
 follow its log (`_ai.localix/daemon/logs/follow`), as `daemon/logs` reads them. `missed` counts
 the lines written since the last notification that are not among these, as the daemon wrote them
@@ -1583,6 +2089,70 @@ It comes in order with the session's other updates.
 }
 ```
 
+`_ai.localix/auth/changed`: the machine's sign-in moved: an attempt began, ended or was
+replaced, the person signed in or out, the issuer stopped taking the sign-in, or the account
+could not be kept. The whole snapshot, as `_ai.localix/auth/status` gives it, to every client.
+
+```json acp-v2
+{
+  "jsonrpc": "2.0",
+  "method": "_ai.localix/auth/changed",
+  "params": {
+    "state": "signedIn",
+    "account": {
+      "issuer": "https://id.localix.ai",
+      "subject": "8d1f0a3c",
+      "email": "ana@example.com",
+      "emailVerified": true,
+      "name": "Ana"
+    }
+  }
+}
+```
+
+`_ai.localix/trust/changed`: the account's trust log as this machine holds it moved: an entry
+read or written, a request to join begun or ended, a conflict or a split found. The whole state,
+as `_ai.localix/trust/state` gives it, to every client.
+
+```json acp-v2
+{
+  "jsonrpc": "2.0",
+  "method": "_ai.localix/trust/changed",
+  "params": {
+    "standing": "joining",
+    "device": "6d2b8e4f1a3c5d7e9f0a1b2c3d4e5f60",
+    "logId": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+    "seq": 1,
+    "head": "7dd75034de97ce5ba3e97c5af39f8e3a2d735af96b2b855693af0429d049cd0c",
+    "fingerprint": "4CYE-TXT4-4F3T-FY8J",
+    "devices": [
+      { "device": "34750f98bd59fcfc946da45aaabe933b", "name": "mac", "platform": "macos",
+        "added": 1, "this": false }
+    ],
+    "enrollKeys": [],
+    "joining": { "rid": "CwsLCwsLCwsLCwsLCwsLCw", "code": "659 230" }
+  }
+}
+```
+
+`_ai.localix/trust/request`: a step of an enrolment, to the devices allowed `devices.manage`. On
+a device of the log (`side` `approve`), another device asks to join, and later how its request
+ended; on the machine that asks (`join`), the code it shows once both sides have it, then how it
+ended (`added`, `denied`, `mismatch`, `commitment`, `timeout`, `accepted`, `limited`, `user`).
+
+```json acp-v2
+{
+  "jsonrpc": "2.0",
+  "method": "_ai.localix/trust/request",
+  "params": {
+    "rid": "CwsLCwsLCwsLCwsLCwsLCw",
+    "side": "approve",
+    "name": "box",
+    "platform": "linux"
+  }
+}
+```
+
 `_ai.localix/access/changed`: this connection's device was granted something else
 (`access.toml` changed, read again by the daemon's watch of it): the whole new grant, as
 `initialize` gave it. What the client asks next is gated by it.
@@ -1611,8 +2181,11 @@ It comes in order with the session's other updates.
         "agents.login": "deny",
         "mcp.local": "deny",
         "terminals.shell": "deny",
+        "computer.use": "deny",
+        "computer.locked": "deny",
         "daemon.update": "deny",
-        "devices.manage": "deny"
+        "devices.manage": "deny",
+        "account.manage": "deny"
       }
     }
   }
@@ -1658,11 +2231,24 @@ and `session/options` it is the id alone:
 { "id": "codex-acp" }
 ```
 
-`ai.localix/turn` is the turn's state (`idle`, `running`, or `waiting` on the person) and since
-when:
+`ai.localix/turn` is the turn's state (`idle`, `running`, `waiting` on the person, or `unknown`)
+and since when, the turn's id (`turnId`: made when it begins, never used again in the run, so its
+end names it), who says so (`source`: `harness`, its own report; `daemon`, a turn the daemon ended
+because its harness could not go on; `observation`, what was seen of a session run outside the
+daemon) and how sure that is (`confidence`: `authoritative` from the party that runs the turn,
+`inferred` from what it left behind). A session run outside the daemon is `running` or `idle` as
+its harness's own files mark its turns (`turns`, [harnesses.md](harnesses.md#turns)), with the
+turn's id the files give, and `unknown` once written when its harness gives no marks or its file
+can no longer be read. A waiting turn says what it waits for (`waitingFor`:
+`permission`, `input`, or `other` when the harness says only that it waits); an idle session says
+why its last turn ended (`stopReason`: `end_turn`, `max_tokens`, `max_turn_requests`, `refusal`,
+`cancelled`, `error`). `unknown` is the harness saying it lost sight of its work: the last state
+known is no longer current, and it is no end. Silence is never taken for an ended turn, nor a lost
+connection, nor a turn waiting on a permission. Each value is open: one a client does not know is
+shown as it came.
 
 ```json localix ai.localix/turn
-{ "state": "waiting", "since": "2026-11-29T12:00:05Z" }
+{ "state": "waiting", "since": "2026-11-29T12:00:05Z", "turnId": "t-5f1c2a9e0b7d4c31", "source": "harness", "confidence": "authoritative", "waitingFor": "permission" }
 ```
 
 `ai.localix/list` is where the list stood when it was read, and the harnesses still being read:
@@ -1765,6 +2351,8 @@ Error answers are JSON-RPC errors with ACP's codes; a v1 client gets the same co
 | `-32010` | a file changed since the `base` a write gave                                                               |
 | `-32011` | git refused the change (`data`: `GitRefusal`)                                                              |
 | `-32012` | no connection serves the machine's browser (`data`: `BrowserRefusal`)                                      |
+| `-32013` | a task changed since the revision a change gave (`data`: `WorkConflict`)                                   |
+| `-32014` | using the computer was refused (`data`: `ComputerRefusal`, its `reason`)                                   |
 | `-32022` | `initialize` asked for a version the daemon does not speak (`data.supported`)                              |
 | `-32800` | the request was cancelled                                                                                  |
 

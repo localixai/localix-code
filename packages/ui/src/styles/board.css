@@ -1,0 +1,367 @@
+/*
+ * The project's board (`board/board-view.tsx`): a bar with what is done and the new card's field,
+ * then columns side by side as troughs on the ground, cards lifted on them, the column a card is
+ * dragged over filled softly with a slot where it would land, an empty quiet column folded to a
+ * rail. One layout for every width: where two columns do not fit, each takes the width and the row
+ * scrolls sideways a column at a time, as a phone moves between columns. The card opened is
+ * `card.css`.
+ */
+.lx-board {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.lx-board-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-3);
+  padding: var(--lx-space-3) var(--lx-space-3) 0;
+}
+
+.lx-board-done {
+  flex: none;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.lx-board-lanes {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: var(--lx-space-3);
+  padding: var(--lx-space-3);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.lx-board-lane {
+  flex: 1 1 0;
+  min-width: var(--lx-column-sm);
+  max-width: calc(var(--lx-column-lg) + var(--lx-space-8));
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: var(--lx-radius-3);
+  background: var(--lx-veil-1);
+  scroll-snap-align: start;
+  transition: background var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+/* Too narrow for two lanes: one at a time, the full width, the next a swipe away. */
+@container (inline-size < 30rem) {
+  .lx-board-lanes {
+    scroll-snap-type: x mandatory;
+    /* A lane snaps to the row's padding, not under it: its edge stays in sight. */
+    scroll-padding-inline: var(--lx-space-3);
+  }
+
+  .lx-board-lane {
+    flex: 0 0 100%;
+    max-width: none;
+  }
+}
+
+.lx-board-lane.lx-drop-into {
+  background: var(--lx-veil-2);
+}
+
+.lx-board-lane[data-column='todo'],
+.lx-board-lane[data-column='doing'] {
+  flex-grow: 1.4;
+}
+
+/* A folded column: a narrow rail with its name down it; it opens on a click and takes a drop. */
+.lx-board-rail {
+  flex: none;
+  width: var(--lx-control-lg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--lx-space-2);
+  padding: var(--lx-space-3) 0;
+  border: 0;
+  border-radius: var(--lx-radius-3);
+  background: var(--lx-veil-1);
+  color: var(--lx-fg-soft);
+  font: inherit;
+  font-size: var(--lx-text-sm);
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .lx-board-rail:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
+}
+
+.lx-board-rail:active,
+.lx-board-rail.lx-drop-into {
+  background: var(--lx-veil-3);
+}
+
+.lx-board-rail:focus-visible {
+  outline: 2px solid var(--lx-focus);
+  outline-offset: -2px;
+}
+
+.lx-board-rail-name {
+  writing-mode: vertical-rl;
+  font-weight: 600;
+}
+
+.lx-board-head-end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-1);
+}
+
+/* The Doing limit: words in a quiet push button, its menu 1 to 9. */
+.lx-board-limit {
+  height: var(--lx-control-sm);
+  padding: 0 var(--lx-space-2);
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background: transparent;
+  color: var(--lx-fg-soft);
+  font: inherit;
+  font-size: var(--lx-text-xs);
+  font-weight: 400;
+}
+
+.lx-board-limit[aria-expanded='true'] {
+  background: var(--lx-veil-2);
+  color: var(--lx-fg);
+}
+@media (hover: hover) {
+  .lx-board-limit:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
+}
+
+.lx-board-limit:focus-visible {
+  outline: 2px solid var(--lx-focus);
+}
+
+/* Where a dragged card would land. */
+.lx-board-slot {
+  flex: none;
+  height: var(--lx-control-lg);
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-veil-2);
+  box-shadow: inset 0 0 0 1px var(--lx-line);
+}
+
+.lx-board-lane > h2 {
+  flex: none;
+  user-select: none;
+  -webkit-user-select: none;
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  height: var(--lx-frame-tabs);
+  margin: 0;
+  padding: 0 var(--lx-space-3);
+  font-size: var(--lx-text-sm);
+  font-weight: 600;
+  color: var(--lx-fg);
+}
+
+.lx-board-count {
+  color: var(--lx-fg-faint);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.lx-board-new {
+  flex: 1;
+  min-width: 0;
+  max-width: var(--lx-column-sm);
+  margin-left: auto;
+  height: var(--lx-control-md);
+}
+
+.lx-board-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-2);
+  padding: 0 var(--lx-space-2) var(--lx-space-3);
+}
+
+/* An empty lane, or a board not read: one quiet line. */
+.lx-board-empty {
+  padding: var(--lx-space-3) var(--lx-space-2);
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-sm);
+  text-align: center;
+}
+
+/* A card: its title, then what it has (a chat, links) and its age, which its actions take the
+   place of when it is pointed at. */
+.lx-board-card {
+  position: relative;
+  user-select: none;
+  -webkit-user-select: none;
+  flex: none;
+  padding: var(--lx-space-2) var(--lx-space-2) var(--lx-space-1) var(--lx-space-3);
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-raised);
+  box-shadow: var(--lx-shadow-card);
+  color: var(--lx-fg);
+  outline: none;
+  cursor: default;
+}
+
+.lx-board-card:focus-visible,
+.lx-board-card[aria-current] {
+  background: var(--lx-veil-2);
+}
+
+/* A closed card (accepted or given up) sits lower: no lift, its title softer. */
+.lx-board-card:is([data-column='done'], [data-column='discarded']) {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--lx-line-soft);
+}
+
+.lx-board-card:is([data-column='done'], [data-column='discarded']) .lx-board-title {
+  color: var(--lx-fg-soft);
+}
+
+/* A blocked card: a thin edge in the error tone at its left. */
+.lx-board-card[data-blocked]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: var(--lx-space-2);
+  bottom: var(--lx-space-2);
+  width: var(--lx-space-1);
+  border-radius: 0 var(--lx-radius-1) var(--lx-radius-1) 0;
+  background: var(--lx-error);
+}
+
+/* What the card says beyond its title: blocked, sent back, handed in. */
+.lx-board-note {
+  margin: var(--lx-space-1) 0 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: var(--lx-leading-hint);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.lx-board-note b {
+  font-weight: 600;
+  color: var(--lx-fg);
+}
+
+.lx-board-note[data-tone='blocked'] b {
+  color: var(--lx-error);
+}
+
+.lx-board-note[data-tone='back'] b {
+  color: var(--lx-warning);
+}
+
+.lx-board-who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-board-card[data-dragging] {
+  opacity: 0.5;
+}
+
+.lx-board-title {
+  font-size: var(--lx-text-base);
+  line-height: var(--lx-leading-row);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.lx-board-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-height: var(--lx-control-sm);
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+}
+
+.lx-board-age {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.lx-board-acts {
+  margin-left: auto;
+  display: none;
+  align-items: center;
+}
+
+/* Pointed at or holding the keys, the card's actions take its age's place; a finger has no
+   pointing, so they stay. */
+.lx-board-card:focus-within .lx-board-acts,
+.lx-board-acts:has([aria-expanded='true']) {
+  display: flex;
+}
+@media (hover: hover) {
+  .lx-board-card:hover .lx-board-acts {
+    display: flex;
+  }
+}
+
+.lx-board-card:focus-within .lx-board-age {
+  display: none;
+}
+@media (hover: hover) {
+  .lx-board-card:hover .lx-board-age {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .lx-board-acts {
+    display: flex;
+  }
+
+  .lx-board-age {
+    display: none;
+  }
+}
+
+.lx-board-problem {
+  flex: none;
+  margin: 0;
+  padding: var(--lx-space-2) var(--lx-space-3) 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+}
+
+@media (prefers-contrast: more) {
+  .lx-board-slot {
+    box-shadow: inset 0 0 0 2px var(--lx-line-strong);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-board-lane {
+    transition: none;
+  }
+}

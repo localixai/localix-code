@@ -99,7 +99,10 @@ fn run() -> Result<ExitCode, Box<dyn Error>> {
     let status = || {
         runtime.block_on(shell.call(GitCall {
             root: root.clone(),
-            op: GitOp::Status,
+            op: GitOp::Status {
+                counts: false,
+                ignored: false,
+            },
         }))
     };
     // The fixture is what the budget is argued from: every change answered, none cut.

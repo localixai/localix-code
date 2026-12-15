@@ -1,7 +1,8 @@
-//! The link against a simulated relay (V2): a seeded script of a service that answers dials late
-//! or never, refuses the report, closes as it opens, drops the link with and without a close
-//! frame, pings for a while and then goes silent, asks for streams (some ids bad) and takes
-//! spares; the moment moves to the next thing that happens. Every step is held to the model
+//! The link against a simulated relay (V2): a seeded script of a relay that answers dials late
+//! or never, speaks another protocol, closes as it opens, drops the link with and without a close
+//! frame, restarts (said first or not), throttles, hands the link to a newer one, pings for a
+//! while and then goes silent, asks for streams (some ids bad) and takes spares; the moment moves
+//! to the next thing that happens. Every step is held to the model
 //! (`support/check.rs`), and each seed is run twice to the same effects. One seed replays one
 //! run: `LOCALIXD_LINK_SIM_SEED=<n> cargo test -p localixd-link --test sim`.
 
@@ -18,9 +19,10 @@ mod check;
 use std::collections::BTreeMap;
 
 use check::Model;
+use localixd_contracts::relay::RelayUrl;
 use localixd_contracts::time::Now;
 use localixd_link::{
-    Control, DialFailure, DialId, Effect, Input, Link, LinkUrl, Settings, StreamEvent, Target,
+    Control, DialFailure, DialId, Effect, Input, Link, Settings, StreamEvent, Target,
 };
 
 const SEEDS: u64 = 96;
@@ -47,7 +49,7 @@ impl Dice {
     }
 }
 
-/// What the simulated service and the shell will tell the link, by moment.
+/// What the simulated relay and the shell will tell the link, by moment.
 struct World {
     dice: Dice,
     queue: BTreeMap<(u64, u64), Input>,
@@ -61,7 +63,7 @@ impl World {
         self.queue.insert((at, self.order), input);
     }
 
-    /// The service's life on an open link: pings for a while, open requests, then an end.
+    /// The relay's life on an open link: pings for a while, open requests, then an end.
     fn hold(&mut self, now: u64, dial: DialId) {
         let control = |event| Input::Control(dial, event);
         let mut at = now;
@@ -69,6 +71,10 @@ impl World {
         for _ in 0..pings {
             at += 20_000 + self.dice.below(8_000);
             self.at(at, control(Control::Heard));
+            if self.dice.chance(5) {
+                let text = r#"{"throttled":{"retryAfterMs":5000}}"#.to_owned();
+                self.at(at + 1, control(Control::Text(text)));
+            }
             for _ in 0..self.dice.below(3) {
                 self.ids += 1;
                 let id = if self.dice.chance(10) {
@@ -84,18 +90,29 @@ impl World {
             }
         }
         let end = at + self.dice.below(30_000);
-        let ending = match self.dice.below(4) {
+        let ending = match self.dice.below(6) {
             // A FIN with no close frame, a close, an error.
-            0 => Control::Ended("closed (1006)".to_owned()),
-            1 => Control::Ended("closed (1012)".to_owned()),
+            0 => Control::Ended("the socket ended".to_owned()),
+            1 => Control::Closed(1011),
             2 => Control::Failed(DialFailure::Said("the socket failed".to_owned())),
+            // A restart, its wait said first or not.
+            3 => {
+                if self.dice.chance(70) {
+                    let wait = self.dice.below(40_000);
+                    let text = format!(r#"{{"restarting":{{"inMs":{wait}}}}}"#);
+                    self.at(end, control(Control::Text(text)));
+                }
+                Control::Closed(1012)
+            }
+            // Now and then a newer link of the device takes the relay.
+            4 if self.dice.chance(15) => Control::Closed(4409),
             // Silent from here: the link must find it.
             _ => return,
         };
-        self.at(end, control(ending));
+        self.at(end + 1, control(ending));
     }
 
-    /// The shell and the service answer one effect.
+    /// The shell and the relay answer one effect.
     fn answer(&mut self, now: u64, effect: &Effect) {
         match effect {
             Effect::DialControl { dial, .. } => {
@@ -105,7 +122,7 @@ impl World {
                     0..=5 => self.at(at, Input::Control(dial, Control::Opened)),
                     6 => self.at(
                         at,
-                        Input::Control(dial, Control::Failed(DialFailure::Status(400))),
+                        Input::Control(dial, Control::Failed(DialFailure::Status(426))),
                     ),
                     7 => self.at(
                         at,
@@ -115,6 +132,9 @@ impl World {
                         at,
                         Input::Control(dial, Control::Ended("closed as it opened".to_owned())),
                     ),
+                    9 if self.dice.chance(20) => {
+                        self.at(at, Input::Control(dial, Control::Closed(4403)));
+                    }
                     // Never answers: the dial timeout must give it up.
                     _ => {}
                 }
@@ -153,10 +173,9 @@ impl World {
 
 /// One run: its log, one line per step, and the model at its end.
 fn simulate(seed: u64) -> Result<(Vec<String>, Model), String> {
-    let mut settings = Settings::new(
-        LinkUrl::parse("wss://relay.example/daemon/link").map_err(|error| error.to_string())?,
-        seed,
-    );
+    let relay =
+        RelayUrl::try_from("https://relay.example".to_owned()).map_err(|e| e.to_string())?;
+    let mut settings = Settings::new(relay, seed);
     settings.spare = !seed.is_multiple_of(5);
     let mut model = Model::new(&settings);
     let mut link = Link::new(settings);
@@ -235,14 +254,16 @@ fn every_seed_keeps_the_model_and_replays_exactly() {
 #[test]
 fn the_runs_reach_what_they_are_meant_to() {
     // Runs that never came up, never dropped or never adopted a stream would pass vacuously.
-    let (mut ups, mut downs, mut adopted, mut stopped) = (0, 0, 0, 0);
+    let (mut ups, mut downs, mut adopted, mut stopped, mut replaced) = (0, 0, 0, 0, 0);
     for seed in 0..SEEDS {
         let (log, model) = simulate(seed).unwrap();
         ups += model.ups;
         downs += model.downs;
         adopted += model.adopted;
         stopped += usize::from(log.iter().any(|line| line.contains(" Stop ")));
+        replaced += usize::from(log.iter().any(|line| line.contains("Replaced")));
     }
+    assert!(replaced > 0, "no run was replaced");
     assert!(
         ups > 100 && downs > 100 && adopted > 100,
         "{ups} {downs} {adopted}"

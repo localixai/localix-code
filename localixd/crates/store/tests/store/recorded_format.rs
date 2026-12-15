@@ -1,6 +1,6 @@
 //! A `daemon.db` in the store's current format (`tests/fixtures/recorded-format.db`:
-//! `STORE_VERSION` 7, the tables `sessions`, `harness_facts`, `favorites` and `prefs`, WAL) opens
-//! here with
+//! `STORE_VERSION` 11, the tables `sessions`, `harness_facts`, `favorites`, `prefs`, `projects`,
+//! `project_ids`, `work`, `work_receipts`, `work_resources` and `work_steps`, WAL) opens here with
 //! every id, record and fact as `tests/fixtures/recorded-format.json` says it reads back: a
 //! machine's file keeps every session id a client holds across a new build, and the facts'
 //! validity rule agrees with the typed reading here, damaged rows included (a row that is not
@@ -10,8 +10,21 @@
 //! kept by it, two kept), one
 //! removed, facts for two harnesses (options learned at a version, sign-in methods, saved in two
 //! steps), the models starred (one taken away again, one row damaged by hand), the settings kept
-//! (one set twice, one removed, a row whose key is no key and one whose value is no JSON) and two
-//! harness rows damaged by hand. It is the current format's contract: a change to the format is a new step
+//! (one set twice, one removed, a row whose key is no key and one whose value is no JSON), the
+//! projects opened (one pinned later and opened again, one forgotten, three rows damaged by hand:
+//! an empty path, a negative moment, a `repo` neither 0 nor 1), two harness rows damaged by
+//! hand, and the work: two project identities (one more with no id and one with a negative
+//! moment, damaged), three tasks (one renamed with its chat, one archived, one in the other
+//! project; one with no revision, one with a negative moment and one whose chat's harness does
+//! not parse, damaged), their links (a file, a branch of the root's repository and one of a
+//! repository under it, a terminal; a path with a `..` part, a branch Git refuses and a link of
+//! no task, damaged), the board (a project's limit, and one of 0, damaged; a task in `doing` held
+//! by a worker, blocked, with a note of two lines and its steps by the person, a worker and the
+//! agent; one handed in; a column no build knows, a worker named `person` and a negative place,
+//! damaged; steps with a negative moment, an actor no build knows, a device that does not parse,
+//! a column no build knows, a worker named `agent`, and a step of no task, damaged) and two
+//! receipts (one
+//! of a device that is no device and one with a negative moment, damaged). It is the current format's contract: a change to the format is a new step
 //! and a new recorded file, made by hand and reviewed, the one before kept in `past/` for the
 //! migration tests (`migrations.rs`, `tests/fixtures/README.md`). The checks of a recording are
 //! shared with those tests, which hold a migrated file to its own recording.
@@ -105,6 +118,37 @@ pub(super) fn prefs_read_as_recorded(store: &SqliteStore, expected: &Value) {
     assert_eq!(read, recorded, "the rows damaged by hand read as nothing");
 }
 
+/// The projects by path; a recording of a format before `projects` has none.
+pub(super) fn projects_read_as_recorded(store: &SqliteStore, expected: &Value) {
+    let mut read = Store::projects(store).unwrap();
+    read.sort();
+    let read: Vec<Value> = read
+        .iter()
+        .map(|project| {
+            let mut row = json!({
+                "path": project.path,
+                "opened": project.opened,
+                "repo": project.repo,
+            });
+            if let Some(place) = project.pinned {
+                row["pinned"] = json!(place);
+            }
+            row
+        })
+        .collect();
+    let recorded = expected
+        .get("projects")
+        .cloned()
+        .unwrap_or_else(|| json!([]));
+    assert_eq!(
+        Value::from(read),
+        recorded,
+        "the rows damaged by hand read as nothing"
+    );
+}
+
+pub(super) use super::recorded_work::work_read_as_recorded;
+
 #[test]
 fn every_session_reads_as_recorded() {
     let (expected, mut store, _dir) = opened();
@@ -127,6 +171,18 @@ fn the_favorites_read_as_recorded_in_their_order() {
 fn the_prefs_read_as_recorded() {
     let (expected, store, _dir) = opened();
     prefs_read_as_recorded(&store, &expected);
+}
+
+#[test]
+fn the_projects_read_as_recorded() {
+    let (expected, store, _dir) = opened();
+    projects_read_as_recorded(&store, &expected);
+}
+
+#[test]
+fn the_work_reads_as_recorded() {
+    let (expected, store, _dir) = opened();
+    work_read_as_recorded(&store, &expected);
 }
 
 #[test]

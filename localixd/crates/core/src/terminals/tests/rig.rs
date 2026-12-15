@@ -13,9 +13,10 @@ use serde_json::Value;
 use super::super::{Call, Terminals};
 use crate::effect::Effect;
 use crate::harnesses::{Launch, Pool};
-use crate::io::{FolderRead, ReadAnswer, TerminalCall};
+use crate::io::{FolderRead, ReadAnswer, ReadCall, TerminalCall};
 use crate::machine::{self, Caller, Machine, Reply};
 use crate::route::{Family, Parsed};
+use crate::terminals::{Marks, Shell};
 use crate::{ConnId, World};
 
 /// Connections 1 and 2 are the owner's device; 3 is a device allowed nothing.
@@ -29,6 +30,8 @@ pub(super) struct Kept {
     pub(super) ended: bool,
     pub(super) closing: bool,
     pub(super) gone: bool,
+    /// Whether its program reads a line hidden, as the system last said; none, it said nothing.
+    pub(super) hidden: Option<bool>,
 }
 
 /// One span as a viewer draws it: its column, its text, its look, whether it is wide.
@@ -108,6 +111,8 @@ pub(super) struct Rig {
     pub(super) frames: Vec<TerminalFrame>,
     /// What else each connection heard of a terminal's program, in order: its method and params.
     pub(super) events: Vec<(u64, String, Value)>,
+    /// What the PTYs were asked to open as and resized to, in order.
+    pub(super) pty: Vec<TerminalCall>,
 }
 
 impl Rig {
@@ -131,9 +136,20 @@ impl Rig {
                 .peers
                 .initialized(ConnId::new(conn), crate::Speaks::Extension);
         }
-        let shell = Launch {
-            argv: vec!["/bin/sh".to_owned()],
-            env: BTreeMap::new(),
+        let shell = Shell {
+            login: Launch {
+                argv: vec!["/bin/sh".to_owned()],
+                env: BTreeMap::new(),
+            },
+            marks: Marks {
+                set: vec![("ZDOTDIR".to_owned(), "/marks".to_owned())],
+                kept: vec![("ZDOTDIR".to_owned(), "OWN_ZDOTDIR".to_owned())],
+            },
+            command: Launch {
+                argv: vec!["/bin/sh".to_owned(), "-c".to_owned()],
+                env: BTreeMap::new(),
+            },
+            locale: None,
         };
         Self {
             terminals: Terminals::new(Some(shell)),
@@ -144,6 +160,7 @@ impl Rig {
             sent: Vec::new(),
             frames: Vec::new(),
             events: Vec::new(),
+            pty: Vec::new(),
         }
     }
 
@@ -207,12 +224,20 @@ impl Rig {
         while !self.world.out.is_empty() {
             for effect in std::mem::take(&mut self.world.out) {
                 match effect {
-                    Effect::Read(ask, _) => {
+                    Effect::Read(ask, call) => {
                         let waiting = self.world.asks.remove(&ask).unwrap().waiting;
                         let machine::Waiting::Terminals(waiting) = waiting else {
                             panic!()
                         };
-                        let read = ReadAnswer::Folder(FolderRead::Real("/real/w".to_owned()));
+                        // A process's parent is its id less its last digit: 4321, 432, 43, 4.
+                        let read = match call {
+                            ReadCall::Lineage(pid) => ReadAnswer::Lineage(
+                                std::iter::successors(Some(pid), |pid| Some(pid / 10))
+                                    .take_while(|pid| *pid > 0)
+                                    .collect(),
+                            ),
+                            _ => ReadAnswer::Folder(FolderRead::Real("/real/w".to_owned())),
+                        };
                         self.terminals
                             .answered(&mut self.world, waiting, Reply::Read(read));
                     }
@@ -222,7 +247,11 @@ impl Rig {
                     Effect::Client(conn, ToClient::Notify { method, params }) => {
                         self.heard(conn, method, &params);
                     }
-                    Effect::Terminal(TerminalCall::Open(open)) => assert_eq!(open.cwd, "/real/w"),
+                    Effect::Terminal(TerminalCall::Open(open)) => {
+                        assert_eq!(open.cwd, "/real/w");
+                        self.pty.push(TerminalCall::Open(open));
+                    }
+                    Effect::Terminal(resize @ TerminalCall::Resize(..)) => self.pty.push(resize),
                     Effect::Terminal(TerminalCall::Input(_, bytes)) => {
                         self.sent.extend_from_slice(bytes.as_slice());
                     }
@@ -261,7 +290,8 @@ impl Rig {
             | "_ai.localix/terminals/notice"
             | "_ai.localix/terminals/status"
             | "_ai.localix/terminals/step"
-            | "_ai.localix/terminals/foreground" => {
+            | "_ai.localix/terminals/foreground"
+            | "_ai.localix/terminals/secret" => {
                 self.events.push((conn, method.to_owned(), params.clone()));
                 return;
             }

@@ -7,14 +7,19 @@ use serde::{Deserialize, Serialize};
 
 use crate::wire::{Base64, Count, Meta, NonNegative, Open, SafeInt, Variant, nullable, present};
 
+mod read;
+
 pub use super::paths::{EntryPath, RelativePath, Root};
 pub use super::search::{
     FilesSearchParams, FilesSearchResult, MatchKind, SEARCH_FILES, SEARCH_LIMIT, SearchLimit,
     SearchMatch, SearchQuery,
 };
+pub use read::{FilesReadParams, FilesReadResult, ReadLength};
 
-/// The largest file a read sends whole: larger ones answer their size and hash only.
+/// The largest file a read sends whole: larger ones answer their size and hash only, or are read
+/// a slice at a time (`offset`, `length`).
 pub const FILE_READ_BYTES: u64 = 4 * 1024 * 1024;
+
 /// How many entries a list answers at most; past it, `truncated`.
 pub const LIST_ENTRIES: usize = 5000;
 /// The code a write is refused with when the file changed since the version it names.
@@ -53,6 +58,14 @@ pub struct FileEntry {
     pub size: Option<Count>,
     /// Last modified, in milliseconds since the epoch.
     pub modified: NonNegative,
+    /// For a link: what it leads to, followed to its end (a tree opens a link to a folder as a
+    /// folder). Absent for any other entry, and for a link that leads nowhere.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub target: Option<Open<FileKind>>,
 }
 
 /// `_ai.localix/files/watch` and `/unwatch`'s params: a root and nothing else.
@@ -94,6 +107,13 @@ pub struct FilesListResult {
     pub entries: Vec<FileEntry>,
     /// There were more.
     pub truncated: bool,
+    /// How many entries the folder holds past the list; present when `truncated`.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub more: Option<Count>,
     /// ACP's extension space.
     #[serde(rename = "_meta", default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -108,34 +128,6 @@ pub struct AtEntry {
     pub root: Root,
     /// The entry.
     pub path: EntryPath,
-    /// ACP's extension space.
-    #[serde(rename = "_meta", default, deserialize_with = "present")]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub meta: Option<Meta>,
-}
-
-/// `_ai.localix/files/read`'s result: text when it is text, nothing when binary or too large.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(remote = "Self")]
-#[serde(rename_all = "camelCase")]
-pub struct FilesReadResult {
-    /// Bytes.
-    pub size: Count,
-    /// Last modified, in milliseconds since the epoch.
-    pub modified: NonNegative,
-    /// SHA-256 of the whole file, hex: what a write names as the version it replaces.
-    pub hash: String,
-    /// Present when the file is UTF-8 text no larger than [`FILE_READ_BYTES`].
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub text: Option<String>,
-    /// It is not text.
-    pub binary: bool,
-    /// Larger than the read's limit: no text is sent.
-    pub too_large: bool,
     /// ACP's extension space.
     #[serde(rename = "_meta", default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -284,7 +276,23 @@ pub struct FilesRenameParams {
     pub meta: Option<Meta>,
 }
 
-/// `_ai.localix/files/delete`'s params: for good, there is no trash.
+/// `_ai.localix/files/copy`'s params: a copy inside the root, never over something that exists.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+pub struct FilesCopyParams {
+    /// The folder.
+    pub root: Root,
+    /// The entry copied.
+    pub from: EntryPath,
+    /// Where the copy goes.
+    pub to: EntryPath,
+    /// ACP's extension space.
+    #[serde(rename = "_meta", default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub meta: Option<Meta>,
+}
+
+/// `_ai.localix/files/delete`'s params: for good, or to the person's trash with `trash`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
 pub struct FilesDeleteParams {
@@ -295,6 +303,10 @@ pub struct FilesDeleteParams {
     /// A folder with anything in it needs it.
     #[serde(default)]
     pub recursive: bool,
+    /// To the person's trash, where they can put it back, instead of for good; a folder goes
+    /// with what it holds, `recursive` or not.
+    #[serde(default)]
+    pub trash: bool,
     /// ACP's extension space.
     #[serde(rename = "_meta", default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -348,10 +360,10 @@ crate::wire::objects!(
     FilesListParams,
     FilesListResult,
     AtEntry,
-    FilesReadResult,
     WriteWire,
     FilesWriteResult,
     FilesRenameParams,
+    FilesCopyParams,
     FilesDeleteParams,
     FilesChanged,
 );

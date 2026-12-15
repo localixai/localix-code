@@ -3,15 +3,15 @@
  * of the host (an intent). Both cross `postMessage`, so each side parses what it receives
  * (`decode-bridge.ts`, LS-TS-3) before acting on it.
  */
+import type { PrefIntent } from './prefs.ts'
+import type { SignInRunIntent } from './terminal.ts'
+import { MODULE_INTENT_NAMES, type ModuleIntent } from './module-intents.ts'
 import type { AskId, HarnessId, ItemId, PromptKey, SessionId } from './brand.ts'
 import type { ViewOp } from './ops.ts'
 import type { CommandWords } from './own-agent.ts'
-import type { SettingField } from './prefs.ts'
 import type { Action, Route } from './state.ts'
-import type { TerminalKey } from './terminal.ts'
 import type {
   ActiveEditor,
-  ActivePage,
   ContextRef,
   Crumb,
   DraftPart,
@@ -30,21 +30,35 @@ export const HOST_MESSAGES = [
   'insert',
   'focus',
   'editor',
-  'page',
+  'sight',
   'links',
   'icons',
   'launch',
   'picked',
   'show',
   'setup',
+  'tips',
+  'said',
 ] as const
 export type HostMessageType = (typeof HOST_MESSAGES)[number]
 
-export const SCREENS = ['history', 'agents', 'usage', 'daemon'] as const
 /**
- * A layer a page opens over its chat when a host's action asks: the chat history, the agents,
- * the plan's usage (the phone's Settings opens the last two), and localixd itself, the one place
- * every host manages the daemon from.
+ * A tip the host offers over the composer while it stands, said before the chat's own: its words
+ * and the web page its one action opens (Localix Code for Chrome, when an agent's page found no
+ * Chrome to open in).
+ */
+export interface HostTip {
+  readonly id: string
+  readonly text: string
+  readonly label: string
+  readonly url: string
+}
+
+export const SCREENS = ['history', 'settings', 'agents', 'usage', 'daemon'] as const
+/**
+ * A layer a page opens over its chat when a host's action asks: the chat history, Settings on its
+ * list (a host's own gear), or Settings on one section: the agents, the plan's usage, and
+ * localixd itself, the one place every host manages the daemon from.
  */
 export type Screen = (typeof SCREENS)[number]
 
@@ -73,12 +87,22 @@ export type HostMessage =
   | { readonly type: 'focus' }
   /** The focused text editor changed, or its selection did; null when none is focused. */
   | { readonly type: 'editor'; readonly editor: ActiveEditor | null }
-  /** The browser tab the chat sits beside changed, or its address did; null when there is none. */
-  | { readonly type: 'page'; readonly page: ActivePage | null }
+  /**
+   * What the chat sits beside, other than a text editor, changed: the one thing the host offers as
+   * implicit context when no editor is focused, as the chip it would attach. Each host fills it
+   * with what it has: a browser's tab (`page`), the board's open card (`card`), the session's
+   * terminal (`terminal`); null when there is nothing beside the chat.
+   */
+  | { readonly type: 'sight'; readonly sight: ContextRef | null }
   /** Which of the paths a page asked about (`links`) are files here, resolved against `base`. */
   | { readonly type: 'links'; readonly base: string | null; readonly hits: readonly LinkHit[] }
   /** The file icon theme, on `ready` and whenever the theme or the colour theme changes. */
   | { readonly type: 'icons'; readonly theme: FileIconTheme | null }
+  /** The tips the host offers now, the whole list each time; none when it offers nothing. */
+  | { readonly type: 'tips'; readonly tips: readonly HostTip[] }
+  /** One line the host says over the composer for what the person just did and what came of it
+   *  (files that could not be attached, and why): a warning they may hide. */
+  | { readonly type: 'said'; readonly text: string }
   /**
    * How a new chat started by its first prompt went: `error` null when the session exists and
    * the prompt was sent (a `route` to it comes too), else why not; the page keeps the draft then.
@@ -158,9 +182,13 @@ export const INTENTS = [
   'code.terminal',
   'pick',
   'model.favorite',
+  'project.pin',
+  'project.forget',
   'setting',
+  'flag',
   'daemon.restart',
   'daemon.log',
+  ...MODULE_INTENT_NAMES,
   'problems.fix',
   'changes.review',
   'branch.pick',
@@ -313,18 +341,7 @@ export type Intent =
    * whose screen the view keeps (`AgentsView.terminal`).
    */
   | { readonly type: 'agent.signin'; readonly id: HarnessId; readonly method: string }
-  /** What the person typed into the agent's sign-in program, in order. */
-  | {
-      readonly type: 'agent.signin.keys'
-      readonly id: HarnessId
-      readonly keys: readonly TerminalKey[]
-    }
-  /**
-   * Stop a harness's sign-in that has not ended (a browser page closed, a key not given): its
-   * `auth/login` is cancelled at the daemon and its questions answered as cancelled. The person
-   * stopping it is no failure, so nothing is said.
-   */
-  | { readonly type: 'agent.signin.cancel'; readonly id: HarnessId }
+  | SignInRunIntent
   | { readonly type: 'agent.signout'; readonly id: HarnessId }
   /** The `@` rows for `text` at `scope` (null: the top); answered by `mentions`, same number. */
   | {
@@ -379,12 +396,16 @@ export type Intent =
   | { readonly type: 'folder.open' }
   /** Star or unstar a model value; the host keeps the list in `localix.favoriteModels`. */
   | { readonly type: 'model.favorite'; readonly value: string; readonly on: boolean }
-  /** A setting changed in a page: kept by localixd for every client (`prefs.ts`). */
-  | { readonly type: 'setting'; readonly field: SettingField; readonly value: unknown }
+  /** Pin a project to the top of the list, or put it back among the rest (localixd keeps it). */
+  | { readonly type: 'project.pin'; readonly path: string; readonly pinned: boolean }
+  /** Take a project off the list (its folder stays as it is). */
+  | { readonly type: 'project.forget'; readonly path: string }
+  | PrefIntent
   /** localixd restarts itself (`_ai.localix/daemon/restart`); every client links again. */
   | { readonly type: 'daemon.restart' }
   /** The localixd screen starts or stops following the daemon's own log. */
   | { readonly type: 'daemon.log'; readonly on: boolean }
+  | ModuleIntent
   /**
    * Choose an option of the new chat before it exists; a model of another harness makes that the
    * chat's harness (the daemon is asked for its options again).

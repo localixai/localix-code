@@ -7,7 +7,8 @@
 //!   notifications, the error data; [`meta`]: our `_meta` keys `ai.localix/*` and their shapes.
 //! - [`stream`]: how a session's stream is numbered and resumed (cursors, history marks, tails).
 //! - [`access`]: capabilities, decisions and grants; [`link_e2e`]: the clear bytes of a link
-//!   stream; [`protocol`]: how the daemon stands to every piece of ACP v2.
+//!   stream; [`relay`]: the relay's address, subprotocol and close codes; [`protocol`]: how the
+//!   daemon stands to every piece of ACP v2.
 //! - [`ids`], [`wire`], [`time`]: newtypes parsed once at the edge (api-parse-dont-validate,
 //!   type-newtype-ids), and the one clock value the core is given (P1).
 //! - [`archive`]: a build's archive as its members are listed before any is written.
@@ -30,6 +31,7 @@ pub mod ids;
 pub mod link_e2e;
 pub mod meta;
 pub mod protocol;
+pub mod relay;
 pub mod store;
 pub mod stream;
 pub mod time;

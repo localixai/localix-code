@@ -3,13 +3,13 @@
 //! a realistic home: `harnesses.toml` with four entries (an own agent, a change to an added one,
 //! a hiding, an agent with its sessions folder), two installed harnesses and six found ones with
 //! the registry's icons; `access.toml` written by hand with comments, two profiles
-//! and twelve devices; `daemon.toml` with a port and a link.
+//! and twelve devices; `daemon.toml` with a port and a relay.
 //!
 //! The budgets are what waits on each call, not the measurement. Reading every source, merging
 //! and resolving runs at the daemon's start and on every change of a file in its home, and a
 //! client's `_ai.localix/harnesses/list` after one waits on it: within a frame of the web (16 ms),
 //! so 1 ms. The gate reads `access.toml` on each change too: 1 ms. An edit is a person's act
-//! (`localixd devices`, a pairing, `localixd link`) waiting on one write: 5 ms. An icon of the
+//! (`localixd devices`, a pairing) waiting on one write: 5 ms. An icon of the
 //! largest size the check takes is checked as a found harness is merged: 1 ms. Each budget is far
 //! above what a laptop measures (the figures are said by the run), so it catches a regression of
 //! kind (an icon scanned quadratically, a file parsed twice per entry), not noise.
@@ -21,7 +21,7 @@ use std::time::Duration;
 
 use localixd_bench::Bench;
 use localixd_config::access::AccessConfig;
-use localixd_config::daemon::{DaemonSettings, Link};
+use localixd_config::daemon::DaemonSettings;
 use localixd_config::harnesses::UserConfig;
 use localixd_config::icon::check_icon;
 use localixd_config::json::Installed;
@@ -193,15 +193,9 @@ fn main() -> ExitCode {
         }));
         black_box(edited);
     });
-    let daemon = "# where serve listens\n[listen]\ntcp = \"127.0.0.1:7787\" # browsers\n\n[link]\nurl = \"wss://a.example/l\"\n";
-    let link = Link {
-        url: must("wss://remote.example.com/daemon/link".try_into()),
-    };
-    bench.measure("daemon.toml: the link set in place", EDIT, || {
-        black_box(must(DaemonSettings::edit_link(
-            black_box(daemon),
-            Some(&link),
-        )));
+    let daemon = "# where serve listens\n[listen]\ntcp = \"127.0.0.1:7787\" # browsers\n\n[relay]\nurl = \"https://relay.example\"\n";
+    bench.measure("daemon.toml read", FRAME, || {
+        black_box(must(DaemonSettings::parse(black_box(daemon))));
     });
     let largest = format!(
         "<svg>{}</svg>",

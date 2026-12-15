@@ -5,7 +5,14 @@
  * webview's bridge
  * implements it over `postMessage`; the dev page implements it with a scripted fake.
  */
-import type { DraftPart, HostMessage, Intent, LinkHit, Route } from '@localix-code/contracts'
+import type {
+  DraftPart,
+  HostMessage,
+  Intent,
+  LinkHit,
+  Route,
+  Screen,
+} from '@localix-code/contracts'
 import { createContext, useContext } from 'react'
 
 /**
@@ -23,6 +30,16 @@ export const EMPTY_DRAFT: Draft = { text: '', parts: [] }
  * The host's messages that are not state: they go to whoever listens. `editor` is the one that
  * lasts: a listener that joins later hears the current editor at once.
  */
+/**
+ * A screen the host asked the page to show over its route (`show`), counted so the same screen
+ * asked again is a new ask. It is kept with the route, so the two are drawn in one pass in the
+ * order they came: a route told just before it does not shut it.
+ */
+export interface AskedScreen {
+  readonly screen: Screen
+  readonly n: number
+}
+
 export type Signal = Exclude<HostMessage, { readonly type: 'ops' | 'route' }>
 
 /**
@@ -42,9 +59,6 @@ export interface UiHost {
   readonly navigate: (route: Route) => void
   readonly readDraft: (key: string) => Draft
   readonly writeDraft: (key: string, draft: Draft) => void
-  /** A page preference (the list showing every folder), kept across a reload like drafts. */
-  readonly readFlag: (key: string) => boolean
-  readonly writeFlag: (key: string, value: boolean) => void
   /** Hears signals until the returned function is called. */
   readonly listen: (listener: (signal: Signal) => void) => () => void
   /** Hands listeners a signal as if the host sent it: Add to Chat on a link puts it in the composer. */

@@ -53,6 +53,7 @@ impl Machine for Access {
                     Reply::Read(
                         ReadAnswer::Folder(FolderRead::Missing | FolderRead::NotAFolder)
                         | ReadAnswer::Print(_)
+                        | ReadAnswer::Lines(_)
                         | ReadAnswer::Files(_)
                         | ReadAnswer::Machine(_)
                         | ReadAnswer::Daemon(_)
@@ -60,7 +61,9 @@ impl Machine for Access {
                         | ReadAnswer::Harnesses(_)
                         | ReadAnswer::HarnessChanged(_)
                         | ReadAnswer::RegistryAgents(_)
-                        | ReadAnswer::Asked(_),
+                        | ReadAnswer::Lineage(_)
+                        | ReadAnswer::Asked(_)
+                        | ReadAnswer::Project(_),
                     )
                     | Reply::Rpc(_)
                     | Reply::Store(_)

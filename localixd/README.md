@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  localixd runs on your machine and puts all your coding agents behind one endpoint. Add Claude Code, Codex, OpenCode or any other ACP agent, and each one runs with the sign-in and plan you already have. Connect from an editor on the same machine, or from a phone or a browser anywhere, through a service you choose, over a link encrypted end to end. One small binary for macOS and Linux.
+  localixd runs on your machine and puts all your coding agents behind one endpoint. Add Claude Code, Codex, OpenCode or any other ACP agent, and each one runs with the sign-in and plan you already have. Connect from an editor on the same machine, or from a phone, a browser or another of your machines anywhere, through the Localix relay, over a link encrypted end to end. One small binary for macOS and Linux.
 </p>
 
 <p align="center">
@@ -33,7 +33,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/diagram.svg" width="880" alt="An editor on the machine connects to localixd over ACP; a phone and a browser connect through a service over an encrypted link; behind localixd run Claude Code, Codex, OpenCode and any other ACP agent">
+  <img src="assets/diagram.svg" width="880" alt="An editor on the machine connects to localixd over ACP; a phone and a browser connect through the relay over an encrypted link; behind localixd run Claude Code, Codex, OpenCode and any other ACP agent">
 </p>
 
 ## Quick start
@@ -44,7 +44,8 @@
 curl -fsSL https://dl.localix.ai/install.sh | sh
 ```
 
-or with Node 18 or newer, the same executable from npm:
+It starts the daemon and signs the computer in to your Localix Account in the same run
+([Running](docs/running.md#install)). Or with Node 18 or newer, the same executable from npm:
 
 ```sh
 npx localixd --version   # runs it without installing
@@ -82,18 +83,26 @@ in the background, and every editor window and script after it shares that one: 
 sessions, the same agent processes, and a turn that goes on when the window that started it
 closes. Each agent is asked once, before any chat, what it offers (its models, modes and
 commands), so a client's model menu lists every agent's models from the start. A chat enters the
-session list at its first message: one opened and left empty shows up in nobody's history. An
-agent's process
-starts as a client opens a new chat in it and stops after ten minutes nobody uses it
+session list at its first message. A chat left empty stays out of history. A reconnecting
+client can ask `_ai.localix/sessions/since` for the latest visible change per session since
+its cursor. If the cursor has expired, the client reads the list again.
+An agent's process starts as a client opens a new chat in it and stops after ten minutes nobody uses it
 (`[harnesses] idle_minutes` in `daemon.toml`). `localixd stop` ends the daemon; an
 update ends it once no turn is running, and the next client starts the new version, which
 carries the daemon's file forward to its format and keeps a copy of the old one beside it
-([running](docs/running.md#the-stores-format)). To reach the machine from a phone or a browser, link it to a service with
-the code the service shows when you add a machine, and keep `serve` running:
+([running](docs/running.md#the-stores-format)). To reach the machine from a phone, a browser or another machine of yours, sign it in to
+your Localix Account and keep `serve` running: it links to the relay while signed in. Your
+machines trust each other by the account's trust log, which they sign and the relay only stores:
+another machine that signs in shows a six-digit code, which you type on this one once; then
+speak ACP to it:
 
 ```sh
-localixd link XXXX-XXXX-XXXX --service https://remote.example.com
 tmux new -d -s localixd localixd serve
+localixd login
+# on the other machine, its serve running too
+localixd login                     # prints the code; on this machine: localixd devices approve <code>
+localixd machines
+localixd acp --machine <device>
 ```
 
 ## Why localixd
@@ -103,11 +112,13 @@ tmux new -d -s localixd localixd serve
 - **Your machine, your sign-ins.** The agents run as you, with the logins and plans you already
   pay for. Sessions stay where each agent keeps them, and the daemon stores no conversation.
 - **Any device, encrypted end to end.** A phone or a browser reaches the machine through a relay
-  that carries bytes it cannot read. The daemon dials out to the service, so the machine needs no
-  open port for it.
+  that carries bytes it cannot read. The daemon dials out to the relay while the machine is signed
+  in, so the machine needs no open port for it.
 - **Access per device.** Each device has a grant of its own: the folders and agents it may see,
   what it may do and what it must ask for. A grant is read on every call, and a revoked device
-  loses its connections at once.
+  loses its connections at once, with nothing that waited for them still sent. A client that
+  stops reading is closed once it falls a bounded way behind, so it neither holds the others nor
+  grows the daemon's memory.
 - **Terminals that follow you.** An agent's own interactive program, its terminal sign-in, or
   your shell (on this machine, or where a grant allows it) runs in a terminal the daemon keeps:
   open it on the laptop, attach from the phone, and the screen is the same: the daemon keeps it
@@ -129,9 +140,9 @@ tmux new -d -s localixd localixd serve
 | -------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | an editor or any ACP client here | `localixd acp` speaks ACP on stdin and stdout, through the one `serve`, started when none runs | [Running](docs/running.md#running-it)                                                 |
 | Chrome on this machine           | Localix Code for Chrome starts `localixd` itself: `install.sh` runs `localixd browsers`, which lets each Chromium browser here start it (native messaging, the device `local`) | [Protocol](docs/protocol.md#a-browser-on-this-machine) |
-| a phone or a browser, anywhere   | `localixd link` pairs the machine with a service once; `localixd serve` keeps the link open    | [Link](docs/link.md#commands), [Devices](docs/devices.md)                             |
+| a phone, a browser or another machine, anywhere | `localixd login` signs the machine in, `localixd serve` keeps its link to the relay open; a phone pairs once by `localixd pair`'s QR code (on the network door, `[listen] door`, or through the relay), a browser by a code, another machine joins the account's trust log by one, `localixd acp --machine` reaches it | [Link](docs/link.md#commands), [Pairing a phone](docs/link.md#pairing-a-phone), [Trust log](docs/trust.md), [Devices](docs/devices.md#another-machine-of-yours) |
 | a program on your network        | `localixd serve --listen 0.0.0.0:7787 --allow 192.168.1.0/24 --insecure`: a TCP port for the addresses you name (tokens in plain `ws://` until the encrypted password login comes) | [Running](docs/running.md#where-serve-listens) |
-| your own client or relay service | ACP v2 or v1 with the `_ai.localix/*` extension; a service relays sealed frames it cannot open | [Quick start](docs/quickstart.md), [Protocol](docs/protocol.md), [Link](docs/link.md) |
+| your own client or relay         | ACP v2 or v1 with the `_ai.localix/*` extension; a relay carries sealed frames it cannot open  | [Quick start](docs/quickstart.md), [Protocol](docs/protocol.md), [Link](docs/link.md) |
 | a client in TypeScript           | `@localix-ai/localixd-sdk`: the protocol typed and checked, over stdio, the socket or your own transport | [SDK](docs/sdk.md), [sdk/README.md](sdk/README.md) |
 
 Clients and agents may each speak ACP v2 or v1, on a connection of their own; the daemon
@@ -140,16 +151,36 @@ advertises `ai.localix/terminals` also gets a command's output, and one that adv
 `ai.localix/state` what still runs in a session after its turn (commands, watchers, subagents),
 which v1 has no update for. Besides sessions, a client can read
 and write the machine's files (a write takes text or any bytes, so a phone can put a file it
-picked where an agent reads it) and git and each agent's plan usage through the daemon's own methods: what
+picked where an agent reads it), use git (status, diffs, staging a single block, commits,
+branches, fetch, pull and push, with the person's own git and identity) and read each agent's plan usage through the daemon's own methods: what
 the agent says in its stream or answers from its own program (Claude Code and Codex out of the
 box), kept across restarts; the daemon never reads a credential to learn it. It also keeps the
 models the person starred, one list for every client of the machine (`_ai.localix/models/favorites`,
 `favorite`, and `favorites_changed` to each client at a change), and the person's settings, one
 map of keys to JSON values every client reads and sets, a key of one product under its name
 (`desktop.theme`) and a shared one plain (`_ai.localix/prefs/get`, `prefs/set`, and
-`prefs/changed` to each client at a change). The machine's owner can ask the daemon about itself,
+`prefs/changed` to each client at a change), and the projects the person opened, one list of
+recent and pinned folders for every client, each a repository's root or a plain folder
+(`_ai.localix/projects/list`, `open`, `close`, `pin`, `forget`, and `projects/changed` to each
+client at a change), and the person's work, tasks every client of the machine reads and changes,
+each in a project with an id of its own, with or without a chat (`_ai.localix/work/list`, `get`,
+`create`, `update`, `delete`, `export`, each change once per operation and at a revision, `work/changed` and
+`work/deleted` to each client that may read it, and `work/since` for what a client missed while
+away), on one board every client shows: each task in a column at a place the daemon gives, with
+its note, worker, block, result and last steps, a person, the agent or a named worker making each
+change by the board's rules, and each project's limit in `doing` (`work/limit`,
+`work/projectChanged`). Using the computer from a turn
+(`_ai.localix/computer/*`) is decided here and off by default: it needs `computer.use`, which no
+built-in grant allows, and the machine's own component, which is not built in yet; a project a client holds open is kept warm, its files watched and its search
+listing ready, so a search there answers at once. The machine's owner can ask the daemon about itself,
 restart it in place and read or follow its log (`_ai.localix/daemon/info`, `daemon/restart`,
 `daemon/logs`, `daemon/logs/follow`).
+
+The daemon also holds the machine's sign-in to a Localix Account, so no client keeps one of its
+own: `localixd login` signs in from a browser here, `localixd login --code` with a code typed on
+any device, `localixd account` says as whom, and `localixd logout` signs out. A client does the
+same through `_ai.localix/auth/status`, `begin`, `cancel` and `signOut`, and every client hears
+`auth/changed` ([account](docs/account.md)).
 
 ### A client in TypeScript
 
@@ -180,15 +211,17 @@ run.
 
 | Page                                  | What it holds                                                                                      |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| [Quick start](docs/quickstart.md)     | a client in 25 lines with its stdio transcript, the minimum relay service, your own harness        |
+| [Quick start](docs/quickstart.md)     | a client in 25 lines with its stdio transcript, the minimum relay, your own harness                |
 | [Running localixd](docs/running.md)   | what `install.sh` checks, `serve`, `acp` and `stop`, the daemon's folder and files, the log, every command |
 | [Harnesses](docs/harnesses.md)        | adding agents, every key of `harnesses.toml`, usage `limits`, what the daemon asks of an agent     |
 | [Devices and access](docs/devices.md) | which device a connection is, `access.toml`, pairing and revoking devices                          |
+| [Localix Account](docs/account.md)    | signing the machine in and out, the two ways, the issuer, what is kept and renewed                 |
+| [Trust log](docs/trust.md)            | the account's devices as a log they sign: entries, the relay's part, joining by a code or a key, vectors |
 | [Client protocol](docs/protocol.md)   | connecting, sessions, grants, every `_ai.localix/*` method and `ai.localix/*` key, the schema's form |
-| [Terminals](docs/terminals.md)       | programs in a terminal of the daemon's: what each source runs and needs, attaching, frames of the screen, typing, what a program says |
+| [Terminals](docs/terminals.md)       | programs in a terminal of the daemon's: what each source runs and needs, attaching, frames of the screen, typing, what a program says, waiting for it to settle |
 | [TypeScript SDK](docs/sdk.md)         | connecting from TypeScript, the transports, what the SDK checks; every option in `sdk/README.md`   |
 | [ACP versions](docs/versions.md)      | how v1 and v2 map onto each other, method by method, and what a v1 party loses                     |
-| [Link protocol](docs/link.md)         | a service that relays browsers: pairing, sockets, the spare, Noise, frames, close codes            |
+| [Link protocol](docs/link.md)         | the relay: admission, the link, the spare, other machines, pairing, Noise, frames, close codes     |
 | [Development](docs/development.md)    | the crates and their layers, the checks, conformance, the live check, a release                    |
 
 [`llms.txt`](llms.txt) is the same in one file for an agent. Every JSON and TOML example in

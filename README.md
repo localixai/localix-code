@@ -13,19 +13,19 @@
 
 <p align="center">
   A work session per task for Claude Code, Codex or any ACP agent.<br>
-  In the app for macOS and Linux, in VS Code, in Chrome and on Android.
+  In the app for macOS, in VS Code, in Chrome and on Android.
 </p>
 
 <p align="center">
   <a href="https://github.com/localixai/localix-code/actions/workflows/ci.yml"><img src="https://github.com/localixai/localix-code/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
   <a href="https://github.com/localixai/localix-code/releases/latest"><img src="https://img.shields.io/github/v/release/localixai/localix-code?color=black&label=release" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-black" alt="MIT License"></a>
-  <img src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux-black" alt="macOS and Linux">
+  <img src="https://img.shields.io/badge/macOS-black" alt="macOS">
   <a href="https://buymeacoffee.com/localix"><img src="https://img.shields.io/badge/Buy%20us%20a%20coffee-black?logo=buymeacoffee&logoColor=white" alt="Buy us a coffee"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/localixai/localix-code/releases/latest/download/Localix-Code-macos.dmg">Download for macOS</a> ·
+  <a href="https://code.localix.ai">Download for macOS</a> ·
   <a href="#install">Install</a> ·
   <a href="#localix-code-for-vs-code">VS Code</a> ·
   <a href="#localix-code-for-chrome">Chrome</a> ·
@@ -49,7 +49,7 @@ project or across many, and you move between them with ⌘1–9. Every session c
 left it, even after a restart.
 
 <p align="center">
-  <img src="assets/window-dark.png" width="860" alt="A Localix Code window on a shop's project: the project's files on the left, cart.ts open in the centre, and on the right the work session's chat, where Claude Code searched the code, read three files, edited two and ran the tests, with the changed files under its answer"><br>
+  <img src="assets/window-dark.png" width="860" alt="A Localix Code window on a shop's project: the project's files on the left, cart.ts open in the centre with the agent's promo code, and on the right the work session's chat, where Claude Code searched the code, read three files, edited two and ran the tests, with the changed files under its answer"><br>
   <sub>The app on macOS: a project's files, the editor and the session's chat</sub>
 </p>
 
@@ -57,17 +57,27 @@ left it, even after a restart.
   [localixd](localixd/README.md) on your machine; any command-line agent runs in a
   terminal as its maker ships it. Agents of the ACP registry are added, and signed in, from the
   chat's Manage Agents, without a terminal, and so is any other ACP agent, by its command.
-- One window for the task. Terminals, the editor, Git, the project's board, and a Store of
-  plugins, skills and MCP servers for your agents. Web pages open in your Chrome, through
-  Localix Code for Chrome (below).
+- One window for the task. Terminals, the editor, Git and the project's board. Web pages open
+  in your Chrome, through Localix Code for Chrome (below).
 - The agent works the window. The agent in the chat reads the window as it stands (the project,
   the work session, its branch and uncommitted files, what waits for you), opens terminals and
   files beside it and pages in your Chrome, acts in them and works the board, through the window's own MCP tools,
   granted to that chat alone; Agent access in Settings turns them off for every chat. A card of
-  the board runs in a chat or in an agent's terminal, as you pick.
-- Agents pick up where they were. A coding agent left running in a terminal goes on in its
-  session when the app opens again. Whether it does, and when a command that finished out of
-  sight is told, are kept by localixd, so every client of the machine shares them.
+  the board runs in a chat, and is context for any chat of the project: `@` › Board, or the
+  card open on the board, offered as the open file is.
+- A terminal is a plain terminal. An agent you type into one is a program like any other: the
+  app starts, names and resumes none, and shows what the program says of itself (at work,
+  waiting, asking leave) on its tab and in the Event Center. When a command that finished out of
+  sight is told is kept by localixd, so every client of the machine shares it.
+- Files and Git through the daemon. The tree, the editor and the Git view read and change the
+  disk through localixd, by the rules it keeps for every client: nothing outside the project,
+  nothing written over a change another hand made, a discarded file to the system's trash.
+  In the Web, things are dragged where they go, one or several chosen together: a file or
+  folder into the chat as context, onto a folder to move it (⌥ copies; Undo moves it back),
+  onto a terminal to type its path, a tab along the row, and files from your computer onto a
+  folder of the project.
+- The same window on the Web: the desktop window's light and dark themes and frame, and where
+  its shell has glass, the desktop through it at the Transparency you set.
 - Native and local. One small Rust program on the system's WebView, no Electron. No account and
   no model inside: the agents are the ones you already run.
 - In your editor too. The same chat and agents in VS Code, Cursor and Windsurf, and the same
@@ -75,18 +85,17 @@ left it, even after a restart.
 
 ## Install
 
-macOS 13 or later on Apple Silicon: download
-[Localix-Code-macos.dmg](https://github.com/localixai/localix-code/releases/latest/download/Localix-Code-macos.dmg)
-and drag the app to Applications. It is signed and notarized, and it updates itself.
+macOS 13 or later on Apple Silicon: download the app from
+[code.localix.ai](https://code.localix.ai) and drag it to Applications. It is signed and notarized.
 
-Or, on macOS and Linux, one line in a terminal:
+Or one line in a terminal:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/localixai/localix-code/main/install.sh | sh
 ```
 
-Linux needs WebKitGTK 4.1 and GTK 3 (Ubuntu 22.04 or later). Building from source and the other
-options are in [Getting started](https://code.localix.ai/docs/getting-started).
+Builds for Linux and Windows are to come. Building from source and the other options are in
+[Getting started](https://code.localix.ai/docs/getting-started).
 
 ## Quick start
 
@@ -96,12 +105,29 @@ options are in [Getting started](https://code.localix.ai/docs/getting-started).
    Terminal in the status bar, brings the session's terminal in front.
 3. Give the next task its own work session (⌥⌘N), and switch between them with ⌘1–9.
 
-Questions from your agents, cards waiting for review and programs that ended collect under the
-bell in the title bar (⇧⌘E).
+Questions from your agents, cards waiting for review, programs that ended, and the app's own
+updates while they download collect under the bell in the title bar (⇧⌘E).
 
 The first time each place (the app, VS Code, Chrome, the phone) reaches localixd, it welcomes you
 in two steps: what it does, then the other places Localix Code is in. Skip or Escape closes it,
 and it does not come back.
+
+## Your Localix Account
+
+Sign in once on a computer and every place on it knows who you are. localixd signs in to your
+Localix ID at [id.localix.ai](https://id.localix.ai) and keeps the tokens on
+that computer: the app, VS Code and Chrome never hold them. They show who is signed in and ask
+localixd to sign in or out. Without an account everything on the computer works as before.
+
+<p align="center">
+  <img src="assets/account-dark.png" width="860" alt="How the account fits together: on this computer the Localix Code app, VS Code and Chrome speak to localixd over ACP; localixd alone signs in to id.localix.ai with OpenID Connect and keeps the tokens, and with its token reaches the relay at code.localix.ai/relay, which joins it to your other machines (a phone, a server), each with its own localixd signed in to the same account"><br>
+  <sub>One sign-in per computer, held by localixd; the places on it only show it</sub>
+</p>
+
+Signed in, localixd reaches your other machines through the relay. A new device joins only when
+you allow it on one you already trust: a window over whatever is on the screen asks for the six
+digits the new device shows. The account's page in localixd's panel lists your devices, and one
+removed loses its access at once.
 
 ## Documentation
 
@@ -110,12 +136,12 @@ On [code.localix.ai/docs](https://code.localix.ai/docs/getting-started):
 - [Getting started](https://code.localix.ai/docs/getting-started): install, update, build from source
 - [Connecting agents](https://code.localix.ai/docs/agents): which agents, and what they tell you
 - [Terminals and sessions](https://code.localix.ai/docs/terminals)
-- [The board](https://code.localix.ai/docs/board), [the Store](https://code.localix.ai/docs/store)
+- [The board](https://code.localix.ai/docs/board)
 - [Files and the editor](https://code.localix.ai/docs/files), [projects and windows](https://code.localix.ai/docs/projects)
 - [Shortcuts and settings](https://code.localix.ai/docs/shortcuts), [configuration](https://code.localix.ai/docs/configuration)
 - [Security](https://code.localix.ai/docs/security): what the app can reach, and what it never does
 
-How it is built: [ARCHITECTURE.md](ARCHITECTURE.md). What changed: [CHANGELOG.md](CHANGELOG.md).
+How it is built: [docs/client-architecture.md](docs/client-architecture.md). What changed: [CHANGELOG.md](CHANGELOG.md).
 
 ## Localix Code for VS Code
 
@@ -123,7 +149,8 @@ The app's chat as an extension for VS Code, Cursor, Windsurf and the other edito
 Code. It works without the app: on its first run it installs localixd and keeps it updated.
 Beside the chat, it gives the agent what your editor knows of the code (problems, definitions,
 references), sends a selection or a failed test to the chat in one click, and writes commit
-messages from the staged changes.
+messages from the staged changes. Like the app, it reads your project's files and Git only
+through localixd, and nothing outside the project's folders.
 
 <p align="center">
   <img src="assets/vscode-dark.png" width="860" alt="VS Code on the same shop's project: the explorer on the left, cart.ts open in the centre with the agent's edit, and the Localix Code chat in the Secondary Side Bar after the agent edited two files and ran the tests"><br>
@@ -163,10 +190,10 @@ The same chats on an Android phone. One tap sets up a server on the phone itself
 the agents you pick and nothing else to install. Start a chat, answer an agent's question and
 follow its work from wherever you are.
 
-![Localix Code for Android: a folder's chats on the phone's own server, and a new chat](assets/phone-dark.png)
+![Localix Code on an Android phone: the same chat on the shop's project, with the agent's edits, the test run and the two changed files](assets/phone-dark.png)
 
 Install it from [Google Play](https://play.google.com/store/apps/details?id=ai.localix.code);
-[its README](apps/mobile/README.md) says how it is built.
+[its README](apps/web/README.md) says how it is built.
 
 ## Support
 
@@ -176,9 +203,10 @@ Localix Code is free and made by a small lab without investors. If it saves you 
 ## Contributing
 
 Start with [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md). More:
-[ARCHITECTURE.md](ARCHITECTURE.md) · demo sites in `apps/desktop/demo/` · the landing page and
+[docs/client-architecture.md](docs/client-architecture.md) · the landing page and
 docs site in `site/` · the daemon every client speaks to, [localixd](localixd/README.md), in
-`localixd/` with its own guide, checks and licence.
+`localixd/` with its own guide, checks and licence · the relay that joins your machines, in
+`server/` ([its wire](server/docs/RELAY.md), [its guide](server/AGENTS.md)).
 
 ## License
 

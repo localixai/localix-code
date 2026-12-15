@@ -260,6 +260,10 @@ impl PrivateFiles for Windows {
             fs::remove_file(path)
         }
     }
+
+    fn move_new(from: &Path, to: &Path) -> io::Result<()> {
+        super::moves::move_new(from, to)
+    }
 }
 
 #[cfg(test)]

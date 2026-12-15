@@ -74,12 +74,17 @@ impl World {
     }
 
     /// The connection of `harness`'s process, started (and asked `initialize`) when none runs.
+    /// A process stopped while the daemon runs on (learned, idle) is let go: what it had fails as
+    /// at its end, and the next one starts once it has ended, never beside it.
     pub(super) fn started(&mut self, harness: &HarnessId) -> Result<HarnessConn, Error> {
         if let Some(running) = self.pool.running.get(harness) {
-            return match running.phase {
-                Phase::Waiting(_) | Phase::Starting(_) | Phase::Ready => Ok(running.conn),
-                Phase::Stopping => Err(states::stopping(harness)),
-            };
+            match running.phase {
+                Phase::Waiting(_) | Phase::Starting(_) | Phase::Ready => return Ok(running.conn),
+                Phase::Stopping if self.pool.shutting_down => {
+                    return Err(states::stopping(harness));
+                }
+                Phase::Stopping => self.let_go(harness, &super::end::gone()),
+            }
         }
         if let Some(refused) = self.pool.refusal(harness, self.now) {
             return Err(refused);

@@ -1,0 +1,339 @@
+{
+  "at": "2026-12-12T11:48:14Z",
+  "machine": {
+    "cpu": "Apple M5",
+    "cores": "10",
+    "memoryGiB": 24,
+    "os": "macOS 26.6.2",
+    "kernel": "Darwin 25.6.0"
+  },
+  "versions": {
+    "localixd": {
+      "command": [
+        "/Users/okak/Documents/localixai/localix-code/localixd/target/release/localixd"
+      ],
+      "version": "0.8.0"
+    },
+    "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+    "commit": {
+      "head": "b3db5bb2",
+      "changedFiles": 96
+    }
+  },
+  "plan": {
+    "runs": 5,
+    "warmStarts": 5,
+    "held": 50,
+    "historyBytes": 21000000,
+    "rounds": 200,
+    "warmTurns": 20,
+    "listed": 10000,
+    "walks": 20,
+    "idleSeconds": 60,
+    "settleSeconds": 5
+  },
+  "note": "LXD-044 A/B: working tree over b3db5bb2 (B)",
+  "figures": {
+    "binary_gz_mib": {
+      "median": 8.127,
+      "min": 8.127,
+      "max": 8.127,
+      "runs": [
+        8.127
+      ],
+      "label": "(6) the executable gzipped (-9), MiB"
+    },
+    "binary_mib": {
+      "median": 17.048,
+      "min": 17.048,
+      "max": 17.048,
+      "runs": [
+        17.048
+      ],
+      "label": "(6) the executable, MiB"
+    },
+    "held_cpu_ms": {
+      "median": 10.0,
+      "min": 0.0,
+      "max": 10.0,
+      "runs": [
+        10.0,
+        0.0,
+        10.0,
+        10.0,
+        10.0
+      ],
+      "label": "(7) CPU in 60 s at rest, 50 sessions held, ms"
+    },
+    "held_messages": {
+      "median": 0.0,
+      "min": 0.0,
+      "max": 0.0,
+      "runs": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "label": "messages sent in 60 s at rest, sessions held"
+    },
+    "held_rss_mb": {
+      "median": 376.703,
+      "min": 226.188,
+      "max": 377.328,
+      "runs": [
+        376.703,
+        377.328,
+        319.266,
+        377.281,
+        226.188
+      ],
+      "label": "(1) resident memory, 50 sessions of 21 MB held, MiB"
+    },
+    "idle_cpu_ms": {
+      "median": 10.0,
+      "min": 10.0,
+      "max": 10.0,
+      "runs": [
+        10.0,
+        10.0,
+        10.0,
+        10.0,
+        10.0
+      ],
+      "label": "(7) CPU in 60 s at rest after the start, ms"
+    },
+    "idle_messages": {
+      "median": 0.0,
+      "min": 0.0,
+      "max": 0.0,
+      "runs": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "label": "messages sent in 60 s at rest"
+    },
+    "idle_rss_mb": {
+      "median": 16.906,
+      "min": 16.906,
+      "max": 17.047,
+      "runs": [
+        16.906,
+        16.938,
+        16.906,
+        17.047,
+        16.906
+      ],
+      "label": "(1) resident memory at rest after the start, MiB"
+    },
+    "list_all_p50_ms": {
+      "median": 29.377,
+      "min": 29.095,
+      "max": 29.614,
+      "runs": [
+        29.341,
+        29.377,
+        29.589,
+        29.614,
+        29.095
+      ],
+      "label": "(5) `session/list` of all 10000 sessions, ms"
+    },
+    "list_first_read_ms": {
+      "median": 829.634,
+      "min": 798.432,
+      "max": 876.683,
+      "runs": [
+        835.47,
+        808.575,
+        876.683,
+        829.634,
+        798.432
+      ],
+      "label": "(5) the harness's 10000 sessions read, ms"
+    },
+    "prompt_p50_ms": {
+      "median": 0.219,
+      "min": 0.215,
+      "max": 0.227,
+      "runs": [
+        0.224,
+        0.215,
+        0.227,
+        0.215,
+        0.219
+      ],
+      "label": "(3) a prompt's round trip, p50, ms"
+    },
+    "prompt_p99_ms": {
+      "median": 0.453,
+      "min": 0.401,
+      "max": 0.544,
+      "runs": [
+        0.492,
+        0.453,
+        0.544,
+        0.402,
+        0.401
+      ],
+      "label": "(3) a prompt's round trip, p99, ms"
+    },
+    "start_cold_ms": {
+      "median": 16.409,
+      "min": 15.011,
+      "max": 31.72,
+      "runs": [
+        31.72,
+        17.954,
+        16.179,
+        16.409,
+        15.011
+      ],
+      "label": "(2) spawn to the `initialize` answer, cold, ms"
+    },
+    "start_warm_ms": {
+      "median": 4.032,
+      "min": 3.378,
+      "max": 5.498,
+      "runs": [
+        4.021,
+        4.577,
+        3.703,
+        3.446,
+        3.495,
+        3.854,
+        4.032,
+        4.288,
+        3.774,
+        3.495,
+        5.281,
+        4.37,
+        4.178,
+        5.498,
+        4.473,
+        4.33,
+        3.777,
+        4.908,
+        4.103,
+        3.814,
+        3.732,
+        4.365,
+        3.816,
+        3.378,
+        4.306
+      ],
+      "label": "(2) spawn to the `initialize` answer, warm, ms"
+    },
+    "tail_open_max_ms": {
+      "median": 115.009,
+      "min": 111.768,
+      "max": 118.099,
+      "runs": [
+        111.932,
+        115.244,
+        118.099,
+        115.009,
+        111.768
+      ],
+      "label": "(4) a 21 MB session opened from its tail, slowest, ms"
+    },
+    "tail_open_p50_ms": {
+      "median": 102.489,
+      "min": 102.14,
+      "max": 103.947,
+      "runs": [
+        102.14,
+        103.611,
+        102.183,
+        102.489,
+        103.947
+      ],
+      "label": "(4) a 21 MB session opened from its tail, p50, ms"
+    }
+  },
+  "gate": [
+    {
+      "metric": "idle_rss_mb",
+      "limit": 81.313,
+      "pass": true,
+      "why": "16.906 <= 81.313 MiB"
+    },
+    {
+      "metric": "held_rss_mb",
+      "limit": 906.391,
+      "pass": true,
+      "why": "376.703 <= 906.391 MiB"
+    },
+    {
+      "metric": "start_cold_ms",
+      "limit": 89.362,
+      "pass": true,
+      "why": "16.409 <= 89.362 ms"
+    },
+    {
+      "metric": "start_warm_ms",
+      "limit": 84.824,
+      "pass": true,
+      "why": "4.032 <= 84.824 ms"
+    },
+    {
+      "metric": "prompt_p50_ms",
+      "limit": 1.651,
+      "pass": true,
+      "why": "0.219 <= 1.651 ms"
+    },
+    {
+      "metric": "prompt_p99_ms",
+      "limit": 2.496,
+      "pass": true,
+      "why": "0.453 <= 2.496 ms"
+    },
+    {
+      "metric": "tail_open_p50_ms",
+      "limit": 158.804,
+      "pass": true,
+      "why": "102.489 <= 158.804 ms"
+    },
+    {
+      "metric": "list_all_p50_ms",
+      "limit": 49.683,
+      "pass": true,
+      "why": "29.377 <= 49.683 ms"
+    },
+    {
+      "metric": "list_first_read_ms",
+      "limit": 1462.92,
+      "pass": true,
+      "why": "829.634 <= 1462.92 ms"
+    },
+    {
+      "metric": "idle_cpu_ms",
+      "limit": 60.0,
+      "pass": true,
+      "why": "10.000 <= 60 ms"
+    },
+    {
+      "metric": "held_cpu_ms",
+      "limit": 60.0,
+      "pass": true,
+      "why": "10.000 <= 60 ms"
+    },
+    {
+      "metric": "idle_messages",
+      "limit": 0.0,
+      "pass": true,
+      "why": "0.000 <= 0 messages"
+    },
+    {
+      "metric": "held_messages",
+      "limit": 0.0,
+      "pass": true,
+      "why": "0.000 <= 0 messages"
+    }
+  ],
+  "pass": true
+}

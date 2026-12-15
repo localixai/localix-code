@@ -32,7 +32,9 @@ pub(super) fn store(call: &StoreCall) -> StoreAnswer {
         | StoreCall::Keep(_)
         | StoreCall::SaveFacts { .. }
         | StoreCall::SetFavorites(_)
-        | StoreCall::SetPref { .. } => StoreAnswer::Done,
+        | StoreCall::SetPref { .. }
+        | StoreCall::SetProjects(_)
+        | StoreCall::SaveWork(_) => StoreAnswer::Done,
     }
 }
 

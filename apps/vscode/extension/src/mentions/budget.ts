@@ -4,6 +4,9 @@
  * settles; a failure of the work is the caller's, not swallowed.
  */
 
+/** How long a slow source (a file search, a remote list) may take before its rows are left out. */
+export const SLOW_BUDGET_MS = 1500
+
 export interface Scheduler {
   set(run: () => void, ms: number): () => void
 }

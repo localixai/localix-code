@@ -45,6 +45,7 @@ export const ICONS: Readonly<Record<SuggestionIcon, string>> = {
   github: 'github',
   git: 'source-control',
   editors: 'files',
+  card: 'project',
 }
 
 /** The rows by section, in `SECTIONS` order, empty sections left out. */

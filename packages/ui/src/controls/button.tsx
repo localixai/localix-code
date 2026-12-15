@@ -1,9 +1,11 @@
 /**
- * The ui's buttons. `Button` comes in the lab's few looks: `ink` (the solid primary of a card),
- * `quiet` (a veil on hover, for the way out), `theme` (the editor's own button, for the one action
- * a screen is about) and `danger` (a quiet button in the error tone). `block` makes one the full
+ * The ui's buttons. `Button` comes in the lab's few looks: `ink` (the one primary of a screen or
+ * a card: the text's own colour with the ground on it, never a hue, whatever the host's theme
+ * paints its own buttons), `quiet` (a veil on hover, for the way out) and `danger` (a quiet button
+ * in the error tone). Every look is the same weight as the text around it, never bold. `block` makes one the full
  * width of its column and tall enough for a thumb: the one action at the foot of a first-run or a
- * phone's screen. `IconButton` is a square
+ * phone's screen. `LinkButton` is the quiet button that opens a web page, an anchor the host
+ * opens in the person's browser. `IconButton` is a square
  * glyph button whose name is its label, said to screen readers and shown on hover.
  */
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
@@ -11,14 +13,16 @@ import { forwardRef } from 'react'
 
 import { Icon } from '../icons/icon.tsx'
 import type { IconName } from '../lib/icon-names.ts'
+import { RollingWords } from '../motion/rolling-words.tsx'
+import type { Countdown } from './countdown-ring.tsx'
+import { CountdownRing } from './countdown-ring.tsx'
 
-const BUTTON_LOOKS = ['ink', 'quiet', 'theme', 'danger'] as const
+const BUTTON_LOOKS = ['ink', 'quiet', 'danger'] as const
 export type ButtonLook = (typeof BUTTON_LOOKS)[number]
 
 const LOOK_CLASS: { readonly [L in ButtonLook]: string } = {
   ink: 'lx-button lx-button-ink',
   quiet: 'lx-button lx-button-quiet',
-  theme: 'lx-button lx-button-theme',
   danger: 'lx-button lx-button-quiet lx-button-danger',
 }
 
@@ -27,28 +31,77 @@ type Native = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'>
 export interface ButtonProps extends Native {
   readonly look?: ButtonLook
   readonly icon?: IconName | undefined
+  /** A glyph after the words, for a button that leads on: `chevron-right` to a page. */
+  readonly trail?: IconName | undefined
   /** A key hint drawn at the end: `1`, `↵`. */
   readonly hint?: string | undefined
   /** The full width of its column, 44px tall: a screen's one action at its foot. */
   readonly block?: boolean | undefined
+  /** The size of the text beside it: an action in a thin bar or a notice row. */
+  readonly small?: boolean | undefined
+  /** Sends the form it is in; every other button is `type="button"`, so none sends one by chance. */
+  readonly submit?: boolean | undefined
+  /** Presses itself after `seconds`, a draining ring at its end (a flow's Continue). */
+  readonly countdown?: Countdown | undefined
   readonly children: ReactNode
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { look = 'quiet', icon, hint, block, children, className, ...rest },
+  {
+    look = 'quiet',
+    icon,
+    trail,
+    hint,
+    block,
+    small,
+    submit,
+    countdown,
+    children,
+    className,
+    ...rest
+  },
   ref,
 ) {
-  const classes = [LOOK_CLASS[look], block ? 'lx-button-block' : null, className]
+  const classes = [
+    LOOK_CLASS[look],
+    block ? 'lx-button-block' : null,
+    small ? 'lx-button-small' : null,
+    countdown ? 'lx-button-counting' : null,
+    className,
+  ]
     .filter(Boolean)
     .join(' ')
   return (
-    <button ref={ref} type="button" className={classes} {...rest}>
+    <button ref={ref} type={submit ? 'submit' : 'button'} className={classes} {...rest}>
       {icon ? <Icon name={icon} /> : null}
-      <span className="lx-button-label">{children}</span>
+      <span className="lx-button-label">
+        {/* Words that change (Add → Adding…) roll into place; anything else stands as given. */}
+        {typeof children === 'string' ? <RollingWords>{children}</RollingWords> : children}
+      </span>
+      {trail ? <Icon name={trail} /> : null}
       {hint ? <Key hint={hint} /> : null}
+      {countdown ? <CountdownRing {...countdown} /> : null}
     </button>
   )
 })
+
+/** A quiet button that opens `href` in the person's browser: the host takes the link. */
+export function LinkButton({
+  href,
+  icon,
+  children,
+}: {
+  readonly href: string
+  readonly icon?: IconName | undefined
+  readonly children: ReactNode
+}) {
+  return (
+    <a className={LOOK_CLASS.quiet} href={href} target="_blank" rel="noreferrer">
+      {icon ? <Icon name={icon} /> : null}
+      <span className="lx-button-label">{children}</span>
+    </a>
+  )
+}
 
 /** The glyphs a key hint draws instead of its text: the font's own arrows render unevenly. */
 const KEY_ICONS: Readonly<Record<string, IconName>> = { '⏎': 'enter' }

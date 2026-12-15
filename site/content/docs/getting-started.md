@@ -4,7 +4,7 @@ Install the app, open a folder as a project, and open a terminal or start an age
 
 ## Install
 
-macOS 13+ on Apple Silicon, or Linux with WebKitGTK.
+macOS 13+ on Apple Silicon. Builds for Linux and Windows are to come.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/localixai/localix-code/main/install.sh | sh
@@ -12,30 +12,24 @@ curl -fsSL https://raw.githubusercontent.com/localixai/localix-code/main/install
 
 On macOS that is **Localix Code.app** in `~/Applications`. Or take [`Localix-Code-macos.dmg`](https://github.com/localixai/localix-code/releases/latest/download/Localix-Code-macos.dmg), open it and drag the app to Applications: it is signed and notarized by Apple. It is a regular Mac app, with a Dock icon, a menu bar and ⌘Q.
 
-The script checks `SHA256SUMS` before it writes anything; `LOCALIX_CODE_VERSION=0.1.0` picks another release.
-
-### Linux
-
-The program goes to `~/.local/share/localix-code`, and Localix Code into your applications menu. Pages need WebKitGTK 4.1 and GTK 3, glibc 2.35+ (Ubuntu 22.04+), and a display (X or Wayland). Without a display, terminals still work.
-
-```sh
-sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0
-```
+The script checks `SHA256SUMS` before it writes anything; `LOCALIX_CODE_VERSION=0.10.0` picks a release.
 
 ### From source
 
-Rust 1.96+; on Linux also `libwebkit2gtk-4.1-dev`, `libgtk-3-dev` and Zig 0.17, which builds the terminal core (`scripts/install-zig.sh` in the repository installs the pinned one).
+Bun and Rust 1.92+, on macOS. `bun install` at the repository's root, then `bun run tauri build --bundles app` in `apps/web` makes `apps/web/src-tauri/target/release/bundle/macos/Localix Code.app`, signed ad hoc for this Mac.
 
-On macOS, `cargo build --release && apps/desktop/scripts/bundle-macos.sh` makes `target/release/bundle/macos/Localix Code.app`, signed ad hoc for this Mac.
+## Sign in
+
+The first time it opens, the app asks you to sign in with your Localix ID, the one account of every Localix product, through GitHub or Google. The sign-in page opens in your browser. This Mac's localixd keeps the sign-in, so the app, VS Code and Chrome on this Mac share it.
 
 ## Open a project
 
-Opened, the app brings the window to you. **Open Folder…** (⌘O) opens a folder as a project, and a project you come back to shows what it had open. With nothing left open, the window offers New Work Session, New Terminal, Board and Open Folder… with their keys, and under them the mark of each coding agent you have installed.
+Opened, the app brings the window to you. **Open Folder…** (⌘O) opens a folder as a project, and a project you come back to shows what it had open. With nothing left open, the window offers New Work Session, New Terminal, Board and Open Folder… with their keys.
 
 ## Start an agent
 
-Pick an agent's mark, or "+" in the tab row: it starts in a terminal of the project. No terminal opens unasked. The agent is already [connected to the window](agents.md), so it can open pages, drive terminals and plan on the board with [the window tool](window-tool.md).
+Start a chat (⇧⌘K): its agent is one localixd runs, already [connected to the window](agents.md), so it can open pages, drive terminals and plan on the board with [the window tool](window-tool.md). No terminal opens unasked, and an agent you type into a terminal runs there as any program does.
 
 ## Updates
 
-An app installed from a release updates itself. It downloads a newer release while you work, checks it as the script does (the checksum, and on macOS the Developer ID signature and the notarization), and installs it when you choose Restart to Update. A version that is ready is announced once, in a dialog that names both versions and lists what is new. Settings → Updates shows how far it is and can turn the looking off. A build from source is updated the way it was made.
+A newer release installs the way the first one did: the script or the disk image puts the new app in place of the old one whole, and your projects and settings stay. A build from source is updated the way it was made.

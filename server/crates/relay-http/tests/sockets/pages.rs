@@ -1,0 +1,149 @@
+//! A page over real sockets (docs/RELAY.md, "Pages"): its token taken for `GET /v1/machines`,
+//! `GET /v1/log` and `POST /v1/ticket` alone; an origin the relay does not serve refused `403`
+//! (a plain request, a preflight, an upgrade) and a served one named in the answer; a ticket that
+//! opens one socket, `401` when unknown or used, `403` for another purpose or origin; and a page
+//! of the log reaching a machine through it.
+
+use super::harness::{Device, Lab, OTHER_PAGE, PAGE, next_binary, next_text};
+use super::page::{ENROLL, connect_to};
+use futures_util::SinkExt as _;
+use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::http::StatusCode;
+
+#[tokio::test]
+async fn a_pages_token_is_taken_for_its_three_requests_and_nothing_else() {
+    let lab = Lab::start().await;
+    let page = lab.page_token("a");
+    let machines = lab
+        .page_call(("GET", "/v1/machines"), Some(&page), Some(PAGE), "")
+        .await;
+    assert_eq!(
+        (machines.status, machines.body.clone()),
+        (200, serde_json::json!([]))
+    );
+    assert_eq!(machines.header("access-control-allow-origin"), Some(PAGE));
+    let log = lab
+        .page_call(("GET", "/v1/log"), Some(&page), Some(PAGE), "")
+        .await;
+    assert_eq!(log.status, 200);
+    let write = lab
+        .page_call(("POST", "/v1/log"), Some(&page), Some(PAGE), "{}")
+        .await;
+    assert_eq!(write.status, 403);
+    for path in ["/v1/link", "/v1/stream/spare"] {
+        let dialled = lab.dial(path, Some(&page), Some("localix-relay.v1")).await;
+        assert_eq!(dialled.err(), Some(StatusCode::UNAUTHORIZED), "{path}");
+    }
+    let device = lab.token("a");
+    let asked = lab
+        .page_call(("POST", "/v1/ticket"), Some(&device), Some(PAGE), ENROLL)
+        .await;
+    assert_eq!(asked.status, 401);
+}
+
+#[tokio::test]
+async fn an_origin_not_served_is_403_and_a_served_one_is_named_never_star() {
+    let lab = Lab::start().await;
+    let page = lab.page_token("a");
+    let elsewhere = "https://evil.example";
+    let plain = lab
+        .page_call(("GET", "/v1/machines"), Some(&page), Some(elsewhere), "")
+        .await;
+    assert_eq!(plain.status, 403);
+    assert_eq!(plain.header("access-control-allow-origin"), None);
+    let preflight = lab
+        .page_call(("OPTIONS", "/v1/ticket"), None, Some(elsewhere), "")
+        .await;
+    assert_eq!(preflight.status, 403);
+    let upgrade = lab.dial_page("/v1/enroll?ticket=AA", elsewhere).await;
+    assert_eq!(upgrade.err(), Some(StatusCode::FORBIDDEN));
+    let served = lab
+        .page_call(("OPTIONS", "/v1/ticket"), None, Some(PAGE), "")
+        .await;
+    assert_eq!(served.status, 204);
+    assert_eq!(served.header("access-control-allow-origin"), Some(PAGE));
+    let methods = served.header("access-control-allow-methods").unwrap();
+    assert!(methods.contains("post") && methods.contains("get"));
+    let headers = served.header("access-control-allow-headers").unwrap();
+    assert!(headers.contains("authorization"));
+    let daemon = lab.call("GET", "/v1/machines", &lab.token("a"), "").await;
+    assert_eq!(daemon.0, 200);
+}
+
+#[tokio::test]
+async fn a_ticket_is_asked_from_a_served_origin_for_a_machine_of_the_log() {
+    let lab = Lab::start().await;
+    let page = lab.page_token("a");
+    let stranger = Device::new(9);
+    let refused = lab
+        .page_call(
+            ("POST", "/v1/ticket"),
+            Some(&page),
+            Some(PAGE),
+            &connect_to(&stranger),
+        )
+        .await;
+    assert_eq!(refused.status, 403);
+    let no_origin = lab
+        .page_call(("POST", "/v1/ticket"), Some(&page), None, ENROLL)
+        .await;
+    assert_eq!(no_origin.status, 403);
+    let malformed = r#"{"purpose":"link"}"#;
+    let bad = lab
+        .page_call(("POST", "/v1/ticket"), Some(&page), Some(PAGE), malformed)
+        .await;
+    assert_eq!(bad.status, 400);
+    lab.trust("a", &Device::new(1)).await;
+    let ticket = lab.ticket(&page, PAGE, &connect_to(&Device::new(1))).await;
+    assert_eq!(ticket.len(), 43);
+}
+
+#[tokio::test]
+async fn a_ticket_opens_one_socket_for_its_purpose_and_origin() {
+    let lab = Lab::start().await;
+    let page = lab.page_token("a");
+    let unknown = lab
+        .dial_page(&format!("/v1/enroll?ticket={}", "A".repeat(43)), PAGE)
+        .await;
+    assert_eq!(unknown.err(), Some(StatusCode::UNAUTHORIZED));
+    let none = lab.dial_page("/v1/enroll", PAGE).await;
+    assert_eq!(none.err(), Some(StatusCode::UNAUTHORIZED));
+    let ticket = lab.ticket(&page, PAGE, ENROLL).await;
+    let enroll = format!("/v1/enroll?ticket={ticket}");
+    assert!(lab.dial_page(&enroll, PAGE).await.is_ok());
+    let used = lab.dial_page(&enroll, PAGE).await;
+    assert_eq!(used.err(), Some(StatusCode::UNAUTHORIZED));
+    lab.trust("a", &Device::new(1)).await;
+    let ticket = lab.ticket(&page, PAGE, ENROLL).await;
+    let other_purpose = format!("/v1/connect/{}?ticket={ticket}", Device::new(1).id());
+    assert_eq!(
+        lab.dial_page(&other_purpose, PAGE).await.err(),
+        Some(StatusCode::FORBIDDEN)
+    );
+    let ticket = lab.ticket(&page, PAGE, ENROLL).await;
+    let other_origin = format!("/v1/enroll?ticket={ticket}");
+    assert_eq!(
+        lab.dial_page(&other_origin, OTHER_PAGE).await.err(),
+        Some(StatusCode::FORBIDDEN)
+    );
+}
+
+#[tokio::test]
+async fn a_page_of_the_log_reaches_a_machine_through_a_ticket() {
+    let lab = Lab::start().await;
+    let (machine, browser) = (Device::new(1), Device::new(2));
+    let mut link = lab.link("a", &machine, "desk").await;
+    lab.trust("a", &browser).await;
+    let page = lab.page_token("a");
+    let path = format!("/v1/connect/{}", machine.id());
+    let mut client = lab
+        .page_socket((&path, &connect_to(&machine)), &page, &browser, PAGE)
+        .await;
+    let open: serde_json::Value = serde_json::from_str(&next_text(&mut link).await).unwrap();
+    let id = open["open"].as_str().unwrap();
+    let mut stream = lab.proven(&format!("/v1/stream/{id}"), "a", &machine).await;
+    client.send(Message::binary(vec![1, 2, 3])).await.unwrap();
+    assert_eq!(next_binary(&mut stream).await, vec![1, 2, 3]);
+    stream.send(Message::binary(vec![4])).await.unwrap();
+    assert_eq!(next_binary(&mut client).await, vec![4]);
+}

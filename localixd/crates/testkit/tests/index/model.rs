@@ -7,7 +7,6 @@
 use std::collections::BTreeMap;
 
 use localixd_contracts::access::DeviceGrant;
-use localixd_core::index::OUTSIDE_QUIET_MS;
 use proptest::prelude::*;
 use proptest::test_runner::RngSeed;
 use serde_json::{Value, json};
@@ -72,7 +71,7 @@ fn shown(entries: impl IntoIterator<Item = Value>) -> Vec<String> {
 }
 
 /// What the harnesses' own sessions are, as the list shows them.
-fn truth(daemon: &Daemon) -> Vec<String> {
+fn truth(daemon: &Daemon, outside: &[String]) -> Vec<String> {
     let mut truth: Vec<String> = [ALPHA, BETA]
         .into_iter()
         .flat_map(|id| {
@@ -87,7 +86,13 @@ fn truth(daemon: &Daemon) -> Vec<String> {
                 |id| id.as_str().to_owned(),
             );
             let title = session.title.unwrap_or_default();
-            format!("{ours} {} {title} idle", session.cwd)
+            // Written outside by a harness whose files mark no turns: not known, never idle.
+            let turn = if outside.contains(&session.id) {
+                "unknown"
+            } else {
+                "idle"
+            };
+            format!("{ours} {} {title} {turn}", session.cwd)
         })
         .collect();
     truth.sort();
@@ -163,11 +168,10 @@ proptest! {
                 Step::Tick(millis) => daemon.tick(millis),
             }
         }
-        // Every read lands, and the folder is quiet: each outside turn is over.
+        // Every read lands.
         daemon.release(ALPHA);
-        daemon.tick(OUTSIDE_QUIET_MS);
         let fresh = shown(daemon.list_all(actor));
-        prop_assert_eq!(&fresh, &truth(&daemon));
+        prop_assert_eq!(&fresh, &truth(&daemon, &outside));
         prop_assert_eq!(&shown(patched(&daemon.changes(reader))), &fresh);
     }
 }

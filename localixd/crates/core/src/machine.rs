@@ -15,8 +15,8 @@ use serde_json::Value;
 use crate::input::StoreAnswer;
 use crate::io::{GitAnswer, ReadAnswer};
 use crate::{
-    ConnId, HarnessConn, World, access, auth, daemon, files, git, harnesses, host, index, models,
-    prefs, sessions, terminals, usage,
+    ConnId, HarnessConn, World, access, account, auth, computer, daemon, files, git, harnesses,
+    host, index, models, prefs, projects, sessions, terminals, usage, work,
 };
 
 /// Who sent a client request: its connection and the adapter's number for it.
@@ -124,8 +124,14 @@ pub enum Waiting {
     Models(models::Waiting),
     /// The settings' (the store keeping a change).
     Prefs(prefs::Waiting),
+    /// The work's.
+    Work(work::Waiting),
+    /// The projects' (a folder's root read, the store keeping a change).
+    Projects(projects::Waiting),
     /// The daemon's own (its facts, its log read).
     Daemon(daemon::Waiting),
+    /// The account's (the keeper's answer to a client's call).
+    Account(account::Waiting),
 }
 
 impl Waiting {
@@ -136,7 +142,9 @@ impl Waiting {
     #[must_use]
     pub(crate) fn for_client(&self) -> Option<(Caller, Capability)> {
         match self {
-            Self::Auth(auth::Waiting::Forward(from)) => Some((*from, Capability::AgentsLogin)),
+            Self::Auth(auth::Waiting::Forward(from) | auth::Waiting::Signs { from, .. }) => {
+                Some((*from, Capability::AgentsLogin))
+            }
             Self::Sessions(waiting) => waiting
                 .passed_for()
                 .map(|from| (from, Capability::SessionsApprove)),
@@ -150,7 +158,10 @@ impl Waiting {
             | Self::Terminals(_)
             | Self::Models(_)
             | Self::Prefs(_)
-            | Self::Daemon(_) => None,
+            | Self::Work(_)
+            | Self::Projects(_)
+            | Self::Daemon(_)
+            | Self::Account(_) => None,
         }
     }
 
@@ -162,7 +173,9 @@ impl Waiting {
     #[must_use]
     pub(crate) const fn passed_through(&self) -> Option<Caller> {
         match self {
-            Self::Auth(auth::Waiting::Forward(from)) => Some(*from),
+            Self::Auth(auth::Waiting::Forward(from) | auth::Waiting::Signs { from, .. }) => {
+                Some(*from)
+            }
             Self::Pool(_)
             | Self::Sessions(_)
             | Self::Index(_)
@@ -174,7 +187,10 @@ impl Waiting {
             | Self::Terminals(_)
             | Self::Models(_)
             | Self::Prefs(_)
-            | Self::Daemon(_) => None,
+            | Self::Work(_)
+            | Self::Projects(_)
+            | Self::Daemon(_)
+            | Self::Account(_) => None,
         }
     }
 }
@@ -197,6 +213,8 @@ pub enum Due {
     Terminals(terminals::Due),
     /// The daemon's own (a restart's wait for the turns in flight).
     Daemon(daemon::Due),
+    /// Using the computer's (a permit's start deadline and last moment).
+    Computer(computer::Due),
 }
 
 /// What one machine raised for the others, by the family that raised it.
@@ -212,4 +230,8 @@ pub enum Event {
     Access(access::Event),
     /// A client said `initialize` and was answered: it may hear notifications from now on.
     Peer(ConnId),
+    /// Sign-in's (a harness signed in or out through the daemon).
+    Auth(auth::Event),
+    /// The projects' (a root warm, or warm no more).
+    Projects(projects::Event),
 }

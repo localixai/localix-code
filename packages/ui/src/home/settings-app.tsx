@@ -1,0 +1,149 @@
+/**
+ * What Settings adds under a finger (the text's size) and where the host is an app with more of
+ * its own (`Slots.app`, the phone's and the Mac's app): the hand's touches on or off (where the
+ * app plays them), the app's own updates with the one action that fits (Check, Update, Install,
+ * Restart, Retry) and the download's bar, whether the phone's servers update on their own (where
+ * it runs any), and About: the app's version, where the app and the lab live,
+ * Buy Us a Coffee, and the open-source programs the app carries, each opened outside the app.
+ * A host with none of these gives none, and nothing of them shows.
+ */
+import { SettingsRow, SettingsSection } from '@localix-code/ui-kit'
+import { useSyncExternalStore } from 'react'
+
+import { Button } from '../controls/button.tsx'
+import { ProgressBar } from '../controls/progress-bar.tsx'
+import { DEFAULTS, setPreference, TEXT_SIZES, usePreferences } from '../lib/preferences.ts'
+import type { AppUpdates } from './app-updates.ts'
+import { updateAction, updateSaid } from './app-updates.ts'
+import { SwitchRow } from './daemon-rows.tsx'
+import { Choice } from './settings-controls.tsx'
+
+/** What an app gives Settings of its own. */
+export interface AppSettings {
+  readonly version: string
+  /** The app's own updates; null where its build takes none. */
+  readonly updates: AppUpdates | null
+  /** Whether the app plays the hand's touches, so they may be turned off. */
+  readonly haptics: boolean
+  /** Opens an address outside the app at once: the person chose it by its name. */
+  readonly open: (url: string) => void
+}
+
+/** The lab's tip page: About's Buy Us a Coffee and the status bar's cup. */
+export const SUPPORT_URL = 'https://buymeacoffee.com/localix'
+
+/** Where the app and the lab live, and the lab's tip page. */
+const LINKS = [
+  { label: 'Website', detail: 'code.localix.ai', url: 'https://code.localix.ai' },
+  { label: 'Localix Lab', detail: 'localix.ai', url: 'https://localix.ai' },
+  {
+    label: 'GitHub',
+    detail: 'localixai/localix-code',
+    url: 'https://github.com/localixai/localix-code',
+  },
+  { label: 'X', detail: '@localixai', url: 'https://x.com/localixai' },
+  { label: 'Buy Us a Coffee', detail: 'Support the lab', url: SUPPORT_URL },
+] as const
+
+const SIZE_WORDS = { small: 'Small', default: 'Default', large: 'Large' } as const
+
+/** The interface's text a step smaller or larger, under a finger. */
+export function TextSizeRow() {
+  const prefs = usePreferences()
+  return (
+    <Choice
+      title="Text size"
+      note="The chat, the lists and these pages."
+      value={prefs.textSize}
+      initial={DEFAULTS.textSize}
+      choices={TEXT_SIZES.map((each) => [each, SIZE_WORDS[each]] as const)}
+      set={(value) => setPreference('textSize', value as (typeof TEXT_SIZES)[number])}
+    />
+  )
+}
+
+/** The hand's touches, where the app plays them. */
+export function HapticsRow() {
+  const prefs = usePreferences()
+  return (
+    <SwitchRow
+      name="Haptic feedback"
+      detail="Taps, a message going, a reply’s start and end."
+      on={prefs.haptics}
+      toggle={() => setPreference('haptics', !prefs.haptics)}
+    />
+  )
+}
+
+function UpdatesSection({ updates }: { readonly updates: AppUpdates }) {
+  const state = useSyncExternalStore(updates.subscribe, updates.snapshot)
+  if (state === null) return null
+  const action = updateAction(state)
+  const run = action === 'Check' ? updates.check : updates.updateApp
+  const { app } = state
+  return (
+    <SettingsSection title="Updates">
+      <SettingsRow
+        label={`Localix Code ${state.version}`}
+        hint={
+          <span role="status">
+            {updateSaid(state, Date.now())}
+            {'done' in app ? (
+              <ProgressBar share={app.done} label={`Downloading ${app.to}`} />
+            ) : null}
+          </span>
+        }
+        inline
+      >
+        {action === null ? null : (
+          <Button look={action === 'Check' ? 'quiet' : 'ink'} onClick={() => void run()}>
+            {action}
+          </Button>
+        )}
+      </SettingsRow>
+      {state.auto === null ? null : (
+        <SwitchRow
+          name="Update servers automatically"
+          detail={state.auto ? 'When a server is idle.' : 'Each server waits for your tap.'}
+          on={state.auto}
+          toggle={() => void updates.setAuto(!state.auto)}
+        />
+      )}
+    </SettingsSection>
+  )
+}
+
+function LinkRow(props: {
+  readonly label: string
+  readonly detail: string
+  readonly open: () => void
+}) {
+  return (
+    <SettingsRow label={props.label} hint={props.detail} inline>
+      <Button look="quiet" trail="chevron-right" onClick={props.open}>
+        Open
+      </Button>
+    </SettingsRow>
+  )
+}
+
+export function AppSections({ app }: { readonly app: AppSettings }) {
+  return (
+    <>
+      {app.updates === null ? null : <UpdatesSection updates={app.updates} />}
+      <SettingsSection>
+        <SettingsRow label="Localix Code" hint={`Version ${app.version}`} inline>
+          {null}
+        </SettingsRow>
+        {LINKS.map((link) => (
+          <LinkRow
+            key={link.url}
+            label={link.label}
+            detail={link.detail}
+            open={() => app.open(link.url)}
+          />
+        ))}
+      </SettingsSection>
+    </>
+  )
+}

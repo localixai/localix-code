@@ -8,30 +8,45 @@ use std::sync::Arc;
 
 use localixd_core::{Level, Log};
 use localixd_link::{Effect, Report, Target};
+use tokio::sync::mpsc;
 
 use super::keeper::Keeper;
 use super::stream::Order;
 use super::{control, files, stream};
+
+/// How many frames the daemon says may wait for one dial's socket (S6).
+const SAID_QUEUE: usize = 16;
 
 impl Keeper {
     /// Carries out the machine's effects, in the order it gave them.
     pub(super) async fn carry(&mut self, effects: Vec<Effect>) {
         for effect in effects {
             match effect {
-                Effect::Report(report) => self.report(report).await,
+                Effect::Report(report) => {
+                    let up = matches!(report, Report::Up);
+                    self.report(report).await;
+                    if up {
+                        self.announce_held();
+                    }
+                }
                 Effect::DialControl { dial, url } => {
                     let Some(current) = self.current.as_mut() else {
                         continue;
                     };
+                    let (says, outgoing) = mpsc::channel(SAID_QUEUE);
                     let dialing = control::Dialing {
                         generation: current.generation,
                         dial,
                         url,
                         token: Arc::clone(&current.token),
-                        person: Arc::clone(&self.person),
+                        admission: current.admission.clone(),
+                        noise: *current.identity.public().as_bytes(),
                         keeper: self.own.clone(),
+                        outgoing,
+                        trust: self.trust.clone(),
                     };
                     current.controls.insert(dial, self.wire.control(dialing));
+                    current.says.insert(dial, says);
                 }
                 Effect::DropControl(dial) => {
                     if let Some(control) = self
@@ -40,6 +55,9 @@ impl Keeper {
                         .and_then(|current| current.controls.remove(&dial))
                     {
                         control.abort();
+                    }
+                    if let Some(current) = self.current.as_mut() {
+                        current.says.remove(&dial);
                     }
                 }
                 Effect::DialStream { key, url, target } => {
@@ -52,10 +70,12 @@ impl Keeper {
                         url,
                         spare: matches!(target, Target::Spare),
                         token: Arc::clone(&current.token),
+                        admission: current.admission.clone(),
                         identity: Arc::clone(&current.identity),
                         keeper: self.own.clone(),
                         mailbox: self.mailbox.clone(),
                         log: self.log,
+                        trust: self.trust.clone(),
                     };
                     current.streams.insert(key, self.wire.stream(dialing));
                 }
@@ -89,12 +109,16 @@ impl Keeper {
                 .with("state", "down")
                 .with("reason", reason)
                 .with("retryInMs", retry_in.as_millis()),
+            Report::Replaced => Log::new(Level::Warn, "link.state").with("state", "replaced"),
+            Report::Throttled { retry_after } => Log::new(Level::Info, "link.state")
+                .with("state", "throttled")
+                .with("retryAfterMs", retry_after.as_millis()),
             Report::Refused { id, reason } => Log::new(Level::Info, "link.state")
                 .with("state", "refused")
                 .with("id", id)
                 .with("reason", reason),
         };
-        if !matches!(report, Report::Refused { .. })
+        if !matches!(report, Report::Refused { .. } | Report::Throttled { .. })
             && let Some(at) = files::wall()
         {
             self.status.report(&report, at);

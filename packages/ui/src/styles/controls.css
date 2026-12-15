@@ -11,7 +11,9 @@
   background: transparent;
   font-size: var(--lx-text-sm);
   font-weight: 500;
-  line-height: 1;
+  /* The words' own line, 20 to a 14 text: a descender (g, y, p) is never cut by the label's
+     clip, as a line height of 1 cut it. */
+  line-height: 1.43;
   white-space: nowrap;
   text-decoration: none;
   transition:
@@ -26,7 +28,7 @@
 }
 
 .lx-button:disabled {
-  opacity: 0.45;
+  opacity: 0.5;
   cursor: default;
 }
 
@@ -35,7 +37,28 @@
   width: 100%;
   height: 44px;
   font-size: var(--lx-text-base);
-  font-weight: 600;
+}
+
+/* On a touch screen the foot's action is a little taller, past the 44px floor a thumb needs. */
+@media (pointer: coarse) {
+  .lx-button-block {
+    height: 48px;
+  }
+  /* A small button is still pressed by a finger: as tall as its bar lets it be. */
+  .lx-button.lx-button-small {
+    height: 32px;
+  }
+  /* A touch screen has no keys to press: a button's key hint says nothing there. */
+  .lx-button .lx-kbd {
+    display: none;
+  }
+}
+
+/* A small button: an action inside a thin bar or a notice row, the size of the text beside it. */
+.lx-button-small {
+  height: var(--lx-control-sm);
+  padding: 0 var(--lx-space-2);
+  font-size: var(--lx-text-sm);
 }
 
 .lx-button-label {
@@ -65,23 +88,82 @@
   }
 }
 
-.lx-button-theme {
-  background: var(--lx-button-bg);
-  color: var(--lx-button-fg);
-}
-
-@media (hover: hover) {
-  .lx-button-theme:hover:not(:disabled) {
-    background: var(--lx-button-hover);
-  }
-}
-
 .lx-button-danger {
   color: var(--lx-error);
 }
 
-.lx-button-danger:hover:not(:disabled) {
+/* A button held to confirm (`hold-button.tsx`): a fill grows from its left edge while it is held,
+   over the hold's time, and goes back fast when let go; its words stay over the fill. */
+.lx-hold {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--lx-line);
+  touch-action: none;
+  user-select: none;
+}
+
+.lx-hold-danger {
+  --lx-hold-fill: color-mix(in srgb, var(--lx-error) 24%, transparent);
   color: var(--lx-error);
+}
+
+.lx-hold-ink {
+  --lx-hold-fill: var(--lx-veil-4);
+  color: var(--lx-fg);
+}
+
+.lx-hold-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--lx-hold-fill);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--lx-duration-section) var(--lx-ease-soft);
+}
+
+.lx-hold[data-holding] .lx-hold-fill,
+.lx-hold[data-done] .lx-hold-fill {
+  transform: scaleX(1);
+  transition: transform var(--lx-duration-hold) linear;
+}
+
+.lx-hold-label {
+  /* Placed after the fill, so its words are drawn over it. */
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  animation: lx-rise var(--lx-duration-micro) var(--lx-ease-soft) both;
+}
+
+.lx-hold[data-done] {
+  cursor: default;
+  animation: lx-pulse 300ms var(--lx-ease-soft);
+}
+
+@keyframes lx-pulse {
+  50% {
+    transform: scale(1.03);
+  }
+}
+
+/* The selected segment's mark, one per row, gliding to the choice a pointer made
+   (`segmented.tsx`); the segment's words stand over it. */
+.lx-segment-mark {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--lx-veil-3);
+}
+
+.lx-segment-words {
+  position: relative;
+}
+
+@media (hover: hover) {
+  .lx-button-danger:hover:not(:disabled) {
+    color: var(--lx-error);
+  }
 }
 
 .lx-kbd {
@@ -117,7 +199,21 @@
   color: var(--lx-fg-soft);
   transition:
     background-color var(--lx-duration-fast) var(--lx-ease-soft),
-    color var(--lx-duration-fast) var(--lx-ease-soft);
+    color var(--lx-duration-fast) var(--lx-ease-soft),
+    transform var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+/* Pressed, a glyph button gives under the finger as a push button does, a little more for its
+   smaller size. */
+.lx-icon-button:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-button:active:not(:disabled),
+  .lx-icon-button:active:not(:disabled) {
+    transform: none;
+  }
 }
 
 .lx-icon-button-md {
@@ -156,14 +252,23 @@
 }
 
 /* On a touch screen a small control keeps its size and draws, but a finger finds it in a 44px
-   square around it: an invisible edge past its own. */
+   square around it: an invisible edge past its own. A button with words is one too (a settings
+   section's action, a row's Revoke), and so are a dialog's close and a path's crumbs. */
 @media (pointer: coarse) {
   .lx-icon-button,
-  .lx-ghost-button {
+  .lx-ghost-button,
+  .lx-button,
+  .lx-dialog-x,
+  .lx-crumb,
+  .lx-crumb-back {
     position: relative;
   }
   .lx-icon-button::before,
-  .lx-ghost-button::before {
+  .lx-ghost-button::before,
+  .lx-button::before,
+  .lx-dialog-x::before,
+  .lx-crumb::before,
+  .lx-crumb-back::before {
     content: '';
     position: absolute;
     inset: 50% auto auto 50%;
@@ -207,12 +312,17 @@
   text-underline-offset: 3px;
 }
 
-.lx-link-button:hover {
-  color: var(--lx-fg);
-  text-decoration-color: currentColor;
+@media (hover: hover) {
+  .lx-link-button:hover {
+    color: var(--lx-fg);
+    text-decoration-color: currentColor;
+  }
 }
 
-/* Floating panels. */
+/* Floating panels: one look for every menu and picker, a pane of glass over what lies behind
+   (the host's `--lx-popover-backdrop` blurs it; a solid fill where a person asked for less
+   transparency or the browser cannot blur), 12px corners, and a hairline and a soft shadow in
+   `--lx-shadow-pop`. */
 .lx-menu,
 .lx-usage {
   position: relative;
@@ -224,13 +334,95 @@
   position: absolute;
   z-index: 40;
   min-width: 200px;
-  max-width: min(320px, calc(100vw - 16px));
+  max-width: min(var(--lx-menu-widest, 320px), calc(100vw - 16px));
   padding: var(--lx-space-1);
-  border-radius: var(--lx-radius-3);
+  border-radius: var(--lx-radius-4);
   background: var(--lx-popover-bg);
   color: var(--lx-popover-fg);
   box-shadow: var(--lx-shadow-pop);
+  -webkit-backdrop-filter: var(--lx-popover-backdrop, none);
+  backdrop-filter: var(--lx-popover-backdrop, none);
   transform-origin: top left;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .lx-popover {
+    background: var(--lx-popover-solid, var(--lx-popover-bg));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .lx-popover {
+    background: var(--lx-popover-solid, var(--lx-popover-bg));
+  }
+}
+
+/* A panel over its anchor (`Popover over`): the anchor's field grown into one frame with what drops
+   under it; its place and width are set by the popover, inside the page. */
+.lx-popover[data-over] {
+  max-width: none;
+  padding: 0;
+  overflow: hidden;
+  transform-origin: top center;
+}
+
+/* Under an over panel: the page takes no press while it is up, and shows no pointer through. */
+.lx-popover-shield {
+  position: fixed;
+  inset: 0;
+}
+
+/* The palette's first row: the title bar's search field, open, at its height and its padding, so
+   its glyph and words stay where the person pressed them. A hairline parts it from the list. */
+.lx-palette-field {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-2);
+  height: var(--lx-over-height, var(--lx-control-md));
+  padding: 0 var(--lx-space-3);
+  border-bottom: 1px solid var(--lx-line-soft);
+  color: var(--lx-fg-faint);
+}
+
+.lx-palette-field input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--lx-fg);
+  font: inherit;
+  outline: none;
+}
+
+.lx-palette-field input::placeholder {
+  color: var(--lx-field-placeholder);
+}
+
+.lx-palette-field kbd {
+  font: inherit;
+  font-size: var(--lx-text-xs);
+}
+
+/* The scopes, one slim row under the field; a narrow frame scrolls it, never wraps it. */
+.lx-palette-scopes {
+  flex: none;
+  padding: var(--lx-space-1) var(--lx-space-1) 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.lx-palette-scopes .lx-segmented {
+  flex-wrap: nowrap;
+  background: transparent;
+}
+
+.lx-palette .lx-menu-scroll {
+  padding: var(--lx-space-1);
 }
 
 .lx-popover[data-side='bottom'] {
@@ -256,32 +448,54 @@
 }
 
 .lx-list-heading {
-  padding: var(--lx-space-2) var(--lx-space-3) var(--lx-space-0);
+  padding: var(--lx-space-2) var(--lx-space-2) var(--lx-space-0);
   color: var(--lx-fg-faint);
   font-size: var(--lx-text-xs);
   font-weight: 500;
 }
 
+.lx-list-divider {
+  height: 1px;
+  margin: var(--lx-space-1) calc(-1 * var(--lx-space-1));
+  background: var(--lx-popover-border);
+}
+
+/* A menu's row sits on glass: 24px for a fine pointer, a finger's height for a coarse one; its
+   corner is the panel's 12px less the 4px between them, its tint the glass's own. */
 .lx-list-entry {
   display: flex;
   align-items: center;
-  gap: var(--lx-space-3);
-  min-height: var(--lx-control-md);
-  padding: var(--lx-space-1) var(--lx-space-3);
-  border-radius: var(--lx-radius-1);
-  font-size: var(--lx-text-md);
-  line-height: 1.3;
-  cursor: pointer;
+  gap: var(--lx-space-2);
+  min-height: var(--lx-control-sm);
+  padding: var(--lx-space-1) var(--lx-space-2);
+  border-radius: var(--lx-radius-3);
+  /* A host may give its menus the system's Body (13/16, the web's window); else the ui's own. */
+  font-size: var(--lx-menu-text, var(--lx-text-sm));
+  line-height: var(--lx-menu-line, 1.3);
+  cursor: default;
   user-select: none;
+  transition: background-color var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+@media (pointer: coarse) {
+  .lx-list-entry {
+    min-height: var(--lx-touch);
+    font-size: var(--lx-text-md);
+  }
 }
 
 .lx-list-entry[data-active] {
-  background: var(--lx-veil-3);
+  background: var(--lx-popover-hover, var(--lx-veil-3));
 }
 
 .lx-list-entry[aria-disabled='true'] {
   opacity: 0.5;
   cursor: default;
+}
+
+/* An entry still picked but no longer open (a history's closed tab), drawn quieter. */
+.lx-list-entry[data-quiet] {
+  color: var(--lx-fg-soft);
 }
 
 .lx-list-entry[data-danger] {
@@ -300,12 +514,17 @@
   color: inherit;
 }
 
+/* A name keeps its whole width; only beside a detail is it held to most of the row, so the
+   detail keeps some room. A cap with nothing beside it would cut a name the panel sized itself to. */
 .lx-list-label {
   flex: none;
-  max-width: 70%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.lx-list-label:has(+ .lx-list-detail) {
+  max-width: 70%;
 }
 
 .lx-list-detail {
@@ -347,9 +566,13 @@
 }
 
 /* Framed as the composer is: its edge firmer pointed at, a faint fill while its picker is open. */
-button.lx-chooser:hover,
 .lx-chooser[aria-expanded='true'] {
   box-shadow: inset 0 0 0 1px var(--lx-composer-border-hover);
+}
+@media (hover: hover) {
+  button.lx-chooser:hover {
+    box-shadow: inset 0 0 0 1px var(--lx-composer-border-hover);
+  }
 }
 
 .lx-chooser[aria-expanded='true'] {
@@ -386,8 +609,26 @@ button.lx-chooser:hover,
   color: var(--lx-field-fg);
 }
 
-.lx-input:hover {
-  border-color: var(--lx-composer-border-hover);
+/* Its hint in the fields' own ink, as every other field's (the browser's grey read under AA). */
+.lx-input::placeholder {
+  color: var(--lx-field-placeholder);
+}
+
+@media (hover: hover) {
+  .lx-input:hover {
+    border-color: var(--lx-composer-border-hover);
+  }
+}
+
+/* The field for more than a line (a setting's text): as tall as its rows, its text inset on every
+   side as the one-line field's is on its sides, taller by a drag of its corner. */
+textarea.lx-input {
+  display: block;
+  height: auto;
+  min-height: calc(3 * 18px + 2 * var(--lx-space-2) + 2px);
+  padding: var(--lx-space-2) var(--lx-space-3);
+  line-height: 18px;
+  resize: vertical;
 }
 
 .lx-input:focus-visible {
@@ -396,10 +637,22 @@ button.lx-chooser:hover,
   border-color: var(--lx-focus);
 }
 
+/* A field framing its own input and buttons (a find row's): the frame shows the focus, as a field
+   does, and the input in it draws no ring of its own. */
+.lx-input:has(> input:focus-visible) {
+  outline: 1px solid var(--lx-focus);
+  outline-offset: -1px;
+  border-color: var(--lx-focus);
+}
+
+.lx-input > input:focus-visible {
+  outline: none;
+}
+
 /* The settings row, every place's (the model's settings, the localixd panel): a name, then a
    value or a switch, then a chevron where it opens something. Every row is at least 28px, one
    line of text: switching, hovering or choosing never changes the area's height, and a name too
-   long for one line wraps instead of being cut off. */
+   long for its line ends in an ellipsis. */
 .lx-setting {
   display: flex;
   flex: none;
@@ -428,6 +681,41 @@ button.lx-chooser:hover,
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A row of two lines (`Row` with `detail`): its name, and under it a softer line; both cut with an
+   ellipsis, never wrapped. The lead (a status dot), the value and the chevron stand at its middle. */
+.lx-setting[data-two] {
+  align-items: flex-start;
+  padding-block: var(--lx-space-2);
+}
+
+.lx-setting[data-two] > .lx-strip-dot,
+.lx-setting[data-two] > .lx-setting-value,
+.lx-setting[data-two] > .lx-setting-chevron {
+  align-self: center;
+}
+
+.lx-setting > .lx-strip-dot {
+  flex: none;
+}
+
+.lx-setting-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-0);
+}
+
+.lx-setting-line,
+.lx-setting-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-setting-detail {
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
 }
 
 .lx-setting-value {
@@ -496,6 +784,25 @@ button.lx-chooser:hover,
   }
 }
 
+/* Under a finger the switch is a phone's own size: a 46 by 28 track, its 22px knob 3px in. */
+@media (pointer: coarse) {
+  .lx-switch {
+    width: calc(var(--lx-space-8) + var(--lx-space-4) + var(--lx-space-0));
+    height: calc(var(--lx-space-7) + var(--lx-space-1));
+  }
+
+  .lx-switch-knob {
+    top: calc(var(--lx-space-0) + var(--lx-space-0) / 2);
+    left: calc(var(--lx-space-0) + var(--lx-space-0) / 2);
+    width: calc(var(--lx-space-6) + var(--lx-space-0));
+    height: calc(var(--lx-space-6) + var(--lx-space-0));
+  }
+
+  .lx-switch[data-on] .lx-switch-knob {
+    translate: calc(var(--lx-space-5) + var(--lx-space-0)) 0;
+  }
+}
+
 .lx-segmented {
   display: inline-flex;
   flex-wrap: wrap;
@@ -506,6 +813,8 @@ button.lx-chooser:hover,
 }
 
 .lx-segment {
+  /* Placed, for the chosen one's mark under its words. */
+  position: relative;
   height: var(--lx-control-sm);
   padding: 0 var(--lx-space-3);
   border: 0;
@@ -515,8 +824,32 @@ button.lx-chooser:hover,
   font-size: var(--lx-text-sm);
 }
 
-.lx-segment[aria-checked='true'] {
-  background: var(--lx-veil-3);
+.lx-segmented[data-stretch] {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+}
+
+@media (hover: hover) {
+  .lx-segment:hover {
+    color: var(--lx-fg);
+  }
+}
+
+/* What a choice holds, quieter after its name; one holding nothing quieter still. */
+.lx-segment-count {
+  margin-left: var(--lx-space-1);
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.lx-segment-count[data-none] {
+  opacity: 0.5;
+}
+
+.lx-segment[aria-checked='true'],
+.lx-segment[aria-selected='true'] {
   color: var(--lx-fg);
 }
 
@@ -569,10 +902,14 @@ button.lx-chooser:hover,
     opacity var(--lx-duration-fast);
 }
 
-button.lx-fold-line:hover > .lx-fold-chevron,
 button.lx-fold-line:focus-visible > .lx-fold-chevron,
 .lx-fold[data-open] > .lx-fold-line > .lx-fold-chevron {
   opacity: 1;
+}
+@media (hover: hover) {
+  button.lx-fold-line:hover > .lx-fold-chevron {
+    opacity: 1;
+  }
 }
 
 .lx-fold[data-open] > .lx-fold-line > .lx-fold-chevron {
@@ -584,6 +921,12 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   flex-direction: column;
   max-height: min(56vh, 380px);
   overflow: hidden;
+}
+
+/* The panel holds the keys while it is open, but it is no control of its own: the row the keys
+   are on shows where they are, so the panel draws no focus ring round itself. */
+.lx-menu-panel:focus-visible {
+  outline: none;
 }
 
 .lx-menu-scroll {
@@ -651,24 +994,85 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 .lx-dialog-card {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  width: min(340px, 100%);
-  padding: var(--lx-space-6) var(--lx-space-5) var(--lx-space-4);
+  width: min(var(--lx-dialog-width), 100%);
+  max-height: calc(100dvh - 2 * var(--lx-space-4));
+  overflow: hidden;
+  border: 1px solid var(--lx-line);
   border-radius: var(--lx-radius-4);
-  background: var(--lx-popover-bg);
-  box-shadow: var(--lx-shadow-pop);
+  /* Solid: over a veil (itself the root of any blur under it) a glass card would let the screen
+     read through its words. */
+  background: var(--lx-popover-solid, var(--lx-popover-bg));
+  box-shadow:
+    0 16px 48px var(--lx-shadow-color),
+    var(--lx-shadow-pop);
   color: var(--lx-fg);
+  text-align: left;
+  animation: lx-dialog-in var(--lx-duration-micro) var(--lx-ease-soft) both;
+}
+
+/* A story dialog (`picture`): the product's line picture in motion over its title and sentence,
+   all centred, and the buttons centred under them; no head row and no hairlines. */
+.lx-dialog-story {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--lx-space-3);
+  min-height: 0;
+  overflow: auto;
+  padding: var(--lx-space-8) var(--lx-space-7) var(--lx-space-5);
   text-align: center;
-  animation: lx-dialog-in var(--lx-duration-item) var(--lx-ease-emphasized) both;
+}
+
+.lx-dialog-picture {
+  display: grid;
+  place-items: center;
+  margin-bottom: var(--lx-space-4);
+}
+
+.lx-dialog-picture .lx-pic {
+  margin: 0;
+}
+
+.lx-dialog-story .lx-dialog-title {
+  flex: none;
+  font-size: var(--lx-text-lg);
+}
+
+.lx-dialog-story .lx-dialog-detail {
+  max-width: 34em;
+  text-wrap: balance;
+}
+
+/* What the story asks (a code, a line to copy) spans the card under its sentence. */
+.lx-dialog-story > .lx-code-cells,
+.lx-dialog-story > .lx-join,
+.lx-dialog-story > .lx-command {
+  align-self: stretch;
+  margin-top: var(--lx-space-4);
+}
+
+.lx-dialog-story .lx-command {
+  background: transparent;
+  text-align: left;
+}
+
+.lx-dialog-card[data-story] .lx-dialog-acts {
+  justify-content: center;
+  padding: var(--lx-space-4) var(--lx-space-7) var(--lx-space-7);
+}
+
+/* The head: its glyph, the question, and Close at the right, on one line. */
+.lx-dialog-head {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-3);
+  padding: var(--lx-space-4) var(--lx-space-4) var(--lx-space-4) var(--lx-space-5);
 }
 
 .lx-dialog-mark {
   display: grid;
+  flex: none;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--lx-radius-round);
-  box-shadow: inset 0 0 0 1px var(--lx-line);
   color: var(--lx-fg-soft);
 }
 
@@ -677,19 +1081,94 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 }
 
 .lx-dialog-title {
-  margin: var(--lx-space-3) 0 0;
-  font-size: var(--lx-text-xl);
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--lx-text-lg);
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
-.lx-dialog-detail {
-  margin: var(--lx-space-1) 0 0;
+.lx-dialog-x {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background: none;
+  color: var(--lx-fg-faint);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .lx-dialog-x:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
+}
+
+.lx-dialog-x:focus-visible {
+  outline: 2px solid var(--lx-focus);
+  outline-offset: 1px;
+}
+
+/* The body between two hairlines: the sentence, then what the dialog asks; it alone scrolls. */
+.lx-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-4);
+  min-height: 0;
+  overflow: auto;
+  padding: var(--lx-space-5);
+  border-block: 1px solid var(--lx-line);
+}
+
+/* Open Folder… (`folder-picker.tsx`): the path, the search, the folders as the Files tree draws
+   them in a box of their own height that scrolls, and the chosen folder under it. */
+.lx-folder-pick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-2);
+  min-width: 0;
+}
+
+.lx-folder-tree {
+  height: min(22rem, 50dvh);
+  overflow-y: auto;
+  border: 1px solid var(--lx-line);
+  border-radius: var(--lx-radius-3);
+}
+
+.lx-folder-chosen {
+  margin: 0;
+  overflow: hidden;
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
-  line-height: 1.45;
-  text-wrap: balance;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A line to copy inside a dialog is outlined on the card, not a second grey box on it. */
+.lx-dialog-body .lx-command {
+  background: transparent;
+}
+
+/* The body's gap spaces what it holds: their own margins (kept where they stand alone) go. */
+.lx-dialog-body > .lx-dialog-field,
+.lx-dialog-body > .lx-code-cells,
+.lx-dialog-body > .lx-dialog-option {
+  margin-top: 0;
+}
+
+.lx-dialog-detail {
+  margin: 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-md);
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
@@ -698,17 +1177,147 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   margin-top: var(--lx-space-4);
 }
 
-.lx-dialog-acts {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+/* A code typed into cells (`controls/code-cells.tsx`): the field's own look per cell, the real
+   field over them all and invisible, so a press anywhere puts the keys in it. The cell the next
+   digit goes into shows the field's focus and a caret while the field has the keys; the two
+   halves of an even code stand a step apart, as the other screen shows them. */
+.lx-code-cells {
+  position: relative;
+  display: flex;
+  justify-content: center;
   gap: var(--lx-space-2);
-  width: 100%;
   margin-top: var(--lx-space-5);
 }
 
+.lx-code-field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  opacity: 0;
+  font-size: 16px;
+  cursor: text;
+}
+
+.lx-code-cell {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 48px;
+  border: 1px solid var(--lx-composer-border);
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-composer-bg);
+  color: var(--lx-field-fg);
+  font-size: var(--lx-text-xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.lx-code-cell[data-gap] {
+  margin-left: var(--lx-space-3);
+}
+
+.lx-code-digit {
+  animation: lx-digit-in var(--lx-duration-micro) var(--lx-ease-soft) both;
+}
+
+/* Copy's check lands as the line is copied. */
+.lx-command [data-done] svg {
+  animation: lx-pop var(--lx-duration-item) var(--lx-ease-soft) both;
+}
+
+@media (hover: hover) {
+  .lx-code-cells:hover .lx-code-cell {
+    border-color: var(--lx-composer-border-hover);
+  }
+}
+
+.lx-code-field:focus-visible ~ .lx-code-cell[data-next],
+.lx-code-field:focus ~ .lx-code-cell[data-next] {
+  outline: 1px solid var(--lx-focus);
+  outline-offset: -1px;
+  border-color: var(--lx-focus);
+}
+
+.lx-code-field:focus ~ .lx-code-cell[data-next]::after {
+  content: '';
+  width: 1.5px;
+  height: 22px;
+  background: var(--lx-field-fg);
+  animation: lx-code-caret 1s step-end infinite;
+}
+
+.lx-code-cells[data-disabled='true'] {
+  opacity: 0.5;
+}
+
+@keyframes lx-code-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-code-field:focus ~ .lx-code-cell[data-next]::after {
+    animation: none;
+  }
+}
+
+/* The dialog's one option (`option`): a row the card's width, words left and switch right, as a
+   settings row has it; the whole row is the switch. */
+.lx-dialog-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lx-space-3);
+  width: 100%;
+  min-height: var(--lx-control-md);
+  margin-top: var(--lx-space-4);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--lx-fg-soft);
+  font: inherit;
+  font-size: var(--lx-text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.lx-dialog-option:focus-visible {
+  outline: 1px solid var(--lx-focus);
+  outline-offset: var(--lx-space-0);
+  border-radius: var(--lx-radius-1);
+}
+
+/* The foot: Cancel and the act at its right, as a desktop dialog has them. */
+.lx-dialog-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--lx-space-3);
+  padding: var(--lx-space-4) var(--lx-space-5);
+}
+
 .lx-dialog-acts > .lx-button {
+  min-width: 5.5rem;
   height: auto;
-  min-height: 36px;
+  min-height: 28px;
+  padding-inline: var(--lx-space-4);
+}
+
+/* Under a finger the buttons are a finger's size. */
+@media (pointer: coarse) {
+  .lx-dialog-acts > .lx-button {
+    flex: 1;
+    min-height: 44px;
+  }
+
+  .lx-dialog-acts[data-solo] > .lx-button {
+    flex: none;
+  }
 }
 
 .lx-dialog-yes {
@@ -727,10 +1336,11 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   }
 }
 
+/* As a menu arrives: a few pixels from above, settling as it shows. */
 @keyframes lx-dialog-in {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.96);
+    transform: translateY(-4px);
   }
 }
 
@@ -743,6 +1353,21 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 
 /* The drawer: a sheet from the bottom of the page over the dialog's veil, as wide as the page up
    to a reading width and most of its height; what it holds scrolls inside it. */
+/* Fixed popovers (`popover.tsx`): over the drawer, since a drawer's rows open menus too; the
+ * layer itself takes no press, its panels do. */
+.lx-app.lx-float-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 2100;
+  height: auto;
+  container-type: normal;
+  pointer-events: none;
+}
+
+.lx-float-layer > * {
+  pointer-events: auto;
+}
+
 .lx-app.lx-drawer-layer {
   position: fixed;
   inset: 0;
@@ -770,6 +1395,8 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   overflow: hidden;
   border-radius: var(--lx-radius-4) var(--lx-radius-4) 0 0;
   background: var(--lx-popover-bg);
+  -webkit-backdrop-filter: var(--lx-popover-backdrop, none);
+  backdrop-filter: var(--lx-popover-backdrop, none);
   box-shadow: var(--lx-shadow-pop);
   color: var(--lx-popover-fg);
   animation: lx-drawer-rise var(--lx-duration-section) var(--lx-ease-emphasized) both;
@@ -795,6 +1422,85 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   .lx-drawer,
   .lx-drawer-veil {
     animation: none;
+  }
+}
+
+/* A sheet's head (`sheet-head.tsx`): its name, with a document's glyph before it and a diff's
+   steps after it, and Close at the end, one finger-high row pinned under the grip. */
+.lx-sheet-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-1);
+  min-height: var(--lx-touch);
+  padding: 0 var(--lx-space-1) 0 var(--lx-space-4);
+  border-bottom: 1px solid var(--lx-line);
+  color: var(--lx-fg-soft);
+}
+
+.lx-sheet-name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-width: 0;
+  color: var(--lx-fg);
+  font-size: var(--lx-text-base);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.lx-sheet-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A drawer that takes the height of what it holds, up to its greatest. */
+.lx-drawer[data-fit] {
+  height: auto;
+}
+
+/* The drawer under a finger (`touch-sheet.tsx`): the veil and the sheet each fixed to the page,
+   moved by transforms alone as the hand drags it, coming and going as the sheet's own slide
+   (its names are the drag's library's; the timing is set here, so it wins over the window's
+   rise). It clips rather than hides what overflows it: a box that hides is still a scroller that
+   a focus could move. A sheet with stops eases between its heights as it comes to rest; while a
+   finger drags it, it follows the finger alone. */
+.lx-drawer-veil[data-touch] {
+  position: fixed;
+  z-index: var(--lx-z-dialog);
+}
+
+.lx-drawer[data-vaul-drawer] {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: var(--lx-z-dialog);
+  margin-inline: auto;
+  overflow: clip;
+  outline: none;
+  animation-duration: var(--lx-duration-section);
+  animation-timing-function: var(--lx-ease-emphasized);
+  /* The slide in holds no end of its own: the finger's transforms take over from it. */
+  animation-fill-mode: none;
+}
+
+.lx-drawer[data-vaul-drawer] .lx-drawer-grip {
+  /* Small to see; the whole sheet drags, so the grip only says that it can. */
+  cursor: grab;
+}
+
+.lx-drawer[data-stops]:not(.vaul-dragging) {
+  transition:
+    transform var(--lx-duration-section) var(--lx-ease-emphasized),
+    height var(--lx-duration-section) var(--lx-ease-emphasized) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-drawer[data-vaul-drawer],
+  .lx-drawer[data-stops]:not(.vaul-dragging),
+  .lx-drawer-veil[data-touch] {
+    transition: none !important;
+    animation-duration: 0s !important;
   }
 }
 
@@ -838,6 +1544,80 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   );
 }
 
+/* ─── A path down into something (`controls/crumb-path.tsx`) ─── */
+/* Back, then "localixd › Agents": the steps above are quiet buttons, where the person stands is
+   the text's colour. In a layer's head it reads at the size of the title it stands for. A host of
+   the path sets its colours through the variables (the `@` list's widget, `suggest.css`). */
+.lx-crumbs {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--lx-space-1);
+  min-width: 0;
+  color: var(--lx-crumb-fg, var(--lx-fg-soft));
+  white-space: nowrap;
+}
+
+.lx-crumbs[data-size='head'] {
+  font-size: var(--lx-text-md);
+}
+
+.lx-crumbs[data-size='small'] {
+  gap: 2px;
+  font-size: var(--lx-text-xs);
+}
+
+.lx-crumb-row {
+  flex: 1;
+  gap: 2px;
+}
+
+.lx-crumb,
+.lx-crumb-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lx-space-1);
+  height: 24px;
+  padding: 0 var(--lx-space-1);
+  border: 0;
+  border-radius: var(--lx-radius-1);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.lx-crumbs[data-size='small'] .lx-crumb {
+  height: 18px;
+}
+
+.lx-crumb-back {
+  flex: none;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+}
+
+@media (hover: hover) {
+  button.lx-crumb:hover,
+  .lx-crumb-back:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-crumb-here, var(--lx-fg));
+  }
+}
+
+.lx-crumb[aria-current='page'] {
+  color: var(--lx-crumb-here, var(--lx-fg));
+}
+
+.lx-crumbs[data-size='head'] .lx-crumb[aria-current='page'] {
+  font-weight: 600;
+}
+
+.lx-crumb-sep {
+  opacity: 0.6;
+}
+
 /* A command to copy (`controls/copy-command.tsx`): the code on the code ground, Copy at its end.
    One line that scrolls sideways (`.lx-across`), fading at the edge that has more. */
 .lx-command {
@@ -854,5 +1634,192 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 
 .lx-command-text {
   flex: 1;
+  min-width: 0;
   font-size: var(--lx-text-sm);
+}
+
+/* A line shown whole (`whole`): wrapped at any character, as a path or a key has no spaces. */
+.lx-command-text[data-whole] {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The edge a person moves (`controls/splitter.tsx`): a 7px place for the pointer over a hairline
+   at its middle, which is firmer under the pointer, held or under the keyboard, never wider. It
+   stands over its parent's edge, so the parent's own border is the line at rest. */
+.lx-splitter {
+  --lx-splitter-reach: 7px;
+  --lx-splitter-mid: 3px;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 5;
+  width: var(--lx-splitter-reach);
+  margin-inline: calc(0px - var(--lx-splitter-mid));
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.lx-splitter::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--lx-splitter-mid);
+  width: 1px;
+  background: transparent;
+  transition: background-color var(--lx-duration-micro) var(--lx-ease-standard);
+}
+
+.lx-splitter:focus-visible::after,
+html.lx-resizing .lx-splitter:focus::after {
+  background: var(--lx-focus);
+  transition: none;
+}
+@media (hover: hover) {
+  .lx-splitter:hover::after {
+    background: var(--lx-focus);
+    transition: none;
+  }
+}
+
+/* Between two panes one above the other the edge lies across and moves up and down. */
+.lx-splitter[data-along='y'] {
+  top: auto;
+  bottom: auto;
+  left: 0;
+  right: 0;
+  width: auto;
+  height: var(--lx-splitter-reach);
+  margin-inline: 0;
+  margin-block: calc(0px - var(--lx-splitter-mid));
+  cursor: row-resize;
+}
+
+.lx-splitter[data-along='y']::after {
+  top: var(--lx-splitter-mid);
+  bottom: auto;
+  left: 0;
+  right: 0;
+  width: auto;
+  height: 1px;
+}
+
+html.lx-resizing-y .lx-splitter:focus::after {
+  background: var(--lx-focus);
+  transition: none;
+}
+
+html.lx-resizing-y,
+html.lx-resizing-y * {
+  cursor: row-resize !important;
+  user-select: none;
+}
+
+html.lx-resizing,
+html.lx-resizing * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+
+.lx-list-mark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: var(--lx-text-sm);
+}
+
+/* A pop-up of choices, as Desktop's Settings draws it: framed, not filled, one width for every
+   pop-up of a column so its edges stay straight, a small chevron at its end. */
+.lx-select {
+  flex: none;
+  width: 12.25rem;
+  height: var(--lx-control-sm);
+  padding: 0 var(--lx-space-7) 0 var(--lx-space-3);
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background-color: transparent;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    calc(100% - 13px) 52%,
+    calc(100% - 9px) 52%;
+  background-repeat: no-repeat;
+  background-size: 4px 4px;
+  box-shadow: inset 0 0 0 1px var(--lx-line-strong);
+  color: inherit;
+  font: inherit;
+  font-size: var(--lx-text-md);
+  appearance: none;
+  transition: box-shadow var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+@media (hover: hover) {
+  .lx-select:hover {
+    box-shadow: inset 0 0 0 1px var(--lx-fg-faint);
+  }
+}
+
+.lx-select:active {
+  background-color: var(--lx-veil-1);
+}
+
+.lx-select:focus-visible {
+  outline: 2px solid var(--lx-focus);
+  outline-offset: 1px;
+}
+
+/* A number stepped by one: − and + either side of it, in one frame. */
+.lx-stepper {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-0);
+  height: var(--lx-control-sm);
+  border-radius: var(--lx-radius-2);
+  box-shadow: inset 0 0 0 1px var(--lx-line-strong);
+}
+
+.lx-stepper > button {
+  display: grid;
+  place-items: center;
+  width: var(--lx-space-7);
+  height: calc(var(--lx-control-sm) - var(--lx-space-1));
+  border: 0;
+  border-radius: var(--lx-radius-1);
+  background: none;
+  color: inherit;
+}
+
+@media (hover: hover) {
+  .lx-stepper > button:hover:not(:disabled) {
+    background: var(--lx-veil-2);
+  }
+}
+
+.lx-stepper > button:disabled {
+  opacity: 0.4;
+}
+
+.lx-stepper > span {
+  min-width: var(--lx-space-8);
+  font-size: var(--lx-text-md);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+@media (pointer: coarse) {
+  .lx-select,
+  .lx-stepper {
+    height: calc(var(--lx-space-8) + var(--lx-space-4));
+    font-size: var(--lx-text-lg);
+  }
+
+  .lx-stepper > button {
+    width: calc(var(--lx-space-8) + var(--lx-space-4));
+    height: calc(var(--lx-space-8) + var(--lx-space-4));
+  }
 }

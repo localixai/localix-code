@@ -1,7 +1,6 @@
 /**
- * Where an agent's `url` opens in Chrome, as the desktop's pages say it (`web_address`): web
- * addresses only, https unless the address is this machine's, where a dev server serves plain
- * http; anything else is refused with why.
+ * Where an agent's `url` opens in Chrome: web addresses only, https unless the address is this
+ * machine's, where a dev server serves plain http; anything else is refused with why.
  */
 import { describe, expect, test } from 'bun:test'
 

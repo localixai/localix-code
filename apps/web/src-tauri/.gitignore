@@ -1,0 +1,8 @@
+# The shell's build, and the schemas Tauri writes on each build.
+/target/
+/gen/schemas
+# The phone plugin's Android build and the Tauri API copy Gradle links it with, and its
+# permissions' schema, made again on each build.
+/plugins/phone/android/build
+/plugins/phone/android/.tauri
+/plugins/phone/permissions/schemas

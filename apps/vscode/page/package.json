@@ -9,8 +9,8 @@
   },
   "dependencies": {
     "@localix-code/contracts": "workspace:*",
+    "@localix-code/fixtures": "workspace:*",
     "@localix-code/ui": "workspace:*",
-    "@localix-code/view": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

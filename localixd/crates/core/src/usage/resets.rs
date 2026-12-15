@@ -55,7 +55,7 @@ impl Usage {
         }
     }
 
-    fn disarm_reset(&mut self, world: &mut World, harness: &HarnessId) {
+    pub(super) fn disarm_reset(&mut self, world: &mut World, harness: &HarnessId) {
         if self.entry_mut(harness).reset.take().is_some()
             && let Some(slot) = slot(world, harness)
         {

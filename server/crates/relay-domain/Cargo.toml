@@ -1,0 +1,28 @@
+# The relay's rules, sans I/O: admission, the proof of a device's key, presence of machines, the
+# pairing of streams, liveness and byte budgets. Layer: core: the relay's rules.
+[package]
+name = "relay-domain"
+description = "The relay's rules, sans I/O: admission, proofs, presence, stream pairing, liveness, budgets."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+# LS-EVID-3: the registry against a model, the byte budget over generated takes.
+proptest.workspace = true
+# The trust log's rules and recorded vectors checked with real Ed25519 and SHA-256, the adapters'
+# own crates; X25519 and HKDF-SHA256 only to compute the enrollment code's vectors, which the
+# relay never computes (it never sees a code). Exact pins: a vector is bytes, and a new release
+# must be read before it moves them. ring, already in the tree, lost: C and assembly, and its
+# Ed25519 takes small-order keys.
+ed25519-dalek.workspace = true
+sha2.workspace = true
+x25519-dalek = { version = "=3.0.0", default-features = false, features = ["static_secrets"] }
+hkdf = "=0.13.0"

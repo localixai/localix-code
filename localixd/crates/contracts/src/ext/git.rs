@@ -6,9 +6,15 @@ use serde::{Deserialize, Serialize};
 use crate::ext::files::{EntryPath, Root};
 use crate::wire::{Count, Meta, Open, Variant, Whole, present};
 
+pub use super::git_block::{GitApplyParams, GitBlock, GitBlockAction};
 pub use super::git_change::{
     BranchName, CommitMessage, GIT_PATHS, GIT_REFUSED, GitCheckoutParams, GitCommitParams,
-    GitCommitResult, GitErrorKind, GitPathsParams, GitRefusal,
+    GitCommitResult, GitDiscardParams, GitErrorKind, GitPathsParams, GitRefusal,
+};
+pub use super::git_read::PatchOf;
+pub use super::git_read::{
+    CommitHash, GIT_REPOSITORIES, GIT_REPOSITORY_DEPTH, GitPatchParams, GitPatchResult,
+    GitRepositoriesResult, GitShowParams, GitShowResult,
 };
 
 /// The most branches a list answers.
@@ -48,6 +54,50 @@ pub enum GitState {
 
 impl Variant for GitState {}
 
+/// An operation git is in the middle of, which the person finishes or abandons.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum GitOperation {
+    /// A merge.
+    Merge,
+    /// A rebase.
+    Rebase,
+    /// A cherry-pick.
+    CherryPick,
+    /// A revert.
+    Revert,
+}
+
+impl Variant for GitOperation {}
+
+/// The lines a file's change adds and removes; not said of a binary file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+pub struct GitLines {
+    /// Lines added.
+    pub added: Count,
+    /// Lines removed.
+    pub removed: Count,
+}
+
+/// `_ai.localix/git/status`'s params.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+pub struct GitStatusParams {
+    /// The folder.
+    pub root: Root,
+    /// Say each file's lines added and removed, staged and changed.
+    #[serde(default)]
+    pub counts: bool,
+    /// Say what git ignores under the folder.
+    #[serde(default)]
+    pub ignored: bool,
+    /// ACP's extension space.
+    #[serde(rename = "_meta", default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub meta: Option<Meta>,
+}
+
 /// One changed file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
@@ -65,6 +115,21 @@ pub struct GitFile {
     pub index: Open<GitState>,
     /// Its state in the work tree.
     pub worktree: Open<GitState>,
+    /// The lines its staged change adds and removes, when counts were asked.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub staged: Option<GitLines>,
+    /// The lines its change in the work tree adds and removes (an untracked file's lines, all
+    /// added), when counts were asked.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub changed: Option<GitLines>,
 }
 
 /// `_ai.localix/git/status`'s result: branch, upstream distance and every changed file.
@@ -98,10 +163,48 @@ pub struct GitStatusResult {
     pub ahead: Count,
     /// Commits behind it.
     pub behind: Count,
-    /// The changed files, at most [`GIT_FILES`].
+    /// The changed files under the folder, at most [`GIT_FILES`].
     pub files: Vec<GitFile>,
     /// There were more.
     pub truncated: bool,
+    /// The operation git is in the middle of.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub operation: Option<Open<GitOperation>>,
+    /// The remote a push with no upstream goes to: `origin`, else the only one.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub remote: Option<String>,
+    /// That remote's fetch address, any user name and password in it left out.
+    #[serde(
+        rename = "remoteUrl",
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub remote_url: Option<String>,
+    /// The branch the remote's `HEAD` names (`main`), when the remote said one.
+    #[serde(
+        rename = "defaultBranch",
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub default_branch: Option<String>,
+    /// What git ignores under the folder, a folder ending in `/`, at most [`GIT_FILES`], when
+    /// asked.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub ignored: Option<Vec<String>>,
     /// ACP's extension space.
     #[serde(rename = "_meta", default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -119,6 +222,16 @@ pub struct GitDiffParams {
     /// The index against the head, rather than the work tree against the index.
     #[serde(default)]
     pub staged: bool,
+    /// The whole file as context, rather than three lines.
+    #[serde(default)]
+    pub whole: bool,
+    /// With `staged`, the path a rename staged came from.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub from: Option<EntryPath>,
     /// ACP's extension space.
     #[serde(rename = "_meta", default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -202,6 +315,13 @@ pub struct GitLogParams {
     /// The most commits; 50 when not said.
     #[serde(default = "fifty")]
     pub limit: LogLimit,
+    /// A branch, local or remote-tracking: only the head's commits it does not hold.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub base: Option<BranchName>,
     /// ACP's extension space.
     #[serde(rename = "_meta", default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -247,6 +367,8 @@ pub struct GitLogResult {
 }
 
 crate::wire::objects!(
+    GitLines,
+    GitStatusParams,
     GitFile,
     GitStatusResult,
     GitDiffParams,

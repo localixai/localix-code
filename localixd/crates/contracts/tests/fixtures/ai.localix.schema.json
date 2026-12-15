@@ -37,7 +37,7 @@
       "_ai.localix/files/read": {
         "request": "#/$defs/FilesReadParams",
         "result": "#/$defs/FilesReadResult",
-        "description": "One file: its text when it is text and small enough, and always its size and hash."
+        "description": "One file: its text when it is text and small enough, and always its size and hash; with `bytes`, its bytes too (`data`, base64) when it is no larger than 4 MiB. With offset and/or length (and bytes), a slice instead: at most length bytes (1 to 4 MiB, 4 MiB when absent) from offset, empty past the end, with the whole file's size and modified time and no text or hash; read in one bounded read, never the whole file."
       },
       "_ai.localix/files/write": {
         "request": "#/$defs/FilesWriteParams",
@@ -53,6 +53,11 @@
         "request": "#/$defs/FilesRenameParams",
         "result": "#/$defs/FilesRenameResult",
         "description": "Renames or moves a file, folder or link inside the root; never over something that exists (`exists`). A link is moved as a link."
+      },
+      "_ai.localix/files/copy": {
+        "request": "#/$defs/FilesCopyParams",
+        "result": "#/$defs/FilesCopyResult",
+        "description": "Copies a file, a folder with what it holds, or a link as a link inside the root; never over something that exists (`exists`), never a folder into itself (`outside`)."
       },
       "_ai.localix/files/delete": {
         "request": "#/$defs/FilesDeleteParams",
@@ -119,6 +124,56 @@
         "result": "#/$defs/GitDiscardResult",
         "description": "Throws away the work tree changes of the paths: a tracked file goes back to the index, an untracked one is deleted. The index is left as it is. Destructive: the client confirms."
       },
+      "_ai.localix/git/apply": {
+        "request": "#/$defs/GitApplyParams",
+        "result": "#/$defs/GitApplyResult",
+        "description": "Stages, unstages or reverts one change block of a file, only while its diff still has the block where the client saw it."
+      },
+      "_ai.localix/git/uncommit": {
+        "request": "#/$defs/GitUncommitParams",
+        "result": "#/$defs/GitUncommitResult",
+        "description": "Undoes the last commit: the branch goes back to its parent (none for the first commit), its changes left staged."
+      },
+      "_ai.localix/git/branch": {
+        "request": "#/$defs/GitBranchParams",
+        "result": "#/$defs/GitBranchResult",
+        "description": "Makes a local branch at the head and switches to it."
+      },
+      "_ai.localix/git/fetch": {
+        "request": "#/$defs/GitFetchParams",
+        "result": "#/$defs/GitFetchResult",
+        "description": "Fetches from the remotes, never asking at a prompt."
+      },
+      "_ai.localix/git/pull": {
+        "request": "#/$defs/GitPullParams",
+        "result": "#/$defs/GitPullResult",
+        "description": "Pulls the branch's upstream into it, never asking at a prompt."
+      },
+      "_ai.localix/git/push": {
+        "request": "#/$defs/GitPushParams",
+        "result": "#/$defs/GitPushResult",
+        "description": "Pushes the branch to its upstream, or to the remote, making it the upstream; never asks at a prompt."
+      },
+      "_ai.localix/git/init": {
+        "request": "#/$defs/GitInitParams",
+        "result": "#/$defs/GitInitResult",
+        "description": "Makes the folder a repository."
+      },
+      "_ai.localix/git/patch": {
+        "request": "#/$defs/GitPatchParams",
+        "result": "#/$defs/GitPatchResult",
+        "description": "The uncommitted changes under the folder (with `staged`, what is staged) against the head as one patch, and the untracked files by name."
+      },
+      "_ai.localix/git/show": {
+        "request": "#/$defs/GitShowParams",
+        "result": "#/$defs/GitShowResult",
+        "description": "One commit: its header, what it touched and its patch."
+      },
+      "_ai.localix/git/repositories": {
+        "request": "#/$defs/GitRepositoriesParams",
+        "result": "#/$defs/GitRepositoriesResult",
+        "description": "The repositories under the folder, three folders down at most, past `node_modules`, `target` and hidden folders."
+      },
       "_ai.localix/usage/list": {
         "request": "#/$defs/UsageListParams",
         "result": "#/$defs/UsageListResult",
@@ -177,12 +232,22 @@
       "_ai.localix/terminals/open": {
         "request": "#/$defs/TerminalsOpenParams",
         "result": "#/$defs/TerminalsOpenResult",
-        "description": "Opens a terminal: a program in a pseudo-terminal of its own on the daemon's machine, run from literal argv (never a shell, but the shell source) with the base environment, the harness definition's variables and TERM=xterm-256color, in cwd (absolute, a folder that exists, not the daemon's own: -32602 otherwise); a sign-in method's program may name none and runs in its harness's home. What it needs is its source's: a harness without a terminal command, a sign-in method that is not a terminal one, or a harness that has not said its methods yet, is -32602 with the reason. A terminal sign-in method is run this way, source { \"kind\": \"signIn\", \"harnessId\", \"methodId\" }; a zero exit status is a sign-in made. The daemon keeps the terminal's screen and its history; the opener is attached and sent a full _ai.localix/terminals/frame after the answer. At most 16 terminals are open at once."
+        "description": "Opens a terminal: a program in a pseudo-terminal of its own on the daemon's machine, run from literal argv (never a shell, but the shell source) with the base environment, the harness definition's variables and the terminal's own (TERM=xterm-256color, COLORTERM=truecolor, CLICOLOR=1, TERM_PROGRAM, TERM_PROGRAM_VERSION; NO_COLOR, FORCE_COLOR and CLICOLOR_FORCE taken out; a LANG where the system gives none and the environment names no locale), in cwd (absolute, a folder that exists, not the daemon's own: -32602 otherwise); a sign-in method's program may name none and runs in its harness's home. What it needs is its source's: a harness without a terminal command, a sign-in method that is not a terminal one, or a harness that has not said its methods yet, is -32602 with the reason. A terminal sign-in method is run this way, source { \"kind\": \"signIn\", \"harnessId\", \"methodId\" }; a zero exit status is a sign-in made. A shell source with a command runs that command line as the system's plain shell runs one (sh -c), the terminal ending with it; env (shell only) is the program's whole environment in place of the base set; restore is the text of an earlier screen, shown faint before the program's first output. The daemon keeps the terminal's screen and its history; the opener is attached and sent a full _ai.localix/terminals/frame after the answer. At most 16 terminals are open at once."
       },
       "_ai.localix/terminals/list": {
         "request": "#/$defs/TerminalsListParams",
         "result": "#/$defs/TerminalsListResult",
-        "description": "Every open terminal this device may reach (as it would open it, or the device that opened it), oldest first, so another device can attach to one."
+        "description": "Every open terminal this device may reach (as it would open it, or the device that opened it), oldest first, so another device can attach to one. secret says the program in front reads a line it does not show."
+      },
+      "_ai.localix/terminals/follow": {
+        "request": "#/$defs/TerminalsFollowParams",
+        "result": "#/$defs/TerminalsFollowResult",
+        "description": "From now on this connection hears what every terminal it may reach says beyond its screen (title, folder, bell, notice, status, step, foreground, exited), attached to none; never a frame. Each is told only while the device may reach that terminal."
+      },
+      "_ai.localix/terminals/unfollow": {
+        "request": "#/$defs/TerminalsUnfollowParams",
+        "result": "#/$defs/TerminalsUnfollowResult",
+        "description": "This connection hears no more of the terminals it does not view."
       },
       "_ai.localix/terminals/attach": {
         "request": "#/$defs/TerminalsAttachParams",
@@ -202,7 +267,7 @@
       "_ai.localix/terminals/resize": {
         "request": "#/$defs/TerminalsResizeParams",
         "result": "#/$defs/TerminalsResizeResult",
-        "description": "Gives the terminal a new size in cells; its program is told (SIGWINCH)."
+        "description": "Gives the terminal a new size in cells, and with cellWidth and cellHeight the size of a cell in pixels; its program is told both (SIGWINCH), the pixels as the cells times the cell, 0 when not given."
       },
       "_ai.localix/terminals/scroll": {
         "request": "#/$defs/TerminalsScrollParams",
@@ -247,7 +312,17 @@
       "_ai.localix/terminals/wait": {
         "request": "#/$defs/TerminalsWaitParams",
         "result": "#/$defs/TerminalsWaitResult",
-        "description": "Waits at most timeoutMs for something in the terminal: a text on its screen (case counts, a row that wraps joined to the next; looked for after each read of the program's output, and met at once when it shows already), the shell's next prompt, the end of its next command (exit its status), both by the shell's marks, or the end of its program (exit its code; met at once when it has ended). met is false when the time runs out, or when the program ends or the terminal is closed before it comes. A terminal holds at most 64 waits at once: one past it is -32602."
+        "description": "Waits at most timeoutMs for something in the terminal: a text on its screen (case counts, a row that wraps joined to the next; looked for after each read of the program's output, and met at once when it shows already), the shell's next prompt, the end of its next command (exit its status), both by the shell's marks, or the end of its program (exit its code; met at once when it has ended). met is false when the time runs out, or when the program ends or the terminal is closed before it comes. A terminal holds at most 64 waits at once: one past it is -32602. A settled wait (an agent's after it typed) is answered with until: matched (the text shows more times than when the terminal was last typed into, its echo counted, with afterInput; else at all), exited, finished (the shell's command ended and nothing ran for 40 ms: exit and tookMs), settled (the output stood still 400 ms; with no text and no command at work, 1.5 s from the call), asking (the program reads a line it does not show), running (the time ran out with a command at work) or deadline."
+      },
+      "_ai.localix/terminals/clear": {
+        "request": "#/$defs/TerminalsClearParams",
+        "result": "#/$defs/TerminalsClearResult",
+        "description": "Clears the terminal's history (the rows above its screen); its screen stays, and every connection viewing it is sent a full frame. Needs what input needs."
+      },
+      "_ai.localix/terminals/ofProcess": {
+        "request": "#/$defs/TerminalsOfProcessParams",
+        "result": "#/$defs/TerminalsOfProcessResult",
+        "description": "The terminal whose program is the process pid or one of its ancestors (64 at most), among those the device may reach; terminalId is absent when none is."
       },
       "_ai.localix/terminals/close": {
         "request": "#/$defs/TerminalsCloseParams",
@@ -273,6 +348,86 @@
         "request": "#/$defs/PrefsSetParams",
         "result": "#/$defs/PrefsSetResult",
         "description": "Gives `key` the JSON `value`, or takes the key away when `value` is null, and answers every setting after the call. A key is segments of a-z, 0-9 and -, each starting with a letter, joined by dots, at most 64 bytes; its first segment may name the product that owns it. The daemon keeps at most 256 keys, each value at most 16 KiB of JSON: a key or a value past a limit is refused with -32602 and nothing is kept. Setting a key to the value it has, or removing one that is not there, changes nothing and is told to no one. Any device may call it; a change is told to every client as _ai.localix/prefs/changed, the caller included."
+      },
+      "_ai.localix/work/list": {
+        "request": "#/$defs/WorkListParams",
+        "result": "#/$defs/WorkListResult",
+        "description": "A page of one project's tasks (work the daemon keeps for every client, with or without a chat), the last changed first, at most 100 a page; archived ones when archived is true. The project is named by its projectId or by any folder of it (root). A root no task was ever kept in answers no projectId and no work. Carries the changes' cursor apart from its page mark (page, nextPage): keep the first page's and ask _ai.localix/work/since with it after the last page. Needs sessions.read on the project's root; nothing is started to answer it. Answers the project's doingLimit; a client shows a column's tasks by their order."
+      },
+      "_ai.localix/work/get": {
+        "request": "#/$defs/WorkGetParams",
+        "result": "#/$defs/WorkGetResult",
+        "description": "One task. A task the device may not read (sessions.read on its project's root) is refused as one that does not exist, with -32602, so its title is never shown."
+      },
+      "_ai.localix/work/create": {
+        "request": "#/$defs/WorkCreateParams",
+        "result": "#/$defs/WorkCreateResult",
+        "description": "Makes a task in the project of root (by its real path), optionally with its chat (a session of the daemon's in that project), at revision 1, at the end of its column (backlog unless column says), and answers it; actor says who makes it, with the board's rules of update. Needs sessions.start on the root. The same operationId sent again by the same device within a day with the same params answers the task it made, never another; with other params it is refused with -32602. At most 1000 tasks a project: past it, -32602. Told to every client that may read it as _ai.localix/work/changed, the caller included."
+      },
+      "_ai.localix/work/update": {
+        "request": "#/$defs/WorkUpdateParams",
+        "result": "#/$defs/WorkUpdateResult",
+        "description": "Changes a task read at revision and answers it at its next revision: renames, archives or restores it, gives it a chat or takes it off, adds or takes off links, moves it on the board (column and before; the daemon gives its order, making room in the column when there is none: the tasks renumbered are told as changed too), sets its note, worker, block or result, or comments on it. Each move and each comment, result or reason given is a step. actor says who: a worker changes only its own task or one nobody holds, only a person moves a task into done, and the agent or a worker moving one into doing past the project's limit is refused with -32602 and the reason. Needs sessions.configure on its project's root. A task changed since (another revision) is refused with -32013 and the task now. The same operationId sent again within a day with the same params answers what it answered, even past a later change; with other params, -32602. A change that changes nothing answers the task as it is and is told to no one. Told to every client that may read it as _ai.localix/work/changed, the caller included."
+      },
+      "_ai.localix/work/delete": {
+        "request": "#/$defs/WorkDeleteParams",
+        "result": "#/$defs/WorkDeleteResult",
+        "description": "Deletes a task read at a revision, once per operation; its chat and files stay."
+      },
+      "_ai.localix/work/export": {
+        "request": "#/$defs/WorkExportParams",
+        "result": "#/$defs/WorkExportResult",
+        "description": "A project's tasks (by projectId or a folder in it), or one task (workId), whole for a client to save: each as work/get answers it to this device, archived ones too, never a file's content, a chat's history or a terminal's output. Needs sessions.read on the project's root. Pages of 100 in the order made, all of one state of the work: a change to the project or the grants after the first page answers the next with reset."
+      },
+      "_ai.localix/work/since": {
+        "request": "#/$defs/WorkSinceParams",
+        "result": "#/$defs/WorkSinceResult",
+        "description": "The tasks changed after cursor (a work/list, work/since or work/changed cursor) that this client may read now, each once as it is now; reset when the changes are no longer kept, the cursor is of another daemon run, or the grants changed after it: forget every task held and read work/list again. Answered from memory."
+      },
+      "_ai.localix/work/limit": {
+        "request": "#/$defs/WorkLimitParams",
+        "result": "#/$defs/WorkLimitResult",
+        "description": "Sets how many tasks one worker, or the agent, holds in doing in a project (by projectId or any folder of it; a root with no task yet is given a project id), 1 to 9; a person may move tasks past it. Needs sessions.configure on the project's root. Once per operation like every change of the work. Told to every client that may read the project as _ai.localix/work/projectChanged, the caller included, and given by work/since in projects."
+      },
+      "_ai.localix/computer/status": {
+        "request": "#/$defs/ComputerStatusParams",
+        "result": "#/$defs/ComputerStatusResult",
+        "description": "Where using the computer from a turn stands on this machine (LXD-043): unavailable (no component of the machine, or one of another protocol or OS user), off, ready, active, paused (a person touched the machine: unlock it by hand), check (an end not confirmed locked again). Names the client's computer protocol (version: 1; another is refused with -32014 version); only a client that named it is told computer/changed. A device without computer.use is told the state, never a permit's id. Says nothing of the screen."
+      },
+      "_ai.localix/computer/begin": {
+        "request": "#/$defs/ComputerBeginParams",
+        "result": "#/$defs/ComputerBeginResult",
+        "description": "A permit for one tool call of a running turn to use one approved app, answered once the machine's component began it. Off by default: needs computer.use (and computer.locked for the locked mode), which no built-in grant allows, the owner's and local's included, and sessions.prompt in the session's folder and harness; the component there, turned on and the app approved by the owner; no pause or check outstanding; no other permit; the tool call not used before. Each failure is -32014 with its reason. A permit lasts at most 60 s, lives in memory only, and ends with its turn, its caller leaving, a narrowed grant, a stop or a person's touch. There is no unlock."
+      },
+      "_ai.localix/computer/end": {
+        "request": "#/$defs/ComputerEndParams",
+        "result": "#/$defs/ComputerEndResult",
+        "description": "Stops a permit (needs computer.use); answers where it stands after. The machine counts as busy until its component confirms the end, and must be checked when it does not confirm it locked again."
+      },
+      "_ai.localix/projects/list": {
+        "request": "#/$defs/ProjectsListParams",
+        "result": "#/$defs/ProjectsListResult",
+        "description": "The projects the person opened, one list for the machine kept in `daemon.db`, so every client shows the same recent and pinned projects: the pinned first, in the order pinned, then the rest, the last opened first. Only the projects whose root the device may read (files.read) are listed. At most 100 are kept: past it, the one opened longest ago that is not pinned goes."
+      },
+      "_ai.localix/projects/open": {
+        "request": "#/$defs/ProjectsOpenParams",
+        "result": "#/$defs/ProjectsOpenResult",
+        "description": "Opens the project of the folder `path`, an absolute path to a folder that exists: its root is the nearest folder at or above it that holds `.git` (a folder above the person's home is never looked at), else the folder itself, by its real path. Its record is made, or its `openedAt` moved to now, and it is held open for this connection until `_ai.localix/projects/close` or the connection goes. While any connection holds it, the daemon keeps it warm: it follows its files and keeps the listing `_ai.localix/files/search` ranks, read at once and again only after a change, so a search there does not wait. The person's home folder may be a project and is never kept warm. Answered as soon as the record is kept; the warming runs on its own. Needs files.read on the folder and on the root (-32003); a path that is not a folder is -32602. A change of the list is told to every client as _ai.localix/projects/changed."
+      },
+      "_ai.localix/projects/close": {
+        "request": "#/$defs/ProjectsCloseParams",
+        "result": "#/$defs/ProjectsCloseResult",
+        "description": "This connection holds the project `path` (its root, as the list names it) open no more; once no connection holds it, the daemon stops keeping it warm. Closing one not held changes nothing. The list is not changed."
+      },
+      "_ai.localix/projects/pin": {
+        "request": "#/$defs/ProjectsPinParams",
+        "result": "#/$defs/ProjectsPinResult",
+        "description": "Pins the project `path` (`pinned`: true; it goes last among the pinned) or takes its pin away (`pinned`: false), and answers the list after the call. A path that is no project on the list, or a pin past 32, is refused with -32602. Pinning a pinned project or unpinning one not pinned changes nothing. Needs files.read on the root; a change is told to every client as _ai.localix/projects/changed."
+      },
+      "_ai.localix/projects/forget": {
+        "request": "#/$defs/ProjectsForgetParams",
+        "result": "#/$defs/ProjectsForgetResult",
+        "description": "Takes the project `path` off the list, pinned or not, and answers the list after the call; its files are not touched, and the connections that held it hold it no more. Forgetting one not on the list changes nothing. Needs files.read on the root; a change is told to every client as _ai.localix/projects/changed."
       },
       "_ai.localix/daemon/info": {
         "request": "#/$defs/DaemonInfoParams",
@@ -303,6 +458,76 @@
         "request": "#/$defs/BrowserCallParams",
         "result": "#/$defs/BrowserCallResult",
         "description": "One MCP request (`tools/list`, `tools/call`, …) to the machine's browser, relayed to the connection that serves it as `mcp/message` with a fresh `requestId`; answers the MCP result as it came. An MCP error, or an ACP error from the browser, is answered as a JSON-RPC error with the same code and message; no answer within 120 s is -32603. With no browser served it is refused with -32012. Only the device `local` may call it; any other is refused with -32003."
+      },
+      "_ai.localix/auth/status": {
+        "request": "#/$defs/AuthStatusParams",
+        "result": "#/$defs/AuthStatusResult",
+        "description": "Where the sign-in to the person's Localix Account stands on this machine: `state` (`signedOut`, `signingIn`, `signedIn`, `needsLogin`), the `account` signed in as or to sign in again, the `attempt` that waits for the person, why a login is needed (`reason`), the last attempt that ended without a sign-in (`ended`), and a `problem` the person should see (the account not kept on disk). The daemon is the one holder of the sign-in; no token or code it exchanges is ever in it. Any device may read it."
+      },
+      "_ai.localix/auth/begin": {
+        "request": "#/$defs/AuthBeginParams",
+        "result": "#/$defs/AuthBeginResult",
+        "description": "Starts a sign-in and answers what the person opens: `url` (always on the issuer's origin) and, for `code`, the `userCode` they type there. With `browser` the daemon listens on a loopback port until the browser comes back to it; with `code` it waits on the server for the person's approval. Either way the waiting is the daemon's: a client opens `url` and listens for `_ai.localix/auth/changed`. A live attempt of the same way is answered again; one of the other way is ended (`replaced`) and a new one begins; a client going away ends none. Refused with -32600 while signed in (sign out first), and -32603 when the issuer cannot be reached or offers no such sign-in. Needs account.manage (the owner profile)."
+      },
+      "_ai.localix/auth/cancel": {
+        "request": "#/$defs/AuthCancelParams",
+        "result": "#/$defs/AuthCancelResult",
+        "description": "Ends an attempt unfinished: it ends `cancelled`, the loopback port closes, and `_ai.localix/auth/changed` says so. -32602 when no such attempt waits. Needs account.manage (the owner profile)."
+      },
+      "_ai.localix/auth/signOut": {
+        "request": "#/$defs/AuthSignOutParams",
+        "result": "#/$defs/AuthSignOutResult",
+        "description": "Signs this machine out of the person's account: the daemon forgets the sign-in and its file at once, then asks the server to revoke it (RFC 7009) and answers whether it did. Signed out here either way; a server that could not be reached is said in `message`. Kept apart from a sign-in the server stopped taking (`needsLogin`): this is the person's own. Needs account.manage (the owner profile)."
+      },
+      "_ai.localix/machines/list": {
+        "request": "#/$defs/MachinesListParams",
+        "result": "#/$defs/MachinesListResult",
+        "description": "The person's other machines that hold a link to the relay now, signed in to the same Localix Account and devices of its trust log (`_ai.localix/trust/state`): each machine's `device` id, `name`, `hostname`, daemon `version` and since when it is up. This machine is left out. Read from the relay at each call, with the account's token; -32600 while not signed in or with the relay off in `daemon.toml`, -32603 when the relay cannot be reached. Needs account.manage (the owner profile)."
+      },
+      "_ai.localix/trust/state": {
+        "request": "#/$defs/TrustStateParams",
+        "result": "#/$defs/TrustStateResult",
+        "description": "The account's trust log as this machine holds it (`docs/trust.md`): where this machine stands, the log's id, last place, head and fingerprint, its devices, its enrolment keys not used yet, this machine's own request to join while it waits, and a `problem` in words. The devices of the log are the account's machines that may reach each other through the relay; the relay keeps the log but cannot write it. Needs devices.manage (the owner profile)."
+      },
+      "_ai.localix/trust/requests": {
+        "request": "#/$defs/TrustRequestsParams",
+        "result": "#/$defs/TrustRequestsResult",
+        "description": "The requests to join waiting on this device, each with the new device's id, name and platform and whether its code is `ready` to be typed. Listing them is showing them to a person: each request not answered yet is answered now, and the new device then shows its code. -32600 while this machine is not a device of the log. Needs devices.manage (the owner profile)."
+      },
+      "_ai.localix/trust/approve": {
+        "request": "#/$defs/TrustApproveParams",
+        "result": "#/$defs/TrustApproveResult",
+        "description": "Adds the device whose code a person typed: this device signs its entry into the log and the relay serves it to every device; answered with the log after it. Without `rid` the code is matched among every request ready, and a code that matches none ends them all (`mismatch`). -32600 for a code that matches no request, a request not ready or gone, or a machine not in the log; -32602 for a code that is not six digits. Needs devices.manage (the owner profile)."
+      },
+      "_ai.localix/trust/deny": {
+        "request": "#/$defs/TrustDenyParams",
+        "result": "#/$defs/TrustDenyResult",
+        "description": "Refuses a request to join: the new device is told `denied`. -32600 when no such request waits. Needs devices.manage (the owner profile)."
+      },
+      "_ai.localix/trust/remove": {
+        "request": "#/$defs/TrustRemoveParams",
+        "result": "#/$defs/TrustRemoveResult",
+        "description": "Removes a device, or an enrolment key not used yet, from the log: every device that applies the entry closes that device's sessions and streams at once, and the relay refuses its link (4410). The last device cannot be removed. -32600 for a device not in the log, the last one, or a machine not in it. Needs devices.manage (the owner profile)."
+      },
+      "_ai.localix/trust/rename": {
+        "request": "#/$defs/TrustRenameParams",
+        "result": "#/$defs/TrustRenameResult",
+        "description": "Renames a device of the log. -32600 for a device not in it; -32602 for a name that is not one. Needs devices.manage (the owner profile)."
+      },
+      "_ai.localix/trust/join": {
+        "request": "#/$defs/TrustJoinParams",
+        "result": "#/$defs/TrustJoinResult",
+        "description": "Joins the account's log: with no log yet this machine writes its first entry; with one, it asks the devices of the log to approve it, and `_ai.localix/trust/request` carries the code to show; with `enrollKey`, it adds itself signed by that key, once. Answered with the log as it stands then. -32600 while not signed in, with the relay off, or already a device of the log; -32602 for a key that is not one. Needs devices.manage (the owner profile)."
+      },
+      "_ai.localix/trust/enrollKey": {
+        "request": "#/$defs/TrustEnrollKeyParams",
+        "result": "#/$defs/TrustEnrollKeyResult",
+        "description": "Adds an enrolment key to the log, for a machine that cannot be approved by a person (a server, CI) to join with once (`localixd login --enroll-key`, `LOCALIXD_ENROLL_KEY`). The key is answered once and kept nowhere. At most 16 unused keys. -32600 while this machine is not a device of the log; -32602 for a label or a time that is not one. Needs devices.manage (the owner profile)."
+      },
+      "_ai.localix/trust/reset": {
+        "request": "#/$defs/TrustResetParams",
+        "result": "#/$defs/TrustResetResult",
+        "description": "Forgets the log kept here after a conflict or a split and reads it anew from the relay. Only the person at this machine (the device `local`) may."
       }
     },
     "client": {
@@ -353,7 +578,7 @@
       },
       "_ai.localix/terminals/bell": {
         "notification": "#/$defs/TerminalsBellNotification",
-        "description": "A terminal's program rang the bell (BEL), to each connection attached that may reach it. Several in one read of its output are one."
+        "description": "A terminal's program rang the bell (BEL), to each connection attached or following that may reach it. Several in one read of its output are one."
       },
       "_ai.localix/terminals/clipboard": {
         "notification": "#/$defs/TerminalsClipboardNotification",
@@ -361,11 +586,11 @@
       },
       "_ai.localix/terminals/exited": {
         "notification": "#/$defs/TerminalsExitedNotification",
-        "description": "A terminal's program ended, with its exit code or the signal that ended it; to each connection attached, after its last frame. The terminal stays until closed, so its last screen can still be seen."
+        "description": "A terminal's program ended, with its exit code or the signal that ended it; to each connection attached, after its last frame, and following. The terminal stays until closed, so its last screen can still be seen."
       },
       "_ai.localix/terminals/folder": {
         "notification": "#/$defs/TerminalsFolderNotification",
-        "description": "The folder a terminal's shell says it is in changed (OSC 7, which the daemon's shell integration sends at each prompt), to each connection attached that may reach it."
+        "description": "The folder a terminal's shell says it is in changed (OSC 7, which the daemon's shell integration sends at each prompt), to each connection attached or following that may reach it."
       },
       "_ai.localix/terminals/frame": {
         "notification": "#/$defs/TerminalsFrameNotification",
@@ -373,27 +598,43 @@
       },
       "_ai.localix/terminals/notice": {
         "notification": "#/$defs/TerminalsNoticeNotification",
-        "description": "A terminal's program asked the person be told something (OSC 9, OSC 777 notify): an agent that finished, a build that failed. To each connection attached that may reach it. The words are the program's: plain text on one line, at most 1024 characters each, to show as text, saying which terminal they came from, never acted on."
+        "description": "A terminal's program asked the person be told something (OSC 9, OSC 777 notify): an agent that finished, a build that failed. To each connection attached or following that may reach it. The words are the program's: plain text on one line, at most 1024 characters each, to show as text, saying which terminal they came from, never acted on."
+      },
+      "_ai.localix/terminals/secret": {
+        "notification": "#/$defs/TerminalsSecretNotification",
+        "description": "Whether the program in front of a terminal reads a line it does not show (its terminal's echo off, its lines gathered: a password), told when it changes, to each connection attached or following that may reach it. Read from the terminal a moment after its output, as the process in front is."
       },
       "_ai.localix/terminals/status": {
         "notification": "#/$defs/TerminalsStatusNotification",
-        "description": "What a terminal's program says it is doing changed (OSC 7501, the program status protocol): every record now, the program's own first, empty when none is left. A report replaces its record; working and blocked records go at the shell's next prompt and when the program ends; done and error records stay until a client types into the terminal or its view gains the keyboard. At most 64 records. To each connection attached that may reach it."
+        "description": "What a terminal's program says it is doing changed (OSC 7501, the program status protocol): every record now, the program's own first, empty when none is left. A report replaces its record; working and blocked records go at the shell's next prompt and when the program ends; done and error records stay until a client types into the terminal or its view gains the keyboard. At most 64 records. To each connection attached or following that may reach it."
       },
       "_ai.localix/terminals/step": {
         "notification": "#/$defs/TerminalsStepNotification",
-        "description": "A terminal's shell reported a step of a command (OSC 133), to each connection attached that may reach it. The daemon's shell source makes zsh and bash report them; another program may report them itself. commandEnded follows only a commandStarted."
+        "description": "A terminal's shell reported a step of a command (OSC 133), to each connection attached or following that may reach it; commandEnded says how long it ran (ranMs). The daemon's shell source makes zsh and bash report them; another program may report them itself. commandEnded follows only a commandStarted."
       },
       "_ai.localix/terminals/title": {
         "notification": "#/$defs/TerminalsTitleNotification",
-        "description": "A terminal's program set its title (OSC 0, OSC 2), to each connection attached that may reach it: plain text on one line, at most 1024 characters."
+        "description": "A terminal's program set its title (OSC 0, OSC 2), to each connection attached or following that may reach it: plain text on one line, at most 1024 characters."
       },
       "_ai.localix/terminals/foreground": {
         "notification": "#/$defs/TerminalsForegroundNotification",
-        "description": "Another process came to the front of a terminal (the leader of the group its terminal gives the keyboard to: the shell at its prompt, the command it runs, a full-screen program), to each connection attached that may reach it. Read by the daemon from the system a moment after the terminal's output, never from what the program writes; at most 64 arguments of at most 1024 bytes each."
+        "description": "Another process came to the front of a terminal (the leader of the group its terminal gives the keyboard to: the shell at its prompt, the command it runs, a full-screen program), to each connection attached or following that may reach it. Read by the daemon from the system a moment after the terminal's output, never from what the program writes; at most 64 arguments of at most 1024 bytes each."
       },
       "_ai.localix/usage/changed": {
         "notification": "#/$defs/UsageChangedNotification",
         "description": "A harness's usage reads differently now (`_ai.localix/usage/watch`)."
+      },
+      "_ai.localix/work/changed": {
+        "notification": "#/$defs/WorkChangedNotification",
+        "description": "A task was made or changed (by any client): the task now. Sent to every client that advertised the extension and whose device may read the task's project (sessions.read on its root), the one that made the change included."
+      },
+      "_ai.localix/work/deleted": {
+        "notification": "#/$defs/WorkDeletedNotification",
+        "description": "A task was deleted; only to clients whose device may read its project."
+      },
+      "_ai.localix/computer/changed": {
+        "notification": "#/$defs/ComputerChangedNotification",
+        "description": "Where using the computer stands changed; only to clients that named the computer protocol in computer/status, begin or end."
       },
       "_ai.localix/models/favorites_changed": {
         "notification": "#/$defs/ModelsFavoritesChangedNotification",
@@ -402,6 +643,26 @@
       "_ai.localix/prefs/changed": {
         "notification": "#/$defs/PrefsChangedNotification",
         "description": "A setting changed (`_ai.localix/prefs/set`, from any client): every setting now, each key with its value. Sent to every client that advertised the extension, the one that made the change included, and only after a change that altered the map."
+      },
+      "_ai.localix/projects/changed": {
+        "notification": "#/$defs/ProjectsChangedNotification",
+        "description": "The projects changed (opened, pinned, unpinned or forgotten, by any client): every project now, in the list's order. Sent to every client that advertised the extension, the one that made the change included, each with only the projects whose root its device may read."
+      },
+      "_ai.localix/auth/changed": {
+        "notification": "#/$defs/AuthChangedNotification",
+        "description": "The sign-in to the person's account changed: where it stands now, whole, as `_ai.localix/auth/status` answers it. Sent to every client that advertised the extension, at every change: an attempt begun, ended or finished, a sign-out, a sign-in the server stopped taking, a problem keeping it on disk."
+      },
+      "_ai.localix/trust/changed": {
+        "notification": "#/$defs/TrustChangedNotification",
+        "description": "The trust log as this machine holds it changed: a device added, removed or renamed, an enrolment key added or used, a conflict, a split, a reset. The log whole, as `_ai.localix/trust/state` answers it. Sent to every client that advertised the extension and manages devices."
+      },
+      "_ai.localix/trust/request": {
+        "notification": "#/$defs/TrustRequestNotification",
+        "description": "A step of an enrolment, on either side: on a device of the log, a new device asks to join (`side` `approve`); on the machine that asks, the code to show once a device has answered (`side` `join`, `code`); and how either ended (`ended`). Sent to every client that advertised the extension and manages devices."
+      },
+      "_ai.localix/work/projectChanged": {
+        "notification": "#/$defs/WorkProjectChangedNotification",
+        "description": "A project's limit changed (by any client): the project now. Only to clients whose device may read it."
       }
     }
   },
@@ -647,6 +908,18 @@
       "data": {
         "$ref": "#/$defs/BrowserRefusal"
       }
+    },
+    "-32013": {
+      "message": "the task changed since it was read",
+      "data": {
+        "$ref": "#/$defs/WorkConflict"
+      }
+    },
+    "-32014": {
+      "message": "using the computer was refused",
+      "data": {
+        "$ref": "#/$defs/ComputerRefusal"
+      }
     }
   },
   "$defs": {
@@ -730,11 +1003,23 @@
             },
             {
               "type": "string",
+              "const": "computer.use"
+            },
+            {
+              "type": "string",
+              "const": "computer.locked"
+            },
+            {
+              "type": "string",
               "const": "daemon.update"
             },
             {
               "type": "string",
               "const": "devices.manage"
+            },
+            {
+              "type": "string",
+              "const": "account.manage"
             },
             {
               "title": "other",
@@ -889,11 +1174,23 @@
             },
             {
               "type": "string",
+              "const": "computer.use"
+            },
+            {
+              "type": "string",
+              "const": "computer.locked"
+            },
+            {
+              "type": "string",
               "const": "daemon.update"
             },
             {
               "type": "string",
               "const": "devices.manage"
+            },
+            {
+              "type": "string",
+              "const": "account.manage"
             },
             {
               "title": "other",
@@ -977,6 +1274,11 @@
           "description": "The daemon offers the machine's browser (`_ai.localix/browser/*`); absent from a daemon that offers none.",
           "type": "boolean",
           "const": true
+        },
+        "machine": {
+          "description": "This machine's device id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters. With a project's or a task's id it names that project or task across the person's machines, the same to a client on the machine and one through the relay. Absent while the machine has no device key.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
         }
       },
       "required": ["version", "protocol", "harnesses"]
@@ -1079,11 +1381,23 @@
               },
               {
                 "type": "string",
+                "const": "computer.use"
+              },
+              {
+                "type": "string",
+                "const": "computer.locked"
+              },
+              {
+                "type": "string",
                 "const": "daemon.update"
               },
               {
                 "type": "string",
                 "const": "devices.manage"
+              },
+              {
+                "type": "string",
+                "const": "account.manage"
               },
               {
                 "title": "other",
@@ -1112,7 +1426,8 @@
             "mcp.local",
             "terminals.shell",
             "daemon.update",
-            "devices.manage"
+            "devices.manage",
+            "account.manage"
           ]
         },
         "folders": {
@@ -1344,6 +1659,10 @@
         "recursive": {
           "default": false,
           "type": "boolean"
+        },
+        "trash": {
+          "default": false,
+          "type": "boolean"
         }
       },
       "required": ["root", "path"],
@@ -1434,6 +1753,32 @@
               "modified": {
                 "type": "number",
                 "minimum": 0
+              },
+              "target": {
+                "description": "For a link: what it leads to, followed to its end (a tree opens a link to a folder as a folder). Absent for any other entry, and for a link that leads nowhere. A kind a client does not know is read as `other`.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "file"
+                  },
+                  {
+                    "type": "string",
+                    "const": "dir"
+                  },
+                  {
+                    "type": "string",
+                    "const": "link"
+                  },
+                  {
+                    "type": "string",
+                    "const": "other"
+                  },
+                  {
+                    "title": "other",
+                    "type": "string",
+                    "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+                  }
+                ]
               }
             },
             "required": ["name", "kind", "modified"]
@@ -1441,6 +1786,12 @@
         },
         "truncated": {
           "type": "boolean"
+        },
+        "more": {
+          "description": "How many entries the folder holds past the list; present when `truncated`.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
         },
         "_meta": {
           "type": "object",
@@ -1510,6 +1861,21 @@
         "path": {
           "type": "string",
           "maxLength": 4096
+        },
+        "bytes": {
+          "type": "boolean"
+        },
+        "offset": {
+          "description": "Read a slice of the file's bytes from here instead of the whole file, with bytes only: a file of any size is read a slice at a time. Past its end, no bytes.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "length": {
+          "description": "How many bytes the slice holds at most, with bytes only; absent, 4 MiB.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4194304
         }
       },
       "required": ["root", "path"],
@@ -1529,6 +1895,7 @@
           "minimum": 0
         },
         "hash": {
+          "description": "SHA-256 of the whole file, hex: what a write names as the version it replaces. Absent for a slice (offset or length), which reads only the slice: size and modified tell that the file changed between slices.",
           "type": "string"
         },
         "text": {
@@ -1540,6 +1907,11 @@
         "tooLarge": {
           "type": "boolean"
         },
+        "data": {
+          "type": "string",
+          "maxLength": 33554432,
+          "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?$"
+        },
         "_meta": {
           "type": "object",
           "propertyNames": {
@@ -1548,7 +1920,7 @@
           "additionalProperties": {}
         }
       },
-      "required": ["size", "modified", "hash", "binary", "tooLarge"],
+      "required": ["size", "modified", "binary", "tooLarge"],
       "x-side": "agent",
       "x-method": "_ai.localix/files/read"
     },
@@ -1593,6 +1965,48 @@
       },
       "x-side": "agent",
       "x-method": "_ai.localix/files/rename"
+    },
+    "FilesCopyParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "from": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "to": {
+          "type": "string",
+          "maxLength": 4096
+        }
+      },
+      "required": ["root", "from", "to"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/copy"
+    },
+    "FilesCopyResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/copy"
     },
     "FilesSearchParams": {
       "type": "object",
@@ -1772,7 +2186,14 @@
         }
       },
       "required": ["root", "path", "base"],
-      "oneOf": [{ "required": ["text"] }, { "required": ["data"] }],
+      "oneOf": [
+        {
+          "required": ["text"]
+        },
+        {
+          "required": ["data"]
+        }
+      ],
       "x-side": "agent",
       "x-method": "_ai.localix/files/write"
     },
@@ -1932,9 +2353,17 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 65536
+        },
+        "amend": {
+          "default": false,
+          "type": "boolean"
+        },
+        "all": {
+          "default": false,
+          "type": "boolean"
         }
       },
-      "required": ["root", "message"],
+      "required": ["root"],
       "x-side": "agent",
       "x-method": "_ai.localix/git/commit"
     },
@@ -1978,6 +2407,14 @@
         "staged": {
           "default": false,
           "type": "boolean"
+        },
+        "whole": {
+          "default": false,
+          "type": "boolean"
+        },
+        "from": {
+          "type": "string",
+          "maxLength": 4096
         }
       },
       "required": ["root", "path"],
@@ -2028,9 +2465,17 @@
             "type": "string",
             "maxLength": 4096
           }
+        },
+        "all": {
+          "default": false,
+          "type": "boolean"
+        },
+        "trash": {
+          "default": false,
+          "type": "boolean"
         }
       },
-      "required": ["root", "paths"],
+      "required": ["root"],
       "x-side": "agent",
       "x-method": "_ai.localix/git/discard"
     },
@@ -2047,6 +2492,438 @@
       },
       "x-side": "agent",
       "x-method": "_ai.localix/git/discard"
+    },
+    "GitApplyParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "from": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "action": {
+          "type": "string",
+          "enum": ["stage", "unstage", "revert"]
+        },
+        "block": {
+          "type": "object",
+          "properties": {
+            "oldStart": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "oldLines": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "newStart": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "newLines": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "lines": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": ["oldStart", "oldLines", "newStart", "newLines", "lines"]
+        }
+      },
+      "required": ["root", "path", "action", "block"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/apply"
+    },
+    "GitApplyResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/apply"
+    },
+    "GitUncommitParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["root"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/uncommit"
+    },
+    "GitUncommitResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/uncommit"
+    },
+    "GitBranchParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        }
+      },
+      "required": ["root", "branch"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/branch"
+    },
+    "GitBranchResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/branch"
+    },
+    "GitFetchParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["root"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/fetch"
+    },
+    "GitFetchResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/fetch"
+    },
+    "GitPullParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["root"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/pull"
+    },
+    "GitPullResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/pull"
+    },
+    "GitPushParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["root"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/push"
+    },
+    "GitPushResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/push"
+    },
+    "GitInitParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["root"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/init"
+    },
+    "GitInitResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/init"
+    },
+    "GitPatchParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "staged": {
+          "default": false,
+          "type": "boolean"
+        },
+        "base": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        }
+      },
+      "required": ["root"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/patch"
+    },
+    "GitPatchResult": {
+      "type": "object",
+      "properties": {
+        "patch": {
+          "type": "string"
+        },
+        "untracked": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["patch", "untracked", "truncated"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/patch"
+    },
+    "GitShowParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{4,64}$"
+        }
+      },
+      "required": ["root", "commit"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/show"
+    },
+    "GitShowResult": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["text", "truncated"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/show"
+    },
+    "GitRepositoriesParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["root"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/repositories"
+    },
+    "GitRepositoriesResult": {
+      "type": "object",
+      "properties": {
+        "repositories": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["repositories", "truncated"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/repositories"
     },
     "GitLogParams": {
       "type": "object",
@@ -2074,6 +2951,11 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 200
+        },
+        "base": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
         }
       },
       "required": ["root"],
@@ -2147,6 +3029,22 @@
             },
             {
               "type": "string",
+              "const": "stale"
+            },
+            {
+              "type": "string",
+              "const": "no-remote"
+            },
+            {
+              "type": "string",
+              "const": "no-commit"
+            },
+            {
+              "type": "string",
+              "const": "no-git"
+            },
+            {
+              "type": "string",
               "const": "failed"
             },
             {
@@ -2164,6 +3062,9 @@
           "items": {
             "type": "string"
           }
+        },
+        "output": {
+          "type": "string"
         }
       },
       "required": ["kind", "message"]
@@ -2191,9 +3092,13 @@
             "type": "string",
             "maxLength": 4096
           }
+        },
+        "all": {
+          "default": false,
+          "type": "boolean"
         }
       },
-      "required": ["root", "paths"],
+      "required": ["root"],
       "x-side": "agent",
       "x-method": "_ai.localix/git/stage"
     },
@@ -2225,6 +3130,14 @@
             "type": "string"
           },
           "additionalProperties": {}
+        },
+        "counts": {
+          "default": false,
+          "type": "boolean"
+        },
+        "ignored": {
+          "default": false,
+          "type": "boolean"
         }
       },
       "required": ["root"],
@@ -2366,6 +3279,38 @@
                     "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
                   }
                 ]
+              },
+              "staged": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "removed": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": ["added", "removed"]
+              },
+              "changed": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "removed": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": ["added", "removed"]
               }
             },
             "required": ["path", "index", "worktree"]
@@ -2373,6 +3318,47 @@
         },
         "truncated": {
           "type": "boolean"
+        },
+        "operation": {
+          "description": "An operation a client does not know is shown as one under way.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "merge"
+            },
+            {
+              "type": "string",
+              "const": "rebase"
+            },
+            {
+              "type": "string",
+              "const": "cherry-pick"
+            },
+            {
+              "type": "string",
+              "const": "revert"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "remote": {
+          "type": "string"
+        },
+        "remoteUrl": {
+          "type": "string"
+        },
+        "defaultBranch": {
+          "type": "string"
+        },
+        "ignored": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "_meta": {
           "type": "object",
@@ -2409,9 +3395,13 @@
             "type": "string",
             "maxLength": 4096
           }
+        },
+        "all": {
+          "default": false,
+          "type": "boolean"
         }
       },
-      "required": ["root", "paths"],
+      "required": ["root"],
       "x-side": "agent",
       "x-method": "_ai.localix/git/unstage"
     },
@@ -3239,6 +4229,10 @@
           },
           "required": ["version", "startedAt", "uptimeSeconds"]
         },
+        "home": {
+          "type": "string",
+          "description": "The person's home folder, where a folder picker starts: told only to a device that may read files there (files.read on it), absent to any other and when the system names none."
+        },
         "_meta": {
           "type": "object",
           "propertyNames": {
@@ -3473,6 +4467,35 @@
       "x-side": "client",
       "x-method": "_ai.localix/session/terminal"
     },
+    "Project": {
+      "description": "A project the person opened: its root (the nearest folder at or above the folder opened that holds `.git`, else that folder), by its real path.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "name": {
+          "description": "The root's own name: its last segment.",
+          "type": "string"
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "openedAt": {
+          "description": "When a client last opened it.",
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "repo": {
+          "description": "Whether its root holds `.git`, as it was when last opened.",
+          "type": "boolean"
+        }
+      },
+      "required": ["path", "name", "pinned", "openedAt", "repo"]
+    },
     "SessionEntry": {
       "type": "object",
       "properties": {
@@ -3624,6 +4647,13 @@
             "pattern": "^[a-z][a-z0-9-]*$"
           }
         },
+        "ended": {
+          "description": "Every turn ended after the cursor in a session the device may list, oldest first, each once, though changes gives only each session's last state; absent when none.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TurnEnded"
+          }
+        },
         "_meta": {
           "type": "object",
           "propertyNames": {
@@ -3693,7 +4723,7 @@
       "type": "object",
       "properties": {
         "state": {
-          "description": "A state a client does not know is shown as it came.",
+          "description": "A state a client does not know is shown as it came. unknown: where the turn stands cannot be seen now; the last state known is no longer current.",
           "anyOf": [
             {
               "type": "string",
@@ -3708,6 +4738,10 @@
               "const": "waiting"
             },
             {
+              "type": "string",
+              "const": "unknown"
+            },
+            {
               "title": "other",
               "type": "string",
               "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
@@ -3718,9 +4752,203 @@
           "type": "string",
           "format": "date-time",
           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "turnId": {
+          "description": "The turn running, waiting or last ended; a run's own, never used again. Absent before the first turn known.",
+          "type": "string"
+        },
+        "source": {
+          "description": "Who says it: the daemon (a turn it ended), the harness (its own report), or what was seen of a session run outside the daemon. A value a client does not know is shown as it came.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "daemon"
+            },
+            {
+              "type": "string",
+              "const": "harness"
+            },
+            {
+              "type": "string",
+              "const": "observation"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "confidence": {
+          "description": "authoritative: said by the party that runs the turn; inferred: read from what it left behind, so a turn seen ended may not mean the session is free.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "authoritative"
+            },
+            {
+              "type": "string",
+              "const": "inferred"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "waitingFor": {
+          "description": "What a waiting turn waits for.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "permission"
+            },
+            {
+              "type": "string",
+              "const": "input"
+            },
+            {
+              "type": "string",
+              "const": "other"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "stopReason": {
+          "description": "Why an idle session's last turn ended, when known.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "end_turn"
+            },
+            {
+              "type": "string",
+              "const": "max_tokens"
+            },
+            {
+              "type": "string",
+              "const": "max_turn_requests"
+            },
+            {
+              "type": "string",
+              "const": "refusal"
+            },
+            {
+              "type": "string",
+              "const": "cancelled"
+            },
+            {
+              "type": "string",
+              "const": "error"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
         }
       },
       "required": ["state"]
+    },
+    "TurnEnded": {
+      "description": "A turn that ended, as sessions/since gives each one after a cursor.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "turnId": {
+          "type": "string",
+          "description": "The turn."
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+          "description": "When it ended."
+        },
+        "stopReason": {
+          "description": "Why an idle session's last turn ended, when known.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "end_turn"
+            },
+            {
+              "type": "string",
+              "const": "max_tokens"
+            },
+            {
+              "type": "string",
+              "const": "max_turn_requests"
+            },
+            {
+              "type": "string",
+              "const": "refusal"
+            },
+            {
+              "type": "string",
+              "const": "cancelled"
+            },
+            {
+              "type": "string",
+              "const": "error"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "source": {
+          "description": "Who says it: the daemon (a turn it ended), the harness (its own report), or what was seen of a session run outside the daemon. A value a client does not know is shown as it came.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "daemon"
+            },
+            {
+              "type": "string",
+              "const": "harness"
+            },
+            {
+              "type": "string",
+              "const": "observation"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "confidence": {
+          "description": "authoritative: said by the party that runs the turn; inferred: read from what it left behind, so a turn seen ended may not mean the session is free.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "authoritative"
+            },
+            {
+              "type": "string",
+              "const": "inferred"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        }
+      },
+      "required": ["sessionId", "turnId", "at", "source", "confidence"]
     },
     "UsageChangedNotification": {
       "type": "object",
@@ -3795,6 +5023,11 @@
         "foreground": {
           "$ref": "#/$defs/TerminalForeground",
           "description": "The process in front of it; absent until the daemon has read one, and once its program ended."
+        },
+        "secret": {
+          "type": "boolean",
+          "const": true,
+          "description": "`true` while the program in front reads a line it does not show (a password); absent otherwise."
         }
       },
       "required": ["terminalId", "source", "cwd", "cols", "rows"],
@@ -3836,12 +5069,31 @@
           "properties": {
             "kind": {
               "const": "shell"
+            },
+            "command": {
+              "type": "string",
+              "description": "A command line, run as the system's plain shell runs one (sh -c) with the shell's environment, in cwd; the terminal ends with it. Absent, the login shell. Not empty, at most 65536 bytes: -32602 otherwise."
             }
           },
           "required": ["kind"]
         }
       ],
-      "description": "What a terminal runs: a harness's own interactive command (its definition's terminal; the harness must say terminal: true in harnesses/list; needs sessions.start in the folder), the program of one of its terminal sign-in methods, which is how a client runs one (needs agents.login), or the person's shell (needs terminals.shell, which no built-in grant allows)."
+      "description": "What a terminal runs: a harness's own interactive command (its definition's terminal; the harness must say terminal: true in harnesses/list; needs sessions.start in the folder), the program of one of its terminal sign-in methods, which is how a client runs one (needs agents.login), or the person's shell, their login shell or a command line it runs (needs terminals.shell, which no built-in grant allows)."
+    },
+    "TerminalEnvVar": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Not empty, without = or NUL."
+        },
+        "value": {
+          "type": "string",
+          "description": "Without NUL."
+        }
+      },
+      "required": ["name", "value"],
+      "description": "One variable of a terminal's environment."
     },
     "TerminalEntrySource": {
       "description": "What a listed terminal runs: `TerminalSource`, open. An entry of a kind a client does not know is shown generically; it can still be attached to, typed into, resized and closed.",
@@ -3880,6 +5132,10 @@
           "properties": {
             "kind": {
               "const": "shell"
+            },
+            "command": {
+              "type": "string",
+              "description": "A command line, run as the system's plain shell runs one (sh -c) with the shell's environment, in cwd; the terminal ends with it. Absent, the login shell. Not empty, at most 65536 bytes: -32602 otherwise."
             }
           },
           "required": ["kind"]
@@ -4109,6 +5365,12 @@
           "minimum": 0,
           "maximum": 255,
           "description": "The palette entry fg is, when the program named one: a client may draw a bold one of the first eight as its bright twin."
+        },
+        "bgIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255,
+          "description": "The palette entry bg is, when the program named one: a client may draw it in its own theme."
         },
         "underlineColorIndex": {
           "type": "integer",
@@ -4752,6 +6014,62 @@
       "x-side": "agent",
       "x-method": "_ai.localix/terminals/list"
     },
+    "TerminalsFollowParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/follow"
+    },
+    "TerminalsFollowResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/follow"
+    },
+    "TerminalsUnfollowParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/unfollow"
+    },
+    "TerminalsUnfollowResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/unfollow"
+    },
     "TerminalsListResult": {
       "type": "object",
       "properties": {
@@ -4792,6 +6110,17 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 1000
+        },
+        "restore": {
+          "type": "string",
+          "description": "The text of an earlier screen (a terminal open again in the place of one that was lost), shown faint on the new screen before the program's first output, its control characters left out; at most 1 MiB: -32602 otherwise."
+        },
+        "env": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TerminalEnvVar"
+          },
+          "description": "A shell's whole environment in place of the daemon's base set (the calling agent's, for a terminal an agent opens), the terminal's own variables over it; a variable named twice is its last. At most 1024 variables of 1 MiB in all, only with the shell source: -32602 otherwise."
         },
         "_meta": {
           "type": "object",
@@ -4838,6 +6167,18 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 1000
+        },
+        "cellWidth": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "A cell's width in pixels; with cellHeight, the program is told the terminal's size in pixels too. Absent, unknown (0)."
+        },
+        "cellHeight": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "A cell's height in pixels, with cellWidth."
         },
         "_meta": {
           "type": "object",
@@ -5307,7 +6648,7 @@
       "description": "Which of a terminal's text text reads: the rows on its screen, or the last rows of its history and screen together."
     },
     "TerminalWaitFor": {
-      "description": "What a wait waits for, by kind: a text on the screen, the shell's next prompt, the end of its next command, or the end of the program.",
+      "description": "What a wait waits for, by kind: a text on the screen, the shell's next prompt, the end of its next command, the end of the program, or what an agent waits for after it typed (settled).",
       "anyOf": [
         {
           "type": "object",
@@ -5347,6 +6688,25 @@
           "properties": {
             "kind": {
               "const": "exited"
+            }
+          },
+          "required": ["kind"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "settled"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "description": "A text to wait for (case counts); absent, the output settling."
+            },
+            "afterInput": {
+              "type": "boolean",
+              "description": "true: the text must show more times than it did when a client last typed into the terminal, that input's own echo counted; absent or false, more times than when the wait began."
             }
           },
           "required": ["kind"]
@@ -5474,13 +6834,57 @@
       "properties": {
         "met": {
           "type": "boolean",
-          "description": "Whether it came: false when the time ran out, or the program ended or the terminal was closed first."
+          "description": "Whether it came: false when the time ran out, or the program ended or the terminal was closed first. For settled: with a text, whether it showed; without, false only when the time ran out (running, deadline)."
         },
         "exit": {
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
           "description": "The command's exit status (commandEnded, when the shell said one) or the program's exit code (exited, when it ended by one)."
+        },
+        "until": {
+          "description": "How a settled wait ended: matched (the text showed), exited (the program ended, exit its code), finished (the shell's command ended and ran nothing since, exit its status and tookMs), settled (the output stood still), asking (the program reads a line it does not show), running (the time ran out with a command at work), deadline (the time ran out). Absent for the other kinds. A value a client does not know is read as deadline.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "matched"
+            },
+            {
+              "type": "string",
+              "const": "exited"
+            },
+            {
+              "type": "string",
+              "const": "finished"
+            },
+            {
+              "type": "string",
+              "const": "settled"
+            },
+            {
+              "type": "string",
+              "const": "asking"
+            },
+            {
+              "type": "string",
+              "const": "running"
+            },
+            {
+              "type": "string",
+              "const": "deadline"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "tookMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "How long the command took, in milliseconds, when a settled wait ended finished."
         },
         "_meta": {
           "type": "object",
@@ -5493,6 +6897,77 @@
       "required": ["met"],
       "x-side": "agent",
       "x-method": "_ai.localix/terminals/wait"
+    },
+    "TerminalsClearParams": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["terminalId"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/clear"
+    },
+    "TerminalsClearResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/clear"
+    },
+    "TerminalsOfProcessParams": {
+      "type": "object",
+      "properties": {
+        "pid": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "A process of the daemon's machine."
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["pid"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/ofProcess"
+    },
+    "TerminalsOfProcessResult": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string",
+          "description": "The terminal whose program is the process or one of its ancestors; absent when none the device may reach is."
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/ofProcess"
     },
     "UsageListParams": {
       "type": "object",
@@ -5791,6 +7266,198 @@
       "x-side": "agent",
       "x-method": "_ai.localix/prefs/set"
     },
+    "ProjectsListParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/projects/list"
+    },
+    "ProjectsListResult": {
+      "type": "object",
+      "properties": {
+        "projects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Project"
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["projects"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/projects/list"
+    },
+    "ProjectsOpenParams": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["path"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/projects/open"
+    },
+    "ProjectsOpenResult": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "$ref": "#/$defs/Project"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["project"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/projects/open"
+    },
+    "ProjectsCloseParams": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["path"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/projects/close"
+    },
+    "ProjectsCloseResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/projects/close"
+    },
+    "ProjectsPinParams": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["path", "pinned"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/projects/pin"
+    },
+    "ProjectsPinResult": {
+      "type": "object",
+      "properties": {
+        "projects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Project"
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["projects"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/projects/pin"
+    },
+    "ProjectsForgetParams": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["path"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/projects/forget"
+    },
+    "ProjectsForgetResult": {
+      "type": "object",
+      "properties": {
+        "projects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Project"
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["projects"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/projects/forget"
+    },
     "DaemonInfoParams": {
       "type": "object",
       "properties": {
@@ -5882,7 +7549,7 @@
           "type": "object",
           "properties": {
             "state": {
-              "description": "How the link stands: off (none set, or its credential missing), up, or down and dialling again. A state a client does not know is shown as it came.",
+              "description": "How the link stands: off (signed out, or the relay off), up, or down and dialling again (a link a newer one replaced is down). A state a client does not know is shown as it came.",
               "anyOf": [
                 {
                   "type": "string",
@@ -5905,7 +7572,7 @@
             },
             "url": {
               "type": "string",
-              "description": "The service's address; absent with no link set. Never a credential."
+              "description": "The relay's origin; absent with no link begun. Never a credential."
             },
             "since": {
               "type": "string",
@@ -5915,7 +7582,7 @@
             }
           },
           "required": ["state", "since"],
-          "description": "Its link to the service the person named, as it last said it; absent for a daemon that keeps none (only `serve` does)."
+          "description": "Its link to the relay, as it last said it; absent for a daemon that keeps none (only `serve` does)."
         },
         "program": {
           "type": "object",
@@ -6194,6 +7861,20 @@
       "x-side": "client",
       "x-method": "_ai.localix/prefs/changed"
     },
+    "ProjectsChangedNotification": {
+      "type": "object",
+      "properties": {
+        "projects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Project"
+          }
+        }
+      },
+      "required": ["projects"],
+      "x-side": "client",
+      "x-method": "_ai.localix/projects/changed"
+    },
     "TerminalsBellNotification": {
       "type": "object",
       "properties": {
@@ -6253,6 +7934,21 @@
       "x-side": "client",
       "x-method": "_ai.localix/terminals/notice"
     },
+    "TerminalsSecretNotification": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "reading": {
+          "type": "boolean",
+          "description": "Whether the program in front reads a line it does not show now."
+        }
+      },
+      "required": ["terminalId", "reading"],
+      "x-side": "client",
+      "x-method": "_ai.localix/terminals/secret"
+    },
     "TerminalsStatusNotification": {
       "type": "object",
       "properties": {
@@ -6303,6 +7999,12 @@
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
           "description": "The command's exit code, on commandEnded when the shell said it."
+        },
+        "ranMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "How long the command ran, in milliseconds, on commandEnded."
         }
       },
       "required": ["terminalId", "step"],
@@ -6463,6 +8165,2759 @@
           }
         }
       ]
+    },
+    "LocalixAccount": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "description": "The issuer, `https://id.localix.ai` unless `daemon.toml` names another.",
+          "type": "string"
+        },
+        "subject": {
+          "description": "The account's id at the issuer (`sub` of its ID token).",
+          "type": "string"
+        },
+        "email": {
+          "description": "Its email, when the issuer gave one (its ID token or its UserInfo endpoint).",
+          "type": "string"
+        },
+        "emailVerified": {
+          "description": "Whether the issuer verified the email, when it said.",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "Its name, when the issuer gave one.",
+          "type": "string"
+        },
+        "login": {
+          "description": "The short name the person goes by at the issuer (`preferred_username`), when it gave one: what a client shows where there is no name.",
+          "type": "string"
+        },
+        "picture": {
+          "description": "The person's picture as a `data:` URL (PNG, JPEG, GIF or WebP, at most 256 KiB), which the daemon fetched from the profile's `picture` and keeps: a client shows it as it is, fetching nothing itself.",
+          "type": "string"
+        }
+      },
+      "required": ["issuer", "subject"]
+    },
+    "AuthAttempt": {
+      "type": "object",
+      "properties": {
+        "attemptId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "how": {
+          "description": "A way a client does not know is shown as it came; the attempt's `url` still opens.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "browser"
+            },
+            {
+              "type": "string",
+              "const": "code"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "url": {
+          "description": "The address the person opens, always on the issuer's origin: the issuer's sign-in page for a browser, its page for typing the code for a code.",
+          "type": "string"
+        },
+        "userCode": {
+          "description": "The code the person types at `url`, for a sign-in by code.",
+          "type": "string"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        }
+      },
+      "required": ["attemptId", "how", "url", "expiresAt"]
+    },
+    "AuthEnded": {
+      "type": "object",
+      "properties": {
+        "attemptId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "why": {
+          "description": "A reason a client does not know is shown as the attempt having ended, with `message` when there is one.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "cancelled"
+            },
+            {
+              "type": "string",
+              "const": "replaced"
+            },
+            {
+              "type": "string",
+              "const": "expired"
+            },
+            {
+              "type": "string",
+              "const": "denied"
+            },
+            {
+              "type": "string",
+              "const": "failed"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "message": {
+          "description": "What went wrong, in words, when there is more to say.",
+          "type": "string"
+        }
+      },
+      "required": ["attemptId", "why"]
+    },
+    "AuthStatusParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/auth/status"
+    },
+    "AuthStatusResult": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "description": "A state a client does not know is shown as it came, with `account` and `attempt` when present.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "signedOut"
+            },
+            {
+              "type": "string",
+              "const": "signingIn"
+            },
+            {
+              "type": "string",
+              "const": "signedIn"
+            },
+            {
+              "type": "string",
+              "const": "needsLogin"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "account": {
+          "$ref": "#/$defs/LocalixAccount"
+        },
+        "attempt": {
+          "$ref": "#/$defs/AuthAttempt"
+        },
+        "reason": {
+          "description": "A reason a client does not know is shown as the need to sign in again.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "refreshRefused"
+            },
+            {
+              "type": "string",
+              "const": "issuerChanged"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "ended": {
+          "$ref": "#/$defs/AuthEnded"
+        },
+        "problem": {
+          "description": "What the person should know is wrong: the account could not be kept on disk, or read. Shown as it comes.",
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["state"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/auth/status"
+    },
+    "AuthBeginParams": {
+      "type": "object",
+      "properties": {
+        "how": {
+          "description": "`browser`: the daemon listens on a loopback port and the person signs in in a browser of this machine; `code`: the person types a code at an address on any device.",
+          "type": "string",
+          "enum": ["browser", "code"]
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["how"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/auth/begin"
+    },
+    "AuthBeginResult": {
+      "type": "object",
+      "properties": {
+        "attemptId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "url": {
+          "description": "The address the person opens, always on the issuer's origin: the issuer's sign-in page for a browser, its page for typing the code for a code.",
+          "type": "string"
+        },
+        "userCode": {
+          "description": "The code the person types at `url`, for a sign-in by code.",
+          "type": "string"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["attemptId", "url", "expiresAt"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/auth/begin"
+    },
+    "AuthCancelParams": {
+      "type": "object",
+      "properties": {
+        "attemptId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["attemptId"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/auth/cancel"
+    },
+    "AuthCancelResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/auth/cancel"
+    },
+    "AuthSignOutParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/auth/signOut"
+    },
+    "AuthSignOutResult": {
+      "type": "object",
+      "properties": {
+        "revoked": {
+          "description": "Whether the server revoked the sign-in; false when it could not be reached, and the daemon forgot it all the same.",
+          "type": "boolean"
+        },
+        "message": {
+          "description": "Why the server did not revoke it, in words.",
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["revoked"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/auth/signOut"
+    },
+    "AuthChangedNotification": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "description": "A state a client does not know is shown as it came, with `account` and `attempt` when present.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "signedOut"
+            },
+            {
+              "type": "string",
+              "const": "signingIn"
+            },
+            {
+              "type": "string",
+              "const": "signedIn"
+            },
+            {
+              "type": "string",
+              "const": "needsLogin"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "account": {
+          "$ref": "#/$defs/LocalixAccount"
+        },
+        "attempt": {
+          "$ref": "#/$defs/AuthAttempt"
+        },
+        "reason": {
+          "description": "A reason a client does not know is shown as the need to sign in again.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "refreshRefused"
+            },
+            {
+              "type": "string",
+              "const": "issuerChanged"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "ended": {
+          "$ref": "#/$defs/AuthEnded"
+        },
+        "problem": {
+          "description": "What the person should know is wrong: the account could not be kept on disk, or read. Shown as it comes.",
+          "type": "string"
+        }
+      },
+      "required": ["state"],
+      "x-side": "client",
+      "x-method": "_ai.localix/auth/changed"
+    },
+    "AccountMachine": {
+      "type": "object",
+      "properties": {
+        "device": {
+          "description": "The machine's device id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "name": {
+          "description": "Its name, as a person would say it.",
+          "type": "string"
+        },
+        "hostname": {
+          "description": "Its network host name.",
+          "type": "string"
+        },
+        "version": {
+          "description": "The version of its daemon.",
+          "type": "string"
+        },
+        "since": {
+          "description": "Since when its link has been up, when the relay said.",
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        }
+      },
+      "required": ["device", "name", "hostname", "version"]
+    },
+    "MachinesListParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/machines/list"
+    },
+    "MachinesListResult": {
+      "type": "object",
+      "properties": {
+        "machines": {
+          "description": "The machines, in the relay's order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AccountMachine"
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["machines"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/machines/list"
+    },
+    "TrustDevice": {
+      "type": "object",
+      "properties": {
+        "device": {
+          "description": "The machine's device id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "name": {
+          "description": "Its name, 1 to 64 bytes.",
+          "type": "string"
+        },
+        "platform": {
+          "description": "Its platform, 1 to 16 bytes: `macos`, `linux`, `windows`, `ios`, `android`, `browser`, or another a newer device says. Shown as it comes.",
+          "type": "string"
+        },
+        "added": {
+          "description": "The place in the log of the entry that added it.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "this": {
+          "description": "Whether it is this machine.",
+          "type": "boolean"
+        }
+      },
+      "required": ["device", "name", "platform", "added", "this"]
+    },
+    "TrustEnrollKey": {
+      "type": "object",
+      "properties": {
+        "device": {
+          "description": "The key's id: the first 16 bytes of SHA-256 of its public key, as 32 lower-case hex characters.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "label": {
+          "description": "What the person named it for.",
+          "type": "string"
+        },
+        "expiresAt": {
+          "description": "After when no device it signs is taken.",
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        }
+      },
+      "required": ["device", "label", "expiresAt"]
+    },
+    "TrustJoining": {
+      "type": "object",
+      "properties": {
+        "rid": {
+          "description": "An enrolment request: 16 random bytes the new device drew, as 22 base64url characters.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{22}$"
+        },
+        "code": {
+          "description": "The six digits to type on the approving device, `482 913`, once a device of the log has answered.",
+          "type": "string"
+        }
+      },
+      "required": ["rid"]
+    },
+    "TrustState": {
+      "type": "object",
+      "properties": {
+        "standing": {
+          "description": "Where this machine stands: `unknown` (signed out, or no log read yet), `member` (a device of the log), `outside` (the account has a log and this machine is not in it), `joining` (it asked to join and waits for a person), `conflict` (the relay served a log that does not continue the one kept here: nothing is taken until `localixd devices trust-reset`), `split` (another device was shown another log). A standing a client does not know is shown as `unknown` with `problem`.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "unknown"
+            },
+            {
+              "type": "string",
+              "const": "member"
+            },
+            {
+              "type": "string",
+              "const": "outside"
+            },
+            {
+              "type": "string",
+              "const": "joining"
+            },
+            {
+              "type": "string",
+              "const": "conflict"
+            },
+            {
+              "type": "string",
+              "const": "split"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "device": {
+          "description": "This machine's device id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "logId": {
+          "description": "The log's id, 32 lower-case hex characters, once a log is held.",
+          "type": "string"
+        },
+        "seq": {
+          "description": "The last entry's place; 0 with no log.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "head": {
+          "description": "The last entry's hash, 64 lower-case hex characters, once a log is held.",
+          "type": "string"
+        },
+        "fingerprint": {
+          "description": "The log's fingerprint, `XXXX-XXXX-XXXX-XXXX`: two devices that show the same hold one log.",
+          "type": "string"
+        },
+        "devices": {
+          "description": "The devices of the log, in the order they were added.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TrustDevice"
+          }
+        },
+        "enrollKeys": {
+          "description": "Its enrolment keys not used yet.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TrustEnrollKey"
+          }
+        },
+        "joining": {
+          "$ref": "#/$defs/TrustJoining"
+        },
+        "problem": {
+          "description": "What went wrong, in words, when there is more to say (a conflict, a split, a log the relay did not give). Shown as it comes.",
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["standing", "device", "seq", "devices", "enrollKeys"]
+    },
+    "TrustRequest": {
+      "type": "object",
+      "properties": {
+        "rid": {
+          "description": "An enrolment request: 16 random bytes the new device drew, as 22 base64url characters.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{22}$"
+        },
+        "device": {
+          "description": "The new device's id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "name": {
+          "description": "The name it gave.",
+          "type": "string"
+        },
+        "platform": {
+          "description": "Its platform, as it said.",
+          "type": "string"
+        },
+        "ready": {
+          "description": "Whether its code is ready to be typed: it revealed its key and shows the code.",
+          "type": "boolean"
+        }
+      },
+      "required": ["rid", "device", "name", "platform", "ready"]
+    },
+    "TrustStateParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/state"
+    },
+    "TrustStateResult": {
+      "$ref": "#/$defs/TrustState",
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/state"
+    },
+    "TrustRequestsParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/requests"
+    },
+    "TrustRequestsResult": {
+      "type": "object",
+      "properties": {
+        "requests": {
+          "description": "The requests, oldest first.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TrustRequest"
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["requests"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/requests"
+    },
+    "TrustApproveParams": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "The six digits the new device shows (spaces are ignored).",
+          "type": "string"
+        },
+        "rid": {
+          "description": "An enrolment request: 16 random bytes the new device drew, as 22 base64url characters.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{22}$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["code"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/approve"
+    },
+    "TrustApproveResult": {
+      "$ref": "#/$defs/TrustState",
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/approve"
+    },
+    "TrustDenyParams": {
+      "type": "object",
+      "properties": {
+        "rid": {
+          "description": "An enrolment request: 16 random bytes the new device drew, as 22 base64url characters.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{22}$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["rid"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/deny"
+    },
+    "TrustDenyResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/deny"
+    },
+    "TrustRemoveParams": {
+      "type": "object",
+      "properties": {
+        "device": {
+          "description": "The device, or the enrolment key not used yet, to remove: its id, 32 lower-case hex characters.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["device"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/remove"
+    },
+    "TrustRemoveResult": {
+      "$ref": "#/$defs/TrustState",
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/remove"
+    },
+    "TrustRenameParams": {
+      "type": "object",
+      "properties": {
+        "device": {
+          "description": "The machine's device id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "name": {
+          "description": "Its new name, 1 to 64 bytes once trimmed, no control characters.",
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["device", "name"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/rename"
+    },
+    "TrustRenameResult": {
+      "$ref": "#/$defs/TrustState",
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/rename"
+    },
+    "TrustJoinParams": {
+      "type": "object",
+      "properties": {
+        "enrollKey": {
+          "description": "An enrolment key, `lxe_…`, to join with unattended.",
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/join"
+    },
+    "TrustJoinResult": {
+      "$ref": "#/$defs/TrustState",
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/join"
+    },
+    "TrustEnrollKeyParams": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "description": "What the key is for, 1 to 64 bytes once trimmed.",
+          "type": "string"
+        },
+        "ttlSeconds": {
+          "description": "How long it may be used, in seconds: one hour unless said, at most a day.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["label"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/enrollKey"
+    },
+    "TrustEnrollKeyResult": {
+      "type": "object",
+      "properties": {
+        "device": {
+          "description": "The key's id in the log, 32 lower-case hex characters.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "key": {
+          "description": "The key, `lxe_…`: a secret one machine joins with, once. Shown only here.",
+          "type": "string"
+        },
+        "expiresAt": {
+          "description": "After when it is refused.",
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["device", "key", "expiresAt"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/enrollKey"
+    },
+    "TrustResetParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/reset"
+    },
+    "TrustResetResult": {
+      "$ref": "#/$defs/TrustState",
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/reset"
+    },
+    "TrustChangedNotification": {
+      "$ref": "#/$defs/TrustState",
+      "x-side": "client",
+      "x-method": "_ai.localix/trust/changed"
+    },
+    "TrustRequestNotification": {
+      "type": "object",
+      "properties": {
+        "rid": {
+          "description": "An enrolment request: 16 random bytes the new device drew, as 22 base64url characters.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{22}$"
+        },
+        "side": {
+          "description": "Which side this device is on: `approve` (another device asks this one's person) or `join` (this machine asks). A side a client does not know is not shown.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "approve"
+            },
+            {
+              "type": "string",
+              "const": "join"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "name": {
+          "description": "The new device's name.",
+          "type": "string"
+        },
+        "platform": {
+          "description": "Its platform, as it said.",
+          "type": "string"
+        },
+        "code": {
+          "description": "The six digits the new device shows, `482 913`, once both sides have them (the joining side only).",
+          "type": "string"
+        },
+        "ended": {
+          "description": "How it ended, once it has: `added`, `denied`, `mismatch` (the code typed was not the one shown), `commitment` (the new device's revealed key or proof did not hold), `timeout`, `accepted` (another device answered first), `limited` (too many at once), `user` (cancelled). An end a client does not know is shown as ended.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "added"
+            },
+            {
+              "type": "string",
+              "const": "denied"
+            },
+            {
+              "type": "string",
+              "const": "mismatch"
+            },
+            {
+              "type": "string",
+              "const": "commitment"
+            },
+            {
+              "type": "string",
+              "const": "timeout"
+            },
+            {
+              "type": "string",
+              "const": "accepted"
+            },
+            {
+              "type": "string",
+              "const": "limited"
+            },
+            {
+              "type": "string",
+              "const": "user"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["rid", "side", "name", "platform"],
+      "x-side": "client",
+      "x-method": "_ai.localix/trust/request"
+    },
+    "WorkEntry": {
+      "description": "A task the daemon keeps for every client of the machine, with or without a chat; it stays when the window, the tab or the agent that began it is gone.",
+      "type": "object",
+      "properties": {
+        "workId": {
+          "description": "The task, by the daemon's own id.",
+          "type": "string"
+        },
+        "projectId": {
+          "description": "Its project, by an id the daemon keeps apart from the recent list.",
+          "type": "string"
+        },
+        "root": {
+          "description": "The project's root, by its real path.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "title": {
+          "description": "Its title.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "^[^\\n\\r]*$"
+        },
+        "revision": {
+          "description": "Its revision: 1 when made, one more at every change.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "createdAt": {
+          "description": "When it was made.",
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "updatedAt": {
+          "description": "When it last changed.",
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "archivedAt": {
+          "description": "When it was archived; absent while it is not.",
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "sessionId": {
+          "description": "Its chat, one of the daemon's sessions; absent for a task without one.",
+          "type": "string"
+        },
+        "resources": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": {
+            "$ref": "#/$defs/WorkEntryResource"
+          },
+          "description": "What it links to that the device may see (a file or branch with files.read, a terminal with terminals.shell), in the order added; absent when none."
+        },
+        "column": {
+          "description": "Its column on the board.",
+          "$ref": "#/$defs/WorkEntryColumn"
+        },
+        "order": {
+          "description": "Its place in the column: a client shows the column's tasks by it, the lowest first. The daemon gives it.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "note": {
+          "description": "Its note, any lines; absent when empty.",
+          "type": "string",
+          "maxLength": 20000
+        },
+        "worker": {
+          "description": "The worker that holds it; absent when nobody does (the agent's, or no one's yet).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[A-Za-z0-9._:-]+$"
+        },
+        "blocked": {
+          "description": "Why it is blocked; absent while it is not.",
+          "type": "string",
+          "maxLength": 2000
+        },
+        "result": {
+          "description": "What was handed in; absent until something was.",
+          "type": "string",
+          "maxLength": 2000
+        },
+        "steps": {
+          "description": "Its last steps, the oldest first, at most 50; absent when none.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "items": {
+            "$ref": "#/$defs/WorkStepEntry"
+          }
+        }
+      },
+      "required": [
+        "workId",
+        "projectId",
+        "root",
+        "title",
+        "revision",
+        "createdAt",
+        "updatedAt",
+        "column",
+        "order"
+      ]
+    },
+    "WorkResource": {
+      "description": "One link of a task, by kind: a file or folder under the project's root, a branch of a repository under it (repoPath absent: the root's own), or a terminal of the daemon. A reference only: nothing is made, read or deleted through it.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "file"
+            },
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "pattern": "^[^/\\\\\\u0000-\\u001f\\u007f-\\u009f]+(/[^/\\\\\\u0000-\\u001f\\u007f-\\u009f]+)*$",
+              "description": "Its path under the root: relative, no . or .. part."
+            }
+          },
+          "required": ["kind", "path"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "gitBranch"
+            },
+            "repoPath": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "pattern": "^[^/\\\\\\u0000-\\u001f\\u007f-\\u009f]+(/[^/\\\\\\u0000-\\u001f\\u007f-\\u009f]+)*$",
+              "description": "The repository's folder under the root; absent, the root."
+            },
+            "branch": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[^-/ ~^:?*\\[\\\\\\u0000-\\u001f\\u007f-\\u009f][^ ~^:?*\\[\\\\\\u0000-\\u001f\\u007f-\\u009f]*$",
+              "description": "The branch, a name Git takes (git check-ref-format --branch)."
+            }
+          },
+          "required": ["kind", "branch"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "terminal"
+            },
+            "terminalId": {
+              "type": "string",
+              "description": "The terminal; a run's own, so after a restart it names one that is gone."
+            }
+          },
+          "required": ["kind", "terminalId"]
+        }
+      ]
+    },
+    "WorkEntryResource": {
+      "description": "A link of a listed task: `WorkResource`, open. A link of a kind a client does not know is shown generically or left out; the daemon keeps it either way.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "file"
+            },
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "pattern": "^[^/\\\\\\u0000-\\u001f\\u007f-\\u009f]+(/[^/\\\\\\u0000-\\u001f\\u007f-\\u009f]+)*$",
+              "description": "Its path under the root: relative, no . or .. part."
+            }
+          },
+          "required": ["kind", "path"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "gitBranch"
+            },
+            "repoPath": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "pattern": "^[^/\\\\\\u0000-\\u001f\\u007f-\\u009f]+(/[^/\\\\\\u0000-\\u001f\\u007f-\\u009f]+)*$",
+              "description": "The repository's folder under the root; absent, the root."
+            },
+            "branch": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[^-/ ~^:?*\\[\\\\\\u0000-\\u001f\\u007f-\\u009f][^ ~^:?*\\[\\\\\\u0000-\\u001f\\u007f-\\u009f]*$",
+              "description": "The branch, a name Git takes (git check-ref-format --branch)."
+            }
+          },
+          "required": ["kind", "branch"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "terminal"
+            },
+            "terminalId": {
+              "type": "string",
+              "description": "The terminal; a run's own, so after a restart it names one that is gone."
+            }
+          },
+          "required": ["kind", "terminalId"]
+        },
+        {
+          "title": "other",
+          "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string"
+            }
+          },
+          "required": ["kind"],
+          "not": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "file"
+                  }
+                },
+                "required": ["kind"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "gitBranch"
+                  }
+                },
+                "required": ["kind"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "terminal"
+                  }
+                },
+                "required": ["kind"]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "WorkListParams": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "description": "The project, by its id; exactly one of this and root.",
+          "type": "string"
+        },
+        "root": {
+          "description": "The project, by any folder of it.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "archived": {
+          "description": "Archived tasks instead of the others.",
+          "type": "boolean"
+        },
+        "page": {
+          "description": "Where the page starts: a previous page's nextPage. Apart from the changes' cursor.",
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/work/list"
+    },
+    "WorkListResult": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "description": "The project; absent when no task was ever kept in that root.",
+          "type": "string"
+        },
+        "work": {
+          "description": "At most 100 tasks, the last changed first.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkEntry"
+          }
+        },
+        "nextPage": {
+          "description": "Where the next page starts; absent on the last.",
+          "type": "string"
+        },
+        "cursor": {
+          "description": "The work's changes as this page was read: keep the first page's, and after the last page ask _ai.localix/work/since with it.",
+          "$ref": "#/$defs/Cursor"
+        },
+        "doingLimit": {
+          "description": "The most tasks one worker, or the agent, holds in doing in this project (1 until a person sets it).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["work", "cursor", "doingLimit"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/work/list"
+    },
+    "WorkGetParams": {
+      "type": "object",
+      "properties": {
+        "workId": {
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["workId"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/work/get"
+    },
+    "WorkGetResult": {
+      "type": "object",
+      "properties": {
+        "work": {
+          "$ref": "#/$defs/WorkEntry"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["work"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/work/get"
+    },
+    "WorkSinceParams": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "description": "A work/list, work/since or work/changed cursor.",
+          "$ref": "#/$defs/Cursor"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["cursor"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/work/since"
+    },
+    "WorkSinceResult": {
+      "type": "object",
+      "properties": {
+        "work": {
+          "description": "Each task changed after the cursor that the device may read now, as it is now, the least recently changed first.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkEntry"
+          }
+        },
+        "deleted": {
+          "description": "The tasks deleted after the cursor, in a project the device may read; absent when none.",
+          "minItems": 1,
+          "maxItems": 1000,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkGone"
+          }
+        },
+        "projects": {
+          "description": "The projects whose limit changed after the cursor that the device may read, as they are now; absent when none.",
+          "minItems": 1,
+          "maxItems": 1000,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkProject"
+          }
+        },
+        "cursor": {
+          "description": "The work's changes now.",
+          "$ref": "#/$defs/Cursor"
+        },
+        "reset": {
+          "description": "The changes are not kept back to the cursor, the cursor is of another run, or the grants changed after it: forget every task held and read the lists again.",
+          "type": "boolean",
+          "const": true
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["work", "cursor"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/work/since"
+    },
+    "WorkCreateParams": {
+      "type": "object",
+      "properties": {
+        "operationId": {
+          "description": "The client's name for this change, unique per device: the same operation sent again is done once.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "root": {
+          "description": "The project, by any folder of it.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "title": {
+          "description": "Its title.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "^[^\\n\\r]*$"
+        },
+        "sessionId": {
+          "description": "Its chat, one of the daemon's sessions in that project; absent for none.",
+          "type": "string"
+        },
+        "column": {
+          "description": "Its column; absent, backlog. It goes at the column's end. Only a person makes one in done; the agent or a worker making one in doing is held to the project's limit.",
+          "$ref": "#/$defs/WorkColumn"
+        },
+        "note": {
+          "description": "Its note, any lines; absent or empty for none.",
+          "type": "string",
+          "maxLength": 20000
+        },
+        "actor": {
+          "description": "Who makes it; absent, a person.",
+          "$ref": "#/$defs/WorkActor"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["operationId", "root", "title"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/work/create"
+    },
+    "WorkCreateResult": {
+      "type": "object",
+      "properties": {
+        "work": {
+          "$ref": "#/$defs/WorkEntry"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["work"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/work/create"
+    },
+    "WorkUpdateParams": {
+      "type": "object",
+      "properties": {
+        "operationId": {
+          "description": "The client's name for this change, unique per device: the same operation sent again is done once.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "workId": {
+          "type": "string"
+        },
+        "revision": {
+          "description": "The revision the caller read.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "title": {
+          "description": "A new title; absent to keep it.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "^[^\\n\\r]*$"
+        },
+        "archived": {
+          "description": "Archive it (true) or restore it (false); absent to leave it.",
+          "type": "boolean"
+        },
+        "sessionId": {
+          "description": "A chat to give it, in place of the one it has: one of the daemon's sessions in the task's root or under it, no other task's.",
+          "type": "string"
+        },
+        "detachChat": {
+          "description": "Take its chat off, the chat itself left as it is; not with sessionId.",
+          "type": "boolean",
+          "const": true
+        },
+        "addResources": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": {
+            "$ref": "#/$defs/WorkResource"
+          },
+          "description": "Links to add, each one the device may see; a terminal must be open, reachable and opened in the root or under it. One it holds already is left as it is."
+        },
+        "removeResources": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": {
+            "$ref": "#/$defs/WorkResource"
+          },
+          "description": "Links to take off, each one the device may see; one it does not hold is left out."
+        },
+        "column": {
+          "description": "A column to move it to: at its end, or before before. Only a person moves a task into done; the agent or a worker moving one into doing past the project's limit is refused with -32602 and the reason. Moving out of doing unblocks it unless blocked is given.",
+          "$ref": "#/$defs/WorkColumn"
+        },
+        "before": {
+          "description": "A task of the column it goes to (column, or its own), of the same project, to stand just before; absent, the end. Not the task itself.",
+          "type": "string"
+        },
+        "note": {
+          "description": "A new note, any lines; an empty one clears it.",
+          "type": "string",
+          "maxLength": 20000
+        },
+        "worker": {
+          "description": "The worker to hold it; an empty one releases it. A worker names only itself.",
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[A-Za-z0-9._:-]*$"
+        },
+        "blocked": {
+          "description": "Why it is blocked; an empty one unblocks it.",
+          "type": "string",
+          "maxLength": 2000
+        },
+        "result": {
+          "description": "What was handed in; an empty one clears it.",
+          "type": "string",
+          "maxLength": 2000
+        },
+        "comment": {
+          "description": "A comment: a step with these words, a change even alone.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "actor": {
+          "description": "Who makes the change; absent, a person.",
+          "$ref": "#/$defs/WorkActor"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["operationId", "workId", "revision"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/work/update"
+    },
+    "WorkUpdateResult": {
+      "type": "object",
+      "properties": {
+        "work": {
+          "$ref": "#/$defs/WorkEntry"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["work"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/work/update"
+    },
+    "WorkDeleteParams": {
+      "type": "object",
+      "properties": {
+        "operationId": {
+          "description": "The client's name for this change, unique per device: the same operation sent again is done once.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "workId": {
+          "type": "string"
+        },
+        "revision": {
+          "description": "The revision the caller read.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "actor": {
+          "description": "Who deletes it; absent, a person. A worker deletes only its own task or one nobody holds.",
+          "$ref": "#/$defs/WorkActor"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["operationId", "workId", "revision"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/work/delete"
+    },
+    "WorkDeleteResult": {
+      "type": "object",
+      "properties": {
+        "deleted": {
+          "$ref": "#/$defs/WorkGone"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["deleted"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/work/delete"
+    },
+    "WorkExportParams": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "description": "The project; or root; or workId alone.",
+          "type": "string"
+        },
+        "root": {
+          "description": "A folder whose project to export; or projectId; or workId alone.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "workId": {
+          "description": "One task alone; not with projectId or root.",
+          "type": "string"
+        },
+        "page": {
+          "description": "The page after the one that answered it as nextPage.",
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/work/export"
+    },
+    "WorkExportResult": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "description": "The export's format, 1: raised with any change a reader of a saved export must follow.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "projectId": {
+          "description": "The project.",
+          "type": "string"
+        },
+        "root": {
+          "description": "Its root.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "work": {
+          "description": "The tasks of this page, archived ones too, in the order they were made, each as work/get answers it to this device.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkEntry"
+          }
+        },
+        "nextPage": {
+          "description": "The next page's mark while more follow.",
+          "type": "string"
+        },
+        "reset": {
+          "description": "The project or the grants changed since the export's first page: nothing is given; export again.",
+          "type": "boolean",
+          "const": true
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["format", "projectId", "root", "work"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/work/export"
+    },
+    "WorkGone": {
+      "description": "A task that is gone: what a client needs to forget it.",
+      "type": "object",
+      "properties": {
+        "workId": {
+          "description": "The task, by the daemon's own id.",
+          "type": "string"
+        },
+        "projectId": {
+          "description": "Its project, by an id the daemon keeps apart from the recent list.",
+          "type": "string"
+        },
+        "root": {
+          "description": "The project's root, by its real path.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "revision": {
+          "description": "The revision it went at: one past its last.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["workId", "projectId", "root", "revision"]
+    },
+    "WorkChangedNotification": {
+      "type": "object",
+      "properties": {
+        "work": {
+          "$ref": "#/$defs/WorkEntry"
+        },
+        "cursor": {
+          "description": "The work's changes once this one is counted: newer than every cursor before it.",
+          "$ref": "#/$defs/Cursor"
+        }
+      },
+      "required": ["work", "cursor"],
+      "x-side": "client",
+      "x-method": "_ai.localix/work/changed"
+    },
+    "WorkDeletedNotification": {
+      "type": "object",
+      "properties": {
+        "deleted": {
+          "$ref": "#/$defs/WorkGone"
+        },
+        "cursor": {
+          "description": "The work's changes once this one is counted.",
+          "$ref": "#/$defs/Cursor"
+        }
+      },
+      "required": ["deleted", "cursor"],
+      "x-side": "client",
+      "x-method": "_ai.localix/work/deleted"
+    },
+    "WorkConflict": {
+      "description": "The task as it is now, for a change made at an older revision.",
+      "type": "object",
+      "properties": {
+        "work": {
+          "$ref": "#/$defs/WorkEntry"
+        }
+      },
+      "required": ["work"]
+    },
+    "ComputerStatusParams": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "description": "The client's computer protocol: 1.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["version"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/computer/status"
+    },
+    "ComputerStatusResult": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "description": "The daemon's computer protocol.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "state": {
+          "description": "Where it stands; a state a client does not know is shown as it came.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "unavailable"
+            },
+            {
+              "type": "string",
+              "const": "off"
+            },
+            {
+              "type": "string",
+              "const": "ready"
+            },
+            {
+              "type": "string",
+              "const": "active"
+            },
+            {
+              "type": "string",
+              "const": "paused"
+            },
+            {
+              "type": "string",
+              "const": "check"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "locked": {
+          "description": "Whether the owner turned on the locked mode too.",
+          "type": "boolean"
+        },
+        "permitId": {
+          "description": "The active permit, only to a device that may use the computer.",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Why the last permit ended, or why it is paused or must be checked.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "version"
+            },
+            {
+              "type": "string",
+              "const": "not_granted"
+            },
+            {
+              "type": "string",
+              "const": "unavailable"
+            },
+            {
+              "type": "string",
+              "const": "off"
+            },
+            {
+              "type": "string",
+              "const": "app"
+            },
+            {
+              "type": "string",
+              "const": "no_turn"
+            },
+            {
+              "type": "string",
+              "const": "repeated"
+            },
+            {
+              "type": "string",
+              "const": "busy"
+            },
+            {
+              "type": "string",
+              "const": "paused"
+            },
+            {
+              "type": "string",
+              "const": "check"
+            },
+            {
+              "type": "string",
+              "const": "expired"
+            },
+            {
+              "type": "string",
+              "const": "component"
+            },
+            {
+              "type": "string",
+              "const": "stopped"
+            },
+            {
+              "type": "string",
+              "const": "turn_ended"
+            },
+            {
+              "type": "string",
+              "const": "left"
+            },
+            {
+              "type": "string",
+              "const": "regranted"
+            },
+            {
+              "type": "string",
+              "const": "touched"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["version", "state", "locked"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/computer/status"
+    },
+    "ComputerBeginParams": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "description": "The client's computer protocol: 1.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "sessionId": {
+          "description": "The session whose turn runs.",
+          "type": "string"
+        },
+        "toolCallId": {
+          "description": "The tool call of that turn: 1 to 256 characters.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "app": {
+          "description": "An app by its bundle id: 3 to 255 of A-Z, a-z, 0-9, . and -, with a dot.",
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 255,
+          "pattern": "^[A-Za-z0-9.-]*\\.[A-Za-z0-9.-]*$"
+        },
+        "locked": {
+          "description": "Whether the machine stays locked meanwhile (the locked mode).",
+          "type": "boolean"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["version", "sessionId", "toolCallId", "app", "locked"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/computer/begin"
+    },
+    "ComputerBeginResult": {
+      "type": "object",
+      "properties": {
+        "permitId": {
+          "description": "The permit.",
+          "type": "string"
+        },
+        "until": {
+          "description": "When it ends at the latest.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["permitId", "until"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/computer/begin"
+    },
+    "ComputerEndParams": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "description": "The client's computer protocol: 1.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "permitId": {
+          "description": "The permit.",
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["version", "permitId"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/computer/end"
+    },
+    "ComputerEndResult": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "description": "The daemon's computer protocol.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "state": {
+          "description": "Where it stands; a state a client does not know is shown as it came.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "unavailable"
+            },
+            {
+              "type": "string",
+              "const": "off"
+            },
+            {
+              "type": "string",
+              "const": "ready"
+            },
+            {
+              "type": "string",
+              "const": "active"
+            },
+            {
+              "type": "string",
+              "const": "paused"
+            },
+            {
+              "type": "string",
+              "const": "check"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "locked": {
+          "description": "Whether the owner turned on the locked mode too.",
+          "type": "boolean"
+        },
+        "permitId": {
+          "description": "The active permit, only to a device that may use the computer.",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Why the last permit ended, or why it is paused or must be checked.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "version"
+            },
+            {
+              "type": "string",
+              "const": "not_granted"
+            },
+            {
+              "type": "string",
+              "const": "unavailable"
+            },
+            {
+              "type": "string",
+              "const": "off"
+            },
+            {
+              "type": "string",
+              "const": "app"
+            },
+            {
+              "type": "string",
+              "const": "no_turn"
+            },
+            {
+              "type": "string",
+              "const": "repeated"
+            },
+            {
+              "type": "string",
+              "const": "busy"
+            },
+            {
+              "type": "string",
+              "const": "paused"
+            },
+            {
+              "type": "string",
+              "const": "check"
+            },
+            {
+              "type": "string",
+              "const": "expired"
+            },
+            {
+              "type": "string",
+              "const": "component"
+            },
+            {
+              "type": "string",
+              "const": "stopped"
+            },
+            {
+              "type": "string",
+              "const": "turn_ended"
+            },
+            {
+              "type": "string",
+              "const": "left"
+            },
+            {
+              "type": "string",
+              "const": "regranted"
+            },
+            {
+              "type": "string",
+              "const": "touched"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["version", "state", "locked"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/computer/end"
+    },
+    "ComputerChangedNotification": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "description": "The daemon's computer protocol.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "state": {
+          "description": "Where it stands; a state a client does not know is shown as it came.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "unavailable"
+            },
+            {
+              "type": "string",
+              "const": "off"
+            },
+            {
+              "type": "string",
+              "const": "ready"
+            },
+            {
+              "type": "string",
+              "const": "active"
+            },
+            {
+              "type": "string",
+              "const": "paused"
+            },
+            {
+              "type": "string",
+              "const": "check"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "locked": {
+          "description": "Whether the owner turned on the locked mode too.",
+          "type": "boolean"
+        },
+        "permitId": {
+          "description": "The active permit, only to a device that may use the computer.",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Why the last permit ended, or why it is paused or must be checked.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "version"
+            },
+            {
+              "type": "string",
+              "const": "not_granted"
+            },
+            {
+              "type": "string",
+              "const": "unavailable"
+            },
+            {
+              "type": "string",
+              "const": "off"
+            },
+            {
+              "type": "string",
+              "const": "app"
+            },
+            {
+              "type": "string",
+              "const": "no_turn"
+            },
+            {
+              "type": "string",
+              "const": "repeated"
+            },
+            {
+              "type": "string",
+              "const": "busy"
+            },
+            {
+              "type": "string",
+              "const": "paused"
+            },
+            {
+              "type": "string",
+              "const": "check"
+            },
+            {
+              "type": "string",
+              "const": "expired"
+            },
+            {
+              "type": "string",
+              "const": "component"
+            },
+            {
+              "type": "string",
+              "const": "stopped"
+            },
+            {
+              "type": "string",
+              "const": "turn_ended"
+            },
+            {
+              "type": "string",
+              "const": "left"
+            },
+            {
+              "type": "string",
+              "const": "regranted"
+            },
+            {
+              "type": "string",
+              "const": "touched"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["version", "state", "locked"],
+      "x-side": "client",
+      "x-method": "_ai.localix/computer/changed"
+    },
+    "ComputerRefusal": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "description": "A reason a client does not know is shown as it came.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "version"
+            },
+            {
+              "type": "string",
+              "const": "not_granted"
+            },
+            {
+              "type": "string",
+              "const": "unavailable"
+            },
+            {
+              "type": "string",
+              "const": "off"
+            },
+            {
+              "type": "string",
+              "const": "app"
+            },
+            {
+              "type": "string",
+              "const": "no_turn"
+            },
+            {
+              "type": "string",
+              "const": "repeated"
+            },
+            {
+              "type": "string",
+              "const": "busy"
+            },
+            {
+              "type": "string",
+              "const": "paused"
+            },
+            {
+              "type": "string",
+              "const": "check"
+            },
+            {
+              "type": "string",
+              "const": "expired"
+            },
+            {
+              "type": "string",
+              "const": "component"
+            },
+            {
+              "type": "string",
+              "const": "stopped"
+            },
+            {
+              "type": "string",
+              "const": "turn_ended"
+            },
+            {
+              "type": "string",
+              "const": "left"
+            },
+            {
+              "type": "string",
+              "const": "regranted"
+            },
+            {
+              "type": "string",
+              "const": "touched"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        }
+      },
+      "required": ["reason"]
+    },
+    "WorkColumn": {
+      "description": "A column of the board, left to right: backlog (ideas, not to be done until a person moves one on; where a new task goes), todo, doing, review (handed in, waiting for a person), done (accepted by a person), discarded (given up, kept to be seen).",
+      "type": "string",
+      "enum": ["backlog", "todo", "doing", "review", "done", "discarded"]
+    },
+    "WorkEntryColumn": {
+      "description": "A task's column: `WorkColumn`, open. A task in a column a client does not know is shown apart, never in another column.",
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "backlog"
+        },
+        {
+          "type": "string",
+          "const": "todo"
+        },
+        {
+          "type": "string",
+          "const": "doing"
+        },
+        {
+          "type": "string",
+          "const": "review"
+        },
+        {
+          "type": "string",
+          "const": "done"
+        },
+        {
+          "type": "string",
+          "const": "discarded"
+        },
+        {
+          "title": "other",
+          "type": "string",
+          "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+        }
+      ]
+    },
+    "WorkActor": {
+      "description": "Who makes a change, as the client says: a person; the main agent, which acts on any task but never into done or past the project's limit; or a worker by name, which acts only on its own task or one nobody holds, never into done or past the limit. A label of the process: what a device may do is still its grant's.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "person"
+            }
+          },
+          "required": ["kind"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "agent"
+            }
+          },
+          "required": ["kind"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "worker"
+            },
+            "name": {
+              "description": "Its short name: 1 to 40 of A-Z, a-z, 0-9, - _ . :, never person or agent.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40,
+              "pattern": "^[A-Za-z0-9._:-]+$"
+            }
+          },
+          "required": ["kind", "name"]
+        }
+      ]
+    },
+    "WorkEntryActor": {
+      "description": "Who made a step: `WorkActor`, open. An actor of a kind a client does not know is shown by its kind.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "person"
+            }
+          },
+          "required": ["kind"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "agent"
+            }
+          },
+          "required": ["kind"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "worker"
+            },
+            "name": {
+              "description": "Its short name: 1 to 40 of A-Z, a-z, 0-9, - _ . :, never person or agent.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40,
+              "pattern": "^[A-Za-z0-9._:-]+$"
+            }
+          },
+          "required": ["kind", "name"]
+        },
+        {
+          "title": "other",
+          "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string"
+            }
+          },
+          "required": ["kind"],
+          "not": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "person"
+                  }
+                },
+                "required": ["kind"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "agent"
+                  }
+                },
+                "required": ["kind"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "worker"
+                  }
+                },
+                "required": ["kind"]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "WorkStepEntry": {
+      "description": "One step of a task: it was made, moved, handed in, blocked or commented on.",
+      "type": "object",
+      "properties": {
+        "at": {
+          "description": "When.",
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "by": {
+          "description": "Who.",
+          "$ref": "#/$defs/WorkEntryActor"
+        },
+        "device": {
+          "description": "The device it came from.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+        },
+        "to": {
+          "description": "The column it moved to; absent when it stayed.",
+          "$ref": "#/$defs/WorkEntryColumn"
+        },
+        "text": {
+          "description": "What was said: a comment, what was handed in, or why it is blocked; absent for none.",
+          "type": "string",
+          "maxLength": 2000
+        }
+      },
+      "required": ["at", "by", "device"]
+    },
+    "WorkProject": {
+      "description": "A project as the board reads it.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "description": "The project.",
+          "type": "string"
+        },
+        "root": {
+          "description": "Its root, by its real path.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "doingLimit": {
+          "description": "The most tasks one worker, or the agent, holds in doing.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9
+        }
+      },
+      "required": ["projectId", "root", "doingLimit"]
+    },
+    "WorkLimitParams": {
+      "type": "object",
+      "properties": {
+        "operationId": {
+          "description": "The client's name for this change, unique per device: the same operation sent again is done once.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "projectId": {
+          "description": "The project, by its id; exactly one of this and root.",
+          "type": "string"
+        },
+        "root": {
+          "description": "The project, by any folder of it.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "doing": {
+          "description": "The most tasks one worker, or the agent, holds in doing: 1 to 9.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["operationId", "doing"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/work/limit"
+    },
+    "WorkLimitResult": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "$ref": "#/$defs/WorkProject"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["project"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/work/limit"
+    },
+    "WorkProjectChangedNotification": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "$ref": "#/$defs/WorkProject"
+        },
+        "cursor": {
+          "description": "The work's changes once this one is counted.",
+          "$ref": "#/$defs/Cursor"
+        }
+      },
+      "required": ["project", "cursor"],
+      "x-side": "client",
+      "x-method": "_ai.localix/work/projectChanged"
     }
   }
 }

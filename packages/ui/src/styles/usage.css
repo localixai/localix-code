@@ -10,16 +10,26 @@
   gap: var(--lx-space-3);
 }
 
-.lx-quota[data-stale] .lx-quota-card,
-.lx-quota[data-stale] .lx-quota-chip {
+/* A window whose figure is old (a window has reset since, as the words under it say): its words
+   step down to the faint ink and its bar fades, so it reads as past while every word keeps 4.5 to
+   1 (a fade of the whole card left them under 3). */
+.lx-quota[data-stale] :is(.lx-quota-card, .lx-quota-chip, .lx-quota-title, .lx-quota-used) {
+  color: var(--lx-fg-faint);
+}
+
+.lx-quota[data-stale] .lx-quota-bar {
   opacity: 0.55;
 }
 
+/* An agent that tells no usage: its name in the quiet ink beside the note, never faded. */
 .lx-quota[data-none] {
   flex-direction: row;
   align-items: baseline;
   gap: var(--lx-space-2);
-  opacity: 0.7;
+}
+
+.lx-quota[data-none] .lx-quota-name {
+  color: var(--lx-fg-soft);
 }
 
 .lx-quota-name {
@@ -101,12 +111,27 @@
   background: var(--lx-veil-3);
 }
 
+/* A window's use fills from the bar's start in the soft fill (0.8 s); drawn first, it grows from
+   nothing to its share, so a page of limits reads as it arrives. Only its scale moves. */
 .lx-quota-fill {
   display: block;
   height: 100%;
   border-radius: inherit;
   background: var(--lx-fg-soft);
-  transition: width var(--lx-duration-section) var(--lx-ease-soft);
+  transform-origin: left;
+  transition: transform var(--lx-duration-fill) var(--lx-ease-fill);
+}
+
+@starting-style {
+  .lx-quota-fill {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-quota-fill {
+    transition: none;
+  }
 }
 
 [data-level='warning'] > .lx-quota-fill,
@@ -182,7 +207,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.lx-usage-compact {
+/* Compact Now: a link button of the card's small size, written on its owner. */
+.lx-link-button.lx-usage-compact {
   align-self: flex-start;
   font-size: var(--lx-text-xs);
 }
@@ -210,17 +236,13 @@
 /* It lies over the chat's foot, just above the dock, and takes no room of its own: appearing or
    hidden with ×, it moves nothing. Its ground hides what scrolls under it, fading in at its top. */
 .lx-quota-warning {
-  position: absolute;
-  right: calc(var(--lx-gutter) - 4px);
-  bottom: 100%;
-  left: calc(var(--lx-gutter) - 4px);
-  z-index: 2;
+  /* In the dock's own column, over the composer: the conversation's scroll ends at the dock's top,
+     and nothing it holds runs under these words (on glass there is no ground to hide it). */
   display: flex;
   align-items: center;
   gap: var(--lx-space-2);
   margin: 0;
-  padding: var(--lx-space-3) calc(1px + var(--lx-space-2)) var(--lx-space-1);
-  background: linear-gradient(to top, var(--lx-bg) 70%, transparent);
+  padding: 0 calc(1px + var(--lx-space-2));
   color: var(--lx-fg);
   font-size: var(--lx-text-sm);
 }
@@ -299,6 +321,11 @@
   color: var(--lx-fg-soft);
 }
 
+/* A tip is the quietest thing said there: no glyph, its words a step softer than the text. */
+.lx-quota-warning[data-level='tip'] {
+  color: var(--lx-fg-soft);
+}
+
 /* ─── Plan usage, the usage panel's body ─── */
 .lx-quota-usage {
   display: flex;
@@ -318,4 +345,71 @@
   .lx-quota-narrow {
     display: block;
   }
+}
+
+/* The usage as a page (a tab of the web's centre): each agent a heading over its windows set side
+   by side as tiles, the share in large figures, the notes at the text's size, one group below. */
+.lx-page-doc .lx-quota-usage {
+  gap: var(--lx-space-2);
+}
+
+.lx-page-doc .lx-quota-usage-item + .lx-quota-usage-item {
+  margin-top: var(--lx-space-7);
+}
+
+.lx-page-doc .lx-quota-usage-item + .lx-quota-note {
+  margin-top: var(--lx-space-6);
+}
+
+.lx-page-doc .lx-quota-wide .lx-quota {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--lx-space-3);
+}
+
+.lx-page-doc .lx-quota-wide .lx-quota > :not(.lx-quota-card) {
+  grid-column: 1 / -1;
+}
+
+.lx-page-doc .lx-quota-who {
+  gap: var(--lx-space-3);
+  margin-bottom: var(--lx-space-1);
+}
+
+.lx-page-doc .lx-quota-wide .lx-quota-name {
+  font-size: var(--lx-text-xl);
+  font-weight: 600;
+}
+
+.lx-page-doc .lx-quota-whose,
+.lx-page-doc .lx-quota-note {
+  font-size: var(--lx-text-sm);
+}
+
+.lx-page-doc .lx-quota-card {
+  gap: var(--lx-space-2);
+  padding: var(--lx-space-4);
+  border-radius: var(--lx-radius-4);
+  background: var(--lx-veil-1);
+}
+
+.lx-page-doc .lx-quota-head {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--lx-space-1);
+  font-size: var(--lx-text-md);
+}
+
+.lx-page-doc .lx-quota-used {
+  font-size: var(--lx-text-display);
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.lx-page-doc .lx-quota-bar {
+  height: 4px;
+}
+
+.lx-page-doc .lx-quota-foot {
+  font-size: var(--lx-text-sm);
 }

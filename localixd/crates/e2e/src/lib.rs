@@ -16,7 +16,8 @@
 //! - the clear header of a stream's first frame and the close codes ([`wire`]);
 //! - the daemon's end of a stream's handshake, the shell's decisions between its steps
 //!   ([`respond`]);
-//! - pairing codes ([`PairingCode`]) and fingerprints ([`Fingerprint`]).
+//! - pairing codes ([`PairingCode`]) and fingerprints ([`Fingerprint`]);
+//! - the device key ([`device`]): Ed25519, the key a daemon proves to the relay it holds.
 //!
 //! Secrets (private keys, split keys, pre-shared keys, codes, PBKDF2 output) are zeroized on drop
 //! where this crate holds them; snow's own handshake state (chaining key, hash, ephemerals) is
@@ -25,6 +26,7 @@
 mod cipher;
 mod codec;
 mod crockford;
+pub mod device;
 mod dh;
 mod error;
 mod fingerprint;

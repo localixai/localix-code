@@ -1,7 +1,8 @@
 /*
  * The chat in the browser's look: the ui's `--lx-*` colours in a light and a dark pair, chosen by
  * the system's appearance as Chrome's own side panel is (`light-dark()`), on the browser's neutral
- * grounds. Spacing, motion and corners stay the ui's. It follows the ui's sheets, so these win.
+ * grounds. Spacing, motion and corners stay the ui's; code's hues are the kit's light and dark
+ * pair for this look (`data-look='browser'`, tokens.css). It follows the ui's sheets, so these win.
  */
 /* `html:root` outweighs the ui's page sheet, which pins `:root` dark for the editor's webview. */
 html:root {
@@ -30,14 +31,4 @@ html:root {
   --lx-removed: var(--lx-error);
   --lx-added-bg: light-dark(rgb(26 127 55 / 0.1), rgb(114 196 139 / 0.12));
   --lx-removed-bg: light-dark(rgb(196 51 43 / 0.1), rgb(229 115 106 / 0.12));
-
-  /* Code's hues, one pair for light and dark: the ui's own are for a dark ground. */
-  --lx-code-keyword: light-dark(#cf222e, #ff7b72);
-  --lx-code-string: light-dark(#0a3069, #a5d6ff);
-  --lx-code-number: light-dark(#0550ae, #79c0ff);
-  --lx-code-literal: light-dark(#0550ae, #79c0ff);
-  --lx-code-function: light-dark(#8250df, #d2a8ff);
-  --lx-code-type: light-dark(#953800, #ffa657);
-  --lx-code-variable: light-dark(#953800, #ffa657);
-  --lx-code-tag: light-dark(#116329, #7ee787);
 }

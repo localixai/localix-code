@@ -105,3 +105,38 @@ describe('the host sets servers', () => {
     expect(driver.last('session/new')?.params?.['mcpServers']).toEqual([])
   })
 })
+
+describe('a server this client serves itself (`acp`) is each chat’s own', () => {
+  const WINDOW: McpServer = { type: 'acp', name: 'window', serverId: 'window' }
+
+  test('a chat opened declares it under its own id', () => {
+    const driver = new Driver().ready()
+    driver.event({ kind: 'mcp', servers: [WINDOW] })
+    driver.intent({ type: 'session.open', id: SID })
+    expect(driver.last('session/resume')?.params?.['mcpServers']).toEqual([
+      { ...WINDOW, serverId: `window/${SID}` },
+    ])
+  })
+
+  test('a new chat declares it under a key, and the host is told the chat it became', () => {
+    const driver = withFolder(new Driver().ready())
+    driver.event({ kind: 'mcp', servers: [WINDOW, STUDIO] })
+    newChat(driver)
+    const sent = (driver.last('session/new')?.params?.['mcpServers'] ?? []) as McpServer[]
+    expect(sent[1]).toEqual(STUDIO)
+    const key = (sent[0] as { serverId: string }).serverId.replace('window/', '')
+    expect(key).toMatch(/^new-\d+$/)
+    driver.answer('session/new', NEW_RESULT)
+    expect(driver.of('served').map((effect) => ({ ...effect }))).toEqual([
+      { kind: 'served', key, chat: NEW_RESULT.sessionId } as never,
+    ])
+  })
+
+  test('a host serving none of its own is told nothing', () => {
+    const driver = withFolder(new Driver().ready())
+    driver.event({ kind: 'mcp', servers: [STUDIO] })
+    newChat(driver)
+    driver.answer('session/new', NEW_RESULT)
+    expect(driver.of('served')).toEqual([])
+  })
+})

@@ -1,9 +1,9 @@
 /**
- * One `interact` in a page, in the desktop app's order and words: an address, the controls
- * (fields filled, options picked, clicks), keys, a wait for text, then the page as an outline,
- * with its whole text when `read` asks. A control that is gone, covered or not found stops the
- * call there: its keys and wait were meant for that control (a fill that missed and an Enter would
- * send the form without the field). The page is a port, so this holds no `chrome.*`.
+ * One `interact` in a page, in the order a person would act: an address, the controls (fields
+ * filled, options picked, clicks), keys, a wait for text, then the page as an outline, with its
+ * whole text when `read` asks. A control that is gone, covered or not found stops the call there:
+ * its keys and wait were meant for that control (a fill that missed and an Enter would send the
+ * form without the field). The page is a port, so this holds no `chrome.*`.
  */
 import type { Control, ControlAct } from './controls.ts'
 import { controlRef, named, planActs, saidAct } from './controls.ts'

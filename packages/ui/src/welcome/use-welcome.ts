@@ -1,54 +1,41 @@
 /**
  * Whether the welcome shows: once per product, after the page first reached localixd (a product
  * still being set up shows its setup, which is the welcome's step zero), and only where the host
- * named its product. Seen is kept as a page flag (a host that saves its page keeps it there) and
- * in the page origin's storage, which outlives a page whose host saves nothing (a new chat panel
- * of the app, a reopened side panel), so neither a reload nor a new window shows it again.
+ * named its product. Seen is a page flag kept by localixd (`welcome-seen.<product>`), so every
+ * copy of a product on the machine shows it once, and it waits for the daemon's answer, so it
+ * never shows for a moment before the flag is known.
  */
 import type { Phase } from '@localix-code/contracts'
 import { useState } from 'react'
 
-import { useHost } from '../host.tsx'
-import type { Product } from './products.ts'
+import { usePageFlag } from '../flags.tsx'
+import type { Welcomed } from './products.ts'
 
-export const WELCOME_FLAG = 'welcome-seen'
-
-/** The origin's storage, where there is one; a page without it keeps the flag alone. */
-function stored(): Storage | null {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage
-  } catch {
-    // A page whose storage is switched off says so by throwing: the page flag is all there is.
-    return null
-  }
+/** The flag that marks a product's welcome seen. */
+export function welcomeFlag(here: Welcomed | undefined): string {
+  return `welcome-seen.${here ?? 'none'}`
 }
 
-const KEY = `localix-code.${WELCOME_FLAG}`
-
-/** Whether a chat shows the welcome; never where the host shows it over its window (`own`). */
+/** Whether a chat shows the welcome. */
 export function shouldWelcome(
-  here: Product | undefined,
+  here: Welcomed | undefined,
   phase: Phase,
-  read: (key: string) => boolean,
-  own = false,
+  seen: { readonly on: boolean; readonly known: boolean },
 ): boolean {
-  return !own && here !== undefined && phase === 'ready' && !read(WELCOME_FLAG)
+  return here !== undefined && phase === 'ready' && seen.known && !seen.on
 }
 
 /** Whether to show it now, and how to say it was seen. */
 export function useWelcome(
-  here: Product | undefined,
+  here: Welcomed | undefined,
   phase: Phase,
-  own = false,
 ): { readonly show: boolean; readonly done: () => void } {
-  const host = useHost()
+  const seen = usePageFlag(welcomeFlag(here))
   // Once finished it stays gone in this page, whatever the flag reads back.
   const [finished, setFinished] = useState(false)
-  const read = (key: string): boolean => host.readFlag(key) || stored()?.getItem(KEY) === '1'
-  const show = !finished && shouldWelcome(here, phase, read, own)
+  const show = !finished && shouldWelcome(here, phase, seen)
   const done = (): void => {
-    host.writeFlag(WELCOME_FLAG, true)
-    stored()?.setItem(KEY, '1')
+    seen.set(true)
     setFinished(true)
   }
   return { show, done }

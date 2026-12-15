@@ -5,8 +5,10 @@
  * unified diff, old and new line numbers in the gutter on a green or red wash. A long file shows
  * its first lines and a button for the rest.
  */
-import type { DiffFile, DiffLine, DiffOp, ItemId, LineKind, Lines } from '@localix-code/contracts'
-import { memo, useState } from 'react'
+import type { DiffFile, DiffOp, ItemId, Lines } from '@localix-code/contracts'
+import { memo } from 'react'
+
+import { DiffHunks } from '../../files/diff-hunks.tsx'
 
 import { useCan } from '../../abilities.tsx'
 import { Icon } from '../../icons/icon.tsx'
@@ -17,8 +19,6 @@ import { FileAnchor } from '../links/file-anchor.tsx'
 import { useSessionScope } from '../session-context.tsx'
 import { ChangeActions, ChangeCount } from './change-parts.tsx'
 
-const SHOWN_LINES = 160
-
 const OP_ICON: { readonly [O in DiffOp]: IconName } = {
   add: 'plus',
   delete: 'trash',
@@ -27,54 +27,10 @@ const OP_ICON: { readonly [O in DiffOp]: IconName } = {
   copy: 'copy',
 }
 
-const MARK: { readonly [K in LineKind]: string } = { context: ' ', added: '+', removed: '−' }
-
 /** Where the change starts in the new file, so the link opens there. */
 function firstLine(file: DiffFile): Lines | null {
   const line = file.hunks[0]?.lines.find((one) => one.new !== null && one.old === null)?.new
   return line ? { start: line, end: line } : null
-}
-
-function Line({ line }: { readonly line: DiffLine }) {
-  return (
-    <div className="lx-diff-line" data-kind={line.kind}>
-      <span className="lx-diff-num">{line.old ?? ''}</span>
-      <span className="lx-diff-num">{line.new ?? ''}</span>
-      <span className="lx-diff-mark">{MARK[line.kind]}</span>
-      <span className="lx-diff-code">{line.text}</span>
-    </div>
-  )
-}
-
-function Hunks({ file }: { readonly file: DiffFile }) {
-  const [all, setAll] = useState(false)
-  let budget = all ? Number.POSITIVE_INFINITY : SHOWN_LINES
-  const total = file.hunks.reduce((sum, hunk) => sum + hunk.lines.length, 0)
-  return (
-    <div className="lx-diff-hunks">
-      {file.hunks.map((hunk, index) => {
-        if (budget <= 0) return null
-        const lines = hunk.lines.slice(0, budget)
-        budget -= lines.length
-        return (
-          // Hunks of one patch keep their order: the position is their identity.
-          // oxlint-disable-next-line react/no-array-index-key
-          <div key={index} className="lx-diff-hunk">
-            <div className="lx-diff-header">{hunk.header}</div>
-            {lines.map((line, at) => (
-              // oxlint-disable-next-line react/no-array-index-key
-              <Line key={at} line={line} />
-            ))}
-          </div>
-        )
-      })}
-      {!all && total > SHOWN_LINES ? (
-        <button type="button" className="lx-link-button lx-diff-more" onClick={() => setAll(true)}>
-          Show {total - SHOWN_LINES} more lines
-        </button>
-      ) : null}
-    </div>
-  )
 }
 
 function FileHeader(props: {
@@ -131,7 +87,7 @@ export const DiffView = memo(function DiffView(props: {
       {props.files.map((file) => (
         <div key={`${file.from ?? ''}>${file.path}`} className="lx-diff-file">
           <FileHeader file={file} tool={props.tool} done={props.done} />
-          {file.hunks.length > 0 ? <Hunks file={file} /> : null}
+          {file.hunks.length > 0 ? <DiffHunks file={file} /> : null}
         </div>
       ))}
     </div>

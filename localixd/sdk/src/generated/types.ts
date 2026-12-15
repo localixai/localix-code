@@ -7754,7 +7754,7 @@ export type AccessAskParams = {
     [key: string]: unknown;
   };
   /** A capability a client does not know is shown as it came; a manager still answers. */
-  capability: "sessions.read" | "sessions.prompt" | "sessions.approve" | "sessions.cancel" | "sessions.start" | "sessions.configure" | "sessions.delete" | "fs.browse" | "files.read" | "files.write" | "git.write" | "usage.read" | "agents.login" | "mcp.local" | "terminals.shell" | "daemon.update" | "devices.manage" | string;
+  capability: "sessions.read" | "sessions.prompt" | "sessions.approve" | "sessions.cancel" | "sessions.start" | "sessions.configure" | "sessions.delete" | "fs.browse" | "files.read" | "files.write" | "git.write" | "usage.read" | "agents.login" | "mcp.local" | "terminals.shell" | "computer.use" | "computer.locked" | "daemon.update" | "devices.manage" | "account.manage" | string;
   target: {
     folder?: string;
     harness?: string;
@@ -7790,7 +7790,7 @@ export type DaemonLogNotification = {
 
 export type AccessRefusal = {
   /** A capability a client does not know is shown as it came. */
-  capability?: "sessions.read" | "sessions.prompt" | "sessions.approve" | "sessions.cancel" | "sessions.start" | "sessions.configure" | "sessions.delete" | "fs.browse" | "files.read" | "files.write" | "git.write" | "usage.read" | "agents.login" | "mcp.local" | "terminals.shell" | "daemon.update" | "devices.manage" | string;
+  capability?: "sessions.read" | "sessions.prompt" | "sessions.approve" | "sessions.cancel" | "sessions.start" | "sessions.configure" | "sessions.delete" | "fs.browse" | "files.read" | "files.write" | "git.write" | "usage.read" | "agents.login" | "mcp.local" | "terminals.shell" | "computer.use" | "computer.locked" | "daemon.update" | "devices.manage" | "account.manage" | string;
   /** A reason a client does not know is shown as it came. */
   reason: "not-granted" | "denied" | "timeout" | "nobody-to-ask" | "revoked" | string;
   [key: string]: unknown;
@@ -7820,6 +7820,8 @@ export type DaemonMeta = {
   access?: DeviceGrant;
   /** The daemon offers the machine's browser (`_ai.localix/browser/*`); absent from a daemon that offers none. */
   browser?: true;
+  /** This machine's device id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters. With a project's or a task's id it names that project or task across the person's machines, the same to a client on the machine and one through the relay. Absent while the machine has no device key. */
+  machine?: string;
   [key: string]: unknown;
 };
 
@@ -7849,6 +7851,7 @@ export type DeviceGrant = {
     "terminals.shell": Decision;
     "daemon.update": Decision;
     "devices.manage": Decision;
+    "account.manage": Decision;
     [key: string]: Decision;
   };
   folders?: string[];
@@ -7930,6 +7933,7 @@ export type FilesDeleteParams = {
   };
   path: string;
   recursive?: boolean;
+  trash?: boolean;
   [key: string]: unknown;
 };
 
@@ -7956,9 +7960,13 @@ export type FilesListResult = {
     kind: "file" | "dir" | "link" | "other" | string;
     size?: number;
     modified: number;
+    /** For a link: what it leads to, followed to its end (a tree opens a link to a folder as a folder). Absent for any other entry, and for a link that leads nowhere. A kind a client does not know is read as `other`. */
+    target?: "file" | "dir" | "link" | "other" | string;
     [key: string]: unknown;
   }[];
   truncated: boolean;
+  /** How many entries the folder holds past the list; present when `truncated`. */
+  more?: number;
   _meta?: {
     [key: string]: unknown;
   };
@@ -7987,16 +7995,23 @@ export type FilesReadParams = {
     [key: string]: unknown;
   };
   path: string;
+  bytes?: boolean;
+  /** Read a slice of the file's bytes from here instead of the whole file, with bytes only: a file of any size is read a slice at a time. Past its end, no bytes. */
+  offset?: number;
+  /** How many bytes the slice holds at most, with bytes only; absent, 4 MiB. */
+  length?: number;
   [key: string]: unknown;
 };
 
 export type FilesReadResult = {
   size: number;
   modified: number;
-  hash: string;
+  /** SHA-256 of the whole file, hex: what a write names as the version it replaces. Absent for a slice (offset or length), which reads only the slice: size and modified tell that the file changed between slices. */
+  hash?: string;
   text?: string;
   binary: boolean;
   tooLarge: boolean;
+  data?: string;
   _meta?: {
     [key: string]: unknown;
   };
@@ -8014,6 +8029,23 @@ export type FilesRenameParams = {
 };
 
 export type FilesRenameResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type FilesCopyParams = {
+  root: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  from: string;
+  to: string;
+  [key: string]: unknown;
+};
+
+export type FilesCopyResult = {
   _meta?: {
     [key: string]: unknown;
   };
@@ -8156,7 +8188,9 @@ export type GitCommitParams = {
   _meta?: {
     [key: string]: unknown;
   };
-  message: string;
+  message?: string;
+  amend?: boolean;
+  all?: boolean;
   [key: string]: unknown;
 };
 
@@ -8175,6 +8209,8 @@ export type GitDiffParams = {
   };
   path: string;
   staged?: boolean;
+  whole?: boolean;
+  from?: string;
   [key: string]: unknown;
 };
 
@@ -8192,11 +8228,185 @@ export type GitDiscardParams = {
   _meta?: {
     [key: string]: unknown;
   };
-  paths: [string, ...string[]];
+  paths?: [string, ...string[]];
+  all?: boolean;
+  trash?: boolean;
   [key: string]: unknown;
 };
 
 export type GitDiscardResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitApplyParams = {
+  root: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  path: string;
+  from?: string;
+  action: "stage" | "unstage" | "revert";
+  block: {
+    oldStart: number;
+    oldLines: number;
+    newStart: number;
+    newLines: number;
+    lines: string[];
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitApplyResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitUncommitParams = {
+  root: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitUncommitResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitBranchParams = {
+  root: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  branch: string;
+  [key: string]: unknown;
+};
+
+export type GitBranchResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitFetchParams = {
+  root: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitFetchResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitPullParams = {
+  root: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitPullResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitPushParams = {
+  root: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitPushResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitInitParams = {
+  root: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitInitResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitPatchParams = {
+  root: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  staged?: boolean;
+  base?: string;
+  [key: string]: unknown;
+};
+
+export type GitPatchResult = {
+  patch: string;
+  untracked: string[];
+  truncated: boolean;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitShowParams = {
+  root: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  commit: string;
+  [key: string]: unknown;
+};
+
+export type GitShowResult = {
+  text: string;
+  truncated: boolean;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitRepositoriesParams = {
+  root: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitRepositoriesResult = {
+  repositories: string[];
+  truncated: boolean;
   _meta?: {
     [key: string]: unknown;
   };
@@ -8210,6 +8420,7 @@ export type GitLogParams = {
   };
   skip?: number;
   limit?: number;
+  base?: string;
   [key: string]: unknown;
 };
 
@@ -8230,9 +8441,10 @@ export type GitLogResult = {
 
 export type GitRefusal = {
   /** A kind a client does not know is read as `failed`. */
-  kind: "not-a-repository" | "nothing-staged" | "no-identity" | "unknown-branch" | "would-overwrite" | "failed" | string;
+  kind: "not-a-repository" | "nothing-staged" | "no-identity" | "unknown-branch" | "would-overwrite" | "stale" | "no-remote" | "no-commit" | "no-git" | "failed" | string;
   message: string;
   paths?: string[];
+  output?: string;
   [key: string]: unknown;
 };
 
@@ -8241,7 +8453,8 @@ export type GitStageParams = {
   _meta?: {
     [key: string]: unknown;
   };
-  paths: [string, ...string[]];
+  paths?: [string, ...string[]];
+  all?: boolean;
   [key: string]: unknown;
 };
 
@@ -8257,6 +8470,8 @@ export type GitStatusParams = {
   _meta?: {
     [key: string]: unknown;
   };
+  counts?: boolean;
+  ignored?: boolean;
   [key: string]: unknown;
 };
 
@@ -8274,9 +8489,25 @@ export type GitStatusResult = {
     index: "unmodified" | "modified" | "added" | "deleted" | "renamed" | "copied" | "type-changed" | "untracked" | "ignored" | "conflicted" | string;
     /** A state a client does not know is shown as a change. */
     worktree: "unmodified" | "modified" | "added" | "deleted" | "renamed" | "copied" | "type-changed" | "untracked" | "ignored" | "conflicted" | string;
+    staged?: {
+      added: number;
+      removed: number;
+      [key: string]: unknown;
+    };
+    changed?: {
+      added: number;
+      removed: number;
+      [key: string]: unknown;
+    };
     [key: string]: unknown;
   }[];
   truncated: boolean;
+  /** An operation a client does not know is shown as one under way. */
+  operation?: "merge" | "rebase" | "cherry-pick" | "revert" | string;
+  remote?: string;
+  remoteUrl?: string;
+  defaultBranch?: string;
+  ignored?: string[];
   _meta?: {
     [key: string]: unknown;
   };
@@ -8288,7 +8519,8 @@ export type GitUnstageParams = {
   _meta?: {
     [key: string]: unknown;
   };
-  paths: [string, ...string[]];
+  paths?: [string, ...string[]];
+  all?: boolean;
   [key: string]: unknown;
 };
 
@@ -8550,6 +8782,8 @@ export type MachineInfoResult = {
     uptimeSeconds: number;
     [key: string]: unknown;
   };
+  /** The person's home folder, where a folder picker starts: told only to a device that may read files there (files.read on it), absent to any other and when the system names none. */
+  home?: string;
   _meta?: {
     [key: string]: unknown;
   };
@@ -8639,6 +8873,21 @@ export type SessionTerminalNotification = {
   [key: string]: unknown;
 };
 
+/**
+ * A project the person opened: its root (the nearest folder at or above the folder opened that holds `.git`, else that folder), by its real path.
+ */
+export type Project = {
+  path: string;
+  /** The root's own name: its last segment. */
+  name: string;
+  pinned: boolean;
+  /** When a client last opened it. */
+  openedAt: string;
+  /** Whether its root holds `.git`, as it was when last opened. */
+  repo: boolean;
+  [key: string]: unknown;
+};
+
 export type SessionEntry = {
   sessionId: string;
   cwd: string;
@@ -8684,6 +8933,8 @@ export type SessionsSinceResult = {
   cursor: Cursor;
   reset?: true;
   pending?: string[];
+  /** Every turn ended after the cursor in a session the device may list, oldest first, each once, though changes gives only each session's last state; absent when none. */
+  ended?: TurnEnded[];
   _meta?: {
     [key: string]: unknown;
   };
@@ -8717,9 +8968,37 @@ export type ProviderMeta = {
 };
 
 export type TurnMeta = {
-  /** A state a client does not know is shown as it came. */
-  state: "idle" | "running" | "waiting" | string;
+  /** A state a client does not know is shown as it came. unknown: where the turn stands cannot be seen now; the last state known is no longer current. */
+  state: "idle" | "running" | "waiting" | "unknown" | string;
   since?: string;
+  /** The turn running, waiting or last ended; a run's own, never used again. Absent before the first turn known. */
+  turnId?: string;
+  /** Who says it: the daemon (a turn it ended), the harness (its own report), or what was seen of a session run outside the daemon. A value a client does not know is shown as it came. */
+  source?: "daemon" | "harness" | "observation" | string;
+  /** authoritative: said by the party that runs the turn; inferred: read from what it left behind, so a turn seen ended may not mean the session is free. */
+  confidence?: "authoritative" | "inferred" | string;
+  /** What a waiting turn waits for. */
+  waitingFor?: "permission" | "input" | "other" | string;
+  /** Why an idle session's last turn ended, when known. */
+  stopReason?: "end_turn" | "max_tokens" | "max_turn_requests" | "refusal" | "cancelled" | "error" | string;
+  [key: string]: unknown;
+};
+
+/**
+ * A turn that ended, as sessions/since gives each one after a cursor.
+ */
+export type TurnEnded = {
+  sessionId: string;
+  /** The turn. */
+  turnId: string;
+  /** When it ended. */
+  at: string;
+  /** Why an idle session's last turn ended, when known. */
+  stopReason?: "end_turn" | "max_tokens" | "max_turn_requests" | "refusal" | "cancelled" | "error" | string;
+  /** Who says it: the daemon (a turn it ended), the harness (its own report), or what was seen of a session run outside the daemon. A value a client does not know is shown as it came. */
+  source: "daemon" | "harness" | "observation" | string;
+  /** authoritative: said by the party that runs the turn; inferred: read from what it left behind, so a turn seen ended may not mean the session is free. */
+  confidence: "authoritative" | "inferred" | string;
   [key: string]: unknown;
 };
 
@@ -8755,11 +9034,13 @@ export type TerminalEntry = {
   status?: TerminalStatus[];
   /** The process in front of it; absent until the daemon has read one, and once its program ended. */
   foreground?: TerminalForeground;
+  /** `true` while the program in front reads a line it does not show (a password); absent otherwise. */
+  secret?: true;
   [key: string]: unknown;
 };
 
 /**
- * What a terminal runs: a harness's own interactive command (its definition's terminal; the harness must say terminal: true in harnesses/list; needs sessions.start in the folder), the program of one of its terminal sign-in methods, which is how a client runs one (needs agents.login), or the person's shell (needs terminals.shell, which no built-in grant allows).
+ * What a terminal runs: a harness's own interactive command (its definition's terminal; the harness must say terminal: true in harnesses/list; needs sessions.start in the folder), the program of one of its terminal sign-in methods, which is how a client runs one (needs agents.login), or the person's shell, their login shell or a command line it runs (needs terminals.shell, which no built-in grant allows).
  */
 export type TerminalSource = {
   kind: "harness";
@@ -8772,6 +9053,19 @@ export type TerminalSource = {
   [key: string]: unknown;
 } | {
   kind: "shell";
+  /** A command line, run as the system's plain shell runs one (sh -c) with the shell's environment, in cwd; the terminal ends with it. Absent, the login shell. Not empty, at most 65536 bytes: -32602 otherwise. */
+  command?: string;
+  [key: string]: unknown;
+};
+
+/**
+ * One variable of a terminal's environment.
+ */
+export type TerminalEnvVar = {
+  /** Not empty, without = or NUL. */
+  name: string;
+  /** Without NUL. */
+  value: string;
   [key: string]: unknown;
 };
 
@@ -8789,6 +9083,8 @@ export type TerminalEntrySource = {
   [key: string]: unknown;
 } | {
   kind: "shell";
+  /** A command line, run as the system's plain shell runs one (sh -c) with the shell's environment, in cwd; the terminal ends with it. Absent, the login shell. Not empty, at most 65536 bytes: -32602 otherwise. */
+  command?: string;
   [key: string]: unknown;
 } | {
   kind: string;
@@ -8876,6 +9172,8 @@ export type TerminalStyle = {
   underlineColor?: TerminalColor;
   /** The palette entry fg is, when the program named one: a client may draw a bold one of the first eight as its bright twin. */
   fgIndex?: number;
+  /** The palette entry bg is, when the program named one: a client may draw it in its own theme. */
+  bgIndex?: number;
   /** The palette entry underlineColor is, when the program named one. */
   underlineColorIndex?: number;
   /** Bold. */
@@ -9131,6 +9429,34 @@ export type TerminalsListParams = {
   [key: string]: unknown;
 };
 
+export type TerminalsFollowParams = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsFollowResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsUnfollowParams = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsUnfollowResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
 export type TerminalsListResult = {
   terminals: TerminalEntry[];
   _meta?: {
@@ -9145,6 +9471,10 @@ export type TerminalsOpenParams = {
   cwd?: string;
   cols: number;
   rows: number;
+  /** The text of an earlier screen (a terminal open again in the place of one that was lost), shown faint on the new screen before the program's first output, its control characters left out; at most 1 MiB: -32602 otherwise. */
+  restore?: string;
+  /** A shell's whole environment in place of the daemon's base set (the calling agent's, for a terminal an agent opens), the terminal's own variables over it; a variable named twice is its last. At most 1024 variables of 1 MiB in all, only with the shell source: -32602 otherwise. */
+  env?: TerminalEnvVar[];
   _meta?: {
     [key: string]: unknown;
   };
@@ -9163,6 +9493,10 @@ export type TerminalsResizeParams = {
   terminalId: string;
   cols: number;
   rows: number;
+  /** A cell's width in pixels; with cellHeight, the program is told the terminal's size in pixels too. Absent, unknown (0). */
+  cellWidth?: number;
+  /** A cell's height in pixels, with cellWidth. */
+  cellHeight?: number;
   _meta?: {
     [key: string]: unknown;
   };
@@ -9359,7 +9693,7 @@ export type TerminalsLinkAtResult = {
 export type TerminalTextFrom = "screen" | "history";
 
 /**
- * What a wait waits for, by kind: a text on the screen, the shell's next prompt, the end of its next command, or the end of the program.
+ * What a wait waits for, by kind: a text on the screen, the shell's next prompt, the end of its next command, the end of the program, or what an agent waits for after it typed (settled).
  */
 export type TerminalWaitFor = {
   kind: "text";
@@ -9374,6 +9708,13 @@ export type TerminalWaitFor = {
   [key: string]: unknown;
 } | {
   kind: "exited";
+  [key: string]: unknown;
+} | {
+  kind: "settled";
+  /** A text to wait for (case counts); absent, the output settling. */
+  text?: string;
+  /** true: the text must show more times than it did when a client last typed into the terminal, that input's own echo counted; absent or false, more times than when the wait began. */
+  afterInput?: boolean;
   [key: string]: unknown;
 };
 
@@ -9429,10 +9770,47 @@ export type TerminalsWaitParams = {
 };
 
 export type TerminalsWaitResult = {
-  /** Whether it came: false when the time ran out, or the program ended or the terminal was closed first. */
+  /** Whether it came: false when the time ran out, or the program ended or the terminal was closed first. For settled: with a text, whether it showed; without, false only when the time ran out (running, deadline). */
   met: boolean;
   /** The command's exit status (commandEnded, when the shell said one) or the program's exit code (exited, when it ended by one). */
   exit?: number;
+  /** How a settled wait ended: matched (the text showed), exited (the program ended, exit its code), finished (the shell's command ended and ran nothing since, exit its status and tookMs), settled (the output stood still), asking (the program reads a line it does not show), running (the time ran out with a command at work), deadline (the time ran out). Absent for the other kinds. A value a client does not know is read as deadline. */
+  until?: "matched" | "exited" | "finished" | "settled" | "asking" | "running" | "deadline" | string;
+  /** How long the command took, in milliseconds, when a settled wait ended finished. */
+  tookMs?: number;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsClearParams = {
+  terminalId: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsClearResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsOfProcessParams = {
+  /** A process of the daemon's machine. */
+  pid: number;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsOfProcessResult = {
+  /** The terminal whose program is the process or one of its ancestors; absent when none the device may reach is. */
+  terminalId?: string;
   _meta?: {
     [key: string]: unknown;
   };
@@ -9568,6 +9946,85 @@ export type PrefsSetResult = {
   [key: string]: unknown;
 };
 
+export type ProjectsListParams = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ProjectsListResult = {
+  projects: Project[];
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ProjectsOpenParams = {
+  path: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ProjectsOpenResult = {
+  project: Project;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ProjectsCloseParams = {
+  path: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ProjectsCloseResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ProjectsPinParams = {
+  path: string;
+  pinned: boolean;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ProjectsPinResult = {
+  projects: Project[];
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ProjectsForgetParams = {
+  path: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ProjectsForgetResult = {
+  projects: Project[];
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
 export type DaemonInfoParams = {
   _meta?: {
     [key: string]: unknown;
@@ -9604,11 +10061,11 @@ export type DaemonInfoResult = {
     bytes: number;
     [key: string]: unknown;
   };
-  /** Its link to the service the person named, as it last said it; absent for a daemon that keeps none (only `serve` does). */
+  /** Its link to the relay, as it last said it; absent for a daemon that keeps none (only `serve` does). */
   link?: {
-    /** How the link stands: off (none set, or its credential missing), up, or down and dialling again. A state a client does not know is shown as it came. */
+    /** How the link stands: off (signed out, or the relay off), up, or down and dialling again (a link a newer one replaced is down). A state a client does not know is shown as it came. */
     state: "off" | "up" | "down" | string;
-    /** The service's address; absent with no link set. Never a credential. */
+    /** The relay's origin; absent with no link begun. Never a credential. */
     url?: string;
     /** When it came to `state`. */
     since: string;
@@ -9734,6 +10191,11 @@ export type PrefsChangedNotification = {
   [key: string]: unknown;
 };
 
+export type ProjectsChangedNotification = {
+  projects: Project[];
+  [key: string]: unknown;
+};
+
 export type TerminalsBellNotification = {
   terminalId: string;
   [key: string]: unknown;
@@ -9761,6 +10223,13 @@ export type TerminalsNoticeNotification = {
   [key: string]: unknown;
 };
 
+export type TerminalsSecretNotification = {
+  terminalId: string;
+  /** Whether the program in front reads a line it does not show now. */
+  reading: boolean;
+  [key: string]: unknown;
+};
+
 export type TerminalsStatusNotification = {
   terminalId: string;
   status: TerminalStatus[];
@@ -9773,6 +10242,8 @@ export type TerminalsStepNotification = {
   step: "prompt" | "commandStarted" | "commandEnded" | string;
   /** The command's exit code, on commandEnded when the shell said it. */
   exit?: number;
+  /** How long the command ran, in milliseconds, on commandEnded. */
+  ranMs?: number;
   [key: string]: unknown;
 };
 
@@ -9825,5 +10296,922 @@ export type LogEntry = {
   [key: string]: unknown;
 } | {
   kind: string;
+  [key: string]: unknown;
+};
+
+export type LocalixAccount = {
+  /** The issuer, `https://id.localix.ai` unless `daemon.toml` names another. */
+  issuer: string;
+  /** The account's id at the issuer (`sub` of its ID token). */
+  subject: string;
+  /** Its email, when the issuer gave one (its ID token or its UserInfo endpoint). */
+  email?: string;
+  /** Whether the issuer verified the email, when it said. */
+  emailVerified?: boolean;
+  /** Its name, when the issuer gave one. */
+  name?: string;
+  /** The short name the person goes by at the issuer (`preferred_username`), when it gave one: what a client shows where there is no name. */
+  login?: string;
+  /** The person's picture as a `data:` URL (PNG, JPEG, GIF or WebP, at most 256 KiB), which the daemon fetched from the profile's `picture` and keeps: a client shows it as it is, fetching nothing itself. */
+  picture?: string;
+  [key: string]: unknown;
+};
+
+export type AuthAttempt = {
+  attemptId: string;
+  /** A way a client does not know is shown as it came; the attempt's `url` still opens. */
+  how: "browser" | "code" | string;
+  /** The address the person opens, always on the issuer's origin: the issuer's sign-in page for a browser, its page for typing the code for a code. */
+  url: string;
+  /** The code the person types at `url`, for a sign-in by code. */
+  userCode?: string;
+  expiresAt: string;
+  [key: string]: unknown;
+};
+
+export type AuthEnded = {
+  attemptId: string;
+  /** A reason a client does not know is shown as the attempt having ended, with `message` when there is one. */
+  why: "cancelled" | "replaced" | "expired" | "denied" | "failed" | string;
+  /** What went wrong, in words, when there is more to say. */
+  message?: string;
+  [key: string]: unknown;
+};
+
+export type AuthStatusParams = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type AuthStatusResult = {
+  /** A state a client does not know is shown as it came, with `account` and `attempt` when present. */
+  state: "signedOut" | "signingIn" | "signedIn" | "needsLogin" | string;
+  account?: LocalixAccount;
+  attempt?: AuthAttempt;
+  /** A reason a client does not know is shown as the need to sign in again. */
+  reason?: "refreshRefused" | "issuerChanged" | string;
+  ended?: AuthEnded;
+  /** What the person should know is wrong: the account could not be kept on disk, or read. Shown as it comes. */
+  problem?: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type AuthBeginParams = {
+  /** `browser`: the daemon listens on a loopback port and the person signs in in a browser of this machine; `code`: the person types a code at an address on any device. */
+  how: "browser" | "code";
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type AuthBeginResult = {
+  attemptId: string;
+  /** The address the person opens, always on the issuer's origin: the issuer's sign-in page for a browser, its page for typing the code for a code. */
+  url: string;
+  /** The code the person types at `url`, for a sign-in by code. */
+  userCode?: string;
+  expiresAt: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type AuthCancelParams = {
+  attemptId: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type AuthCancelResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type AuthSignOutParams = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type AuthSignOutResult = {
+  /** Whether the server revoked the sign-in; false when it could not be reached, and the daemon forgot it all the same. */
+  revoked: boolean;
+  /** Why the server did not revoke it, in words. */
+  message?: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type AuthChangedNotification = {
+  /** A state a client does not know is shown as it came, with `account` and `attempt` when present. */
+  state: "signedOut" | "signingIn" | "signedIn" | "needsLogin" | string;
+  account?: LocalixAccount;
+  attempt?: AuthAttempt;
+  /** A reason a client does not know is shown as the need to sign in again. */
+  reason?: "refreshRefused" | "issuerChanged" | string;
+  ended?: AuthEnded;
+  /** What the person should know is wrong: the account could not be kept on disk, or read. Shown as it comes. */
+  problem?: string;
+  [key: string]: unknown;
+};
+
+export type AccountMachine = {
+  /** The machine's device id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters. */
+  device: string;
+  /** Its name, as a person would say it. */
+  name: string;
+  /** Its network host name. */
+  hostname: string;
+  /** The version of its daemon. */
+  version: string;
+  /** Since when its link has been up, when the relay said. */
+  since?: string;
+  [key: string]: unknown;
+};
+
+export type MachinesListParams = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type MachinesListResult = {
+  /** The machines, in the relay's order. */
+  machines: AccountMachine[];
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TrustDevice = {
+  /** The machine's device id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters. */
+  device: string;
+  /** Its name, 1 to 64 bytes. */
+  name: string;
+  /** Its platform, 1 to 16 bytes: `macos`, `linux`, `windows`, `ios`, `android`, `browser`, or another a newer device says. Shown as it comes. */
+  platform: string;
+  /** The place in the log of the entry that added it. */
+  added: number;
+  /** Whether it is this machine. */
+  this: boolean;
+  [key: string]: unknown;
+};
+
+export type TrustEnrollKey = {
+  /** The key's id: the first 16 bytes of SHA-256 of its public key, as 32 lower-case hex characters. */
+  device: string;
+  /** What the person named it for. */
+  label: string;
+  /** After when no device it signs is taken. */
+  expiresAt: string;
+  [key: string]: unknown;
+};
+
+export type TrustJoining = {
+  /** An enrolment request: 16 random bytes the new device drew, as 22 base64url characters. */
+  rid: string;
+  /** The six digits to type on the approving device, `482 913`, once a device of the log has answered. */
+  code?: string;
+  [key: string]: unknown;
+};
+
+export type TrustState = {
+  /** Where this machine stands: `unknown` (signed out, or no log read yet), `member` (a device of the log), `outside` (the account has a log and this machine is not in it), `joining` (it asked to join and waits for a person), `conflict` (the relay served a log that does not continue the one kept here: nothing is taken until `localixd devices trust-reset`), `split` (another device was shown another log). A standing a client does not know is shown as `unknown` with `problem`. */
+  standing: "unknown" | "member" | "outside" | "joining" | "conflict" | "split" | string;
+  /** This machine's device id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters. */
+  device: string;
+  /** The log's id, 32 lower-case hex characters, once a log is held. */
+  logId?: string;
+  /** The last entry's place; 0 with no log. */
+  seq: number;
+  /** The last entry's hash, 64 lower-case hex characters, once a log is held. */
+  head?: string;
+  /** The log's fingerprint, `XXXX-XXXX-XXXX-XXXX`: two devices that show the same hold one log. */
+  fingerprint?: string;
+  /** The devices of the log, in the order they were added. */
+  devices: TrustDevice[];
+  /** Its enrolment keys not used yet. */
+  enrollKeys: TrustEnrollKey[];
+  joining?: TrustJoining;
+  /** What went wrong, in words, when there is more to say (a conflict, a split, a log the relay did not give). Shown as it comes. */
+  problem?: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TrustRequest = {
+  /** An enrolment request: 16 random bytes the new device drew, as 22 base64url characters. */
+  rid: string;
+  /** The new device's id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters. */
+  device: string;
+  /** The name it gave. */
+  name: string;
+  /** Its platform, as it said. */
+  platform: string;
+  /** Whether its code is ready to be typed: it revealed its key and shows the code. */
+  ready: boolean;
+  [key: string]: unknown;
+};
+
+export type TrustStateParams = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TrustStateResult = TrustState;
+
+export type TrustRequestsParams = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TrustRequestsResult = {
+  /** The requests, oldest first. */
+  requests: TrustRequest[];
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TrustApproveParams = {
+  /** The six digits the new device shows (spaces are ignored). */
+  code: string;
+  /** An enrolment request: 16 random bytes the new device drew, as 22 base64url characters. */
+  rid?: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TrustApproveResult = TrustState;
+
+export type TrustDenyParams = {
+  /** An enrolment request: 16 random bytes the new device drew, as 22 base64url characters. */
+  rid: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TrustDenyResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TrustRemoveParams = {
+  /** The device, or the enrolment key not used yet, to remove: its id, 32 lower-case hex characters. */
+  device: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TrustRemoveResult = TrustState;
+
+export type TrustRenameParams = {
+  /** The machine's device id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters. */
+  device: string;
+  /** Its new name, 1 to 64 bytes once trimmed, no control characters. */
+  name: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TrustRenameResult = TrustState;
+
+export type TrustJoinParams = {
+  /** An enrolment key, `lxe_…`, to join with unattended. */
+  enrollKey?: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TrustJoinResult = TrustState;
+
+export type TrustEnrollKeyParams = {
+  /** What the key is for, 1 to 64 bytes once trimmed. */
+  label: string;
+  /** How long it may be used, in seconds: one hour unless said, at most a day. */
+  ttlSeconds?: number;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TrustEnrollKeyResult = {
+  /** The key's id in the log, 32 lower-case hex characters. */
+  device: string;
+  /** The key, `lxe_…`: a secret one machine joins with, once. Shown only here. */
+  key: string;
+  /** After when it is refused. */
+  expiresAt: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TrustResetParams = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TrustResetResult = TrustState;
+
+export type TrustChangedNotification = TrustState;
+
+export type TrustRequestNotification = {
+  /** An enrolment request: 16 random bytes the new device drew, as 22 base64url characters. */
+  rid: string;
+  /** Which side this device is on: `approve` (another device asks this one's person) or `join` (this machine asks). A side a client does not know is not shown. */
+  side: "approve" | "join" | string;
+  /** The new device's name. */
+  name: string;
+  /** Its platform, as it said. */
+  platform: string;
+  /** The six digits the new device shows, `482 913`, once both sides have them (the joining side only). */
+  code?: string;
+  /** How it ended, once it has: `added`, `denied`, `mismatch` (the code typed was not the one shown), `commitment` (the new device's revealed key or proof did not hold), `timeout`, `accepted` (another device answered first), `limited` (too many at once), `user` (cancelled). An end a client does not know is shown as ended. */
+  ended?: "added" | "denied" | "mismatch" | "commitment" | "timeout" | "accepted" | "limited" | "user" | string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+/**
+ * A task the daemon keeps for every client of the machine, with or without a chat; it stays when the window, the tab or the agent that began it is gone.
+ */
+export type WorkEntry = {
+  /** The task, by the daemon's own id. */
+  workId: string;
+  /** Its project, by an id the daemon keeps apart from the recent list. */
+  projectId: string;
+  /** The project's root, by its real path. */
+  root: string;
+  /** Its title. */
+  title: string;
+  /** Its revision: 1 when made, one more at every change. */
+  revision: number;
+  /** When it was made. */
+  createdAt: string;
+  /** When it last changed. */
+  updatedAt: string;
+  /** When it was archived; absent while it is not. */
+  archivedAt?: string;
+  /** Its chat, one of the daemon's sessions; absent for a task without one. */
+  sessionId?: string;
+  /** What it links to that the device may see (a file or branch with files.read, a terminal with terminals.shell), in the order added; absent when none. */
+  resources?: [WorkEntryResource, ...WorkEntryResource[]];
+  /** Its column on the board. */
+  column: WorkEntryColumn;
+  /** Its place in the column: a client shows the column's tasks by it, the lowest first. The daemon gives it. */
+  order: number;
+  /** Its note, any lines; absent when empty. */
+  note?: string;
+  /** The worker that holds it; absent when nobody does (the agent's, or no one's yet). */
+  worker?: string;
+  /** Why it is blocked; absent while it is not. */
+  blocked?: string;
+  /** What was handed in; absent until something was. */
+  result?: string;
+  /** Its last steps, the oldest first, at most 50; absent when none. */
+  steps?: [WorkStepEntry, ...WorkStepEntry[]];
+  [key: string]: unknown;
+};
+
+/**
+ * One link of a task, by kind: a file or folder under the project's root, a branch of a repository under it (repoPath absent: the root's own), or a terminal of the daemon. A reference only: nothing is made, read or deleted through it.
+ */
+export type WorkResource = {
+  kind: "file";
+  /** Its path under the root: relative, no . or .. part. */
+  path: string;
+  [key: string]: unknown;
+} | {
+  kind: "gitBranch";
+  /** The repository's folder under the root; absent, the root. */
+  repoPath?: string;
+  /** The branch, a name Git takes (git check-ref-format --branch). */
+  branch: string;
+  [key: string]: unknown;
+} | {
+  kind: "terminal";
+  /** The terminal; a run's own, so after a restart it names one that is gone. */
+  terminalId: string;
+  [key: string]: unknown;
+};
+
+/**
+ * A link of a listed task: `WorkResource`, open. A link of a kind a client does not know is shown generically or left out; the daemon keeps it either way.
+ */
+export type WorkEntryResource = {
+  kind: "file";
+  /** Its path under the root: relative, no . or .. part. */
+  path: string;
+  [key: string]: unknown;
+} | {
+  kind: "gitBranch";
+  /** The repository's folder under the root; absent, the root. */
+  repoPath?: string;
+  /** The branch, a name Git takes (git check-ref-format --branch). */
+  branch: string;
+  [key: string]: unknown;
+} | {
+  kind: "terminal";
+  /** The terminal; a run's own, so after a restart it names one that is gone. */
+  terminalId: string;
+  [key: string]: unknown;
+} | {
+  kind: string;
+  [key: string]: unknown;
+};
+
+export type WorkListParams = {
+  /** The project, by its id; exactly one of this and root. */
+  projectId?: string;
+  /** The project, by any folder of it. */
+  root?: string;
+  /** Archived tasks instead of the others. */
+  archived?: boolean;
+  /** Where the page starts: a previous page's nextPage. Apart from the changes' cursor. */
+  page?: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type WorkListResult = {
+  /** The project; absent when no task was ever kept in that root. */
+  projectId?: string;
+  /** At most 100 tasks, the last changed first. */
+  work: WorkEntry[];
+  /** Where the next page starts; absent on the last. */
+  nextPage?: string;
+  /** The work's changes as this page was read: keep the first page's, and after the last page ask _ai.localix/work/since with it. */
+  cursor: Cursor;
+  /** The most tasks one worker, or the agent, holds in doing in this project (1 until a person sets it). */
+  doingLimit: number;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type WorkGetParams = {
+  workId: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type WorkGetResult = {
+  work: WorkEntry;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type WorkSinceParams = {
+  /** A work/list, work/since or work/changed cursor. */
+  cursor: Cursor;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type WorkSinceResult = {
+  /** Each task changed after the cursor that the device may read now, as it is now, the least recently changed first. */
+  work: WorkEntry[];
+  /** The tasks deleted after the cursor, in a project the device may read; absent when none. */
+  deleted?: [WorkGone, ...WorkGone[]];
+  /** The projects whose limit changed after the cursor that the device may read, as they are now; absent when none. */
+  projects?: [WorkProject, ...WorkProject[]];
+  /** The work's changes now. */
+  cursor: Cursor;
+  /** The changes are not kept back to the cursor, the cursor is of another run, or the grants changed after it: forget every task held and read the lists again. */
+  reset?: true;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type WorkCreateParams = {
+  /** The client's name for this change, unique per device: the same operation sent again is done once. */
+  operationId: string;
+  /** The project, by any folder of it. */
+  root: string;
+  /** Its title. */
+  title: string;
+  /** Its chat, one of the daemon's sessions in that project; absent for none. */
+  sessionId?: string;
+  /** Its column; absent, backlog. It goes at the column's end. Only a person makes one in done; the agent or a worker making one in doing is held to the project's limit. */
+  column?: WorkColumn;
+  /** Its note, any lines; absent or empty for none. */
+  note?: string;
+  /** Who makes it; absent, a person. */
+  actor?: WorkActor;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type WorkCreateResult = {
+  work: WorkEntry;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type WorkUpdateParams = {
+  /** The client's name for this change, unique per device: the same operation sent again is done once. */
+  operationId: string;
+  workId: string;
+  /** The revision the caller read. */
+  revision: number;
+  /** A new title; absent to keep it. */
+  title?: string;
+  /** Archive it (true) or restore it (false); absent to leave it. */
+  archived?: boolean;
+  /** A chat to give it, in place of the one it has: one of the daemon's sessions in the task's root or under it, no other task's. */
+  sessionId?: string;
+  /** Take its chat off, the chat itself left as it is; not with sessionId. */
+  detachChat?: true;
+  /** Links to add, each one the device may see; a terminal must be open, reachable and opened in the root or under it. One it holds already is left as it is. */
+  addResources?: [WorkResource, ...WorkResource[]];
+  /** Links to take off, each one the device may see; one it does not hold is left out. */
+  removeResources?: [WorkResource, ...WorkResource[]];
+  /** A column to move it to: at its end, or before before. Only a person moves a task into done; the agent or a worker moving one into doing past the project's limit is refused with -32602 and the reason. Moving out of doing unblocks it unless blocked is given. */
+  column?: WorkColumn;
+  /** A task of the column it goes to (column, or its own), of the same project, to stand just before; absent, the end. Not the task itself. */
+  before?: string;
+  /** A new note, any lines; an empty one clears it. */
+  note?: string;
+  /** The worker to hold it; an empty one releases it. A worker names only itself. */
+  worker?: string;
+  /** Why it is blocked; an empty one unblocks it. */
+  blocked?: string;
+  /** What was handed in; an empty one clears it. */
+  result?: string;
+  /** A comment: a step with these words, a change even alone. */
+  comment?: string;
+  /** Who makes the change; absent, a person. */
+  actor?: WorkActor;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type WorkUpdateResult = {
+  work: WorkEntry;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type WorkDeleteParams = {
+  /** The client's name for this change, unique per device: the same operation sent again is done once. */
+  operationId: string;
+  workId: string;
+  /** The revision the caller read. */
+  revision: number;
+  /** Who deletes it; absent, a person. A worker deletes only its own task or one nobody holds. */
+  actor?: WorkActor;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type WorkDeleteResult = {
+  deleted: WorkGone;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type WorkExportParams = {
+  /** The project; or root; or workId alone. */
+  projectId?: string;
+  /** A folder whose project to export; or projectId; or workId alone. */
+  root?: string;
+  /** One task alone; not with projectId or root. */
+  workId?: string;
+  /** The page after the one that answered it as nextPage. */
+  page?: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type WorkExportResult = {
+  /** The export's format, 1: raised with any change a reader of a saved export must follow. */
+  format: number;
+  /** The project. */
+  projectId: string;
+  /** Its root. */
+  root: string;
+  /** The tasks of this page, archived ones too, in the order they were made, each as work/get answers it to this device. */
+  work: WorkEntry[];
+  /** The next page's mark while more follow. */
+  nextPage?: string;
+  /** The project or the grants changed since the export's first page: nothing is given; export again. */
+  reset?: true;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+/**
+ * A task that is gone: what a client needs to forget it.
+ */
+export type WorkGone = {
+  /** The task, by the daemon's own id. */
+  workId: string;
+  /** Its project, by an id the daemon keeps apart from the recent list. */
+  projectId: string;
+  /** The project's root, by its real path. */
+  root: string;
+  /** The revision it went at: one past its last. */
+  revision: number;
+  [key: string]: unknown;
+};
+
+export type WorkChangedNotification = {
+  work: WorkEntry;
+  /** The work's changes once this one is counted: newer than every cursor before it. */
+  cursor: Cursor;
+  [key: string]: unknown;
+};
+
+export type WorkDeletedNotification = {
+  deleted: WorkGone;
+  /** The work's changes once this one is counted. */
+  cursor: Cursor;
+  [key: string]: unknown;
+};
+
+/**
+ * The task as it is now, for a change made at an older revision.
+ */
+export type WorkConflict = {
+  work: WorkEntry;
+  [key: string]: unknown;
+};
+
+export type ComputerStatusParams = {
+  /** The client's computer protocol: 1. */
+  version: number;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ComputerStatusResult = {
+  /** The daemon's computer protocol. */
+  version: number;
+  /** Where it stands; a state a client does not know is shown as it came. */
+  state: "unavailable" | "off" | "ready" | "active" | "paused" | "check" | string;
+  /** Whether the owner turned on the locked mode too. */
+  locked: boolean;
+  /** The active permit, only to a device that may use the computer. */
+  permitId?: string;
+  /** Why the last permit ended, or why it is paused or must be checked. */
+  reason?: "version" | "not_granted" | "unavailable" | "off" | "app" | "no_turn" | "repeated" | "busy" | "paused" | "check" | "expired" | "component" | "stopped" | "turn_ended" | "left" | "regranted" | "touched" | string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ComputerBeginParams = {
+  /** The client's computer protocol: 1. */
+  version: number;
+  /** The session whose turn runs. */
+  sessionId: string;
+  /** The tool call of that turn: 1 to 256 characters. */
+  toolCallId: string;
+  /** An app by its bundle id: 3 to 255 of A-Z, a-z, 0-9, . and -, with a dot. */
+  app: string;
+  /** Whether the machine stays locked meanwhile (the locked mode). */
+  locked: boolean;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ComputerBeginResult = {
+  /** The permit. */
+  permitId: string;
+  /** When it ends at the latest. */
+  until: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ComputerEndParams = {
+  /** The client's computer protocol: 1. */
+  version: number;
+  /** The permit. */
+  permitId: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ComputerEndResult = {
+  /** The daemon's computer protocol. */
+  version: number;
+  /** Where it stands; a state a client does not know is shown as it came. */
+  state: "unavailable" | "off" | "ready" | "active" | "paused" | "check" | string;
+  /** Whether the owner turned on the locked mode too. */
+  locked: boolean;
+  /** The active permit, only to a device that may use the computer. */
+  permitId?: string;
+  /** Why the last permit ended, or why it is paused or must be checked. */
+  reason?: "version" | "not_granted" | "unavailable" | "off" | "app" | "no_turn" | "repeated" | "busy" | "paused" | "check" | "expired" | "component" | "stopped" | "turn_ended" | "left" | "regranted" | "touched" | string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ComputerChangedNotification = {
+  /** The daemon's computer protocol. */
+  version: number;
+  /** Where it stands; a state a client does not know is shown as it came. */
+  state: "unavailable" | "off" | "ready" | "active" | "paused" | "check" | string;
+  /** Whether the owner turned on the locked mode too. */
+  locked: boolean;
+  /** The active permit, only to a device that may use the computer. */
+  permitId?: string;
+  /** Why the last permit ended, or why it is paused or must be checked. */
+  reason?: "version" | "not_granted" | "unavailable" | "off" | "app" | "no_turn" | "repeated" | "busy" | "paused" | "check" | "expired" | "component" | "stopped" | "turn_ended" | "left" | "regranted" | "touched" | string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ComputerRefusal = {
+  /** A reason a client does not know is shown as it came. */
+  reason: "version" | "not_granted" | "unavailable" | "off" | "app" | "no_turn" | "repeated" | "busy" | "paused" | "check" | "expired" | "component" | "stopped" | "turn_ended" | "left" | "regranted" | "touched" | string;
+  [key: string]: unknown;
+};
+
+/**
+ * A column of the board, left to right: backlog (ideas, not to be done until a person moves one on; where a new task goes), todo, doing, review (handed in, waiting for a person), done (accepted by a person), discarded (given up, kept to be seen).
+ */
+export type WorkColumn = "backlog" | "todo" | "doing" | "review" | "done" | "discarded";
+
+/**
+ * A task's column: `WorkColumn`, open. A task in a column a client does not know is shown apart, never in another column.
+ */
+export type WorkEntryColumn = "backlog" | "todo" | "doing" | "review" | "done" | "discarded" | string;
+
+/**
+ * Who makes a change, as the client says: a person; the main agent, which acts on any task but never into done or past the project's limit; or a worker by name, which acts only on its own task or one nobody holds, never into done or past the limit. A label of the process: what a device may do is still its grant's.
+ */
+export type WorkActor = {
+  kind: "person";
+  [key: string]: unknown;
+} | {
+  kind: "agent";
+  [key: string]: unknown;
+} | {
+  kind: "worker";
+  /** Its short name: 1 to 40 of A-Z, a-z, 0-9, - _ . :, never person or agent. */
+  name: string;
+  [key: string]: unknown;
+};
+
+/**
+ * Who made a step: `WorkActor`, open. An actor of a kind a client does not know is shown by its kind.
+ */
+export type WorkEntryActor = {
+  kind: "person";
+  [key: string]: unknown;
+} | {
+  kind: "agent";
+  [key: string]: unknown;
+} | {
+  kind: "worker";
+  /** Its short name: 1 to 40 of A-Z, a-z, 0-9, - _ . :, never person or agent. */
+  name: string;
+  [key: string]: unknown;
+} | {
+  kind: string;
+  [key: string]: unknown;
+};
+
+/**
+ * One step of a task: it was made, moved, handed in, blocked or commented on.
+ */
+export type WorkStepEntry = {
+  /** When. */
+  at: string;
+  /** Who. */
+  by: WorkEntryActor;
+  /** The device it came from. */
+  device: string;
+  /** The column it moved to; absent when it stayed. */
+  to?: WorkEntryColumn;
+  /** What was said: a comment, what was handed in, or why it is blocked; absent for none. */
+  text?: string;
+  [key: string]: unknown;
+};
+
+/**
+ * A project as the board reads it.
+ */
+export type WorkProject = {
+  /** The project. */
+  projectId: string;
+  /** Its root, by its real path. */
+  root: string;
+  /** The most tasks one worker, or the agent, holds in doing. */
+  doingLimit: number;
+  [key: string]: unknown;
+};
+
+export type WorkLimitParams = {
+  /** The client's name for this change, unique per device: the same operation sent again is done once. */
+  operationId: string;
+  /** The project, by its id; exactly one of this and root. */
+  projectId?: string;
+  /** The project, by any folder of it. */
+  root?: string;
+  /** The most tasks one worker, or the agent, holds in doing: 1 to 9. */
+  doing: number;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type WorkLimitResult = {
+  project: WorkProject;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type WorkProjectChangedNotification = {
+  project: WorkProject;
+  /** The work's changes once this one is counted. */
+  cursor: Cursor;
   [key: string]: unknown;
 };

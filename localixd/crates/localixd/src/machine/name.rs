@@ -5,7 +5,7 @@
 use localixd_contracts::ext::machine::MachineName;
 use unicode_segmentation::UnicodeSegmentation;
 
-/// The longest machine name the daemon gives a service; a longer one is cut.
+/// The longest machine name the daemon says of itself; a longer one is cut.
 pub const MACHINE_NAME_MAX: usize = 60;
 
 /// What a system is called plainly, for a machine that gives no name of its own.

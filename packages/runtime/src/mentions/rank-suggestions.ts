@@ -39,6 +39,7 @@ const REF_PATH: RefPaths = {
   issue: (ref) => ref.label,
   pull: (ref) => ref.label,
   page: (ref) => ref.url,
+  card: (ref) => ref.label,
 }
 
 /** The path a row points at, for the order; a row that only leads somewhere has its scope. */

@@ -17,8 +17,8 @@
 }
 
 /* The draft while the daemon or the first prompt starts: its one line in the middle, as every
-   empty place. */
-.lx-draft-waiting {
+   empty place. Written on the body it changes, so it wins by that, not by coming later. */
+.lx-draft-body.lx-draft-waiting {
   align-items: center;
   justify-content: center;
 }
@@ -41,6 +41,74 @@
   margin-bottom: var(--lx-space-3);
   background: var(--lx-fg);
   mask: url('./localix-mark.svg') center / 48px 48px no-repeat;
+}
+
+/* A window with no project (`no-folder.tsx`): one column in the middle of the window, the mark,
+   the question and the machine, Open Folder…, then the recent projects under a small label. The
+   column is wide enough for a folder's path; the rows fill it. */
+.lx-project-chooser {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-4);
+  width: min(100%, 30rem);
+  margin: auto;
+  padding: var(--lx-space-6) var(--lx-space-4);
+}
+
+.lx-project-chooser .lx-start {
+  width: 100%;
+}
+
+.lx-project-chooser-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--lx-space-1);
+  text-align: center;
+}
+
+.lx-project-chooser-head .lx-empty-mark {
+  margin-bottom: var(--lx-space-2);
+}
+
+.lx-project-chooser-title {
+  margin: 0;
+  color: var(--lx-fg);
+  font-size: var(--lx-text-xl);
+  font-weight: 600;
+}
+
+.lx-project-chooser-said {
+  margin: 0;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-sm);
+}
+
+.lx-project-chooser-recent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-2);
+}
+
+.lx-project-chooser-label {
+  margin: 0;
+  padding: 0 var(--lx-space-2);
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+  font-weight: 500;
+}
+
+.lx-project-chooser-none {
+  margin: 0;
+  text-align: center;
+}
+
+/* The middle of a window with no project: the choice over the whole width, scrolled if long. */
+.lx-project-choice {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
 }
 
 /* The start rows, like the editor's empty-editor page: glyph, label, keycaps on the right. */
@@ -91,6 +159,35 @@
   color: var(--lx-fg);
 }
 
+/* A row of two lines (`Start.detail`): the words, and under them a fainter line (a folder), both
+   cut with an ellipsis; the glyph and the end's fact stay on the middle. */
+.lx-start-row[data-two] {
+  height: auto;
+  padding-block: var(--lx-space-2);
+}
+
+.lx-start-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-0);
+}
+
+.lx-start-line,
+.lx-start-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-start-line {
+  color: var(--lx-fg);
+}
+
+.lx-start-detail {
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-sm);
+}
+
 .lx-start-glyph {
   flex: none;
   color: var(--lx-icon-fg);
@@ -130,8 +227,8 @@
 /* ─── The history, over the screen ─── */
 /* What the history (or the connection's page) covers is put away while it is open: on a window of glass the page has no
    ground of its own, so the chat would show through the panel; and what is under it must take
-   no click, key or pointer. Its scroll is kept for when the panel shuts. The corner's actions
-   stay, as they open and close it. */
+   no click, key or pointer. Its scroll is kept for when the panel shuts. Over the daemon's page
+   the corner's actions stay (the panel's head takes the corner's line: `base.css`). */
 .lx-app:has(> .lx-history, > .lx-down) > :not(.lx-history, .lx-down, .lx-corner) {
   visibility: hidden;
 }
@@ -147,9 +244,9 @@
 }
 
 /* A panel over the chat (Agents, Chats, Usage) reads as one column no wider than a settings page,
-   in the middle of a wide tab, as the chat's own messages do; its header, the back button and the
-   title, stands on the tab's left edge as the chat's header does, in one bar with the corner's
-   buttons on the right. */
+   in the middle of a wide tab, as the chat's own messages do; its head, Back and the path to where
+   it stands, is the tab's top line on its left edge, as the chat's header is, alone in that line
+   (the corner gives way to it: `base.css`). */
 .lx-history {
   --lx-history-column: 40rem;
   position: absolute;
@@ -161,11 +258,6 @@
   outline: none;
 }
 
-/* The title starts where the panel's rows start their words: after a mark and its gap. */
-.lx-history-title {
-  padding-left: var(--lx-space-0);
-}
-
 .lx-history-list {
   padding-inline: max(var(--lx-gutter), calc((100% - var(--lx-history-column)) / 2));
 }
@@ -174,12 +266,13 @@
   margin-top: 0;
 }
 
-/* A panel with nothing to show: its one quiet line in the middle, as every empty place. */
+/* A panel with nothing to show: its one quiet line in the middle, as every empty place. The line
+   is a quiet one (`.lx-quiet`, whose margin it overrides), so the modifier is written on it. */
 .lx-history-list:has(> .lx-panel-empty) {
   display: flex;
 }
 
-.lx-panel-empty {
+.lx-quiet.lx-panel-empty {
   margin: auto;
   text-align: center;
 }
@@ -232,11 +325,6 @@ img.lx-file-icon {
   width: 16px;
   height: 18px;
   color: var(--lx-icon-fg);
-}
-
-.lx-row-done {
-  display: inline-flex;
-  color: var(--lx-fg-soft);
 }
 
 .lx-row-body {
@@ -305,4 +393,168 @@ img.lx-file-icon {
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   max-width: min(260px, calc(100vw - 32px));
+}
+
+/* The Localix Account at the foot of the chats, under the list as the app's side has it: one
+   row the width of the list's column, its picture (else the initial) and name; a press opens
+   its menu over it. */
+.lx-acct-foot {
+  flex: none;
+  padding: var(--lx-space-2)
+    max(var(--lx-gutter), calc((100% - var(--lx-history-column, 40rem)) / 2));
+  border-top: 1px solid var(--lx-line);
+}
+
+.lx-acct {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-3);
+  width: 100%;
+  min-height: 36px;
+  padding: var(--lx-space-1) var(--lx-space-2);
+  border: 0;
+  border-radius: var(--lx-radius-3);
+  background: none;
+  color: var(--lx-fg);
+  font: inherit;
+  font-size: var(--lx-text-md);
+  text-align: left;
+  transition: background-color var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+@media (hover: hover) {
+  .lx-acct:hover {
+    background: var(--lx-veil-2);
+  }
+}
+
+.lx-acct:active,
+.lx-acct[aria-expanded='true'] {
+  background: var(--lx-veil-3);
+}
+
+.lx-acct:focus-visible {
+  outline: 1px solid var(--lx-focus);
+  outline-offset: -1px;
+}
+
+.lx-acct > .codicon {
+  flex: none;
+  color: var(--lx-fg-soft);
+}
+
+.lx-acct-pic,
+.lx-acct-glyph {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--lx-radius-round);
+  object-fit: cover;
+}
+
+.lx-acct-initial {
+  background: var(--lx-veil-3);
+  color: var(--lx-fg);
+  font-size: var(--lx-text-xs);
+  font-weight: 600;
+}
+
+.lx-acct-glyph {
+  color: var(--lx-fg-soft);
+}
+
+.lx-acct-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-acct-quiet {
+  color: var(--lx-fg-soft);
+}
+
+.lx-acct-menu {
+  display: block;
+  width: 100%;
+}
+
+/* In a bar (the web's foot): a quiet button the bar's height, as its other buttons, the picture
+   small and the name in the bar's text; its menu opens above it. */
+.lx-acct[data-size='bar'] {
+  gap: var(--lx-space-2);
+  width: auto;
+  max-width: 14rem;
+  min-height: 24px;
+  height: 24px;
+  padding: 0 var(--lx-space-2);
+  border-radius: var(--lx-radius-2);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-xs);
+}
+
+@media (hover: hover) {
+  .lx-acct[data-size='bar']:hover {
+    color: var(--lx-fg);
+  }
+}
+
+.lx-acct[data-size='bar'] .lx-acct-pic,
+.lx-acct[data-size='bar'] .lx-acct-glyph {
+  width: 16px;
+  height: 16px;
+  font-size: 9px;
+}
+
+.lx-acct-menu:has(> .lx-acct[data-size='bar']),
+.lx-acct-menu:has(> .lx-acct[data-size='rail']) {
+  width: auto;
+}
+
+/* At a rail's foot (the account cabinet's): the picture alone in the rail's square, the name its
+   tooltip. */
+.lx-acct[data-size='rail'] {
+  justify-content: center;
+  width: calc(var(--lx-space-8) + var(--lx-space-3));
+  height: calc(var(--lx-space-8) + var(--lx-space-3));
+  min-height: 0;
+  padding: 0;
+  border-radius: var(--lx-radius-round);
+}
+
+.lx-acct[data-size='rail'] .lx-acct-name {
+  display: none;
+}
+
+.lx-acct[data-size='rail'] .lx-acct-pic,
+.lx-acct[data-size='rail'] .lx-acct-glyph {
+  width: calc(var(--lx-space-7) + var(--lx-space-1));
+  height: calc(var(--lx-space-7) + var(--lx-space-1));
+}
+
+/* A drop the client mends by itself: the chat stays as it was, under one quiet line at its top
+   that takes no room of its own, so nothing moves when it comes and goes. */
+.lx-mending {
+  position: absolute;
+  top: var(--lx-space-3);
+  left: 50%;
+  z-index: var(--lx-z-sticky);
+  max-width: calc(100% - var(--lx-space-8));
+  margin: 0;
+  padding: var(--lx-space-1) var(--lx-space-4);
+  overflow: hidden;
+  border-radius: var(--lx-radius-3);
+  background: var(--lx-popover-bg);
+  box-shadow: var(--lx-shadow-pop);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  -webkit-backdrop-filter: var(--lx-popover-backdrop, none);
+  backdrop-filter: var(--lx-popover-backdrop, none);
+  pointer-events: none;
 }

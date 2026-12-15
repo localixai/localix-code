@@ -1,30 +1,32 @@
 # The window's look, motion and words (UI)
 
-How every part a person sees is drawn, how it moves and how it reads. This covers the native frame
-and glass (AppKit), the strip, the side, the nav, the menus and suggestions (HTML in WKWebViews),
-Settings and notices. Every visible change keeps these rules, in every state of
+How every part a person sees is drawn, how it moves and how it reads. This covers the window's
+frame and glass (the shell's macOS strategy, `apps/web/src-tauri/src/platform/macos/`), and what
+the shared ui (`packages/ui`) draws on every host: the bar, the side, the panes, the menus and
+suggestions, Settings and notices. Every visible change keeps these rules, in every state of
 [the matrix](#the-matrix).
 
 The rules come from Apple's Human Interface Guidelines and AppKit documentation for macOS 26,
 the WWDC25 design sessions, measurements of the system on macOS 26.6, and WebKit's own sources.
 Where Apple states a rule, it is followed. Where Apple gives no number, the number here is ours,
-and it is marked *ours*. Don't change an Apple rule to fit a design. Change the design.
+and it is marked _ours_. Don't change an Apple rule to fit a design. Change the design.
 
 ## The matrix
 
 A change is done only when it looks right in each of these states, alone and together:
 
-| Axis         | States                                                                  |
-| ------------ | ----------------------------------------------------------------------- |
-| Appearance   | light, dark (the person's theme, or the system's when it follows it)    |
-| Transparency | glass at each level (Low, Standard, High), solid (Off)                  |
-| Window       | windowed, full screen, tiled                                            |
-| Focus        | key window, inactive window (another app or window is key)              |
-| Accessibility | Reduce Transparency, Increase Contrast, Reduce Motion                  |
-| Accent       | any the person chose: none reaches the window (its accent is the ink)  |
+| Axis          | States                                                                |
+| ------------- | --------------------------------------------------------------------- |
+| Appearance    | light, dark (the person's theme, or the system's when it follows it)  |
+| Transparency  | glass at each level (Low, Standard, High), solid (Off)                |
+| Window        | windowed, full screen, tiled                                          |
+| Focus         | key window, inactive window (another app or window is key)            |
+| Accessibility | Reduce Transparency, Increase Contrast, Reduce Motion                 |
+| Accent        | any the person chose: none reaches the window (its accent is the ink) |
 
-Ask the person to look, or take a `window/call` screenshot of a tab (`apps/desktop/scripts/api.mjs`). Compare against Finder,
-Safari or System Settings side by side when no number decides.
+Look at it as AGENTS.md "Seeing a change" says: the page with its test machines (`bun run preview`
+in `apps/web`) and the Mac app in a twin. Compare against Finder, Safari or System Settings side
+by side when no number decides.
 
 ## Layers
 
@@ -32,26 +34,24 @@ The window has two layers, and nothing mixes them.
 
 - **Content.** The app's own panes (a terminal, the board, Settings, a chat) may lie clear on
   the glass, with their words held to the same contrast as the chrome's. Web pages are not
-  drawn in the window: they open in the person's Chrome.
-- **Chrome.** The strip, the side, the nav and the menus float over the content, on the
+  drawn in the window: they open in the person's browser.
+- **Chrome.** The bar, the side, the status bar and the menus float over the content, on the
   window's glass. Chrome is always in the window's theme, never in a page's colours.
 - No glass on glass. A thing on the chrome (a row, a field, a button) uses a fill, never another
   material or blur.
-- **What the strip lifts over the pages stands on the window's own glass** (owner, 2026-12-03:
-  the dialogs were "grey", unlike the composer): the dialog's card, the search's list, the
-  strip's menus and the Event Center. The window's ground is
-  laid again under it natively, the same material and coat (`pane.rs`, `frame::Glass`), so it
-  is exactly the window's tone, as the composer is, in light and dark, at every transparency
-  and solid where the window is; the page draws it clear and frames it with the composer's line
-  (`--surface-edge`) and a soft shadow. The page says where it is and how round (`glass x y w h
-  r [bottom]`), one at a time, the dialog first. A notice or an inspector field is solid with a
-  hairline. Nothing takes a CSS blur of its own over the glass, and nothing floating is a grey
-  card of its own.
+- **What floats over the panes takes the window's tone** (owner, 2026-12-03: the dialogs were
+  "grey", unlike the composer): the dialog's card, the search's list, the menus and the Event
+  Center. Where the window has glass it is the window's tone over a blur of what is under it
+  (`--lx-glass-tone`, `--lx-glass-blur`), in a browser a frosted tone over the page, and solid
+  under Reduce Transparency and Increase Contrast (`packages/ui/src/styles/page.css`); it is
+  framed with the composer's line (`--lx-edge`). A notice or an inspector field is solid with a
+  hairline. Nothing floating is a grey card of its own.
 
 ## Glass
 
-The glass is one native `NSVisualEffectView` behind the whole window (`frame_macos.rs`), with
-one neutral coat over it (an `NSBox` fill). The chrome pages are clear over it.
+The glass is the system's material behind the whole window, set by the shell's macOS strategy
+(`tauri.macos.conf.json`, `look.rs`), with one neutral coat over it, which the page draws as its
+ground (`page.css`). The page is clear over it.
 
 - **Material by purpose, not by look.** Light uses `sidebar` (7). Dark uses `hudWindow` (13).
   Blending is behind the window: the desktop shows through.
@@ -59,10 +59,11 @@ one neutral coat over it (an `NSBox` fill). The chrome pages are clear over it.
   person only watches, and an inactive material paints flat grey. The chrome shows that the
   window is inactive instead ([Focus and selection](#focus-and-selection)).
 - **The coat is neutral**: near-black `#070707` or near-white `#f7f7f7`, at the alpha of the
-  person's level (`frame::coat`). It is never a hue, a page's colour or a gradient.
+  person's level (`--lx-coat-low`, `-standard`, `-high` in the kit's `tokens.css`). It is never a
+  hue, a page's colour or a gradient.
 - **The levels are set by what the words need**, not by taste. The dark material over a bright
   desktop is a mid grey, so the dark coat covers 85% (Low), 70% (Standard) and 40% (High): over
-  such a desktop the quiet ink (`--ink-2`) keeps 4.5 to 1 at Standard and Low, and at High the
+  such a desktop the quiet ink (`--lx-fg-soft`) keeps 4.5 to 1 at Standard and Low, and at High the
   main ink keeps 4.5 to 1 and the quiet one 3 to 1 (WCAG 2, 1.4.3 and 1.4.11). The light
   material over a dark desktop is a mid grey (about `#d4d4d4`), a dim window that washes out
   every ink and tint, so its coat is 80%, 60% and 30%: at Standard the ground lands near the
@@ -78,53 +79,62 @@ one neutral coat over it (an `NSBox` fill). The chrome pages are clear over it.
   - Increase Contrast;
   - full screen, where no desktop lies behind the window to sample.
 
-  One rule decides it: `frame::glass_level(chosen, solid)`.
-- **Pages are told, never guess.** WebKit has no `prefers-reduced-transparency`. The app marks
-  each page with attributes (below), and the pages style from them.
+  One rule decides it, in `page.css`: the level Off, or any of these told to the page.
+
+- **Pages are told, never guess.** WebKit has no `prefers-reduced-transparency`. The shell marks
+  the page with attributes (below), and the page styles from them.
 
 ## What the pages are told
 
-The app tells the pages the window's state through attributes on `<html>`. It sets them through
-`Deck::say`, again on every refresh, so a page loaded again has them back. A page never infers
-these from its own events.
+The shell tells the page the window's state through attributes on `<html>` (the macOS strategy's
+`told.rs`): before the page draws, as it loads, and again on every change of focus or size, so a
+page loaded again has them back. A page never infers these from its own events.
 
-| Attribute      | Meaning                                                              |
-| -------------- | -------------------------------------------------------------------- |
-| `data-glass`   | The window is glass: the page is clear, the material shows through.  |
-| `data-reduced` | Reduce Transparency: every ground is solid.                          |
-| `data-full`    | Full screen: no window buttons, so the crumbs take their room.       |
-| `data-inactive`| Another window is key: the chrome recedes (below).                   |
-| `data-part`    | Which part this page is: `strip`, `side` or `nav`.                   |
+| Attribute       | Meaning                                                                                                                               |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `data-glass`    | The window is glass: the page is clear, the material shows through.                                                                   |
+| `data-reduced`  | Reduce Transparency: every ground is solid.                                                                                           |
+| `data-contrast` | Increase Contrast, told by the Web's macOS shell: solid, as above.                                                                    |
+| `data-full`     | Full screen: no window buttons, so the crumbs take their room.                                                                        |
+| `data-buttons`  | The system's window buttons lie over the bar (the Web's macOS shell): the bar keeps their room clear. Glass alone never implies them. |
+| `data-inactive` | Another window is key: the chrome recedes (below).                                                                                    |
+| `data-level`    | The Web's own: the person's transparency (Low, Standard, High, Off).                                                                  |
+
+The page takes the window's look (`data-look='window'` in `apps/web/app/index.html`: the
+window's themes in the kit's one token sheet, `@localix-code/ui-kit` `tokens.css`) and the told
+states from its shell. Where the shell tells `data-glass`, the page draws the coat itself over the window's
+material, at the level the person chose in Settings (`data-level`, shown only there), and is solid
+under `data-reduced`, `data-full`, Increase Contrast and Off; a browser, told nothing, is solid
+(`@localix-code/ui/page.css`).
 
 Add a state here, not as a page's own guess. WebKit's `:window-inactive` matches, but it never
-restyles an element already drawn, so the window's focus is told the same way
-(`Deck::tell_frame`, on every focus change and refresh).
-
-The app's own pages are built through `tab_view::build_own`, which sets WebKit's system
-appearance (`platform::system_appearance`). Their `-apple-system-*` keywords then answer the
-person's accent and the system's selection and focus colours, never a site's fixed values.
+restyles an element already drawn, so the window's focus is told the same way (`told.rs`, on
+every change of focus).
 
 ## The frame
 
-- **The titlebar** is an empty unified-compact `NSToolbar`. AppKit centres the window's buttons
-  in it and keeps them there through every resize. The strip draws the toolbar's contents under
-  it.
-  - `fullSizeContentView`, a transparent titlebar, a hidden title, no separator.
-  - The strip's bar is 38 pt (`strip::BAR`). A pane's second row is 40 pt (`strip::TOOLS`).
+- **The titlebar** is the system's, laid over the page (`tauri.macos.conf.json`: the overlay
+  title bar, a hidden title, the window's buttons placed in the page's bar). The page draws the
+  bar under it; a press on its empty part moves the window, and two zoom it (`told.rs`).
+  - The bar is 38 pt (`--lx-frame-bar`). A pane's second row is 40 pt (`--lx-frame-tools`).
 - **The window's buttons** are the system's: 14 pt, 23 pt apart, 12 pt from the left edge in a
-  compact toolbar. The strip keeps 78 pt clear for them (`html[data-glass] #bar`). Never cover
+  compact toolbar. The bar keeps 78 pt clear for them (`--lx-frame-buttons`, under
+  `data-buttons`). Never cover
   them with a page that takes their clicks.
 - **Full screen** is the system's (the green button, ⌃⌘F, tiling):
-  - the empty toolbar is let go, so no blank band covers the strip;
   - the pages are told `data-full`;
   - the glass turns solid;
   - leaving it puts back the frame the person had.
 
   Don't build a full-screen mode of our own.
-- **A session's documents** are a row of tabs over their pane, 32 pt tall (`strip::DOCS`), as
-  wide as that pane and no wider:
-  - it is the strip's own row of tabs (`.t`), each as wide as its name needs, 220 pt at most;
-  - the document in sight has the shown tab's neutral fill; the others are `--ink-2`;
+
+- **A session's documents** are a row of tabs over their pane, 32 pt tall (`--lx-frame-tabs`),
+  as wide as that pane and no wider:
+  - it is the centre's row of tabs (`center-row.tsx`, `work-tabs.css`), each as wide as its name
+    needs, 14rem at most; at the row's end stand the actions of the file in front
+    (`file-actions.tsx`: a drawn file's turn to its text, Save where there are no keys), never
+    a bar over the file;
+  - the document in sight has the shown tab's neutral fill; the others are the soft ink;
   - a tab that shows a file (a file in the editor, a page named for the film, sound or picture
     it shows) has the picture the tree gives that file, 14 pt, in its own colours: not dimmed
     as a line glyph is, but in a window that is not the key one. Every other tab keeps its
@@ -148,12 +158,11 @@ person's accent and the system's selection and focus colours, never a site's fix
     Reduce Motion), the row scrolls while it is held near an edge with more past it, and let
     go it settles into its place. A press that moves less than 5 pt is a click, and Escape
     puts it back.
-- **The status bar** is the window's foot, 24 pt (`strip::STATUS`), under the side and the
-  panes, a hairline over it; a window with no side (GTK's column) has none. It is a page of the
-  strip's (`data-part="status"`), told its project's own Git from the first, whether or not
-  the side shows its Git view. Its parts are one sideways row (`.across`): in a narrow window
+- **The status bar** is the window's foot, 24 pt (`--lx-frame-status`), under the side and the
+  panes, a hairline over it (`packages/ui/src/workspace/status-bar.tsx`). It is told its
+  project's own Git from the first, whether or not the side shows its Git view. Its parts are one sideways row (`.across`): in a narrow window
   it scrolls, and no part narrows or loses its words. Every part is a quiet button of
-  20 pt, a 14 pt glyph and 11 pt words in `--ink-2`, `--ov-2` pointed at, the keyboard's ring
+  20 pt, a 14 pt glyph and 11 pt words in `--lx-fg-soft`, `--lx-veil-2` pointed at, the keyboard's ring
   inside it, its tooltip saying where it goes, with its key where it has one:
   - on the left, the cup (Buy Us a Coffee: the lab's tip page in the person's browser, as the
     app menu's item; the one place in the window that asks for support) and Settings, both
@@ -161,53 +170,59 @@ person's accent and the system's selection and focus colours, never a site's fix
     ↓ to pull), which shows the side's Git, and, while anything is uncommitted, the count of
     changes (each file once, as the chat's changes chip counts them; its name says "N changed
     files"), which opens Git Diff. A folder that is no repository shows neither;
-  - on the right, what runs for the whole app out of sight, one item each from one list
-    (`status_items.rs`; a new process adds its item there and never draws one of its own):
-    localixd, its version ("localixd 0.4.0", the daemon glyph), "Installing localixd 0.5.0…"
+  - on the right, what runs for the whole app out of sight, one item each: localixd, where the
+    host's app keeps it (`Slots.keeper`), its version ("localixd 0.4.0", the daemon glyph), "Installing localixd 0.5.0…"
     with the working ring while an install or an update runs, its dot `--orange` while an
     update failed, each opening Settings; it shows from the app's start, once the copy chats
     will use is found (looked for off the window's thread, never installed or started). Then
     the project's sessions at work ("2 working") or waiting on the person ("1 waiting", its
     dot `--orange`, these first), which shows the first of them, and Terminal, which shows the
     session's terminal as ⌃` does, or opens one where it has none.
-- **Tiling** is the system's. The window allows it (`FULL_SCREEN_PRIMARY`).
+- **Tiling** is the system's.
 - Don't draw window controls of our own. A copy that doesn't match exactly makes the app feel
   broken.
 
 ## Colour
 
-All colours are tokens in `frame.css`, the one sheet every page is dressed in. A page doesn't
-define colours of its own beyond its `--ground`.
+All colours are tokens in the kit's `tokens.css`, the one sheet every page is dressed in. A page doesn't
+define colours of its own beyond its `--lx-ground`.
 
 - **Ink** is one ladder from the page's text colour:
-  - `--ink` is 90%, `--ink-2` 82% (78% in dark), `--ink-3` 68% (62% in dark), of `--fg`
-    (`#1d1d1f` in light, `#ececec` in dark);
-  - `--ink-3` is for marks and numbers beside words (a line number, a shortcut), never for
+  - `--lx-fg` is the text, `--lx-fg-soft` the second voice, `--lx-fg-faint` the third, each set
+    by the kit's `tokens.css` for light, dark and the theme in use;
+  - `--lx-fg-faint` is for marks and numbers beside words (a line number, a shortcut), never for
     words that are read;
   - a step firmer under Increase Contrast.
 
   Text up to 17 pt keeps 4.5:1 against what is behind it; aim for 7:1 for small text.
-- **Fills** mix `currentColor`, so one rule suits light and dark: `--ov-1` 5% to `--ov-4` 20%.
+
+- **Fills** mix `currentColor`, so one rule suits light and dark: `--lx-veil-1` 5% to `--lx-veil-4` 20%.
 - **A control is framed, not filled** (owner, 2026-12-03: "like our composer, not grey"): a
   push button (`.btn`), a text field (`.field`, the window's search, Settings' search), a pop-up, a
   chip, an event's button, the dialog's card and a floating menu's frame stand on what is behind
   them with no fill: one point of `--surface-edge` at rest, `--surface-hover` pointed at, a
-  field's `--field-on` typed in, and `--ov-1` while pressed, as the chat's composer is framed.
+  field's `--field-on` typed in, and `--lx-veil-1` while pressed, as the chat's composer is framed.
   The place's one accent (`.btn.go`) stays filled; an icon alone (`.btn.plain`) stays quiet with
   no frame.
-- **Lines**: every separator, seam and divider is `--line` (the text's colour at 20% in light,
+- **Lines**: every separator, seam and divider is `--lx-line` (the text's colour at 20% in light,
   16% in dark, 45% under Increase Contrast, fainter in an inactive window), 0.5 pt, or
   `.pane-seam` for a pane's header. No page draws a separator of another colour or weight.
 - **Status colours** are tokens too, each with light, dark and Increase Contrast values:
-  `--green`, `--red`, `--orange`, `--blue`. A comparison's tints derive from them: `--add` and
-  `--del` for a changed line, `--add-word` and `--del-word` for the changed words in it.
+  `--lx-ok`, `--lx-error`, `--lx-warning`. A comparison's tints derive from them: `--lx-added`
+  and `--lx-removed` for a changed line, `--lx-added-bg` and `--lx-removed-bg` behind it. Each
+  keeps 4.5 to 1 as words on the ground it stands on. Words on a filled act take the ground's
+  colour (`--lx-on-ink`, `--lx-on-error`), so the danger button keeps what its red keeps as words.
+- **A state that recedes changes its ink, never the opacity of its words** (a window's figure
+  gone old, an agent that cannot run): its words step down to `--lx-fg-faint` and keep 4.5 to 1;
+  only a bar or a mark may fade. A field's hint is `--lx-field-placeholder`, never the browser's
+  grey.
 - **The accent is the text's own colour**, never a hue and never the system's accent (the
-  owner's choice, 2026-11-30): `--accent` is `--fg`, and words on it take `--on-acc`, the
-  ground's colour, so the primary action is the ink with the ground on it in light and dark. It
+  owner's choice, 2026-11-30): the primary action is `--lx-ink` and words on it take `--lx-on-ink`,
+  the ground's colour, so the primary action is the ink with the ground on it in light and dark. It
   is used sparingly: the primary action, the selected row of a list. Never a focus, and never
   two strong controls side by side. A selection (`--acc-sel`) is a grey fill of the ink with the
-  text as it was (`--on-sel`); in an inactive window the accent is the system's grey. A native
-  menu (NSMenu) keeps the system's own highlight.
+  text as it was (`--on-sel`); in an inactive window the accent is the system's grey. The menu
+  bar's menus (the macOS strategy's `menu.rs`) keep the system's own highlight.
 - **Each custom colour** has a light, a dark and an Increase Contrast value. A colour without
   all three is a bug.
 - **Never colour alone.** A state also changes shape, a glyph or words.
@@ -225,20 +240,20 @@ define colours of its own beyond its `--ground`.
   (`--ui-font`). No manual `letter-spacing`: the system tracks SF at every size.
 - **Sizes** follow macOS's text styles:
 
-  | Style    | Size / line | Weight   | Use                                       |
-  | -------- | ----------- | -------- | ----------------------------------------- |
-  | Body     | 13 / 16     | Regular  | rows, menus, fields, buttons              |
-  | Headline | 13 / 16     | Bold     | a heading inside a panel                  |
-  | Callout  | 12 / 15     | Regular  | the strip's compact text                  |
-  | Subhead  | 11 / 14     | Regular  | a row's second line, captions, tooltips   |
-  | Footnote | 10 / 13     | Regular  | the smallest text allowed; badges         |
-  | Title 3  | 15 / 20     | Semibold | a Settings section                        |
-  | Title 1  | 22 / 26     | Semibold | a Settings page's title                   |
+  | Style    | Size / line | Weight   | Use                                     |
+  | -------- | ----------- | -------- | --------------------------------------- |
+  | Body     | 13 / 16     | Regular  | rows, menus, fields, buttons            |
+  | Headline | 13 / 16     | Bold     | a heading inside a panel                |
+  | Callout  | 12 / 15     | Regular  | the bar's compact text                  |
+  | Subhead  | 11 / 14     | Regular  | a row's second line, captions, tooltips |
+  | Footnote | 10 / 13     | Regular  | the smallest text allowed; badges       |
+  | Title 3  | 15 / 20     | Semibold | a Settings section                      |
+  | Title 1  | 22 / 26     | Semibold | a Settings page's title                 |
 
 - **Every size names its line** in whole points, from the table (a control that holds one line
   may take its box's height). Never a ratio: `1.35` of 13 pt is 17.55 pt, and a column of such
-  lines drifts off the pixel grid. `apps/desktop/tests/typography.rs` checks the sizes and lines of every
-  page's styles. Headings and short blocks of words balance their lines (`text-wrap`), and a
+  lines drifts off the pixel grid. `scripts/check-styles.ts` holds every size and line in px to
+  the token sheets. Headings and short blocks of words balance their lines (`text-wrap`), and a
   face is never faked bold or italic (`font-synthesis:none`).
 - Nothing under 10 pt. Avoid Light, Thin and Ultralight. Hierarchy is weight, size and ink,
   together.
@@ -246,13 +261,17 @@ define colours of its own beyond its `--ground`.
 
 ## Size and shape
 
+- **Under a finger** (a coarse pointer, wherever the ui is drawn: the window, a sheet over it, a
+  chat alone) every target reaches 44 × 44 pt: a row or a field grows to 44 (a question's
+  answers, a new chat's rows), and a small control keeps its look while its press reaches 44 round
+  its middle by an invisible edge (an icon button, a chip, a crumb, a dialog's close).
 - **Hit targets** are at least 20 × 20 pt, and 28 × 28 by default. Adjacent buttons in a bar touch:
   their hit regions are contiguous, so a hover never flickers in a gap.
-- **Control heights** follow macOS 26: small 20, regular 24, large 28 pt. The strip's buttons
+- **Control heights** follow macOS 26: small 20, regular 24, large 28 pt. The bar's buttons
   are 28.
 - **Rows**:
-  - work session rows are 36 pt with an unfilled glyph. A secondary line reports the
-    agent or what needs attention; it does not repeat the pane kind. Other side rows are
+  - work session rows are 36 pt with an unfilled glyph. A secondary line reports the work
+    going on or what needs attention; it does not repeat the pane kind. Other side rows are
     44 pt for two lines or 32 to 36 pt for one;
   - menu and suggestion rows 24 pt, with 5 pt padding above and below the list;
   - a row of the side's tree of files is one line, 24 pt: a 16 pt chevron where it is a
@@ -273,13 +292,13 @@ define colours of its own beyond its `--ground`.
     and name, lifted as a carried tab is; the folder it would go into is lit, and where it
     cannot go the pointer says so;
   - a separator is 11 pt tall with a hairline.
-- **The side** is 248 pt by default, 200 to 480 pt when dragged, and never more than half the
-  window. Shut, it is a 52 pt rail.
+- **The side** is 300 pt by default, 248 to 480 pt when dragged (`workspace/panes.ts`), and never
+  more than half the window. Shut, it is a rail.
 - **The chat composer** is the pane's foot; nothing sits under it. Its frame holds the field and,
   under it, the **foot row**, 28 pt: "+" (the window's menu: Mention a File types `@`, Use a
   Command types `/`), the mode chip (its glyph and name; full access marks the glyph alone in
   `--orange`), the model chip (the agent's mark, 16 pt, the model's short name, the reasoning
-  level in `--ink-2`, one down chevron), a quiet tag for each boolean setting that is on (a
+  level in `--lx-fg-soft`, one down chevron), a quiet tag for each boolean setting that is on (a
   press opens the model's menu), then the usage ring and Send at the trailing end. The row
   never wraps and nothing reaches under Send: each chip is measured in each of its forms in a
   hidden copy of the row, and when room runs out the tags go first (the rightmost first), then
@@ -297,7 +316,7 @@ define colours of its own beyond its `--ground`.
   they go in order as each turn ends. Stop, a failed turn or a reached limit pause the queue,
   and the strip says "Paused" with Resume.
 - The composer sits directly on the window's material with no fill of its own. Its chips are
-  quiet at rest, 24 pt tall with 12/15 words and 14 pt icons, `--r-2`, no fill; `--ov-2`
+  quiet at rest, 24 pt tall with 12/15 words and 14 pt icons, `--lx-radius-2`, no fill; `--lx-veil-2`
   pointed at and while their menu is open. Hover and focus change the field's border. The mode
   chip opens the window's menu, each mode with its one-line description as its `detail`.
 - **The model's menu** is the window's own menu (`menuAbove`), opened by the model chip, a tag
@@ -316,9 +335,9 @@ define colours of its own beyond its `--ground`.
   separated from the draft by one hairline, at most `min(240px, 40vh)` tall. A row is one
   28 pt line: its picture (16 pt: a command's or a source's line glyph, a file's or folder's
   picture as the side's tree draws it), the name with the matched letters in bold, then its
-  description or folder at the trailing side in Subhead and `--ink-2`, a folder cut at its
+  description or folder at the trailing side in Subhead and `--lx-fg-soft`, a folder cut at its
   start so its last names show; a folder's row ends in a right chevron. The `@` list's top is
-  two groups, each under its name in Subhead, semibold and `--ink-2` (as a menu's section
+  two groups, each under its name in Subhead, semibold and `--lx-fg-soft` (as a menu's section
   heading), drawn only while both have rows: Context (Changes with the project folder's name,
   when anything is uncommitted; Terminal with its title, when the session has one; Commits,
   ending in a chevron, when there are any), then Files, the project's search; what is typed
@@ -326,35 +345,35 @@ define colours of its own beyond its `--ground`.
   (Commits by Tab too), listing its entries narrowed by what is typed after the `@` (a commit
   by its subject, its short name at the trailing side, or by its name); over them the crumbs,
   28 pt under a hairline: Back (a 24 pt icon button), then `@` and each level opened in
-  Callout (a folder's name, "Commits"), each a way back to its level, the last in `--fg` and
+  Callout (a folder's name, "Commits"), each a way back to its level, the last in `--lx-fg` and
   semibold; Backspace with nothing typed after the `@` goes up one. Return or Tab on a file, a
   source or a commit, or Tab on a folder, attaches it as a chip and takes the `@` and its word
   out of the draft.
 - **The draft's context** is a row of chips between the suggestions and the field, 8 pt over
   the field's text and on its left edge; it is not there while it holds nothing. It is the
-  sideways row (`.across`) and never wraps. A chip is 24 pt, `--r-2`, the inner hairline and
-  no fill at rest, `--ov-2` pointed at: a 20 pt place for its picture (14 pt), the name in
-  Callout and medium weight, then the rest in `--ink-2` (`:12-20`, a folder's `/`), at most
+  sideways row (`.across`) and never wraps. A chip is 24 pt, `--lx-radius-2`, the inner hairline and
+  no fill at rest, `--lx-veil-2` pointed at: a 20 pt place for its picture (14 pt), the name in
+  Callout and medium weight, then the rest in `--lx-fg-soft` (`:12-20`, a folder's `/`), at most
   240 pt with the name cut at its end; the path from the session's folder is its tooltip, and
   a press opens it (a file in the session's editor at its line, a folder in Files). Pointed
   at or reached by the keyboard, its act takes the picture's place as a 20 pt icon button:
   Remove (×). The editor's file, or its selection, is a chip of its own, first and taken by
   default ("From the editor" in its tooltip); its act is Leave Out (the crossed eye). Left
-  out, the crossed eye stays in its picture's place and its name turns `--ink-2`, until the
+  out, the crossed eye stays in its picture's place and its name turns `--lx-fg-soft`, until the
   editor's file or selection changes or the message goes; Include takes it back. A chip
   attached for the same file and lines stands in for it. Send works with chips and no words.
 - **A source of the session is a chip too**: the uncommitted changes ("Changes", then the
   project folder's name), the session's terminal ("Terminal", then its title) and a commit (its
   short name, then its subject), each with its line glyph (14 pt) in the picture's place and the
-  rest in `--ink-2` after a space. Its tooltip says what a press does ("Show the uncommitted
+  rest in `--lx-fg-soft` after a space. Its tooltip says what a press does ("Show the uncommitted
   changes of app"): the changes and a commit show the side's Git view (the side opened first),
   the terminal is brought in front with the keys. What it holds is read as the message goes,
   never when it is attached, so the agent has it as it is then; one the app could not read
   keeps the message from going, and the failed turn says which and why, with Retry.
 - **Anything let go over the chat** (files and folders from the Finder or the side's tree)
   becomes chips; a picture goes with the message as itself. While a drag the chat takes is
-  over it, a 2 pt line of `--focus` runs round the page 4 pt in, `--r-4`, over everything and
-  moving nothing; it fades in and out over `--t-fade`.
+  over it, a 2 pt line of `--focus` runs round the page 4 pt in, `--lx-radius-4`, over everything and
+  moving nothing; it fades in and out over `--lx-t-fade`.
 - **A sent message shows its parts** as the same chips under its words, without acts; a press
   opens the file or shows what a source names, as in the field. A chat opened again reads them
   back from what was sent.
@@ -363,10 +382,10 @@ define colours of its own beyond its `--ground`.
   (`:12`, `:12:4`, `:3-9`, `#L3-L9`). The host is asked once the answer has settled, and only
   a path it found becomes a link; until then it reads as written, so nothing changes while
   words stream. A path found reads as the file it names, not as a link's words: a quiet chip
-  (`--ov-1`, a hairline, `--r-1`) with the file's picture (13 pt), its name and its line in
-  `--ink-2`, lighter under the pointer (`--ov-3`), monospaced when it was written as code; the
+  (`--lx-veil-1`, a hairline, `--lx-radius-1`) with the file's picture (13 pt), its name and its line in
+  `--lx-fg-soft`, lighter under the pointer (`--lx-veil-3`), monospaced when it was written as code; the
   path from the session's folder is its tooltip. A Markdown link's own words keep a link's look.
-  A diff names its file by such a chip, its folder after it in `--ink-3`; a tool's locations
+  A diff names its file by such a chip, its folder after it in `--lx-fg-faint`; a tool's locations
   are chips with no ground until pointed at. A tool's row that worked on a file names it as a
   short chip after its name: the file's picture, its folder's name and its own (`src/cart.ts`),
   the path in its tooltip; a click opens the file and does not fold the row. A picture a tool
@@ -387,7 +406,7 @@ define colours of its own beyond its `--ground`.
   name: a failed one, and the only call of a chain, open already. A row names its file once (Read
   and the file's chip, not "Read src/a.ts" beside it).
 - **What a step holds is drawn as what it is**, on one surface (the faintest fill on a hairline,
-  `--r-3`, at most 320 pt, scrolling inside; a wide line scrolls sideways): a file the agent read
+  `--lx-radius-3`, at most 320 pt, scrolling inside; a wide line scrolls sideways): a file the agent read
   is its code, coloured by flowdown's highlighter line by line, its own line numbers in a quiet
   gutter; an edit is its patch, each line's number on its side, added and removed lines on
   `--add` and `--del`, a gap where a hunk skips; a command is what it was for, its line after a
@@ -422,7 +441,7 @@ define colours of its own beyond its `--ground`.
   corner and edge as the composer, with a faint ink tint rather than a solid card.
 - **The usage ring** by Send is all of usage in one control: 14 pt, filled with the share of
   the context in use, no figure beside it, an empty ring when the agent gives no context size or
-  nothing is used yet; `--ink-2`, `--orange` from 75%, `--red` from 90%. Pointed at or reached by
+  nothing is used yet; `--lx-fg-soft`, `--orange` from 75%, `--red` from 90%. Pointed at or reached by
   the keyboard it shows this chat: the context (`69% · 176K / 256K tokens`), the last turn and
   this chat's totals, each a figure with a dim line under it, and Compact Now when the agent
   offers `/compact`. Pressed, it opens the usage panel with every agent's plan windows, each a
@@ -442,7 +461,7 @@ define colours of its own beyond its `--ground`.
   at each crossing. A mark that sits on a glyph (the bell's dot) is given a gap of the ground
   by cutting the glyph away around it, not by a ring of a colour, which would show on the
   glass.
-- **Radii** are tokens (`--r-1` 4, `--r-2` 6, `--r-3` 8, `--r-4` 10, `--r-5` 12, `--r-pill`). Nested shapes are
+- **Radii** are tokens (`--lx-radius-1` 4, `--lx-radius-2` 6, `--lx-radius-3` 8, `--lx-radius-4` 12, `--lx-radius-round`). Nested shapes are
   concentric: the inner radius is the outer radius minus the padding between them, never more.
   A capsule's radius is half its height.
 - **Hairlines** are 0.5 pt at 2×: `--sh-hair` round a floating surface, `--hair-in` inside a
@@ -454,8 +473,7 @@ define colours of its own beyond its `--ground`.
   chosen item is kept in view. A row never wraps, narrows its items or puts the rest under a
   menu, and a name in it is never cut. The window's row of documents, the status bar's items,
   the side's bands (the Git view's repository and branch, the Files view's folder), the offer
-  bar's sentence, the search's scopes, the chat's Git chips and the Store's tabs, categories
-  and facts are this row. What a row's place acts on stays put at its end, out of what
+  bar's sentence, the search's scopes and the chat's Git chips are this row. What a row's place acts on stays put at its end, out of what
   scrolls (the Git view's sync and More, an offer's buttons, a status line's). A button in
   the row draws the keyboard's ring inside itself, since the row clips what is outside it,
   and a hairline over or under the row is its holder's, so it never fades with the items.
@@ -464,18 +482,68 @@ define colours of its own beyond its `--ground`.
   - `--sh-pop` for popovers;
   - `--sh-lift` for a carried tab and notices.
 
-  The window's own menus (the strip's, the Event Center), the search's list and the dialog's card
+  The window's own menus (the bar's, the Event Center), the search's list and the dialog's card
   stand on the window's glass ([Glass](#glass)) and carry the composer's edge (`--surface-edge`,
   a full point) and a soft shadow under it instead of a hairline.
 
   Dark needs about twice the shadow alpha, and its hairline carries the edge.
 
+### One source, checked on every change
+
+What the catalogue shows is what every product draws, because every product takes it from one
+place: `packages/ui` (and the kit's tokens). `check-styles` holds it (`ui-restyle`, `ui-markup`,
+at zero):
+
+- a host's or the catalogue's sheet never names a ui class (`.lx-…`, `.fd-…`): a host sets
+  tokens (`--lx-*`), never a primitive's look;
+- an app never writes a ui control's class by hand (`className="lx-button"`): it takes the
+  component (`Button`, `FirstPage`, `FirstHint`, `WindowPage`…). A page's root (`lx-ground`,
+  `lx-viewport`) and the two primitives that are a class alone (`lx-input`, `lx-quiet`) are the
+  only ui classes an app writes;
+- a missing variant goes into the primitive for every caller (`ProgressBar`'s `thick`), never a
+  second component beside it.
+
+### Geometry, checked on every frame
+
+What a person sees as "crooked" is a fault the layout tests find (`apps/catalog/tests/
+geometry.e2e.test.ts`, `bun run test:layout`, in CI on every push to main). They walk every frame
+the catalogue lists, a screen at 320, 380, 720 and 1024 and a page or a window at a phone's 380
+and a desktop's 1024, and hold each to all of these; a frame added to the catalogue is held to
+them with no change to the tests, and each check is proven on parts made faulty on purpose
+(`geometry-checks.e2e.test.ts`). A frame shows the state it is named for: one whose state is a
+press, a pointer or typing away names them (`press=`, `point=`, the story's `keys`,
+`apps/catalog/src/frame.tsx`), and is measured once they are done.
+
+- **Nothing past the room's edge**, outside a part that scrolls.
+- **No text cut**: across only with an ellipsis; at its letters' foot never (a label's line is as
+  tall as its letters' ascent and descent, so `line-height: 1` under `overflow: hidden` is a cut).
+- **No two controls over each other.**
+- **A control's content in its middle**: a glyph to half a pixel, words to one. A control lays
+  its content out itself (`inline-flex` or `grid`, centred), never as a glyph in a line of text,
+  which sits on the line's baseline.
+- **A glyph a step from its words**: at least the smallest space step (4px) between a line icon,
+  a picture or an agent's mark and the words on its line.
+- **No short word broken over lines**: a box too narrow for its words (a label squeezed to a
+  column of letters) is a fault; a long address or path may break anywhere.
+- **Rows of one list agree**: a part of a row (its mark, its words, its acts) stands in one place
+  in every row, by its start, its end, its middle or its gap from the part before. A row's acts
+  are columns kept in every row, never wrapped under its words in one row and beside them in the
+  next.
+- **One owner for each thing an element is laid out by**: two of the ui's classes on one element
+  never both set one property of its layout (its display, size, padding, gaps, alignment, type
+  size). Two components that happen to take one class name is how a code block came out a column
+  of letters and a menu's "⋯" off its button's middle. A modifier is written on its owner
+  (`.lx-first.lx-gate`), so it wins by being more specific, not by the order the sheets load in.
+
 ## Focus and selection
 
-- **Hover** lights a row or a button at once, and the light goes out over `--t-out`. Only a
-  colour moves. Rows in a list don't otherwise move on hover.
-- **Press.** Every custom button has a pressed state, shown at once: `--ov-1` inside a framed
-  one, `--ov-3` for an icon alone.
+- **Hover** lights a row or a button at once, and the light goes out over `--lx-t-out`. Only a
+  colour moves. Rows in a list don't otherwise move on hover. Every `:hover` rule stands inside
+  `@media (hover: hover)` (or `pointer: fine`): a touch screen keeps the last tapped control
+  "hovered", and its pointing look would stick there (`check-styles`, `touch-hover`). What also
+  holds without a pointer (an open menu's `[aria-expanded]`, a focus) stays outside it.
+- **Press.** Every custom button has a pressed state, shown at once: `--lx-veil-1` inside a framed
+  one, `--lx-veil-3` for an icon alone.
 - **Selection:**
   - The shown tab's row is a neutral fill with a hairline, as a browser's tab list is.
   - The keyboard's pick in a list (the side's arrows, the tree's) is the row in the keyboard's
@@ -491,8 +559,9 @@ define colours of its own beyond its `--ground`.
     hairline.
 
   The material stays as it is ([Glass](#glass)).
+
 - **Focus is quiet and of the text's colour: never the accent, never a glow.** One place sets
-  it for every page (`frame.css`: `--focus`, `--field-on`), and a page says only where a ring
+  it for every page (the kit's `tokens.css`: `--lx-focus`), and a page says only where a ring
   sits differently.
   - **The keyboard's ring** shows for the keyboard only (`:focus-visible`): one firm line of
     the text's colour at half strength (2 points, a point off the control; inside a row or a
@@ -520,11 +589,9 @@ Whatever takes the person somewhere (the status bar's localixd to its section of
 Check for Updates to Updates, a notice, the search or a chat to a tab, a chat to a file's line
 or to its entry in the tree) shows the place itself, not only the page it is on: the place is
 brought to the middle of what scrolls it and lit for 1.6 s with a ring and a tint of the text's
-colour that rise from its own edge and settle back, never the accent (`.revealed` in
-`frame.css`). With motion reduced it is lit without fading; with more contrast the ring is
-firmer. One mechanism, `page/reveal.ts`: a page names its places by `id`, `data-target` or a
-tab's `data-key`, joins the script, and is told `revealTarget(name)` (Rust: `page::reveal`); a
-place not drawn yet is waited for. A list that draws its rows as it scrolls (the tree) keeps
+colour that rise from its own edge and settle back, never the accent. With motion reduced it is
+lit without fading; with more contrast the ring is firmer. A place not drawn yet is waited for.
+A list that draws its rows as it scrolls (the tree) keeps
 the light by the entry's path, and the editor by a line decoration. A step the keyboard takes
 in a list (an arrow, Next Change) moves its pick and is not lit: the pick already shows it.
 
@@ -550,17 +617,16 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   description is a second line only where the items are few (a mode's).
 - **Shortcuts** show in the menu bar's menus, never in context menus, and in the window's search
   beside the commands it finds (below).
-- **The window's search** (⌘P, the field in the bar's centre; `apps/desktop/ui/shells/search/`) takes
+- **The window's search** (⌘P, the field in the bar's centre; `packages/ui/src/palette/`) takes
   what is typed in that field, and its list drops under it drawn as a
   menu is: the window's own glass under it (`glass`, as the open list's), 28 pt rows with the
-  picture of each type (the side's own: a session's agent mark or file picture, a command's
+  picture of each type (the side's own: a session's glyph or file picture, a command's
   glyph, a folder), a section heading per type, the keys on the right as a menu shows them, the
   pick in the selection's grey. It is the one list that moves, as the owner asked (2026-11-30): the pick
   glides from row to row, the scopes' fill slides and their counts roll, rows rise into place, the
   list glides to its height and the field shakes once when nothing is found; under Reduce Motion
-  each is a cut. Pointing at a row moves nothing in or around it. It is the strip's open menu
-  (`search`, `unmenu`): the window under it takes no click, a press outside closes it, Escape
-  clears and then closes.
+  each is a cut. Pointing at a row moves nothing in or around it. It is the window's open menu:
+  the window under it takes no click, a press outside closes it, Escape clears and then closes.
 - **Unavailable items** are dimmed in menu bar menus and hidden in context menus.
 - **Every action has a home in the menu bar.** A context menu or a toolbar button is a shortcut
   to it, never its only place.
@@ -574,25 +640,14 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   same over every pane: over a file, ⌘D and ⌥⌘ with an arrow are the menu's, not the editor's.
 - **A tab zoomed** on one pane is one row of the side, by the pane drawn, and that row and the
   bar's tab crumb carry a quiet mark after the name: the fill glyph (the four corners the page
-  size menu uses), 12 pt, and how many panes are put by, in Subhead and `--ink-2`, fading as the
+  size menu uses), 12 pt, and how many panes are put by, in Subhead and `--lx-fg-soft`, fading as the
   other glyphs do in an inactive window. It is no button: ⇧⌘↩ and the menu undo it. Its words
   ("Zoomed, 2 panes hidden") are its name for VoiceOver and its tooltip, and the row's and the
   crumb's tooltips add them. The shut side's rail shows the tile alone.
 - **An event's row leads to what it is about.** Its click, and its system notice's, bring that
-  in front: a tab that is open is shown; what has no tab is opened as one (an agent's session
-  that runs in another app is continued in a terminal here, **Continue Here**), and its line
-  is then done with. A row that leads nowhere has no click.
-- **An agent resumed** in a terminal opened again says so in one line under its last screen,
-  dimmed as that screen is: "── Resumed Claude Code session", with "· permissions skipped"
-  when the person had skipped them. It is the terminal's text, drawn by no control. One that
-  did not go on is a quiet line of the Event Center ("Agents Not Resumed", not urgent) with
-  Retry or Continue, Show, and Dismiss; and its terminal offers the same beside its prompt:
-  "Retry Claude Code" or "Continue Claude Code", the terminal's own text in the dim ink of
-  the line above, its last letter a column short of the right edge (on the row under the
-  prompt where what is typed leaves no room), never on a full-screen program's screen. Pointed
-  at, it is lit and underlined as a link is and the pointer is a hand, with no key held; a
-  click is the Event Center's click, and either takes both away. Typing at the prompt hides
-  it. It is no control: no ring, no fill, no tab stop.
+  in front: a tab that is open is shown; what has no tab is opened as one, and its line is then
+  done with. A row that leads nowhere has no click (an agent's session that runs in another app
+  is one: the app continues no agent's session).
 - **A terminal the app has no room for** is not opened, and nothing is ended for it: one quiet
   line of the Event Center in its project ("Terminals Not Opened", not urgent), titled by the
   terminal's command, "Not opened: 128 terminals are open, the most this machine holds" beside
@@ -604,8 +659,8 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   person is in another app, a notice of the system's with no sound. A sign goes when the thing
   no longer waits; none of them animates or takes the focus.
 - **A program at work**, by its own report (OSC 7501), is a still ring of 8 pt on its tab's
-  icon, in the dot's corner: the share it says it has done in `--ink-2`, the rest in `--ink-3`,
-  as two arcs that meet and never overlap; with no share told, the whole ring in `--ink-2`. It
+  icon, in the dot's corner: the share it says it has done in `--lx-fg-soft`, the rest in `--lx-fg-faint`,
+  as two arcs that meet and never overlap; with no share told, the whole ring in `--lx-fg-soft`. It
   never turns, it says nothing wants the person, and the dot takes its place while something
   waits there. The tab's tooltip adds "— working" or "— working, 40%". What a program waits for
   or failed at is the Event Center's, with its dot; what it finished is a quiet line there.
@@ -620,7 +675,8 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   in 4m 12s", "Failed with 2 after 45s" or "Ended after 1h 1m" beside it. A newer one of the
   same terminal takes its place, and it goes once the person types there. It is decided once,
   as the shell says the command ended; nothing waits on a timer.
-- **A question is a dialog**, the window's own (`dialog.rs`), one look for everything the app
+- **A question is a dialog**, the ui's one dialog (`packages/ui/src/controls/dialog.tsx`), one
+  look for everything the app
   asks or announces: a mark (its glyph in an outlined circle), a title, a sentence, and two buttons, or three
   for a question that offers a second act beside the one it asks about. With the window away
   (put away, in the Dock) a question is the system's alert in front instead, with the same
@@ -642,18 +698,26 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
     for what it needs typed: each field under its name, in the window's one text field
     (`.field`). The default button waits for what is required, the keys going to the first
     field left empty; Return in a field is the default button;
-  - a tab's page asks through the same dialog (`kind::Tab::ask`) and never draws one of its
-    own: the Store's installs, a source added and a source removed are asked this way.
-- **News is announced once.** An update that is ready is a dialog once a version: both versions
-  under the mark, what the release says is new (the one part that scrolls), Restart to Update
-  and Later. Later puts it off: its row under the toolbar (the offer bar) comes back another
-  day, and Settings always has it.
-- **What else can wait is never a dialog.** An offer: a row under the toolbar (the offer bar),
-  one at a time, with the button that does it and Not Now. It fades in, takes no focus, and
-  comes back later when put off. Chrome's is of a run: the first time an agent's page finds
-  Localix Code for Chrome not connected, "Agents use Chrome for web pages." with Install Localix
-  Code for Chrome (its page, in Chrome) and Not Now; either answer ends it until the app opens
-  again, and nothing of it is kept.
+  - a tab's page asks through the same dialog and never draws one of its own.
+- **A dialog that announces or guides is a story** (the same dialog with its `picture`): one of the
+  product's own line pictures in motion (`ProductPicture` live: its frame draws in, its rows rise
+  and write), then its title and one sentence centred under it, what it needs (a code, a line to
+  copy) across the card, and its buttons centred at the foot; no head row and no hairlines.
+  Adding a computer, letting this browser in and a terminal that is off are stories; a question
+  (remove, rename, sign out, a device asking) keeps the head. No new drawing is made for a
+  dialog: it takes the onboarding's pictures, and under Reduce Motion the picture stands drawn.
+- **News and work in progress are the Event Center's, never a dialog or a bar.** An update
+  being fetched or installed is a row of its "In Progress" section: a quiet dot, the work's
+  words, a still hairline bar under them and its share in the time's place where it is known;
+  it has no x and goes when the work ends. One that is ready is a row of "Updates" with Restart
+  and What's New (its notes, in Chrome); one that failed says why, with Try Again. The bell
+  has three states: at rest the bell alone; work going on, a still ring on its shoulder (its
+  share when one thing works and says it); something new, the dot, which wins over the ring.
+  Any part of the app says its news and its work as a source of the center (`desk/center/`).
+- **An offer is said over the chats, never in a bar of the window.** What the app offers (today
+  Localix Code for Chrome, the first time an agent's page finds it not connected) is a tip over
+  every chat's composer, before the chat's own, its button opening its page; × hides it in that
+  chat, and it goes everywhere once what it offers is done.
 - **Notices** don't carry the only copy of something important:
   - one with a timer pauses while the pointer or focus is on it, and has a close button;
   - they keep off the window's bottom edge;
@@ -670,15 +734,19 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   and have no final period.
 - **No "we"**, and no "your" or "my" where nothing is lost without it ("Projects", not "Your
   Projects"). An error says what happened near where it happened, without blame or codes.
+- **A failure in the shared pages** (`packages/ui`: the browser, the Mac's and the phone's app) is
+  their one toast at the bottom centre (`toast/store.ts`, `showToast`), red and kept until closed
+  only when serious; never a block drawn in the part's place. A field's own validation stays by
+  its field, and a routine state (no repository, nothing to read) is no error at all.
 - **Settings**, never "Preferences". It opens with ⌘, from the app menu.
-- **An empty place is one quiet line**, centred, in `--ink-2`, of what would be there: "No
+- **An empty place is one quiet line**, centred, in `--lx-fg-soft`, of what would be there: "No
   History", "No Matching Tabs" (title case, as a menu's disabled item). An empty board column
   says what its cards are ("Cards ready for an agent"). No glyph tile, dashed frame,
   illustration, logo or motion, and nothing to press: "+" and the menus open what can be.
 - **The board inside a work session filters to it with one icon button** in its bar, beside the
   new-card field: `.btn.plain.ico` with the filter glyph (three lines, shortening), named "This
   Session Only" for assistive tools, its tooltip saying what a press does ("Cards of Work
-  Session 2 only. Show all cards"). It is pressed (`aria-pressed`, the grey `--ov-2` fill, the
+  Session 2 only. Show all cards"). It is pressed (`aria-pressed`, the grey `--lx-veil-2` fill, the
   text colour, never the accent) while the filter is on, which it is each time the board comes
   into a session; off, every card shows. A board in no session has no such button.
 - **A file no tab shows** (a picture, a film, a PDF, an archive, picked in the tree) opens in
@@ -686,12 +754,11 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
 - **The first exception is the window with no tab to show**: none left, or the project shown has
   none open, whatever the other projects hold out of sight. The whole pages' part is empty, so it
   offers what opens a tab, as a menu does: New Work Session, New Terminal, Board, Open Folder…, each with
-  its key as Settings sets it, quiet until pointed at. Under them, the coding agents installed:
-  each its mark alone, an icon button whose name is its tooltip, which starts it in a terminal.
+  its key as Settings sets it, quiet until pointed at.
 - **The second is a new chat with nothing in it.** Its conversation offers what to start with:
   the lab's mark (the product's file, as it is, 64 pt), and 20 pt under it a column of 248 pt
-  of 28 pt rows, each a 16 pt glyph in `--ink-2`, its words and, at the trailing side in
-  `--ink-3`, the key that does the same (`@`, `/`); quiet until pointed at, as the window's.
+  of 28 pt rows, each a 16 pt glyph in `--lx-fg-soft`, its words and, at the trailing side in
+  `--lx-fg-faint`, the key that does the same (`@`, `/`); quiet until pointed at, as the window's.
   Only the rows that apply, in this order: Ask About and the editor's file (attaches it), Review
   and the count of uncommitted changes (attaches the Changes chip and types "Review these
   changes." after what the draft holds, the caret at its end; nothing is sent), Add Context…
@@ -707,7 +774,46 @@ Motion says what changed and where it went. It is never decoration and never mak
 wait.
 
 - **Only `transform` and `opacity` move.** Never animate width, height, position, margins,
-  `box-shadow` or a blur radius. To change elevation, cross-fade a shadow layer.
+  `box-shadow` or a blur radius. To change elevation, cross-fade a shadow layer. A part that
+  opens or folds away does it through `Collapse`, the one owner of a height that changes.
+- **One motion for each kind of change, owned once, in every place** (from the lab's motion
+  study, TERM-123):
+  - a push button gives under a press (`scale(0.97)`), an icon button a little more (`0.92`);
+  - words that change roll into their line (`RollingWords`: up a line, 0.35 s, the soft ease):
+    every `Button`'s words, a step's state, a flow's status line; the first words stand still;
+  - a number that changes rolls its digits (`RollingNumber`), each on the words' baseline beside
+    it: a context share, a plan window's percent, a step count;
+  - the mark under what is chosen glides to the next choice on the settling spring
+    (`ChosenMark`): segments, Settings' places, the model picker's agents, a flow's step under
+    way; a choice made by the keys lands at once;
+  - a bar fills from its start in the fill (`--lx-ease-fill`, `--lx-duration-fill`) and grows
+    from nothing as it is first drawn: plan windows, a flow's steps, every `ProgressBar`;
+  - a list of steps (a flow's, an install's opened, the agents being made ready) is one list,
+    the flow's `Steps`: the one under way on its plate, a done one's dot, why one stopped;
+  - a toast arrives on the settling spring and leaves quicker, a little down and smaller (0.22 s).
+- **A flow a person watches** (another computer joining the account, a server set up on the
+  phone) is a `StepFlow`, and each of its steps is a thing the host saw happen, never a timer's
+  guess. Add Another Computer, where a machine of the account is in use, hears the new computer
+  through that machine's account (`join-flow.ts`): its request with a code, let in right in the
+  flow while the screen's own ask stays quiet; its place in the account (`trust/changed`); and
+  the account's machines read again as it joins, until it is online in them; the end opens it.
+  The phone's first server shows its own install plan step by step (`installSteps`). In a
+  dialog it stands in `FlowDialog` (the one dialog's card with no head or foot of its own); its
+  way out before the end (Close, Skip for Now) is a quiet button at its foot. Its parts:
+  - its head: the title, a line that rolls as the flow moves on, and a disc (the thing's glyph
+    while it waits, a turning ring, a check drawn on the "ok" colour, the warning glyph);
+  - one thick bar per step (the ui's one `ProgressBar`, `thick`), filled by the step's share,
+    "Step 2 of 3" and the time since it began, each digit rolling, "Done in 01:12" at the end;
+  - one body at a time, the old folding as the new opens: what the person does before anything
+    can be seen (the line to run); the steps on their well, the one under way on a raised plate
+    that glides to the next, a done step's dot springing in, a running step's own words under it
+    (cut to a line) and why a stopped one stopped (whole); the end;
+  - the end is the second mark that draws once, after a dialog's: a seal turns in from a tilt and
+    lands past its size, its check draws, a ring of short strokes and dots bursts once in the same
+    colour and is gone; under it what was done and the one button that goes on, which presses
+    itself when the ring at its end runs out (the animation's end is the event, no timer).
+  Under Reduce Motion everything stands drawn and nothing presses itself. No blur, sheen, pulsing
+  ring, floating or second colour.
 - **A dialog's mark draws once, as it arrives**: its ring closes, its badge lands, and for news
   the version rolls to the new one. It is the one ornament the window has; it never delays
   the buttons, and under Reduce Motion it stands drawn.
@@ -742,7 +848,7 @@ wait.
   meanwhile. A pane's left half is its left and its right half its right, so the tab stands
   under the pointer; over it and under it are taken near the pane's upper and lower edge
   only, in a zone as wide as the pane on the edge that narrows to nothing a quarter of the
-  pane's height in (*ours*), so a pointer low in a half is still that half, and a corner is
+  pane's height in (_ours_), so a pointer low in a half is still that half, and a corner is
   its side's. No place in a pane lands nowhere. Another side is taken only once the pointer
   is in its zone by 8 points or a twentieth of the pane's shorter side, another pane only 8
   points past the divider, so the target never flips back and forth. The window is
@@ -751,7 +857,7 @@ wait.
   a terminal whose pane changed is told one new grid. Escape, or back over the list, the
   panes spring back where the layout keeps them. Out past the window's edge, the tab's views
   move into the window it comes out into as they are. Under Reduce Motion nothing travels:
-  the views stand where they go, and the tab's fades in (`--t-fade`).
+  the views stand where they go, and the tab's fades in (`--lx-t-fade`).
 - **Springs move things. Curves fade them.** Start at bounce 0. Add bounce (at most 0.15, and
   0.3 for a release with real momentum) only when the gesture carried momentum. A tap never
   overshoots.
@@ -759,52 +865,51 @@ wait.
 - **Native windows keep the system's animations.** A page inside a native motion doesn't run a
   second one of its own.
 
-The tokens (`frame.css`) set the timings; a component never picks its own duration:
+The tokens set the timings (the kit's `tokens.css`); a component never picks its own duration:
 
-| Token          | Use                                              | Timing                              |
-| -------------- | ------------------------------------------------ | ----------------------------------- |
-| `--t-in`       | an entrance's fade                               | 100 ms                              |
-| `--t-out`      | hover off, a colour going out, an exit's fade    | 120 ms, `--ease`                    |
-| `--t-fade`     | a cross-fade; every move under Reduce Motion     | 150 ms                              |
-| `--t-move`     | short moves                                      | 200 ms                              |
-| `--spring`     | bounce 0: open from an anchor, a side, a layout, panes making room for a carried tab | `linear()` of a damped spring |
-| `--spring-b`   | bounce 0.15: siblings making room, a tab landing | `linear()` of a damped spring       |
+| Token           | Use                                                                | Timing                        |
+| --------------- | ------------------------------------------------------------------ | ----------------------------- |
+| `--lx-t-in`     | an entrance's fade                                                 | 100 ms                        |
+| `--lx-t-out`    | hover off, a colour going out, an exit's fade                      | 120 ms                        |
+| `--lx-t-fade`   | a cross-fade; every move under Reduce Motion                       | 150 ms                        |
+| `--lx-t-move`   | short moves                                                        | 200 ms                        |
+| `--lx-t-settle` | a thing coming to rest                                             | 250 ms                        |
+| `--lx-spring`   | open from an anchor, a side, a layout, panes making room for a tab | `cubic-bezier(.2, .8, .2, 1)` |
 
-- A spring's CSS duration is its settling time: about 1.47 × its perceptual duration at bounce
-  0, and 1.39 × at 0.15. Design by the moment it has visibly arrived (90%, at 0.62 ×).
-- Native code moves by the same tokens (`browser/motion.rs`, checked against the sheet): a
-  Core Animation spring of mass 1 whose stiffness and damping come from that perceptual
-  duration and bounce, played over the settling time from where the layer is drawn now. A
-  view a layout moved is laid out once; what travels is its layer's place and how much of it
-  shows (`browser/glide.rs`), composited by the system, never a second layout or a size on
-  the way.
-- Opacity is quicker than the move it goes with: an entrance's fade is `--t-in`, an exit's
-  `--t-out`, a cross-fade `--t-fade`.
+- A view React moves (a page entering, a highlight gliding, a layer pushed) takes its timing
+  from `motion/transitions.ts` (`MOTION`: page, section, item, micro, and the springs pop and
+  settle), under the page's one `MotionConfig` that follows Reduce Motion.
+- A view a layout moved is laid out once; what travels is its place and how much of it shows,
+  never a second layout or a size on the way. The page moves its views by the kit's tokens
+  (`--lx-t-in`, `--lx-t-out`, `--lx-t-fade`, `--lx-t-move`, `--lx-t-settle`, `--lx-spring`):
+  `packages/ui` `motion/glide.ts` plays a view's place (`transform`) and its fade, never a size.
+- Opacity is quicker than the move it goes with: an entrance's fade is `--lx-t-in`, an exit's
+  `--lx-t-out`, a cross-fade `--lx-t-fade`.
 - **Reduce Motion**:
   - nothing travels, scales or bounces; each move becomes a cross-fade of about 150 ms;
   - press feedback is colour only;
   - repeating motion (pulses, shimmer, spinners) stops at a still state;
   - dragging still follows the pointer.
 
-  `frame.css` already limits every transition to colours and opacity under it.
+  The ui's moves stand still under it (`packages/ui/src/styles/motion.css`).
 
 ## Find
 
 - **Find is the Edit menu's**: Find… (⌘F), Find Next (⌘G) and Find Previous (⇧⌘G) are rows of
   the shortcut table, under the system's editing, and greyed over a tab that has no find. The
-  window only tells the tab shown which step to take (`Deck::find_text`); the tab keeps its
-  query and its count.
+  workspace only tells the tab shown which step to take; the tab keeps its query and its
+  count.
 - **A terminal's find is a row under its screen**, as the editor's: a hairline above, 8 pt
   above and below, the gutter's 16 pt at the sides; the window's text field (`.field`, 24 pt
-  here, as the editor's), the count in Callout and `--ink-2` with a width that does not change
+  here, as the editor's), the count in Callout and `--lx-fg-soft` with a width that does not change
   as it counts, and quiet icon buttons (`.btn.plain.ico`, 24 pt): the previous match, the next,
   and Close at the end. The screen ends over the row, so it covers no line. It is the window's
-  one find row, in the view under the strip, laid across the foot of the terminal's pane: one
-  markup (`page/find.html`), one look (`.finds` in `frame.css`) and one script of words and keys
-  (`page/find.js`), which the chat's row is too, so they never differ. The terminal searches its own screen and history, every script's case
+  one find row, laid across the foot of the terminal's pane: one component
+  (`packages/ui/src/terminals/terminal-find.tsx`), which the chat's row is too, so they never
+  differ. The terminal searches its own screen and history, every script's case
   folded, and counts at once, and again as output comes while the row is open (as the terminal
   says it changed, never on a clock), the match shown kept and nothing scrolled.
-- **The chat finds in its own page**: the same row (`page::bundled_finding`), above the chat
+- **The chat finds in its own page**: the same row (`session/chat-find-row.tsx`), above the chat
   with its hairline under it, its field giving up width first in a narrow chat. What is
   searched is the conversation's words as they read, a match running across bold, code or a
   link, never the composer or what is hidden; the matches are highlights over its text, so the
@@ -823,7 +928,7 @@ The tokens (`frame.css`) set the timings; a component never picks its own durati
 ## A file drawn to read
 
 - **A Markdown file opens as a document**, drawn from its text: one column, 720 pt wide at
-  most and centred in its pane, in the system font at 15 / 24 (*ours*: prose is content, read
+  most and centred in its pane, in the system font at 15 / 24 (_ours_: prose is content, read
   at length, not a row of the chrome), on the editor's ground and in the window's inks. Code
   takes the editor's own colours, a rule or a table's line the fills. Nothing is loaded from
   outside the page: a picture is its words, in the quiet ink.
@@ -847,6 +952,13 @@ The tokens (`frame.css`) set the timings; a component never picks its own durati
   - a switch for one emphasized choice;
   - checkboxes for a hierarchy;
   - radio buttons or a pop-up for three or more exclusive options.
+- **No card under a group of settings**, in every client and on the Platform: a group is the
+  kit's section (`SettingsSection` of `packages/ui-kit`), its title over a hairline, its rows
+  divided by hairlines on the page's own ground, groups 32 px apart; no fill, shadow, frame or
+  rounded corner under a group. A row's name (and its hint) stands on the left, its control,
+  value or chevron on the right. A fill belongs only to what is pressed or typed into: a row's
+  hover, a field, a selection. A new settings screen starts from these sections, never from a
+  card of its own.
 
 ## Known gaps
 

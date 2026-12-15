@@ -5,9 +5,11 @@
  * only from the person's own tap, and a picker opens with its list in full view.
  */
 
+import { COARSE_QUERY, matches } from './screen.ts'
+
 /** Whether the main pointer is a finger, where a caret opens a keyboard on screen. */
 export function touchFirst(): boolean {
-  return typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+  return matches(COARSE_QUERY)
 }
 
 /** Puts the caret in `field` unless that would bring up a keyboard nobody asked for. */

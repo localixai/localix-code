@@ -1,20 +1,25 @@
 //! What the daemon sends a client that watches: each a marker whose [`Notify`] names its params.
 
 use crate::access::AccessChanged;
+use crate::ext::account::AuthSnapshot;
+use crate::ext::computer::ComputerStatus;
 use crate::ext::daemon::DaemonLog;
 use crate::ext::files::FilesChanged;
 use crate::ext::harnesses::{HarnessesChanged, HarnessesPreparing};
 use crate::ext::methods::Shape;
 use crate::ext::models::ModelsFavoritesChanged;
 use crate::ext::prefs::PrefsChanged;
+use crate::ext::projects::ProjectsChanged;
 use crate::ext::sessions::{SessionState, SessionTerminal, SessionsChanged, SessionsPending};
 use crate::ext::terminal_events::{
     TerminalBell, TerminalClipboard, TerminalFolder, TerminalForegroundChanged, TerminalNotice,
     TerminalStatuses, TerminalStep, TerminalTitle,
 };
 use crate::ext::terminal_frame::TerminalFrame;
-use crate::ext::terminals::TerminalExited;
+use crate::ext::terminals::{TerminalExited, TerminalSecret};
+use crate::ext::trust::{TrustRequestNote, TrustState};
 use crate::ext::usage::UsageChanged;
+use crate::ext::work::{WorkChanged, WorkDeleted, WorkProjectChanged};
 use crate::stream::SessionGap;
 
 /// One notification of ours: its name on the wire and what it carries.
@@ -60,6 +65,8 @@ notifications! {
     ModelsFavoritesChangedNote = "_ai.localix/models/favorites_changed": ModelsFavoritesChanged;
     /// A setting changed: every setting now.
     PrefsChangedNote = "_ai.localix/prefs/changed": PrefsChanged;
+    /// The projects changed: every project the connection's device may read now.
+    ProjectsChangedNote = "_ai.localix/projects/changed": ProjectsChanged;
     /// A watcher did not get every update of a session after its cursor.
     SessionGapNote = "_ai.localix/session/gap": SessionGap;
     /// What runs in a session, for a v1 client that advertised `ai.localix/state`.
@@ -84,6 +91,8 @@ notifications! {
     TerminalsFrameNote = "_ai.localix/terminals/frame": TerminalFrame;
     /// A terminal's program asked the person be told something.
     TerminalsNoticeNote = "_ai.localix/terminals/notice": TerminalNotice;
+    /// Whether the program in front of a terminal reads a line it does not show.
+    TerminalsSecretNote = "_ai.localix/terminals/secret": TerminalSecret;
     /// What a terminal's program says it is doing: every record now.
     TerminalsStatusNote = "_ai.localix/terminals/status": TerminalStatuses;
     /// A terminal's shell reported a step of a command.
@@ -92,4 +101,18 @@ notifications! {
     TerminalsTitleNote = "_ai.localix/terminals/title": TerminalTitle;
     /// A harness's usage reads differently now.
     UsageChangedNote = "_ai.localix/usage/changed": UsageChanged;
+    /// A task was made or changed: the task now, to every client whose device may read it.
+    WorkChangedNote = "_ai.localix/work/changed": WorkChanged;
+    /// A task was deleted; only to clients whose device may read its project.
+    WorkDeletedNote = "_ai.localix/work/deleted": WorkDeleted;
+    /// A project's limit changed; only to clients whose device may read it.
+    WorkProjectChangedNote = "_ai.localix/work/projectChanged": WorkProjectChanged;
+    /// Where using the computer stands changed; only to clients that named the computer protocol.
+    ComputerChangedNote = "_ai.localix/computer/changed": ComputerStatus;
+    /// The sign-in to the person's Localix Account changed: where it stands now, whole.
+    AuthChangedNote = "_ai.localix/auth/changed": AuthSnapshot;
+    /// A step of an enrolment into the account's trust log, on either side.
+    TrustRequestNoteOf = "_ai.localix/trust/request": TrustRequestNote;
+    /// The account's trust log changed here: all of it now.
+    TrustChangedNote = "_ai.localix/trust/changed": TrustState;
 }

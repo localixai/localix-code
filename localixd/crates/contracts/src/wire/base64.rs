@@ -156,6 +156,45 @@ pub fn decode(text: &str) -> Result<Vec<u8>, Base64Error> {
     Ok(out)
 }
 
+/// `bytes` as base64url without padding (RFC 4648 section 5), as JSON Web Tokens and keys and
+/// PKCE's challenge write them (RFC 7515 section 2, RFC 7636 section 4.2).
+#[must_use]
+pub fn encode_url(bytes: &[u8]) -> String {
+    encode(bytes)
+        .chars()
+        .filter(|&c| c != '=')
+        .map(|c| match c {
+            '+' => '-',
+            '/' => '_',
+            other => other,
+        })
+        .collect()
+}
+
+/// The bytes a base64url text without padding stands for, held to the rules [`decode`] holds
+/// the standard alphabet to: one text for each bytes.
+///
+/// # Errors
+/// [`Base64Error`]: `+`, `/` or `=` are refused as characters outside this alphabet.
+pub fn decode_url(text: &str) -> Result<Vec<u8>, Base64Error> {
+    let mut standard = String::with_capacity(text.len() + 2);
+    for (at, c) in text.chars().enumerate() {
+        standard.push(match c {
+            '-' => '+',
+            '_' => '/',
+            '+' | '/' | '=' => return Err(Base64Error::Character(at)),
+            other => other,
+        });
+    }
+    if standard.len() % 4 == 1 {
+        return Err(Base64Error::Length);
+    }
+    while !standard.len().is_multiple_of(4) {
+        standard.push('=');
+    }
+    decode(&standard)
+}
+
 /// The value a character of the alphabet stands for.
 const fn value(byte: u8) -> Option<u8> {
     match byte {

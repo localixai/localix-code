@@ -6,7 +6,7 @@
  */
 import type { DraftPart, Lines } from '@localix-code/contracts'
 
-import type { RepoSummary } from '../context/git.ts'
+import type { RepoSummary } from '../project/project-git.ts'
 
 export function changeRefs(repos: readonly RepoSummary[]): readonly DraftPart[] {
   return repos.flatMap((repo): DraftPart[] => [

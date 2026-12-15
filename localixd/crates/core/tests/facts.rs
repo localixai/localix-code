@@ -99,6 +99,7 @@ fn run(core: &mut Core, input: Input, answers: &mut Vec<(ReqId, Result<Value, i3
             }
             // No session file on this machine.
             Effect::Read(ask, ReadCall::Print(_)) => Input::Read(ask, ReadAnswer::Print(None)),
+            Effect::Read(ask, ReadCall::Lines(_)) => Input::Read(ask, ReadAnswer::Lines(None)),
             Effect::Client(..)
             | Effect::CloseClient(_)
             | Effect::Spawn(_)
@@ -113,14 +114,19 @@ fn run(core: &mut Core, input: Input, answers: &mut Vec<(ReqId, Result<Value, i3
                 | ReadCall::Harnesses { .. }
                 | ReadCall::HarnessChange(_)
                 | ReadCall::RegistryAgents
-                | ReadCall::Ask(_),
+                | ReadCall::Ask(_)
+                | ReadCall::Lineage(_)
+                | ReadCall::Project(_),
             )
             | Effect::Git(..)
             | Effect::Watch(_)
+            | Effect::Listing(_)
             | Effect::Terminal(_)
+            | Effect::Computer(_)
             | Effect::Log(_)
             | Effect::Exit
             | Effect::Devices(..)
+            | Effect::Account(..)
             | Effect::Mcp(..)
             | Effect::FollowLog(_) => continue,
         };

@@ -30,6 +30,7 @@ pub mod npm;
 pub mod parse;
 pub mod path;
 pub mod platform;
+pub mod rank;
 
 mod detect_binary;
 mod detect_package;

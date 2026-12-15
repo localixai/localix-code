@@ -38,11 +38,13 @@ fn listing() -> Option<FilesListResult> {
             kind: FileKind::File.into(),
             size: Count::new(n).ok(),
             modified,
+            target: None,
         })
         .collect();
     Some(FilesListResult {
         entries,
         truncated: false,
+        more: None,
         meta: None,
     })
 }
@@ -54,6 +56,8 @@ fn status() -> GitStatusResult {
             from: None,
             index: GitState::Unmodified.into(),
             worktree: GitState::Modified.into(),
+            staged: None,
+            changed: None,
         })
         .collect();
     GitStatusResult {
@@ -65,6 +69,11 @@ fn status() -> GitStatusResult {
         behind: Count::constant::<0>(),
         files,
         truncated: false,
+        operation: None,
+        remote: None,
+        remote_url: None,
+        default_branch: None,
+        ignored: None,
         meta: None,
     }
 }

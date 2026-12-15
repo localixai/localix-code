@@ -8,25 +8,16 @@
 import * as vscode from 'vscode'
 
 import type { WindowAct } from '@localix-code/runtime'
+import { lineOf, MOST_INPUT, textOf, typed, waitOf } from '@localix-code/runtime'
 import type { TerminalCapture } from '../context/terminal-capture.ts'
 import { relativePath, uriOf } from '../workspace-path.ts'
-import { MOST_INPUT, typed, waitFor, waitOf } from './window-parts.ts'
+import { waitFor } from './window-parts.ts'
 import type { WindowTabs } from './window-tabs.ts'
 
 type Input = Readonly<Record<string, unknown>>
 
 /** The most of a file a screenshot gives, as the app reads one. */
 const MOST_FILE = 2 * 1024 * 1024
-
-const textOf = (input: Input, key: string): string | null => {
-  const value = input[key]
-  return typeof value === 'string' && value.trim() !== '' ? value : null
-}
-
-const lineOf = (input: Input): number | null => {
-  const value = input['line']
-  return typeof value === 'number' && value >= 1 ? Math.floor(value) : null
-}
 
 export class WindowActs {
   constructor(

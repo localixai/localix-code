@@ -1,15 +1,17 @@
 /**
- * Time as the chat says it: which day group a session falls in (Today, Yesterday, Earlier), the
+ * Time as the chat says it: which day group a session falls in (Today, Yesterday, Previous 7
+ * Days, Earlier), the
  * short label beside a row, and a duration ("12s", "1m 05s"). Pure: `now` is always passed in, so
  * the same call gives the same words in a test and on screen.
  */
 
-const DAY_GROUPS = ['today', 'yesterday', 'earlier'] as const
+const DAY_GROUPS = ['today', 'yesterday', 'week', 'earlier'] as const
 export type DayGroup = (typeof DAY_GROUPS)[number]
 
 const DAY_GROUP_LABELS: { readonly [G in DayGroup]: string } = {
   today: 'Today',
   yesterday: 'Yesterday',
+  week: 'Previous 7 Days',
   earlier: 'Earlier',
 }
 
@@ -31,7 +33,8 @@ function daysAgo(at: number, now: number): number {
 export function dayGroup(at: number, now: number): DayGroup {
   const days = daysAgo(at, now)
   if (days <= 0) return 'today'
-  return days === 1 ? 'yesterday' : 'earlier'
+  if (days === 1) return 'yesterday'
+  return days <= 7 ? 'week' : 'earlier'
 }
 
 export interface DayBucket<T> {

@@ -165,6 +165,33 @@ fn a_view_sends_everything_once_then_only_what_changed() {
     assert_eq!(dirty, ["two", "three"]);
 }
 
+/// A ground the program chose by its palette entry keeps the entry, so a client can draw it in
+/// its own theme, as it draws a text colour; one chosen by value has none.
+#[test]
+fn a_ground_named_by_its_palette_entry_keeps_the_entry() {
+    let mut engine = engine(2, 10);
+    engine.feed(b"\x1b[41ma\x1b[48;5;200mb\x1b[48;2;1;2;3mc\x1b[0md", T0);
+    let mut view = match engine.view() {
+        Ok(view) => view,
+        Err(why) => panic!("a view: {why}"),
+    };
+    let mut frame = Frame::default();
+    assert!(view.frame(&engine, &mut frame, false));
+    let row = &frame.rows[0];
+    let grounds: Vec<(Option<u8>, bool)> = (row.cells.iter().take(4))
+        .map(|cell| (cell.style.bg_index, cell.style.bg.is_some()))
+        .collect();
+    assert_eq!(
+        grounds,
+        [
+            (Some(1), true),
+            (Some(200), true),
+            (None, true),
+            (None, false)
+        ]
+    );
+}
+
 #[test]
 fn two_views_of_one_engine_are_each_sent_the_screen_whole() {
     let mut engine = engine(2, 10);

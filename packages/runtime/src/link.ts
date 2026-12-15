@@ -2,7 +2,7 @@
  * The connection to the daemon, made by `@localix-ai/localixd-sdk`'s `connect` over each process's
  * stdio: `initialize` with this client's capabilities and the checks of the answer are the SDK's,
  * and everything that arrives is decoded by it before the core hears of it. This adapter only
- * carries: the core's `call`, `tell`, `reply` and `refuse` out through the SDK, and back in as
+ * carries: the core's `call`, `tell` and `reply` out through the SDK, and back in as
  * events the answers, the daemon's questions (kept here until the core answers them) and its
  * notifications. A connection belongs to one process; one of an earlier process is let go.
  */
@@ -27,8 +27,10 @@ import type {
   RpcId,
   Transport,
 } from '@localix-ai/localixd-sdk'
-import { ConnectError, connect, METHOD_PREFIX, RpcError } from '@localix-ai/localixd-sdk'
+import { ConnectError, connect, METHOD_PREFIX } from '@localix-ai/localixd-sdk'
 
+import type { Request } from './daemon-files.ts'
+import type { HostNotes } from './host-notes.ts'
 import type { Log } from './log.ts'
 import type { Toolbox } from './mcp/protocol.ts'
 import { respond } from './mcp/protocol.ts'
@@ -66,9 +68,12 @@ export interface LinkDeps {
   /**
    * The tools this client serves the agent itself, as the MCP server it names in a session's
    * `mcpServers` (`{ type: 'acp' }`): the daemon relays the agent's messages to it as
-   * `mcp/message`, answered here apart from the core. Left out, such a message is refused.
+   * `mcp/message`, answered here apart from the core by the tools of the server id it names (a
+   * chat's own, `mcpServers` in the core). Left out, such a message is refused.
    */
-  readonly mcp?: Toolbox
+  readonly mcp?: (serverId: string) => Toolbox
+  /** What the host hears itself: a folder's files changed, a connection made. */
+  readonly notes?: HostNotes
 }
 
 /** A question of the daemon waiting for the core's answer. */
@@ -164,25 +169,19 @@ export class DaemonLink {
   }
 
   /**
-   * A request of the host's own, outside the core: what a host asks the daemon for its own parts
-   * (the files an `@` lists in the app). Rejects when there is no connection, or with the daemon's
-   * error.
+   * A request of the host's own to the daemon's extension, outside the core, typed by its
+   * contract: what a host asks for its own parts (a file's text, a folder's entries, a
+   * repository's status). Rejects when there is no connection, or with the daemon's error.
    */
-  request(method: string, params: unknown): Promise<unknown> {
-    const conn = this.conn
-    if (conn === null) return Promise.reject(new Error('localixd is not connected'))
-    const api = this.apiOf(conn, method)
-    if (api === null) return Promise.reject(new Error(`${method} is not a method of localixd`))
-    return api.request(method, params)
+  readonly request: Request = (method, ...args) => {
+    const api = this.conn?.localix
+    if (api === undefined) return Promise.reject(new Error('localixd is not connected'))
+    if (api === null) return Promise.reject(new Error('localixd does not speak the extension'))
+    return api.request(method, ...args)
   }
 
   reply(effect: Extract<Effect, { kind: 'reply' }>): void {
     this.take(this.current, effect.ask)?.resolve(effect.result)
-  }
-
-  refuse(effect: Extract<Effect, { kind: 'refuse' }>): void {
-    const { code, message, data } = effect.error
-    this.take(this.current, effect.ask)?.reject(new RpcError(code, message, data))
   }
 
   /** The face of the connection a method is on: the extension's own (null without it), or ACP. */
@@ -201,6 +200,7 @@ export class DaemonLink {
     else {
       this.conn = conn
       this.deps.feed({ kind: 'connected', answer: conn.agent })
+      this.deps.notes?.connected()
     }
     return conn.ended.then(NOTHING)
   }
@@ -222,7 +222,7 @@ export class DaemonLink {
   }
 
   /**
-   * One handler per question the core answers. It waits for the core's `reply` or `refuse`; when
+   * One handler per question the core answers. It waits for the core's `reply`; when
    * the daemon withdraws it, the core answers it cancelled, and one the core no longer knows is
    * given up on, which the SDK answers as cancelled.
    */
@@ -249,16 +249,16 @@ export class DaemonLink {
     const tools = this.deps.mcp
     if (tools === undefined) return asks as unknown as ClientHandlers
     const relayed: ClientHandlers['mcp/message'] = (params) =>
-      respond(tools, params.method, params.params)
+      respond(tools(params.serverId), params.method, params.params)
     return { ...asks, 'mcp/message': relayed } as unknown as ClientHandlers
   }
 
   private notifications(mine: number): ClientNotificationHandlers {
     const note = (method: NoteMethod) => (params: unknown) =>
       this.answer(mine, { kind: 'notified', note: { method, params } as DaemonNote })
-    return Object.fromEntries(
-      NOTE_METHODS.map((method) => [method, note(method)]),
-    ) as ClientNotificationHandlers
+    const core = Object.fromEntries(NOTE_METHODS.map((method) => [method, note(method)]))
+    const host = this.deps.notes?.handlers(() => mine === this.current) ?? {}
+    return { ...core, ...host }
   }
 
   private issue(issue: PeerIssue): void {

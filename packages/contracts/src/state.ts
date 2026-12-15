@@ -4,10 +4,13 @@
  * Which session a webview shows is its route (`Route`), its own.
  */
 import type { SignInTerminal } from './terminal.ts'
+import type { TerminalsView } from './terminals.ts'
+import type { TasksView } from './tasks.ts'
 import type { HarnessId, SessionId } from './brand.ts'
 import type { ContextKind } from './context.ts'
 import type { Ask, CommandView, OptionView, SessionRow, SessionView } from './session.ts'
-import type { LogView, MachineView } from './machine.ts'
+import type { DevicesView, LogView, MachineView, SystemView } from './machine.ts'
+import type { LocalixAccountView } from './localix-account.ts'
 
 export const PHASES = ['starting', 'ready', 'missing', 'failed', 'stopped'] as const
 /**
@@ -15,6 +18,26 @@ export const PHASES = ['starting', 'ready', 'missing', 'failed', 'stopped'] as c
  * `failed`: it would not start or answer, or speaks another protocol; `stopped`: it ended.
  */
 export type Phase = (typeof PHASES)[number]
+
+export const END_KINDS = [
+  'transient',
+  'offline',
+  'authentication',
+  'replaced',
+  'trust',
+  'protocol',
+  'storage',
+  'closed',
+] as const
+/**
+ * Why a connection to a machine that is not the host's child ended (one through the relay):
+ * `transient` (the network, a relay busy or failing for a while) and `offline` (the machine is
+ * not there) are tried again after a wait; `authentication` once a fresh token comes; `replaced`
+ * (another connection took its place), `trust` (removed, untrusted, a conflict of logs),
+ * `protocol` (a key or a frame that does not hold), `storage` (the page's own store failed) and
+ * `closed` (closed on this side's word) are not tried again by themselves.
+ */
+export type EndKind = (typeof END_KINDS)[number]
 
 export const ACTIONS = [
   'install',
@@ -44,6 +67,11 @@ export interface Problem {
    * told as a status, not an alert, with no install command and no Retry, since neither changes it.
    */
   readonly settled?: boolean
+  /**
+   * A drop the client mends by itself (connecting again after a wait, or once the network is
+   * back): what was shown stays as it was, told in one quiet line, never a page over it.
+   */
+  readonly passing?: boolean
 }
 
 export const HARNESS_SOURCES = ['installed', 'config', 'detected'] as const
@@ -175,6 +203,13 @@ export interface ConnectionView {
   readonly harnesses: readonly HarnessView[]
   /** The device's decisions that the ui hides things by (`sessions.delete` → `deny`…). */
   readonly denied: readonly string[]
+  /** This device's id at the machine (`access.device`: `local`, `web-…`), once it said. */
+  readonly device?: string
+  /**
+   * Connected again and still catching up what changed while away (the list from its cursor):
+   * what is shown may be behind until it clears. The window is usable meanwhile. Absent: not.
+   */
+  readonly recovering?: boolean
 }
 
 export const LISTINGS = ['loading', 'partial', 'complete'] as const
@@ -236,6 +271,9 @@ export interface GitView {
   readonly removed: number | null
 }
 
+/** The page flags that are on, by name; a flag absent is off. */
+export type PageFlags = Readonly<Record<string, true>>
+
 /** The person's settings, kept by localixd for every client of it (`prefs.ts`). */
 export interface SettingsView {
   /** Enter sends and Shift+Enter breaks a line; otherwise Cmd/Ctrl+Enter sends. */
@@ -248,7 +286,16 @@ export interface SettingsView {
   readonly recentModels: readonly string[]
   /** The person's or the team's own rules for a generated commit message; empty for none. */
   readonly commitInstructions: string
+  /**
+   * How long a command typed in a terminal the person was not looking at runs before its end is
+   * news for them (Settings › Terminal › Finished commands); `off`: never.
+   */
+  readonly commandNotice: CommandNotice
 }
+
+/** The choices of when a finished command is told, as every copy of Localix Code keeps them. */
+export const COMMAND_NOTICES = ['10s', '30s', '1m', '5m', 'off'] as const
+export type CommandNotice = (typeof COMMAND_NOTICES)[number]
 
 /**
  * The new chat before it exists: the options it would start with, as the daemon offers them
@@ -322,6 +369,19 @@ export interface KeyBinding {
   readonly mac: string
 }
 
+/** A project localixd keeps: a folder by its root (a repository's, or the folder opened). */
+export interface ProjectRow {
+  /** The root's absolute path. */
+  readonly path: string
+  /** The root's last segment. */
+  readonly name: string
+  readonly pinned: boolean
+  /** When it was last opened, in milliseconds. */
+  readonly openedAt: number
+  /** Whether its root held `.git` when it was opened. */
+  readonly repo: boolean
+}
+
 export interface ViewState {
   readonly host: HostView
   readonly connection: ConnectionView
@@ -333,15 +393,36 @@ export interface ViewState {
   readonly workspace: WorkspaceView
   readonly settings: SettingsView
   /**
+   * The page's own marks (the welcome seen, every folder listed), kept by localixd like the
+   * settings (`page.<flag>`, `prefs.ts`) so every client shows the same; null until the daemon
+   * has answered, so nothing that waits on one shows before its answer.
+   */
+  readonly flags: PageFlags | null
+  /**
    * Model values the person starred, in the order starred: localixd keeps them, so every client
    * of it shows one list (`_ai.localix/models/favorites`).
    */
   readonly favourites: readonly string[]
+  /**
+   * The projects the person opened on this machine, as localixd keeps them for every client
+   * (`_ai.localix/projects/list`): the pinned first, then the last opened first.
+   */
+  readonly projects: readonly ProjectRow[]
   readonly agents: AgentsView
+  /** The person's terminals on the daemon, and the one shown in place of the chat. */
+  readonly terminals: TerminalsView
   /** What localixd says of itself (`_ai.localix/daemon/info`); null until it answered. */
   readonly machine: MachineView | null
+  /** What the machine says of its system to any device (`_ai.localix/machine/info`). */
+  readonly system: SystemView | null
+  /** The machine's devices, read while a screen shows them (`_ai.localix/devices/list`). */
+  readonly devices: DevicesView
   /** Its own log, while the localixd screen follows it. */
   readonly log: LogView
+  /** The Localix Account signed in to localixd and its devices. */
+  readonly account: LocalixAccountView
+  /** The tasks of the projects a page follows, kept by localixd for every client (`tasks.ts`). */
+  readonly tasks: TasksView
 }
 
 export const ROUTE_KINDS = ['home', 'session'] as const

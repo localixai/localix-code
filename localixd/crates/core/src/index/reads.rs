@@ -207,6 +207,10 @@ impl Index {
             return;
         };
         read.page = page.sessions;
+        // A trial session in the folder harnesses learn in is the daemon's own, never listed (S2).
+        if let Some(learning) = &self.learning {
+            read.page.retain(|info| !within(&info.cwd, learning));
+        }
         read.next = page.next_cursor;
         let keys: Vec<SessionKey> = read
             .page
@@ -293,4 +297,10 @@ impl Index {
             reading.tombstones.insert(harness_session.to_owned());
         }
     }
+}
+
+/// Whether `cwd` is `folder` or under it.
+fn within(cwd: &str, folder: &str) -> bool {
+    cwd.strip_prefix(folder)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/') || rest.starts_with('\\'))
 }

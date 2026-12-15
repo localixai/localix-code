@@ -1,0 +1,110 @@
+# Localix Code, one app on every system (TERM-120): the Tauri shell around the product's page
+# (`apps/web/app`, built into `apps/web/dist-app`). One crate for desktop and phone targets, each
+# system a strategy (`src/platform/*.rs`); a workspace of its own. What is native on Android (the
+# window's bridge, the phone's own servers) is the phone plugin (`plugins/phone`).
+[package]
+name = "localix-code"
+version = "0.10.0"
+edition = "2024"
+rust-version = "1.92"
+description = "Localix Code: your coding agents through localixd, on the Mac and the phone"
+license = "MIT"
+publish = false
+repository = "https://github.com/localixai/localix-code"
+
+[lib]
+# The mobile targets load the app as a library: a shared one on Android, a static one on iOS.
+name = "localix_code_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "=2.8.0", features = [] }
+
+[dependencies]
+# `macos-private-api`: a clear window on macOS (`macOSPrivateApi`), nothing elsewhere.
+tauri = { version = "=2.13.0", features = ["macos-private-api"] }
+tauri-plugin-opener = "=2.7.3"
+
+# What only a phone attaches (`src/platform/android.rs`, `ios.rs`): the hand's touches and, on
+# Android, the phone plugin (the window's bridge, the phone's own servers).
+[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
+tauri-plugin-haptics = "=2.4.2"
+
+# What only macOS attaches (`src/platform/macos.rs`): the window clear over its material, and the
+# system's accessibility settings read as the window's told states.
+[target.'cfg(target_os = "macos")'.dependencies]
+base64 = "0.23.1"
+# What the page reads of localixd's keeper (`src/platform/macos/keeper`), and the checksum each
+# release it installs is held to.
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "1"
+sha1 = "0.11"
+sha2 = "=0.11.3"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "NSWorkspace",
+  "NSAccessibility",
+  "NSPasteboard",
+  "NSPasteboardItem",
+] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "NSString",
+  "NSArray",
+  "NSURL",
+  "NSBundle",
+  "NSError",
+] }
+# The app's own updates (`src/platform/macos/update`): the product's one update channel.
+localix-code-update = { path = "update" }
+# The system's notices of what waits for the person (`src/platform/macos/notices.rs`).
+objc2 = "0.6.5"
+block2 = "0.6.2"
+# A press on a notice, heard by a delegate of the app's own class (`plugins/macos`).
+localix-macos = { path = "plugins/macos" }
+objc2-user-notifications = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "block2",
+  "UNUserNotificationCenter",
+  "UNNotificationRequest",
+  "UNNotificationContent",
+  "UNNotificationTrigger",
+] }
+
+# What the updater's tests sign their manifests with.
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+localix-code-update = { path = "update", features = ["signing"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+tauri-plugin-localix-phone = { path = "plugins/phone" }
+
+# The account's sign-in coming back from the person's browser to the app by its own scheme, on
+# the phone and the Mac alike.
+[target.'cfg(any(target_os = "android", target_os = "macos"))'.dependencies]
+tauri-plugin-deep-link = "=2.6.3"
+# The context the build writes holds the deep-link plugin's settings as JSON values.
+serde_json = "1"
+
+[workspace]
+members = ["plugins/phone", "plugins/macos", "update"]
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unreachable_pub = "deny"
+missing_docs = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+
+[lints]
+workspace = true
+
+[profile.release]
+strip = true
+opt-level = "z"
+lto = true
+codegen-units = 1

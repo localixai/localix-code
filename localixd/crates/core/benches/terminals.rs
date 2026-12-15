@@ -11,6 +11,9 @@
 //!   opening a terminal waits on it once; 2 ms, an eighth of a frame.
 //! - A frame of one changed row (a prompt's keystroke echoed) on that screen: the common case,
 //!   each keystroke; 0.5 ms.
+//! - A key typed (`input`) and its echo's frame, on a terminal no settled wait was asked of and
+//!   on one an agent waits on (which keeps the screen as it was at each input): what a person
+//!   feels between a key and its echo; 0.5 ms each.
 //!
 //! Measured on the machine that set them (an Apple silicon laptop, 2026-12-06, `cargo bench`):
 //! the figures beside each budget below.
@@ -25,6 +28,7 @@ use localixd_contracts::access::{Capability, Decision, DeviceGrant};
 use localixd_contracts::frame::{Inbound, ReqId, ToClient};
 use localixd_contracts::ids::TerminalId;
 use localixd_contracts::time::Now;
+use localixd_core::terminals::{Marks, Shell};
 use localixd_core::{
     Bytes, ClientEvent, ConnId, Core, Effect, FolderRead, Input, Launch, ReadAnswer, ReadCall,
     TerminalCall, TerminalEvent,
@@ -37,6 +41,8 @@ const READ: Duration = Duration::from_millis(4);
 const ATTACH: Duration = Duration::from_millis(2);
 /// Measured: 4.7 µs (median).
 const KEYSTROKE: Duration = Duration::from_micros(500);
+/// Measured: 135 µs with no wait ever asked, 180 µs with one asked before (median).
+const TYPED: Duration = Duration::from_micros(500);
 
 const FRAME: &str = "_ai.localix/terminals/frame";
 
@@ -52,9 +58,17 @@ struct Rig {
 
 impl Rig {
     fn new() -> Self {
-        let shell = Launch {
-            argv: vec!["/bin/sh".to_owned(), "-l".to_owned()],
-            env: BTreeMap::new(),
+        let shell = Shell {
+            login: Launch {
+                argv: vec!["/bin/sh".to_owned(), "-l".to_owned()],
+                env: BTreeMap::new(),
+            },
+            marks: Marks::default(),
+            command: Launch {
+                argv: vec!["/bin/sh".to_owned(), "-c".to_owned()],
+                env: BTreeMap::new(),
+            },
+            locale: None,
         };
         let mut core = Core::new(localixd_testkit::boot(1)).with_shell(Some(shell));
         let conn = ConnId::new(1);
@@ -176,5 +190,30 @@ fn main() -> ExitCode {
             black_box(rig.printed(&id, &[b'a' + key % 26]));
         },
     );
+    typed(
+        &mut bench,
+        &mut rig,
+        &id,
+        "a key typed and echoed, no wait ever asked",
+    );
+    let settled = json!({ "terminalId": id, "for": { "kind": "settled" }, "timeoutMs": 1 });
+    rig.request("_ai.localix/terminals/wait", settled);
+    rig.now += 2;
+    rig.on(Input::Due);
+    typed(
+        &mut bench,
+        &mut rig,
+        &id,
+        "a key typed and echoed, a settled wait asked before",
+    );
     bench.finish()
+}
+
+/// A key typed into terminal `id` and its echo printed, measured as `name`.
+fn typed(bench: &mut Bench, rig: &mut Rig, id: &TerminalId, name: &'static str) {
+    let input = json!({ "terminalId": id, "events": [{ "type": "text", "text": "k" }] });
+    bench.measure(name, TYPED, || {
+        black_box(rig.request("_ai.localix/terminals/input", input.clone()));
+        black_box(rig.printed(id, b"k"));
+    });
 }

@@ -135,9 +135,9 @@ const NOT_OFFERED = -32601
 /** JSON-RPC's "request cancelled": the answer to a sign-in the person stopped. */
 const CANCELLED = -32800
 
-/** Whether a waiting request is `id`'s sign-in: an agent change (the one tag with an action). */
+/** Whether a waiting request is `id`'s sign-in: an agent change that signs in or out. */
 function isSignInOf(tag: Tag, id: HarnessId): boolean {
-  return 'action' in tag && tag.id === id && Object.hasOwn(SIGNS_IN, tag.action)
+  return 'id' in tag && 'action' in tag && tag.id === id && Object.hasOwn(SIGNS_IN, tag.action)
     ? SIGNS_IN[tag.action as AgentAction]
     : false
 }

@@ -1,0 +1,150 @@
+/**
+ * The window of one machine of the phone app's list (`src/host/phone/machines.ts`), as the Web
+ * shows a machine (the crumbs, the workspace, the chat): built once for the machine the address
+ * names, reached by its kind (`phone-reach.ts`). The machine's menu lists every machine of the
+ * kinds as one and adds one; a server of this phone adds its own (its sheet, the cover while it
+ * stands stopped, the agents it may still take).
+ */
+import type { Scope } from '@localix-code/transport-relay'
+import { feelTouch, PhoneAgentsOffer, statusOf, StoppedCover } from '@localix-code/ui'
+import type { AppSettings, MachinesSlot, MachineWay } from '@localix-code/ui'
+import { useSyncExternalStore } from 'react'
+
+import { machineLocation } from '../src/host/machine-location.ts'
+import { machineWindow } from '../src/host/machine-window.ts'
+import type { Machines } from '../src/host/machines.ts'
+import type { ListedMachine, MachineKind } from '../src/host/phone/machines.ts'
+import { listMachines } from '../src/host/phone/machines.ts'
+import { AGENT_MARKS } from '../src/host/phone/marks.ts'
+import { MachineApp } from '../src/window/machine-app.tsx'
+import type { Reaches } from './phone-reach.ts'
+import { reachOf } from './phone-reach.ts'
+import { useSheets } from './phone-sheets.tsx'
+
+const none = () => () => undefined
+const nothing = () => null
+
+/** The one list as it is now: this phone's servers with their state, then the account's. */
+export function machinesNow(reaches: Reaches): ListedMachine[] {
+  const { servers } = reaches.servers.snapshot()
+  return listMachines({
+    phone: servers.map((each) => ({ id: each.id, name: each.name, status: statusOf(each) })),
+    account: reaches.account?.opened()?.machines ?? [],
+  })
+}
+
+/** The list, kept in step with this phone's servers and the account. */
+function useMachines(reaches: Reaches): ListedMachine[] {
+  useSyncExternalStore(reaches.servers.subscribe, reaches.servers.snapshot)
+  useSyncExternalStore(reaches.account?.subscribe ?? none, reaches.account?.opened ?? nothing)
+  return machinesNow(reaches)
+}
+
+/** The window of the machine the address names, built once (`machine-window.ts`): its store,
+ *  its chat, its workspace, its host among the phone's `machines`, which hear the network and,
+ *  under the account's `scope`, its fresh tokens. */
+export function machineParts(
+  reaches: Reaches,
+  list: readonly ListedMachine[],
+  hub: { readonly machines: Machines; readonly scope: Scope | null },
+) {
+  const location = machineLocation(list)
+  const { machine, folder, kept, closed } = location
+  const built = machineWindow({
+    at: { id: machine.id, name: machine.name, folder, kept, closed },
+    connect: reachOf(machine, reaches),
+    signOut: () =>
+      void reaches.account?.gate.signOut().then(() => globalThis.location.assign('./')),
+    // The page signs in itself: its account's acts never sign the machine out.
+    acts: reaches.account,
+    missed: () => feelTouch('error'),
+    hub,
+  })
+  return { ...built, machine, location, chat: built.host }
+}
+
+type Parts = ReturnType<typeof machineParts>
+
+/** How each kind of the phone's machines is reached, as the machines screen says it. */
+const WAYS: { readonly [K in MachineKind]: MachineWay } = { phone: 'phone', account: 'relay' }
+
+/** The machines screen of the phone: its own servers first, the account's after; another one
+ *  opens in this window (`location.select`, reached by its kind through `reachOf`). */
+function machinesOf(
+  list: readonly ListedMachine[],
+  parts: Parts,
+  sheets: { readonly add: () => void; readonly manage: (id: string) => void },
+): MachinesSlot {
+  return {
+    list: list.map((each) => ({ ...each, way: WAYS[each.kind] })),
+    current: parts.machine.id,
+    pick: parts.location.select,
+    add: () => sheets.add(),
+    manage: (id) => {
+      const found = list.find((each) => each.id === id)
+      return found?.kind === 'phone' ? () => sheets.manage(found.own) : null
+    },
+    self: 'This phone',
+  }
+}
+
+export function Machine(props: {
+  readonly reaches: Reaches
+  readonly parts: Parts
+  /** What the app adds to Settings of its own: its updates, the hand's touches, About. */
+  readonly app: AppSettings
+}) {
+  const { reaches, parts } = props
+  const list = useMachines(reaches)
+  const { servers } = useSyncExternalStore(reaches.servers.subscribe, reaches.servers.snapshot)
+  const { view } = useSyncExternalStore(parts.store.subscribe, parts.store.snapshot)
+  const { machine, location, store, chat } = parts
+  const server =
+    machine.kind === 'phone' ? servers.find((each) => each.id === machine.own) : undefined
+  const sheets = useSheets(reaches, server !== undefined && !server.installed ? server.id : null)
+  const shown = list.find((each) => each.id === machine.id) ?? machine
+  const stopped = server?.phase === 'stopped' || server?.phase === 'failed'
+  const manage = machine.kind === 'phone' ? () => sheets.manage(machine.own) : null
+  const cover = (
+    <StoppedCover
+      servers={reaches.servers}
+      id={machine.own}
+      connection={view.connection.phase}
+      reconnect={() => chat.act({ type: 'daemon', action: 'retry' })}
+    />
+  )
+  return (
+    <MachineApp
+      parts={{
+        store,
+        readers: parts.readers,
+        docs: parts.docs,
+        layout: parts.layout,
+        asks: parts.asks,
+        folder: location.folder,
+        machine: shown,
+        list,
+        select: location.select,
+        add: () => Promise.resolve(sheets.add()),
+        addAlways: true,
+        closed: location.closed,
+        closeProject: () => location.openProject(''),
+        request: chat.request,
+        openProject: location.openProject,
+        ...(manage === null ? {} : { manageServer: manage }),
+        ...(stopped ? { body: cover } : {}),
+        over: sheets.sheets,
+        app: props.app,
+        machines: machinesOf(list, parts, sheets),
+        agentWindow: true,
+        ...(machine.kind === 'phone'
+          ? {
+              agentsOffer: (
+                <PhoneAgentsOffer servers={reaches.servers} id={machine.own} marks={AGENT_MARKS} />
+              ),
+            }
+          : {}),
+      }}
+    />
+  )
+}

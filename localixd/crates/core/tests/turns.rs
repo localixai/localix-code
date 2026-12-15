@@ -189,3 +189,46 @@ fn a_cold_open_replays_to_the_client_and_history_trailing_the_replay_goes_to_it_
     );
     assert!(theirs.is_empty(), "{theirs:?}");
 }
+
+#[test]
+fn a_question_asked_after_its_client_left_waits_and_the_next_to_open_answers_it_once() {
+    let mut rig = Rig::new();
+    let one = rig.client();
+    let id = rig.new_session(one, "h-1");
+    rig.update(
+        "h-1",
+        &json!({ "sessionUpdate": "state_update", "state": "running" }),
+    );
+    // The client that started the turn goes away (a laptop closed): the turn goes on (D6).
+    rig.close(one);
+    rig.harness_request(9, "session/request_permission", json!({ "sessionId": "h-1", "title": "Run ls?", "options": [{ "optionId": "yes", "name": "Yes", "kind": "allow_once" }] }));
+    assert!(
+        !rig.harness_answers
+            .contains_key(&localixd_contracts::frame::ReqId::new(9)),
+        "the question waits: nobody watches, nobody answered it"
+    );
+    // Another client opens the session later (another machine): the open question is put to it.
+    let two = rig.client();
+    resume(&mut rig, two, &id, Value::Null);
+    let asked: Vec<_> = (rig.drain(two).into_iter())
+        .filter_map(|got| match got {
+            Got::Ask(ask, method, params) => Some((ask, method, params)),
+            Got::Answer(..) | Got::Note(..) | Got::Withdraw(_) => None,
+        })
+        .collect();
+    assert_eq!(asked.len(), 1, "the waiting question, once: {asked:?}");
+    let (ask, method, params) = asked[0].clone();
+    assert_eq!(
+        (method, params["sessionId"].clone()),
+        ("session/request_permission", json!(id))
+    );
+    let chosen = json!({ "outcome": { "outcome": "selected", "optionId": "yes" } });
+    rig.answer_ask(two, ask, chosen.clone());
+    rig.answer_ask(two, ask, json!({ "outcome": { "outcome": "cancelled" } }));
+    assert_eq!(
+        rig.harness_answers
+            .get(&localixd_contracts::frame::ReqId::new(9)),
+        Some(&Ok(chosen)),
+        "answered once, by the first answer"
+    );
+}

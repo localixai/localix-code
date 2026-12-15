@@ -2,7 +2,9 @@
 //! it, one already there is refused, and never through a link out of the root. An entry is
 //! renamed or moved inside the root, never over something there; only its case changes on a
 //! system that ignores case too; a link moves as a link, and nothing moves out of the root or in
-//! from outside. A file is deleted, a full folder only when recursive; a link is deleted, never
+//! from outside. An entry is copied inside the root, never over something there: a file with its
+//! bytes, a folder whole, a link as a link, nothing out of the root or in from outside, never
+//! into itself. A file is deleted, a full folder only when recursive; a link is deleted, never
 //! what it points to, even inside a folder deleted whole; nothing outside the root is deleted
 //! through a link to a folder.
 
@@ -21,10 +23,18 @@ fn rename(from: &str, to: &str) -> FilesOp {
     }
 }
 
+fn copy(from: &str, to: &str) -> FilesOp {
+    FilesOp::Copy {
+        from: path(from),
+        to: path(to),
+    }
+}
+
 fn delete(at: &str, recursive: bool) -> FilesOp {
     FilesOp::Delete {
         path: path(at),
         recursive,
+        trash: false,
     }
 }
 
@@ -156,4 +166,62 @@ async fn nothing_outside_the_root_through_a_link_to_a_folder() {
         "outside out"
     );
     assert!(outside.at("secret").exists());
+}
+
+/// A delete to the trash refuses what a delete for good refuses, before the trash is reached:
+/// the test never sends anything to the person's own trash.
+#[tokio::test]
+async fn to_the_trash_nothing_outside_the_root_and_nothing_missing() {
+    let (root, outside) = (Folder::new(), outside());
+    root.link("out", &outside.path);
+    let files = Files::start();
+    let trash = |at: &str| FilesOp::Delete {
+        path: path(at),
+        recursive: false,
+        trash: true,
+    };
+    assert_eq!(files.said(&root, trash("gone")).await, "missing gone");
+    assert_eq!(files.said(&root, trash("out/secret")).await, "outside out");
+    assert_eq!(outside.text("secret"), "keep me");
+}
+
+#[tokio::test]
+async fn copied_inside_the_root_whole_never_over_something_there() {
+    let root = Folder::new();
+    root.write("dir/a.txt", "a");
+    root.write("dir/deep/b.txt", "b");
+    root.link("dir/to-a", &root.at("dir/a.txt"));
+    root.write("c.txt", "c");
+    let files = Files::start();
+    assert_eq!(files.said(&root, copy("c.txt", "dir/c.txt")).await, "ok");
+    assert_eq!(
+        (root.text("c.txt"), root.text("dir/c.txt")),
+        ("c".into(), "c".into())
+    );
+    assert_eq!(files.said(&root, copy("dir", "dir2")).await, "ok");
+    assert_eq!(root.text("dir2/deep/b.txt"), "b");
+    let link = std::fs::symlink_metadata(root.at("dir2/to-a")).unwrap();
+    assert!(link.file_type().is_symlink(), "a link is copied as a link");
+    assert_eq!(root.text("dir/a.txt"), "a", "the original stays");
+    let over = files.said(&root, copy("c.txt", "dir/a.txt")).await;
+    assert_eq!(over, "exists dir/a.txt");
+    assert_eq!(root.text("dir/a.txt"), "a");
+    let into = files.said(&root, copy("dir", "dir/inner")).await;
+    assert_eq!(into, "outside dir/inner");
+    let gone = files.said(&root, copy("gone.txt", "x.txt")).await;
+    assert_eq!(gone, "missing gone.txt");
+}
+
+#[tokio::test]
+async fn nothing_is_copied_out_of_the_root_or_in_from_outside() {
+    let (root, outside) = (Folder::new(), outside());
+    root.link("out", &outside.path);
+    root.write("mine.txt", "m");
+    let files = Files::start();
+    let out = files.said(&root, copy("mine.txt", "out/mine.txt")).await;
+    assert_eq!(out, "outside out");
+    assert!(!outside.at("mine.txt").exists());
+    let stolen = files.said(&root, copy("out/secret", "stolen")).await;
+    assert_eq!(stolen, "outside out");
+    assert!(!root.at("stolen").exists());
 }

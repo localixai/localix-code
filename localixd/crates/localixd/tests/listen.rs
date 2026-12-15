@@ -153,7 +153,7 @@ async fn socket_run() -> Vec<String> {
 async fn local_revoked_on_the_socket_is_closed_then_refused() {
     let rust = socket_run().await;
     recorded("socket", &rust);
-    assert_eq!(rust[0], "in the service, add this browser and type");
+    assert_eq!(rust[0], "on the other device, add this machine and type");
     assert_eq!(rust[1], "good");
     assert_eq!(rust[2], "4403 this device was revoked");
     assert_eq!(rust[3], "403 this device may not connect");

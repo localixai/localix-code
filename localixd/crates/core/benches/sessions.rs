@@ -125,6 +125,9 @@ impl Rig {
                 Effect::Read(ask, ReadCall::Print(_)) => {
                     Some(Input::Read(ask, ReadAnswer::Print(None)))
                 }
+                Effect::Read(ask, ReadCall::Lines(_)) => {
+                    Some(Input::Read(ask, ReadAnswer::Lines(None)))
+                }
                 Effect::Client(conn, frame) => {
                     self.told.push((conn, frame));
                     None
@@ -141,14 +144,19 @@ impl Rig {
                     | ReadCall::Harnesses { .. }
                     | ReadCall::HarnessChange(_)
                     | ReadCall::RegistryAgents
-                    | ReadCall::Ask(_),
+                    | ReadCall::Ask(_)
+                    | ReadCall::Lineage(_)
+                    | ReadCall::Project(_),
                 )
                 | Effect::Git(..)
                 | Effect::Watch(_)
+                | Effect::Listing(_)
                 | Effect::Terminal(_)
+                | Effect::Computer(_)
                 | Effect::Log(_)
                 | Effect::Exit
                 | Effect::Devices(..)
+                | Effect::Account(..)
                 | Effect::Mcp(..)
                 | Effect::FollowLog(_) => None,
             };
@@ -220,7 +228,9 @@ fn stored(call: &StoreCall) -> StoreAnswer {
         | StoreCall::Keep(_)
         | StoreCall::SaveFacts { .. }
         | StoreCall::SetFavorites(_)
-        | StoreCall::SetPref { .. } => StoreAnswer::Done,
+        | StoreCall::SetPref { .. }
+        | StoreCall::SetProjects(_)
+        | StoreCall::SaveWork(_) => StoreAnswer::Done,
     }
 }
 

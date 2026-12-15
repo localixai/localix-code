@@ -48,6 +48,8 @@ impl Terminals {
             Call::Wait(p) => self.wait(world, from, at, *p),
             Call::Open(_)
             | Call::List(_)
+            | Call::Follow(_)
+            | Call::Unfollow(_)
             | Call::Attach(_)
             | Call::Detach(_)
             | Call::Input(_)
@@ -58,7 +60,9 @@ impl Terminals {
             | Call::Copy(_)
             | Call::Find(_)
             | Call::LinkAt(_)
-            | Call::Close(_) => {}
+            | Call::Close(_)
+            | Call::Clear(_)
+            | Call::OfProcess(_) => {}
         }
     }
 }

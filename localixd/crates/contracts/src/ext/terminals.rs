@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::ext::terminal_events::{TerminalForeground, TerminalStatus};
 use crate::ids::{HarnessId, TerminalId};
-use crate::wire::{Meta, OpenKind, SafeInt, Signed, Tagged, Whole, present};
+use crate::wire::{Count, Meta, OpenKind, SafeInt, Signed, Tagged, True, Whole, present};
 
 /// A terminal's width or height, in cells.
 pub type Cells = Whole<1, 1000>;
@@ -37,8 +37,18 @@ pub enum TerminalSource {
         /// The method, by its id.
         method_id: String,
     },
-    /// The person's own shell, in the folder (`terminals.shell`, S1).
-    Shell,
+    /// The person's own shell, in the folder (`terminals.shell`, S1): their login shell, or a
+    /// command line run as the system's plain shell runs one (`sh -c`), the terminal ending
+    /// with it.
+    Shell {
+        /// The command line; absent, the login shell.
+        #[serde(
+            default,
+            deserialize_with = "present",
+            skip_serializing_if = "Option::is_none"
+        )]
+        command: Option<String>,
+    },
 }
 
 impl Tagged for TerminalSource {
@@ -62,9 +72,19 @@ impl TerminalSource {
     pub const fn harness(&self) -> Option<&HarnessId> {
         match self {
             Self::Harness { harness_id } | Self::SignIn { harness_id, .. } => Some(harness_id),
-            Self::Shell => None,
+            Self::Shell { .. } => None,
         }
     }
+}
+
+/// One variable of a terminal's environment (`_ai.localix/terminals/open`'s `env`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+pub struct TerminalEnvVar {
+    /// Its name: not empty, without `=` or NUL.
+    pub name: String,
+    /// Its value: without NUL.
+    pub value: String,
 }
 
 /// `_ai.localix/terminals/open`'s params.
@@ -83,11 +103,37 @@ pub struct TerminalsOpenParams {
     pub cols: Cells,
     /// Its height.
     pub rows: Cells,
+    /// The text of an earlier screen (a terminal open again in the place of one that was lost),
+    /// shown faint before the program's first output; at most [`RESTORE_MOST`] bytes.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub restore: Option<String>,
+    /// A shell's whole environment in place of the daemon's base set (the calling agent's, for
+    /// a terminal an agent opens); the terminal's own variables go over it. At most
+    /// [`ENV_VARS`] variables of [`ENV_MOST`] bytes in all; only for the `shell` source.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub env: Option<Vec<TerminalEnvVar>>,
     /// ACP's extension space.
     #[serde(rename = "_meta", default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub meta: Option<Meta>,
 }
+
+/// The most bytes of an earlier screen's text `open` takes.
+pub const RESTORE_MOST: usize = 1 << 20;
+/// The most bytes of a shell's command line.
+pub const COMMAND_MOST: usize = 64 * 1024;
+/// The most variables `open`'s `env` holds.
+pub const ENV_VARS: usize = 1024;
+/// The most bytes of `open`'s `env`, every name and value together.
+pub const ENV_MOST: usize = 1 << 20;
 
 /// `_ai.localix/terminals/open`'s result.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -173,6 +219,14 @@ pub struct TerminalEntry {
         skip_serializing_if = "Option::is_none"
     )]
     pub foreground: Option<TerminalForeground>,
+    /// `true` while the program in front reads a line it does not show (a password); absent
+    /// otherwise.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub secret: Option<True>,
 }
 
 /// `_ai.localix/terminals/list`'s result.
@@ -211,6 +265,15 @@ pub struct TerminalsResizeParams {
     pub cols: Cells,
     /// Its new height.
     pub rows: Cells,
+    /// A cell's width in pixels, told the program with its height (`cellHeight`): the
+    /// terminal's size in pixels is the cells times the cell; absent, unknown (0).
+    #[serde(rename = "cellWidth", default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cell_width: Option<Cells>,
+    /// A cell's height in pixels, with `cellWidth`.
+    #[serde(rename = "cellHeight", default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cell_height: Option<Cells>,
     /// ACP's extension space.
     #[serde(rename = "_meta", default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -258,7 +321,51 @@ pub struct TerminalExited {
     pub signal: Option<SafeInt>,
 }
 
+/// `_ai.localix/terminals/ofProcess`'s params.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+pub struct TerminalsOfProcessParams {
+    /// A process of this machine.
+    pub pid: Count,
+    /// ACP's extension space.
+    #[serde(rename = "_meta", default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub meta: Option<Meta>,
+}
+
+/// `_ai.localix/terminals/ofProcess`'s result.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+pub struct TerminalsOfProcessResult {
+    /// The terminal whose program is the process or one of its ancestors; absent when none the
+    /// device may reach is.
+    #[serde(rename = "terminalId", default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub terminal_id: Option<TerminalId>,
+    /// ACP's extension space.
+    #[serde(rename = "_meta", default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub meta: Option<Meta>,
+}
+
+/// `_ai.localix/terminals/secret`: whether the program in front of a terminal reads a line it
+/// does not show (its terminal's echo off, its lines gathered: a password), told when it
+/// changes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+pub struct TerminalSecret {
+    /// The terminal.
+    #[serde(rename = "terminalId")]
+    pub terminal_id: TerminalId,
+    /// Whether it reads one now.
+    pub reading: bool,
+}
+
 crate::wire::objects!(
+    TerminalEnvVar,
+    TerminalsOfProcessParams,
+    TerminalsOfProcessResult,
+    TerminalSecret,
     TerminalsOpenParams,
     TerminalsOpenResult,
     TerminalEnd,

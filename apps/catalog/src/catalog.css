@@ -1,0 +1,332 @@
+/*
+ * The catalogue: its own screen (the groups down the side, the chosen frame in the main part) and
+ * its frames (a story in a box of the asked width and height, so a layout is proven against the
+ * room its container gives it; a page of specimens). Only tokens.
+ */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--lx-bg);
+  color: var(--lx-fg);
+  font: var(--lx-text-base) / var(--lx-leading) var(--lx-font);
+}
+
+/* By id as well: the page sheet sizes `#root` to the window. */
+#root.catalog-frame {
+  box-sizing: border-box;
+  width: var(--catalog-width, 100%);
+  height: var(--catalog-height, 100%);
+  overflow: hidden;
+  container-type: size;
+}
+
+#root.catalog-shell {
+  height: 100dvh;
+}
+
+/* The side: the filter, then each group's name over its entries. */
+.catalog-title {
+  margin: 0;
+  padding: var(--lx-space-4) var(--lx-space-4) var(--lx-space-2);
+  font-size: var(--lx-text-lg);
+  font-weight: 600;
+}
+
+.catalog-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-4);
+  padding: var(--lx-space-2) var(--lx-space-3) var(--lx-space-6);
+}
+
+.catalog-filter {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.catalog-group {
+  display: flex;
+  flex-direction: column;
+}
+
+/* A group's name as a menu's section heading is drawn (docs/ui.md "Menus"): Subhead, semibold, the
+   quiet ink, as written; no capitals and no tracking of its own ("Type"). */
+.catalog-group-name {
+  margin: 0;
+  padding: var(--lx-space-1) var(--lx-space-3);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-xs);
+  font-weight: 600;
+}
+
+.catalog-entry {
+  padding: var(--lx-space-1) var(--lx-space-3);
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background: none;
+  color: var(--lx-fg-soft);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.catalog-entry[aria-current='true'] {
+  background: var(--lx-veil-2);
+  color: var(--lx-fg);
+}
+
+@media (hover: hover) {
+  .catalog-entry:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
+}
+
+/* The main part's head: where the entry is, the look, and the frame alone. */
+.catalog-head {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-4);
+  padding: var(--lx-space-3) var(--lx-space-4);
+}
+
+.catalog-crumb {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+}
+
+.catalog-title-main {
+  overflow: hidden;
+  color: var(--lx-fg);
+  font-size: var(--lx-text-lg);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.catalog-alone {
+  color: var(--lx-fg-soft);
+}
+
+/* The frames: one filling the part, or two side by side for both looks. */
+.catalog-frames {
+  display: flex;
+  gap: var(--lx-space-4);
+  height: 100%;
+  box-sizing: border-box;
+  padding: 0 var(--lx-space-4) var(--lx-space-4);
+}
+
+.catalog-frames[data-fit='widths'] {
+  flex-direction: column;
+  height: auto;
+}
+
+.catalog-preview {
+  border: 1px solid var(--lx-line);
+  border-radius: var(--lx-radius-3);
+  background: var(--lx-bg);
+}
+
+.catalog-fill {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+
+.catalog-widths {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--lx-space-6);
+}
+
+.catalog-at {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-1);
+  margin: 0;
+}
+
+.catalog-width {
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-xs);
+}
+
+/* A page of specimens: each a small name over what it shows, down the page. */
+#root.catalog-page {
+  box-sizing: border-box;
+  height: 100dvh;
+  overflow: auto;
+  padding: var(--lx-space-6);
+}
+
+.catalog-specimens {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-7);
+}
+
+.catalog-specimen-name {
+  margin: 0 0 var(--lx-space-3);
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+  font-weight: 500;
+}
+
+.catalog-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lx-space-4);
+}
+
+.catalog-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-3);
+}
+
+.catalog-narrow {
+  width: min(22rem, 100%);
+}
+
+.catalog-wide {
+  width: min(40rem, 100%);
+}
+
+.catalog-card {
+  padding: var(--lx-space-2);
+  border: 1px solid var(--lx-line);
+  border-radius: var(--lx-radius-3);
+}
+
+/* A flow shown as the dialog it would stand in: the dialog's width, its padding. */
+/* The events a story's dialog is told, over its veil, so each can be pressed. */
+.catalog-events {
+  position: fixed;
+  inset: auto var(--lx-space-4) var(--lx-space-4);
+  z-index: var(--lx-z-tooltip);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--lx-space-2);
+}
+
+.catalog-phone {
+  min-height: 100dvh;
+  padding-block-end: calc(var(--lx-space-8) * 3);
+}
+
+/* Room under a trigger for its menu, open as the page shows. */
+.catalog-menu-room {
+  min-height: 18rem;
+}
+
+/* Foundations: swatches, type, measures, glyphs. */
+.catalog-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: var(--lx-space-4);
+}
+
+.catalog-swatch {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-3);
+  margin: 0;
+}
+
+.catalog-swatch-chip {
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--lx-line);
+  border-radius: var(--lx-radius-2);
+}
+
+.catalog-swatch figcaption,
+.catalog-radius figcaption {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-xs);
+  overflow-wrap: anywhere;
+}
+
+.catalog-swatch code,
+.catalog-type code,
+.catalog-measure code {
+  color: var(--lx-fg);
+  font-family: var(--lx-mono);
+}
+
+.catalog-type {
+  margin: 0 0 var(--lx-space-2);
+}
+
+.catalog-type code {
+  display: inline-block;
+  min-width: 9rem;
+  font-size: var(--lx-text-xs);
+}
+
+.catalog-measure {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-3);
+  margin: 0 0 var(--lx-space-2);
+  font-size: var(--lx-text-xs);
+}
+
+.catalog-measure code {
+  min-width: 8rem;
+}
+
+.catalog-bar {
+  height: var(--lx-space-4);
+  border-radius: var(--lx-radius-1);
+  background: var(--lx-fg-soft);
+}
+
+.catalog-radius {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-2);
+  margin: 0;
+}
+
+.catalog-radius > span {
+  width: 4rem;
+  height: 3rem;
+  border: 1px solid var(--lx-fg-soft);
+}
+
+.catalog-icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  gap: var(--lx-space-2);
+}
+
+.catalog-icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--lx-space-2);
+  margin: 0;
+  padding: var(--lx-space-4) var(--lx-space-2);
+  border-radius: var(--lx-radius-3);
+  color: var(--lx-fg);
+}
+
+.catalog-icon figcaption {
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-xs);
+}

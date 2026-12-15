@@ -1,8 +1,8 @@
 /**
- * The page as the agent reads it, worded as the desktop app's pages: its outline under a heading
- * that marks it as the page's (untrusted: written by whoever made the page), the browser's own
- * controls first, each ref short (`[e12]`, what `click`, `fill` and `select` name it by), cut at a
- * limit; the page's whole text a window at a time; and what the page announced, marked the same.
+ * The page as the agent reads it: its outline under a heading that marks it as the page's
+ * (untrusted: written by whoever made the page), the browser's own controls first, each ref short
+ * (`[e12]`, what `click`, `fill` and `select` name it by), cut at a limit; the page's whole text a
+ * window at a time; and what the page announced, marked the same.
  */
 
 /** Characters of the outline read after each call. */

@@ -173,7 +173,7 @@ fn the_shells_steps_are_told_once_per_command() {
     let step = |step: &str| ("step".to_owned(), json!({"step": step}));
     let ended = (
         "step".to_owned(),
-        json!({"step": "commandEnded", "exit": 3}),
+        json!({"step": "commandEnded", "exit": 3, "ranMs": 0}),
     );
     assert_eq!(
         heard(&mut rig, 2),
@@ -243,6 +243,7 @@ fn the_process_in_front_reaches_every_viewer_bounded_and_lasts_until_the_end() {
             pid: 42,
             argv,
             cwd: Some("/w".to_owned()),
+            typing: None,
         };
         TerminalEvent::Foreground(front)
     };

@@ -3,5 +3,5 @@
  * host shows. Pure: the core and every page apply the same ops by it.
  */
 export { apply, applyAll, EMPTY_STATE } from './apply.ts'
-export { applyFrame } from './terminal.ts'
+export { applyFrame, terminalNames } from './terminal.ts'
 export * from './usage.ts'

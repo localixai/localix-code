@@ -1,6 +1,6 @@
 /**
  * Plan usage as the status bar draws it, pure: a ten-cell bar, the item's figure (`~` when it is
- * from before a reset, the harness's short name when several report) and the tooltip's Markdown:
+ * from before a reset) and the tooltip's Markdown:
  * one block per harness, then the active chat's context and cost. Its words, thresholds and
  * spans are the chat's own (`@localix-code/view`), so the two never say a limit differently.
  */
@@ -20,13 +20,13 @@ import {
   staleText,
 } from '@localix-code/view'
 
-/** How loud the status item is: its background follows the theme's warning and error colours. */
+/** How loud the status item is: its text takes the theme's warning and error colours. */
 export const TONES = LEVELS
 export type Tone = Level
 
 const CELLS = 10
 
-export type Names = (harness: HarnessId) => string
+type Names = (harness: HarnessId) => string
 
 /** A limit's tone, as the chat reads a window's share. */
 export const limitTone = level
@@ -36,16 +36,12 @@ export function meter(percent: number): string {
   return `▕${'█'.repeat(full)}${'░'.repeat(CELLS - full)}▏`
 }
 
-/** The item's figure for the limit: `42%`, `~42%` when stale, `Codex 42%` when several report. */
-export function limitText(
-  limit: NonNullable<StatusView['limit']>,
-  plans: readonly PlanUsage[],
-  names: Names,
-): string {
-  const figure = `${STALE[limit.state] ? '~' : ''}${Math.round(limit.percent)}%`
-  const several = plans.filter(reports).length > 1
-  const short = names(limit.harness).split(' ')[0] ?? ''
-  return several && short.length > 0 ? `${short} ${figure}` : figure
+/**
+ * The item's figure for the limit: `42%`, `~42%` when stale. Which harness it is, when several
+ * report, the tooltip says.
+ */
+export function limitText(limit: NonNullable<StatusView['limit']>): string {
+  return `${STALE[limit.state] ? '~' : ''}${Math.round(limit.percent)}%`
 }
 
 function windowLine(window: PlanWindow, now: number): string {

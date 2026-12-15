@@ -85,6 +85,13 @@ pub struct Limits {
 }
 
 impl Limits {
+    /// Whether one word names every window the harness has (`Each`): then a window it leaves out
+    /// is gone, as when the person signs in with an account whose plan has no such window.
+    #[must_use]
+    pub const fn whole(&self) -> bool {
+        matches!(self.window, WindowAt::Each(_))
+    }
+
     /// The windows one `_meta` (or one answer's `result`) speaks of, seen at `wall_ms`, in the
     /// order the word holds them; none when it holds no word. A window is read when the rules
     /// name it and its use is a number. A use past the window's whole is all of it (and below

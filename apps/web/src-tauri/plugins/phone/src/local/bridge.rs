@@ -1,0 +1,129 @@
+//! The plugin's Kotlin side, as the Rust side asks it (`PhonePlugin.kt`, `LocalServers.kt`): where
+//! the app's folders are, the phone's resolvers, the foreground service that keeps the servers
+//! alive (its notification and its Stop), the notifications' permission, and Android's installer
+//! for the app's own update (`AppInstaller.kt`), and the keystore that seals the page's kept
+//! secrets (`KeptSeal.kt`, `crate::kept`). Each call blocks its
+//! thread until Kotlin answers, so none is made on the main thread. The page never reaches these:
+//! the plugin's permissions name only its Rust commands (`build.rs`).
+
+use serde::{Deserialize, Serialize};
+use tauri::Runtime;
+use tauri::plugin::PluginHandle;
+
+/// Where the app's own folders are on this phone.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Paths {
+    /// The app's files folder (`filesDir`): the servers and the downloads.
+    pub files: String,
+    /// The app's cache folder (`cacheDir`): proot's own files.
+    pub cache: String,
+    /// The native library folder (`nativeLibraryDir`): proot and its loader.
+    pub native: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct Resolvers {
+    servers: Vec<String>,
+}
+
+/// What the foreground service shows, or that it ends.
+#[derive(Debug, Serialize)]
+struct Keep<'a> {
+    /// The notification's text; `None` stops the service.
+    text: Option<&'a str>,
+}
+
+/// The APK handed to Android's installer.
+#[derive(Debug, Serialize)]
+struct Apk<'a> {
+    path: &'a str,
+}
+
+/// A text handed to the keystore to seal or open (`KeptSeal.kt`), and its answer.
+#[derive(Debug, Serialize, Deserialize)]
+struct Text {
+    text: String,
+}
+
+/// What Android's installer said: `asked` (its prompt is shown to the person), `installed`, or
+/// `failed` with its message.
+#[derive(Debug, Deserialize)]
+pub struct Installed {
+    /// Where it stands.
+    pub status: String,
+    /// The installer's words, when it failed.
+    #[serde(default)]
+    pub message: Option<String>,
+}
+
+/// The Kotlin side, kept in the app's state as the plugin loads (`crate::init`).
+pub struct Bridge<R: Runtime>(pub(crate) PluginHandle<R>);
+
+/// Why Kotlin did not answer.
+pub type BridgeError = tauri::plugin::mobile::PluginInvokeError;
+
+impl<R: Runtime> Bridge<R> {
+    /// The app's folders.
+    pub fn paths(&self) -> Result<Paths, BridgeError> {
+        self.0.run_mobile_plugin("paths", ())
+    }
+
+    /// The resolvers of the network the phone is on now; none when it is on none.
+    pub fn resolvers(&self) -> Vec<String> {
+        self.0
+            .run_mobile_plugin::<Resolvers>("resolvers", ())
+            .map(|r| r.servers)
+            .unwrap_or_default()
+    }
+
+    /// Starts or updates the foreground service with `text`, or stops it with `None`.
+    pub fn keep(&self, text: Option<&str>) -> Result<(), BridgeError> {
+        self.0
+            .run_mobile_plugin::<serde_json::Value>("keep", Keep { text })?;
+        Ok(())
+    }
+
+    /// Asks for the permission to show notifications, once, where the phone asks for it.
+    pub fn ask_notifications(&self) {
+        drop(
+            self.0
+                .run_mobile_plugin::<serde_json::Value>("notifications", ()),
+        );
+    }
+
+    /// Waits until the person presses Stop in the notification; an error when Kotlin is gone.
+    pub fn stop_pressed(&self) -> Result<(), BridgeError> {
+        self.0
+            .run_mobile_plugin::<serde_json::Value>("waitStop", ())?;
+        Ok(())
+    }
+
+    /// Waits for what came of an update the installer asked the person about: `installed`, or
+    /// `failed` with why (their Cancel, Android's refusal).
+    pub fn wait_install(&self) -> Result<Installed, BridgeError> {
+        self.0.run_mobile_plugin("waitInstall", ())
+    }
+
+    /// `plain` sealed by the app's key in the Android Keystore (AES-GCM; the key never leaves it).
+    pub fn seal(&self, plain: &str) -> Result<String, BridgeError> {
+        let text = plain.to_owned();
+        Ok(self
+            .0
+            .run_mobile_plugin::<Text>("seal", Text { text })?
+            .text)
+    }
+
+    /// A text `seal` gave, opened by the same key; an error when this phone's key does not open it.
+    pub fn open(&self, sealed: &str) -> Result<String, BridgeError> {
+        let text = sealed.to_owned();
+        Ok(self
+            .0
+            .run_mobile_plugin::<Text>("open", Text { text })?
+            .text)
+    }
+
+    /// Hands the APK at `path` to Android's installer and waits until it asks the person or fails.
+    pub fn install_apk(&self, path: &str) -> Result<Installed, BridgeError> {
+        self.0.run_mobile_plugin("installApk", Apk { path })
+    }
+}

@@ -3,14 +3,17 @@
 //! (D4). The one key both sides write is [`PROTOCOL`], the extension's advertisement in each
 //! side's `initialize` capabilities.
 
+mod turn;
+
 use serde::{Deserialize, Serialize};
 
 use crate::access::DeviceGrant;
 use crate::ext::harnesses::HarnessSummary;
 use crate::ids::HarnessId;
 use crate::stream::Cursor;
-use crate::time::Timestamp;
-use crate::wire::{Count, False, Meta, Open, True, Variant, Whole, present};
+use crate::wire::{Count, False, Meta, True, Whole, present};
+
+pub use turn::{TurnConfidence, TurnEnded, TurnMeta, TurnSource, TurnState, TurnStop, WaitingFor};
 
 /// Raised by any change a client must follow. A value added to an open enum or tagged union of
 /// what a client receives is not such a change (ACP: new capabilities and variants are not
@@ -204,6 +207,15 @@ pub struct DaemonMeta {
         skip_serializing_if = "Option::is_none"
     )]
     pub browser: Option<True>,
+    /// This machine's device id (`ext::machines::MachineId`, of its device key): with a project's
+    /// or a task's id, what names it across the person's machines, the same to a client on the
+    /// machine and one through the relay. Absent while the machine has no device key.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub machine: Option<crate::ext::machines::MachineId>,
 }
 
 /// `ai.localix/harness` on a session and each `session/list` entry: the harness it runs in.
@@ -222,35 +234,6 @@ pub struct HarnessMeta {
 pub struct HarnessPick {
     /// Its id.
     pub id: HarnessId,
-}
-
-/// A session's turn as a list shows it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum TurnState {
-    /// No turn runs.
-    Idle,
-    /// A turn runs.
-    Running,
-    /// A turn runs and waits on the person: a permission, a question.
-    Waiting,
-}
-
-impl Variant for TurnState {}
-
-/// `ai.localix/turn`: the turn's state and since when.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(remote = "Self")]
-pub struct TurnMeta {
-    /// The state.
-    pub state: Open<TurnState>,
-    /// Since when.
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub since: Option<Timestamp>,
 }
 
 /// `ai.localix/provider` on a model of the daemon's model select whose harness groups its own
@@ -393,7 +376,6 @@ crate::wire::objects!(
     DaemonMeta,
     HarnessMeta,
     HarnessPick,
-    TurnMeta,
     ProviderMeta,
     ListMeta,
     PromptMeta,

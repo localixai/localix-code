@@ -12,15 +12,18 @@ test('day groups follow local midnights, not 24-hour spans', () => {
   expect(dayGroup(at(29, 0, 5), NOW)).toBe('today')
   expect(dayGroup(at(28, 23, 59), NOW)).toBe('yesterday')
   expect(dayGroup(at(28, 0, 1), NOW)).toBe('yesterday')
-  expect(dayGroup(at(27, 23, 0), NOW)).toBe('earlier')
+  expect(dayGroup(at(27, 23, 0), NOW)).toBe('week')
+  expect(dayGroup(at(22, 12, 0), NOW)).toBe('week')
+  expect(dayGroup(at(21, 23, 0), NOW)).toBe('earlier')
 })
 
 test('rows group by day in order, each group once, empty groups left out', () => {
   const rows = [at(29, 14), at(27), at(29, 9), at(20)]
   const groups = groupByDay(rows, (row) => row, NOW)
-  expect(groups.map((group) => group.label)).toEqual(['Today', 'Earlier'])
+  expect(groups.map((group) => group.label)).toEqual(['Today', 'Previous 7 Days', 'Earlier'])
   expect(groups[0]?.rows).toEqual([at(29, 14), at(29, 9)])
-  expect(groups[1]?.rows).toEqual([at(27), at(20)])
+  expect(groups[1]?.rows).toEqual([at(27)])
+  expect(groups[2]?.rows).toEqual([at(20)])
 })
 
 test('time labels shorten by distance', () => {

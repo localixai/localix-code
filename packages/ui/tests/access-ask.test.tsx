@@ -1,0 +1,84 @@
+/**
+ * A device asking this machine's owner, as the person on the machine sees it: the ui's one
+ * dialog naming the device and what it asks, Allow (for good) and Deny, closing it a Deny too;
+ * one ask at a time, none drawn when none waits.
+ */
+import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { Window } from 'happy-dom'
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+
+import type { DevicesView, Intent } from '@localix-code/contracts'
+
+import { AccessAsks } from '../src/home/access-ask.tsx'
+import { HostProvider } from '../src/host.tsx'
+import type { UiHost } from '../src/host.tsx'
+
+let window: Window
+let root: Root
+
+beforeEach(() => {
+  window = new Window()
+  Object.assign(globalThis, {
+    window,
+    document: window.document,
+    HTMLElement: window.HTMLElement,
+    HTMLInputElement: window.HTMLInputElement,
+    KeyboardEvent: window.KeyboardEvent,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  })
+  const element = window.document.createElement('div') as unknown as HTMLElement
+  window.document.body.append(element as never)
+  root = createRoot(element)
+})
+
+afterEach(async () => {
+  await act(async () => root.unmount())
+  await window.happyDOM.close()
+})
+
+const ASKED: DevicesView = {
+  read: false,
+  devices: [],
+  asks: [
+    { id: '77', device: 'Chrome on Mac', capability: 'terminals.shell', folder: '/work/alpha' },
+    { id: '78', device: 'Pixel 9', capability: 'terminals.shell', folder: null },
+  ],
+}
+
+async function draw(devices: DevicesView): Promise<Intent[]> {
+  const posted: Intent[] = []
+  const host = { post: (intent: Intent) => posted.push(intent) } as unknown as UiHost
+  await act(async () =>
+    root.render(
+      <HostProvider value={host}>
+        <AccessAsks devices={devices} machine="okak’s MacBook Pro" />
+      </HostProvider>,
+    ),
+  )
+  return posted
+}
+
+const card = () => window.document.querySelector('[role="alertdialog"]')
+const press = (words: string) =>
+  act(async () =>
+    [...(card()?.querySelectorAll('button') ?? [])]
+      .find((button) => button.textContent === words)
+      ?.click(),
+  )
+
+test('the first ask names the device, what it asks and where; Allow answers it for good', async () => {
+  const posted = await draw(ASKED)
+  expect(card()?.textContent).toContain('Allow Chrome on Mac to Open a Terminal?')
+  expect(card()?.textContent).toContain('a terminal in alpha on okak’s MacBook Pro.')
+  await press('Allow')
+  expect(posted).toEqual([{ type: 'devices.answer', ask: '77', allow: true }])
+})
+
+test('Deny says no, and nothing is drawn while no device asks', async () => {
+  const posted = await draw(ASKED)
+  await press('Deny')
+  expect(posted).toEqual([{ type: 'devices.answer', ask: '77', allow: false }])
+  await draw({ ...ASKED, asks: [] })
+  expect(card()).toBeNull()
+})

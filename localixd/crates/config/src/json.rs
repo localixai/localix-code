@@ -4,7 +4,6 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use localixd_contracts::ext::devices::DevicesInviteParams;
 use localixd_contracts::ids::DeviceId;
 use localixd_contracts::time::Timestamp;
 use localixd_harness::checked_text;
@@ -168,47 +167,5 @@ impl Installed {
     /// [`ConfigError::Json`], which a valid list never gives.
     pub fn print(&self) -> Result<String, ConfigError> {
         pretty(&self.0)
-    }
-}
-
-/// `link.invite` (0600): the browser invite `localixd link` leaves when no `serve` answers to
-/// take it, with the moment it runs out. It holds a pairing's pre-shared key, so it lives no
-/// longer than the code it belongs to. Keys it does not know are dropped, as zod's `object` does.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct LinkInvite {
-    /// The invite.
-    #[serde(flatten)]
-    pub invite: DevicesInviteParams,
-    /// When it runs out.
-    pub until: Timestamp,
-}
-
-/// What reading `link.invite` found: the invite, or that the text is not one (the file is
-/// removed either way, by the caller that took it).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum TakenInvite {
-    /// An invite.
-    Invite(Box<LinkInvite>),
-    /// Text that does not read as an invite.
-    Unreadable,
-}
-
-impl LinkInvite {
-    /// Reads the text of a taken `link.invite`.
-    #[must_use]
-    pub fn take(text: &str) -> TakenInvite {
-        serde_json::from_str(text).map_or(TakenInvite::Unreadable, |invite| {
-            TakenInvite::Invite(Box::new(invite))
-        })
-    }
-
-    /// The file's text: one line of JSON, the file's format.
-    ///
-    /// # Errors
-    /// [`ConfigError::Json`], which a valid invite never gives.
-    pub fn print(&self) -> Result<String, ConfigError> {
-        let mut text = serde_json::to_string(self)?;
-        text.push('\n');
-        Ok(text)
     }
 }

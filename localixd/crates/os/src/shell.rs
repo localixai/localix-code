@@ -1,6 +1,8 @@
 //! The port of the person's shell: which one a terminal of the `shell` source runs, how it is made
 //! to say what the daemon tells clients of a shell (its prompt, a command's start and end, its
-//! folder) with nothing of the person's touched, how the login shell is asked for its `PATH`,
+//! folder) with nothing of the person's touched, how a command line is run as the plain shell
+//! runs one, the locale a terminal's program gets when none is named, how the login shell is
+//! asked for its `PATH`,
 //! and the width of the console the daemon's own help is printed to. Only data and one read of
 //! the console: the composition root writes the file and runs the shell through the adapters.
 
@@ -19,6 +21,9 @@ pub struct Marked {
     pub argv: Option<Vec<String>>,
     /// The variables its environment gains once the file is there.
     pub env: Vec<(String, String)>,
+    /// Variables of the environment it starts with that are handed along under another name
+    /// (the name, then the one it is handed as), for the file to put back what `env` replaced.
+    pub kept: Vec<(String, String)>,
 }
 
 /// The person's shell, on this system.
@@ -33,10 +38,17 @@ pub trait Shell {
     /// The argv of `program` started as a login shell, for a person at a terminal.
     fn login(program: &str) -> Vec<String>;
 
+    /// The argv before a command line that runs it as the system's plain shell runs one (a
+    /// terminal of the `shell` source given a command), `env` being what it starts with.
+    fn command(env: &BTreeMap<String, String>) -> Vec<String>;
+
+    /// The locale a terminal's program is given when its environment names none (`LANG`); none
+    /// where the system's session sets one and a name made up here may not be installed.
+    fn locale() -> Option<&'static str>;
+
     /// How `program` is made to say its marks, its file kept under `folder` (`shell` in the
-    /// daemon's folder), `env` being what it starts with; none, it starts as it is and is read
-    /// if it says them itself.
-    fn marks(program: &str, folder: &Path, env: &BTreeMap<String, String>) -> Option<Marked>;
+    /// daemon's folder); none, it starts as it is and is read if it says them itself.
+    fn marks(program: &str, folder: &Path) -> Option<Marked>;
 
     /// The arguments after the program that make the login shell print its `PATH` and end; none
     /// where the system has no login shell (Windows: a program started by the system has the

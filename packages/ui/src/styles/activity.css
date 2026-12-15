@@ -70,9 +70,13 @@
     transform var(--lx-duration-item) var(--lx-ease-soft);
 }
 
-button.lx-activity-line:hover > .lx-activity-chevron,
 button.lx-activity-line:focus-visible > .lx-activity-chevron {
   opacity: 1;
+}
+@media (hover: hover) {
+  button.lx-activity-line:hover > .lx-activity-chevron {
+    opacity: 1;
+  }
 }
 
 /* ─── The steps it unfolds ─── */

@@ -1,0 +1,238 @@
+package ai.localix.code.phone
+
+import android.app.Activity
+import android.graphics.Color
+import android.view.View
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import app.tauri.annotation.Command
+import app.tauri.annotation.InvokeArg
+import app.tauri.annotation.TauriPlugin
+import app.tauri.plugin.Invoke
+import app.tauri.plugin.JSObject
+import app.tauri.plugin.Plugin
+import org.json.JSONObject
+
+/** The APK of the app's own update, downloaded and checked by the Rust side. */
+@InvokeArg
+class ApkArgs {
+  lateinit var path: String
+}
+
+/** A text for the keystore to seal or open (`KeptSeal`). */
+@InvokeArg
+class SealArgs {
+  lateinit var text: String
+}
+
+/** What the foreground service shows; no text stops it. */
+@InvokeArg
+class KeepArgs {
+  var text: String? = null
+}
+
+/**
+ * The app's one window, as the plugin finds it when its page is made. Drawn edge to edge, which
+ * Android 15 and later require, the window is no longer made smaller for the on-screen keyboard
+ * and the page goes on under the status bar, the navigation bar and the camera's cutout. The
+ * content view is padded by all of them and by the keyboard, so the WebView is sized to the part
+ * a person sees: the page is a plain full-height layout with no safe-area padding and no keyboard
+ * handling of its own, and nothing pans or jumps when the keyboard comes up. The padding shows the
+ * page's ground, black or white as the person's colour mode is: the page tells it through
+ * `LocalixWindow.setLight`, and the bars' icons turn dark on the light ground.
+ *
+ * The strips at the screen's edges where the system's Back gesture starts (its gesture insets,
+ * which follow the person's Back sensitivity and are none with the three buttons) are measured in
+ * the page's pixels and told to it (`localix-edges`), so the page's own swipes leave them to the
+ * system rather than fight it. None is taken from the system: an exclusion would take the
+ * person's Back away along that edge, and Android allows it only along a part of the edge.
+ * The page takes Back through `BackFollow`, which tells it the gesture as it goes.
+ *
+ * Its commands are the Rust side's, for the servers this phone runs (`LocalServers`) and the app's
+ * own update (`AppInstaller`), and the Keystore that seals the page's kept secrets (`KeptSeal`):
+ * the page has no permission for any of them.
+ */
+@TauriPlugin
+class PhonePlugin(private val activity: Activity) : Plugin(activity) {
+  /** The page's view, painted anew when the app comes back to the front. */
+  private var web: WebView? = null
+  private val servers = LocalServers(activity)
+  private val installer = AppInstaller(activity)
+  private val back = (activity as? ComponentActivity)?.let { BackFollow(it) { web } }
+  /** The edges' strips, as JSON in the page's pixels, as last measured; empty before the first. */
+  @Volatile private var edges = ""
+
+  override fun load(webView: WebView) {
+    web = webView
+    (activity as? ComponentActivity)?.enableEdgeToEdge(
+      statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+      navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+    )
+    val content = activity.findViewById<View>(android.R.id.content)
+    content.setBackgroundColor(GROUND)
+    ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
+      val edges = insets.getInsets(
+        WindowInsetsCompat.Type.systemBars() or
+          WindowInsetsCompat.Type.displayCutout() or
+          WindowInsetsCompat.Type.ime()
+      )
+      view.setPadding(edges.left, edges.top, edges.right, edges.bottom)
+      tellEdges(insets.getInsets(WindowInsetsCompat.Type.systemGestures()), edges)
+      WindowInsetsCompat.CONSUMED
+    }
+    ViewCompat.requestApplyInsets(content)
+    // The web view's own ground until the page paints: the page's, so nothing grey flashes
+    // between the splash and the first screen.
+    webView.setBackgroundColor(GROUND)
+    webView.addJavascriptInterface(Bridge(), "LocalixWindow")
+  }
+
+  /**
+   * The gesture strips inside the page: what of each lies past the padding already kept for the
+   * bars, in the page's pixels (the density's), told when they change.
+   */
+  private fun tellEdges(gestures: androidx.core.graphics.Insets, padded: androidx.core.graphics.Insets) {
+    val density = activity.resources.displayMetrics.density
+    val left = maxOf(0, gestures.left - padded.left) / density
+    val right = maxOf(0, gestures.right - padded.right) / density
+    val next = JSONObject().put("left", left.toDouble()).put("right", right.toDouble()).toString()
+    if (next == edges) return
+    edges = next
+    web?.evaluateJavascript(
+      "window.dispatchEvent(new CustomEvent('localix-edges',{detail:${JSONObject.quote(next)}}))",
+      null,
+    )
+  }
+
+  /**
+   * Back from another app (the browser, after a sign-in), the web view may show what it drew
+   * before or nothing at all until a touch moves something: it is asked to lay itself out and
+   * draw again once the window is back.
+   */
+  override fun onResume(activity: AppCompatActivity) {
+    web?.post {
+      web?.requestLayout()
+      web?.invalidate()
+    }
+  }
+
+  @Command
+  fun paths(invoke: Invoke) {
+    invoke.resolve(servers.paths())
+  }
+
+  @Command
+  fun resolvers(invoke: Invoke) {
+    invoke.resolve(servers.resolvers())
+  }
+
+  @Command
+  fun keep(invoke: Invoke) {
+    servers.keep(invoke.parseArgs(KeepArgs::class.java).text)
+    invoke.resolve()
+  }
+
+  @Command
+  fun notifications(invoke: Invoke) {
+    servers.askNotifications()
+    invoke.resolve()
+  }
+
+  /** Hands the app's checked update to Android's installer (`AppInstaller`). */
+  @Command
+  fun installApk(invoke: Invoke) {
+    val path = invoke.parseArgs(ApkArgs::class.java).path
+    // Writing a large APK into the session takes a moment: never on the main thread.
+    Thread { installer.install(path, invoke) }.start()
+  }
+
+  /** Answered with what came of an update the installer asked the person about. */
+  @Command
+  fun waitInstall(invoke: Invoke) {
+    installer.waitAfter(invoke)
+  }
+
+  /** The page's kept secrets sealed by the app's Keystore key, for the Rust side's file. */
+  @Command
+  fun seal(invoke: Invoke) {
+    val text = invoke.parseArgs(SealArgs::class.java).text
+    sealed(invoke) { KeptSeal.seal(text) }
+  }
+
+  /** A sealed text opened by the same key; rejected when this phone's key does not open it. */
+  @Command
+  fun open(invoke: Invoke) {
+    val text = invoke.parseArgs(SealArgs::class.java).text
+    sealed(invoke) { KeptSeal.open(text) }
+  }
+
+  private fun sealed(invoke: Invoke, work: () -> String) {
+    try {
+      invoke.resolve(JSObject().put("text", work()))
+    } catch (error: Exception) {
+      invoke.reject(error.message ?: error.javaClass.simpleName)
+    }
+  }
+
+  /** Answered when the person presses Stop in the service's notification. */
+  @Command
+  fun waitStop(invoke: Invoke) {
+    LocalServerService.stopWaiter = invoke
+  }
+
+  /**
+   * What the page may tell the window: a touch to play (`Haptics`), whether its ground is light,
+   * to step behind the other apps when Back has nothing left to close (the app is not closed:
+   * the phone's server runs in it), that it takes Back, and what the edges' strips are. Nothing
+   * else is exposed.
+   */
+  inner class Bridge {
+    /** Plays one of the page's touches by its name; called straight from the page, so it is felt
+     * with the tap and not a round trip later. */
+    @JavascriptInterface
+    fun feel(touch: String) {
+      activity.runOnUiThread { Haptics.play(web ?: activity.window.decorView, touch) }
+    }
+
+    /** The page takes the system's Back from now on, told as it goes (`BackFollow`). */
+    @JavascriptInterface
+    fun takeBack() {
+      back?.take()
+    }
+
+    /** The edges' strips the system keeps for its Back gesture, in the page's pixels. */
+    @JavascriptInterface
+    fun edges(): String = edges
+
+    @JavascriptInterface
+    fun toBack() {
+      activity.runOnUiThread { activity.moveTaskToBack(true) }
+    }
+
+    @JavascriptInterface
+    fun setLight(light: Boolean) {
+      activity.runOnUiThread {
+        activity.findViewById<View>(android.R.id.content)
+          .setBackgroundColor(if (light) LIGHT else GROUND)
+        WindowCompat.getInsetsController(activity.window, activity.window.decorView).apply {
+          isAppearanceLightStatusBars = light
+          isAppearanceLightNavigationBars = light
+        }
+      }
+    }
+  }
+
+  private companion object {
+    /** The page's dark ground (`--lx-bg`, oklch 0.135), so the bars and the page read as one. */
+    const val GROUND = 0xFF080808.toInt()
+    /** The page's light ground (`--lx-bg`, oklch 0.98), when the person's colour mode is light. */
+    const val LIGHT = 0xFFF8F8F8.toInt()
+  }
+}

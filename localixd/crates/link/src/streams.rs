@@ -1,6 +1,6 @@
 //! The link's streams: one dialled for each `{"open": "<id>"}`, and the one spare kept ahead
 //! while the link is up. A spare that ends unused, fails or is refused is not dialled again
-//! before the next up, so a service that refuses spares costs one dial per link, never a loop;
+//! before the next up, so a relay that refuses spares costs one dial per link, never a loop;
 //! no wait of its own beyond a dial's timeout (E5).
 
 use localixd_contracts::time::Now;
@@ -10,8 +10,8 @@ use crate::io::{DialFailure, Effect, Report, StreamEvent, StreamKey, Target};
 use crate::machine::NO_ANSWER;
 use crate::url::StreamId;
 
-/// The spare's path segment under the link (`SPARE_SEGMENT`), and its id in a refusal: never a
-/// stream id, which is 8 to 128 characters.
+/// The spare's path segment (`/v1/stream/spare`), and its id in a refusal: never a stream id,
+/// which is 8 to 128 characters.
 pub const SPARE_SEGMENT: &str = "spare";
 
 /// How much of a refused id is said (`id.slice(0, 32)`).
@@ -46,7 +46,7 @@ pub(crate) struct Spare {
 /// Why a stream's dial failed, for the log.
 fn stream_failure(failure: DialFailure) -> String {
     match failure {
-        DialFailure::Status(status) => format!("the service answered {status}"),
+        DialFailure::Status(status) => format!("the relay answered {status}"),
         DialFailure::Said(said) => said,
     }
 }
@@ -60,11 +60,12 @@ fn said_id(target: &Target) -> String {
 }
 
 impl Link {
-    /// A stream for `id`, `<base>/<id>`; a text that is not a stream id is refused, not dialled.
+    /// A stream for `id`, `/v1/stream/<id>`; a text that is not a stream id is refused, not
+    /// dialled.
     pub(crate) fn open_stream(&mut self, now: Now, id: &str, out: &mut Vec<Effect>) {
         match StreamId::parse(id) {
             Ok(id) => {
-                let url = self.settings.base.under(id.as_str());
+                let url = self.settings.relay.stream(id.as_str());
                 self.dial_stream(now, url, Target::Id(id), out);
             }
             Err(error) => out.push(Effect::Report(Report::Refused {
@@ -104,7 +105,7 @@ impl Link {
         if !self.spare.wanted || self.spare.ready.is_some() || self.spare.dialling.is_some() {
             return;
         }
-        let url = self.settings.base.under(SPARE_SEGMENT);
+        let url = self.settings.relay.stream(SPARE_SEGMENT);
         let key = self.dial_stream(now, url, Target::Spare, out);
         self.spare.dialling = Some(key);
     }

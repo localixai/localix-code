@@ -2,6 +2,733 @@
 
 ## Unreleased
 
+## 0.10.0
+
+- The relay is Localix Code's own, in `server/` (a Cargo workspace beside the daemon's, guide
+  `server/AGENTS.md`, wire `server/docs/RELAY.md`), moved from the platform. Its trust logs live in
+  Code's own database `code`. It now does what the daemon's link already asked of it: a phone
+  paired by a code reaches the machine as a guest (`/v1/pair/<nameplate>`, `/v1/reach/<device>`,
+  the machine saying the nameplates it holds on its link), and a machine's own close of a stream
+  (`4400 e2e_failed`, `4403 revoked`, `4426 update`) reaches the device as it was sent, where it
+  was `1000` before. localixd's link tests and the browser's rig (`bun run test:relay`) run against
+  this relay in process instead of a stand-in; its checks run in CI (`server-ci.yml`) and the
+  hooks.
+
+- Every frame of the catalogue is held to the ui's geometry in the layout tests, at every width
+  it is drawn at: no text cut at its letters' foot, every control's content in its middle, no
+  glyph touching its words, no short word broken over lines, the rows of a list with their parts
+  in one place, and no element two classes lay out their own ways. What they found is fixed: the
+  tails of a button's letters were cut; a code block in a reply came out as a column of letters
+  (its class was the code cells' too); a computer's glyph ran into its name on the first screen;
+  the terminal's arrow keys sat above their middle; a file link's glyph stood 3px from its name.
+- One motion for each kind of change, in every place: icon buttons give under a press as push
+  buttons do; a button's words roll into place when they change; the mark under what is chosen
+  glides the same way in segments, Settings' places and the model picker's agents; plan windows'
+  bars fill from their start and grow as they are first drawn, their percents and the context
+  share rolling; a toast leaves a little down and smaller. Rolling digits stand on the words'
+  baseline.
+- Add Another Computer is a flow watched step by step where a machine of the account is in use:
+  the line to run, then each thing the window hears of the new computer: it asks with a code (let
+  in right there), it joins the account, it comes online (the account's machines are read again
+  as it joins, on the Mac and in a browser), ending on a seal, its name and system, and Open,
+  which opens it by itself after five seconds. The phone's first server shows its install plan
+  the same way (each step's share and what it does now, Retry where it stopped, Skip for Now,
+  Open Chat at the end). Settings' agents being made ready and an install's opened steps are the
+  same list of steps.
+- One source for every product: Chrome's setup screen, the web's window for an unreachable
+  machine and the catalogue now take the ui's own parts; the setup's bar, the flow's bars and
+  the install's bar are the one progress bar; the folder browsers share one path row; the first
+  screens' other way is the ui's quiet button. `check-styles` fails a host sheet that restyles a
+  ui class or an app that writes a ui control by hand.
+- The model picker's favourites end every row's words at one edge (where it comes from, and that it
+  starts a new chat, as one line); a question's own-answer field keeps its height in a short window.
+- Settings' Agents: one row height for every agent, its act (Sign In, Add) in words at one edge
+  down the page and Sign Out and Remove in the row's "⋯" menu, shown when the row is pointed at;
+  a harness's state reads as a person says it (Not installed, Did not start).
+- A dialog that announces or guides rather than asks is drawn as a story: the product's own
+  picture in motion, the title and one sentence centred under it, the buttons centred at the foot.
+  Add Another Computer, Allow This Browser and Terminals Are Off are drawn so. Add Another Computer
+  no longer shows an error when no key could be made: it gives the plain line, and that computer
+  joins by a code.
+- Signed in, the Web and the phone open their window at once. Letting a new browser or phone into
+  the account's machines no longer stands before the window as a page of its own: it is a dialog
+  over the window (Allow This Browser), with the code to check once a machine took the request
+  and the line that approves it there; Hide puts it away. A machine's connection waits until the
+  device is let in, so it never shows a refusal meanwhile.
+- The Web signs in back to the folder it is served from, so it runs under a path as the platform
+  is to serve it (`/code/`); the local stack opens it at `http://localhost:8787/code/`, one origin
+  with the account service, where the person's name and email are read as in production.
+- A device asking this machine for something its owner decides (a browser of the account asking
+  for a terminal) is asked of the person on the machine, in the ui's one dialog over whatever is
+  on the screen: Allow (for good; localixd keeps it) or Deny. No command to run any more. On the
+  asking device, a terminal the owner did not allow says why in plain words: said no, nobody
+  answered in time, or nobody on the machine to ask.
+- Sign In is one press: the sign-in's page opens in the browser by itself as localixd gives it
+  (localixd opens none, and the app's own machine signs in the same way); Signing In… opens it
+  again. A sign-in ends by itself, so there is no Cancel anywhere; one that ran out of time goes
+  back to Sign In quietly. On the phone, coming back from the browser without signing in shows
+  the ways in again by itself.
+- A project's list of work sessions shows the new chat first while it is open, under the name its
+  tab and the crumbs give it, so it never says there are none beside "Work Session 1".
+- Manage Account… and every page the ui opens by itself go through the host's own way of opening
+  links (in VS Code and the Mac app they did not open before).
+- Git on a phone: the changes are a list by default where the pointer is a finger, each file one
+  row with its folder in full under its name, so the first screen shows the files instead of a
+  ladder of folders; the tree is one choice away in More.
+- A tapped control no longer stays lit on a touch screen: every pointing look is for a pointer
+  that can point (the branch button over Git kept its grey after a tap).
+- Menus and popovers in VS Code and Chrome stand on their own solid ground again (the window's
+  frost had made them see-through there, the usage notice showing through the model settings).
+- Sign Out shows signed out at once, as it is pressed; should localixd refuse it, the sign-in is
+  read again and the reason said.
+- Settings is one press away where the chat has no window of its own: a gear in VS Code's bar and
+  in the chat's corner opens it on its list; Machines… and Agents… stay in VS Code's More.
+- Signing in: a page that cannot reach the Localix Account says so plainly and tries again by
+  itself as a person comes back to it (the network back, the page shown or focused again), beside
+  Try Again; a token the relay refuses is asked anew instead of being called out of reach, and a
+  session the account no longer holds goes back to Sign In with "Your sign-in has ended."
+- Settings in a panel (VS Code, Chrome): its head says the whole way, "Settings › Machines › This
+  Machine", with one Back; narrow, the section no longer draws a second Back of its own.
+- On a phone: a long press on a change in Git opens its actions again (the web view's own drag
+  took the press), and a change drags as the project's file from any repository of it; Settings
+  and Machines, opened from the drawer, shut it and take the screen, and the system's Back steps
+  out of them (a section to the list, the list to the chat) instead of leaving the app; the list
+  marks no section once it is a page of its own; a drawn file's turn to its text is a finger's
+  size; and Settings leaves out "Enter sends the message", which a touch screen's keyboard never
+  follows.
+- Localix Code for Chrome: its panel while localixd does not answer is the product's own first
+  screen, the same as the phone's and the sign-in's, and its code takes the product's light and
+  dark colours.
+- Chrome's setup and the README send a Mac to code.localix.ai for the app, as the page's own
+  first screen does; the link to the former app's disk image is gone. The install command is one
+  line kept once for every host (the page, Chrome and VS Code).
+- The terminals' font size, the keyboard shortcuts and the Git list's mode follow a change made in
+  another window at once, as the other settings do; each stays under the key it was kept by, so
+  what a person chose is kept.
+- A file opens with its whole height for the text: the bar over it (the language and Save) is
+  gone. ⌘S saves and the tab's dot says what is not saved; a Markdown file or an svg has one
+  icon at the end of the row of tabs that turns it between drawn and its text (⇧⌘V does the
+  same); where there are no keys (a phone, a tablet), Save shows in the same place only while the
+  file holds typed text.
+- The phone's drawer is lighter: where you are is one line, the machine / the project, as the
+  window's bar has it; the Git page names the branch alone when the project is one repository,
+  keeps Refresh in its More menu, and a change's actions open by a long press, so its rows carry
+  their names, counts and letter and nothing else; a smaller step for each folder level, and a
+  smaller foot.
+- Signing in from the app: while your browser has the sign-in, the app says so and offers
+  Cancel, so a refused or abandoned sign-in no longer leaves it waiting on "One moment…".
+- One product, one code: the page (`apps/web`, from the shared packages) in a browser and in one
+  shell for the Mac and the phone, each platform's native part a strategy of the shell and of the
+  page's host. The former native macOS app and phone app left the repository (they stay on the
+  branch `archive/old-apps`); a change to the page reaches the browser, the Mac and the phone at
+  once. The app takes the former apps' place: `Localix Code.app` with the identifier
+  `ai.localix.code` on the Mac, the same package on Android, and `ai.localix.code:/` as the
+  address a sign-in comes back to. The extensions for VS Code and Chrome stay hosts of their own
+  of the same packages. The page probe Chrome runs in a tab now lives in Chrome.
+- The side is a stack: a part of the app puts a layer of its own on it, Back with the layer's
+  title where Sessions, Files and Git were and its list under it, and its page in the main place
+  where the panes were; Back or Escape takes it off and everything is as it was. The title bar,
+  the side's frame and width and the foot do not move, and the panes are kept under it. Settings
+  is the first layer: its sections in the side with a search (Account: Localix Account,
+  Machines, Agents, Plan Usage; App: General, Appearance, Terminal, Keyboard, About), the chosen
+  one in the main place. Each thing has one place: the gear, ⋯'s Settings, Machines, Agents and
+  Plan Usage, localixd in the foot and the crumbs' Machines all open it on their section, and no
+  Settings, localixd, Agents or Usage tab or panel is left. General holds how chats behave;
+  a machine's page holds only the machine's own (status and Restart, devices, About This Machine,
+  the log). On a phone, where no side stands beside the page, Settings holds its list itself.
+  The layer comes in from the right and the side's views come back from the left as it goes, the
+  panes fading back in; the chosen section's mark glides along the list and each section's page
+  fades in (only the fades under Reduce Motion).
+- Every Settings section has one look: a group's title over a hairline, then rows divided by
+  hairlines, each its name and what it does on the left and its value, switch or button on the
+  right. The chat's switches say what they do; Agent access, Ligatures, Haptic feedback and
+  Update servers automatically are switches instead of On/Off menus; Localix Account is rows
+  (Name, Email, Manage account, Sign out); Agents is two groups (On This Machine, Add from the
+  ACP Registry with its search beside the title); Keyboard has a group per kind of shortcut; an
+  empty section's line stands at its top.
+- A Settings tab kept from an earlier version is not restored.
+- A project is required, on every host: with none open the window holds only the choice of one
+  (Open a Project: Open Folder… and the machine's recent projects with their folders, a search
+  once there are many), with no session list, no Files or Git, no terminal and no chat. With no
+  machine in use it says so and offers Choose a Machine… and Add a Machine…; while one is reached,
+  Connecting….
+- A session picked again (in the side, ⌘P, the Event Center, the crumbs) brings its chat back in
+  front even after the chat was closed; a session's row keeps its agent's mark (no check replaces
+  it after a turn).
+- The side narrows to 248 pixels at least; pulled 32 past that it is put away as its button puts
+  it, sliding out to the left while the panes glide into its place, and pulled back in the same
+  drag it comes back and follows the pointer. Put away, the shut rail's edge pulls it out again.
+- A terminal asked for on a device the machine gives no shell (`terminals.shell`) opens a dialog
+  that says so, with the one command that allows it on that machine, instead of failing.
+- Open Folder… is one dialog in the middle of the window, wherever it is asked: the path to climb,
+  a search, the machine's folders as the Files tree draws them, and the chosen folder said under
+  them. The Files tree filters as you type.
+- The side's session list groups by day (Today, Yesterday, Previous 7 Days, Earlier), each
+  session led by its agent's mark; the side stands wider at first (300 pixels).
+- The dark look has no grey slabs: hovers, picks, lines, menus, the palette and dialogs sit a
+  whisper above the near-black ground. A dialog is drawn on the app's ground, so its focus ring is
+  the app's own.
+
+- Machines is the account's list of machines, for any number of them: one row each (the one in
+  use first, then those online, then the offline ones of the account), a search field once there
+  are more than a few, and Add Machine… as its last row. A row opens that machine's page: the one
+  in use with its system, localixd, devices and Restart; another with its status, Open in This
+  Window while it is online, and Rename… and Remove from Account….
+- Every dialog has the desktop's shape: a 444-pixel card (600 for one that holds a line to copy)
+  with its glyph, question and Close in the head, what it says between hairlines, and compact
+  buttons at the right. It arrives in 160 ms from 4 pixels above. Add Machine says the command's
+  sentence once and keeps the command inside its box.
+- A new chat with no folder is the lab's mark over start rows: the three recent projects and Open
+  Folder… (⌘O). The folder browser opens over the row that was pressed.
+- In a browser, menus and popovers are frosted over a blur (solid under Reduce Transparency or
+  Increase Contrast), and a raised surface is a darker grey.
+
+- Failures are one toast at the bottom centre, on every host (the browser, the Mac, the phone),
+  never a block in place: a Git operation that failed (its title, Git's line, the hint), a Git
+  status that cannot be read (said once, not at each read), a file that could not be made,
+  renamed or trashed, an agent's install that stopped, a terminal that would not open, and the
+  phone's file that did not attach. Something done leaves after a glance and a calm failure once
+  read, each on one timer paused while pointed at; a serious failure stays until closed. It
+  stands above the composer on a phone, a finger throws it away, and under reduced motion it only
+  fades. The Git panel's failure block with Show Output is gone.
+
+- The side offers Git only for a project that is a repository, and Files and Git only with a project open: a view with nothing to read is not shown, so it can never fail.
+- Scrollbars are thin and quiet everywhere, as the system's overlay ones: no track, the thumb only while the list is pointed at.
+- The Web paired with this computer no longer opens on a black window with only the machine and
+  Open Folder…. With no project open (a browser does not know the computer's home) the window is
+  the workspace: the crumb says No Project and lists the machine's projects, the side shows the
+  recent projects (pinned first) over the chats of every project, and the status bar stays. A new
+  chat with no folder is the first screen (the picture, "Where should the agent work?") with the
+  first three recent projects and Open Folder… as cards, in every host. The folder browser lists
+  the recent projects first, then starts at the home folder localixd says (`machine/info` `home`),
+  else beside the listed projects. The address no longer carries a project key for no project, and
+  a key this browser never made is dropped.
+- The Web in a browser signs in to a Localix Account of its own: Sign In in the side, as a card
+  (Sign in to Localix Account) in the new chat with no machine, and as a row of Machines. It
+  leaves the tab for the account service (`LOCALIX_ACCOUNT=local`: the platform on this computer;
+  else platform.localix.ai), after checking that it answers, and comes back to the address it left
+  from. The account's machines then join the crumbs' machine menu and Machines at once, reached
+  through the relay once this browser is in the account's trust log (its code approved on a
+  machine); this computer, paired by its code, stays first and is shown once. The side names the
+  person (UserInfo, asked once at the sign-in) with Manage Account… and Sign Out; an account that
+  does not answer is said quietly in Machines with Try Again. The window is never held while the
+  account is read. The phone app's account takes the same owner (`src/host/page-account.ts`).
+
+- Settings no longer lists the open-source programs the phone app carries (the Open Source section).
+- Machines, one screen for every host (a tab, or the phone's sheet): every machine the window can
+  reach with the way to it (this computer, this phone, local, direct, through the relay), its
+  localixd and when it was seen, Open to switch; the machine in use as it says itself (system,
+  host name, hardware, localixd's version and uptime, projects, agents), Restart localixd, its
+  update where the app keeps it, Forget; its devices with Revoke (asked first) and Pair a Device,
+  which makes a one-time code here and holds its invite on the machine (`devices/invite`); and its
+  Localix Account. Reached from the crumbs' machine menu (Machines…), Settings › Machines, the
+  window's ⋯ menu and ⌃⌘M (the Mac's Window menu).
+- The macOS app switches to the account's other machines through This Mac's localixd
+  (`/acp?machine=<device>` on its socket): they are listed in the crumbs and on the machines
+  screen once This Mac is signed in; each window keeps the machine it opened on.
+- One pairing form everywhere (`PairForm`): the phone's first screen and its sheet that adds a
+  machine, and a browser on the computer localixd runs on, all take the code the same way.
+- The phone's Machines sheet: this phone's own servers first, the account's machines after; Open
+  switches in the same window, a server of the phone has Manage, and Pair a Device works there too.
+- The Android app's first run is the old app's again: the phone's picture, "Where should your
+  agents run?", two cards at the thumb (On this phone, On your computer) and Skip for now; each a
+  step with a back arrow that Android's Back steps back through; this phone's agents on one card,
+  each with its mark and size, and Set up; Installing Ubuntu with the install's line, then the
+  chat. The app opens this phone's own server at once when it has one, with no choice shown.
+  A computer is reached by its pairing code or through the Localix Account (a quiet Sign in under
+  Connect); the port-and-token form is gone. On a touch screen the switch is a phone's own size.
+- A window with no machine is never a gate, on any host: after the phone's Skip (kept from then
+  on), a browser not yet paired with this computer, or an app whose machines could not be read, the
+  window is the workspace (the crumbs or the phone's top line, the side or the drawer, Settings,
+  Machines, Sign In where the app has an account), and its new chat shows the first screen's ways
+  in its place, each step closed by its back arrow: on the phone this phone's server and the way
+  to a computer, in a browser the way to this computer by its code. Under a mouse the ways stand
+  in one centred column, each action right under its field. Machines with none says No Machines,
+  with Add Machine… where the host can add one.
+- On a touch screen a button with words is pressed in a 44px square, as an icon button is (a
+  settings section's Restart localixd, a row's Revoke); a quiet button among a section's actions
+  stands with its words on the column's edges; localixd's rows on the Machines screen line up with
+  its other rows.
+
+- The Web in a browser opens this computer's own localixd first, on its loopback port
+  (`ws://127.0.0.1:7787/v1/local`) with no relay or account: a page paired with it opens This
+  Computer at once, its projects, sessions, files, Git, terminals and board as the macOS app shows
+  them. A page not yet paired, where a daemon answers on the port, asks for one code made with
+  `localixd devices add --profile owner` (pairing by `XXpsk3`, the daemon's key then pinned for
+  every `IK`); a wrong or used code is said under the field. `?localixd=<port>` names a daemon on
+  another loopback port.
+
+- In a window with glass, the composer's `/` and `@` list, the jump and drop notes, the sheet, the
+  terminal's latest line, a dragged chip and the model picker's group heads blur what is behind
+  them, as menus do: the conversation no longer shows through their rows.
+- The Web's board is the desktop's, on localixd's board fields: six columns (Backlog to
+  Discarded) with each card at localixd's place, a drag into any column or between cards, a card
+  opened at the side with its note, block, result, comments and history, Accept, Send Back with
+  what is still wrong, Unblock, Discard and Delete, and the Doing limit per worker. Every change is
+  the person's; one that met another change shows the card as it is now and keeps what the person
+  wrote. `@ › Board` and a card's chip read the column, worker, note, result and history. On a
+  phone the title line's menu opens the board.
+- The Web takes a preference set in one window (Transparency, Appearance, fonts) in every other open
+  window of the app at once, through the page's `storage` event on the shared preferences.
+- The catalog's preview rig forgets the devices its pages joined as beyond the newest 24, so a suite
+  repeats: the daemon holds 64 devices and refused new ones ("joining ended as denied") after
+  about 60 page loads.
+- The Web moves a tab dragged onto another open window's row into that window, at the spot it was
+  let go; the window it came from closes it. On macOS each window opens where it was left in the
+  last launch, and a click into a window while another app is in front reaches the page, so the
+  first letters typed into a field after it no longer land in the chat. Minimize (⌘M), Quit (⌘Q)
+  and New Chat Pane are the shortcut table's, so a person can rebind them in Settings › Shortcuts;
+  Minimize puts the window out of sight still working, and the app's icon brings it back.
+- The Web opens pictures, films and sounds in a tab, drawn from their bytes through localixd's
+  `files/read` (up to 4 MiB; a larger file says so with its size), with the browser's own
+  controls, in a pane and in the phone's sheet. An svg opens drawn, as an image, with its text a
+  press away (⇧⌘V) and as the tree menu's Open as Text.
+- The Web's status bar starts with the cup (Buy Us a Coffee) and Settings, as the desktop's does;
+  localixd's item stays on its right.
+- The Web's columns and panes glide as a layout moves them (the side or the chat shown or hidden,
+  a pane split or closed), on transform and opacity alone by the kit's motion tokens
+  (`--lx-t-*`, `--lx-spring`), and stand still under Reduce Motion.
+- The `window` tool's screenshot of a terminal in the Web is a JPEG of the terminal as the page
+  draws it, with its screen as text below, as the desktop app gives it; the tool's schema is the
+  same one every host serves.
+
+- Settings › Appearance now wins over the system's in every host: on Android, Light shows a
+  light page with a dark system (and Dark the reverse), with the bars' icons following, and System
+  follows a change of the system while the app is open. The page is told the choice on its root
+  (`data-appearance`), and its sheet sets the scheme, which the app's build for older web views
+  keeps. The code editor follows the same choice. A diff in a tab or the phone's sheet shows its
+  whole length rather than a short box inside it. The Android release build passes again.
+- The Web has a board (⇧⌘B) on localixd's tasks of the project; a card runs in a chat whose
+  first message is the card, and the task then keeps that chat. `@ › Board` in the chat lists the
+  cards, and a card's chip reads the task as it is sent. The web's chips now read with the same
+  readers the composer offers them by (a terminal's chip was not read before).
+- The Web opens several windows: New Window (⌘N), and a tab dragged out of a window opens in a
+  window of its own; each window keeps its own tabs. On macOS they are the app's windows in the
+  Window menu, and the menu bar acts on, and greys for, the window in front.
+
+- The Web on a phone opens files, diffs, terminals and the app's pages in the bottom sheet the
+  phone app had, over the chat and over the drawer they came from, never as a page of their own:
+  a document opens tall and a swipe up takes it to the whole screen, Settings and the other pages
+  open at half the screen. Its head names the document, carries a diff's ‹ 2 of 4 › steps and
+  Close; a swipe down (once the text is at its top), a tap above it, Close and Back shut it and
+  leave the drawer where it was. A terminal in the sheet keeps its own drags. A link that leaves
+  the app asks in the same sheet (the address, Open, Copy Link; a swipe down cancels). The shared
+  sheet (`packages/ui` `Drawer`) gained a head (`head`) for every caller.
+- The Android app seals the account's refresh token and the other kept secrets with a key of the
+  Android Keystore that never leaves it (AES-GCM), so a copied app folder carries no usable token;
+  the file is versioned (`version` 2), and an old plain file is read once and rewritten sealed.
+- The Web has the desktop app's History: ⌘Y, or the bar's History button, lists the session's
+  tabs, the closed ones first, and opens a closed one again.
+- The Web: a tab dragged onto a pane's edge splits there; a terminal is told its new size once a
+  divider is let go, not at every step; the macOS menu bar greys items that would do nothing
+  (Split Right without room, Zoom Pane over one pane, Find with nothing to find); at a phone's
+  width in a Mac window the top line keeps clear of the window's buttons.
+- The Web finds in the chat as the desktop app does: ⌘F over the conversation opens a find row
+  above it, every match is lit and the one shown is scrolled to, Return and Shift-Return walk
+  them, and the count follows a streaming answer. Find, Find Next (⌘G) and Find Previous (⇧⌘G)
+  are now in the Edit menu and go to the terminal or the chat that has the keys.
+- The Web splits a tab into panes as the desktop app does: Split Right (⌘D) and Split Down (⇧⌘D)
+  open a terminal beside the pane in use, Open in Split View in a tab's menu and Split View (⇧⌘\)
+  put two tabs side by side, and the new Pane menu (in the macOS menu bar and Settings ›
+  Shortcuts) moves between panes (⌥⌘ and an arrow, ⌥⌘], ⌥⌘[), zooms one (⇧⌘↩), moves a divider
+  (⌃⌘ and an arrow), evens them (⌃⌘=) and moves a pane to a tab of its own. Dividers drag, and a
+  double click evens them; each terminal pane has its own size and find; splits survive a reload.
+  A narrow window draws the pane in use alone with the panes as tabs; a phone steps between them.
+- The Web app on a Mac updates itself, from the same signed channel as the phone's app (never
+  from Desktop's releases): it looks as it starts, as it comes back to the front (at most every
+  six hours) and on Check; a newer app is fetched and checked as you work, then Settings ›
+  Updates and the Event Center's Updates offer Restart, which puts it in place and opens it. A
+  download whose checksum or a manifest whose signature does not match is refused and said
+  under Updates Failed. The manifest now has an entry per platform (`apps.android`,
+  `apps.darwin-aarch64`; format 2), owned by one crate both systems use (`apps/web/src-tauri/update`).
+- The Web on a phone keeps the phone app's gestures and goes further (`packages/ui`
+  `lib/edges.ts`, `lib/hold.ts`, `lib/use-hold.ts`, `drag/touch-drag.ts`, `lib/back-follow.ts`,
+  `lib/keyboard-swipe.ts`; the phone plugin's `BackFollow.kt`). The drawer's swipes leave the
+  strips at the screen's edges to Android's Back gesture, their widths read from the system, and a
+  swipe the system takes back puts the drawer back where it was. During Android's predictive Back
+  the sheet or the drawer it would shut follows the finger, and leaves from there or returns. A
+  long press on a chat, a file or folder, or a changed file is felt and lifts the row: lifted, its
+  actions open as the bottom sheet; moved, it is dragged by the page's one drag onto a folder
+  (asked first) or, held at the right edge, out of the drawer into the chat. A swipe down over the
+  chat puts the keyboard away.
+- The Web's window has the desktop's Event Center (`packages/ui` `workspace/events.ts`,
+  `event-center.tsx`): the bell opens one list of what waits for the person, a section per kind
+  (The Agent Asks You, Waiting for You, Programs Say, Programs Ended, Programs Finished, Updates
+  Failed, In Progress), each row leading to its chat, terminal, localixd's panel or Settings;
+  ⇧⌘E opens it (also in the macOS menu bar's Window menu). The bell carries the dot while
+  something wants the person and a still ring while work goes on. The status bar says the
+  project's chats and terminals at work ("2 working") or waiting ("1 waiting", its dot orange,
+  these first), a press showing the first of them.
+- The agent in a Web chat works the window beside it, as in the desktop app: it lists that chat's
+  tabs, opens a file or a terminal there (its command typed, its output waited for and read),
+  types into a terminal, reads a tab as text and closes one. Each chat reaches its own tabs alone.
+  Settings › Agents › Agent access turns it off.
+- The Web hears every terminal, not only the one on screen: each connection follows them all, so
+  the Event Center, "1 waiting" and the system's notices hear a terminal that waits or ends in
+  another tab or on another device. A command typed in a terminal the person was not looking at
+  that ran long enough says so when it ends, under Commands Finished in the Event Center ("Finished
+  in 4m 12s", "Failed with 2 after 45s") and as a notice while they are in another app; a bell rung
+  meanwhile and a program's own note (OSC 9, OSC 777) are listed under Programs Say. Each stays
+  until the person types in that terminal. Settings › Terminal › Finished commands says how long is
+  long (10 seconds to 5 minutes, or Never), kept by localixd and shared with the desktop app.
+- The app on macOS says what waits outside the window (`apps/web/src-tauri`
+  `platform/macos/notices.rs`): while the person is in another app, each new thing is a silent
+  notice of the system's, taken back once it no longer waits, and the Dock counts what waits.
+  A press on a notice brings the window in front and leads to its event.
+- The Web's tabs have the desktop's menu on a right click: New Terminal Here (in the file's
+  folder, else the project's), Show in Finder where the files are this computer's, Close Tab,
+  Close Other Tabs, Close Tabs to the Right. The Files tree's menu adds Open as Project and New
+  Terminal Here on a folder, Open in Default App on a file, Show in Finder, and Insert Path in
+  Terminal (greyed while no terminal is in sight); a host offers only what it can do.
+
+- The app on Android (`apps/web/src-tauri`): servers on this phone, ported from the phone app.
+  Add Machine… sets one up in the app's own storage with no root: Ubuntu 24.04's base system
+  checked by its SHA-256 and unpacked in Rust, apt's tools, Node.js 26, localixd pinned, its
+  settings and this app's device token, and the agents chosen (Claude Code, Codex, Localix CLI,
+  each with its size) with their ACP adapters, then `localixd serve` on a free loopback port that
+  lets only the app's page in. Each step is marked when done, so a second run resumes; each
+  server has its own Ubuntu, downloads are cached once for all. The install shows in one line
+  with its thin bar, opening to every step, where it stopped and why, with Retry. A server's
+  sheet (Manage Machine…) starts and stops it, renames, repairs and removes it (asking first,
+  with the room it frees), gives its agents keys (kept by the app outside the page, 0600), and
+  shows its versions and an update. A foreground service with Stop keeps it alive in the
+  background. The chat connects to it with the device token traded for a ticket, never kept by
+  the page; a stopped server puts Start in the chat's place. This app's device on its server may
+  open a terminal (`terminals.shell`, which no profile grants), and the device token never shows
+  in the install's lines. The phone's group ids are named in the server's `/etc/group`, so a
+  shell opens with no `groups: cannot find name` lines. A release build speaks plain HTTP
+  to 127.0.0.1 alone. proot ships as the phone plugin's native libraries
+  (`apps/web/scripts/android-proot.sh`, proot 5.1.107.105).
+- The ui's bottom sheet under a finger (`packages/ui` `Drawer`): the whole sheet drags, shuts
+  past a fifth of its height or on a flick at the end of a slow drag (felt as the drag passes
+  the point where letting go would shut it), rises from its lowest stop to the whole screen and
+  back where it has stops, and lets a list inside scroll until its top before the drag moves the
+  sheet; Reduce Motion makes it come and go at once. With a mouse it is the window's sheet as
+  before.
+- The app on Android updates itself and its servers from one signed manifest: Settings › Updates
+  with Check, Update, Install or Retry, the download's bar, and what Android's installer or Play
+  Protect answered, in plain words. A kept download is installed only while its digest is still
+  the manifest's. `scripts/dev-updates.mjs` serves a dev build its updates from this Mac.
+- Settings on a phone is the Web's one page: Text size, Haptic feedback, Updates, About with Buy
+  Us a Coffee, and the open-source programs the app carries. A reset shown beside a changed
+  setting no longer shows through over the chat while Settings is hidden.
+- A chat attaches files of the device the page runs on (`+` › Attach files or images…): an image
+  as an image, any other file written through the machine's localixd and attached by its path.
+  A file that cannot go is said over the composer with why, in one line the person may hide.
+- The Android app wears the lab's bird on the launcher and in recent apps. Settings' terminal font
+  sample wraps on a narrow screen instead of being cut at its edge.
+- The app on Android asks where the agents should run: On This Phone, Sign In to Localix
+  Account (in the phone's browser, back by the app's own scheme, the session kept across the
+  app's starts in the app's private files, never the page's storage), or Another Machine (a port
+  and a token, kept the same way). Its machines are one list in the
+  machine's menu: this phone's servers, the account's machines and the others. The page is served
+  as `https://tauri.localhost` on Android.
+- A menu under a finger is the ui's one bottom sheet: dragged down, a tap above it or Back shuts
+  it, as every sheet does.
+- On a phone, Back shuts what is open over the page and only that: a sheet, a dialog over a
+  sheet (the sheet stays), the model picker even when the focus was left on the page. The
+  drawer pulled by a quick swipe counts where the finger lifted, so it no longer falls shut when
+  the swipe's last stretch comes with the lift.
+
+- The app on macOS keeps this Mac's localixd as the desktop app does: with none anywhere it
+  installs the signed release into `~/.localixd` (its checksums held to the release key, the
+  program run once to say its version), brings that copy up to date at its start and at most
+  hourly as it connects, and leaves a copy of the person's own as it is. The status bar shows
+  "localixd 0.8.0", "Installing localixd 0.8.1…" with the working ring while it runs, and an orange
+  dot while an update failed, each opening Settings; Settings › localixd shows the copy and where
+  it is from, Show in Finder, Restart localixd, Install localixd when there is none, and Check for
+  Updates with what it came to.
+- The app on macOS has the desktop app's menu bar: About, Check for Updates…, Buy Us a Coffee
+  (the lab's tip page in the person's browser), Settings…, Hide and Quit; Edit; a menu for each
+  group of the page's shortcut table with the person's chords; and Window with Minimize, Zoom and
+  Enter Full Screen. A picked item does what its key does, and the menus are made again when a
+  chord changes.
+- The app on macOS takes Finder drops with their real places: a file or a folder dropped on a
+  folder of the tree is written into it (a folder with everything it holds; files over 25 MB
+  left out, as the line says), and a file dropped into the chat is attached by its path. The
+  tree's own drags and the tabs' still work in the app's window.
+- The app on macOS (`apps/web/src-tauri`): the window clear over the system's material (dark and
+  light follow the page), the system's buttons over its 38 pt bar, solid under Reduce
+  Transparency, Increase Contrast and full screen, receding when another window is key; and
+  this Mac's own localixd as its machine, reached through the daemon's socket as the `local`
+  device (its `serve` started by the copy the chats use, looked for on the login shell's PATH),
+  with no token and no port.
+- Web: the desktop window's look. Its light and dark themes (one ladder of ink from #1d1d1f and
+  #ececec, the solid ground the glass's coat at full strength, the status colours and their
+  Increase Contrast steps, the inactive window's grey accent) are the kit's window look
+  (`data-look='window'`), and the Web's own colour sheet is gone. A shell that tells the page
+  `data-glass` gets a clear page over the window's material with the neutral coat at the
+  person's level (Settings › Appearance › Transparency: Low, Standard, High, Off, shown only
+  there), solid under Reduce Transparency, full screen and Increase Contrast; `data-inactive`
+  dims the chrome. The frame keeps the window's measures (bar 38, tabs 32, tools 40, status 24)
+  and 78 clear for the system's window buttons.
+- A terminal in a workspace's pane shows the phone's key row (Escape, Tab, Control, Alt, the
+  arrows and a shell's characters) wherever the main pointer is a finger, as the phone app's
+  full-screen terminal does.
+- Web: one drag-and-drop for the whole window (`packages/ui/src/drag`): a file or folder of the
+  Files tree, a Git change, a tab or a session drags as itself, under a small chip with its
+  name. Entries chosen together in the tree (⌘ or Ctrl adds one, ⇧ a run) drag together, the
+  chip counting the rest, and each is judged on its own (one already in the folder stays). A
+  file or folder dropped on the chat becomes a chip of the message, as picking it with @ does;
+  on a folder of the tree it moves there after one question ("Move 'a.ts' into 'src'?", with
+  Do Not Ask Again), and Undo or ⌘Z moves it back; ⌥ copies it (`files/copy`); a folder is not
+  offered to itself, and a name the folder holds is refused with a line. The folder a drag is
+  over takes a soft fill and its open rows a fainter one, a closed one opens after a moment, and
+  the tree scrolls near its edges. A tab dropped before another moves there; a file dropped on the row opens
+  there; a file dropped on a terminal is typed at its prompt, quoted. Files from the computer
+  dropped on a folder are written into the project (up to 25 MB each). Escape cancels; nothing
+  under a dialog takes a drop.
+- Web: the account gate before the window (`@localix-code/ui` `AccountGate`), drawn as the
+  welcome's steps: Sign in to Localix with GitHub or Google (one click each), "Let this browser
+  in" with the six digits a machine of the account approves (large, two groups of three; before
+  them `localixd devices requests` to run on a machine, then `localixd devices approve 482913`,
+  in one place so nothing moves), one quiet line while the account answers, and Not connected with why, Try Again and
+  Sign Out. It fills the page and centres its step on every width.
+- Web: a machine on this computer is reached on its own port with no relay between
+  (`@localix-code/transport-relay`, `Target.local`, `LOCAL_ADDRESS`): each attempt opens
+  `ws://127.0.0.1:7787/v1/local` first and runs the same `IK` handshake there, with no ticket or
+  token; a port that does not open within 1.5 s, or a handshake closed there because another
+  machine answered, goes through the relay in the same attempt, and a machine found elsewhere is
+  not tried locally again in that page. Needs localixd with `/v1/local`.
+- Web: Search (⌘P) opens in place: the title bar's field takes the typing and its list drops
+  under it in one frame, with per-scope counts while typing (⌥← ⌥→ change scope); Escape clears,
+  then closes.
+- Web: the account session (`apps/web/src/host`): sign-in as `localix-web` by the authorization
+  code flow with PKCE (S256) back at the page's own origin, its `state` checked; the code
+  exchanged and the relay's token asked by a refresh naming the relay (`resource`); the access
+  token in memory, the refresh token in the tab's `sessionStorage` (a reload stays signed in, a
+  closed tab forgets it), refreshed a minute before the token ends by one timer, and revoked on
+  Sign Out. The account's machines come from the relay (`GET /v1/machines`); the page enrols in
+  the account's trust log once (its code approved on a machine) and reaches each machine with
+  `relayConnect`, this computer's own port first. Issuer, relay and client id are in one place
+  (`account-config.ts`). `bun run preview:account` (http://127.0.0.1:5312, its own Vite config)
+  signs in to the platform run on this computer (localix-platform `scripts/local up`) and
+  replaces `preview:local` and its token form; `?via=relay` skips this computer's port,
+  `?via=<ws address>` names another.
+  The web's machine host takes a connection to make (`connect`), through the relay
+  (`relayConnect`) or a daemon's loopback port.
+- Web: one click per way to sign in: the account's `AccountGate` (`apps/web/src/host`) gives the
+  screens plain values (the ways the issuer offers, the enrolment code as it changes, why a step
+  stopped in a sentence) and takes `start(way)`, Try Again and Sign Out; a way is passed to the
+  issuer as `provider`, so the person goes straight to GitHub or Google.
+
+- Localix Code Web's keyboard shortcuts can be changed, as in the app: in Settings a shortcut's
+  keycaps take the next chord pressed (Esc cancels, ⌫ removes it, a chord another shortcut has
+  asks before it moves), each changed one has its reset, and Reset All Shortcuts puts them all
+  back. The list follows the app's groups and adds what the Web can do: Open Folder… (⌘O), Close
+  Project (⌃⌘W), Show or Hide the Sidebar (⌃⌘S) and Settings… (⌘,). A key a browser tab keeps
+  (⌘W, ⇧⌘T, ⌘1…9) says so. The chords stay in that browser.
+- Localix Code Web has its own Settings page, from the gear at the side's foot, laid out as the
+  lab's settings are (a section's title over a hairline, rows parted by hairlines, no card):
+  the colour mode as three small pictures of the window, the interface and code fonts, the
+  terminals' size with a sample, Option key as Meta (Left, Right, Both or Off, off by default)
+  and ligatures, localixd's version, folder and agents with a way into its page, and the
+  keyboard shortcuts, found by name or by keys. What is set stays in that browser.
+- A terminal key tells localixd whether the Option held is Meta (`optionMeta`), as the person
+  set it; before, Option was always sent as Alt from a page.
+- A workspace's side lists its sessions as the app's does: the search in the side's band with
+  New Work Session beside it, one flat list with no day groups, a quiet session with the chat's
+  glyph and no second line, the one shown filled and framed.
+- A workspace with nothing open offers what to start, with its keys (New Work Session, New
+  Terminal, Chat, Changes, Open Folder…), where it said "Show Chat".
+- The browser tab's title puts the product first: "Localix Code — alpha · Fix the login".
+
+- localixd's panel draws its groups with no card under them, in every client: a title over a
+  hairline, rows divided by hairlines on the page's ground, as the account's settings on the
+  Platform. The commit rules' words stand under their title, the field under them.
+- Localix Code Web has a technical preview for development (`bun run preview` in `apps/web`): the
+  web's host at a real localixd behind the test relay, the shared workspace around it (the
+  project's files, Git and diffs, its terminals, the chat). The web's machine host can now show
+  a project as a workspace (`workspace` in `machineHost`).
+- `bun run bench:relay` times the relay on a real daemon: a task opened cold and again, a change
+  from one device to another, a key to its echo in the terminal, and the return after a drop,
+  on the local network and with 50 ms more round trip, into JSON against each budget.
+- The catalogue draws the terminal shown in each of its states (`?terminal=opening`, `running`,
+  `recovering`, `ended`, `failed`).
+- Work goes from one device to another with no step of its own: a device opens the same task
+  and carries on where the other left it. The question its chat waits on is answered once,
+  whichever device answers first; its terminal shows what the other device ran and takes keys.
+  A device that comes back, from a new page or once its connection returns, sees what was done
+  meanwhile and no question already answered. A device that may only read sees the work but no
+  question, and its changes are refused.
+- The terminal shown comes back with the connection: after a drop the page attaches to it again
+  and says it is reconnecting (no keys taken) until the daemon's whole screen comes, with what
+  another device typed meanwhile. One ended meanwhile shows as ended; one this device may no
+  longer use says so and its screen is cleared; one still starting is not started twice.
+- A task's links change without an empty list: the daemon refused a change that took none off.
+- A task opens as the place of work: its project becomes the page's folder on the same
+  connection, and nothing else starts. No chat is made, no branch is switched, no terminal is
+  opened and nothing is read ahead. Its chat opens as any chat does, its questions shown and none
+  answered for the person. Its terminal is attached to as it runs. The page reads its file, and
+  its branch's changes while that branch is out (`taskReader`): with another branch out it says
+  so rather than show that branch's changes. A read overtaken by another task's is cancelled and
+  never shown, and why a link could not be read is a kind (missing, forbidden, unavailable,
+  another branch). A task deleted, a link taken off or a grant narrowed closes what was open of
+  it. Opened again, nothing is made twice.
+- The core keeps the person's tasks on a machine, as localixd keeps them for every client
+  (`_ai.localix/work/*`): a page follows a project's active or archived tasks and sees them
+  current as any device changes them, and makes, renames, archives, links and deletes one with
+  an operation id of its own, at the revision it holds. Back after a drop, the core asks only
+  what changed since its cursor, and reads again only what the drop cut short. A change whose
+  answer the drop lost is shown unsure and never sent again by itself; sent again, it goes as it
+  was, and a task being made is not offered again. The web's host has it against a real
+  localixd through the relay in every engine.
+- `packages/ui-kit`: the lab's design tokens and the settings primitives every Localix surface
+  shares, so Localix Code and the Platform's cabinet draw settings alike: sections that are a
+  title over a hairline and rows divided by hairlines, with no card under anything; a row's
+  control under its label when the column is narrow, unless it is small enough to stay beside
+  it. Plain CSS on `--lx-*`, React the host's. The ui takes its tokens from the kit; its own
+  Tailwind copy of the settings rows is gone.
+- The Localix Account at the foot of the side shows the person's picture: the side's page let no
+  picture in, so the disc stood empty. The chats' list in the app no longer shows a second account
+  row under it; the side's foot is the one place the app keeps it.
+- The Git side shows no message field and Commit button while there is nothing to commit.
+- A terminal on the phone finds in its screen and history: Find in the phone's head opens a row
+  under the screen with Match Case and a count that follows the output; Return goes back to older
+  matches, the arrows step the way they point, and the matches are marked under the text.
+- Localix Code for VS Code has the Localix Account at the foot of Chats, as the app's side has
+  it: the person's picture (else their initial) and name, a menu headed by their email with
+  Manage Account… and Sign Out; signed out, Sign In; while a sign-in waits, Signing In… with
+  the page again and Cancel.
+- The side's foot has the Localix Account: signed in, the person's picture (else their initial)
+  and name, a press opening Manage Account… and Sign Out; signed out, Sign In, which opens the
+  sign-in in the browser; while it waits, Signing In… with the page again and Cancel. A sign-in
+  or sign-out made anywhere on the machine shows in every window.
+- Localix Code for Chrome on Windows says that Windows is coming soon, in place of an install
+  command that could not work there: localixd has no release for Windows yet.
+- localixd's panel has the Localix Account: sign in through the browser or with a code, sign
+  out, and the account's devices, each renamed or removed on its own page. A device asking to
+  join comes up in a window over any screen, asking for the six digits it shows; Allow sends
+  them to localixd, Deny turns it away. While this machine waits to be let in, its panel shows
+  the code to type on a trusted one.
+- The one dialog can ask for a code: its field drawn as a cell per digit, pasted or typed whole.
+  A key pressed while a dialog is open no longer reaches the screen under it.
+- The app no longer starts, marks or resumes coding agents in terminals: one typed into a
+  terminal is a program like any other, and what it says of itself through its own hooks (at
+  work, waiting, asking leave) still shows on its tab and in the Event Center. The agents of "+",
+  the window with no tab and the search, their marks, Resume agents in Settings and the Event
+  Center's Retry and Continue are gone. A card of the board runs in a chat, straight from ▶ or
+  Run in a Chat in its menu. Agents are the chat's.
+- localixd in the status bar opens localixd's panel in a session with no chat yet too: the chat
+  it opens shows the panel, where before it came up on its own start.
+- In a window with glass, the line over the chat's composer (a tip, a limit near) hides what
+  scrolls under it, where before the chat's text showed through its words.
+- Every terminal of the app is localixd's: the daemon runs its program and keeps its screen, so
+  terminals are the same whether localixd runs on this Mac or another machine, and the app and
+  the phone see the same ones. The app's own terminal is gone with the switch that chose between
+  them (`LOCALIX_CODE_DAEMON_TERMINALS`): no PTY, no terminal engine linked in, no Zig to build
+  it on Linux, and no `LOCALIX_CODE_RECORD`. What an agent waits for in a terminal is weighed by
+  the daemon, the terminal a call comes from is the daemon's answer, and how many terminals may be
+  open is its `daemon.toml`'s `[terminals]`. A terminal an agent opens runs in that agent's
+  environment, sent to localixd with the open; one the person opens, in localixd's. The person
+  at this Mac may open one unless `access.toml` lists `local` without `terminals.shell`.
+- The phone has terminals: the drawer's Terminals page lists the server's terminals from every
+  device, and one opens over the chat, sized to the phone, with the system keyboard (swipe typing
+  and Paste included), a row of keys it lacks, scrolling back by a drag, pinch for the font, and
+  a line while a program reads a password. A terminal goes on when the phone stops showing it;
+  Close lets an ended one go. The list follows what each terminal's program says: its title, the
+  program in front, the folder its shell is in, and whether it needs the person.
+- The welcome is quieter everywhere: its first step is a title and one line, with no list under
+  it; the sign-in step has no list of points either; each card of the places step names its place
+  alone, its mark and its link on one line. Skip stands on the foot's own edge. On the phone the
+  first screen's two places, the setup and the form use the shared button (48px on a touch
+  screen) and keep the same 16px edges; the form keeps only the hints that help, and a cold start
+  is black from the splash to the first screen, with no grey frame between.
+- The welcome, the session list's "every folder" and the drop hint's "seen" are kept by
+  localixd for every client, each under its own `page.` setting: the welcome seen in the app
+  stays seen after a reinstall, and the list's choice follows the person from VS Code to the
+  app and back. Neither the app's `settings.json` nor the extension's page keeps flags of its
+  own any more, and a welcome waits for localixd's answer instead of showing on a guess. A
+  welcome seen before this version is shown once more.
+- The Store is gone: its tab, its keys (⇧⌘S) and its page. Localix Code installs nothing into
+  an agent; an agent's plugins, skills and MCP servers are set up as its maker says. The index
+  it kept (`~/.local/share/localix-code/catalog.sqlite` and `catalog/` beside it) is no longer
+  read and may be deleted. The address of its page on the site goes to the docs.
+- Every tab is a work session, with nothing kept for the tabs of before sessions: the app no
+  longer reshapes them as it starts (a tab from then opens as a session as it is), and the
+  window draws no tab as the old split of a terminal and its documents.
+- VS Code reads the project through localixd too: files (an agent's edit shown as a diff, an
+  undo, a link, a picked image, the `@` list's folders and search) and Git (the changes over
+  the composer, a repository's changes, commits and branch as context, a commit message's
+  diff). The extension reads no file of the project and asks the editor's git nothing; a path
+  outside the workspace and the chats' folders is refused, and said. Needs localixd 0.8.0.
+- Git is localixd's: the Git view, the status bar's branch, a diff tab and what a chat attaches
+  of the changes or a commit are read through the daemon, and every operation (stage, unstage,
+  discard, commit, a change block, branches, fetch, pull, push) is asked of it; the app runs no
+  git of its own. A project folder inside a repository sees only its own paths, a repository
+  inside the project is no change of the outer one, a discarded new file goes to the system's
+  trash, and with no git on the machine the view says so. A change block is applied only where
+  the page saw it; if the file moved meanwhile, the view reads it again. Needs localixd 0.8.0.
+- Projects are localixd's, one list for every client: the folders opened in the app, VS Code
+  and the phone show up in the same recent list everywhere, and a folder a window or a chat has
+  open stays warm in the daemon, so the first search or `@` in it answers at once. The app's
+  switcher lists localixd's projects and holds the one the window shows open there; the phone's
+  projects sheet reads the same list; neither keeps one of its own. The app's recent projects
+  from before are carried to localixd once, in their order. A folder opened inside a repository
+  opens as that repository's project, by localixd's rule for every client (never a folder above
+  the home folder). Chrome's own chats' folder is
+  not one of them. Needs localixd 0.8.0.
+- The file tree's changes are localixd's: a new file or folder, a rename, a move and Move to
+  Trash go through the daemon, by the rules it keeps for every client (nothing outside the
+  project, a name taken is refused, never written over). What a tab throws away, a change
+  discarded in Git among them, goes to the system's trash through it too. With no localixd
+  running the tree says so and changes nothing. Needs localixd 0.8.0.
+- The file tree and the editor read the disk through localixd too: a folder's entries, a
+  file's text and the news that either changed come from the daemon, and a save names the
+  version it replaces, so a file another hand wrote in the meantime is never written over
+  (the editor shows what is on disk and says so). A link in the tree opens as a folder when the
+  daemon says it leads to one. With no localixd the tree is empty and a file does not open,
+  saying why. What was left unsaved before this version opens as left over a file that has
+  changed since, once.
+- Phone: Skip for now opens the chat itself with no server, where the No server yet page was,
+  and the two places agents can run (On this phone, On your computer) are offered right in it.
+
+- The phone's haptics on Android are the system's own: a crisp tick for a choice, a toggle's
+  click, confirm and reject, tuned by the phone's maker to its motor, where they were a dull hum
+  of 40 to 60 milliseconds. They follow the phone's own touch-feedback setting too.
+
+- A button is never a hue and never bold, in the app, VS Code, Chrome and the phone: the one
+  primary of a screen (Next, Install, Retry) is the text's colour with the ground on it, as
+  everywhere else, whatever colour an editor's theme gives its own buttons; every button is
+  drawn at the weight of the text around it.
+- Going into something from the chat has one head, the top line to itself: Back and where you
+  stand ("Chat › explore", "localixd › Starred Models", "@ › Git"), the same control in each.
+  The row of + , history and localixd gives way to it while it is open, so two bars never
+  stack. A subagent's steps take the chat's full width again, and the phone's Back goes up a
+  level from a subagent, then to the chat.
+
+- A card of the board is context for a chat of its project: `@` › Board lists the cards, those
+  being done first, and the chip goes with the agent reading the card as it is then (its
+  column, note and history). The card open on the board is offered by itself when no file is
+  in sight, as the open file is; else the session's terminal. A card's chip brings the board
+  back.
+- The chat's hosts say what the chat sits beside with one message (`sight`, a context chip):
+  Chrome its tab, VS Code its terminal, the app the board's open card or the terminal. It
+  replaces the `page` and `terminal` messages.
+- localixd is managed in one place: the bar's localixd item opens the chat's localixd panel (in
+  the session's chat, else a new one), as the chat's corner does; while the app installs or
+  updates localixd, it opens Settings, which shows that. The chat's corner shows a server icon.
+- The localixd panel: its groups sit on cards with taller rows, Back from Plan Usage, Agents,
+  Log and the other pages returns to the panel instead of the chat, and the commit message
+  rules are typed on the panel itself, kept as the field is left.
+- The chat offers the session's terminal as context when no file or page is in sight, as it
+  offers the open file (Chat: Offer What's Open as Context). A terminal attached to a message
+  names its tab and how the agent goes on in it with the window tool.
+- The window tool answers a terminal read with nothing typed and nothing to wait for at once
+  (it waited 1.5 s), and says how to wait again (`wait_for`, `yield_ms`).
+- The Event Center is where the app says its news and its work: an update being fetched shows
+  in "In Progress" with a still hairline bar and its share, localixd being installed too; one
+  that is ready is a row with Restart and What's New, one that failed says why with Try Again.
+  The bell has three states: at rest, a still ring while work goes on, the dot when something
+  is new. An update is no longer announced in a dialog.
+- The bar of offers under the toolbar is gone. Localix Code for Chrome is offered over every
+  chat's composer, the first time an agent's page finds it missing, until Chrome is reached.
+- The composer says a tip when nothing else is said there: what the chat can do, and the
+  commands the agent offers (Try types one in). It changes as a chat opens and with each
+  message sent; × hides tips in that chat.
+- VS Code: the status bar item is compact and quiet: an icon and the plan figure, no words and
+  no coloured background; its text takes the warning or error colour when something needs you.
+
 ## 0.9.0
 
 - Phone: an install cut short (the app closed while Ubuntu's packages unpacked) no longer fails
@@ -1031,7 +1758,7 @@
   they look at stay as they are; a side with no room left is refused with what to do instead.
   `show` takes `zoom` (true or false). `list` says of each pane which tab it is in, the pane a
   zoomed tab shows, and what lies on each side of it (`t1 (terminal) in tab 1, t2 below it:
-  …`). An agent moves no divider and no keys between panes.
+…`). An agent moves no divider and no keys between panes.
 
 - **New panes beside the one in use, and the keyboard on panes.** Split Right (⌘D) and Split
   Down (⇧⌘D) open a terminal beside the pane in use, in the folder its shell is in (beside a
@@ -1284,11 +2011,11 @@
   where it said "desk", the app's name before it was Localix Terminal; so do the plugin's
   descriptions in `/plugin`.
 - **Claude Code's line above the prompt follows the app's events.** The plugin ran `llxterm
-  status` and listed the tabs every 3 seconds of every session; it now starts one `llxterm
-  window --watch`, which prints a line as the app comes or goes, as a tab of the session's
+status` and listed the tabs every 3 seconds of every session; it now starts one `llxterm
+window --watch`, which prints a line as the app comes or goes, as a tab of the session's
   opens, changes or closes, as the board changes and as you comment. The app tells
   `tab/changed` and `board/changed` to its subscribers for it. A follower (`--watch`, `--said
-  --follow`) waits for the app's socket through the system's notices of its folder and ends
+--follow`) waits for the app's socket through the system's notices of its folder and ends
   when the program that started it does, instead of looking every half second and every two.
 
 ### Removed
@@ -1537,7 +2264,7 @@
   runs outside the window (in another terminal app or an editor) and waits for you has
   **Continue Here**: its row's click, or its system notice's, opens a terminal of its project
   in the folder that agent works in and continues its last session there (`claude
-  --continue`, `codex resume --last`, and each other agent's own words); the line is done with
+--continue`, `codex resume --last`, and each other agent's own words); the line is done with
   once that terminal opened. It is the last session of that folder that is continued, and one
   still open in the other app goes on there too. The agent is known from the program the call
   comes from, so this needs nothing of the agent or its plugin. What an event leads to is one kind of thing for every source (a tab, a

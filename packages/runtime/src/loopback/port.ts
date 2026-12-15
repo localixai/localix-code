@@ -6,8 +6,12 @@
  * `connected` or `refused`, and `exited` once the socket ended and the SDK delivered all before
  * it. A connection that could not be made is an `exited` with the reason as its last words, so the
  * core shows it and tries again on its own schedule. A clean close after a greeting reads as a
- * handover (code 0), which the core answers by connecting again at once.
+ * handover (code 0), which the core answers by connecting again at once. A connection through
+ * the relay (a machine reached from a page) says why it ended, and the core's `exited` carries it
+ * (`ended`): the same port, one transport each attempt, a new ticket and handshake each time.
  */
+import type { EndKind } from '@localix-code/contracts'
+import { END_KINDS } from '@localix-code/contracts'
 import type { HostEvent } from '@localix-code/core'
 import { watched } from '../link.ts'
 import { describeError } from '../log.ts'
@@ -21,6 +25,8 @@ export interface DaemonDeps {
   readonly connect: () => Promise<Transport>
   /** The SDK's connection over it (`DaemonLink.open`); settles once it hands nothing more on. */
   readonly open: (transport: Transport) => Promise<void>
+  /** A random draw in [0, 1) for a remote end's wait (`Math.random` when left out). */
+  readonly chance?: () => number
 }
 
 /** The core's daemon port: `start` connects, `stop` closes. */
@@ -32,8 +38,30 @@ export interface DaemonPort {
 const isEnd = (value: unknown): value is SocketEnd =>
   typeof value === 'object' && value !== null && 'clean' in value && 'words' in value
 
-/** The core's `exited` for a socket's end: clean as code 0, else 1 with its words. */
-function exitOf(reason: unknown): HostEvent {
+const KINDS: ReadonlySet<unknown> = new Set(END_KINDS)
+
+/** A connection through the relay's end (`transport-relay`'s `RelayEnd`): its kind decides. */
+interface KindedEnd {
+  readonly kind: EndKind
+  readonly detail: string
+  readonly retryAfter: number | null
+}
+
+const isKinded = (value: unknown): value is KindedEnd =>
+  typeof value === 'object' &&
+  value !== null &&
+  'kind' in value &&
+  KINDS.has(value.kind) &&
+  'detail' in value &&
+  typeof value.detail === 'string'
+
+/** The core's `exited` for a socket's end: clean as code 0, else 1 with its words; a relay's
+ *  end also says why, with the host's random draw for its wait. */
+function exitOf(reason: unknown, chance: () => number): HostEvent {
+  if (isKinded(reason)) {
+    const ended = { kind: reason.kind, retryAfter: reason.retryAfter ?? null, chance: chance() }
+    return { kind: 'exited', code: 1, signal: null, stderr: reason.detail, ended }
+  }
   const end = isEnd(reason) ? reason : null
   return {
     kind: 'exited',
@@ -70,7 +98,7 @@ export function daemonPort(deps: DaemonDeps): DaemonPort {
         void Promise.resolve()
           .then(() => opened.done)
           .catch(() => undefined)
-          .then(() => deps.feed(exitOf(reason)))
+          .then(() => deps.feed(exitOf(reason, deps.chance ?? Math.random)))
       }
       current = watched(transport, ended)
       opened.done = deps.open(current)

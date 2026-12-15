@@ -1,0 +1,147 @@
+# Client architecture: one stack, three hosts
+
+Status: accepted, 2026-12-12. Applies to every client of localixd in this repository: the page
+(`apps/web`) in a browser and in its shell on the Mac and Android, Chrome's extension and Localix
+Code for VS Code.
+
+## Decision
+
+Localix has one client stack and three hosts: the page, which runs in a browser and in its Tauri
+shell, and the extensions for Chrome and VS Code. A capability of a task (its chat, its changes,
+its terminal, its questions) is written once, in the shared packages, and every host that can
+show it gets it from there. A host adds only what its platform owns. There is one protocol, the daemon's
+SDK, and one end-to-end transport to a machine through the relay.
+
+The rules each package follows are in [typescript.md](typescript.md) (layers, S1–S24, commands)
+and [ui.md](ui.md) (how the UI looks, moves and reads). This document decides the boundaries
+between them and the hosts; it does not repeat them.
+
+## Packages and what each may use
+
+| Layer | Package                                     | Owns                                                                                                                                            | May use                                              |
+| ----- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| 0     | `@localix-ai/localixd-sdk` (`localixd/sdk`) | The protocol: ACP v2 and `_ai.localix/*` types, method tables, decoders, `connect`, the JSON-RPC peer, the `Transport` interface                | nothing of ours                                      |
+| 0     | `packages/contracts`                        | The view model, ops, intents, the bridge between a host and its page, `ContextRef`                                                              | nothing                                              |
+| 1     | `packages/patch`                            | Unified diffs, sans I/O                                                                                                                         | nothing                                              |
+| 1     | `packages/view`                             | The view state's reducer and selectors                                                                                                          | contracts                                            |
+| 1     | `packages/ui-kit`                           | The lab's design tokens (`tokens.css`, `--lx-*`) and the settings primitives every Localix surface shares; React a peer                         | nothing                                              |
+| 1     | `packages/core`                             | The client, sans I/O: decoded messages, intents and host events in; state, view ops and effects out. Navigation, sync, cursors and recovery     | contracts, view, patch, the SDK's types and decoders |
+| 2     | `packages/runtime`                          | A host's loop around the core: the effect table over the host's ports, the connection on any `Transport`, the `@` list                          | contracts, core, the SDK                             |
+| 2     | `packages/transport-relay`                  | The end-to-end transport to a machine through the relay: pairing, the Noise channel, sealed frames, reconnect. Implements the SDK's `Transport` | contracts, the SDK                                   |
+| 2     | `packages/ui`                               | React: draws the view model, emits intents. The layout primitives                                                                               | contracts, view, ui-kit                              |
+| 2.5   | `packages/fixtures`                         | Made-up typed data of the UI's states and the stories that play them, for development and tests only                                            | contracts, view, ui (types)                          |
+| 3     | `apps/*`                                    | One host each: composition, the platform's adapters; `apps/catalog` is the stand the shared UI is proven on (TERM-119)                          | the packages above                                   |
+
+`config/layers.cjs` is the one table of these edges; `scripts/check-layers.ts` and
+dependency-cruiser hold it. A new package takes its row there first.
+
+Forbidden, and checked where the table under Checks says so (the rest is held by review):
+
+- `core`, `view`, `contracts` and `patch` use no DOM, React, network, timer or platform API.
+- `ui` imports neither `runtime`, a transport, nor the SDK's connection: it never reaches the
+  daemon except by an intent.
+- `runtime` uses no React and no UI component.
+- `transport-relay` holds no application logic: it carries frames.
+- No app imports another app; no package imports an app.
+- No product code takes `packages/fixtures`: only a dev page (`src/dev/`), the catalogue and
+  tests do.
+- The SDK is the only source of protocol types; there is no second ACP client and no second
+  end-to-end implementation.
+
+## State and the way an action travels
+
+```
+ ui (a click)          intent ──────────────▶ runtime ──▶ core.step(state, intent)
+                                                          │ ops, effects
+ ui ◀── view ops ◀── page store (view.apply) ◀────────────┤
+                                                          ▼ effect `call`
+                                          runtime ── Transport ──▶ localixd
+ localixd ── notification ──▶ Transport ──▶ runtime ──▶ core.step(state, message)
+```
+
+The core owns the client's state; the page holds only what `view` derives from the ops it is sent,
+so a page that opens gets a snapshot and the ops after it. The daemon owns the truth: sessions,
+work, terminals, questions. A client that comes back reads what it missed from the daemon's
+cursors (`sessions/since`, `work/since`, a stream's cursor) and never infers it.
+
+## Identity
+
+A thing is named the same way on every host:
+
+- a machine by its device id, `ai.localix/daemon.machine` in `initialize` (absent while it has no
+  device key);
+- a project by `(machine, projectId)`;
+- a task by `(machine, projectId, workId)`; a task's chat is optional, one of its capabilities;
+- a session by `(machine, sessionId)`, a terminal by `(machine, terminalId)`.
+
+Routes, stores and caches key by these and never by a name or a path: two projects called `app` on
+two machines are two projects.
+
+## The hosts
+
+Each host is a composition root. It gives the runtime its ports (`EffectPorts`, `ContextReaders`,
+the optional intents of `HostIntents`) and a way to connect (`DaemonDeps.connect`). What a host can
+do is derived from what it gives (`hostAbilities`): a page draws a control only for an ability the
+host has. Nothing in a shared package asks which host it runs in; there is no `isMobile`,
+`isDesktop` or `isWeb`.
+
+|                     | The page in a browser                                                                 | The page in its shell (`apps/web/src-tauri`)                                                                                                                                                                  | Chrome                                          | VS Code                                    |
+| ------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------ |
+| Where it runs       | A browser tab, any machine                                                            | A window on the Mac, the app on an Android phone                                                                                                                                                              | The extension's side panel                      | A webview beside the editor                |
+| Reaches localixd by | `transport-relay` (any of the person's machines; this computer's loopback port first) | The Mac: its own localixd's socket, carried by the shell, and the account's other machines through it; the phone: the servers it runs for itself, on a loopback port, and other machines by `transport-relay` | Native messaging (`localixd browsers`)          | stdio (`localixd acp`)                     |
+| Owns                | URLs and history, browser storage, the account's sign-in                              | Each platform a strategy (`src/platform/`, `src/host/platform/`): the Mac's glass, windows, menu bar, notices and its localixd's keeper; the phone's edges, haptics, Back key and its own servers             | The tab as context, the extension's permissions | The editor, the workspace, its diff view   |
+| Diff view           | the shared one                                                                        | the shared one                                                                                                                                                                                                | the shared one                                  | the editor's own (`diff`, `changes` ports) |
+| Terminal            | the shared view                                                                       | the shared view                                                                                                                                                                                               | the shared view                                 | VS Code's terminal                         |
+
+A native part (VS Code's diff view) draws the same state through an interface the shared stack
+defines. It never carries its own copy of the logic behind it.
+
+## Layout
+
+One composition for every width: no phone and desktop twins of a screen or a component. The
+layout is made of a few primitives with one job each (`Stack`, `Inline`, `Split`, `Pane`, `Grid`,
+`Sheet`), never one primitive with many switches. Space, type, radii and sizes come from tokens on
+a 4-point step; a raw size outside the tokens is a documented exception. A component adapts to the
+space it is given (container queries); a media query is only for the system's preferences, input
+and the host's surroundings. Diff, terminal and editor may scroll inside themselves; nothing else
+scrolls sideways.
+
+A layout is proven, not looked at once. A catalogue of states (empty, loading, long names and
+paths, errors, refusals, disconnection) is built from SDK-shaped data, and every state is checked
+in a real browser:
+
+- geometry, asserted from element boxes: no horizontal overflow, no overlap of controls, no text
+  cut off without an ellipsis (`fit.e2e.test.ts`);
+- the keyboard: every control reached by Tab, its focus shown, and a name (`focus.e2e.test.ts`);
+- at container widths 320, 380, 720 and 1024, and a narrow pane inside a wide window.
+
+The primitives are `packages/ui/src/layout/layout.tsx` and `styles/layout.css`; sizes are named
+(`Space`, `Column`) and mapped to tokens there. The catalogue is `apps/catalog`, on the typed
+stories of `packages/fixtures`; its layout tests (`bun run test:layout`, Playwright) run every
+story at container widths 320, 380, 720 and 1024. The details, and the checks that hold them, are
+TERM-119.
+
+## Moving the existing clients
+
+Every host runs on the stack; each new shared capability lands in the packages and reaches them
+one at a time. The former native macOS app and phone app are no hosts any more: the page and its
+shell took their place, and they are kept on the branch `archive/old-apps` for reference. A thing
+taken from them goes into the packages, never beside them.
+
+The old web client of `localix-remote` is not migrated: nothing of it is taken. The new web app is
+built in `apps/web` from the shared stack, and `transport-relay` is written new against the
+daemon's link contract (`localixd/docs/link.md`) and its recorded vectors
+(`localixd/crates/e2e/tests/fixtures/interop.json`).
+
+## Checks
+
+Each of these rules is held by a check, and each check is shown to catch a violation put in on
+purpose before it is trusted; a rule above that is not in this table is held by review:
+
+| Rule                                           | Check                                                                                               |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Package edges, no app-to-app import            | `config/layers.cjs`, `scripts/check-layers.ts`, dependency-cruiser                                  |
+| No DOM, React, network or timers below layer 2 | dependency-cruiser rules per layer; `.oxlintrc.json` restricted globals; `scripts/check-timers.ts`  |
+| One owner per UI primitive, no twin components | `packages/ui/tests/one-owner.test.ts`: one plain rule per class                                     |
+| Tokens only                                    | `scripts/check-styles.ts`: a ratchet on raw px, width media queries and literal `z-index`           |
+| Layout geometry and the keyboard               | the state catalogue in a real browser, in CI (`bun run test:layout`, TERM-119)                      |

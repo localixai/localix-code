@@ -23,8 +23,3 @@ export function keycaps(binding: KeyBinding, mac: boolean): readonly string[] {
   const rest = keys.filter((key) => !ORDER.includes(key)).map(keyName)
   return [...mods.map((mod) => (mac ? MAC_GLYPHS[mod] : NAMES[mod]) ?? mod), ...rest]
 }
-
-/** Whether the page runs on a Mac, as the browser says. */
-export const onMac = (): boolean =>
-  typeof navigator !== 'undefined' &&
-  /mac|iphone|ipad/i.test(navigator.platform || navigator.userAgent)

@@ -109,7 +109,7 @@ impl Running {
             argv,
             cwd: std::env::temp_dir(),
             env: BTreeMap::from([("TERM".to_owned(), "xterm-256color".to_owned())]),
-            size: Size { cols: 80, rows: 24 },
+            size: Size::cells(80, 24),
         };
         let terminal = pty::open(&opening).await.unwrap();
         let (sink, output) = mpsc::channel(16);

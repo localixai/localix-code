@@ -1,8 +1,7 @@
 /**
- * How a call reaches the probe in a tab and comes back. The probe is the desktop app's own
- * (`apps/desktop/src/browser/probe`, built for Chrome as `hands/probe.js`), put into the tab's
- * isolated world: the page's scripts cannot see it or call it, and Chrome shows no bar for it.
- * First a small function gives that world `window.ipc.postMessage`, the way the probe posts its
+ * How a call reaches the probe in a tab and comes back. The probe (`probe/`, built for Chrome as
+ * `hands/probe.js`) is put into the tab's isolated world: the page's scripts cannot see it or
+ * call it, and Chrome shows no bar for it. First a small function gives that world `window.ipc.postMessage`, the way the probe posts its
  * replies, routed by id to the call that waits; then the probe's file. Each call is one
  * `executeScript` whose function calls `__dloop_call` and resolves with the reply. A document
  * that changed has a new isolated world with no probe: it is put in again and the call made once

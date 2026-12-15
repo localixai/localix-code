@@ -1,0 +1,2 @@
+# The app build of the page (`app/vite.config.ts`), served by the shell.
+/dist-app/

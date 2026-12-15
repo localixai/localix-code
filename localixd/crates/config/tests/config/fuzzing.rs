@@ -12,10 +12,10 @@
 )]
 
 use localixd_config::access::AccessConfig;
-use localixd_config::daemon::{DaemonSettings, Link};
+use localixd_config::daemon::DaemonSettings;
 use localixd_config::harnesses::{Entry, UserConfig};
 use localixd_config::icon::{ICON_MAX_BYTES, check_icon};
-use localixd_config::json::{DevicesFile, Installed, LinkInvite, TakenInvite};
+use localixd_config::json::{DevicesFile, Installed};
 use localixd_config::merge::{Sources, merge_sourced};
 use localixd_harness::definition::HarnessDefinition;
 
@@ -69,7 +69,7 @@ pub(crate) fn access_toml(data: &[u8]) {
     assert!(read.devices.is_empty());
 }
 
-/// `daemon.toml`: written afresh it reads the same; the link set or taken out says exactly that.
+/// `daemon.toml`: written afresh it reads the same.
 pub(crate) fn daemon_toml(data: &[u8]) {
     let Some(text) = text(data) else {
         return;
@@ -83,16 +83,6 @@ pub(crate) fn daemon_toml(data: &[u8]) {
         DaemonSettings::parse(&settings.print().unwrap()).unwrap(),
         settings
     );
-    let link = Link {
-        url: "wss://remote.example.com/daemon/link".try_into().unwrap(),
-    };
-    for want in [None, Some(&link)] {
-        let edited = DaemonSettings::edit_link(text, want).unwrap();
-        let read = DaemonSettings::parse(&edited.text).unwrap();
-        assert_eq!(read, edited.config);
-        assert_eq!(read.link.as_ref(), want);
-        assert_eq!(read.listen, settings.listen, "the rest is kept");
-    }
 }
 
 /// `devices.json`: what reads writes back to text that reads the same.
@@ -106,14 +96,6 @@ pub(crate) fn devices_json(data: &[u8]) {
 pub(crate) fn installed_json(data: &[u8]) {
     if let Some(file) = text(data).and_then(|text| Installed::parse(text).ok()) {
         assert_eq!(Installed::parse(&file.print().unwrap()).unwrap(), file);
-    }
-}
-
-/// `link.invite`: an invite that reads writes back to one that reads the same.
-pub(crate) fn link_invite(data: &[u8]) {
-    if let Some(TakenInvite::Invite(invite)) = text(data).map(LinkInvite::take) {
-        let again = LinkInvite::take(&invite.print().unwrap());
-        assert_eq!(again, TakenInvite::Invite(invite));
     }
 }
 
@@ -134,12 +116,11 @@ pub(crate) fn harness_icon(data: &[u8]) {
 pub(crate) type Property = fn(&[u8]);
 
 /// Every target by its name, as `fuzz/corpus/<name>` holds its seeds.
-pub(crate) const TARGETS: [(&str, Property); 7] = [
+pub(crate) const TARGETS: [(&str, Property); 6] = [
     ("config_harnesses", harnesses_toml),
     ("config_access", access_toml),
     ("config_daemon", daemon_toml),
     ("config_devices", devices_json),
     ("config_installed", installed_json),
-    ("config_invite", link_invite),
     ("config_icon", harness_icon),
 ];

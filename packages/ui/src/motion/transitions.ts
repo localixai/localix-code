@@ -1,7 +1,7 @@
 /**
  * The lab's motion, as `motion` transitions: the same durations and eases as Localix Remote, so a
  * card arrives, a chevron turns and a button settles the same way in every product. The CSS side
- * of the same values is in `styles/tokens.css` (`--lx-duration-*`, `--lx-ease-*`).
+ * of the same values is in the kit's `styles/tokens.css` (`@localix-code/ui-kit`) (`--lx-duration-*`, `--lx-ease-*`).
  */
 import type { Transition } from 'motion/react'
 

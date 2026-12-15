@@ -5,16 +5,17 @@
 # runs only what differs by system (`--only clippy,test,install`): what reads source, the
 # dependency tree or the SDK gives the same answer on both.
 # The daemon is the folder localixd/ of this repository, a Cargo workspace of its own: every
-# step runs there, and only a change to it or to its workflows starts this one. The app's own CI
+# step runs there, and only a change to it, to the relay's crates its link tests run against
+# (server/), or to its workflows starts this one. The app's own CI
 # is ci.yml.
 name: localixd-ci
 
 on:
   push:
     branches: [main]
-    paths: ['localixd/**', '.github/workflows/localixd-*.yml']
+    paths: ['localixd/**', 'server/**', '.github/workflows/localixd-*.yml']
   pull_request:
-    paths: ['localixd/**', '.github/workflows/localixd-*.yml']
+    paths: ['localixd/**', 'server/**', '.github/workflows/localixd-*.yml']
 
 concurrency:
   group: localixd-ci-${{ github.ref }}
@@ -67,12 +68,17 @@ jobs:
         if: runner.os == 'Linux'
         with:
           version: 0.17.0
-      # cargo-deny for `deny`, cargo-about for `notices`, shellcheck for `shell`, as prebuilt
-      # binaries at the versions scripts/check and scripts/notices name.
+      # cargo-deny for `deny`, cargo-about for `notices`, shellcheck for `shell`, cargo-nextest for
+      # `test`, as prebuilt binaries at the versions scripts/check and scripts/notices name.
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         if: runner.os == 'Linux'
         with:
-          tool: cargo-deny@0.22.2,cargo-about@0.9.3,shellcheck@0.11.0
+          tool: cargo-deny@0.22.2,cargo-about@0.9.3,shellcheck@0.11.0,cargo-nextest@0.9.150
+      # cargo-nextest for `test` on macOS too, the one tool its `--only clippy,test,install` needs.
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        if: runner.os == 'macOS'
+        with:
+          tool: cargo-nextest@0.9.150
       # Node.js with npm for the registry tests (`harness add` of an npm agent): GitHub's images
       # have it, the lab's own runners do not.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0

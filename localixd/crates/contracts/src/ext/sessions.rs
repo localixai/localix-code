@@ -250,6 +250,14 @@ pub struct SessionsSinceResult {
         skip_serializing_if = "Option::is_none"
     )]
     pub pending: Option<Vec<HarnessId>>,
+    /// Every turn ended after the cursor in a session the device may list, oldest first, each
+    /// once, though `changes` gives only each session's last state; absent when none.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub ended: Option<Vec<crate::meta::TurnEnded>>,
     /// ACP's extension space.
     #[serde(rename = "_meta", default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]

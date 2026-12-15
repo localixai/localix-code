@@ -16,7 +16,7 @@ import { ConnectionScreen } from '../src/home/connection-screen.tsx'
 import { HostProvider } from '../src/host.tsx'
 import type { UiHost } from '../src/host.tsx'
 import { SlotsProvider } from '../src/slots.tsx'
-import type { Product } from '../src/welcome/products.ts'
+import type { Welcomed } from '../src/welcome/products.ts'
 
 const page = new Window()
 
@@ -40,7 +40,7 @@ function idleHost(): UiHost {
   return idle() as UiHost
 }
 
-async function drawn(here: Product | undefined, connection: ConnectionView): Promise<Element> {
+async function drawn(here: Welcomed | undefined, connection: ConnectionView): Promise<Element> {
   const root = page.document.createElement('div')
   page.document.body.append(root)
   const daemon: readonly Action[] = ['retry']

@@ -16,6 +16,13 @@ export function uriOf(path: string): vscode.Uri {
     : vscode.Uri.file(join(folder.uri.fsPath, path))
 }
 
+/** The workspace folders' paths on disk (`file` folders only). */
+export function workspaceFolders(): readonly string[] {
+  return (vscode.workspace.workspaceFolders ?? []).flatMap((folder) =>
+    folder.uri.scheme === 'file' ? [folder.uri.fsPath] : [],
+  )
+}
+
 export function relativePath(path: string): string {
   const several = (vscode.workspace.workspaceFolders?.length ?? 0) > 1
   return vscode.workspace.asRelativePath(path, several)

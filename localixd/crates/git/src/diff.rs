@@ -11,12 +11,28 @@ use crate::plan::{Answer, Op, Plan, Step};
 
 const BASE: [&str; 4] = ["diff", "--no-color", "--no-ext-diff", "--no-textconv"];
 
+/// Which of a file's diffs is asked for, and how.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Shown {
+    /// What is staged against the head, rather than the work tree against the index.
+    pub staged: bool,
+    /// The whole file as context, rather than three lines about each change.
+    pub whole: bool,
+    /// Where a staged rename came from: the two paths diffed as one rename.
+    pub from: Option<EntryPath>,
+}
+
+/// As many lines of context as a file can have: the whole file around its changes.
+const WHOLE: &str = "--unified=2147483647";
+
 /// A file's diff.
 #[derive(Debug, Clone)]
 pub struct Diff {
     root: String,
     path: String,
     staged: bool,
+    whole: bool,
+    from: Option<String>,
     hide: Hide,
     state: Asked,
 }
@@ -35,17 +51,23 @@ enum Asked {
 
 impl Diff {
     /// The first step; a path in a hidden folder is refused before git is asked.
-    pub fn start(root: &Root, path: &EntryPath, staged: bool, hide: &Hide) -> Step<Self> {
+    pub fn start(root: &Root, path: &EntryPath, shown: Shown, hide: &Hide) -> Step<Self> {
         let root = root.as_str();
-        if hide.covers(root, path.as_str()) {
+        let named = std::iter::once(path).chain(shown.from.as_ref());
+        if let Some(hidden) = named
+            .into_iter()
+            .find(|path| hide.covers(root, path.as_str()))
+        {
             return Step::Done(Err(GitError::Hidden {
-                path: path.as_str().to_owned(),
+                path: hidden.as_str().to_owned(),
             }));
         }
         let diff = Self {
             root: root.to_owned(),
             path: path.as_str().to_owned(),
-            staged,
+            staged: shown.staged,
+            whole: shown.whole,
+            from: shown.from.map(|from| from.as_str().to_owned()),
             hide: hide.clone(),
             state: Asked::Top,
         };
@@ -56,11 +78,26 @@ impl Diff {
         }
     }
 
-    fn tracked(self, hidden: Option<&InRepository>) -> Step<Self> {
-        let (specs, reading) = pathspecs(hidden, [self.path.as_str()]);
+    /// The diff's own options after [`BASE`].
+    fn options(&self) -> Vec<String> {
         let mut args: Vec<String> = BASE.map(str::to_owned).to_vec();
+        if self.whole {
+            args.push(WHOLE.to_owned());
+        }
+        args
+    }
+
+    fn tracked(self, hidden: Option<&InRepository>) -> Step<Self> {
+        let paths = std::iter::once(self.path.as_str()).chain(self.from.as_deref());
+        let (specs, reading) = pathspecs(hidden, paths);
+        let mut args = self.options();
+        // Paths from the folder, as the status names them.
+        args.push("--relative".to_owned());
         if self.staged {
             args.push("--cached".to_owned());
+        }
+        if self.from.is_some() {
+            args.push("-M".to_owned());
         }
         args.push("--".to_owned());
         args.extend(specs);
@@ -116,7 +153,7 @@ impl Op for Diff {
             Asked::Untracked(_) => {
                 // `--no-index` exits 1 when the two differ, which a new file always does.
                 let path = self.path.clone();
-                let mut args: Vec<String> = BASE.map(str::to_owned).to_vec();
+                let mut args = self.options();
                 args.extend(["--no-index", "--", "/dev/null", path.as_str()].map(str::to_owned));
                 let plan = Plan::owned(&self.root, args).limited(GIT_DIFF_BYTES);
                 self.then(Asked::New, plan)

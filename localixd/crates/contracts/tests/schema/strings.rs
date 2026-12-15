@@ -53,6 +53,8 @@ pub(crate) fn patterned(rng: &mut Rng, pattern: &str, node: &Value) -> String {
     match pattern {
         "^[0-9a-f]{32}$" => text(rng, HEX, 32),
         "^[0-9a-f]{64}$" => text(rng, HEX, 64),
+        // An enrolment request's id: 16 bytes as base64url, unpadded.
+        "^[A-Za-z0-9_-]{22}$" => text(rng, SAFE, 22),
         "^#[0-9a-f]{6}$" => format!("#{}", text(rng, HEX, 6)),
         "^[A-Za-z0-9_-]{8,32}:(0|[1-9][0-9]{0,14})$" => {
             format!("{}:{}", epoch(rng), digits(rng, 15))
@@ -67,6 +69,45 @@ pub(crate) fn patterned(rng: &mut Rng, pattern: &str, node: &Value) -> String {
             localixd_contracts::wire::base64::encode(&bytes)
         }
         "^[a-z0-9][a-z0-9_-]{0,63}$" => id(rng, b"abc0_-"),
+        // A worker's name on the board, or one that may be empty (it releases the task).
+        "^[A-Za-z0-9._:-]+$" => id(rng, b"abcXY09._:-"),
+        "^[A-Za-z0-9._:-]*$" => {
+            if rng.coin() {
+                String::new()
+            } else {
+                id(rng, b"abcXY09._:-")
+            }
+        }
+        // A commit's hash, whole or its start.
+        "^[0-9a-fA-F]{4,64}$" => {
+            let length = rng.between(4, 64);
+            text(rng, b"09afAF", length)
+        }
+        // An app's bundle id: two dotted parts of letters, digits and dashes.
+        "^[A-Za-z0-9.-]*\\.[A-Za-z0-9.-]*$" => {
+            format!("{}.{}", id(rng, b"abc0-"), id(rng, b"abc0-"))
+        }
+        // A path under a project's root: one to three parts of letters.
+        "^[^/\\\\\\u0000-\\u001f\\u007f-\\u009f]+(/[^/\\\\\\u0000-\\u001f\\u007f-\\u009f]+)*$" => {
+            let parts = rng.between(1, 3);
+            (0..parts)
+                .map(|_| id(rng, b"abcxyz"))
+                .collect::<Vec<_>>()
+                .join("/")
+        }
+        // A branch's name: one or two parts of letters, digits and dashes.
+        "^[^-/ ~^:?*\\[\\\\\\u0000-\\u001f\\u007f-\\u009f][^ ~^:?*\\[\\\\\\u0000-\\u001f\\u007f-\\u009f]*$" => {
+            if rng.coin() {
+                format!("{}/{}", id(rng, b"abc0-"), id(rng, b"abc0"))
+            } else {
+                id(rng, b"abc0")
+            }
+        }
+        // A change's operation id: 1 to 64 of base64url's alphabet.
+        "^[A-Za-z0-9_-]+$" => {
+            let length = rng.between(1, 64);
+            text(rng, SAFE, length)
+        }
         "^[a-z][a-z0-9-]*$" => id(rng, b"abc0-"),
         // A pref's key: one to three such segments, joined by dots (at most 41 bytes of 64).
         "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*$" => {

@@ -45,6 +45,17 @@ pub enum Input {
     Retire,
     /// The devices' keeper's answer to an [`Effect::Devices`](crate::Effect::Devices).
     Devices(AskId, crate::io::DevicesAnswer),
+    /// The account keeper's answer to an [`Effect::Account`](crate::Effect::Account).
+    Account(AskId, crate::io::AccountAnswer),
+    /// Where the Localix Account sign-in stands now, whole: the keeper's report of a change,
+    /// and its first at start. Told to every client as `_ai.localix/auth/changed`.
+    AccountChanged(Box<localixd_contracts::ext::account::AuthSnapshot>),
+    /// The account's trust log changed here: all of it now. Told to every client that manages
+    /// devices as `_ai.localix/trust/changed`.
+    TrustChanged(Box<localixd_contracts::ext::trust::TrustState>),
+    /// A step of an enrolment, on either side. Told to every client that manages devices as
+    /// `_ai.localix/trust/request`.
+    TrustRequest(Box<localixd_contracts::ext::trust::TrustRequestNote>),
     /// The daemon started: the folders of its `PATH`, followed while a client listens (a command
     /// installed there checks the machine again), and a check of the machine now, which makes the
     /// harnesses ready (the shell's warm-up) whether or not a client listens.
@@ -58,6 +69,9 @@ pub enum Input {
     /// What a terminal's PTY wrote, or its end (an [`Effect::Terminal`](crate::Effect::Terminal)
     /// opened it).
     Terminal(TerminalId, TerminalEvent),
+    /// The machine's own component's word on using the computer (LXD-043), through the system
+    /// port: who it is, a permit begun or ended, a person's touch.
+    Computer(crate::computer::ComputerEvent),
     /// A message a harness posted to the MCP bridge: a client's `acp` server reached as the
     /// daemon's loopback `http` one. Answered exactly once by an [`Effect::Mcp`](crate::Effect::Mcp)
     /// with its id.

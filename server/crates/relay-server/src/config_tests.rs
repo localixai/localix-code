@@ -1,0 +1,161 @@
+//! Unit tests of the configuration: the minimal file takes the defaults, and each rule names
+//! what is wrong.
+
+use super::{Command, Config, StoreKind, command_from};
+
+const MINIMAL: &str = r#"
+issuer = "https://id.localix.ai"
+url = "https://code.localix.ai/relay"
+bind = "0.0.0.0:8080"
+metrics_bind = "127.0.0.1:9464"
+clients = ["localixd"]
+store = { kind = "memory" }
+"#;
+
+fn parsed(text: &str) -> Result<Config, &'static str> {
+    let config: Config = toml::from_str(text).map_err(|_unread| "unread")?;
+    config.check().map(|()| config)
+}
+
+#[test]
+fn a_minimal_file_takes_the_defaults() {
+    let config = parsed(MINIMAL).unwrap();
+    assert_eq!(config.limits.streams_per_device, 32);
+    assert_eq!(config.limits.machines_per_account, 16);
+    assert_eq!(
+        (config.limits.bytes_per_second, config.limits.burst_bytes),
+        (8 << 20, 32 << 20)
+    );
+    assert_eq!(config.limits.max_frame_bytes, 32 << 20);
+    assert_eq!(
+        (
+            config.timing.ping,
+            config.timing.silence,
+            config.timing.proof
+        ),
+        (15, 60, 10)
+    );
+}
+
+#[test]
+fn a_minimal_file_takes_the_enrollment_defaults_and_its_store() {
+    let config = parsed(MINIMAL).unwrap();
+    assert_eq!(config.store.kind, StoreKind::Memory);
+    assert_eq!(
+        (config.limits.enroll_requests, config.limits.enroll_refusals),
+        (3, 3)
+    );
+    let t = &config.timing;
+    assert_eq!(
+        (t.enroll_request, t.enroll_window, t.enroll_block),
+        (300, 600, 3600)
+    );
+}
+
+#[test]
+fn the_store_is_named_and_read_strictly() {
+    let without = MINIMAL.replace("store = { kind = \"memory\" }\n", "");
+    assert_eq!(parsed(&without).err(), Some("unread"));
+    let postgres = MINIMAL.replace(
+        "kind = \"memory\"",
+        "kind = \"postgres\", max_connections = 4, acquire_timeout = 2",
+    );
+    let config = parsed(&postgres).unwrap();
+    assert_eq!(config.store.kind, StoreKind::Postgres);
+    assert_eq!(
+        (config.store.max_connections, config.store.acquire_timeout),
+        (Some(4), Some(2))
+    );
+    assert_eq!(
+        parsed(&MINIMAL.replace("\"memory\"", "\"disk\"")).err(),
+        Some("unread")
+    );
+    assert_eq!(
+        parsed(&format!("{MINIMAL}[limits]\nenroll_requests = 0\n")).err(),
+        Some("limits: enrollment requests and refusals above zero")
+    );
+}
+
+#[test]
+fn each_wrong_value_is_named() {
+    let with = |from: &str, to: &str| parsed(&MINIMAL.replace(from, to)).err();
+    assert!(
+        with(
+            "https://code.localix.ai/relay",
+            "http://code.localix.ai/relay"
+        )
+        .unwrap()
+        .starts_with("url")
+    );
+    assert!(
+        with("127.0.0.1:9464", "0.0.0.0:9464")
+            .unwrap()
+            .starts_with("metrics_bind")
+    );
+    assert!(with("[\"localixd\"]", "[]").unwrap().starts_with("clients"));
+    assert!(
+        with("localix.ai\"\nurl", "localix.ai/\"\nurl")
+            .unwrap()
+            .contains("slash")
+    );
+    assert_eq!(
+        parsed(&format!("{MINIMAL}[timing]\nping = 60\n")).err(),
+        Some("timing: ping above zero and below silence")
+    );
+    assert_eq!(
+        parsed(&format!("{MINIMAL}extra = 1\n")).err(),
+        Some("unread")
+    );
+    assert!(
+        parsed(&MINIMAL.replace(
+            "https://code.localix.ai/relay",
+            "http://127.0.0.1:8080/relay"
+        ))
+        .is_ok()
+    );
+}
+
+#[test]
+fn the_command_line_names_the_file_or_the_migration() {
+    let args = |a: &[&str]| command_from(a.iter().map(|s| (*s).to_owned()));
+    assert_eq!(
+        args(&["--config", "relay.toml"]).unwrap(),
+        Command::Serve("relay.toml".into())
+    );
+    assert_eq!(args(&["migrate"]).unwrap(), Command::Migrate);
+    assert!(args(&[]).is_err());
+    assert!(args(&["migrate", "--config", "relay.toml"]).is_err());
+}
+
+#[test]
+fn a_url_with_a_slash_at_its_end_is_named() {
+    let ended = MINIMAL.replace(
+        "https://code.localix.ai/relay",
+        "https://code.localix.ai/relay/",
+    );
+    assert!(parsed(&ended).err().unwrap().starts_with("url"));
+}
+
+#[test]
+fn pages_name_their_own_client_and_the_origins_served() {
+    assert!(parsed(MINIMAL).unwrap().pages.is_none());
+    let with = |pages: &str| parsed(&format!("{MINIMAL}\n[pages]\n{pages}"));
+    let good = with(
+        "client = \"localix-web\"\norigins = [\"https://code.localix.ai\", \"http://127.0.0.1:5310\"]",
+    )
+    .unwrap();
+    let pages = good.pages.unwrap();
+    assert_eq!(pages.client, "localix-web");
+    assert_eq!(pages.origins.len(), 2);
+    for bad in [
+        "client = \"localixd\"\norigins = [\"https://code.localix.ai\"]",
+        "client = \"localix-web\"\norigins = []",
+        "client = \"localix-web\"\norigins = [\"https://code.localix.ai/\"]",
+        "client = \"localix-web\"\norigins = [\"https://code.localix.ai/relay\"]",
+        "client = \"localix-web\"\norigins = [\"http://example.com\"]",
+        "client = \"\"\norigins = [\"https://code.localix.ai\"]",
+    ] {
+        assert!(with(bad).unwrap_err().starts_with("pages"), "{bad}");
+    }
+    assert_eq!(with("client = \"localix-web\"").unwrap_err(), "unread");
+}

@@ -6,7 +6,7 @@
  * to the editor; the dev page connects it to a fake host.
  */
 import type { HostMessage, Intent, Route, ViewState } from '@localix-code/contracts'
-import type { Draft, UiHost } from '../host.tsx'
+import type { AskedScreen, Draft, UiHost } from '../host.tsx'
 import { EMPTY_DRAFT } from '../host.tsx'
 import { applyAll, EMPTY_STATE } from '@localix-code/view'
 
@@ -17,13 +17,12 @@ import { createSignals } from './signals.ts'
 export interface Saved {
   readonly route: Route
   readonly drafts: Readonly<Record<string, Draft>>
-  /** Page preferences by name; absent in a state saved before they existed. */
-  readonly flags?: Readonly<Record<string, boolean>>
 }
 
 interface Snapshot {
   readonly view: ViewState
   readonly route: Route
+  readonly asked: AskedScreen | null
 }
 
 export interface PageStore {
@@ -47,9 +46,8 @@ type Receivers = {
 }
 
 export function createPageStore({ post, saved, save }: StoreOptions): PageStore {
-  let snap: Snapshot = { view: EMPTY_STATE, route: saved?.route ?? { kind: 'home' } }
+  let snap: Snapshot = { view: EMPTY_STATE, route: saved?.route ?? { kind: 'home' }, asked: null }
   let drafts: Record<string, Draft> = { ...saved?.drafts }
-  let flags: Record<string, boolean> = { ...saved?.flags }
   const listeners = new Set<() => void>()
   const signals = createSignals()
   let frame: number | null = null
@@ -63,7 +61,7 @@ export function createPageStore({ post, saved, save }: StoreOptions): PageStore 
       for (const listener of listeners) listener()
     })
   }
-  const persist = () => save({ route: snap.route, drafts, flags })
+  const persist = () => save({ route: snap.route, drafts })
   const signal = signals.send
   const setRoute = (route: Route) => {
     snap = { ...snap, route }
@@ -81,11 +79,16 @@ export function createPageStore({ post, saved, save }: StoreOptions): PageStore 
     insert: (message) => signal(message),
     focus: (message) => signal(message),
     editor: (message) => signal(message),
-    page: (message) => signal(message),
+    sight: (message) => signal(message),
+    tips: (message) => signal(message),
+    said: (message) => signal(message),
     icons: (message) => signal(message),
     launch: (message) => signal(message),
     picked: (message) => signal(message),
-    show: (message) => signal(message),
+    show: (message) => {
+      snap = { ...snap, asked: { screen: message.screen, n: (snap.asked?.n ?? 0) + 1 } }
+      notify()
+    },
     setup: (message) => signal(message),
     links: (message) => {
       links.receive(message)
@@ -104,11 +107,6 @@ export function createPageStore({ post, saved, save }: StoreOptions): PageStore 
       drafts = { ...drafts, [key]: draft }
       clearTimeout(saving)
       saving = setTimeout(persist, SAVE_DELAY)
-    },
-    readFlag: (key) => flags[key] ?? false,
-    writeFlag: (key, value) => {
-      flags = { ...flags, [key]: value }
-      persist()
     },
     listen: signals.listen,
     signal,

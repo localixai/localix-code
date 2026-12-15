@@ -25,3 +25,12 @@ fn a_name_the_person_gave_is_one_line_of_text_when_there_is_one() {
         assert!(!own.trim().contains('\n'), "{own:?}");
     }
 }
+
+#[test]
+fn the_zones_offset_is_said_within_fourteen_hours_of_utc() {
+    let offset = Native::utc_offset_minutes();
+    assert!(
+        offset.is_some_and(|offset| offset.abs() <= 14 * 60),
+        "{offset:?}"
+    );
+}

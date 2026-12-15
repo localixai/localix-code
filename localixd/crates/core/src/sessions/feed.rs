@@ -7,8 +7,7 @@
 //! Not here yet: the lag limits (`LAG_LIMITS`, a watcher past 8 MiB unread held, then told
 //! `behind`), which need the transport's unread bytes as an input.
 
-use localixd_contracts::access::{Capability, Decision};
-use localixd_contracts::ids::SessionId;
+use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::meta::MetaKey;
 use localixd_contracts::stream::GapReason;
 use serde_json::{Map, Value, json};
@@ -38,12 +37,13 @@ pub(super) enum JoinFrom {
     Whole,
 }
 
-/// Whether a connection's device may read sessions; its folders are access's.
-pub(super) fn reads(world: &World, conn: ConnId) -> bool {
+/// Whether a connection's device may read a session in `folder` of `harness`, as `session/list`
+/// decides (S1).
+fn covers(world: &World, conn: ConnId, folder: &str, harness: &HarnessId) -> bool {
     world
         .peers()
         .get(conn)
-        .is_some_and(|peer| peer.grant().decisions.of(Capability::SessionsRead) != Decision::Deny)
+        .is_some_and(|peer| crate::index::may_list(peer.grant(), Some(folder), harness))
 }
 
 /// Sends a client a kept update as it was kept, its picker as the client's device may use it
@@ -243,7 +243,7 @@ impl Sessions {
         let Some(live) = self.live.get(id) else {
             return;
         };
-        let folder = live.cwd.clone();
+        let (folder, harness) = (live.cwd.clone(), live.harness.clone());
         let peers: Vec<ConnId> = live
             .peers
             .iter()
@@ -251,7 +251,9 @@ impl Sessions {
             .filter(|conn| Some(*conn) != except)
             .collect();
         for conn in peers {
-            if !reads(world, conn) {
+            // A watcher's grant covers the session (`narrowed` leaves one it no longer does);
+            // checked again here, so no update ever goes past it (S1).
+            if !covers(world, conn, &folder, &harness) {
                 continue;
             }
             let Some(seq) = self

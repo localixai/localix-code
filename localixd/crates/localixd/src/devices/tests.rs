@@ -215,3 +215,50 @@ fn an_expired_device_is_not_let_in() {
     let ids: Vec<&str> = grants.iter().map(|grant| grant.device.as_str()).collect();
     assert_eq!(ids, ["local", "browser", "phone"]);
 }
+
+#[test]
+fn a_device_of_the_account_is_ruled_from_what_it_may_do_and_an_unknown_one_is_refused() {
+    use crate::devices_command::RuleList;
+    use localixd_config::access::AccessConfig;
+    use localixd_contracts::access::{Capability, Decision};
+    let home = TempDir::new().unwrap();
+    let id = "4c769ca19f77fc7b0d96762d31be401f";
+    let trust = home.path().join(crate::trust::TRUST_FOLDER);
+    std::fs::create_dir_all(&trust).unwrap();
+    let log = serde_json::json!({
+        "account": "person-1",
+        "entries": [],
+        "devices": [{ "device": id, "noise": base64url(&KEY), "name": "Chrome on Mac" }],
+    });
+    std::fs::write(trust.join(crate::trust::LOG_FILE), log.to_string()).unwrap();
+    let today = localixd_contracts::time::Date::try_from("2026-12-13".to_owned()).unwrap();
+    let reals = localixd_config::access::Reals {
+        paths: crate::access::paths(),
+        real: &|folder: &str| folder.to_owned(),
+    };
+    let device = DeviceId::try_from(id.to_owned()).unwrap();
+    // Unlisted, a device of the account asks for a shell: the machine's owner answers it.
+    let unlisted = AccessConfig::parse("").unwrap();
+    let asked = unlisted
+        .account_grant(&device, "Chrome on Mac", &today, reals)
+        .unwrap();
+    assert_eq!(
+        asked.decisions.of(Capability::TerminalsShell),
+        Decision::Ask
+    );
+    let shell = ["terminals.shell".to_owned()];
+    rule_device(home.path(), id, RuleList::Allow, &shell).unwrap();
+    let config = AccessConfig::parse(&read(home.path(), ACCESS_FILE)).unwrap();
+    let grant = config
+        .account_grant(&device, "Chrome on Mac", &today, reals)
+        .unwrap();
+    assert_eq!(grant.name, "Chrome on Mac");
+    assert_eq!(
+        grant.decisions.of(Capability::TerminalsShell),
+        Decision::Allow
+    );
+    // What the account's devices may do unlisted stays: the owner's profile.
+    assert_eq!(grant.decisions.of(Capability::FilesWrite), Decision::Allow);
+    let unknown = rule_device(home.path(), &"a".repeat(32), RuleList::Allow, &shell);
+    assert!(matches!(unknown, Err(DevicesError::Refused(_))));
+}

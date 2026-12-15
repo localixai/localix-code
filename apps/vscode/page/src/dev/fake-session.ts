@@ -7,9 +7,9 @@
 import type { Intent, OptionView, SessionId } from '@localix-code/contracts'
 
 import type { FakeContext, Handlers } from './fake-context.ts'
-import { CWD, session } from './fixtures.ts'
-import { mentionsFor } from './fake-mentions.ts'
-import { turn } from './scenes.ts'
+import { CWD, session } from '@localix-code/fixtures'
+import { mentionsFor } from '@localix-code/fixtures'
+import { turn } from '@localix-code/fixtures'
 
 function withValue(option: OptionView, id: string, value: string | boolean): OptionView {
   if (option.id !== id) return option

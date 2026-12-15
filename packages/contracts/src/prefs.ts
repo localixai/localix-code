@@ -4,11 +4,13 @@
  * every device connected to the same localixd. The daemon stores any JSON under a key; what each
  * key holds is said here, by its decoder, and a value that does not decode reads as the key's
  * default. A key's first part says whose it is: `chat`, `models`, `git` are every client's; a
- * product's own settings take its name (`desktop.…`) and are shared by each copy of that product.
+ * product's own settings take a name of their own (`desktop.…` for Localix Code) and are shared by
+ * each copy of that product.
  */
 import { array, boolean, string } from './decode.ts'
 import type { Decoder } from './decode.ts'
-import type { SettingsView } from './state.ts'
+import type { CommandNotice, PageFlags, SettingsView } from './state.ts'
+import { COMMAND_NOTICES } from './state.ts'
 
 /** A setting by its place in the view. */
 export type SettingField = keyof SettingsView
@@ -20,6 +22,30 @@ interface Pref<F extends SettingField> {
   readonly read: Decoder<SettingsView[F]>
 }
 
+/** Where a page flag lives in the daemon's map: `page.<flag>`, true while it is on. */
+export const PAGE_FLAG_PREFIX = 'page.'
+
+/** A flag's name: dotted parts of `a-z`, `0-9` and `-`, each starting with a letter. */
+const FLAG_NAME = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/
+
+/** The longest a daemon key is (`_ai.localix/prefs/set`): a flag's name leaves room for its prefix. */
+const PREF_KEY_MAX = 64
+
+/** Whether `name` can be a page flag: a daemon key once it has its prefix. */
+export function isFlagName(name: string): boolean {
+  return FLAG_NAME.test(name) && PAGE_FLAG_PREFIX.length + name.length <= PREF_KEY_MAX
+}
+
+/** The flags that are on in the daemon's map: every `page.` key that holds `true`. */
+export function flagsOf(prefs: Readonly<Record<string, unknown>>): PageFlags {
+  const on: Record<string, true> = {}
+  for (const [key, value] of Object.entries(prefs)) {
+    if (key.startsWith(PAGE_FLAG_PREFIX) && value === true)
+      on[key.slice(PAGE_FLAG_PREFIX.length)] = true
+  }
+  return on
+}
+
 /** The most recent models kept: the picker's recent menu shows these. */
 export const MAX_RECENT_MODELS = 8
 
@@ -28,12 +54,27 @@ const recent: Decoder<readonly string[]> = (input) => {
   return list === null ? null : list.slice(0, MAX_RECENT_MODELS)
 }
 
+const notice: Decoder<CommandNotice> = (input) =>
+  COMMAND_NOTICES.find((choice) => choice === input) ?? null
+
+/** The least a command runs, in milliseconds, for its end to be told; null: never told. */
+export const NOTICE_AFTER_MS: { readonly [N in CommandNotice]: number | null } = {
+  '10s': 10_000,
+  '30s': 30_000,
+  '1m': 60_000,
+  '5m': 300_000,
+  off: null,
+}
+
 export const PREFS: { readonly [F in SettingField]: Pref<F> } = {
   enterSends: { key: 'chat.enter-sends', fallback: true, read: boolean },
   showThoughts: { key: 'chat.show-thoughts', fallback: false, read: boolean },
   implicitContext: { key: 'chat.implicit-context', fallback: true, read: boolean },
   recentModels: { key: 'models.recent', fallback: [], read: recent },
   commitInstructions: { key: 'git.commit-instructions', fallback: '', read: string },
+  // Named `desktop.` from where it began; one setting for every copy of Localix Code on this
+  // localixd, so the key stays.
+  commandNotice: { key: 'desktop.command-notice', fallback: '30s', read: notice },
 }
 
 export const SETTING_FIELDS = Object.keys(PREFS) as readonly SettingField[]
@@ -55,6 +96,7 @@ export function settingsOf(prefs: Readonly<Record<string, unknown>>): SettingsVi
     implicitContext: fieldOf('implicitContext', prefs),
     recentModels: fieldOf('recentModels', prefs),
     commitInstructions: fieldOf('commitInstructions', prefs),
+    commandNotice: fieldOf('commandNotice', prefs),
   }
 }
 
@@ -70,3 +112,10 @@ export function fitsSetting(field: SettingField, value: unknown): boolean {
 export function withRecentModel(list: readonly string[], value: string): readonly string[] {
   return [value, ...list.filter((entry) => entry !== value)].slice(0, MAX_RECENT_MODELS)
 }
+
+/** What a page changes of what localixd keeps for every client. */
+export type PrefIntent =
+  /** A setting changed in a page (`SETTING_FIELDS`). */
+  | { readonly type: 'setting'; readonly field: SettingField; readonly value: unknown }
+  /** A page flag set or cleared, kept as `page.<name>`. */
+  | { readonly type: 'flag'; readonly name: string; readonly on: boolean }

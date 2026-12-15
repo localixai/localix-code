@@ -47,6 +47,9 @@ pub struct Adapter {
     /// How it marks its subagents' work, when it runs them in its session.
     #[serde(default)]
     pub subagents: Option<SubagentRules>,
+    /// How its own session files mark a turn's beginning and end, when they do.
+    #[serde(default)]
+    pub turns: Option<localixd_harness::turns::TurnMarks>,
     /// The variables that get the path of a command on PATH: the agent the person installed,
     /// which the adapter runs in place of its own copy.
     #[serde(default)]
@@ -68,6 +71,9 @@ pub fn ruled(adapters: &[Adapter], definitions: &[HarnessDefinition]) -> Vec<Har
                 }
                 if definition.subagents.is_none() {
                     definition.subagents.clone_from(&adapter.subagents);
+                }
+                if definition.turns.is_none() {
+                    definition.turns.clone_from(&adapter.turns);
                 }
                 if definition.bind.is_none() {
                     definition.bind.clone_from(&adapter.bind);

@@ -1,0 +1,25 @@
+# The relay's wire: the JSON of its text frames, its answers and its headers, read into the
+# domain's types and written from them. Layer: protocol: pure.
+[package]
+name = "relay-wire"
+description = "The relay's wire: text frames, answers and headers read into types and written from them."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+relay-domain.workspace = true
+# The text frames and `GET /v1/machines` are JSON.
+serde = { workspace = true }
+serde_json.workspace = true
+# Keys, signatures and challenges travel as base64url without padding.
+base64.workspace = true
+
+[dev-dependencies]
+# LS-EVID-3: every frame against its reader.
+proptest.workspace = true

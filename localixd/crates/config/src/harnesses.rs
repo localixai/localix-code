@@ -103,6 +103,12 @@ pub struct Change {
         deserialize_with = "present",
         skip_serializing_if = "Option::is_none"
     )]
+    pub turns: Option<localixd_harness::turns::TurnMarks>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub limits: Option<LimitRules>,
     #[serde(
         default,
@@ -137,6 +143,7 @@ impl Change {
             requires,
             covers,
             subagents,
+            turns,
             limits,
             unguarded_modes,
             sessions_at,
@@ -156,6 +163,7 @@ impl Change {
             requires: requires.or_else(|| base.requires.clone()),
             covers: covers.or_else(|| base.covers.clone()),
             subagents: subagents.or_else(|| base.subagents.clone()),
+            turns: turns.or_else(|| base.turns.clone()),
             limits: limits.or_else(|| base.limits.clone()),
             unguarded_modes: unguarded_modes.or_else(|| base.unguarded_modes.clone()),
             sessions_at: sessions_at.or_else(|| base.sessions_at.clone()),

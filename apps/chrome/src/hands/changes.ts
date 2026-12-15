@@ -1,9 +1,8 @@
 /**
- * What acting in a tab changed on its page, told against the outline the agent last read whole:
- * a line diff, each change after the line above it, so that of several equal lines (a game's
- * zeros, a list's repeated items) the one that changed is known by its place. A call that moved
- * nothing says so; when much changed, the page is read whole again. The same algorithm and words
- * as the desktop app's pages.
+ * What acting in a tab changed on its page, told against the outline the agent last read whole: a
+ * line diff, each change after the line above it, so that of several equal lines (a game's zeros, a
+ * list's repeated items) the one that changed is known by its place. A call that moved nothing says
+ * so; when much changed, the page is read whole again.
  */
 
 /** Lines of a page's changes at most; past them, the page is read whole. */

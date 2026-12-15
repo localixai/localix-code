@@ -10,19 +10,31 @@
  *   0 contracts   our own shapes: brands, the view model, the bridge, decoders  no dependency
  *   1 view        the view model's reducer: ops applied to a state, sans I/O    contracts
  *   1 patch       unified diffs parsed and applied, sans I/O                    nothing
- *   1 core        the client: the daemon's decoded messages and intents in,      contracts,
+ *   1 ui-kit      the lab's tokens and the primitives every surface shares     nothing (React
+ *                 (settings, their navigation and pages), plain CSS on `--lx-*`;  is a peer)
+ *                 the Platform's cabinet takes it too (PLT-017)
+ *   1.5 core      the client: the daemon's decoded messages and intents in,      contracts,
  *                 state, view ops and effects out; sans I/O (LS-CORE-1)          view, patch
  *   2 runtime     a host's loop around the core, the effect table over its     contracts, core
  *                 ports, the connection to localixd on any transport
- *   2 ui          React components that draw the view model and emit intents   contracts, view
- *   3 extension   apps/vscode/extension: the VS Code host (process, editors,   everything below
- *                 webviews); the composition
- *   3 vscode-page apps/vscode/page: the page inside a webview, the bridge to    contracts, view, ui
- *                 the host and the ui
- *   3 mobile      apps/mobile: the phone's page, the core's whole host in a     contracts, core,
- *                 WebView (localixd over its loopback WebSocket) and the ui     runtime, ui
+ *   2 transport-  the link to a machine through the relay, for a page: its      contracts
+ *     relay       formats, the handshake and the transport
+ *   2 ui          React components that draw the view model and emit intents   contracts, view,
+ *                                                                                  ui-kit
+ *   2.5 fixtures  made-up typed data of the ui's states, for development and   contracts, view,
+ *                 tests only: no product code takes it (the catalogue, the       ui (its types)
+ *                 editor's dev page and tests do)
+ *   3 extension   apps/vscode/extension: the VS Code host (process, editors,   contracts, view,
+ *                 webviews); the composition                                    core, runtime
+ *   3 vscode-page apps/vscode/page: the page inside a webview, the bridge to    contracts, ui,
+ *                 the host and the ui                                           fixtures (dev)
  *   3 chrome      apps/chrome: the browser's extension, the chat in a side      contracts,
- *                 panel beside a tab (the same page client as the phone's)      runtime, ui
+ *                 panel beside a tab (the same page client as apps/web's)       runtime, ui
+ *   3 web         apps/web: the product's page, in a browser and in its Tauri   contracts,
+ *                 shell, reaching the account's machines through the relay      runtime,
+ *                 (the page client on a relay transport, one per machine)       transport-relay,
+ *                                                                               ui, view
+ *   3 catalog     apps/catalog: the stand the shared ui is proven on            ui, fixtures
  *
  * The wire is `@localix-ai/localixd-sdk`'s: its types, decoders and `readMeta` (no I/O) in the core,
  * its `connect` and JSON-RPC peer in the runtime, on the transport each host opens. The ui never
@@ -46,44 +58,101 @@ module.exports = {
     uses: [`${SCOPE}contracts`, `${SCOPE}core`],
     npm: ['@localix-ai/localixd-sdk'],
   },
+  // The link to a machine through the relay, for a page (TERM-118): formats, cryptography's port
+  // and WebCrypto, the handshake, the transport. Inside it, `protocol/`, `crypto/`, `noise/` and
+  // `core/` are pure and `browser/` holds the platform (`.dependency-cruiser.cjs`).
+  [`${SCOPE}transport-relay`]: {
+    dir: 'packages/transport-relay',
+    layer: 2,
+    uses: [`${SCOPE}contracts`],
+    npm: ['@localix-ai/localixd-sdk'],
+  },
+  // The lab's tokens and shared primitives (PLT-017): nothing of ours below it, React the host's.
+  [`${SCOPE}ui-kit`]: {
+    dir: 'packages/ui-kit',
+    layer: 1,
+    uses: [],
+    npm: ['react', 'react-dom', '@types/react', '@types/react-dom', 'happy-dom'],
+  },
   [`${SCOPE}ui`]: {
     dir: 'packages/ui',
     layer: 2,
-    uses: [`${SCOPE}contracts`, `${SCOPE}view`],
+    uses: [`${SCOPE}contracts`, `${SCOPE}view`, `${SCOPE}ui-kit`],
     npm: [
+      '@codemirror/autocomplete',
+      '@codemirror/commands',
+      '@codemirror/lang-cpp',
+      '@codemirror/lang-css',
+      '@codemirror/lang-go',
+      '@codemirror/lang-html',
+      '@codemirror/lang-java',
+      '@codemirror/lang-javascript',
+      '@codemirror/lang-json',
+      '@codemirror/lang-markdown',
+      '@codemirror/lang-php',
+      '@codemirror/lang-python',
+      '@codemirror/lang-rust',
+      '@codemirror/lang-sql',
+      '@codemirror/lang-xml',
+      '@codemirror/lang-yaml',
+      '@codemirror/language',
+      '@codemirror/legacy-modes',
+      '@codemirror/search',
+      '@codemirror/state',
+      '@codemirror/view',
+      '@lezer/highlight',
       'react',
       'react-dom',
       'motion',
       '@localix-ai/flowdown',
       '@vscode/codicons',
+      // The pages' shared kit (src/kit): class names joined with later utilities winning, and the
+      // file and folder glyphs a tree draws when the host gives no icon theme (src/files).
+      'clsx',
+      'tailwind-merge',
+      '@iconify-icons/vscode-icons',
+      '@iconify/types',
       // Tailwind's theme and utilities and the animations its data-state variants use, the base a
       // page builds the ui's utility classes with (src/styles/tailwind).
       'tailwindcss',
       'tw-animate-css',
+      // The bottom sheet under a finger: its drag, its stops and its release (controls/drawer.tsx),
+      // and the dialog it is built on, taken at the drag's own version so the two share one.
+      'vaul',
+      '@radix-ui/react-dialog',
       '@types/react',
       '@types/react-dom',
       // A DOM for the tests that draw and redraw (tests/ only).
       'happy-dom',
     ],
   },
+  [`${SCOPE}fixtures`]: {
+    dir: 'packages/fixtures',
+    layer: 2.5,
+    uses: [`${SCOPE}contracts`, `${SCOPE}view`, `${SCOPE}ui`],
+    npm: [],
+  },
   // The extension's manifest is its marketplace identity (`localix.code`), so its name is `code`,
   // unscoped.
   code: {
     dir: 'apps/vscode/extension',
     layer: 3,
-    uses: [`${SCOPE}contracts`, `${SCOPE}view`, `${SCOPE}patch`, `${SCOPE}core`, `${SCOPE}runtime`],
+    uses: [`${SCOPE}contracts`, `${SCOPE}view`, `${SCOPE}core`, `${SCOPE}runtime`],
     npm: '*',
   },
   [`${SCOPE}vscode-page`]: {
     dir: 'apps/vscode/page',
     layer: 3,
-    uses: [`${SCOPE}contracts`, `${SCOPE}view`, `${SCOPE}ui`],
+    // Its dev page (`src/dev`) plays the fixtures; its shipped page does not (`.dependency-cruiser.cjs`).
+    uses: [`${SCOPE}contracts`, `${SCOPE}ui`, `${SCOPE}fixtures`],
     npm: '*',
   },
-  [`${SCOPE}mobile`]: {
-    dir: 'apps/mobile',
+  // The stand the shared ui is proven on (TERM-119): the fixtures drawn, for development and the
+  // layout tests only, never shipped.
+  [`${SCOPE}catalog`]: {
+    dir: 'apps/catalog',
     layer: 3,
-    uses: [`${SCOPE}contracts`, `${SCOPE}core`, `${SCOPE}runtime`, `${SCOPE}ui`],
+    uses: [`${SCOPE}ui`, `${SCOPE}fixtures`],
     npm: '*',
   },
   [`${SCOPE}chrome`]: {
@@ -91,5 +160,36 @@ module.exports = {
     layer: 3,
     uses: [`${SCOPE}contracts`, `${SCOPE}runtime`, `${SCOPE}ui`],
     npm: '*',
+  },
+  // The product's page (TERM-120): `app/` in a browser and in its Tauri shell (`src-tauri/`, the
+  // Mac and Android), reaching the account's machines through the relay (TERM-118, PLT-016), the
+  // runtime's page client on the relay's transport, one host per machine. Its screens are the
+  // shared ui's; `preview/` is its dev page with test machines, which the product never imports.
+  [`${SCOPE}web`]: {
+    dir: 'apps/web',
+    layer: 3,
+    uses: [
+      `${SCOPE}contracts`,
+      `${SCOPE}runtime`,
+      `${SCOPE}transport-relay`,
+      `${SCOPE}ui`,
+      `${SCOPE}view`,
+    ],
+    npm: [
+      '@localix-ai/localixd-sdk',
+      'react',
+      'react-dom',
+      'vite',
+      '@vitejs/plugin-react',
+      '@tailwindcss/vite',
+      // The app around the page on a phone (TERM-120): its Tauri shell, its API and plugins.
+      '@tauri-apps/api',
+      '@tauri-apps/plugin-haptics',
+      '@tauri-apps/plugin-opener',
+      '@tauri-apps/plugin-deep-link',
+      '@tauri-apps/cli',
+      // The page's end-to-end tests (`tests/e2e`, `playwright.config.ts`).
+      '@playwright/test',
+    ],
   },
 }

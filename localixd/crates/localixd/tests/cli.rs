@@ -107,7 +107,6 @@ fn run(case: &Case) -> Vec<Step> {
             .env("HOME", &home)
             .env("LOCALIXD_LOG", "warn")
             .env("LOCALIXD_REGISTRY_URL", "file:///nonexistent/registry.json")
-            .env_remove("LOCALIXD_SERVICE")
             .output()
             .unwrap();
         steps.push(Step {
@@ -186,6 +185,11 @@ fn cli_devices_log() {
 #[test]
 fn cli_link_unlinked() {
     check("cli_link_unlinked");
+}
+
+#[test]
+fn cli_account_signed_out() {
+    check("cli_account_signed_out");
 }
 
 #[test]

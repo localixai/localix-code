@@ -26,6 +26,7 @@ export const CONTEXT_KINDS = [
   'issue',
   'pull',
   'page',
+  'card',
 ] as const
 export type ContextKind = (typeof CONTEXT_KINDS)[number]
 
@@ -39,8 +40,9 @@ export type ChangeScope = (typeof CHANGE_SCOPES)[number]
  * commit's message and patch; `branch` what the current branch changed since it left `base`;
  * `session` another chat's transcript; `issue` and `pull` a GitHub issue or pull request of
  * `repo` (`owner/name`), read with the editor's GitHub sign-in; `page` a tab of the browser the chat
- * sits beside, read at send (its address, title, what is selected in it and its text). `label` is
- * what the chip says.
+ * sits beside, read at send (its address, title, what is selected in it and its text); `card` a
+ * card of the chat's project's board by its id, read at send (its column, note and history).
+ * `label` is what the chip says.
  */
 export type ContextRef =
   | { readonly kind: 'file'; readonly path: string; readonly lines: Lines | null }
@@ -88,6 +90,7 @@ export type ContextRef =
       readonly url: string
       readonly label: string
     }
+  | { readonly kind: 'card'; readonly card: string; readonly label: string }
 
 export const SYMBOL_KINDS = [
   'class',
@@ -145,6 +148,7 @@ export const SUGGESTION_ICONS = [
   'github',
   'git',
   'editors',
+  'card',
 ] as const
 /** The codicon a row (and a chip of its ref) is drawn with, when not a file of the icon theme. */
 export type SuggestionIcon = (typeof SUGGESTION_ICONS)[number]

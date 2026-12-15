@@ -3,16 +3,19 @@
  * scope, the text typed, a token a newer query cancels) and its answer (rows, the crumbs that
  * lead to it, whether a slow source was left out).
  */
+import type { ProjectFiles } from '../project/project-files.ts'
 import type { Crumb, Suggestion, ViewState } from '@localix-code/contracts'
 import type * as vscode from 'vscode'
 
-import type { Git } from '../context/git.ts'
+import type { ProjectGit } from '../project/project-git.ts'
 import type { TerminalCapture } from '../context/terminal-capture.ts'
 import type { GitHub } from '../github/github-api.ts'
 import type { Log, Scope } from '@localix-code/runtime'
 
 export interface MentionSources {
-  readonly git: Git
+  readonly git: ProjectGit
+  /** The workspace folders' files, through localixd. */
+  readonly files: ProjectFiles
   readonly terminals: TerminalCapture
   /** Files the person had active this run, most recent first. */
   readonly recent: () => readonly string[]

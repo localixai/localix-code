@@ -3,7 +3,10 @@
  * pickers. The panel takes focus when it opens and the keys move through it; picking or Escape
  * closes it and gives focus back to the trigger. A long list (a daemon's seventy models) gets a
  * filter field on top that keeps the focus: typing narrows, the arrows move, Enter picks, and
- * each value stays under its group's name.
+ * each value stays under its group's name. A place outside the trigger may open it (`openAsk`):
+ * the composer's branch chip opens the Git view's branch menu so. Under a finger the panel is the
+ * ui's one bottom sheet (`Drawer`: dragged down, the veil tapped or Back shuts it); a mouse keeps
+ * the dropdown.
  */
 import type { KeyboardEvent, ReactNode } from 'react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
@@ -11,9 +14,11 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { listKey } from './list-keys.ts'
 import type { ListEntry } from './option-list.tsx'
 import { entryId, filterEntries, OptionList } from './option-list.tsx'
+import { Drawer } from './drawer.tsx'
 import type { Side } from './popover.tsx'
 import { Popover } from './popover.tsx'
 import { touchFirst } from '../lib/caret.ts'
+import { useCoarse } from '../lib/screen.ts'
 
 /** From this many entries a list that may be filtered shows its filter field. */
 const FILTER_FROM = 10
@@ -30,6 +35,15 @@ export interface MenuProps {
   readonly className?: string
   /** The filter field's placeholder, for a list long enough to need one. */
   readonly filter?: string
+  /** The panel stands in the viewport by the trigger: for a trigger in a row that clips. */
+  readonly fixed?: boolean
+  /** An ask from elsewhere to open: the menu opens once for each, and says it took it. */
+  readonly openAsk?: MenuAsk | null | undefined
+}
+
+/** One ask to open a menu, a new object each time; `asked` tells the asker it was taken. */
+export interface MenuAsk {
+  readonly asked: () => void
 }
 
 interface MenuTriggerProps {
@@ -122,6 +136,8 @@ function MenuPanel({ props, choose, shut }: PanelProps) {
 export function Menu(props: MenuProps) {
   const { trigger, role = 'menu', side, align, className, pick } = props
   const [open, setOpen] = useState(false)
+  // Under a finger the list is a bottom sheet of rows a finger's size, as a phone's menus are.
+  const sheet = useCoarse()
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement | null>(null)
   const close = useCallback(() => setOpen(false), [])
@@ -133,6 +149,12 @@ export function Menu(props: MenuProps) {
     shut()
     pick(entry)
   }
+  const { openAsk } = props
+  useEffect(() => {
+    if (!openAsk) return
+    setOpen(true)
+    openAsk.asked()
+  }, [openAsk])
   return (
     <div ref={root} className={className ? `lx-menu ${className}` : 'lx-menu'}>
       {trigger({
@@ -143,9 +165,22 @@ export function Menu(props: MenuProps) {
         'aria-expanded': open,
         onClick: () => setOpen((value) => !value),
       })}
-      <Popover open={open} close={close} anchor={root} side={side} align={align}>
-        <MenuPanel props={props} choose={choose} shut={shut} />
-      </Popover>
+      {sheet ? (
+        <Drawer open={open} close={close} title={props.label} fit>
+          <MenuPanel props={props} choose={choose} shut={shut} />
+        </Drawer>
+      ) : (
+        <Popover
+          open={open}
+          close={close}
+          anchor={root}
+          side={side}
+          align={align}
+          fixed={props.fixed}
+        >
+          <MenuPanel props={props} choose={choose} shut={shut} />
+        </Popover>
+      )}
     </div>
   )
 }

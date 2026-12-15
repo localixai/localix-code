@@ -19,9 +19,10 @@ use std::time::Duration;
 use localixd_bench::Bench;
 use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::ext::harnesses::{HarnessSource, HarnessStateKind, HarnessSummary};
-use localixd_contracts::frame::{AskId, Inbound, ReqId, ToHarness};
+use localixd_contracts::frame::{AskId, Inbound, ReqId, ToClient, ToHarness};
 use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::store::SessionRecord;
+use localixd_contracts::stream::Cursor;
 use localixd_contracts::time::Now;
 use localixd_core::{
     Boot, ClientEvent, ConnId, Core, Effect, HarnessConn, HarnessEntry, Input, Launch, StoreAnswer,
@@ -128,6 +129,64 @@ fn request(req: u64, method: &str, params: Value) -> Input {
     Input::from_client(ConnId::new(1), frame)
 }
 
+fn reply(effect: Effect) -> Option<Value> {
+    if let Effect::Client(
+        _,
+        ToClient::Answer {
+            result: Ok(value), ..
+        },
+    ) = effect
+    {
+        Some(value)
+    } else {
+        None
+    }
+}
+
+/// Exercise the whole request through the core, including access checks and JSON output.
+/// Spend at most half a phone frame on a full catch-up and a page budget on a short one.
+fn replay(bench: &mut Bench, core: &mut Core, now: Now, req: &mut u64) {
+    *req += 1;
+    let list = must(
+        core.on(now, request(*req, "session/list", json!({})))
+            .find_map(reply),
+        "list response",
+    );
+    let head: Cursor = must(
+        list.pointer("/_meta/ai.localix~1list/cursor")
+            .and_then(|value| serde_json::from_value(value.clone()).ok()),
+        "list cursor",
+    );
+    for (name, count, budget) in [
+        ("sessions/since current", 0, PAGE),
+        ("sessions/since one change", 1, PAGE),
+        (
+            "sessions/since 1000 distinct changes",
+            1_000,
+            Duration::from_millis(8),
+        ),
+    ] {
+        let seq = must(head.seq().checked_sub(count), "enough changes");
+        let cursor = must(Cursor::new(head.epoch().clone(), seq), "valid cursor");
+        let params = json!({ "cursor": cursor });
+        let mut read = || {
+            *req += 1;
+            let input = request(*req, "_ai.localix/sessions/since", params.clone());
+            core.on(now, input).find_map(reply)
+        };
+        let sample = must(read(), "successful replay");
+        let changes = must(
+            sample.get("changes").and_then(Value::as_array),
+            "replay changes",
+        );
+        assert_eq!(u64::try_from(changes.len()).ok(), Some(count));
+        assert!(sample.get("reset").is_none());
+        bench.measure(name, budget, || {
+            black_box(must(read(), "successful replay"));
+        });
+    }
+}
+
 fn main() -> ExitCode {
     let mut bench = Bench::from_args();
     let now = Now::from_millis(1);
@@ -167,6 +226,7 @@ fn main() -> ExitCode {
         .for_each(drop);
 
     let mut req = 2;
+    replay(&mut bench, &mut core, now, &mut req);
     bench.measure(
         "session/list of 10,000, cwd filtered (one page)",
         PAGE,

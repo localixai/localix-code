@@ -132,6 +132,10 @@ impl PrivateFiles for Unix {
     fn unlink(path: &Path) -> io::Result<()> {
         fs::remove_file(path)
     }
+
+    fn move_new(from: &Path, to: &Path) -> io::Result<()> {
+        super::moves::move_new(from, to)
+    }
 }
 
 /// Which file `meta` describes: its device and inode.

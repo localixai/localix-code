@@ -33,8 +33,9 @@ fn once_lets_the_call_on_and_the_next_is_asked_again() {
     assert_eq!(daemon.asks_to(laptop).len(), 1, "asked again");
 }
 
-/// "session: not asked again on this connection, asked again on another", and "always" (the
-/// keeper's write is not in the daemon yet: it holds for the connection).
+/// "session: not asked again on this connection, asked again on another", and "always" holds for
+/// the connection at once (another connection reads it from `access.toml`, once the keeper wrote
+/// it: `always_is_kept_by_the_keeper`).
 #[test]
 fn session_and_always_hold_for_the_connection() {
     for answer in ["session", "always"] {
@@ -188,4 +189,29 @@ fn held_calls_are_bounded_per_connection() {
     }
     let error = daemon.new_session(phone, &work, None).unwrap_err();
     assert_eq!(error["code"], -32603);
+}
+
+/// "always: the device's grant is changed": the capability goes to the keeper, for the device's
+/// allow list in `access.toml`; "once" and "session" keep nothing.
+#[test]
+fn always_is_kept_by_the_keeper() {
+    for (answer, kept) in [("once", false), ("session", false), ("always", true)] {
+        let mut daemon = Daemon::new();
+        let laptop = daemon.client(owner());
+        let phone = daemon.client(asks_to_start());
+        let work = daemon.work();
+        let held = daemon.send_new(phone, &work, None);
+        let ask = daemon.asks_to(laptop)[0].0;
+        daemon.answer_ask(laptop, ask, answer);
+        assert!(daemon.outcome(phone, held).is_ok());
+        let expected = if kept {
+            vec![(
+                asks_to_start().device.to_string(),
+                Capability::SessionsStart,
+            )]
+        } else {
+            Vec::new()
+        };
+        assert_eq!(daemon.kept(), expected, "{answer}");
+    }
 }

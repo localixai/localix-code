@@ -27,12 +27,20 @@ describe('setupWords', () => {
     expect(NPM).toContain('localixd browsers')
   })
 
-  test('a Mac downloads the app to install or update; elsewhere, and to let Chrome in, the command', () => {
-    expect(setupWords('missing', 'macOS').app).toBe(true)
-    expect(setupWords('ended', 'macOS').app).toBe(true)
-    expect(setupWords('forbidden', 'macOS').app).toBe(false)
-    for (const problem of PROBLEMS) expect(setupWords(problem, 'Linux').app).toBe(false)
-    for (const problem of PROBLEMS) expect(setupWords(problem, 'Windows').app).toBe(false)
+  test('a Mac downloads the app to install or update; Linux, and letting Chrome in, the command', () => {
+    expect(setupWords('missing', 'macOS').way).toBe('app')
+    expect(setupWords('ended', 'macOS').way).toBe('app')
+    expect(setupWords('forbidden', 'macOS').way).toBe('command')
+    for (const problem of PROBLEMS) expect(setupWords(problem, 'Linux').way).toBe('command')
+  })
+
+  test('Windows has no localixd yet: every problem says it is coming, with nothing to run', () => {
+    for (const problem of PROBLEMS) {
+      const words = setupWords(problem, 'Windows')
+      expect(words.way).toBe('soon')
+      expect(words.title).toContain('Windows')
+      expect(words.lead).toMatch(/macOS and Linux/)
+    }
   })
 
   test('no word asks for a port, a token or a file', () => {

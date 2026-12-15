@@ -20,8 +20,8 @@ use localixd_vt::{Engine, Said, Step};
 use serde::Serialize;
 
 use super::terminal::{Command, Terminal};
+use crate::World;
 use crate::io::Foreground;
-use crate::{ConnId, World};
 
 impl Terminal {
     /// Takes what its program said since the last read and acts on each, in order.
@@ -122,25 +122,30 @@ impl Terminal {
 
     /// A step its shell reported: a prompt, a command started, the command it started ended.
     fn stepped(&mut self, world: &mut World, step: Step) {
-        let (kind, exit) = match step {
+        let (kind, exit, ran) = match step {
             Step::Prompt => {
                 if self.records.over() {
                     self.tell_status(world);
                 }
-                (TerminalStepKind::Prompt, None)
+                (TerminalStepKind::Prompt, None, None)
             }
             Step::Input => return,
             // Said once per command: a shell that says it twice ran one command.
-            Step::Output if self.command == Command::Running => return,
+            Step::Output if self.command != Command::Idle => return,
             Step::Output => {
-                self.command = Command::Running;
-                (TerminalStepKind::CommandStarted, None)
+                self.command = Command::Running(world.now());
+                (TerminalStepKind::CommandStarted, None, None)
             }
-            // An end with no start is a prompt's own (Enter on an empty line ran nothing).
-            Step::Ended(_) if self.command == Command::Idle => return,
             Step::Ended(code) => {
+                // An end with no start is a prompt's own (Enter on an empty line ran nothing).
+                let Some(since) = self.command.since() else {
+                    return;
+                };
                 self.command = Command::Idle;
-                (TerminalStepKind::CommandEnded, code.map(SafeInt::from))
+                self.pace.command_ended(since, world.now(), code);
+                let ran = world.now().as_millis().saturating_sub(since.as_millis());
+                let exit = code.map(SafeInt::from);
+                (TerminalStepKind::CommandEnded, exit, Count::new(ran).ok())
             }
         };
         self.met_by_step(world, kind, exit);
@@ -148,6 +153,7 @@ impl Terminal {
             terminal_id: self.id.clone(),
             step: Open::Known(kind),
             exit,
+            ran_ms: ran,
         };
         self.tell(world, "_ai.localix/terminals/step", &told);
     }
@@ -191,13 +197,12 @@ impl Terminal {
         self.tell(world, "_ai.localix/terminals/status", &told);
     }
 
-    /// Sends `method` to every viewer that may reach the terminal now.
-    fn tell(&self, world: &mut World, method: &'static str, value: &impl Serialize) {
+    /// Sends `method` to every viewer and follower that may reach the terminal now.
+    pub(super) fn tell(&self, world: &mut World, method: &'static str, value: &impl Serialize) {
         let Ok(params) = world.serialized(value) else {
             return;
         };
-        let viewers: Vec<ConnId> = self.viewers.keys().copied().collect();
-        for conn in viewers {
+        for conn in self.hearers(world) {
             if self.reachable(world, conn) {
                 world.notify(conn, method, params.clone());
             }

@@ -1,0 +1,150 @@
+/*
+ * The layout primitives' rules (`src/layout/layout.tsx`): every space a token, every part allowed
+ * to shrink below what it holds (`min-*: 0`), so a long line clips or wraps inside its part
+ * instead of widening the screen. Scrolling happens only in a Pane's body.
+ */
+.lx-stack,
+.lx-inline,
+.lx-grid {
+  min-inline-size: 0;
+  gap: var(--lx-gap);
+}
+
+.lx-stack {
+  display: flex;
+  flex-direction: column;
+}
+
+.lx-stack > *,
+.lx-inline > * {
+  min-inline-size: 0;
+}
+
+.lx-stack[data-align='start'] {
+  align-items: flex-start;
+}
+.lx-stack[data-align='center'] {
+  align-items: center;
+}
+.lx-stack[data-align='end'] {
+  align-items: flex-end;
+}
+
+.lx-inline {
+  display: flex;
+  align-items: center;
+}
+.lx-inline[data-wrap='on'] {
+  flex-wrap: wrap;
+}
+/* A wrapping line moves a part to the next line rather than squeezing it. */
+.lx-inline[data-wrap='on'] > * {
+  flex-shrink: 0;
+  max-inline-size: 100%;
+}
+.lx-inline[data-justify='between'] {
+  justify-content: space-between;
+}
+.lx-inline[data-justify='end'] {
+  justify-content: flex-end;
+}
+
+.lx-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--lx-col), 100%), 1fr));
+}
+.lx-grid[data-column='sm'] {
+  --lx-col: var(--lx-column-sm);
+}
+.lx-grid[data-column='md'] {
+  --lx-col: var(--lx-column-md);
+}
+.lx-grid[data-column='lg'] {
+  --lx-col: var(--lx-column-lg);
+}
+
+:is(.lx-stack, .lx-inline, .lx-grid)[data-gap='0'] {
+  --lx-gap: var(--lx-space-0);
+}
+:is(.lx-stack, .lx-inline, .lx-grid)[data-gap='1'] {
+  --lx-gap: var(--lx-space-1);
+}
+:is(.lx-stack, .lx-inline, .lx-grid)[data-gap='2'] {
+  --lx-gap: var(--lx-space-2);
+}
+:is(.lx-stack, .lx-inline, .lx-grid)[data-gap='3'] {
+  --lx-gap: var(--lx-space-3);
+}
+:is(.lx-stack, .lx-inline, .lx-grid)[data-gap='4'] {
+  --lx-gap: var(--lx-space-4);
+}
+:is(.lx-stack, .lx-inline, .lx-grid)[data-gap='5'] {
+  --lx-gap: var(--lx-space-5);
+}
+:is(.lx-stack, .lx-inline, .lx-grid)[data-gap='6'] {
+  --lx-gap: var(--lx-space-6);
+}
+:is(.lx-stack, .lx-inline, .lx-grid)[data-gap='7'] {
+  --lx-gap: var(--lx-space-7);
+}
+:is(.lx-stack, .lx-inline, .lx-grid)[data-gap='8'] {
+  --lx-gap: var(--lx-space-8);
+}
+
+.lx-pane {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+  block-size: 100%;
+}
+.lx-pane-head,
+.lx-pane-foot {
+  flex: none;
+}
+.lx-pane-body {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.lx-split {
+  block-size: 100%;
+  min-inline-size: 0;
+  container-type: inline-size;
+}
+.lx-split-body {
+  display: flex;
+  block-size: 100%;
+}
+.lx-split-side {
+  position: relative;
+  flex: none;
+  inline-size: var(--lx-split-side);
+  max-inline-size: 100%;
+  min-block-size: 0;
+}
+.lx-split-main {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+.lx-split-edge {
+  right: 0;
+}
+
+/* Under the room a side and a readable main part need (40rem, on the root's text size: 520px at
+   the ui's 13px), the side stands above the main part. */
+@container (inline-size < 40rem) {
+  .lx-split-body {
+    flex-direction: column;
+  }
+  .lx-split-side {
+    inline-size: 100%;
+    max-block-size: 33%;
+  }
+  .lx-split-edge {
+    display: none;
+  }
+}

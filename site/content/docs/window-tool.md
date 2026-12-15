@@ -30,10 +30,6 @@ An agent can open a terminal on the right of or under a pane of the project, in 
 
 An agent plans on the project's [board](board.md): it adds cards, takes one into Doing, hands it in to Review with a note of what it did and how it checked it, or blocks it with what it needs. Subagents each take a card of their own, so two never do the same thing, and only you accept.
 
-## The Store
-
-The [Store](store.md) is yours alone: an agent neither searches it nor installs from it.
-
 ## You and the agent
 
 An agent can ask you, under the Event Center's bell, for what only you can do: sign in, a code from your phone, a decision. Your Done reaches it as your note.

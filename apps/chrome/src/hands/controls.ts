@@ -1,8 +1,8 @@
 /**
- * The controls an `interact` names, found as the desktop app's pages find them: fields filled,
- * then options picked, then clicks in order, each on the page as it is just then; a control by
- * its ref (`e12`, `@e12`, `[e12]`, or the browser's own `back` and `reload`) or by its exact name
- * in the outline, the closest names said when none has it.
+ * The controls an `interact` names, found in this order: fields filled, then options picked, then
+ * clicks in order, each on the page as it is just then; a control by its ref (`e12`, `@e12`,
+ * `[e12]`, or the browser's own `back` and `reload`) or by its exact name in the outline, the
+ * closest names said when none has it.
  */
 import { TOOLBAR } from './reading.ts'
 

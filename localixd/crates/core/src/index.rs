@@ -11,6 +11,8 @@
 mod changes;
 mod failed;
 mod listing;
+mod marks;
+mod observed;
 mod outside;
 mod own;
 mod reads;
@@ -18,6 +20,10 @@ mod rename;
 mod rows;
 mod serve;
 mod tell;
+
+/// Whether a device may list a session: what its updates and questions reach (`sessions`).
+pub(crate) use listing::under_folder;
+pub(crate) use tell::may_list;
 #[cfg(test)]
 #[allow(
     clippy::unwrap_used,
@@ -34,11 +40,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use localixd_contracts::acp::ListSessionsRequest;
 use localixd_contracts::ext::sessions::{SessionRenameParams, SessionsSinceParams};
 use localixd_contracts::ids::{HarnessId, SessionId};
-use localixd_contracts::meta::TurnState;
 use localixd_contracts::time::{Now, Timestamp};
 use serde_json::Value;
 
-pub use outside::OUTSIDE_QUIET_MS;
+pub use marks::{Mark, Seen, TurnMarks};
+pub use observed::OBSERVED_MOST;
 pub use own::OWN_WRITES_MS;
 
 use self::changes::Changes;
@@ -48,7 +54,7 @@ use self::reads::Reading;
 use self::rows::Rows;
 use crate::access::touches::{Touched, Touches};
 use crate::input::StoreAnswer;
-use crate::io::WatchEvent;
+use crate::io::{ReadAnswer, WatchEvent};
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
 use crate::route::{Family, Parsed, params};
 use crate::{ConnId, HarnessConn, World, harnesses};
@@ -91,6 +97,8 @@ impl Family for Call {
 /// (one read at a time per harness, so the harness names the read); or the store, for a rename.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Waiting {
+    /// A session file's new lines (`observed.rs`): its harness and its name in the folder.
+    Lines(HarnessId, String),
     /// A page of the harness's `session/list`.
     Page(HarnessId),
     /// The store's records of the page's sessions met for the first time.
@@ -115,13 +123,10 @@ pub enum Waiting {
     },
 }
 
-/// What the list keeps due.
+/// What the list keeps due: nothing. No moment of quiet says an outside turn ended (E5); its
+/// harness's marks in its files do (`observed.rs`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Due {
-    /// A harness's folder quiet for [`OUTSIDE_QUIET_MS`]: its outside turns are over. The
-    /// harness by its place among the pool's entries, fixed at boot.
-    Quiet(u32),
-}
+pub enum Due {}
 
 /// What the list tells the other machines.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -150,8 +155,10 @@ pub struct Index {
     changes: Option<Changes>,
     reads: BTreeMap<HarnessId, Reading>,
     outside: BTreeMap<SessionId, Outside>,
-    /// The harnesses whose quiet moment is armed.
-    quiet: BTreeSet<HarnessId>,
+    /// Each harness's turn marks, from its definition (`Boot::rules`).
+    marks: BTreeMap<HarnessId, TurnMarks>,
+    /// The session files followed by those marks, by harness and name (`observed.rs`).
+    observed: BTreeMap<(HarnessId, String), observed::Observed>,
     /// The harnesses whose sessions folder is followed.
     followed: BTreeSet<HarnessId>,
     /// The sessions the daemon made or opened: a whole read never drops one.
@@ -168,12 +175,15 @@ pub struct Index {
     /// The harnesses no read asks while they are launched the same way, and why: one that did
     /// not start (until it runs), one that has no `session/list` (`failed.rs`).
     stuck: BTreeMap<HarnessId, failed::Stuck>,
+    /// The folder harnesses learn in (`Boot::learn_in`): the daemon's own, nobody's (S2), so a
+    /// harness's session there is never listed.
+    learning: Option<String>,
 }
 
 /// A live session's turn as a list shows it, and since when.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Turn {
-    state: TurnState,
+    shown: crate::sessions::Shown,
     since: Option<Timestamp>,
 }
 
@@ -185,6 +195,23 @@ fn stamp(world: &World) -> String {
 }
 
 impl Index {
+    /// An index that never lists a harness's session in `learning`, the folder harnesses learn
+    /// in (none: every folder is a person's).
+    pub(crate) fn hiding(learning: Option<String>) -> Self {
+        Self {
+            learning,
+            ..Self::default()
+        }
+    }
+
+    /// An index that reads outside turns in the files of each harness whose `rules` give marks.
+    pub(crate) fn marking(mut self, rules: &BTreeMap<HarnessId, crate::sessions::Rules>) -> Self {
+        self.marks = (rules.iter())
+            .filter_map(|(harness, rules)| Some((harness.clone(), rules.turns.clone()?)))
+            .collect();
+        self
+    }
+
     /// How many sessions the list holds.
     #[must_use]
     pub fn len(&self) -> usize {
@@ -269,6 +296,10 @@ impl Machine for Index {
                     Err(localixd_contracts::acp::Error::internal_error()),
                 );
             }
+            (Waiting::Lines(harness, name), Reply::Read(ReadAnswer::Lines(lines))) => {
+                self.lines_read(world, (harness, name), lines);
+            }
+            (Waiting::Lines(harness, name), _) => self.lines_read(world, (harness, name), None),
             (Waiting::Page(harness), Reply::Rpc(Ok(page))) => self.paged(world, &harness, page),
             (Waiting::Records(harness), Reply::Store(StoreAnswer::Records(records))) => {
                 self.visit_page(world, &harness, records);
@@ -294,10 +325,8 @@ impl Machine for Index {
         }
     }
 
-    fn due(&mut self, world: &mut World, due: Due) {
-        match due {
-            Due::Quiet(slot) => self.quiet(world, slot),
-        }
+    fn due(&mut self, _world: &mut World, due: Due) {
+        match due {}
     }
 
     fn event(&mut self, world: &mut World, event: &machine::Event) {
@@ -321,7 +350,9 @@ impl Machine for Index {
                 | harnesses::Event::SignIn(_),
             )
             | machine::Event::Index(_)
-            | machine::Event::Access(_) => {}
+            | machine::Event::Access(_)
+            | machine::Event::Auth(_)
+            | machine::Event::Projects(_) => {}
         }
     }
 

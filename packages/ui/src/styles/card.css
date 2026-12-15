@@ -1,0 +1,173 @@
+/*
+ * A card opened on the board (`board/card-detail.tsx`), an inspector: a floating panel at the
+ * board's side in the one look of the ui's panels (`--lx-popover-bg`, its blur, its shadow), a
+ * fixed width and the board's height, what is long scrolling inside it while its head stays; where
+ * the board is narrow it takes the board's whole width. Its sections are a small heading over their
+ * content, the history a quiet list.
+ */
+.lx-card-detail {
+  position: absolute;
+  z-index: var(--lx-z-overlay);
+  top: var(--lx-space-2);
+  right: var(--lx-space-2);
+  bottom: var(--lx-space-2);
+  width: min(22rem, calc(100% - var(--lx-space-4)));
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--lx-radius-4);
+  background: var(--lx-popover-bg);
+  color: var(--lx-popover-fg);
+  box-shadow: var(--lx-shadow-pop);
+  -webkit-backdrop-filter: var(--lx-popover-backdrop, none);
+  backdrop-filter: var(--lx-popover-backdrop, none);
+  animation: lx-card-in var(--lx-t-move) var(--lx-spring);
+}
+
+@keyframes lx-card-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--lx-space-4));
+  }
+}
+
+@container (inline-size < 30rem) {
+  .lx-card-detail {
+    inset: 0;
+    width: auto;
+    border-radius: 0;
+  }
+}
+
+.lx-card-detail > .lx-crumbs {
+  flex: none;
+  padding: var(--lx-space-2) var(--lx-space-2) 0;
+}
+
+.lx-card-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-width: 0;
+  padding: var(--lx-space-2) var(--lx-space-2) var(--lx-space-2) var(--lx-space-3);
+  border-bottom: 1px solid var(--lx-line-soft);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+}
+
+.lx-card-gap {
+  flex: 1;
+}
+
+.lx-card-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-4);
+  padding: var(--lx-space-3) var(--lx-space-3) var(--lx-space-4);
+}
+
+.lx-card-body > * {
+  flex: none;
+}
+
+/* The title: text at rest, a field when pointed at or typed in. */
+textarea.lx-card-title {
+  width: 100%;
+  min-height: 0;
+  resize: none;
+  overflow: hidden;
+  font-size: var(--lx-text-md);
+  font-weight: 600;
+  line-height: var(--lx-leading-title);
+}
+
+.lx-card-title:not(:focus) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  .lx-card-title:not(:focus):hover {
+    background: var(--lx-veil-1);
+  }
+}
+
+.lx-card-note,
+.lx-card-writer textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.lx-card-section > h3 {
+  margin: 0 0 var(--lx-space-2);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-xs);
+  font-weight: 600;
+}
+
+.lx-card-box {
+  margin: 0;
+  padding: var(--lx-space-2) var(--lx-space-3);
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-veil-1);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.lx-card-box[data-tone='blocked'] {
+  box-shadow: inset var(--lx-space-1) 0 0 var(--lx-error);
+}
+
+.lx-card-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--lx-space-2);
+  margin-top: var(--lx-space-2);
+}
+
+.lx-card-hint {
+  margin-right: auto;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+}
+
+.lx-card-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-2);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+}
+
+.lx-card-history li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-1);
+}
+
+.lx-card-history b {
+  color: var(--lx-fg);
+  font-weight: 500;
+}
+
+.lx-card-said {
+  color: var(--lx-fg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-card-detail {
+    animation: none;
+  }
+}

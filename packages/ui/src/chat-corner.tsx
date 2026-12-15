@@ -1,19 +1,27 @@
 /**
  * The chat's corner for a host with no title bar over its chat, as the editor's view has: New
  * Chat (back to the start page, the chat's draft), History (the chats over the screen) and
- * localixd (the daemon, its agents and the chat's settings, over the screen), told to the page as the editor's title actions tell it. The app's window and Chrome's side panel
- * give it to `mount` as their `corner`.
+ * Settings (its list over the screen: the account, the machines and localixd, the agents, the
+ * chat's own), told to the page as the editor's title actions tell it, the editor's gear the
+ * same. The app's window and Chrome's side panel give it to `mount` as their `corner`.
  */
 import type { HostMessage } from '@localix-code/contracts'
 
 import { IconButton } from './controls/button.tsx'
 
-export function ChatCorner({ tell }: { readonly tell: (message: HostMessage) => void }) {
+export function ChatCorner({
+  tell,
+  newLabel = 'New Chat',
+}: {
+  readonly tell: (message: HostMessage) => void
+  /** What a new chat is called where the corner stands: a workspace's is a work session. */
+  readonly newLabel?: string
+}) {
   return (
     <>
       <IconButton
         icon="plus"
-        label="New Chat"
+        label={newLabel}
         size="sm"
         onClick={() => tell({ type: 'route', route: { kind: 'home' } })}
       />
@@ -24,10 +32,10 @@ export function ChatCorner({ tell }: { readonly tell: (message: HostMessage) => 
         onClick={() => tell({ type: 'show', screen: 'history' })}
       />
       <IconButton
-        icon="pulse"
-        label="Manage localixd"
+        icon="gear"
+        label="Settings"
         size="sm"
-        onClick={() => tell({ type: 'show', screen: 'daemon' })}
+        onClick={() => tell({ type: 'show', screen: 'settings' })}
       />
     </>
   )

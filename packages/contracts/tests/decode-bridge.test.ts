@@ -170,3 +170,11 @@ describe('decodeHostMessage', () => {
     ).toBeNull()
   })
 })
+
+test('what the host says over the composer is its words, nothing else', () => {
+  expect(
+    decodeHostMessage({ type: 'said', text: "a.bin wasn't attached: it is over 20 MB" }),
+  ).toEqual({ type: 'said', text: "a.bin wasn't attached: it is over 20 MB" })
+  expect(decodeHostMessage({ type: 'said' })).toBeNull()
+  expect(decodeHostMessage({ type: 'said', text: 3 })).toBeNull()
+})

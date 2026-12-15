@@ -5,9 +5,12 @@
  * local URI becomes a ref, a folder when its URI ends in `/` (else a file; the host reads what it
  * is), each path once whichever types carried it. System files bring no path into a webview:
  * the caller reads images as image parts and hands the rest's bytes to the host, which keeps them
- * as files. Pure: the data is read through `DropSource`.
+ * as files. A drag of the ui's own files and folders (`drag/payload.ts`) is read first: each
+ * becomes its ref, as picking it with @ does. Pure: the data is read through `DropSource`.
  */
 import type { DraftPart } from '@localix-code/contracts'
+
+import { absolute, DRAG_TYPES, dragKind, readDrag } from '../drag/payload.ts'
 
 /** The part of a `DataTransfer` the reader uses. */
 export interface DropSource {
@@ -29,10 +32,15 @@ const RESOURCE_URLS = 'resourceurls'
 const CODE_EDITORS = 'codeeditors'
 const FILES = 'Files'
 
-const KNOWN = [...URI_LISTS, RESOURCE_URLS, CODE_EDITORS, FILES].map((type) => type.toLowerCase())
+const KNOWN = [...URI_LISTS, RESOURCE_URLS, CODE_EDITORS, FILES, DRAG_TYPES.entries].map((type) =>
+  type.toLowerCase(),
+)
 
-/** Whether a drag carries anything the composer can take (its data is readable only on drop). */
+/** Whether a drag carries anything the composer can take (its data is readable only on drop):
+ * not the ui's own tabs or sessions, which have other places to go. */
 export function usableDrag(types: readonly string[]): boolean {
+  const ours = dragKind(types)
+  if (ours !== null) return ours === 'entries'
   return types.some((type) => KNOWN.includes(type.toLowerCase()))
 }
 
@@ -112,6 +120,17 @@ function refsOf(uris: readonly string[]): DraftPart[] {
 }
 
 export function readDrop(source: DropSource): DropRead {
+  const ours = readDrag(source)
+  if (ours !== null) {
+    const entries = 'entries' in ours ? ours.entries : []
+    const parts = entries.map((entry): DraftPart => ({
+      kind: 'ref',
+      ref: entry.folder
+        ? { kind: 'folder', path: absolute(entry) }
+        : { kind: 'file', path: absolute(entry), lines: null },
+    }))
+    return { parts, images: [], others: [] }
+  }
   const uris = source.types.flatMap((type) => {
     const read = READERS[type.toLowerCase()]
     return read ? read(source.getData(type)) : []

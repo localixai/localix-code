@@ -6,7 +6,7 @@
 use std::sync::LazyLock;
 
 use localixd_config::access::AccessConfig;
-use localixd_config::daemon::{DaemonSettings, Link, LinkUrl, Tcp};
+use localixd_config::daemon::{DaemonSettings, Tcp};
 use localixd_config::harnesses::UserConfig;
 use localixd_config::icon::check_icon;
 use localixd_config::json::DevicesFile;
@@ -178,13 +178,23 @@ fn listen_host(text: &str, recorded: &Value, rust: Option<&DaemonSettings>) -> b
     }
 }
 
+/// The record's `[link]`, which this crate refuses since the relay took its place (2026-12-10):
+/// a file that still names one is a broken file, so the daemon never dials what it says.
+fn link_table(text: &str) -> bool {
+    let table: Option<toml::Table> = text.parse().ok();
+    table.is_some_and(|table| table.contains_key("link"))
+}
+
 #[test]
-fn daemon_toml_reads_and_sets_its_link_as_recorded() {
+fn daemon_toml_reads_as_recorded() {
     agree("daemon", |case| {
         let text = case["text"].as_str().unwrap();
         let parsed = DaemonSettings::parse(text);
         if listen_host(text, &case["ok"], parsed.as_ref().ok()) {
             return None;
+        }
+        if link_table(text) {
+            return parsed.is_ok().then(|| format!("a [link] read: {text:?}"));
         }
         // Its text holds no character outside ASCII but a link's host.
         let ok = differ_url(
@@ -196,32 +206,20 @@ fn daemon_toml_reads_and_sets_its_link_as_recorded() {
         let (Ok(settings), true) = (parsed, case["ok"] == json!(true)) else {
             return ok;
         };
-        let link: Option<Link> = serde_json::from_value(case["link"].clone()).unwrap();
-        let edited = DaemonSettings::edit_link(text, link.as_ref()).unwrap();
-        let edited = json!(DaemonSettings::parse(&edited.text).unwrap());
         differ("read", &case["text"], &case["value"], &json!(settings))
-            .or_else(|| differ("edited", &case["text"], &case["edited"], &edited))
     });
 }
 
 #[test]
-fn a_url_is_a_link_or_a_page_exactly_when_the_record_says() {
+fn a_url_is_a_page_exactly_when_the_record_says() {
     agree("urls", |case| {
         let text = case["text"].as_str().unwrap();
         differ_url(
-            "link",
+            "page",
             &case["text"],
-            &case["link"],
-            &json!(LinkUrl::try_from(text).is_ok()),
+            &case["page"],
+            &json!(HttpsUrl::try_from(text.to_owned()).is_ok()),
         )
-        .or_else(|| {
-            differ_url(
-                "page",
-                &case["text"],
-                &case["page"],
-                &json!(HttpsUrl::try_from(text.to_owned()).is_ok()),
-            )
-        })
     });
 }
 

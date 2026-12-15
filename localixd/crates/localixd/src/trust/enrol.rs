@@ -1,0 +1,282 @@
+//! Enrolments as the keeper runs them (`docs/trust.md`, "Enrolment"): the frames heard on the
+//! link handed to this machine's own request ([`Newcomer`]) or to the request it answers for a
+//! person ([`Approver`]), and what either says carried out: a frame said on the link, the code
+//! shown, the new device's entry posted, the clients told (`_ai.localix/trust/request`).
+
+use localixd_contracts::ext::trust::{RequestId, TrustEnded, TrustRequestNote, TrustSide};
+use localixd_contracts::wire::Open;
+use localixd_contracts::wire::base64::encode_url;
+use localixd_core::{Input, Level, Log as Said};
+use localixd_e2e::KeyPair;
+use localixd_trust::enroll::{Approver, Newcomer, Out};
+use localixd_trust::frames::{self, Frame, Reason};
+use localixd_trust::sas::Rid;
+use localixd_trust::{Body, KeyId};
+
+use super::keeper::{Joining, Keeper};
+use crate::shell::Mail;
+
+/// The most requests of other devices held at once; more are not answered.
+const MOST_REQUESTS: usize = 16;
+
+/// What an approver's outs came to, for the call that drove them.
+#[derive(Debug, Default)]
+pub(super) struct Outcome {
+    /// The new device's entry was taken.
+    pub added: bool,
+    /// The enrolment ended, unfinished.
+    pub ended: Option<Reason>,
+    /// The entry could not be written.
+    pub failed: Option<String>,
+}
+
+impl Keeper {
+    /// An enrolment frame the relay forwarded.
+    pub(super) async fn enroll_frame(&mut self, text: &str) {
+        let Some(heard) = frames::read(text) else {
+            return;
+        };
+        let now = self.clock();
+        if let Frame::Req(request) = heard.frame {
+            let from = heard.from.filter(|from| *from != self.own);
+            let log = self.kept.log.state().map(localixd_trust::State::log);
+            let open = self.member()
+                && self.kept.problem.is_none()
+                && self.approvers.len() < MOST_REQUESTS
+                && !self.approvers.contains_key(&request.rid);
+            if let (Some(from), Some(log), true) = (from, log, open)
+                && let Some(approver) = Approver::heard(now, request, from, log)
+            {
+                let rid = approver.request().rid;
+                let note = approver_note(&approver, None);
+                self.approvers.insert(rid, approver);
+                self.note(note).await;
+            }
+            return;
+        }
+        let rid = *heard.frame.rid();
+        let mine = (self.joining.as_ref()).is_some_and(|joining| joining.machine.rid() == &rid);
+        if mine {
+            let approver = match &heard.frame {
+                Frame::Acc { signer, .. } => (self.kept.log.state())
+                    .and_then(|state| state.devices().get(signer))
+                    .map(|device| device.record.sign),
+                Frame::Req(_) | Frame::Rev { .. } | Frame::Done { .. } | Frame::Cancel { .. } => {
+                    None
+                }
+            };
+            if let Some(joining) = self.joining.as_mut() {
+                let out = joining
+                    .machine
+                    .heard(now, &heard.frame, approver.as_ref(), &self.device);
+                self.carry_newcomer(out).await;
+            }
+        } else if let Some(approver) = self.approvers.get_mut(&rid) {
+            let out = approver.frame(&heard.frame);
+            self.carry_approver(rid, out).await;
+        }
+    }
+
+    /// Asks to join the account's log, unless this machine is in it or already asking.
+    pub(super) async fn join(&mut self) -> Result<(), String> {
+        if self.joining.is_some() || self.member() {
+            return Ok(());
+        }
+        let log = (self.kept.log.state())
+            .map(localixd_trust::State::log)
+            .ok_or_else(|| "the account has no trust log yet".to_owned())?;
+        let mut rid: Rid = [0; 16];
+        localixd_e2e::random(&mut rid).map_err(|error| error.to_string())?;
+        let ephemeral = KeyPair::generate().map_err(|error| error.to_string())?;
+        let (name, platform) = super::fetch::names().await?;
+        let (names, device) = (
+            (name.as_str().to_owned(), platform.as_str().to_owned()),
+            (&self.noise, name, platform),
+        );
+        let now = self.clock();
+        let (machine, out) = Newcomer::start(now, rid, &self.device, device, log, ephemeral);
+        self.joining = Some(Joining {
+            machine,
+            name: names.0,
+            platform: names.1,
+            code: None,
+        });
+        let said = Said::new(Level::Info, "trust.joining").with("rid", encode_url(&rid));
+        self.log.write(&said);
+        self.carry_newcomer(vec![out]).await;
+        self.publish().await;
+        Ok(())
+    }
+
+    /// Asks to join on its own once a sign-in, when the link is up and the account's log does
+    /// not hold this machine; never when the log removed it (`devices join` asks again).
+    pub(super) async fn join_on_its_own(&mut self) {
+        let removed =
+            (self.kept.log.state()).is_some_and(|state| state.removed().contains(&self.own));
+        let may = self.linked
+            && !self.asked_join
+            && !removed
+            && self.kept.problem.is_none()
+            && self.kept.log.seq() > 0
+            && !self.member();
+        if may {
+            self.asked_join = true;
+            if let Err(why) = self.join().await {
+                let said = Said::new(Level::Warn, "trust.join_failed").with("error", why);
+                self.log.write(&said);
+            }
+        }
+    }
+
+    /// Carries out what this machine's request says.
+    pub(super) async fn carry_newcomer(&mut self, out: Vec<Out>) {
+        for each in out {
+            match each {
+                Out::Send(frame) => self.link.say(frame.write()).await,
+                Out::Show(code) => {
+                    if let Some(joining) = self.joining.as_mut() {
+                        joining.code = Some(code);
+                    }
+                    self.newcomer_note(None).await;
+                    self.publish().await;
+                }
+                Out::Joined => {
+                    self.newcomer_note(Some(TrustEnded::Added)).await;
+                    self.joining = None;
+                    self.log.write(&Said::new(Level::Info, "trust.joined"));
+                    self.publish().await;
+                }
+                Out::Impostor(id) => {
+                    let said =
+                        Said::new(Level::Warn, "trust.impostor").with("device", id.to_string());
+                    self.log.write(&said);
+                }
+                Out::Ended(reason) => {
+                    self.newcomer_note(Some(ended(reason))).await;
+                    self.joining = None;
+                    self.publish().await;
+                }
+                // A newcomer posts nothing: the approving device writes its entry.
+                Out::Post(_) => {}
+            }
+        }
+    }
+
+    /// Carries out what the request `rid` this machine answers says.
+    pub(super) async fn carry_approver(&mut self, rid: Rid, out: Vec<Out>) -> Outcome {
+        let mut outcome = Outcome::default();
+        let mut work = out;
+        while !work.is_empty() {
+            for each in std::mem::take(&mut work) {
+                match each {
+                    Out::Send(frame) => self.link.say(frame.write()).await,
+                    Out::Show(_code) => {
+                        // The code stays here, to be checked against what the person types.
+                        let note = self
+                            .approvers
+                            .get(&rid)
+                            .and_then(|a| approver_note(a, None));
+                        self.note(note).await;
+                    }
+                    Out::Post(record) => {
+                        let device = std::sync::Arc::clone(&self.device);
+                        let posted = self.append(Body::AddDevice(record), &device).await;
+                        let Some(approver) = self.approvers.get_mut(&rid) else {
+                            continue;
+                        };
+                        match posted {
+                            Ok(seq) => {
+                                outcome.added = true;
+                                work.extend(approver.posted(seq));
+                                let added = Some(TrustEnded::Added);
+                                let note = self.approvers.remove(&rid);
+                                self.note(note.and_then(|a| approver_note(&a, added))).await;
+                            }
+                            Err(why) => {
+                                outcome.failed = Some(why);
+                                work.extend(approver.deny());
+                            }
+                        }
+                    }
+                    Out::Ended(reason) => {
+                        outcome.ended = Some(reason);
+                        let note = self.approvers.remove(&rid);
+                        self.note(note.and_then(|a| approver_note(&a, Some(ended(reason)))))
+                            .await;
+                    }
+                    Out::Joined | Out::Impostor(_) => {}
+                }
+            }
+        }
+        outcome
+    }
+
+    /// Tells the clients where this machine's request is.
+    async fn newcomer_note(&mut self, ended: Option<TrustEnded>) {
+        let Some(joining) = self.joining.as_ref() else {
+            return;
+        };
+        let Some(rid) = request_id(joining.machine.rid()) else {
+            return;
+        };
+        let note = TrustRequestNote {
+            rid,
+            side: Open::Known(TrustSide::Join),
+            name: joining.name.clone(),
+            platform: joining.platform.clone(),
+            code: joining.code.map(|code| code.to_string()),
+            ended: ended.map(Open::Known),
+            meta: None,
+        };
+        self.note(Some(note)).await;
+    }
+
+    /// Tells the clients `note`, when there is one.
+    async fn note(&mut self, note: Option<TrustRequestNote>) {
+        if let Some(note) = note {
+            let told = Mail::Input(Input::TrustRequest(Box::new(note)));
+            drop(self.mailbox.send(told).await);
+        }
+    }
+}
+
+/// A request of another device, as the clients are told of it: never its code, which the
+/// person reads off the other device's screen.
+pub(super) fn approver_note(
+    approver: &Approver,
+    ended: Option<TrustEnded>,
+) -> Option<TrustRequestNote> {
+    let request = approver.request();
+    Some(TrustRequestNote {
+        rid: request_id(&request.rid)?,
+        side: Open::Known(TrustSide::Approve),
+        name: request.name.as_str().to_owned(),
+        platform: request.platform.as_str().to_owned(),
+        code: None,
+        ended: ended.map(Open::Known),
+        meta: None,
+    })
+}
+
+/// A request's id as the wire carries it.
+pub(super) fn request_id(rid: &Rid) -> Option<RequestId> {
+    RequestId::try_from(encode_url(rid)).ok()
+}
+
+/// The contract's word for why an enrolment ended.
+pub(super) const fn ended(reason: Reason) -> TrustEnded {
+    match reason {
+        Reason::Denied => TrustEnded::Denied,
+        Reason::Mismatch => TrustEnded::Mismatch,
+        Reason::Commitment => TrustEnded::Commitment,
+        Reason::Timeout => TrustEnded::Timeout,
+        Reason::Accepted => TrustEnded::Accepted,
+        Reason::Limited => TrustEnded::Limited,
+        Reason::User => TrustEnded::User,
+    }
+}
+
+/// The device id a request names: its signing key's.
+pub(super) fn requester(approver: &Approver) -> KeyId {
+    KeyId::of(&approver.request().sign)
+}

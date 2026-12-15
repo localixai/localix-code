@@ -74,6 +74,10 @@ impl Engine for Core {
         self.keep_history(lines, bytes)
     }
 
+    fn clear_history(&mut self) {
+        self.clear_history();
+    }
+
     fn set_colors(&mut self, palette: &Palette) {
         self.set_colors(palette);
     }

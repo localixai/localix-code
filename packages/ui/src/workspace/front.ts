@@ -1,0 +1,192 @@
+/**
+ * What is in front of a workspace too narrow for every pane (`panes.ts`): in one pane, the chat
+ * or a document, the chat until a document is opened and again when a chat is chosen; the side
+ * where it does not fit, over the panes as its host asks, shut by any pick. And the terminals of a work session: localixd's
+ * list as the core keeps it (listed and followed on each connection), one gone from it leaving the session, one asked for joining it.
+ */
+import type { Route } from '@localix-code/contracts'
+import { MAIN_PANE, shownIn } from '@localix-code/contracts'
+import { useEffect, useRef, useState } from 'react'
+
+import { fit as fitTerminal, keptFont as terminalFont } from '../terminals/terminal-pad.ts'
+import type { PageStore } from '../page/store.ts'
+import type { useWorkDocs } from './docs-store.ts'
+import type { Doc } from './docs.ts'
+import { docKey, terminalOf } from './docs.ts'
+import { useLooking } from './looking.ts'
+import { splitBeside } from './splits.ts'
+import { usePageSnapshot } from './snapshot.ts'
+
+export type Work = ReturnType<typeof useWorkDocs>
+
+export interface Front {
+  readonly chatFront: boolean
+  readonly chatOpen: boolean
+  readonly closeChat: () => void
+  readonly showChat: () => void
+  /** A document opened or shown: it comes in front. */
+  readonly open: (doc: Doc) => void
+  readonly show: (key: string) => void
+  /** A terminal opened by localixd for this session: it comes in front too. */
+  readonly toDoc: () => void
+  /** The document in front steps behind the chat, the side left as it is (a phone's sheet shut
+   *  over the drawer it was opened from). */
+  readonly toChat: () => void
+}
+
+/**
+ * What is in front, and how it changes. `shut` puts away the side over the panes; a document that
+ * comes in front shuts it too unless `docsOver` (a phone, whose document is a sheet over the
+ * drawer it came from). Every chat the window is told to show (`route`: each navigation is a route
+ * of its own, the chat already shown picked again too) brings the chat in front, opened.
+ */
+export function useFront(work: Work, route: Route, shut: () => void, docsOver = false): Front {
+  const [chatOpen, setOpen] = useState(true)
+  const [chatFront, setChatFront] = useState(true)
+  const lastRoute = useRef(route)
+  useEffect(() => {
+    if (route === lastRoute.current) return
+    lastRoute.current = route
+    setOpen(true)
+    setChatFront(true)
+  }, [route])
+  const toDoc = () => {
+    setChatFront(false)
+    if (!docsOver) shut()
+  }
+  return {
+    chatOpen,
+    chatFront,
+    closeChat: () => {
+      setOpen(false)
+      setChatFront(false)
+    },
+    showChat: () => {
+      setOpen(true)
+      setChatFront(true)
+      shut()
+    },
+    open: (doc) => {
+      work.open(doc)
+      toDoc()
+    },
+    show: (key) => {
+      work.show(key)
+      toDoc()
+    },
+    toDoc,
+    toChat: () => {
+      setOpen(true)
+      setChatFront(true)
+    },
+  }
+}
+
+/** What the workspace does with its terminals. */
+export interface Terminals {
+  readonly adding: boolean
+  readonly failure: string | null
+  /** The foot's Terminal: the session's own brought in front, else a new one in the project. */
+  readonly show: () => void
+  /** New Terminal: another shell in the project, beside those the session has. */
+  readonly add: () => void
+  /** New Terminal Here: another shell in `cwd`, a folder of the project. */
+  readonly addIn: (cwd: string) => void
+  /**
+   * Split Right (`across`) or Split Down: a new shell beside the pane in use, in its tab, opened
+   * where the terminal beside is (else in the project).
+   */
+  readonly addBeside: (beside: string, across: boolean) => void
+  /** While a terminal asked for is said to be off on this device (`shell-off.tsx`): its close. */
+  readonly shellOff: (() => void) | null
+}
+
+export function useTerminals(
+  store: PageStore,
+  work: Work,
+  folder: string,
+  front: Front,
+): Terminals {
+  const { view } = usePageSnapshot(store)
+  const ready = view.connection.phase === 'ready'
+  // The core lists the terminals as each connection is made, and follows them: none asked here.
+  useLooking(store)
+  const { list } = view.terminals
+  const shown = shownIn(view.terminals, MAIN_PANE)
+  const { keepTerminals, open } = work
+  useEffect(() => {
+    if (list !== null) keepTerminals(new Set(list.map((entry) => entry.id)))
+  }, [list, keepTerminals])
+  const [adding, ask] = useState(false)
+  // The machine's grant for this device names no shell: a terminal asked for says so instead.
+  const shellOff = view.connection.denied.includes('terminals.shell')
+  const [explaining, explain] = useState(false)
+  // The pane a new shell goes beside, while it opens for Split Right or Split Down.
+  const besideOf = useRef<{ readonly beside: string; readonly across: boolean } | null>(null)
+  const shownId = shown !== null && 'id' in shown.state ? shown.state.id : null
+  const { toDoc } = front
+  const { change } = work
+  useEffect(() => {
+    if (!adding || shown?.state.at === 'opening') return
+    ask(false)
+    const asked = besideOf.current
+    besideOf.current = null
+    if (shownId === null) return
+    const doc: Doc = { kind: 'terminal', id: shownId }
+    if (asked === null) open(doc)
+    else change((now) => splitBeside(now, asked.beside, doc, { across: asked.across }))
+    toDoc()
+  }, [adding, shown, shownId, open, change, toDoc])
+  const addIn = (cwd: string) => {
+    if (shellOff) return explain(true)
+    if (adding || !ready) return
+    ask(true)
+    store.host.post({ type: 'term.new', cwd, ...fitTerminal(800, 480, terminalFont()) })
+  }
+  const add = () => addIn(folder)
+  const addBeside = (beside: string, across: boolean) => {
+    if (adding || !ready) return
+    const doc = work.docs.docs.find((each) => docKey(each) === beside)
+    const id = doc === undefined ? null : terminalOf(doc)
+    const cwd = list?.find((entry) => entry.id === id)?.cwd ?? folder
+    besideOf.current = { beside, across }
+    addIn(cwd)
+  }
+  const show = () => {
+    const own = work.docs.docs.find((doc) => terminalOf(doc) !== null)
+    if (own === undefined) add()
+    else front.show(docKey(own))
+  }
+  return {
+    show,
+    add,
+    addIn,
+    addBeside,
+    adding,
+    failure: shown?.state.at === 'failed' ? shown.state.why : null,
+    shellOff: explaining ? () => explain(false) : null,
+  }
+}
+
+/**
+ * The side over the panes as the host keeps it: shut once it fits beside them again, and when a
+ * chat is chosen in it.
+ */
+export function useOver(
+  given: { readonly open: boolean; readonly set: (open: boolean) => void } | undefined,
+  fits: boolean,
+  chat: string,
+) {
+  const [local, setLocal] = useState(false)
+  const { open, set } = given ?? { open: local, set: setLocal }
+  useEffect(() => {
+    if (fits && open) set(false)
+  }, [fits, open, set])
+  const lastChat = useRef(chat)
+  useEffect(() => {
+    if (chat === lastChat.current) return
+    lastChat.current = chat
+    set(false)
+  }, [chat, set])
+  return { open: open && !fits, set, close: () => set(false) }
+}

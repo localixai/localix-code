@@ -93,10 +93,11 @@ impl Usage {
             return;
         };
         let windows = limits.read(&result, world.wall_millis());
+        let whole = limits.whole();
         if windows.is_empty() {
             return Self::not_read(world, harness, "an answer that names no window");
         }
-        if self.take(world, harness, windows) {
+        if self.take(world, harness, windows, whole) {
             self.moved(world, harness);
         } else {
             self.tell(world, harness);

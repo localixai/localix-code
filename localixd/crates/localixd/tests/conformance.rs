@@ -13,6 +13,8 @@
 )]
 #[path = "conformance/access.rs"]
 mod access;
+#[path = "conformance/account.rs"]
+mod account;
 #[path = "conformance/acp.rs"]
 mod acp;
 #[path = "conformance/browser.rs"]
@@ -21,6 +23,8 @@ mod browser;
 mod bytes;
 #[path = "conformance/cases.rs"]
 mod cases;
+#[path = "conformance/computer.rs"]
+mod computer;
 #[path = "conformance/daemon.rs"]
 mod daemon;
 #[path = "conformance/detected.rs"]
@@ -37,6 +41,8 @@ mod models;
 mod moves;
 #[path = "conformance/prefs.rs"]
 mod prefs;
+#[path = "conformance/projects.rs"]
+mod projects;
 #[path = "conformance/reopen.rs"]
 mod reopen;
 #[path = "conformance/restart.rs"]
@@ -47,6 +53,8 @@ mod rules;
 mod sign_in;
 #[path = "conformance/tail.rs"]
 mod tail;
+#[path = "conformance/terminal_agents.rs"]
+mod terminal_agents;
 #[path = "conformance/terminal_view.rs"]
 mod terminal_view;
 #[path = "conformance/terminals.rs"]
@@ -55,6 +63,10 @@ mod terminals;
 mod usage;
 #[path = "conformance/v1.rs"]
 mod v1;
+#[path = "conformance/work.rs"]
+mod work;
+#[path = "conformance/work_board.rs"]
+mod work_board;
 
 use localixd_conformance::{Daemon, Failure, Outcome};
 use std::path::Path;
@@ -75,6 +87,7 @@ fn run(case: &str, body: fn(&mut Daemon) -> Outcome) -> Outcome {
         rules::prepare(case, home)?;
         sign_in::prepare(case, home)?;
         terminals::prepare(case, home)?;
+        terminal_agents::prepare(case, home)?;
         v1::prepare(case, home)
     })?;
     body(&mut daemon)?;
@@ -87,6 +100,9 @@ fn run(case: &str, body: fn(&mut Daemon) -> Outcome) -> Outcome {
         .or_else(|| usage::shape(case))
         .or_else(|| models::shape(case))
         .or_else(|| prefs::shape(case))
+        .or_else(|| work::shape(case))
+        .or_else(|| work_board::shape(case))
+        .or_else(|| projects::shape(case))
         .or_else(|| daemon::shape(case))
         .or_else(|| extension::shape(case))
         .or_else(|| moves::shape(case))
@@ -94,6 +110,7 @@ fn run(case: &str, body: fn(&mut Daemon) -> Outcome) -> Outcome {
         .or_else(|| rules::shape(case))
         .or_else(|| sign_in::shape(case))
         .or_else(|| terminals::shape(case))
+        .or_else(|| terminal_agents::shape(case))
         .or_else(|| acp::shape(case))
         .unwrap_or_else(|| cases::shape(case));
     let lines = daemon
@@ -168,8 +185,16 @@ cases!(
     terminals_opened_attached_closed,
     terminals_input_encoded_and_frames_whole,
     terminals_viewed_selected_found,
+    terminals_restored_settled_cleared,
     models_starred_told_and_kept,
     prefs_set_told_and_kept,
+    work_made_renamed_and_kept,
+    work_deleted_and_given_by_since,
+    work_on_the_board,
+    computer_unavailable_and_refused,
+    projects_opened_pinned_and_kept,
     daemon_info_logs_and_restart_refused,
     browser_call_without_one_refused,
+    account_embedded_keeps_none,
+    trust_embedded_reach_none,
 );

@@ -1,7 +1,7 @@
 /**
  * A body that opens and closes by its height: the grid-rows technique, so it animates to the
- * content's real height with no measuring, and the content rises out of a light blur as it opens
- * (the accordion in the lab's motion set does the same). Closed content is inert and hidden from
+ * content's real height with no measuring, and the content settles into place a moment after the
+ * room opens (no blur: only its place and opacity move). Closed content is inert and hidden from
  * screen readers; `lazy` mounts it only once first opened, so a long transcript of closed tool
  * bodies costs nothing.
  */

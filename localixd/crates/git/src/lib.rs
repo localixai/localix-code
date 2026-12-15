@@ -10,27 +10,44 @@
 //!   refused as the wire's [`GitRefusal`](localixd_contracts::ext::git::GitRefusal);
 //! - [`Hide`]: folders no call reaches (the daemon's own files in a repository).
 
+mod apply;
 mod change;
 mod checkout;
 mod commit;
+mod counts;
 mod diff;
 mod error;
 mod hide;
+mod hunk;
+mod local;
+mod patch;
 mod plan;
 mod porcelain;
 mod refs;
+mod remote;
 mod status;
+mod whole;
 
+pub use apply::Apply;
 pub use change::{BATCH_BYTES, GitPath, Stage, Unstage, batches};
 pub use checkout::{Checkout, Discard};
-pub use commit::Commit;
-pub use diff::Diff;
+pub use commit::{Commit, Making};
+pub use counts::{operation, parse_numstat, push_remote, untracked_lines, without_credentials};
+pub use diff::{Diff, Shown};
 pub use error::GitError;
 pub use hide::Hide;
+pub use hunk::patch_for;
+pub use local::{Once, Uncommit};
+pub use patch::{Patch, Show};
 pub use plan::{
-    Answer, CHECKOUT_DEADLINE, COMMIT_DEADLINE, Exit, OUTPUT_BYTES, Op, Pathspecs, Plan,
-    READ_DEADLINE, Step, drive, environment,
+    Answer, CHECKOUT_DEADLINE, COMMIT_DEADLINE, Exit, NETWORK_DEADLINE, OUTPUT_BYTES, Op,
+    Pathspecs, Plan, READ_DEADLINE, Step, drive, environment,
 };
 pub use porcelain::{Branch, Parsed, parse_status};
 pub use refs::{Branches, Log, parse_branches, parse_log};
-pub use status::{Status, result};
+pub use remote::{Reach, Remote};
+pub use status::{
+    Asking, Counts, Files, Ignored, Ignores, Parts, Pushed, Pushing, Said, Underway, joined,
+    result, status,
+};
+pub use whole::{Everything, Whole};

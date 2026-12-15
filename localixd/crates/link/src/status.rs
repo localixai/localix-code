@@ -1,6 +1,5 @@
-//! `link.status.json`: how the running daemon's link fares,
-//! so `localixd link --status` can say it without a connection of its own. Names the service,
-//! never the credential. Pure: the shell passes each moment in and writes [`LinkStatus::text`]
+//! `link.status.json`: how the running daemon's link to the relay fares, so `localixd link
+//! --status` can say it without a connection of its own. Names the relay, never the credential. Pure: the shell passes each moment in and writes [`LinkStatus::text`]
 //! whole; trusted only while a daemon answers on the home's socket.
 
 use localixd_contracts::time::Timestamp;
@@ -11,12 +10,14 @@ use crate::io::Report;
 /// The link's state as the file says it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum State {
-    /// No link: none set, or its credential missing; also a link not reported on yet.
+    /// No link: not signed in, or the relay off; also a link not reported on yet.
     Off,
     /// Up.
     Up,
     /// Down, dialling again.
     Down,
+    /// A newer link of this device took the relay; not dialled again.
+    Replaced,
 }
 
 impl State {
@@ -25,11 +26,12 @@ impl State {
             Self::Off => "off",
             Self::Up => "up",
             Self::Down => "down",
+            Self::Replaced => "replaced",
         }
     }
 
     fn parse(text: &str) -> Option<Self> {
-        [Self::Off, Self::Up, Self::Down]
+        [Self::Off, Self::Up, Self::Down, Self::Replaced]
             .into_iter()
             .find(|state| state.as_str() == text)
     }
@@ -99,7 +101,8 @@ impl LinkStatus {
                 });
                 State::Down
             }
-            Report::Refused { .. } => return,
+            Report::Replaced => State::Replaced,
+            Report::Refused { .. } | Report::Throttled { .. } => return,
         };
         if self.state != state {
             self.state = state;

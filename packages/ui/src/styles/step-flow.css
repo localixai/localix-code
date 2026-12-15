@@ -1,0 +1,339 @@
+/* The ui's one dialog holding a flow (`FlowDialog`): the flow says its own head and foot. */
+.lx-dialog-card.lx-dialog-flow {
+  padding: var(--lx-space-7) var(--lx-space-5) var(--lx-space-5);
+  overflow-y: auto;
+}
+
+.lx-dialog-card.lx-dialog-flow:focus {
+  outline: none;
+}
+
+/* A flow a person watches happen (`StepFlow`): the head and its disc, one bar per step, the
+   caption, the steps on their well with the plate under the one under way, and the end's seal.
+   Only transform and opacity move; a colour that changes cross-fades a layer. */
+.lx-flow {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lx-flow-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--lx-space-5);
+}
+
+.lx-flow-heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-0);
+  min-width: 0;
+}
+
+.lx-flow-title {
+  margin: 0;
+  font-size: var(--lx-text-lg);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.lx-flow-said {
+  margin: 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+}
+
+/* The disc: the thing's glyph, the turning ring, the check on the "ok" colour (a layer that
+   fades in, so the colour is never animated), the warning glyph. */
+.lx-flow-disc {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(var(--lx-space-8) + var(--lx-space-1));
+  height: calc(var(--lx-space-8) + var(--lx-space-1));
+  border-radius: var(--lx-radius-round);
+  background: var(--lx-veil-2);
+  color: var(--lx-fg);
+}
+
+.lx-flow-disc::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--lx-ok);
+  content: '';
+  opacity: 0;
+  transition: opacity 500ms var(--lx-ease-soft);
+}
+
+.lx-flow-disc[data-face='done']::before {
+  opacity: 1;
+}
+
+.lx-flow-disc[data-face='stopped'] {
+  color: var(--lx-error);
+}
+
+.lx-flow-disc-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.lx-spinner.lx-flow-disc-turn {
+  width: var(--lx-space-5);
+  height: var(--lx-space-5);
+  border-width: 2px;
+  border-top-color: var(--lx-fg);
+}
+
+.lx-flow-tick {
+  width: var(--lx-space-5);
+  height: var(--lx-space-5);
+  fill: none;
+  stroke: var(--lx-ground);
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.2;
+  animation: lx-flow-draw 350ms var(--lx-ease-soft) 120ms forwards;
+}
+
+@keyframes lx-flow-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* One bar per step, and the caption under them. */
+.lx-flow-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-4);
+  margin-block: var(--lx-space-7) var(--lx-space-6);
+}
+
+.lx-flow-bars {
+  display: flex;
+  gap: var(--lx-space-2);
+}
+
+.lx-flow-bars > .lx-install-bar {
+  flex: 1;
+}
+
+.lx-flow-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lx-space-4);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.lx-flow-caption-step {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: pre;
+}
+
+.lx-flow-caption-dot {
+  position: relative;
+  align-self: center;
+  width: var(--lx-space-3);
+  height: var(--lx-space-3);
+  margin-inline-end: var(--lx-space-1);
+  border-radius: var(--lx-radius-round);
+  background: var(--lx-fg);
+}
+
+.lx-flow-caption-dot::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--lx-ok);
+  content: '';
+  opacity: 0;
+  transition: opacity 500ms var(--lx-ease-soft);
+}
+
+.lx-flow-caption[data-face='done'] .lx-flow-caption-dot::after {
+  opacity: 1;
+}
+
+.lx-flow-clock {
+  white-space: pre;
+}
+
+/* The bodies: one open at a time, the old folding as the new opens, at the flow's pace. */
+.lx-collapse.lx-flow-part {
+  transition-duration: 550ms, 300ms;
+}
+
+.lx-flow-well {
+  padding: var(--lx-space-2);
+  border-radius: var(--lx-radius-4);
+  background: var(--lx-veil-1);
+}
+
+.lx-flow-steps {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lx-flow-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: calc(var(--lx-space-8) + var(--lx-space-4));
+  padding: var(--lx-space-3) var(--lx-space-4);
+}
+
+/* The plate under the step under way, gliding to the next (`ChosenMark`). */
+.lx-flow-plate {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--lx-radius-3);
+  /* Raised off the well: white in light, a step lighter in dark. */
+  background: light-dark(var(--lx-raised), var(--lx-veil-3));
+  box-shadow: var(--lx-shadow-card);
+}
+
+.lx-flow-step > :not(.lx-flow-plate) {
+  position: relative;
+}
+
+.lx-flow-step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lx-space-4);
+}
+
+.lx-flow-step-label {
+  min-width: 0;
+  font-size: var(--lx-text-sm);
+  transition: color 500ms var(--lx-ease-soft);
+}
+
+.lx-flow-step[data-state='queued'] .lx-flow-step-label {
+  color: var(--lx-fg-faint);
+}
+
+.lx-flow-step-state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-2);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.lx-flow-step[data-state='queued'] .lx-flow-step-state {
+  color: var(--lx-fg-faint);
+}
+
+.lx-flow-step[data-state='failed'] .lx-flow-step-state {
+  color: var(--lx-error);
+}
+
+.lx-flow-step-said {
+  display: block;
+  overflow: hidden;
+  padding-block-start: var(--lx-space-0);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Why a step stopped is read whole. */
+.lx-flow-step[data-state='failed'] .lx-flow-step-said {
+  white-space: normal;
+}
+
+.lx-flow-dot {
+  width: var(--lx-space-3);
+  height: var(--lx-space-3);
+  border-radius: var(--lx-radius-round);
+  background: var(--lx-ok);
+  animation: lx-flow-dot-in 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes lx-flow-dot-in {
+  from {
+    transform: scale(0);
+  }
+}
+
+/* What the person does now, under the steps: a code's cells in the middle, or one quiet line.
+   Its fold clips at its edge, so the cells (their round corners, a focus ring) keep a little room
+   under them. */
+.lx-flow-act {
+  display: flex;
+  justify-content: center;
+  padding-block: var(--lx-space-5) var(--lx-space-1);
+}
+
+.lx-flow-act > .lx-quiet {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  text-wrap: pretty;
+}
+
+/* The foot: one row of buttons at its end, as a dialog's: the answers, else the way out. */
+.lx-flow-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--lx-space-2);
+  padding-block-start: var(--lx-space-5);
+}
+
+/* The end: the seal on the well, what was done, and the button that goes on. */
+.lx-flow-finish {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-5);
+}
+
+.lx-flow-sealed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--lx-space-7) var(--lx-space-5) var(--lx-space-6);
+  text-align: center;
+}
+
+.lx-flow-sealed-title {
+  margin: var(--lx-space-4) 0 0;
+  font-size: var(--lx-text-lg);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.lx-flow-sealed-said {
+  margin: var(--lx-space-0) 0 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-xs);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-flow-tick {
+    stroke-dashoffset: 0;
+    animation: none;
+  }
+
+  .lx-flow-dot {
+    animation: none;
+  }
+}

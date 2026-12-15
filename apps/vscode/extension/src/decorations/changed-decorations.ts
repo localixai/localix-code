@@ -25,13 +25,15 @@ const OPS_OF: OpsOf = {
   insert: noOps,
   focus: noOps,
   editor: noOps,
-  page: noOps,
+  sight: noOps,
+  tips: noOps,
   links: noOps,
   icons: noOps,
   launch: noOps,
   picked: noOps,
   show: noOps,
   setup: noOps,
+  said: noOps,
 }
 
 /** The view ops a host message carries; none for every other message. */

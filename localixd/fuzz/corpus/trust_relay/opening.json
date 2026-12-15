@@ -1,0 +1,1 @@
+{"trust": {"logId": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a", "seq": 1, "head": "7dd75034de97ce5ba3e97c5af39f8e3a2d735af96b2b855693af0429d049cd0c"}, "acp": {"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {"protocolVersion": 2}}}

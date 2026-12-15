@@ -4,7 +4,7 @@ use localixd_contracts::ext::files::Root;
 use localixd_contracts::ext::git::{BranchName, GitErrorKind, GitRefusal};
 
 use crate::change::{Each, GitPath, batches};
-use crate::error::{GitError, check, said};
+use crate::error::{GitError, check};
 use crate::hide::Hide;
 use crate::plan::{Answer, CHECKOUT_DEADLINE, Op, Plan, Step};
 
@@ -93,9 +93,10 @@ impl Op for Checkout {
                         kind: GitErrorKind::WouldOverwrite.into(),
                         message: "changes in the work tree would be lost: commit, stash or discard them first".to_owned(),
                         paths: Some(in_the_way(&words)),
+                        output: None,
                     })
                 } else {
-                    GitError::refused(GitErrorKind::Failed, said(&answer))
+                    GitError::failed_run(&answer)
                 }))
             }
         }
@@ -103,7 +104,8 @@ impl Op for Checkout {
 }
 
 /// Throws away the work tree's changes of the paths, the index left as it is: tracked files go
-/// back to what the index holds, untracked ones (not ignored) are deleted.
+/// back to what the index holds, untracked ones (not ignored) are deleted, or answered for the
+/// shell to move to the person's trash.
 #[derive(Debug, Clone)]
 pub struct Discard {
     base: Base,
@@ -116,6 +118,8 @@ struct Base {
     root: String,
     hide: Hide,
     batches: Vec<Vec<String>>,
+    /// Untracked files are answered for the trash rather than deleted.
+    trash: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -136,7 +140,7 @@ enum Discarding {
 
 impl Discard {
     /// The first step: which of the paths git tracks.
-    pub fn start(root: &Root, paths: &[GitPath], hide: &Hide) -> Step<Self> {
+    pub fn start(root: &Root, paths: &[GitPath], trash: bool, hide: &Hide) -> Step<Self> {
         let batches = batches(paths.iter().map(GitPath::as_str))
             .into_iter()
             .map(|batch| batch.into_iter().map(str::to_owned).collect())
@@ -145,6 +149,7 @@ impl Discard {
             root: root.as_str().to_owned(),
             hide: hide.clone(),
             batches,
+            trash,
         };
         base.tracked(0, Vec::new())
     }
@@ -198,11 +203,16 @@ impl Base {
     }
 
     fn clean(self, untracked: &[String]) -> Step<Discard> {
-        if untracked.is_empty() {
-            return Step::Done(Ok(()));
+        if self.trash {
+            return Step::Done(Ok(untracked.to_vec()));
         }
-        Each::start(&self.root, &["clean", "-f", "-q"], untracked, &self.hide)
-            .within(|each| self.with(Discarding::Clean(each)))
+        if untracked.is_empty() {
+            return Step::Done(Ok(Vec::new()));
+        }
+        match Each::start(&self.root, &["clean", "-f", "-q"], untracked, &self.hide) {
+            Step::Run(plan, each) => Step::Run(plan, self.with(Discarding::Clean(each))),
+            Step::Done(done) => Step::Done(done.map(|()| Vec::new())),
+        }
     }
 
     /// The names a listing answered, none in a hidden folder.
@@ -218,7 +228,8 @@ impl Base {
 }
 
 impl Op for Discard {
-    type Output = ();
+    /// The untracked files left for the trash; none unless asked to trash them.
+    type Output = Vec<String>;
 
     fn ran(self, answer: Answer) -> Step<Self> {
         let Self { base, state } = self;
@@ -248,9 +259,10 @@ impl Op for Discard {
                 Step::Done(Ok(())) => base.clean(&untracked),
                 Step::Done(Err(error)) => Step::Done(Err(error)),
             },
-            Discarding::Clean(each) => each
-                .ran(answer)
-                .within(|each| base.with(Discarding::Clean(each))),
+            Discarding::Clean(each) => match each.ran(answer) {
+                Step::Run(plan, each) => Step::Run(plan, base.with(Discarding::Clean(each))),
+                Step::Done(done) => Step::Done(done.map(|()| Vec::new())),
+            },
         }
     }
 }

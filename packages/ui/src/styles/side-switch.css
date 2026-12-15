@@ -1,0 +1,48 @@
+/* The equal segments share the panel's width and a single keyboard stop. */
+.lx-side-views {
+  min-width: 0;
+  container: side-tabs / inline-size;
+  --tab-type: var(--lx-text-sm, 12px);
+  --tab-gap: var(--lx-space-1, 4px);
+  --tab-small: var(--lx-space-0, 2px);
+  --tab-height: var(--lx-space-7, 24px);
+}
+.lx-side-switch {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--tab-gap);
+}
+.lx-side-switch .btn {
+  min-width: 0;
+  border-radius: var(--lx-radius-2);
+  justify-content: center;
+}
+.lx-side-switch span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lx-side-switch .btn {
+  height: var(--tab-height);
+  padding: 0 var(--tab-gap);
+  font-size: var(--tab-type);
+  line-height: calc(1em + var(--tab-gap));
+}
+.lx-side-switch .btn[aria-selected='true'] {
+  background: var(--lx-veil-3);
+  color: var(--lx-fg);
+}
+.lx-side-switch .btn:active {
+  background: var(--lx-veil-4);
+}
+.lx-side-switch .btn:focus-visible {
+  outline-offset: -2px;
+}
+@container side-tabs (max-width:204px) {
+  .lx-side-switch {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.8fr);
+  }
+  .lx-side-switch .btn {
+    padding: 0 var(--tab-small);
+  }
+}

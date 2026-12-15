@@ -283,3 +283,27 @@ fn an_idle_harness_is_stopped_once_its_moment_comes_and_starts_again_when_asked(
     world.harness_ended(conn);
     assert_eq!(started(&world.out).len(), 1, "and starts once it has ended");
 }
+
+/// A process stopped while the daemon runs on (its options learned, its idle moment come) is
+/// still ending when the next use asks it: the ask waits for that end and a new process, instead
+/// of failing as though the daemon were ending (the first `session/list` of a harness lost so).
+#[test]
+fn a_harness_asked_while_its_process_is_stopping_starts_again_once_that_one_ends() {
+    let mut world = world();
+    ask(&mut world, "a").unwrap();
+    let effects: Vec<Effect> = std::mem::take(&mut world.out);
+    let (old, init) = started(&effects)[0];
+    initialize(&mut world, old, init, Ok(json!({ "protocolVersion": 2 })));
+    world.stop(&id("a"));
+    world.out.clear();
+    let asked = ask(&mut world, "a");
+    assert!(asked.is_ok(), "asked while stopping: {asked:?}");
+    assert!(
+        started(&world.out).is_empty(),
+        "nothing starts beside the process still ending"
+    );
+    world.harness_ended(old);
+    let next = started(&world.out);
+    assert_eq!(next.len(), 1, "a new process starts once the old one ended");
+    assert_ne!(next[0].0, old);
+}

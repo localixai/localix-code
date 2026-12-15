@@ -9,24 +9,16 @@ import type { Suggestion } from '@localix-code/contracts'
 import * as vscode from 'vscode'
 
 import { selectionLines } from '../commands/selection.ts'
-import type { RepoSummary } from '../context/git.ts'
+import type { RepoSummary } from '../project/project-git.ts'
 import { countProblems } from '../context/problems.ts'
 import { relativePath } from '../workspace-path.ts'
-import { withinBudget } from './budget.ts'
-import { budgeted, SLOW_BUDGET_MS } from './budgeted.ts'
+import { SLOW_BUDGET_MS, withinBudget } from './budget.ts'
+import { budgeted } from './budgeted.ts'
 import type { Found, MentionSources } from './level-types.ts'
 import { kindRows, sessionRows } from './level-rows.ts'
 import { findSymbols } from './symbols.ts'
 import type { ContextSnapshot } from '@localix-code/runtime'
-import {
-  MENTION_EXCLUDE,
-  contextRows,
-  fileRow,
-  folderRow,
-  foldersOf,
-  mentionGlob,
-  rankSuggestions,
-} from '@localix-code/runtime'
+import { contextRows, fileRow, folderRow, rankSuggestions } from '@localix-code/runtime'
 
 const FILE_LIMIT = 200
 const RECENT = 5
@@ -80,19 +72,13 @@ function snapshot(sources: MentionSources, repositories: readonly RepoSummary[])
   }
 }
 
-async function searchFiles(text: string, token: vscode.CancellationToken): Promise<Suggestion[]> {
-  const uris = await vscode.workspace.findFiles(
-    mentionGlob(text),
-    MENTION_EXCLUDE,
-    FILE_LIMIT,
-    token,
+async function searchFiles(text: string, sources: MentionSources): Promise<Suggestion[]> {
+  const found = await sources.files.search(text, FILE_LIMIT)
+  return found.map((one) =>
+    one.folder
+      ? folderRow(one.path, relativePath(one.path))
+      : fileRow(one.path, relativePath(one.path), 'files'),
   )
-  const paths = uris.filter((uri) => uri.scheme === 'file').map((uri) => uri.fsPath)
-  const folders = workspaceRoots().flatMap((root) => foldersOf(root.path, paths))
-  return [
-    ...paths.map((path) => fileRow(path, relativePath(path), 'files')),
-    ...folders.map((path) => folderRow(path, relativePath(path))),
-  ]
 }
 
 export async function topLevel(
@@ -124,7 +110,7 @@ export async function topLevel(
     Date.now(),
   )
   const [files, symbols] = await Promise.all([
-    budgeted('files', (inner) => searchFiles(text, inner), { token, log: sources.log }),
+    budgeted('files', () => searchFiles(text, sources), { token, log: sources.log }),
     budgeted('symbols', () => findSymbols(text), { token, log: sources.log }),
   ])
   const rows = [...editors, ...context, ...files.rows, ...symbols.rows, ...chats, ...kinds]

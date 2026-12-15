@@ -5,6 +5,10 @@
       "entry": ["scripts/*.ts"],
       "project": ["scripts/*.ts"]
     },
+    "packages/transport-relay": {
+      "entry": ["src/index.ts", "tests/support/browser-entry.ts"],
+      "project": ["src/**/*.ts", "tests/**/*.ts"]
+    },
     "packages/*": {
       "project": ["src/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}"]
     },
@@ -15,18 +19,34 @@
       "project": ["src/**/*.{ts,tsx}"],
       "ignoreDependencies": ["react", "react-dom"]
     },
-    "apps/mobile": {
-      "entry": ["src/main.tsx"],
+    "apps/catalog": {
+      "entry": ["src/main.tsx", "vite.config.ts", "playwright.config.ts", "tests/**/*.e2e.test.ts"],
       "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts"],
-      "ignoreDependencies": ["react", "tailwindcss", "tw-animate-css"]
+      "ignoreDependencies": ["react", "react-dom", "tailwindcss"]
     },
-    "apps/desktop/ui": {
-      "entry": ["scripts.ts", "chat/entry.tsx", "board/entry.tsx", "shells/*-entry.{ts,tsx}"],
-      "project": ["**/*.{ts,tsx}"],
-      "ignoreDependencies": ["@localix-ai/flowdown", "@tailwindcss/cli", "tailwindcss"]
+    "apps/web": {
+      "entry": [
+        "app/main.tsx",
+        "app/vite.config.ts",
+        "preview/src/main.tsx",
+        "preview/src/account.tsx",
+        "preview/vite.config.ts",
+        "preview/vite.account.config.ts",
+        "playwright.config.ts",
+        "tests/**/*.test.ts",
+        "tests/support/web-entry.ts",
+        "tests/support/test-page.ts",
+        "tests/support/rig-setup.ts"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx}",
+        "app/**/*.{ts,tsx}",
+        "preview/**/*.{ts,tsx}",
+        "tests/**/*.ts"
+      ]
     },
     "apps/chrome": {
-      "entry": ["src/panel/main.tsx", "src/options/main.ts", "src/background.ts", "vite.config.ts"],
+      "entry": ["src/panel/main.tsx", "src/background.ts", "vite.config.ts"],
       "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts"],
       "ignore": ["src/generated/**"],
       "ignoreDependencies": ["react", "react-dom"]

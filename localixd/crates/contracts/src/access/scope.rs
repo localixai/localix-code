@@ -24,8 +24,11 @@ impl Capability {
             Self::AgentsLogin => "agents.login",
             Self::McpLocal => "mcp.local",
             Self::TerminalsShell => "terminals.shell",
+            Self::ComputerUse => "computer.use",
+            Self::ComputerLocked => "computer.locked",
             Self::DaemonUpdate => "daemon.update",
             Self::DevicesManage => "devices.manage",
+            Self::AccountManage => "account.manage",
         }
     }
 }

@@ -1,2 +1,0 @@
-# The web sources still written in JavaScript, by their paths in the repository: each is turned
-# into strict TypeScript, and then its line goes. sources.test.ts fails on any other.

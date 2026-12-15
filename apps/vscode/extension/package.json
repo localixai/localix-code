@@ -1,7 +1,7 @@
 {
   "name": "code",
   "displayName": "Localix Code for VS Code",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Claude Code, Codex or any ACP agent in a chat beside your code. Downloads localixd, our open-source daemon, to run them.",
   "categories": [
     "AI",
@@ -114,26 +114,32 @@
         "icon": "$(history)"
       },
       {
+        "command": "localix.settings",
+        "title": "Settings",
+        "category": "Localix Code",
+        "icon": "$(settings-gear)"
+      },
+      {
         "command": "localix.agents",
-        "title": "Manage Agents",
+        "title": "Agents…",
         "category": "Localix Code",
         "icon": "$(extensions)"
       },
       {
         "command": "localix.daemon",
-        "title": "Manage localixd",
+        "title": "Machines…",
         "category": "Localix Code",
         "icon": "$(server-process)"
       },
       {
         "command": "localix.daemon.editor",
-        "title": "Manage localixd",
+        "title": "Machines…",
         "category": "Localix Code",
         "icon": "$(server-process)"
       },
       {
         "command": "localix.agents.editor",
-        "title": "Manage Agents",
+        "title": "Agents…",
         "category": "Localix Code",
         "icon": "$(extensions)"
       },
@@ -158,6 +164,12 @@
         "title": "Chat History",
         "category": "Localix Code",
         "icon": "$(history)"
+      },
+      {
+        "command": "localix.settings.editor",
+        "title": "Settings",
+        "category": "Localix Code",
+        "icon": "$(settings-gear)"
       },
       {
         "command": "localix.renameChat.editor",
@@ -342,9 +354,14 @@
           "group": "navigation@2"
         },
         {
-          "command": "localix.openChatInEditor",
+          "command": "localix.settings",
           "when": "view == localix.chat",
           "group": "navigation@3"
+        },
+        {
+          "command": "localix.openChatInEditor",
+          "when": "view == localix.chat",
+          "group": "navigation@4"
         },
         {
           "command": "localix.renameChat",
@@ -362,19 +379,24 @@
           "group": "2_more@0"
         },
         {
-          "command": "localix.showLogs",
+          "command": "localix.agents",
           "when": "view == localix.chat",
           "group": "2_more@1"
         },
         {
+          "command": "localix.showLogs",
+          "when": "view == localix.chat",
+          "group": "3_logs@1"
+        },
+        {
           "command": "localix.openDaemonSettings",
           "when": "view == localix.chat",
-          "group": "2_more@2"
+          "group": "3_logs@2"
         },
         {
           "command": "localix.support",
           "when": "view == localix.chat",
-          "group": "navigation@4"
+          "group": "navigation@5"
         },
         {
           "command": "localix.addProblems",
@@ -549,6 +571,10 @@
         {
           "command": "localix.generateCommitMessage",
           "when": "gitOpenRepositoryCount != 0"
+        },
+        {
+          "command": "localix.settings.editor",
+          "when": "false"
         }
       ],
       "webview/context": [
@@ -620,6 +646,11 @@
           "group": "navigation@2"
         },
         {
+          "command": "localix.settings.editor",
+          "when": "activeWebviewPanelId == 'localix.panel'",
+          "group": "navigation@3"
+        },
+        {
           "command": "localix.renameChat.editor",
           "when": "activeWebviewPanelId == 'localix.panel' && localix.panel.route == session && localix.canRename",
           "group": "1_chat@1"
@@ -635,19 +666,24 @@
           "group": "2_more@0"
         },
         {
-          "command": "localix.showLogs",
+          "command": "localix.agents.editor",
           "when": "activeWebviewPanelId == 'localix.panel'",
           "group": "2_more@1"
         },
         {
+          "command": "localix.showLogs",
+          "when": "activeWebviewPanelId == 'localix.panel'",
+          "group": "3_logs@1"
+        },
+        {
           "command": "localix.openDaemonSettings",
           "when": "activeWebviewPanelId == 'localix.panel'",
-          "group": "2_more@2"
+          "group": "3_logs@2"
         },
         {
           "command": "localix.support",
           "when": "activeWebviewPanelId == 'localix.panel'",
-          "group": "navigation@3"
+          "group": "navigation@4"
         }
       ],
       "localix.editor": [

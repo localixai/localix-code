@@ -7,7 +7,15 @@
  * new one, goes first in the recent list (`models.recent`).
  */
 import type { CoreIntent } from '@localix-code/contracts'
-import { PREFS, fitsSetting, settingsOf, withRecentModel } from '@localix-code/contracts'
+import {
+  PAGE_FLAG_PREFIX,
+  PREFS,
+  fitsSetting,
+  flagsOf,
+  isFlagName,
+  settingsOf,
+  withRecentModel,
+} from '@localix-code/contracts'
 
 import type { CallError } from './link.ts'
 import type { Tx } from './tx.ts'
@@ -22,14 +30,22 @@ function mapOf(payload: unknown): Readonly<Record<string, unknown>> {
     : {}
 }
 
-function show(tx: Tx, prefs: Readonly<Record<string, unknown>>): void {
-  tx.state = { ...tx.state, prefs }
+/**
+ * The map shown: the settings always, the page flags once the daemon has answered (`heard`), so a
+ * page that waits on a flag (the welcome) never acts on one only this client has guessed.
+ */
+function show(tx: Tx, prefs: Readonly<Record<string, unknown>>, heard: boolean): void {
+  tx.state = { ...tx.state, prefs, prefsHeard: heard }
   emit(tx, { op: 'settings', settings: settingsOf(prefs) })
+  if (heard) emit(tx, { op: 'flags', flags: flagsOf(prefs) })
 }
 
 /** One key set: shown at once and sent; the daemon's answer is the map that stays. */
 function put(tx: Tx, key: string, value: unknown): void {
-  show(tx, { ...tx.state.prefs, [key]: value })
+  const prefs: Record<string, unknown> = { ...tx.state.prefs, [key]: value }
+  // Null takes the key away, in the daemon and so here.
+  if (value === null) delete prefs[key]
+  show(tx, prefs, tx.state.prefsHeard)
   call(tx, '_ai.localix/prefs/set', { key, value }, { kind: 'pref' })
 }
 
@@ -38,7 +54,7 @@ export function askPrefs(tx: Tx): void {
 }
 
 export function onPrefs(tx: Tx, payload: unknown): void {
-  show(tx, mapOf(payload))
+  show(tx, mapOf(payload), true)
 }
 
 export function onPrefsFailed(tx: Tx, error: CallError): void {
@@ -65,4 +81,10 @@ export function noteModel(tx: Tx, value: string): void {
   const recent = tx.state.view.settings.recentModels
   if (recent[0] === value) return
   put(tx, PREFS.recentModels.key, withRecentModel(recent, value))
+}
+
+/** A page flag set (`true`) or cleared (the key taken away, so an unset flag costs no key). */
+export function onFlagIntent(tx: Tx, intent: Extract<CoreIntent, { readonly type: 'flag' }>): void {
+  if (!isFlagName(intent.name)) return log(tx, 'warn', `'${intent.name}' is not a page flag`)
+  put(tx, `${PAGE_FLAG_PREFIX}${intent.name}`, intent.on ? true : null)
 }

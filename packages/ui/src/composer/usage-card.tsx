@@ -2,13 +2,14 @@
  * What the usage ring opens, in a few quiet lines: `69% context used` over a dim `176K / 256K
  * tokens`; Last turn with its total and, dim under it, its tokens by the kinds the agent gave;
  * This chat with its cost (or its tokens) and, dim under it, the turns seen in this window; and
- * `Compact now` when the agent offers it. Each line shows only when it has something to say, and
+ * `Compact Now` when the agent offers it. Each line shows only when it has something to say, and
  * nothing frames or rules them apart; with nothing used yet, one dim line says so. The plan's
  * windows are the usage panel's, which a press on the ring opens.
  */
 import type { UsageView } from '@localix-code/contracts'
 
 import { formatCost, formatTokens, turnMetrics } from '@localix-code/view'
+import { RollingNumber } from '../motion/rolling-number.tsx'
 
 function Line(props: {
   readonly label: string
@@ -29,7 +30,9 @@ function Line(props: {
 function Context({ usage, share }: { readonly usage: UsageView; readonly share: number }) {
   return (
     <header className="lx-usage-top">
-      <p className="lx-usage-headline">{Math.round(share)}% context used</p>
+      <p className="lx-usage-headline">
+        <RollingNumber value={share} suffix="%" /> context used
+      </p>
       <p className="lx-usage-detail">
         {formatTokens(usage.contextUsed ?? 0)} / {formatTokens(usage.contextSize ?? 0)} tokens
       </p>
@@ -77,7 +80,7 @@ export function UsageCard({ usage, share, compact }: UsageCardProps) {
       {usage && (usage.cost || usage.seen) ? <ThisChat usage={usage} /> : null}
       {compact ? (
         <button type="button" className="lx-link-button lx-usage-compact" onClick={compact}>
-          Compact now
+          Compact Now
         </button>
       ) : null}
     </div>

@@ -19,6 +19,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import type { Slot } from '../composer/composer-handle.tsx'
 import { useComposerSlot } from '../composer/composer-handle.tsx'
+import { useSlots } from '../slots.tsx'
 import { DropZone } from '../composer/drop-zone.tsx'
 import { Dock } from '../dock/dock.tsx'
 import type { Draft, UiHost } from '../host.tsx'
@@ -27,6 +28,7 @@ import { draftCommands } from '../lib/draft-commands.ts'
 import { denies, limitsFor } from '../lib/session-facts.ts'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { folderName } from '../lib/paths.ts'
+import { useKeyboardSwipe } from '../lib/keyboard-swipe.ts'
 import { useDraftFolder } from './use-draft-folder.ts'
 import { EmptyDraft } from './empty-draft.tsx'
 import { LaunchState } from './launch-state.tsx'
@@ -99,6 +101,9 @@ const blank = (draft: Draft): boolean => draft.text.trim() === '' && draft.parts
 
 function Starting() {
   const step = useSetupStep()
+  const { noDaemon } = useSlots()
+  if (noDaemon !== undefined)
+    return <div className="lx-draft-body lx-draft-waiting">{noDaemon}</div>
   if (step !== null) {
     return (
       <div className="lx-draft-body">
@@ -147,8 +152,12 @@ function Body(props: BodyProps) {
   }
   if (props.allowed && props.state.workspace.folders.length === 0) {
     return (
-      <div className="lx-draft-body">
-        <NoFolder />
+      <div className="lx-draft-body lx-draft-waiting">
+        <NoFolder
+          projects={props.state.projects}
+          home={props.state.system?.home ?? null}
+          machine={props.state.system?.name ?? null}
+        />
       </div>
     )
   }
@@ -188,6 +197,8 @@ export function DraftScreen({ state }: { readonly state: ViewState }) {
   const allowed = !denies(state, 'sessions.start')
   const first = useFirstPrompt(DRAFT ?? 'draft', { harness: null, cwd })
   const { host: draftHost, empty } = useDraftHost(first.send)
+  // A swipe down over the chat puts the on-screen keyboard away.
+  useKeyboardSwipe()
   const slot = useComposerSlot()
   const view = useDraftView(state, harness, cwd ?? '', first.waiting !== null)
   const starting = state.connection.phase === 'starting'

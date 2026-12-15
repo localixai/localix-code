@@ -1,0 +1,10 @@
+# How scripts/check runs the tests (AGENTS.md "Checks"): every test of every crate at once, each in
+# a process of its own, so the run takes as long as its slowest test and not the sum of 160 test
+# programs run one after another (290 s against 80 s on 2026-12-12).
+
+[profile.default]
+# A test that runs for a minute is named, never cut: some wait out a real deadline.
+slow-timeout = { period = "60s" }
+# Every failure of a run is shown, not only the first.
+fail-fast = false
+

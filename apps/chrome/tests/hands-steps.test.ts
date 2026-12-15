@@ -1,7 +1,7 @@
 /**
- * Several steps in one call, as the desktop runs them (`steps.rs`): every step checked before the
- * first runs, at most 16, a screenshot only last; they run in order and the first that fails or
- * misses stops the rest; the answer is a line a step and, once, the last step's page.
+ * Several steps in one call: every step checked before the first runs, at most 16, a screenshot
+ * only last; they run in order and the first that fails or misses stops the rest; the answer is a
+ * line a step and, once, the last step's page.
  */
 import { describe, expect, test } from 'bun:test'
 

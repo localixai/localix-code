@@ -17,6 +17,8 @@ pub(crate) mod said;
 mod tests;
 mod watches;
 
+pub(crate) use watches::may_read;
+
 use std::collections::{BTreeMap, VecDeque};
 
 use localixd_contracts::acp::Error;
@@ -29,7 +31,7 @@ pub use call::{Call, Then};
 use self::watches::Watches;
 use crate::io::{FilesCall, FilesDone, FilesOp, ReadAnswer, ReadCall};
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
-use crate::{ConnId, HarnessConn, World};
+use crate::{ConnId, HarnessConn, World, projects};
 
 /// A file of a root, as writes to it are kept in order.
 type FileKey = (String, String);
@@ -195,7 +197,23 @@ impl Machine for Files {
 
     fn due(&mut self, _world: &mut World, _due: machine::Unfilled) {}
 
-    fn event(&mut self, _world: &mut World, _event: &machine::Event) {}
+    /// A project's root warm or warm no more (`projects.rs`): held or let go.
+    fn event(&mut self, world: &mut World, event: &machine::Event) {
+        match event {
+            machine::Event::Projects(projects::Event::Warmed(root)) => {
+                self.watches.hold(world, root);
+            }
+            machine::Event::Projects(projects::Event::Cooled(root)) => {
+                self.watches.release(world, root);
+            }
+            machine::Event::Pool(_)
+            | machine::Event::Sessions(_)
+            | machine::Event::Index(_)
+            | machine::Event::Access(_)
+            | machine::Event::Peer(_)
+            | machine::Event::Auth(_) => {}
+        }
+    }
 
     fn closed(&mut self, world: &mut World, conn: ConnId) {
         self.watches.left(world, conn);

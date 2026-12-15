@@ -1,0 +1,7 @@
+//! The relay's trust logs in memory (docs/RELAY.md, "Configuration": `[store] kind = "memory"`):
+//! each account's entries behind one mutex, so an append is one atomic step. Nothing survives the
+//! process; the tests and a relay tried on one computer keep their logs here.
+
+mod trust;
+
+pub use trust::MemoryTrust;

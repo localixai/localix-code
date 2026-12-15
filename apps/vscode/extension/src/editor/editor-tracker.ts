@@ -1,9 +1,10 @@
 /**
  * The focused text editor as implicit context: its file, language and selection, settled by
  * `EditorSettle` and posted to every ready page as `editor`; a page that comes up gets the
- * current one; with the chat's setting Offer the Open File as Context off (localixd keeps it for
- * every client) they are told none is. It also keeps the
- * files the person had active this run, newest first, for the `@` list's recent files.
+ * current one; with the chat's setting Offer What’s Open as Context off (localixd keeps it for
+ * every client) they are told none is. The active terminal goes the same way, as `terminal`, for
+ * the composer to offer when no file is. It also keeps the files the person had active this run,
+ * newest first, for the `@` list's recent files.
  */
 import { basename } from 'node:path'
 
@@ -41,7 +42,7 @@ export class EditorTracker {
   setEnabled(enabled: boolean): void {
     if (enabled === this.enabled) return
     this.enabled = enabled
-    this.broadcast(this.message())
+    for (const message of this.messages()) this.broadcast(message)
   }
 
   register(): vscode.Disposable[] {
@@ -53,6 +54,13 @@ export class EditorTracker {
       vscode.window.onDidChangeActiveTextEditor(changed),
       vscode.window.onDidChangeTextEditorSelection((event) => {
         if (activeEditorOf(event.textEditor)?.path === this.read()?.path) changed()
+      }),
+      // The terminal in focus, offered when no file is (the composer prefers the editor).
+      vscode.window.onDidChangeActiveTerminal(() => {
+        if (this.enabled) this.broadcast(this.terminal())
+      }),
+      vscode.window.onDidCloseTerminal(() => {
+        if (this.enabled) this.broadcast(this.terminal())
       }),
       new vscode.Disposable(() => this.settle.dispose()),
     ]
@@ -74,9 +82,23 @@ export class EditorTracker {
     return activeEditorOf(visible)
   }
 
-  /** What a page that just came up is told. */
-  message(): HostMessage {
-    return { type: 'editor', editor: this.enabled ? this.settle.current() : null }
+  /** What a page that just came up is told: the editor and the terminal, none when it is off. */
+  messages(): readonly HostMessage[] {
+    const editor = this.enabled ? this.settle.current() : null
+    const terminal = this.enabled ? this.terminal() : { type: 'sight' as const, sight: null }
+    return [{ type: 'editor', editor }, terminal]
+  }
+
+  /**
+   * What the chat sits beside besides an editor: the active terminal by its name, as the
+   * composer's terminal chip and its reader name it.
+   */
+  private terminal(): HostMessage {
+    const name = vscode.window.activeTerminal?.name
+    return {
+      type: 'sight',
+      sight: name === undefined ? null : { kind: 'terminal', terminal: name },
+    }
   }
 
   recent(): readonly string[] {

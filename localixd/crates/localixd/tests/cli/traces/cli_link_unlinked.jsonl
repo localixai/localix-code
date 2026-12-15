@@ -1,4 +1,12 @@
-{"args":["identity"],"code":1,"stdout":"no key yet: localixd link makes it\n","stderr":""}
-{"args":["link","--status"],"code":1,"stdout":"not connected: localixd link <code> connects this machine\n","stderr":""}
-{"args":["unlink"],"code":0,"stdout":"not connected\n","stderr":""}
-{"args":["link","not-a-code","--service","https://remote.example"],"code":1,"stdout":"","stderr":"not-a-code is not a code: it is 12 letters and digits, XXXX-XXXX-XXXX\n"}
+{"args":["identity"],"code":1,"stdout":"no keys yet: localixd serve makes them\n","stderr":""}
+{"args":["link","--status"],"code":1,"stdout":"relay: code.localix.ai (https://code.localix.ai/relay)\nnot connected: localixd is not running; start localixd: localixd serve\n","stderr":""}
+{"args":["machines"],"code":1,"stdout":"","stderr":"localixd: the account's machines are reached through localixd serve, which is not running: start it: localixd serve\n"}
+{"args":["machines","--json"],"code":1,"stdout":"","stderr":"localixd: the account's machines are reached through localixd serve, which is not running: start it: localixd serve\n"}
+{"args":["devices"],"code":1,"stdout":"","stderr":"localixd: the account's devices are kept by localixd serve, which is not running: start it: localixd serve\n"}
+{"args":["devices","trust","--json"],"code":1,"stdout":"","stderr":"localixd: the account's devices are kept by localixd serve, which is not running: start it: localixd serve\n"}
+{"args":["devices","requests"],"code":1,"stdout":"","stderr":"localixd: the account's devices are kept by localixd serve, which is not running: start it: localixd serve\n"}
+{"args":["devices","approve","482913"],"code":1,"stdout":"","stderr":"localixd: the account's devices are kept by localixd serve, which is not running: start it: localixd serve\n"}
+{"args":["devices","remove","not-a-device"],"code":1,"stdout":"","stderr":"localixd: the account's devices are kept by localixd serve, which is not running: start it: localixd serve\n"}
+{"args":["devices","enroll-key","--label","ci"],"code":1,"stdout":"","stderr":"localixd: the account's devices are kept by localixd serve, which is not running: start it: localixd serve\n"}
+{"args":["devices","join"],"code":1,"stdout":"","stderr":"localixd: the account's devices are kept by localixd serve, which is not running: start it: localixd serve\n"}
+{"args":["devices","trust-reset"],"code":1,"stdout":"","stderr":"localixd: the account's devices are kept by localixd serve, which is not running: start it: localixd serve\n"}

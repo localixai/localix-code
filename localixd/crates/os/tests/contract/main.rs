@@ -5,7 +5,9 @@
 //! - `files`: private files and folders, an offset read, a file's identity, programs, links;
 //! - `machine`: what the machine is, as the system says it;
 //! - `places`: the home, the daemon's folder, the cache, the base environment;
-//! - `shell`: the person's shell, its marks, the login `PATH`.
+//! - `moves`: an entry moved to a name only while it is free;
+//! - `shell`: the person's shell, its marks, the login `PATH`;
+//! - `trash`: an entry sent to the person's trash.
 
 #![allow(
     clippy::unwrap_used,
@@ -16,5 +18,7 @@
 
 mod files;
 mod machine;
+mod moves;
 mod places;
 mod shell;
+mod trash;

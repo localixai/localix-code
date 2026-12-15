@@ -207,6 +207,13 @@ pub struct HarnessDefinition {
         skip_serializing_if = "Option::is_none"
     )]
     pub subagents: Option<SubagentRules>,
+    /// How its own session files mark a turn's beginning and end (`turns.rs`).
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub turns: Option<crate::turns::TurnMarks>,
     /// How it says a plan window's use.
     #[serde(
         default,

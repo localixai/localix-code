@@ -139,6 +139,22 @@ impl Core {
         }
     }
 
+    /// Its history goes and the screen stays: the library is told to keep no history, then what
+    /// it kept before. Nothing goes into the program's own bytes, which may stop part way
+    /// through a character or a sequence that erasing the history there (`ESC[3J`) would break;
+    /// a frame held back stays held, its bytes not yet written.
+    pub(crate) fn clear_history(&mut self) {
+        // The library reads no limit (an unlimited one) as no bytes.
+        let kept = match self.get::<usize>(vt::TerminalData::SCROLLBACK_MAX_BYTES) {
+            0 => usize::MAX,
+            kept => kept,
+        };
+        // Neither fails for a size: the library refuses only an option it does not know.
+        let _none = self.set(vt::TerminalOption::SCROLLBACK_MAX_BYTES, &0_usize);
+        let _kept = self.set(vt::TerminalOption::SCROLLBACK_MAX_BYTES, &kept);
+        self.found.stale = true;
+    }
+
     /// The frame held is written as it is, as though the program had let go; whether one was.
     pub(super) fn let_go(&mut self) -> bool {
         if self.kept.since.take().is_none() {

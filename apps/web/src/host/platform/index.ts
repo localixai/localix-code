@@ -1,0 +1,40 @@
+/**
+ * The platform the page runs on, chosen once (the shell's when the page is inside it, else the
+ * browser's), and what it gives started: each capability that is there, none that is not.
+ */
+import type { PageStore } from '@localix-code/ui'
+import { setComputerFiles, setTouchPlayer, watchCues, watchLinks } from '@localix-code/ui'
+
+import { browserPlatform } from './browser.ts'
+import type { Platform } from './port.ts'
+import { inShell, shellCapabilities } from './shell.ts'
+import { tauriPlatform } from './tauri.ts'
+import { followGround } from './tauri-ground.ts'
+
+export type { Platform } from './port.ts'
+
+/** The platform this page runs on. */
+export const currentPlatform = (): Platform =>
+  inShell() ? tauriPlatform(shellCapabilities()) : browserPlatform
+
+/** Opens an address in the person's own browser (an agent's sign-in, the account's, About's
+ *  links); refused where the platform opens none. */
+export const browseOf =
+  (platform: Pick<Platform, 'links'>) =>
+  (url: string): Promise<void> =>
+    platform.links === null ? Promise.reject(new Error('no browser')) : platform.links.open(url)
+
+/** Starts each capability `platform` has; the chats' cues once a store is there. */
+export function startPlatform(platform: Platform): { readonly cues: (store: PageStore) => void } {
+  const { haptics, links, backKey, ground, resume, look, keeper } = platform
+  if (haptics !== null) setTouchPlayer(haptics)
+  if (links !== null) watchLinks(links)
+  backKey?.()
+  if (ground !== null) followGround(ground)
+  if (look !== null) followGround(look)
+  resume?.()
+  platform.menuBar?.(keeper)
+  platform.followTitle?.()
+  if (platform.computerFiles !== null) setComputerFiles(platform.computerFiles)
+  return { cues: (store) => (haptics === null ? undefined : void watchCues(store)) }
+}

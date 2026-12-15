@@ -19,7 +19,14 @@ impl Fingerprint {
     /// The fingerprint of `key`.
     #[must_use]
     pub fn of(key: &PublicKey) -> Self {
-        Self(encode(&Sha256::digest(key.as_bytes())))
+        Self::of_bytes(key.as_bytes())
+    }
+
+    /// The fingerprint of any bytes, the same way: the first 80 bits of their SHA-256 (a trust
+    /// log's is of its id and its head, `localixd devices`).
+    #[must_use]
+    pub fn of_bytes(bytes: &[u8]) -> Self {
+        Self(encode(&Sha256::digest(bytes)))
     }
 }
 

@@ -1,0 +1,7 @@
+# The latest stable Rust, not a fixed version: the shell builds on any stable from its
+# rust-version (Cargo.toml) on, and a pinned release would only go stale between bumps. The
+# components are the ones its checks run (CONTRIBUTING.md).
+[toolchain]
+channel = "stable"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

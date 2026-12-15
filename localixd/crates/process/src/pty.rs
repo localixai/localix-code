@@ -20,7 +20,7 @@ use crate::program::Exit;
 
 pub(crate) mod front;
 
-pub use front::{ARGS, Foreground};
+pub use front::{ARGS, Foreground, Typing};
 
 /// The most bytes handed on at once: what a ready end gives is gathered up to this.
 pub const CHUNK: usize = 64 * 1024;
@@ -31,13 +31,40 @@ pub const SETTLE: std::time::Duration = std::time::Duration::from_millis(100);
 /// The hidden command of the daemon's binary that becomes the program in a terminal ([`exec`]).
 pub const EXEC_COMMAND: &str = "__pty-exec";
 
-/// A terminal's size, in character cells.
+/// A terminal's size, in character cells, and a cell's in pixels where it is known.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Size {
     /// Columns.
     pub cols: u16,
     /// Rows.
     pub rows: u16,
+    /// A cell's width in pixels; 0, unknown.
+    pub cell_width: u16,
+    /// A cell's height in pixels; 0, unknown.
+    pub cell_height: u16,
+}
+
+impl Size {
+    /// `cols` by `rows` cells, their pixels unknown.
+    #[must_use]
+    pub const fn cells(cols: u16, rows: u16) -> Self {
+        Self {
+            cols,
+            rows,
+            cell_width: 0,
+            cell_height: 0,
+        }
+    }
+
+    /// The terminal's width and height in pixels, as a terminal tells its program (the cells
+    /// times the cell, at most what the system's numbers hold); 0 each where the cell is unknown.
+    #[must_use]
+    pub const fn pixels(self) -> (u16, u16) {
+        (
+            self.cols.saturating_mul(self.cell_width),
+            self.rows.saturating_mul(self.cell_height),
+        )
+    }
 }
 
 /// What a terminal starts.

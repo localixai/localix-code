@@ -8,7 +8,7 @@ import { describe, expect, test } from 'bun:test'
 import type { SessionRow } from '@localix-code/contracts'
 import { harnessId, sessionId } from '@localix-code/contracts'
 
-import { baseBranch, githubOf, githubRepo } from '../src/context/git-refs.ts'
+import { githubOf } from '../src/context/git-refs.ts'
 import { kindRows, problemLevelRows, sessionRows } from '../src/mentions/level-rows.ts'
 import { filterLevel } from '@localix-code/runtime'
 
@@ -75,18 +75,9 @@ describe('kinds, chats, problems, filtering', () => {
 })
 
 describe('git refs', () => {
-  test('the base branch and the GitHub remote', () => {
-    expect(baseBranch(['origin/HEAD', 'origin/master', 'main'])).toBe('origin/master')
-    expect(baseBranch(['feature', 'main'])).toBe('main')
-    expect(baseBranch(['feature'])).toBeNull()
+  test('the GitHub remote', () => {
     expect(githubOf('git@github.com:localixai/shop.git')).toBe('localixai/shop')
     expect(githubOf('https://github.com/localixai/shop')).toBe('localixai/shop')
     expect(githubOf('https://gitlab.com/a/b.git')).toBeNull()
-    expect(
-      githubRepo([
-        { name: 'fork', fetchUrl: 'https://github.com/me/shop.git' },
-        { name: 'origin', fetchUrl: 'https://github.com/o/shop.git' },
-      ]),
-    ).toBe('o/shop')
   })
 })

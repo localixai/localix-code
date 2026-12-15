@@ -1,13 +1,15 @@
 //! The daemon's wire, layer 2 (AGENTS.md R3): one wire, ACP over WebSocket, one text frame per
 //! message, on the Unix socket (0600, the device `local`),
-//! the TCP port (a device's token or a browser's ticket) and the link out (`wss://`); and
+//! the TCP port (a device's token or a browser's ticket) and the sockets out to the relay
+//! (`wss://`); and
 //! ACP on stdio, newline-delimited, for `localixd acp`, or in Chromium's native messaging for a
 //! browser that starts `localixd` (`native`). Each is lines in, lines out, bounded (32
 //! MiB a message from a client, S6): [`Lines`] is what the ACP SDK's `Lines` is made of, so the
 //! shell hands it to `localixd-acp` as it comes.
 //!
 //! The modules: stdio, a child's pipes (a harness), the Unix socket (`socket`), the link out
-//! (`wss`: the link's socket and its streams, the 4 MiB held toward a peer) and the TCP port
+//! (`wss`: the relay's admission, the link's socket and its streams, the 4 MiB held toward a
+//! peer) and the TCP port
 //! (`tcp`, each connection with its peer's address). Both listeners read each request with `served`, whose head the caller's gate decides
 //! by (a token, a ticket, an origin).
 
@@ -29,8 +31,8 @@ pub use served::{Body, Head, Request, Response, read_request};
 pub use socket::{Holder, Socket};
 pub use tcp::Tcp;
 pub use wss::{
-    ControlEvent, ControlSocket, DialError, DialTo, Gone, MOST_BUFFERED, StreamEnd, StreamFrames,
-    StreamSender, StreamSocket, dial_control, dial_stream,
+    Admit, ControlEvent, ControlSocket, DialError, DialTo, Gone, MOST_BUFFERED, StreamEnd,
+    StreamFrames, StreamSender, StreamSocket, dial_control, dial_stream,
 };
 
 /// The most a client may send in one message (S6): a longer one ends its connection.

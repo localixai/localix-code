@@ -1,0 +1,109 @@
+/**
+ * Where a window of a machine stands, from its address and the page's storage: the machine and
+ * project it last showed come back, under the keys the shipped page has always kept them by (a
+ * person's open projects, tabs and layouts live under them), and choosing another machine or
+ * project goes to an address that names it. A project carries its own key, no project carries
+ * none, and a key this browser never minted is dropped, the window starting where the machine
+ * starts. A browser cannot know the computer's home, so its start is no project.
+ */
+import { expect, test } from 'bun:test'
+
+import type { Here } from '../src/host/machine-location.ts'
+import { machineLocation } from '../src/host/machine-location.ts'
+
+const MACHINES = [
+  { id: 'm1', root: '/home/ann' },
+  { id: 'm2', root: '' },
+]
+
+function here(href: string, kept: Record<string, string> = {}) {
+  const storage = new Map(Object.entries(kept))
+  const went: string[] = []
+  let shown = href
+  let minted = 0
+  const at: Here = {
+    href,
+    storage: { getItem: (key) => storage.get(key) ?? null, setItem: storage.set.bind(storage) },
+    replace: (url) => {
+      shown = url.toString()
+    },
+    go: (url) => void went.push(url.toString()),
+    mint: () => `p${(minted += 1)}`,
+  }
+  return { at, storage, went, shown: () => shown }
+}
+
+test('a first window opens the first machine at its root, kept under the page’s old keys', () => {
+  const page = here('https://code.test/')
+  const where = machineLocation(MACHINES, page.at)
+  expect(where.machine.id).toBe('m1')
+  expect(where).toMatchObject({ kept: 'localix.preview.project.m1', closed: false })
+  expect(where.folder).toBe('/home/ann')
+  expect(page.storage.get('localix.preview.active.m1')).toBe('m1')
+  expect(page.storage.get('localix.preview.project.m1')).toBe('/home/ann')
+  expect(page.shown()).toBe('https://code.test/?machine=m1&project=p1')
+})
+
+test('the machine and project kept come back; a machine with no root opens with none', () => {
+  const kept = {
+    'localix.preview.active.m1': 'm2',
+    'localix.preview.project.m2': '',
+  }
+  const page = here('https://code.test/', kept)
+  const where = machineLocation(MACHINES, page.at)
+  expect(where.machine.id).toBe('m2')
+  expect(where.closed).toBe(true)
+  expect(where.folder).toBe('')
+  expect(page.shown()).toBe('https://code.test/?machine=m2')
+})
+
+test('the address names a project by the key this browser minted for it', () => {
+  const kept = { 'localix.preview.project.m1.ref.k9': '/w/shop' }
+  const page = here('https://code.test/?machine=m1&project=k9', kept)
+  expect(machineLocation(MACHINES, page.at).folder).toBe('/w/shop')
+})
+
+test('choosing a machine or a project goes to an address that names it', () => {
+  const picking = here('https://code.test/')
+  machineLocation(MACHINES, picking.at).select('m2')
+  expect(picking.went).toEqual(['https://code.test/?machine=m2'])
+  const opening = here('https://code.test/')
+  machineLocation(MACHINES, opening.at).openProject('/w/two')
+  expect(opening.went).toEqual(['https://code.test/?machine=m1&project=p2'])
+  expect(opening.storage.get('localix.preview.project.m1')).toBe('/w/two')
+})
+
+/** The window opened at `address` on a machine whose home is `root` (empty: not known). */
+const open = (address: string, root: string, kept: Record<string, string> = {}) => {
+  const page = here(`http://127.0.0.1:5311/${address}`, kept)
+  const at = machineLocation([{ id: 'this-mac', root }], page.at)
+  return { ...at, page, address: new URL(page.shown()).searchParams }
+}
+
+test('no project open carries no project key in the address', () => {
+  const at = open('?machine=this-mac', '')
+  expect(at.closed).toBe(true)
+  expect(at.address.get('machine')).toBe('this-mac')
+  expect(at.address.has('project')).toBe(false)
+})
+
+test("a key this browser never minted is dropped: the window opens at the machine's start", () => {
+  const stranger = '529b2679-fea6-4415-95a6-d006f51a92ce'
+  const at = open(`?machine=this-mac&project=${stranger}`, '')
+  expect(at.closed).toBe(true)
+  expect(at.address.has('project')).toBe(false)
+  const home = open(`?machine=this-mac&project=${stranger}`, '/Users/me')
+  expect(home.folder).toBe('/Users/me')
+  expect(home.address.get('project')).not.toBe(stranger)
+})
+
+test('a project open keeps its key, and the key opens it again', () => {
+  const first = open('?machine=this-mac', '/Users/me')
+  const key = first.address.get('project')
+  expect(key).not.toBeNull()
+  const kept = Object.fromEntries(first.page.storage)
+  kept['localix.preview.project.this-mac'] = ''
+  const again = open(`?machine=this-mac&project=${key ?? ''}`, '', kept)
+  expect(again.folder).toBe('/Users/me')
+  expect(again.closed).toBe(false)
+})

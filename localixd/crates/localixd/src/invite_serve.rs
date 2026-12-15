@@ -1,6 +1,7 @@
 //! Hands a browser invite to the `serve` of this home over its Unix socket: holding the socket is
 //! being the device `local`, which manages devices, so the pre-shared key never touches the disk.
-//! ACP v2 `initialize`, then `_ai.localix/devices/invite`; until when the invite is held.
+//! ACP v2 `initialize`, then `_ai.localix/devices/invite`; until when the invite is held. The
+//! account commands reach `serve` the same way ([`connect`], [`request`]).
 
 use std::path::Path;
 use std::time::Duration;
@@ -25,9 +26,7 @@ pub async fn invite_serve(
     home: &Path,
     invite: &DevicesInviteParams,
 ) -> Result<Option<Timestamp>, String> {
-    let socket = home.join("daemon.sock");
-    let connected = tokio::time::timeout(CONNECT, Socket::connect(&socket, CLIENT_MESSAGE_BYTES));
-    let Ok(Ok((mut sink, mut stream))) = connected.await else {
+    let Some((mut sink, mut stream)) = connect(home).await else {
         return Ok(None);
     };
     let exchanged = exchange(&mut sink, &mut stream, invite).await;
@@ -35,6 +34,14 @@ pub async fn invite_serve(
     exchanged
         .map(Some)
         .map_err(|said| format!("the running localixd refused the invite: {said}"))
+}
+
+/// A connection to the running `serve` of `home` over its socket, as the device `local`; none
+/// when no `serve` answers there (`localixd invite`'s, `login`'s, `logout`'s, `account`'s).
+pub(crate) async fn connect(home: &Path) -> Option<(LineSink, LineStream)> {
+    let socket = home.join("daemon.sock");
+    let connected = tokio::time::timeout(CONNECT, Socket::connect(&socket, CLIENT_MESSAGE_BYTES));
+    connected.await.ok()?.ok()
 }
 
 /// `initialize`, then the invite; its `until`.
@@ -57,7 +64,7 @@ async fn exchange(
 }
 
 /// Sends one request and reads lines until its answer: the result, or the error's message.
-async fn request(
+pub(crate) async fn request(
     sink: &mut LineSink,
     stream: &mut LineStream,
     id: u64,

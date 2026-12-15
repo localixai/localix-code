@@ -7,12 +7,14 @@
 //!   read from `git ls-files` when the root is in a repository, else by a walk.
 //! - [`follow`]: the roots followed for `_ai.localix/files/watch`, and the git folder above a
 //!   root that does not hold its own, watched with it (the watches' task, `crate::watch`).
+//! - [`project`]: a folder opened as a project, and its project's root.
 //! - [`failure`]: what a client is told when a call is refused, and the words when it fails.
 
 pub mod failure;
 pub mod follow;
 mod held;
 pub mod ops;
+pub mod project;
 pub mod search;
 
 #[cfg(test)]
@@ -46,8 +48,8 @@ pub async fn carry(link: &FilesLink, call: FilesCall) -> Result<FilesDone, Files
         FilesOp::List { path } => {
             ops::blocking(deadline, move || ops::list(&root, path.as_str())).await
         }
-        FilesOp::Read { path } => {
-            ops::blocking(deadline, move || ops::read(&root, path.as_str())).await
+        FilesOp::Read { path, read } => {
+            ops::blocking(deadline, move || ops::read(&root, path.as_str(), read)).await
         }
         FilesOp::Write {
             path,
@@ -68,9 +70,19 @@ pub async fn carry(link: &FilesLink, call: FilesCall) -> Result<FilesDone, Files
             })
             .await
         }
-        FilesOp::Delete { path, recursive } => {
+        FilesOp::Copy { from, to } => {
             ops::blocking(deadline, move || {
-                ops::delete(&root, path.as_str(), recursive)
+                ops::copy(&root, from.as_str(), to.as_str())
+            })
+            .await
+        }
+        FilesOp::Delete {
+            path,
+            recursive,
+            trash,
+        } => {
+            ops::blocking(deadline, move || {
+                ops::delete(&root, path.as_str(), recursive, trash)
             })
             .await
         }

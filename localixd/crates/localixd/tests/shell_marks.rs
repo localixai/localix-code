@@ -36,18 +36,17 @@ async fn run(program: &str, home: &Path, daemon: &Path, folder: &Path, typed: &s
         ("HOME".to_owned(), home.to_string_lossy().into_owned()),
         ("SHELL".to_owned(), program.to_owned()),
     ]);
-    let launch = localixd::shell_marks::launch(&env, daemon, Logger::from_env(Some("off")));
+    let shell = localixd::shell_marks::shell(&env, daemon, Logger::from_env(Some("off")));
+    let launch = &shell.login;
     let mut vars = launch.env.clone();
+    shell.marks.apply(&mut vars);
     vars.insert("TERM".to_owned(), "xterm-256color".to_owned());
     let opening = Opening {
         helper: env!("CARGO_BIN_EXE_localixd").into(),
         argv: launch.argv.clone(),
         cwd: folder.to_owned(),
         env: vars,
-        size: Size {
-            cols: 200,
-            rows: 24,
-        },
+        size: Size::cells(200, 24),
     };
     let terminal = pty::open(&opening).await.unwrap();
     let (sink, mut output) = mpsc::channel(64);
@@ -142,7 +141,8 @@ async fn bash_reads_its_own_files_and_says_its_marks_and_folder() {
 async fn another_shell_starts_as_it_is() {
     let daemon = tempfile::tempdir().unwrap();
     let env = BTreeMap::from([("SHELL".to_owned(), "/bin/sh".to_owned())]);
-    let launch = localixd::shell_marks::launch(&env, daemon.path(), Logger::from_env(Some("off")));
+    let launch =
+        localixd::shell_marks::shell(&env, daemon.path(), Logger::from_env(Some("off"))).login;
     assert_eq!(launch.argv, ["/bin/sh", "-l"]);
     assert!(!launch.env.contains_key("ZDOTDIR"));
     assert!(

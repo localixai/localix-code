@@ -16,10 +16,27 @@ What to run is the terminal's `source`, one of three:
 | `{"kind":"harness","harnessId":…}`             | the harness's own interactive command: its definition's `terminal` ([harnesses](harnesses.md)) | `sessions.start` for the folder and harness |
 | `{"kind":"signIn","harnessId":…,"methodId":…}` | the program of one of the harness's terminal sign-in methods (`authMethods`)                   | `agents.login` for the harness              |
 | `{"kind":"shell"}`                             | the person's login shell (`SHELL`, else the system's default, [running](running.md)), marked ([The shell's marks](#the-shells-marks)) | `terminals.shell` for the folder            |
+| `{"kind":"shell","command":…}`                 | a command line, as the system's plain shell runs one (`/bin/sh -c`, `cmd.exe /D /S /C` on Windows), unmarked | `terminals.shell` for the folder            |
 
 Every program runs from its literal argv, never through a shell but the shell source's own, with
-the base environment, the variables its harness's definition sets or passes, and
-`TERM=xterm-256color`. A harness that can be opened this way says so in
+the base environment and the variables its harness's definition sets or passes. A `command` is
+one line of at most 64 KiB, not blank. A `shell` terminal may be given its whole environment
+instead, `env`: a list of `{"name","value"}`, at most 1024 variables and 1 MiB of names and values
+in all, each name not empty and without `=` or NUL, each value without NUL (a name given twice
+takes its last value); anything else, or `env` for another source, is `-32602`. Its program then
+has exactly those variables, and the person's shell its marks' over them. Every terminal's
+program then gets the terminal's own variables on top, as a terminal sets them: `TERM=xterm-256color`,
+`COLORTERM=truecolor`, `CLICOLOR=1`, `TERM_PROGRAM=localix-code` and `TERM_PROGRAM_VERSION` (the
+daemon's version), with `NO_COLOR`, `FORCE_COLOR` and `CLICOLOR_FORCE` taken out, since a
+pseudo-terminal shows colour; and, on macOS, `LANG=en_US.UTF-8` when none of `LC_ALL`, `LC_CTYPE`
+and `LANG` is set, since an app started from the Finder has none and a program would read text as
+ASCII. `env` is never told back: `list` gives the source alone.
+
+```json localix TerminalsOpenParams
+{"source":{"kind":"shell","command":"make test"},"cwd":"/home/ana/shop","cols":80,"rows":24,"env":[{"name":"PATH","value":"/usr/bin:/bin"},{"name":"HOME","value":"/home/ana"},{"name":"CI","value":"1"}]}
+```
+
+A harness that can be opened this way says so in
 `_ai.localix/harnesses/list` (`"terminal": true`); one that cannot, a sign-in method that is not a
 terminal one, or a harness that has not said its methods yet (start it once), is refused with
 `-32602` and the reason in `data`. The folder, `cwd`, is checked as a session's is: an absolute
@@ -64,7 +81,32 @@ while it draws (synchronized output), when the frame waits for it as long as any
 ```
 
 A size is 1 to 1000 cells each way, and the program is told a new one as a terminal tells it
-(`SIGWINCH`).
+(`SIGWINCH`). `resize` may also say the size of one cell in pixels, `cellWidth` and
+`cellHeight` (1 to 1000 each; one without the other is not used), and the program is then told
+the screen's size in pixels too, as a program that draws pictures needs; the last cell size said
+is kept for the resizes that follow without one.
+
+```json localix TerminalsResizeParams
+{"terminalId":"5f1c2a9e0b7d4c31-1","cols":100,"rows":30,"cellWidth":8,"cellHeight":17}
+```
+
+`restore` on `open` is text a client kept of the terminal it stands in for (the screen of one the
+app had before it was restarted): at most 1 MiB, its control characters taken out, it is drawn
+faint at the top of the new screen before the program writes anything, its lines going to the
+history as the program's output scrolls them up. It is the client's own text: the daemon does not
+keep it, and the program never reads it.
+
+```json localix TerminalsOpenParams
+{"source":{"kind":"shell"},"cwd":"/home/ana/shop","cols":80,"rows":24,"restore":"$ make test\r\nok: 42 passed"}
+```
+
+`clear` empties a terminal's history, the rows above its screen, and leaves the screen as it is;
+every connection viewing it is sent a full frame. It needs what typing needs.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":6,"method":"_ai.localix/terminals/clear","params":{"terminalId":"5f1c2a9e0b7d4c31-1"}}
+{"jsonrpc":"2.0","id":6,"result":{}}
+```
 
 ### Frames
 
@@ -78,7 +120,7 @@ goes on in the next row (a long line the terminal wrapped, so a copy joins the t
 span with `wide` is one character two columns wide, one with `cluster` one cell of several code
 points (a letter with its marks, an emoji sequence). A span's `style` is its place in the frame's
 own `styles` (absent: the terminal's default look). A style names only what differs from that
-look: `fg`, `bg` and `underlineColor` as `#rrggbb`, with `fgIndex` and `underlineColorIndex`, the
+look: `fg`, `bg` and `underlineColor` as `#rrggbb`, with `fgIndex`, `bgIndex` and `underlineColorIndex`, the
 palette entry (0 to 255) a colour was chosen by, for a client that draws the palette in its own
 theme; the flags `bold`, `italic`, `faint`, `blink`, `inverse`, `invisible`, `strike` and
 `overline`; and `underline` (`single`, `double`, `curly`, `dotted`, `dashed`; one a client does
@@ -270,8 +312,32 @@ terminal whose program has ended has none.
 {"jsonrpc":"2.0","method":"_ai.localix/terminals/foreground","params":{"terminalId":"5f1c2a9e0b7d4c31-1","foreground":{"pid":4120,"argv":["vim","README.md"],"cwd":"/home/ana/shop"}}}
 ```
 
-`list` gives each terminal's `title`, `folder`, `status` and `foreground` as they are, so a client
-that attaches late knows them before the next change.
+A terminal also says when its program reads a line it does not show, as a password prompt does
+(the terminal's echo off while it reads by lines): `_ai.localix/terminals/secret` with `reading`
+`true`, then `false` once it shows what is typed again or ends, so a client can mask what it sends
+or hold back what it would type for the person. This too is read from the system, after the
+program's output, and told only when it changes; it is told to every connection viewing the
+terminal, as its frames are. It is read after output, so a password typed is still `reading`
+until the program writes again. On Windows the system does not say how a console takes typing:
+`secret` is never told there, and a `settled` wait never ends as `asking`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","method":"_ai.localix/terminals/secret","params":{"terminalId":"5f1c2a9e0b7d4c31-1","reading":true}}
+```
+
+`list` gives each terminal's `title`, `folder`, `status` and `foreground` as they are, and
+`secret: true` while its program reads unseen, so a client that attaches late knows them before
+the next change.
+
+`ofProcess` answers which terminal a process runs in: the terminal whose program is the process
+or one of its parents, up to 64 generations up, the nearest first, among those the caller may
+reach; `{}` when none is. A program run in a terminal (an agent's tool, a helper an editor
+starts) finds its own terminal so, from its own `pid`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":7,"method":"_ai.localix/terminals/ofProcess","params":{"pid":4180}}
+{"jsonrpc":"2.0","id":7,"result":{"terminalId":"5f1c2a9e0b7d4c31-1"}}
+```
 
 ### The shell's marks
 
@@ -309,6 +375,47 @@ waits go. An agent types a command, waits for `commandEnded`, then reads the `te
 {"jsonrpc":"2.0","id":13,"result":{"met":true,"exit":0}}
 {"jsonrpc":"2.0","id":14,"method":"_ai.localix/terminals/text","params":{"terminalId":"5f1c2a9e0b7d4c31-1","from":"history","lines":50}}
 {"jsonrpc":"2.0","id":14,"result":{"text":"$ make test\nok: 42 passed\n$"}}
+```
+
+An agent that typed into a terminal and does not know what will come waits for it to `settle`:
+`{"kind":"settled"}` ends when the program is done with what it was given, with no sleep of a
+fixed length. Its answer says why it ended, `until`, the first of these, weighed in this order
+each time the terminal's output, its shell's marks or how it takes typing change, and at the one
+moment the time alone could end it:
+
+| `until`    | When                                                                                         |
+| ---------- | -------------------------------------------------------------------------------------------- |
+| `matched`  | its `text` shows more times than when the wait began                                         |
+| `exited`   | the program ended (or the terminal is closed), with its exit code as `exit`                 |
+| `finished` | the shell said a command ended and has started none for 40 ms after: its `exit`, and `tookMs`, how long the command ran |
+| `asking`   | the program reads a line it does not show (a password), once the output has been still for 400 ms |
+| `settled`  | with no `text`: the output still for 400 ms after it changed; a command at work still for 400 ms when it reads each key (an editor, a prompt of its own) or 3 s when it reads whole lines (it may be asking a question); or no output at all for 1.5 s |
+| `running`  | with no `text`, the time ran out while a command is at work                                  |
+| `deadline` | the time ran out; or, with no `text`, output still coming after 1.5 s                        |
+
+`met` is `true` for `matched`, `false` for `running` and `deadline`, and for the rest `true`
+only when no `text` was named: the program is done with what it was given, but what was looked
+for did not come.
+
+`text` is counted on the screen, so one that shows already is met only when it shows once more.
+`afterInput: true` counts it as it was when a client last typed, the input's own echo with it:
+a reply to what the agent just typed that showed before the wait began still meets it. The
+commands ended are counted from the last input too, when a client typed since a `settled` wait
+last took it (one kept, or answered by what it counted; one refused takes nothing), so a quick
+command is not missed. The last input is any client's, the person's at another device too. The
+screen as it was at an input is kept only on a terminal a `settled` wait was asked of before, so
+typing into one no agent waits on costs nothing; on another, `afterInput` counts from the input
+while no output came after it, and from when the wait began once some did. A command at work is one the shell's marks said
+started and did not say ended; a shell without marks has none, and its output settles by the
+times alone. `wait` times out at `timeoutMs` as every wait does.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":15,"method":"_ai.localix/terminals/input","params":{"terminalId":"5f1c2a9e0b7d4c31-1","events":[{"type":"text","text":"npm init"},{"type":"key","code":"Enter"}]}}
+{"jsonrpc":"2.0","id":15,"result":{}}
+{"jsonrpc":"2.0","id":16,"method":"_ai.localix/terminals/wait","params":{"terminalId":"5f1c2a9e0b7d4c31-1","for":{"kind":"settled","text":"package name:","afterInput":true},"timeoutMs":30000}}
+{"jsonrpc":"2.0","id":16,"result":{"met":true,"until":"matched"}}
+{"jsonrpc":"2.0","id":17,"method":"_ai.localix/terminals/wait","params":{"terminalId":"5f1c2a9e0b7d4c31-1","for":{"kind":"settled"},"timeoutMs":60000}}
+{"jsonrpc":"2.0","id":17,"result":{"met":true,"exit":0,"until":"finished","tookMs":2310}}
 ```
 
 These need what attaching needs, as the view's calls do.

@@ -1,8 +1,8 @@
 /**
- * Several steps in one call (`{"action": "steps"}`), as the desktop app runs them: each an
- * action's object or a short command's string (`short.ts`). Every step is checked before the
- * first runs; they run in order, and the first that fails or misses stops the rest. The answer is
- * a line a step and, once, the page of the last step run.
+ * Several steps in one call (`{"action": "steps"}`): each an action's object or a short command's
+ * string (`short.ts`). Every step is checked before the first runs; they run in order, and the
+ * first that fails or misses stops the rest. The answer is a line a step and, once, the page of the
+ * last step run.
  */
 import type { Done } from './interact.ts'
 import { unread } from './interact.ts'

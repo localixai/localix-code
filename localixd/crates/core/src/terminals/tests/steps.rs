@@ -30,6 +30,9 @@ pub(super) enum Op {
     Scroll(u64, usize, i64),
     Close(u64, usize),
     Leave(u64),
+    Clear(u64, usize),
+    Wait(u64, usize, bool, Vec<u8>),
+    Typing(usize, Option<bool>),
 }
 
 /// What a program writes: text, lines, colours, wide characters, moves, clears, the other
@@ -69,8 +72,12 @@ pub(super) fn op() -> impl Strategy<Value = Op> {
         1 => (1_u64..=2, at.clone(), 2_u16..120, 2_u16..50)
             .prop_map(|(conn, at, cols, rows)| Op::Resize(conn, at, cols, rows)),
         1 => (1_u64..=2, at.clone(), -30_i64..30).prop_map(|(conn, at, by)| Op::Scroll(conn, at, by)),
-        1 => (1_u64..=2, at).prop_map(|(conn, at)| Op::Close(conn, at)),
+        1 => (1_u64..=2, at.clone()).prop_map(|(conn, at)| Op::Close(conn, at)),
         1 => conn.prop_map(Op::Leave),
+        1 => (1_u64..=2, at.clone()).prop_map(|(conn, at)| Op::Clear(conn, at)),
+        1 => (1_u64..=2, at.clone(), any::<bool>(), prop_oneof![Just(b"zz\r\n".to_vec()), written()])
+            .prop_map(|(conn, at, text, bytes)| Op::Wait(conn, at, text, bytes)),
+        1 => (at, proptest::option::of(any::<bool>())).prop_map(|(at, hidden)| Op::Typing(at, hidden)),
     ]
 }
 
@@ -144,6 +151,12 @@ impl Rig {
                 }
                 self.seen.retain(|(at, _), _| *at != conn);
             }
+            Op::Clear(conn, at) => {
+                let params = |id| json!({"terminalId": id});
+                self.on_live(conn, at, "clear", params, |_| true);
+            }
+            Op::Wait(conn, at, text, bytes) => self.settled_wait(conn, at, text, bytes),
+            Op::Typing(at, hidden) => self.typing(at, hidden),
         }
     }
 
@@ -173,7 +186,7 @@ impl Rig {
             return;
         };
         let kept = &mut self.model[at];
-        (kept.ended, kept.gone) = (true, kept.closing);
+        (kept.ended, kept.gone, kept.hidden) = (true, kept.closing, None);
         let id = kept.id.clone().unwrap();
         let ended = Ended {
             code: Some(0),
@@ -284,10 +297,16 @@ impl Rig {
         let listed: TerminalsListResult = serde_json::from_value(said).unwrap();
         let expected: Vec<_> = (self.model.iter())
             .filter(|k| !k.gone && !k.closing)
-            .map(|k| (k.id.clone().unwrap(), k.ended))
+            .map(|k| (k.id.clone().unwrap(), k.ended, k.hidden == Some(true)))
             .collect();
         let got: Vec<_> = (listed.terminals.iter())
-            .map(|t| (t.terminal_id.clone(), t.exited.is_some()))
+            .map(|t| {
+                (
+                    t.terminal_id.clone(),
+                    t.exited.is_some(),
+                    t.secret.is_some(),
+                )
+            })
             .collect();
         assert_eq!(got, expected);
         let said = self

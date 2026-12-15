@@ -1,0 +1,127 @@
+/* A workspace's side lists its sessions: the search in the band itself with New Work Session at
+   its end, then one column of rows 2px apart, each a 28px tile with its glyph and the title, quiet
+   at rest, lit under the pointer, filled and framed when it is the one shown. */
+.lx-sessions[data-look='work'] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: 0;
+}
+
+.lx-work-band {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-1);
+  padding: var(--lx-space-1) 0 var(--lx-space-2);
+}
+
+.lx-work-search {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--lx-space-3);
+  min-width: 0;
+  height: calc(var(--lx-space-7) + var(--lx-space-1));
+  padding: 0 var(--lx-space-3);
+  border-radius: var(--lx-radius-2);
+  color: var(--lx-fg-soft);
+  cursor: text;
+}
+
+/* Typed in, the field shows its line, as every field does. */
+.lx-work-search:focus-within {
+  box-shadow: inset 0 0 0 1px var(--lx-line-strong);
+}
+
+.lx-work-search > input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--lx-fg);
+  font: inherit;
+  font-size: var(--lx-text-md);
+}
+
+.lx-work-search > input::placeholder {
+  color: var(--lx-fg-faint);
+}
+
+.lx-work-search > input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.lx-sessions[data-look='work'] .lx-session-group {
+  margin-top: 0;
+}
+
+.lx-sessions[data-look='work'] .lx-session-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-0);
+}
+
+.lx-sessions[data-look='work'] .lx-session-button {
+  align-items: center;
+  gap: var(--lx-space-3);
+  padding: var(--lx-space-1) var(--lx-space-3);
+  border-radius: var(--lx-radius-4);
+  color: var(--lx-fg);
+}
+
+@media (hover: hover) {
+  .lx-sessions[data-look='work'] .lx-session-button:hover {
+    background: var(--lx-veil-1);
+    transition: none;
+  }
+}
+
+.lx-sessions[data-look='work'] .lx-session-button:active {
+  background: var(--lx-veil-3);
+  transition: none;
+}
+
+.lx-sessions[data-look='work'] .lx-session-row[data-on] > .lx-session-button {
+  background: var(--lx-veil-2);
+  box-shadow: inset 0 0 0 1px var(--lx-line);
+}
+
+.lx-sessions[data-look='work'] .lx-row-lead {
+  width: calc(var(--lx-space-7) + var(--lx-space-1));
+  height: calc(var(--lx-space-7) + var(--lx-space-1));
+  border-radius: var(--lx-radius-3);
+}
+
+.lx-sessions[data-look='work'] .lx-row-title {
+  font-size: var(--lx-text-md);
+}
+
+/* The "…" stands in the row's middle line, as its title does; the title gives it room. */
+.lx-sessions[data-look='work'] .lx-row-menu-slot {
+  top: 50%;
+  translate: 0 -50%;
+}
+
+.lx-sessions[data-look='work'] .lx-session-row[data-managed] .lx-row-body {
+  padding-right: var(--lx-space-6);
+}
+
+/* No sessions: one quiet line in the middle of the side, as the app says it. */
+.lx-sessions[data-look='work'] .lx-work-empty {
+  margin: auto 0;
+  padding: 0;
+  font-size: var(--lx-text-md);
+  text-align: center;
+}
+
+@media (pointer: coarse) {
+  .lx-work-search,
+  .lx-sessions[data-look='work'] .lx-session-button {
+    min-height: calc(var(--lx-space-8) + var(--lx-space-4));
+  }
+}

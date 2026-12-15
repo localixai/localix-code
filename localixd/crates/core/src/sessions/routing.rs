@@ -194,10 +194,14 @@ impl Sessions {
                 update
             }
             Kind::State => {
-                let running = update["state"]
-                    .as_str()
-                    .is_some_and(|state| state != "idle");
+                let said = super::turn_state::Said::of(&update);
+                let running = said != super::turn_state::Said::Idle;
                 if let Some(live) = self.live.get_mut(id) {
+                    live.said = said;
+                    live.source = localixd_contracts::meta::TurnSource::Harness;
+                    if !running {
+                        live.stop = super::turn_state::stop_of(&update);
+                    }
                     if let Some(background) = update["background"].as_array() {
                         live.background = background.len();
                     }
@@ -210,6 +214,8 @@ impl Sessions {
                     self.keep(world, id);
                     self.begin_turn(world, id);
                     self.narrow(world, id);
+                    // Running to waiting or unknown and back, within the turn.
+                    self.turned(world, id);
                 }
                 update
             }

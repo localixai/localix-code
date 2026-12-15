@@ -1,24 +1,120 @@
 /*
- * The chat's own ground: everything here reaches the page through `.lx-app`, so a host that embeds
- * the chat keeps its own look outside it. `:where()` keeps each reset as weak as the bare element
+ * The chat's own ground: everything here reaches the page through `.lx-app` (and `.lx-ground`, the
+ * same ground for a host's frame around the workspace), so a host that embeds the chat keeps its
+ * own look outside it. `:where()` keeps each reset as weak as the bare element
  * it stands for, so the chat's own classes win over it as before. The document itself is
  * `page.css`'s, for a host whose page is the chat.
  */
-:where(.lx-app),
-:where(.lx-app) *,
-:where(.lx-app) *::before,
-:where(.lx-app) *::after {
+:where(.lx-app, .lx-ground),
+:where(.lx-app, .lx-ground) *,
+:where(.lx-app, .lx-ground) *::before,
+:where(.lx-app, .lx-ground) *::after {
   box-sizing: border-box;
 }
 
-.lx-app {
-  position: relative;
-  height: 100%;
+/* The ground the chat and the workspace around it stand on: the page's type and colour, and the
+   resets above and below reach every control on it. A host that draws the workspace gives its
+   frame this class; the chat's own `.lx-app` is the same ground. */
+.lx-app,
+.lx-ground {
   color: var(--lx-fg);
   font-family: var(--lx-font);
   font-size: var(--lx-text-base);
   line-height: var(--lx-leading);
   -webkit-font-smoothing: antialiased;
+}
+
+/*
+ * Scrollbars as the system's overlay ones: thin, no track, and the thumb only while the place that
+ * scrolls is pointed at. A browser with classic scrollbars (a mouse on a Mac, or another system)
+ * would otherwise draw a grey gutter and slab beside every list. `:where()` keeps this as weak as
+ * a bare element, so a place that hides its bar (`scrollbar-width: none`) still does.
+ */
+:where(.lx-app, .lx-ground) :where(*) {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+:where(.lx-app, .lx-ground) :where(*:focus-within) {
+  scrollbar-color: color-mix(in srgb, var(--lx-fg) 24%, transparent) transparent;
+}
+@media (hover: hover) {
+  :where(.lx-app, .lx-ground) :where(*:hover) {
+    scrollbar-color: color-mix(in srgb, var(--lx-fg) 24%, transparent) transparent;
+  }
+}
+
+/* A tap shows as each control's own pressed state, never as the phone's blue box over it. */
+:where(.lx-app, .lx-ground) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/*
+ * Under a finger the ground is no text to select: a long touch, or one resting at the screen's
+ * edge before the system's Back takes it, on the welcome, an empty place or a row would raise the
+ * system's selection handles on whatever text lies nearest. What a person reads and may copy opts
+ * back in: the conversation, Markdown, code and a file's text, a diff, a terminal, a notice's
+ * words, a link's address, Git's output, and every field (a field is always its own text to select).
+ */
+@media (pointer: coarse) {
+  :where(.lx-app, .lx-ground) {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  :where(.lx-app, .lx-ground)
+    :where(
+      .lx-log,
+      .lx-layer-body,
+      .lx-markdown,
+      .lx-user-text,
+      .lx-tool-text,
+      .lx-codeview,
+      .lx-file-code,
+      .lx-diff-line,
+      .lx-signin-screen,
+      .lx-tty-said,
+      .lx-alert-words,
+      .lx-link-url,
+      input,
+      textarea,
+      [contenteditable]
+    ) {
+    -webkit-touch-callout: default;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+}
+
+/*
+ * What a person presses is no text to select, under a finger or a mouse, even inside what is read:
+ * a button, a tab, a menu's or a list's row, a switch, a control's label or a row that drags
+ * never raises the system's selection handles or its long-press menu (the row's own long press
+ * stands for that, `use-hold.ts`).
+ */
+:where(.lx-app, .lx-ground)
+  :where(
+    button,
+    summary,
+    label,
+    [role='button'],
+    [role='tab'],
+    [role='menuitem'],
+    [role='menuitemradio'],
+    [role='menuitemcheckbox'],
+    [role='option'],
+    [role='treeitem'],
+    [role='switch'],
+    [draggable='true']
+  ) {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.lx-app {
+  position: relative;
+  height: 100%;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -35,29 +131,45 @@
   padding: 6px 8px 0;
 }
 
-:where(.lx-app) button,
-:where(.lx-app) input,
-:where(.lx-app) textarea,
-:where(.lx-app) select {
+/* A layer gone down into from the chat (a panel, a subagent's steps) has the top line to itself:
+   its head, Back and where it stands, is that line, and the corner gives way to it until it
+   shuts, so the screen never stacks the corner's row over the layer's head. The welcome has the
+   line to itself as well, its Skip in the corner's place. The daemon's page over a dropped chat
+   is no layer: it keeps the corner, whose localixd is the way to mend it. */
+.lx-app:has(> .lx-history, .lx-subagent-layer, .lx-welcome) > .lx-corner {
+  display: none;
+}
+
+:where(.lx-app, .lx-ground) button,
+:where(.lx-app, .lx-ground) input,
+:where(.lx-app, .lx-ground) textarea,
+:where(.lx-app, .lx-ground) select {
   font: inherit;
   color: inherit;
 }
 
-:where(.lx-app) button {
+:where(.lx-app, .lx-ground) button {
   cursor: pointer;
 }
 
-:where(.lx-app) ::selection {
+:where(.lx-app, .lx-ground) ::selection {
   background: var(--lx-selection);
 }
 
-:where(.lx-app) :focus {
+:where(.lx-app, .lx-ground) :focus {
   outline: none;
 }
 
-:where(.lx-app) :focus-visible {
+:where(.lx-app, .lx-ground) :focus-visible {
   outline: 1px solid var(--lx-focus);
   outline-offset: 1px;
+}
+
+/* A button under the keyboard: a firmer ring with a gap of the ground between it and the button,
+   which reads on any ground, where a ring touching the button's edge blurs into it. */
+:where(.lx-app, .lx-ground) :where(.lx-button, .lx-icon-button):focus-visible {
+  outline-width: 2px;
+  outline-offset: 2px;
 }
 
 /* Said to screen readers, not drawn. */
@@ -97,8 +209,8 @@
   font-size: var(--lx-text-sm);
 }
 
-:where(.lx-app) code,
-:where(.lx-app) kbd,
-:where(.lx-app) pre {
+:where(.lx-app, .lx-ground) code,
+:where(.lx-app, .lx-ground) kbd,
+:where(.lx-app, .lx-ground) pre {
   font-family: var(--lx-mono);
 }

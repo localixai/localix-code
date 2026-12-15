@@ -20,7 +20,9 @@ pub(crate) fn answer(call: StoreCall) -> StoreAnswer {
         | StoreCall::Keep(_)
         | StoreCall::SaveFacts { .. }
         | StoreCall::SetFavorites(_)
-        | StoreCall::SetPref { .. } => StoreAnswer::Done,
+        | StoreCall::SetPref { .. }
+        | StoreCall::SetProjects(_)
+        | StoreCall::SaveWork(_) => StoreAnswer::Done,
         StoreCall::Records(keys) => StoreAnswer::Records(keys.into_iter().map(record).collect()),
     }
 }

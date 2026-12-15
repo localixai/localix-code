@@ -5,6 +5,7 @@
 //! program's. Each refusal has its own status and words, and is what `access.log` says of it.
 
 use localixd_contracts::access::DeviceGrant;
+use localixd_contracts::ext::machines::MachineId;
 use localixd_contracts::ids::{BROWSER_DEVICE, DeviceId};
 use localixd_transport::{Head, Response};
 use sha2::{Digest as _, Sha256};
@@ -15,13 +16,27 @@ use crate::devices::AccessView;
 /// The one path of the wire.
 const ACP_PATH: &str = "/acp";
 
+/// The path of a page's own stream to this machine (`docs/link.md`, "The same stream on this
+/// machine"): the handshake is its admission, so the gate lets any origin's upgrade through.
+const LOCAL_PATH: &str = "/v1/local";
+
 /// Which listener a request came to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Way {
     /// The Unix socket.
     Socket,
-    /// The TCP port, by the port it took.
-    Tcp(u16),
+    /// The TCP port, by the port it took, and whether only this machine reaches it.
+    Tcp {
+        /// The port taken.
+        port: u16,
+        /// It listens on a loopback address: a page's own stream may come in on it.
+        loopback: bool,
+    },
+    /// The loopback port listened on for pages' own streams alone while no TCP port is set
+    /// (`[listen] local`): nothing else is served on it.
+    Pages,
+    /// The network door (`[listen] door`): devices' own streams alone, from any peer.
+    Door,
 }
 
 /// What the gate decides by: the listener, the origins the person allowed, the credentials as
@@ -38,6 +53,11 @@ pub(super) struct Gate<'a> {
 pub(super) enum Decision {
     /// Upgraded, as the device of this grant.
     Upgrade(DeviceGrant),
+    /// Upgraded and carried to another machine of the account (the socket's `?machine=`,
+    /// `localixd acp --machine`): only the socket's `local` asks so.
+    Machine(MachineId),
+    /// Upgraded to a stream of the link's kind, whose handshake says which device it is.
+    Local,
     /// Answered so.
     Answer(Response),
     /// Turned away: answered so, and said in `access.log`.
@@ -85,12 +105,36 @@ fn origin_allowed(origin: Option<&str>, way: Way, allowed: &[String]) -> bool {
         return true;
     };
     let own = match way {
-        Way::Tcp(port) => ["127.0.0.1", "localhost", "[::1]"]
+        Way::Tcp { port, .. } => ["127.0.0.1", "localhost", "[::1]"]
             .iter()
             .any(|host| origin == format!("http://{host}:{port}")),
-        Way::Socket => false,
+        Way::Socket | Way::Pages | Way::Door => false,
     };
     own || allowed.iter().any(|each| each == origin)
+}
+
+/// `GET /v1/local`: served on a loopback port and on the network door alone, an upgrade under
+/// the relay's subprotocol.
+fn local(head: &Head, way: Way) -> Decision {
+    if !matches!(
+        way,
+        Way::Tcp { loopback: true, .. } | Way::Pages | Way::Door
+    ) {
+        return Decision::Answer(Response::text(404, "not found"));
+    }
+    let speaks = head
+        .header("sec-websocket-protocol")
+        .is_some_and(|offered| {
+            offered
+                .split(',')
+                .any(|one| one.trim() == localixd_contracts::relay::PROTOCOL)
+        });
+    if head.method() == "GET" && head.is_upgrade() && speaks {
+        Decision::Local
+    } else {
+        let said = "a WebSocket upgrade under localix-relay.v1 is needed";
+        Decision::Answer(Response::text(426, said))
+    }
 }
 
 /// The headers that let an allowed page of another origin call `POST /ticket`.
@@ -167,14 +211,23 @@ impl Gate<'_> {
         now: u64,
         mint: &mut dyn FnMut() -> Option<String>,
     ) -> Decision {
+        if head.path() == LOCAL_PATH {
+            return local(head, self.way);
+        }
+        if matches!(self.way, Way::Pages | Way::Door) {
+            return Decision::Answer(Response::text(404, "not found"));
+        }
         let origin = head.header("origin");
         if !origin_allowed(origin, self.way, self.allowed) {
             return refused(403, "this origin may not connect", &[]);
         }
+        if head.path() == ACP_PATH && self.way == Way::Socket && head.param("machine").is_some() {
+            return self.to_machine(head);
+        }
         if head.path() == ACP_PATH {
             let verdict = match self.way {
                 Way::Socket => self.by_socket(head),
-                Way::Tcp(_) => self.by_upgrade(head, tickets, now),
+                Way::Tcp { .. } | Way::Pages | Way::Door => self.by_upgrade(head, tickets, now),
             };
             return match verdict {
                 Err((status, reason)) => refused(status, reason, &[]),
@@ -184,10 +237,31 @@ impl Gate<'_> {
                 Ok(grant) => Decision::Upgrade(grant),
             };
         }
-        if head.path() == "/ticket" && matches!(self.way, Way::Tcp(_)) {
+        if head.path() == "/ticket" && matches!(self.way, Way::Tcp { .. }) {
             return self.ticket(head, origin, tickets, now, mint);
         }
         Decision::Answer(Response::text(404, "not found"))
+    }
+
+    /// `?machine=<device>` on the socket: the local device, carried to that machine.
+    fn to_machine(&self, head: &Head) -> Decision {
+        let named = head
+            .param("machine")
+            .map_or_else(String::new, str::to_owned);
+        let Ok(device) = MachineId::try_from(named) else {
+            return refused(400, "not a device id", &[]);
+        };
+        if head.param("device").is_some() {
+            return refused(403, "the socket is this machine or its browser", &[]);
+        }
+        if self.view.admitted(&DeviceId::local()).is_none() {
+            return refused(403, "this device may not connect", &[]);
+        }
+        if head.is_upgrade() {
+            Decision::Machine(device)
+        } else {
+            Decision::Answer(Response::text(426, "a WebSocket upgrade is needed"))
+        }
     }
 
     /// `POST /ticket`: the bearer's device, traded for a ticket.
@@ -240,18 +314,27 @@ mod tests {
         ));
         assert!(origin_allowed(
             Some("http://localhost:7787"),
-            Way::Tcp(7787),
+            Way::Tcp {
+                port: 7787,
+                loopback: true
+            },
             &[]
         ));
         let allowed = ["http://localhost:5173".to_owned()];
         assert!(origin_allowed(
             Some("http://localhost:5173"),
-            Way::Tcp(1),
+            Way::Tcp {
+                port: 1,
+                loopback: true
+            },
             &allowed
         ));
         assert!(!origin_allowed(
             Some("https://evil.example"),
-            Way::Tcp(1),
+            Way::Tcp {
+                port: 1,
+                loopback: true
+            },
             &allowed
         ));
     }

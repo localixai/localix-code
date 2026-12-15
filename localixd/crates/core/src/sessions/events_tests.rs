@@ -104,6 +104,9 @@ fn settle(
                 Effect::Read(ask, ReadCall::Print(_)) => {
                     (ask, Reply::Read(ReadAnswer::Print(None)))
                 }
+                Effect::Read(ask, ReadCall::Lines(_)) => {
+                    (ask, Reply::Read(ReadAnswer::Lines(None)))
+                }
                 Effect::Harness(..)
                 | Effect::Client(..)
                 | Effect::CloseClient(_)
@@ -118,14 +121,19 @@ fn settle(
                     | ReadCall::Harnesses { .. }
                     | ReadCall::HarnessChange(_)
                     | ReadCall::RegistryAgents
-                    | ReadCall::Ask(_),
+                    | ReadCall::Ask(_)
+                    | ReadCall::Lineage(_)
+                    | ReadCall::Project(_),
                 )
                 | Effect::Git(..)
                 | Effect::Watch(_)
+                | Effect::Listing(_)
                 | Effect::Terminal(_)
+                | Effect::Computer(_)
                 | Effect::Log(_)
                 | Effect::Exit
                 | Effect::Devices(..)
+                | Effect::Account(..)
                 | Effect::Mcp(..)
                 | Effect::FollowLog(_) => continue,
             };
@@ -172,8 +180,8 @@ fn turned(events: &[Event]) -> Vec<TurnState> {
     events
         .iter()
         .filter_map(|event| {
-            if let Event::Turned { state, .. } = event {
-                Some(*state)
+            if let Event::Turned { shown, .. } = event {
+                Some(shown.state)
             } else {
                 None
             }

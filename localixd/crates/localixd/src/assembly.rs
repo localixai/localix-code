@@ -57,7 +57,15 @@ pub fn terminal_limits(settings: &DaemonSettings) -> TerminalLimits {
     }
 }
 
-/// The core over what was read at boot: the models the person starred and the settings, the
+/// This machine's id, of the device key `serve` made or found (its one derivation,
+/// `localixd_e2e::device::device_id`); none while there is none (`ai.localix/daemon.machine`).
+fn machine(home: &Path) -> Option<localixd_contracts::ext::machines::MachineId> {
+    let key = crate::identity::read_device(home).ok().flatten()?;
+    localixd_contracts::ext::machines::MachineId::try_from(key.id()).ok()
+}
+
+/// The core over what was read at boot: the models the person starred, the settings and the
+/// projects, the
 /// terminals' limits `daemon.toml` gives, the shell a terminal of the shell source runs
 /// (`crate::shell_marks`, from the daemon's environment `env` and its folder `home`), the
 /// person's home in `env`, where a
@@ -71,15 +79,18 @@ pub(crate) async fn core(
     adapters: &mut Adapters,
 ) -> Core {
     let (chosen, limits) = kept;
-    let shell = crate::shell_marks::launch(env, home, log);
+    let shell = crate::shell_marks::shell(env, home, log);
     Core::new(started)
         .with_favorites(chosen.favorites)
         .with_prefs(chosen.prefs)
+        .with_projects(chosen.projects)
+        .with_work(chosen.work)
         .with_terminal_limits(limits)
         .with_shell(Some(shell))
         .with_home(Native::home(env).map(str::to_owned))
         .with_mcp_bridge(adapters.serve_mcp().await)
         .with_restart(restart)
+        .on_machine(machine(home))
 }
 
 /// What earlier runs learned of each harness, read once at boot; a harness whose facts cannot be

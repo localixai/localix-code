@@ -1,6 +1,6 @@
 /**
- * Short steps (`click e12`), as the desktop reads them (`short`): words split as a shell splits
- * them, a tab first only when what the verb needs still follows it, each verb one `window` action.
+ * Short steps (`click e12`): words split as a shell splits them, a tab first only when what the
+ * verb needs still follows it, each verb one `window` action.
  */
 import { describe, expect, test } from 'bun:test'
 

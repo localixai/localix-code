@@ -1,0 +1,216 @@
+/*
+ * The workspace on a phone (`.lx-window[data-phone]`, a window under 40rem): one top line, the
+ * chat on the whole screen, the side a drawer from the left, a document a bottom sheet over it
+ * (`workspace/phone-sheet.tsx`). And a finger's sizes wherever the pointer is coarse: 44px
+ * targets, 16px fields (a smaller one makes the phone zoom in), menus as bottom sheets.
+ */
+
+/* A finger's target, and the phone's top line under the notch; the drawer too, which a phone's
+   app puts outside its page, and the bottom sheet (`.lx-ground`, in the page's body). */
+:where(.lx-app, .lx-window, .lx-nav-glass, .lx-ground) {
+  --lx-touch: calc(var(--lx-space-8) + var(--lx-space-4));
+  --lx-line-band: calc(var(--lx-space-8) + var(--lx-space-5));
+}
+
+/* The top line: 48px under the screen's notch, the drawer's button, the chat's name and place,
+   ⋯. Its buttons are a finger's 44px squares, quiet as the window bar's. */
+.lx-title-line {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-1);
+  height: calc(var(--lx-line-band) + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) var(--lx-space-1) 0;
+  border-bottom: 1px solid var(--lx-line);
+  color: var(--lx-fg-soft);
+}
+
+.lx-line-button {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--lx-touch);
+  height: var(--lx-touch);
+  padding: 0;
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background: transparent;
+  color: inherit;
+}
+
+.lx-line-button:active,
+.lx-line-button[aria-expanded='true'] {
+  background: var(--lx-veil-3);
+  color: var(--lx-fg);
+}
+
+.lx-line-button:focus-visible {
+  outline: var(--lx-space-0) solid var(--lx-focus);
+  outline-offset: calc(-1 * var(--lx-space-0));
+}
+
+.lx-line-button[data-alert]::after {
+  content: '';
+  position: absolute;
+  top: calc(var(--lx-space-3) + var(--lx-space-0));
+  right: calc(var(--lx-space-3) + var(--lx-space-0));
+  width: var(--lx-space-2);
+  height: var(--lx-space-2);
+  border-radius: var(--lx-radius-round);
+  background: var(--lx-warning);
+}
+
+.lx-line-title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.lx-line-name,
+.lx-line-place {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.lx-line-name {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  color: var(--lx-fg);
+  font-size: var(--lx-text-base);
+  font-weight: 600;
+}
+
+.lx-line-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lx-line-place {
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+}
+
+/* A diff sheet's place among the changed files, between its ‹ and ›. */
+.lx-line-count {
+  flex: none;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.lx-line-flip {
+  transform: scaleX(-1);
+}
+
+/* One thing at a time: no tab rows (the page's name is in the top line), no chat corner (its New
+   Chat is the line's ⋯, its history the drawer's Sessions). The foot keeps clear of the home bar. */
+.lx-window[data-phone] .lx-work-tabs,
+.lx-window[data-phone] .lx-corner {
+  display: none;
+}
+
+/* A notice over the composer says all of itself on a phone: its words wrap, never scroll away. */
+.lx-window[data-phone] .lx-alert-words {
+  flex-wrap: wrap;
+  overflow-x: visible;
+  white-space: normal;
+  mask-image: none;
+}
+
+.lx-window[data-phone] .lx-alert-words > * {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: normal;
+}
+
+.lx-window[data-phone] .lx-window-page {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* A document in the phone's sheet (`workspace/phone-sheet.tsx`): the room under the sheet's head,
+   which the document fills and scrolls in as it does in a pane; clear of the home bar. */
+.lx-phone-sheet-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-bottom: env(safe-area-inset-bottom);
+}
+
+/* A link's ask under a finger (`page/link-leave.tsx`): the address in full, which may be long and
+   is the person's to read and copy, then Open and Copy Link, clear of the home bar. */
+.lx-link-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-3);
+  padding: var(--lx-space-3) var(--lx-space-4) calc(var(--lx-space-6) + env(safe-area-inset-bottom));
+}
+
+.lx-link-url {
+  max-height: 30dvh;
+  margin: 0;
+  overflow-y: auto;
+  color: var(--lx-fg-soft);
+  font-family: var(--lx-mono);
+  font-size: var(--lx-text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* A menu under a finger, in the ui's one bottom sheet (`Drawer`): rows of 44px, clear of the
+   home bar. */
+.lx-drawer .lx-menu-panel {
+  max-height: 70dvh;
+  padding: 0 var(--lx-space-2) calc(var(--lx-space-2) + env(safe-area-inset-bottom));
+}
+
+.lx-drawer .lx-list-entry {
+  min-height: var(--lx-touch);
+  font-size: var(--lx-text-base);
+}
+
+.lx-drawer .lx-menu-filter {
+  height: var(--lx-touch);
+}
+
+@media (pointer: coarse) {
+  /* With the touch keyboard up (the composer in focus) a new chat's mark and start rows step
+     back, as they do while the draft holds anything: the short screen left is the composer's,
+     and nothing runs under the line over it. */
+  .lx-app:has(.lx-composer-input:focus) .lx-empty-draft {
+    visibility: hidden;
+    opacity: 0;
+    transition:
+      opacity var(--lx-duration-item) var(--lx-ease-soft),
+      visibility 0s linear var(--lx-duration-item);
+  }
+
+  .lx-app :is(input, textarea, select) {
+    font-size: max(var(--lx-text-xl), 1em);
+  }
+
+  /* Rows and fields a finger presses are 44px tall, wherever the pointer is coarse (the window,
+     a sheet over it, a chat drawn alone); a question's answers too (dock.css). */
+  :is(.lx-start-row, .lx-acct, .lx-composer-input) {
+    min-height: var(--lx-touch);
+  }
+
+  /* A chip or a small button keeps its look; its press reaches 44px round it, as an icon
+     button's and a push button's do (controls.css). */
+  :is(.lx-git-chip, .lx-foot-icon, .lx-foot-chip, .lx-usage-button, .lx-send) {
+    position: relative;
+  }
+
+  :is(.lx-git-chip, .lx-foot-icon, .lx-foot-chip, .lx-usage-button, .lx-send)::before {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: max(100%, var(--lx-touch));
+    height: max(100%, var(--lx-touch));
+    transform: translate(-50%, -50%);
+  }
+}

@@ -1,20 +1,26 @@
-//! The link's own socket: dialled with the credential as a bearer token and the machine's report in
-//! `localix-machine`, read anew at each dial, then watched: every text frame, ping and pong is told
-//! to the keeper, whose link machine keeps the silence deadline, and the end however it comes. The
-//! keeper gives a dial up, or drops the link, by aborting this task: the socket goes with it, with
-//! no close handshake to wait on.
+//! The link's own socket: dialled at the relay's `/v1/link` with the account's token, admitted
+//! with this device's proof and then the machine's hello (its name and host name read anew at each
+//! dial, the daemon's version, its Noise key), then watched: every text frame, ping and pong is
+//! told to the keeper, whose link machine keeps the silence deadline, and the end however it
+//! comes, a close by its code. The relay's frames about the account's trust log, and a close
+//! that says this device is not or no longer in it, go to the trust keeper too
+//! (`crate::trust`); what the daemon says on the link (a renewed token, an enrolment's step) is
+//! sent between reads. The keeper gives a dial up, or drops the link, by aborting this
+//! task: the socket goes with it, with no close handshake to wait on.
 
 use std::sync::Arc;
 
-use localixd_link::report::{LINK_MACHINE_HEADER, ReportFacts};
+use localixd_link::frames::{Hello, hello};
 use localixd_link::{Control, DialFailure, DialId};
-use localixd_transport::{ControlEvent, DialError, DialTo, dial_control};
+use localixd_transport::{ControlEvent, DialError, dial_control};
 use tokio::sync::mpsc;
 use tokio::task::AbortHandle;
 
 use super::KeeperMail;
+use crate::relay::{Admission, dial_to};
+use crate::trust::TrustHandle;
 
-/// The most a frame on the link may hold: it carries `{"open": "<id>"}` and nothing else.
+/// The most a frame on the link may hold: it carries the relay's short texts and nothing else.
 const CONTROL_BYTES: usize = 64 * 1024;
 
 /// One dial of the link.
@@ -25,12 +31,19 @@ pub(super) struct Dialing {
     pub dial: DialId,
     /// Where.
     pub url: String,
-    /// The credential.
+    /// The account's token for the relay, as it was at the dial.
     pub token: Arc<str>,
-    /// The home of the account the daemon runs as, for the report.
-    pub person: Arc<str>,
+    /// The device's admission at the relay.
+    pub admission: Admission,
+    /// The daemon's Noise key, said in the hello.
+    pub noise: [u8; 32],
     /// Where what happens is told.
     pub keeper: mpsc::Sender<KeeperMail>,
+    /// The frames the daemon says on the link once it is open.
+    pub outgoing: mpsc::Receiver<String>,
+    /// Where the relay's frames about the account's trust log go (`{"log"…}`, `{"enroll"…}`,
+    /// `{"authOk"…}`), besides the link machine, which hears every frame as a sign of life.
+    pub trust: Option<TrustHandle>,
 }
 
 /// Starts the dial on a task of its own; the handle aborts it.
@@ -44,8 +57,11 @@ async fn run(dialing: Dialing) {
         dial,
         url,
         token,
-        person,
+        admission,
+        noise,
         keeper,
+        mut outgoing,
+        trust,
     } = dialing;
     let say = |event| {
         let keeper = keeper.clone();
@@ -60,29 +76,22 @@ async fn run(dialing: Dialing) {
                 .is_ok()
         }
     };
-    let report = match report(&person).await {
-        Ok(report) => report,
-        Err(said) => {
-            say(Control::Failed(DialFailure::Said(said))).await;
-            return;
-        }
+    let Some(facts) = crate::machine::facts().await else {
+        let said = "the machine's name could not be read".to_owned();
+        say(Control::Failed(DialFailure::Said(said))).await;
+        return;
     };
-    let headers = [(LINK_MACHINE_HEADER, report)];
-    let to = DialTo {
-        url: &url,
-        bearer: &token,
-        headers: &headers,
-        most: CONTROL_BYTES,
-    };
-    let mut socket = match dial_control(to).await {
+    let hello = hello(&Hello {
+        name: facts.name.as_str().to_owned(),
+        hostname: facts.hostname,
+        version: env!("CARGO_PKG_VERSION").to_owned(),
+        noise,
+    });
+    let admit = |challenge: &str| admission.answer(&token, challenge, Some(&hello));
+    let mut socket = match dial_control(dial_to(&url, &token, &admit, CONTROL_BYTES)).await {
         Ok(socket) => socket,
-        Err(DialError::Refused { status }) => {
-            say(Control::Failed(DialFailure::Status(status))).await;
-            return;
-        }
-        Err(DialError::Failed(said)) => {
-            let said = format!("no daemon on {url}: {said}");
-            say(Control::Failed(DialFailure::Said(said))).await;
+        Err(error) => {
+            say(failure(error)).await;
             return;
         }
     };
@@ -90,9 +99,27 @@ async fn run(dialing: Dialing) {
         return;
     }
     loop {
-        let (event, last) = match socket.next().await {
+        let heard = tokio::select! {
+            heard = socket.next() => heard,
+            Some(text) = outgoing.recv() => {
+                // A frame that cannot be said is lost with the link, whose end the next read
+                // tells.
+                drop(socket.send(text).await);
+                continue;
+            }
+        };
+        if let (ControlEvent::Text(text), Some(trust)) = (&heard, &trust)
+            && crate::trust::is_trust_frame(text)
+        {
+            trust.relay(text.clone()).await;
+        }
+        if let (ControlEvent::Closed(code), Some(trust)) = (&heard, &trust) {
+            trust.closed(*code).await;
+        }
+        let (event, last) = match heard {
             ControlEvent::Text(text) => (Control::Text(text), false),
             ControlEvent::Heard => (Control::Heard, false),
+            ControlEvent::Closed(code) => (Control::Closed(code), true),
             ControlEvent::Ended(reason) => (Control::Ended(reason), true),
         };
         if !say(event).await || last {
@@ -101,14 +128,13 @@ async fn run(dialing: Dialing) {
     }
 }
 
-/// The machine's report as the header carries it: its name, host name, the daemon's version
-/// and the person's home, read now (a renamed machine is reported at the next dial).
-async fn report(person: &str) -> Result<String, String> {
-    let facts = crate::machine::facts()
-        .await
-        .ok_or_else(|| "the machine's name could not be read".to_owned())?;
-    let version = env!("CARGO_PKG_VERSION");
-    ReportFacts::new(facts.name.as_str(), &facts.hostname, version, person)
-        .and_then(|facts| facts.header())
-        .map_err(|error| error.to_string())
+/// A dial that gave no socket, as the link machine takes it: a relay of another protocol is its
+/// 426, a close before the admission its code.
+fn failure(error: DialError) -> Control {
+    match error {
+        DialError::Refused { status } => Control::Failed(DialFailure::Status(status)),
+        DialError::Protocol => Control::Failed(DialFailure::Status(426)),
+        DialError::Closed { code } => Control::Closed(code),
+        DialError::Failed(said) => Control::Failed(DialFailure::Said(said)),
+    }
 }

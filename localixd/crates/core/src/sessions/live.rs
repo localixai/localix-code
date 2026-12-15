@@ -4,13 +4,14 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-use localixd_contracts::ids::{HarnessId, SessionId};
-use localixd_contracts::meta::TurnState;
+use localixd_contracts::ids::{HarnessId, SessionId, TurnId};
+use localixd_contracts::meta::{TurnSource, TurnStop};
 use localixd_contracts::stream::Cursor;
 use localixd_contracts::time::Now;
 use serde_json::Value;
 
 use super::book::Bounds;
+use super::turn_state::{Said, Shown};
 use crate::ConnId;
 use crate::machine::Caller;
 
@@ -109,8 +110,16 @@ pub(crate) struct Live {
     pub(crate) spoke_at: Option<Now>,
     /// Its open questions, by the sessions' number for each.
     pub(crate) asks: BTreeSet<u64>,
-    /// The turn's state as the list last heard it (`Event::Turned`).
-    pub(crate) turn: TurnState,
+    /// The turn as the list last heard it (`Event::Turned`).
+    pub(crate) turn: Shown,
+    /// What the harness last said of its work (`state_update`).
+    pub(crate) said: Said,
+    /// The turn running, or the last one; none before the first.
+    pub(crate) turn_id: Option<TurnId>,
+    /// Why the last turn ended, when it is known.
+    pub(crate) stop: Option<TurnStop>,
+    /// Who said where the turn stands last: its harness, or the daemon when it ended it.
+    pub(crate) source: TurnSource,
     /// The title its harness last gave it (`Event::Titled`).
     pub(crate) title: Option<String>,
     /// The title the person gave it (`_ai.localix/session/rename`, kept by the store): what its
@@ -143,7 +152,11 @@ impl Live {
             made_mcp: None,
             spoke_at: None,
             asks: BTreeSet::new(),
-            turn: TurnState::Idle,
+            turn: Shown::first(),
+            said: Said::Idle,
+            turn_id: None,
+            stop: None,
+            source: TurnSource::Harness,
             title: None,
             person_title: None,
         }
@@ -152,17 +165,6 @@ impl Live {
     /// Something runs in it: its turn, or work the harness reported beside it.
     pub(crate) const fn busy(&self) -> bool {
         self.running || self.background > 0
-    }
-
-    /// The turn's state as a list shows it.
-    pub(crate) fn turn_state(&self) -> TurnState {
-        if !self.asks.is_empty() {
-            TurnState::Waiting
-        } else if self.running {
-            TurnState::Running
-        } else {
-            TurnState::Idle
-        }
     }
 
     /// Nothing needs it open: nobody watches, nothing runs, nothing asks, nobody opens it.

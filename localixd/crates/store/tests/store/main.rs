@@ -8,6 +8,10 @@
 //! - `batch`: proptest: a page's `records` gives the ids `id_for` gives one key at a time;
 //! - `favorites`: the starred models: their order, whole replacement, persistence, damaged rows;
 //! - `prefs`: the person's settings: set, set again, removed, any JSON, persistence, damaged rows;
+//! - `projects`: the projects opened: whole replacement, persistence, damaged rows;
+//! - `work`: the person's work: a change kept with its receipt in one transaction, or nothing;
+//! - `work_board`: the board of the work: a task's column, place, note, worker and steps, the
+//!   tasks renumbered for it, a project's limit, the steps' bound;
 //! - `disk`: the file's mode, version, persistence and refusals;
 //! - `recorded_format`: a `daemon.db` in the recorded current format opens here with every id and
 //!   fact;
@@ -37,4 +41,8 @@ mod migrations;
 mod model;
 mod port;
 mod prefs;
+mod projects;
 mod recorded_format;
+mod recorded_work;
+mod work;
+mod work_board;

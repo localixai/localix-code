@@ -6,23 +6,21 @@
  * reduced-motion setting everywhere.
  */
 import type { Route, ViewState } from '@localix-code/contracts'
-import { MotionConfig } from 'motion/react'
 import type { FC } from 'react'
-import { useRef } from 'react'
 
-import { AbilitiesProvider } from './abilities.tsx'
-import { AgentsProvider } from './agents-context.tsx'
-import type { Place, UiHost } from './host.tsx'
-import { HostProvider, PlaceProvider, useHost } from './host.tsx'
+import type { AskedScreen, Place, UiHost } from './host.tsx'
+import { useHost } from './host.tsx'
 import { faceOf } from './home/connection-face.ts'
 import { ConnectionScreen } from './home/connection-screen.tsx'
-import { IconThemeProvider } from './controls/file-icon.tsx'
+import { useReached } from './home/use-reached.ts'
 import { DraftScreen } from './home/draft-screen.tsx'
 import { HistoryProvider } from './home/history.tsx'
+import { AccessAsks } from './home/access-ask.tsx'
+import { JoinAsks } from './home/account-section.tsx'
 import { SessionScreen } from './session/session-screen.tsx'
 import type { Slots } from './slots.tsx'
-import { Corner, SlotsProvider, useSlots } from './slots.tsx'
-import { placeOptions } from './lib/session-facts.ts'
+import { Corner, useSlots } from './slots.tsx'
+import { UiScope } from './scope.tsx'
 import { useWelcome } from './welcome/use-welcome.ts'
 import { Welcome } from './welcome/welcome.tsx'
 
@@ -47,11 +45,10 @@ const ROUTES: RouteViews = {
  */
 function Screen({ state, route }: { readonly state: ViewState; readonly route: Route }) {
   const host = useHost()
-  const { here, ownWelcome } = useSlots()
-  const welcome = useWelcome(here, state.connection.phase, ownWelcome === true)
-  const reached = useRef(false)
-  if (state.connection.phase === 'ready') reached.current = true
-  const face = faceOf(state.connection.phase, reached.current)
+  const { here } = useSlots()
+  const welcome = useWelcome(here, state.connection.phase)
+  const reached = useReached(state.connection.phase)
+  const face = faceOf(state.connection.phase, reached, state.connection.problem?.passing === true)
   // Once localixd first answers, a product not yet welcomed shows its welcome over the route.
   if (welcome.show && here !== undefined) return <Welcome here={here} done={welcome.done} />
   if (face === 'connection')
@@ -65,6 +62,11 @@ function Screen({ state, route }: { readonly state: ViewState; readonly route: R
           <ConnectionScreen connection={state.connection} post={host.post} />
         </div>
       ) : null}
+      {face === 'mending' ? (
+        <p className="lx-mending" role="status">
+          {state.connection.problem?.title}
+        </p>
+      ) : null}
     </>
   )
 }
@@ -72,39 +74,25 @@ function Screen({ state, route }: { readonly state: ViewState; readonly route: R
 export interface AppProps {
   readonly state: ViewState
   readonly route: Route
+  /** A screen the host asked to show over the route. */
+  readonly asked?: AskedScreen | null
   readonly host: UiHost
   readonly place: Place
   /** The host's own widgets, where it has any. */
   readonly slots?: Slots
 }
 
-export function App({ state, route, host, place, slots = {} }: AppProps) {
-  const draftModel = placeOptions(state.draft.options).model
+export function App({ state, route, asked = null, host, place, slots = {} }: AppProps) {
   return (
-    <MotionConfig reducedMotion="user">
-      <HostProvider value={host}>
-        <AbilitiesProvider value={state.host}>
-          <PlaceProvider value={place}>
-            <SlotsProvider value={slots}>
-              <AgentsProvider
-                agents={state.agents}
-                harnesses={state.connection.harnesses}
-                draftModel={draftModel}
-                favourites={state.favourites}
-              >
-                <IconThemeProvider>
-                  <div className="lx-app">
-                    <Corner />
-                    <HistoryProvider state={state} route={route}>
-                      <Screen state={state} route={route} />
-                    </HistoryProvider>
-                  </div>
-                </IconThemeProvider>
-              </AgentsProvider>
-            </SlotsProvider>
-          </PlaceProvider>
-        </AbilitiesProvider>
-      </HostProvider>
-    </MotionConfig>
+    <UiScope state={state} host={host} place={place} slots={slots}>
+      <div className="lx-app">
+        <Corner />
+        <HistoryProvider state={state} route={route} asked={asked}>
+          <Screen state={state} route={route} />
+        </HistoryProvider>
+        <JoinAsks account={state.account} />
+        <AccessAsks devices={state.devices} machine={state.system?.name ?? 'this machine'} />
+      </div>
+    </UiScope>
   )
 }

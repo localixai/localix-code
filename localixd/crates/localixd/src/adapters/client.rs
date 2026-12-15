@@ -6,10 +6,15 @@
 //! down, which stops its harnesses, so a turn in flight fails as its harness ends (D6) and that is
 //! answered too; any other connection closes, and its turns go on in the daemon for whoever
 //! watches (D6).
+//!
+//! The shell may cut a connection (a revoked device, a client too slow to keep up, `wire`): the
+//! connection then ends with nothing more written, its transport closing as it would on its own.
+//! A transport that takes nothing more cannot even close, so after [`CLOSE_WITHIN`] the
+//! connection is let go and its close said to the core here (S6, D6).
 
 use std::time::Duration;
 
-use localixd_acp::{Lines, Outbox, ToClient};
+use localixd_acp::{Inbound, Outbox, ToClient};
 use localixd_core::{ConnId, Input, Level, Log};
 use localixd_transport::Lines as LinePair;
 use tokio::sync::oneshot;
@@ -17,11 +22,15 @@ use tokio::task::JoinSet;
 
 use super::{Mailbox, ToCore};
 use crate::log::Logger;
-use crate::shell::Mail;
+use crate::shell::{Arrived, Mail};
 
 /// How long the daemon, once it has ended, waits for its clients to be written what was sent to
 /// them before it exits: a client that stopped reading cannot hold it (S6).
 pub(super) const FLUSH_WITHIN: Duration = Duration::from_secs(5);
+
+/// How long a cut connection's transport has to close before the connection is let go: a peer
+/// that reads nothing cannot hold it (S6).
+pub(super) const CLOSE_WITHIN: Duration = Duration::from_secs(1);
 
 /// One client connection to serve.
 pub(super) struct Serving {
@@ -45,15 +54,15 @@ pub(super) async fn serve(serving: Serving) {
         ends_daemon,
         log,
     } = serving;
-    let mailbox = deliver.mailbox.clone();
+    let (mailbox, conn) = (deliver.mailbox.clone(), deliver.conn);
     let closer = outbox.clone();
     let (quiet, quieted) = oneshot::channel();
-    let served =
-        localixd_acp::serve_client(Lines::new(sink, stream), deliver, outbox, inbox, quiet);
+    let served = localixd_acp::serve_client((sink, stream), deliver, outbox, inbox, quiet);
     tokio::pin!(served);
     let mut shut_down = false;
     let outcome = tokio::select! {
-        outcome = &mut served => outcome,
+        outcome = &mut served => Some(outcome),
+        () = closer.cut_off() => tokio::time::timeout(CLOSE_WITHIN, &mut served).await.ok(),
         Ok(()) = quieted => {
             if ends_daemon {
                 shut_down = true;
@@ -62,11 +71,22 @@ pub(super) async fn serve(serving: Serving) {
                 // A connection that ended already has nothing left to close.
                 let _gone = closer.close().await;
             }
-            served.await
+            tokio::select! {
+                outcome = &mut served => Some(outcome),
+                () = closer.cut_off() => tokio::time::timeout(CLOSE_WITHIN, &mut served).await.ok(),
+            }
         }
     };
-    if let Err(error) = outcome {
-        log.write(&Log::new(Level::Warn, "client.connection_failed").with("error", error));
+    match outcome {
+        Some(Ok(())) => {}
+        Some(Err(error)) => {
+            log.write(&Log::new(Level::Warn, "client.connection_failed").with("error", error));
+        }
+        None => {
+            // Let go: the core hears it closed, as the connection would have said (D6).
+            let gone = Arrived::Client(conn, Inbound::Closed);
+            drop(mailbox.send(Mail::Frame(gone)).await);
+        }
     }
     if ends_daemon && !shut_down {
         shut_down_daemon(&mailbox).await;

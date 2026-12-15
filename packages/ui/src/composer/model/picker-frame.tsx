@@ -1,15 +1,44 @@
 /**
  * Where a composer's picker is drawn: in the host's own frame when it gives one (`Slots.panel`,
  * the phone's sheet from the bottom with its swipes), else in the ui's drawer from the bottom
- * (`drawer`: the model picker, which needs room), else in a popover over its chip (the model's
- * settings). On a phone both open in the same sheet.
+ * (`drawer`: the model picker, which needs room; where the chat is a pane of a bigger window, the
+ * web's, it rises over the composer instead, as wide as it), else in a popover over its chip (the
+ * model's settings). On a phone both open in the same sheet.
  */
 import type { ReactNode, RefObject } from 'react'
+import { useLayoutEffect, useState } from 'react'
 
 import type { PanelPlace } from '../../controls/popover.tsx'
 import { Drawer } from '../../controls/drawer.tsx'
 import { Popover } from '../../controls/popover.tsx'
 import { useSlots } from '../../slots.tsx'
+
+/** The most a picker over the composer stands, and what it leaves free above it. */
+const OVER_HEIGHT = 520
+const OVER_ROOM = 56
+const OVER_GAP = 6
+
+/** Over the composer `anchor` is in: its left edge and width, and as tall as there is room for. */
+function overComposer(anchor: HTMLElement): PanelPlace | null {
+  const composer = anchor.closest<HTMLElement>('.lx-composer')
+  if (!composer) return null
+  const at = anchor.getBoundingClientRect()
+  const box = composer.getBoundingClientRect()
+  const height = Math.min(OVER_HEIGHT, box.top - OVER_ROOM)
+  // Its foot a little over the composer's top, so the field stays in sight under it.
+  const above = at.top - box.top + OVER_GAP
+  return { left: box.left - at.left, width: box.width, height: Math.max(240, height), above }
+}
+
+/** The place over the composer, measured each time the picker opens. */
+function useOverComposer(open: boolean, on: boolean, anchor: RefObject<HTMLElement | null>) {
+  const [place, setPlace] = useState<PanelPlace | null>(null)
+  useLayoutEffect(() => {
+    const node = anchor.current
+    setPlace(open && on && node ? overComposer(node) : null)
+  }, [open, on, anchor])
+  return place
+}
 
 export function PickerFrame(props: {
   readonly open: boolean
@@ -26,9 +55,26 @@ export function PickerFrame(props: {
   readonly drawer?: boolean
   readonly children: ReactNode
 }) {
-  const frame = useSlots().panel
+  const slots = useSlots()
+  const frame = slots.panel
+  const over = props.drawer === true && slots.pickerOverComposer === true
+  const overPlace = useOverComposer(props.open, over, props.anchor)
   if (frame)
     return frame({ open: props.open, title: props.title, close: props.close, body: props.children })
+  if (over)
+    return (
+      <Popover
+        open={props.open && overPlace !== null}
+        close={props.close}
+        anchor={props.anchor}
+        side="top"
+        className={`${props.className} lx-picker-over`}
+        place={overPlace}
+        escape={false}
+      >
+        {props.children}
+      </Popover>
+    )
   if (props.drawer)
     return (
       <Drawer open={props.open} close={props.close} title={props.title} className={props.className}>

@@ -37,6 +37,14 @@ export async function wrongCalls(): Promise<void> {
   // `prefs/get` takes no params and answers every key with its value, which the client reads.
   const prefs: Record<string, unknown> = (await localix.request('_ai.localix/prefs/get')).prefs
   prefs['chat.enter-sends'] = true
+  // @ts-expect-error -- a pin needs `pinned`.
+  await localix.request('_ai.localix/projects/pin', { path: '/w/app' })
+  // `projects/open` answers the project, with when it was opened and whether it is a repository.
+  const opened = (await localix.request('_ai.localix/projects/open', { path: '/w/app/src' }))
+    .project
+  const recent: { path: string; pinned: boolean; repo: boolean; openedAt: string } = opened
+  // @ts-expect-error -- `pinned` is a flag, not a place.
+  recent.pinned = 1
   // @ts-expect-error -- `session/new` needs its params.
   await acp.request('session/new')
   // @ts-expect-error -- `cwd` is a string.

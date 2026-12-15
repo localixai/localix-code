@@ -13,7 +13,7 @@ use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::time::Now;
 use localixd_core::{
     Boot, ClientEvent, ConnId, Core, Effect, Ended, FolderRead, HarnessConn, HarnessEntry,
-    HarnessEvent, Input, Launch, Level, ReadAnswer, ReadCall, WatchCall, WatchEvent,
+    HarnessEvent, Input, Launch, Level, ReadAnswer, ReadCall, WatchCall,
 };
 use localixd_testkit::{FakeSessions, WALL_MS};
 
@@ -66,12 +66,19 @@ pub(crate) struct Daemon {
     conns: BTreeMap<HarnessConn, HarnessId>,
     store: Records,
     pub(crate) sent: Vec<(ConnId, ToClient)>,
+    /// The session files the harnesses wrote, by path: each its inode and its lines (`files.rs`).
+    pub(crate) files: BTreeMap<String, (u64, Vec<String>)>,
     next_conn: u64,
     next_req: u64,
 }
 
 impl Daemon {
     pub(crate) fn new() -> Self {
+        Self::with_rules(BTreeMap::new())
+    }
+
+    /// A daemon whose harnesses follow `rules` (`files.rs` gives `alpha` turn marks).
+    pub(crate) fn with_rules(rules: BTreeMap<HarnessId, localixd_core::sessions::Rules>) -> Self {
         let boot = Boot {
             version: "0.1.0".to_owned(),
             harnesses: vec![entry(ALPHA, "Alpha", Some(ROOT)), entry(BETA, "Beta", None)],
@@ -83,7 +90,7 @@ impl Daemon {
             facts: BTreeMap::new(),
             learn_in: None,
             limits: BTreeMap::new(),
-            rules: BTreeMap::new(),
+            rules,
         };
         let agents = [ALPHA, BETA]
             .into_iter()
@@ -104,6 +111,7 @@ impl Daemon {
             conns: BTreeMap::new(),
             store: BTreeMap::new(),
             sent: Vec::new(),
+            files: BTreeMap::new(),
             next_conn: 0,
             next_req: 0,
         }
@@ -159,6 +167,10 @@ impl Daemon {
                 let answer = ReadAnswer::Folder(FolderRead::Real(path));
                 self.queue.push_back(Input::Read(ask, answer));
             }
+            Effect::Read(ask, ReadCall::Lines(asked)) => {
+                let answer = ReadAnswer::Lines(self.lines(&asked));
+                self.queue.push_back(Input::Read(ask, answer));
+            }
             // The index's cases keep no print of any session file.
             Effect::Read(ask, ReadCall::Print(_)) => {
                 self.queue
@@ -166,8 +178,11 @@ impl Daemon {
             }
             Effect::CloseClient(_)
 
-            | Effect::Terminal(_)            | Effect::Exit
+            | Effect::Terminal(_)
+            | Effect::Computer(_)
+            | Effect::Exit
             | Effect::Devices(..)
+            | Effect::Account(..)
             | Effect::Mcp(..)
             | Effect::FollowLog(_)
             // The index's cases call no files, git or machine and follow no root's files.
@@ -179,7 +194,10 @@ impl Daemon {
                         | ReadCall::Harnesses { .. }
                         | ReadCall::HarnessChange(_)
                         | ReadCall::RegistryAgents
-                        | ReadCall::Ask(_))
+                        | ReadCall::Ask(_)
+                        | ReadCall::Lineage(_)
+                        | ReadCall::Project(_))
+            | Effect::Listing(_)
             | Effect::Watch(
                 WatchCall::FollowFiles { .. }
                 | WatchCall::UnfollowFiles { .. }
@@ -310,24 +328,5 @@ impl Daemon {
                     .then(|| result.clone().map_err(|error| i32::from(error.code)))
             })
             .unwrap_or(Err(0))
-    }
-
-    /// The watch of `alpha`'s folder says these names changed.
-    pub(crate) fn say(&mut self, names: &[String]) {
-        let names = Some(names.to_vec());
-        let harness = harness(ALPHA);
-        self.feed(Input::Watch(WatchEvent::Names { harness, names }));
-    }
-
-    /// The clock moves on, and what came due is due.
-    pub(crate) fn tick(&mut self, millis: u64) {
-        self.now += millis;
-        if self
-            .core
-            .next_due()
-            .is_some_and(|due| due.as_millis() <= self.now)
-        {
-            self.feed(Input::Due);
-        }
     }
 }

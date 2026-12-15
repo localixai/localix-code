@@ -2,11 +2,14 @@
  * The `@` list of a host whose chat's folder is where localixd runs (the phone, the browser): with nothing typed, the chat's folder as it lies (folders
  * first, each attaching and leading in, as the editor's folder level); a folder's level lists that
  * folder, typed text filtering it, with crumbs from the chat's folder down; typed text at the top
- * is searched for in the whole folder (`files/search`) and ranked as every host ranks it. The rows
+ * is searched for in the whole folder (`files/search`) and ranked as every host ranks it. The
+ * board's row (`@ › Board`) leads to localixd's tasks of the folder (`board-level.ts`). The rows
  * and crumbs are the runtime's, shared with the editor.
  */
 import type { Crumb, Suggestion } from '@localix-code/contracts'
 import type { Request } from '../daemon-files.ts'
+import { boardCards, boardTop } from './board-level.ts'
+import { boardCrumb } from './board-rows.ts'
 import { fileRow, folderRow } from './context-rows.ts'
 import type { DirEntry } from './dir-level.ts'
 import { dirCrumbs, dirRows, joinPath } from './dir-level.ts'
@@ -85,7 +88,10 @@ async function folderLevel(
 }
 
 async function searched(request: Request, folder: string, text: string) {
-  const found = await request('_ai.localix/files/search', { root: folder, query: text, limit: 30 })
+  const [found, board] = await Promise.all([
+    request('_ai.localix/files/search', { root: folder, query: text, limit: 30 }),
+    boardTop(request, folder),
+  ])
   const matches = (found as { readonly matches?: unknown }).matches
   const rows = (Array.isArray(matches) ? matches.filter(isFound) : []).map((one) =>
     FOUND_ROWS[one.kind](
@@ -93,7 +99,7 @@ async function searched(request: Request, folder: string, text: string) {
       one.path,
     ),
   )
-  return rankSuggestions(text, rows)
+  return rankSuggestions(text, [...board, ...rows])
 }
 
 /** The `@` rows for `text` at `scope` (null: the top), the chat's folder being `folder`. */
@@ -111,6 +117,15 @@ export async function mentionLevel(
       crumbs: dirCrumbs(level.path, [{ name: basename(root) || root, path: root }]),
     }
   }
-  if (text === '') return { results: await folderLevel(request, folder, folder, ''), crumbs: [] }
+  if (level.level === 'board') {
+    return { results: filterLevel(text, await boardCards(request, folder)), crumbs: [boardCrumb()] }
+  }
+  if (text === '') {
+    const [board, entries] = await Promise.all([
+      boardTop(request, folder),
+      folderLevel(request, folder, folder, ''),
+    ])
+    return { results: [...board, ...entries], crumbs: [] }
+  }
   return { results: await searched(request, folder, text), crumbs: [] }
 }

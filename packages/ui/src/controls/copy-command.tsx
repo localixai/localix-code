@@ -1,9 +1,11 @@
 /**
  * A command to copy: the command in the code font on the code ground, and a Copy button at its
  * end whose name turns to "Copied" once pressed (until it loses focus), said to screen readers by
- * a hidden status. A command is always one line, as it is typed (owner, 2026-12-08: never broken
- * over lines): a long one scrolls sideways under the finger, the wheel or the keyboard, and fades
- * at the edge that has more, so its end is never hidden without a sign. Copying goes through
+ * a hidden status. A command is one line, as it is typed (owner, 2026-12-08: never broken over
+ * lines): a long one scrolls sideways under the finger, the wheel or the keyboard, and fades at
+ * the edge that has more, so its end is never hidden without a sign. Where the person must read
+ * the whole line before running it (an install that joins their account, owner 2026-12-13: never
+ * cut), `whole` shows it all, wrapped at any character, the Copy button beside it. Copying goes through
  * `copy` when the host owns the clipboard (a webview posts it to its host), else the browser's.
  */
 import { useRef, useState } from 'react'
@@ -18,6 +20,8 @@ export interface CopyCommandProps {
   /** How the text reaches the clipboard; the browser's clipboard by default. */
   readonly copy?: ((text: string) => void) | undefined
   readonly className?: string | undefined
+  /** Shown whole, wrapped, never scrolled: a line the person reads before running it. */
+  readonly whole?: boolean
 }
 
 function clipboard(text: string) {
@@ -25,7 +29,7 @@ function clipboard(text: string) {
   return navigator.clipboard.writeText(text)
 }
 
-export function CopyCommand({ command, label, copy, className }: CopyCommandProps) {
+export function CopyCommand({ command, label, copy, className, whole }: CopyCommandProps) {
   const [copied, setCopied] = useState(false)
   const line = useRef<HTMLDivElement>(null)
   const edges = useEdges(line)
@@ -44,7 +48,8 @@ export function CopyCommand({ command, label, copy, className }: CopyCommandProp
     <div className={className ? `lx-command ${className}` : 'lx-command'}>
       <div
         ref={line}
-        className="lx-across lx-command-text"
+        className={whole ? 'lx-command-text' : 'lx-across lx-command-text'}
+        data-whole={whole ? '' : undefined}
         data-fade-start={edges.start ? '' : undefined}
         data-fade-end={edges.end ? '' : undefined}
         // A line wider than its box takes the keyboard's arrows: it is focusable when it scrolls.
@@ -55,6 +60,8 @@ export function CopyCommand({ command, label, copy, className }: CopyCommandProp
       <IconButton
         icon={copied ? 'check' : 'copy'}
         label={copied ? 'Copied' : (label ?? 'Copy')}
+        // The check lands as the line is copied (`lx-pop`), the answer to the press.
+        data-done={copied ? '' : undefined}
         onClick={press}
         onBlur={() => setCopied(false)}
       />

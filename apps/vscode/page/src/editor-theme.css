@@ -55,9 +55,6 @@
   --lx-slash-bg: var(--vscode-chat-slashCommandBackground, var(--lx-veil-3));
   --lx-slash-fg: var(--vscode-chat-slashCommandForeground, var(--lx-fg));
   --lx-on-ink: var(--vscode-editor-background, #0b0b0b);
-  --lx-button-bg: var(--vscode-button-background, var(--lx-ink));
-  --lx-button-fg: var(--vscode-button-foreground, var(--lx-on-ink));
-  --lx-button-hover: var(--vscode-button-hoverBackground, var(--lx-button-bg));
   --lx-focus: var(--vscode-focusBorder, color-mix(in srgb, var(--lx-fg) 55%, transparent));
   --lx-link: var(--vscode-textLink-foreground, var(--lx-fg));
   --lx-link-active: var(--vscode-textLink-activeForeground, var(--lx-link));
@@ -65,6 +62,7 @@
   --lx-error: var(--vscode-errorForeground, #f2706a);
   --lx-warning: var(--vscode-editorWarning-foreground, #e2b450);
   --lx-ok: var(--vscode-testing-iconPassed, #72c48b);
+  --lx-info: var(--vscode-notificationsInfoIcon-foreground, #4aa3ff);
   --lx-added: var(--vscode-gitDecoration-addedResourceForeground, #72c48b);
   --lx-removed: var(--vscode-gitDecoration-deletedResourceForeground, #e5736a);
   --lx-added-bg: var(--vscode-diffEditor-insertedLineBackground, rgb(114 196 139 / 0.12));

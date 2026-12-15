@@ -9,6 +9,7 @@ import type { FileIconDef, FileIconTheme } from '@localix-code/contracts'
 import type { CSSProperties, FC, ReactNode } from 'react'
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 
+import { FileGlyph } from '../files/file-glyph.tsx'
 import { useHost } from '../host.tsx'
 import type { IconIndex } from '../lib/icon-theme.ts'
 import { iconFor, indexTheme } from '../lib/icon-theme.ts'
@@ -93,14 +94,21 @@ export interface FileIconProps {
   readonly path: string
   readonly folder?: boolean
   readonly size?: number
-  /** Drawn when there is no theme or it has no icon for the path. */
-  readonly fallback: ReactNode
+  /** A folder shown open. */
+  readonly open?: boolean
+  /** Drawn when there is no theme or it has no icon for the path; vscode-icons' glyph if absent. */
+  readonly fallback?: ReactNode
 }
 
-export function FileIcon({ path, folder = false, size = 14, fallback }: FileIconProps) {
+export function FileIcon(props: FileIconProps) {
+  const { path, folder = false, open = false, size = 14, fallback } = props
   const index = useContext(ThemeContext)
   const icon = useMemo(() => (index ? iconFor(index, path, folder) : null), [index, path, folder])
-  if (!icon) return fallback
+  if (!icon) {
+    if (fallback !== undefined) return fallback
+    const name = path.split('/').at(-1) ?? path
+    return <FileGlyph name={name} folder={folder} open={open} size={size} />
+  }
   const Draw = DRAWS[icon.kind] as FC<{ readonly icon: FileIconDef; readonly size: number }>
   return <Draw icon={icon} size={size} />
 }

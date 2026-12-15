@@ -23,11 +23,10 @@ import './tailwind.css'
 // oxlint-disable-next-line import/no-unassigned-import
 import './theme.css'
 // oxlint-disable-next-line import/no-unassigned-import
-import '../setup/setup.css'
 
 import type { Intent, ViewId } from '@localix-code/contracts'
 import { viewId } from '@localix-code/contracts'
-import { consoleLog, createPageClient } from '@localix-code/runtime'
+import { consoleLog, createPageClient, pageActions } from '@localix-code/runtime'
 import { ChatCorner, createPageStore, mount } from '@localix-code/ui'
 import type { Transport } from '@localix-ai/localixd-sdk'
 import { createRoot } from 'react-dom/client'
@@ -40,7 +39,7 @@ import { browserHands } from '../hands/index.ts'
 import { agentTools } from './agent-tools.ts'
 import { takeAsks } from './asks-in.ts'
 import { chatFolderName, randomTail, withOwnFolders } from './chat-folder.ts'
-import { PANEL_DAEMON_ACTIONS, panelIntents, panelReaders } from './intents.ts'
+import { panelIntents, panelReaders } from './intents.ts'
 import { panelTab, watchTab } from './tab.ts'
 
 /** The panel's one view: the chat. */
@@ -78,6 +77,7 @@ async function chat(first: Opened): Promise<void> {
   })
   const post = store.receive
   let kept: Transport | null = first.transport
+  const served = agentTools(browserHands({ panelTab: tab, log: (text) => consoleLog.info(text) }))
   const client = createPageClient({
     post,
     connect: async () => {
@@ -93,10 +93,11 @@ async function chat(first: Opened): Promise<void> {
         { ...parts, post, copy: (text) => navigator.clipboard.writeText(text), log: consoleLog },
         VIEW,
       ),
-    readers: panelReaders(consoleLog),
-    daemonActions: PANEL_DAEMON_ACTIONS,
+    readers: () => panelReaders(consoleLog),
+    daemonActions: pageActions(),
     log: consoleLog,
-    mcp: agentTools(browserHands({ panelTab: tab, log: (text) => consoleLog.info(text) })),
+    // The panel is beside one chat at a time: every chat it serves is given the same hands.
+    mcp: { ...served, tools: () => served.tools },
   })
   intents.act = withOwnFolders({
     chats: first.hello.chats,
@@ -105,7 +106,19 @@ async function chat(first: Opened): Promise<void> {
     name: () => chatFolderName(new Date(), randomTail),
     log: (text) => consoleLog.warn(text),
   })
-  if (tab !== null) watchTab(tab, (page) => post({ type: 'page', page }))
+  // The tab beside the panel is what the composer offers when nothing else is attached.
+  if (tab !== null)
+    watchTab(tab, (page) =>
+      post({
+        type: 'sight',
+        sight: page && {
+          kind: 'page',
+          tab: page.tab,
+          url: page.url,
+          label: page.title || page.url,
+        },
+      }),
+    )
   mount(freshRoot(), store, { here: 'chrome', corner: <ChatCorner tell={post} /> })
   client.act({ type: 'ready' })
   // A right-click's question about the page's selection, put into the draft.

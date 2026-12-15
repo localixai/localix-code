@@ -1,0 +1,40 @@
+# The lints are in Cargo.toml; this is their configuration (LS-RS-2): the lab's block, at the
+# tighter of the daemon's and the template's thresholds.
+
+# Tests may unwrap, panic and print: a failed test is the panic's job (LS-ERR-1).
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-print-in-tests = true
+allow-dbg-in-tests = true
+allow-indexing-slicing-in-tests = true
+
+too-many-lines-threshold = 80
+cognitive-complexity-threshold = 8
+max-fn-params-bools = 2
+max-struct-bools = 3
+
+# Libraries do no I/O and keep no shared state (LS-CORE-1, LS-CORE-3, LS-EVT-1). The app sets
+# one aside at the narrowest scope with `#[expect(clippy::disallowed_methods, reason = "...")]`.
+# Names docs write as prose, beside clippy's own.
+doc-valid-idents = ["OpenID", "WebSocket", "WebSockets", "JWKS", "PostgreSQL", ".."]
+
+disallowed-methods = [
+    { path = "tokio::time::interval", reason = "no periodic timer: one deadline the rules name (LS-EVT-1)" },
+    { path = "tokio::time::interval_at", reason = "no periodic timer (LS-EVT-1)" },
+    { path = "tokio::sync::mpsc::unbounded_channel", reason = "bounded channels only (LS-EVT-6)" },
+    { path = "std::process::exit", reason = "return what was found; the app maps it to an exit code (LS-ERR-2)" },
+    { path = "std::env::var", reason = "take it as an argument: only the app reads the environment (LS-CORE-3)" },
+    { path = "std::env::set_var", reason = "nothing changes the process's environment" },
+    { path = "std::thread::spawn", reason = "a thread is named and started with thread::Builder (LS-RS-4)" },
+    { path = "std::thread::sleep", reason = "wait on an event or a deadline, never on time (LS-EVT-1)" },
+    { path = "std::time::Instant::now", reason = "time comes in as a value or a clock port (LS-CORE-3)" },
+    { path = "std::time::SystemTime::now", reason = "time comes in as a value or a clock port (LS-CORE-3)" },
+]
+disallowed-types = [
+    { path = "std::cell::RefCell", reason = "no shared mutable state: return a new value (LS-RS-4)" },
+    { path = "std::cell::Cell", reason = "no shared mutable state: return a new value (LS-RS-4)" },
+    { path = "std::rc::Rc", reason = "ownership or an arena of ids, not shared pointers (LS-RS-4)" },
+    { path = "std::collections::HashMap", reason = "deterministic output: BTreeMap, or a reason (LS-CORE-6)" },
+    { path = "std::collections::HashSet", reason = "deterministic output: BTreeSet, or a reason (LS-CORE-6)" },
+]

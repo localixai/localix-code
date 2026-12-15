@@ -1,5 +1,6 @@
-//! The link dialled, dropped, kept alive and reporting the machine, as scripts of the machine:
-//! what the service does is an input, what the daemon does an effect.
+//! The link dialled, dropped, kept alive and asked for streams, as scripts of the machine: what
+//! the relay does is an input, what the daemon does an effect. The relay's close codes and texts
+//! of its own are in `closes.rs`.
 
 #![allow(
     clippy::unwrap_used,
@@ -13,9 +14,9 @@ mod support;
 use std::time::Duration;
 
 use localixd_link::{
-    Control, DialFailure, Effect, NO_ANSWER, REPORT_REFUSED, Report, StreamEvent, Target,
+    Control, DialFailure, Effect, NO_ANSWER, PROTOCOL_REFUSED, Report, StreamEvent, Target,
 };
-use support::{BASE, Run, downs, failed, nothing, settings, under};
+use support::{LINK, Run, downs, failed, nothing, settings, stream_url};
 
 fn up_without_spare() -> Run {
     let mut settings = settings();
@@ -25,7 +26,7 @@ fn up_without_spare() -> Run {
         out,
         [Effect::DialControl {
             dial: run.dial(1),
-            url: BASE.to_owned()
+            url: LINK.to_owned()
         }]
     );
     assert_eq!(
@@ -37,7 +38,7 @@ fn up_without_spare() -> Run {
 }
 
 #[test]
-fn a_stream_the_service_asks_for_is_dialled_under_the_link_and_adopted() {
+fn a_stream_the_relay_asks_for_is_dialled_at_its_stream_address_and_adopted() {
     let mut run = up_without_spare();
     let out = run.open(1, "client-0001");
     let key = run.key(1);
@@ -46,7 +47,7 @@ fn a_stream_the_service_asks_for_is_dialled_under_the_link_and_adopted() {
         out,
         [Effect::DialStream {
             key,
-            url: under("client-0001"),
+            url: stream_url("client-0001"),
             target: target.clone()
         }]
     );
@@ -85,7 +86,7 @@ fn a_dropped_link_is_dialled_again_and_streams_already_open_stay() {
     run.open(1, "client-0002");
     run.stream(1, StreamEvent::Opened);
     run.now = 100;
-    let out = run.control(1, Control::Ended("closed (1000)".to_owned()));
+    let out = run.control(1, Control::Closed(1000));
     let [(reason, retry)] = &downs(&out)[..] else {
         panic!("{out:?}")
     };
@@ -98,7 +99,7 @@ fn a_dropped_link_is_dialled_again_and_streams_already_open_stay() {
         redial,
         [Effect::DialControl {
             dial: run.dial(2),
-            url: BASE.to_owned()
+            url: LINK.to_owned()
         }]
     );
     assert_eq!(
@@ -120,7 +121,7 @@ fn a_wrong_token_keeps_the_link_down_retrying_on_a_doubling_wait() {
         let [(reason, retry)] = &downs(&out)[..] else {
             panic!("{out:?}")
         };
-        assert_eq!(reason, "the service answered 401");
+        assert_eq!(reason, "the relay refused the account's token (401)");
         let retry = u64::try_from(retry.as_millis()).unwrap();
         assert!(retry * 2 >= most && retry <= most, "{retry} of {most}");
         most = (most * 2).min(30_000);
@@ -131,8 +132,8 @@ fn a_wrong_token_keeps_the_link_down_retrying_on_a_doubling_wait() {
 #[test]
 fn a_fin_or_a_close_is_down_at_once_with_its_reason() {
     let mut run = up_without_spare();
-    let out = run.control(1, Control::Ended("closed (1006)".to_owned()));
-    assert_eq!(downs(&out)[0].0, "closed (1006)");
+    let out = run.control(1, Control::Closed(1011));
+    assert_eq!(downs(&out)[0].0, "closed (1011)");
     run.next();
     let out = run.control(2, Control::Ended("closed as it opened".to_owned()));
     assert_eq!(downs(&out)[0].0, "closed as it opened");
@@ -149,7 +150,7 @@ fn a_dial_that_does_not_answer_is_given_up_and_dialled_again() {
 }
 
 #[test]
-fn a_service_that_never_talks_is_down_after_the_silence() {
+fn a_relay_that_never_talks_is_down_after_the_silence() {
     let mut run = up_without_spare();
     let out = run.until(60_000);
     assert_eq!(out[0], Effect::DropControl(run.dial(1)));
@@ -157,7 +158,7 @@ fn a_service_that_never_talks_is_down_after_the_silence() {
 }
 
 #[test]
-fn stays_up_while_the_service_pings_or_sends_frames() {
+fn stays_up_while_the_relay_pings_or_sends_frames() {
     let mut run = up_without_spare();
     for at in (30_000..=600_000).step_by(30_000) {
         nothing(run.until(at));
@@ -175,30 +176,30 @@ fn stays_up_while_the_service_pings_or_sends_frames() {
 }
 
 #[test]
-fn a_refused_report_is_said_once_while_the_backoff_goes_on() {
+fn another_protocol_is_said_once_while_the_backoff_goes_on() {
     let (mut run, _) = Run::start(settings());
     let mut said = Vec::new();
     for n in 1..=4 {
-        said.extend(downs(&run.control(n, failed(400))));
+        said.extend(downs(&run.control(n, failed(426))));
         run.next();
     }
     assert_eq!(said.len(), 1);
-    assert_eq!(said[0].0, REPORT_REFUSED);
+    assert_eq!(said[0].0, PROTOCOL_REFUSED);
     // Another failure, then the refusal again: said again.
     said.extend(downs(&run.control(5, failed(503))));
     run.next();
-    said.extend(downs(&run.control(6, failed(400))));
+    said.extend(downs(&run.control(6, failed(426))));
     run.next();
     assert_eq!(said.len(), 3);
     // Up resets it.
     run.control(7, Control::Opened);
-    run.control(7, Control::Ended("closed (1012)".to_owned()));
+    run.control(7, Control::Closed(1012));
     run.next();
-    assert_eq!(downs(&run.control(8, failed(400))).len(), 1);
+    assert_eq!(downs(&run.control(8, failed(426))).len(), 1);
 }
 
 #[test]
-fn a_relayed_stream_the_service_closes_is_a_close_and_the_link_stays_up() {
+fn a_relayed_stream_the_relay_closes_is_a_close_and_the_link_stays_up() {
     let mut run = up_without_spare();
     run.open(1, "client-4502");
     run.stream(1, StreamEvent::Opened);
@@ -256,7 +257,7 @@ fn stop_closes_everything_and_nothing_follows() {
     assert!(!run.link.is_up());
     assert_eq!(run.link.next_due(), None);
     nothing(run.stream(2, StreamEvent::Opened));
-    nothing(run.control(1, Control::Ended("closed (1000)".to_owned())));
+    nothing(run.control(1, Control::Closed(1000)));
     nothing(run.until(1_000_000));
 }
 

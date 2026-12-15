@@ -22,12 +22,32 @@ serde_json.workspace = true
 flowschema.workspace = true
 thiserror.workspace = true
 tungstenite.workspace = true
+# The fake issuer's ID tokens, signed RS256 as the Localix Account server signs them
+# (`issuer/key.rs`), and PKCE's challenge checked: the copies `localixd-account` links.
+rsa.workspace = true
+sha2.workspace = true
+# A page's proof of its key (`relay/page.rs`), signed as a browser signs it; the copy `e2e` links.
+ed25519-dalek.workspace = true
+# The relay of the link's cases, Localix Code's own (`../../../server`, docs/RELAY.md): served in
+# the process with its trust logs in memory, the fake issuer's key as its issuer's
+# (`relay-testkit`'s `Published`), the operating system's clocks and randomness (`relay-crypto`).
+relay-domain.workspace = true
+relay-application.workspace = true
+relay-crypto.workspace = true
+relay-memory.workspace = true
+relay-http.workspace = true
+relay-testkit.workspace = true
+# The relay's runtime, and the front's and the cases' sockets on it (`relay/front`).
+tokio = { workspace = true, features = ["rt-multi-thread", "net", "sync", "time", "macros", "io-util"] }
+tokio-tungstenite.workspace = true
+futures.workspace = true
 
 [dev-dependencies]
 # The documentation's link and configuration examples (`tests/docs.rs`), read by the code that
 # reads them on the daemon. Test-only: `[dependencies]` stay `contracts` alone (R5).
 localixd-config = { path = "../config" }
 localixd-link = { path = "../link" }
+localixd-trust = { path = "../trust" }
 
 [lints]
 workspace = true

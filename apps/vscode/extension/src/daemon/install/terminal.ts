@@ -3,9 +3,8 @@
  * official install line where they can watch it; when that terminal closes, the daemon is tried
  * again.
  */
+import { INSTALL_COMMAND } from '@localix-code/contracts'
 import * as vscode from 'vscode'
-
-const INSTALL_COMMAND = 'curl -fsSL https://dl.localix.ai/install.sh | sh'
 
 export async function installInTerminal(onDone: () => void): Promise<void> {
   const choice = await vscode.window.showInformationMessage(

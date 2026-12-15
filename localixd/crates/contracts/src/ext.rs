@@ -12,21 +12,27 @@ use serde::{Deserialize, Serialize};
 
 use crate::wire::{Meta, present};
 
+pub mod account;
 pub mod browser;
+pub mod computer;
 pub mod contract;
 pub mod daemon;
 pub mod devices;
 pub mod files;
 pub mod git;
+mod git_block;
 mod git_change;
+mod git_read;
 pub mod harnesses;
 pub mod machine;
+pub mod machines;
 pub mod manage;
 pub mod methods;
 pub mod models;
 pub mod notifications;
 mod paths;
 pub mod prefs;
+pub mod projects;
 mod search;
 pub mod sessions;
 pub mod sign_in;
@@ -37,7 +43,9 @@ pub mod terminal_read;
 pub mod terminal_style;
 pub mod terminal_view;
 pub mod terminals;
+pub mod trust;
 pub mod usage;
+pub mod work;
 
 /// Params that carry nothing but ACP's `_meta`, and results that answer nothing else.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]

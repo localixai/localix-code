@@ -26,3 +26,25 @@ export type {
   NoteMethod,
 } from './link.ts'
 export { ASK_METHODS, callErrorOf, NOTE_METHODS } from './link.ts'
+export type {
+  AttentionEvent,
+  CenterEvent,
+  Held,
+  ProgressEvent,
+  Seen,
+  SettledEvent,
+} from './center.ts'
+export { attentionOf, hold, increment, NOTHING_HELD, once, shareOf } from './center.ts'
+export { diffFileOf, diffOfText, diffOfTexts } from './diff-file.ts'
+export { terminalEntries } from './terminal-entries.ts'
+export { terminalNames } from '@localix-code/view'
+export type { DiffPlace } from './diff-file.ts'
+export { bareState, stateOf } from './git/state.ts'
+export { failure, refused } from './git/failure.ts'
+export type { Refusal } from './git/failure.ts'
+export type {
+  Failure as GitFailure,
+  GitOp,
+  Repo as GitRepo,
+  State as GitState,
+} from '@localix-code/view/git'

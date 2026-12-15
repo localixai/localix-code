@@ -1,0 +1,30 @@
+/*
+ * The machines' own pieces that are not the machines screen's rows (`machines/`): Add a Machine's
+ * dialog body.
+ */
+/* Add a Machine's dialog (`machines/add-machine.tsx`): the Mac's download, then the one line for
+   any other computer, then what the line's key allows, a step apart, as the dialog's own body. */
+.lx-add-machine {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--lx-space-3);
+  margin-top: var(--lx-space-4);
+  text-align: left;
+}
+
+.lx-add-machine > .lx-quiet {
+  margin: 0;
+}
+
+/* In a first screen's column the telling is centred under the sentence over it, as the column's
+   own lines are; the line to copy keeps the column's width. */
+.lx-first .lx-add-machine {
+  align-items: center;
+  margin-top: 0;
+  text-align: center;
+}
+
+.lx-first .lx-add-machine > .lx-command {
+  text-align: left;
+}

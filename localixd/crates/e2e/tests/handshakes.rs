@@ -175,6 +175,7 @@ fn close_codes_and_reasons_are_the_wire_s() {
         (Close::UnknownKey, 4403, "unknown_key"),
         (Close::Revoked, 4403, "revoked"),
         (Close::NoInvite, 4403, "no_invite"),
+        (Close::Split, 4403, "split"),
         (Close::Outdated, 4426, "update"),
     ];
     for (close, code, reason) in all {

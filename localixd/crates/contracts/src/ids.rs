@@ -19,6 +19,33 @@ opaque!(
 );
 
 opaque!(
+    /// A project the daemon knows by a stable identity of its own (`_ai.localix/work/*`), apart
+    /// from the recent list: made by the daemon for a root the first time work is kept in it,
+    /// and never reused (D5). It confers nothing: every call is checked against the root it
+    /// stands for, as it is now (S1).
+    ProjectId
+);
+
+opaque!(
+    /// A piece of work (a task) the daemon keeps (`_ai.localix/work/*`): made by the daemon,
+    /// never reused, independent of any client's window or tab, of an agent and of a process
+    /// (D5).
+    WorkId
+);
+
+opaque!(
+    /// One permit to use the computer for one tool call of one turn (`_ai.localix/computer/*`):
+    /// made by the daemon, kept in memory only, never reused, and gone with the daemon (D5).
+    PermitId
+);
+
+opaque!(
+    /// One turn of a session, made by the daemon when it begins (or seen begin), never used
+    /// again: a turn's end names it, so a client tells two turns apart.
+    TurnId
+);
+
+opaque!(
     /// A terminal the daemon keeps open (`_ai.localix/terminals/*`): made by the daemon for this
     /// run, never reused within it, and gone with it.
     TerminalId

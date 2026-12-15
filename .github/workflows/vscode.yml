@@ -9,14 +9,17 @@ on:
     paths:
       - 'packages/**'
       - 'apps/vscode/**'
-      # The phone's and Chrome's TypeScript are members too, and `bun run test` runs their tests
-      # (the phone's localixd pin among them).
-      - 'apps/mobile/**'
+      # Chrome's TypeScript is a member too, and `bun run test` runs its tests.
       - 'apps/chrome/**'
-      # The app's own TypeScript is in the workspace's dead-code check (knip.json).
-      - 'apps/desktop/ui/**'
+      # The product: its page and its tests are the workspace's (its shell's Rust is not run here).
+      - 'apps/web/**'
+      # The catalogue and the layout tests of the shared ui (TERM-119).
+      - 'apps/catalog/**'
       # localixd's client SDK, a member of the workspace that the packages take as `workspace:*`.
       - 'localixd/sdk/**'
+      # The daemon's interop and trust-log vectors, which packages/transport-relay is held to.
+      - 'localixd/crates/e2e/tests/fixtures/**'
+      - 'localixd/crates/trust/tests/fixtures/**'
       - 'scripts/*.ts'
       - 'config/**'
       - 'package.json'
@@ -52,6 +55,44 @@ jobs:
       # The extension and its page as a release builds them, so a broken build fails here and
       # not at the tag.
       - run: bun run build
+  layout:
+    # The shared ui's layout in a browser (TERM-119, `bun run test:layout`): every story of the
+    # catalogue at its container widths, in Playwright's own image pinned by digest, so the
+    # browser and its fonts are the same on every run and a picture's baseline compares. A
+    # baseline is never written here (`updateSnapshots: none` under CI); on a failure the
+    # expected, actual and diff pictures and the trace are kept. Then the link's cryptography and
+    # store (packages/transport-relay) in Chromium, Firefox and WebKit (`bun run test:link`, the
+    # page's end-to-end tests in apps/web), in the same image.
+    # GitHub's runner: a container job needs the runner's own Node (its externals) on the machine
+    # the container runs on, and the lab's Docker runners, themselves containers, have it only
+    # inside them (checkout fails on /__e/node24). The repository is public, so this costs nothing.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container:
+      # mcr.microsoft.com/playwright:v1.66.0-noble, the version `apps/catalog` and `apps/web` pin.
+      image: mcr.microsoft.com/playwright@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
+    env:
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Bun at the workspace's version from npm: the image has Node but no unzip, which the
+      # setup action's download needs.
+      - run: npm install -g --allow-scripts=bun "bun@$(node -p "require('./package.json').packageManager.split('@')[1]")"
+      - run: bun install --frozen-lockfile
+      - run: bun run test:layout
+      # The link's run reports even when the layout failed.
+      - if: success() || failure()
+        run: bun run test:link
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: layout-failures
+          path: |
+            apps/catalog/test-results/
+            apps/web/test-results/
+          retention-days: 14
   secrets:
     # LS-SEC-2: no secret in the workspace's files, the whole history (a shallow clone would hide
     # one). The app's own tests hold secret-shaped fixtures on purpose, so the scan is the

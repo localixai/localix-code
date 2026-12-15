@@ -14,7 +14,7 @@ import type {
   ViewOp,
   ViewState,
 } from '@localix-code/contracts'
-import { STREAMING_KINDS } from '@localix-code/contracts'
+import { shownId, STREAMING_KINDS } from '@localix-code/contracts'
 
 import { EMPTY_STATE } from './empty.ts'
 import { applyFrame } from './terminal.ts'
@@ -124,18 +124,58 @@ const HANDLERS: Handlers = {
     agents: { ...state.agents, terminal: op.terminal },
   }),
   'terminal.frame': (state, op) => {
-    const shown = state.agents.terminal
-    const on = shown && 'terminal' in shown.state ? shown.state.terminal : null
-    if (!shown || on !== op.frame.terminal) return state
-    const screen = applyFrame(shown.screen, op.frame)
-    return { ...state, agents: { ...state.agents, terminal: { ...shown, screen } } }
+    const { panes } = state.terminals
+    const showing = Object.keys(panes).filter(
+      (pane) => shownId(panes[pane] ?? null) === op.frame.terminal,
+    )
+    if (showing.length > 0) {
+      const { total, offset, len } = op.frame.scroll
+      const next = { ...panes }
+      for (const pane of showing) {
+        const shown = panes[pane]
+        if (shown === undefined) continue
+        const screen = applyFrame(shown.screen, op.frame)
+        const back = Math.max(0, total - offset - len)
+        next[pane] = { ...shown, screen, back, history: total, mouse: op.frame.mouse }
+      }
+      return { ...state, terminals: { ...state.terminals, panes: next } }
+    }
+    const signIn = state.agents.terminal
+    const on = signIn && 'terminal' in signIn.state ? signIn.state.terminal : null
+    if (!signIn || on !== op.frame.terminal) return state
+    const screen = applyFrame(signIn.screen, op.frame)
+    return { ...state, agents: { ...state.agents, terminal: { ...signIn, screen } } }
+  },
+  'terminals.list': (state, op) => ({
+    ...state,
+    terminals: { ...state.terminals, list: op.list },
+  }),
+  'terminal.shown': (state, op) => {
+    const { [op.pane]: _was, ...rest } = state.terminals.panes
+    const panes = op.shown === null ? rest : { ...rest, [op.pane]: op.shown }
+    return { ...state, terminals: { ...state.terminals, panes } }
   },
   workspace: (state, op) => ({ ...state, workspace: op.workspace }),
   host: (state, op) => ({ ...state, host: op.host }),
   settings: (state, op) => ({ ...state, settings: op.settings }),
+  flags: (state, op) => ({ ...state, flags: op.flags }),
   favourites: (state, op) => ({ ...state, favourites: op.favourites }),
+  projects: (state, op) => ({ ...state, projects: op.projects }),
   machine: (state, op) => ({ ...state, machine: op.machine }),
+  system: (state, op) => ({ ...state, system: op.system }),
+  devices: (state, op) => ({ ...state, devices: op.devices }),
   log: (state, op) => ({ ...state, log: op.log }),
+  account: (state, op) => ({ ...state, account: op.account }),
+  tasks: (state, op) => ({ ...state, tasks: op.tasks }),
+  task: (state, op) => ({
+    ...state,
+    tasks: { ...state.tasks, byId: { ...state.tasks.byId, [op.task.id]: op.task } },
+  }),
+  'task.remove': (state, op) => {
+    const { [op.id]: _gone, ...byId } = state.tasks.byId
+    return { ...state, tasks: { ...state.tasks, byId } }
+  },
+  'tasks.status': (state, op) => ({ ...state, tasks: { ...state.tasks, status: op.status } }),
 }
 
 /** The state after `op`. */

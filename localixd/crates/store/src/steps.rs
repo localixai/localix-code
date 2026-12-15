@@ -83,6 +83,118 @@ pub(crate) const STEPS: &[Step] = &[
   );
 ",
     },
+    Step {
+        version: 8,
+        kind: Kind::Plain,
+        sql: "
+  -- The projects the person opened (`_ai.localix/projects/list`): each root by its real path,
+  -- its place among the pinned (the first pinned lowest; null when not pinned), when a client
+  -- last opened it in milliseconds since the Unix epoch, and whether it held `.git` then.
+  create table projects (
+    path text primary key not null,
+    pinned integer,
+    opened integer not null,
+    repo integer not null
+  );
+",
+    },
+    Step {
+        version: 9,
+        kind: Kind::Plain,
+        sql: "
+  -- The person's work (`_ai.localix/work/*`). Each project's identity, apart from `projects`
+  -- (the recent list, rewritten whole), so leaving that list never loses a task: an id the
+  -- daemon made, the root by its real path, when it was made in milliseconds since the Unix
+  -- epoch.
+  create table project_ids (
+    id text primary key not null,
+    root text not null unique,
+    made integer not null
+  );
+  -- Each task: its project, its title, its revision (1 when made), when it was made and last
+  -- changed, when it was archived (null while it is not), and its chat (one of the daemon's
+  -- sessions and the harness it runs in, both or neither; one chat is one task's at most).
+  create table work (
+    id text primary key not null,
+    project text not null references project_ids (id),
+    title text not null,
+    revision integer not null,
+    made integer not null,
+    updated integer not null,
+    archived integer,
+    session text unique,
+    harness text,
+    check ((session is null) = (harness is null))
+  );
+  create index work_by_project on work (project, updated);
+  -- A day's receipts of changes: one device's operation, its params and its answer as JSON
+  -- text, kept until a moment in milliseconds since the Unix epoch.
+  create table work_receipts (
+    device text not null,
+    operation text not null,
+    body text not null,
+    answer text not null,
+    kept_until integer not null,
+    primary key (device, operation)
+  );
+",
+    },
+    Step {
+        version: 10,
+        kind: Kind::Plain,
+        sql: "
+  -- What a task links to (`resources`): a file under its root (`target` its path), a branch of a
+  -- repository under it (`target` the repository's path, '' for the root's own; `branch`) or a
+  -- terminal (`target` its id), in the order added (`place`). A link is a reference only; it
+  -- goes with its task.
+  create table work_resources (
+    work text not null,
+    place integer not null,
+    kind text not null check (kind in ('file', 'gitBranch', 'terminal')),
+    target text not null,
+    branch text not null default '',
+    primary key (work, kind, target, branch)
+  );
+  create index work_resources_by_work on work_resources (work, place);
+",
+    },
+    Step {
+        version: 11,
+        kind: Kind::Plain,
+        sql: "
+  -- The board of the work: each task's column (`backlog`, `todo`, `doing`, `review`, `done`,
+  -- `discarded`), its place in it (the lowest first), its note, the worker that holds it, why it
+  -- is blocked and what was handed in ('' for none of these); each project's limit of tasks one
+  -- worker holds in `doing`. A task kept before is put in `backlog`, in the order the tasks of
+  -- its project were made, 2^20 apart.
+  alter table work add column board_column text not null default 'backlog';
+  alter table work add column ord integer not null default 0;
+  alter table work add column note text not null default '';
+  alter table work add column worker text not null default '';
+  alter table work add column blocked text not null default '';
+  alter table work add column result text not null default '';
+  update work set ord = 1048576 * (
+    select count(*) from work as earlier
+    where earlier.project = work.project
+      and (earlier.made < work.made or (earlier.made = work.made and earlier.id <= work.id))
+  ) where ord = 0;
+  alter table project_ids add column doing_limit integer not null default 1;
+  -- A task's last steps, the oldest at the lowest place: when, who (`person`, `agent`, or
+  -- `worker` with its name), from which device, the column it moved to and what was said (null
+  -- for none). They go with their task.
+  create table work_steps (
+    work text not null,
+    place integer not null,
+    at integer not null,
+    by_kind text not null,
+    by_name text not null default '',
+    device text not null,
+    to_column text,
+    text text,
+    primary key (work, place)
+  );
+",
+    },
 ];
 
 /// The version the last step produces: the format this daemon writes.

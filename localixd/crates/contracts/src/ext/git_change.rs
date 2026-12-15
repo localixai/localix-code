@@ -11,25 +11,60 @@ pub const GIT_PATHS: usize = 1000;
 /// The code a git change is refused with; its `data` is a [`GitRefusal`].
 pub const GIT_REFUSED: i32 = -32011;
 
-/// `_ai.localix/git/stage`, `/unstage` and `/discard`'s params: 1 to [`GIT_PATHS`] paths.
+/// `_ai.localix/git/stage` and `/unstage`'s params: 1 to [`GIT_PATHS`] paths, or `all`, one of
+/// the two.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
 pub struct GitPathsParams {
     /// The folder.
     pub root: Root,
     /// The paths.
-    #[serde(deserialize_with = "paths")]
-    pub paths: Vec<EntryPath>,
+    #[serde(
+        default,
+        deserialize_with = "paths",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub paths: Option<Vec<EntryPath>>,
+    /// Everything under the folder, rather than paths.
+    #[serde(default)]
+    pub all: bool,
     /// ACP's extension space.
     #[serde(rename = "_meta", default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub meta: Option<Meta>,
 }
 
-fn paths<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Vec<EntryPath>, D::Error> {
+/// `_ai.localix/git/discard`'s params: as [`GitPathsParams`], and where untracked files go.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+pub struct GitDiscardParams {
+    /// The folder.
+    pub root: Root,
+    /// The paths.
+    #[serde(
+        default,
+        deserialize_with = "paths",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub paths: Option<Vec<EntryPath>>,
+    /// Everything under the folder, rather than paths.
+    #[serde(default)]
+    pub all: bool,
+    /// Untracked files go to the person's trash, rather than being deleted.
+    #[serde(default)]
+    pub trash: bool,
+    /// ACP's extension space.
+    #[serde(rename = "_meta", default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub meta: Option<Meta>,
+}
+
+fn paths<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Vec<EntryPath>>, D::Error> {
     let paths = Vec::<EntryPath>::deserialize(deserializer)?;
     if (1..=GIT_PATHS).contains(&paths.len()) {
-        Ok(paths)
+        Ok(Some(paths))
     } else {
         Err(serde::de::Error::custom("1 to 1000 paths"))
     }
@@ -53,8 +88,19 @@ text!(
 pub struct GitCommitParams {
     /// The folder.
     pub root: Root,
-    /// The message.
-    pub message: CommitMessage,
+    /// The message; with `amend` and none, the last commit's is kept.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub message: Option<CommitMessage>,
+    /// Make the last commit again with what is staged, rather than a new one.
+    #[serde(default)]
+    pub amend: bool,
+    /// Stage the changes of every tracked file under the folder first.
+    #[serde(default)]
+    pub all: bool,
     /// ACP's extension space.
     #[serde(rename = "_meta", default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -121,6 +167,14 @@ pub enum GitErrorKind {
     UnknownBranch,
     /// Changes in the work tree would be lost (`paths` names them).
     WouldOverwrite,
+    /// The block is no longer where the client saw it: read the diff again.
+    Stale,
+    /// No remote to fetch from, pull from or push to.
+    NoRemote,
+    /// No commit to undo.
+    NoCommit,
+    /// Git is not installed where the daemon looks for it.
+    NoGit,
     /// Git failed otherwise.
     Failed,
 }
@@ -142,10 +196,18 @@ pub struct GitRefusal {
         skip_serializing_if = "Option::is_none"
     )]
     pub paths: Option<Vec<String>>,
+    /// The end of what git said, at most its last 200 lines, when it failed otherwise.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub output: Option<String>,
 }
 
 crate::wire::objects!(
     GitPathsParams,
+    GitDiscardParams,
     GitCommitParams,
     GitCommitResult,
     GitCheckoutParams,

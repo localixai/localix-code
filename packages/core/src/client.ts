@@ -9,15 +9,13 @@ import { EMPTY_STATE } from '@localix-code/view'
 import type { HostEvent, Persisted, Stepped } from './api.ts'
 import {
   onConnected,
-  onDue,
-  onExited,
   onMissing,
   onNewest,
   onUnsupported,
   onRefused,
-  onRetry,
   onSpawned,
 } from './connection.ts'
+import { onDue, onExited, onNetwork, onRetry, onToken } from './ended.ts'
 import { onWorkspace } from './draft.ts'
 import { onFile, onWritten } from './files.ts'
 import { onAsked, onError, onNotified, onResult, onWithdrawn } from './incoming.ts'
@@ -28,6 +26,7 @@ import type { CoreState } from './state.ts'
 import { newLive } from './state.ts'
 import type { Tx } from './tx.ts'
 import { begin, effect, emit, flush } from './tx.ts'
+import { NO_TASKS } from './tasks/index.ts'
 import { onViewClosed, onViewOpened } from './views.ts'
 import { refreshWork } from './work.ts'
 
@@ -52,6 +51,8 @@ const EVENTS: Events = {
   newest: (tx) => onNewest(tx),
   due: (tx) => onDue(tx),
   retry: (tx) => onRetry(tx),
+  network: (tx, event) => onNetwork(tx, event),
+  token: (tx) => onToken(tx),
   intent: (tx, event) => onIntent(tx, event.view, event.intent),
   'view.opened': (tx, event) => onViewOpened(tx, event.view, event.route),
   'view.closed': (tx, event) => onViewClosed(tx, event.view, event.returns),
@@ -83,9 +84,14 @@ export function init(persisted: Persisted | null, now: number): Stepped<CoreStat
       alive: false,
       replacing: false,
       listCursor: null,
+      greetedAt: null,
+      climbed: 0,
+      awaiting: null,
+      online: true,
     },
     live: {},
     asks: {},
+    accessAsks: {},
     routes: persisted?.routes ?? {},
     mcp: [],
     views: [],
@@ -94,8 +100,12 @@ export function init(persisted: Persisted | null, now: number): Stepped<CoreStat
     writes: {},
     peeks: {},
     prefs: {},
+    prefsHeard: false,
+    held: {},
     draft: { fetch: -1, chosen: {}, cwd: null },
+    tasks: NO_TASKS,
     seq: 0,
+    looking: true,
     said: { status: '', persist: '' },
   }
   const tx = begin(state, now)

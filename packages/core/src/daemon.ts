@@ -48,6 +48,7 @@ interface DaemonInfo {
   readonly protocol: number
   readonly harnesses: readonly HarnessView[]
   readonly denied: readonly string[]
+  readonly device: string | null
 }
 
 export function harnessViews(entries: readonly Obj[]): HarnessView[] {
@@ -84,5 +85,6 @@ export function daemonInfo(daemon: DaemonMeta): DaemonInfo {
     protocol: daemon.protocol,
     harnesses: harnessViews(daemon.harnesses),
     denied: deniedOf(daemon.access ?? null),
+    device: str(daemon.access ?? null, 'device'),
   }
 }

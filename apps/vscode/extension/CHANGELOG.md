@@ -5,6 +5,37 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-15
+
+- Settings in the chat's title bar: a gear opens the one Settings on its list. More holds
+  Machines… and Agents… (each opening Settings on its section), then Show Logs and the daemon's
+  settings file. Menus and the model's settings stand on the editor widget's own ground again.
+- The lab's bird as localixd draws it: a chat's editor tab shows the light bird on a dark theme
+  and the dark one on a light theme, with no square behind it, and the extension's icon is
+  localixd's logo. Settings' head says the whole way ("Settings › Machines › This Machine") with
+  one Back, the section's own second Back gone.
+- The project's files and Git come from localixd, as in the app: the text an agent's edit is
+  shown against and an undo's write (which names the version it replaces, so a file changed
+  meanwhile is never written over), a link in the chat, a picked or dropped image, the `@`
+  list's folders and file search, the changes over the composer (heard from the daemon's watch
+  of the folders), a repository's changes, commits and branch as context, and the diff a commit
+  message is written from. The extension reads no file and asks the editor's git extension
+  nothing. A path outside the workspace and the chats' folders is neither read nor written, and
+  a warning says so; a link to one is no link. Generate Commit Message from the command palette
+  copies the message when no Source Control box is at hand. An image is attached as one up to
+  4 MiB (5 MB before), the most localixd reads of a file at once; a larger one goes as a file.
+  Needs localixd 0.8.0.
+
+- Everything that informs you uses the editor's own surfaces, through one event center: installing
+  or updating localixd is a notification with a progress bar (the download filled by its bytes)
+  and a Cancel, an update that goes by itself and the commit message being written are quiet
+  progress in the status bar and the Source Control view, a failure is one message with its
+  button (Retry where a retry exists), and an event is shown once, not again.
+- An agent waiting for you while no chat is on screen (a question, or a turn that ended) is a
+  count on the chat's badge and in the status bar, and clears when you open a chat. The pop-up for
+  a question about a chat that is not shown stays only while another chat is on screen.
+- A localixd update that went by itself no longer pops a message when it finishes.
+
 ## [0.6.0] - 2026-12-09
 
 - Manage localixd, in the chat's title menu: the daemon every client speaks to (its version and

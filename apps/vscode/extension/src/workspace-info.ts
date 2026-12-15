@@ -4,8 +4,7 @@
  */
 import { sep } from 'node:path'
 
-import type { GitView, WorkspaceView } from '@localix-code/contracts'
-import { gitViewOf } from '@localix-code/contracts'
+import type { WorkspaceView } from '@localix-code/contracts'
 
 export interface FolderLike {
   readonly name: string
@@ -15,22 +14,6 @@ export interface FolderLike {
 export type Counts = Pick<WorkspaceView, 'problems' | 'changes' | 'git'>
 
 export const NO_COUNTS: Counts = { problems: { errors: 0, warnings: 0 }, changes: 0, git: null }
-
-/** A repository's HEAD as the editor's Git extension says it. */
-export interface HeadLike {
-  readonly name?: string
-  readonly commit?: string
-  readonly ahead?: number
-  readonly behind?: number
-}
-
-/** The chips' Git of a repository's HEAD; null where there is no repository. The editor's Git
- *  does not count the lines its changes add and take away, so those are left unsaid. */
-export function readGit(head: HeadLike | undefined | null): GitView | null {
-  if (head === undefined || head === null) return null
-  const { name: branch, ahead, behind } = head
-  return gitViewOf({ branch, head: (head.commit ?? '').slice(0, 7), ahead, behind })
-}
 
 /** The local folders only: the daemon runs agents on this machine's files. */
 export function readWorkspace(
@@ -62,9 +45,4 @@ export function countProblems(
     errors: inside.reduce((sum, file) => sum + file.errors, 0),
     warnings: inside.reduce((sum, file) => sum + file.warnings, 0),
   }
-}
-
-/** Distinct changed paths over every repository (working tree, index, untracked). */
-export function countChanges(repos: readonly (readonly string[])[]): number {
-  return new Set(repos.flat()).size
 }

@@ -8,6 +8,7 @@
 import type { Crumb, DraftPart, Suggestion } from '@localix-code/contracts'
 import * as vscode from 'vscode'
 
+import type { ProjectFiles } from '../project/project-files.ts'
 import { pickAttachments } from '../attach/pick-files.ts'
 import type { Log } from '@localix-code/runtime'
 import type { Search } from '../mentions/queries.ts'
@@ -67,7 +68,11 @@ const titleOf = (crumbs: readonly Crumb[]): string =>
     : `Add Context › ${crumbs.map((crumb) => crumb.label).join(' › ')}`
 
 /** Shows the picker; resolves with what was picked, empty when it was dismissed. */
-export function pickContext(search: Search, log: Log): Promise<readonly DraftPart[]> {
+export function pickContext(
+  search: Search,
+  files: ProjectFiles,
+  log: Log,
+): Promise<readonly DraftPart[]> {
   const pick = vscode.window.createQuickPick<Row>()
   pick.title = 'Add Context'
   pick.placeholder = 'Search, or open a kind to browse it'
@@ -120,7 +125,7 @@ export function pickContext(search: Search, log: Log): Promise<readonly DraftPar
     pick.onDidAccept(() => {
       const row = pick.selectedItems[0]
       if (row === undefined) return
-      if (row.image) return finish(pickAttachments(true))
+      if (row.image) return finish(pickAttachments(files, true))
       const suggestion = row.suggestion
       if (suggestion === null) return
       if (suggestion.ref === null) return go(suggestion.scope, false)

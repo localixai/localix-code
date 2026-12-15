@@ -7,6 +7,12 @@
 #   scripts/check --fast     shellcheck, fmt, clippy and the layer rules: no daemon is started
 #   scripts/check --only a,b the named checks alone (shell, fmt, clippy, layers, test, benches,
 #                            deny, notices, install, sdk, version)
+#   scripts/check --clean ... first delete target/debug when it holds over 15 GB, unless another
+#                            cargo or rustc runs on the machine; then any of the above
+#
+# Tests run under cargo-nextest (.config/nextest.toml). The few that wait out a real deadline of a
+# minute (`slow` below) run where CI is set and with LOCALIXD_CHECK_SLOW=1; on a laptop they are
+# named and left out, as their rule is held on a simulated clock too.
 #
 # It runs the checks in a fixed order and stops at the first failure with its output.
 # Exit 0: all passed; 1: one failed; 2: a usage error.
@@ -16,10 +22,20 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
 all="shell fmt clippy layers test benches deny notices install sdk version"
-# The cargo-deny CI installs (.github/workflows/localixd-ci.yml at the repository's root).
+# The cargo-deny and cargo-nextest CI installs (.github/workflows/localixd-ci.yml at the
+# repository's root).
 deny_version=0.22.2
+nextest_version=0.9.150
+# Tests that wait a real minute: the link's silence (60 s, docs/link.md "Liveness") over a real
+# socket. Its rule is also held on a simulated clock (crates/link/tests, the keeper's `link::sim`).
+slow='test(=link_silent_relay_redials)'
 fast="shell fmt clippy layers"
 checks=$all
+clean=no
+if [ "${1:-}" = "--clean" ]; then
+  clean=yes
+  shift
+fi
 case "${1:-}" in
   "") ;;
   --fast) checks=$fast ;;
@@ -28,21 +44,41 @@ case "${1:-}" in
     checks=$(echo "$2" | tr ',' ' ')
     ;;
   -h | --help)
-    sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
     exit 0
     ;;
   *) echo "check: unknown option $1 (scripts/check --help)" >&2; exit 2 ;;
 esac
 
+# Each check's time is said after it, so a slow one shows where a run's minutes go.
 run() {
   name=$1
   shift
   printf '%-8s %s\n' "$name" "$*"
+  started=$(date +%s)
   if ! "$@"; then
-    echo "check: $name failed" >&2
+    echo "check: $name failed after $(($(date +%s) - started)) s" >&2
     exit 1
   fi
+  echo "check: $name took $(($(date +%s) - started)) s"
 }
+
+# cargo never deletes the builds an edit leaves behind, so the debug folder grows with every
+# change until the disk is full (46 GB on 2026-12-12). Asked for (`--clean`), it is deleted past
+# this many GB before the checks: one full rebuild (about a minute) instead of a full disk. Never
+# while another cargo or rustc runs: that build may be using it.
+most_debug_gb=15
+if [ "$clean" = yes ] && [ -d target/debug ]; then
+  debug_gb=$(du -sk target/debug | awk '{ print int($1 / 1048576) }')
+  if [ "$debug_gb" -le "$most_debug_gb" ]; then
+    echo "check: target/debug holds $debug_gb GB, within $most_debug_gb: kept"
+  elif pgrep -x cargo >/dev/null 2>&1 || pgrep -x rustc >/dev/null 2>&1; then
+    echo "check: target/debug holds $debug_gb GB, but a cargo or rustc runs: kept" >&2
+  else
+    echo "check: target/debug holds $debug_gb GB (over $most_debug_gb): cleaning it first"
+    cargo clean --profile dev >/dev/null 2>&1
+  fi
+fi
 
 for check in $checks; do
   case $check in
@@ -58,7 +94,21 @@ for check in $checks; do
     clippy) run clippy cargo clippy --workspace --all-targets --locked -- -D warnings ;;
     # The layer rules alone: R1-R5, P1, D1 (crates/localixd/tests/layers.rs).
     layers) run layers cargo test --locked -p localixd --test layers ;;
-    test) run test cargo test --workspace --locked ;;
+    test)
+      cargo nextest --version >/dev/null 2>&1 ||
+        { echo "check: test needs cargo-nextest $nextest_version (cargo install cargo-nextest --locked)" >&2; exit 1; }
+      # The test kit's agents built before any test runs: every test process builds them once
+      # (crates/conformance/src/agents.rs), and nextest runs many at once, so one stale binary
+      # relinked by one process while another starts it fails that start. Built here, each of
+      # those builds is a no-op.
+      run test-agents cargo build --locked -p localixd-testkit --bins
+      if [ -n "${CI:-}" ] || [ "${LOCALIXD_CHECK_SLOW:-}" = 1 ]; then
+        run test cargo nextest run --workspace --locked
+      else
+        echo "check: leaving out the tests that wait a real minute ($slow); CI runs them"
+        run test cargo nextest run --workspace --locked -E "not $slow"
+      fi
+      ;;
     # Every bench run once, timing nothing (V7): a fixture that no longer holds fails here, not
     # first under `cargo bench`, which alone holds the budgets.
     benches) run benches cargo test --workspace --benches --locked ;;

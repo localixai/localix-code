@@ -14,7 +14,7 @@ fn answered(content: Content) -> localixd_contracts::ext::files::FilesReadResult
         hash: content.hash,
         bytes: content.bytes,
     };
-    answer(file, content.modified).unwrap()
+    answer(file, content.modified, false).unwrap()
 }
 
 #[test]
@@ -27,7 +27,7 @@ fn text_comes_with_its_hash_and_a_folder_or_nothing_is_refused() {
     assert_eq!(file.size.get(), 3);
     // SHA-256 of "one", as `sha256sum` and Node's `digest('hex')` write it.
     assert_eq!(
-        file.hash,
+        file.hash.as_deref().unwrap_or_default(),
         "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
     );
     assert!(!file.binary && !file.too_large);
@@ -68,6 +68,39 @@ fn a_link_is_not_a_file_to_read() {
     root.link("l.txt", &target);
     assert!(matches!(
         read(&root.at("l.txt"), FILE_READ_BYTES, SNIFF_BYTES),
+        Err(Error::NotAFile { .. })
+    ));
+}
+
+#[test]
+fn a_slice_reads_only_its_bytes_with_the_files_size_and_time() {
+    use localixd_fs::tree::read_slice;
+    let root = Folder::new();
+    let bytes: Vec<u8> = (0..=255_u8).cycle().take(10_000).collect();
+    std::fs::write(root.at("v.mp4"), &bytes).unwrap();
+    let whole = read(&root.at("v.mp4"), FILE_READ_BYTES, SNIFF_BYTES).unwrap();
+    let middle = read_slice(&root.at("v.mp4"), 4_000, 3_000).unwrap();
+    assert_eq!(middle.size, 10_000, "the whole file's size");
+    assert_eq!(middle.modified, whole.modified);
+    assert_eq!(middle.bytes, bytes[4_000..7_000].to_vec());
+    let tail = read_slice(&root.at("v.mp4"), 9_000, 3_000).unwrap();
+    assert_eq!(
+        tail.bytes,
+        bytes[9_000..].to_vec(),
+        "what is there before the end"
+    );
+    let past = read_slice(&root.at("v.mp4"), 20_000, 3_000).unwrap();
+    assert_eq!(
+        (past.size, past.bytes.len()),
+        (10_000, 0),
+        "past the end, nothing"
+    );
+    assert!(matches!(
+        read_slice(&root.at("gone.mp4"), 0, 10),
+        Err(Error::Missing { .. })
+    ));
+    assert!(matches!(
+        read_slice(&root.at("."), 0, 10),
         Err(Error::NotAFile { .. })
     ));
 }

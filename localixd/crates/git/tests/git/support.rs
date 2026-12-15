@@ -9,9 +9,11 @@ use std::process::{Command, Stdio};
 
 use localixd_contracts::ext::files::{EntryPath, Root};
 use localixd_contracts::ext::git::{
-    BranchName, CommitMessage, GitErrorKind, GitState, LogLimit, LogSkip,
+    BranchName, CommitMessage, GitErrorKind, GitState, GitStatusResult, LogLimit, LogSkip,
 };
-use localixd_git::{Answer, Exit, GitError, GitPath, Hide, Log, Op, Plan, Status, Step, drive};
+use localixd_git::{
+    Answer, Asking, Exit, GitError, GitPath, Hide, Log, Op, Plan, Step, drive, status,
+};
 use tempfile::TempDir;
 
 /// git run for a test's own setup, its output returned; a failing command panics. Every command
@@ -126,17 +128,29 @@ impl Repo {
         root(&self.path)
     }
 
-    /// One plan run as the shell runs it: argv, the plan's environment alone, no input, the
+    /// One plan run as the shell runs it: argv, the plan's environment alone, its input, the
     /// output cut at its limit.
     pub(crate) fn run(&self, plan: &Plan) -> Answer {
         self.ran.borrow_mut().push(plan.clone());
-        let output = Command::new(plan.program())
+        let mut child = Command::new(plan.program())
             .args(plan.args())
             .env_clear()
             .envs(plan.environment(&self.base))
-            .stdin(Stdio::null())
-            .output()
+            .stdin(if plan.input().is_some() {
+                Stdio::piped()
+            } else {
+                Stdio::null()
+            })
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
             .unwrap();
+        if let (Some(mut stdin), Some(input)) = (child.stdin.take(), plan.input()) {
+            // As the daemon does: a git that ends without reading its input (outside a
+            // repository) answers by its exit, not by this write's broken pipe.
+            let _unread = std::io::Write::write_all(&mut stdin, input);
+        }
+        let output = child.wait_with_output().unwrap();
         let cut = output.stdout.len() > plan.limit();
         let mut out = output.stdout;
         out.truncate(plan.limit());
@@ -151,6 +165,16 @@ impl Repo {
     /// An operation driven to its end against this folder's git.
     pub(crate) fn op<O: Op>(&self, step: Step<O>) -> Result<O::Output, GitError> {
         drive(step, |plan| self.run(plan))
+    }
+
+    /// The status of the folder at `root`, its parts run in turn.
+    pub(crate) fn status(
+        &self,
+        root: &Root,
+        hide: &Hide,
+        asking: Asking,
+    ) -> Result<GitStatusResult, GitError> {
+        status(root, hide, asking).drive(|plan| self.run(plan))
     }
 }
 
@@ -178,7 +202,7 @@ pub(crate) fn kind<T: std::fmt::Debug>(result: Result<T, GitError>) -> GitErrorK
 
 pub(crate) fn states(repo: &Repo) -> Vec<(String, GitState, GitState)> {
     let status = repo
-        .op(Status::start(&repo.root(), &Hide::nothing()))
+        .status(&repo.root(), &Hide::nothing(), Asking::default())
         .unwrap();
     status
         .files
@@ -214,6 +238,7 @@ pub(crate) fn log(repo: &Repo, skip: u64, limit: u64) -> (Vec<String>, bool) {
         &repo.root(),
         LogSkip::new(skip).unwrap(),
         LogLimit::new(limit).unwrap(),
+        None,
     );
     let page = repo.op(step).unwrap();
     let subjects = page.commits.into_iter().map(|c| c.subject).collect();

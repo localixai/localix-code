@@ -1,0 +1,48 @@
+//! The window's material follows the page's colour scheme, as the page tells it (`look`): the
+//! dark material (`hudWindow`) under a dark page and the light one (`sidebar`) under a light page,
+//! always active, so a window an agent works in while another app is key is never a flat grey
+//! (docs/ui.md "Glass"); the window's own appearance follows too, for its buttons and menus.
+
+use tauri::utils::config::WindowEffectsConfig;
+use tauri::window::{Effect, EffectState};
+use tauri::{Theme, WebviewWindow};
+
+/// The material for a light page or a dark one.
+pub(super) fn material(light: bool) -> Effect {
+    if light {
+        Effect::Sidebar
+    } else {
+        Effect::HudWindow
+    }
+}
+
+/// The page says whether it is light: the window takes that appearance and its material.
+#[tauri::command]
+pub(crate) fn look(window: WebviewWindow, light: bool) {
+    let theme = if light { Theme::Light } else { Theme::Dark };
+    if let Err(error) = window.set_theme(Some(theme)) {
+        eprintln!("the window's appearance was not set: {error}");
+    }
+    let effects = WindowEffectsConfig {
+        effects: vec![material(light)],
+        state: Some(EffectState::Active),
+        radius: None,
+        color: None,
+        interactive: false,
+    };
+    if let Err(error) = window.set_effects(effects) {
+        eprintln!("the window's material was not set: {error}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::material;
+    use tauri::window::Effect;
+
+    #[test]
+    fn a_light_page_lies_on_the_light_material_and_a_dark_one_on_the_dark() {
+        assert!(matches!(material(true), Effect::Sidebar));
+        assert!(matches!(material(false), Effect::HudWindow));
+    }
+}

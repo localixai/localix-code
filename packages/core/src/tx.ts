@@ -24,7 +24,7 @@ import type {
 import { apply } from '@localix-code/view'
 
 import type { Effect, LogLevel } from './api.ts'
-import type { CallError, CallMethod, DaemonCall, DaemonTell } from './link.ts'
+import type { CallMethod, DaemonCall, DaemonTell } from './link.ts'
 import type { Conn, CoreState, Live, Tag } from './state.ts'
 
 export interface Tx {
@@ -54,10 +54,23 @@ export function post(tx: Tx, view: ViewId, message: HostMessage): void {
   tx.effects.push({ kind: 'post', view, message })
 }
 
-/** The MCP servers the host set, for a session request's `mcpServers`. */
-export function mcpServers(tx: Tx): McpServer[] {
-  return [...tx.state.mcp]
+/**
+ * The MCP servers the host set, for the request of chat `chat` (its id, or the key a new chat is
+ * made under). A server this client serves itself (`acp`) is declared once per chat, its id
+ * carrying the chat's (`<id>/<chat>`): the daemon relays each call under the id it was declared
+ * with, so the host knows which chat's agent calls, and grants each chat its own tools.
+ */
+export function mcpServers(tx: Tx, chat: string): McpServer[] {
+  return tx.state.mcp.map((server) =>
+    'serverId' in server && typeof server.serverId === 'string'
+      ? { ...server, serverId: `${server.serverId}/${chat}` }
+      : server,
+  )
 }
+
+/** Whether the host serves tools of its own to its chats (`acp` servers). */
+export const servesTools = (tx: Tx): boolean =>
+  tx.state.mcp.some((server) => 'serverId' in server && typeof server.serverId === 'string')
 
 export function effect(tx: Tx, next: Effect): void {
   tx.effects.push(next)
@@ -113,10 +126,6 @@ export function tell<M extends keyof AgentNotifications>(
 
 export function reply(tx: Tx, ask: RpcId, result: unknown): void {
   tx.effects.push({ kind: 'reply', ask, result })
-}
-
-export function refuse(tx: Tx, ask: RpcId, error: CallError): void {
-  tx.effects.push({ kind: 'refuse', ask, error })
 }
 
 export function setConn(tx: Tx, change: Partial<Conn>): void {

@@ -1,0 +1,526 @@
+/*
+ * The design tokens (S23): the only file in the ui that names a colour. These are the lab's
+ * neutral dark (no blue cast) and the ui's scales; a host puts its own theme over them in a sheet
+ * of its own that follows this one (the editor's page, `apps/vscode/page/src/editor-theme.css`),
+ * so the chat looks like what it sits in and this sheet names no host. Components and the other style files use `--lx-*` only.
+ *
+ * Greys that the theme does not name (hover fills, hairlines, wells) are the theme's own
+ * foreground at a few percent: they read as grey on any ground and follow light, dark and high
+ * contrast themes without a second list.
+ */
+:root {
+  /* Type: the editor's faces and sizes. */
+  --lx-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --lx-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --lx-text-base: 13px;
+  /* The editor's own text size, for what it draws in its font (the suggest list). */
+  --lx-editor-text: 13px;
+  --lx-text-xs: 11px;
+  --lx-text-sm: 12px;
+  --lx-text-md: 13px;
+  --lx-text-lg: 14px;
+  --lx-text-xl: 16px;
+  /* A first-run screen's title, its one line in large type (a host may set its own). */
+  --lx-text-display: 22px;
+  --lx-leading: 1.55;
+
+  /* Ground and ink. */
+  --lx-bg: #0b0b0b;
+  --lx-fg: #f4f4f2;
+  /* The colour mode's pictures: a light and a dark window in small, whatever the page's scheme. */
+  --lx-mini-paper-light: oklch(0.98 0 0);
+  --lx-mini-ink-light: oklch(0.2 0 0);
+  --lx-mini-paper-dark: oklch(0.16 0 0);
+  --lx-mini-ink-dark: oklch(0.93 0 0);
+  --lx-fg-soft: #b0b0ad;
+  --lx-fg-faint: color-mix(in srgb, var(--lx-fg-soft) 90%, transparent);
+  /* The editor's own icons' colour: agents' marks are drawn in it, light on a dark theme. */
+  --lx-icon-fg: var(--lx-fg-soft);
+
+  /* Veils of the ink: hover, pressed, selected, wells. */
+  --lx-veil-1: color-mix(in srgb, var(--lx-fg) 4%, transparent);
+  --lx-veil-2: color-mix(in srgb, var(--lx-fg) 7%, transparent);
+  --lx-veil-3: color-mix(in srgb, var(--lx-fg) 11%, transparent);
+  --lx-veil-4: color-mix(in srgb, var(--lx-fg) 18%, transparent);
+
+  /* Lines. */
+  --lx-line: color-mix(in srgb, var(--lx-fg) 10%, transparent);
+  --lx-line-soft: color-mix(in srgb, var(--lx-fg) 7%, transparent);
+  --lx-line-strong: color-mix(in srgb, var(--lx-fg) 18%, transparent);
+
+  /* The composer's field and other inputs. */
+  --lx-field-bg: #141413;
+  --lx-field-fg: var(--lx-fg);
+  --lx-field-border: var(--lx-line);
+  --lx-field-placeholder: var(--lx-fg-faint);
+  /* The composer stands on its panel with no fill: its edge is the field's, darker when pointed
+     at and more when typed in. A high contrast theme draws both edges itself. */
+  --lx-composer-bg: transparent;
+  --lx-composer-border: var(--lx-field-border);
+  --lx-composer-border-hover: color-mix(in srgb, var(--lx-fg) 23%, transparent);
+  --lx-composer-border-focus: color-mix(in srgb, var(--lx-fg) 36%, transparent);
+
+  /* Floating panels: menus, pickers, popovers. */
+  --lx-popover-bg: #161615;
+  --lx-popover-fg: var(--lx-fg);
+  --lx-popover-border: var(--lx-line-strong);
+  --lx-shadow-color: rgb(0 0 0 / 0.45);
+  --lx-shadow-pop: 0 0 0 0.5px var(--lx-popover-border), 0 10px 28px -8px var(--lx-shadow-color);
+  /* A row pointed at or chosen in a menu: the panel's own tint. A host whose panels are glass
+     also sets `--lx-popover-backdrop` (the blur) and `--lx-popover-solid` (the fill without it). */
+  --lx-popover-hover: var(--lx-veil-3);
+
+  /* The editor's suggest widget, which the composer's `@` and `/` list is drawn as, in the
+     editor's face unless the host says another. */
+  --lx-suggest-font: var(--lx-mono);
+  --lx-suggest-bg: var(--lx-popover-bg);
+  --lx-suggest-fg: var(--lx-popover-fg);
+  --lx-suggest-border: var(--lx-popover-border);
+  --lx-suggest-selected-bg: var(--lx-veil-3);
+  --lx-suggest-selected-fg: var(--lx-fg);
+  --lx-suggest-selected-icon: var(--lx-suggest-selected-fg);
+  --lx-suggest-highlight: var(--lx-fg);
+  --lx-suggest-focus-highlight: var(--lx-suggest-highlight);
+
+  /* A typed `/command` in the field, as the editor's chat paints it. */
+  --lx-slash-bg: var(--lx-veil-3);
+  --lx-slash-fg: var(--lx-fg);
+  --lx-shadow-card: 0 8px 24px -14px var(--lx-shadow-color);
+
+  /* The lab's primary: solid ink on the ground, never a hue. */
+  --lx-ink: var(--lx-fg);
+  --lx-on-ink: #0b0b0b;
+
+  /* Focus, links, selection. */
+  --lx-focus: color-mix(in srgb, var(--lx-fg) 55%, transparent);
+  --lx-link: var(--lx-fg);
+  --lx-link-active: var(--lx-link);
+  --lx-selection: var(--lx-veil-4);
+
+  /* Status tones: glyphs and words, never a fill. */
+  --lx-error: #f2706a;
+  /* What reads on the error colour (a dialog's red act): the ground's own colour, as the words on
+     the ink are, so it keeps the contrast the error colour keeps as words on the ground (white
+     on a light red was 2.8 to 1). And the veil under a dialog. */
+  --lx-on-error: var(--lx-bg);
+  --lx-scrim: rgb(0 0 0 / 0.42);
+  --lx-warning: #e2b450;
+  --lx-ok: #72c48b;
+  /* News that wants the person and is no fault (a command that finished out of sight). */
+  --lx-info: #4aa3ff;
+
+  /* Diffs. */
+  --lx-added: #72c48b;
+  --lx-removed: #e5736a;
+  --lx-added-bg: rgb(114 196 139 / 0.12);
+  --lx-removed-bg: rgb(229 115 106 / 0.12);
+
+  /*
+   * Code inside text and the highlighter's hues, as the editor's theme colours its own values:
+   * the debugger's expression colours for keywords, strings, numbers and literals (a theme sets
+   * them to its syntax hues), the symbol icons' for functions, types and variables, the terminal's palette
+   * for the rest and as every fallback, so code reads like the editor in any theme.
+   */
+  --lx-code-bg: var(--lx-veil-1);
+  --lx-code-keyword: #d38ad8;
+  --lx-code-string: #93c98b;
+  --lx-code-number: #dcc27a;
+  --lx-code-literal: #8ab4e8;
+  --lx-code-function: #8ab4e8;
+  --lx-code-type: #7fc8cf;
+  --lx-code-variable: #9cc4f0;
+  --lx-code-tag: #e5847d;
+  --lx-code-comment: var(--lx-fg-faint);
+  /* A find's matches, in the editor and a terminal alike: every match, and the one it is at. */
+  --lx-match: color-mix(in srgb, var(--lx-code-number) 28%, transparent);
+  --lx-match-current: color-mix(in srgb, var(--lx-code-number) 50%, transparent);
+
+  /* Terminal output: the theme's sixteen colours. */
+  --lx-ansi-0: #2e2e2c;
+  --lx-ansi-1: #e5736a;
+  --lx-ansi-2: #72c48b;
+  --lx-ansi-3: #dcc27a;
+  --lx-ansi-4: #7aa7e0;
+  --lx-ansi-5: #c98ad0;
+  --lx-ansi-6: #6fc0c8;
+  --lx-ansi-7: #d6d6d3;
+  --lx-ansi-8: #8b8b87;
+  --lx-ansi-9: #f08b83;
+  --lx-ansi-10: #8fd6a3;
+  --lx-ansi-11: #ebd394;
+  --lx-ansi-12: #98bdf0;
+  --lx-ansi-13: #dca3e2;
+  --lx-ansi-14: #8dd3da;
+  --lx-ansi-15: #f4f4f2;
+
+  /* Space: a 4px scale with the half steps a dense sidebar needs. */
+  --lx-space-0: 2px;
+  --lx-space-1: 4px;
+  --lx-space-2: 6px;
+  --lx-space-3: 8px;
+  --lx-space-4: 12px;
+  --lx-space-5: 16px;
+  --lx-space-6: 20px;
+  --lx-space-7: 24px;
+  --lx-space-8: 32px;
+  --lx-gutter: 14px;
+  --lx-measure: 760px;
+
+  /* Radii and control heights. */
+  --lx-radius-1: 4px;
+  --lx-radius-2: 6px;
+  --lx-radius-3: 8px;
+  --lx-radius-4: 12px;
+  --lx-radius-round: 999px;
+
+  /* Settings (PLT-017): a row of text and its control, and a held thing's mark and its glyph. */
+  --lx-settings-row: 56px;
+  /* Line heights of a settings row's text (14px), its hint (13px) and a group's title (16px). */
+  --lx-leading-row: 20px;
+  --lx-leading-hint: 18px;
+  --lx-leading-title: 22px;
+  --lx-settings-mark: 40px;
+  --lx-glyph-lg: 20px;
+
+  /* The least widths of a grid's columns (\`Grid\`, \`column\`). */
+  --lx-column-sm: 160px;
+  --lx-column-md: 240px;
+  --lx-column-lg: 360px;
+  /* Every dialog's card: one width; a line longer than it scrolls sideways inside it. */
+  --lx-dialog-width: 444px;
+
+  /* Layers, lowest first (docs/client-architecture.md): what sits over what, by its kind, never a
+     number of its own (\`check-styles\`, \`z-index\`). A layer counts only inside its stacking
+     context: a positioned parent with a z-index of its own starts a new one. */
+  --lx-z-base: 0;
+  --lx-z-sticky: 10;
+  --lx-z-overlay: 100;
+  --lx-z-popover: 1000;
+  --lx-z-dialog: 2000;
+  --lx-z-toast: 3000;
+  --lx-z-tooltip: 4000;
+  --lx-control-sm: 22px;
+  --lx-control-md: 26px;
+  --lx-control-lg: 30px;
+
+  /* Motion: the lab's durations and eases (the same as Localix Remote's). */
+  --lx-duration-fast: 100ms;
+  --lx-duration-micro: 160ms;
+  --lx-duration-fill: 800ms;
+  --lx-duration-item: 220ms;
+  --lx-duration-section: 300ms;
+  --lx-duration-page: 420ms;
+  /* How long a button held to confirm (`hold-button.tsx`) takes to fill. */
+  --lx-duration-hold: 900ms;
+  --lx-ease-standard: cubic-bezier(0.2, 0.9, 0.32, 1);
+  --lx-ease-emphasized: cubic-bezier(0.16, 1, 0.3, 1);
+  --lx-ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  /* A bar filling to a share (a plan's window, a flow's step, an install): quick out, long settle. */
+  --lx-ease-fill: cubic-bezier(0.5, 1, 0.89, 1);
+  --lx-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  /* The window's motion (docs/ui.md "Motion"): an entrance's fade, an exit's, a cross-fade (and
+     every move under Reduce Motion), a short move, and a layout's spring over its settling time.
+     A view a layout moved glides by these (`@localix-code/ui` `motion/glide.ts`); none picks its
+     own. An engine without linear() keeps the ease. */
+  --lx-t-in: 100ms;
+  --lx-t-out: 120ms;
+  --lx-t-fade: 150ms;
+  --lx-t-move: 200ms;
+  --lx-t-settle: 250ms;
+  --lx-spring: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* The spring of bounce 0: a critically damped spring sampled to within 0.1% of its travel, played
+   over its settling time (`--lx-t-settle`): motion that arrives without overshoot. */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --lx-spring: linear(
+      0,
+      0.0012 0.55%,
+      0.0048 1.1%,
+      0.0111 1.7%,
+      0.0196 2.3%,
+      0.0444 3.6%,
+      0.0816 5.1%,
+      0.116 6.3%,
+      0.1597 7.7%,
+      0.3642 13.8%,
+      0.4159 15.4%,
+      0.4624 16.9%,
+      0.5109 18.55%,
+      0.5564 20.2%,
+      0.5976 21.8%,
+      0.637 23.45%,
+      0.6733 25.1%,
+      0.7066 26.75%,
+      0.7379 28.45%,
+      0.7663 30.15%,
+      0.7934 31.95%,
+      0.8177 33.75%,
+      0.8399 35.6%,
+      0.8607 37.55%,
+      0.8812 39.75%,
+      0.8992 42%,
+      0.9155 44.4%,
+      0.9299 46.9%,
+      0.9426 49.55%,
+      0.9536 52.35%,
+      0.9632 55.35%,
+      0.9714 58.6%,
+      0.9834 65.5%,
+      0.9914 73.8%,
+      0.996 83.2%,
+      1
+    );
+  }
+}
+
+/* A chat in a tab of its own (`data-place='editor'`): a host may give it another ground. */
+:root[data-place='editor'] {
+  --lx-bg: #0b0b0b;
+}
+
+/*
+ * The window's look (`data-look='window'`, set by a host that is a window of its own: the Web and
+ * its shells): the window's themes by docs/ui.md "Colour", light and dark from the page's
+ * colour scheme (`light-dark`), a step firmer under Increase Contrast, receding when told the
+ * window is inactive. One ladder of ink from the window's text colour (`--lx-tone`, #1d1d1f light,
+ * #ececec dark): the text 90%, the quiet text 82% (78% dark), marks 68% (62% dark); fills and
+ * lines are that colour at a few percent. The solid ground is the glass's own coat at full
+ * strength, so a window told it is solid (and a browser, told nothing) looks as a window with
+ * glass does with its transparency off. The coats (`--lx-coat-*`) are the neutral near-black and
+ * near-white at each level's strength, drawn by the page over the window's material when it is
+ * told `data-glass` (`@localix-code/ui/page.css`). The frame's measures are the window's: its bar
+ * 38, a pane's tabs 32 and tools 40, the status bar 24, and 78 kept clear for the system's window
+ * buttons.
+ */
+:root[data-look='window'],
+:root[data-look='window'][data-place='editor'] {
+  --lx-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --lx-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --lx-suggest-font: var(--lx-font);
+  --lx-text-base: var(--lx-text-md);
+  --lx-editor-text: 13px;
+
+  --lx-tone: light-dark(#1d1d1f, #ececec);
+  --lx-ground: light-dark(#f7f7f7, #070707);
+  --lx-bg: var(--lx-ground);
+  --lx-side-bg: var(--lx-bg);
+  --lx-fg: color-mix(in srgb, var(--lx-tone) 90%, transparent);
+  --lx-fg-soft: light-dark(
+    color-mix(in srgb, #1d1d1f 82%, transparent),
+    color-mix(in srgb, #ececec 78%, transparent)
+  );
+  --lx-fg-faint: light-dark(
+    color-mix(in srgb, #1d1d1f 68%, transparent),
+    color-mix(in srgb, #ececec 62%, transparent)
+  );
+  --lx-icon-fg: var(--lx-fg-soft);
+
+  /* The fills, by strength: a hover, a pick, a pressed control. In the dark each is a whisper
+     over the near-black ground (a hover about #131313), so nothing reads as a grey slab; the
+     light keeps the firmer steps a white ground needs. */
+  --lx-veil-1: light-dark(
+    color-mix(in srgb, var(--lx-tone) 5%, transparent),
+    color-mix(in srgb, var(--lx-tone) 3.5%, transparent)
+  );
+  --lx-veil-2: light-dark(
+    color-mix(in srgb, var(--lx-tone) 10%, transparent),
+    color-mix(in srgb, var(--lx-tone) 5.5%, transparent)
+  );
+  --lx-veil-3: light-dark(
+    color-mix(in srgb, var(--lx-tone) 15%, transparent),
+    color-mix(in srgb, var(--lx-tone) 8.5%, transparent)
+  );
+  --lx-veil-4: light-dark(
+    color-mix(in srgb, var(--lx-tone) 20%, transparent),
+    color-mix(in srgb, var(--lx-tone) 12%, transparent)
+  );
+
+  /* A hairline: in the dark about #1e1e1e, there to divide, never to draw a box. */
+  --lx-line: light-dark(
+    color-mix(in srgb, #1d1d1f 20%, transparent),
+    color-mix(in srgb, #ececec 10%, transparent)
+  );
+  --lx-line-soft: light-dark(
+    color-mix(in srgb, var(--lx-tone) 8%, transparent),
+    color-mix(in srgb, var(--lx-tone) 6%, transparent)
+  );
+  /* A framed control's edge at rest, pointed at, and typed in (the composer's). */
+  --lx-edge: light-dark(
+    color-mix(in srgb, var(--lx-tone) 16%, transparent),
+    color-mix(in srgb, var(--lx-tone) 13%, transparent)
+  );
+  --lx-edge-hover: light-dark(
+    color-mix(in srgb, var(--lx-tone) 23%, transparent),
+    color-mix(in srgb, var(--lx-tone) 19%, transparent)
+  );
+  --lx-edge-focus: light-dark(
+    color-mix(in srgb, var(--lx-tone) 36%, transparent),
+    color-mix(in srgb, var(--lx-tone) 30%, transparent)
+  );
+  --lx-line-strong: var(--lx-edge);
+
+  --lx-field-bg: var(--lx-veil-1);
+  --lx-field-fg: var(--lx-fg);
+  --lx-field-border: var(--lx-edge);
+  --lx-field-placeholder: var(--lx-fg-faint);
+  --lx-composer-bg: transparent;
+  --lx-composer-border: var(--lx-edge);
+  --lx-composer-border-hover: var(--lx-edge-hover);
+  --lx-composer-border-focus: var(--lx-edge-focus);
+  /* The window's sizes: chips and small controls 24 with Callout words (12/15), Send its
+     square push button (28, the 6 corner), menus Body (13/16) up to 380 wide. */
+  --lx-control-sm: 24px;
+  --lx-chip-text: 12px;
+  --lx-chip-line: 15px;
+  --lx-send-size: 28px;
+  --lx-send-radius: var(--lx-radius-2);
+  --lx-menu-text: 13px;
+  --lx-menu-line: 16px;
+  --lx-menu-widest: 380px;
+
+  /* What floats (a menu, a picker, a dialog's card): the raised ground, solid, in the dark a
+     step above the ground (#0f0f0f) held by its hairline and a deep shadow, never a grey slab;
+     on glass the window's tone over a blur of what is under it (page.css). */
+  --lx-raised: light-dark(#fff, #0f0f0f);
+  --lx-popover-bg: var(--lx-raised);
+  /* A browser's own frost: what floats takes the raised ground's colour, mostly opaque, over a
+     blur of the page under it (page.css), so a menu is the page's dark, not a slab of grey. */
+  --lx-frost-tone: light-dark(rgb(255 255 255 / 0.8), rgb(15 15 15 / 0.86));
+  --lx-popover-solid: var(--lx-raised);
+  --lx-popover-fg: var(--lx-fg);
+  --lx-popover-border: var(--lx-veil-3);
+  --lx-popover-hover: var(--lx-veil-2);
+  --lx-glass-tone: light-dark(rgb(250 250 252 / 0.55), rgb(10 10 10 / 0.7));
+  --lx-glass-blur: blur(30px) saturate(1.6);
+  --lx-shadow-color: light-dark(rgb(0 0 0 / 0.19), rgb(0 0 0 / 0.7));
+  --lx-shadow-pop: 0 0 0 0.5px var(--lx-popover-border), 0 10px 28px var(--lx-shadow-color);
+  --lx-shadow-card: 0 0 0 0.5px var(--lx-veil-3);
+  --lx-suggest-bg: var(--lx-popover-bg);
+  --lx-suggest-fg: var(--lx-fg);
+  --lx-suggest-border: var(--lx-veil-3);
+  --lx-suggest-selected-bg: var(--lx-selection);
+  --lx-suggest-selected-fg: var(--lx-tone);
+  --lx-suggest-selected-icon: var(--lx-tone);
+  --lx-suggest-highlight: var(--lx-tone);
+  --lx-suggest-focus-highlight: var(--lx-tone);
+  --lx-slash-bg: var(--lx-veil-3);
+  --lx-slash-fg: var(--lx-fg);
+
+  /* The accent is the text's own colour; a pick in a list a grey fill with the text as it was. */
+  --lx-ink: var(--lx-tone);
+  --lx-on-ink: var(--lx-ground);
+  --lx-focus: color-mix(in srgb, var(--lx-tone) 50%, transparent);
+  --lx-link: var(--lx-tone);
+  --lx-link-active: var(--lx-tone);
+  --lx-selection: light-dark(
+    color-mix(in srgb, var(--lx-tone) 12%, transparent),
+    color-mix(in srgb, var(--lx-tone) 8%, transparent)
+  );
+  --lx-scrim: light-dark(rgb(0 0 0 / 0.24), rgb(0 0 0 / 0.5));
+
+  --lx-error: light-dark(#c4262e, #ff6b6b);
+  --lx-warning: light-dark(#b25000, #f0953a);
+  --lx-ok: light-dark(#18753a, #3fbf68);
+  --lx-info: light-dark(#0a6fd6, #4aa3ff);
+  --lx-added: var(--lx-ok);
+  --lx-removed: var(--lx-error);
+  --lx-added-bg: light-dark(
+    color-mix(in srgb, #18753a 13%, transparent),
+    color-mix(in srgb, #3fbf68 16%, transparent)
+  );
+  --lx-removed-bg: light-dark(
+    color-mix(in srgb, #c4262e 11%, transparent),
+    color-mix(in srgb, #ff6b6b 14%, transparent)
+  );
+  --lx-code-bg: var(--lx-veil-1);
+  --lx-code-comment: var(--lx-fg-faint);
+
+  /* The glass's coat at each level: dark 85, 70, 40%; light 80, 60, 30% (docs/ui.md "Glass"). */
+  --lx-coat-low: light-dark(rgb(247 247 247 / 0.8), rgb(7 7 7 / 0.85));
+  --lx-coat-standard: light-dark(rgb(247 247 247 / 0.6), rgb(7 7 7 / 0.7));
+  --lx-coat-high: light-dark(rgb(247 247 247 / 0.3), rgb(7 7 7 / 0.4));
+
+  --lx-frame-bar: 38px;
+  --lx-frame-tabs: 32px;
+  --lx-frame-tools: 40px;
+  --lx-frame-status: 24px;
+  --lx-frame-buttons: 78px;
+}
+
+/* Code's hues as one pair for light and dark, for a look whose ground follows the system's
+   appearance: the window's, and the browser's side panel (`data-look='browser'`, Localix Code for
+   Chrome, on Chrome's own neutral grounds). The ui's default hues are for a dark ground alone. */
+:root[data-look='window'],
+:root[data-look='window'][data-place='editor'],
+:root[data-look='browser'] {
+  --lx-code-keyword: light-dark(#cf222e, #ff7b72);
+  --lx-code-string: light-dark(#0a3069, #a5d6ff);
+  --lx-code-number: light-dark(#0550ae, #79c0ff);
+  --lx-code-literal: light-dark(#0550ae, #79c0ff);
+  --lx-code-function: light-dark(#7a46d8, #d2a8ff);
+  --lx-code-type: light-dark(#953800, #ffa657);
+  --lx-code-variable: light-dark(#953800, #ffa657);
+  --lx-code-tag: light-dark(#116329, #7ee787);
+}
+
+/* Increase Contrast: the quiet inks and the fills a step firmer, lines and edges near the text. */
+@media (prefers-contrast: more) {
+  :root[data-look='window'],
+  :root[data-look='window'][data-place='editor'] {
+    --lx-fg: var(--lx-tone);
+    --lx-fg-soft: color-mix(in srgb, var(--lx-tone) 90%, transparent);
+    --lx-fg-faint: color-mix(in srgb, var(--lx-tone) 78%, transparent);
+    --lx-veil-1: color-mix(in srgb, var(--lx-tone) 10%, transparent);
+    --lx-veil-2: color-mix(in srgb, var(--lx-tone) 20%, transparent);
+    --lx-veil-3: color-mix(in srgb, var(--lx-tone) 30%, transparent);
+    --lx-veil-4: color-mix(in srgb, var(--lx-tone) 40%, transparent);
+    --lx-line: color-mix(in srgb, var(--lx-tone) 45%, transparent);
+    --lx-edge: color-mix(in srgb, var(--lx-tone) 45%, transparent);
+    --lx-edge-hover: color-mix(in srgb, var(--lx-tone) 55%, transparent);
+    --lx-edge-focus: var(--lx-tone);
+    --lx-focus: var(--lx-tone);
+    --lx-error: light-dark(#a1121b, #ff9b9b);
+    --lx-warning: light-dark(#8a3d00, #ffb46b);
+    --lx-ok: light-dark(#0f6b2c, #6ee08f);
+    --lx-info: light-dark(#0050a8, #8cc4ff);
+  }
+}
+
+/* The window told inactive (`data-inactive`): the chrome recedes as the system's does. The
+   accent and a selection turn the system's grey, the ring fades, a field typed in keeps only its
+   resting edge, and lines lighten. */
+:root[data-look='window'][data-inactive] {
+  --lx-ink: light-dark(#8e8e93, #98989d);
+  --lx-selection: color-mix(in srgb, var(--lx-tone) 8%, transparent);
+  --lx-focus: color-mix(in srgb, var(--lx-tone) 28%, transparent);
+  --lx-composer-border-focus: var(--lx-edge);
+  --lx-line: color-mix(in srgb, var(--lx-tone) 13%, transparent);
+}
+
+@media (prefers-contrast: more) {
+  :root[data-look='window'][data-inactive] {
+    --lx-line: color-mix(in srgb, var(--lx-tone) 30%, transparent);
+  }
+}
+
+/* The interface's text a step smaller or larger (Settings' Text size, on a phone): every size of
+   the scale moves with it, so all that is drawn from the tokens follows. */
+:root[data-text='small'] {
+  --lx-text-base: 12px;
+  --lx-text-xs: 10px;
+  --lx-text-sm: 11px;
+  --lx-text-md: 12px;
+  --lx-text-lg: 13px;
+  --lx-text-xl: 15px;
+}
+
+:root[data-text='large'] {
+  --lx-text-base: 15px;
+  --lx-text-xs: 12px;
+  --lx-text-sm: 14px;
+  --lx-text-md: 15px;
+  --lx-text-lg: 16px;
+  --lx-text-xl: 18px;
+}

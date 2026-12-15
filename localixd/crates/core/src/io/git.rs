@@ -5,8 +5,9 @@
 
 use localixd_contracts::ext::files::{EntryPath, Root};
 use localixd_contracts::ext::git::{
-    BranchName, CommitMessage, GitBranchesResult, GitDiffResult, GitLogResult, GitRefusal,
-    GitStatusResult, LogLimit, LogSkip,
+    BranchName, CommitHash, CommitMessage, GitBlock, GitBlockAction, GitBranchesResult,
+    GitDiffResult, GitLogResult, GitPatchResult, GitRefusal, GitRepositoriesResult, GitShowResult,
+    GitStatusResult, LogLimit, LogSkip, PatchOf,
 };
 
 /// A git call: what to ask of the repository a folder is in.
@@ -18,17 +19,45 @@ pub struct GitCall {
     pub op: GitOp,
 }
 
+/// Which files a change is made to: some paths, or everything under the folder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GitPaths {
+    /// These paths.
+    Some(Vec<EntryPath>),
+    /// Everything under the folder.
+    All,
+}
+
+/// What a commit is asked to be.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GitMaking {
+    /// A new commit with this message.
+    New(CommitMessage),
+    /// The last commit again, with this message or its own.
+    Amend(Option<CommitMessage>),
+}
+
 /// What a git call asks; the reads need `files.read`, the changes `git.write` (the gate's).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GitOp {
-    /// The branch, the commit, the upstream and every changed file (`_ai.localix/git/status`).
-    Status,
+    /// The branch, the commit, the upstream and every changed file under the folder
+    /// (`_ai.localix/git/status`).
+    Status {
+        /// Each file's lines added and removed.
+        counts: bool,
+        /// What git ignores under the folder.
+        ignored: bool,
+    },
     /// One file's diff (`_ai.localix/git/diff`).
     Diff {
         /// The file.
         path: EntryPath,
         /// The index against the head, else the work tree against the index.
         staged: bool,
+        /// The whole file as context.
+        whole: bool,
+        /// Where a staged rename came from.
+        from: Option<EntryPath>,
     },
     /// The local branches (`_ai.localix/git/branches`).
     Branches,
@@ -38,17 +67,58 @@ pub enum GitOp {
         skip: LogSkip,
         /// How many to answer.
         limit: LogLimit,
+        /// Only the commits this branch does not hold.
+        base: Option<BranchName>,
     },
     /// Into the index as the work tree has them (`_ai.localix/git/stage`).
-    Stage(Vec<EntryPath>),
+    Stage(GitPaths),
     /// Back out of the index (`_ai.localix/git/unstage`).
-    Unstage(Vec<EntryPath>),
+    Unstage(GitPaths),
     /// What is staged, committed as the person (`_ai.localix/git/commit`).
-    Commit(CommitMessage),
+    Commit {
+        /// A new commit or the last one again.
+        making: GitMaking,
+        /// Every tracked file under the folder staged first.
+        all: bool,
+    },
     /// Switched to an existing local branch (`_ai.localix/git/checkout`).
     Checkout(BranchName),
     /// The work tree's changes thrown away (`_ai.localix/git/discard`).
-    Discard(Vec<EntryPath>),
+    Discard {
+        /// What is thrown away.
+        paths: GitPaths,
+        /// Untracked files go to the person's trash rather than being deleted.
+        trash: bool,
+    },
+    /// One change block staged, unstaged or reverted (`_ai.localix/git/apply`).
+    Apply {
+        /// The file.
+        path: EntryPath,
+        /// Where a staged rename came from.
+        from: Option<EntryPath>,
+        /// What is done.
+        action: GitBlockAction,
+        /// The block, as the client saw it.
+        block: GitBlock,
+    },
+    /// The last commit undone, its changes left staged (`_ai.localix/git/uncommit`).
+    Uncommit,
+    /// A local branch made at the head and switched to (`_ai.localix/git/branch`).
+    Branch(BranchName),
+    /// The remotes fetched (`_ai.localix/git/fetch`).
+    Fetch,
+    /// The upstream pulled (`_ai.localix/git/pull`).
+    Pull,
+    /// The branch pushed (`_ai.localix/git/push`).
+    Push,
+    /// The folder made a repository (`_ai.localix/git/init`).
+    Init,
+    /// The changes under the folder as one patch (`_ai.localix/git/patch`).
+    Patch(PatchOf),
+    /// One commit (`_ai.localix/git/show`).
+    Show(CommitHash),
+    /// The repositories under the folder (`_ai.localix/git/repositories`).
+    Repositories,
 }
 
 /// A git run's answer: what the operation ended with, or why not.
@@ -69,10 +139,16 @@ pub enum GitDone {
     Branches(GitBranchesResult),
     /// A page of history.
     Log(GitLogResult),
-    /// A stage, unstage, checkout or discard: answered `{}`.
+    /// A change with nothing to say: answered `{}`.
     Changed,
     /// A commit: its hash.
     Committed(String),
+    /// The changes as one patch.
+    Patch(GitPatchResult),
+    /// A commit as git shows it.
+    Show(GitShowResult),
+    /// The repositories under the folder.
+    Repositories(GitRepositoriesResult),
 }
 
 /// Why a git call did not end with an answer.

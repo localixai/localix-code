@@ -1,0 +1,38 @@
+{
+  "name": "@localix-code/web",
+  "version": "0.10.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "preview": "vite --config preview/vite.config.ts",
+    "preview:account": "vite --config preview/vite.account.config.ts",
+    "build:app": "vite build --config app/vite.config.ts",
+    "tauri": "tauri",
+    "test:link": "playwright test",
+    "test:app": "LOCALIX_APP=1 playwright test --project=chromium",
+    "test:preview": "LOCALIX_PREVIEW=1 playwright test",
+    "test:relay": "LOCALIX_RIG=1 playwright test tests/e2e/rig",
+    "bench:relay": "LOCALIX_RIG=1 LOCALIX_BENCH=1 LOCALIX_RIG_RELEASE=1 playwright test tests/e2e/bench --project=chromium",
+    "audit:web": "LOCALIX_PREVIEW=1 LOCALIX_AUDIT=1 playwright test tests/e2e/preview/audit.e2e.test.ts --project=chromium"
+  },
+  "dependencies": {
+    "@localix-code/contracts": "workspace:*",
+    "@localix-code/runtime": "workspace:*",
+    "@localix-code/transport-relay": "workspace:*",
+    "@localix-code/ui": "workspace:*",
+    "@localix-code/view": "workspace:*",
+    "@tauri-apps/api": "2.13.0",
+    "@tauri-apps/plugin-deep-link": "2.6.3",
+    "@tauri-apps/plugin-haptics": "2.4.2",
+    "@tauri-apps/plugin-opener": "2.7.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@tailwindcss/vite": "4.3.4",
+    "@tauri-apps/cli": "2.13.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "vite": "8.4.1"
+  }
+}

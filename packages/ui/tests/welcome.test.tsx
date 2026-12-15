@@ -9,12 +9,11 @@ import { Window } from 'happy-dom'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
-import { SlotsProvider } from '../src/slots.tsx'
-import type { SignIn, SignInWay } from '../src/welcome/account.tsx'
-import { PRODUCTS, productFace } from '../src/welcome/products.ts'
-import type { Product } from '../src/welcome/products.ts'
-import { mountWelcome } from '../src/page/welcome-page.tsx'
-import { shouldWelcome, WELCOME_FLAG } from '../src/welcome/use-welcome.ts'
+import { isFlagName } from '@localix-code/contracts'
+
+import { hereStep, PRODUCTS, productFace, WELCOMED } from '../src/welcome/products.ts'
+import type { Welcomed } from '../src/welcome/products.ts'
+import { shouldWelcome, welcomeFlag } from '../src/welcome/use-welcome.ts'
 import { Welcome } from '../src/welcome/welcome.tsx'
 
 const page = new Window()
@@ -41,19 +40,12 @@ afterAll(async () => {
 })
 
 /** The welcome for `here`, and how many times it said it is done. */
-async function drawn(
-  here: Product,
-  signIn?: SignIn,
-): Promise<{ root: Element; done: () => number }> {
+async function drawn(here: Welcomed): Promise<{ root: Element; done: () => number }> {
   const root = page.document.createElement('div')
   page.document.body.append(root)
   let done = 0
   await act(async () => {
-    createRoot(root as unknown as Element).render(
-      <SlotsProvider value={signIn === undefined ? {} : { signIn }}>
-        <Welcome here={here} done={() => (done += 1)} />
-      </SlotsProvider>,
-    )
+    createRoot(root as unknown as Element).render(<Welcome here={here} done={() => (done += 1)} />)
   })
   return { root: root as unknown as Element, done: () => done }
 }
@@ -68,18 +60,18 @@ const press = async (root: Element, name: string): Promise<void> => {
   })
 }
 
-test('every product has its own first step and a card in the second', () => {
-  for (const product of PRODUCTS) {
-    const face = productFace(product)
-    expect(face.here.title.length).toBeGreaterThan(0)
-    expect(face.here.points.length).toBe(3)
+test('every product that shows the welcome has its own first step, every place a card', () => {
+  for (const here of WELCOMED) {
+    expect(hereStep(here).title.length).toBeGreaterThan(0)
+    expect(hereStep(here).lead.length).toBeGreaterThan(0)
   }
-  expect(new Set(PRODUCTS.map((product) => productFace(product).here.title)).size).toBe(4)
+  expect(new Set(WELCOMED.map((here) => hereStep(here).title)).size).toBe(WELCOMED.length)
+  for (const product of PRODUCTS) expect(productFace(product).url).toStartWith('https://')
 })
 
 test('the first step says what this place does, the second shows all four', async () => {
   const { root } = await drawn('chrome')
-  expect(root.querySelector('h1')?.textContent).toBe(productFace('chrome').here.title)
+  expect(root.querySelector('h1')?.textContent).toBe(hereStep('chrome').title)
   expect(root.querySelector('[aria-current="step"]')?.textContent).toContain('1')
   await press(root, 'Next')
   const cards = [...root.querySelectorAll('.lx-welcome-card')]
@@ -102,16 +94,16 @@ test('Back returns, Start and Skip finish, Escape skips', async () => {
   const stepped = await drawn('vscode')
   await press(stepped.root, 'Next')
   await press(stepped.root, 'Back')
-  expect(stepped.root.querySelector('h1')?.textContent).toBe(productFace('vscode').here.title)
+  expect(stepped.root.querySelector('h1')?.textContent).toBe(hereStep('vscode').title)
   await press(stepped.root, 'Next')
   await press(stepped.root, 'Start')
   expect(stepped.done()).toBe(1)
 
-  const skipped = await drawn('mobile')
+  const skipped = await drawn('chrome')
   await press(skipped.root, 'Skip')
   expect(skipped.done()).toBe(1)
 
-  const escaped = await drawn('desktop')
+  const escaped = await drawn('vscode')
   await act(async () => {
     const welcome = escaped.root.querySelector('.lx-welcome')
     welcome?.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
@@ -119,8 +111,9 @@ test('Back returns, Start and Skip finish, Escape skips', async () => {
   expect(escaped.done()).toBe(1)
 })
 
-const unseen = (): boolean => false
-const seen = (key: string): boolean => key === WELCOME_FLAG
+const unseen = { on: false, known: true }
+const seen = { on: true, known: true }
+const unknown = { on: false, known: false }
 
 test('it shows once, only where the host named its product and localixd answered', () => {
   expect(shouldWelcome('vscode', 'ready', unseen)).toBe(true)
@@ -130,56 +123,21 @@ test('it shows once, only where the host named its product and localixd answered
   expect(shouldWelcome(undefined, 'ready', unseen)).toBe(false)
 })
 
-test('a host that shows the welcome over its whole window never shows it in a chat', () => {
-  expect(shouldWelcome('desktop', 'ready', unseen, true)).toBe(false)
-  expect(shouldWelcome('desktop', 'ready', unseen, false)).toBe(true)
+test('it waits for localixd to say whether it was seen, never shows on a guess', () => {
+  expect(shouldWelcome('vscode', 'ready', unknown)).toBe(false)
 })
 
-test('a page of its own draws the welcome alone and says when it is done', async () => {
-  const root = page.document.createElement('div')
-  page.document.body.append(root)
-  let done = 0
-  await act(async () => {
-    mountWelcome(root as unknown as HTMLElement, { here: 'desktop' }, () => (done += 1))
-  })
-  const drawnRoot = root as unknown as Element
-  expect(drawnRoot.querySelector('.lx-app .lx-welcome')).not.toBeNull()
-  expect(drawnRoot.querySelector('h1')?.textContent).toBe(productFace('desktop').here.title)
-  await press(drawnRoot, 'Skip')
-  expect(done).toBe(1)
-})
-
-test('a host that offers an account opens on the ways to sign in, never asking for one', async () => {
-  const started: SignInWay[] = []
-  const signIn: SignIn = { ways: ['google', 'github'], start: (way) => started.push(way) }
-  const { root, done } = await drawn('vscode', signIn)
-  expect(root.querySelector('h1')?.textContent).toBe('Sign in to Localix')
-  expect(root.querySelectorAll('.lx-welcome-mark').length).toBe(3)
-  // The ways in their own order, each a card that starts it; no accent button asks for one.
-  const ways = [...root.querySelectorAll('.lx-welcome-way')].map((way) => way.textContent)
-  expect(ways).toEqual(['Continue with GitHub', 'Continue with Google'])
-  await press(root, 'Continue with Google')
-  expect(started).toEqual(['google'])
-  expect(root.querySelector('.lx-button-theme')).toBeNull()
-  // Not now goes on to the place's own step, and the rest of the welcome is as before.
-  await press(root, 'Not now')
-  expect(root.querySelector('h1')?.textContent).toBe(productFace('vscode').here.title)
-  await press(root, 'Back')
-  expect(root.querySelector('h1')?.textContent).toBe('Sign in to Localix')
-  expect(done()).toBe(0)
-})
-
-test('a host that offers no account has no sign-in step', async () => {
-  const { root } = await drawn('desktop')
-  expect(root.querySelector('.lx-welcome-way')).toBeNull()
-  expect(root.querySelectorAll('.lx-welcome-mark').length).toBe(2)
+test('each product keeps its own mark, a daemon key once prefixed', () => {
+  expect(new Set(WELCOMED.map(welcomeFlag)).size).toBe(WELCOMED.length)
+  for (const product of WELCOMED) expect(isFlagName(welcomeFlag(product))).toBe(true)
+  expect(welcomeFlag('vscode')).toBe('welcome-seen.vscode')
 })
 
 test('the foot keeps one width on every step, so the marks and buttons never move', async () => {
   const { readFileSync } = await import('node:fs')
   const css = readFileSync(new URL('../src/styles/welcome.css', import.meta.url), 'utf8')
   expect(css).not.toMatch(/\.lx-welcome-foot\[data-step/)
-  const { root } = await drawn('desktop')
+  const { root } = await drawn('vscode')
   const foot = (): Element | null => root.querySelector('.lx-welcome-foot')
   expect(foot()?.hasAttribute('data-step')).toBe(false)
   await press(root, 'Next')

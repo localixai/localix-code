@@ -97,6 +97,7 @@ impl Index {
             cursor: since.cursor,
             reset: since.reset.then_some(True),
             pending: (!pending.is_empty()).then_some(pending),
+            ended: (!since.ended.is_empty()).then_some(since.ended),
             meta: None,
         };
         world.answer_with(from.conn, from.req, &result);

@@ -3,19 +3,20 @@
 
 use localixd_contracts::ext::models::ModelValue;
 use localixd_contracts::ext::prefs::Prefs as Kept;
+use localixd_contracts::store::ProjectRecord;
 
 use super::Core;
 use crate::daemon::Restart;
-use crate::harnesses;
 use crate::models::Models;
 use crate::prefs::Prefs;
+use crate::projects::Projects;
 use crate::terminals::TerminalLimits;
 
 impl Core {
-    /// The same, running `shell` for a terminal of the shell source (`terminals.shell`); none
-    /// (the default), such a terminal is refused.
+    /// The same, running `shell` for a terminal of the shell source (`terminals.shell`), with
+    /// the locale it names for every terminal; none (the default), such a terminal is refused.
     #[must_use]
-    pub fn with_shell(mut self, shell: Option<harnesses::Launch>) -> Self {
+    pub fn with_shell(mut self, shell: Option<crate::terminals::Shell>) -> Self {
         self.terminals.run_shell(shell);
         self
     }
@@ -25,6 +26,17 @@ impl Core {
     #[must_use]
     pub fn with_home(mut self, home: Option<String>) -> Self {
         self.terminals.start_in(home);
+        self
+    }
+
+    /// The same, on the machine of device id `machine` (`ai.localix/daemon.machine`); none while
+    /// it has no device key.
+    #[must_use]
+    pub fn on_machine(
+        mut self,
+        machine: Option<localixd_contracts::ext::machines::MachineId>,
+    ) -> Self {
+        self.protocol.machine = machine;
         self
     }
 
@@ -49,6 +61,30 @@ impl Core {
     #[must_use]
     pub fn with_prefs(mut self, prefs: Kept) -> Self {
         self.prefs = Prefs::new(prefs);
+        self
+    }
+
+    /// The same, using the computer for `user`, the OS user the daemon runs as: only a component
+    /// of that user's session is let in (LXD-043). Without it, none is.
+    #[must_use]
+    pub fn with_computer_user(mut self, user: String) -> Self {
+        self.computer = Box::new(crate::computer::Computer::for_user(user));
+        self
+    }
+
+    /// The same, with the person's work as the store kept it: project identities, tasks and the
+    /// receipts still kept.
+    #[must_use]
+    pub fn with_work(mut self, kept: localixd_contracts::store::WorkKept) -> Self {
+        self.work = crate::work::Work::new(kept);
+        self
+    }
+
+    /// The same, with the projects the person opened as the store kept them: the list the
+    /// daemon starts from, none held or warm.
+    #[must_use]
+    pub fn with_projects(mut self, projects: Vec<ProjectRecord>) -> Self {
+        self.projects = Projects::new(projects);
         self
     }
 

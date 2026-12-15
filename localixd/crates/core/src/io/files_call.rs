@@ -18,6 +18,27 @@ pub struct FilesCall {
     pub op: FilesOp,
 }
 
+/// A slice of a file's bytes a read asks for: at most `length` bytes from `offset`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReadSlice {
+    /// The first byte.
+    pub offset: u64,
+    /// How many bytes at most.
+    pub length: localixd_contracts::ext::files::ReadLength,
+}
+
+/// What a read of a file gives.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileRead {
+    /// Its size, time, hash and text, and its bytes too when `bytes`.
+    Whole {
+        /// Its bytes are wanted too.
+        bytes: bool,
+    },
+    /// Its size, time and the bytes of this slice alone, never the whole file.
+    Slice(ReadSlice),
+}
+
 /// What a files call does.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FilesOp {
@@ -26,10 +47,13 @@ pub enum FilesOp {
         /// The folder, `""` the root.
         path: RelativePath,
     },
-    /// A file's size, time, hash and text (`_ai.localix/files/read`).
+    /// A file's size, time, hash and text, and its bytes when `bytes` (`_ai.localix/files/read`);
+    /// or, with `slice`, its size, time and the bytes of that slice alone, in one bounded read.
     Read {
         /// The file.
         path: EntryPath,
+        /// What of it.
+        read: FileRead,
     },
     /// A file written whole and atomically, its mode kept (0644 for a new one), refused as
     /// `conflict` when it is not the version `base` names (`_ai.localix/files/write`). The core
@@ -54,12 +78,21 @@ pub enum FilesOp {
         /// Where it goes.
         to: EntryPath,
     },
+    /// An entry copied inside the root, never over one there (`_ai.localix/files/copy`).
+    Copy {
+        /// What is copied.
+        from: EntryPath,
+        /// Where the copy goes.
+        to: EntryPath,
+    },
     /// An entry deleted for good (`_ai.localix/files/delete`).
     Delete {
         /// The entry.
         path: EntryPath,
         /// Whether a folder goes with what is in it.
         recursive: bool,
+        /// Whether it goes to the person's trash instead of for good.
+        trash: bool,
     },
     /// Files and folders whose names match, best first (`_ai.localix/files/search`).
     Search {
@@ -75,9 +108,11 @@ impl FilesOp {
     #[must_use]
     pub const fn changes(&self) -> bool {
         match self {
-            Self::Write { .. } | Self::Mkdir { .. } | Self::Rename { .. } | Self::Delete { .. } => {
-                true
-            }
+            Self::Write { .. }
+            | Self::Mkdir { .. }
+            | Self::Rename { .. }
+            | Self::Copy { .. }
+            | Self::Delete { .. } => true,
             Self::List { .. } | Self::Read { .. } | Self::Search { .. } => false,
         }
     }

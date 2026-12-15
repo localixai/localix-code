@@ -1,22 +1,13 @@
 /**
  * The parsers of what crosses the bridge (LS-TS-3): the host's of what a page sends (an `Intent`)
- * and the page's of what the host posts (a `HostMessage`); `null` for anything else, which the
- * receiver drops and logs. Nothing is acted on unparsed.
+ * here, and the page's of what the host posts (a `HostMessage`, `decode-host.ts`, with the
+ * references, parts and routes it shares from here); `null` for anything else, which the receiver
+ * drops and logs. Nothing is acted on unparsed.
  */
-import type { Answer, HostMessage, Intent } from './bridge.ts'
-import { PICK_WHATS, SCREENS } from './bridge.ts'
-import type {
-  ActiveEditor,
-  ActivePage,
-  ContextRef,
-  Crumb,
-  DraftPart,
-  FileIconDef,
-  FileIconTheme,
-  LinkHit,
-  Suggestion,
-} from './context.ts'
-import { CHANGE_SCOPES, SUGGESTION_GROUPS, SUGGESTION_ICONS, SYMBOL_KINDS } from './context.ts'
+import type { Answer, Intent } from './bridge.ts'
+import { PICK_WHATS } from './bridge.ts'
+import type { ContextRef, DraftPart } from './context.ts'
+import { CHANGE_SCOPES, SYMBOL_KINDS } from './context.ts'
 import { askId, harnessId, itemId, promptKey, sessionId } from './brand.ts'
 import type { Decoder } from './decode.ts'
 import {
@@ -33,14 +24,20 @@ import {
   string,
   tagged,
 } from './decode.ts'
-import type { ViewOp } from './ops.ts'
-import { terminalKey } from './decode-terminal.ts'
+import { ACCOUNT_INTENTS } from './decode-account.ts'
+import { TASK_INTENTS } from './decode-tasks.ts'
+import { TERMINAL_INTENTS, terminalKey } from './decode-terminal.ts'
 import type { FieldValue } from './session.ts'
-import { OP_NAMES } from './ops.ts'
 import { asCommand } from './own-agent.ts'
-import { SETTING_FIELDS } from './prefs.ts'
+import { SETTING_FIELDS, isFlagName } from './prefs.ts'
 import type { Route } from './state.ts'
 import { ACTIONS } from './state.ts'
+
+/** A page flag's name: only one the daemon could keep as a key. */
+const flagName: Decoder<string> = (input) => {
+  const name = string(input)
+  return name !== null && isFlagName(name) ? name : null
+}
 
 /** A value that is there at all; what it must be is the setting's to say. */
 const present: Decoder<unknown> = (input) => (input === undefined || input === null ? null : input)
@@ -48,9 +45,9 @@ const present: Decoder<unknown> = (input) => (input === undefined || input === n
 const session = branded(sessionId)
 const harness = branded(harnessId)
 const range = fields({ start: number, end: number })
-const lines = orNull(range)
+export const lines = orNull(range)
 
-const ref = tagged<'kind', ContextRef>('kind', {
+export const ref = tagged<'kind', ContextRef>('kind', {
   file: fields({ kind: literal('file'), path: string, lines }),
   folder: fields({ kind: literal('folder'), path: string }),
   selection: fields({ kind: literal('selection'), path: string, lines: range }),
@@ -70,15 +67,16 @@ const ref = tagged<'kind', ContextRef>('kind', {
   issue: fields({ kind: literal('issue'), repo: string, number, label: string }),
   pull: fields({ kind: literal('pull'), repo: string, number, label: string }),
   page: fields({ kind: literal('page'), tab: orNull(number), url: string, label: string }),
+  card: fields({ kind: literal('card'), card: string, label: string }),
 })
 
-const part = tagged<'kind', DraftPart>('kind', {
+export const part = tagged<'kind', DraftPart>('kind', {
   text: fields({ kind: literal('text'), text: string }),
   ref: fields({ kind: literal('ref'), ref }),
   image: fields({ kind: literal('image'), mime: string, data: string, name: orNull(string) }),
 })
 
-const route = tagged<'kind', Route>('kind', {
+export const route = tagged<'kind', Route>('kind', {
   home: fields({ kind: literal('home') }),
   session: fields({ kind: literal('session'), session }),
 })
@@ -184,6 +182,7 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
     keys: array(terminalKey),
   }),
   'agent.signin.cancel': fields({ type: literal('agent.signin.cancel'), id: harness }),
+  ...TERMINAL_INTENTS,
   'agent.signout': fields({ type: literal('agent.signout'), id: harness }),
   mentions: fields({
     type: literal('mentions'),
@@ -214,10 +213,18 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
   'changes.show': fields({ type: literal('changes.show') }),
   'folder.open': fields({ type: literal('folder.open') }),
   'model.favorite': fields({ type: literal('model.favorite'), value: string, on: boolean }),
+  'project.pin': fields({ type: literal('project.pin'), path: string, pinned: boolean }),
+  'project.forget': fields({ type: literal('project.forget'), path: string }),
   // Any value here: the core checks it against the setting's own decoder before keeping it.
   setting: fields({ type: literal('setting'), field: oneOf(SETTING_FIELDS), value: present }),
+  flag: fields({ type: literal('flag'), name: flagName, on: boolean }),
   'daemon.restart': fields({ type: literal('daemon.restart') }),
   'daemon.log': fields({ type: literal('daemon.log'), on: boolean }),
+  'devices.read': fields({ type: literal('devices.read') }),
+  'devices.revoke': fields({ type: literal('devices.revoke'), device: string }),
+  'devices.answer': fields({ type: literal('devices.answer'), ask: string, allow: boolean }),
+  ...ACCOUNT_INTENTS,
+  ...TASK_INTENTS,
   'draft.option': fields({
     type: literal('draft.option'),
     option: string,
@@ -226,93 +233,4 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
   'draft.folder': fields({ type: literal('draft.folder'), cwd: string }),
   daemon: fields({ type: literal('daemon'), action: oneOf(ACTIONS) }),
   copy: fields({ type: literal('copy'), text: string }),
-})
-
-const isObject = (input: unknown): input is Record<string, unknown> =>
-  typeof input === 'object' && input !== null && !Array.isArray(input)
-
-/** An op by its name; its payload is the host's own view model, drawn as it comes. */
-const op: Decoder<ViewOp> = (input) =>
-  isObject(input) && oneOf(OP_NAMES)(input['op']) !== null ? (input as ViewOp) : null
-
-const suggestion: Decoder<Suggestion> = fields({
-  ref: orNull(ref),
-  scope: orNull(string),
-  label: string,
-  detail: string,
-  group: oneOf(SUGGESTION_GROUPS),
-  icon: oneOf(SUGGESTION_ICONS),
-})
-
-const crumb: Decoder<Crumb> = fields({ scope: orNull(string), label: string })
-
-const editor: Decoder<ActiveEditor> = fields({
-  path: string,
-  label: string,
-  language: string,
-  selection: lines,
-})
-
-const page: Decoder<ActivePage> = fields({ tab: number, url: string, title: string })
-
-const hit: Decoder<LinkHit> = fields({
-  text: string,
-  path: orNull(string),
-  lines,
-  folder: boolean,
-})
-
-const iconDef = tagged<'kind', FileIconDef>('kind', {
-  glyph: fields({
-    kind: literal('glyph'),
-    font: string,
-    char: string,
-    color: orNull(string),
-    size: orNull(string),
-  }),
-  image: fields({ kind: literal('image'), src: string }),
-})
-
-const iconTheme: Decoder<FileIconTheme> = fields({
-  fonts: array(fields({ id: string, src: string, format: string, weight: string, style: string })),
-  icons: record(iconDef),
-  file: orNull(string),
-  folder: orNull(string),
-  folderOpen: orNull(string),
-  names: record(string),
-  extensions: record(string),
-  languages: record(string),
-  folderNames: record(string),
-})
-
-/**
- * The page's parser of what the host posts. The envelope, routes, suggestions, inserted parts,
- * the editor and link hits are decoded whole; an op is checked for a known name and taken as the
- * host made it, since the host and the page are one extension and the ops are the view model.
- */
-export const decodeHostMessage: Decoder<HostMessage> = tagged<'type', HostMessage>('type', {
-  ops: fields({ type: literal('ops'), ops: array(op) }),
-  route: fields({ type: literal('route'), route }),
-  mentions: fields({
-    type: literal('mentions'),
-    query: number,
-    results: array(suggestion),
-    crumbs: array(crumb),
-    partial: boolean,
-  }),
-  insert: fields({ type: literal('insert'), parts: array(part) }),
-  focus: fields({ type: literal('focus') }),
-  editor: fields({ type: literal('editor'), editor: orNull(editor) }),
-  page: fields({ type: literal('page'), page: orNull(page) }),
-  links: fields({ type: literal('links'), base: orNull(string), hits: array(hit) }),
-  icons: fields({ type: literal('icons'), theme: orNull(iconTheme) }),
-  launch: fields({
-    type: literal('launch'),
-    key: branded(promptKey),
-    error: orNull(string),
-    signIn: boolean,
-  }),
-  picked: fields({ type: literal('picked'), request: number, value: orNull(string) }),
-  show: fields({ type: literal('show'), screen: oneOf(SCREENS) }),
-  setup: fields({ type: literal('setup'), step: orNull(string) }),
 })

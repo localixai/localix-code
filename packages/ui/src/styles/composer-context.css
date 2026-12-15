@@ -273,6 +273,8 @@
   padding: var(--lx-space-1) var(--lx-space-1) var(--lx-space-1) var(--lx-space-3);
   border-radius: var(--lx-radius-2);
   background: var(--lx-popover-bg);
+  -webkit-backdrop-filter: var(--lx-popover-backdrop, none);
+  backdrop-filter: var(--lx-popover-backdrop, none);
   box-shadow: var(--lx-shadow-pop);
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);

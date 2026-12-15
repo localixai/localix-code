@@ -32,7 +32,25 @@ impl Core {
             Call::Terminals(call) => self.terminals.call(&mut self.world, from, call),
             Call::Models(call) => self.models.call(&mut self.world, from, call),
             Call::Prefs(call) => self.prefs.call(&mut self.world, from, call),
+            Call::Projects(call) => self.projects.call(&mut self.world, from, call),
+            Call::Work(call) => {
+                let terminals = (call.terminals().into_iter())
+                    .filter_map(|id| {
+                        let cwd = self.terminals.reached(&self.world, from.conn, &id)?;
+                        Some((id, cwd))
+                    })
+                    .collect();
+                self.work.call_named(&mut self.world, from, call, terminals);
+            }
+            Call::Computer(call) => {
+                let place = call
+                    .session()
+                    .and_then(|session| self.sessions.place(session));
+                self.computer
+                    .call(&mut self.world, from, call, place.as_ref());
+            }
             Call::Daemon(call) => self.daemon.call(&mut self.world, from, call),
+            Call::Account(call) => self.account.call(&mut self.world, from, call),
         }
     }
 
@@ -56,7 +74,12 @@ impl Core {
             }
             Waiting::Models(waiting) => self.models.answered(&mut self.world, waiting, reply),
             Waiting::Prefs(waiting) => self.prefs.answered(&mut self.world, waiting, reply),
+            Waiting::Work(waiting) => self.work.answered(&mut self.world, waiting, reply),
+            Waiting::Projects(waiting) => {
+                self.projects.answered(&mut self.world, waiting, reply);
+            }
             Waiting::Daemon(waiting) => self.daemon.answered(&mut self.world, waiting, reply),
+            Waiting::Account(waiting) => self.account.answered(&mut self.world, waiting, reply),
         }
     }
 
@@ -70,6 +93,7 @@ impl Core {
             Due::Usage(due) => self.usage.due(&mut self.world, due),
             Due::Terminals(due) => self.terminals.due(&mut self.world, due),
             Due::Daemon(due) => self.daemon.due(&mut self.world, due),
+            Due::Computer(due) => self.computer.due(&mut self.world, due),
         }
     }
 }

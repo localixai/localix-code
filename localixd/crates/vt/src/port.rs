@@ -95,6 +95,9 @@ pub trait Engine: Send + Sized {
     /// No rows or no bytes, or a limit the engine refuses; the limits stay as they were.
     fn keep_history(&mut self, lines: usize, bytes: usize) -> Result<(), Refused>;
 
+    /// Its history goes and the screen stays (a view scrolled into it is brought to the screen).
+    fn clear_history(&mut self);
+
     /// The colours the terminal is given, under what a program sets.
     fn set_colors(&mut self, palette: &Palette);
 

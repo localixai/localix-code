@@ -1,0 +1,42 @@
+/* A file shown to read (`files/file-text.tsx`): the code lies on the page's ground, not on a block
+   of its own, and the line numbers keep that ground with a hairline, so code scrolled sideways
+   passes under them. */
+.lx-file-code .lx-codeview-pre {
+  padding: var(--lx-space-2) 0 var(--lx-space-6);
+  border-radius: 0;
+  background: transparent;
+  font-size: 13px;
+}
+
+.lx-file-code .lx-codeview-num {
+  background: var(--lx-bg);
+  box-shadow: inset -1px 0 0 var(--lx-line-soft);
+}
+
+/* A picture, a film or a sound in a tab (`files/media-view.tsx`): centred on the editor's ground,
+   as large as it is and never larger than its pane, the browser's own controls under a film. */
+.lx-media {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--lx-space-4);
+  overflow: auto;
+}
+
+.lx-media-picture,
+.lx-media-video {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.lx-media-sound {
+  width: min(var(--lx-measure), 100%);
+}
+
+.lx-media-note {
+  font-size: var(--lx-text-sm);
+  color: var(--lx-fg-faint);
+}

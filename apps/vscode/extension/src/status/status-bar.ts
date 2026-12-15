@@ -1,21 +1,23 @@
 /**
- * The status bar item: the core's `status` drawn by `statusText`, the theme's warning or error
- * background when it asks for attention (a waiting question, a plan limit at 80 % or 95 %), and
+ * The status bar item: the core's `status` drawn by `statusText`, compact and quiet: no
+ * background ever, its text in the theme's warning or error colour when it asks for attention (a
+ * waiting question, a failed localixd, a plan limit at 80 % or 95 %), its words read out by
+ * screen readers, and
  * a Markdown tooltip with every harness's plan windows and the active chat's context and cost,
  * read from the host's copy of the view state; a click focuses the chat.
  */
 import type { HarnessId, ViewState } from '@localix-code/contracts'
-import type { StatusView } from '@localix-code/core'
+import type { Held, StatusView } from '@localix-code/core'
 import * as vscode from 'vscode'
 
 import type { Tone } from './status-text.ts'
 import { statusText } from './status-text.ts'
 import { chatLine, usageMarkdown } from './usage-text.ts'
 
-const BACKGROUNDS: Readonly<Record<Tone, vscode.ThemeColor | undefined>> = {
+const COLORS: Readonly<Record<Tone, vscode.ThemeColor | undefined>> = {
   normal: undefined,
-  warning: new vscode.ThemeColor('statusBarItem.warningBackground'),
-  error: new vscode.ThemeColor('statusBarItem.errorBackground'),
+  warning: new vscode.ThemeColor('editorWarning.foreground'),
+  error: new vscode.ThemeColor('errorForeground'),
 }
 
 /** The open chat touched last (by the session list's time), the one whose usage the tip shows. */
@@ -39,7 +41,7 @@ export function createStatusBar(
   clientVersion: string,
 ): {
   readonly item: vscode.StatusBarItem
-  readonly show: (status: StatusView) => void
+  readonly show: (status: StatusView, held?: Held) => void
 } {
   const item = vscode.window.createStatusBarItem(
     'localix.status',
@@ -48,11 +50,11 @@ export function createStatusBar(
   )
   item.name = 'Localix Code'
   item.command = focusCommand
-  const show = (status: StatusView): void => {
+  const show = (status: StatusView, held?: Held): void => {
     const view = state()
     const names = (harness: HarnessId): string =>
       view.connection.harnesses.find((entry) => entry.id === harness)?.name ?? harness
-    const text = statusText(status, status.plans, names)
+    const text = statusText(status, held)
     const chat = activeChatLine(view)
     const markdown = usageMarkdown({
       versions: versionsLine(clientVersion, view),
@@ -65,7 +67,8 @@ export function createStatusBar(
     const tooltip = new vscode.MarkdownString(markdown, true)
     item.text = text.text
     item.tooltip = tooltip
-    item.backgroundColor = BACKGROUNDS[text.tone]
+    item.color = COLORS[text.tone]
+    item.accessibilityInformation = { label: `Localix Code: ${text.label}` }
     item.show()
   }
   return { item, show }

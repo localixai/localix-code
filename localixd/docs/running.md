@@ -2,15 +2,22 @@
 
 Installing the daemon, running it, where it keeps its files and what its log holds, and every
 command. Adding agents is in [harnesses.md](harnesses.md), letting other devices in is in
-[devices.md](devices.md), and linking the machine to a service is in [link.md](link.md).
+[devices.md](devices.md), and reaching the machine from another device through the relay is in
+[link.md](link.md).
 
 ## Install
 
 ```sh
 curl -fsSL https://dl.localix.ai/install.sh | sh
-localixd link XXXX-XXXX-XXXX --service https://remote.example.com  # as "Add a machine" shows it
-tmux new -d -s localixd localixd serve
 ```
+
+That one line is the whole set-up: after installing, it starts `localixd serve` in the background
+(one already running is joined) and, unless the computer is signed in already, runs `localixd
+login`: on a desktop it opens the sign-in page in the browser, elsewhere it prints a code to type
+on any device. With `--enroll-key=<key>` (or `LOCALIXD_ENROLL_KEY`), the key Add Machine makes on
+a device of the account, the computer joins the account's devices at once; without one, a
+computer of an account that has devices waits until one approves it. `--no-login` (or
+`LOCALIXD_NO_LOGIN=1`) installs and stops there, for `localixd login` and `localixd serve` by hand.
 
 To build it yourself instead, see the [README](https://github.com/localixai/localix-code/blob/main/localixd/README.md#building-from-source). The daemon is one static executable for macOS and
 Linux, arm64 and x86_64, on glibc or musl; Android runs the Linux one, in Termux or in a Linux
@@ -145,11 +152,19 @@ last, so a port can be opened for one run without editing the file:
 | `--allow <list>` | `allow` | none | who else may connect to the port: addresses and blocks, comma separated (`10.0.0.5,192.168.1.0/24,fd00::/8`); this machine always may |
 | `--origin <list>` | `allowed_origins` (added to it) | none | pages, beyond the port's own, that may connect |
 | `--insecure` | `insecure = true` | off | lets a port other machines reach carry tokens in plain `ws://` |
+| none | `local = false` | on | with no `tcp`, listens on `127.0.0.1:7787` for pages' own streams alone |
 
 A connection from an address the allow list does not name is closed before anything it sent is
 read; the log says its address (`tcp.refused`) and `access.log` a refusal, `address not
 allowed`. The start's log line `tcp.listening` says the host and port, who may connect, and where
 each value came from (`flag`, `daemon.toml`, `default`).
+
+With no TCP port set and the relay on, `serve` still listens on `127.0.0.1:7787`, for one path
+alone: `/v1/local`, where a page of your account reaches this machine with no relay between, by
+the same end-to-end handshake as through the relay and no token
+([link.md](link.md#the-same-stream-on-this-machine)). Every other path there is `404`. When
+another program holds the port, the log says `local.unbound` once and pages go through the
+relay; `local = false` turns it off.
 
 A loopback port (`127.0.0.1`, `[::1]`, `localhost`) needs nothing more. A port other machines
 reach is refused at start unless both an allow list and `--insecure` (or `insecure = true`) are
@@ -189,15 +204,18 @@ without regard to case. The verbatim forms (`\\?\C:\…`, `\\.\…`) are refused
 
 | File                                                            | What                                                                                                                                                                      |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `daemon.toml`                                                   | `[listen]` (socket, TCP port, allow list, allowed origins, insecure), `[link]` and `[harnesses]` (how long an unused harness process runs)                                 |
+| `daemon.toml`                                                   | `[listen]` (socket, TCP port, allow list, allowed origins, insecure), `[relay]` (the relay and whether it is on, [link](link.md#commands)), `[harnesses]` (how long an unused harness process runs) and `[account]` (the issuer, [account](account.md#the-issuer)) |
 | `harnesses.toml`                                                | the person's harnesses and changes to the ones they added                                                                                                                 |
 | `access.toml`                                                   | each device's profile, allow, ask and deny lists, folders and harnesses                                                                                                   |
 | `devices.json`                                                  | which device each token and browser key is (0600, written by the daemon)                                                                                                  |
 | `harnesses.installed.json`                                      | what `harness add` installed (written by the daemon)                                                                                                                      |
 | `registry.cache.json`                                           | the ACP registry as last fetched                                                                                                                                          |
 | `token`                                                         | the owner's token for the TCP port (0600, made when missing)                                                                                                              |
-| `link.token`, `link.invite`, `link.status.json`, `identity.key` | the link (0600)                                                                                                                                                           |
-| `daemon.db`                                                     | the session id map (and whether each harness keeps its session yet), titles, the models the person starred, the settings the person's clients keep, each harness's last options and slash commands (SQLite, 0600; format 7: an older file is migrated in place, below) |
+| `account.json`                                                  | the Localix Account this machine is signed in to and its refresh token ([account](account.md#what-is-kept); 0600, written by the daemon) |
+| `device.key`, `identity.key`                                    | the machine's Ed25519 key it proves itself to the relay with, and its X25519 Noise key ([link](link.md#keys); 0600, made by the first `serve`) |
+| `trust/log.json`                                                | the account's trust log as this machine holds it: every entry, where it stands, a conflict or split to settle ([trust](trust.md#on-each-machine); 0600 in a 0700 folder, written by the daemon) |
+| `link.status.json`                                              | how the link to the relay fares, read by `link --status` (0600)                                                                                                            |
+| `daemon.db`                                                     | the session id map (and whether each harness keeps its session yet), titles, the models the person starred, the settings the person's clients keep, the projects the person opened, the person's work (tasks with their place on the board, notes, steps and links, their projects' ids and limits, a day's receipts of changes), each harness's last options and slash commands (SQLite, 0600; format 11: an older file is migrated in place, below) |
 | `daemon.sock`                                                   | the Unix socket of the one `serve` (0600)                                                                                                                                 |
 | `daemon.pid`                                                    | the pid of the `serve` that claimed the socket, locked while a claim is made (0600)                                                                                       |
 | `daemon.log`                                                    | the log of a `serve` that `acp` started, unless `LOCALIXD_LOG_FILE` names another (0600)                                                                                  |
@@ -210,7 +228,7 @@ each harness, nothing of a conversation: sessions stay where the agents keep the
 
 ### The store's format
 
-`daemon.db` carries its format's number (`pragma user_version`); this daemon writes 7. A file of
+`daemon.db` carries its format's number (`pragma user_version`); this daemon writes 11. A file of
 an older format a released localixd wrote (5, written by 0.1.0 to 0.6.1) is migrated in place the
 first time a newer daemon opens it, one step per format, each step all or nothing. Before the
 first step, a file that holds anything is copied whole beside itself, as
@@ -240,17 +258,22 @@ daemon cut short is logged at debug, not warn (`sessions.read`): nothing failed.
 
 ```sh
 localixd serve [--listen <host:port>] [--allow <list>] [--origin <list>] [--insecure]
-localixd acp [--embedded]
+localixd acp [--embedded] [--machine <device>]
 localixd stop                        # the folder's serve, if one runs; 0 when none does
 localixd harnesses [--json]          # the harnesses it knows and whether each can run here
 localixd harness check <id>          # start one, make a session, close it; how it went
 localixd harness available           # the agents the ACP registry lists
 localixd harness add <id> [--force]  # an agent of the registry, checked against its digest
 localixd harness remove <id>         # an added harness, with its download; a client's entry of harnesses.toml
-localixd link <code> [--service <url>] [--name <name>] | link --status
-localixd unlink
-localixd identity
+localixd link --status              # the link to the relay, up while signed in
+localixd identity                    # this machine's key fingerprint and device id
+localixd machines [--json]           # the account's other machines online, in its trust log
+localixd devices                     # the account's trust log: its devices, requests, fingerprint
 localixd devices list | show | add | set | allow | ask | deny | revoke | log
+localixd devices trust | requests | approve | remove | rename | enroll-key | join | trust-reset
+localixd login [--code] [--enroll-key <key>]   # sign in to a Localix Account, then join its devices
+localixd logout
+localixd account                     # which account this machine is signed in to
 localixd licenses                    # the licences of the third-party code in this executable
 localixd help [command]
 localixd -v, --version
@@ -258,6 +281,7 @@ localixd -v, --version
 
 Every command and group has its help (`localixd harness --help`, `localixd help devices`). A
 usage error is said on stderr with exit 2; a command that fails says why with exit 1. The
-harness commands are in [harnesses.md](harnesses.md#adding-one-from-the-registry), the link
-commands in [link.md](link.md#commands), and the device commands in
-[devices.md](devices.md#commands).
+harness commands are in [harnesses.md](harnesses.md#adding-one-from-the-registry), the link and
+machines commands in [link.md](link.md#commands), the device commands in
+[devices.md](devices.md#commands), the account's in [account.md](account.md#commands), and the
+trust log's in [trust.md](trust.md#commands).

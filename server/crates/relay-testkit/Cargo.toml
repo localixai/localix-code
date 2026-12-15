@@ -1,0 +1,23 @@
+# What the relay's tests share, and only its tests (a dev-dependency, never working code): an
+# issuer that signs access tokens with fixed RSA keys and publishes them, so a test needs neither
+# an account service nor a key generation. Layer: tests.
+[package]
+name = "relay-testkit"
+description = "The relay's test kit: an issuer on fixed RSA keys and its published key set."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+relay-domain.workspace = true
+relay-application.workspace = true
+# RS256 signatures over the tokens (PKCS#1 v1.5 with SHA-256), the issuer's own crate.
+rsa = { workspace = true, features = ["std"] }
+sha2.workspace = true
+base64.workspace = true
+serde_json = { workspace = true, features = ["std"] }

@@ -155,19 +155,9 @@ describe('forms and links', () => {
 })
 
 describe('questions not served, and questions a turn leaves', () => {
-  test('a request this client does not serve is answered -32601', () => {
+  test('a request no part of this client serves is answered -32601', () => {
     const driver = opened(true)
-    driver.line({
-      jsonrpc: '2.0',
-      id: 9,
-      method: '_ai.localix/access/ask',
-      params: {
-        device: { id: 'phone', name: 'Phone' },
-        capability: 'sessions.read',
-        target: {},
-        method: 'session/list',
-      },
-    })
+    driver.line({ jsonrpc: '2.0', id: 9, method: '_ai.localix/later/ask', params: {} })
     expect(driver.sent().at(-1)?.error?.code).toBe(-32601)
   })
 

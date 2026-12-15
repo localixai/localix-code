@@ -8,7 +8,14 @@ use serde::de::DeserializeOwned;
 
 use crate::access::{AccessAskParams, AccessAskResult};
 use crate::ext::Bare;
+use crate::ext::account::{
+    AuthBeginParams, AuthBeginResult, AuthCancelParams, AuthSignOutResult, AuthStatusResult,
+};
 use crate::ext::browser::{BrowserCallParams, BrowserCallResult, BrowserServeParams};
+use crate::ext::computer::{
+    ComputerBeginParams, ComputerBeginResult, ComputerEndParams, ComputerStatus,
+    ComputerStatusParams,
+};
 use crate::ext::daemon::{
     DaemonInfoResult, DaemonLogsFollowParams, DaemonLogsParams, DaemonLogsResult,
 };
@@ -16,22 +23,28 @@ use crate::ext::devices::{
     DevicesInviteParams, DevicesInviteResult, DevicesListResult, DevicesRevokeParams,
 };
 use crate::ext::files::{
-    AtEntry, FilesDeleteParams, FilesListParams, FilesListResult, FilesReadResult,
-    FilesRenameParams, FilesSearchParams, FilesSearchResult, FilesWriteParams, FilesWriteResult,
-    InRoot,
+    AtEntry, FilesCopyParams, FilesDeleteParams, FilesListParams, FilesListResult, FilesReadParams,
+    FilesReadResult, FilesRenameParams, FilesSearchParams, FilesSearchResult, FilesWriteParams,
+    FilesWriteResult, InRoot,
 };
 use crate::ext::git::{
-    GitBranchesResult, GitCheckoutParams, GitCommitParams, GitCommitResult, GitDiffParams,
-    GitDiffResult, GitLogParams, GitLogResult, GitPathsParams, GitStatusResult,
+    GitApplyParams, GitBranchesResult, GitCheckoutParams, GitCommitParams, GitCommitResult,
+    GitDiffParams, GitDiffResult, GitDiscardParams, GitLogParams, GitLogResult, GitPatchParams,
+    GitPatchResult, GitPathsParams, GitRepositoriesResult, GitShowParams, GitShowResult,
+    GitStatusParams, GitStatusResult,
 };
 use crate::ext::harnesses::{HarnessesListResult, HarnessesRefreshResult};
 use crate::ext::machine::MachineInfoResult;
+use crate::ext::machines::MachinesListResult;
 use crate::ext::manage::{
     HarnessesAddParams, HarnessesAddResult, HarnessesAvailableResult, HarnessesRemoveParams,
     HarnessesRemoveResult,
 };
 use crate::ext::models::{ModelsFavoriteParams, ModelsFavoritesResult};
 use crate::ext::prefs::{PrefsResult, PrefsSetParams};
+use crate::ext::projects::{
+    ProjectsListResult, ProjectsOpenResult, ProjectsPathParams, ProjectsPinParams,
+};
 use crate::ext::sessions::{
     SessionHistoryParams, SessionHistoryResult, SessionRenameParams, SessionsSinceParams,
     SessionsSinceResult,
@@ -46,10 +59,19 @@ use crate::ext::terminal_view::{
     TerminalsLinkAtResult, TerminalsScrollToParams, TerminalsSelectParams,
 };
 use crate::ext::terminals::{
-    TerminalRef, TerminalsListResult, TerminalsOpenParams, TerminalsOpenResult,
-    TerminalsResizeParams, TerminalsScrollParams,
+    TerminalRef, TerminalsListResult, TerminalsOfProcessParams, TerminalsOfProcessResult,
+    TerminalsOpenParams, TerminalsOpenResult, TerminalsResizeParams, TerminalsScrollParams,
+};
+use crate::ext::trust::{
+    TrustApproveParams, TrustDenyParams, TrustEnrollKeyParams, TrustEnrollKeyResult,
+    TrustJoinParams, TrustRemoveParams, TrustRenameParams, TrustRequestsResult, TrustState,
 };
 use crate::ext::usage::UsageListResult;
+use crate::ext::work::{
+    WorkCreateParams, WorkDeleteParams, WorkDeleteResult, WorkExportParams, WorkExportResult,
+    WorkGetParams, WorkLimitParams, WorkLimitResult, WorkListParams, WorkListResult, WorkResult,
+    WorkSinceParams, WorkSinceResult, WorkUpdateParams,
+};
 
 /// A value of the wire: what every params, result and notification type is.
 pub trait Shape:
@@ -191,13 +213,16 @@ methods! {
     /// The entries of one folder inside a root, folders first, each by name.
     FilesList = "_ai.localix/files/list": FilesListParams => FilesListResult;
     /// One file: its text when it is text and small enough, and always its size and hash.
-    FilesRead = "_ai.localix/files/read": AtEntry => FilesReadResult;
+    FilesRead = "_ai.localix/files/read": FilesReadParams => FilesReadResult;
     /// Writes a file whole, atomically, over the version `base` names.
     FilesWrite = "_ai.localix/files/write": FilesWriteParams => FilesWriteResult;
     /// Makes a folder, and the folders above it that are missing.
     FilesMkdir = "_ai.localix/files/mkdir": AtEntry => Bare;
     /// Renames or moves an entry inside the root, never over something that exists.
     FilesRename = "_ai.localix/files/rename": FilesRenameParams => Bare;
+    /// Copies a file, a folder with what it holds, or a link as a link inside the root, never
+    /// over something that exists.
+    FilesCopy = "_ai.localix/files/copy": FilesCopyParams => Bare;
     /// Deletes an entry for good; a folder with anything in it needs `recursive`.
     FilesDelete = "_ai.localix/files/delete": FilesDeleteParams => Bare;
     /// Files and folders whose names match a query, best first.
@@ -207,7 +232,7 @@ methods! {
     /// Stops the changes of a root reaching this connection.
     FilesUnwatch = "_ai.localix/files/unwatch": InRoot => Bare;
     /// The folder's repository: branch, upstream distance and every changed file.
-    GitStatus = "_ai.localix/git/status": InRoot => GitStatusResult;
+    GitStatus = "_ai.localix/git/status": GitStatusParams => GitStatusResult;
     /// One file's unified diff.
     GitDiff = "_ai.localix/git/diff": GitDiffParams => GitDiffResult;
     /// The local branches, the one checked out, and how far each is from its upstream.
@@ -223,7 +248,27 @@ methods! {
     /// Switches to an existing local branch.
     GitCheckout = "_ai.localix/git/checkout": GitCheckoutParams => Bare;
     /// Throws away the work tree changes of the paths.
-    GitDiscard = "_ai.localix/git/discard": GitPathsParams => Bare;
+    GitDiscard = "_ai.localix/git/discard": GitDiscardParams => Bare;
+    /// Stages, unstages or reverts one change block of a file.
+    GitApply = "_ai.localix/git/apply": GitApplyParams => Bare;
+    /// Undoes the last commit, its changes left staged.
+    GitUncommit = "_ai.localix/git/uncommit": InRoot => Bare;
+    /// Makes a local branch at the head and switches to it.
+    GitBranch = "_ai.localix/git/branch": GitCheckoutParams => Bare;
+    /// Fetches from the remotes.
+    GitFetch = "_ai.localix/git/fetch": InRoot => Bare;
+    /// Pulls the branch's upstream into it.
+    GitPull = "_ai.localix/git/pull": InRoot => Bare;
+    /// Pushes the branch to its upstream, or to the remote, making it the upstream.
+    GitPush = "_ai.localix/git/push": InRoot => Bare;
+    /// Makes the folder a repository.
+    GitInit = "_ai.localix/git/init": InRoot => Bare;
+    /// The uncommitted (or staged) changes under the folder as one patch.
+    GitPatch = "_ai.localix/git/patch": GitPatchParams => GitPatchResult;
+    /// One commit: its header, what it touched and its patch.
+    GitShow = "_ai.localix/git/show": GitShowParams => GitShowResult;
+    /// The repositories under the folder.
+    GitRepositories = "_ai.localix/git/repositories": InRoot => GitRepositoriesResult;
     /// Each harness's usage as it last said it.
     UsageList = "_ai.localix/usage/list": Bare => UsageListResult;
     /// Each harness's usage as the board holds it now: nothing is read, a harness tells its own.
@@ -250,6 +295,11 @@ methods! {
     TerminalsOpen = "_ai.localix/terminals/open": TerminalsOpenParams => TerminalsOpenResult;
     /// Every open terminal this device may reach.
     TerminalsList = "_ai.localix/terminals/list": Bare => TerminalsListResult;
+    /// The connection hears what every terminal it may reach says beyond its screen (title,
+    /// folder, bell, notice, status, step, foreground, exit), without attaching to any.
+    TerminalsFollow = "_ai.localix/terminals/follow": Bare => Bare;
+    /// The connection hears no more of the terminals it does not view.
+    TerminalsUnfollow = "_ai.localix/terminals/unfollow": Bare => Bare;
     /// Sends this connection a full frame of a terminal's screen, then a frame as it changes.
     TerminalsAttach = "_ai.localix/terminals/attach": TerminalRef => Bare;
     /// Stops a terminal's frames reaching this connection; the terminal runs on.
@@ -277,6 +327,10 @@ methods! {
     TerminalsSnapshot = "_ai.localix/terminals/snapshot": TerminalRef => TerminalsSnapshotResult;
     /// A wait for a text, a prompt, a command's end or the program's end, with a timeout.
     TerminalsWait = "_ai.localix/terminals/wait": TerminalsWaitParams => TerminalsWaitResult;
+    /// Clears a terminal's history; its screen stays and its viewers are sent it whole.
+    TerminalsClear = "_ai.localix/terminals/clear": TerminalRef => Bare;
+    /// The terminal whose program's process tree holds a process of this machine.
+    TerminalsOfProcess = "_ai.localix/terminals/ofProcess": TerminalsOfProcessParams => TerminalsOfProcessResult;
     /// Ends a terminal's program and everything it started, and forgets the terminal.
     TerminalsClose = "_ai.localix/terminals/close": TerminalRef => Bare;
     /// The models the person starred, in the order they were starred.
@@ -287,6 +341,41 @@ methods! {
     PrefsGet = "_ai.localix/prefs/get": Bare => PrefsResult;
     /// Gives a key a value, or takes it away with `null`; answers every setting after the call.
     PrefsSet = "_ai.localix/prefs/set": PrefsSetParams => PrefsResult;
+    /// A page of one project's tasks, the last changed first.
+    WorkList = "_ai.localix/work/list": WorkListParams => WorkListResult;
+    /// One task.
+    WorkGet = "_ai.localix/work/get": WorkGetParams => WorkResult;
+    /// Makes a task in a project, once per operation; answers it.
+    WorkCreate = "_ai.localix/work/create": WorkCreateParams => WorkResult;
+    /// Renames, archives or restores a task read at a revision, gives it a chat or takes it off,
+    /// moves it on the board, sets its note, worker, block or result or comments on it, once per
+    /// operation; answers it.
+    WorkUpdate = "_ai.localix/work/update": WorkUpdateParams => WorkResult;
+    /// Deletes a task read at a revision, once per operation; its chat and files stay.
+    WorkDelete = "_ai.localix/work/delete": WorkDeleteParams => WorkDeleteResult;
+    /// A project's tasks, or one task, whole for a client to save, a page at a time.
+    WorkExport = "_ai.localix/work/export": WorkExportParams => WorkExportResult;
+    /// The tasks changed after a cursor that the device may read, or a reset.
+    WorkSince = "_ai.localix/work/since": WorkSinceParams => WorkSinceResult;
+    /// Sets how many tasks one worker, or the agent, holds in `doing` in a project, once per
+    /// operation; answers the project.
+    WorkLimit = "_ai.localix/work/limit": WorkLimitParams => WorkLimitResult;
+    /// Where using the computer stands; names the client's computer protocol.
+    ComputerStatusAsk = "_ai.localix/computer/status": ComputerStatusParams => ComputerStatus;
+    /// A permit for one tool call of a running turn to use an app, once the component began it.
+    ComputerBegin = "_ai.localix/computer/begin": ComputerBeginParams => ComputerBeginResult;
+    /// Stops a permit; answers where using the computer stands after.
+    ComputerEnd = "_ai.localix/computer/end": ComputerEndParams => ComputerStatus;
+    /// The projects the person opened, the pinned first, then the last opened first.
+    ProjectsList = "_ai.localix/projects/list": Bare => ProjectsListResult;
+    /// Opens a folder's project: its record made or freshened, held warm for this connection.
+    ProjectsOpen = "_ai.localix/projects/open": ProjectsPathParams => ProjectsOpenResult;
+    /// This connection holds a project open no more.
+    ProjectsClose = "_ai.localix/projects/close": ProjectsPathParams => Bare;
+    /// Pins a project or takes its pin away; answers the list after the call.
+    ProjectsPin = "_ai.localix/projects/pin": ProjectsPinParams => ProjectsListResult;
+    /// Takes a project off the list (its files untouched); answers the list after the call.
+    ProjectsForget = "_ai.localix/projects/forget": ProjectsPathParams => ProjectsListResult;
     /// The daemon's facts for the person who manages it: its folders, addresses, program, link.
     DaemonInfo = "_ai.localix/daemon/info": Bare => DaemonInfoResult;
     /// Restarts the daemon in place, once the turns in flight end or their grace has passed.
@@ -299,6 +388,34 @@ methods! {
     BrowserServe = "_ai.localix/browser/serve": BrowserServeParams => Bare;
     /// One MCP request to the machine's browser (only the device `local`).
     BrowserCall = "_ai.localix/browser/call": BrowserCallParams => BrowserCallResult;
+    /// Where the sign-in to the person's Localix Account stands on this machine.
+    AuthStatus = "_ai.localix/auth/status": Bare => AuthStatusResult;
+    /// Starts a sign-in, or answers the one of that way already waiting.
+    AuthBegin = "_ai.localix/auth/begin": AuthBeginParams => AuthBeginResult;
+    /// Ends a sign-in attempt unfinished.
+    AuthCancel = "_ai.localix/auth/cancel": AuthCancelParams => Bare;
+    /// Signs this machine out: the server asked to revoke it, the daemon forgets it either way.
+    AuthSignOut = "_ai.localix/auth/signOut": Bare => AuthSignOutResult;
+    /// The account's other machines that hold a link now and are devices of its trust log.
+    MachinesList = "_ai.localix/machines/list": Bare => MachinesListResult;
+    /// The account's trust log as this machine holds it.
+    TrustStateGet = "_ai.localix/trust/state": Bare => TrustState;
+    /// The requests to join waiting on this device; listing them shows them to a person.
+    TrustRequests = "_ai.localix/trust/requests": Bare => TrustRequestsResult;
+    /// Adds the device whose code a person typed.
+    TrustApprove = "_ai.localix/trust/approve": TrustApproveParams => TrustState;
+    /// Refuses a request to join.
+    TrustDeny = "_ai.localix/trust/deny": TrustDenyParams => Bare;
+    /// Removes a device, or an enrolment key not used yet, from the log.
+    TrustRemove = "_ai.localix/trust/remove": TrustRemoveParams => TrustState;
+    /// Renames a device of the log.
+    TrustRename = "_ai.localix/trust/rename": TrustRenameParams => TrustState;
+    /// Starts the log, or asks to join it, or joins it with an enrolment key.
+    TrustJoin = "_ai.localix/trust/join": TrustJoinParams => TrustState;
+    /// Adds an enrolment key a new machine may join with once, unattended.
+    TrustEnrollKeyAdd = "_ai.localix/trust/enrollKey": TrustEnrollKeyParams => TrustEnrollKeyResult;
+    /// Forgets the log kept here after a conflict or a split, to read it anew.
+    TrustReset = "_ai.localix/trust/reset": Bare => TrustState;
 }
 
 /// `_ai.localix/access/ask`, the one method the daemon calls on a client (one that manages

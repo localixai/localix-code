@@ -125,6 +125,9 @@ pub enum Close {
     Revoked,
     /// No invite under the nameplate, or it ran out or was taken.
     NoInvite,
+    /// The two machines were shown different trust logs of their account (`docs/trust.md`):
+    /// neither serves the other until a person settles it.
+    Split,
     /// The first byte is no kind this daemon knows.
     Outdated,
 }
@@ -135,7 +138,7 @@ impl Close {
     pub const fn code(self) -> u16 {
         match self {
             Self::Failed | Self::KeyMismatch => 4400,
-            Self::UnknownKey | Self::Revoked | Self::NoInvite => 4403,
+            Self::UnknownKey | Self::Revoked | Self::NoInvite | Self::Split => 4403,
             Self::Outdated => 4426,
         }
     }
@@ -149,6 +152,7 @@ impl Close {
             Self::UnknownKey => "unknown_key",
             Self::Revoked => "revoked",
             Self::NoInvite => "no_invite",
+            Self::Split => "split",
             Self::Outdated => "update",
         }
     }

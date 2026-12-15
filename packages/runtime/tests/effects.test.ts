@@ -19,7 +19,6 @@ const SAMPLES: { readonly [K in EffectKind]: Extract<Effect, { readonly kind: K 
   call: { kind: 'call', call: 3, method: 'session/list', params: {} },
   tell: { kind: 'tell', method: 'session/cancel', params: { sessionId: 's1' } },
   reply: { kind: 'reply', ask: 41, result: { outcome: { outcome: 'cancelled' } } },
-  refuse: { kind: 'refuse', ask: 'q-7', error: { code: -32601, message: 'no', data: null } },
   post: { kind: 'post', view: viewId('sidebar'), message: { type: 'focus' } },
   timer: { kind: 'timer', at: 42 },
   read: { kind: 'read', request: 7, path: '/no/such/file/anywhere' },
@@ -30,6 +29,7 @@ const SAMPLES: { readonly [K in EffectKind]: Extract<Effect, { readonly kind: K 
     files: [{ path: '/w/a.ts', before: 'a', after: 'b' }],
   },
   write: { kind: 'write', request: 9, path: '/w/a.ts', expected: 'b', text: 'a' },
+  folder: { kind: 'folder', folder: '/code/shop' },
   notify: { kind: 'notify', level: 'warning', text: 'A question waits', session: sessionId('s1') },
   status: {
     kind: 'status',
@@ -66,7 +66,6 @@ function recordingPorts(): { ports: EffectPorts; calls: string[]; events: HostEv
       abandon: mark('abandon'),
       tell: mark('tell'),
       reply: mark('reply'),
-      refuse: mark('refuse'),
     },
     post: mark('post'),
     read: async () => null,
@@ -77,6 +76,7 @@ function recordingPorts(): { ports: EffectPorts; calls: string[]; events: HostEv
       mark('write')()
       return true
     },
+    folder: mark('folder'),
     notify: mark('notify'),
     status: mark('status'),
     persist: mark('persist'),
@@ -127,6 +127,13 @@ describe('effect table', () => {
     runEffect(effectHandlers(without), SAMPLES.changes)
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(calls).toEqual(['log', 'log'])
+  })
+
+  test('a folder for a host that keeps its own is logged, the folders left as they are', () => {
+    const { ports, calls } = recordingPorts()
+    const { folder: _folder, ...without } = ports
+    runEffect(effectHandlers(without), SAMPLES.folder)
+    expect(calls).toEqual(['log'])
   })
 
   test('a read of a missing file answers null with its request number', async () => {

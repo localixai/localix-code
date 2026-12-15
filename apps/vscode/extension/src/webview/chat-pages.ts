@@ -42,6 +42,11 @@ export class ChatPages implements vscode.WebviewViewProvider {
   /** Fires when the editor tab in front changes. */
   private readonly panelChanged = new vscode.EventEmitter<void>()
   readonly onDidChangeActivePanel = this.panelChanged.event
+  /** Fires when a chat comes on screen or leaves it (the sidebar view, an editor tab). */
+  private readonly shown = new vscode.EventEmitter<void>()
+  readonly onDidChangeVisibility = this.shown.event
+  /** What the sidebar's badge says, kept for a view not resolved yet. */
+  private badged: vscode.ViewBadge | undefined
   private readonly runId = Date.now().toString(36)
   /** Every page's webview, for URIs it may load (the file icon theme's fonts and images). */
   private readonly webviews = new Map<ViewId, vscode.Webview>()
@@ -58,15 +63,29 @@ export class ChatPages implements vscode.WebviewViewProvider {
         webviewOptions: { retainContextWhenHidden: true },
       }),
       this.panelChanged,
+      this.shown,
     )
   }
 
   resolveWebviewView(view: vscode.WebviewView): void {
     this.sidebarView = view
+    view.badge = this.badged
+    view.onDidChangeVisibility(() => this.shown.fire())
     view.onDidDispose(() => {
       if (this.sidebarView === view) this.sidebarView = null
     })
     this.attach(SIDEBAR, view.webview, view, 'sidebar')
+  }
+
+  /** Whether any chat, the sidebar's or an editor tab, is on screen. */
+  visible(): boolean {
+    return this.sidebarView?.visible === true || [...this.open.values()].some((p) => p.visible)
+  }
+
+  /** The count and words on the chat view's badge (the activity bar's), or none. */
+  badge(badge: vscode.ViewBadge | undefined): void {
+    this.badged = badge
+    if (this.sidebarView !== null) this.sidebarView.badge = badge
   }
 
   /** The sidebar's id, for the title commands of `view/title`. */
@@ -105,7 +124,12 @@ export class ChatPages implements vscode.WebviewViewProvider {
       },
       { retainContextWhenHidden: true, ...this.options() },
     )
-    panel.iconPath = vscode.Uri.joinPath(this.extensionUri, 'media', 'icon.png')
+    // The lab's bird as localixd draws it: the light one on a dark theme, the dark one on a light.
+    const media = vscode.Uri.joinPath(this.extensionUri, 'media')
+    panel.iconPath = {
+      light: vscode.Uri.joinPath(media, 'logo-light.svg'),
+      dark: vscode.Uri.joinPath(media, 'logo.svg'),
+    }
     this.attach(id, panel.webview, panel, 'editor')
     this.track(id, panel)
     this.opening.set(id, route)
@@ -143,10 +167,12 @@ export class ChatPages implements vscode.WebviewViewProvider {
     panel.onDidChangeViewState((change) => {
       if (change.webviewPanel.active) this.lastPanel = id
       this.panelChanged.fire()
+      this.shown.fire()
     })
     panel.onDidDispose(() => {
       this.open.delete(id)
       this.panelChanged.fire()
+      this.shown.fire()
       if (this.lastPanel === id) this.lastPanel = null
     })
   }

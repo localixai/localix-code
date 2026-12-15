@@ -22,11 +22,11 @@ fn starts_off_with_no_url() {
     );
 }
 
-/// The status file: up once the link is, down once the service closes it, up again.
+/// The status file: up once the link is, down once the relay closes it, up again.
 #[test]
 fn says_up_down_and_up_again_keeping_the_last_error() {
     let mut status = LinkStatus::new(7, at(0));
-    status.linked(Some("wss://remote.example/daemon/link"), at(1000));
+    status.linked(Some("wss://relay.example/v1/link"), at(1000));
     status.report(&Report::Up, at(2000));
     assert_eq!(status.state, State::Up);
     status.report(&down("closed (1012)"), at(3000));
@@ -34,7 +34,7 @@ fn says_up_down_and_up_again_keeping_the_last_error() {
         status.text(),
         concat!(
             "{\"pid\":7,\"state\":\"down\",\"since\":\"1970-01-01T00:00:03.000Z\",",
-            "\"url\":\"wss://remote.example/daemon/link\",",
+            "\"url\":\"wss://relay.example/v1/link\",",
             "\"lastError\":{\"reason\":\"closed (1012)\",\"at\":\"1970-01-01T00:00:03.000Z\"}}\n"
         )
     );
@@ -56,10 +56,35 @@ fn a_refused_stream_changes_nothing() {
     let before = status.clone();
     let refused = Report::Refused {
         id: "spare".to_owned(),
-        reason: "the service answered 403".to_owned(),
+        reason: "the relay answered 403".to_owned(),
     };
     status.report(&refused, at(20));
     assert_eq!(status, before);
+}
+
+/// A newer link of the device took the relay: the state says so and survives a read; a
+/// throttle changes nothing.
+#[test]
+fn replaced_is_a_state_of_its_own_and_a_throttle_is_none() {
+    let mut status = LinkStatus::new(1, at(0));
+    status.report(&Report::Up, at(10));
+    let before = status.clone();
+    let throttled = Report::Throttled {
+        retry_after: Duration::from_secs(5),
+    };
+    status.report(&throttled, at(15));
+    assert_eq!(status, before);
+    status.report(&Report::Replaced, at(20));
+    assert_eq!(
+        (status.state, status.since.clone()),
+        (State::Replaced, at(20))
+    );
+    assert!(
+        status.text().contains(r#""state":"replaced""#),
+        "{}",
+        status.text()
+    );
+    assert_eq!(LinkStatus::parse(&status.text()), Some(status));
 }
 
 #[test]

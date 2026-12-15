@@ -83,7 +83,9 @@ editor, the terminal and other clients share the same sessions.
 - Permission questions and agent questions answered in the composer's place, with the keyboard:
   Enter for the main answer, Escape to refuse, numbers for options. A set of questions goes one
   step at a time, with several answers where the agent allows them and an answer of your own.
-  When one waits and no chat shows its session, a notification takes you there.
+  When a chat is on screen but not that session, a notification takes you there. While no chat
+  is on screen, a question that waits or a turn that ended is a count on the chat's badge and in
+  the status bar, cleared when you open a chat; there is no pop-up for it.
 - Escape stops the agent's turn while the field is empty, as the Stop button does. A reply that
   failed says why and offers Retry once, which sends the same message again.
 - Strips in the composer's top: the plan, queued prompts (Send now stops the turn for the first,
@@ -103,9 +105,14 @@ editor, the terminal and other clients share the same sessions.
   **Add Context…** opens the same levels in the editor's own picker, with images from disk.
 - Context is read when you send: a selection as its current text, problems as
   `file:line:col` lines, a terminal's last command (needs shell integration), a repository's
-  diff through the built-in git extension.
-- The focused editor and its selection are offered as context (Manage localixd, Chat: Offer the
-  Open File as Context).
+  diff from localixd.
+- The project's files and Git are localixd's: an agent's edit shown as a diff, a link in the
+  chat, a picked image, the `@` list's folders and search, the branch and changes over the
+  composer and the commit message's diff are read through the daemon; the extension reads no
+  file and runs no git of its own. A path outside the workspace and the chats' folders is
+  neither read nor written, and the editor says so.
+- The focused editor and its selection are offered as context (Settings, General: Offer What’s
+  Open as Context).
 - Add to the chat from the editor (selection, file), the explorer (files and folders), a tab,
   the terminal, the Source Control title and the Problems view. The light bulb offers
   **Fix with Localix** on problems and **Ask Localix about This** on a selection.
@@ -115,12 +122,13 @@ editor, the terminal and other clients share the same sessions.
 - The sparkle in the Source Control title writes the commit message from the staged changes
   (every change when none is staged), in the repository's style. It runs in the agent's Plan
   mode, runs no tool and commits nothing; the chat it took is deleted after. Your own rules
-  (Conventional Commits, a language, a ticket from the branch) go in Manage localixd, under
-  Chat, for every client; a repository's `.vscode/settings.json` can set
+  (Conventional Commits, a language, a ticket from the branch) go in Settings, under General,
+  for every client; a repository's `.vscode/settings.json` can set
   `localix.commitMessage.instructions` for the team, and that one wins in it.
-- **Manage localixd** (the chat's title menu) shows the daemon every client speaks to: its
-  version and state with Restart, Logs and Settings, its agents, the models starred in any
-  client, the chat's settings and the plans' usage. Starred models, recent models and the chat's
+- **Settings** (the gear in the chat's title bar) holds the account, the machines with the
+  daemon every client speaks to (its version and state with Restart, Logs and its settings
+  file), its agents, the plans' usage and the chat's own settings; the title bar's More opens it
+  straight on Machines… or Agents…. Starred models, recent models and the chat's
   settings are kept by localixd, so they are the same in every client of it: VS Code, the app,
   Chrome and the phone.
 - The agent works this window through the `window` tool the app's agents have: it lists the
@@ -133,11 +141,17 @@ editor, the terminal and other clients share the same sessions.
   a token made for the window.
 - Paths in the chat open in the editor at their lines; code blocks go to the cursor, a new file
   or the terminal (typed, not run).
-- Attach files and images (up to 5 MB each).
+- Attach files and images (up to 4 MiB each).
 - An agent's file edits open in the editor's diff view, a turn's in one multi-file diff, and
   the files agents changed in open sessions are marked in the explorer.
-- The status bar shows the daemon's state, sessions running, questions waiting and the fullest
-  plan window. A click opens the chat.
+- Long work shows in the editor's own progress: installing or updating localixd is a
+  notification with its share (the download by its bytes) and a Cancel; an update that goes by
+  itself, and a commit message being written, show in the status bar or the Source Control view.
+  A failure is one message with its button (Retry, Install from a Terminal), shown once.
+- The status bar shows, compactly, the daemon's state as an icon, sessions running, questions
+  waiting, agents that finished while no chat was on screen and the fullest plan window's figure; its tooltip says the rest. It never fills with
+  colour: its text turns the theme's warning or error colour when something needs you. A click
+  opens the chat.
 - A turn ends only when you cancel it. Closing a tab or the editor does not stop an agent.
 
 ## Commands

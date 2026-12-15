@@ -17,9 +17,11 @@ use crate::edit::{Doc, Edited, Fields, fields_of, fresh};
 use crate::error::ConfigError;
 
 mod grant;
+mod profiles;
 mod texts;
 
-pub use grant::{BuiltIn, Reals, absolute_folder};
+pub use grant::{Reals, absolute_folder};
+pub use profiles::BuiltIn;
 pub use texts::{AccessProfile, AskTimeout, DeviceName, Folder};
 
 /// The file's `[defaults]`.
@@ -33,6 +35,14 @@ pub struct AccessDefaults {
         skip_serializing_if = "Option::is_none"
     )]
     pub pairing_profile: Option<AccessProfile>,
+    /// The profile every device of the account's trust log gets on this machine unless it is
+    /// listed on its own (`docs/trust.md`); `owner` when not said.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub account_profile: Option<AccessProfile>,
     /// How long an asked call waits for the owner; past it, it is refused.
     #[serde(
         default,
@@ -168,7 +178,7 @@ pub struct AccessConfig {
     pub devices: BTreeMap<DeviceId, Device>,
 }
 
-const DEFAULTS_KEYS: [&str; 2] = ["pairing_profile", "ask_timeout_seconds"];
+const DEFAULTS_KEYS: [&str; 3] = ["pairing_profile", "account_profile", "ask_timeout_seconds"];
 const PROFILE_KEYS: [&str; 6] = ["extends", "allow", "ask", "deny", "folders", "harnesses"];
 const DEVICE_KEYS: [&str; 8] = [
     "name",

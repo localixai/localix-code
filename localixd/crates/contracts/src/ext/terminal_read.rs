@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::ext::terminal_frame::TerminalFrame;
 use crate::ext::terminal_view::FindText;
 use crate::ids::TerminalId;
-use crate::wire::{Meta, SafeInt, True, Whole, present};
+use crate::wire::{Count, Meta, Open, SafeInt, True, Variant, Whole, present};
 
 /// The most bytes of text `text` answers: what comes before is cut.
 pub const TEXT_MOST: usize = 1 << 20;
@@ -108,7 +108,52 @@ pub enum TerminalWaitFor {
     CommandEnded,
     /// The program's end, with its exit code; met at once when it has ended.
     Exited,
+    /// What an agent waits for after it typed: a text that shows anew, the shell's command
+    /// ended, the output settled, the program asking for a hidden line or ended; answered with
+    /// how it ended ([`TerminalWaitUntil`]).
+    Settled {
+        /// A text to wait for (case counts); absent, the output settling.
+        #[serde(
+            default,
+            deserialize_with = "present",
+            skip_serializing_if = "Option::is_none"
+        )]
+        text: Option<FindText>,
+        /// `true`: the text must show more times than it did when a client last typed into the
+        /// terminal, that input's own echo counted; absent or `false`, more times than when the
+        /// wait began.
+        #[serde(
+            default,
+            deserialize_with = "present",
+            skip_serializing_if = "Option::is_none"
+        )]
+        after_input: Option<bool>,
+    },
 }
+
+/// How a `settled` wait ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TerminalWaitUntil {
+    /// The text showed.
+    Matched,
+    /// The program ended, with its exit code.
+    Exited,
+    /// The shell said the command typed into it ended and ran nothing since, with its exit
+    /// status and how long it took.
+    Finished,
+    /// The output stood still.
+    Settled,
+    /// The program reads a line it does not show (a password): it goes on only once that is
+    /// typed.
+    Asking,
+    /// The time ran out with the shell's command still at work.
+    Running,
+    /// The time ran out.
+    Deadline,
+}
+
+impl Variant for TerminalWaitUntil {}
 
 /// `_ai.localix/terminals/wait`'s params.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -134,7 +179,8 @@ pub struct TerminalsWaitParams {
 #[serde(remote = "Self")]
 pub struct TerminalsWaitResult {
     /// Whether it came: `false` when the time ran out, or the program ended or the terminal was
-    /// closed before it could.
+    /// closed before it could. For `settled`: with a text, whether it showed; without, `false`
+    /// only when the time ran out (`running`, `deadline`).
     pub met: bool,
     /// The command's exit status (`commandEnded`, when the shell said one) or the program's exit
     /// code (`exited`, when it ended by one).
@@ -144,6 +190,21 @@ pub struct TerminalsWaitResult {
         skip_serializing_if = "Option::is_none"
     )]
     pub exit: Option<SafeInt>,
+    /// How a `settled` wait ended; absent for the other kinds.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub until: Option<Open<TerminalWaitUntil>>,
+    /// How long the command took, in milliseconds, when a `settled` wait ended `finished`.
+    #[serde(
+        rename = "tookMs",
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub took_ms: Option<Count>,
     /// ACP's extension space.
     #[serde(rename = "_meta", default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]

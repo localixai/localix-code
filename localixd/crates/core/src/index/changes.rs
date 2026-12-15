@@ -2,12 +2,15 @@
 //! counting every change told since it started. A list read carries the cursor it was read at, each
 //! change the cursor it moves the list to, so a client applies only what is newer than what it has,
 //! and one that comes back is given only what it missed while the latest [`CHANGES_KEPT`] cover it.
-//! In memory only, gone with the daemon (D5).
+//! A turn's end is numbered too and kept apart (`ended`): `since` gives the last change of each
+//! session but every turn that ended after the cursor, so a client that was away through two turns
+//! learns of both. In memory only, gone with the daemon (D5).
 
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 
 use localixd_contracts::ext::sessions::{SessionEntry, SessionOp, SessionsChanged};
 use localixd_contracts::ids::{HarnessId, SessionId};
+use localixd_contracts::meta::TurnEnded;
 use localixd_contracts::stream::{Cursor, Epoch};
 
 /// How many of the list's latest changes are kept for a client that comes back (`since`).
@@ -32,6 +35,7 @@ struct Kept {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Since {
     pub(crate) changes: Vec<SessionsChanged>,
+    pub(crate) ended: Vec<TurnEnded>,
     pub(crate) cursor: Cursor,
     pub(crate) reset: bool,
 }
@@ -42,6 +46,10 @@ pub(crate) struct Changes {
     epoch: Epoch,
     last: u64,
     kept: VecDeque<Kept>,
+    /// The turns ended, numbered, at most [`CHANGES_KEPT`].
+    ended: VecDeque<(u64, Where, TurnEnded)>,
+    /// The number of the last ended turn no longer kept: a cursor before it is lost.
+    ended_lost: u64,
 }
 
 impl Changes {
@@ -51,6 +59,8 @@ impl Changes {
             epoch,
             last: 0,
             kept: VecDeque::with_capacity(64),
+            ended: VecDeque::with_capacity(16),
+            ended_lost: 0,
         }
     }
 
@@ -95,6 +105,17 @@ impl Changes {
         told
     }
 
+    /// Keeps a turn's end under the number of the change that told its session idle, made just
+    /// before it (`own.rs`), so the list's cursor is the same with or without it.
+    pub(crate) fn turn_ended(&mut self, at: Where, ended: TurnEnded) {
+        self.ended.push_back((self.last, at, ended));
+        if self.ended.len() > CHANGES_KEPT
+            && let Some((seq, _, _)) = self.ended.pop_front()
+        {
+            self.ended_lost = seq;
+        }
+    }
+
     /// The changes after `cursor` that `may` lets the asker see, the last of each session,
     /// oldest first; `reset` when the cursor is of another run, ahead of this one, or older than
     /// is kept.
@@ -105,24 +126,35 @@ impl Changes {
             .map_or(self.last.saturating_add(1), |kept| kept.seq);
         let lost = cursor.epoch() != &self.epoch
             || cursor.seq() > self.last
-            || cursor.seq().saturating_add(1) < oldest;
+            || cursor.seq().saturating_add(1) < oldest
+            || cursor.seq() < self.ended_lost;
         if lost {
             return Since {
                 changes: Vec::new(),
+                ended: Vec::new(),
                 cursor: self.cursor(),
                 reset: true,
             };
         }
-        let mut latest: Vec<&SessionsChanged> = Vec::new();
-        for kept in &self.kept {
-            if kept.seq <= cursor.seq() || !may(&kept.at) {
-                continue;
+        // Walk only the missed suffix. A hidden change cannot shadow an older visible
+        // change for the same session (S1). Keep references until we know the final order.
+        let mut seen = BTreeSet::new();
+        let mut latest = Vec::new();
+        for kept in self.kept.iter().rev() {
+            if kept.seq <= cursor.seq() {
+                break;
             }
-            latest.retain(|change| change.session_id != kept.change.session_id);
-            latest.push(&kept.change);
+            if may(&kept.at) && seen.insert(&kept.change.session_id) {
+                latest.push(&kept.change);
+            }
         }
+        let ended = (self.ended.iter())
+            .filter(|(seq, at, _)| *seq > cursor.seq() && may(at))
+            .map(|(_, _, ended)| ended.clone())
+            .collect();
         Since {
-            changes: latest.into_iter().cloned().collect(),
+            changes: latest.into_iter().rev().cloned().collect(),
+            ended,
             cursor: self.cursor(),
             reset: false,
         }

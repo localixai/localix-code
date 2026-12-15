@@ -1,0 +1,124 @@
+//! Guests (docs/RELAY.md, "Guests"): a device outside the account holds no token, so the relay
+//! routes it by what a machine said on its link. While a machine holds an invite it names the
+//! invite's nameplate, until a moment; a guest's socket on that nameplate takes it (a code pairs
+//! once) and is routed to that machine. A guest that paired before reaches the machine by its
+//! device id. Either way the machine's handshake is the guest's whole admission: the relay never
+//! learns more than the nameplate. A guest's streams count under the key of its address, as a
+//! device's count under its own, so the limits hold for guests too.
+
+use crate::{DeviceId, Handles, Moment, Refused, Registry, Route, StreamId};
+use alloc::string::String;
+
+/// The most nameplates one machine's link holds at once; one more is not held.
+pub const NAMEPLATES_MOST: usize = 16;
+
+/// An invite's nameplate: 32 lowercase hexadecimal digits, the public half of a pairing code.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Nameplate(String);
+
+impl Nameplate {
+    /// `text` when it is 32 lowercase hexadecimal digits.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        let hex = |b: u8| b.is_ascii_digit() || (b'a'..=b'f').contains(&b);
+        (text.len() == 32 && text.bytes().all(hex)).then(|| Self(text.into()))
+    }
+
+    /// The nameplate as it travels.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// The key a guest's streams and bytes count under: its address, as sixteen bytes (an IPv4
+/// address mapped into IPv6), in a device id's form. A guest holds no key of its own.
+#[must_use]
+pub fn guest_key(address: [u8; 16]) -> DeviceId {
+    DeviceId::of_id(&address)
+}
+
+/// An invite a machine's link holds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Held {
+    pub(crate) device: DeviceId,
+    pub(crate) until: Moment,
+}
+
+impl<H: Handles> Registry<H> {
+    /// `device`'s link holds an invite under `nameplate` until `until`; whether it is held. A
+    /// device with no link, or one at its most nameplates, holds none; one held already is held
+    /// again with the new moment. What `device` held that has passed at `now` goes first.
+    pub fn hold(
+        &mut self,
+        device: &DeviceId,
+        nameplate: Nameplate,
+        (until, now): (Moment, Moment),
+    ) -> bool {
+        if !self.machines.contains_key(device) {
+            return false;
+        }
+        self.nameplates
+            .retain(|_, held| held.device != *device || !held.until.has_passed(now));
+        let mine = self.nameplates.values().filter(|h| h.device == *device);
+        let again = self
+            .nameplates
+            .get(&nameplate)
+            .is_some_and(|h| h.device == *device);
+        if !again && mine.count() >= NAMEPLATES_MOST {
+            return false;
+        }
+        let device = device.clone();
+        self.nameplates.insert(nameplate, Held { device, until });
+        true
+    }
+
+    /// `device` withdrew the invite under `nameplate`.
+    pub fn withdraw(&mut self, device: &DeviceId, nameplate: &Nameplate) {
+        if self
+            .nameplates
+            .get(nameplate)
+            .is_some_and(|h| h.device == *device)
+        {
+            self.nameplates.remove(nameplate);
+        }
+    }
+
+    /// The machine whose link holds `nameplate` at `now`, the nameplate taken: no second socket
+    /// is routed on it.
+    pub fn take_nameplate(&mut self, nameplate: &Nameplate, now: Moment) -> Option<DeviceId> {
+        let held = self.nameplates.remove(nameplate)?;
+        let live = !held.until.has_passed(now) && self.machines.contains_key(&held.device);
+        live.then_some(held.device)
+    }
+
+    /// A guest's stream `id` to `machine`, counted under `guest` until `release`.
+    ///
+    /// # Errors
+    /// `Offline` for a machine not on its link; `Limited` for either at its most streams.
+    pub fn connect_guest(
+        &mut self,
+        machine: &DeviceId,
+        guest: &DeviceId,
+        id: StreamId,
+        deliver: H::Deliver,
+    ) -> Result<Route<H>, Refused> {
+        let account = self
+            .machines
+            .get(machine)
+            .ok_or(Refused::Offline)?
+            .account
+            .clone();
+        self.connect(&account, (machine, guest), id, deliver)
+    }
+
+    /// The account of `machine`, while it holds a link.
+    #[must_use]
+    pub fn account_of(&self, machine: &DeviceId) -> Option<&crate::Sub> {
+        self.machines.get(machine).map(|m| &m.account)
+    }
+}
+
+#[cfg(test)]
+#[path = "pairing_tests.rs"]
+mod tests;

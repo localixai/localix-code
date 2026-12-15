@@ -21,7 +21,7 @@ members = ["crates/*", "benches"]
 exclude = ["fuzz"]
 
 [workspace.package]
-version = "0.7.0"
+version = "0.8.0"
 edition = "2024"
 # The toolchain is pinned in rust-toolchain.toml; MSRV is that toolchain (D7: fresh, exact).
 rust-version = "1.100"
@@ -129,16 +129,43 @@ rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled
 aes = { version = "=0.9.4", default-features = false, features = ["zeroize"] }
 aes-gcm = { version = "=0.11.1", default-features = false, features = ["zeroize"] }
 sha2 = { version = "=0.11.3", default-features = false }
+# The QR code `localixd pair` draws in the terminal (TERM-111, 2026-12-13): the reference
+# encoder, no dependencies, no image or SVG renderers we would not use; the terminal's text is
+# drawn by `pair_command`. Lost: qrcode 0.15 (renderers behind features, a wider API for one
+# matrix), writing an encoder of our own (Reed-Solomon and masks: a library's tested work).
+qrcodegen = "=1.8.0"
 hkdf = { version = "=0.13.0", default-features = false }
 pbkdf2 = { version = "=0.13.0", default-features = false, features = ["hmac"] }
 zeroize = { version = "=1.9.2", default-features = false }
 # X25519 for snow's handshakes, the copy snow 0.10.3 links: our own `Dh` over it keeps the private key
 # zeroized on drop and refuses an all-zero result as WebCrypto does (snow's own does neither).
 curve25519-dalek = { version = "=5.1.0", default-features = false, features = ["zeroize"] }
+# The device key (`localixd-e2e`, AGENTS.md R2, P6, 2026-12-10): Ed25519 (RFC 8032), the key a
+# daemon proves it holds to the relay (`docs/link.md`, "Admission") and, later, signs its trust log
+# with. 3.0.0 is the latest release and stands on the very curve25519-dalek 5 and sha2 0.11 this
+# crate already links, so it adds no second curve and no second SHA-2; signing alone, no key format
+# (PKCS #8 for Ed25519 is a fixed 16-byte prefix, RFC 8410, written by `device.rs` as the X25519
+# key's is), no random source (the seed is drawn by the crate's own `random`), no precomputed
+# tables (`fast`: one signature a connection). Lost: ring (C and assembly in a pure crate);
+# ed25519-compact 2 (a second implementation of the curve beside curve25519-dalek's);
+# ed25519-dalek 2.2 (on curve25519-dalek 4 and sha2 0.10: a second copy of each). Source:
+# crates.io ed25519-dalek 3.0.0, its Cargo.toml `[dependencies.curve25519-dalek] version = "5.0.0"`.
+ed25519-dalek = { version = "=3.0.0", default-features = false, features = ["zeroize"] }
 # deflate-raw for frame bodies: pure Rust with `forbid(unsafe_code)`, slices in and out. Lost:
 # flate2 (an io::Read/Write wrapper over this same crate, which a sans-IO codec does not need);
 # zlib-rs (faster, but unsafe throughout).
 miniz_oxide = { version = "=0.9.1", default-features = false, features = ["with-alloc"] }
+# The ID token's signature (`localixd-account`, AGENTS.md R2, 2026-12-10): RS256, RSASSA-PKCS1-v1_5
+# over SHA-256 (RFC 7518 section 3.3), the one algorithm OpenID Connect requires every party to
+# take and the one the Localix Account server signs with. Verification only, against a public key
+# read from the issuer's JWKS as its modulus and exponent, so no key format (`encoding`) and no
+# random source (`getrandom`); RUSTSEC-2023-0071 (a timing leak) is about decrypting and signing
+# with a private key, which the daemon never holds. 0.10.0 is the latest release and on the
+# RustCrypto line `sha2` 0.11 already is (digest 0.11), so SHA-256 stays one copy. Lost:
+# jsonwebtoken 10 (ring or aws-lc-rs underneath: C and assembly in a pure crate, and its own
+# claim checks beside ours); ring's `signature` directly (the same C build, R2 takes no C in a
+# pure crate but `vt`'s); a verifier of our own (big-number arithmetic is not a few lines).
+rsa = { version = "=0.10.0", default-features = false, features = ["std", "pkcs1v15"] }
 # A password login (`localixd-login`, AGENTS.md R2, P6, 2026-12-05): OPAQUE, RFC 9807, the
 # asymmetric PAKE (the daemon keeps nothing equal to the password, and a recorded login gives
 # nothing to guess offline), ristretto255-SHA512 with 3DH and argon2id. opaque-ke 4.0.1 is the
@@ -227,12 +254,21 @@ rustls-platform-verifier = { version = "=0.7.1", default-features = false }
 # A TLS server for the transport's tests only (a self-signed certificate the roots refuse): the
 # copy tokio-tungstenite's connector links. Lost: a hand-made TLS handshake in the test.
 tokio-rustls = { version = "=0.26.4", default-features = false, features = ["ring"] }
-# The fake relay of the link's conformance only (`localixd-conformance`, test code, R5): the sync
-# WebSocket under tokio-tungstenite 0.30.0, the copy it already links, so Cargo.lock gains no
-# crate; `handshake` for the accept key. Lost: tokio-tungstenite itself (a runtime in a test
-# helper that is threads and blocking sockets), a hand-made frame codec (masking, fragments,
-# close handshakes written again).
+# The link's conformance only (`localixd-conformance`, test code, R5): a case's own blocking
+# WebSockets (a page's socket, a stream with no relay) under tokio-tungstenite 0.30.0, the copy it
+# already links.
 tungstenite = { version = "=0.30.0", default-features = false, features = ["handshake"] }
+# The relay itself, Localix Code's (`../server`, its own workspace), for the link's conformance and
+# the browser rig only (`localixd-conformance`, R5): every link case runs against the real relay in
+# the process, its trust logs in memory and its issuer the fake one, so the daemon is held to the
+# relay it meets in production and not to a copy of it (2026-12-14: the copy had drifted). Lost: a
+# relay written again for the tests, which accepted what the real one refuses.
+relay-domain = { path = "../server/crates/relay-domain" }
+relay-application = { path = "../server/crates/relay-application" }
+relay-crypto = { path = "../server/crates/relay-crypto" }
+relay-memory = { path = "../server/crates/relay-memory" }
+relay-http = { path = "../server/crates/relay-http" }
+relay-testkit = { path = "../server/crates/relay-testkit" }
 
 [workspace.lints.cargo]
 # A dependency no target uses is an error (P6): cargo's own check, so no separate tool is needed.
@@ -291,3 +327,18 @@ await_holding_lock = "deny"
 lto = "fat"
 codegen-units = 1
 strip = true
+
+[profile.dev]
+# Line tables only: a panic and a backtrace keep their files and lines, and no variable or type
+# is described. Full debug info made each of the many test executables hundreds of MB, filled the
+# disk (46 GB of target/debug) and swap while they linked (2026-12-12). A debugger session that
+# needs variables sets `CARGO_PROFILE_DEV_DEBUG=full` for its build.
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+# Dependencies optimized: the tests spend their time in them (the schema validator, serde_json,
+# the cryptography), and they are built once, not on every edit. The contract's drift test went
+# from 28 s to 17 s (2026-12-12); our own crates stay unoptimized, so an edit rebuilds as fast.
+opt-level = 2
+# No debug info for dependencies: nobody steps into them, and they are most of what is linked.
+debug = false

@@ -13,6 +13,7 @@ import { DropZone } from '../composer/drop-zone.tsx'
 import { SkeletonBar } from '../controls/skeleton.tsx'
 import { useHost } from '../host.tsx'
 import { BUSY, limitsFor } from '../lib/session-facts.ts'
+import { useKeyboardSwipe } from '../lib/keyboard-swipe.ts'
 import { Dock } from '../dock/dock.tsx'
 import type { SessionScope } from './session-context.tsx'
 import { SessionScopeProvider } from './session-context.tsx'
@@ -20,12 +21,11 @@ import { SubagentsProvider } from './subagents/subagents-context.tsx'
 import { steadyItems } from './steady-items.ts'
 import { Transcript } from './transcript.tsx'
 
+/** Placeholders where the chat will stand. No head: the open chat has none (the host's title bar
+ *  names it), so the screen does not lose a line as the chat arrives. */
 function Opening({ title }: { readonly title: string }) {
   return (
-    <div className="lx-session lx-session-opening" aria-busy="true">
-      <header className="lx-header">
-        <h1 className="lx-title">{title}</h1>
-      </header>
+    <section className="lx-session lx-session-opening" aria-busy="true" aria-label={title}>
       <div className="lx-log lx-log-skeleton" aria-hidden="true">
         <div className="lx-skeleton-user">
           <SkeletonBar width="58%" height={30} />
@@ -34,7 +34,7 @@ function Opening({ title }: { readonly title: string }) {
         <SkeletonBar width="84%" />
         <SkeletonBar width="66%" />
       </div>
-    </div>
+    </section>
   )
 }
 
@@ -68,6 +68,8 @@ export function SessionScreen({
 }) {
   const host = useHost()
   const slot = useComposerSlot()
+  // A swipe down over the chat puts the on-screen keyboard away.
+  useKeyboardSwipe()
   const session = useSteady(state.open[id])
   useOpenOnce(id, session !== undefined)
   const asked = useMemo(() => {

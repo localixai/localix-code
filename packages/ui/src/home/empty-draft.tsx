@@ -6,8 +6,8 @@
  * editor tab). The rows put what they need into the composer (`composer-handle.tsx`) and focus it;
  * ↑↓ move between them, Enter runs one. They fade out while the draft holds anything.
  */
+import { StartList } from '../controls/start-list.tsx'
 import type { ActiveEditor, DraftPart, WorkspaceView } from '@localix-code/contracts'
-import type { KeyboardEvent } from 'react'
 import { useEffect, useState } from 'react'
 
 import type { Slot } from '../composer/composer-handle.tsx'
@@ -16,7 +16,8 @@ import { listenTo } from '../composer/signals.ts'
 import type { UiHost } from '../host.tsx'
 import { useHost, usePlace } from '../host.tsx'
 import { Codicon } from '../icons/icon.tsx'
-import { keycaps, onMac } from '../lib/keycaps.ts'
+import { keycaps } from '../lib/keycaps.ts'
+import { onMac } from '../workspace/key-table.ts'
 import { useAbilities, useBindings } from '../abilities.tsx'
 import { useHistoryToggle } from './history.tsx'
 import { startRows } from './start-rows.ts'
@@ -33,30 +34,6 @@ function useEditor(host: UiHost): ActiveEditor | null {
   const [editor, setEditor] = useState<ActiveEditor | null>(null)
   useEffect(() => listenTo(host, { editor: (signal) => setEditor(signal.editor) }), [host])
   return editor
-}
-
-function Keycaps({ keys }: { readonly keys: readonly string[] }) {
-  return (
-    <span className="lx-start-keys" aria-hidden="true">
-      {keys.map((key) => (
-        <kbd key={key} className="lx-keycap">
-          {key}
-        </kbd>
-      ))}
-    </span>
-  )
-}
-
-const MOVES: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 }
-
-/** ↑↓ move the focus between the rows; the browser's Enter presses the focused one. */
-function onListKey(event: KeyboardEvent<HTMLUListElement>) {
-  const move = MOVES[event.key]
-  if (move === undefined) return
-  const rows = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button')]
-  const at = rows.findIndex((row) => row === document.activeElement)
-  rows[Math.max(0, Math.min(rows.length - 1, at + move))]?.focus()
-  event.preventDefault()
 }
 
 export function EmptyDraft({ workspace, slot, quiet }: EmptyDraftProps) {
@@ -85,33 +62,20 @@ export function EmptyDraft({ workspace, slot, quiet }: EmptyDraftProps) {
   return (
     <div className="lx-empty-draft">
       <span className="lx-empty-mark" aria-hidden="true" />
-      <ul
-        className="lx-start"
-        data-quiet={quiet ? '' : undefined}
-        aria-label="Start with"
-        onKeyDown={onListKey}
-      >
-        {rows.map((row) => {
+      <StartList
+        label="Start with"
+        quiet={quiet}
+        starts={rows.map((row) => {
           const binding = row.binding ? bindings[row.binding] : undefined
-          const keys = binding ? keycaps(binding, mac) : row.keys
-          return (
-            <li key={row.id}>
-              <button
-                type="button"
-                className="lx-start-row"
-                title={row.label}
-                aria-label={row.label}
-                tabIndex={quiet ? -1 : 0}
-                onClick={() => run[row.action](row)}
-              >
-                <Codicon name={row.glyph} size={16} className="lx-start-glyph" />
-                <span className="lx-start-label">{row.label}</span>
-                {keys.length > 0 ? <Keycaps keys={keys} /> : null}
-              </button>
-            </li>
-          )
+          return {
+            id: row.id,
+            label: row.label,
+            run: () => run[row.action](row),
+            glyph: <Codicon name={row.glyph} size={16} className="lx-start-glyph" />,
+            keys: binding ? keycaps(binding, mac) : row.keys,
+          }
         })}
-      </ul>
+      />
     </div>
   )
 }

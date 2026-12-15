@@ -2,7 +2,9 @@
 //! the log and discarding.
 
 use localixd_contracts::ext::git::{GitErrorKind, GitState, LogLimit, LogSkip};
-use localixd_git::{Branches, Checkout, Commit, Discard, GitError, Hide, Log, Stage, Unstage};
+use localixd_git::{
+    Branches, Checkout, Commit, Discard, GitError, Hide, Log, Making, Stage, Unstage,
+};
 
 use super::support::{Repo, branch, kind, log, message, paths, state, states};
 use GitState::{Added, Deleted, Modified, Unmodified, Untracked};
@@ -13,7 +15,14 @@ fn before_the_first_commit_and_after_it() {
     repo.write("a.txt", "one\n");
     repo.write("b.txt", "two\n");
     let root = repo.root();
-    let commit = |text: &str| repo.op(Commit::start(&root, &message(text)));
+    let commit = |text: &str| {
+        repo.op(Commit::start(
+            &root,
+            Making::New(message(text)),
+            false,
+            &Hide::nothing(),
+        ))
+    };
     assert_eq!(kind(commit("empty")), GitErrorKind::NothingStaged);
     repo.op(Stage::start(
         &root,
@@ -49,6 +58,7 @@ fn before_the_first_commit_and_after_it() {
             &root,
             LogSkip::new(0).unwrap(),
             LogLimit::new(10).unwrap(),
+            None,
         ))
         .unwrap();
     assert_eq!(page.commits.len(), 1);
@@ -71,7 +81,13 @@ fn a_deleted_file_is_staged_as_deleted() {
     repo.write("a.txt", "one\n");
     repo.op(Stage::start(&root, &paths(&["a.txt"]), &Hide::nothing()))
         .unwrap();
-    repo.op(Commit::start(&root, &message("first"))).unwrap();
+    repo.op(Commit::start(
+        &root,
+        Making::New(message("first")),
+        false,
+        &Hide::nothing(),
+    ))
+    .unwrap();
     std::fs::remove_file(repo.path.join("a.txt")).unwrap();
     repo.op(Stage::start(&root, &paths(&["a.txt"]), &Hide::nothing()))
         .unwrap();
@@ -89,7 +105,12 @@ fn no_identity_of_the_person_refused_not_one_git_would_guess() {
         &Hide::nothing(),
     ))
     .unwrap();
-    let refused = repo.op(Commit::start(&repo.root(), &message("first")));
+    let refused = repo.op(Commit::start(
+        &repo.root(),
+        Making::New(message("first")),
+        false,
+        &Hide::nothing(),
+    ));
     assert_eq!(kind(refused), GitErrorKind::NoIdentity);
 }
 
@@ -194,7 +215,7 @@ fn tracked_files_back_to_the_index_untracked_ones_deleted_the_index_kept() {
     repo.write("a.txt", "unstaged\n");
     repo.write("new.txt", "new");
     let all = paths(&["a.txt", "new.txt", "ignored.log"]);
-    repo.op(Discard::start(&root, &all, &Hide::nothing()))
+    repo.op(Discard::start(&root, &all, false, &Hide::nothing()))
         .unwrap();
     assert_eq!(repo.read("a.txt").as_deref(), Some("staged\n"));
     assert_eq!(repo.read("new.txt"), None);

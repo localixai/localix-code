@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "macos-returns",
+  "description": "On the Mac, the address the app was opened by: the page's own sign-in to the Localix Account coming back from the person's browser by the app's scheme.",
+  "platforms": ["macOS"],
+  "windows": ["main", "w*"],
+  "permissions": ["deep-link:default"]
+}

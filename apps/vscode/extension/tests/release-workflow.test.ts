@@ -70,7 +70,8 @@ describe('the run', () => {
 
 describe('build', () => {
   test('holds the gate, then the daemon check, before it packages', () => {
-    const gate = index('build', 'gh run watch')
+    // The gate is scripts/ci-passed.sh, shared with the app's release: vscode.yml passed.
+    const gate = index('build', 'scripts/ci-passed.sh vscode.yml')
     const daemon = index('build', 'daemon-released.sh')
     const pack = index('build', 'bun run package')
     expect(gate).toBeGreaterThanOrEqual(0)

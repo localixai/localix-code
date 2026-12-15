@@ -62,16 +62,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          SHA: ${{ github.sha }}
-        run: |
-          paths=$(awk '/^    paths:/ { on = 1; next } on && /^      - / { sub(/^      - /, ""); print ":(glob)" $0; next } on && !/^      #/ { on = 0 }' .github/workflows/vscode.yml | tr -d "'")
-          [ -n "$paths" ] || { echo "no paths read from vscode.yml"; exit 1; }
-          # shellcheck disable=SC2086 # the glob pathspecs are meant to split
-          checked=$(git log -1 --format=%H "$SHA" -- $paths)
-          echo "the workspace as tagged is $checked"
-          run_id=$(gh run list --workflow vscode.yml --commit "$checked" --event push --limit 1 --json databaseId --jq '.[0].databaseId // empty')
-          [ -n "$run_id" ] || { echo "vscode.yml never ran on $checked: push it to main first"; exit 1; }
-          gh run watch "$run_id" --exit-status >/dev/null || { echo "vscode.yml failed on $checked"; exit 1; }
+        run: scripts/ci-passed.sh vscode.yml "$GITHUB_SHA"
       - name: the tag names the extension's version
         id: version
         run: |

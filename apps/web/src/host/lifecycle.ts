@@ -1,0 +1,37 @@
+/**
+ * What the page hears of its surroundings (TERM-118 E5.4): the window's `online` and `offline`,
+ * handed to its machines, so a machine that dropped while away waits for the network rather than
+ * a timer; and the moments something out of reach may be in reach again (`followWake`). Each
+ * returns how to stop listening.
+ */
+import type { Machines } from './machines.ts'
+
+export function followNetwork(window: Window, machines: Machines): () => void {
+  const online = () => machines.network(true)
+  const offline = () => machines.network(false)
+  window.addEventListener('online', online)
+  window.addEventListener('offline', offline)
+  return () => {
+    window.removeEventListener('online', online)
+    window.removeEventListener('offline', offline)
+  }
+}
+
+/**
+ * Calls `again` at each moment the page may reach what it could not: the network back, the page
+ * shown again, its window focused again (a person back at it). Events only, never a period
+ * (LS-EVT-1).
+ */
+export function followWake(window: Window, again: () => void): () => void {
+  const shown = () => {
+    if (window.document.visibilityState === 'visible') again()
+  }
+  window.addEventListener('online', again)
+  window.addEventListener('focus', again)
+  window.document.addEventListener('visibilitychange', shown)
+  return () => {
+    window.removeEventListener('online', again)
+    window.removeEventListener('focus', again)
+    window.document.removeEventListener('visibilitychange', shown)
+  }
+}

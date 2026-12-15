@@ -54,6 +54,7 @@ pub async fn facts() -> Option<MachineFacts> {
         hostname,
         cpus: count(cpus),
         memory: count(read.memory.unwrap_or(0)),
+        home: home(),
     })
 }
 
@@ -78,6 +79,13 @@ fn remember(last: &watch::Sender<Option<String>>, asked: Option<String>) -> Opti
 /// `value` as the wire's count, held to what a JavaScript number holds.
 fn count(value: u64) -> Count {
     Count::new(value.min(MAX_SAFE)).unwrap_or(Count::constant::<MAX_SAFE>())
+}
+
+/// The person's home folder as the system names it (`Places::home`, from this process's
+/// environment); none when it names none.
+fn home() -> Option<String> {
+    let env: std::collections::BTreeMap<String, String> = std::env::vars().collect();
+    <Native as localixd_os::Places>::home(&env).map(str::to_owned)
 }
 
 #[cfg(test)]

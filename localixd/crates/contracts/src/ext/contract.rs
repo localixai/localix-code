@@ -4,13 +4,17 @@
 //! schema test does), so nothing is listed twice.
 
 use crate::access::{ACCESS_REFUSED, AccessRefusal, Decision, DeviceGrant};
+use crate::ext::account::{AuthAttempt, AuthEnded, LocalixAccount};
 use crate::ext::browser::{BrowserRefusal, NO_BROWSER};
+use crate::ext::computer::{COMPUTER_REFUSED, ComputerRefusal};
 use crate::ext::daemon::LogEntry;
 use crate::ext::git::{GIT_REFUSED, GitRefusal};
 use crate::ext::harnesses::{HarnessDetail, HarnessSummary};
+use crate::ext::machines::AccountMachine;
 use crate::ext::manage::RegistryAgent;
 use crate::ext::methods::{AccessAsk, Call, Shape, each_method};
 use crate::ext::notifications::{Notify, each_notification};
+use crate::ext::projects::Project;
 use crate::ext::sessions::SessionEntry;
 use crate::ext::sign_in::HarnessAuthMethod;
 use crate::ext::terminal_events::{TerminalForeground, TerminalStatus};
@@ -21,11 +25,17 @@ use crate::ext::terminal_frame::{
 use crate::ext::terminal_input::{TerminalInput, TerminalMods};
 use crate::ext::terminal_read::{TerminalTextFrom, TerminalWaitFor};
 use crate::ext::terminal_view::{TerminalFind, TerminalSelect};
-use crate::ext::terminals::{TerminalEnd, TerminalEntry, TerminalSource};
+use crate::ext::terminals::{TerminalEnd, TerminalEntry, TerminalEnvVar, TerminalSource};
+use crate::ext::trust::{TrustDevice, TrustEnrollKey, TrustJoining, TrustRequest, TrustState};
 use crate::ext::usage::HarnessUsage;
+use crate::ext::work::{
+    WORK_CONFLICT, WorkActor, WorkColumn, WorkConflict, WorkEntry, WorkGone, WorkProject,
+    WorkResource, WorkStepEntry,
+};
 use crate::meta::{
     ApprovalsMeta, AtMeta, DaemonMeta, HarnessMeta, HarnessPick, ListMeta, MetaKey, PlaceMeta,
-    PromptMeta, ProtocolMeta, ProviderMeta, StateMeta, SubagentMeta, TerminalsMeta, TurnMeta,
+    PromptMeta, ProtocolMeta, ProviderMeta, StateMeta, SubagentMeta, TerminalsMeta, TurnEnded,
+    TurnMeta,
 };
 use crate::stream::{Cursor, HistoryMeta};
 use crate::wire::{Open, OpenKind};
@@ -46,6 +56,20 @@ pub trait Visit {
     fn error<T: Shape>(&mut self, code: i32, def: &'static str);
 }
 
+/// The work's shapes named on their own, in the contract's order.
+fn work_shapes(visit: &mut impl Visit) {
+    visit.shape::<WorkEntry>("WorkEntry");
+    visit.shape::<WorkGone>("WorkGone");
+    visit.shape::<WorkResource>("WorkResource");
+    visit.shape::<OpenKind<WorkResource>>("WorkEntryResource");
+    visit.shape::<WorkProject>("WorkProject");
+    visit.shape::<WorkStepEntry>("WorkStepEntry");
+    visit.shape::<WorkActor>("WorkActor");
+    visit.shape::<OpenKind<WorkActor>>("WorkEntryActor");
+    visit.shape::<WorkColumn>("WorkColumn");
+    visit.shape::<Open<WorkColumn>>("WorkEntryColumn");
+}
+
 /// Shows `visit` the whole contract.
 pub fn visit(visit: &mut impl Visit) {
     visit.shape::<HarnessSummary>("HarnessSummary");
@@ -58,8 +82,11 @@ pub fn visit(visit: &mut impl Visit) {
     visit.shape::<GitRefusal>("GitRefusal");
     visit.shape::<BrowserRefusal>("BrowserRefusal");
     visit.shape::<HarnessUsage>("HarnessUsage");
+    visit.shape::<Project>("Project");
+    work_shapes(visit);
     visit.shape::<SessionEntry>("SessionEntry");
     visit.shape::<TerminalSource>("TerminalSource");
+    visit.shape::<TerminalEnvVar>("TerminalEnvVar");
     visit.shape::<OpenKind<TerminalSource>>("TerminalEntrySource");
     visit.shape::<TerminalEnd>("TerminalEnd");
     visit.shape::<TerminalEntry>("TerminalEntry");
@@ -82,6 +109,15 @@ pub fn visit(visit: &mut impl Visit) {
     visit.shape::<TerminalStatus>("TerminalStatus");
     visit.shape::<TerminalForeground>("TerminalForeground");
     visit.shape::<OpenKind<LogEntry>>("LogEntry");
+    visit.shape::<LocalixAccount>("LocalixAccount");
+    visit.shape::<AuthAttempt>("AuthAttempt");
+    visit.shape::<AuthEnded>("AuthEnded");
+    visit.shape::<AccountMachine>("AccountMachine");
+    visit.shape::<TrustDevice>("TrustDevice");
+    visit.shape::<TrustEnrollKey>("TrustEnrollKey");
+    visit.shape::<TrustJoining>("TrustJoining");
+    visit.shape::<TrustState>("TrustState");
+    visit.shape::<TrustRequest>("TrustRequest");
     each_method(visit);
     visit.client_method::<AccessAsk>();
     each_notification(visit);
@@ -96,6 +132,7 @@ pub fn visit(visit: &mut impl Visit) {
     visit.meta::<Cursor>(MetaKey::Cursor, "Cursor");
     visit.meta::<AtMeta>(MetaKey::At, "At");
     visit.meta::<TurnMeta>(MetaKey::Turn, "TurnMeta");
+    visit.shape::<TurnEnded>("TurnEnded");
     visit.meta::<ListMeta>(MetaKey::List, "ListMeta");
     visit.meta::<PromptMeta>(MetaKey::Prompt, "PromptMeta");
     visit.meta::<PlaceMeta>(MetaKey::Place, "PlaceMeta");
@@ -107,4 +144,6 @@ pub fn visit(visit: &mut impl Visit) {
     visit.error::<AccessRefusal>(ACCESS_REFUSED, "AccessRefusal");
     visit.error::<GitRefusal>(GIT_REFUSED, "GitRefusal");
     visit.error::<BrowserRefusal>(NO_BROWSER, "BrowserRefusal");
+    visit.error::<WorkConflict>(WORK_CONFLICT, "WorkConflict");
+    visit.error::<ComputerRefusal>(COMPUTER_REFUSED, "ComputerRefusal");
 }

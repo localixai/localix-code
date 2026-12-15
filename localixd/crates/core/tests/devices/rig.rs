@@ -161,6 +161,7 @@ impl Daemon {
                     answer(DevicesAnswer::Revoked),
                 ]
             }
+            DevicesAsk::Allow { .. } => vec![answer(DevicesAnswer::Allowed)],
         }
     }
 

@@ -18,8 +18,12 @@ export interface ListEntry {
   readonly checked?: boolean
   readonly disabled?: boolean
   readonly danger?: boolean
+  /** Still picked, but drawn quieter: what is no longer open (a history's closed tab). */
+  readonly quiet?: boolean
   /** Entries with the same group follow one heading, drawn where the group starts. */
   readonly group?: string | null
+  /** A hairline above it: the first of a group of a menu that has no headings. */
+  readonly divided?: boolean
 }
 
 export interface OptionListProps {
@@ -64,6 +68,16 @@ function Heading({ text }: { readonly text: string }) {
   )
 }
 
+/** What stands over an entry: its group's heading where the group starts, or a hairline. */
+function Above(props: { readonly entry: ListEntry; readonly before: ListEntry | undefined }) {
+  const { entry, before } = props
+  if (entry.group && entry.group !== before?.group) return <Heading text={entry.group} />
+  if (entry.divided && before !== undefined) {
+    return <div className="lx-list-divider" role="separator" />
+  }
+  return null
+}
+
 export function OptionList(props: OptionListProps) {
   const { entries, active, setActive, pick, role, label, idPrefix, empty } = props
   const box = useRef<HTMLDivElement>(null)
@@ -71,14 +85,13 @@ export function OptionList(props: OptionListProps) {
     box.current?.querySelector('[data-active]')?.scrollIntoView({ block: 'nearest' })
   }, [active])
   if (entries.length === 0) return empty ? <div className="lx-list-empty">{empty}</div> : null
+  const marked = role === 'menu' && entries.some((entry) => entry.checked !== undefined)
   const itemRole = role === 'menu' ? 'menuitem' : 'option'
   return (
     <div ref={box} className="lx-list" role={role} aria-label={label}>
       {entries.map((entry, index) => (
         <div key={entry.id} role="presentation">
-          {entry.group && entry.group !== entries[index - 1]?.group ? (
-            <Heading text={entry.group} />
-          ) : null}
+          <Above entry={entry} before={entries[index - 1]} />
           <div
             id={entryId(idPrefix, index)}
             role={itemRole}
@@ -89,11 +102,15 @@ export function OptionList(props: OptionListProps) {
             aria-disabled={entry.disabled || undefined}
             data-active={index === active ? '' : undefined}
             data-danger={entry.danger ? '' : undefined}
+            data-quiet={entry.quiet ? '' : undefined}
             className="lx-list-entry"
             onMouseMove={() => (index === active ? undefined : setActive(index))}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => (entry.disabled ? undefined : pick(index))}
           >
+            {marked && (
+              <span className="lx-list-mark">{entry.checked && <Icon name="check" />}</span>
+            )}
             {entry.lead ? <span className="lx-list-lead">{entry.lead}</span> : null}
             <span
               className="lx-list-label"
@@ -102,7 +119,7 @@ export function OptionList(props: OptionListProps) {
               {entry.label}
             </span>
             {entry.detail ? <span className="lx-list-detail">{entry.detail}</span> : null}
-            {entry.checked ? <Icon name="check" className="lx-list-check" /> : null}
+            {!marked && entry.checked ? <Icon name="check" className="lx-list-check" /> : null}
           </div>
         </div>
       ))}

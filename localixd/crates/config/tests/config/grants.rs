@@ -13,16 +13,16 @@ fn home(folder: &str) -> String {
 }
 
 /// Folders read on a Unix machine whose home is [`HOME`], links not followed.
-const POSIX: Reals<'static> = Reals {
+pub(super) const POSIX: Reals<'static> = Reals {
     paths: PathFlavor::Posix,
     real: &home,
 };
 
-fn id(text: &str) -> DeviceId {
+pub(super) fn id(text: &str) -> DeviceId {
     DeviceId::try_from(text.to_owned()).unwrap()
 }
 
-fn day(text: &str) -> Date {
+pub(super) fn day(text: &str) -> Date {
     Date::try_from(text.to_owned()).unwrap()
 }
 
@@ -61,6 +61,24 @@ fn a_built_in_profile_allows_its_capabilities_and_refuses_the_rest() {
     assert_eq!(
         grant.decisions.of(Capability::DevicesManage),
         Decision::Deny
+    );
+}
+
+/// "the person's sign-in is the owner's to change, as the devices are: `full` reads where it
+/// stands and may not begin, cancel or end it"
+#[test]
+fn full_may_not_manage_the_account_or_the_devices() {
+    let full = known("[devices.laptop]\nprofile = \"full\"\n", "laptop");
+    for capability in [Capability::AccountManage, Capability::DevicesManage] {
+        assert_eq!(
+            full.decisions.of(capability),
+            Decision::Deny,
+            "{capability:?}"
+        );
+    }
+    assert_eq!(
+        full.decisions.of(Capability::SessionsStart),
+        Decision::Allow
     );
 }
 
@@ -184,26 +202,32 @@ fn a_grants_folders_are_read_by_their_real_path_once_with_the_file() {
 #[test]
 fn the_owner_may_do_everything_but_a_shell_and_local_may_do_everything_until_listed() {
     let owner = DeviceGrant::owner();
-    // A shell in a terminal is allowed only where a grant names it (S1), the owner profile's too.
-    assert!(
-        (Capability::ALL.iter())
-            .filter(|each| **each != Capability::TerminalsShell)
-            .all(|each| owner.decisions.of(*each) == Decision::Allow)
-    );
-    assert_eq!(
-        owner.decisions.of(Capability::TerminalsShell),
-        Decision::Deny
-    );
+    // A shell in a terminal is allowed only where a grant names it (S1), the owner profile's too;
+    // using the computer likewise (LXD-043).
+    let named_only = [
+        Capability::TerminalsShell,
+        Capability::ComputerUse,
+        Capability::ComputerLocked,
+    ];
+    for each in Capability::ALL {
+        let allowed = owner.decisions.of(each) == Decision::Allow;
+        assert_eq!(allowed, !named_only.contains(&each), "{each:?}");
+    }
     // The person at this machine reaches the daemon only through its 0600 socket (S4): what
     // connects there already runs as them, so a shell is theirs until `access.toml` lists `local`.
+    // Using the computer is not: a program on the socket is not the person at the machine.
     let today = day("2026-11-22");
     let local = AccessConfig::default().local_grant(&today, POSIX).unwrap();
     assert_eq!(local, DeviceGrant::local());
-    assert!(
-        Capability::ALL
-            .iter()
-            .all(|each| local.decisions.of(*each) == Decision::Allow)
-    );
+    for each in Capability::ALL {
+        let computer = matches!(each, Capability::ComputerUse | Capability::ComputerLocked);
+        let expected = if computer {
+            Decision::Deny
+        } else {
+            Decision::Allow
+        };
+        assert_eq!(local.decisions.of(each), expected, "{each:?}");
+    }
     let listed = AccessConfig::parse("[devices.local]\nprofile = \"viewer\"\n").unwrap();
     let viewer = listed.local_grant(&today, POSIX).unwrap();
     assert_eq!(

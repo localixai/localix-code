@@ -220,7 +220,9 @@ pub(crate) fn shape(case: &str) -> Option<(&'static [&'static str], &'static [&'
 const NOISE: &[&str] = &[
     "/params/_meta/ai.localix~1at",
     "/params/session/_meta/ai.localix~1turn/since",
+    "/params/session/_meta/ai.localix~1turn/turnId",
     "/result/sessions/0/_meta/ai.localix~1turn/since",
+    "/result/sessions/0/_meta/ai.localix~1turn/turnId",
     "/params/session/updatedAt",
     "/params/update/updatedAt",
     "/result/sessions/0/updatedAt",

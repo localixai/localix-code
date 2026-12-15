@@ -1,8 +1,8 @@
 /**
- * The window tool's guide in Chrome, a topic at a time: the desktop app's texts (its
- * `desk/args/guide/window.md` and `pages.md`), which are tuned on what agents do with them, kept
- * as close as Chrome allows. What Chrome's hands cannot do (a script in the page, a device's
- * size, terminals, files, a board) is left out of them, never offered and then refused.
+ * The window tool's guide in Chrome, a topic at a time: texts tuned on what agents do with them
+ * (first written for the former Mac app's pages, on the branch `archive/old-apps`). What Chrome's
+ * hands cannot do (a script in the page, a device's size, terminals, files, a board) is left out of
+ * them, never offered and then refused.
  */
 
 /** Said when the panel is beside a tab, which is always \`w1\`: the first read needs no \`list\`. */

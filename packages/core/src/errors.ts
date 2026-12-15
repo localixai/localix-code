@@ -60,9 +60,17 @@ export function errorNotice(tx: Tx, session: SessionId, text: string, code: numb
 }
 
 /** A refused request about one session: a notice there, else a notification; always a log. */
+/** A refusal's `data` for the log, short; nothing when it has none. */
+function dataOf(error: CallError): string {
+  if (error.data === undefined || error.data === null) return ''
+  const said = JSON.stringify(error.data)
+  return said === undefined || said === '{}' ? '' : ` ${said.slice(0, 300)}`
+}
+
 export function refused(tx: Tx, what: string, session: SessionId | null, error: CallError): void {
   const text = `${what}: ${describe(error)}`
-  log(tx, 'warn', `${text} [${error.code}]`)
+  // The log keeps what the daemon added (`data`): an internal error's cause is often only there.
+  log(tx, 'warn', `${text} [${error.code}]${dataOf(error)}`)
   if (session && tx.state.view.open[session]) return errorNotice(tx, session, text, error.code)
   effect(tx, { kind: 'notify', level: 'error', text, session })
 }

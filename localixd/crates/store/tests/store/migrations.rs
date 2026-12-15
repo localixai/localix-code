@@ -17,8 +17,8 @@ use tempfile::TempDir;
 
 use super::golden::{dump, golden};
 use super::recorded_format::{
-    facts_read_as_recorded, favorites_read_as_recorded, fixtures, prefs_read_as_recorded, recorded,
-    sessions_read_as_recorded,
+    facts_read_as_recorded, favorites_read_as_recorded, fixtures, prefs_read_as_recorded,
+    projects_read_as_recorded, recorded, sessions_read_as_recorded, work_read_as_recorded,
 };
 
 /// The versions recorded in `past/`, in order.
@@ -93,6 +93,8 @@ fn every_past_version_migrates_to_the_current_schema_with_its_rows() {
         facts_read_as_recorded(&store, &expected);
         favorites_read_as_recorded(&store, &expected);
         prefs_read_as_recorded(&store, &expected);
+        projects_read_as_recorded(&store, &expected);
+        work_read_as_recorded(&store, &expected);
         store.close().unwrap();
         assert_eq!(dump(&path), golden(), "v{from}");
 
@@ -260,4 +262,44 @@ fn two_daemons_opening_one_old_file_migrate_it_once() {
     let expected = recorded(&format!("past/v{OLDEST_VERSION}.json"));
     let mut store = SqliteStore::open(&path).unwrap();
     sessions_read_as_recorded(&mut store, &expected);
+}
+
+/// Step 11 puts every task kept before the board in `backlog`, each project's in the order they
+/// were made, 2^20 apart, with no note, worker, block, result or step.
+#[test]
+fn the_board_step_puts_every_task_in_backlog_in_the_order_made() {
+    use localixd_contracts::ext::work::WorkColumn;
+    let (_dir, path) = copy_of(10);
+    let store = SqliteStore::open(&path).unwrap();
+    let kept = localixd_contracts::store::Store::work(&store).unwrap();
+    assert_ne!(kept.work, Vec::new());
+    for project in &kept.projects {
+        assert_eq!(
+            project.doing_limit.get(),
+            1,
+            "the limit until a person sets one"
+        );
+        let mut tasks: Vec<_> = (kept.work.iter())
+            .filter(|task| task.project == project.id)
+            .collect();
+        tasks.sort_by_key(|task| task.order);
+        let made: Vec<(u64, &str)> = (tasks.iter())
+            .map(|task| (task.made, task.id.as_str()))
+            .collect();
+        let mut by_made = made.clone();
+        by_made.sort_unstable();
+        assert_eq!(made, by_made, "in the order made");
+        for task in &tasks {
+            assert_eq!(task.column, WorkColumn::Backlog);
+            assert!(
+                task.order > 0 && task.order % (1 << 20) == 0,
+                "{}",
+                task.order
+            );
+            assert!(task.note.is_empty() && task.worker.is_none() && task.steps.is_empty());
+        }
+        let mut orders: Vec<u64> = tasks.iter().map(|task| task.order).collect();
+        orders.dedup();
+        assert_eq!(orders.len(), tasks.len(), "each its own place");
+    }
 }

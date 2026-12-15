@@ -114,10 +114,13 @@ impl Rig {
                 | Effect::Read(..)
                 | Effect::Git(..)
                 | Effect::Watch(_)
+                | Effect::Listing(_)
                 | Effect::Log(_)
                 | Effect::Exit
                 | Effect::Devices(..)
+                | Effect::Account(..)
                 | Effect::Terminal(_)
+                | Effect::Computer(_)
                 | Effect::Mcp(..)
                 | Effect::FollowLog(_) => {}
             }

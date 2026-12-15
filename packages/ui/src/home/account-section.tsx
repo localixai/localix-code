@@ -1,0 +1,195 @@
+/**
+ * The Localix Account: a new device asking to join, asked in the ui's one dialog over whatever
+ * is on the screen (it needs the person now, wherever they are); and Settings' Localix Account
+ * where localixd signs in: the sign-in while signed out or signing in (its page opening by
+ * itself, `sign-in-page.ts`, and ending by itself, nothing to cancel), who is signed in once
+ * signed in, with the way to the account's own page at its issuer, where its devices are kept
+ * (the clients list none of their own). Every word of state is localixd's
+ * (`LocalixAccountView`); every act is an intent the core sends it.
+ */
+import type { AccountState, JoinRequestView, LocalixAccountView } from '@localix-code/contracts'
+import { SettingsNotice, SettingsRow } from '@localix-code/ui-kit'
+import type { ReactNode } from 'react'
+
+import { Button } from '../controls/button.tsx'
+import { Dialog } from '../controls/dialog.tsx'
+import { useHost } from '../host.tsx'
+import { FactRow, Group } from './daemon-rows.tsx'
+import { useJoinsHeld } from './join-hold.ts'
+import { beginSignIn, useSignInPage } from './sign-in-page.ts'
+
+/**
+ * A new device asking to join, as the ui's one dialog: allow it with the six digits it shows, or
+ * deny it. Until the new device shows its code there is nothing to type, and the dialog waits.
+ */
+function JoinAsk(props: { readonly request: JoinRequestView }) {
+  const host = useHost()
+  const { rid, name, ready } = props.request
+  return (
+    <Dialog
+      open
+      tone="neutral"
+      icon="shield"
+      title={`Allow ${name}?`}
+      detail={
+        ready
+          ? `Type the code shown on ${name}. Allow only a device you are setting up yourself: it gets the same access as this one.`
+          : `Waiting for ${name} to show its code…`
+      }
+      yes="Allow"
+      no="Deny"
+      {...(ready ? { field: { label: `Code on ${name}`, value: '', code: 6 } } : {})}
+      busy={!ready}
+      onYes={(code) => (code ? host.post({ type: 'device.approve', rid, code }) : undefined)}
+      onClose={() => host.post({ type: 'device.deny', rid })}
+    />
+  )
+}
+
+/** The first request waiting, asked over the screen; the next one after it is answered. A flow
+ *  that lets the new device in itself (Add Another Computer) holds them meanwhile. */
+export function JoinAsks(props: { readonly account: LocalixAccountView }) {
+  const held = useJoinsHeld()
+  const request = held ? undefined : props.account.requests[0]
+  // A request that becomes ready is asked afresh: its field appears and takes the keys.
+  return request ? (
+    <JoinAsk key={`${request.rid}-${String(request.ready)}`} request={request} />
+  ) : null
+}
+
+/** Signed out, or asked to sign in again: the two ways in, beside what signing in is for. */
+function SignIn(props: { readonly said: string }) {
+  const host = useHost()
+  return (
+    <Group>
+      <SettingsRow label="Not signed in" hint={props.said}>
+        <span className="lx-settings-actions">
+          <Button look="quiet" onClick={() => beginSignIn(host, 'code')}>
+            Sign In with a Code
+          </Button>
+          <Button look="ink" onClick={() => beginSignIn(host, 'browser')}>
+            Sign In
+          </Button>
+        </span>
+      </SettingsRow>
+    </Group>
+  )
+}
+
+/** A sign-in begun: the page, opened by itself for one in this browser (`sign-in-page.ts`) and
+ *  again from here, and the code to type there for a sign-in by code. It ends by itself (done,
+ *  or localixd's time for it run out), so there is nothing to cancel. */
+function SigningIn(props: { readonly attempt: NonNullable<LocalixAccountView['attempt']> }) {
+  const { url, userCode } = props.attempt
+  useSignInPage(url)
+  return (
+    <Group>
+      <SettingsRow
+        label="Signing in"
+        hint={
+          userCode
+            ? 'Open the sign-in page on any device and type the code there.'
+            : 'Finish signing in in your browser.'
+        }
+      >
+        <span className="lx-settings-actions">
+          <a
+            className="lx-button lx-button-ink"
+            href={url}
+            target="_blank"
+            rel="noreferrer"
+            data-lx-asked=""
+          >
+            <span className="lx-button-label">Open Sign-In Page</span>
+          </a>
+        </span>
+      </SettingsRow>
+      <FactRow name="Sign-in page" value={url} />
+      {userCode ? <FactRow name="Code" value={userCode} /> : null}
+    </Group>
+  )
+}
+
+/** What a machine joining the account waits for, said in its row. */
+const joinSaid = (code: string | null | undefined) =>
+  code
+    ? `Type ${code} on a device of your account to let this machine in.`
+    : 'This machine asked to join your account. A device of the account will show its code.'
+
+/** Signed in: who, the machine joining where it is, the account's own page (its name, password
+ *  and devices are kept there) and Sign Out, each a row with its words and its button. */
+function SignedIn(props: { readonly account: LocalixAccountView }) {
+  const host = useHost()
+  const { account } = props
+  const shownName = account.name !== null && account.name !== account.email ? account.name : null
+  return (
+    <Group>
+      {shownName === null ? null : (
+        <FactRow name="Name" detail="The name your account goes by." value={shownName} />
+      )}
+      <FactRow
+        name="Email"
+        detail="The address you sign in with."
+        value={account.email ?? account.name ?? ''}
+      />
+      {account.joining ? (
+        <SettingsRow label="Joining your account" hint={joinSaid(account.joining.code)}>
+          {null}
+        </SettingsRow>
+      ) : null}
+      {account.issuer ? (
+        <SettingsRow
+          inline
+          label="Manage account"
+          hint="Your name, password and devices, on the account’s own page."
+        >
+          <a
+            className="lx-button lx-button-quiet"
+            href={account.issuer}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <span className="lx-button-label">Manage…</span>
+          </a>
+        </SettingsRow>
+      ) : null}
+      <SettingsRow
+        inline
+        label="Sign out"
+        hint="Your other devices stop reaching this machine. What is on it stays."
+      >
+        <Button look="quiet" onClick={() => host.post({ type: 'account.signout' })}>
+          Sign Out
+        </Button>
+      </SettingsRow>
+    </Group>
+  )
+}
+
+type Shown = { readonly account: LocalixAccountView }
+
+const OUT_SAID = 'Sign in to reach this machine from your other devices.'
+
+/** What the account's page holds, by where the sign-in stands. */
+const BODY: Readonly<Record<AccountState, (shown: Shown) => ReactNode>> = {
+  signedIn: (shown) => <SignedIn account={shown.account} />,
+  signingIn: (shown) =>
+    shown.account.attempt ? (
+      <SigningIn attempt={shown.account.attempt} />
+    ) : (
+      <SignIn said={OUT_SAID} />
+    ),
+  needsLogin: () => <SignIn said="The account asks localixd to sign in again." />,
+  signedOut: () => <SignIn said={OUT_SAID} />,
+}
+
+/** The account as the sign-in stands, Settings' Localix Account section where localixd signs in. */
+export function AccountBody(props: { readonly account: LocalixAccountView }) {
+  const { account } = props
+  return (
+    <>
+      {BODY[account.state]({ account })}
+      {account.problem ? <SettingsNotice>{account.problem}</SettingsNotice> : null}
+    </>
+  )
+}

@@ -1,0 +1,93 @@
+#!/bin/sh
+# The server's checks from one entry point (AGENTS.md R14, LS-GATE-1): the same commands by hand,
+# in the git hooks (../lefthook.yml) and in CI (../.github/workflows/server-ci.yml), so they
+# cannot drift apart.
+#
+#   scripts/check               the fast checks, then every test, the wasm build and cargo-deny
+#   scripts/check --fast        seconds, for hooks: shellcheck, fmt, clippy, the repository's rules
+#                               (tests/)
+#   scripts/check --all         everything, adding the acceptance cases (scripts/acceptance:
+#                               Node, and Docker for their Postgres)
+#   scripts/check --only a,b    the named checks alone
+#   scripts/check --list        names every check and what it runs
+#
+# It runs the checks in one fixed order, stops at the first failure with that check's output and
+# ends with one summary line. Exit 0: all passed; 1: one failed; 2: a usage error.
+set -eu
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root"
+
+FAST="shell fmt clippy rules"
+TESTS="test wasm deny"
+ALL="$FAST $TESTS acceptance"
+PURE="-p relay-domain -p relay-application -p relay-wire"
+
+describe() {
+  case $1 in
+    shell) echo "shellcheck scripts/*" ;;
+    fmt) echo "cargo fmt --check" ;;
+    clippy) echo "cargo clippy --locked --all-targets -- -D warnings" ;;
+    rules) echo "cargo test --locked -p server-rules (AGENTS.md, Layers and Migrations)" ;;
+    test) echo "cargo test --locked --workspace (unit tests, and the relay over real WebSockets)" ;;
+    wasm) echo "cargo build --locked (the pure crates) --target wasm32-unknown-unknown (R3)" ;;
+    deny) echo "cargo deny check (advisories, licences, sources, R7)" ;;
+    acceptance) echo "scripts/acceptance (relay-server against docs/RELAY.md, R8)" ;;
+    *) return 1 ;;
+  esac
+}
+
+run() {
+  case $1 in
+    shell) shellcheck scripts/* ;;
+    fmt) cargo fmt --check ;;
+    clippy) cargo clippy --locked --all-targets -- -D warnings ;;
+    rules) cargo test --locked -p server-rules ;;
+    test) cargo test --locked --workspace ;;
+    wasm)
+      # shellcheck disable=SC2086 # PURE is a list of arguments.
+      cargo build --locked $PURE --target wasm32-unknown-unknown
+      ;;
+    deny) cargo deny check ;;
+    acceptance) scripts/acceptance ;;
+  esac
+}
+
+usage() { sed -n '2,/^set -eu$/p' "$0" | sed '$d; s/^# \{0,1\}//'; }
+
+plan="$FAST $TESTS"
+case ${1:-} in
+  "") ;;
+  --fast) plan=$FAST ;;
+  --all) plan=$ALL ;;
+  --only)
+    [ $# -ge 2 ] || { echo "check: --only needs check names (scripts/check --list)" >&2; exit 2; }
+    plan=$(echo "$2" | tr ',' ' ')
+    ;;
+  --list)
+    for name in $ALL; do printf '%-10s %s\n' "$name" "$(describe "$name")"; done
+    exit 0
+    ;;
+  -h | --help) usage; exit 0 ;;
+  *) echo "check: unknown option $1 (scripts/check --help)" >&2; exit 2 ;;
+esac
+for name in $plan; do
+  describe "$name" > /dev/null || { echo "check: no check named $name (scripts/check --list)" >&2; exit 2; }
+done
+
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
+passed=0
+for name in $plan; do
+  printf '%-10s %s ... ' "$name" "$(describe "$name")"
+  if run "$name" > "$log" 2>&1; then
+    echo ok
+    passed=$((passed + 1))
+  else
+    echo FAILED
+    cat "$log"
+    echo "check: $name failed after $passed passed"
+    exit 1
+  fi
+done
+echo "check: $passed passed"

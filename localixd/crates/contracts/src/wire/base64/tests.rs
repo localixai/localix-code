@@ -79,6 +79,20 @@ fn the_rfc_vectors() {
 }
 
 #[test]
+fn the_url_alphabet_drops_the_padding_and_takes_no_standard_text() {
+    for (bytes, text) in [("", ""), ("f", "Zg"), ("fo", "Zm8"), ("foo", "Zm9v")] {
+        assert_eq!(encode_url(bytes.as_bytes()), text);
+        assert_eq!(decode_url(text).as_deref(), Ok(bytes.as_bytes()));
+    }
+    assert_eq!(encode_url(&[0xfb, 0xff]), "-_8");
+    assert_eq!(decode_url("-_8").as_deref(), Ok(&[0xfb, 0xff][..]));
+    assert_eq!(decode_url("+/8"), Err(Base64Error::Character(0)));
+    assert_eq!(decode_url("Zg=="), Err(Base64Error::Character(2)));
+    assert_eq!(decode_url("Zm9vY"), Err(Base64Error::Length));
+    assert_eq!(decode_url("Zh"), Err(Base64Error::Bits));
+}
+
+#[test]
 fn each_refusal_says_why_and_never_the_text() {
     assert_eq!(decode("Zg="), Err(Base64Error::Length));
     assert_eq!(decode("Zg"), Err(Base64Error::Length));
@@ -116,7 +130,8 @@ proptest! {
     ) {
         let text = encode(&bytes);
         prop_assert_eq!(&text, &model_encode(&bytes));
-        prop_assert_eq!(decode(&text), Ok(bytes));
+        prop_assert_eq!(decode(&text), Ok(bytes.clone()));
+        prop_assert_eq!(decode_url(&encode_url(&bytes)), Ok(bytes));
     }
 
     /// Any text of the alphabet, the padding and others is taken exactly when the model takes

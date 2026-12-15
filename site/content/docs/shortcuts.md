@@ -6,7 +6,7 @@ Every command of the window has a key, and every key is yours to change. Setting
 
 | Keys | Does |
 | --- | --- |
-| ⌥⌘T, ⇧⌘B, ⇧⌘S | New terminal, board, Store. |
+| ⌥⌘T, ⇧⌘B | New terminal, board. |
 | ⌃` | The session's terminal in front, or a new one where it has none. |
 | ⌘1…⌘8, ⌘9 | The project's tab by its place, and the last. |
 | ⇧⌘], ⇧⌘[ | Next and previous tab. |
@@ -35,4 +35,4 @@ Theme, how much of the desktop the glass lets through, the interface and code fo
 
 To change a shortcut, click its keys and press new ones. ⌫ takes it off, one already taken asks first, and you can reset one or all.
 
-Settings apply at once and are kept in `~/.config/localix-code/settings.json`, except Resume agents and Finished commands, which localixd keeps for every client of the machine.
+Settings apply at once and are kept in `~/.config/localix-code/settings.json`, except Finished commands, which localixd keeps for every client of the machine.

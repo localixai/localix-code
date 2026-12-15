@@ -18,6 +18,7 @@ import {
   updatedText,
   windowTitle,
 } from '@localix-code/view'
+import { RollingNumber } from '../motion/rolling-number.tsx'
 
 export interface PlanBarsProps {
   readonly usage: PlanUsage
@@ -37,7 +38,9 @@ function WindowCard({ window, now }: { readonly window: PlanWindow; readonly now
     <section className="lx-quota-card" data-level={level(window.percent)}>
       <p className="lx-quota-head">
         <span className="lx-quota-title">{title}</span>
-        <span className="lx-quota-used">{used}%</span>
+        <span className="lx-quota-used">
+          <RollingNumber value={used} suffix="%" />
+        </span>
       </p>
       <span
         className="lx-quota-bar"
@@ -47,7 +50,7 @@ function WindowCard({ window, now }: { readonly window: PlanWindow; readonly now
         aria-valuemax={100}
         aria-valuenow={used}
       >
-        <span className="lx-quota-fill" style={{ width: `${used}%` }} />
+        <span className="lx-quota-fill" style={{ transform: `scaleX(${used / 100})` }} />
       </span>
       {resets ? <p className="lx-quota-foot">{resets}</p> : null}
     </section>

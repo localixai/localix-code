@@ -5,6 +5,7 @@
 //! the family that fills it touches only its own file here; until then each is a type with no
 //! value, which the shell matches with an empty `match` and so can never be handed.
 
+mod account;
 mod ask;
 mod daemon_facts;
 mod devices;
@@ -12,19 +13,23 @@ mod files;
 mod files_call;
 mod git;
 mod harness_change;
+mod lines;
 mod machine_facts;
 mod mcp;
 mod terminal;
 mod watch;
 
+pub use account::{AccountAnswer, AccountAsk, TrustAsk};
 pub use ask::{ASK_LINES, Ask, AskCall, AskFailure, Conversation, Heard};
 pub use daemon_facts::{DaemonFacts, LogAsk, LogTail};
 pub use devices::{DevicesAnswer, DevicesAsk};
-pub use files::{FolderRead, Print, ReadAnswer, ReadCall};
-pub use files_call::{FilesCall, FilesDone, FilesFailure, FilesOp};
-pub use git::{GitAnswer, GitCall, GitDone, GitFailure, GitOp};
+pub use files::{FolderRead, Print, ProjectRead, ReadAnswer, ReadCall, RootKind};
+pub use files_call::{FileRead, FilesCall, FilesDone, FilesFailure, FilesOp, ReadSlice};
+pub use git::{GitAnswer, GitCall, GitDone, GitFailure, GitMaking, GitOp, GitPaths};
 pub use harness_change::{ChangeFailure, HarnessChange};
+pub use lines::{LINES_MOST_BYTES, Lines, LinesAsk, LinesPlace};
 pub use machine_facts::MachineFacts;
 pub use mcp::{McpCall, McpCallId, McpReply};
+pub use terminal::Typing;
 pub use terminal::{Bytes, Foreground, TerminalCall, TerminalEvent, TerminalOpen, TerminalSize};
-pub use watch::{WatchCall, WatchEvent};
+pub use watch::{ListingCall, WatchCall, WatchEvent};

@@ -10,9 +10,10 @@ import { Codicon } from '../../icons/icon.tsx'
 import type { HarnessTab } from './model-catalog.ts'
 import { FAVOURITES } from './model-rows.ts'
 import { ADD } from './pane.ts'
-import { useEffect, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 
 import { useEdges } from '../../lib/use-edges.ts'
+import { ChosenMark } from '../../motion/chosen-mark.tsx'
 
 export interface SidebarProps {
   readonly tabs: readonly string[]
@@ -35,7 +36,9 @@ function Mark({ id }: { readonly id: string }) {
   return null
 }
 
-function AgentRow(props: SidebarProps & { readonly id: string; readonly index: number }) {
+function AgentRow(
+  props: SidebarProps & { readonly id: string; readonly index: number; readonly mark: string },
+) {
   const { id, index, harnesses, counts, selected, focused, select } = props
   const harness = harnesses.find((each) => each.id === id)
   const name = harness?.name ?? NAMES[id] ?? id
@@ -60,6 +63,7 @@ function AgentRow(props: SidebarProps & { readonly id: string; readonly index: n
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => select(index)}
     >
+      {on ? <ChosenMark group={props.mark} className="lx-model-side-here" /> : null}
       <span className="lx-model-side-mark">
         {harness ? <HarnessIcon svg={harness.icon} name={name} size={16} /> : <Mark id={id} />}
       </span>
@@ -72,6 +76,8 @@ function AgentRow(props: SidebarProps & { readonly id: string; readonly index: n
 export function ModelSidebar(props: SidebarProps) {
   const { tabs } = props
   const list = useRef<HTMLDivElement>(null)
+  // The chosen tab's mark, gliding to the next one chosen.
+  const mark = useId()
   // Measured always; only a narrow picker's strip of chips overflows sideways and fades.
   const edges = useEdges(list)
   return (
@@ -86,7 +92,7 @@ export function ModelSidebar(props: SidebarProps) {
         aria-orientation="vertical"
       >
         {tabs.map((id, index) => (
-          <AgentRow key={id} {...props} id={id} index={index} />
+          <AgentRow key={id} {...props} id={id} index={index} mark={mark} />
         ))}
       </div>
     </nav>

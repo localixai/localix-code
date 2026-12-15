@@ -286,6 +286,12 @@ impl World {
         self.out.push(Effect::Watch(call));
     }
 
+    /// Keeps a root's search listing warm, lets it cool, or marks it to read again
+    /// ([`ListingCall`](crate::io::ListingCall)).
+    pub fn listing(&mut self, call: crate::io::ListingCall) {
+        self.out.push(Effect::Listing(call));
+    }
+
     /// Drives a terminal's PTY (`terminals`): what it says comes back as `Input::Terminal`.
     pub fn terminal(&mut self, call: crate::io::TerminalCall) {
         self.out.push(Effect::Terminal(call));

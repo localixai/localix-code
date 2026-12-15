@@ -2,14 +2,53 @@
  * What a person types into a terminal drawn on a page, as the key events the daemon encodes for
  * its program (`TerminalKey`): a key by its place on the keyboard (`KeyboardEvent.code`) with what
  * it types and the modifiers held. A modifier pressed alone types nothing, and the system's own
- * copy and paste shortcuts are left to the page (a paste comes as its own event).
+ * copy and paste shortcuts are left to the page (a paste comes as its own event), and the chords
+ * the system's menus answer (⌃⌘F and the rest) are left to the window's menu.
  */
 import type { TerminalKey, TerminalMods } from '@localix-code/contracts'
 import type { KeyboardEvent } from 'react'
 
+import { preferences } from '../lib/preferences.ts'
+import { onMac } from '../workspace/keys.ts'
+
 const ALONE = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Fn', 'Dead'])
 /** The shortcuts the system keeps: copy and paste with the command key. */
 const KEPT = new Set(['KeyC', 'KeyV'])
+
+/** A chord as it was pressed: the key's place and the modifiers held. */
+interface Chord {
+  readonly code: string
+  readonly meta: boolean
+  readonly ctrl: boolean
+  readonly alt: boolean
+  readonly shift: boolean
+}
+
+/** The chords the system's own menus answer on a Mac: Enter Full Screen (⌃⌘F), Quit, Hide, Hide
+ *  Others (⌥⌘H), Minimize and the next window. Each `code` and the modifiers it is held with. */
+const SYSTEM: readonly (readonly [string, 'meta' | 'meta+ctrl' | 'meta+alt'])[] = [
+  ['KeyF', 'meta+ctrl'],
+  ['KeyQ', 'meta'],
+  ['KeyH', 'meta'],
+  ['KeyH', 'meta+alt'],
+  ['KeyM', 'meta'],
+  ['Backquote', 'meta'],
+]
+
+/** Which of the held modifiers a chord is, as `SYSTEM` names them; null for any other mix. */
+function held(chord: Chord): string | null {
+  if (!chord.meta || chord.shift) return null
+  if (chord.ctrl && !chord.alt) return 'meta+ctrl'
+  if (chord.alt && !chord.ctrl) return 'meta+alt'
+  return chord.ctrl || chord.alt ? null : 'meta'
+}
+
+/** Whether the system's menu answers `chord` (on a Mac): it is never typed into a terminal, so a
+ *  key a menu owns reaches the menu and every other key still reaches the program. */
+export function systemOwns(chord: Chord, mac: boolean): boolean {
+  const mods = held(chord)
+  return mac && SYSTEM.some(([code, with_]) => code === chord.code && with_ === mods)
+}
 
 const graphemes = new Intl.Segmenter()
 
@@ -20,19 +59,90 @@ export function charsOf(text: string): string[] {
 
 const NO_MODS: TerminalMods = { shift: false, ctrl: false, alt: false, meta: false }
 
+/**
+ * The keys a keyboard names that type no text of their own; their name is their place on the
+ * keyboard too (`KeyboardEvent.key` and `code` agree).
+ */
+export const NAMED_KEYS: ReadonlySet<string> = new Set([
+  'Enter',
+  'Tab',
+  'Escape',
+  'Backspace',
+  'Delete',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+  'Insert',
+])
+
+/**
+ * The key's place. A phone's on-screen keyboard says what a key is (`key`) and leaves its place
+ * (`code`) empty; the daemon reads a key by its place, so it is told from the name, or from the
+ * letter or digit a key types.
+ */
+export function placeOf(key: string, code: string): string | null {
+  if (code !== '') return code
+  if (NAMED_KEYS.has(key)) return key
+  if (/^[a-z]$/i.test(key)) return `Key${key.toUpperCase()}`
+  if (/^[0-9]$/.test(key)) return `Digit${key}`
+  if (key === ' ') return 'Space'
+  return null
+}
+
+/** The side of the Option key last pressed: a key's own event does not say which is held. */
+let optionSide: 'AltLeft' | 'AltRight' = 'AltLeft'
+
+const META_SIDES = {
+  off: [],
+  left: ['AltLeft'],
+  right: ['AltRight'],
+  both: ['AltLeft', 'AltRight'],
+} as const satisfies Record<string, readonly string[]>
+
+/**
+ * Whether the Option held is Meta: on a Mac, as Settings says for that side; elsewhere Alt is
+ * always Meta, as it types no characters of its own.
+ */
+export function optionIsMeta(
+  alt: boolean,
+  side: 'AltLeft' | 'AltRight',
+  set: keyof typeof META_SIDES,
+  mac: boolean,
+): boolean {
+  if (!alt) return false
+  return mac ? (META_SIDES[set] as readonly string[]).includes(side) : true
+}
+
 /** The key an event is, or null for one the terminal is not sent. */
 export function keyOf(event: KeyboardEvent): TerminalKey | null {
+  if (event.code === 'AltLeft' || event.code === 'AltRight') optionSide = event.code
   if (ALONE.has(event.key) || event.nativeEvent.isComposing) return null
   if (event.metaKey && KEPT.has(event.code)) return null
+  const chord = {
+    code: event.code,
+    meta: event.metaKey,
+    ctrl: event.ctrlKey,
+    alt: event.altKey,
+    shift: event.shiftKey,
+  }
+  if (systemOwns(chord, onMac())) return null
+  const code = placeOf(event.key, event.code)
+  if (code === null) return null
   return {
     type: 'key',
-    code: event.code,
+    code,
     text: charsOf(event.key).length === 1 ? event.key : null,
     mods: { shift: event.shiftKey, ctrl: event.ctrlKey, alt: event.altKey, meta: event.metaKey },
+    optionMeta: optionIsMeta(event.altKey, optionSide, preferences().optionMeta, onMac()),
   }
 }
 
 /** A key pressed by a button: `code` with no modifier, typing `text` where it types. */
 export function pressed(code: string, text: string | null = null): TerminalKey {
-  return { type: 'key', code, text, mods: NO_MODS }
+  return { type: 'key', code, text, mods: NO_MODS, optionMeta: false }
 }

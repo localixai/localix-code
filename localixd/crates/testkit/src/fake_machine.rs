@@ -13,7 +13,7 @@ use localixd_contracts::ids::HarnessId;
 use localixd_contracts::wire::Count;
 use localixd_core::{
     AskFailure, DaemonFacts, FilesFailure, FolderRead, GitAnswer, GitFailure, HarnessEntry, Input,
-    Launch, LogTail, MachineFacts, Print, ReadAnswer, ReadCall,
+    Launch, LogTail, MachineFacts, Print, ProjectRead, ReadAnswer, ReadCall,
 };
 
 /// A files call's answer: the fake machine has no files.
@@ -40,6 +40,7 @@ pub(crate) fn facts(ask: AskId) -> Option<Input> {
         hostname: "simulated".to_owned(),
         cpus: Count::constant::<4>(),
         memory: Count::constant::<{ 16 * 1024 * 1024 * 1024 }>(),
+        home: Some("/home/sim".to_owned()),
     };
     Some(Input::Read(ask, ReadAnswer::Machine(Box::new(facts))))
 }
@@ -138,6 +139,14 @@ pub(crate) fn read(
         // Every folder of the fake machine is one, by the path it was named by.
         ReadCall::Folder(path) => ReadAnswer::Folder(FolderRead::Real(path)),
         ReadCall::Print(path) => ReadAnswer::Print(printed(&path)),
+        // The fake machine's harnesses write no session files: nothing to read.
+        ReadCall::Lines(_) => ReadAnswer::Lines(None),
+        // A project is the folder named, with no repository, never the home.
+        ReadCall::Project(path) => ReadAnswer::Project(ProjectRead::Root {
+            path,
+            repo: false,
+            kind: localixd_core::RootKind::Folder,
+        }),
         // No files and no repositories: each call fails as the machine failing would; the
         // machine's and the daemon's facts are fixed.
         ReadCall::Files(_) => return Some(files(ask)),
@@ -153,6 +162,8 @@ pub(crate) fn read(
         ReadCall::Ask(_) => {
             ReadAnswer::Asked(Err(AskFailure::NotStarted("no such program".to_owned())))
         }
+        // No process has a parent the machine would say: each is its own chain.
+        ReadCall::Lineage(pid) => ReadAnswer::Lineage(vec![pid]),
     };
     Some(Input::Read(ask, answer))
 }

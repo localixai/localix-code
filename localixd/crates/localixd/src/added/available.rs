@@ -55,7 +55,8 @@ pub async fn available(home: &Path, env: &BTreeMap<String, String>) -> Result<St
 
 /// Every agent the registry lists, as a client reads it (`_ai.localix/harnesses/available`): how
 /// each would be installed here or why it cannot be, whether it is added, and its icon when the
-/// daemon keeps one (an added agent's, or one the registry's cache holds).
+/// daemon keeps one (an added agent's, or one the registry's cache holds). In the order offered:
+/// the ranked ones first (`localixd_registry::rank`), the rest as the registry lists them.
 ///
 /// # Errors
 /// [`AddError`] when the registry or the installed file cannot be read.
@@ -102,6 +103,9 @@ pub async fn registry_agents(
             added: own.is_some(),
         });
     }
+    localixd_registry::rank::ranked(&mut found, &localixd_registry::rank::built_in(), |agent| {
+        agent.id.as_str()
+    });
     Ok(found)
 }
 

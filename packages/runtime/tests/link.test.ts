@@ -63,6 +63,7 @@ async function connected(
 ) {
   const events: HostEvent[] = []
   const ended: unknown[] = []
+  const served: string[] = []
   const { written, stdio, at, closed } = memory()
   const wire = watched(stdio, (reason) => ended.push(reason))
   const link: DaemonLink = new DaemonLink({
@@ -73,7 +74,7 @@ async function connected(
     log: quiet,
     client: { name: 'test', version: '0.0.0' },
     ...(capabilities === undefined ? {} : { capabilities }),
-    ...(mcp === undefined ? {} : { mcp }),
+    ...(mcp === undefined ? {} : { mcp: (serverId: string) => (served.push(serverId), mcp) }),
   })
   const drained = link.open(wire)
   const say = (...messages: object[]) => {
@@ -82,7 +83,7 @@ async function connected(
   const hello = written[0]
   say({ id: hello?.id, result: GREETING })
   await turn()
-  return { events, written, wire, link, say, hello, ended, at, closed, drained }
+  return { events, written, wire, link, say, hello, ended, at, closed, drained, served }
 }
 
 describe('the connection', () => {
@@ -139,7 +140,7 @@ describe('the connection', () => {
 
   test('a request with no connection is refused at once', async () => {
     const link = new DaemonLink({ feed: () => {}, log: quiet, client: { name: 't', version: '0' } })
-    expect(link.request('session/list', {})).rejects.toThrow('not connected')
+    expect(link.request('_ai.localix/daemon/info', {})).rejects.toThrow('not connected')
   })
 
   test('an answer and the notification right after it are fed in the order they came', async () => {
@@ -198,21 +199,6 @@ describe('the daemon’s questions, and the end', () => {
     expect(written.at(-1)).toMatchObject({ id: 7, error: { code: -32800 } })
   })
 
-  test('a refused question goes back as the core’s error', async () => {
-    const { link, say, written } = await connected()
-    const params = {
-      device: { id: 'phone', name: 'Phone' },
-      capability: 'sessions.read',
-      target: {},
-      method: 'session/list',
-    }
-    say({ id: 9, method: '_ai.localix/access/ask', params })
-    await turn()
-    link.refuse({ kind: 'refuse', ask: 9, error: { code: -32601, message: 'no', data: null } })
-    await turn()
-    expect(written.at(-1)).toMatchObject({ id: 9, error: { code: -32601 } })
-  })
-
   test('messages handed over already parsed are read as text is, in order', async () => {
     const { events, written, link, at } = await connected()
     link.call({ kind: 'call', call: 0, method: 'session/list', params: {} })
@@ -243,7 +229,7 @@ describe('the tools this client serves the agent (`mcp/message`)', () => {
   }
 
   test('a relayed message is answered by the host’s tools, apart from the core', async () => {
-    const { events, written, say } = await connected(undefined, undefined, tools)
+    const { events, written, say, served } = await connected(undefined, undefined, tools)
     const before = events.length
     say(relayed(51, 'tools/list'))
     say(relayed(52, 'tools/call', { name: 'window', arguments: { action: 'list' } }))
@@ -255,6 +241,8 @@ describe('the tools this client serves the agent (`mcp/message`)', () => {
       result: { result: { content: [{ type: 'text', text: 'window list' }], isError: false } },
     })
     expect(events.length).toBe(before)
+    // The tools are asked for by the server id the call came under: a chat's own.
+    expect(served).toEqual(['browser-1', 'browser-1'])
   })
 
   test('a method the tools do not offer is their error, inside the answer', async () => {

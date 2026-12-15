@@ -8,6 +8,7 @@
 
 mod bound;
 mod gate;
+mod machine;
 mod owner;
 mod tickets;
 
@@ -20,7 +21,9 @@ use std::path::{Path, PathBuf};
 
 use localixd_config::daemon::Port;
 use localixd_core::{Level, Log};
-use localixd_transport::{CLIENT_MESSAGE_BYTES, Head, Request, Socket, Tcp, read_request};
+use localixd_transport::{
+    CLIENT_MESSAGE_BYTES, Head, Request, Response, Socket, Tcp, read_request,
+};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinSet;
@@ -52,6 +55,12 @@ pub struct ListenSetup {
     pub allowed: Vec<String>,
     /// The owner's token (`token`, made at the first `serve`) by its SHA-256 in hex.
     pub owner: String,
+    /// The relay's client, which carries the socket's `?machine=` to another machine; none
+    /// while the relay is off.
+    pub machines: Option<crate::relay::Machines>,
+    /// The link's keeper, which answers a page's own stream (`/v1/local`) as the link's; none
+    /// while the relay is off.
+    pub link: Option<crate::link::LinkHandle>,
 }
 
 /// One request for the gate, and where its decision goes.
@@ -129,7 +138,8 @@ where
 {
     let via = match way {
         Way::Socket => Via::Socket,
-        Way::Tcp(_) => Via::Tcp,
+        Way::Tcp { .. } | Way::Pages => Via::Tcp,
+        Way::Door => Via::Door,
     };
     let Ok(request): Result<Request<S>, _> = read_request(stream).await else {
         return;
@@ -157,6 +167,15 @@ where
             return drop(request.respond(&response).await);
         }
         Decision::Upgrade(grant) => grant,
+        Decision::Machine(device) => return machine::carry(request, device, &setup).await,
+        Decision::Local => {
+            let stream_via = if way == Way::Door {
+                Via::Door
+            } else {
+                Via::Local
+            };
+            return local(request, &setup, stream_via).await;
+        }
     };
     let (revoke, revoked) = oneshot::channel();
     let id = connection_id();
@@ -183,6 +202,29 @@ where
         listener: true,
     };
     drop(setup.mailbox.send(Mail::Open(accepted)).await);
+}
+
+/// A page's own stream (`/v1/local`): upgraded and handed to the link's keeper, which answers its
+/// handshake; while the relay is off there are no account's devices to know it by.
+async fn local<S>(request: Request<S>, setup: &ListenSetup, via: Via)
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+{
+    let Some(link) = &setup.link else {
+        let off = Response::text(
+            503,
+            "the relay is off ([relay] enabled = false in daemon.toml)",
+        );
+        return drop(request.respond(&off).await);
+    };
+    let protocol = localixd_contracts::relay::PROTOCOL;
+    match request.upgrade_stream(CLIENT_MESSAGE_BYTES, protocol).await {
+        Ok(socket) => link.local(socket, via).await,
+        Err(error) => {
+            let said = Log::new(Level::Warn, "listen.upgrade_failed").with("error", error);
+            setup.log.write(&said);
+        }
+    }
 }
 
 /// A TCP peer the port does not admit, closed unread: said in the log with its address and in
@@ -230,10 +272,42 @@ impl Listening {
     }
 }
 
-/// Starts the gate and the listeners: the socket, and the TCP port when one is set, with the
-/// decided port that says which peers it admits.
+/// Accepts on a TCP listener: a peer `decided` does not admit is closed unread, every other
+/// connection's request is read and decided as `way`'s.
+fn accept(
+    tcp: Tcp,
+    decided: Port,
+    way: Way,
+    gate: mpsc::Sender<Ask>,
+    setup: ListenSetup,
+) -> impl Future<Output = ()> + Send {
+    let log = setup.log;
+    async move {
+        loop {
+            match tcp.accept().await {
+                Ok((_, peer)) if !decided.admits(peer.ip()) => turned_away(log, peer),
+                Ok((stream, _)) => {
+                    tokio::spawn(serve_one(stream, way, gate.clone(), setup.clone()));
+                }
+                Err(error) => {
+                    let said = Log::new(Level::Warn, "tcp.accept_failed").with("error", error);
+                    log.write(&said);
+                }
+            }
+        }
+    }
+}
+
+/// Starts the gate and the listeners: the socket, the TCP port when one is set, with the decided
+/// port that says which peers it admits, and the ports of devices' own streams that were bound
+/// (the pages' own port, the network door), each with its way.
 #[must_use]
-fn start(socket: Socket, tcp: Option<(Tcp, Port)>, setup: &ListenSetup) -> Listening {
+fn start(
+    socket: Socket,
+    tcp: Option<(Tcp, Port)>,
+    pages: Vec<(Tcp, Port, Way)>,
+    setup: &ListenSetup,
+) -> Listening {
     let mut tasks = JoinSet::new();
     let path = socket.path().to_owned();
     let (gate, asks) = mpsc::channel(GATE_QUEUE);
@@ -257,23 +331,13 @@ fn start(socket: Socket, tcp: Option<(Tcp, Port)>, setup: &ListenSetup) -> Liste
     if let Some((tcp, decided)) = tcp {
         let port = tcp.port().unwrap_or(0);
         let host = decided.tcp().host;
+        let loopback = matches!(decided, Port::Loopback(_));
         address = Some(String::from(localixd_config::daemon::Tcp { host, port }));
-        let tcp_setup = setup.clone();
-        tasks.spawn(async move {
-            loop {
-                match tcp.accept().await {
-                    Ok((_, peer)) if !decided.admits(peer.ip()) => turned_away(log, peer),
-                    Ok((stream, _)) => {
-                        let (gate, setup) = (gate.clone(), tcp_setup.clone());
-                        tokio::spawn(serve_one(stream, Way::Tcp(port), gate, setup));
-                    }
-                    Err(error) => {
-                        let said = Log::new(Level::Warn, "tcp.accept_failed").with("error", error);
-                        log.write(&said);
-                    }
-                }
-            }
-        });
+        let way = Way::Tcp { port, loopback };
+        tasks.spawn(accept(tcp, decided, way, gate.clone(), setup.clone()));
+    }
+    for (tcp, decided, way) in pages {
+        tasks.spawn(accept(tcp, decided, way, gate.clone(), setup.clone()));
     }
     Listening {
         tasks,

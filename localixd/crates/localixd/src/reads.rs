@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use localixd_contracts::frame::AskId;
-use localixd_core::{FilesFailure, FolderRead, Input, Print, ReadAnswer, ReadCall};
+use localixd_core::{FilesFailure, FolderRead, Input, Print, ProjectRead, ReadAnswer, ReadCall};
 use localixd_files::bounded::READ_DEADLINE;
 
 use crate::adapters::Mailbox;
@@ -32,6 +32,19 @@ pub async fn read(
             // A read that panicked tells the request nothing is there, never hangs it.
             ReadAnswer::Folder(read.unwrap_or(FolderRead::Missing))
         }
+        ReadCall::Project(path) => {
+            let home = files.as_ref().and_then(FilesLink::home);
+            let read = tokio::task::spawn_blocking(move || {
+                // The browser's chats' folder by its real path, read with the folder asked so a
+                // link to it is told apart too; none while it is not there.
+                let chats = (home.as_deref())
+                    .map(|home| crate::access::browser_chats_of(&home.to_string_lossy()));
+                let made = chats.and_then(|chats| localixd_fs::view::real(Path::new(&chats)));
+                crate::files::project::project(Path::new(&path), home.as_deref(), made.as_deref())
+            })
+            .await;
+            ReadAnswer::Project(read.unwrap_or(ProjectRead::Missing))
+        }
         ReadCall::Print(path) => {
             let read = localixd_fs::bounded(READ_DEADLINE, move || {
                 localixd_fs::session::print(Path::new(&path))
@@ -45,6 +58,14 @@ pub async fn read(
                 size: print.identity.size,
                 tail: print.tail,
             }))
+        }
+        ReadCall::Lines(ask) => {
+            let read = localixd_fs::bounded(READ_DEADLINE, move || {
+                crate::session_lines::read(Path::new(&ask.path), ask.from)
+            })
+            .await;
+            // A file that cannot be read now, or late, says nothing of a turn.
+            ReadAnswer::Lines(read.ok().flatten())
         }
         ReadCall::Files(call) => ReadAnswer::Files(match &files {
             Some(files) => crate::files::carry(files, *call).await,
@@ -76,6 +97,10 @@ pub async fn read(
             ReadAnswer::RegistryAgents(crate::manage::agents(catalog).await)
         }
         ReadCall::Ask(ask) => ReadAnswer::Asked(crate::asks::ask(*ask).await),
+        ReadCall::Lineage(pid) => {
+            let most = localixd_core::terminals::LINEAGE.saturating_add(1);
+            ReadAnswer::Lineage(localixd_process::table::lineage(pid, most).await)
+        }
     };
     drop(mailbox.send(Mail::Input(Input::Read(ask, answer))).await);
 }

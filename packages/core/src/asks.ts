@@ -35,7 +35,7 @@ import { without } from './state.ts'
 import { UNDER_WAY } from './fold-turn.ts'
 import { mergeTool } from './tools.ts'
 import type { Tx } from './tx.ts'
-import { effect, emit, log, meta, own, refuse, reply } from './tx.ts'
+import { effect, emit, log, meta, own, reply } from './tx.ts'
 import { child, knownTag, list, obj, sessionOf, str, within } from './wire.ts'
 
 function shown(tx: Tx, session: SessionId): boolean {
@@ -256,10 +256,4 @@ export function onAnswer(tx: Tx, intent: Extract<CoreIntent, { type: 'answer' }>
     return
   const waiting = { id: signing.id, url: signing.ask.url }
   emit(tx, { op: 'agents', agents: { ...tx.state.view.agents, waiting } })
-}
-
-/** A request this client does not serve (`_ai.localix/access/ask`, anything new). */
-export function onUnknownRequest(tx: Tx, rpc: RpcId, method: string): void {
-  log(tx, 'info', `the daemon asked '${method}', which this client does not offer`)
-  refuse(tx, rpc, { code: -32601, message: 'Method not found', data: { method } })
 }

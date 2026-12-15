@@ -1,4 +1,4 @@
-//! A root's entries changed (`files/mkdir`, `/rename`, `/delete`).
+//! A root's entries changed (`files/mkdir`, `/rename`, `/copy`, `/delete`).
 //! Every path is absolute and already kept inside its root by the caller (`localixd-files`'s
 //! `resolve_inside` on the entry's folder, S2); the entry itself is never followed, so a link is
 //! moved or deleted as a link and what it points to is never touched. Each refusal names the
@@ -6,10 +6,11 @@
 //!
 //! Blocking calls: each runs under [`crate::bounded`].
 
+use std::collections::BTreeMap;
 use std::fs::{self, Metadata};
 use std::path::{Path, PathBuf};
 
-use localixd_os::{Native, PrivateFiles as _};
+use localixd_os::{Native, PrivateFiles as _, Trash as _};
 
 use crate::Error;
 
@@ -83,22 +84,78 @@ pub fn move_entry(source: &Path, target: &Path) -> Result<(), Error> {
             path: target.to_path_buf(),
         });
     }
-    if let Ok(there) = Native::entry_id(target) {
-        let itself = Native::entry_id(source).is_ok_and(|moving| moving == there);
-        if !itself {
-            return Err(Error::Exists {
-                path: target.to_path_buf(),
-            });
+    let exists = || Error::Exists {
+        path: target.to_path_buf(),
+    };
+    // The same entry under another case of its name, on a disk that does not tell them apart:
+    // the one move onto a name that is there.
+    let itself = Native::entry_id(target)
+        .is_ok_and(|there| Native::entry_id(source).is_ok_and(|moving| moving == there));
+    let folder = parent(target);
+    if !entry(&folder)?.is_dir() {
+        return Err(Error::NotAFolder { path: folder });
+    }
+    let moved = if itself {
+        fs::rename(source, target)
+    } else {
+        // One step that refuses a name taken, even by an entry made since it was looked for.
+        Native::move_new(source, target)
+    };
+    moved.map_err(|source_error| {
+        if source_error.kind() == std::io::ErrorKind::AlreadyExists {
+            return exists();
         }
+        Error::Io {
+            op: "move",
+            path: source.to_path_buf(),
+            source: source_error,
+        }
+    })
+}
+
+/// Copies the entry at `source` to `target`, where nothing is yet: a file with its bytes and
+/// access, a folder with what it holds, a link as a link (`PrivateFiles::link_inside`: on
+/// Windows, a copy of the file it leads to). The whole entry is looked at first and refused
+/// before anything is written when it holds what a copy must not open or passes the copy's
+/// bounds (`crate::copy`); each new entry is made only where nothing is, so a name taken
+/// meanwhile stops the copy there and what was copied before it stays.
+///
+/// # Errors
+/// [`Error::Missing`] of `source`, or of `target`'s folder; [`Error::IntoItself`] when `target`
+/// is under `source`; [`Error::Exists`] of `target`; [`Error::NotAFolder`] of `target`'s folder
+/// when it is not one; [`Error::NotAFile`] of a named pipe, socket or device in it;
+/// [`Error::Io`], a bound passed or the machine's failure.
+pub fn copy_entry(source: &Path, target: &Path) -> Result<(), Error> {
+    let found = entry(source)?;
+    if target != source && target.starts_with(source) {
+        return Err(Error::IntoItself {
+            path: target.to_path_buf(),
+        });
+    }
+    if fs::symlink_metadata(target).is_ok() {
+        return Err(Error::Exists {
+            path: target.to_path_buf(),
+        });
     }
     let folder = parent(target);
     if !entry(&folder)?.is_dir() {
         return Err(Error::NotAFolder { path: folder });
     }
-    fs::rename(source, target).map_err(|source_error| Error::Io {
-        op: "move",
-        path: source.to_path_buf(),
-        source: source_error,
+    crate::copy::copy_whole(source, found, target)
+}
+
+/// The entry at `path` (a file, a link as the link, a folder with what it holds) moved to the
+/// trash of the person whose home `env` names, where they can put it back.
+///
+/// # Errors
+/// [`Error::Missing`]; [`Error::NotAFolder`] of the folder it is in; [`Error::Io`], the system's
+/// refusal (no trash on that volume, one it cannot reach).
+pub fn trash_entry(path: &Path, env: &BTreeMap<String, String>) -> Result<(), Error> {
+    entry(path)?;
+    Native::trash(path, env).map_err(|source| Error::Io {
+        op: "trash",
+        path: path.to_path_buf(),
+        source,
     })
 }
 

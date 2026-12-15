@@ -1,9 +1,0 @@
-size 40x120
-cursor 5 1
-screen main
-history 0
----
-demo % sh progress.sh
-[########################################] 100%
-done
-demo % exit

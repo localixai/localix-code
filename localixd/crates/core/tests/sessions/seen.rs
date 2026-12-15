@@ -3,7 +3,7 @@
 
 use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::frame::{Inbound, ReqId, ToClient};
-use localixd_contracts::ids::SessionId;
+use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::store::SessionRecord;
 use localixd_core::{ClientEvent, ConnId, Input, StoreAnswer, StoreCall};
 use serde_json::{Value, json};
@@ -45,33 +45,36 @@ impl Rig {
             .to_owned()
     }
 
+    /// The id of a harness session, made on first sight as the store makes it.
+    fn id_for(&mut self, harness: HarnessId, harness_session: String, cwd: String) -> SessionId {
+        if let Some(record) = self
+            .records
+            .values()
+            .find(|record| record.harness_session == harness_session)
+        {
+            return record.id.clone();
+        }
+        self.store_ids += 1;
+        let id = SessionId::new(format!("s-{}", self.store_ids));
+        let record = SessionRecord {
+            id: id.clone(),
+            harness,
+            harness_session,
+            cwd,
+            title: None,
+            kept: false,
+        };
+        self.records.insert(id.as_str().to_owned(), record);
+        id
+    }
+
     pub(crate) fn store(&mut self, call: StoreCall) -> StoreAnswer {
         match call {
             StoreCall::IdFor {
                 harness,
                 harness_session,
                 cwd,
-            } => {
-                if let Some(record) = self
-                    .records
-                    .values()
-                    .find(|record| record.harness_session == harness_session)
-                {
-                    return StoreAnswer::Id(record.id.clone());
-                }
-                self.store_ids += 1;
-                let id = SessionId::new(format!("s-{}", self.store_ids));
-                let record = SessionRecord {
-                    id: id.clone(),
-                    harness,
-                    harness_session,
-                    cwd,
-                    title: None,
-                    kept: false,
-                };
-                self.records.insert(id.as_str().to_owned(), record);
-                StoreAnswer::Id(id)
-            }
+            } => StoreAnswer::Id(self.id_for(harness, harness_session, cwd)),
             StoreCall::Get(id) => StoreAnswer::Record(self.records.get(id.as_str()).cloned()),
             StoreCall::Find { .. } => StoreAnswer::Found(None),
             StoreCall::Facts(_) => StoreAnswer::Facts(Box::default()),
@@ -79,7 +82,17 @@ impl Rig {
                 self.records.remove(id.as_str());
                 StoreAnswer::Done
             }
-            StoreCall::Records(_) => StoreAnswer::Records(Vec::new()),
+            // As the store makes them: an id made on first sight, kept (the harness listed it).
+            StoreCall::Records(keys) => StoreAnswer::Records(
+                keys.into_iter()
+                    .map(|key| {
+                        let id = self.id_for(key.harness, key.harness_session, key.cwd);
+                        let record = self.records.get_mut(id.as_str()).unwrap();
+                        record.kept = true;
+                        record.clone()
+                    })
+                    .collect(),
+            ),
             StoreCall::Rebind {
                 id,
                 harness,
@@ -108,7 +121,10 @@ impl Rig {
                 }
                 StoreAnswer::Done
             }
-            StoreCall::SetFavorites(_) | StoreCall::SetPref { .. } => StoreAnswer::Done,
+            StoreCall::SetFavorites(_)
+            | StoreCall::SetPref { .. }
+            | StoreCall::SetProjects(_)
+            | StoreCall::SaveWork(_) => StoreAnswer::Done,
             StoreCall::Keep(id) => {
                 if let Some(record) = self.records.get_mut(id.as_str()) {
                     record.kept = true;

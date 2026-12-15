@@ -1,10 +1,11 @@
 //! [`Machine`] on Windows: the host's name, the processors and the memory from the system's own
 //! calls, the version and the system's own name from the registry's `CurrentVersion` key (what
-//! `winver` reads). The name a person gives a Windows PC is its host name, so it is both.
+//! `winver` reads), the zone's offset from its time zone information. The name a person gives a
+//! Windows PC is its host name, so it is both.
 
 use std::ptr;
 
-use windows_sys::Win32::Foundation::ERROR_SUCCESS;
+use windows_sys::Win32::Foundation::{ERROR_SUCCESS, SYSTEMTIME};
 use windows_sys::Win32::System::Registry::{
     HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegGetValueW,
 };
@@ -12,10 +13,13 @@ use windows_sys::Win32::System::SystemInformation::{
     ComputerNamePhysicalDnsHostname, GetComputerNameExW, GlobalMemoryStatusEx, MEMORYSTATUSEX,
 };
 use windows_sys::Win32::System::Threading::{ALL_PROCESSOR_GROUPS, GetActiveProcessorCount};
+use windows_sys::Win32::System::Time::{
+    GetTimeZoneInformation, TIME_ZONE_ID_INVALID, TIME_ZONE_INFORMATION,
+};
 
 use super::Windows;
 use super::handle::wide;
-use crate::machine::{Machine, MachineSaid, kept_os_name};
+use crate::machine::{Machine, MachineSaid, kept_os_name, offset_of_bias};
 
 /// The key the system's version is kept under.
 const CURRENT_VERSION: &str = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion";
@@ -52,7 +56,42 @@ impl Machine for Windows {
         let named = os_name_of(&product, registry_text("DisplayVersion").as_deref(), build);
         kept_os_name(&named)
     }
+
+    fn utc_offset_minutes() -> Option<i32> {
+        let mut zone = TIME_ZONE_INFORMATION {
+            Bias: 0,
+            StandardName: [0; 32],
+            StandardDate: SYSTEMTIME_ZERO,
+            StandardBias: 0,
+            DaylightName: [0; 32],
+            DaylightDate: SYSTEMTIME_ZERO,
+            DaylightBias: 0,
+        };
+        // SAFETY: `zone` is a live, writable TIME_ZONE_INFORMATION the call fills in.
+        let which = unsafe { GetTimeZoneInformation(&raw mut zone) };
+        let extra = match which {
+            TIME_ZONE_ID_INVALID => return None,
+            ZONE_DAYLIGHT => zone.DaylightBias,
+            _ => zone.StandardBias,
+        };
+        offset_of_bias(zone.Bias.checked_add(extra)?)
+    }
 }
+
+/// `GetTimeZoneInformation`'s answer while daylight saving time is on.
+const ZONE_DAYLIGHT: u32 = 2;
+
+/// An empty moment, for a zone's dates the call fills in.
+const SYSTEMTIME_ZERO: SYSTEMTIME = SYSTEMTIME {
+    wYear: 0,
+    wMonth: 0,
+    wDayOfWeek: 0,
+    wDay: 0,
+    wHour: 0,
+    wMinute: 0,
+    wSecond: 0,
+    wMilliseconds: 0,
+};
 
 /// `ProductName` as the system is called now (a build of Windows 11 says "Windows 10" there),
 /// with its `DisplayVersion` (`24H2`).

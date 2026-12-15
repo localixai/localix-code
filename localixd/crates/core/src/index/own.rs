@@ -1,7 +1,9 @@
 //! The daemon's own sessions, applied as they change: made (or moved to another harness), a turn's
 //! edges (an edge that leaves the state as it was is never told: the sessions raise edges only), a
-//! title the harness gave, deleted. Each change stamps the session's moment and tells it; their writes to the harness's
-//! files read nothing while a turn runs and for [`OWN_WRITES_MS`] after it ends.
+//! title the harness gave, deleted. A making and a turn's edges stamp the session's moment; a
+//! title is told only when it is new and moves nothing (a harness says it again at every
+//! opening). Their writes to the harness's files read nothing while a turn runs and for
+//! [`OWN_WRITES_MS`] after it ends.
 //!
 //! A session made enters the list at its first turn, not at its making (a product rule of the
 //! list, D5: the harness keeps nothing of a session never prompted). Until then it is held apart,
@@ -39,30 +41,45 @@ impl Index {
                 self.made(world, session, harness, harness_session, cwd);
                 world.emit(machine::Event::Index(Event::Listed(session.clone())));
             }
-            sessions::Event::Turned { session, state, at } => {
+            sessions::Event::Turned { session, shown, at } => {
+                let state = shown.state;
                 let own_until = match state {
                     TurnState::Idle => Some(at.after(Duration::from_millis(OWN_WRITES_MS))),
-                    TurnState::Running | TurnState::Waiting => None,
+                    TurnState::Running | TurnState::Waiting | TurnState::Unknown => None,
                 };
                 self.own.insert(session.clone(), own_until);
+                if state != TurnState::Idle {
+                    // Its file is the daemon's own to write now: what was read of it outside
+                    // no longer follows (`observed.rs`).
+                    self.unobserve(session);
+                }
                 let since = world.wall();
-                self.turns.insert(
-                    session.clone(),
-                    Turn {
-                        state: *state,
-                        since,
-                    },
-                );
-                if *state != TurnState::Idle
+                let ended = self.turns.get(session).is_some_and(|was| {
+                    was.shown.state != TurnState::Idle && was.shown.turn == shown.turn
+                });
+                let turn = Turn {
+                    shown: shown.clone(),
+                    since: since.clone(),
+                };
+                self.turns.insert(session.clone(), turn);
+                if state != TurnState::Idle
                     && let Some(row) = self.unturned.remove(session)
                 {
                     return self.first_turn(world, row);
                 }
-                self.restamp(world, session, |_| {});
+                // Its moment moves when a turn begins or ends, never when a session is only
+                // opened (a load says idle of one already idle): opening is not an update, and a
+                // list ordered by it would move the opened row to its top.
+                if state != TurnState::Idle || ended {
+                    self.restamp(world, session, |_| {});
+                }
+                if state == TurnState::Idle && ended {
+                    self.turn_ended(world, session, shown, since);
+                }
             }
             sessions::Event::Titled { session, title } => {
-                let title = title.clone();
-                self.restamp(world, session, |row| row.title = Some(title));
+                self.titled(world, session, title);
+                // Raised for every title: the sessions hold its update until the list has it.
                 world.emit(machine::Event::Index(Event::Retitled(session.clone())));
             }
             sessions::Event::Deleted {
@@ -132,6 +149,26 @@ impl Index {
         row.added = self.changes(world).seq().saturating_add(1);
         self.rows.put(row);
         self.tell_row(world, &id, SessionOp::Created);
+    }
+
+    /// A title the harness gave: kept, and told where the list held another, without moving the
+    /// session's moment. A harness says a session's title again each time it is opened, so a
+    /// title is no activity; a turn's edges are what move a session in the list.
+    fn titled(&mut self, world: &mut World, session: &SessionId, title: &str) {
+        if let Some(row) = self.unturned.get_mut(session) {
+            row.title = Some(title.to_owned());
+            return;
+        }
+        let same = self
+            .rows
+            .get(session)
+            .is_none_or(|row| row.title.as_deref() == Some(title));
+        if same {
+            return;
+        }
+        self.rows
+            .update(session, |row| row.title = Some(title.to_owned()));
+        self.tell_row(world, session, SessionOp::Updated);
     }
 
     /// Something a list shows of a session the index holds changed: its moment is now.

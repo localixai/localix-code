@@ -6,31 +6,47 @@
  * files through the daemon (`daemonFiles`). What the core posts to its view goes to the page's
  * store (`@localix-code/ui`), and what the person does comes back from it as intents, answered by
  * the host's own table first. What only an editor has (its diff editors, its status bar) a page
- * leaves out, so the chat offers no control that asks for it.
+ * leaves out, so the chat offers no control that asks for it, unless it gives the ports that
+ * show a change (`ports`: the web's workspace opens them as a tab).
  */
 import type { Action, HostMessage, Intent, ViewId } from '@localix-code/contracts'
 import type { CoreState, HostEvent } from '@localix-code/core'
 import { init, step } from '@localix-code/core'
-import type { McpServer, Transport } from '@localix-ai/localixd-sdk'
+import type { McpServerAcp, Transport } from '@localix-ai/localixd-sdk'
 
+import type { Request } from '../daemon-files.ts'
 import { daemonFiles } from '../daemon-files.ts'
+import type { EffectPorts } from '../handlers.ts'
 import { effectHandlers } from '../handlers.ts'
+import { HostNotes } from '../host-notes.ts'
 import type { HostIntents } from '../intent-router.ts'
 import { hostAbilities, intentHandlers, routeIntent } from '../intent-router.ts'
 import { DaemonLink } from '../link.ts'
 import type { Log } from '../log.ts'
 import { describeError } from '../log.ts'
 import { createLoop } from '../loop.ts'
+import { folderSetter, NO_FOLDER_GIT, workspaceOf } from './folder-git.ts'
+import { ProjectWatch } from '../project-watch.ts'
 import type { Toolbox } from '../mcp/protocol.ts'
 import { runEffect } from '../registry.ts'
 import type { ContextReaders } from '../resolve-draft.ts'
 import { daemonPort } from './port.ts'
 
 /** What the host's own answers are given: the core's input, requests to localixd, the folder. */
+
+/** The core's file ports of the daemon's files: a file's text and its replacement. */
+const ports = ({ read, write }: ReturnType<typeof daemonFiles>) => ({ read, write })
+
 export interface PageParts {
   readonly feed: (event: HostEvent) => void
-  readonly request: (method: string, params: unknown) => Promise<unknown>
-  readonly folder: () => string
+  readonly request: Request
+  /** The folder chosen now; null while none is (a page that reaches a machine's projects). */
+  readonly folder: () => string | null
+}
+
+/** What a host's answers are made from: the client's parts and the one set of chip readers. */
+interface AnswerParts extends PageParts {
+  readonly readers: ContextReaders
 }
 
 export interface PageClientDeps {
@@ -38,25 +54,33 @@ export interface PageClientDeps {
   readonly post: (message: HostMessage) => void
   /** A new connection to localixd, or a rejection with words for the person. */
   readonly connect: () => Promise<Transport>
-  /** The folder new chats start in, in the daemon's own file system. */
-  readonly folder: string
+  /**
+   * The folder new chats start in, in the daemon's own file system. Left out, none is chosen
+   * yet: no files are read or watched until `setFolder` names one (never a guess like home).
+   */
+  readonly folder?: string
   /** How `initialize` names this client. */
   readonly client: { readonly name: string; readonly title: string; readonly version: string }
   /** The screen's one view. */
   readonly view: ViewId
   /** The intents the host answers itself (`HOST_REQUIRED` and the optional ones it does). */
-  readonly answers: (parts: PageParts) => HostIntents
-  /** Where a prompt's chips are read from. */
-  readonly readers: ContextReaders
+  readonly answers: (parts: AnswerParts) => HostIntents
+  /** Where a prompt's chips are read from, by what the client reaches (localixd's terminals). */
+  readonly readers: (parts: PageParts) => ContextReaders
   /** The daemon problem's buttons the host does. */
   readonly daemonActions: readonly Action[]
   readonly log: Log
   readonly clock?: () => number
+  /** The draw in [0, 1) a reconnection's wait is jittered by; `Math.random` when not given. */
+  readonly chance?: () => number
   /**
-   * Tools this client serves the agent itself: named in every session's `mcpServers` as `server`
-   * (`{ type: 'acp' }`), the daemon relaying the agent's messages to `tools`.
+   * Tools this client serves the agent itself: named in each session's `mcpServers` as `server`
+   * (`{ type: 'acp' }`), once per chat, the daemon relaying the agent's messages to `tools` of the
+   * chat whose agent calls (its id). Each chat is granted its own: `tools` decides what it holds.
    */
-  readonly mcp?: { readonly server: McpServer; readonly tools: Toolbox }
+  readonly mcp?: { readonly server: McpServerAcp; readonly tools: (chat: string) => Toolbox }
+  /** Where a change is shown (a turn's diff, its Review all); none: the chat offers neither. */
+  readonly ports?: Pick<EffectPorts, 'diff' | 'changes'>
 }
 
 export interface PageClient {
@@ -65,51 +89,104 @@ export interface PageClient {
   /** Ends the connection; the client is not used again. */
   readonly close: () => Promise<void>
   /** A request of the host's own to localixd (a file tree, the `@` list). */
-  readonly request: (method: string, params: unknown) => Promise<unknown>
+  readonly request: Request
+  /** The project's folder followed through localixd: what changed in its files and its Git. */
+  readonly project: ProjectWatch
+  /** Another folder chosen (or none), on the same connection: watched, read and started in. */
+  readonly setFolder: (folder: string | null) => void
+  /** What the host hears of its own network and account: the core decides what follows. */
+  readonly hostEvent: (event: Extract<HostEvent, { kind: 'network' | 'token' }>) => void
 }
 
-/** The folder as the core's workspace: the one folder new chats start in, no Git read. */
-const workspaceOf = (folder: string): HostEvent => ({
-  kind: 'workspace',
-  workspace: {
-    folders: [{ name: folder.split('/').findLast(Boolean) ?? folder, path: folder }],
-    problems: { errors: 0, warnings: 0 },
-    changes: 0,
-    git: null,
-  },
-})
+/** The core's one timer: armed for a moment (ms on `clock`), or put away with null. */
+function oneTimer(clock: () => number, ring: () => void) {
+  let due: ReturnType<typeof setTimeout> | undefined
+  return {
+    arm: (at: number | null): void => {
+      clearTimeout(due)
+      if (at !== null) due = setTimeout(ring, Math.max(0, at - clock()))
+    },
+  }
+}
 
-export function createPageClient(deps: PageClientDeps): PageClient {
-  const { log } = deps
-  const clock = deps.clock ?? Date.now
+/** The folder chosen now: read, changed (true when it did) and given as the roots to follow. */
+function folderOf(start: string | null) {
+  let folder = start
+  return {
+    get: (): string | null => folder,
+    set: (next: string | null): boolean => {
+      if (next === folder) return false
+      folder = next
+      return true
+    },
+    roots: (): readonly string[] => (folder === null ? [] : [folder]),
+  }
+}
+
+/**
+ * The tools of the chat a relayed call names: its server id is the one declared for that chat
+ * (`<id>/<chat>`), the chat its id or, for one made here, the key it was made under (`served`).
+ */
+function chatTools(
+  mcp: NonNullable<PageClientDeps['mcp']>,
+  served: ReadonlyMap<string, string>,
+): (serverId: string) => Toolbox {
+  const prefix = `${mcp.server.serverId}/`
+  return (serverId) => {
+    const key = serverId.startsWith(prefix) ? serverId.slice(prefix.length) : serverId
+    return mcp.tools(served.get(key) ?? key)
+  }
+}
+
+/** What is fed before the core runs waits, in order; after, each event goes straight to it. */
+function feedQueue() {
   const queued: HostEvent[] = []
   const into: { feed: ((event: HostEvent) => void) | null } = { feed: null }
   const feed = (event: HostEvent): void => {
     if (into.feed === null) queued.push(event)
     else into.feed(event)
   }
+  return { queued, into, feed }
+}
+
+export function createPageClient(deps: PageClientDeps): PageClient {
+  const { log } = deps
+  const clock = deps.clock ?? Date.now
+  const { queued, into, feed } = feedQueue()
+  const notes = new HostNotes()
+  const served = new Map<string, string>()
   const link = new DaemonLink({
     feed,
     log,
+    notes,
     client: deps.client,
-    ...(deps.mcp === undefined ? {} : { mcp: deps.mcp.tools }),
+    ...(deps.mcp === undefined ? {} : { mcp: chatTools(deps.mcp, served) }),
   })
-  const daemon = daemonPort({ feed, connect: deps.connect, open: (t) => link.open(t) })
-  const request = (method: string, params: unknown) => link.request(method, params)
-  let due: ReturnType<typeof setTimeout> | undefined
+  const daemon = daemonPort({
+    feed,
+    connect: deps.connect,
+    open: (t) => link.open(t),
+    ...(deps.chance ? { chance: deps.chance } : {}),
+  })
+  const request = link.request
+  const chosen = folderOf(deps.folder ?? null)
+  const { roots } = chosen
+  const project = new ProjectWatch(request, notes, roots, log)
+  const due = oneTimer(clock, () => feed({ kind: 'due' }))
+  const setFolder = folderSetter({ request, notes, chosen, feed, follow: () => project.follow() })
   const handlers = effectHandlers({
     feed,
     daemon,
     link,
     post: (_view, message) => deps.post(message),
-    ...daemonFiles(request, () => deps.folder),
+    ...ports(daemonFiles(request, roots)),
+    ...deps.ports,
     notify: (level, text) => log[level === 'warning' ? 'warn' : level](text),
     status: () => undefined,
+    served: (key, chat) => void served.set(key, chat),
     persist: () => undefined,
-    timer: (at) => {
-      clearTimeout(due)
-      if (at !== null) due = setTimeout(() => feed({ kind: 'due' }), Math.max(0, at - clock()))
-    },
+    timer: due.arm,
+    folder: setFolder,
     log,
   })
   const loop = createLoop<CoreState>({
@@ -118,7 +195,10 @@ export function createPageClient(deps: PageClientDeps): PageClient {
     clock,
     onError: (effect, error) => log.error(`${effect.kind}: ${describeError(error)}`),
   })
-  const answers = deps.answers({ feed, request, folder: () => deps.folder })
+  const parts: PageParts = { feed, request, folder: chosen.get }
+  // One set of readers: what the host says it can read is what a message's chips are read by.
+  const readers = deps.readers(parts)
+  const answers = deps.answers({ ...parts, readers })
   const intents = intentHandlers(answers, (view, intent) => feed({ kind: 'intent', view, intent }))
   loop.start(init(null, clock()))
   into.feed = (event) => loop.feed(event)
@@ -126,19 +206,26 @@ export function createPageClient(deps: PageClientDeps): PageClient {
     kind: 'host',
     host: hostAbilities({
       answers,
-      readers: deps.readers,
-      ports: {},
+      readers,
+      ports: deps.ports ?? {},
       own: { daemon: deps.daemonActions },
     }),
   })
-  loop.feed(workspaceOf(deps.folder))
-  if (deps.mcp !== undefined) loop.feed({ kind: 'mcp', servers: [deps.mcp.server] })
+  const first = chosen.get()
+  if (first !== null) loop.feed({ kind: 'workspace', workspace: workspaceOf(first, NO_FOLDER_GIT) })
+  if (deps.mcp !== undefined) {
+    loop.feed({ kind: 'mcp', servers: [{ type: 'acp', ...deps.mcp.server }] })
+  }
   for (const event of queued.splice(0)) loop.feed(event)
   return {
     act: (intent) => routeIntent(intents, deps.view, intent),
     request,
+    project,
+    setFolder,
+    hostEvent: (event) => feed(event),
     close: async () => {
-      clearTimeout(due)
+      due.arm(null)
+      project.dispose()
       await daemon.stop()
     },
   }

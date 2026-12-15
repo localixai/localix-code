@@ -6,7 +6,6 @@ import { expect, test } from 'bun:test'
 
 import type { LogLineView, MachineView } from '@localix-code/contracts'
 
-import { rulesSaid } from '../src/home/chat-settings.tsx'
 import { clockOf, fieldsText } from '../src/home/daemon-log.tsx'
 import { agentsSaid } from '../src/home/daemon-panel.tsx'
 import { factsOf, sizeOf, spanOf } from '../src/home/machine-section.tsx'
@@ -70,9 +69,4 @@ test('the agents read as two names and how many more', () => {
   expect(agentsSaid([])).toBe('None')
   expect(agentsSaid(['Claude Code'])).toBe('Claude Code')
   expect(agentsSaid(['Claude Code', 'Codex', 'Gemini', 'Qwen'])).toBe('Claude Code, Codex +2')
-})
-
-test('the chat rules read as their first line', () => {
-  expect(rulesSaid('  \n')).toBe('None')
-  expect(rulesSaid('Answer in Russian.\nKeep it short.')).toBe('Answer in Russian.')
 })

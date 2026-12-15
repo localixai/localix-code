@@ -4,6 +4,18 @@
  * picking context; opening or revealing a file; a code block's actions; the editor's own pickers; copying; popping a
  * session out; the daemon's actions but retry) reach the core only to be logged.
  */
+import {
+  closeTerminal,
+  hideTerminal,
+  listTerminals,
+  newTerminal,
+  resizeTerminal,
+  findInTerminal,
+  scrollTerminal,
+  showTerminal,
+  typeIntoTerminal,
+} from './person-terminals.ts'
+import { onAccessAnswer } from './access-asks.ts'
 import { signInKeys } from './sign-in-terminal.ts'
 import type { CoreIntent, ViewId } from '@localix-code/contracts'
 
@@ -18,7 +30,7 @@ import {
 } from './agents.ts'
 import { onAnswer } from './asks.ts'
 import { onSubagentStop } from './child-sessions.ts'
-import { onRetry } from './connection.ts'
+import { onRetry } from './ended.ts'
 import { onChangesOpen } from './changes.ts'
 import { onDiffOpen } from './diff.ts'
 import { onDraftFolder, onDraftOption } from './draft.ts'
@@ -38,9 +50,15 @@ import { onDelete, onNew, onRename, onTerminalCancel, onToolCancel } from './ses
 import type { Tx } from './tx.ts'
 import { log } from './tx.ts'
 import { onFavouriteIntent } from './favourites.ts'
+import { onForgetIntent, onPinIntent } from './projects.ts'
+import { onAccountIntent } from './localix-account.ts'
+import { onTaskIntent } from './tasks/index.ts'
 import { onLogIntent, onRestartIntent } from './machine.ts'
-import { onSettingIntent } from './prefs.ts'
+import { askDevices, onRevokeIntent } from './devices.ts'
+import { onFlagIntent, onSettingIntent } from './prefs.ts'
 import { onChangeUndo } from './undo.ts'
+import { paneOf } from './terminal-panes.ts'
+import { lookingAt } from './terminal-told.ts'
 import { onUsageRefresh } from './usage.ts'
 import { onRoute } from './views.ts'
 
@@ -94,6 +112,19 @@ const INTENTS: Intents = {
   'agent.signin': (tx, _view, intent) => onSignIn(tx, intent.id, intent.method),
   'agent.signin.keys': (tx, _view, intent) => signInKeys(tx, intent.id, intent.keys),
   'agent.signin.cancel': (tx, _view, intent) => onSignInCancel(tx, intent.id),
+  'term.list': (tx) => listTerminals(tx),
+  'term.new': (tx, _view, intent) =>
+    newTerminal(tx, paneOf(intent.pane), intent.cwd, { cols: intent.cols, rows: intent.rows }),
+  'term.show': (tx, _view, intent) =>
+    showTerminal(tx, paneOf(intent.pane), intent.id, { cols: intent.cols, rows: intent.rows }),
+  'term.hide': (tx, _view, intent) => hideTerminal(tx, paneOf(intent.pane)),
+  'term.keys': (tx, _view, intent) => typeIntoTerminal(tx, paneOf(intent.pane), intent.keys),
+  'term.size': (tx, _view, intent) =>
+    resizeTerminal(tx, paneOf(intent.pane), intent.cols, intent.rows),
+  'term.scroll': (tx, _view, intent) => scrollTerminal(tx, paneOf(intent.pane), intent.by),
+  'term.close': (tx, _view, intent) => closeTerminal(tx, intent.id),
+  'term.find': (tx, _view, intent) => findInTerminal(tx, paneOf(intent.pane), intent.find),
+  'term.looking': (tx, _view, intent) => lookingAt(tx, intent.looking),
   'agent.signout': (tx, _view, intent) => onSignOut(tx, intent.id),
   mentions: hosts,
   links: hosts,
@@ -105,9 +136,41 @@ const INTENTS: Intents = {
   'code.terminal': hosts,
   pick: hosts,
   'model.favorite': (tx, _view, intent) => onFavouriteIntent(tx, intent),
+  'project.pin': (tx, _view, intent) => onPinIntent(tx, intent),
+  'project.forget': (tx, _view, intent) => onForgetIntent(tx, intent),
   setting: (tx, _view, intent) => onSettingIntent(tx, intent),
+  flag: (tx, _view, intent) => onFlagIntent(tx, intent),
   'daemon.restart': (tx) => onRestartIntent(tx),
   'daemon.log': (tx, _view, intent) => onLogIntent(tx, intent),
+  'devices.read': (tx) => askDevices(tx),
+  'devices.revoke': (tx, _view, intent) => onRevokeIntent(tx, intent.device),
+  'devices.answer': (tx, _view, intent) => onAccessAnswer(tx, intent),
+  'account.signin': (tx, _view, intent) => onAccountIntent(tx, intent),
+  'account.signout': (tx, _view, intent) => onAccountIntent(tx, intent),
+  'device.approve': (tx, _view, intent) => onAccountIntent(tx, intent),
+  'device.deny': (tx, _view, intent) => onAccountIntent(tx, intent),
+  'device.remove': (tx, _view, intent) => onAccountIntent(tx, intent),
+  'device.rename': (tx, _view, intent) => onAccountIntent(tx, intent),
+  'tasks.follow': (tx, _view, intent) => onTaskIntent(tx, intent),
+  'tasks.unfollow': (tx, _view, intent) => onTaskIntent(tx, intent),
+  'task.create': (tx, _view, intent) => onTaskIntent(tx, intent),
+  'task.rename': (tx, _view, intent) => onTaskIntent(tx, intent),
+  'task.move': (tx, _view, intent) => onTaskIntent(tx, intent),
+  'task.note': (tx, _view, intent) => onTaskIntent(tx, intent),
+  'task.comment': (tx, _view, intent) => onTaskIntent(tx, intent),
+  'task.sendBack': (tx, _view, intent) => onTaskIntent(tx, intent),
+  'task.unblock': (tx, _view, intent) => onTaskIntent(tx, intent),
+  'task.limit': (tx, _view, intent) => onTaskIntent(tx, intent),
+  'task.archive': (tx, _view, intent) => onTaskIntent(tx, intent),
+  'task.chat': (tx, _view, intent) => onTaskIntent(tx, intent),
+  'task.link': (tx, _view, intent) => onTaskIntent(tx, intent),
+  'task.delete': (tx, _view, intent) => onTaskIntent(tx, intent),
+  'task.retry': (tx, _view, intent) => onTaskIntent(tx, intent),
+  'task.dismiss': (tx, _view, intent) => onTaskIntent(tx, intent),
+  'task.open': (tx, _view, intent) => onTaskIntent(tx, intent),
+  'task.close': (tx, _view, intent) => onTaskIntent(tx, intent),
+  'task.openChat': (tx, _view, intent) => onTaskIntent(tx, intent),
+  'task.openResource': (tx, _view, intent) => onTaskIntent(tx, intent),
   'problems.fix': hosts,
   'branch.pick': hosts,
   'changes.show': hosts,

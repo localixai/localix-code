@@ -10,6 +10,7 @@ import { harnessId, TURN_STATES } from '@localix-code/contracts'
 import { harnessViews, deniedOf } from './daemon.ts'
 import { closeLocal } from './open.ts'
 import { harnessesChanged } from './draft.ts'
+import { resetTasks } from './tasks/index.ts'
 import type { Tx } from './tx.ts'
 import { call, emit, log, meta, setConn } from './tx.ts'
 import type { Obj } from './wire.ts'
@@ -38,8 +39,21 @@ function rowOf(entry: Obj | null): SessionRow | null {
 /** The list read whole, or caught up from its cursor after a restart. */
 export function requestList(tx: Tx): void {
   const cursor = tx.state.conn.listCursor
-  if (cursor) return call(tx, '_ai.localix/sessions/since', { cursor }, { kind: 'since' })
+  if (cursor) {
+    // Back after a drop: what is shown may be behind until the catch-up is taken.
+    recovering(tx, true)
+    return call(tx, '_ai.localix/sessions/since', { cursor }, { kind: 'since' })
+  }
   call(tx, 'session/list', {}, { kind: 'list', page: 0 })
+}
+
+/** The recovery is over, caught up or not. */
+export const endRecovery = (tx: Tx): void => recovering(tx, false)
+
+function recovering(tx: Tx, now: boolean): void {
+  const connection = tx.state.view.connection
+  if ((connection.recovering ?? false) === now) return
+  emit(tx, { op: 'connection', connection: { ...connection, recovering: now } })
 }
 
 function listingOf(pending: readonly string[], partial: boolean): Listing {
@@ -56,6 +70,7 @@ export function onList(tx: Tx, page: number, result: unknown): void {
   const listing: Listing = next
     ? 'loading'
     : listingOf(listMeta?.pending ?? [], listMeta?.partial === true)
+  if (!next) recovering(tx, false)
   if (page === 0) emit(tx, { op: 'sessions', rows, listing })
   else {
     for (const row of rows) emit(tx, { op: 'row', row })
@@ -115,6 +130,12 @@ export function onPending(tx: Tx, params: unknown): void {
   emit(tx, { op: 'sessions', rows: tx.state.view.sessions, listing })
 }
 
+/** The catch-up failed: its cursor is let go and the list read whole, which ends the recovery. */
+export function onSinceFailed(tx: Tx): void {
+  setConn(tx, { listCursor: null })
+  call(tx, 'session/list', {}, { kind: 'list', page: 0 })
+}
+
 export function onSince(tx: Tx, result: unknown): void {
   const answer = obj(result)
   if (answer?.['reset'] === true) {
@@ -124,6 +145,7 @@ export function onSince(tx: Tx, result: unknown): void {
   for (const change of list(answer, 'changes')) applyChange(tx, change)
   const cursor = str(answer, 'cursor')
   if (cursor) setConn(tx, { listCursor: cursor })
+  recovering(tx, false)
   const listing = listingOf(strings(answer, 'pending'), false)
   emit(tx, { op: 'sessions', rows: tx.state.view.sessions, listing })
 }
@@ -133,7 +155,9 @@ export function onHarnesses(tx: Tx, params: unknown): void {
   harnessesChanged(tx, harnesses)
 }
 
+/** The device's grant changed: what it may see of the tasks is read again (`tasks/sync.ts`). */
 export function onAccess(tx: Tx, params: unknown): void {
   const denied = deniedOf(child(obj(params), 'access'))
   emit(tx, { op: 'connection', connection: { ...tx.state.view.connection, denied } })
+  resetTasks(tx)
 }

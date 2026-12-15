@@ -1,0 +1,158 @@
+/* The servers a phone runs for itself (`servers/`): the sheet's body, an install told in one line
+   with its bar (the bar is the ui's own, `.lx-install-bar`) and its steps, the keys' fields, and
+   the cover over a chat whose server stands stopped. On the ui's tokens, so they follow the colour
+   mode; the rows are the settings rows (`.lx-setting`) in the panel's groups (`.lx-dpanel`). */
+
+/* What a sheet holds: inset from its edges, scrolling inside it while its grip stays put. */
+.lx-server-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.lx-server-sheet {
+  padding: var(--lx-space-3) var(--lx-space-5) var(--lx-space-8);
+}
+
+.lx-server-failed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-3);
+}
+
+/* An install in one line: the step that runs with what it does now, the share at its end, the
+   bar along its foot; a tap opens every step. The words keep their line's height, so the sheet
+   never moves while they change many times a second. */
+.lx-install {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-3);
+}
+
+.lx-install-line {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: var(--lx-space-2) 0;
+  border: 0;
+  background: none;
+  color: var(--lx-fg);
+  text-align: left;
+}
+
+.lx-install-head {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-3);
+  min-width: 0;
+}
+
+.lx-install-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lx-install-title,
+.lx-install-said {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.lx-install-said {
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+}
+
+/* The share done, wide enough for 100%, so the words beside it never shift as it counts. */
+.lx-install-end {
+  flex: none;
+  min-width: 4ch;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.lx-install-chevron {
+  flex: none;
+  color: var(--lx-fg-faint);
+  transition: transform var(--lx-duration-item) var(--lx-ease-soft);
+}
+
+.lx-install-line[aria-expanded='true'] .lx-install-chevron {
+  transform: rotate(180deg);
+}
+
+.lx-install .lx-plan-mark[data-state='failed'] {
+  color: var(--lx-error);
+}
+
+/* A key's row: its name over its field and Save, a field a finger's height. */
+.lx-setting.lx-server-key {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--lx-space-2);
+}
+
+/* A field's own border parts it from the rows round it, so rows of fields, and the line that
+   says what is wrong under them, take no hairline between them (no double lines): another
+   machine's form, a server's keys. */
+.lx-settings-rows > .lx-setting + .lx-setting.lx-server-key {
+  border-top: 0;
+}
+
+.lx-settings-rows > .lx-setting.lx-server-key + .lx-settings-notice {
+  border-top: 0;
+}
+
+.lx-server-key-field {
+  display: flex;
+  gap: var(--lx-space-2);
+}
+
+.lx-server-key-field > .lx-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.lx-server-offer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-3);
+}
+
+/* The cover over a chat whose server stands stopped: one line, why under it, and Start, in the
+   middle of the chat's place. */
+.lx-server-stopped {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--lx-space-3);
+  height: 100%;
+  padding: var(--lx-space-6);
+  text-align: center;
+}
+
+.lx-server-stopped-title {
+  margin: 0;
+  font-size: var(--lx-text-md);
+  font-weight: 500;
+}
+
+.lx-server-stopped-why {
+  margin: 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-install-chevron {
+    transition: none;
+  }
+}

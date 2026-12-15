@@ -2,8 +2,9 @@
 //! `PATH`, else Windows PowerShell, else `cmd.exe`, both in the system's folder; a `SHELL` that
 //! names a program that is there (as Git's bash sets it) is taken first. PowerShell is made to say
 //! its marks (OSC 133 and OSC 7) by a file of the daemon's own it reads after the person's profile
-//! (`marks/profile.ps1`); `cmd.exe` starts as it is. Windows has no login shell: a program the
-//! system starts already has the person's `PATH`. The console's width is the console's own.
+//! (`marks/profile.ps1`); `cmd.exe` starts as it is, and runs a command line (`/D /S /C`). Windows
+//! has no login shell: a program the system starts already has the person's `PATH`. The console's
+//! width is the console's own.
 
 use std::collections::BTreeMap;
 use std::io::IsTerminal as _;
@@ -76,7 +77,22 @@ impl Shell for Windows {
         }
     }
 
-    fn marks(program: &str, folder: &Path, _env: &BTreeMap<String, String>) -> Option<Marked> {
+    fn command(env: &BTreeMap<String, String>) -> Vec<String> {
+        // The command interpreter's own form: `/S /C` takes the rest of the line as it is.
+        let cmd = system_root(env).join(r"System32\cmd.exe");
+        vec![
+            cmd.to_string_lossy().into_owned(),
+            "/D".to_owned(),
+            "/S".to_owned(),
+            "/C".to_owned(),
+        ]
+    }
+
+    fn locale() -> Option<&'static str> {
+        None
+    }
+
+    fn marks(program: &str, folder: &Path) -> Option<Marked> {
         if !powershell(program) {
             return None;
         }
@@ -95,6 +111,7 @@ impl Shell for Windows {
             contents: PROFILE,
             argv: Some(argv),
             env: Vec::new(),
+            kept: Vec::new(),
         })
     }
 

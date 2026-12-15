@@ -5,6 +5,7 @@
  * there (`_ai.localix/files/mkdir`), named by the moment and a random tail, and starts in it.
  * A chat started from another's model keeps that chat's folder, as the core does.
  */
+import type { Request } from '@localix-code/runtime'
 import type { Intent } from '@localix-code/contracts'
 
 export interface OwnFolders {
@@ -12,7 +13,7 @@ export interface OwnFolders {
   readonly chats: string
   /** The intent, as the client takes it. */
   readonly act: (intent: Intent) => void
-  readonly request: (method: string, params: unknown) => Promise<unknown>
+  readonly request: Request
   /** A new folder's name. */
   readonly name: () => string
   readonly log: (text: string) => void

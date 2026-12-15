@@ -52,6 +52,7 @@ fn kind(reply: &Reply) -> &'static str {
         Reply::Store(_) => "store",
         Reply::Read(ReadAnswer::Folder(_)) => "folder",
         Reply::Read(ReadAnswer::Print(_)) => "print",
+        Reply::Read(ReadAnswer::Lines(_)) => "lines",
         Reply::Read(ReadAnswer::Files(_)) => "files",
         Reply::Read(ReadAnswer::Machine(_)) => "machine",
         Reply::Read(ReadAnswer::Daemon(_)) => "daemon",
@@ -60,6 +61,8 @@ fn kind(reply: &Reply) -> &'static str {
         Reply::Read(ReadAnswer::HarnessChanged(_)) => "harness-changed",
         Reply::Read(ReadAnswer::RegistryAgents(_)) => "registry-agents",
         Reply::Read(ReadAnswer::Asked(_)) => "asked",
+        Reply::Read(ReadAnswer::Lineage(_)) => "lineage",
+        Reply::Read(ReadAnswer::Project(_)) => "project",
         Reply::Git(_) => "git",
     }
 }

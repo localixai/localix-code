@@ -35,6 +35,7 @@ const STRINGS = [
   'AAAA',
   'epoch000:0',
   'epoch000.0.0',
+  '0'.repeat(22),
   '0'.repeat(32),
   '0'.repeat(64),
   '2026-12-06',

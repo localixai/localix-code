@@ -1,0 +1,135 @@
+/**
+ * The window of one machine, built once, the same on every host (TERM-120: the Mac's, a
+ * browser's, the phone's, the dev previews'): the page's store, whose intents go to the machine
+ * but for the page's own account acts (`page-acts.ts`); the window's title; the workspace's asks;
+ * its tabs and layout under the window's own keys (`window-place.ts`), a tab carried into it put
+ * in front; the machine's host (`relay-host.ts`), held among the page's machines where it hears
+ * the network and its account's tokens (`machines.ts`); its first `ready`; and the readers the
+ * workspace reads the machine by. A host differs only in what it passes here.
+ */
+import type { Intent } from '@localix-code/contracts'
+import type { PageClient } from '@localix-code/runtime'
+import { consoleLog, workspaceOf } from '@localix-code/runtime'
+import type { Scope } from '@localix-code/transport-relay'
+import type { Carry, DocsStore, LayoutStore, PageStore, WorkspaceAsks } from '@localix-code/ui'
+import {
+  createDocsStore,
+  createLayoutStore,
+  createPageStore,
+  createWorkspaceAsks,
+  followWindowTitle,
+} from '@localix-code/ui'
+
+import { version } from '../../package.json' with { type: 'json' }
+import { accountLens } from './account-view.ts'
+import type { AccountSource } from './account-view.ts'
+import { agentWindow } from './agent-window.ts'
+import type { Machines } from './machines.ts'
+import type { PageActs } from './page-acts.ts'
+import { actOf } from './page-acts.ts'
+import type { Transport } from './platform/port.ts'
+import { machineHost } from './relay-host.ts'
+import { keyed, openCarried, routeOf } from './window-place.ts'
+
+/** The version the page says it is to every machine: the app's, from its package.json. */
+export const APP_VERSION: string = version
+
+/** Where the window stands (`machine-location.ts`): its machine, its project, its keys' prefix. */
+interface WindowAt {
+  readonly id: string
+  readonly name: string
+  readonly folder: string
+  /** The prefix the machine's tabs and layout are kept under. */
+  readonly kept: string
+  /** No project open: the workspace stands with no folder. */
+  readonly closed: boolean
+}
+
+export interface MachineWindowDeps {
+  readonly at: WindowAt
+  /** A new connection to the machine at each attempt. */
+  readonly connect: () => Promise<Transport>
+  /** Sign Out in the page (`MachineHostDeps.signOut`). */
+  readonly signOut: () => void
+  /** The page's own account, whose acts stay the page's; none, every act goes to the machine. */
+  readonly acts: PageActs | null
+  /** The page's own account, shown in the window in place of the machine's (a browser's). */
+  readonly shown?: AccountSource
+  /** This window among the page's windows: its name and a tab carried into it; none, the first. */
+  readonly place?: { readonly name: string | null; readonly carry: Carry | null }
+  /** The window has its own folder browser (Open Folder… with no project open). */
+  readonly walk?: true
+  /** A file was not attached: a phone plays the error's touch. */
+  readonly missed?: () => void
+  /** The page's machines the host joins, so it hears the network and, under `scope`, the
+   *  account's fresh tokens; none for a machine no network stands between (the Mac's own). */
+  readonly hub?: { readonly machines: Machines; readonly scope: Scope | null }
+  /** Where the tabs and layout are kept: the page's storage, or a test's. */
+  readonly storage?: Pick<Storage, 'getItem' | 'setItem'>
+}
+
+/** What a host's window is drawn from and acts by. */
+export interface MachineWindow {
+  readonly store: PageStore
+  readonly asks: WorkspaceAsks
+  readonly docs: DocsStore
+  readonly layout: LayoutStore
+  readonly host: PageClient
+  readonly readers: ReturnType<typeof workspaceOf>
+  /** The window's acts: the page's account's own, the rest the machine's. */
+  readonly act: (intent: Intent) => void
+  /** Where the host's Open Folder… finds the window's folder browser, once drawn. */
+  readonly walk: { open: () => void }
+}
+
+const warn = (text: string) => consoleLog.warn(text)
+
+export function machineWindow(deps: MachineWindowDeps): MachineWindow {
+  const { at, hub } = deps
+  const storage = deps.storage ?? localStorage
+  const name = deps.place?.name ?? null
+  const carry = deps.place?.carry ?? null
+  // The store's intents reach the host once it is made, just below.
+  const intents: { act: (intent: Intent) => void } = { act: () => undefined }
+  const store = createPageStore({
+    post: (intent) => intents.act(intent),
+    saved: null,
+    save: () => undefined,
+  })
+  const lens = deps.shown ? accountLens(deps.shown, (message) => store.receive(message)) : null
+  followWindowTitle(store, at.closed ? null : at.folder, at.name)
+  const asks = createWorkspaceAsks()
+  const docs = createDocsStore(storage, keyed(`${at.kept}.docs.${at.folder}`, name), warn)
+  openCarried(docs, carry)
+  const walk = { open: () => undefined as void }
+  const open = () =>
+    machineHost({
+      connect: deps.connect,
+      post: lens?.post ?? ((message) => store.receive(message)),
+      copy: (text) => navigator.clipboard.writeText(text),
+      version: APP_VERSION,
+      log: consoleLog,
+      workspace: { folder: at.folder, ask: asks.ask },
+      signOut: deps.signOut,
+      ...(deps.walk ? { openFolder: () => walk.open() } : {}),
+      ...(deps.missed ? { missed: deps.missed } : {}),
+      window: agentWindow(store, docs, (intent) => intents.act(intent)),
+    })
+  const host = hub ? hub.machines.host(hub.scope, at.id, open) : open()
+  if (at.closed) host.setFolder(null)
+  intents.act = actOf(deps.acts, host.act)
+  host.act({ type: 'ready' })
+  lens?.tell()
+  const route = routeOf(carry)
+  if (route !== null) store.host.navigate(route)
+  return {
+    store,
+    asks,
+    docs,
+    layout: createLayoutStore(storage, keyed(`${at.kept}.layout.${at.folder}`, name)),
+    host,
+    readers: workspaceOf(host.request, at.folder, host.project),
+    act: intents.act,
+    walk,
+  }
+}

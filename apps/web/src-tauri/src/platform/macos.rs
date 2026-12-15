@@ -1,0 +1,134 @@
+//! macOS: the window clear over the system's material with the system's own buttons over its bar
+//! (`tauri.macos.conf.json`: the overlay title bar, the buttons placed in the page's 38 pt bar,
+//! `hudWindow` in dark and `sidebar` in light, always active), and the page told the window's
+//! state as docs/ui.md says (`told.rs`); this Mac's localixd reached as the `local` device
+//! (`machine.rs`), the copy of localixd it starts found, installed and kept up to date by the
+//! one keeper the app holds (`keeper.rs`); the app's menu bar made from the page's shortcut table
+//! (`menu.rs`); files dropped from the Finder given to the page with their real places
+//! (`drop.rs`); what waits for the person told as the system's notices and the Dock's count
+//! (`notices.rs`); the app's own updates from the product's one channel, made ready as the
+//! person works and finished by a restart (`update.rs`); several windows, a tab torn out into its
+//! own (`windows.rs`), each kept where it was left between launches (`placement.rs`); Minimize
+//! putting a window out of sight still drawing, the app's icon bringing it back, and Quit
+//! (`presence.rs`); links go to the person's own browser, and the page's own sign-in to the
+//! Localix Account comes back from it by the app's scheme (`ai.localix.code:`, RFC 8252's
+//! private-use scheme, `tauri.macos.conf.json`), as on the phone.
+
+mod drop;
+mod keeper;
+mod look;
+mod machine;
+mod menu;
+mod menu_off;
+mod notices;
+mod placement;
+mod presence;
+mod told;
+mod update;
+mod windows;
+
+use std::sync::Arc;
+
+use tauri::{AppHandle, Builder, Manager, RunEvent, Wry};
+
+use super::Platform;
+
+/// The app on macOS.
+pub(crate) struct Macos;
+
+impl Platform for Macos {
+    fn attach(builder: Builder<Wry>) -> Builder<Wry> {
+        builder
+            .plugin(told::plugin())
+            .plugin(tauri_plugin_deep_link::init())
+            .manage(machine::Lines::default())
+            .manage(drop::Dropped::default())
+            .manage(notices::Told::default())
+            .manage(Arc::new(keeper::Keeper::of_this_app()))
+            .setup(|app| {
+                // The keeper's first look, on a thread of its own: it installs and starts nothing.
+                let kept = app.state::<Arc<keeper::Keeper>>();
+                keeper::commands::begin(app.handle(), &kept);
+                // The app's own updater and its first look, on a thread of its own.
+                let updater = Arc::new(update::commands::of_this_app(app.handle()));
+                update::commands::begin(app.handle(), &updater);
+                app.manage(updater);
+                // The first window where the person left it, before it is first drawn.
+                if let Some(main) = app.get_webview_window("main") {
+                    placement::restore(&main);
+                }
+                // The bar before the page says its shortcuts: the app's menu, Edit and Window.
+                menu::install(app.handle())?;
+                // A press on a notice heard from the start, even the one that opened the app.
+                notices::follow(app.handle());
+                Ok(())
+            })
+            .invoke_handler(tauri::generate_handler![
+                look::look,
+                machine::machine_open,
+                machine::machine_send,
+                machine::machine_close,
+                machine::machine_home,
+                keeper::commands::keeper_told,
+                keeper::commands::keeper_update,
+                keeper::commands::keeper_install,
+                keeper::commands::keeper_restart,
+                keeper::commands::keeper_reveal,
+                menu::menu,
+                menu_off::menu_off,
+                notices::notices,
+                drop::dropped,
+                drop::dropped_read,
+                drop::dropped_walk,
+                update::commands::update_state,
+                update::commands::update_check,
+                update::commands::update_app,
+                windows::window_new
+            ])
+            .on_menu_event(|app, event| menu::fired(app, event.id().as_ref()))
+            .on_window_event(|window, event| {
+                // A window closed: its notices go with it, unless another window lists them.
+                if matches!(event, tauri::WindowEvent::Destroyed) {
+                    notices::forget(window.app_handle(), window.label());
+                }
+                // Behind another or closed: where it is kept for the next launch.
+                if matches!(
+                    event,
+                    tauri::WindowEvent::Focused(false) | tauri::WindowEvent::CloseRequested { .. }
+                ) && let Some(window) = window.app_handle().get_webview_window(window.label())
+                {
+                    placement::keep(&window.app_handle().clone(), &[window]);
+                }
+                if told::changes(event) {
+                    told::tell(window);
+                }
+                // Back in front: the updater looks when a look is due.
+                if matches!(event, tauri::WindowEvent::Focused(true)) {
+                    update::commands::focused(window.app_handle());
+                }
+            })
+    }
+
+    fn ran(app: &AppHandle, event: &RunEvent) {
+        match event {
+            // The app's icon pressed: the windows put away come back, others in sight or not.
+            RunEvent::Reopen { .. } => presence::reopened(app),
+            RunEvent::ExitRequested { .. } => placement::keep_all(app),
+            _ => {}
+        }
+    }
+
+    const CAPABILITIES: &'static [&'static str] = &[
+        "links",
+        "window-look",
+        "this-machine",
+        "keeper",
+        "menu-bar",
+        "computer-files",
+        "notices",
+        "on-disk",
+        "updates",
+        "windows",
+        "returns",
+    ];
+}

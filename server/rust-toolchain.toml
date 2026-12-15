@@ -1,0 +1,8 @@
+# The one toolchain for hand, hooks and CI, the daemon's (localixd/rust-toolchain.toml): the
+# daemon's tests build these crates, so both take the same. Raised with the daemon's, in its own
+# change. The wasm target proves the core needs no operating system (AGENTS.md, "Layers").
+[toolchain]
+channel = "1.100.0"
+components = ["rustfmt", "clippy"]
+targets = ["wasm32-unknown-unknown"]
+profile = "minimal"

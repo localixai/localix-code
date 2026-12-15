@@ -18,6 +18,8 @@ mod revocations;
 mod terminals;
 mod wire;
 
+pub use wire::SLOW_CLIENT;
+
 use crate::files::FilesLink;
 use crate::git::GitShell;
 use crate::log::Logger;
@@ -113,6 +115,9 @@ pub struct Adapters {
     /// The keeper of the devices' files (`Adapters::serve_devices`); none, as for
     /// `acp --embedded`, and every devices call says the daemon keeps none.
     devices: crate::devices::DevicesLink,
+    /// The keeper of the person's sign-in (`Adapters::serve_account`); none, as for
+    /// `acp --embedded`, and every account call says the daemon keeps none.
+    account: crate::account::AccountLink,
     /// The terminals' PTYs.
     terminals: TerminalsLink,
     /// Where the core's replies to the MCP bridge go (`Adapters::serve_mcp`); none before it
@@ -129,6 +134,7 @@ impl Adapters {
         Self {
             watch: WatchLink::start(mailbox.clone()),
             devices: crate::devices::DevicesLink::new(mailbox.clone(), log),
+            account: crate::account::AccountLink::new(mailbox.clone()),
             terminals: TerminalsLink::new(mailbox.clone(), log),
             mailbox,
             clients: BTreeMap::new(),
@@ -171,7 +177,8 @@ impl Adapters {
     /// Carries out the core's git calls from now on with `git` (built once at start), and the
     /// files calls, whose search runs git from the same environment and never walks below the
     /// person's `home` (`crate::boot::person_home`).
-    pub fn serve_git(&mut self, git: GitShell, home: Option<std::sync::Arc<std::path::Path>>) {
+    pub fn serve_git(&mut self, mut git: GitShell, home: Option<std::sync::Arc<std::path::Path>>) {
+        git.person.clone_from(&home);
         self.files = Some(FilesLink::start(git.base(), home));
         self.git = Some(git);
     }
@@ -190,6 +197,16 @@ impl Adapters {
     /// Serves the devices calls with `keeper` from now on (`localixd serve`).
     pub fn serve_devices(&mut self, keeper: crate::devices::DevicesKeeper) {
         self.devices.serve(keeper);
+    }
+
+    /// Serves the account calls with `keeper`, and the machines' and the trust log's with the
+    /// relay's client and the trust keeper while the relay is on, from now on (`localixd serve`).
+    pub fn serve_account(
+        &mut self,
+        keeper: crate::account::AccountKeeper,
+        machines: Option<(crate::relay::Machines, crate::trust::TrustHandle)>,
+    ) {
+        self.account.serve(keeper, machines, &mut self.tasks);
     }
 
     /// Keeps each harness's process group with `groups` from now on (`crate::groups`).
@@ -212,11 +229,12 @@ impl Executor for Adapters {
         match effect {
             // A connection gone drops what is sent to it; its close comes back as mail.
             Effect::Client(conn, frame) => self.carry_client(conn, frame).await,
-            // The core closes a connection only when its device is revoked: said first.
+            // The core closes a connection only when its device is revoked: said first, then the
+            // connection is cut, so nothing it was sent before is still written (S1, S6).
             Effect::CloseClient(conn) => {
                 self.revocations.revoke(conn);
                 if let Some(outbox) = self.clients.remove(&conn) {
-                    let _gone = outbox.close().await;
+                    outbox.cut();
                 }
             }
             Effect::Spawn(spawn) => self.spawn(*spawn).await,
@@ -250,6 +268,12 @@ impl Executor for Adapters {
                 ));
             }
             Effect::Watch(call) => self.watch.call(call).await,
+            // Before `serve_git` nothing searches, so there is no listing to keep.
+            Effect::Listing(call) => {
+                if let Some(files) = &self.files {
+                    files.listing_call(call).await;
+                }
+            }
             Effect::Log(log) => self.log.write(&log),
             Effect::Exit => {}
             Effect::FollowLog(on) => {
@@ -258,7 +282,16 @@ impl Executor for Adapters {
                 }
             }
             Effect::Devices(ask, call) => self.devices.call(&mut self.tasks, ask, call),
+            Effect::Account(ask, call) => self.account.call(&mut self.tasks, ask, call),
             Effect::Terminal(call) => self.terminals.call(&mut self.tasks, call),
+            // No component of the machine is built in yet (LXD-043 A, B4): the core lets none in
+            // without the OS user, which this shell never gives, so no ask reaches here; one
+            // that did is dropped and said, never acted on.
+            Effect::Computer(_) => {
+                let dropped =
+                    localixd_core::Log::new(localixd_core::Level::Warn, "computer.no_component");
+                self.log.write(&dropped);
+            }
             Effect::Mcp(call, reply) => {
                 if let Some(mcp) = &self.mcp {
                     mcp.reply(call, reply).await;
@@ -299,6 +332,7 @@ impl Executor for Adapters {
 
     fn settled(&mut self) {
         self.revocations.settle(self.log);
+        self.wires.settled();
     }
 
     fn heard(&mut self, input: &Input) {
@@ -317,11 +351,16 @@ impl Executor for Adapters {
             }
             Input::Client(..)
             | Input::Terminal(..)
+            | Input::Computer(_)
             | Input::Harness(..)
             | Input::Store(..)
             | Input::Read(..)
             | Input::Git(..)
             | Input::Devices(..)
+            | Input::Account(..)
+            | Input::AccountChanged(_)
+            | Input::TrustChanged(_)
+            | Input::TrustRequest(_)
             | Input::Watch(_)
             | Input::Grants(_)
             | Input::Due

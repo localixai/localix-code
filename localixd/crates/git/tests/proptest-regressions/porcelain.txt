@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 0d2a7aded0ea8935b01c044456131f7082bca1698b5de19fc0a1958def237939 # shrinks to model = Model { head: None, branch: None, upstream: None, ab: None, records: [Untracked { path: "/", ignored: false }] }, cap = 0, seed = 4182207531006508851

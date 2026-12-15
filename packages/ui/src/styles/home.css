@@ -62,8 +62,10 @@
   transition: border-color var(--lx-duration-fast) var(--lx-ease-soft);
 }
 
-.lx-search:hover {
-  border-color: var(--lx-composer-border-hover);
+@media (hover: hover) {
+  .lx-search:hover {
+    border-color: var(--lx-composer-border-hover);
+  }
 }
 
 .lx-search:focus-within {
@@ -178,6 +180,49 @@
   white-space: nowrap;
 }
 
+.lx-row-harness[data-turn='waiting'] {
+  color: var(--lx-warning);
+}
+
+/* A row a person may rename and delete: its "…" takes the time's place where it is pointed at. */
+.lx-session-row[data-managed] {
+  position: relative;
+}
+
+.lx-session-row .lx-row-menu-slot {
+  position: absolute;
+  top: var(--lx-space-1);
+  right: var(--lx-space-1);
+}
+
+.lx-session-row .lx-row-menu {
+  visibility: hidden;
+}
+
+/* Shown as its list is (`inherit`): a list kept hidden keeps its row's menu button hidden. */
+.lx-session-row .lx-row-menu[aria-expanded='true'] {
+  visibility: inherit;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lx-session-row[data-managed]:is(:hover, :has(:focus-visible)) .lx-row-menu {
+    visibility: inherit;
+  }
+
+  .lx-session-row[data-managed]:is(:hover, :has(:focus-visible))
+    .lx-row-main
+    > :is(.lx-row-time, .lx-row-waiting) {
+    visibility: hidden;
+  }
+}
+
+.lx-row-rename {
+  /* As tall as a field must be, yet the row keeps its height: it stands in the title's line. */
+  height: var(--lx-control-sm);
+  margin-block: calc((1lh - var(--lx-control-sm)) / 2);
+  padding: 0 var(--lx-space-2);
+}
+
 .lx-row-harness + .lx-row-folder::before {
   content: '·';
   margin-right: var(--lx-space-2);
@@ -222,14 +267,17 @@
   font-size: var(--lx-text-lg);
   font-weight: 600;
   line-height: 1.3;
+  text-wrap: balance;
 }
 
+/* Its lines balanced, so a centred sentence never leaves its last word alone on a line. */
 .lx-connection-detail {
   margin: 0;
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
   white-space: pre-line;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .lx-connection-command {
@@ -325,38 +373,14 @@
   text-overflow: ellipsis;
 }
 
-.lx-setup-bar {
-  position: relative;
-  width: 160px;
-  height: 2px;
+/* The ui's one progress bar under the setup's words, a short line in the middle. */
+.lx-setup > .lx-install-bar {
+  width: calc(var(--lx-space-8) * 5);
   margin-top: var(--lx-space-3);
-  overflow: hidden;
-  border-radius: 1px;
-  background: var(--lx-veil-2);
 }
 
-.lx-setup-run {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 40%;
-  border-radius: 1px;
-  background: var(--lx-fg-soft);
-  animation: lx-setup-run 1.4s var(--lx-ease-standard) infinite;
-}
-
-@keyframes lx-setup-run {
-  from {
-    translate: -100% 0;
-  }
-  to {
-    translate: 250% 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .lx-setup-run {
-    width: 100%;
-    animation: none;
-    opacity: 0.4;
-  }
+/* The app's one page, Settings, as a tab of the centre: the whole tab, its list and its section
+   each scrolling on their own (`settings-page.tsx`, prefs.css). */
+.lx-page-doc-body {
+  height: 100%;
 }

@@ -2,118 +2,40 @@
 
 Issues and pull requests are welcome. Keep a change small and focused.
 
+The repository holds one product, Localix Code: its page (`apps/web`, built from `packages/`)
+runs in a browser and in its shell (`apps/web/src-tauri`) on the Mac and the phone, each
+platform's native part a strategy of the shell (`src/platform/`) and of the page's host
+(`apps/web/src/host/platform/`). Localix Code for VS Code (`apps/vscode`) and for Chrome
+(`apps/chrome`) are hosts of the same packages. The daemon, `localixd/`, has its own guide.
+[AGENTS.md](AGENTS.md) says how a change is made; [docs/typescript.md](docs/typescript.md) holds
+the layers, what each part owns and the rules S1–S24, each with the check that holds it. Name the
+rule ids a change touches.
+
 ```sh
-cargo build
-cargo clippy --all-targets -- -D warnings
-cargo test                                   # unit tests, and the API against a server with no window
-bun test apps/desktop/src/browser apps/desktop/src/editor                    # UI gestures, frame cadence, motion, the editor's page
-(cd apps/desktop/ui && bun install --frozen-lockfile && bun run typecheck && bun test && bun run build --check)
-shellcheck install.sh apps/desktop/scripts/*.sh
-cargo deny --locked check                          # advisories, licences and sources (deny.toml)
-LOCALIX_CODE_DISPLAY_TESTS=1 cargo test --test browser   # real windows: needs a display, and shows some
-LOCALIX_CODE_DISPLAY_TESTS=1 cargo test --test browser -- panel carried   # only the scenes whose names hold the word
+bun install                              # the workspace and its git hooks, at the root
+bun run check                            # every gate, the types and every test: what CI (vscode.yml) runs
+bun run check:static                     # the gates and the types, in seconds (the pre-push hook)
+bun test <file>                          # one test file
+bun run --cwd apps/web preview           # the page with its test machines, http://127.0.0.1:5310
+(cd apps/web && bun run tauri build --bundles app)   # the Mac app (APPLE_SIGNING_IDENTITY to sign)
+(cd apps/web/src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test)
 ```
 
-- `cargo test` builds a test build (the `test-server` feature, turned on only by the crate's own
-  dev-dependency): its server never opens a window and keeps its lock and socket in `LOCALIX_CODE_TEST_DIR`,
-  so tests never reach your own server. Do not run a test build's binary by hand without that variable.
-- `LOCALIX_CODE_RECORD=DIR` (set where the app is opened) records each terminal's raw output and
-  resizes into `DIR` as asciicast v2, one file per terminal, readable by you alone. It is for
-  development: a recording holds whatever the programs wrote, secrets too. The recordings in
-  `apps/desktop/tests/fixtures/terminal/` were made so, in a scratch home with nothing of anyone's, and read by
-  hand before they were kept; `apps/desktop/tests/core_screens.rs` feeds each to the terminal core and holds
-  its last screen to the one kept beside it, `*.screen` (`LOCALIX_CODE_WRITE_SCREENS=1` writes them
-  anew, to be read before they are committed).
-- `LOCALIX_CODE_DAEMON_TERMINALS=1` (set where the app is opened) shows a terminal of localixd's
-  in a new terminal tab instead of the app's own, while the move to the daemon's terminals is
-  made. The daemon must grant `local` a shell (`localixd devices allow local terminals.shell`;
-  no built-in profile does), else the tab falls back to the app's own terminal. Its types come
-  from the daemon's schema: after a change there, `apps/desktop/scripts/gen-terminals.sh` writes
-  them again with flowapi 0.4.0's command line (`FLOWAPI=`: the Rust one; the npm package's
-  `flowapi` prints TypeScript only), and `cargo test` fails until it has. A new type or method
-  the client uses is first named in `generated/terminals.openapi.json`.
-  `apps/desktop/tests/view_daemon.rs` replays frames recorded from a real `serve`
-  (`tests/fixtures/terminal/daemon/`), some with a viewer's selection or find drawn in them;
-  `LOCALIX_CODE_RECORD_DAEMON=<localixd>` (built from this tree's `localixd/`) records them anew
-  in a folder of the test's own, asking each case's selection and find once its output is in,
-  to be read before they are kept.
-- `apps/desktop/bench/` measures the terminal core against the cores other terminals are built on: how fast
-  each takes in a program's output, what it holds, and whether each ends on the same screen
-  (`apps/desktop/bench/run.sh`; `apps/desktop/bench/README.md` says what and how, `apps/desktop/bench/results/latest.md` the last
-  figures). It is a crate of its own, outside the app's build; `apps/desktop/bench/quick/` counts a change to
-  the core in instructions, in seconds. The canvas is measured by `apps/desktop/tests/view_bench.rs`.
-  Its `latency` measures a key to the frame that shows it, through the app's own terminal and
-  through localixd's (`LOCALIXD_BIN=<localixd> cargo run --release --bin latency`).
-- The terminal core is libghostty-vt, linked statically through `ghostty-vt-sys`, which needs
-  Rust 1.96 (`rust-version`). On macOS its build script fetches the release's prebuilt library
-  and holds it to the sha256 the crate pins; on Linux it builds the library from the release's
-  source with Zig 0.17 (`apps/desktop/scripts/install-zig.sh` installs the pinned one, checked by its
-  sha256, as CI does). To build offline, point `GHOSTTY_RELEASE_DIR` at a folder that holds the
-  release's files (each checked against its pinned sha256 as if fetched; Linux still builds them
-  with Zig), or `GHOSTTY_VT_LIB_DIR`
-  at a folder with a `libghostty-vt.a` built from the same release, which needs no Zig at all
-  (`GHOSTTY_VT_LIB_SHA256` checks it).
-- Read [ARCHITECTURE.md](ARCHITECTURE.md) first; its rules are checked by the lints and
-  `apps/desktop/tests/architecture.rs` in the normal `cargo test` run.
-- Display tests also check split proportions, sidebar row identity and IME input in the real
-  WebView. Resize tests use a deterministic frame clock and do not need a display.
-- The chat speaks to localixd through `@localix-ai/localixd-sdk`, the SDK in `localixd/sdk`,
-  taken from the workspace (`workspace:*`). A contract change is made there (`bun run gen` in
-  `localixd/sdk`) and the chat sees it at once; the daemon the app installs is a release, so a
-  daemon release comes before the app's that needs it.
-- The web code is strict TypeScript and its interface React: a source is `.ts` or `.tsx`, never
-  `.js` or `.jsx` (`apps/desktop/ui/sources.test.ts` fails on a new one, and on more `any`), checked by
-  `bun run typecheck` with `noUncheckedIndexedAccess` (an element a loop knows is there is read
-  with `nth`, `apps/desktop/ui/shared/nth.ts`). The `.js` files under `src/` that carry
-  `Generated by` are build output, never edited by hand; `apps/desktop/ui/js-left.txt` lists any
-  still written by hand, and holds none now.
-- A script a page runs as a plain script, not a module (the pages' kit, the find row, the
-  editor's page, the Store's, the side's tree), is a `.ts` beside the `.js` Rust embeds:
-  `apps/desktop/ui/scripts.ts` emits each with only its types taken out. The scripts a page runs
-  together share its globals, so each page is a project of its own,
-  `apps/desktop/ui/tsconfig.<page>.json` (the editor's page is in `apps/desktop/editor/tsconfig.json`, with the editor's packages, which
-  `bun install` there brings first); `bun run typecheck` checks them all. One made of modules (the
-  page probe, `apps/desktop/src/browser/probe/probe.ts`, which Localix Code for Chrome runs in
-  Chrome's tabs) is bundled from its entry into one script beside it, not minified, and the
-  names its host replaces in it are checked to come out once. A style
-  sheet a React page puts in is a `.css` file taken as text (`with { type: 'text' }`), never CSS
-  in a string.
-- Edit the WebViews in `apps/desktop/ui`. With Bun 1.4.5, `bun run build` in that directory updates
-  static React shells, runtime bundles, their CSP digests, and the Tailwind stylesheet in
-  `src/`. The Rust build uses those checked-in assets without installing JavaScript dependencies.
-  Use `tw:` utilities alongside the shared `frame.css` tokens; do not enable Tailwind Preflight.
-  The editor and older window adapters still own their interactive DOM inside the static shells.
-- Write the test first: a bug gets a test that fails for the right reason, a feature one written from
-  what a person or an agent sees.
-- Every Rust source file under `src/`, including unit tests, opens with a `//!` line and stays
-  under 300 nonblank, non-comment lines. Split by responsibility, not by line count; keep a
-  module's data, its pure rules and its adapters separate. `cargo test --test architecture`
-  checks the limit, headers and domain-to-adapter boundaries.
-- SQL migrations in `apps/desktop/src/store/schema.rs` are append-only. A regression test fingerprints the
-  existing steps: append a new step instead of changing an existing step or its fingerprint.
+- The protocol is `@localix-ai/localixd-sdk`, from `localixd/sdk` in this repository
+  (`workspace:*`); a change to the wire is the daemon's, made in `localixd/` by its guide, and the
+  packages see it at once. The machine the app installs runs a release of localixd, so a daemon
+  release comes before the app's that needs it.
+- Write the test first: a bug gets a test that fails for the right reason, a feature one written
+  from what a person or an agent sees.
 - Update `README.md` and `CHANGELOG.md` (under `## Unreleased`) with any change of behaviour.
-- A change a person sees follows [docs/ui.md](docs/ui.md) in every state of its matrix.
-- English only, in code, comments and docs.
+- The former apps (the native macOS app and the phone app) are not in this tree; they are on the
+  branch `archive/old-apps` and in git history, for reference only.
 
-## Localix Code for VS Code: the TypeScript workspace
+## Localix Code for VS Code
 
-The extension and the packages it is built from (`packages/`, `apps/vscode/`) are one Bun
-workspace at the root, under their own rules: [docs/typescript.md](docs/typescript.md) (the
-layers, what each part owns, rules S1–S23, each with the check that holds it). Name the rule ids a
-change touches.
-
-```sh
-bun install            # the workspace and its git hooks, at the root
-bun run check          # every gate, the types and every test: what CI (vscode.yml) runs
-```
-
-`bun run check:static` runs the gates and the types in seconds; the pre-push hook runs it when a
-push touches the workspace. `bun test <file>` runs one test file. `bun run build` builds the page
+The extension is a host of the same packages (`apps/vscode/`). `bun run build` builds its page
 and the extension into `apps/vscode/extension/dist/`, and `bun run package` makes the `.vsix` in
-`apps/vscode/extension/`. The protocol is `@localix-ai/localixd-sdk`, from `localixd/sdk` in
-this repository (`workspace:*`); a change to the wire is the daemon's, made in `localixd/` by its
-guide. To see the ui without
-VS Code, `bun run --cwd apps/vscode/page dev`.
+`apps/vscode/extension/`. To see its page without VS Code, `bun run --cwd apps/vscode/page dev`.
 
 A change a person of the extension would notice gets its line under `[Unreleased]` in
 [apps/vscode/extension/CHANGELOG.md](apps/vscode/extension/CHANGELOG.md). Its licence is
@@ -151,52 +73,45 @@ environment, delete the token), then set `OPENVSX_ENABLED` to `true` (`gh variab
 OPENVSX_ENABLED --body true -R localixai/localix-code`). `vsce` and `ovsx` are exact
 devDependencies of the extension, run from the lockfile.
 
-The app's `v<version>` tags are the Release workflow's; neither starts the other.
 
 ## Branches
 
 Work is committed to `next` and pushed there to keep it; `main` takes it by a merge when the
-owner says so (2026-12-07). CI, the extension's checks and the site run on `main`, so a commit
-on `next` is checked by hand before its push (`bun run check`, `cargo test`, `localixd/scripts/check`). The code this repository held before Localix Code moved in is the tag
+owner says so (2026-12-07), always squashed into one commit (`git merge --squash next`, owner
+2026-12-11), so `main` holds one commit per merge. `main` is then merged back into `next`, so the
+next squash starts from it. CI, the extension's checks and the site run on `main`, so a commit
+on `next` is checked by hand before its push (`bun run check`, `localixd/scripts/check`). The code this repository held before Localix Code moved in is the tag
 `talk-codebase`.
 
 ## Releasing
 
-1. Set the new version in `apps/desktop/Cargo.toml`; `apps/desktop/scripts/check-versions.sh v0.2.0`
-   says when the tag or the changelog does not match it.
-2. Rename `## Unreleased` in `CHANGELOG.md` to `## 0.2.0` (the version) and open a new `## Unreleased`
-   above it; that section is the release's notes.
-3. Commit, then `git tag v0.2.0 && git push origin main v0.2.0`. The Release workflow first checks that
-   the tag is on main and that CI passed for it. Then it builds Linux on the project's server and the
-   Mac app on GitHub's Mac runner, signed and notarized with the project's Developer ID: one disk image
-   (`Localix-Code-macos.dmg`) and one zip (`Localix-Code-macos.zip`, which `install.sh` fetches), for Apple
-   Silicon only. It publishes them with the Linux archive and `SHA256SUMS`, each with a build
-   provenance attestation (`gh attestation verify FILE -R localixai/localix-code`).
+The app releases on a tag `v<version>` by `.github/workflows/release.yml` (its header says why
+each step is there), for macOS on Apple silicon; Linux and the phone have no release yet
+(TERM-120). The version is `apps/web/package.json`'s (the shell's `tauri.conf.json` reads it) and
+the same in `apps/web/src-tauri/Cargo.toml` and its `Cargo.lock`; it must be above every earlier
+`v*` tag, the former macOS app's included (0.9.0 was its last), since the release becomes the
+repository's Latest, which `install.sh` and the site download. Set the version, rename
+`## Unreleased` in `CHANGELOG.md` to `## <version>`, squash it into `main`, and once CI passed
+there, `git tag v<version> && git push origin v<version>`. `apps/web/scripts/check-version.sh
+v<version>` says beforehand what the gate will say of the version.
 
-Releases build with the exact Rust that `RUSTUP_TOOLCHAIN` names in `release.yml`; move it to a
-newer stable once CI passed on it. `TEAM_ID` in `install.sh` is the Apple team that signs the app:
-the Release workflow fails when it names another team, and warns while it is empty.
+1. `gate`: the tag is on `main`, names that version, and `ci.yml` and `vscode.yml` passed on the
+   tree as tagged (`scripts/ci-passed.sh`, the extension's gate too); the localixd the app needs
+   (the version of `localixd/sdk`) is released, so **the daemon's `localixd-v*` release comes
+   first**.
+2. `macos`, on GitHub's Mac in the `release` environment (its Apple secrets): `bun run tauri build
+   --bundles app,dmg` in `apps/web`, the app signed with the Developer ID, notarized and stapled
+   by Tauri, the disk image signed, notarized and stapled after it, then both checked as
+   Gatekeeper would. Run by hand (`gh workflow run release.yml --ref main`) it stops here, a dry
+   run whose files stay on the run.
+3. `release`: `SHA256SUMS`, a build provenance attestation per file, and the GitHub release of
+   `Localix-Code-macos.dmg` and `Localix-Code-macos.zip` with the version's `CHANGELOG.md` section
+   as notes, marked Latest.
 
-`apps/desktop/scripts/dmg.sh [--universal] [--notarize]` makes the same Mac files here (ad hoc signed unless you
-have a Developer ID identity; `--notarize` needs `LLX_NOTARY_PROFILE`, see the script's header).
-`--universal` is optional: it joins an Apple Silicon and an Intel program, but releases are Apple
-Silicon only and do not use it.
-Running Release by hand from the Actions tab is a dry run: it builds, signs and notarizes the same
-files and publishes nothing; they stay on the run as artifacts. The Apple secrets live in the
-`release` environment of the repository, and only the macos job uses them.
-
-`apps/desktop/scripts/e2e.sh [--update] [dark|light]` is the end-to-end run, at a Mac (`apps/desktop/scripts/e2e-twin.sh`,
-with the same arguments, runs it in a twin instead: from an agent's shell, or to keep the Mac free;
-it needs `twin` and its ready image): it builds this tree, starts its app beside yours (its own
-socket, data and settings in a scratch folder, so your app keeps running), and uses it on the demo
-project in `apps/desktop/e2e/project` as a person and an agent do: a board worked by two agents, an agent
-in a terminal, a file, a page, the Store and Settings, in dark and in light. Each step is checked by
-what the `window` tool reports, what is written to the project and what the window offers to
-assistive tools, and each scene is pictured into `target/e2e`. Run it before a release and after a
-change a person sees, and look at the pictures; `--update` also copies the README's
-(`assets/*-dark.png`: what is shown of the app, in the README and demos, is dark only), to be
-committed. It hides the other apps while it runs, so leave the Mac alone for the two minutes it
-takes.
+The signed update manifest the app's updater reads on dl.localix.ai
+(`apps/web/scripts/update-manifest.mjs`) is not published by it yet. The former macOS app's
+workflow is on the branch `archive/old-apps`. Localix Code for VS Code releases on its own tag
+(above).
 
 The workflows run on pushes, tags and by hand only, never on a pull request: the Linux jobs run on the
 project's self-hosted runners, which a fork's code must never reach.

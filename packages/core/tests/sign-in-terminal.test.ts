@@ -100,7 +100,7 @@ describe('an agent’s sign-in program on the daemon’s terminal', () => {
       id: CLI,
       keys: [
         { type: 'text', text: 'sk-1' },
-        { type: 'key', code: 'KeyC', text: 'c', mods },
+        { type: 'key', code: 'KeyC', text: 'c', mods, optionMeta: false },
       ],
     })
     expect(driver.last('_ai.localix/terminals/input')?.params).toEqual({

@@ -14,5 +14,5 @@ What changes and the reason. Link the issue if there is one.
 
 ## Rules touched
 
-The rule ids this change touches (`AGENTS.md`, `ARCHITECTURE.md`, `docs/typescript.md` S1–S23,
+The rule ids this change touches (`AGENTS.md`, `docs/typescript.md` S1–S24,
 `localixd/AGENTS.md`), or "none".

@@ -1,8 +1,9 @@
 //! What the devices family asks of the shell's keeper of `access.toml` and `devices.json`
-//! (`invite`, `devices`, `revoke`), and what it hears back. The rules (who sees which rows, what
+//! (`invite`, `devices`, `revoke`, and a manager's "always" kept), and what it hears back. The rules (who sees which rows, what
 //! may not be revoked) are the core's (`access/devices.rs`); the keeper only reads and writes the
 //! files and holds the invites.
 
+use localixd_contracts::access::Capability;
 use localixd_contracts::ext::devices::{DevicesInviteParams, DevicesListResult};
 use localixd_contracts::ids::DeviceId;
 use localixd_contracts::time::Timestamp;
@@ -29,6 +30,15 @@ pub enum DevicesAsk {
         /// The device that revoked it.
         by: DeviceId,
     },
+    /// A manager answered an ask "always": `capability` goes on `device`'s allow list in
+    /// `access.toml` (and off its ask and deny lists), a device of the account not listed yet
+    /// starting from what it may do. The file's watch brings the grant back.
+    Allow {
+        /// The device asked about.
+        device: DeviceId,
+        /// What it may now do unasked.
+        capability: Capability,
+    },
 }
 
 /// The keeper's answer to a [`DevicesAsk`].
@@ -40,6 +50,8 @@ pub enum DevicesAnswer {
     Listed(Box<DevicesListResult>),
     /// The device is gone.
     Revoked,
+    /// The capability is on the device's allow list.
+    Allowed,
     /// The caller's mistake (a profile `access.toml` does not know): `-32602` with these words.
     Refused(String),
     /// The keeper cannot do it (none runs, a file did not read or write): `-32603` with these

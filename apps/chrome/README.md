@@ -64,15 +64,15 @@ It needs Chrome 123 or later.
 
 ## What it asks Chrome for
 
-| Permission | Why |
-| --- | --- |
-| `sidePanel` | The chat beside a tab |
-| `nativeMessaging` | Starting localixd on this computer, the only way the extension reaches it |
-| `scripting` | The page's selection and text, read only when a message carries the page; the agent's reads and acts in the tab beside the chat and in tabs it opened |
-| `tabGroups` | Your tabs sorted into groups when you ask the agent to; the group Localix for the app's agents' tabs |
-| `contextMenus` | **Ask Localix Code about…** in the page's right-click menu |
-| `storage` | What a right-click asks about, kept in the session's memory until the panel takes it |
-| every site | So the page can be read, and acted in, wherever the tab has gone since the panel opened; Chrome also tells an extension that may reach a page its address and title, so it needs no `tabs` permission |
+| Permission        | Why                                                                                                                                                                                                   |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sidePanel`       | The chat beside a tab                                                                                                                                                                                 |
+| `nativeMessaging` | Starting localixd on this computer, the only way the extension reaches it                                                                                                                             |
+| `scripting`       | The page's selection and text, read only when a message carries the page; the agent's reads and acts in the tab beside the chat and in tabs it opened                                                 |
+| `tabGroups`       | Your tabs sorted into groups when you ask the agent to; the group Localix for the app's agents' tabs                                                                                                  |
+| `contextMenus`    | **Ask Localix Code about…** in the page's right-click menu                                                                                                                                            |
+| `storage`         | What a right-click asks about, kept in the session's memory until the panel takes it                                                                                                                  |
+| every site        | So the page can be read, and acted in, wherever the tab has gone since the panel opened; Chrome also tells an extension that may reach a page its address and title, so it needs no `tabs` permission |
 
 `docs/permissions-and-privacy.md` says the same for the store, with where the data goes.
 
@@ -97,13 +97,13 @@ the agent marked as the page's, written by whoever made the page.
   `chat-folder.ts` makes each new chat its folder (`_ai.localix/files/mkdir`) before it starts;
   `agent-tools.ts` declares the panel's MCP server (`{"type":"acp"}`) and answers it with the
   `window` tool.
-- `src/hands/`, the agent's hands: the app's page probe (`apps/desktop/src/browser/probe`, built
-  into `dist/hands/probe.js`) injected into a tab's isolated world by `chrome.scripting`, and
-  around it the order of an `interact` (fill, select, click by ref or name, keys, wait, read),
-  the outline's changes since the last whole read, `steps`, an address loaded in the chat's own
-  tab (Chrome opens a side panel only on a person's click, so a new tab would have no chat), a
-  second tab beside it (`tabs-chrome.ts`: split view, else the next tab), the person's tabs
-  listed, grouped and closed on their word (`groups.ts`), and screenshots by
+- `src/hands/`, the agent's hands: the page probe (`src/hands/probe/`, taken from the former macOS
+  app and built into `dist/hands/probe.js`) injected into a tab's isolated world by
+  `chrome.scripting`, and around it the order of an `interact` (fill, select, click by ref or
+  name, keys, wait, read), the outline's changes since the last whole read, `steps`, an address
+  loaded in the chat's own tab (Chrome opens a side panel only on a person's click, so a new tab
+  would have no chat), a second tab beside it (`tabs-chrome.ts`: split view, else the next tab),
+  the person's tabs listed, grouped and closed on their word (`groups.ts`), and screenshots by
   `tabs.captureVisibleTab`. The pure parts are tested apart from Chrome.
 - `src/native/`, the connection: `port.ts` starts localixd with `chrome.runtime.connectNative`
   and makes the port the SDK's transport once localixd said hello (the person's home and its

@@ -7,6 +7,7 @@
 import type { ReplayFrom } from '@localix-ai/localixd-sdk'
 import type { Item, SessionId, SessionRow, SessionView } from '@localix-code/contracts'
 
+import { dropAccessAsks } from './access-asks.ts'
 import type { CallError } from './link.ts'
 import { refused, refusedOpen } from './errors.ts'
 import { foldInto } from './fold.ts'
@@ -60,7 +61,7 @@ function resume(tx: Tx, id: SessionId): void {
   call(
     tx,
     'session/resume',
-    { sessionId: id, cwd: live.cwd, mcpServers: mcpServers(tx), replayFrom },
+    { sessionId: id, cwd: live.cwd, mcpServers: mcpServers(tx, id), replayFrom },
     {
       kind: 'resume',
       session: id,
@@ -150,6 +151,7 @@ export function detachAll(tx: Tx): void {
     meta(tx, id, { open: 'opening', asks: [] })
   }
   tx.state = { ...tx.state, asks: {} }
+  dropAccessAsks(tx)
   dropSignInTerminal(tx)
   if (tx.state.view.agents.asking || tx.state.view.agents.waiting)
     emit(tx, { op: 'agents', agents: { ...tx.state.view.agents, asking: null, waiting: null } })

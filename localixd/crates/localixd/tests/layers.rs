@@ -23,9 +23,15 @@ const LAYERS: &[(&str, Option<&[&str]>)] = &[
     // A terminal's screen is kept by the core and drawn for each viewer (P5: `vt`'s port alone).
     ("core", Some(&["contracts", "vt"])),
     ("link", Some(&["contracts"])),
+    // The Localix Account sign-in (`docs/account.md`).
+    // Its DPoP proofs are signed by e2e's Ed25519 (R2, 2026-12-15).
+    ("account", Some(&["contracts", "e2e"])),
     ("e2e", Some(&[])),
     // A password login keys e2e's sealed frames (R2).
     ("login", Some(&["e2e"])),
+    // The account's device trust log: entries signed by e2e's device key, the short code's
+    // X25519 by e2e's key pair, the clock and base64 of `contracts` (R2, 2026-12-10).
+    ("trust", Some(&["contracts", "e2e"])),
     // A terminal's screen, the one crate that may use `unsafe`, in its adapter alone (P5).
     ("vt", Some(&["contracts"])),
     ("files", Some(&["contracts"])),
@@ -63,8 +69,10 @@ const PURE: &[&str] = &[
     "contracts",
     "core",
     "link",
+    "account",
     "e2e",
     "login",
+    "trust",
     "vt",
     "files",
     "git",
@@ -87,6 +95,8 @@ const PURE_VENDORS: &[&str] = &[
     "aes",
     "aes-gcm",
     "curve25519-dalek",
+    // e2e's device key, Ed25519 signing for the relay's admission (AGENTS.md R2, 2026-12-10).
+    "ed25519-dalek",
     "hkdf",
     "miniz_oxide",
     "pbkdf2",
@@ -101,6 +111,8 @@ const PURE_VENDORS: &[&str] = &[
     "memchr",
     // config's edits that keep the person's comments and layout (AGENTS.md R2, 2026-11-28).
     "toml_edit",
+    // account's ID token signature, RS256 verification only (AGENTS.md R2, 2026-12-10).
+    "rsa",
 ];
 
 /// What a pure crate's sources never say (P1): a runtime, the file system, the network, a
@@ -362,3 +374,6 @@ mod unsafe_home;
 
 #[path = "layers/os_edge.rs"]
 mod os_edge;
+
+#[path = "layers/computer_edge.rs"]
+mod computer_edge;

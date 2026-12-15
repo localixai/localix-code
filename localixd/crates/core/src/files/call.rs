@@ -1,14 +1,16 @@
 //! The files family's calls, parsed from their params by the contract's own types, and what each
 //! touches for the gate: its `root`.
 
+use localixd_contracts::acp::Error;
 use localixd_contracts::ext::files::{
-    AtEntry, FilesDeleteParams, FilesListParams, FilesRenameParams, FilesSearchParams,
-    FilesWriteParams, InRoot,
+    AtEntry, FILE_READ_BYTES, FilesCopyParams, FilesDeleteParams, FilesListParams, FilesReadParams,
+    FilesRenameParams, FilesSearchParams, FilesWriteParams, InRoot, ReadLength,
 };
+use localixd_contracts::wire::Whole;
 use serde_json::Value;
 
 use crate::access::touches::{Touched, Touches};
-use crate::io::FilesOp;
+use crate::io::{FileRead, FilesOp, ReadSlice};
 use crate::route::{Family, Parsed, params};
 
 /// A client's request of a folder's files.
@@ -17,13 +19,15 @@ pub enum Call {
     /// `_ai.localix/files/list`.
     List(Box<FilesListParams>),
     /// `_ai.localix/files/read`.
-    Read(Box<AtEntry>),
+    Read(Box<FilesReadParams>),
     /// `_ai.localix/files/write`.
     Write(Box<FilesWriteParams>),
     /// `_ai.localix/files/mkdir`.
     Mkdir(Box<AtEntry>),
     /// `_ai.localix/files/rename`.
     Rename(Box<FilesRenameParams>),
+    /// `_ai.localix/files/copy`.
+    Copy(Box<FilesCopyParams>),
     /// `_ai.localix/files/delete`.
     Delete(Box<FilesDeleteParams>),
     /// `_ai.localix/files/search`.
@@ -32,6 +36,17 @@ pub enum Call {
     Watch(Box<InRoot>),
     /// `_ai.localix/files/unwatch`.
     Unwatch(Box<InRoot>),
+}
+
+/// A read's params: a slice (`offset`, `length`) is of the file's bytes, so only with `bytes`.
+fn read(asked: FilesReadParams) -> Result<Box<FilesReadParams>, Error> {
+    let sliced = asked.offset.is_some() || asked.length.is_some();
+    if sliced && asked.bytes != Some(true) {
+        let reason =
+            serde_json::json!({ "reason": "offset and length read bytes: send bytes: true" });
+        return Err(Error::invalid_params().data(reason));
+    }
+    Ok(Box::new(asked))
 }
 
 /// The params of a method that may come without any: none, or `null`, is `{}`.
@@ -48,10 +63,11 @@ impl Family for Call {
         let given = self::given(given);
         Parsed::Mine(match method {
             "_ai.localix/files/list" => params(given).map(|p| Self::List(Box::new(p))),
-            "_ai.localix/files/read" => params(given).map(|p| Self::Read(Box::new(p))),
+            "_ai.localix/files/read" => params(given).and_then(read).map(Self::Read),
             "_ai.localix/files/write" => params(given).map(|p| Self::Write(Box::new(p))),
             "_ai.localix/files/mkdir" => params(given).map(|p| Self::Mkdir(Box::new(p))),
             "_ai.localix/files/rename" => params(given).map(|p| Self::Rename(Box::new(p))),
+            "_ai.localix/files/copy" => params(given).map(|p| Self::Copy(Box::new(p))),
             "_ai.localix/files/delete" => params(given).map(|p| Self::Delete(Box::new(p))),
             "_ai.localix/files/search" => params(given).map(|p| Self::Search(Box::new(p))),
             "_ai.localix/files/watch" => params(given).map(|p| Self::Watch(Box::new(p))),
@@ -67,6 +83,7 @@ impl Family for Call {
             Self::Write(_) => "_ai.localix/files/write",
             Self::Mkdir(_) => "_ai.localix/files/mkdir",
             Self::Rename(_) => "_ai.localix/files/rename",
+            Self::Copy(_) => "_ai.localix/files/copy",
             Self::Delete(_) => "_ai.localix/files/delete",
             Self::Search(_) => "_ai.localix/files/search",
             Self::Watch(_) => "_ai.localix/files/watch",
@@ -80,9 +97,11 @@ impl Call {
     pub(crate) fn root(&self) -> &str {
         match self {
             Self::List(p) => p.root.as_str(),
-            Self::Read(p) | Self::Mkdir(p) => p.root.as_str(),
+            Self::Read(p) => p.root.as_str(),
+            Self::Mkdir(p) => p.root.as_str(),
             Self::Write(p) => p.root.as_str(),
             Self::Rename(p) => p.root.as_str(),
+            Self::Copy(p) => p.root.as_str(),
             Self::Delete(p) => p.root.as_str(),
             Self::Search(p) => p.root.as_str(),
             Self::Watch(p) | Self::Unwatch(p) => p.root.as_str(),
@@ -105,7 +124,21 @@ impl From<Call> for Then {
     fn from(call: Call) -> Self {
         match call {
             Call::List(p) => Self::Op(FilesOp::List { path: p.path }),
-            Call::Read(p) => Self::Op(FilesOp::Read { path: p.path }),
+            Call::Read(p) => {
+                let read = if p.offset.is_some() || p.length.is_some() {
+                    FileRead::Slice(ReadSlice {
+                        offset: p.offset.map_or(0, Whole::get),
+                        length: p
+                            .length
+                            .unwrap_or(ReadLength::constant::<FILE_READ_BYTES>()),
+                    })
+                } else {
+                    FileRead::Whole {
+                        bytes: p.bytes == Some(true),
+                    }
+                };
+                Self::Op(FilesOp::Read { path: p.path, read })
+            }
             Call::Write(p) => {
                 let FilesWriteParams {
                     path,
@@ -124,9 +157,14 @@ impl From<Call> for Then {
                 let FilesRenameParams { from, to, .. } = *p;
                 Self::Op(FilesOp::Rename { from, to })
             }
+            Call::Copy(p) => {
+                let FilesCopyParams { from, to, .. } = *p;
+                Self::Op(FilesOp::Copy { from, to })
+            }
             Call::Delete(p) => Self::Op(FilesOp::Delete {
                 path: p.path,
                 recursive: p.recursive,
+                trash: p.trash,
             }),
             Call::Search(p) => {
                 let FilesSearchParams { query, limit, .. } = *p;

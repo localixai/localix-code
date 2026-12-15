@@ -23,7 +23,7 @@ import { harnessOf } from './session-meta.ts'
 import type { Tag } from './state.ts'
 import { newLive } from './state.ts'
 import type { Tx } from './tx.ts'
-import { call, effect, emit, liveOf, mcpServers, post } from './tx.ts'
+import { call, effect, emit, liveOf, mcpServers, post, servesTools } from './tx.ts'
 import { list, obj, sessionOf } from './wire.ts'
 import { remember } from './views.ts'
 
@@ -45,13 +45,15 @@ export function onNew(tx: Tx, view: ViewId, intent: Extract<CoreIntent, { type: 
   const configOptions: InitialSessionConfigOption[] = intent.model
     ? [{ configId: intent.model.option, type: 'id', value: intent.model.value }]
     : initialOptions(tx)
+  const served = `new-${tx.state.seq}`
+  tx.state = { ...tx.state, seq: tx.state.seq + 1 }
   const params: NewSessionRequest = {
     cwd,
-    mcpServers: mcpServers(tx),
+    mcpServers: mcpServers(tx, served),
     ...(configOptions.length > 0 ? { configOptions } : {}),
     ...(harness ? { _meta: { 'ai.localix/harness': { id: harness } satisfies HarnessPick } } : {}),
   }
-  call(tx, 'session/new', params, { kind: 'new', view, cwd, launch })
+  call(tx, 'session/new', params, { kind: 'new', view, cwd, launch, served })
 }
 
 export function onCreated(tx: Tx, tag: Extract<Tag, { kind: 'new' }>, result: unknown): void {
@@ -62,6 +64,8 @@ export function onCreated(tx: Tx, tag: Extract<Tag, { kind: 'new' }>, result: un
     launchFailed(tx, { view, launch }, 'localixd answered without a session.')
     return refused(tx, 'The session was not started', null, malformed('session/new'))
   }
+  // The host's tools were declared for this chat under its key: the host learns whose it is.
+  if (servesTools(tx)) effect(tx, { kind: 'served', key: tag.served, chat: id })
   const row = tx.state.view.sessions.find((entry) => entry.id === id)
   const harness = harnessOf('NewSessionResponse', answer) ?? row?.harness ?? null
   const session = {

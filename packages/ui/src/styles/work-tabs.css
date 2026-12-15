@@ -1,0 +1,169 @@
+/* Tabs and status below the strip. */
+.lx-chat-stack {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+.lx-chat-stack > .lx-app {
+  flex: 1;
+  min-height: 0;
+}
+.lx-merged-chat {
+  top: var(--lx-tab-band);
+}
+.lx-work-tabs {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+/* The centre's band: its tabs scroll sideways and take the room; the file in front's own actions
+   (`file-actions.tsx`) stand at the end, outside the scroll, so they never move with the tabs. */
+.lx-work-tabs:has(> .lx-work-tablist) {
+  overflow: visible;
+}
+.lx-work-tablist {
+  flex: 1;
+  align-self: stretch;
+}
+.lx-file-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-1);
+}
+/* Under a finger the turn is a finger's size, as the sheet's own buttons beside it are. */
+@media (pointer: coarse) {
+  .lx-file-actions .lx-icon-button {
+    width: var(--lx-touch);
+    height: var(--lx-touch);
+  }
+}
+.lx-chat-tab {
+  height: var(--lx-control-md);
+  flex: none;
+  padding-inline: var(--lx-space-3) var(--lx-space-1);
+  border-radius: var(--lx-radius-3);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+}
+@media (hover: hover) {
+  .lx-chat-tab:hover {
+    background: var(--lx-veil-2);
+  }
+}
+.lx-chat-tab[data-front] {
+  background: var(--lx-veil-3);
+  color: var(--lx-fg);
+}
+.lx-chat-tab span,
+.lx-work-branch span {
+  max-width: 14rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lx-work-foot {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: var(--lx-frame-status, var(--lx-space-7));
+  border-top: 1px solid var(--lx-line);
+  justify-content: space-between;
+  padding: 0 var(--lx-space-1);
+  font-size: var(--lx-text-xs);
+  color: var(--lx-fg-soft);
+  white-space: nowrap;
+}
+.lx-work-foot .st-side {
+  gap: var(--lx-space-0);
+}
+.lx-work-foot button {
+  height: var(--lx-space-6);
+  padding: 0 var(--lx-space-2);
+  font-weight: 400;
+  flex: none;
+}
+/* localixd's item while an update failed: the version keeps its words, a dot says it waits on
+   the person (docs/ui.md "The frame"), the window action's alert dot. */
+.lx-work-foot .lx-keeper-item[data-tone='warn'] {
+  position: relative;
+}
+.lx-work-foot .lx-keeper-item[data-tone='warn']::after {
+  content: '';
+  position: absolute;
+  top: var(--lx-space-1);
+  left: var(--lx-space-4);
+  width: var(--lx-space-1);
+  height: var(--lx-space-1);
+  border-radius: var(--lx-radius-round);
+  background: var(--lx-warning);
+}
+/* The project's work item: a 6 pt dot in the words' ink, orange while a session waits. */
+.lx-work-foot .lx-work-dot {
+  flex: none;
+  width: var(--lx-space-2);
+  height: var(--lx-space-2);
+  border-radius: var(--lx-radius-round);
+  background: currentColor;
+}
+.lx-work-foot .lx-work-item[data-waits] .lx-work-dot {
+  background: var(--lx-warning);
+}
+.lx-work-foot .lx-work-branch {
+  flex: 0 1 auto;
+}
+.lx-work-foot .st-side:last-child {
+  flex: none;
+}
+/* A split tab (`doc-tab.tsx`): the hairline between two of its panes' names, and the quiet mark
+   after the pane a zoom draws alone, the fill glyph and how many panes are put by. */
+.lx-tab-cut {
+  flex: none;
+  margin-inline-start: var(--lx-space-1);
+  width: 1px;
+  height: var(--lx-space-3);
+  background: var(--lx-line);
+}
+.lx-tab-zoom {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-0);
+  font-size: var(--lx-text-xs);
+  color: var(--lx-fg-soft);
+}
+html[data-inactive] .lx-tab-zoom {
+  opacity: 0.6;
+}
+/* Each pane's name in a split tab: its own press, the ones not in use in the softer ink. */
+.lx-tab-part {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-1);
+}
+.lx-tab-part-name {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  display: flex;
+  min-width: 0;
+  max-width: 11rem;
+  align-items: center;
+  border-radius: var(--lx-radius-1);
+}
+.lx-tab-part-name > :first-child {
+  flex: none;
+  margin-inline-end: var(--lx-space-2);
+}
+.lx-tab-part-name[data-aside] {
+  color: var(--lx-fg-soft);
+}
+/* The line between two panes of a split (`split-view.tsx`), its divider over it. */
+.lx-pane-line {
+  position: absolute;
+  background: var(--lx-line);
+}

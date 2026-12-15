@@ -1,12 +1,13 @@
 /* The localixd panel (`home/daemon-panel.tsx`): localixd's state at the top, then groups of the
-   ui's settings rows (`.lx-setting`, in `controls.css`), a small head over a group only where it
-   names one; each detail a page inside the panel with Back. The rows' text lines up with the
-   state's and the heads' left edge: the rows keep their padding, the rest takes the same. */
+   ui's settings rows (`.lx-setting`, in `controls.css`) as the kit's settings sections: no card,
+   no well, the page's one ground; a title over a hairline where a group names one, rows divided
+   by hairlines, groups well apart. Each detail is a page inside the panel with Back. Titles,
+   words and the rows' text share one left edge; a row's hover fill reaches a little past it. */
 .lx-dpanel,
 .lx-dpage {
   display: flex;
   flex-direction: column;
-  gap: var(--lx-space-5);
+  gap: var(--lx-space-8);
 }
 
 .lx-dpage {
@@ -17,9 +18,9 @@
 .lx-dstatus {
   display: flex;
   align-items: center;
-  gap: var(--lx-space-2);
+  gap: var(--lx-space-3);
   /* Restart's glyph stands in the column of the rows' chevrons under it. */
-  padding: 0 var(--lx-space-0) 0 var(--lx-space-2);
+  margin-right: calc(-1 * var(--lx-space-1));
 }
 
 .lx-dstatus-text {
@@ -30,6 +31,7 @@
 }
 
 .lx-dstatus-name {
+  font-size: var(--lx-text-lg);
   font-weight: 600;
   line-height: 20px;
 }
@@ -37,7 +39,7 @@
 .lx-dstatus-said {
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
-  line-height: 16px;
+  line-height: 18px;
 }
 
 .lx-dstatus-name[data-phase='failed'],
@@ -45,31 +47,21 @@
   color: var(--lx-error);
 }
 
-.lx-dgroup {
-  display: flex;
-  flex-direction: column;
-  gap: var(--lx-space-1);
+/* A group's field, under its title: its own hairline round it, on the page's ground. */
+.lx-dfield {
+  padding-top: var(--lx-space-4);
 }
 
-.lx-dgroup-head {
-  margin: 0;
-  padding: 0 var(--lx-space-2);
-  color: var(--lx-fg-soft);
-  font-size: var(--lx-text-sm);
-  font-weight: 500;
-  line-height: 16px;
+.lx-dfield > textarea.lx-input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: var(--lx-radius-2);
 }
 
-.lx-dgroup-list {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* A fact's value may be long (a path): it keeps more of the line than a setting's. */
-.lx-dfact {
+/* A fact's value may be long (a path): it keeps more of the line than a setting's (written on the
+   value it changes, so it wins by that, not by the order the sheets load in). */
+.lx-setting-value.lx-dfact {
   max-width: 70%;
 }
 
@@ -80,9 +72,13 @@
   opacity: 0;
 }
 
-.lx-dstar:hover > .lx-icon-button,
 .lx-dstar:focus-within > .lx-icon-button {
   opacity: 1;
+}
+@media (hover: hover) {
+  .lx-dstar:hover > .lx-icon-button {
+    opacity: 1;
+  }
 }
 
 @media (hover: none) {
@@ -106,22 +102,18 @@
 
 .lx-dpage-said {
   margin: 0;
-  padding: 0 var(--lx-space-2);
+  padding: 0;
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
 }
 
-.lx-dpage-field {
-  width: 100%;
-  resize: vertical;
-}
-
-/* The daemon's log: its lines, the newest last, each its time, its event and its fields. */
+/* The daemon's log: its lines, the newest last, each its time, its event and its fields, on the
+   page's one left edge with its title (the panel's rule above). */
 .lx-daemon-lines {
   flex: 1;
   min-height: 0;
   margin: 0;
-  padding: 0 var(--lx-space-2);
+  padding: 0;
   overflow: auto;
   list-style: none;
   font-family: var(--lx-mono);
@@ -140,7 +132,21 @@
   color: var(--lx-fg-soft);
 }
 
+/* The time is a column of its own, as wide as `21:43:35`: a line localixd gave no time keeps it
+   empty, so every line's event starts in one place. */
+.lx-daemon-line-at {
+  flex: none;
+  min-width: 8ch;
+}
+
 .lx-daemon-line[data-level='warn'] .lx-daemon-line-event,
 .lx-daemon-line[data-level='error'] .lx-daemon-line-event {
   color: var(--lx-warning);
+}
+
+/* A page's own buttons under its groups (the account's Sign Out), at its right edge. */
+.lx-dpage-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--lx-space-2);
 }

@@ -18,13 +18,6 @@ const site: SiteConfig = {
   // The app's builds: the landing offers the one for the reader's system, macOS's otherwise.
   downloads: [
     { os: 'macos', label: 'Download for macOS', href: `${RELEASE}/Localix-Code-macos.dmg`, note: 'Apple Silicon, macOS 13 or later', also: 'Also for macOS' },
-    {
-      os: 'linux',
-      label: 'Download for Linux',
-      href: `${RELEASE}/localix-code-x86_64-unknown-linux-gnu.tar.gz`,
-      note: 'x86_64, with WebKitGTK 4.1',
-      also: 'Also for Linux',
-    },
   ],
   image: {
     path: '/og.jpg',
@@ -54,7 +47,7 @@ const site: SiteConfig = {
   jsonLd: {
     '@type': 'SoftwareApplication',
     applicationCategory: 'DeveloperApplication',
-    operatingSystem: 'macOS, Linux',
+    operatingSystem: 'macOS',
     license: 'https://opensource.org/licenses/MIT',
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
   },
@@ -66,7 +59,7 @@ const site: SiteConfig = {
   },
   // IndexNow: the lab's one key, on every site (lab-seo indexnow announces their pages).
   indexnow: '11254c49281269eef603b4537b75fb4c',
-  llms: '> Localix Code is an open source terminal for a person and their coding agents: its sessions belong to a project and come back as they were left, and Claude Code, Codex or any CLI agent runs in them as it ships and uses the same board and Store the person does, and the person’s own Chrome for web pages. It is also an extension for VS Code and for Chrome.',
+  llms: '> Localix Code is an open source terminal for a person and their coding agents: its sessions belong to a project and come back as they were left, and Claude Code, Codex or any CLI agent runs in them as it ships and uses the same board the person does, and the person’s own Chrome for web pages. It is also an extension for VS Code and for Chrome.',
 };
 
 export default site;

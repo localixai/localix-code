@@ -9,7 +9,7 @@
 //!
 //! Inside, one [`Machine`] per concern, each lent the shared [`World`] for one step and routed
 //! here: [`protocol`] (`initialize`), [`sessions`], [`index`], [`access`] (the gate every request
-//! passes first), [`files`], [`git`], [`terminals`], [`models`] (the models people starred), [`prefs`] (the settings their clients keep), [`usage`] (each harness's usage, as it says it in its `_meta`
+//! passes first), [`files`], [`git`], [`terminals`], [`models`] (the models people starred), [`prefs`] (the settings their clients keep), [`projects`] (the folders they opened, kept warm while held), [`usage`] (each harness's usage, as it says it in its `_meta`
 //! by its `limits`), and the harness pool ([`harnesses`], part of the world).
 //! `README.md` says which helper owns which module and how one plugs in.
 
@@ -24,8 +24,10 @@ mod peers;
 mod world;
 
 pub mod access;
+pub mod account;
 pub mod auth;
 pub mod cancel;
+pub mod computer;
 pub mod daemon;
 pub mod files;
 pub mod git;
@@ -34,11 +36,13 @@ pub mod host;
 pub mod index;
 pub mod models;
 pub mod prefs;
+pub mod projects;
 pub mod protocol;
 pub mod route;
 pub mod sessions;
 pub mod terminals;
 pub mod usage;
+pub mod work;
 
 pub use clock::Deadlines;
 pub use core::Core;
@@ -46,14 +50,19 @@ pub use daemon::Restart;
 pub use effect::{Effect, Level, Log, SessionKey, Spawn, StoreCall};
 pub use harnesses::{Checked, HarnessEntry, Launch};
 pub use input::{ClientEvent, Ended, HarnessEvent, Input, StoreAnswer};
+pub use io::Typing;
 pub use io::{ASK_LINES, Ask, AskCall, AskFailure, Conversation, Heard};
+pub use io::{
+    AccountAnswer, AccountAsk, ChangeFailure, DevicesAnswer, DevicesAsk, HarnessChange, TrustAsk,
+};
 pub use io::{Bytes, Foreground, TerminalCall, TerminalEvent, TerminalOpen, TerminalSize};
-pub use io::{ChangeFailure, DevicesAnswer, DevicesAsk, HarnessChange};
 pub use io::{DaemonFacts, LogAsk, LogTail};
 pub use io::{
-    FilesCall, FilesDone, FilesFailure, FilesOp, FolderRead, GitAnswer, GitCall, GitDone,
-    GitFailure, GitOp, MachineFacts, Print, ReadAnswer, ReadCall, WatchCall, WatchEvent,
+    FileRead, FilesCall, FilesDone, FilesFailure, FilesOp, FolderRead, GitAnswer, GitCall, GitDone,
+    GitFailure, GitMaking, GitOp, GitPaths, ListingCall, MachineFacts, Print, ProjectRead,
+    ReadAnswer, ReadCall, ReadSlice, RootKind, WatchCall, WatchEvent,
 };
+pub use io::{LINES_MOST_BYTES, Lines, LinesAsk, LinesPlace};
 pub use io::{McpCall, McpCallId, McpReply};
 pub use localixd_contracts::access::DeviceGrant;
 pub use machine::{Caller, Due, Event, HarnessCaller, Machine, Reply, Unfilled, Waiting};

@@ -1,0 +1,239 @@
+/**
+ * The workspace's palette (⌘P, or the title bar's search field): it finds a chat, a file, a command
+ * or another project. The title bar's field takes the typing in place: the palette's frame stands
+ * over it (`Popover over`), its first row a field lying exactly where the title bar's was, its list
+ * dropped under it in the same frame (a menu's parts: `lx-menu-panel`, `OptionList`). The scopes
+ * narrow it, counting what each holds while something is typed (⌥← ⌥→ move along them); ↑ ↓ move, ↵
+ * opens, Escape clears and then closes, a press outside closes. Files are asked of localixd as the
+ * person types; the last answer asked wins.
+ */
+import type { KeyboardEvent, RefObject } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+
+import { FileIcon } from '../controls/file-icon.tsx'
+import { listKey } from '../controls/list-keys.ts'
+import type { ListEntry } from '../controls/option-list.tsx'
+import { entryId, OptionList } from '../controls/option-list.tsx'
+import { Popover } from '../controls/popover.tsx'
+import { Segmented } from '../controls/segmented.tsx'
+import { Icon } from '../icons/icon.tsx'
+import { useCoarse } from '../lib/screen.ts'
+import type { PaletteEntry, PaletteScope, PaletteSources } from './palette-entries.ts'
+import {
+  fileEntries,
+  PALETTE_SCOPES,
+  paletteCounts,
+  paletteSections,
+  syncEntries,
+} from './palette-entries.ts'
+import type { PaletteKey } from './palette-keys.ts'
+import { paletteKeyOf, stepScope } from './palette-keys.ts'
+
+export type Scope = PaletteScope | 'All'
+
+const SCOPES: readonly Scope[] = ['All', ...PALETTE_SCOPES]
+
+/** The least width of the open frame: the title bar's field grows to it, centred where it was. */
+const WIDE = 480
+
+type Matches = readonly { readonly path: string; readonly folder: boolean }[]
+
+export interface PaletteProps {
+  readonly open: boolean
+  readonly close: () => void
+  /** The title bar's search field: the palette opens over it, in its place. */
+  readonly anchor: RefObject<HTMLElement | null>
+  readonly sources: PaletteSources
+  /** The scope it opens on; All unless said. */
+  readonly scope?: Scope
+  /** localixd's files by name, for what is typed. */
+  readonly search: (query: string) => Promise<{ readonly matches: Matches }>
+}
+
+/** localixd's files for `query`, asked again as it changes; an older answer never lands. */
+function useMatches(search: PaletteProps['search'], query: string): Matches {
+  const [matches, setMatches] = useState<Matches>([])
+  const asked = useRef(0)
+  useEffect(() => {
+    const ask = asked.current + 1
+    asked.current = ask
+    const typed = query.trim()
+    if (typed === '') {
+      setMatches([])
+      return
+    }
+    void search(typed)
+      .then((found) => (asked.current === ask ? setMatches(found.matches) : undefined))
+      .catch(() => (asked.current === ask ? setMatches([]) : undefined))
+  }, [search, query])
+  return matches
+}
+
+const leadOf = (entry: PaletteEntry) =>
+  'file' in entry.look ? (
+    <FileIcon path={entry.look.file} size={16} />
+  ) : (
+    <Icon name={entry.look.icon} />
+  )
+
+function listed(entry: PaletteEntry, group: string): ListEntry {
+  const detail = [entry.detail, entry.keys].filter(Boolean).join('  ')
+  return {
+    id: entry.id,
+    label: entry.title,
+    lead: leadOf(entry),
+    group,
+    ...(detail === '' ? {} : { detail }),
+  }
+}
+
+/** What the palette's own keys do (`palette-keys.ts`). */
+interface KeyHands {
+  readonly scopeBy: (by: 1 | -1) => void
+  readonly clear: () => void
+  readonly close: () => void
+}
+
+const KEY_DOES: Readonly<Record<PaletteKey, (hands: KeyHands) => void>> = {
+  'next-scope': (hands) => hands.scopeBy(1),
+  'last-scope': (hands) => hands.scopeBy(-1),
+  clear: (hands) => hands.clear(),
+  close: (hands) => hands.close(),
+}
+
+const pressOf = (event: KeyboardEvent) => ({
+  key: event.key,
+  altKey: event.altKey,
+  metaKey: event.metaKey,
+  ctrlKey: event.ctrlKey,
+  shiftKey: event.shiftKey,
+  isComposing: event.nativeEvent.isComposing,
+})
+
+/** The open field: the title bar's, in its place, taking what is typed and the keys. */
+function Field(props: {
+  readonly field: RefObject<HTMLInputElement | null>
+  readonly query: string
+  readonly type: (query: string) => void
+  /** The list's id, and its active entry's while it has one. */
+  readonly list: string
+  readonly active: string | undefined
+  readonly onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void
+}) {
+  return (
+    <div className="lx-palette-field">
+      <Icon name="search" />
+      <input
+        ref={props.field}
+        type="text"
+        role="combobox"
+        aria-expanded="true"
+        aria-autocomplete="list"
+        aria-controls={props.list}
+        aria-activedescendant={props.active}
+        aria-label="Search the project"
+        placeholder="Search chats, files, commands"
+        value={props.query}
+        spellCheck={false}
+        autoCapitalize="off"
+        autoComplete="off"
+        onChange={(event) => props.type(event.target.value)}
+        onKeyDown={props.onKeyDown}
+      />
+      {/* Esc closes it from a keyboard; a touch screen has none to press. */}
+      {useCoarse() ? null : <kbd>esc</kbd>}
+    </div>
+  )
+}
+
+function Body(props: PaletteProps) {
+  const [query, setQuery] = useState('')
+  const [scope, setScope] = useState<Scope>(props.scope ?? 'All')
+  const [active, setActive] = useState(0)
+  const prefix = useId()
+  const field = useRef<HTMLInputElement>(null)
+  useEffect(() => field.current?.focus({ preventScroll: true }), [])
+  const all = useMemo(() => syncEntries(props.sources), [props.sources])
+  const files = fileEntries(props.sources, useMatches(props.search, query))
+  const counts = paletteCounts(all, files, query)
+  const sections = paletteSections(all, files, query, scope)
+  const picks = sections.flatMap((section) => section.entries)
+  const shown = sections.flatMap((section) => section.entries.map((e) => listed(e, section.title)))
+  const pick = (index: number) => {
+    const entry = picks[index]
+    if (entry === undefined) return
+    props.close()
+    entry.run()
+  }
+  const choose = (next: Scope) => {
+    setScope(next)
+    setActive(0)
+    field.current?.focus({ preventScroll: true })
+  }
+  const hands: KeyHands = {
+    scopeBy: (by) => choose(stepScope(SCOPES, scope, by)),
+    clear: () => {
+      setQuery('')
+      setActive(0)
+    },
+    close: props.close,
+  }
+  const keys = { count: shown.length, active, setActive, pick, close: props.close }
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    const own = paletteKeyOf(pressOf(event), query !== '')
+    if (own !== null) KEY_DOES[own](hands)
+    if (own !== null || listKey(event, keys)) event.preventDefault()
+  }
+  return (
+    <div className="lx-menu-panel">
+      <Field
+        field={field}
+        query={query}
+        type={(next) => {
+          setQuery(next)
+          setActive(0)
+        }}
+        list={`${prefix}-list`}
+        active={shown.length > 0 ? entryId(prefix, active) : undefined}
+        onKeyDown={onKeyDown}
+      />
+      <div className="lx-palette-scopes">
+        <Segmented
+          label="Search in"
+          role="tablist"
+          choices={SCOPES.map((value) => ({ value, label: value, count: counts?.[value] }))}
+          value={scope}
+          pick={choose}
+        />
+      </div>
+      <div className="lx-menu-scroll" id={`${prefix}-list`}>
+        <OptionList
+          entries={shown}
+          active={active}
+          setActive={setActive}
+          pick={pick}
+          role="listbox"
+          label="Found"
+          idPrefix={prefix}
+          empty={query.trim() === '' ? 'Nothing here yet' : 'Nothing matches'}
+        />
+      </div>
+    </div>
+  )
+}
+
+export function Palette(props: PaletteProps) {
+  return (
+    <Popover
+      open={props.open}
+      close={props.close}
+      anchor={props.anchor}
+      className="lx-palette"
+      over={WIDE}
+      escape={false}
+    >
+      {/* A new body each time it opens: the field starts empty, on All. */}
+      {props.open ? <Body {...props} /> : null}
+    </Popover>
+  )
+}

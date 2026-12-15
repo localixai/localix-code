@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-local-endpoint"
+description = "Enables the local_endpoint command without any pre-configured scope."
+commands.allow = ["local_endpoint"]
+
+[[permission]]
+identifier = "deny-local-endpoint"
+description = "Denies the local_endpoint command without any pre-configured scope."
+commands.deny = ["local_endpoint"]

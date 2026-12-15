@@ -3,7 +3,7 @@
  * into the event the host feeds the core, decoded by the SDK's own decoders as its peer and
  * `connect` decode it, and the core's effects turned back into the messages the peer writes.
  * What the peer answers by itself (a method this client has no handler for, params that do not
- * fit) comes back as a `refuse` the driver keeps beside the core's effects.
+ * fit) comes back as the peer's own refusal, which the driver keeps beside the core's effects.
  */
 import type { Decoded, Decoder, InitializeResponse, RpcId } from '@localix-ai/localixd-sdk'
 import { checkInitialize, decoders, PeerError } from '@localix-ai/localixd-sdk'
@@ -22,16 +22,25 @@ export interface Wire {
   readonly error?: { readonly code: number; readonly message?: string; readonly data?: unknown }
 }
 
+/** The SDK's own refusal of a request the core cannot take (an unknown method, params that do
+ *  not decode): written back as it is, never the core's. */
+interface PeerRefusal {
+  readonly kind: 'peer.refuse'
+  readonly ask: RpcId
+  readonly error: { readonly code: number; readonly message: string; readonly data: null }
+}
+
+/** What the driver keeps of what was written: the core's effects and the peer's refusals. */
+export type Out = Effect | PeerRefusal
+
 /** What one message from the daemon is to the host: events to feed, or the peer's own answer. */
-export type Received =
-  | { readonly feed: HostEvent | null }
-  | { readonly refuse: Extract<Effect, { kind: 'refuse' }> }
+export type Received = { readonly feed: HostEvent | null } | { readonly refuse: PeerRefusal }
 
 const decoded = (decode: Decoder<unknown> | undefined, input: unknown): Decoded<unknown> =>
   decode ? decode(input) : { ok: true, value: input }
 
 const refusal = (ask: RpcId, code: number, message: string): Received => ({
-  refuse: { kind: 'refuse', ask, error: { code, message, data: null } },
+  refuse: { kind: 'peer.refuse', ask, error: { code, message, data: null } },
 })
 
 function asked(id: RpcId, name: string, params: unknown): Received {
@@ -94,8 +103,8 @@ export function greeted(result: unknown): HostEvent {
 const as = (params: unknown): Record<string, unknown> => params as Record<string, unknown>
 
 /** The message the peer writes for an effect that sends one; null for the others. */
-export function written(effect: Effect): Wire | null {
-  const by: { readonly [K in Effect['kind']]?: (effect: Extract<Effect, { kind: K }>) => Wire } = {
+export function written(effect: Out): Wire | null {
+  const by: { readonly [K in Out['kind']]?: (effect: Extract<Out, { kind: K }>) => Wire } = {
     call: (sent): Wire => ({
       jsonrpc: '2.0',
       id: sent.call,
@@ -110,8 +119,8 @@ export function written(effect: Effect): Wire | null {
       params: { requestId: call },
     }),
     reply: ({ ask, result }) => ({ jsonrpc: '2.0', id: ask, result }),
-    refuse: ({ ask, error }) => ({ jsonrpc: '2.0', id: ask, error }),
+    'peer.refuse': ({ ask, error }) => ({ jsonrpc: '2.0', id: ask, error }),
   }
-  const write = by[effect.kind] as ((effect: Effect) => Wire) | undefined
+  const write = by[effect.kind] as ((effect: Out) => Wire) | undefined
   return write ? write(effect) : null
 }

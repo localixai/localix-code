@@ -22,6 +22,7 @@ members = ["."]
 [dependencies]
 libfuzzer-sys = "=0.4.13"
 localixd-contracts = { path = "../crates/contracts" }
+localixd-account = { path = "../crates/account" }
 localixd-git = { path = "../crates/git" }
 localixd-files = { path = "../crates/files" }
 localixd-config = { path = "../crates/config" }
@@ -32,8 +33,9 @@ localixd-harness = { path = "../crates/harness" }
 localixd-registry = { path = "../crates/registry" }
 localixd-acp1 = { path = "../crates/acp1" }
 localixd-vt = { path = "../crates/vt" }
+localixd-trust = { path = "../crates/trust" }
 # The config targets share their properties with the crate's stable tests, which read JSON.
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 
 [[bin]]
 name = "ext_request"
@@ -113,13 +115,6 @@ doc = false
 bench = false
 
 [[bin]]
-name = "config_invite"
-path = "fuzz_targets/config_invite.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
 name = "config_icon"
 path = "fuzz_targets/config_icon.rs"
 test = false
@@ -176,8 +171,29 @@ doc = false
 bench = false
 
 [[bin]]
-name = "link_control"
-path = "fuzz_targets/link_control.rs"
+name = "relay_text"
+path = "fuzz_targets/relay_text.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "relay_machines"
+path = "fuzz_targets/relay_machines.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "trust_entry"
+path = "fuzz_targets/trust_entry.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "trust_relay"
+path = "fuzz_targets/trust_relay.rs"
 test = false
 doc = false
 bench = false
@@ -209,6 +225,41 @@ bench = false
 [[bin]]
 name = "vt_screen"
 path = "fuzz_targets/vt_screen.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "account_answers"
+path = "fuzz_targets/account_answers.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "account_id_token"
+path = "fuzz_targets/account_id_token.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "account_callback"
+path = "fuzz_targets/account_callback.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "account_stored"
+path = "fuzz_targets/account_stored.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "turn_marks"
+path = "fuzz_targets/turn_marks.rs"
 test = false
 doc = false
 bench = false

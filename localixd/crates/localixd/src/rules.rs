@@ -1,10 +1,12 @@
-//! A harness definition's `unguardedModes` and `subagents` made into the core's own
+//! A harness definition's `unguardedModes`, `subagents` and `turns` made into the core's own
 //! [`Rules`] (R2: the core names no crate but `contracts`, so it cannot take `localixd-harness`'s
 //! rules as they are): the same values and paths, as plain text.
 
 use localixd_config::resolve::ResolvedHarness;
+use localixd_core::index::{Mark, TurnMarks};
 use localixd_core::sessions::{Match, Rules, Subagents};
 use localixd_harness::rules::{self, PathPart, SubagentRules};
+use localixd_harness::turns;
 
 /// The core's [`Rules`] for one resolved harness; none when its definition says neither.
 #[must_use]
@@ -18,6 +20,7 @@ pub fn rules(harness: &ResolvedHarness) -> Option<Rules> {
     let made = Rules {
         unguarded,
         subagents: harness.subagents.as_ref().map(subagents),
+        turns: harness.turns.as_ref().map(turn_marks),
     };
     (made != Rules::default()).then_some(made)
 }
@@ -38,6 +41,36 @@ fn subagents(rules: &SubagentRules) -> Subagents {
             .background
             .as_ref()
             .map(|background| matching(&background.field, &background.is)),
+    }
+}
+
+/// The core's [`TurnMarks`] for a definition's `turns`.
+#[must_use]
+pub fn turn_marks(marks: &turns::TurnMarks) -> TurnMarks {
+    let mark = |all: &[rules::Match],
+                not: Option<&rules::Bounded<rules::Match, 1, 6>>,
+                turn: Option<&rules::FieldPath>| Mark {
+        all: all.iter().map(|it| matching(&it.field, &it.is)).collect(),
+        not: not.map_or_else(Vec::new, |not| {
+            not.items()
+                .iter()
+                .map(|it| matching(&it.field, &it.is))
+                .collect()
+        }),
+        turn: turn.map(|path| keys(path.items())),
+    };
+    TurnMarks {
+        began: (marks.began.items().iter())
+            .map(|began| mark(began.all.items(), began.not.as_ref(), began.turn.as_ref()))
+            .collect(),
+        ended: (marks.ended.items().iter())
+            .map(|ended| {
+                (
+                    mark(ended.all.items(), ended.not.as_ref(), ended.turn.as_ref()),
+                    ended.stop,
+                )
+            })
+            .collect(),
     }
 }
 

@@ -1,6 +1,6 @@
 //! [`Machine`] on Unix: Linux says the machine in `/proc` and `/etc` (`os-release`,
 //! `machine-info`), macOS and the BSDs through `sysctl -n`, macOS the name its person gave it
-//! through `scutil` and its own name in `SystemVersion.plist`. A command is the system's own,
+//! through `scutil` and its own name in `SystemVersion.plist`; the zone's offset through `date`. A command is the system's own,
 //! found on the system's folders alone, with nothing of the daemon's environment.
 
 mod said;
@@ -10,7 +10,7 @@ use std::io::Read as _;
 use std::process::{Command, Stdio};
 
 use super::Unix;
-use crate::machine::{Machine, MachineSaid, kept_os_name};
+use crate::machine::{Machine, MachineSaid, kept_os_name, offset_of};
 
 /// Where the system's own commands are: a command is looked for on these folders alone, never
 /// on the person's `PATH`, so no program of theirs answers for the system.
@@ -56,6 +56,10 @@ impl Machine for Unix {
         }
         let release = file("/etc/os-release").filter(|_| LINUX)?;
         kept_os_name(said::pretty_name(&release)?)
+    }
+
+    fn utc_offset_minutes() -> Option<i32> {
+        offset_of(&run(&["date", "+%z"])?)
     }
 }
 
