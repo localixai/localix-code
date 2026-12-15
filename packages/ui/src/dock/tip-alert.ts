@@ -13,6 +13,7 @@ import { listenTo } from '../composer/signals.ts'
 import { useHost } from '../host.tsx'
 import type { Tip } from '../lib/tips.ts'
 import { pickTip, tipPool } from '../lib/tips.ts'
+import { COARSE_QUERY, matches } from '../lib/screen.ts'
 import type { Alert } from './alert.ts'
 
 interface Shown {
@@ -72,6 +73,7 @@ function useOwnTip(session: SessionView, enterSends: boolean): Alert | null {
       commands: session.commands,
       enterSends,
       agent: session.harness !== null,
+      touch: matches(COARSE_QUERY),
     })
     setShown({ at, tip: pickTip(pool, seen.current, shown?.tip?.id ?? null) })
   }

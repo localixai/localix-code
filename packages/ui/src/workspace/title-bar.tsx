@@ -14,6 +14,7 @@ import { keyWords, NEW_WORK_SESSION } from './keys.ts'
 import { WindowBar } from './window.tsx'
 import { TitleLine } from './title-line.tsx'
 import { popSide } from './side-stack.tsx'
+import { PLACE_WORDS, putSectionOver, useSectionOver, useSettingsAt } from '../home/settings-at.ts'
 import { EventCenter, useLeadTo, useWindowEvents } from './event-center.tsx'
 import { HistoryMenu } from './history-menu.tsx'
 import { reopenedOf } from './tab-history.ts'
@@ -105,6 +106,16 @@ interface TitleBarProps {
   readonly layer: string | null
 }
 
+/** Settings on a phone's top line: a section's name with Back to the list over it, else Settings
+ *  with Back to the work; the page under it then draws no Back of its own. */
+function useSettingsLine() {
+  const over = useSectionOver()
+  const { place } = useSettingsAt()
+  return over
+    ? { title: PLACE_WORDS[place].label, place: '', back: () => putSectionOver(false) }
+    : { title: 'Settings', place: '', back: popSide }
+}
+
 export function TitleBar(props: TitleBarProps) {
   const { store, find, front, terminal, places } = props
   const start = () => {
@@ -116,10 +127,11 @@ export function TitleBar(props: TitleBarProps) {
   const { view } = usePageSnapshot(store)
   const names = useTabNames(view.terminals.list)
   const lead = useLeadTo(store, front, places)
+  const settingsLine = useSettingsLine()
   if (props.phone !== null)
     return (
       <TitleLine
-        {...(props.layer === null ? props.phone : { title: props.layer, place: '', back: popSide })}
+        {...(props.layer === null ? props.phone : settingsLine)}
         drawer={{ open: props.visible, toggle: props.toggle }}
         finder={find.finder}
         alert={bellSign(events) === 'dot'}

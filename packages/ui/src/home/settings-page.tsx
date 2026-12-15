@@ -220,13 +220,16 @@ export function SettingsPage(props: {
   const frame = useRef<HTMLDivElement>(null)
   const over = useNarrower(frame, NARROW_REM) && open
   const head = useSectionHead(over)
-  // A panel's head says the way back where there is one; the section draws its own Back alone.
-  const back = head.owned ? null : (
-    <button type="button" className="lx-settings-back" onClick={() => putSectionOver(false)}>
-      <Icon name="back" />
-      Settings
-    </button>
-  )
+  // A panel's head says the way back where there is one, and a phone's top line does (its title
+  // and Back follow the section, `title-bar.tsx`); else the section draws its own Back.
+  const phone = usePhone()
+  const back =
+    head.owned || phone ? null : (
+      <button type="button" className="lx-settings-back" onClick={() => putSectionOver(false)}>
+        <Icon name="back" />
+        Settings
+      </button>
+    )
   return (
     <div ref={frame} className="lx-settings-frame">
       <div className="lx-settings" data-open={open ? '' : undefined}>

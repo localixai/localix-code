@@ -41,6 +41,11 @@ test('the new-line key is told only where Enter sends', () => {
   expect(ids(false)).not.toContain('line')
 })
 
+test('under a finger there is no file to drop and no Shift key: neither is told', () => {
+  const pool = tipPool({ commands: [], enterSends: true, agent: true, touch: true })
+  expect(pool.map((tip) => tip.id)).toEqual(['queue', 'implicit'])
+})
+
 test('the placeholder’s own words, @ and /, are not repeated as tips', () => {
   const pool = tipPool({ commands: [], enterSends: true, agent: true })
   expect(pool.some((tip) => /Type [@/]/.test(tip.text))).toBe(false)

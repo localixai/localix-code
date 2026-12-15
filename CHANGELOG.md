@@ -6,7 +6,9 @@
   with no project) and names a chat not sent yet "New chat"; the drawer is opaque, with the machine
   and the project as large rows and New Chat in words at its foot; a file's sheet lies on the
   page's ground, its line numbers and its text one colour; Settings has Back in the top line and
-  no Back to App or search under it; Board is offered only with a project open.
+  no Back to App or search under it; Board is offered only with a project open. A Settings
+  section names itself in the top line, its Back leading to the list; under a finger no tip tells
+  of dropping a file or of Shift+Enter; the new chat on screen is no row of its own in the drawer.
 - Localix Code's site and docs are at localix.ai/code; code.localix.ai is Localix Code itself in a
   browser, its relay at code.localix.ai/relay. Settings' Website, the first run's download and the
   links to the docs and the Chrome extension's pages follow; the old addresses redirect.
