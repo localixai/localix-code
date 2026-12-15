@@ -21,20 +21,27 @@ export interface TitleLineProps {
   /** The chat's name, and where it is: "project · machine". */
   readonly title: string
   readonly place: string
-  /** The drawer's button; none with no project open, where there is no drawer to show. */
-  readonly drawer: { readonly open: boolean; readonly toggle: () => void } | null
+  /** The drawer's button: always there, so where the person is, Settings and the account are
+   *  one press away even with no project open. */
+  readonly drawer: { readonly open: boolean; readonly toggle: () => void }
   readonly commands: readonly LineCommand[]
   /** Whether an event waits for the person: ⋯ shows a dot. */
   readonly alert: boolean
   /** The search's anchor: the palette opens over the line, at ⋯. */
   readonly finder: RefObject<HTMLButtonElement | null>
+  /** An app's page (Settings) is the screen: Back in the drawer's place puts it away. */
+  readonly back?: () => void
 }
 
 function Lead(props: TitleLineProps) {
-  const { drawer } = props
+  const { drawer, back } = props
   return (
     <>
-      {drawer ? (
+      {back ? (
+        <button type="button" className="lx-line-button" aria-label="Back" onClick={back}>
+          <Icon name="back" size={20} />
+        </button>
+      ) : (
         <button
           type="button"
           className="lx-line-button"
@@ -42,12 +49,12 @@ function Lead(props: TitleLineProps) {
           aria-expanded={drawer.open}
           onClick={drawer.toggle}
         >
-          <Icon name="sidebar" size={18} />
+          <Icon name="menu" size={20} />
         </button>
-      ) : null}
+      )}
       <div className="lx-line-title">
         <span className="lx-line-name">{props.title}</span>
-        <span className="lx-line-place">{props.place}</span>
+        {props.place === '' ? null : <span className="lx-line-place">{props.place}</span>}
       </div>
     </>
   )

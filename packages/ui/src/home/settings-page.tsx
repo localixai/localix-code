@@ -16,7 +16,7 @@ import type { ReactNode } from 'react'
 
 import { Icon } from '../icons/icon.tsx'
 import { useNarrower } from '../lib/use-narrower.ts'
-import { useCoarse } from '../lib/screen.ts'
+import { useCoarse, usePhone } from '../lib/screen.ts'
 import { MOTION } from '../motion/transitions.ts'
 import { MachinesPage } from '../machines/machines-page.tsx'
 import { OwnAccountRow } from '../machines/own-account.tsx'
@@ -106,6 +106,9 @@ function Nav(props: {
   readonly close: (() => void) | undefined
 }) {
   const [query, setQuery] = useState('')
+  // A phone's top line says Settings with its Back, and its list is short enough to see whole:
+  // no Back to App row and no search under it.
+  const phone = usePhone()
   const shown = found(props.places, query)
   const groups = (['Account', 'App'] as const).map((group) => ({
     group,
@@ -113,24 +116,26 @@ function Nav(props: {
   }))
   return (
     <nav className="lx-settings-nav" aria-label="Settings">
-      {props.close ? (
+      {props.close && !phone ? (
         <button type="button" className="lx-settings-leave" onClick={props.close}>
           <Icon name="back" />
           Back to App
         </button>
       ) : null}
-      <label className="lx-search">
-        <Icon name="search" />
-        <input
-          type="search"
-          value={query}
-          placeholder="Search"
-          aria-label="Search settings"
-          spellCheck={false}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => (event.key === 'Escape' && query ? setQuery('') : undefined)}
-        />
-      </label>
+      {phone ? null : (
+        <label className="lx-search">
+          <Icon name="search" />
+          <input
+            type="search"
+            value={query}
+            placeholder="Search"
+            aria-label="Search settings"
+            spellCheck={false}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => (event.key === 'Escape' && query ? setQuery('') : undefined)}
+          />
+        </label>
+      )}
       {groups.map(({ group, places }) =>
         places.length === 0 ? null : (
           <div key={group} className="lx-settings-group">

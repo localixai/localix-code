@@ -13,6 +13,7 @@ import type { Front, Terminals, Work } from './front.ts'
 import { keyWords, NEW_WORK_SESSION } from './keys.ts'
 import { WindowBar } from './window.tsx'
 import { TitleLine } from './title-line.tsx'
+import { popSide } from './side-stack.tsx'
 import { EventCenter, useLeadTo, useWindowEvents } from './event-center.tsx'
 import { HistoryMenu } from './history-menu.tsx'
 import { reopenedOf } from './tab-history.ts'
@@ -100,6 +101,8 @@ interface TitleBarProps {
   readonly phone: PhoneTitle | null
   /** A project is open: with none, nothing of a project's is offered (a chat, a terminal). */
   readonly project: boolean
+  /** The app's page on top of the work (Settings), by its title; null with none. */
+  readonly layer: string | null
 }
 
 export function TitleBar(props: TitleBarProps) {
@@ -116,8 +119,8 @@ export function TitleBar(props: TitleBarProps) {
   if (props.phone !== null)
     return (
       <TitleLine
-        {...props.phone}
-        drawer={props.project ? { open: props.visible, toggle: props.toggle } : null}
+        {...(props.layer === null ? props.phone : { title: props.layer, place: '', back: popSide })}
+        drawer={{ open: props.visible, toggle: props.toggle }}
         finder={find.finder}
         alert={bellSign(events) === 'dot'}
         commands={[
@@ -128,7 +131,8 @@ export function TitleBar(props: TitleBarProps) {
               ]
             : []),
           { label: 'Search', run: () => find.set('All') },
-          { label: 'Board', run: () => front.open({ kind: 'board' }) },
+          // A board is a project's: with none open it would be an empty sheet.
+          ...(props.project ? [{ label: 'Board', run: () => front.open({ kind: 'board' }) }] : []),
           { label: 'Machines', run: () => places.page('machines') },
           { label: 'Settings', run: () => places.page('settings') },
           ...events.map((event) => ({ label: event.title, run: () => lead(event.lead) })),

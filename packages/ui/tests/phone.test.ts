@@ -60,8 +60,9 @@ describe('the page over the chat', () => {
       title: 'Fix login',
       place: 'shop · Studio',
     })
+    // A chat not sent yet is a new chat on a phone, as its top line always said.
     expect(phoneTitleOf({ ...at, route: { kind: 'home' }, machine: undefined })).toMatchObject({
-      title: 'Work Session 2',
+      title: 'New chat',
       place: 'shop',
     })
   })

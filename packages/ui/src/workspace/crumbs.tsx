@@ -96,7 +96,10 @@ function Step(props: {
   readonly lead?: ReactNode
   readonly title?: string | undefined
   readonly filter?: string
+  /** In the drawer: the large row's mark and the line under its name. */
+  readonly row?: { readonly mark: ReactNode; readonly detail: string }
 }) {
+  const rows = useCrumbRows()
   return (
     <Menu
       label={props.label}
@@ -106,19 +109,27 @@ function Step(props: {
       entries={props.entries}
       pick={(entry) => props.pick(entry.id)}
       {...(props.filter === undefined ? {} : { filter: props.filter })}
-      trigger={(trigger) => (
-        <button
-          {...trigger}
-          type="button"
-          title={props.title}
-          className="lx-bar-step"
-          data-here={props.last || undefined}
-        >
-          {props.lead}
-          <span className="lx-bar-step-name">{props.label}</span>
-          <Icon name="chevron-down" size={9} />
-        </button>
-      )}
+      trigger={(trigger) =>
+        rows && props.row ? (
+          <button {...trigger} type="button" title={props.title} className="lx-nav-place">
+            <span className="lx-nav-place-mark">{props.row.mark}</span>
+            <span className="lx-nav-place-name">{props.label}</span>
+            <span className="lx-nav-place-detail">{props.row.detail}</span>
+          </button>
+        ) : (
+          <button
+            {...trigger}
+            type="button"
+            title={props.title}
+            className="lx-bar-step"
+            data-here={props.last || undefined}
+          >
+            {props.lead}
+            <span className="lx-bar-step-name">{props.label}</span>
+            <Icon name="chevron-down" size={9} />
+          </button>
+        )
+      }
     />
   )
 }
@@ -149,6 +160,10 @@ function ServerStep(props: CrumbsProps & { readonly last: boolean }) {
     <Step
       label={current?.name ?? 'No Machine'}
       title={current === undefined ? undefined : `${current.name} on ${current.detail}`}
+      row={{
+        mark: <Icon name="server" size={22} />,
+        detail: current === undefined ? 'Add a machine to work on' : 'Machine',
+      }}
       entries={entries}
       pick={(id) => {
         if (id === MANAGE) machines?.()
@@ -203,6 +218,7 @@ function ProjectStep(props: {
       label={none ? NO_PROJECT : baseName(folder)}
       title={none ? NO_PROJECT : folder}
       lead={<Icon name="folder" size={13} />}
+      row={{ mark: <Icon name="folder" size={22} />, detail: none ? 'Open a project' : folder }}
       entries={entries}
       pick={(path) => {
         if (path === OPEN_FOLDER) openFolder?.()
@@ -280,18 +296,14 @@ function WorkSteps(props: {
   )
 }
 
-/** The crumbs at the phone drawer's top: the machine always, then the project, as one line of
- *  the bar's own steps a finger's height tall; the chat is the screen itself. */
+/** The crumbs at the phone drawer's top: the machine always, then the project, each a large row
+ *  of its mark, its name and under it what it is, opening its menu as a sheet; the chat is the
+ *  screen itself. */
 function CrumbRows(props: CrumbsProps) {
   return (
-    <nav aria-label="Where you are" className="lx-nav-rows lx-across">
+    <nav aria-label="Where you are" className="lx-nav-rows">
       <ServerStep {...props} last={props.work === null} />
-      {props.work === null ? null : (
-        <>
-          <Slash />
-          <WorkSteps work={props.work} addServer={undefined} />
-        </>
-      )}
+      {props.work === null ? null : <WorkSteps work={props.work} addServer={undefined} />}
     </nav>
   )
 }

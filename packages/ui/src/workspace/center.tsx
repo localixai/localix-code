@@ -133,7 +133,13 @@ function landed(now: WorkDocs, tab: string, pane: string, side: Side): WorkDocs 
 }
 
 /** The body under the row: the tab in front, a split's panes, or the line of what would be. */
-function CenterBody(props: CenterProps & { readonly room: Rect | null; readonly narrow: boolean }) {
+function CenterBody(
+  props: CenterProps & {
+    readonly room: Rect | null
+    readonly narrow: boolean
+    readonly phone: boolean
+  },
+) {
   const { docs, store, readers, room, change } = props
   const split = frontSplit(docs)
   const front = frontOf(docs)
@@ -163,9 +169,12 @@ function CenterBody(props: CenterProps & { readonly room: Rect | null; readonly 
     )
   }
   if (front !== null) return body(docKey(front), MAIN_PANE)
+  // A phone has no side beside the panes and no bar below them: its menu holds them.
   return (
     <p className="px-6 py-4 text-sm text-muted-foreground">
-      Open a file or a change from the side, or a terminal from the bar below.
+      {props.phone
+        ? 'Open a file, a change or a terminal from the menu.'
+        : 'Open a file or a change from the side, or a terminal from the bar below.'}
     </p>
   )
 }
@@ -228,7 +237,7 @@ export function Center(props: CenterProps) {
         onPointerDownCapture={props.use}
         onFocusCapture={props.use}
       >
-        <CenterBody {...props} room={room} narrow={narrow} />
+        <CenterBody {...props} room={room} narrow={narrow} phone={phone} />
       </div>
     </section>
   )

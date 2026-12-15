@@ -67,14 +67,9 @@ export function DrawerFoot(props: DrawerFootProps) {
   if (props.query !== null) return <SearchFoot key="search" {...props} query={props.query} />
   return (
     <div key="actions" className="lx-nav-foot">
-      <button
-        type="button"
-        className="lx-nav-new"
-        aria-label={props.start.label}
-        title={props.start.label}
-        onClick={props.start.run}
-      >
+      <button type="button" className="lx-nav-new" onClick={props.start.run}>
         {props.start.glyph}
+        <span>{props.start.label}</span>
       </button>
       <div className="lx-nav-capsule">
         <button

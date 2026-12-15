@@ -1,10 +1,9 @@
 /*
  * The phone's drawer, one for every host that shows it (the workspace on a phone, the phone's
- * app): glass across the whole screen, the chat showing through it blurred and darkened almost to
- * the ground, so the system's bar above it and the glass read as one, and the person keeps their
- * place; nothing dims beside it. At its top the large rows of where the person is, under them the
- * tabs and the pages (`drawer/drawer-pages.tsx`), at its foot, floating, the primary action and
- * the capsule (`drawer/drawer-parts.tsx`).
+ * app): the page's own ground across the whole screen, opaque, so nothing of the chat under it
+ * shows through. At its top the large rows of where the person is (the machine, the project),
+ * under them the tabs and the pages (`drawer/drawer-pages.tsx`), at its foot, floating, New Chat
+ * and the capsule (`drawer/drawer-parts.tsx`).
  *
  * One grid holds every part of it: a left edge 24px in, where the large rows' marks, the tabs,
  * the day and each chat's mark start, and the words after a mark 60px in.
@@ -19,17 +18,12 @@
   /* The ease a thing let go settles by, quick from the finger's speed and slow to land: the
      drawer's slide and the glide a finger's release starts (`lib/fling.ts`). */
   --lx-ease-settle: cubic-bezier(0.32, 0.72, 0, 1);
-  /* A dark material over the chat: a far blur with the colours and light behind it held down,
-     so a bright word or mark under it melts into the ground instead of showing as a patch, and a
-     faint grain over the tint that keeps the smooth dark from banding into patches of its own. */
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.02 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
-    color-mix(in srgb, var(--lx-bg) 92%, transparent);
+  /* The ground itself, opaque: nothing of the chat under it shows through, so no control or word
+     behind it reads as a ghost on the drawer (owner, 2026-12-15). */
+  background: var(--lx-bg);
   color: var(--lx-fg);
   border: 0;
   box-shadow: none !important;
-  -webkit-backdrop-filter: blur(64px) saturate(110%) brightness(0.5);
-  backdrop-filter: blur(64px) saturate(110%) brightness(0.5);
 }
 
 /* The workspace's drawer stays in the page while shut, off the screen to the left and out of
@@ -90,19 +84,59 @@
   display: flex;
 }
 
-/* Where the person is: the machine, then the project, the window bar's own steps in one line a
-   finger's height tall, their words where the pages' words start; one too long scrolls
-   sideways, faded at its edge. */
+/* Where the person is: the machine, then the project, each a large row: its mark on the edge,
+   its name and under it what it is where the pages' words start. A press veils the row and
+   opens its menu as a sheet. */
 .lx-nav-rows {
+  display: flex;
   flex: none;
-  gap: var(--lx-space-0);
-  min-height: var(--lx-touch);
-  padding-inline: calc(var(--lx-nav-edge) - var(--lx-space-2));
+  flex-direction: column;
+  padding-inline: var(--lx-nav-inset);
 }
 
-.lx-nav-rows .lx-bar-step {
-  height: var(--lx-touch);
-  font-size: var(--lx-text-md);
+.lx-nav-place {
+  display: grid;
+  grid-template-columns: calc(var(--lx-nav-words) - var(--lx-nav-edge)) minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: center;
+  min-height: calc(var(--lx-touch) + var(--lx-space-4));
+  padding: var(--lx-space-2) var(--lx-space-3);
+  border: 0;
+  border-radius: var(--lx-radius-4);
+  background: transparent;
+  color: var(--lx-fg);
+  text-align: left;
+  transition: background-color var(--lx-duration-item) var(--lx-ease-soft);
+}
+
+.lx-nav-place:active,
+.lx-nav-place[aria-expanded='true'] {
+  background: var(--lx-veil-2);
+}
+
+.lx-nav-place-mark {
+  display: grid;
+  grid-row: 1 / span 2;
+  place-items: center start;
+  color: var(--lx-fg-soft);
+}
+
+.lx-nav-place-name {
+  overflow: hidden;
+  font-size: var(--lx-text-display);
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.lx-nav-place-detail {
+  overflow: hidden;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-lg);
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* The pages' words on the left edge, the shown one in the text's colour, the others faint; one
@@ -353,20 +387,22 @@
   }
 }
 
-/* The new chat and the capsule are one height and one material, each a finger's reach: the new
-   chat its glyph alone on a disc of the capsule's glass, its name its tooltip, so nothing in the
-   foot outweighs the pages. */
+/* The new chat and the capsule are one height, each a finger's reach: the new chat is the
+   drawer's one primary action, its glyph and its name in ink, the capsule's quiet tools beside
+   it. */
 .lx-nav-new {
-  display: grid;
+  display: inline-flex;
   flex: none;
-  place-items: center;
-  width: var(--lx-nav-pill);
+  align-items: center;
+  gap: var(--lx-space-2);
   height: var(--lx-nav-pill);
-  padding: 0;
-  border: 1px solid var(--lx-line);
+  padding: 0 var(--lx-space-5) 0 var(--lx-space-4);
+  border: 0;
   border-radius: var(--lx-radius-round);
-  background: color-mix(in srgb, var(--lx-fg) 6%, var(--lx-bg));
-  color: var(--lx-fg);
+  background: var(--lx-fg);
+  color: var(--lx-bg);
+  font-size: var(--lx-text-md);
+  font-weight: 500;
   transition: transform var(--lx-duration-item) var(--lx-ease-soft);
 }
 

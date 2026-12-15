@@ -149,6 +149,11 @@ function diffStepsOf(doc: Doc, changed: readonly string[], front: Front, work: W
   }
 }
 
+/** Whether the window holds its side: a project open, a layer of it (Settings), or a phone,
+ *  whose drawer holds where the person is and Settings even with no project open. */
+export const holdsSide = (project: boolean, layered: boolean, phone: boolean): boolean =>
+  project || layered || phone
+
 /** What the phone's top line says: the chat's name over "project · machine". */
 export function phoneTitleOf(at: {
   readonly view: Pick<ViewState, 'sessions'>
@@ -156,7 +161,10 @@ export function phoneTitleOf(at: {
   readonly folder: string
   readonly machine: string | undefined
 }): { readonly title: string; readonly place: string } {
-  const title = chatName({ sessions: at.view.sessions, chosen: chatOf(at.route) }, at.folder)
+  // A chat not sent yet is "New chat": the phone has one chat on its screen, not a work session.
+  const chosen = chatOf(at.route)
+  const title =
+    chosen === null ? 'New chat' : chatName({ sessions: at.view.sessions, chosen }, at.folder)
   const project = at.folder.split('/').filter(Boolean).at(-1) ?? at.folder
   // No project (a phone with no machine yet): the machine's name alone.
   const place = [project, at.machine].filter(Boolean).join(' · ')

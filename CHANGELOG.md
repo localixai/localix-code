@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- On a phone, in the app and in a browser: the top line opens the drawer with ☰ (always, even
+  with no project) and names a chat not sent yet "New chat"; the drawer is opaque, with the machine
+  and the project as large rows and New Chat in words at its foot; a file's sheet lies on the
+  page's ground, its line numbers and its text one colour; Settings has Back in the top line and
+  no Back to App or search under it; Board is offered only with a project open.
 - Localix Code's site and docs are at localix.ai/code; code.localix.ai is Localix Code itself in a
   browser, its relay at code.localix.ai/relay. Settings' Website, the first run's download and the
   links to the docs and the Chrome extension's pages follow; the old addresses redirect.

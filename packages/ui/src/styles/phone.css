@@ -133,6 +133,14 @@
   padding-bottom: env(safe-area-inset-bottom);
 }
 
+/* The phone's sheet of a document lies on the page's own ground, opaque, as a pane does: its line
+   numbers and its text are one colour, and nothing of the drawer under it shows through. */
+.lx-drawer.lx-phone-sheet {
+  background: var(--lx-bg);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 /* A document in the phone's sheet (`workspace/phone-sheet.tsx`): the room under the sheet's head,
    which the document fills and scrolls in as it does in a pane; clear of the home bar. */
 .lx-phone-sheet-body {

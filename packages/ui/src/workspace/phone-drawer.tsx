@@ -1,10 +1,11 @@
 /**
- * The workspace's side on a phone: the drawer as glass across the whole screen, as the phone's
- * app has it (`styles/drawer.css`). At its top, where the person is: its host's places as one
- * line of the window bar's own steps (the machine / the project, `crumbs-face.ts`), each opening
- * its menu as a sheet; under them the pages, swiped or tapped: Sessions, Files, Git and
- * Terminals; past the last page a swipe closes it. At its foot, floating, New Work
- * Session (its pencil alone) and a capsule of Search, Settings and the account's picture
+ * The workspace's side on a phone: the drawer across the whole screen, opaque, as the phone's
+ * app has it (`styles/drawer.css`). At its top, where the person is: its host's places as large
+ * rows (the machine, then the project with its folder under its name, `crumbs-face.ts`), each
+ * opening its menu as a sheet; under them the pages, swiped or tapped: Sessions, Files, Git and
+ * Terminals; past the last page a swipe closes it. At its foot, floating, New Chat (its pencil
+ * and its name, the drawer's one primary action) and a capsule of Search, Settings and the
+ * account's picture
  * (its menu a sheet, where the host has no place of its own for it); Search turns the foot into a field that narrows
  * the chats. A swipe to the right across the chat pulls it out under the finger, one to one, and
  * a swipe back pushes it away (`lib/drawer-pull.ts`); Back, Escape, going to a chat from it and
@@ -25,7 +26,6 @@ import { usePageSnapshot } from './snapshot.ts'
 import { useDragAway } from '../drag/drag-away.ts'
 import { useDrawerPull } from '../lib/drawer-pull.ts'
 import { CrumbsInRows } from './crumbs-face.ts'
-import { NEW_WORK_SESSION } from './keys.ts'
 import { DrawerChats, DrawerTerminals } from './phone-drawer-lists.tsx'
 import type { SideProps, SideView } from './side.tsx'
 import { SidePages, shownView, sideViews } from './side.tsx'
@@ -135,7 +135,7 @@ export function PhoneDrawer(props: PhoneDrawerProps) {
           query={query}
           setQuery={setQuery}
           start={{
-            label: NEW_WORK_SESSION,
+            label: 'New Chat',
             glyph: <Icon name="edit" size={18} />,
             run: go(props.newSession),
           }}

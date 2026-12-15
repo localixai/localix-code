@@ -36,7 +36,7 @@ import { useLaidOut } from './layout-store.ts'
 import { splitWays } from './pane-acts.ts'
 import { Panes } from './pane-stacks.tsx'
 import { behindSheet, PhoneSheet } from './phone-sheet.tsx'
-import { phoneTitleOf, treeOrder, usePhoneWork } from './phone-work.ts'
+import { holdsSide, phoneTitleOf, treeOrder, usePhoneWork } from './phone-work.ts'
 import type { WorkspaceReaders } from './readers.ts'
 import { useGitStatus, useProjectTick } from './readers.ts'
 import { chatOf, sessionOf } from './route.ts'
@@ -221,6 +221,7 @@ const titleOf = (data: ReturnType<typeof useWindow>, props: WorkspaceProps) => (
   visible: data.place !== 'hidden',
   phone: data.phone ? data.phoneTitle : null,
   project: data.folder !== '',
+  layer: data.top === null ? null : 'Settings',
 })
 
 /** What a tab's menu does beyond closing: a terminal in its place, the Finder, a split. */
@@ -277,9 +278,8 @@ const paletteOf = (data: ReturnType<typeof useWindow>, props: WorkspaceProps) =>
 export function Workspace(props: WorkspaceProps) {
   const data = useWindow(props)
   const { store, work, front, place, toggle } = data
-  // A project is required: with none open the window holds no side (no sessions, files or Git),
-  // only the choice of a project in its middle (`no-folder.tsx`); a layer of the side (Settings)
-  // shows the side all the same, its own list in it.
+  // A project is required: with none open the window holds no side, only the choice of a project
+  // (`no-folder.tsx`); a layer (Settings) or a phone's drawer shows it all the same.
   const project = props.folder !== ''
   return (
     <WindowScope store={store} docs={props.docs} slots={offerSlots(props)}>
@@ -299,7 +299,7 @@ export function Workspace(props: WorkspaceProps) {
                   account={props.ownAccount === true || !data.reached ? null : data.view.account}
                 />
               ) : null}
-              {project || data.top !== null ? (
+              {holdsSide(project, data.top !== null, data.phone) ? (
                 <WorkSide
                   fold={toggle}
                   frame={{
