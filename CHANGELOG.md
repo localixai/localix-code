@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The wheel and the trackpad scroll a terminal. On a shell they move through its history; on a
+  full-screen program they reach the program (Claude Code, vim, less) or move it by its arrow keys
+  where it asked for them (top). Before, a terminal took only a finger's drag, so on the Mac and in
+  a browser nothing scrolled. Works with localixd 0.8.0.
 - A new chat on a machine where no agent runs shows the same quiet start list as any new chat,
   with Add a Coding Agent… as its last row, which opens Settings' Agents, instead of the whole
   agents' panel in the chat. A prompt sent there says that no coding agent runs on this machine,

@@ -1,6 +1,7 @@
 /**
  * What a page says it typed into a terminal (`TerminalKey`), decoded at the edge like every other
- * intent: a key names its place on the keyboard and every modifier, and nothing else passes.
+ * intent: a key names its place on the keyboard and every modifier, a wheel its whole rows and the
+ * cell it turned over, and nothing else passes.
  */
 import type { Decoder } from './decode.ts'
 import { array, boolean, fields, literal, number, orNull, string, tagged } from './decode.ts'
@@ -8,6 +9,16 @@ import type { TerminalKey } from './terminal.ts'
 import type { TerminalFindStep, TerminalIntent } from './terminals.ts'
 
 const mods = fields({ shift: boolean, ctrl: boolean, alt: boolean, meta: boolean })
+
+/** Whole rows a wheel turned, either way, at most a screen's worth of a thousand. */
+const whole: Decoder<number> = (input) =>
+  Number.isInteger(input) && Math.abs(input as number) <= 1000 ? (input as number) : null
+
+/** A cell's column or row on the screen, from 0. */
+const cell: Decoder<number> = (input) =>
+  Number.isInteger(input) && (input as number) >= 0 && (input as number) < 1000
+    ? (input as number)
+    : null
 
 export const terminalKey: Decoder<TerminalKey> = tagged<'type', TerminalKey>('type', {
   text: fields({ type: literal('text'), text: string }),
@@ -19,6 +30,7 @@ export const terminalKey: Decoder<TerminalKey> = tagged<'type', TerminalKey>('ty
     mods,
     optionMeta: boolean,
   }),
+  wheel: fields({ type: literal('wheel'), by: whole, x: cell, y: cell }),
 })
 
 /** A terminal's size each way, as the daemon takes it: 1 to 1000 cells. */

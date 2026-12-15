@@ -124,8 +124,10 @@ export interface TerminalMods {
 }
 
 /**
- * What a person typed into a terminal: text, a paste, or a key by its place on the keyboard (the
- * W3C `KeyboardEvent.code`: `KeyA`, `Enter`, `ArrowUp`) with what it types and the modifiers held.
+ * What a person typed into a terminal: text, a paste, a key by its place on the keyboard (the
+ * W3C `KeyboardEvent.code`: `KeyA`, `Enter`, `ArrowUp`) with what it types and the modifiers held,
+ * or the wheel turned over a cell: the daemon gives it to a program that takes the mouse, as arrow
+ * keys to a full-screen one that asked, else moves this view through the history.
  */
 export type TerminalKey =
   | { readonly type: 'text'; readonly text: string }
@@ -141,6 +143,14 @@ export type TerminalKey =
        * unmodified character. False: Option types the layout's character.
        */
       readonly optionMeta: boolean
+    }
+  | {
+      readonly type: 'wheel'
+      /** Whole rows, negative toward the history. */
+      readonly by: number
+      /** The cell it turned over: its column and its row on the screen, from 0. */
+      readonly x: number
+      readonly y: number
     }
 
 /** How a terminal's program ended: its exit code, or the signal that ended it. */

@@ -120,6 +120,7 @@ const INPUTS: Inputs = {
       ...(key.optionMeta ? { optionMeta: true } : {}),
     }
   },
+  wheel: (key) => ({ type: 'wheel', by: key.by, x: key.x, y: key.y }),
 }
 
 /** A key as `terminals/input` takes it. */
