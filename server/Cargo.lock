@@ -1233,7 +1233,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "relay-application"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ed25519-dalek",
  "relay-domain",
@@ -1242,7 +1242,7 @@ dependencies = [
 
 [[package]]
 name = "relay-crypto"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64 0.23.1",
  "ed25519-dalek",
@@ -1257,7 +1257,7 @@ dependencies = [
 
 [[package]]
 name = "relay-domain"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ed25519-dalek",
  "hkdf",
@@ -1268,7 +1268,7 @@ dependencies = [
 
 [[package]]
 name = "relay-http"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -1290,7 +1290,7 @@ dependencies = [
 
 [[package]]
 name = "relay-issuer"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "relay-application",
  "reqwest",
@@ -1300,7 +1300,7 @@ dependencies = [
 
 [[package]]
 name = "relay-memory"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "relay-application",
  "relay-domain",
@@ -1308,7 +1308,7 @@ dependencies = [
 
 [[package]]
 name = "relay-postgres"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "relay-application",
  "relay-domain",
@@ -1319,7 +1319,7 @@ dependencies = [
 
 [[package]]
 name = "relay-server"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "axum",
  "relay-application",
@@ -1338,7 +1338,7 @@ dependencies = [
 
 [[package]]
 name = "relay-testkit"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64 0.23.1",
  "relay-application",
@@ -1350,7 +1350,7 @@ dependencies = [
 
 [[package]]
 name = "relay-wire"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64 0.23.1",
  "proptest",
@@ -1592,7 +1592,7 @@ dependencies = [
 
 [[package]]
 name = "server-rules"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde_json",
  "sha2",
