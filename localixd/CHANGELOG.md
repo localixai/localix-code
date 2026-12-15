@@ -6,6 +6,8 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-15
+
 ### Added
 - Each listed session says where it came from (`ai.localix/origin` on every `session/list` entry
   and the session of `_ai.localix/sessions/changed`): `made`, a client made it through this
