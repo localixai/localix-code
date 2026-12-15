@@ -5,8 +5,8 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import type { Done } from '../src/hands/interact.ts'
-import { planSteps, runSteps } from '../src/hands/steps.ts'
+import type { Done } from '../src/interact.ts'
+import { planSteps, runSteps } from '../src/steps.ts'
 
 /** What `work` failed with, or `no error`. */
 const failure = (work: Promise<unknown>): Promise<string> =>

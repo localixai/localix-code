@@ -7,7 +7,7 @@
  * that changed has a new isolated world with no probe: it is put in again and the call made once
  * more. What the page told (probe/told.ts) comes with the replies and is kept until drained.
  */
-import type { Notice } from './reading.ts'
+import type { Notice } from '@localix-code/hands'
 
 /** The probe's file in the extension, as the build writes it (`vite.config.ts`). */
 export const PROBE_FILE = 'hands/probe.js'

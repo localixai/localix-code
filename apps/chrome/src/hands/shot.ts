@@ -7,19 +7,13 @@
  * no tab came to the front of its window while it was taken (Chrome tells an activation before
  * the answer of a capture that follows it): else it could be of the person's own page.
  */
-import type { Picture } from './interact.ts'
+import type { Picture, Shot } from '@localix-code/hands'
+import { readRect } from '@localix-code/hands'
+
 import { bounded, type Injector, type ProbeLink } from './probe-link.ts'
-import { readRect } from './probe-replies.ts'
 import { BEHIND, FRAME_MS, MOVED, NO_FRAME, shotFailed } from './shot-words.ts'
 
 const QUALITY = 70
-
-/** What a picture is of, and the picture. */
-export interface Shot {
-  readonly picture: Picture
-  readonly width: number
-  readonly height: number
-}
 
 /** The data of a `data:` URL, and its type. */
 function pictureOf(url: string): Picture {

@@ -4,7 +4,7 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import { commandsGuide, stepOf, words } from '../src/hands/short.ts'
+import { commandsGuide, stepOf, words } from '../src/short.ts'
 
 describe('words', () => {
   test('quotes keep spaces, a backslash keeps the next character, nothing is substituted', () => {

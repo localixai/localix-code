@@ -2,7 +2,7 @@
  * The groups' port over Chrome's `tabs` and `tabGroups`, for the window of the tab the chat is
  * beside (or the panel's own window when it is beside none).
  */
-import type { GroupInfo, TabInfo, WindowTabsPort } from './groups.ts'
+import type { GroupInfo, TabInfo, WindowTabsPort } from '@localix-code/hands'
 
 type Ids = [number, ...number[]]
 

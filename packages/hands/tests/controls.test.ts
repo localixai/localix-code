@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import { controlRef, named, planActs, saidAct } from '../src/hands/controls.ts'
+import { controlRef, named, planActs, saidAct } from '../src/controls.ts'
 
 const elements = [
   { ref: 'e1', role: 'textbox', name: 'Email' },

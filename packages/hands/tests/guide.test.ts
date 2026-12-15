@@ -5,9 +5,9 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import { BROWSER_FIELDS } from '../src/hands/fields.ts'
-import { description, guide } from '../src/hands/guide.ts'
-import { INTERACT_FIELDS } from '../src/hands/interact.ts'
+import { BROWSER_FIELDS } from '../src/fields.ts'
+import { description, guide } from '../src/guide.ts'
+import { INTERACT_FIELDS } from '../src/interact.ts'
 
 describe('the guide', () => {
   test('the description fits and points at the topics', () => {

@@ -10,6 +10,7 @@
   "dependencies": {
     "@localix-ai/localixd-sdk": "workspace:*",
     "@localix-code/contracts": "workspace:*",
+    "@localix-code/hands": "workspace:*",
     "@localix-code/runtime": "workspace:*",
     "@localix-code/ui": "workspace:*",
     "react": "19.3.1",

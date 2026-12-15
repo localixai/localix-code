@@ -7,9 +7,8 @@
 import { webAddress } from './address.ts'
 import { Seen } from './changes.ts'
 import { guide } from './guide.ts'
-import type { Done, PagePort } from './interact.ts'
+import type { Done, PagePort, Picture } from './interact.ts'
 import { runInteract, unread } from './interact.ts'
-import type { Shot } from './shot.ts'
 import type { Step } from './steps.ts'
 import { planSteps, runSteps, STEP_ACTIONS } from './steps.ts'
 import type { HandTab, Made } from './tabs.ts'
@@ -33,7 +32,14 @@ const MADE: Readonly<Record<Exclude<Made, null>, string>> = {
   own: ' It is a tab of yours, in your own window, in the tab group Localix.',
 }
 
-/** What the actions reach Chrome through. */
+/** A picture of a tab, or of an element in it, and its size in pixels. */
+export interface Shot {
+  readonly picture: Picture
+  readonly width: number
+  readonly height: number
+}
+
+/** What the actions reach the browser through: a host's tabs, pages and pictures. */
 export interface HandsPorts {
   /** Whether a chat sits beside the tab `w1`, which is what the guide's overview says. */
   readonly beside: boolean

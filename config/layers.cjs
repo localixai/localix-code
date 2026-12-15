@@ -21,6 +21,9 @@
  *     relay       formats, the handshake and the transport
  *   2 ui          React components that draw the view model and emit intents   contracts, view,
  *                                                                                  ui-kit
+ *   2.5 hands     a browser's hands with no platform: the in-page probe, the    runtime (its
+ *                 outline and refs, interact over a page's port, the window      window tool's
+ *                 tool's actions over a host's ports, steps, guide               types)
  *   2.5 fixtures  made-up typed data of the ui's states, for development and   contracts, view,
  *                 tests only: no product code takes it (the catalogue, the       ui (its types)
  *                 editor's dev page and tests do)
@@ -29,7 +32,8 @@
  *   3 vscode-page apps/vscode/page: the page inside a webview, the bridge to    contracts, ui,
  *                 the host and the ui                                           fixtures (dev)
  *   3 chrome      apps/chrome: the browser's extension, the chat in a side      contracts,
- *                 panel beside a tab (the same page client as apps/web's)       runtime, ui
+ *                 panel beside a tab (the same page client as apps/web's)       runtime, ui,
+ *                                                                               hands
  *   3 web         apps/web: the product's page, in a browser and in its Tauri   contracts,
  *                 shell, reaching the account's machines through the relay      runtime,
  *                 (the page client on a relay transport, one per machine)       transport-relay,
@@ -126,6 +130,14 @@ module.exports = {
       'happy-dom',
     ],
   },
+  // A browser's hands with no platform (the probe, interact, the window tool's actions over a
+  // host's ports): Chrome's extension takes it, and an in-app browser on the Mac and Android next.
+  [`${SCOPE}hands`]: {
+    dir: 'packages/hands',
+    layer: 2.5,
+    uses: [`${SCOPE}runtime`],
+    npm: [],
+  },
   [`${SCOPE}fixtures`]: {
     dir: 'packages/fixtures',
     layer: 2.5,
@@ -158,7 +170,7 @@ module.exports = {
   [`${SCOPE}chrome`]: {
     dir: 'apps/chrome',
     layer: 3,
-    uses: [`${SCOPE}contracts`, `${SCOPE}runtime`, `${SCOPE}ui`],
+    uses: [`${SCOPE}contracts`, `${SCOPE}runtime`, `${SCOPE}ui`, `${SCOPE}hands`],
     npm: '*',
   },
   // The product's page (TERM-120): `app/` in a browser and in its Tauri shell (`src-tauri/`, the

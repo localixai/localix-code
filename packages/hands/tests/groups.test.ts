@@ -6,8 +6,8 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import type { GroupInfo, TabInfo, WindowTabsPort } from '../src/hands/groups.ts'
-import { WindowGroups } from '../src/hands/groups.ts'
+import type { GroupInfo, TabInfo, WindowTabsPort } from '../src/groups.ts'
+import { WindowGroups } from '../src/groups.ts'
 
 const failure = (work: Promise<unknown>): Promise<string> =>
   work.then(

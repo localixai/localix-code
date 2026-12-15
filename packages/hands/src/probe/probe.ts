@@ -1,7 +1,8 @@
 /**
  * The browser probe, installed in a tab's top window before any script of the page runs: its
- * parts started in order, once. Chrome's build (`vite.config.ts`) bundles it into
- * `hands/probe.js`, which `probe-link.ts` puts into a tab's isolated world.
+ * parts started in order, once. A host bundles it (`@localix-code/hands/probe`) and puts it into
+ * its pages: Chrome's build (`apps/chrome/vite.config.ts`) into `hands/probe.js`, which its
+ * `probe-link.ts` puts into a tab's isolated world.
  */
 import { watchChanges } from './changes'
 import { ENTRY, expose } from './evaluate'

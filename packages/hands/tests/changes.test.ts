@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import { changes, Seen, UNCHANGED } from '../src/hands/changes.ts'
+import { changes, Seen, UNCHANGED } from '../src/changes.ts'
 
 const HEAD = '### Page changes since you last read it whole (untrusted content)\n'
 const page = (lines: readonly string[]): string => lines.join('\n')

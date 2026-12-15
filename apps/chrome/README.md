@@ -101,14 +101,15 @@ the agent marked as the page's, written by whoever made the page.
   `chat-folder.ts` makes each new chat its folder (`_ai.localix/files/mkdir`) before it starts;
   `agent-tools.ts` declares the panel's MCP server (`{"type":"acp"}`) and answers it with the
   `window` tool.
-- `src/hands/`, the agent's hands: the page probe (`src/hands/probe/`, taken from the former macOS
-  app and built into `dist/hands/probe.js`) injected into a tab's isolated world by
-  `chrome.scripting`, and around it the order of an `interact` (fill, select, click by ref or
-  name, keys, wait, read), the outline's changes since the last whole read, `steps`, an address
-  loaded in the chat's own tab (Chrome opens a side panel only on a person's click, so a new tab
-  would have no chat), a second tab beside it (`tabs-chrome.ts`: split view, else the next tab),
-  the person's tabs listed, grouped and closed on their word (`groups.ts`), and screenshots by
-  `tabs.captureVisibleTab`. The pure parts are tested apart from Chrome.
+- `src/hands/`, the agent's hands in Chrome: the ports of `@localix-code/hands` (the shared
+  package with the page probe, the order of an `interact`, the outline's changes, `steps`, the
+  window tool's actions and its guide). `probe-link.ts` puts the probe (built into
+  `dist/hands/probe.js`) into a tab's isolated world by `chrome.scripting`; `page-port.ts` drives
+  a tab as `interact` asks; `tab-load.ts` follows a load; an address loads in the chat's own tab
+  (Chrome opens a side panel only on a person's click, so a new tab would have no chat), a second
+  tab beside it (`tabs-chrome.ts`: split view, else the next tab), the person's tabs listed,
+  grouped and closed on their word (`groups-chrome.ts`), and screenshots by
+  `tabs.captureVisibleTab` (`shot.ts`). `index.ts` joins them into the window tool's host.
 - `src/native/`, the connection: `port.ts` starts localixd with `chrome.runtime.connectNative`
   and makes the port the SDK's transport once localixd said hello (the person's home and its
   version); `pieces.ts` cuts an ACP line into the pieces native messaging carries, at most 128 KiB

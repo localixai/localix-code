@@ -8,19 +8,22 @@
  */
 import type { WindowAnswer, WindowHost } from '@localix-code/runtime'
 
-import type { HandAction } from './acts.ts'
-import { HandActs } from './acts.ts'
-import { doersOf, TAB_ACTIONS } from './dispatch.ts'
-import { BROWSER_FIELDS } from './fields.ts'
-import { description } from './guide.ts'
-import { WindowGroups } from './groups.ts'
+import type { Done, HandAction } from '@localix-code/hands'
+import {
+  BROWSER_FIELDS,
+  description,
+  doersOf,
+  HandActs,
+  HandTabs,
+  TAB_ACTIONS,
+  WindowGroups,
+} from '@localix-code/hands'
+
 import { chromeWindowTabs } from './groups-chrome.ts'
-import type { Done } from './interact.ts'
 import { chromePage } from './page-port.ts'
 import { chromeInjector, ProbeLink } from './probe-link.ts'
 import { shoot } from './shot.ts'
 import { followed, START_MS } from './tab-load.ts'
-import { HandTabs } from './tabs.ts'
 import { chromeTabs } from './tabs-chrome.ts'
 
 /** A call's report and page, as one text. */

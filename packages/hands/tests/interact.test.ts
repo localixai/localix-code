@@ -5,8 +5,8 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import type { PagePort, Snapshot } from '../src/hands/interact.ts'
-import { runInteract, unread } from '../src/hands/interact.ts'
+import type { PagePort, Snapshot } from '../src/interact.ts'
+import { runInteract, unread } from '../src/interact.ts'
 
 const snapshot: Snapshot = {
   epoch: '1',

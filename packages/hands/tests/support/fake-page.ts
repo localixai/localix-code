@@ -1,7 +1,7 @@
 /**
  * A page for the probe's checks, with no browser: a realm of its own (a page may change its
  * prototypes without touching the test's), the few DOM classes the probe keeps and calls, and the
- * probe installed first, as a host installs it: bundled here from Chrome's own source into one
+ * probe installed first, as a host installs it: bundled here from its own source into one
  * plain script, the placeholders a host fills (`__TOKEN__`, `__CALL_KEY__`, `__HEADLESS__`) left
  * in.
  */
@@ -9,7 +9,7 @@
 import { createContext, runInContext } from 'node:vm'
 
 const bundle = await Bun.build({
-  entrypoints: [new URL('../../src/hands/probe/probe.ts', import.meta.url).pathname],
+  entrypoints: [new URL('../../src/probe/probe.ts', import.meta.url).pathname],
   format: 'iife',
   define: { __SCRIPT_MS__: '20000' },
 })

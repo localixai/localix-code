@@ -6,7 +6,7 @@
 import { describe, expect, test } from 'bun:test'
 import * as fc from 'fast-check'
 
-import { diffLines } from '../src/hands/changes.ts'
+import { diffLines } from '../src/changes.ts'
 
 /** The longest common subsequence's length, by the plain table. */
 function common(a: readonly string[], b: readonly string[]): number {

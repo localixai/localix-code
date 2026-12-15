@@ -4,16 +4,16 @@
  * own events (`tab-load.ts`); an address, back and reload by Chrome's tabs API; a wait for text
  * run in the page itself, again in the next document when the page moved on.
  */
-import type { PagePort } from './interact.ts'
 import type { Injector, ProbeLink } from './probe-link.ts'
 import { bounded } from './probe-link.ts'
+import type { PagePort } from '@localix-code/hands'
 import {
   readEpoch,
   readNavigating,
   readPageText,
   readPressed,
   readSnapshot,
-} from './probe-replies.ts'
+} from '@localix-code/hands'
 import { followed, loaded, settledLoad, START_MS } from './tab-load.ts'
 
 /** Runs in the tab: until it shows `wanted` (its text, or a control's name or value as the

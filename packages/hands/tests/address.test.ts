@@ -4,7 +4,7 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import { webAddress } from '../src/hands/address.ts'
+import { webAddress } from '../src/address.ts'
 
 describe('webAddress', () => {
   test('an address with no scheme is https, this machine is http', () => {

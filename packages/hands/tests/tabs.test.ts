@@ -5,8 +5,8 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import type { Place, TabsChrome } from '../src/hands/tabs.ts'
-import { HandTabs } from '../src/hands/tabs.ts'
+import type { Place, TabsChrome } from '../src/tabs.ts'
+import { HandTabs } from '../src/tabs.ts'
 
 const failure = (work: Promise<unknown>): Promise<string> =>
   work.then(

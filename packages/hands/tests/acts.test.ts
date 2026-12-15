@@ -5,10 +5,10 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import type { HandsPorts } from '../src/hands/acts.ts'
-import { HandActs } from '../src/hands/acts.ts'
-import type { PagePort } from '../src/hands/interact.ts'
-import { HandTabs } from '../src/hands/tabs.ts'
+import type { HandsPorts } from '../src/acts.ts'
+import { HandActs } from '../src/acts.ts'
+import type { PagePort } from '../src/interact.ts'
+import { HandTabs } from '../src/tabs.ts'
 
 /** What `work` failed with, or `no error`. */
 const failure = (work: Promise<unknown>): Promise<string> =>

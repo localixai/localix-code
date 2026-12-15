@@ -41,6 +41,7 @@
       "dependencies": {
         "@localix-ai/localixd-sdk": "workspace:*",
         "@localix-code/contracts": "workspace:*",
+        "@localix-code/hands": "workspace:*",
         "@localix-code/runtime": "workspace:*",
         "@localix-code/ui": "workspace:*",
         "react": "19.3.1",
@@ -112,7 +113,7 @@
     },
     "localixd/sdk": {
       "name": "@localix-ai/localixd-sdk",
-      "version": "0.8.0",
+      "version": "0.9.0",
       "devDependencies": {
         "@localix-ai/flowapi": "0.4.0",
         "@types/bun": "1.4.5",
@@ -144,6 +145,13 @@
         "@localix-code/contracts": "workspace:*",
         "@localix-code/ui": "workspace:*",
         "@localix-code/view": "workspace:*",
+      },
+    },
+    "packages/hands": {
+      "name": "@localix-code/hands",
+      "version": "0.0.0",
+      "dependencies": {
+        "@localix-code/runtime": "workspace:*",
       },
     },
     "packages/patch": {
@@ -463,6 +471,8 @@
     "@localix-code/core": ["@localix-code/core@workspace:packages/core"],
 
     "@localix-code/fixtures": ["@localix-code/fixtures@workspace:packages/fixtures"],
+
+    "@localix-code/hands": ["@localix-code/hands@workspace:packages/hands"],
 
     "@localix-code/patch": ["@localix-code/patch@workspace:packages/patch"],
 

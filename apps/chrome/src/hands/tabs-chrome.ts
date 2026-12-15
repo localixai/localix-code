@@ -7,7 +7,7 @@
  * of each and their focus are never taken, and they find what the agent opened in one place.
  * Chrome's tab events are followed once, for every watcher (one a caller's tabs) until it stops.
  */
-import type { Shows, TabsChrome } from './tabs.ts'
+import type { Shows, TabsChrome } from '@localix-code/hands'
 
 /** The group a tab of the agent's own joins in its window. */
 const GROUP = 'Localix'

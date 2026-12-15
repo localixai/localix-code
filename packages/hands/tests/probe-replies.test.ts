@@ -4,7 +4,7 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import { readNavigating, readPageText, readSnapshot } from '../src/hands/probe-replies.ts'
+import { readNavigating, readPageText, readSnapshot } from '../src/probe-replies.ts'
 
 describe('readSnapshot', () => {
   test('keeps what reading and acting need', () => {

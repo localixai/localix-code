@@ -9,6 +9,10 @@
       "entry": ["src/index.ts", "tests/support/browser-entry.ts"],
       "project": ["src/**/*.ts", "tests/**/*.ts"]
     },
+    "packages/hands": {
+      "entry": ["src/index.ts", "src/probe/probe.ts"],
+      "project": ["src/**/*.ts", "tests/**/*.ts"]
+    },
     "packages/*": {
       "project": ["src/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}"]
     },

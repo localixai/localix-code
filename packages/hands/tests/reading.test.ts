@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import { outlineText, readText, toldBlock } from '../src/hands/reading.ts'
+import { outlineText, readText, toldBlock } from '../src/reading.ts'
 
 const view = { title: 'Shop', url: 'https://shop.test/', outline: '- button "Buy" [ref=e3]' }
 

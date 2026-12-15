@@ -3,7 +3,7 @@
  * runs, and the members of the window that the WebView and the probe itself put there.
  */
 
-/** The names the host writes into the script: Chrome's build defines them (`vite.config.ts`).
+/** The names the host writes into the script: its build defines them (Chrome's `vite.config.ts`).
  *  Their spelling is the host's, not the probe's. */
 interface HostNames {
   /** Whether the window is one nobody sees: `true` or `false`. */
