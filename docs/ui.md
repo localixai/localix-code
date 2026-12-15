@@ -959,11 +959,13 @@ The tokens set the timings (the kit's `tokens.css`); a component never picks its
   value or chevron on the right. A fill belongs only to what is pressed or typed into: a row's
   hover, a field, a selection. A new settings screen starts from these sections, never from a
   card of its own.
-- **One left edge, a reading width.** A section stands beside the list, 32 px in from it, its
-  title, line, groups and rows on one left edge and at most 44rem wide, so a row's name and its
-  control stay near each other in a wide window; the room past them stays free at the right,
-  never shared out on both sides (`prefs.css`). A page of a stream or a table (a machine's Log) is
-  wide: it takes the place's whole width and height and scrolls on its own.
+- **One column, near its list.** A section's page is one column at most 55rem (880 px) wide,
+  with a third of the room left over before it and two thirds after, so it stands near the list
+  it belongs to and the room around it reads as a margin (`prefs.css`); its groups stand one under
+  another, each title over its rows, 32 px apart; a hint keeps to 35rem. A quiet button on a
+  row's right ends its words on the column's edge, where a value's end. A page of a stream or a
+  table (a machine's Log) is wide: it takes the place's whole width and height and scrolls on its
+  own.
 - **A page inside a section takes the section's head**: "Machines › This Mac › Log" in place of
   the title and its line, each step above the last a way back and Back one step up
   (`section-head.tsx`, `StepScope`); no page draws a second head under it.

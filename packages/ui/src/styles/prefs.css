@@ -12,7 +12,7 @@
 .lx-prefs-head {
   display: flex;
   flex-direction: column;
-  gap: var(--lx-space-2);
+  gap: var(--lx-space-1);
 }
 
 /* Settings' sections one under another where a part holds several (Settings' Agents, the new
@@ -195,15 +195,22 @@
   gap: var(--lx-space-8);
   min-height: 0;
   overflow-y: auto;
-  padding: var(--lx-space-6) var(--lx-space-8) var(--lx-space-8);
+  padding: var(--lx-space-8);
 }
 
-/* A section's parts share one left edge beside the list and keep a reading width, so a row's name
-   and its control stay near each other however wide the window is (owner 2026-12-15: settings
-   pressed to the centre); the room past them is left free at the right. */
+/* A section is one column of a reading width, 55rem, with a third of the room left over before it
+   and two thirds after: near the list it belongs to, so the room around it reads as a margin, not
+   as a column hanging in the middle or pressed to the list's edge (owner 2026-12-15, after both).
+   Groups stand one under another, each title over its rows. */
 .lx-settings-page > :not(.lx-settings-back) {
   width: 100%;
-  max-width: 44rem;
+  max-width: 55rem;
+  margin-inline-start: max(0%, calc((100% - 55rem) / 3));
+}
+
+/* A hint keeps a line short enough to read, however wide its row. */
+.lx-settings-page :is(.lx-settings-row-hint, .lx-settings-rows > .lx-setting .lx-setting-detail) {
+  max-width: 35rem;
 }
 
 /* A wide page (a stream or a table: a machine's log) takes the whole place, and scrolls on its own
@@ -214,6 +221,7 @@
 
 .lx-settings-page:has(.lx-dpage[data-wide]) > :not(.lx-settings-back) {
   max-width: none;
+  margin-inline-start: 0;
 }
 
 .lx-settings-page:has(.lx-dpage[data-wide]) > .lx-prefs {
@@ -281,6 +289,7 @@
   margin: 0;
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-lg);
+  line-height: var(--lx-leading-row);
   text-wrap: pretty;
 }
 
@@ -610,6 +619,20 @@ html[data-ligatures='off'] :is(.lx-signin-term, .lx-pref-sample, pre, code) {
 
 .lx-settings-actions > .lx-button-quiet:not(.lx-button-small):last-child {
   margin-inline-end: calc(-1 * var(--lx-space-4));
+}
+
+/* The same in a row: where its control stands on the right, a quiet button's words end on the
+   column's edge, where a fact's value ends (Manage… under Email). */
+.lx-settings-row[data-inline='true']
+  > .lx-settings-row-control
+  > .lx-button-quiet:not(.lx-button-small):last-child {
+  margin-inline-end: calc(-1 * var(--lx-space-4));
+}
+
+@container (min-width: 34rem) {
+  .lx-settings-row > .lx-settings-row-control > .lx-button-quiet:not(.lx-button-small):last-child {
+    margin-inline-end: calc(-1 * var(--lx-space-4));
+  }
 }
 
 /* The ui's own rows (`daemon-rows.tsx`: a switch, a row that opens something, a fact) in a

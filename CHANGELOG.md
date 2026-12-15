@@ -35,9 +35,11 @@
   fold under one line at the list's foot, "3 Other Sessions". One opened here, shown, or whose
   agent works or asks stays with the rest; a search looks through both. It needs localixd 0.9.0,
   which says where each session came from; an older one's sessions all stay in the list.
-- Settings stand beside their list on one left edge, at a reading width, instead of a column in
-  the middle of a wide window. A page inside a section says the way down in the section's head
-  ("Machines › This Mac › Log"), each step a way back, with no second head under it.
+- Settings read as one page in a wide window: one column up to 880 px, near the list of sections
+  rather than in the middle of the window, groups under their titles, hints kept to a short line.
+  Manage… and Sign Out end on the column's edge, as the values above them do. A page inside a
+  section says the way down in the section's head ("Machines › This Mac › Log"), each step a way
+  back, with no second head under it.
 - A machine's Log is a console: it fills the page and scrolls on its own, long lines in full
   (sideways, or wrapped by Wrap Lines), a Filter over every word of a line, Copy Lines, and Follow,
   which keeps the newest line in view until the list is scrolled up. A warning and an error have
