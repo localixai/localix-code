@@ -274,6 +274,18 @@ by `(machine, projectId, workId)`. A client hides what the grant denies.
 
 `folders` and `harnesses` are absent when the grant covers every one.
 
+`ai.localix/outdated` is on the answer's `_meta` only when `localixd acp` carried it from a
+`serve` older than itself that it kept rather than replaced: one that holds a turn or a terminal,
+cannot say whether it does, or could not be ended ([Running](running.md#running-it)). It names
+the `serve`'s version (`serveVersion`, absent when it said none), the `acp`'s (`acpVersion`) and
+whether the `serve` was idle (`yes`, `no` or `unknown`; a value a client does not know reads as
+`unknown`). A client says that an older daemon holds the folder and offers the person a restart:
+`localixd stop`, then `acp` again.
+
+```json localix ai.localix/outdated
+{ "serveVersion": "0.7.0", "acpVersion": "0.9.0", "idle": "no" }
+```
+
 ## Sessions
 
 A session lives in one harness, the agent that runs it. The daemon gives each session its own id

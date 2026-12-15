@@ -9,8 +9,10 @@
 //! The first exchange is the client's `initialize`, whose answer is held until the `serve` that
 //! gave it is judged; an older one is replaced first (`opening`).
 
+pub mod idle;
 pub mod judged;
 pub mod opening;
+pub mod probe;
 
 use std::borrow::Cow;
 use std::collections::BTreeSet;

@@ -17,6 +17,7 @@ import {
   decodeHarnessPick,
   decodeHistoryMeta,
   decodeListMeta,
+  decodeOutdatedMeta,
   decodePlaceMeta,
   decodePromptMeta,
   decodeProtocolMeta,
@@ -43,7 +44,10 @@ const userUpdate = { ...update, 'ai.localix/prompt': decodePromptMeta }
 const harness = { 'ai.localix/harness': decodeHarnessMeta }
 
 const carriers: CarrierDecoders = {
-  InitializeResponse: { 'ai.localix/daemon': decodeDaemonMeta },
+  InitializeResponse: {
+    'ai.localix/daemon': decodeDaemonMeta,
+    'ai.localix/outdated': decodeOutdatedMeta,
+  },
   AgentCapabilities: { 'ai.localix/protocol': decodeProtocolMeta },
   NewSessionResponse: harness,
   ResumeSessionResponse: harness,

@@ -68,20 +68,34 @@ the lock of `daemon.pid`, the `serve` that loses says the other is running and e
 `localixd: already running on <socket> (pid <n>)` and exits 0; a socket left by one that died is
 replaced.
 
-A `serve` older than the `acp` that reached it is replaced. A `serve` started from another file
-(an older install, an app's own copy, npm) does not follow the file a newer `acp` runs from, so it
-can hold the folder after an update. `acp` judges the `serve` by its answer to the client's
-`initialize`, held until then: older is a version under `ai.localix/daemon` below the `acp`'s
-own, no such key at all, or a protocol below the one the `acp` would speak to that client. It
-then ends that `serve` as `localixd stop` does, starts its own and sends it the same
-`initialize`, so the client reads one answer, the new daemon's. Nothing else the client sent is
-read before that answer, so no line is lost or sent twice. Only the pid that `daemon.pid` named
-before the old `serve` answered is signalled, and only while that process still holds the socket:
-a `serve` another `acp` started in the meantime is left alone, and so is one whose claim wrote no
-pid. A newer `serve` is left alone. An `acp` replaces at most one `serve`; when the replacement
-fails or is still older, it carries the answer it has, and its log says why (`serve.older`,
-`serve.kept`, `serve.replaced`). Ending the old `serve` stops its harnesses, so a turn running in
-it fails, as after `localixd stop`.
+A `serve` older than the `acp` that reached it is replaced when it is idle. A `serve` started
+from another file (an older install, an app's own copy, npm) does not follow the file a newer
+`acp` runs from, so it can hold the folder after an update. `acp` judges the `serve` by its
+answer to the client's `initialize`, held until then: older is a version under
+`ai.localix/daemon` below the `acp`'s own, no such key at all, or a protocol below the one the
+`acp` would speak to that client.
+
+Ending a `serve` ends what runs in it: its turns fail and its terminals' programs end. So `acp`
+first asks the older `serve`, on a connection of its own and within 5 seconds, for
+`_ai.localix/terminals/list` and every page of `session/list` (at most 64). It is idle when no
+session's `ai.localix/turn` is `running`, `waiting` or `unknown` (a turn seen only outside the
+daemon does not count: it does not run there) and no terminal's program still runs. A `serve`
+before protocol 5 does not say turns, and one that does not answer in time cannot say either.
+
+Only an idle `serve` is replaced: `acp` ends it as `localixd stop` does, starts its own and sends
+it the same `initialize`, so the client reads one answer, the new daemon's. Nothing else the
+client sent is read before that answer, so no line is lost or sent twice. Only the pid that
+`daemon.pid` named before the old `serve` answered is signalled, and only while that process
+still holds the socket: a `serve` another `acp` started in the meantime is left alone, and so is
+one whose claim wrote no pid.
+
+A `serve` that holds work, or cannot say, is kept, and so is an idle one that could not be ended.
+The client reads its answer with `ai.localix/outdated` on the result's `_meta`: `serveVersion`
+(absent when it said none), `acpVersion`, and `idle` (`yes`, `no` or `unknown`). A client shows
+that an older daemon still holds the folder and lets the person restart it when they choose:
+`localixd stop`, then the client starts `acp` again. A newer `serve` is left alone. An `acp`
+replaces at most one `serve`, and its log says what it did and why (`serve.older`, `serve.kept`,
+`serve.replaced`).
 
 A `serve` started by `acp` reads the login shell's `PATH` once as it starts (`$SHELL -lc`, at most
 3 seconds) and adds its folders after its own: the harnesses it starts, and the shell of a

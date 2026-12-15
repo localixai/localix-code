@@ -8945,6 +8945,16 @@ export type StateMeta = {
   [key: string]: unknown;
 };
 
+export type OutdatedMeta = {
+  /** The version the serve said; absent when it said none. */
+  serveVersion?: string;
+  /** The version of the acp that found it older. */
+  acpVersion: string;
+  /** yes: it said it holds no turn and no running terminal, and was kept for another reason (its pid unknown, or it could not be stopped); no: it holds a turn running or waiting, or a terminal whose program runs; unknown: it could not say. A value a client does not know is read as unknown. */
+  idle: "yes" | "no" | "unknown" | string;
+  [key: string]: unknown;
+};
+
 export type SubagentMeta = {
   parent?: string;
   launch?: {

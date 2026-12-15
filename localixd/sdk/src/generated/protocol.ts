@@ -1076,11 +1076,15 @@ export interface MetaKeys {
    * On clientCapabilities._meta of a v1 client's initialize params: it takes each ACP v2 state_update as _ai.localix/session/state.
    */
   "ai.localix/state": T.StateMeta;
+  /**
+   * On the initialize result an acp carries from a serve older than itself that it did not replace (it holds a turn or a terminal, cannot say, or could not be ended): which serve answered, which acp found it older, and whether it was idle, so a person can choose to restart it.
+   */
+  "ai.localix/outdated": T.OutdatedMeta;
 }
 
 /** The types whose own `_meta` carries keys of the protocol: each with those keys. */
 export interface MetaCarriers {
-  "InitializeResponse": { "ai.localix/daemon"?: T.DaemonMeta };
+  "InitializeResponse": { "ai.localix/daemon"?: T.DaemonMeta; "ai.localix/outdated"?: T.OutdatedMeta };
   "AgentCapabilities": { "ai.localix/protocol"?: T.ProtocolMeta };
   "ClientCapabilities": { "ai.localix/protocol"?: T.ProtocolMeta; "ai.localix/terminals"?: T.TerminalsMeta; "ai.localix/state"?: T.StateMeta };
   "NewSessionResponse": { "ai.localix/harness"?: T.HarnessMeta };

@@ -1,7 +1,10 @@
 //! The bridge's first exchange: the client's `initialize` carried to `serve` and its answer held
-//! until it is judged (`judged`). A `serve` older than this build is ended as `localixd stop`
-//! ends one (`crate::stop::end`) and this build's started in its place (`crate::autostart`);
-//! the same `initialize` is carried to it, so the client reads one answer, the new one's. The
+//! until it is judged (`judged`). A `serve` older than this build that says it holds no turn and
+//! no running terminal (`probe`) is ended as `localixd stop` ends one (`crate::stop::end`) and
+//! this build's started in its place (`crate::autostart`); the same `initialize` is carried to
+//! it, so the client reads one answer, the new one's. Ending a `serve` ends what runs in it, so
+//! one that holds work, or cannot say, is kept: the client reads its answer with
+//! `ai.localix/outdated` (`idle::annotated`), and a person chooses whether to restart it. The
 //! check sits on the forwarded answer rather than on a question of the bridge's own: the client's
 //! line is sent once to each `serve`, nothing else of the client's is read until the answer is
 //! judged (its later lines wait in its pipe), and nothing of the old `serve`'s reaches it once
@@ -22,6 +25,9 @@ use localixd_transport::{LineStream, Lines, Socket};
 use serde::Deserialize;
 use serde_json::Value;
 
+use localixd_contracts::meta::OutdatedIdle;
+
+use super::idle;
 use super::judged::{self, Judged};
 use crate::log::Logger;
 
@@ -112,9 +118,26 @@ pub async fn open(
             return Ok((daemon, opened(first, received)));
         }
         replaced = true;
-        match replace(reach, named).await {
+        let idle = held(reach, received.last()).await;
+        let replacing = match idle {
+            OutdatedIdle::Yes => replace(reach, named).await,
+            OutdatedIdle::No | OutdatedIdle::Unknown => {
+                let why = if idle == OutdatedIdle::No {
+                    "it holds a turn or a terminal"
+                } else {
+                    "it cannot say whether it holds a turn or a terminal"
+                };
+                let kept = Log::new(Level::Warn, "serve.kept").with("reason", why);
+                reach.log.write(&kept);
+                Replaced::Kept
+            }
+        };
+        match replacing {
             Replaced::New(new) => daemon = new,
-            Replaced::Kept => return Ok((daemon, opened(first, received))),
+            Replaced::Kept => {
+                let received = outdated(received, idle);
+                return Ok((daemon, opened(first, received)));
+            }
             Replaced::Gone => {
                 return Err(std::io::Error::other(
                     "the older serve ended and no other could be reached",
@@ -122,6 +145,25 @@ pub async fn open(
             }
         }
     }
+}
+
+/// Whether the older `serve` that gave `answer` holds work: asked of it only when its protocol
+/// says turns in its list (`idle::says_turns`).
+async fn held(reach: Reach<'_>, answer: Option<&String>) -> OutdatedIdle {
+    let answer = answer.and_then(|line| serde_json::from_str::<Value>(line).ok());
+    if answer.as_ref().is_some_and(idle::says_turns) {
+        super::probe::idle(reach.socket, reach.url).await
+    } else {
+        OutdatedIdle::Unknown
+    }
+}
+
+/// What `serve` said, its `initialize` answer last, that answer saying the `serve` is outdated.
+fn outdated(mut received: Vec<String>, idle: OutdatedIdle) -> Vec<String> {
+    if let Some(answer) = received.last_mut() {
+        *answer = idle::annotated(answer, idle);
+    }
+    received
 }
 
 /// The client's first line sent, and what `serve` said to it.

@@ -888,6 +888,15 @@
         },
         "in": ["ClientCapabilities"]
       }
+    ],
+    "ai.localix/outdated": [
+      {
+        "on": "the initialize result an acp carries from a serve older than itself that it did not replace (it holds a turn or a terminal, cannot say, or could not be ended): which serve answered, which acp found it older, and whether it was idle, so a person can choose to restart it",
+        "schema": {
+          "$ref": "#/$defs/OutdatedMeta"
+        },
+        "in": ["InitializeResponse"]
+      }
     ]
   },
   "x-errors": {
@@ -4672,6 +4681,42 @@
         "type": "string"
       },
       "additionalProperties": {}
+    },
+    "OutdatedMeta": {
+      "type": "object",
+      "properties": {
+        "serveVersion": {
+          "description": "The version the serve said; absent when it said none.",
+          "type": "string"
+        },
+        "acpVersion": {
+          "description": "The version of the acp that found it older.",
+          "type": "string"
+        },
+        "idle": {
+          "description": "yes: it said it holds no turn and no running terminal, and was kept for another reason (its pid unknown, or it could not be stopped); no: it holds a turn running or waiting, or a terminal whose program runs; unknown: it could not say. A value a client does not know is read as unknown.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "yes"
+            },
+            {
+              "type": "string",
+              "const": "no"
+            },
+            {
+              "type": "string",
+              "const": "unknown"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        }
+      },
+      "required": ["acpVersion", "idle"]
     },
     "SubagentMeta": {
       "type": "object",

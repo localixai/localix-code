@@ -6,12 +6,21 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Changed
+- `localixd acp` replaces an older `serve` only when it is idle. Ending one ended its running
+  turns and its terminals' programs without a word. `acp` now asks it first (`session/list`'s
+  `ai.localix/turn`, `_ai.localix/terminals/list`, one 5-second deadline) and ends it only when
+  no turn runs or waits and no terminal's program runs. A `serve` that holds work, or cannot say
+  (before protocol 5, or no answer in time), is kept; the client reads its `initialize` answer
+  with the new `ai.localix/outdated` (`serveVersion`, `acpVersion`, `idle`: `yes`, `no`,
+  `unknown`) and can offer the person a restart (`docs/running.md`).
+
 ### Fixed
 - `localixd acp` replaces a `serve` older than itself. A `serve` started from another file (an
   older install, an app's own copy) kept the folder after an update, and a client read an older
   daemon than it installed ("speaks no protocol number"). `acp` now holds the answer to the
-  client's `initialize`; when it names a lower version, no version or a lower protocol, `acp` ends
-  that `serve` as `localixd stop` does (only the pid its claim wrote, only while it holds the
+  client's `initialize`; when it names a lower version, no version or a lower protocol and the
+  `serve` is idle (above), `acp` ends it as `localixd stop` does (only the pid its claim wrote, only while it holds the
   socket), starts its own and sends it the same `initialize`, so the client reads the new answer
   alone. A newer `serve`, or one with no pid, is left alone; one replacement per run, logged as
   `serve.older`, `serve.replaced` or `serve.kept` (`docs/running.md`).
