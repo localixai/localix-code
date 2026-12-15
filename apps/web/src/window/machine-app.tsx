@@ -7,7 +7,7 @@
  * a stopped server's cover), and its sheets over the window (`over`).
  */
 import type { Request } from '@localix-code/runtime'
-import { commonFolder, folderBrowser, parentFolder } from '@localix-code/runtime'
+import { commonFolder, consoleLog, folderBrowser, parentFolder } from '@localix-code/runtime'
 import type {
   Carry,
   AppSettings,
@@ -32,6 +32,7 @@ import type { ReactNode } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 
 import { WindowPage } from '@localix-code/ui/window'
+import { openFolderWith } from './open-folder.ts'
 
 export interface MachineAppParts {
   readonly store: PageStore
@@ -158,8 +159,13 @@ export function MachineApp({ parts }: { readonly parts: MachineAppParts }) {
       ? () => void parts.add()
       : () => setAdding(true)
   const browser = useMemo(() => folderBrowser(request, collection), [request, collection])
-  // Open Folder… is the one dialog in the middle of the window, from wherever it is asked.
-  const openFolder = () => setWalking(true)
+  // Open Folder… is the system's own panel where the folders are this computer's (`onDisk`), else
+  // the one dialog in the middle of the window, from wherever it is asked.
+  const openFolder = openFolderWith(parts.onDisk, {
+    project: openProject,
+    walk: () => setWalking(true),
+    warn: (text) => consoleLog.warn(text),
+  })
   const { walk } = parts
   useEffect(() => {
     if (walk) walk.open = openFolder

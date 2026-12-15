@@ -21,6 +21,7 @@ mod machine;
 mod menu;
 mod menu_off;
 mod notices;
+mod pick;
 mod placement;
 mod presence;
 mod told;
@@ -83,7 +84,8 @@ impl Platform for Macos {
                 update::commands::update_state,
                 update::commands::update_check,
                 update::commands::update_app,
-                windows::window_new
+                windows::window_new,
+                pick::pick_folder
             ])
             .on_menu_event(|app, event| menu::fired(app, event.id().as_ref()))
             .on_window_event(|window, event| {
