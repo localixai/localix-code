@@ -8,9 +8,11 @@
 # the CHANGELOG.md section of that version. The release is marked Latest: install.sh and the site
 # download the app from releases/latest, which the daemon's and the extension's releases never take.
 #
-# Linux and Android are not released here yet: install.sh's Linux archive and the phone's APK are
-# to come, as are the signed update manifest on dl.localix.ai the app's updater reads
-# (apps/web/scripts/update-manifest.mjs).
+# After the release, the signed update manifest every app of this channel reads
+# (https://dl.localix.ai/localix-code/app/manifest.json, apps/web/src-tauri/update/src/trust.rs)
+# names this version's zip beside it, so an app of 0.10.0 or later updates itself; an app before
+# 0.10.0 takes the release from releases/latest. Linux and Android are not released here yet:
+# install.sh's Linux archive and the phone's APK are to come.
 #
 # The version is apps/web/package.json's, the shell's Cargo.toml's the same
 # (apps/web/scripts/check-version.sh). Nothing is built before the gate: the tag names that version
@@ -322,3 +324,84 @@ jobs:
           gh release upload "$GITHUB_REF_NAME" dist/Localix-Code-macos.zip dist/Localix-Code-macos.dmg \
             dist/SHA256SUMS --clobber
           gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+
+  # The signed update manifest (apps/web/scripts/update-manifest.mjs), after the release: made on
+  # a Mac, since the bundle is zipped whole by ditto and checked by codesign, from the app the
+  # release published. It is signed by the release key localixd's releases are signed by, under
+  # this channel's own namespace (`localix-code-update`, not `localixd-release`), so neither
+  # signature passes for the other; a key whose public half is not trust.rs's RELEASE_KEY is
+  # refused, and the signature is verified before anything is uploaded. The private half reaches
+  # only that step's environment and a scratch folder removed on exit. A version's zip goes to
+  # dl.localix.ai once and is never replaced; the manifest, read anew by every app, goes last.
+  update:
+    needs: [gate, release]
+    if: ${{ !cancelled() && github.ref_type == 'tag' && needs.release.result == 'success' }}
+    runs-on: macos-15
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      R2_BUCKET: localixd-releases
+      DOWNLOADS: https://dl.localix.ai
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apple-darwin
+          path: dist
+      - name: The app as released
+        run: |
+          ditto -x -k dist/Localix-Code-macos.zip dist/app
+          [ -d "dist/app/Localix Code.app" ] || { echo "the zip holds no Localix Code.app" >&2; exit 1; }
+      - name: Write and sign the manifest
+        env:
+          LOCALIXD_RELEASE_KEY: ${{ secrets.LOCALIXD_RELEASE_KEY }}
+        run: |
+          set -euo pipefail
+          [ -n "$LOCALIXD_RELEASE_KEY" ] || { echo "the secret LOCALIXD_RELEASE_KEY is not set" >&2; exit 1; }
+          version="$(apps/web/scripts/check-version.sh)"
+          namespace=localix-code-update
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          chmod 700 "$scratch"
+          umask 077
+          printf '%s' "$LOCALIXD_RELEASE_KEY" > "$scratch/key"
+          # ssh-keygen wants the key's last line ended.
+          [ -z "$(tail -c 1 "$scratch/key")" ] || echo >> "$scratch/key"
+          public="$(ssh-keygen -y -f "$scratch/key" | cut -d' ' -f1-2)"
+          # The prod RELEASE_KEY is the one quoted key in trust.rs (rustfmt may wrap its line).
+          grep -qF "\"$public\";" apps/web/src-tauri/update/src/trust.rs ||
+            { echo "trust.rs does not hold this key's public half" >&2; exit 1; }
+          node apps/web/scripts/update-manifest.mjs --key "$scratch/key" --version "$version" \
+            --out dist/update --mac-app "dist/app/Localix Code.app" \
+            --mac-url "$DOWNLOADS/localix-code/app/$version/Localix-Code-macos.zip"
+          printf '%s namespaces="%s" %s\n' "$namespace" "$namespace" "$public" > "$scratch/signers"
+          ssh-keygen -Y verify -f "$scratch/signers" -I "$namespace" -n "$namespace" \
+            -s dist/update/manifest.json.sig < dist/update/manifest.json
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          cat dist/update/manifest.json
+      - name: Upload to dl.localix.ai
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "the secret CLOUDFLARE_API_TOKEN is not set" >&2; exit 1; }
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "the secret CLOUDFLARE_ACCOUNT_ID is not set" >&2; exit 1; }
+          zip="localix-code/app/$VERSION/Localix-Code-macos.zip"
+          # The query keeps a cached answer out of it.
+          seen="$(curl -s -o /dev/null -w '%{http_code}' "$DOWNLOADS/$zip?run=$GITHUB_RUN_ID")"
+          case "$seen" in
+            404) ;;
+            200) echo "$zip is on dl.localix.ai already: a version's zip is never replaced" >&2; exit 1 ;;
+            *) echo "could not tell whether $zip is there (HTTP $seen)" >&2; exit 1 ;;
+          esac
+          put() {
+            npx --yes wrangler@4.161.0 r2 object put "$R2_BUCKET/$1" --file="$2" \
+              --content-type="$3" --cache-control="$4" --remote
+          }
+          put "$zip" dist/update/Localix-Code-macos.zip application/zip 'public, max-age=31536000, immutable'
+          put localix-code/app/manifest.json.sig dist/update/manifest.json.sig 'text/plain; charset=utf-8' no-cache
+          put localix-code/app/manifest.json dist/update/manifest.json application/json no-cache

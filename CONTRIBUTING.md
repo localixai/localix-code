@@ -107,10 +107,14 @@ v<version>` says beforehand what the gate will say of the version.
 3. `release`: `SHA256SUMS`, a build provenance attestation per file, and the GitHub release of
    `Localix-Code-macos.dmg` and `Localix-Code-macos.zip` with the version's `CHANGELOG.md` section
    as notes, marked Latest.
+4. `update`, on GitHub's Mac: the update manifest every app of 0.10.0 or later reads
+   (`https://dl.localix.ai/localix-code/app/manifest.json`, `apps/web/scripts/update-manifest.mjs`),
+   made from the released app with its zip beside it, signed with `LOCALIXD_RELEASE_KEY` (the key
+   localixd's releases are signed by) under the namespace `localix-code-update`, refused when the
+   key's public half is not `apps/web/src-tauri/update/src/trust.rs`'s, and uploaded last. An app
+   before 0.10.0 takes the release from releases/latest, as it always did.
 
-The signed update manifest the app's updater reads on dl.localix.ai
-(`apps/web/scripts/update-manifest.mjs`) is not published by it yet. The former macOS app's
-workflow is on the branch `archive/old-apps`. Localix Code for VS Code releases on its own tag
+The former macOS app's workflow is on the branch `archive/old-apps`. Localix Code for VS Code releases on its own tag
 (above).
 
 The workflows run on pushes, tags and by hand only, never on a pull request: the Linux jobs run on the

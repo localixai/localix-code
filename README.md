@@ -86,7 +86,8 @@ left it, even after a restart.
 ## Install
 
 macOS 13 or later on Apple Silicon: download the app from
-[code.localix.ai](https://code.localix.ai) and drag it to Applications. It is signed and notarized.
+[code.localix.ai](https://code.localix.ai) and drag it to Applications. It is signed and notarized,
+and from 0.10.0 it updates itself.
 
 Or one line in a terminal:
 

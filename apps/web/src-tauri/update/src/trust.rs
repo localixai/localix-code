@@ -5,9 +5,12 @@
 //! channel is in a prod build. One for every system: the phone and the Mac read the same manifest.
 
 /// The release key's public half (an OpenSSH `ssh-ed25519` line) a prod build's manifest is signed
-/// with. Empty until the owner sets it: until then a prod build takes no manifest and says so.
+/// with: the key localixd's releases are signed by (its `install.sh`, the Mac's keeper), used here
+/// under the manifest's own namespace (`localix-code-update`), so a signature of one never passes
+/// for the other. The app's release refuses to sign with a key whose public half is not this.
 #[cfg(not(dev_channel))]
-pub const RELEASE_KEY: &str = "";
+pub const RELEASE_KEY: &str =
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK5CuI8tXq/x7kk80Jfo+zFAY5yprwcOv1uasCxYLHkt";
 /// The key a dev build's manifest is signed with: the Mac's test key.
 #[cfg(dev_channel)]
 pub const RELEASE_KEY: &str = env!("LOCALIX_CODE_DEV_KEY");
