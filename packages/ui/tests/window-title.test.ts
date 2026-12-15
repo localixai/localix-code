@@ -22,6 +22,7 @@ const chat = (id: string, title: string, cwd: string): SessionRow => ({
   harness: { id: known(harnessId('fake')), name: 'Fake' },
   turn: 'idle',
   updatedAt: 0,
+  origin: 'made',
 })
 
 const sessions = [

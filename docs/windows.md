@@ -83,7 +83,12 @@ The side (`side.tsx`) shows three views of the project the crumbs name: **Sessio
 The chosen view is the page's to keep (`layout-store.ts`). A session is renamed in its row by a
 double click on it (`home/session-row.tsx`); its second line says what waits on the person, else
 its agent and whether it is at work. **Search Sessions** (⇧⌘A) puts the keys in the sessions'
-search.
+search. The list is the person's own work: a session localixd found in an agent's own list
+(started in a terminal or another app, `ai.localix/origin` `found`) folds under one line at its
+foot, "3 Other Sessions" (`home/other-sessions.tsx`), until it is shown, its agent works or asks,
+or the person opens it here, after which it stays with the rest (`sessions-here.ts`); one kept
+from before localixd said where sessions came from stays with the rest. A search looks through
+both and opens the fold on what it finds there.
 
 The side is one frame whose content is a stack of layers (`side-stack.tsx`): at its root the
 project's views, and over them a layer a part of the app pushes (Settings first), which draws its

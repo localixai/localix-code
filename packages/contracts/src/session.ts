@@ -16,6 +16,11 @@ export interface HarnessRef {
 }
 
 /** One line of the session list. */
+/** Where a session came from, as localixd keeps it (`ai.localix/origin`): made by a client
+ *  through it, found in its harness's own list (started elsewhere), or kept from before it said. */
+export const SESSION_ORIGINS = ['made', 'found', 'unknown'] as const
+export type SessionOrigin = (typeof SESSION_ORIGINS)[number]
+
 export interface SessionRow {
   readonly id: SessionId
   readonly title: string
@@ -24,6 +29,7 @@ export interface SessionRow {
   readonly turn: TurnState
   /** Milliseconds since the epoch. */
   readonly updatedAt: number
+  readonly origin: SessionOrigin
 }
 
 export interface TurnView {

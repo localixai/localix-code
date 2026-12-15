@@ -36,7 +36,15 @@ function pageWith() {
 const row = (raw: string, turn: SessionRow['turn']): SessionRow => {
   const id = sessionId(raw)
   if (id === null) throw new Error(raw)
-  return { id, title: 'Fix the cart', cwd: '/w/shop', harness: null, turn, updatedAt: 1 }
+  return {
+    id,
+    title: 'Fix the cart',
+    cwd: '/w/shop',
+    harness: null,
+    turn,
+    updatedAt: 1,
+    origin: 'made',
+  }
 }
 
 test('only what wants the person is told, as a notice reads it, and only when it changes', () => {

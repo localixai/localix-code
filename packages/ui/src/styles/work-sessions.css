@@ -68,8 +68,12 @@
 
 /* A day's name starts where its rows' glyphs do: past the row's padding, the glyph centred in its
    28px tile. */
-.lx-sessions[data-look='work'] .lx-group-label {
+/* A day's name, and Other Sessions' line, start where the rows' glyphs do. */
+.lx-sessions[data-look='work'] {
   --lx-glyph-inset: calc((var(--lx-space-7) + var(--lx-space-1) - 14px) / 2);
+}
+
+.lx-sessions[data-look='work'] .lx-group-label {
   padding: 0 calc(var(--lx-space-3) + var(--lx-glyph-inset));
 }
 

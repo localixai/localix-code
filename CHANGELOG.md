@@ -31,6 +31,10 @@
 - A link asks where it opens with a small menu at the link instead of a dialog: the address on one
   line with Copy at its end (a long one scrolls sideways), then Open in Localix Code, where the
   window shows web pages, and Open in Browser. A page chip asks the same way.
+- Sessions shows your own work: sessions an agent started elsewhere (in a terminal, another app)
+  fold under one line at the list's foot, "3 Other Sessions". One opened here, shown, or whose
+  agent works or asks stays with the rest; a search looks through both. It needs localixd 0.9.0,
+  which says where each session came from; an older one's sessions all stay in the list.
 - Settings stand beside their list on one left edge, at a reading width, instead of a column in
   the middle of a wide window. A page inside a section says the way down in the section's head
   ("Machines › This Mac › Log"), each step a way back, with no second head under it.
