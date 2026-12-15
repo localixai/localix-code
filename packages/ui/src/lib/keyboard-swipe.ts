@@ -3,10 +3,13 @@
  * apps do: the person reading back up through the chat wants the screen, not the keys. The field
  * typed in loses its focus (the system hides the keyboard for it); its text stays. Only a swipe
  * mostly down that starts over the chat (not its composer) counts, and only once per touch; the conversation
- * scrolls under the finger as before, since the listeners are passive and never stop it.
+ * scrolls under the finger as before, since the listeners are passive and never stop it. When the
+ * system puts the keyboard away itself (Back, the keyboard's own key), the field lets go of its
+ * focus too, so the screen reads as it does after a swipe (a new chat's start rows come back).
  */
 import { useEffect } from 'react'
 
+import { touchFirst } from './caret.ts'
 import type { Spot } from './hold.ts'
 
 /** How far down a finger moves before the keyboard goes: past a tap's wobble and a slow drift. */
@@ -35,10 +38,40 @@ function typing(): HTMLElement | null {
     : null
 }
 
+/** How much taller the page gets as an on-screen keyboard goes: more than a bar or a banner. */
+export const KEYBOARD_PX = 120
+
+interface Size {
+  readonly width: number
+  readonly height: number
+}
+
+/**
+ * Tells, from the page's sizes as they change, when the on-screen keyboard went away while a
+ * field types: the page grew back, at the same width, by a keyboard's height over the shortest it
+ * was. A turn of the phone starts the count again.
+ */
+export class KeyboardWatch {
+  private low: Size | null = null
+
+  /** Whether `size`, heard while a field types (`typed`), is the keyboard gone; told once per
+   *  keyboard. */
+  seen(size: Size, typed: boolean): boolean {
+    const low = this.low
+    if (!typed || low === null || low.width !== size.width || size.height < low.height) {
+      this.low = typed ? size : null
+      return false
+    }
+    if (size.height - low.height < KEYBOARD_PX) return false
+    this.low = null
+    return true
+  }
+}
+
 /**
  * Puts the keyboard away when a swipe down crosses the chat's screen (its conversation, or the
- * empty chat's welcome) while a field has the keyboard up. One pair of passive listeners for the
- * page while a chat's screen is shown.
+ * empty chat's welcome) while a field has the keyboard up, and lets the field go when the system
+ * put the keyboard away. Passive listeners for the page while a chat's screen is shown.
  */
 export function useKeyboardSwipe(): void {
   useEffect(() => {
@@ -55,11 +88,19 @@ export function useKeyboardSwipe(): void {
       start = null
       typing()?.blur()
     }
+    // The page is as tall as the screen less the keyboard: grown back, the keyboard is gone.
+    const watch = new KeyboardWatch()
+    const resized = (): void => {
+      const size = { width: innerWidth, height: innerHeight }
+      if (watch.seen(size, touchFirst() && typing() !== null)) typing()?.blur()
+    }
     document.addEventListener('touchstart', begin, { passive: true })
     document.addEventListener('touchmove', move, { passive: true })
+    addEventListener('resize', resized)
     return () => {
       document.removeEventListener('touchstart', begin)
       document.removeEventListener('touchmove', move)
+      removeEventListener('resize', resized)
     }
   }, [])
 }

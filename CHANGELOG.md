@@ -35,6 +35,9 @@
   carries it; before, the page dropped its selection as soon as it lost the keyboard.
 - Settings › Machines › This Mac names a localixd of the person's own in `~/.local/bin` "Your own
   copy" before its path, no longer saying the folder twice.
+- On a phone, when the system puts the keyboard away (Back, or the keyboard's own key), the field
+  lets go of its focus as after a swipe down, so a new chat's mark and start rows come back
+  instead of an empty screen.
 - When the localixd answering is an older one that was kept because it runs work (localixd 0.9.0
   tells this as `ai.localix/outdated`), the Event Center says the newer one is ready, with a
   row to localixd's panel, where Restart localixd starts it. The row never restarts it itself,
