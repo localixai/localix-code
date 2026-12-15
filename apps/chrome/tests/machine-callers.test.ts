@@ -8,11 +8,11 @@ import { describe, expect, test } from 'bun:test'
 import { Callers } from '../src/machine/callers.ts'
 
 function made() {
-  const given: (number | null)[] = []
+  const given: { caller: number | null; scope: string | null }[] = []
   const disposed: (number | null)[] = []
-  const callers = new Callers((caller) => {
-    given.push(caller)
-    return { tools: { caller }, dispose: () => disposed.push(caller) }
+  const callers = new Callers((caller, scope) => {
+    given.push({ caller, scope })
+    return { tools: { caller, scope }, dispose: () => disposed.push(caller) }
   }, 2)
   return { callers, given, disposed }
 }
@@ -23,7 +23,25 @@ describe('Callers', () => {
     const first = callers.of(1)
     expect(callers.of(1)).toBe(first)
     expect(callers.of(2)).not.toBe(first)
-    expect(given).toEqual([1, 2])
+    expect(given).toEqual([
+      { caller: 1, scope: null },
+      { caller: 2, scope: null },
+    ])
+  })
+
+  test('one caller’s chats keep tools of their own, a chat the same tools each time', () => {
+    const { callers, given } = made()
+    const one = callers.of(1, 'chat-a')
+    expect(callers.of(1, 'chat-a')).toBe(one)
+    expect(callers.of(1, 'chat-b')).not.toBe(one)
+    expect(callers.of(1)).not.toBe(one)
+    expect(callers.of(2, 'chat-a')).not.toBe(one)
+    expect(given).toEqual([
+      { caller: 1, scope: 'chat-a' },
+      { caller: 1, scope: 'chat-b' },
+      { caller: 1, scope: null },
+      { caller: 2, scope: 'chat-a' },
+    ])
   })
 
   test('past the bound the caller used longest ago is let go', () => {
@@ -34,7 +52,7 @@ describe('Callers', () => {
     callers.of(3)
     expect(disposed).toEqual([2])
     callers.of(2)
-    expect(given).toEqual([1, 2, 3, 2])
+    expect(given.map((one) => one.caller)).toEqual([1, 2, 3, 2])
   })
 
   test('all are let go when the connection ends', () => {

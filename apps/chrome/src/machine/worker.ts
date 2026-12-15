@@ -51,7 +51,7 @@ export function serveWhileRunning(): void {
       return serveMachine({
         transport,
         connect,
-        tools: (caller) => callers.of(caller),
+        tools: (caller, scope) => callers.of(caller, scope),
         serverId,
         version: pkg.version,
         log: (text) => consoleLog.info(text),

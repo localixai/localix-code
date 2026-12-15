@@ -6,6 +6,13 @@
   tells this as `ai.localix/outdated`), the Event Center says the newer one is ready, with a
   row to localixd's panel, where Restart localixd starts it. The row never restarts it itself,
   since a restart ends the work it runs.
+- Chrome for the app's agents is the person's word to give: a new setting, Allow Agents to Use
+  Chrome (`agentChrome`, off by default, beside Agent access), and with either off the app's chats
+  are offered no Chrome. A call to Chrome carries its chat's scope (`params._meta`,
+  `ai.localix.code/scope`), and the extension keeps each chat's tabs apart by caller and scope, so
+  two chats of one app window never see each other's tabs. Turning the setting off refuses the
+  chat's next call with the reason; its tabs stay open. The window tool's wiring comes with the
+  in-app browser.
 - Comment on an Element puts one chip in the composer, the way a file is attached: the element's
   name on it, the page, the element's role and your note on hover, removable before you send.
   Before, the comment was typed into your message as words. What goes with it is the element as

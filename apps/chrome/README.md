@@ -92,7 +92,7 @@ the agent marked as the page's, written by whoever made the page.
 - `src/machine/`, the machine's browser: the worker's own connection to localixd declares that it
   serves the window tool to the person's other clients (`_ai.localix/browser/serve`, when the
   daemon says `browser`) and answers their calls with the same tools a panel serves, in tabs of
-  its own, kept apart per caller the daemon names (`callers.ts`, `ai.localix/caller`). It starts
+  its own, kept apart per caller the daemon names (`callers.ts`, `ai.localix/caller`) and, on one connection, per chat (the scope in the request's `params._meta`, `ai.localix.code/scope`). It starts
   again when localixd ends, waiting longer after each failed try; the open native port also keeps
   the worker alive while Chrome runs.
 - `src/panel/`, the side panel: the shared page client of `@localix-code/runtime`
