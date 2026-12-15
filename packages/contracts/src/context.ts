@@ -26,6 +26,7 @@ export const CONTEXT_KINDS = [
   'issue',
   'pull',
   'page',
+  'element',
   'card',
 ] as const
 export type ContextKind = (typeof CONTEXT_KINDS)[number]
@@ -39,11 +40,56 @@ export type ChangeScope = (typeof CHANGE_SCOPES)[number]
  * named terminal's last command and its output; `changes` is one repository's diff; `commit` one
  * commit's message and patch; `branch` what the current branch changed since it left `base`;
  * `session` another chat's transcript; `issue` and `pull` a GitHub issue or pull request of
- * `repo` (`owner/name`), read with the editor's GitHub sign-in; `page` a tab of the browser the chat
- * sits beside, read at send (its address, title, what is selected in it and its text); `card` a
- * card of the chat's project's board by its id, read at send (its column, note and history).
- * `label` is what the chip says.
+ * `repo` (`owner/name`), read with the editor's GitHub sign-in; `page` a web page, a page of the
+ * window or a tab of the browser the chat sits beside, told as its handle (address, title, whether
+ * it is still open and what an agent may do with it), its text read only on an agent's ask;
+ * `element` the person's note on one element of a page, its evidence taken as it was picked;
+ * `card` a card of the chat's project's board by its id, read at send (its column, note and
+ * history). `label` is what the chip says.
  */
+/** A live page a ref points at: a page document of the window by its id, or a Chrome tab. */
+export type PageTarget =
+  | { readonly kind: 'internal'; readonly id: string }
+  | { readonly kind: 'chrome'; readonly tab: number }
+
+/** A page as the person saw it: where it lives, its address and title, and the document it was
+ *  (a load's id, so a page gone on to another is told apart); null where that is not known. */
+export interface PageSeen {
+  readonly target: PageTarget | null
+  readonly url: string
+  readonly label: string
+  readonly epoch: string | null
+}
+
+/** The most a note on an element holds, its element's text and its markup, in characters. */
+export const ELEMENT_LIMITS = {
+  note: 2000,
+  text: 300,
+  html: 1000,
+  name: 200,
+  selector: 500,
+} as const
+
+/**
+ * An element of a page as it was when the person picked it: its role and accessible name, a CSS
+ * selector that found it then (a hint, not its identity), its text and its markup cut to their
+ * limits with secrets left out, and its box in the page's viewport.
+ */
+export interface ElementEvidence {
+  readonly role: string
+  readonly name: string
+  readonly selector: string | null
+  readonly text: string
+  readonly html: string
+  readonly box: {
+    readonly x: number
+    readonly y: number
+    readonly width: number
+    readonly height: number
+  }
+  readonly viewport: { readonly width: number; readonly height: number }
+}
+
 export type ContextRef =
   | { readonly kind: 'file'; readonly path: string; readonly lines: Lines | null }
   | { readonly kind: 'folder'; readonly path: string }
@@ -83,11 +129,15 @@ export type ContextRef =
       readonly number: number
       readonly label: string
     }
+  | ({ readonly kind: 'page' } & PageSeen)
   | {
-      readonly kind: 'page'
-      /** The tab it was taken from; null when that is not known, as for a sent message's chip. */
-      readonly tab: number | null
-      readonly url: string
+      readonly kind: 'element'
+      /** Its own id: two notes on one element stay two chips. */
+      readonly id: string
+      readonly page: PageSeen
+      /** What the person says of it. */
+      readonly note: string
+      readonly element: ElementEvidence
       readonly label: string
     }
   | { readonly kind: 'card'; readonly card: string; readonly label: string }

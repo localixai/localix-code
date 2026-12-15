@@ -59,6 +59,8 @@ pub struct Failure {
 pub enum Heard {
     /// A load started: what failed before is past.
     Started,
+    /// A navigation committed: the page shows another load of its document (a reload too).
+    Committed,
     /// Its address, title, loading, Back or Forward changed.
     Changed(Facts),
     /// A load ended without the page.

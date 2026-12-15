@@ -1,6 +1,6 @@
 //! A page's state as the ui reads it (`packages/ui/src/web/web-pages.ts`, `PageState`): its
 //! address, title, whether it loads, whether Back and Forward go anywhere, and why it did not come
-//! as one sentence for the person, made from what WebKit said (an error's domain and code). A load
+//! as one sentence for the person, and the load it shows (its epoch), made from what WebKit said (an error's domain and code). A load
 //! the person or the page stopped is no failure; a file to download is refused and said so. Pure.
 
 use serde::Serialize;
@@ -39,6 +39,8 @@ pub(crate) struct PageState {
     pub(crate) back: bool,
     pub(crate) forward: bool,
     pub(crate) failed: Option<String>,
+    /// The load the page shows (`epoch.rs`); none before its first commits.
+    pub(crate) epoch: Option<String>,
 }
 
 /// The URL loading system's domain, and WebKit's own.
@@ -95,8 +97,13 @@ fn plain(said: &str) -> String {
     }
 }
 
-/// The state the ui is told: the facts, and why the last load did not come while it did not.
-pub(crate) fn state_of(facts: &Facts, unloaded: Option<&Unloaded>) -> PageState {
+/// The state the ui is told: the facts, why the last load did not come while it did not, and the
+/// load the page shows.
+pub(crate) fn state_of(
+    facts: &Facts,
+    unloaded: Option<&Unloaded>,
+    epoch: Option<&str>,
+) -> PageState {
     PageState {
         url: facts.url.clone(),
         title: facts.title.clone(),
@@ -104,6 +111,7 @@ pub(crate) fn state_of(facts: &Facts, unloaded: Option<&Unloaded>) -> PageState 
         back: facts.back,
         forward: facts.forward,
         failed: unloaded.and_then(failure_sentence),
+        epoch: epoch.map(str::to_owned),
     }
 }
 

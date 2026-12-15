@@ -36,6 +36,23 @@ const STATE: PageState = {
   back: true,
   forward: false,
   failed: null,
+  epoch: 'a1b2-3',
+}
+
+/** A button's evidence as the Mac's pick takes it (`evidence.js`). */
+const PAY = {
+  element: {
+    role: 'button',
+    name: 'Pay now',
+    selector: '#pay',
+    text: 'Pay now',
+    html: '<button id="pay" type="submit">Pay now</button>',
+    box: { x: 24, y: 310, width: 120, height: 36 },
+    viewport: { width: 1280, height: 800 },
+  },
+  url: 'https://shop.test/cart',
+  title: 'Cart',
+  epoch: 'a1b2-3',
 }
 
 const settled = () => new Promise((done) => setTimeout(done, 0))
@@ -63,12 +80,13 @@ describe('tauriPages', () => {
     ])
   })
 
-  test('a follower hears the page loading at first, then each state told, the last at once', () => {
+  test('a follower hears the page loading at first, then each state told with its epoch, the last at once', () => {
     const { pages, tell } = fakeShell()
     pages.open('p', 'https://example.com/')
     const heard: PageState[] = []
     const stop = pages.follow('p', (state) => heard.push(state))
-    expect(heard).toEqual([{ ...STATE, title: '', loading: true, back: false }])
+    const opening: PageState = { ...STATE, title: '', loading: true, back: false, epoch: null }
+    expect(heard).toEqual([opening])
     tell({ kind: 'state', id: 'p', state: STATE })
     tell({ kind: 'state', id: 'q', state: { ...STATE, title: 'Other' } })
     expect(heard.at(-1)).toEqual(STATE)
@@ -100,11 +118,11 @@ describe('tauriPages', () => {
       kind: 'picked',
       id: 'p',
       ask: 2,
-      picked: { element: 'button "Pay"', url: 'https://a.test/' },
+      picked: PAY,
     })
     tell({ kind: 'found', id: 'p', ask: 1, found: { at: 1, total: 3 } })
     expect(await found).toEqual({ at: 1, total: 3 })
-    expect(await picked).toEqual({ element: 'button "Pay"', url: 'https://a.test/' })
+    expect(await picked).toEqual(PAY)
   })
 
   test('a page closed, or a shell that refuses, ends what waits: nowhere found, nothing picked', async () => {

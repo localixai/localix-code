@@ -37,6 +37,7 @@ const GLYPHS = [
   'issue',
   'pull',
   'page',
+  'element',
   'card',
 ] as const
 export type Glyph = (typeof GLYPHS)[number]
@@ -186,6 +187,12 @@ const FACES: Faces = {
       `${ref.repo} pull request #${ref.number}: ${ref.label}`,
     ),
   page: (ref) => labelled('page', ref.label, `${ref.label}\n${ref.url}`),
+  element: (ref) =>
+    labelled(
+      'element',
+      ref.label,
+      `${ref.element.role} on ${ref.page.label}\n${ref.page.url}\n${ref.note}`,
+    ),
   card: (ref) => labelled('card', ref.label, `Card ${ref.card} of the board: ${ref.label}`),
 }
 
@@ -200,6 +207,7 @@ export const SOURCE_GLYPHS: { readonly [S in ContextSource]: Glyph } = {
   issue: 'issue',
   pull: 'pull',
   page: 'page',
+  element: 'element',
   card: 'card',
 }
 

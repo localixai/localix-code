@@ -59,6 +59,7 @@ const state = (over: Partial<PageState>): PageState => ({
   back: false,
   forward: false,
   failed: null,
+  epoch: null,
   ...over,
 })
 

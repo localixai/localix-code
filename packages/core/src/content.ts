@@ -144,6 +144,7 @@ const CONTEXT_MIMES: Readonly<Record<ContextSource, string>> = {
   issue: 'text/plain',
   pull: 'text/plain',
   page: 'text/plain',
+  element: 'text/plain',
   card: 'text/plain',
 }
 

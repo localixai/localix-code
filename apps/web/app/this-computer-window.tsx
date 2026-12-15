@@ -116,6 +116,9 @@ function platformParts(platform: Platform, here: boolean, app: AppSettings | nul
   }
 }
 
+/** The window's own pages, where the platform has them, read for a page chip as a message goes. */
+const pagesOf = (platform: Platform) => (platform.pages === null ? {} : { pages: platform.pages })
+
 /** The Mac's localixd follows the app's account (signed in once, another one said, not
  *  switched), and its page joins the account by that localixd's approval, shown to no one.
  *  Returns the window's ask to switch, where the app has an account. */
@@ -166,6 +169,7 @@ export async function thisComputerWindow(platform: Platform, side: ThisSide): Pr
     // This window's own tabs and panes, and a tab torn out of another window, from its address.
     place: { name: windowOf(location.search), carry: carriedOf(location.search) },
     walk: true,
+    ...pagesOf(platform),
   })
   const { store, host } = built
   if (platform.notices !== null) followEvents(store, platform.notices)

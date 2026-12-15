@@ -1,8 +1,8 @@
 # Localix Code for Chrome
 
 The chat of Localix Code beside the page you are on. Open it from the toolbar, or with Alt+L, and
-it sits beside that tab as the tab's own panel: the page it is on (its address, its title, what you
-selected and its text) is offered as the prompt's context, the way an editor offers its open file.
+it sits beside that tab as the tab's own panel: the page it is on (its address, its title and what you
+selected; the agent reads its text through its tools) is offered as the prompt's context, the way an editor offers its open file.
 Right-click a selection or a page for **Ask Localix Code about…**, and the chat opens with it in
 the draft. The agents are the ones localixd runs on your machine (Claude Code, Codex, any ACP
 agent), the chats the same ones the app, the editor and the phone show.
@@ -71,7 +71,7 @@ It needs Chrome 123 or later.
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `sidePanel`       | The chat beside a tab                                                                                                                                                                                 |
 | `nativeMessaging` | Starting localixd on this computer, the only way the extension reaches it                                                                                                                             |
-| `scripting`       | The page's selection and text, read only when a message carries the page; the agent's reads and acts in the tab beside the chat and in tabs it opened                                                 |
+| `scripting`       | The page's selection, read only when a message carries the page; the agent's reads and acts in the tab beside the chat and in tabs it opened                                                          |
 | `tabGroups`       | Your tabs sorted into groups when you ask the agent to; the group Localix for the app's agents' tabs                                                                                                  |
 | `contextMenus`    | **Ask Localix Code about…** in the page's right-click menu                                                                                                                                            |
 | `storage`         | What a right-click asks about, kept in the session's memory until the panel takes it                                                                                                                  |

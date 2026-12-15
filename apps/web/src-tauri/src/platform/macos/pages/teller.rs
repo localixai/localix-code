@@ -1,7 +1,7 @@
 //! What a page tells the window that shows it (TERM-136): the listener the native view hears
 //! (`plugins/macos`, `pages::Listener`), which decides each navigation by the policy (`policy.rs`)
 //! and tells the window's page one event, `page`, of four kinds: the page's state as the ui reads
-//! it (`state.rs`), an address the page asked a window for (the ui opens it as a page tab), where
+//! it (`state.rs`) with the load it shows (`epoch.rs`, new at each navigation committed), an address the page asked a window for (the ui opens it as a page tab), where
 //! a find stands, and what was picked to comment on. A failure is kept until the next load starts,
 //! so every state told meanwhile says it.
 
@@ -12,12 +12,22 @@ use localix_macos::pages::{Facts as NativeFacts, Heard, Listener};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
+use super::epoch;
+use super::evidence::{Picked, Posted, posted_of};
 use super::policy::{Navigation, navigation};
-use super::scripts::{Found, Picked, Posted, posted_of};
+use super::scripts::Found;
 use super::state::{Facts, PageState, Unloaded, state_of};
 
 /// The event the window's page hears its pages by.
 pub(super) const EVENT: &str = "page";
+
+/// What was picked, and the load of the page it was picked on (`PickedElement`).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub(crate) struct PickedOn {
+    #[serde(flatten)]
+    pub(crate) picked: Picked,
+    pub(crate) epoch: Option<String>,
+}
 
 /// One thing a page tells its window.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -33,7 +43,7 @@ pub(crate) enum Told {
     Picked {
         id: String,
         ask: u64,
-        picked: Option<Picked>,
+        picked: Option<PickedOn>,
     },
 }
 
@@ -44,6 +54,8 @@ pub(crate) struct Teller {
     id: String,
     facts: RefCell<Facts>,
     unloaded: RefCell<Option<Unloaded>>,
+    /// The load the page shows: new at each navigation it commits.
+    epoch: RefCell<Option<String>>,
 }
 
 impl Teller {
@@ -54,6 +66,7 @@ impl Teller {
             id: id.to_owned(),
             facts: RefCell::new(Facts::default()),
             unloaded: RefCell::new(None),
+            epoch: RefCell::new(None),
         })
     }
 
@@ -64,7 +77,12 @@ impl Teller {
 
     /// Tells the page's state now.
     pub(crate) fn tell_state(&self) {
-        let state = state_of(&self.facts.borrow(), self.unloaded.borrow().as_ref());
+        let epoch = self.epoch.borrow();
+        let state = state_of(
+            &self.facts.borrow(),
+            self.unloaded.borrow().as_ref(),
+            epoch.as_deref(),
+        );
         let id = self.id.clone();
         self.tell(&Told::State { id, state });
     }
@@ -83,9 +101,12 @@ impl Teller {
         self.tell(&Told::Found { id, ask, found });
     }
 
-    /// What a pick came to.
+    /// What a pick came to, on the load the page shows now (the pick's script went with any
+    /// load before).
     pub(crate) fn picked(&self, ask: u64, picked: Option<Picked>) {
         let id = self.id.clone();
+        let epoch = self.epoch.borrow().clone();
+        let picked = picked.map(|picked| PickedOn { picked, epoch });
         self.tell(&Told::Picked { id, ask, picked });
     }
 }
@@ -110,6 +131,7 @@ impl Listener for Heeded {
         let teller = &self.0;
         match heard {
             Heard::Started => *teller.unloaded.borrow_mut() = None,
+            Heard::Committed => *teller.epoch.borrow_mut() = Some(epoch::next()),
             Heard::Changed(facts) => {
                 *teller.facts.borrow_mut() = facts_of(facts);
                 teller.tell_state();

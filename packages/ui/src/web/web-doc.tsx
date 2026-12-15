@@ -8,21 +8,21 @@
  * opens its address outside.
  */
 import type { TerminalFindStep } from '@localix-code/contracts'
-import type { CSSProperties } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
 import { LinkButton } from '../controls/button.tsx'
 import { useHost } from '../host.tsx'
 import { useFinder } from '../lib/finders.ts'
+import { uuid } from '../lib/prompt-key.ts'
 import { TerminalFind } from '../terminals/terminal-find.tsx'
 import type { NamedSize } from './page-address.ts'
-import type { Picked } from './page-comment.tsx'
-import { CommentRow, commentParts } from './page-comment.tsx'
+import { CommentRow, commentRef } from './page-comment.tsx'
+import { useFittedFrame } from './page-fit.ts'
 import { usePagePlace } from './page-place.ts'
 import type { Going } from './web-bar.tsx'
 import { WebBar } from './web-bar.tsx'
 import { useWebPages } from './web-context.ts'
-import type { FindAsk, Found, PageSize, PageState, WebPages } from './web-pages.ts'
+import type { FindAsk, Found, PageState, PickedElement, WebPages } from './web-pages.ts'
 
 const opening = (url: string): PageState => ({
   url,
@@ -31,6 +31,7 @@ const opening = (url: string): PageState => ({
   back: false,
   forward: false,
   failed: null,
+  epoch: null,
 })
 
 /** Page `id` opened at `url` the first time it shows, and its state as it changes. */
@@ -87,10 +88,10 @@ function usePageFind(pages: WebPages, id: string) {
 }
 
 /** A comment for the agent: picking an element in the page, then the note's row. */
-function usePageComment(pages: WebPages, id: string, title: string) {
+function usePageComment(pages: WebPages, id: string) {
   const host = useHost()
   const [picking, setPicking] = useState(false)
-  const [picked, setPicked] = useState<Picked | null>(null)
+  const [picked, setPicked] = useState<PickedElement | null>(null)
   const start = () => {
     if (picking || picked !== null) {
       setPicked(null)
@@ -100,14 +101,17 @@ function usePageComment(pages: WebPages, id: string, title: string) {
     pages.pick(id).then(
       (got) => {
         setPicking(false)
-        if (got !== null) setPicked({ ...got, title })
+        if (got !== null) setPicked(got)
       },
       () => setPicking(false),
     )
   }
   const send = (note: string) => {
     if (picked === null) return
-    host.signal({ type: 'insert', parts: commentParts(picked, note) })
+    host.signal({
+      type: 'insert',
+      parts: [commentRef(picked, note, { page: id, id: `comment-${uuid()}` })],
+    })
     setPicked(null)
   }
   return { picking, picked, start, send, close: () => setPicked(null) }
@@ -117,10 +121,12 @@ function LivePage(props: { readonly pages: WebPages; readonly id: string; readon
   const { pages, id } = props
   const state = usePageState(pages, id, props.url)
   const find = usePageFind(pages, id)
-  const comment = usePageComment(pages, id, state.title)
+  const comment = usePageComment(pages, id)
   const [size, setSize] = useState<NamedSize | null>(null)
   const root = useRef<HTMLDivElement>(null)
+  const slot = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLDivElement>(null)
+  const fit = useFittedFrame(slot, size)
   useFinder(root, {
     open: find.show,
     step: (back) => find.ask({ type: back ? 'next' : 'previous' }),
@@ -157,12 +163,12 @@ function LivePage(props: { readonly pages: WebPages; readonly id: string; readon
       {comment.picked !== null ? (
         <CommentRow picked={comment.picked} send={comment.send} close={comment.close} />
       ) : null}
-      <div className="lx-web-slot" data-sized={size === null ? undefined : true}>
+      <div ref={slot} className="lx-web-slot" data-sized={size === null ? undefined : true}>
         {state.failed === null ? (
           <div
             ref={frame}
             className="lx-web-frame"
-            style={size === null ? undefined : sizedStyle(size)}
+            style={fit === null ? undefined : { width: fit.width, height: fit.height }}
           />
         ) : (
           <p className="lx-web-said">{state.failed}</p>
@@ -171,14 +177,6 @@ function LivePage(props: { readonly pages: WebPages; readonly id: string; readon
     </div>
   )
 }
-
-/** A page at a size of its own: its width and its proportions, for the frame to keep
- *  (`web-page.css`). */
-const sizedStyle = (size: PageSize): CSSProperties =>
-  ({
-    '--lx-page-w': `${size.width}px`,
-    '--lx-page-ratio': `${size.width} / ${size.height}`,
-  }) as CSSProperties
 
 /** Page `id`, last at `url`. */
 export function WebDoc(props: { readonly id: string; readonly url: string }) {

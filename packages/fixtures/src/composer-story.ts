@@ -4,7 +4,7 @@
  * with argument hints, so the toolbar's folding, the Options menu and the popups can be seen. `composer-chips` starts
  * with a draft of every chip kind.
  */
-import type { AgentsView, CommandView, HarnessView } from '@localix-code/contracts'
+import type { AgentsView, CommandView, HarnessView, PageSeen } from '@localix-code/contracts'
 import { harnessId } from '@localix-code/contracts'
 import type { Draft } from '@localix-code/ui'
 
@@ -30,6 +30,14 @@ const COMMANDS: readonly CommandView[] = [
   { name: 'frontend-design', description: 'Design guidance for UI work', hint: null, skill: true },
 ]
 
+/** The page open beside the chat, as a page chip and a comment's chip name it. */
+const SETTINGS_PAGE: PageSeen = {
+  target: { kind: 'internal', id: 'page-1' },
+  url: 'http://localhost:5173/settings',
+  label: 'Profile · Settings',
+  epoch: 'run-1',
+}
+
 const CHIPS: Draft = {
   text: 'Why does the queue drop items when the retry gives up?',
   parts: [
@@ -52,6 +60,26 @@ const CHIPS: Draft = {
     { kind: 'ref', ref: { kind: 'terminal', terminal: 'zsh' } },
     { kind: 'ref', ref: { kind: 'changes', folder: CWD, scope: 'working' } },
     { kind: 'ref', ref: { kind: 'folder', path: `${CWD}/docs` } },
+    { kind: 'ref', ref: { ...SETTINGS_PAGE, kind: 'page' } },
+    {
+      kind: 'ref',
+      ref: {
+        kind: 'element',
+        id: 'comment-1',
+        page: SETTINGS_PAGE,
+        note: 'Make it the primary button, and keep it in view while the form scrolls.',
+        element: {
+          role: 'button',
+          name: 'Save Changes',
+          selector: '#profile-save',
+          text: 'Save Changes',
+          html: '<button id="profile-save" type="submit">Save Changes</button>',
+          box: { x: 40, y: 300, width: 120, height: 36 },
+          viewport: { width: 900, height: 560 },
+        },
+        label: 'Save Changes',
+      },
+    },
   ],
 }
 

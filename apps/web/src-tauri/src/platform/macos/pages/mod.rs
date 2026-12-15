@@ -9,6 +9,8 @@
 //! pick (`scripts.rs`) and what it tells its window (`teller.rs`). Commands without `async` run on
 //! the main thread, where AppKit and WebKit are reached.
 
+mod epoch;
+mod evidence;
 mod geometry;
 mod policy;
 mod scripts;

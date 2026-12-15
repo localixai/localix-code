@@ -2,7 +2,7 @@
 
 #![allow(clippy::unwrap_used)]
 
-use super::{FindAsk, Found, Picked, Posted, find_call, found_of, pick_call, posted_of};
+use super::{FindAsk, Found, find_call, found_of, pick_call};
 
 #[test]
 fn the_find_is_called_with_the_uis_ask() {
@@ -43,33 +43,13 @@ fn a_finds_answer_is_held_to_its_bounds() {
 }
 
 #[test]
-fn a_pick_is_called_under_its_ask_and_its_post_read_back() {
-    assert!(pick_call(7).ends_with("(7)"));
-    assert!(pick_call(7).contains("localixPages"));
-    let body = r#"{"kind":"picked","ask":7,"picked":{"element":"button \"Pay\"","url":"https://shop.test/"}}"#;
-    assert_eq!(
-        posted_of(body),
-        Some(Posted::Picked {
-            ask: 7,
-            picked: Some(Picked {
-                element: "button \"Pay\"".to_owned(),
-                url: "https://shop.test/".to_owned()
-            })
-        })
+fn a_pick_is_called_under_its_ask() {
+    let call = pick_call(7);
+    assert!(call.contains("localixPages"));
+    assert!(
+        call.contains("(7, /**"),
+        "the ask, then the evidence's function: {}",
+        &call[..40]
     );
-    assert_eq!(
-        posted_of(r#"{"kind":"picked","ask":8,"picked":null}"#),
-        Some(Posted::Picked {
-            ask: 8,
-            picked: None
-        })
-    );
-    let long = format!(
-        r#"{{"kind":"picked","ask":9,"picked":{{"element":"{}","url":"u"}}}}"#,
-        "x".repeat(900)
-    );
-    let Posted::Picked { picked, .. } = posted_of(&long).unwrap();
-    assert_eq!(picked.unwrap().element.chars().count(), 300);
-    assert_eq!(posted_of(r#"{"kind":"other"}"#), None);
-    assert_eq!(posted_of("not json"), None);
+    assert!(call.contains("ElementEvidence"));
 }

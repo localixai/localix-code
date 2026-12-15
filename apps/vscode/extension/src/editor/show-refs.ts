@@ -47,6 +47,8 @@ const SHOWS: Shows = {
   pull: (ref) => github(ref.repo, 'pull', ref.number),
   // A browser tab's chip comes only from a chat beside a browser; here its address opens.
   page: (ref) => vscode.env.openExternal(vscode.Uri.parse(ref.url)),
+  // A comment on a page's element comes from the app's own pages; here its page's address opens.
+  element: (ref) => vscode.env.openExternal(vscode.Uri.parse(ref.page.url)),
   // A card's chip comes only from the app's chat; the editor has no board to show.
   card: () => Promise.resolve(),
 }

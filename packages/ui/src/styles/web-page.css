@@ -82,20 +82,16 @@
 }
 
 .lx-web-slot[data-sized] {
-  container-type: size;
   align-items: flex-start;
   justify-content: center;
   padding: var(--lx-space-4);
 }
 
-/* A page at a size of its own keeps that size's proportions, scaled down to fit the slot when
-   larger, as the platform draws it (the Mac's `geometry.rs`: the lesser of the two scales, centred
-   across, at the top), so the frame hugs the page; `--lx-page-w` and `--lx-page-ratio` are set by
-   `web-doc.tsx`. */
+/* A page at a size of its own: the frame takes the size fitted in the slot (`page-fit.ts`), the
+   one rectangle the platform draws the page in, centred across and at the top, with one hairline
+   for its edge. */
 .lx-web-slot[data-sized] > .lx-web-frame {
   flex: none;
-  width: min(var(--lx-page-w), 100cqw, 100cqh * var(--lx-page-ratio));
-  aspect-ratio: var(--lx-page-ratio);
   outline: 1px solid var(--lx-line-soft);
 }
 

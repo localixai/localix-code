@@ -12,6 +12,7 @@
  * about and blob addresses. What the agent does in a page goes through the shared hands
  * (`packages/hands`), not through this.
  */
+import type { ElementEvidence } from '@localix-code/contracts'
 
 /** Where a page shows, in the page's CSS pixels; `revision` grows with every change, so a late
  *  place is dropped. Null hides the page: its tab is not in front, or something is drawn over it
@@ -24,6 +25,15 @@ export interface PagePlace {
   readonly revision: number
 }
 
+/** An element the person picked: its evidence as it was then, and the page it was on (its address,
+ *  title and the load it was, `epoch`, so a page gone on to another document is told apart). */
+export interface PickedElement {
+  readonly element: ElementEvidence
+  readonly url: string
+  readonly title: string
+  readonly epoch: string | null
+}
+
 /** A page's state as the platform tells it. */
 export interface PageState {
   readonly url: string
@@ -34,6 +44,10 @@ export interface PageState {
   /** Why the page did not come, a sentence for the person (no server answered, no such host), the
    *  address kept for Reload; null when it did. */
   readonly failed: string | null
+  /** The load the page shows, new at each navigation it commits (a reload too), so a chip taken
+   *  on one load is told apart from the page gone on; null before the first, or where the
+   *  platform does not tell. */
+  readonly epoch: string | null
 }
 
 /** Find in page: matches drawn over the text, the page's own document never changed. */
@@ -69,14 +83,15 @@ export interface WebPages {
     id: string,
     where: 'back' | 'forward' | 'reload' | 'stop' | { readonly url: string },
   ) => void
-  /** Hears page `id`'s state as it changes, the first at once; returns the way to stop. */
+  /** Hears page `id`'s state as it changes, the last told at once (nothing for a page not live,
+   *  so a reader asks what a page is now by following and stopping); returns the way to stop. */
   readonly follow: (id: string, heard: (state: PageState) => void) => () => void
   /** A step of find in page `id`, answered with where it stands. */
   readonly find: (id: string, ask: FindAsk) => Promise<Found>
   /** Lays the page out at a size of its own (a phone's, a tablet's), or its pane's with null:
    *  layout alone, what the agent does there is the same. */
   readonly size: (id: string, size: PageSize | null) => void
-  /** The person picks an element of page `id` to comment on: resolves with what it is and where,
-   *  or null when they gave up (Escape). The page marks the element; the note is typed in the ui. */
-  readonly pick: (id: string) => Promise<{ readonly element: string; readonly url: string } | null>
+  /** The person picks an element of page `id` to comment on: resolves with its evidence, taken as
+   *  it was picked (`ElementEvidence`), and the page it was on; null when they gave up. */
+  readonly pick: (id: string) => Promise<PickedElement | null>
 }

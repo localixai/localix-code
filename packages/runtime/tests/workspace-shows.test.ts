@@ -141,7 +141,7 @@ describe('what the chat shows', () => {
     show({ kind: 'selection', path: 'src/a.ts', lines: { start: 1, end: 2 } })
     show({ kind: 'terminal', terminal: 't1' })
     show({ kind: 'changes', folder: ROOT, scope: 'working' })
-    show({ kind: 'page', tab: null, url: 'https://example.com', label: 'Example' })
+    show({ kind: 'page', target: null, epoch: null, url: 'https://example.com', label: 'Example' })
     show({ kind: 'session', session: 's1', label: 'Other chat' })
     expect(asked).toEqual([
       { kind: 'file', path: 'src/a.ts', lines: { start: 1, end: 2 } },

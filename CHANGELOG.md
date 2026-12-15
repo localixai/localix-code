@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Comment on an Element puts one chip in the composer, the way a file is attached: the element's
+  name on it, the page, the element's role and your note on hover, removable before you send.
+  Before, the comment was typed into your message as words. What goes with it is the element as
+  the page showed it when you picked it (its role, name, a selector, its text and markup, with
+  tokens, handlers and query strings stripped), so the agent finds it even after the page moved.
+  A page tab in front of the chat is offered as the message's context, as the file in front is.
+- A page in the prompt is a small handle, not its text: its id as the agent's tools name it
+  (`p:7`, `c:4`), title, address, whether it is still open, closed or has gone on to another
+  load, what the agent may do with it, and the text the person selected (at most 2000
+  characters). The agent reads more through its tools; Chrome no longer sends up to 60,000
+  characters of the page with every message. Comments on a page's elements go as one group per
+  page, the person's notes apart from the page's own data about the elements, and the page's
+  header is said once.
 - The wheel and the trackpad scroll a terminal. On a shell they move through its history; on a
   full-screen program that takes the mouse they reach it, and one that does not (less, man, top)
   gets arrow keys, as a desktop terminal sends there. Before, a terminal took only a finger's drag,

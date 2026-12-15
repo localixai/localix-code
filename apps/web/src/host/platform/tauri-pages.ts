@@ -3,22 +3,22 @@
  * pages`): the ui's `WebPages` as the shell's commands, and what each page tells this window as
  * the shell's one event, `page`, of four kinds: its state, an address it asked a window for
  * (opened here as a page tab of its own, `openInside`), where a find stands and what a pick came
- * to (each matched to its ask by a number). A page's state is kept as told, so a follower hears
- * the last one at once; until the first, the address it was opened at, loading.
+ * to (each matched to its ask by a number: the element's evidence, the page's address and title,
+ * and the load it was picked on). A page's state is kept as told, with the load it shows
+ * (`epoch`, new at each navigation the page commits), so a follower hears the last one at once;
+ * until the first, the address it was opened at, loading, with no load yet.
  */
-import type { FindAsk, Found, PageState, WebPages } from '@localix-code/ui'
+import type { FindAsk, Found, PageState, PickedElement, WebPages } from '@localix-code/ui'
+
+/** What the pick answers: the element's evidence and the page it was on (`PickedElement`). */
+type Picked = PickedElement | null
 
 /** What the shell tells this window of its pages (`teller.rs`, `Told`). */
 export type Told =
   | { readonly kind: 'state'; readonly id: string; readonly state: PageState }
   | { readonly kind: 'new'; readonly id: string; readonly url: string }
   | { readonly kind: 'found'; readonly id: string; readonly ask: number; readonly found: Found }
-  | {
-      readonly kind: 'picked'
-      readonly id: string
-      readonly ask: number
-      readonly picked: { readonly element: string; readonly url: string } | null
-    }
+  | { readonly kind: 'picked'; readonly id: string; readonly ask: number; readonly picked: Picked }
 
 /** What the pages take of the shell, given so a test can play it. */
 export interface PagesShell {
@@ -30,8 +30,6 @@ export interface PagesShell {
   readonly warn: (text: string) => void
 }
 
-type Picked = { readonly element: string; readonly url: string } | null
-
 const NONE: Found = { at: 0, total: 0 }
 
 /** A page's state before the shell told any: its first address, loading. */
@@ -42,6 +40,7 @@ const opening = (url: string): PageState => ({
   back: false,
   forward: false,
   failed: null,
+  epoch: null,
 })
 
 /** Asks answered later by an event that names them, each kept with its page; `none` is the

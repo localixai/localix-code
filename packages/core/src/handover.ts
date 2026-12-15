@@ -28,6 +28,7 @@ const READ_BY_CORE: { readonly [K in ContextSource]: boolean } = {
   issue: false,
   pull: false,
   page: false,
+  element: false,
   card: false,
 }
 

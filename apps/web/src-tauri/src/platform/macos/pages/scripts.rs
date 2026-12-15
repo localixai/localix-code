@@ -1,6 +1,7 @@
 //! Localix's own scripts in a page (TERM-136), each run in Localix's content world and never the
 //! page's: find in page (`scripts/find.js`) and the pick of an element to comment on
-//! (`scripts/pick.js`), the call made from the ui's ask, and their answers read back. The
+//! (`scripts/pick.js`, its evidence taken by `scripts/evidence.js`), the call made from the ui's ask, and the find's answer read back (the
+//! pick's is `evidence.rs`). The
 //! message handler their posts reach is registered in that world alone, so no script of the
 //! page can post to it. Pure: the native view runs and hears them.
 
@@ -8,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 const FIND: &str = include_str!("scripts/find.js");
 const PICK: &str = include_str!("scripts/pick.js");
+const EVIDENCE: &str = include_str!("scripts/evidence.js");
 
 /// A step of find in page, as the ui asks it (`FindAsk`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -32,30 +34,15 @@ pub(crate) struct Found {
 /// The most matches a find counts.
 const MOST_FOUND: u32 = 1000;
 
-/// The element picked and the page's address.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct Picked {
-    pub(crate) element: String,
-    pub(crate) url: String,
-}
-
-/// What Localix's own scripts post to the native side.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(tag = "kind", rename_all = "camelCase")]
-pub(crate) enum Posted {
-    /// A pick ended: what was picked, or null when the person gave up.
-    Picked { ask: u64, picked: Option<Picked> },
-}
-
 /// The find's call for `ask`.
 pub(crate) fn find_call(ask: &FindAsk) -> String {
     let ask = serde_json::to_string(ask).unwrap_or_else(|_| r#"{"type":"close"}"#.to_owned());
     format!("{FIND}({ask})")
 }
 
-/// The pick's call, its answer posted under `ask`.
+/// The pick's call, its answer posted under `ask`, the element's evidence taken by `evidence.js`.
 pub(crate) fn pick_call(ask: u64) -> String {
-    format!("{PICK}({ask})")
+    format!("{PICK}({ask}, {EVIDENCE})")
 }
 
 /// The find's answer, held to what the ui may be told; none when it is no answer of the find.
@@ -66,22 +53,6 @@ pub(crate) fn found_of(answer: &str) -> Option<Found> {
         at: found.at.min(total),
         total,
     })
-}
-
-/// What a script posted; none when it is nothing of ours. A picked element and its address are
-/// held to a sentence's length, as the comment's note carries them.
-pub(crate) fn posted_of(body: &str) -> Option<Posted> {
-    let Posted::Picked { ask, picked } = serde_json::from_str(body).ok()?;
-    let picked = picked.map(|picked| Picked {
-        element: clipped(&picked.element, 300),
-        url: clipped(&picked.url, 2000),
-    });
-    Some(Posted::Picked { ask, picked })
-}
-
-/// `text` cut to at most `most` characters.
-fn clipped(text: &str, most: usize) -> String {
-    text.chars().take(most).collect()
 }
 
 #[cfg(test)]

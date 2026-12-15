@@ -2,7 +2,7 @@
  * What the workspace's chat sits beside, told to it as every host tells its own: the file in front
  * and the lines selected in it as the `editor` signal (as VS Code tells its focused editor), and a
  * terminal in front as the `sight` signal, named as its tab is (`terminalNames`), as VS Code tells
- * its terminal. The composer reads both (`useImplicit`) and offers what they name as the message's
+ * its terminal; a page of the in-app browser in front is the `sight` too (`usePageSight`). The composer reads both (`useImplicit`) and offers what they name as the message's
  * context, with nothing of the chat's own. A front that is neither tells nothing.
  */
 import type { ActiveEditor, ContextRef, TerminalEntry } from '@localix-code/contracts'
@@ -11,8 +11,9 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
 
 import { useSelected } from '../editor/selection.ts'
 import type { PageStore } from '../page/store.ts'
+import { usePageSight } from '../web/page-sight.ts'
 import type { Doc } from './docs.ts'
-import { fileOf, terminalOf } from './docs.ts'
+import { fileOf, pageOf, terminalOf } from './docs.ts'
 
 /** The file `path` of the project at `folder` as the chat is told of it, with its selection. */
 export function activeEditor(
@@ -49,8 +50,8 @@ function useTold<M>(message: M | null, tell: (message: M | null) => void): void 
 }
 
 /**
- * Tells the page's chat what `front` shows: the file and its selection, or the terminal by the
- * name its tab shows among `terminals`, each time it changes.
+ * Tells the page's chat what `front` shows: the file and its selection, the terminal by the name
+ * its tab shows among `terminals`, or the web page, each time it changes.
  */
 export function useTellChat(
   store: PageStore,
@@ -62,8 +63,9 @@ export function useTellChat(
   const path = front === null ? null : fileOf(front)
   const terminal = front === null ? null : terminalOf(front)
   const selection = useSelected(path)
+  const page = usePageSight(front === null ? null : (pageOf(front)?.id ?? null))
   const editor = path === null ? null : activeEditor(folder, path, selection)
-  const sight = terminal === null ? null : terminalSight(terminal, names)
+  const sight = terminal === null ? page : terminalSight(terminal, names)
   const tellEditor = useCallback(
     (told: ActiveEditor | null) => store.receive({ type: 'editor', editor: told }),
     [store],

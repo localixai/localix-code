@@ -48,6 +48,7 @@ const REF_SHOWS: RefShows = {
   issue: () => null,
   pull: () => null,
   page: (ref) => ({ kind: 'link', url: ref.url }),
+  element: (ref) => ({ kind: 'link', url: ref.page.url }),
   card: () => null,
 }
 

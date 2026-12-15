@@ -67,10 +67,15 @@ fn the_state_carries_the_facts_and_the_failure() {
         back: true,
         forward: false,
     };
-    let fine = state_of(&facts, None);
+    let fine = state_of(&facts, None, None);
     assert_eq!(fine.failed, None);
+    assert_eq!(fine.epoch, None, "before its first load commits");
     assert!(fine.back);
-    let failed = state_of(&facts, Some(&error("NSURLErrorDomain", -1004, "")));
+    let failed = state_of(
+        &facts,
+        Some(&error("NSURLErrorDomain", -1004, "")),
+        Some("e-2"),
+    );
     assert_eq!(
         failed.failed.as_deref(),
         Some("No server answered at this address.")
@@ -79,7 +84,8 @@ fn the_state_carries_the_facts_and_the_failure() {
         serde_json::to_value(&failed).ok(),
         Some(serde_json::json!({
             "url": "https://example.com/", "title": "Example", "loading": false,
-            "back": true, "forward": false, "failed": "No server answered at this address."
+            "back": true, "forward": false, "failed": "No server answered at this address.",
+            "epoch": "e-2"
         }))
     );
 }

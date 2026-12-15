@@ -15,6 +15,9 @@ import { SITE } from './page-site.ts'
 const AT = 'http://localhost:5173/settings/profile'
 const LONG = `${AT}?tab=notifications&utm_source=newsletter&utm_medium=email&utm_campaign=december-release-notes-and-a-very-long-name`
 
+/** The load the stand-in's page shows, as the Mac's pages name one (`epoch.rs`). */
+const EPOCH = '5f1c2a9e3b7d4e21-1'
+
 const loaded: PageState = {
   url: AT,
   title: 'Profile · Acme Console',
@@ -22,6 +25,7 @@ const loaded: PageState = {
   back: true,
   forward: false,
   failed: null,
+  epoch: EPOCH,
 }
 
 /** Each state: what the page says, and what is pressed and typed to reach the rest. */
@@ -55,6 +59,17 @@ const STATES: Readonly<Record<string, PageFrame>> = {
   'address-wrong': { state: loaded, press: ['Address'], typed: 'acme settings', enter: true },
   'long-address': { state: { ...loaded, url: LONG } },
   browser: { state: null },
+}
+
+/** The element the stand-in's pick answers: the drawn site's Save Changes, as the Mac takes it. */
+const SAVE_CHANGES = {
+  role: 'button',
+  name: 'Save Changes',
+  selector: '#save',
+  text: 'Save Changes',
+  html: '<button id="save" type="submit">Save Changes</button>',
+  box: { x: 32, y: 412, width: 132, height: 36 },
+  viewport: { width: 1024, height: 720 },
 }
 
 /** Find answers the first of three matches, or nothing once closed. */
@@ -96,7 +111,12 @@ function standIn(frame: PageFrame & { readonly state: PageState }): WebPages {
     size: () => undefined,
     pick: () =>
       frame.picks === true
-        ? Promise.resolve({ element: 'button "Save Changes"', url: frame.state.url })
+        ? Promise.resolve({
+            element: SAVE_CHANGES,
+            url: frame.state.url,
+            title: frame.state.title,
+            epoch: EPOCH,
+          })
         : new Promise(() => undefined),
   }
 }

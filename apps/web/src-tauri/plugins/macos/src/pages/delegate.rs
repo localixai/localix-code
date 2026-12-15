@@ -129,6 +129,7 @@ define_class!(
 
         #[unsafe(method(webView:didCommitNavigation:))]
         fn committed(&self, web: &WKWebView, _navigation: Option<&WKNavigation>) {
+            self.ivars().listener.heard(Heard::Committed);
             self.ivars().listener.heard(Heard::Changed(facts(web)));
         }
 

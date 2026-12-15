@@ -31,7 +31,9 @@ import {
 } from '@localix-code/runtime'
 import type { Crypto, Scope } from '@localix-code/transport-relay'
 import { relayTransport, webCrypto } from '@localix-code/transport-relay'
+import type { WebPages } from '@localix-code/ui'
 
+import { pageReader } from './page-reader.ts'
 import { pickFiles } from './pick-files.ts'
 
 /** The SDK's transport, as the relay's and the loopback port's both are. */
@@ -101,6 +103,9 @@ export interface MachineHostDeps {
    * that chat's tabs, terminals on the machine; none where the host serves none.
    */
   readonly window?: MachineWindow
+  /** The window's own pages (the Mac's in-app browser), read for a page chip as a message goes;
+   *  none where a link opens outside. */
+  readonly pages?: WebPages
 }
 
 export interface MachineWindow {
@@ -173,6 +178,7 @@ export function machineHost(deps: MachineHostDeps): PageClient {
         ? pageReaders(log, {
             terminal: daemonTerminal(parts.request),
             card: cardReader(parts.request),
+            ...(deps.pages ? { page: pageReader(deps.pages) } : {}),
           })
         : { log: (text) => log.debug(text) },
     daemonActions: pageActions(),

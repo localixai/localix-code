@@ -3,7 +3,7 @@
  * (`ContextRef`) becomes a `PromptPart` read as things are at send. A file or folder stays a path
  * the agent reads; a selection or a symbol becomes a snippet with the document's current text; the
  * problems, a terminal's last command, a repository's changes, a commit, a branch against its
- * base, an issue, a pull request, a browser tab or a card of the board become context text; a chat is named for the core to read. A chip that
+ * base, an issue, a pull request, a page (as a small handle), the notes on a page's elements or a card of the board become context text; a chat is named for the core to read. A chip that
  * cannot be read becomes a short note in the prompt and a log line, never silently dropped.
  */
 import type {
@@ -16,6 +16,9 @@ import type {
   PromptPart,
 } from '@localix-code/contracts'
 import { CONTEXT_KINDS } from '@localix-code/contracts'
+
+import type { PageView, ReadPage } from './resolve-page.ts'
+import { pageView, resolveElement, resolvePage } from './resolve-page.ts'
 
 /** A path's last part, with `/` or `\\` between parts: the page and the host both run this. */
 const basename = (path: string): string => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path
@@ -44,8 +47,8 @@ export interface ContextReaders {
     repo: string,
     number: number,
   ) => Promise<string | null>
-  /** A browser tab's address, title, selection and text, as it is now. */
-  readonly page?: (tab: number, url: string) => Promise<string | null>
+  /** A page as it is now (its address, title, load, selection, agent access); null once gone. */
+  readonly page?: ReadPage
   /** A card of the chat's project's board: its column, note and what happened to it. */
   readonly card?: (card: string) => Promise<string | null>
   readonly log: (text: string) => void
@@ -68,6 +71,7 @@ const NEEDS: { readonly [K in ContextKind]: ReaderName | null } = {
   issue: 'github',
   pull: 'github',
   page: 'page',
+  element: 'page',
   card: 'card',
 }
 
@@ -83,7 +87,8 @@ type RefResolvers = {
   readonly [K in ContextRef['kind']]: (
     ref: Extract<ContextRef, { readonly kind: K }>,
     read: ContextReaders,
-  ) => Promise<PromptPart>
+    view: PageView,
+  ) => Promise<PromptPart | null>
 }
 
 export function linesLabel(path: string, lines: Lines): string {
@@ -178,13 +183,8 @@ const RESOLVERS: RefResolvers = {
       (await read.github?.('pulls', ref.repo, ref.number)) ?? null,
       'GitHub did not answer',
     ),
-  page: async (ref, read) =>
-    context(
-      read,
-      { source: 'page', label: ref.label, ref: ref.url },
-      ref.tab === null ? null : ((await read.page?.(ref.tab, ref.url)) ?? null),
-      'the tab is closed or shows another page',
-    ),
+  page: (ref, _read, view) => resolvePage(ref, view),
+  element: (ref, _read, view) => resolveElement(ref, view),
   card: async (ref, read) =>
     context(
       read,
@@ -202,13 +202,18 @@ const RESOLVERS: RefResolvers = {
   }),
 }
 
-async function resolveRef(ref: ContextRef, read: ContextReaders): Promise<PromptPart> {
+async function resolveRef(
+  ref: ContextRef,
+  read: ContextReaders,
+  view: PageView,
+): Promise<PromptPart | null> {
   const resolve = RESOLVERS[ref.kind] as (
     ref: ContextRef,
     read: ContextReaders,
-  ) => Promise<PromptPart>
+    view: PageView,
+  ) => Promise<PromptPart | null>
   try {
-    return await resolve(ref, read)
+    return await resolve(ref, read, view)
   } catch (error) {
     return note(read, `${ref.kind}: ${error instanceof Error ? error.message : String(error)}`)
   }
@@ -218,27 +223,31 @@ type PartResolvers = {
   readonly [K in DraftPart['kind']]: (
     part: Extract<DraftPart, { readonly kind: K }>,
     read: ContextReaders,
-  ) => Promise<PromptPart>
+    view: PageView,
+  ) => Promise<PromptPart | null>
 }
 
 const PARTS: PartResolvers = {
   text: async (part) => part,
   image: async (part) => part,
-  ref: (part, read) => resolveRef(part.ref, read),
+  ref: (part, read, view) => resolveRef(part.ref, read, view),
 }
 
-/** Every part of the draft, in order. */
-export function resolveDraft(
+/** Every part of the draft, in order; a comment another of its page's stands for is left out. */
+export async function resolveDraft(
   parts: readonly DraftPart[],
   read: ContextReaders,
 ): Promise<readonly PromptPart[]> {
-  return Promise.all(
+  const view = pageView(parts, read.page)
+  const resolved = await Promise.all(
     parts.map((part) => {
       const resolve = PARTS[part.kind] as (
         part: DraftPart,
         read: ContextReaders,
-      ) => Promise<PromptPart>
-      return resolve(part, read)
+        view: PageView,
+      ) => Promise<PromptPart | null>
+      return resolve(part, read, view)
     }),
   )
+  return resolved.filter((part): part is PromptPart => part !== null)
 }

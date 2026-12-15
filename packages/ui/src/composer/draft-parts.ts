@@ -4,7 +4,7 @@
  * images. The implicit editor chip joins the refs only when the person kept it. Pure, so the
  * whole model is tested without a page.
  */
-import type { ContextRef, DraftPart, Lines } from '@localix-code/contracts'
+import type { ContextRef, DraftPart, Lines, PageTarget } from '@localix-code/contracts'
 
 import type { Draft } from '../host.tsx'
 
@@ -12,6 +12,17 @@ type RefPart = Extract<DraftPart, { kind: 'ref' }>
 type ImagePart = Extract<DraftPart, { kind: 'image' }>
 
 const range = (lines: Lines | null): string => (lines ? `:${lines.start}-${lines.end}` : '')
+
+/** A live page as a key: the window's page by its id, a Chrome tab by its number. */
+const TARGET_KEYS: {
+  readonly [K in PageTarget['kind']]: (target: Extract<PageTarget, { kind: K }>) => string
+} = {
+  internal: (target) => `internal:${target.id}`,
+  chrome: (target) => `chrome:${target.tab}`,
+}
+
+const targetKey = (target: PageTarget | null): string =>
+  target === null ? 'none' : (TARGET_KEYS[target.kind] as (target: PageTarget) => string)(target)
 
 const REF_KEYS: {
   readonly [K in ContextRef['kind']]: (ref: Extract<ContextRef, { kind: K }>) => string
@@ -28,7 +39,8 @@ const REF_KEYS: {
   session: (ref) => `session:${ref.session}`,
   issue: (ref) => `issue:${ref.repo}#${ref.number}`,
   pull: (ref) => `pull:${ref.repo}#${ref.number}`,
-  page: (ref) => `page:${ref.tab}:${ref.url}`,
+  page: (ref) => `page:${targetKey(ref.target)}:${ref.url}`,
+  element: (ref) => `element:${ref.id}`,
   card: (ref) => `card:${ref.card}`,
 }
 

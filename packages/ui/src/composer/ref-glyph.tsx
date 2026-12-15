@@ -1,6 +1,6 @@
 /**
  * The glyphs of context: a file by what it holds (code, prose, data, an image), a folder, a
- * selection, a symbol by its kind, problems, a terminal, changes. Each is the editor's own codicon
+ * selection, a symbol by its kind, problems, a terminal, changes, a page and an element of one. Each is the editor's own codicon
  * for the same thing, in the text's colour.
  * Given its path, a file or folder takes the editor's file icon theme instead (`file-icon.tsx`).
  */
@@ -31,6 +31,7 @@ const CODICON_NAMES: { readonly [G in Glyph]: string } = {
   issue: 'issues',
   pull: 'git-pull-request',
   page: 'globe',
+  element: 'inspect',
   card: 'project',
 }
 
