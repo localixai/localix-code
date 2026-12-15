@@ -388,7 +388,10 @@ id; a session being made has no id until its harness answers, and its harness ma
 that, so `session/new` names it `new-` and 16 hex digits drawn for it, which stands for the session
 from then on. A chat with an `acp` server takes no spare: a spare's harness would call before any
 client said it serves the server. A daemon that could not take a port offers no `acp` and leaves
-such servers out of what a harness is given.
+such servers out of what a harness is given. So does a harness that did not advertise `http` MCP
+servers in its `initialize` answer (`session.mcp.http`, v1's `mcpCapabilities.http`), as ACP has a
+client give `http` ones only to an agent that did: its chat starts without the client's servers,
+the rest of the list given as it came, and the daemon logs `mcp.not_given` at `debug`.
 
 A request the harness posts there goes as `mcp/message` to the one connection that last declared
 the server for that session (by `session/new` or `session/resume`), never to the other watchers;

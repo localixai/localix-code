@@ -1,6 +1,7 @@
 //! The bridge's state against a model of it (V1): who serves a chat's server is the connection
 //! that last declared it, forgotten when it closes; an address is taken only once given, a chat
-//! being made becomes its session's once the store names it; and the servers a harness is given.
+//! being made becomes its session's once the store names it; and the servers a harness is given,
+//! the bridge's `http` ones only when it advertised `http` MCP servers.
 
 use std::collections::BTreeMap;
 
@@ -40,6 +41,38 @@ fn an_acp_server_is_given_as_the_bridges_http_one_and_the_rest_as_they_came() {
     assert_eq!(bridge.route("c-d", "the browser"), None, "never given");
     // With no bridge the acp ones are left out, the rest kept.
     assert_eq!(bridge.servers(None, &Chat::New(1), &mcp), json!([stdio]));
+}
+
+#[test]
+fn the_bridges_servers_reach_only_a_harness_that_advertised_http_ones() {
+    let mut bridge = Bridge::default();
+    let stdio = json!({ "type": "stdio", "name": "s", "command": "/bin/x", "args": [], "env": [] });
+    let own = json!({ "type": "http", "name": "o", "url": "http://127.0.0.1:7/o", "headers": [] });
+    let window = json!({ "type": "acp", "name": "window", "serverId": "x-1" });
+    let given = bridge.servers(Some(BASE), &Chat::New(1), &json!([stdio, own, window]));
+    let bridged = json!({ "type": "http", "name": "window", "url": format!("{BASE}/new-0000000000000001/window"), "headers": [] });
+    assert_eq!(given, json!([stdio, own, bridged]));
+    let http = json!({ "session": { "mcp": { "stdio": {}, "http": {} } } });
+    let stdio_only = json!({ "session": { "mcp": { "stdio": {} } } });
+    for (capabilities, sent, left) in [
+        (Some(&http), json!([stdio, own, bridged]), 0),
+        (Some(&stdio_only), json!([stdio, own]), 1),
+        (
+            Some(&json!({ "session": { "mcp": { "http": null } } })),
+            json!([stdio, own]),
+            1,
+        ),
+        // Not known yet: nothing advertised.
+        (None, json!([stdio, own]), 1),
+    ] {
+        let mut servers = given.clone();
+        assert_eq!(
+            for_harness(BASE, capabilities, &mut servers),
+            left,
+            "{capabilities:?}"
+        );
+        assert_eq!(servers, sent, "{capabilities:?}");
+    }
 }
 
 #[test]

@@ -2,7 +2,9 @@
 //! real harness (the test kit's `fake-agent`): the daemon offers `acp` servers, the harness is
 //! given the bridge's loopback `http` server for one, a call it posts there reaches the client as
 //! `mcp/message` (checked against ACP's schema, as every message of the conformance client is),
-//! and the client's answer is what the harness reads back over HTTP.
+//! and the client's answer is what the harness reads back over HTTP. A harness that takes only
+//! `stdio` servers (ACP: it advertised no `http` ones, in v2's `session.mcp` or v1's
+//! `mcpCapabilities`) is given none of the bridge's, and its chat starts without them.
 
 #![allow(
     clippy::unwrap_used,
@@ -12,11 +14,26 @@
 
 use std::path::Path;
 
-use localixd_conformance::Daemon;
+use localixd_conformance::{Daemon, Failure};
 use serde_json::{Value, json};
 
 fn daemon() -> Daemon {
     Daemon::start(Path::new(env!("CARGO_BIN_EXE_localixd"))).unwrap()
+}
+
+/// A daemon whose harness, the fake agent, is started with `env` (a TOML inline table's
+/// entries): its entry ends `harnesses.toml`, so the line appended is its.
+fn daemon_with(env: &str) -> Daemon {
+    Daemon::start_with(Path::new(env!("CARGO_BIN_EXE_localixd")), |home| {
+        let config = home.path().join("harnesses.toml");
+        let failed = |error: std::io::Error| Failure(format!("harnesses.toml: {error}"));
+        let mut harnesses = std::fs::read_to_string(&config).map_err(failed)?;
+        harnesses.push_str("env = { ");
+        harnesses.push_str(env);
+        harnesses.push_str(" }\n");
+        std::fs::write(&config, harnesses).map_err(failed)
+    })
+    .unwrap()
 }
 
 /// The params of every `session/update` the daemon sent so far, in order.
@@ -88,4 +105,38 @@ fn a_harness_reaches_the_clients_own_server_through_the_bridge() {
     while !said(&daemon).contains("no MCP server files") {
         daemon.notified("session/update").unwrap();
     }
+}
+
+/// A chat whose client names its own server starts in a harness that takes only `stdio` ones,
+/// which is given none of the bridge's: a call to that server is no server it has.
+fn a_stdio_only_harness_starts_the_chat_without_the_clients_own_server(mut daemon: Daemon) {
+    let info = json!({ "name": "t", "version": "0" });
+    let init = json!({ "protocolVersion": 2, "capabilities": {}, "info": info });
+    daemon.request("initialize", &init).unwrap();
+    let work = std::fs::canonicalize(daemon.home().work()).unwrap();
+    let server = json!({ "type": "acp", "name": "browser", "serverId": "srv-1" });
+    let new = json!({ "cwd": work.display().to_string(), "mcpServers": [server] });
+    let made = daemon.request("session/new", &new).unwrap();
+    let id = made["result"]["sessionId"].clone();
+    assert!(id.is_string(), "{made}");
+    let prompt =
+        json!({ "sessionId": id, "prompt": [{ "type": "text", "text": "mcp browser ping" }] });
+    daemon.request("session/prompt", &prompt).unwrap();
+    while !said(&daemon).contains("no MCP server browser") {
+        daemon.notified("session/update").unwrap();
+    }
+}
+
+#[test]
+fn a_v2_harness_without_http_mcp_starts_the_chat() {
+    a_stdio_only_harness_starts_the_chat_without_the_clients_own_server(daemon_with(
+        "FAKE_AGENT_MCP = \"stdio\"",
+    ));
+}
+
+#[test]
+fn a_v1_harness_without_http_mcp_starts_the_chat() {
+    a_stdio_only_harness_starts_the_chat_without_the_clients_own_server(daemon_with(
+        "FAKE_AGENT_ACP = \"1\", FAKE_AGENT_MCP = \"stdio\"",
+    ));
 }

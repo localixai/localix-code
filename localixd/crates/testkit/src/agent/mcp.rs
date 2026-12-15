@@ -1,6 +1,7 @@
 //! The fake agent as an MCP client: the `http` servers each session was given, kept by session,
 //! and the `mcp <name> <method>` script, which posts one JSON-RPC request to the server named and
-//! says the response's status and body, so a test reads what a harness would get from it.
+//! says the response's status and body, so a test reads what a harness would get from it; and the
+//! transports it takes, which it advertises and holds the servers it is given to.
 
 use std::collections::HashMap;
 
@@ -8,13 +9,23 @@ use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpStream;
 
-use super::Agent;
 use super::error::RpcError;
 use super::script::{Stop, say};
 use super::turn::Turn;
+use super::{Agent, Options, Quirk};
 
 /// The most of a response the script reads.
 const MOST_RESPONSE_BYTES: u64 = 1 << 20;
+
+/// The MCP transports the fake takes, as `initialize` advertises them: `stdio` and `http`, or
+/// `stdio` alone with [`Quirk::StdioMcp`].
+pub(super) fn transports(options: &Options) -> &'static [&'static str] {
+    if options.has(Quirk::StdioMcp) {
+        &["stdio"]
+    } else {
+        &["stdio", "http"]
+    }
+}
 
 /// Keeps the `http` servers `servers` names for the session `session`, by name.
 pub(super) fn given(agent: &Agent, session: &str, servers: &Value) {

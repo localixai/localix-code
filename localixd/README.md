@@ -131,8 +131,9 @@ localixd acp --machine <device>
   agent's tool reads one without viewing it: its text, its screen, and a wait for a text, a
   prompt or a command's end.
 - **Your client's own tools.** A client can serve an MCP server itself, a browser's tools say,
-  and every agent reaches it as a server on this machine; while the client is closed, the agent
-  is told so and its turn goes on. Localix Code for Chrome also serves the machine's browser, which
+  and every agent that takes `http` MCP servers reaches it as a server on this machine (one that
+  takes only `stdio` ones starts its chat without it); while the client is closed, the agent is
+  told so and its turn goes on. Localix Code for Chrome also serves the machine's browser, which
   the person's other programs here (the desktop app) drive with one call each
   ([protocol](docs/protocol.md#_ailocalixbrowserserve-and-browsercall)); a phone never can.
 - **One small binary.** A single Rust executable with nothing else to install, and it stays quiet

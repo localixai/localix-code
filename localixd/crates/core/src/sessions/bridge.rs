@@ -19,6 +19,12 @@
 //! ([`Bridge::servers`]), so a read never takes a chat's tools from it or from the client that
 //! serves them. Every map is bounded by a count (S6), oldest first, never by a timer (E5).
 //!
+//! A harness is sent the bridge's `http` servers only when its `initialize` advertised `http` MCP
+//! servers ([`for_harness`]): ACP gives an agent an `http` server only then, and an agent that
+//! takes `stdio` ones alone refuses the whole `session/new` that names another. Its capabilities
+//! are known only once it answered, after a request that starts it was made, so the servers are
+//! cut as each request goes to it (`harnesses/start.rs`), never when the request is made.
+//!
 //! The machine's browser is served the same way with no chat (`browser.rs`): the last connection
 //! that said `_ai.localix/browser/serve` serves it under its `serverId`, until it closes.
 
@@ -53,6 +59,11 @@ pub(super) enum Chat {
     /// A session `session/new` is making, by the number the bridge drew for it.
     New(u64),
 }
+
+/// Where a harness advertises `http` MCP servers in its `initialize` answer as the core reads it:
+/// ACP v2's `session.mcp.http`, where the translator also puts a v1 harness's
+/// `mcpCapabilities.http` (`acp1`, D3).
+const TAKES_HTTP: [&str; 3] = ["session", "mcp", "http"];
 
 /// What an address of a session being made starts with; a session id (a UUID) never does.
 const NEW: &str = "new-";
@@ -115,8 +126,9 @@ pub(super) struct Bridge {
 impl Bridge {
     /// The servers a harness is given for `chat`: each `acp` one as the bridge's `http` server
     /// under `base`, every other as it came; with no bridge, the `acp` ones are left out (no
-    /// client was offered them). Each address given is kept, so its messages are taken. A list
-    /// that names no `acp` server (a read) is given the chat's own as they were last given.
+    /// client was offered them); a harness that takes no `http` ones is sent none of them
+    /// ([`for_harness`]). Each address given is kept, so its messages are taken. A list that
+    /// names no `acp` server (a read) is given the chat's own as they were last given.
     pub(super) fn servers(&mut self, base: Option<&str>, chat: &Chat, mcp: &Value) -> Value {
         let Some(asked) = mcp.as_array() else {
             return mcp.clone();
@@ -292,6 +304,31 @@ impl Bridge {
         self.remembered
             .get(&((chat.clone(), name.to_owned()), kind))
     }
+}
+
+/// Cuts from `servers` (a request's `mcpServers`, as [`Bridge::servers`] gave them) the bridge's
+/// `http` ones, at an address under `base`, when the harness's `capabilities` do not advertise
+/// `http` MCP servers or are not known; every other entry stays as it came. How many were cut.
+pub(crate) fn for_harness(base: &str, capabilities: Option<&Value>, servers: &mut Value) -> usize {
+    let Some(list) = servers.as_array_mut() else {
+        return 0;
+    };
+    if crate::harnesses::advertises(capabilities, &TAKES_HTTP) {
+        return 0;
+    }
+    let under = format!("{base}/");
+    let before = list.len();
+    list.retain(|entry| !bridged(entry, &under));
+    before.saturating_sub(list.len())
+}
+
+/// Whether an entry of `mcpServers` is an `http` server at an address `under` the bridge's base,
+/// read as the schema's type (never by its text).
+fn bridged(entry: &Value, under: &str) -> bool {
+    if let Ok(McpServer::Http(http)) = serde_json::from_value::<McpServer>(entry.clone()) {
+        return http.url.starts_with(under);
+    }
+    false
 }
 
 /// Whether `mcp` names an `acp` server.

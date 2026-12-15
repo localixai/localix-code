@@ -31,6 +31,13 @@ Every change a person who runs localixd would notice. The format is
   (`docs/protocol.md`, "`_ai.localix/browser/serve` and `browser/call`").
 
 ### Fixed
+- A chat with an agent that takes only `stdio` MCP servers (Localix CLI) starts again; such an
+  agent is not given the window's tools. A client's own (`acp`) servers were given to every agent
+  as `http` servers of the daemon's MCP bridge, and an agent that advertised no `http` MCP servers
+  refused the whole `session/new` ("only stdio MCP servers are supported"). Such an agent is now
+  given none of the bridge's servers, the rest of the list as it came, decided as each request
+  goes to it, once its `initialize` answer is known, and logged as `mcp.not_given` at `debug`
+  (`docs/protocol.md`, "MCP servers a client serves").
 - An agent added by a command not found on the machine is told by the name the person gave it,
   in plain words: "<command> is not found on this machine, so <name> cannot start until it is
   installed" (it named the agent's id and said it "reads missing").

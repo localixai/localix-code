@@ -13,7 +13,7 @@ use std::rc::Rc;
 /// Content a prompt may carry: the baseline `text` and `resource_link`, and what is advertised.
 const ACCEPTED: [&str; 4] = ["text", "resource_link", "image", "resource"];
 
-/// The MCP transports the SDK knows; the fake says `stdio` and `http`.
+/// The MCP transports the SDK knows; the fake takes `stdio` and `http`, or `stdio` alone.
 const TRANSPORTS: [&str; 3] = ["stdio", "http", "sse"];
 
 /// One request to answer: its method, params, cancel and id.
@@ -104,7 +104,7 @@ fn initialize(agent: &Agent, params: &Value) -> Value {
     json!({
         "protocolVersion": if agent.options.has(Quirk::Later) { 3 } else { 2 },
         "info": { "name": agent.options.name, "version": "1.0.0" },
-        "capabilities": fake_capabilities(agent.options.has(Quirk::SessionOptions)),
+        "capabilities": fake_capabilities(&agent.options),
         "authMethods": methods,
     })
 }
@@ -124,7 +124,7 @@ async fn new(agent: &Agent, params: &Value, cancel: &Abort) -> Result<Value, Rpc
         cancel.wait().await;
         return Err(RpcError::cancelled());
     }
-    supported_mcp_servers(&params["mcpServers"])?;
+    supported_mcp_servers(agent, &params["mcpServers"])?;
     if !agent.signed_in.get() {
         return Err(RpcError::auth_required());
     }
@@ -140,7 +140,7 @@ async fn new(agent: &Agent, params: &Value, cancel: &Abort) -> Result<Value, Rpc
 
 async fn resume(agent: &Agent, params: &Value) -> Result<Value, RpcError> {
     let session = session_of(agent, params)?;
-    supported_mcp_servers(&params["mcpServers"])?;
+    supported_mcp_servers(agent, &params["mcpServers"])?;
     super::mcp::given(agent, &session.borrow().id, &params["mcpServers"]);
     let from = &params["replayFrom"];
     if !from.is_null() {
@@ -264,8 +264,9 @@ pub(super) fn accepted(params: &Value) -> Result<Vec<Value>, RpcError> {
     Ok(prompt)
 }
 
-/// The SDK's `assertSupportedMcpServers` for the fake's `stdio` and `http`.
-fn supported_mcp_servers(servers: &Value) -> Result<(), RpcError> {
+/// The SDK's `assertSupportedMcpServers` for the transports the fake takes (`mcp::transports`).
+fn supported_mcp_servers(agent: &Agent, servers: &Value) -> Result<(), RpcError> {
+    let taken = super::mcp::transports(&agent.options);
     let mut names = Vec::new();
     for server in servers.as_array().into_iter().flatten() {
         let (name, kind) = (&server["name"], &server["type"]);
@@ -280,7 +281,7 @@ fn supported_mcp_servers(servers: &Value) -> Result<(), RpcError> {
             names.push(text);
         }
         let kind_text = kind.as_str().unwrap_or("undefined");
-        if !TRANSPORTS.contains(&kind_text) || !["stdio", "http"].contains(&kind_text) {
+        if !TRANSPORTS.contains(&kind_text) || !taken.contains(&kind_text) {
             let data = if kind.is_null() {
                 json!({})
             } else {

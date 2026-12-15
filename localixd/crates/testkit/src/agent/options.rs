@@ -4,6 +4,7 @@
 
 use super::error::RpcError;
 use super::store::FakeSession;
+use super::{Options, Quirk};
 use serde_json::{Value, json};
 
 /// The models a session may offer, by value.
@@ -115,15 +116,20 @@ fn present(fields: &[(&str, &Value)]) -> Value {
     Value::Object(object)
 }
 
-/// What the fake says it can do; with `options`, the unstable `session.options` too.
+/// What the fake says it can do: the MCP transports it takes; with [`Quirk::SessionOptions`], the
+/// unstable `session.options` too.
 #[must_use]
-pub(super) fn fake_capabilities(options: bool) -> Value {
+pub(super) fn fake_capabilities(options: &Options) -> Value {
+    let mcp: serde_json::Map<String, Value> = super::mcp::transports(options)
+        .iter()
+        .map(|transport| ((*transport).to_owned(), json!({})))
+        .collect();
     let mut session = json!({
         "prompt": { "image": {}, "embeddedContext": {} },
-        "mcp": { "stdio": {}, "http": {} },
+        "mcp": mcp,
         "delete": {},
     });
-    if options {
+    if options.has(Quirk::SessionOptions) {
         session["options"] = json!({});
     }
     json!({ "session": session })

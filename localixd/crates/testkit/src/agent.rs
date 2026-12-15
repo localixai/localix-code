@@ -67,10 +67,14 @@ pub enum Quirk {
     /// Answers `initialize` with ACP v3, a version newer than any the daemon speaks, which it
     /// must not start (`FAKE_AGENT_ACP=3`).
     Later,
+    /// Takes only `stdio` MCP servers and advertises only those, refusing a `session/new` or a
+    /// resume that names another, as an agent that runs its tools as its own processes does
+    /// (`FAKE_AGENT_MCP=stdio`; ACP v2 `session.mcp`, v1 `mcpCapabilities`).
+    StdioMcp,
 }
 
 /// The variable and the value that turn each quirk on.
-const QUIRKS: [(&str, &str, Quirk); 8] = [
+const QUIRKS: [(&str, &str, Quirk); 9] = [
     ("FAKE_AGENT_AUTH", "1", Quirk::RequireAuth),
     ("FAKE_AGENT_HANG_NEW", "1", Quirk::HangOnNew),
     ("FAKE_AGENT_STALL_REPLAY", "1", Quirk::StallReplay),
@@ -79,6 +83,7 @@ const QUIRKS: [(&str, &str, Quirk); 8] = [
     ("FAKE_AGENT_ACP", "1", Quirk::V1),
     ("FAKE_AGENT_KEEP_TURNED", "1", Quirk::KeepTurned),
     ("FAKE_AGENT_ACP", "3", Quirk::Later),
+    ("FAKE_AGENT_MCP", "stdio", Quirk::StdioMcp),
 ];
 
 /// How the fake agent behaves.
