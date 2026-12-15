@@ -191,11 +191,11 @@ mod tests {
             Some(&*BUILTIN.localixd.version)
         );
         let mut pins = BUILTIN;
-        pins.localixd.version = "0.8.1".into();
+        pins.localixd.version = "0.9.1".into();
         copied(scratch.path(), &pins)?;
-        assert_eq!(read(scratch.path()).localixd.as_deref(), Some("0.8.1"));
+        assert_eq!(read(scratch.path()).localixd.as_deref(), Some("0.9.1"));
         let refused = Refused {
-            version: "0.8.0".to_owned(),
+            version: "0.9.0".to_owned(),
             why: "did not listen".to_owned(),
         };
         change(scratch.path(), |held| held.refused = Some(refused.clone()))?;

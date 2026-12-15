@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The phone's own server installs localixd 0.9.0 (pinned with its digest and size; it was 0.8.0).
+
 ## 0.11.0
 
 - The Mac: what you type reaches the chat, a terminal or a page as you typed it. macOS's smart
