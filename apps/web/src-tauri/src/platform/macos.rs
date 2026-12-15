@@ -10,7 +10,9 @@
 //! person works and finished by a restart (`update.rs`); several windows, a tab torn out into its
 //! own (`windows.rs`), each kept where it was left between launches (`placement.rs`); Minimize
 //! putting a window out of sight still drawing, the app's icon bringing it back, and Quit
-//! (`presence.rs`); links go to the person's own browser, and the page's own sign-in to the
+//! (`presence.rs`); web pages shown inside the window, each a WebKit view of its own over the
+//! page, apart from the app (`pages/`); links go to the person's own browser, and the page's own
+//! sign-in to the
 //! Localix Account comes back from it by the app's scheme (`ai.localix.code:`, RFC 8252's
 //! private-use scheme, `tauri.macos.conf.json`), as on the phone.
 
@@ -21,6 +23,7 @@ mod machine;
 mod menu;
 mod menu_off;
 mod notices;
+mod pages;
 mod pick;
 mod placement;
 mod presence;
@@ -85,13 +88,21 @@ impl Platform for Macos {
                 update::commands::update_check,
                 update::commands::update_app,
                 windows::window_new,
-                pick::pick_folder
+                pick::pick_folder,
+                pages::page_open,
+                pages::page_close,
+                pages::page_place,
+                pages::page_go,
+                pages::page_find,
+                pages::page_size,
+                pages::page_pick
             ])
             .on_menu_event(|app, event| menu::fired(app, event.id().as_ref()))
             .on_window_event(|window, event| {
                 // A window closed: its notices go with it, unless another window lists them.
                 if matches!(event, tauri::WindowEvent::Destroyed) {
                     notices::forget(window.app_handle(), window.label());
+                    pages::forget(window.label());
                 }
                 // Behind another or closed: where it is kept for the next launch.
                 if matches!(
@@ -132,5 +143,6 @@ impl Platform for Macos {
         "updates",
         "windows",
         "returns",
+        "pages",
     ];
 }

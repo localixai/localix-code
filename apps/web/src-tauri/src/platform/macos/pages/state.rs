@@ -1,0 +1,112 @@
+//! A page's state as the ui reads it (`packages/ui/src/web/web-pages.ts`, `PageState`): its
+//! address, title, whether it loads, whether Back and Forward go anywhere, and why it did not come
+//! as one sentence for the person, made from what WebKit said (an error's domain and code). A load
+//! the person or the page stopped is no failure; a file to download is refused and said so. Pure.
+
+use serde::Serialize;
+
+/// What the native view says of a page now.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Facts {
+    pub(crate) url: String,
+    pub(crate) title: String,
+    pub(crate) loading: bool,
+    pub(crate) back: bool,
+    pub(crate) forward: bool,
+}
+
+/// Why the last load ended without the page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Unloaded {
+    /// WebKit's error: its domain and code, and its own words.
+    Error {
+        domain: String,
+        code: i64,
+        said: String,
+    },
+    /// The address was a file to download, which pages do not do.
+    Download,
+    /// The address was no web address (`policy.rs`).
+    NotWeb,
+}
+
+/// `PageState`, as the ui takes it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub(crate) struct PageState {
+    pub(crate) url: String,
+    pub(crate) title: String,
+    pub(crate) loading: bool,
+    pub(crate) back: bool,
+    pub(crate) forward: bool,
+    pub(crate) failed: Option<String>,
+}
+
+/// The URL loading system's domain, and WebKit's own.
+const URL_DOMAIN: &str = "NSURLErrorDomain";
+const WEBKIT_DOMAIN: &str = "WebKitErrorDomain";
+/// A load cancelled (a new one started, Stop pressed).
+const CANCELLED: i64 = -999;
+/// WebKit's "frame load interrupted by policy change": a load the page's own policy ended.
+const INTERRUPTED: i64 = 102;
+
+/// The sentence for the person of why a page did not come; none when it was only stopped.
+pub(crate) fn failure_sentence(unloaded: &Unloaded) -> Option<String> {
+    let (domain, code, said) = match unloaded {
+        Unloaded::Download => {
+            return Some(
+                "This address is a file to download, and pages here download nothing.".to_owned(),
+            );
+        }
+        Unloaded::NotWeb => {
+            return Some("Pages here open only web addresses (http and https).".to_owned());
+        }
+        Unloaded::Error { domain, code, said } => (domain.as_str(), *code, said.as_str()),
+    };
+    if domain == URL_DOMAIN {
+        let sentence = match code {
+            CANCELLED => return None,
+            -1003 => "No site was found at this address.",
+            -1004 => "No server answered at this address.",
+            -1001 => "The site took too long to answer.",
+            -1009 | -1020 => "This Mac is not connected to the internet.",
+            -1005 => "The connection to the site was lost.",
+            -1206..=-1200 => "The site's secure connection could not be trusted.",
+            -1100 => "The site has no page at this address.",
+            _ => return Some(plain(said)),
+        };
+        return Some(sentence.to_owned());
+    }
+    if domain == WEBKIT_DOMAIN && code == INTERRUPTED {
+        return None;
+    }
+    Some(plain(said))
+}
+
+/// WebKit's own words as a sentence, or a plain one when it said nothing.
+fn plain(said: &str) -> String {
+    let said = said.trim();
+    if said.is_empty() {
+        return "The page could not be loaded.".to_owned();
+    }
+    if said.ends_with(['.', '!', '?']) {
+        said.to_owned()
+    } else {
+        format!("{said}.")
+    }
+}
+
+/// The state the ui is told: the facts, and why the last load did not come while it did not.
+pub(crate) fn state_of(facts: &Facts, unloaded: Option<&Unloaded>) -> PageState {
+    PageState {
+        url: facts.url.clone(),
+        title: facts.title.clone(),
+        loading: facts.loading,
+        back: facts.back,
+        forward: facts.forward,
+        failed: unloaded.and_then(failure_sentence),
+    }
+}
+
+#[cfg(test)]
+#[path = "state_tests.rs"]
+mod tests;
