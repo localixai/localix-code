@@ -77,6 +77,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The checkout belongs to the runner's user and the container runs as root, so git refuses
+      # the folder, and with it the install's `lefthook install`, until it is named safe.
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       # Bun at the workspace's version from npm: the image has Node but no unzip, which the
       # setup action's download needs.
       - run: npm install -g --allow-scripts=bun "bun@$(node -p "require('./package.json').packageManager.split('@')[1]")"
