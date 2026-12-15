@@ -54,21 +54,57 @@ function named(name: string): HTMLElement | undefined {
   return Array.from(controls).find((node) => wordsOf(node).trim().startsWith(name))
 }
 
+/** How long a named control may take to be drawn. A part a busy machine draws later than the two
+ *  frames after the press before (a row laid out once measured) is still pressed. */
+const WAIT_MS = 10_000
+
+/** The control whose words start with `name`, now or once a change of the page draws it, within
+ *  [`WAIT_MS`]; none after that. Nothing is asked on a timer: each change of the page looks once. */
+function appears(name: string): Promise<HTMLElement | undefined> {
+  const now = named(name)
+  if (now !== undefined) return Promise.resolve(now)
+  return new Promise((done) => {
+    const watch = new MutationObserver(() => {
+      const control = named(name)
+      if (control === undefined) return
+      watch.disconnect()
+      clearTimeout(late)
+      done(control)
+    })
+    const late = setTimeout(() => {
+      watch.disconnect()
+      done(undefined)
+    }, WAIT_MS)
+    watch.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      characterData: true,
+    })
+  })
+}
+
+/** A frame stopped short because no control named `name` was drawn: said on the page
+ *  (`data-unpressed`), so the test that waited names it. */
+function missing(name: string): void {
+  document.documentElement.dataset['unpressed'] = name
+}
+
 /** Presses each named control in turn, as a click would, points at one, as a pointer coming over
- *  it would, then types the story's keys. A control not found stops the frame short of
+ *  it would, then types the story's keys. A control never drawn stops the frame short of
  *  `data-pressed`, so a test waiting for it fails rather than measuring the wrong state. */
 async function play(query: URLSearchParams, keys: readonly string[]): Promise<void> {
   for (const name of query.getAll('press')) {
     await drawn()
-    const control = named(name)
-    if (control === undefined) return
+    const control = await appears(name)
+    if (control === undefined) return missing(name)
     control.click()
   }
   const point = query.get('point')
   if (point !== null) {
     await drawn()
-    const control = named(point)
-    if (control === undefined) return
+    const control = await appears(point)
+    if (control === undefined) return missing(point)
     // A pointer coming over it from outside: React hears its entering by this one event.
     control.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
   }
