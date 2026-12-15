@@ -163,6 +163,9 @@ impl Index {
         if let Ok(turn) = serde_json::to_value(self.turn_of(&row.id)) {
             meta.insert(MetaKey::Turn.as_str().to_owned(), turn);
         }
+        if let Ok(origin) = serde_json::to_value(row.origin) {
+            meta.insert(MetaKey::Origin.as_str().to_owned(), origin);
+        }
         SessionEntry {
             session_id: row.id.clone(),
             cwd: row.cwd.clone(),

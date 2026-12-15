@@ -255,6 +255,7 @@ impl Sessions {
             harness: harness.clone(),
             harness_session: theirs.to_owned(),
             cwd,
+            making: super::Making::Again,
         }));
         let options = self.tell_options(world, id, Some(from.conn));
         let options = self.options_for(world, id, from.conn, options);

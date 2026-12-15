@@ -245,7 +245,7 @@ without regard to case. The verbatim forms (`\\?\C:\…`, `\\.\…`) are refused
 | `device.key`, `identity.key`                                    | the machine's Ed25519 key it proves itself to the relay with, and its X25519 Noise key ([link](link.md#keys); 0600, made by the first `serve`) |
 | `trust/log.json`                                                | the account's trust log as this machine holds it: every entry, where it stands, a conflict or split to settle ([trust](trust.md#on-each-machine); 0600 in a 0700 folder, written by the daemon) |
 | `link.status.json`                                              | how the link to the relay fares, read by `link --status` (0600)                                                                                                            |
-| `daemon.db`                                                     | the session id map (and whether each harness keeps its session yet), titles, the models the person starred, the settings the person's clients keep, the projects the person opened, the person's work (tasks with their place on the board, notes, steps and links, their projects' ids and limits, a day's receipts of changes), each harness's last options and slash commands (SQLite, 0600; format 11: an older file is migrated in place, below) |
+| `daemon.db`                                                     | the session id map (whether each harness keeps its session yet, and where each came from: made here or found in its harness's list), titles, the models the person starred, the settings the person's clients keep, the projects the person opened, the person's work (tasks with their place on the board, notes, steps and links, their projects' ids and limits, a day's receipts of changes), each harness's last options and slash commands (SQLite, 0600; format 12: an older file is migrated in place, below) |
 | `daemon.sock`                                                   | the Unix socket of the one `serve` (0600)                                                                                                                                 |
 | `daemon.pid`                                                    | the pid of the `serve` that claimed the socket, locked while a claim is made (0600)                                                                                       |
 | `daemon.log`                                                    | the log of a `serve` that `acp` started, unless `LOCALIXD_LOG_FILE` names another (0600)                                                                                  |
@@ -258,7 +258,7 @@ each harness, nothing of a conversation: sessions stay where the agents keep the
 
 ### The store's format
 
-`daemon.db` carries its format's number (`pragma user_version`); this daemon writes 11. A file of
+`daemon.db` carries its format's number (`pragma user_version`); this daemon writes 12. A file of
 an older format a released localixd wrote (5, written by 0.1.0 to 0.6.1) is migrated in place the
 first time a newer daemon opens it, one step per format, each step all or nothing. Before the
 first step, a file that holds anything is copied whole beside itself, as

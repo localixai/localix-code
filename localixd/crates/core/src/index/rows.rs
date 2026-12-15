@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Bound;
 
 use localixd_contracts::ids::{HarnessId, SessionId};
+use localixd_contracts::meta::SessionOrigin;
 
 use super::listing::Key;
 
@@ -31,6 +32,8 @@ pub(crate) struct Row {
     pub(crate) heard: Option<String>,
     /// The list's `seq` when the row was added: a whole read keeps rows added after it began.
     pub(crate) added: u64,
+    /// Where it came from, as the store keeps it (`ai.localix/origin`).
+    pub(crate) origin: SessionOrigin,
 }
 
 impl Row {

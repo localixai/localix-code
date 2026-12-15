@@ -296,6 +296,7 @@ impl Daemon {
             cwd: cwd.to_owned(),
             title: None,
             kept: true,
+            origin: localixd_contracts::meta::SessionOrigin::Found,
         };
         self.feed(Input::Store(ask, StoreAnswer::Record(Some(record))));
     }

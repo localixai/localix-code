@@ -897,6 +897,15 @@
         },
         "in": ["InitializeResponse"]
       }
+    ],
+    "ai.localix/origin": [
+      {
+        "on": "each session/list entry and the session of _ai.localix/sessions/changed: where the session came from",
+        "schema": {
+          "$ref": "#/$defs/OriginMeta"
+        },
+        "in": ["SessionInfo", "SessionEntry"]
+      }
     ]
   },
   "x-errors": {
@@ -4681,6 +4690,28 @@
         "type": "string"
       },
       "additionalProperties": {}
+    },
+    "OriginMeta": {
+      "description": "Where a session came from: made (a client made it through this daemon, session/new), found (the daemon found it in its harness's own list: started elsewhere, in a terminal, another editor or tool) or unknown (the daemon knew it before it kept this). It never changes for a session: one found and resumed here stays found. A value a client does not know is read as unknown.",
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "made"
+        },
+        {
+          "type": "string",
+          "const": "found"
+        },
+        {
+          "type": "string",
+          "const": "unknown"
+        },
+        {
+          "title": "other",
+          "type": "string",
+          "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+        }
+      ]
     },
     "OutdatedMeta": {
       "type": "object",

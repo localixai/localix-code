@@ -3,6 +3,7 @@
 //! (D4). The one key both sides write is [`PROTOCOL`], the extension's advertisement in each
 //! side's `initialize` capabilities.
 
+mod origin;
 mod outdated;
 mod turn;
 
@@ -14,6 +15,7 @@ use crate::ids::HarnessId;
 use crate::stream::Cursor;
 use crate::wire::{Count, False, Meta, True, Whole, present};
 
+pub use origin::{OriginMeta, SessionOrigin};
 pub use outdated::{OutdatedIdle, OutdatedMeta};
 pub use turn::{TurnConfidence, TurnEnded, TurnMeta, TurnSource, TurnState, TurnStop, WaitingFor};
 
@@ -96,11 +98,13 @@ pub enum MetaKey {
     State,
     /// [`OutdatedMeta`] on the `initialize` result an `acp` carries from an older `serve` it kept.
     Outdated,
+    /// [`OriginMeta`] on each `session/list` entry.
+    Origin,
 }
 
 impl MetaKey {
     /// Every key, in the contract's order (`META`).
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::Harness,
         Self::Daemon,
         Self::Protocol,
@@ -117,6 +121,7 @@ impl MetaKey {
         Self::Terminals,
         Self::State,
         Self::Outdated,
+        Self::Origin,
     ];
 
     /// The key as `_meta` holds it.
@@ -139,6 +144,7 @@ impl MetaKey {
             Self::Terminals => "ai.localix/terminals",
             Self::State => "ai.localix/state",
             Self::Outdated => "ai.localix/outdated",
+            Self::Origin => "ai.localix/origin",
         }
     }
 }

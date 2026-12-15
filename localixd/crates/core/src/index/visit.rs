@@ -55,6 +55,10 @@ impl Index {
             .updated_at
             .clone()
             .unwrap_or_else(|| super::stamp(world));
+        // A session made here and held apart until its first turn stays made, whatever the
+        // store's answer to this read said when the read raced its making.
+        let origin = self.unturned.get(&id).map(|held| held.origin);
+        let origin = origin.or_else(|| record.as_ref().map(|record| record.origin));
         let row = Row {
             id: id.clone(),
             harness: harness.clone(),
@@ -65,6 +69,7 @@ impl Index {
             person_title: record.and_then(|record| record.title),
             updated_at,
             added: self.changes(world).seq().saturating_add(1),
+            origin: origin.unwrap_or(localixd_contracts::meta::SessionOrigin::Unknown),
         };
         self.rows.put(row);
         // A made session the harness lists is kept by it: listed now, not at its first turn.

@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use localixd_contracts::ext::sessions::SessionOp;
 use localixd_contracts::ids::{HarnessId, SessionId};
-use localixd_contracts::meta::TurnState;
+use localixd_contracts::meta::{SessionOrigin, TurnState};
 use localixd_contracts::time::Now;
 
 use super::changes::Where;
@@ -36,9 +36,10 @@ impl Index {
                 harness,
                 harness_session,
                 cwd,
+                making,
             } => {
                 self.live.insert(session.clone());
-                self.made(world, session, harness, harness_session, cwd);
+                self.made(world, session, (harness, harness_session, cwd), *making);
                 world.emit(machine::Event::Index(Event::Listed(session.clone())));
             }
             sessions::Event::Turned { session, shown, at } => {
@@ -97,9 +98,8 @@ impl Index {
         &mut self,
         world: &mut World,
         session: &SessionId,
-        harness: &HarnessId,
-        harness_session: &str,
-        cwd: &str,
+        (harness, harness_session, cwd): (&HarnessId, &str, &str),
+        making: sessions::Making,
     ) {
         let listed = self.rows.get(session).is_some();
         let before = self
@@ -119,6 +119,11 @@ impl Index {
             Some(before) => before.added,
             None => self.changes(world).seq().saturating_add(1),
         };
+        // A client's making decides it; raised again, the session stays what it was.
+        let origin = match (making, &before) {
+            (sessions::Making::Again, Some(before)) => before.origin,
+            (sessions::Making::New | sessions::Making::Again, _) => SessionOrigin::Made,
+        };
         let row = Row {
             id: session.clone(),
             harness: harness.clone(),
@@ -129,6 +134,7 @@ impl Index {
             updated_at: stamp(world),
             heard: same.and_then(|before| before.heard.clone()),
             added,
+            origin,
         };
         if !listed {
             self.unturned.insert(session.clone(), row);

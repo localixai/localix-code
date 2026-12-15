@@ -17,6 +17,7 @@ import {
   decodeHarnessPick,
   decodeHistoryMeta,
   decodeListMeta,
+  decodeOriginMeta,
   decodeOutdatedMeta,
   decodePlaceMeta,
   decodePromptMeta,
@@ -51,7 +52,11 @@ const carriers: CarrierDecoders = {
   AgentCapabilities: { 'ai.localix/protocol': decodeProtocolMeta },
   NewSessionResponse: harness,
   ResumeSessionResponse: harness,
-  SessionInfo: { ...harness, 'ai.localix/turn': decodeTurnMeta },
+  SessionInfo: {
+    ...harness,
+    'ai.localix/turn': decodeTurnMeta,
+    'ai.localix/origin': decodeOriginMeta,
+  },
   SessionConfigSelectGroup: harness,
   AuthStatusUpdateNotification: { 'ai.localix/harness': decodeHarnessPick },
   ContentChunk: userUpdate,
@@ -84,7 +89,11 @@ const carriers: CarrierDecoders = {
     'ai.localix/at': decodeAt,
     'ai.localix/history': decodeHistoryMeta,
   },
-  SessionEntry: { ...harness, 'ai.localix/turn': decodeTurnMeta },
+  SessionEntry: {
+    ...harness,
+    'ai.localix/turn': decodeTurnMeta,
+    'ai.localix/origin': decodeOriginMeta,
+  },
   ListSessionsResponse: { 'ai.localix/list': decodeListMeta },
   ConfigOptionUpdate: { 'ai.localix/place': decodePlaceMeta },
   SessionConfigSelectOption: {

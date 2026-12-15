@@ -21,6 +21,7 @@ fn session(rig: &mut Rig, id: &str, cwd: &str) {
         cwd: cwd.to_owned(),
         title: None,
         kept: true,
+        origin: localixd_contracts::meta::SessionOrigin::Made,
     };
     rig.records.insert(id.to_owned(), record);
 }

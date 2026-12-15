@@ -399,6 +399,7 @@ export type {
   SessionsSinceParams,
   SessionsSinceResult,
   StateMeta,
+  OriginMeta,
   OutdatedMeta,
   SubagentMeta,
   TerminalsMeta,

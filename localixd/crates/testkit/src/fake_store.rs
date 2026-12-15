@@ -46,5 +46,6 @@ fn record(key: SessionKey) -> SessionRecord {
         cwd: key.cwd,
         title: None,
         kept: true,
+        origin: localixd_contracts::meta::SessionOrigin::Found,
     }
 }

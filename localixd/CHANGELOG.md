@@ -6,6 +6,16 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Added
+- Each listed session says where it came from (`ai.localix/origin` on every `session/list` entry
+  and the session of `_ai.localix/sessions/changed`): `made`, a client made it through this
+  daemon; `found`, the daemon found it in its harness's own list (started elsewhere); `unknown`,
+  kept before this release. It is decided when the daemon first gives the session its id and
+  never changes: a found session resumed here stays found, and a made one stays made even when a
+  list read named it before `session/new` was answered. The store keeps it (format 12, step 12:
+  `sessions.origin`; an older `daemon.db` is migrated in place with its copy beside it, and its
+  sessions read as `unknown`).
+
 ### Changed
 - `localixd acp` replaces an older `serve` only when it is idle. Ending one ended its running
   turns and its terminals' programs without a word. `acp` now asks it first (`session/list`'s

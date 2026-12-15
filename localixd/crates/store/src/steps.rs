@@ -195,6 +195,16 @@ pub(crate) const STEPS: &[Step] = &[
   );
 ",
     },
+    Step {
+        version: 12,
+        kind: Kind::Plain,
+        sql: "
+  -- Where each session came from: `made` through the daemon (a client's `session/new`), `found`
+  -- in its harness's own list (started elsewhere); null for one kept before this step, whose
+  -- origin is unknown and stays so.
+  alter table sessions add column origin text check (origin in ('made', 'found'));
+",
+    },
 ];
 
 /// The version the last step produces: the format this daemon writes.

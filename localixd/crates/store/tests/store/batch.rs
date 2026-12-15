@@ -1,11 +1,13 @@
 //! V1 for a page: `records` gives the ids that `id_for`, one key at a time, gives, for any keys
 //! seen before, any order and any repeats. Ids are random, so two stores are compared through
 //! the pattern of their ids (which keys share one, which kept the id of an earlier call); the
-//! batch's store then answers `id_for` and `records` again with the same ids, after a reopen too.
+//! batch's store then answers `id_for` and `records` again with the same ids, after a reopen too,
+//! each made through the daemon once `id_for` named it.
 
 use std::collections::BTreeMap;
 
 use localixd_contracts::ids::SessionId;
+use localixd_contracts::meta::SessionOrigin;
 use localixd_contracts::store::SessionKey;
 use localixd_store::SqliteStore;
 use proptest::prelude::*;
@@ -60,9 +62,13 @@ proptest! {
             prop_assert_eq!(&record.harness, &key.harness);
             prop_assert_eq!(&record.harness_session, &key.harness_session);
         }
-        prop_assert_eq!(one_by_one(&mut batched, &page), ids);
+        prop_assert_eq!(&one_by_one(&mut batched, &page), &ids);
         batched.close().unwrap();
         let mut reopened = SqliteStore::open(&path).unwrap();
-        prop_assert_eq!(reopened.records(&page).unwrap(), records);
+        let again = reopened.records(&page).unwrap();
+        let again_ids: Vec<SessionId> = again.iter().map(|r| r.id.clone()).collect();
+        prop_assert_eq!(&again_ids, &ids);
+        // `id_for` named every one of them: each is made through the daemon now, kept so.
+        prop_assert!(again.iter().all(|r| r.origin == SessionOrigin::Made));
     }
 }

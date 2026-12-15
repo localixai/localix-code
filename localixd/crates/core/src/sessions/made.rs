@@ -18,6 +18,16 @@ use crate::effect::StoreCall;
 use crate::machine::{self, Caller};
 use crate::{ConnId, Level, Log, World};
 
+/// Why a session is raised `Created`: where it came from is decided once, by its making.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Making {
+    /// A client made it through the daemon (`session/new`): made here, whoever listed it first.
+    New,
+    /// The same session raised again (moved to another harness, made anew there): where it came
+    /// from stays as it was.
+    Again,
+}
+
 impl Sessions {
     /// What a client gets back about a session's state: its options as the picker presents
     /// them (a mode's unguarded values marked, `rules.rs`), the commands its harness offered, and its harness.
@@ -233,6 +243,7 @@ impl Sessions {
             harness,
             harness_session,
             cwd,
+            making: Making::New,
         }));
     }
 }

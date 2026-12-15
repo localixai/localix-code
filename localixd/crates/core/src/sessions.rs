@@ -78,6 +78,7 @@ use serde_json::Value;
 
 pub use bridge_calls::{MCP_CALL_WITHIN_MS, MOST_MCP_CALLS, Relay};
 pub use call::{Call, HarnessCall, HarnessNote, Note, Update};
+pub use made::Making;
 pub use outside::OWN_WRITES_MS;
 pub use rules::{Match, Rules, Subagents};
 /// A fresh epoch for a stream, the session list's too.
@@ -139,6 +140,8 @@ pub enum Event {
         harness_session: String,
         /// The folder, as the client gave it.
         cwd: String,
+        /// A client's `session/new`, or the same session raised again.
+        making: Making,
     },
     /// The turn as a list shows it changed: an edge, never a repeat.
     Turned {

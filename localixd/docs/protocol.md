@@ -2220,6 +2220,7 @@ harness sent (D4); between a client and a harness only trace keys cross. A clien
 | `ai.localix/daemon`    | the `initialize` result's `_meta`                                                                                                                            |
 | `ai.localix/harness`   | a session (`session/new`, `session/resume` results), each list entry and each model group; on `session/new` and `session/options` params, the harness picked |
 | `ai.localix/turn`      | each list entry, and the session of `_ai.localix/sessions/changed`                                                                                           |
+| `ai.localix/origin`    | each list entry, and the session of `_ai.localix/sessions/changed`: where the session came from                                                              |
 | `ai.localix/list`      | the `session/list` result                                                                                                                                    |
 | `ai.localix/cursor`    | the params of every `session/update` the daemon sends a watcher, and of `replay_complete`                                                                    |
 | `ai.localix/at`        | the params of every numbered `session/update`                                                                                                                |
@@ -2261,6 +2262,18 @@ shown as it came.
 
 ```json localix ai.localix/turn
 { "state": "waiting", "since": "2026-11-29T12:00:05Z", "turnId": "t-5f1c2a9e0b7d4c31", "source": "harness", "confidence": "authoritative", "waitingFor": "permission" }
+```
+
+`ai.localix/origin` is where the session came from: `made`, a client made it through this daemon
+(`session/new`); `found`, the daemon found it in its harness's own list, so it was started
+elsewhere (in a terminal, another editor or tool); `unknown`, the daemon knew it before it kept
+this. It is decided once, when the daemon first gives the session its id, and never changes: a
+found session resumed and prompted here stays `found`, and one made here that its harness lists
+stays `made`, even when a list read named it before `session/new` was answered. A value a client
+does not know reads as `unknown`. A client may group the `found` sessions apart from its own.
+
+```json localix ai.localix/origin
+"found"
 ```
 
 `ai.localix/list` is where the list stood when it was read, and the harnesses still being read:

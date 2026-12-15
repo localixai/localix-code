@@ -5,7 +5,8 @@
       "harness": "claude-code",
       "harnessSession": "sess-one",
       "cwd": "/home/p/app",
-      "kept": true
+      "kept": true,
+      "origin": "unknown"
     },
     {
       "id": "af4a1967-ae00-4173-b606-a2e68a8ccfac",
@@ -13,14 +14,16 @@
       "harnessSession": "thr_1",
       "cwd": "/home/p/other",
       "title": "Fix the login",
-      "kept": true
+      "kept": true,
+      "origin": "found"
     },
     {
       "id": "033f6766-ef2a-4a5c-bc88-023b5d82d32b",
       "harness": "codex",
       "harnessSession": "after",
       "cwd": "/home/p/app",
-      "kept": false
+      "kept": false,
+      "origin": "made"
     }
   ],
   "removed": "c6b7d407-4368-4d36-af1c-43a0c239362d",

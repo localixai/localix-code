@@ -83,6 +83,7 @@ impl Sessions {
             harness: harness.clone(),
             harness_session: theirs,
             cwd,
+            making: super::Making::Again,
         }));
         let resets = resets(&had, &made["configOptions"]);
         self.reapply(world, (id, replay), made, resets);

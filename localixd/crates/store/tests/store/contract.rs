@@ -4,6 +4,7 @@
 
 use localixd_contracts::acp::{AuthMethod, AuthMethodAgent, SessionConfigOption};
 use localixd_contracts::ids::SessionId;
+use localixd_contracts::meta::SessionOrigin;
 use localixd_contracts::store::SessionRecord;
 
 use super::port::{Failure, FullStore, HarnessFacts, harness, key};
@@ -26,8 +27,46 @@ fn one_stable_id_per_harness_session(store: &mut impl FullStore) {
         cwd: "/tmp/p".to_owned(),
         title: None,
         kept: false,
+        origin: SessionOrigin::Made,
     };
     assert_eq!(store.get(&id).unwrap(), Some(record));
+}
+
+fn origin(store: &impl FullStore, id: &SessionId) -> SessionOrigin {
+    store.get(id).unwrap().unwrap().origin
+}
+
+/// A session says where it came from: made through the daemon (`id_for`, `session/new`'s), or
+/// found in its harness's list (`records`). A later sight never rewrites it, but for the one
+/// race that can: a list that names a session before `session/new` has its id, which is made.
+fn each_session_says_where_it_came_from(store: &mut impl FullStore) {
+    let codex = harness("codex");
+    let made = store.id_for(&codex, "made", "/p").unwrap();
+    assert_eq!(origin(store, &made), SessionOrigin::Made);
+    let found = store.records(&[key("codex", "found", "/p")]).unwrap();
+    assert_eq!(found[0].origin, SessionOrigin::Found);
+    assert_eq!(origin(store, &found[0].id), SessionOrigin::Found);
+    // Listed later, a made session stays made; kept, renamed or moved, each stays as it was.
+    assert_eq!(
+        store.records(&[key("codex", "made", "/p")]).unwrap()[0].origin,
+        SessionOrigin::Made
+    );
+    store.keep(&found[0].id).unwrap();
+    store.rename(&found[0].id, "Mine now").unwrap();
+    store
+        .rebind(&found[0].id, &harness("claude-code"), "moved")
+        .unwrap();
+    assert_eq!(origin(store, &found[0].id), SessionOrigin::Found);
+    store
+        .rebind(&made, &harness("claude-code"), "made-again")
+        .unwrap();
+    assert_eq!(origin(store, &made), SessionOrigin::Made);
+    // The list read before `session/new`'s answer was stored: the session is still made here.
+    let raced = store.records(&[key("codex", "raced", "/p")]).unwrap()[0]
+        .id
+        .clone();
+    assert_eq!(store.id_for(&codex, "raced", "/p").unwrap(), raced);
+    assert_eq!(origin(store, &raced), SessionOrigin::Made);
 }
 
 /// A session made by `id_for` is not kept by its harness until `keep`; one a page of the
@@ -202,10 +241,12 @@ fn a_page_keeps_order_and_one_id_per_session(store: &mut impl FullStore) {
         ("/p", "/first")
     );
     assert_eq!(records[3].title.as_deref(), Some("Kept"));
+    for record in &records {
+        assert_eq!(store.get(&record.id).unwrap().as_ref(), Some(record));
+    }
     for (key, record) in keys.iter().zip(&records) {
         let again = store.id_for(&key.harness, &key.harness_session, &key.cwd);
         assert_eq!(again.unwrap(), record.id);
-        assert_eq!(store.get(&record.id).unwrap().as_ref(), Some(record));
     }
     assert_eq!(store.records(&[]).unwrap(), Vec::new());
 }
@@ -214,7 +255,8 @@ fn a_page_keeps_order_and_one_id_per_session(store: &mut impl FullStore) {
 macro_rules! contract {
     ($backend:ident, $make:expr) => {
         mod $backend {
-            contract!(@cases $make; one_stable_id_per_harness_session, keeps_what_the_harness_keeps, rebinds_and_forgets,
+            contract!(@cases $make; one_stable_id_per_harness_session, each_session_says_where_it_came_from,
+                keeps_what_the_harness_keeps, rebinds_and_forgets,
                 merges_facts_per_harness, keeps_a_title, refuses_a_rebind_onto_another_ids_session,
                 leaves_unknown_ids_alone, a_removed_session_seen_again_gets_a_new_id,
                 the_first_folder_stays, an_empty_change_keeps_the_facts, keeps_text_as_given,

@@ -33,6 +33,7 @@ fn row(id: u16, moment: u8) -> Row {
         updated_at: format!("2026-11-28T10:00:{:02}.000Z", moment % 60),
         heard: None,
         added: 0,
+        origin: localixd_contracts::meta::SessionOrigin::Found,
     }
 }
 
@@ -152,7 +153,7 @@ proptest! {
             let event = if delete {
                 sessions::Event::Deleted { session: session.clone(), harness, harness_session: "h".to_owned(), cwd }
             } else {
-                sessions::Event::Created { session: session.clone(), harness, harness_session: format!("h-{}", session.as_str()), cwd }
+                sessions::Event::Created { session: session.clone(), harness, harness_session: format!("h-{}", session.as_str()), cwd, making: sessions::Making::New }
             };
             world.events.clear();
             index.own_event(&mut world, &event);
