@@ -1,43 +1,37 @@
-# Agents in the window
+# What agents can do
 
-The agent in the app's chat works in the window through one tool, `window`: it opens what you would open and acts in it while you watch. What it does is its `action` (`open`, `interact`, `screenshot`, `list`, `close`…), and what it works on is the tab's `kind` (a terminal, a file, the board, or a page in your Chrome). `list` says what is open beside the chat and ends with a version; asked again with that version, it says only what changed.
+The agent in a work session's chat works the window through one tool, `window`: it opens what you would open beside the chat and acts in it while you watch. In the app it opens terminals and files, and on the Mac web pages too.
 
 ## How an agent reaches it
 
-Nothing to set up: each chat session is given the window's tools as an MCP server of the app's, on your computer only (`127.0.0.1`), with a token of that chat's own. What the agent opens is its chat's: it lands beside the chat, in its session, and it sees nothing of another chat's or another project's. The token is forgotten when the chat's tab closes. An agent you start yourself in a terminal is a plain program there, and does not control the window.
+Nothing to set up. Each chat is given the window's tool as an MCP server, through localixd on the machine's loopback, at an address of that chat's own. What the agent opens lands beside its chat, in its work session, and it sees nothing of another chat's tabs. An agent you start yourself in a terminal is a plain program there and does not control the window.
 
-## The guide
+## Actions
 
-How to use the tool is one text, read a topic at a time with the tool's `guide` action: the overview and the topics, and `commands`, `pages`, `terminals`, `panes`, `board`, `files` and `person` (your comments, its asks, secrets) each give one. The tool's description is built from it, a short lead and a line a topic, so an agent's context holds little until it needs a topic. The text always matches the app's version.
-
-## Steps
-
-Several actions go in one call as `steps`, each an action or a short step written as words: `open localhost:3000`, `click e12`, `fill e4 ada@example.com`, `type t1 'npm test' --enter`, `wait Saved`. They run in order, each in the tab the step before used: `["open localhost:3000", "click \"Create account\"", "wait Welcome"]` opens a page, clicks a button by its name and checks what it shows, without reading the page first. The first step that fails or misses (a control gone, a name no control has, text that never showed) stops the rest. The answer is a line a step and the last step's tab once, so an agent reads less than it would in separate calls. The `commands` topic lists them all.
-
-## Pages
-
-An agent opens a page in your Chrome, through [Localix Code for Chrome](chrome.md): a dev server, a file of the project served as a site, or any address, each in a tab of its own in a tab group named Localix ([Web pages](browser.md)). It reads the page as an outline in which each control has a ref, and clicks, fills and picks options by those refs or by a control's exact name, never by where they are on the screen; it waits for the text that says something worked, and takes a screenshot for how it looks. A field the page refused reads `[invalid: why]`. Without the extension, the tool says what is missing and where to get it.
+| Action | What it does |
+| --- | --- |
+| `list` | What is open beside the chat, ending with a version. Asked again with that version, it says only what changed. |
+| `open` | A file of the project by its path, at a line if asked, a terminal running a command in a folder, or on the Mac a web page by its address. |
+| `interact` | Types into a terminal and waits for the text it expects, then gives back the screen. On a page it reads the page as an outline, clicks, fills in fields, picks options, presses keys and waits for text. |
+| `screenshot` | A terminal as a picture with its screen as text, a file's text, or a picture of a page or one element of it. |
+| `close` | Closes a tab the agent opened. |
 
 ## Terminals
 
-An agent opens a terminal of the project for a program it must drive: a REPL, an installer's questions, another agent. It types into it and waits for the answer. In your shell the wait ends with the command and says its exit code; lines go as one paste to a program that takes pastes. A wait on a password prompt ends at once and says so.
+An agent opens a terminal of the project for a program it must drive: a dev server, a test run, a REPL, another agent. It types into it and waits for the answer; localixd does the waiting, so nothing polls. What it reads back is marked as untrusted program output.
 
-## Beside a pane
+## Files
 
-An agent can open a terminal on the right of or under a pane of the project, in that pane's tab, or a page or a file among that tab's documents: the split is drawn, and your focus and the tab you look at stay as they are. It can zoom a tab on one of its panes and back, and it is told which tab each of its panes is in and what lies beside it. Dividers and the keys between panes stay yours.
+An agent opens a text file of the project, up to 2 MB, in a tab beside the chat, at the line it names. A file has one tab, shown again when it is opened again.
 
-## The board
+## Web pages
 
-An agent plans on the project's [board](board.md): it adds cards, takes one into Doing, hands it in to Review with a note of what it did and how it checked it, or blocks it with what it needs. Subagents each take a card of their own, so two never do the same thing, and only you accept.
+On the Mac an agent opens a page as a tab of its own chat, loaded and worked in whether you look at that chat or not, and it never takes your focus. It acts through a small set of named reads and actions, never a script of its own, and a page cannot reach the app. When the page goes on to another address while the agent waits, a read is made again and an action says its outcome is unknown, so the agent checks before trying again. A picture of a page is at most 1440 pixels on its longest edge.
 
-## You and the agent
+## Turning it off
 
-An agent can ask you, under the Event Center's bell, for what only you can do: sign in, a code from your phone, a decision. Your Done reaches it as your note.
+Settings › General › Agent access turns the tool off for every chat. Off, a chat is offered no tool, and a call from a chat that had it is refused with the reason. On again, they have it again.
 
-What you send from the window, a comment pinned to an element or what you do on the board, reaches it with its next step.
+## Other places
 
-A password is yours to type: the agent asks you to sign in, in the window, and waits.
-
-## Projects
-
-What an agent opens belongs to its chat, in the chat's project. It closes its tabs when it is done.
+In VS Code the same tool lists the workspace (its folders, branch, uncommitted files and problems) and opens the editor's files and terminals ([VS Code](vscode.md)). In Chrome's side panel the agent works the page through the same tool ([Chrome](chrome.md#the-agent-in-the-page)). Web pages for the app's agents are covered in [Web pages in a work session](browser.md#chrome-for-agents).

@@ -6,38 +6,33 @@ const docs: DocsConfig = {
   index: {
     title: 'Localix Code docs',
     description:
-      'How to install Localix Code, connect your coding agents and work in it: sessions, web pages in Chrome, the board, and what agents do there.',
+      'How to run coding agents on your own machines with Localix Code, and work with them from the Mac app, a browser, Android, VS Code and Chrome.',
   },
   groups: [
     {
       title: 'Start',
-      blurb: 'From nothing to an agent working in a project.',
-      pages: ['getting-started', 'agents'],
+      blurb: 'Pick where to work, connect an agent and see how your devices share the work.',
+      pages: ['getting-started', 'agents', 'devices', 'sync'],
     },
     {
-      title: 'In the window',
-      blurb: 'What a project has open, and how each part behaves.',
-      pages: ['terminals', 'browser', 'board', 'files', 'projects', 'shortcuts'],
+      title: 'Apps and extensions',
+      blurb: 'Each place you can open Localix Code, with what it needs and what it can do.',
+      pages: ['mac', 'web', 'phone', 'android-server', 'vscode', 'chrome'],
     },
     {
-      title: 'Chrome',
-      blurb: 'The same chat beside the page you are on, and the browser your agents use.',
-      pages: ['chrome'],
+      title: 'Your work',
+      blurb: 'Projects, work sessions and what you open beside an agent.',
+      pages: ['projects', 'terminals', 'files', 'board', 'browser'],
     },
     {
-      title: 'Phone',
-      blurb: 'The same chats on Android, with a server on the phone itself.',
-      pages: ['phone'],
-    },
-    {
-      title: 'For agents',
-      blurb: 'What your agents can do in the window, and how they reach it.',
-      pages: ['window-tool'],
+      title: 'Access and security',
+      blurb: 'Who may reach your machines, and what each part can see.',
+      pages: ['security', 'relay'],
     },
     {
       title: 'Reference',
-      blurb: 'The switches, and what the app does and does not allow.',
-      pages: ['configuration', 'security'],
+      blurb: 'Keys, settings, files on disk, the window tool and fixes for common problems.',
+      pages: ['shortcuts', 'configuration', 'window-tool', 'troubleshooting'],
     },
   ],
   unlisted: {},

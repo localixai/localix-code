@@ -1,14 +1,14 @@
-# Terminals and sessions
+# Terminals
 
-A terminal is a real shell on a PTY, run by localixd. A coding agent you type into one is a program like any other: the app starts, names and resumes none. Agents are the chat's, and in a terminal they stay the command-line programs their makers ship, with their own commands, sign-in and updates.
+A terminal is a real shell on a PTY, run by localixd on the machine. A coding agent you type into one is a program like any other: the app starts, names and resumes none. In a terminal, agents stay the command-line programs their makers ship, with their own commands, sign-in and updates.
 
 ## How a terminal is shown
 
-A terminal's screen is kept by localixd, with its history, as a terminal draws it: the lines a program draws a box with, wide characters, the lines wrapped again after a resize. So it works the same whether localixd runs on this Mac or on another machine, and your phone shows the same terminals. Agents read it and wait on it. The window draws it natively from the frames localixd sends, over its glass, in your theme, code font and size; a row is drawn again only when it shows something else, a terminal out of sight draws nothing, and its grid follows its pane.
+A terminal's screen is kept by localixd, with its history, as a terminal draws it: the lines a program draws a box with, wide characters, the lines wrapped again after a resize. So it works the same whether localixd runs on this Mac or on another machine, and every device that opens the project shows the same terminals. Agents read it and wait on it. The window draws it from the frames localixd sends, in your theme, code font and size, and its grid follows its pane.
 
-Drag to select, double-click a word, triple-click a line; the wheel and the trackpad scroll the history. A right click offers Copy, Paste, Select All and Clear. A program that takes the mouse (an editor, tmux with `mouse on`) gets it. An input method (Japanese, Chinese, Korean, a dead key's accent) composes at the cursor, and the program gets only what you commit. While a program reads a password, macOS's secure input keeps other apps from reading your keys.
+Drag to select, double-click a word, triple-click a line; the wheel and the trackpad scroll the history. A right click offers Copy, Paste, Select All and Clear. A program that takes the mouse (an editor, tmux with `mouse on`) gets it. An input method (Japanese, Chinese, Korean, a dead key's accent) composes at the cursor, and the program gets only what you commit.
 
-While ⌘ is held, an http or https address in the output, or a link a program gave (OSC 8), is underlined under the pointer; ⌘-click opens it in Chrome, else your default browser ([Web pages](browser.md)). A link in a chat's answer opens the same way.
+While ⌘ is held, an http or https address in the output, or a link a program gave (OSC 8), is underlined under the pointer; ⌘-click asks where to open it, as every link does ([Web pages in a work session](browser.md#where-a-link-opens)).
 
 A program can copy to the pasteboard (OSC 52, as tmux and vim over ssh do), only from the terminal you are typing in and up to 1 MiB of text. No program can read the pasteboard.
 
@@ -25,19 +25,19 @@ A program can copy to the pasteboard (OSC 52, as tmux and vim over ssh do), only
 | ⌘↑ ⌘↓ | The top and the bottom. |
 | ⌥ and a key, when it is Meta | Escape and the key, as shells and editors read Alt (⌥B and ⌥F move by words; ⌥↩ sends ESC CR). |
 
-Option types your layout's characters (on many layouts @ [ ] { } | \ ~) until **Settings → Terminal → Option key as Meta** makes the left one, the right one or both Meta.
+Option types your layout's characters (on many layouts @ [ ] { } | \ ~) until Settings › Terminal › Option key as Meta makes the left one, the right one or both Meta.
 
-## Sessions
+## In a work session
 
-A terminal shows, under its name, the title its program sets, and a ring on its icon while its program says it is at work. The files and pages opened in a session are its own: a row of tabs on the terminal's right, with one in sight. The side lists your sessions, and each keeps its documents to itself.
-
-A file or a page asked from no terminal joins the session you look at, else the project's last. The row scrolls sideways when its tabs do not fit, and a tab dragged along it stays where you leave it.
+A terminal is a document of the work session it was opened in, beside the chat and its files ([Projects and work sessions](projects.md#work-sessions)). Its tab shows the title its program sets, and a ring on its icon while its program says it is at work.
 
 ## Starting one
 
-"+" in the tab row, or ⌥⌘T, opens a shell. ⌃`, or Terminal in the status bar at the window's foot, brings the session's terminal in front, and opens one where it has none.
+"+" in the tab row, or New Terminal (⌥⌘T), opens a shell. ⌃`, or Terminal in the status bar at the window's foot, brings the session's terminal in front, and opens one where it has none.
 
-A project you come back to has a shell in each of its terminals' folders, with the last screen above. The program that ran there is not run again, a coding agent no more than any other.
+## What ends a terminal
+
+A terminal is localixd's, on the machine. It keeps running when the window closes or the device disconnects, and its session finds it again when it connects. Its shell ends when you close its tab, when the shell exits, or when localixd stops.
 
 ## Colours
 
@@ -47,7 +47,7 @@ Terminals support ANSI colours, 256 colours and truecolor. They use their own te
 
 What a program asks its terminal to tell you (a notification: OSC 9, OSC 777) waits in the Event Center until you type in that terminal.
 
-A command you typed at a shell that ran 30 seconds or more, and finished while you were not looking (its terminal out of sight, its window not the one in front, or you in another app), says so there too: one line titled by its terminal, "Finished in 4m 12s" or "Failed with 2 after 45s", with the tab's dot and, while you are in another app, a silent macOS notice. A newer one takes its place, and it goes when you type in that terminal. What an agent types is not told, nor a coding agent's own run: its status says it. **Settings → Terminal → Finished commands** sets the time, from 10 seconds to 5 minutes, or turns it off.
+A command you typed at a shell that ran 30 seconds or more (by default), and finished while you were not looking (its terminal out of sight, its window not the one in front, or you in another app), says so there too: one line titled by its terminal, "Finished in 4m 12s" or "Failed with 2 after 45s", with the tab's dot and, on the Mac while you are in another app, a silent notice. A newer one takes its place, and it goes when you type in that terminal. What an agent types is not told, nor a coding agent's own run: its status says it. Settings › General › Finished commands sets the time, from 10 seconds to 5 minutes, or turns it off. localixd keeps it for every client of the machine.
 
 ## tmux
 

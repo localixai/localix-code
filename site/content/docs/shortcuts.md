@@ -1,17 +1,20 @@
 # Shortcuts and settings
 
-Every command of the window has a key, and every key is yours to change. Settings are one tab, opened with ⌘,.
+Every command of the window has a key, and most keys are yours to change. Settings opens with ⌘,.
 
 ## Keys
 
 | Keys | Does |
 | --- | --- |
+| ⌥⌘N | New work session. |
+| ⇧⌘K | The session's chat. |
 | ⌥⌘T, ⇧⌘B | New terminal, board. |
 | ⌃` | The session's terminal in front, or a new one where it has none. |
 | ⌘1…⌘8, ⌘9 | The project's tab by its place, and the last. |
 | ⇧⌘], ⇧⌘[ | Next and previous tab. |
 | ⌘W, ⇧⌘T | Close the tab (in a tab of several panes, the pane in use), reopen the last closed. |
-| ⇧⌘A | Search the tabs. |
+| ⌘P | Search. |
+| ⇧⌘A | Search sessions. |
 | ⌘F, ⌘G, ⇧⌘G | Find in a terminal's output or a chat, the next match and the one before. |
 | ⌘N | New window. |
 | ⇧⌘\ | Split View: the tab beside the next one of its project; in a tab of several panes, the pane in use to a tab of its own. |
@@ -23,7 +26,9 @@ Every command of the window has a key, and every key is yours to change. Setting
 | ⇧⌘↩ | Zoom the pane in use over its tab, the other panes put by and running; again to show them. |
 | ⌘O | Open a folder as a project. |
 | ⌃⌘P, ⌃⌘W | Switch project, close the project. |
-| ⌘Y, ⇧⌘E | History, the Event Center. |
+| ⌘Y, ⇧⌘E | Tab history, the Event Center. |
+| ⌃⌘S | Show or hide the side. |
+| ⌃⌘M | Machines. |
 | ⌘, | Settings. |
 | ⌘M | Put the window away. |
 
@@ -31,8 +36,8 @@ The panes' keys are the Pane menu's, with Move Pane to New Tab, which has no key
 
 ## Settings
 
-Theme, how much of the desktop the glass lets through, the interface and code fonts, the terminals' font size, and every shortcut. The window is dark by default; System and Light are in Appearance.
+Theme, how much of the desktop the glass lets through on the Mac, the interface and code fonts, the terminals' font size, and every shortcut. The theme follows the system until you pick Dark or Light in Appearance.
 
-To change a shortcut, click its keys and press new ones. ⌫ takes it off, one already taken asks first, and you can reset one or all.
+To change a shortcut, click its keys and press new ones. ⌫ takes it off, one already taken asks first, and you can reset one or all. A few keys stay fixed because a browser tab or the system keeps them, such as ⌘W, ⌘N and ⌘1…⌘9.
 
-Settings apply at once and are kept in `~/.config/localix-code/settings.json`, except Finished commands, which localixd keeps for every client of the machine.
+Settings apply at once. The look and the keys are kept on this device, while what Settings › General holds about chats is kept by localixd for every client of the machine ([Configuration and storage](configuration.md#settings)).

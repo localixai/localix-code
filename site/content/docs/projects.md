@@ -1,29 +1,46 @@
-# Projects and windows
+# Projects and work sessions
 
-A project is a folder. Its sessions, tabs, history, board and events are its own, and it opens as you left it, even after a restart.
+A machine holds projects, and a project holds work sessions. A work session is a task's chat with the terminals, files and pages you open beside it.
 
-## Opening and switching
+```text
+machine          where localixd runs: this Mac, a phone's server, another computer
+└─ project       a folder on that machine
+   └─ work session   a chat and its documents: files, diffs, terminals, pages, the board
+```
 
-**Open Folder…** (⌘O) opens a folder as a project. The project's crumb in the bar lists every project you used, with a dot where an agent did something, and **Close Project** (⌃⌘W); ⌃⌘P opens it.
+## Projects
 
-A project you come back to shows its pages, a shell in each of its terminals' folders with the last screen above, and its board. Its history (⌘Y) lists its own closed tabs.
+A project is a folder on one machine. Its work sessions, board, files and Git belong to it, and two copies of a repository on two machines are two projects.
 
-## What an agent opens
+Which project a path is in is localixd's to say: the nearest folder at or above it with `.git`, never above your home. Open Folder… (⌘O) opens a folder at that root. On the Mac it is macOS's own open panel; on another machine, a phone's server or in a browser it is the window's folder browser.
 
-What an agent opens belongs to the project it works in: the nearest folder with `.git` around it. [Agents in the window](window-tool.md#projects) says more.
+The recent list is localixd's, the same for every client of the machine. The crumbs at the top name the machine, the project and the chat; the project's step is a menu of the machine's projects, with Open Folder… and Close Project (⌃⌘W). Switch Project (⌃⌘P) opens the list.
 
-## The side
+An agent in another project never moves the window. Its events wait in the Event Center, each named by its project.
 
-The project's pages, terminals, board and Settings are a column on the left. Drag its edge to resize it, drag a tab to reorder, and ⌃⌘S shuts it to a rail.
+## Work sessions
+
+The side lists the project's work sessions, with Files and Git beside them. New Work Session (⌥⌘N) starts one, and what you open in it before its first message goes with the chat that message starts. Search Sessions (⇧⌘A) searches them.
+
+Sessions that an agent started elsewhere, in a terminal or another app, fold under one line at the foot of the list, such as "3 Other Sessions". One you open here stays with the rest.
+
+Each session keeps its own documents: a row of tabs beside the chat, one in front. Going back to a session brings back its files and terminals. ⌘1…⌘9 show its tabs by their place, and Tab History (⌘Y) lists what it closed.
+
+## What comes back
+
+- A session's documents come back as it left them, from this device's storage.
+- A terminal is localixd's and outlives the window. A session finds it again when it connects.
+- The board is as localixd keeps it.
+- A turn's changes are kept for the visit only.
 
 ## Split View
 
-⇧⌘\, a tab's menu, or a tab dragged from the column onto the pages makes one tab of several panes: the project's two tabs side by side, or the tab dragged beside the pane you let it go over, on the side of the edge it is nearest, listed in the column as one row. ⌘D and ⇧⌘D open a new terminal right of, or under, the pane in use, in the folder its shell is in; "+" → Split Right with… or Split Down with… starts an agent there. A session takes more terminals this way and keeps one row of documents for all of them. Drag a line between panes to resize, double-click it to even them; the Pane menu moves the keys (⌥⌘ and an arrow, ⌥⌘] and ⌥⌘[), a divider (⌃⌘ and an arrow) and evens the tab (⌃⌘=), ⇧⌘↩ zooms the pane in use over the tab and back (the column marks the tab with how many panes are hidden), and ⌘W closes the pane in use. Split proportions are kept across project switches and restarts.
+Split View (⇧⌘\\), a tab's menu, or a tab dragged onto a pane makes one tab of several panes. ⌘D and ⇧⌘D open a new terminal right of, or under, the pane in use. Drag a line between panes to resize it, double-click it to even them, and ⇧⌘↩ zooms the pane in use over the tab and back. [Shortcuts](shortcuts.md) lists every pane key.
 
 ## Several windows
 
-⌘N opens another window, each with its own tabs, its own side and its own split. Drag a tab past the edge of its window and it becomes a window that follows the pointer; let go over another window's list and it goes in there. Closing a window closes its tabs.
+On the Mac and in a browser, New Window (⌘N) opens another window with its own tabs and panes. Drag a tab past the edge of its window and it opens in a window of its own; let it go on another window's row and it moves there.
 
-## Putting the window away
+## The side
 
-The yellow button (or ⌘M) puts the window away: nothing of it is on screen, its pages keep drawing and your tabs stay, and the Dock icon brings it back. Nothing an agent does brings it back or puts it away. The main window's close button quits, as ⌘Q does: it asks first while terminals run a program.
+The side holds Sessions, Files and Git. Drag its edge to resize it, and Show or Hide the Sidebar (⌃⌘S) shuts it to a rail. Settings opens over the side and Back takes it off, with the panes as they were.

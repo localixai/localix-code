@@ -1,0 +1,35 @@
+# Mac
+
+The Mac app is a window for your work sessions, with this Mac's own localixd behind it. It needs a Mac with Apple silicon and macOS 13 or later.
+
+## Download
+
+Take [`Localix-Code-macos.dmg`](https://github.com/localixai/localix-code/releases/latest/download/Localix-Code-macos.dmg), open it and drag the app to Applications. It is signed with a Developer ID and notarized by Apple. It is a regular Mac app with a Dock icon, a menu bar and ⌘Q.
+
+## Install from a terminal
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/localixai/localix-code/main/install.sh | sh
+```
+
+The script takes the latest release, checks it against the release's `SHA256SUMS` before it writes anything, and puts Localix Code.app in `~/Applications`. `LOCALIX_CODE_VERSION=0.10.0` picks a release. Builds for other systems are not made yet, and the script says so.
+
+## localixd on this Mac
+
+The app reaches this Mac's localixd through its socket. It looks for localixd where your login shell looks: `LOCALIX_CODE_LOCALIXD` when you set it, then your shell's `PATH`, then `~/.local/bin`, then the copies in `~/.localixd/bin`. A copy older than the app needs counts as missing.
+
+With none, the app installs the latest signed release into `~/.localixd/bin`, checking the checksums' signature and the archive's checksum first. It updates only a copy it put there, at its start and at most hourly. Settings › localixd shows the version and the state, with Restart.
+
+## Updates
+
+From 0.10.0 the app updates itself. It reads one signed list of releases on dl.localix.ai, downloads a newer one, checks its checksum, its signature and its notarization, and Settings › Updates then offers Restart. The new app takes the old one's place whole when it restarts, and your projects and settings stay. An app in a disk image, or in a folder you cannot write, does not replace itself.
+
+Localix Code 0.9.0 and earlier take 0.10.0 from its release on GitHub, the way they always updated.
+
+## What the Mac adds
+
+The Mac's window has its glass, menus made from the shortcut table, several windows (⌘N) and notices while you are in another app. It shows [web pages](browser.md) inside the window as tabs of a work session, which no other place does yet.
+
+## Build from source
+
+You need Bun and Rust. Run `bun install` at the repository's root, then `bun run tauri build --bundles app` in `apps/web`. The app is `apps/web/src-tauri/target/release/bundle/macos/Localix Code.app`, signed ad hoc for this Mac. A build from source is updated the way it was made.
