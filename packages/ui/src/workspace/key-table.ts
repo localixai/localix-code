@@ -84,7 +84,7 @@ export const WORKSPACE_KEYS = [
   { id: 'find-previous', title: 'Find Previous', group: 'Edit', keys: 'cmd+shift+g' },
   { id: 'sidebar', title: 'Show or Hide the Sidebar', group: 'Window', keys: 'ctrl+cmd+s' },
   { id: 'events', title: 'Event Center', group: 'Window', keys: 'cmd+shift+e' },
-  { id: 'history', title: 'History', group: 'Window', keys: 'cmd+y', kept: true },
+  { id: 'history', title: 'Tab History', group: 'Window', keys: 'cmd+y', kept: true },
   // Every machine the window can reach, and the one it is on (`machines/machines-page.tsx`).
   { id: 'machines', title: 'Machines…', group: 'Window', keys: 'ctrl+cmd+m' },
   // The app's own window and process: the shell does these itself (a browser keeps both keys).

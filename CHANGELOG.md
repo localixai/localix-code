@@ -8,6 +8,9 @@
   Sessions, so one press brings it back; an empty one goes as before.
 - On this Mac, Open Folder… is macOS's own open panel. On another machine, a phone's server or in a
   browser it is the window's folder browser, as before.
+- The window shows each action once: the chat no longer repeats New Work Session, Chat History and
+  Settings in its corner (the window's bar, the side's list and the foot have them), and the
+  window's History, which reopens closed tabs, is called Tab History (⌘Y).
 - Sessions: a day's name stands apart from the row above it and lines up with the rows' glyphs.
 
 ## 0.10.0
