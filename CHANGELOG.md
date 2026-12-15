@@ -4,6 +4,7 @@
 
 ## 0.10.0
 
+- The phone's own server installs localixd 0.8.0 (pinned with its digest and size; it was 0.7.0).
 - The relay is Localix Code's own, in `server/` (a Cargo workspace beside the daemon's, guide
   `server/AGENTS.md`, wire `server/docs/RELAY.md`), moved from the platform. Its trust logs live in
   Code's own database `code`. It now does what the daemon's link already asked of it: a phone
