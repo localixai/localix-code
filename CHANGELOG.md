@@ -81,7 +81,10 @@
 - A machine's Log is a console: it fills the page and scrolls on its own, long lines in full
   (sideways, or wrapped by Wrap Lines), a Filter over every word of a line, Copy Lines, and Follow,
   which keeps the newest line in view until the list is scrolled up. A warning and an error have
-  a glyph beside their event, and a log over midnight says where each day starts.
+  a glyph beside their event's first row, and a log over midnight says where each day starts.
+  Times are read in your own time zone (localixd writes them in UTC), so a line's clock is the
+  one on your wall and the day turns at your midnight. In a panel (VS Code, a narrow window) the
+  log takes the panel's whole width too.
 - Web pages are documents of a work session: a tab with Back, Forward, Reload, the address, Page
   Size, Find and Comment on an Element (the comment goes into the message being written). The
   window shows them where the platform has a page view of its own.

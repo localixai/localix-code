@@ -9,6 +9,7 @@ import { askId, promptKey } from '@localix-code/contracts'
 import { EMPTY_STATE } from '@localix-code/view'
 
 import { AGENTS_STORIES } from './agents-stories.ts'
+import { LOG_STORIES } from './log-stories.ts'
 import { ASK_STORIES } from './ask-stories.ts'
 import { COMPOSER_STORIES } from './composer-story.ts'
 import {
@@ -60,6 +61,7 @@ const STORIES: Readonly<Record<string, (now: number) => Story>> = {
   ...COMPOSER_STORIES,
   ...TRANSCRIPT_STORIES,
   ...AGENTS_STORIES,
+  ...LOG_STORIES,
   ...ASK_STORIES,
   list: (now) => ({ state: listState(now), route: { kind: 'home' }, beats: [] }),
   'list-empty': (now) => ({

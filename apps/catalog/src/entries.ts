@@ -109,6 +109,10 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
   'Machine and agents': [
     'daemon',
     'daemon-log',
+    'daemon-log-long',
+    'daemon-log-reading',
+    'daemon-log-empty',
+    'daemon-log-missed',
     'starting',
     'missing',
     'failed',
@@ -156,6 +160,10 @@ const SHOWN: Readonly<Record<string, Shown>> = {
   'chats-signed-out': { label: 'Chats, signed out' },
   'chats-signing-in': { label: 'Chats, signing in' },
   'daemon-log': { label: 'Daemon, its log', press: ['Log'] },
+  'daemon-log-long': { label: 'Daemon, a long log over midnight', press: ['Log'] },
+  'daemon-log-reading': { label: 'Daemon, its log being read', press: ['Log'] },
+  'daemon-log-empty': { label: 'Daemon, an empty log', press: ['Log'] },
+  'daemon-log-missed': { label: 'Daemon, a log with earlier lines not kept', press: ['Log'] },
 }
 
 /** What a control opens, drawn open (owner 2026-12-14: the model picker's rows were crooked where
