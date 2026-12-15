@@ -7,7 +7,7 @@
 use localixd_contracts::ext::harnesses::HarnessStateKind;
 use localixd_contracts::ids::HarnessId;
 
-use super::{HarnessEntry, Pool};
+use super::{HarnessEntry, Phase, Pool};
 
 /// A harness's state and version found, as [`key`] tells them, kept past the entry.
 type Checked = (Option<HarnessStateKind>, Option<String>);
@@ -73,13 +73,16 @@ impl Pool {
             .collect()
     }
 
-    /// Forgets `id` when a check no longer finds it (`missing`) and no process of it runs: the
-    /// person took it away (`harnesses/remove`), so it is not kept as one gone. Whether it was.
+    /// Forgets `id` when a check no longer finds it (`missing`) and no process of it serves: the
+    /// person took it away (`harnesses/remove`), so it is not kept as one gone. A process stopping
+    /// or let go serves nothing (what was asked of it fails as it ends), so it keeps nothing: the
+    /// daemon's own learning, stopped as the harness was taken away, is one. Whether it was.
     pub(crate) fn forget(&mut self, id: &HarnessId) -> bool {
         let gone = (self.entries.iter()).any(|entry| {
             entry.summary.id == *id && entry.summary.state == HarnessStateKind::Missing
         });
-        let runs = self.running.contains_key(id) || self.by_conn.values().any(|of| of == id);
+        let runs =
+            (self.running.get(id)).is_some_and(|running| !matches!(running.phase, Phase::Stopping));
         if !gone || runs {
             return false;
         }

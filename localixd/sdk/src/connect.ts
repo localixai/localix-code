@@ -16,6 +16,7 @@ import type {
 import { ConnectError } from './errors.js'
 import { createPartialPeer } from './generated/protocol.js'
 import { PeerError, RpcError } from './generated/runtime/errors.js'
+import { platformTurn } from './generated/runtime/queue.js'
 import type { PeerIssue, SignalLike, Timers } from './generated/runtime/types.js'
 import type {
   ClientCapabilities,
@@ -46,7 +47,8 @@ export interface ConnectOptions {
   /**
    * Runs `run` after a turn of the host's event loop: after an answer settles a request, the next
    * message is handed over only then, so the code awaiting the answer runs first (wire order).
-   * The platform's `setImmediate`, `MessageChannel` or `setTimeout` when not given.
+   * The platform's `setImmediate`, `MessageChannel` or `setTimeout` when not given, one for
+   * every connection of the program.
    */
   readonly turn?: (run: () => void) => void
   /** What the peer could not hand to code: a frame it could not read, a stray answer. */
@@ -119,6 +121,12 @@ export async function connect(options: ConnectOptions): Promise<Connection> {
   }
 }
 
+/** The platform's turn, made at its first use and shared by every connection after: a
+ *  `MessageChannel` made for each one would keep its listening port alive as long as the page,
+ *  one port for every connection the page ever opened. */
+let platform: ((run: () => void) => void) | undefined
+const sharedTurn = (run: () => void): void => (platform ??= platformTurn())(run)
+
 function startPeer(options: ConnectOptions): ClientPeer {
   return createPartialPeer({
     as: 'client',
@@ -126,7 +134,7 @@ function startPeer(options: ConnectOptions): ClientPeer {
     handlers: options.handlers,
     ...(options.notifications === undefined ? {} : { notifications: options.notifications }),
     ...(options.timers === undefined ? {} : { timers: options.timers }),
-    ...(options.turn === undefined ? {} : { turn: options.turn }),
+    turn: options.turn ?? sharedTurn,
     ...(options.onIssue === undefined ? {} : { onIssue: options.onIssue }),
   })
 }

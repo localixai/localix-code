@@ -79,18 +79,18 @@ daemon does not have does not compile, an extension method is not on `acp` and A
 
 ### Options
 
-| Option          | What it is                                                                                                                               |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `transport`     | the way to the daemon (see [Transports](#transports))                                                                                    |
-| `client`        | this client's name and version, as `initialize` names it                                                                                 |
-| `capabilities`  | the ACP capabilities the client has; the extension's advertisement is added to their `_meta`                                             |
-| `handlers`      | answers to the daemon's requests; `session/request_permission` is required, the others are answered "method not found" when left out     |
-| `notifications` | a handler per notification, ACP's and the extension's; one without a handler is let go                                                   |
-| `signal`        | aborting it gives up on `initialize`                                                                                                     |
-| `timeoutMs`     | how long to wait for the `initialize` answer                                                                                             |
-| `timers`        | the timers requests wait with; the platform's when not given                                                                             |
-| `turn`          | how the peer waits a turn of the event loop ([Wire order](#wire-order)); `setImmediate`, `MessageChannel` or `setTimeout` when not given |
-| `onIssue`       | told what the peer could not hand to code: a frame it could not read, a stray answer                                                     |
+| Option          | What it is                                                                                                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `transport`     | the way to the daemon (see [Transports](#transports))                                                                                                              |
+| `client`        | this client's name and version, as `initialize` names it                                                                                                           |
+| `capabilities`  | the ACP capabilities the client has; the extension's advertisement is added to their `_meta`                                                                       |
+| `handlers`      | answers to the daemon's requests; `session/request_permission` is required, the others are answered "method not found" when left out                               |
+| `notifications` | a handler per notification, ACP's and the extension's; one without a handler is let go                                                                             |
+| `signal`        | aborting it gives up on `initialize`                                                                                                                               |
+| `timeoutMs`     | how long to wait for the `initialize` answer                                                                                                                       |
+| `timers`        | the timers requests wait with; the platform's when not given                                                                                                       |
+| `turn`          | how the peer waits a turn of the event loop ([Wire order](#wire-order)); `setImmediate`, `MessageChannel` or `setTimeout` when not given, one for every connection |
+| `onIssue`       | told what the peer could not hand to code: a frame it could not read, a stray answer                                                                               |
 
 ### The connection
 

@@ -4,8 +4,9 @@
 //! ever ran a session. Two are learned at once; a process started only to learn is stopped as its
 //! learning ends, unless a client warmed it meanwhile, and then a trial's session is closed. A
 //! trial that teaches nothing is kept so at its launch; one learned at its version is not asked
-//! again, this run or the next; a session with no turn yet is told the picker filled in. The core
-//! in process, the harness answered by the test.
+//! again, this run or the next; a session with no turn yet is told the picker filled in. A harness
+//! taken away while it is learned is stopped and forgotten at once. The core in process, the
+//! harness answered by the test.
 
 #![allow(
     clippy::unwrap_used,
@@ -30,8 +31,9 @@ mod seen;
 mod kit;
 
 use kit::{HOME, asking, boot, ended, groups, learning, offered, picked, started, strings};
-use localixd_contracts::frame::Inbound;
-use localixd_core::{Core, Input};
+use localixd_contracts::frame::{AskId, Inbound, ReqId};
+use localixd_contracts::time::Now;
+use localixd_core::{Core, Effect, Input, ReadAnswer, ReadCall};
 use rig::{CWD, Got, Rig};
 use serde_json::{Value, json};
 
@@ -210,4 +212,84 @@ fn a_trial_session_in_the_learning_folder_is_never_listed() {
         .map(|session| session["cwd"].as_str().unwrap())
         .collect();
     assert_eq!(cwds, vec![CWD], "listed: {listed}");
+}
+
+/// Steps the core with `input` by hand, nothing answered: its effects, its stops counted.
+fn step(rig: &mut Rig, input: Input) -> Vec<Effect> {
+    let effects: Vec<Effect> = rig.core.on(Now::from_millis(rig.now), input).collect();
+    rig.stops += (effects.iter())
+        .filter(|effect| matches!(effect, Effect::Stop(_)))
+        .count();
+    effects
+}
+
+/// The read among `effects` that `pick` takes.
+fn read_of(effects: Vec<Effect>, pick: fn(&ReadCall) -> bool) -> AskId {
+    let asked = effects.into_iter().find_map(|effect| {
+        let Effect::Read(ask, call) = effect else {
+            return None;
+        };
+        pick(&call).then_some(ask)
+    });
+    asked.unwrap()
+}
+
+fn harnesses_read(call: &ReadCall) -> bool {
+    matches!(call, ReadCall::Harnesses { .. })
+}
+
+/// Taken away while its learning starts it (its `initialize` not answered yet, as on a slow
+/// machine): the process learning alone started is stopped, so the check after the change
+/// forgets the harness and the caller's list no longer has it, before the process has ended.
+#[test]
+fn a_harness_taken_away_while_it_is_learned_is_stopped_and_forgotten() {
+    let mut rig = learning(&["fake", "codex"], true);
+    let check = read_of(
+        step(&mut rig, Input::Started { path: Vec::new() }),
+        harnesses_read,
+    );
+    let found = ReadAnswer::Harnesses(Ok(rig.harnesses.clone()));
+    let spawned = step(&mut rig, Input::Read(check, found));
+    let codex = (spawned.iter()).find_map(|effect| {
+        let Effect::Spawn(spawn) = effect else {
+            return None;
+        };
+        (spawn.harness.as_str() == "codex").then_some(spawn.conn)
+    });
+    let me = rig.client();
+    let req = ReqId::new(99);
+    let remove = Inbound::Request {
+        req,
+        method: "_ai.localix/harnesses/remove".to_owned(),
+        params: json!({ "id": "codex" }),
+    };
+    let change = read_of(step(&mut rig, Input::from_client(me, remove)), |call| {
+        matches!(call, ReadCall::HarnessChange(_))
+    });
+    let made = Input::Read(change, ReadAnswer::HarnessChanged(Ok(Vec::new())));
+    let check = read_of(step(&mut rig, made), harnesses_read);
+    assert_eq!(
+        rig.stops, 1,
+        "the process learning alone started is stopped"
+    );
+    let left: Vec<_> = (rig.harnesses.iter())
+        .filter(|entry| entry.summary.id.as_str() == "fake")
+        .cloned()
+        .collect();
+    rig.feed(Input::Read(check, ReadAnswer::Harnesses(Ok(left))));
+    let answer = Rig::answer_to(&rig.drain(me), req).unwrap();
+    let listed: Vec<&str> = (answer["harnesses"].as_array().unwrap().iter())
+        .map(|harness| harness["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(listed, ["fake"], "answered: {answer}");
+    assert_eq!(answer["changed"], json!(["codex"]));
+    // Its stopped process ends after it was forgotten: nothing more is stopped.
+    let ended = localixd_core::Ended {
+        code: Some(0),
+        signal: None,
+        stopped: true,
+    };
+    let ended = localixd_core::HarnessEvent::Ended(ended);
+    rig.feed(Input::Harness(codex.unwrap(), ended));
+    assert_eq!(rig.stops, 1);
 }

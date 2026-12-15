@@ -13,7 +13,7 @@ use localixd_contracts::frame::AskId;
 use localixd_contracts::ids::HarnessId;
 use localixd_contracts::time::Now;
 
-use super::{Due, Phase};
+use super::{Due, Phase, Waiting};
 use crate::world::{Dest, World};
 use crate::{HarnessConn, Level, Log, machine};
 
@@ -55,14 +55,16 @@ impl World {
     }
 
     /// Whether `harness`'s process has a request in flight besides `except`: a client's or a
-    /// session's use of it.
+    /// session's use of it. The pool's own `initialize` of a process still starting is no use of
+    /// it: a process started only to learn is stopped before it answered too.
     pub(crate) fn asked_besides(&self, harness: &HarnessId, except: Option<AskId>) -> bool {
         let Some(conn) = self.pool.running.get(harness).map(|running| running.conn) else {
             return false;
         };
-        self.asks
-            .iter()
-            .any(|(ask, asked)| asked.to == Dest::Harness(conn) && Some(*ask) != except)
+        let starting = machine::Waiting::Pool(Waiting::Initialize(conn));
+        self.asks.iter().any(|(ask, asked)| {
+            asked.to == Dest::Harness(conn) && Some(*ask) != except && asked.waiting != starting
+        })
     }
 
     /// Disarms `conn`'s idle stop, if armed.

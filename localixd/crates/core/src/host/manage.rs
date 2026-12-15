@@ -12,6 +12,7 @@ use localixd_contracts::ids::HarnessId;
 use super::check::Check;
 use super::{Host, Waiting, details};
 use crate::World;
+use crate::harnesses::Event;
 use crate::io::{ChangeFailure, HarnessChange, ReadAnswer, ReadCall};
 use crate::machine::{self, Caller, Reply};
 
@@ -64,6 +65,10 @@ impl Host {
         };
         match made {
             Ok(notes) => {
+                // Taken away: the daemon's own use of it ends before the check that follows.
+                if let HarnessChange::Remove { id } = &change {
+                    world.emit(machine::Event::Pool(Event::Removed(id.clone())));
+                }
                 let check = self.next.get_or_insert_with(Check::default);
                 check.made.push(Made {
                     from,

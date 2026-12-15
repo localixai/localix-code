@@ -79,6 +79,11 @@ pub(crate) struct Open {
     pub(crate) first: Option<Vec<u8>>,
     /// The other end of its stream, once found.
     pub(crate) partner: Option<u64>,
+    /// Its frames go straight to its partner, not through the relay: a stream paired while the
+    /// relay keeps a removed device's sockets (`Lie::KeepRemoved`). The relay cuts both ends at
+    /// once, and a frame it was carrying then would be lost to the end it kept, which a relay
+    /// that never cut the stream would not do.
+    pub(crate) direct: bool,
 }
 
 /// What the front knows.
@@ -139,12 +144,18 @@ impl State {
             let same = open.first.as_deref() == Some(frame) && open.partner.is_none();
             (open.kind == other && same).then_some(*at)
         });
+        // Decided once, as the two ends are found by the client's first frame, which went by the
+        // relay: the machine says nothing before it, and the client nothing more until the
+        // machine answers, so no frame by the relay is overtaken by one sent straight.
+        let direct = partner.is_some() && self.lie == Some(Lie::KeepRemoved);
         if let Some(open) = self.open.get_mut(&id) {
             open.first = Some(frame.to_vec());
             open.partner = partner;
+            open.direct = direct;
         }
         if let Some(partner) = partner.and_then(|at| self.open.get_mut(&at)) {
             partner.partner = Some(id);
+            partner.direct = direct;
         }
     }
 }

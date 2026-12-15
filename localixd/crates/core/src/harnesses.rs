@@ -159,6 +159,9 @@ pub enum Event {
     /// A harness said how it signs in, other than the daemon knew: every client is told
     /// (`_ai.localix/harnesses/changed`).
     SignIn(HarnessId),
+    /// The person took a harness away (`_ai.localix/harnesses/remove`): what the daemon itself
+    /// ran it for (its learning) ends, so the check that follows forgets it.
+    Removed(HarnessId),
 }
 
 /// A frame asked of a harness before it was ready, sent in order once it is.

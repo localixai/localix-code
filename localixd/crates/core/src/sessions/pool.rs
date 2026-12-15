@@ -1,6 +1,7 @@
 //! What the pool says of a harness reaches the sessions here: its process ended or never
 //! started (its sessions fail their turns, its spare and learning end), the machine checked (the
-//! session files followed, the next harness learned), a process ready (asked what it offers).
+//! session files followed, the next harness learned), a process ready (asked what it offers), a
+//! harness taken away (its learning ends).
 
 use super::Sessions;
 use crate::{World, harnesses};
@@ -23,6 +24,8 @@ impl Sessions {
                 self.spare_gone(harness);
                 self.learn_gone(world, harness);
             }
+            // Taken away: learning it ends, its process stopped when learning alone uses it.
+            harnesses::Event::Removed(harness) => self.learn_gone(world, harness),
             harnesses::Event::SignIn(_) => {}
         }
     }

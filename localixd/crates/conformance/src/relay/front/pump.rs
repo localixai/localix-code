@@ -2,8 +2,9 @@
 //! on unchanged unless a case said otherwise: a client's stream is kept frame by frame (`seen`) and
 //! passes the tamper hook; text frames are read for what they tell ([`super::said`]); and the case's
 //! commands make the socket silent, half-closed, closed or restarting. Under `Lie::KeepRemoved`, a
-//! stream the relay cuts for a removed device is joined end to end here instead (spliced), so the
-//! machine has to end it itself.
+//! stream is joined end to end here once its two ends are found (direct): its frames and its ends'
+//! closes go straight between them, and the relay's cut of a removed device never reaches either,
+//! so the machine has to end it itself.
 
 use super::super::{Lie, Tamper, Way};
 use super::said;
@@ -32,6 +33,14 @@ enum Event {
 enum Next {
     Go,
     End,
+}
+
+/// Where a frame from this pump's end goes: the relay, the partner's queue, or nowhere (a spliced
+/// or direct stream whose partner is gone).
+enum Toward {
+    Relay,
+    Partner(mpsc::Sender<Cmd>),
+    Gone,
 }
 
 /// One socket's pump.
@@ -171,6 +180,20 @@ impl Pump {
             Cmd::Text(text) => {
                 let _told = self.toward_down(Message::text(text)).await;
             }
+            Cmd::Spliced(Message::Binary(frame)) => {
+                // Through what the front does to every frame of a client's stream: kept as seen,
+                // then the tamper hook (a held answer).
+                let way = if self.kind == Kind::Client {
+                    Way::ToBrowser
+                } else {
+                    Way::ToDaemon
+                };
+                for frame in self.passed(way, &frame).await {
+                    if !self.toward_down(Message::binary(frame)).await {
+                        return Next::End;
+                    }
+                }
+            }
             Cmd::Spliced(message) => {
                 let closing = matches!(message, Message::Close(_));
                 if !self.toward_down(message).await || closing {
@@ -244,7 +267,8 @@ impl Pump {
     }
 
     /// The relay ended the socket with `frame`: kept as the dial's close when nothing was carried,
-    /// then passed on; or, a removed device's stream under `Lie::KeepRemoved`, kept joined.
+    /// then passed on; or, a direct stream's, or a removed device's stream under
+    /// `Lie::KeepRemoved`, kept joined.
     async fn cut(&mut self, frame: Option<CloseFrame>) -> Next {
         let code = frame.as_ref().map_or(1006, |frame| u16::from(frame.code));
         let (id, carried) = (self.id, self.carried);
@@ -258,11 +282,14 @@ impl Pump {
                 {
                     dial.closed = Some(code);
                 }
-                let partner = state.open.get(&id).and_then(|open| open.partner);
-                state.lie == Some(Lie::KeepRemoved) && partner.is_some()
+                let open = state.open.get(&id);
+                let partner = open.and_then(|open| open.partner);
+                let direct = open.is_some_and(|open| open.direct);
+                let kept = state.lie == Some(Lie::KeepRemoved) && [1000, 4410].contains(&code);
+                partner.is_some() && (direct || kept)
             })
             .await;
-        if keep && [1000, 4410].contains(&code) {
+        if keep {
             return Next::Go;
         }
         let _passed = self.toward_down(Message::Close(frame)).await;
@@ -290,28 +317,38 @@ impl Pump {
         }
     }
 
-    /// A frame toward the relay, or to the partner while spliced.
+    /// A frame toward the relay, or straight to the partner once direct or spliced: waited for
+    /// when the partner's queue is full, never dropped, since a stream missing one frame is a
+    /// broken stream to the end that opens it.
     async fn toward_partner_or_up(&mut self, frame: Vec<u8>) {
-        if self.up.is_some() {
-            return self.toward_up(Message::binary(frame)).await;
-        }
-        let state = self.front.state().await;
-        let partner = state.open.get(&self.id).and_then(|open| open.partner);
-        if let Some(open) = partner.and_then(|partner| state.open.get(&partner)) {
-            let _passed = open.tx.try_send(Cmd::Spliced(Message::binary(frame)));
+        match self.toward().await {
+            Toward::Relay => self.toward_up(Message::binary(frame)).await,
+            Toward::Partner(tx) => {
+                let _passed = tx.send(Cmd::Spliced(Message::binary(frame))).await;
+            }
+            Toward::Gone => {}
         }
     }
 
-    /// The daemon's or page's side ended with `frame` (none when it went without one): a spliced
-    /// partner is closed with the same code and reason, as a relay passes a stream's close on.
-    async fn unsplice(&mut self, frame: Option<CloseFrame>) {
-        if self.up.is_some() {
-            return;
-        }
+    /// Where a frame from this end goes now.
+    async fn toward(&self) -> Toward {
         let state = self.front.state().await;
-        let partner = state.open.get(&self.id).and_then(|open| open.partner);
-        if let Some(open) = partner.and_then(|partner| state.open.get(&partner)) {
-            let _told = open.tx.try_send(Cmd::Spliced(Message::Close(frame)));
+        let open = state.open.get(&self.id);
+        if self.up.is_some() && !open.is_some_and(|open| open.direct) {
+            return Toward::Relay;
+        }
+        let partner = open.and_then(|open| open.partner);
+        partner
+            .and_then(|at| state.open.get(&at))
+            .map_or(Toward::Gone, |open| Toward::Partner(open.tx.clone()))
+    }
+
+    /// The daemon's or page's side ended with `frame` (none when it went without one): a direct
+    /// or spliced partner is closed with the same code and reason, after the frames before it, as
+    /// a relay passes a stream's close on.
+    async fn unsplice(&mut self, frame: Option<CloseFrame>) {
+        if let Toward::Partner(tx) = self.toward().await {
+            let _told = tx.send(Cmd::Spliced(Message::Close(frame))).await;
         }
     }
 }
