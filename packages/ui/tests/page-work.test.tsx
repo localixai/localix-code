@@ -110,3 +110,23 @@ test('while an agent works in a page, its tab shows it and its bar can stop it',
   expect(working()).toBeNull()
   await act(async () => root.unmount())
 })
+
+test('Stop the Agent comes in ahead of the bar’s other controls, so none of them moves under the pointer', async () => {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  const ends = pageWorkBegins('p4')
+  await act(async () => root.render(<Bar />))
+  const bar = host.querySelector('[role="toolbar"]') as HTMLElement
+  const labels = [...bar.querySelectorAll('button, a')].map((one) => one.getAttribute('aria-label'))
+  const after = labels.slice(labels.indexOf('Reload') + 1)
+  expect(after).toEqual([
+    'Stop the Agent',
+    'Page Size',
+    'Find',
+    'Comment on an Element',
+    'Open in Browser',
+  ])
+  ends()
+  await act(async () => root.unmount())
+})

@@ -113,7 +113,10 @@ export interface WebBarProps {
   readonly find: () => void
   readonly commenting: boolean
   readonly comment: () => void
-  /** The page's id: while an agent works in it, the bar's last control stops the agent. */
+  /**
+   * The page's id: while an agent works in it, a control after the address stops the agent. It
+   * comes in ahead of the others, so none of them moves under the pointer as it comes and goes.
+   */
   readonly page: string
 }
 
@@ -145,6 +148,7 @@ export function WebBar(props: WebBarProps) {
         <IconButton icon="retry" label="Reload" onClick={() => go('reload')} />
       )}
       <AddressField url={state.url} go={go} />
+      <StopAgent page={props.page} />
       <SizeMenu size={props.size} sized={props.sized} />
       <IconButton icon="search" label="Find" aria-pressed={props.finding} onClick={props.find} />
       <IconButton
@@ -164,7 +168,6 @@ export function WebBar(props: WebBarProps) {
       >
         <Icon name="open" />
       </a>
-      <StopAgent page={props.page} />
     </div>
   )
 }
