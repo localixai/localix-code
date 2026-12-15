@@ -1,14 +1,16 @@
 # A `vscode-v*` tag releases Localix Code for VS Code. The `build` job is the gate: the tag on main
 # and the workspace's CI passing on the last commit up to it that changed the workspace (`bun run
-# check` ran there; it is not run twice), the localixd the extension is built for already released
-# (scripts/daemon-released.sh: the daemon comes first), then the `.vsix` built once, with a build
-# provenance attestation (`gh attestation verify FILE -R localixai/localix-code`), uploaded with the
-# CHANGELOG section as the release's notes. That one file is what the rest take, never a rebuild:
-# `marketplace` publishes it to the VS Code Marketplace and `openvsx` to Open VSX (Cursor, Windsurf,
-# VSCodium), side by side, each in the `publish` environment with a token the run obtains itself
-# (Trusted Publishing: OIDC, no stored secret) and each skipping a version it already holds; then
-# each reads the version back from outside (scripts/is-listed.sh). `release` is last: the GitHub
-# release, made or edited, never marked Latest.
+# check` ran there; it is not run twice), then the `.vsix` built once, with a build provenance
+# attestation (`gh attestation verify FILE -R localixai/localix-code`), uploaded with the CHANGELOG
+# section as the release's notes. Beside it, `daemon` waits for the localixd the extension is built
+# for (scripts/daemon-released.sh --wait: the daemon comes first), so a `localixd-v*` tag pushed at
+# the same moment is waited for instead of failing the run, and the build never waits for it.
+# Nothing is published before both: `marketplace` publishes that one file to the VS Code
+# Marketplace and `openvsx` to Open VSX (Cursor, Windsurf, VSCodium), never a rebuild, side by
+# side, each in the `publish` environment with a token the run obtains itself (Trusted Publishing:
+# OIDC, no stored secret) and each skipping a version it already holds; then each reads the
+# version back from outside (scripts/is-listed.sh). `release` is the GitHub release, made or
+# edited, never marked Latest.
 #
 # A re-run (`gh run rerun --failed`) finishes what is left and builds nothing again: a published
 # version is skipped, a release that exists is edited, and its asset is not replaced, so the file
@@ -23,7 +25,8 @@
 # installs localixd for the platform itself. The app's own `v*` tags are release.yml's. The release
 # is never marked Latest: install.sh and the app's updater read the app's files from
 # releases/latest, which must stay the app's own `v*` release. Actions are pinned by commit; only
-# `release` may write, only `build` and the two publishing jobs get an id-token (LS-SEC-6).
+# `release` may write, only `build` and the two publishing jobs get an id-token, `daemon` reads
+# alone (LS-SEC-6).
 name: vscode-release
 on:
   push:
@@ -69,10 +72,6 @@ jobs:
           version="$(jq -r .version apps/vscode/extension/package.json)"
           test "vscode-v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME, extension $version"; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      # The extension installs and speaks to localixd; a tag before the daemon's release leaves a
-      # person with an extension that cannot install what it needs.
-      - name: the localixd it is built for is released
-        run: apps/vscode/extension/scripts/daemon-released.sh localixd/sdk/package.json
       - run: bun run package
       - name: stage the file and the notes
         env:
@@ -94,10 +93,26 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # The extension installs and speaks to localixd; published before the daemon's release, it would
+  # leave a person with an extension that cannot install what it needs. A daemon tagged with the
+  # extension takes about 40 to 60 minutes; 90 minutes leaves room for a slow runner, then the
+  # reason is the error and nothing is published.
+  daemon:
+    runs-on: localix
+    timeout-minutes: 100
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: the localixd it is built for is released
+        run: apps/vscode/extension/scripts/daemon-released.sh --wait 90 localixd/sdk/package.json
+
   # The VS Code Marketplace. The first version of an extension may need uploading by hand from the
   # run's `release` artifact; then a re-run of this job finds it published and only checks it.
   marketplace:
-    needs: build
+    needs: [build, daemon]
     runs-on: localix
     timeout-minutes: 30
     environment: publish
@@ -130,7 +145,7 @@ jobs:
 
   # Open VSX, which Cursor, Windsurf and VSCodium read. Off until OPENVSX_ENABLED is `true`.
   openvsx:
-    needs: build
+    needs: [build, daemon]
     if: ${{ vars.OPENVSX_ENABLED == 'true' }}
     runs-on: localix
     timeout-minutes: 30
@@ -161,11 +176,12 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
         run: apps/vscode/extension/scripts/is-listed.sh openvsx "$VERSION"
 
-  # The GitHub release comes last, so a link to download the file never runs ahead of the
-  # marketplaces. It runs when Open VSX is switched off, and not when anything else failed.
+  # The GitHub release is the `.vsix` itself, for an editor installed from a file, so it needs the
+  # build and the daemon, not the marketplaces: a marketplace that refuses (the Marketplace answers
+  # 401 until the publisher's first upload by hand) stays a red job of its own, re-run once it is
+  # fixed, and holds back neither the file here nor the other marketplace.
   release:
-    needs: [build, marketplace, openvsx]
-    if: ${{ !cancelled() && needs.build.result == 'success' && needs.marketplace.result == 'success' && (needs.openvsx.result == 'success' || needs.openvsx.result == 'skipped') }}
+    needs: [build, daemon]
     runs-on: localix
     timeout-minutes: 10
     permissions:
