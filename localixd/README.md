@@ -82,9 +82,12 @@ command `localixd` and the arguments `["acp"]`. The first one starts the daemon 
 in the background, and every editor window and script after it shares that one: the same
 sessions, the same agent processes, and a turn that goes on when the window that started it
 closes. A daemon left running from an older install is replaced by the first newer `acp` that
-reaches it. Each agent is asked once, before any chat, what it offers (its models, modes and
+reaches it while it runs nothing; while it holds a turn or a terminal it is kept, and the client
+is told (`ai.localix/outdated`) so the person can restart it. Each agent is asked once, before any chat, what it offers (its models, modes and
 commands), so a client's model menu lists every agent's models from the start. A chat enters the
-session list at its first message. A chat left empty stays out of history. A reconnecting
+session list at its first message. A chat left empty stays out of history. Each listed session
+says whether it was made through the daemon or found in its agent's own sessions (started in a
+terminal or another tool), so a client can keep the two apart. A reconnecting
 client can ask `_ai.localix/sessions/since` for the latest visible change per session since
 its cursor. If the cursor has expired, the client reads the list again.
 An agent's process starts as a client opens a new chat in it and stops after ten minutes nobody uses it

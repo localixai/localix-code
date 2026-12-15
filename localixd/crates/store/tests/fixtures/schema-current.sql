@@ -1,4 +1,4 @@
--- user_version 11
+-- user_version 12
 
 -- table favorites on favorites
 CREATE TABLE favorites (
@@ -54,7 +54,7 @@ CREATE TABLE sessions (
     -- A title the person gave it; a harness's own never overwrites it.
     title text,
     -- 1 once its harness keeps it (a turn, or the harness listed it), else 0.
-    kept integer not null,
+    kept integer not null, origin text check (origin in ('made', 'found')),
     unique (harness, harness_session)
   )
 

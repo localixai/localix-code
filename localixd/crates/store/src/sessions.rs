@@ -3,6 +3,7 @@
 //! one transaction.
 
 use localixd_contracts::ids::{HarnessId, SessionId};
+use localixd_contracts::meta::SessionOrigin;
 use localixd_contracts::store::{SessionKey, SessionRecord};
 use rusqlite::{
     Connection, ErrorCode, OptionalExtension, Transaction, TransactionBehavior, params,
@@ -11,11 +12,13 @@ use rusqlite::{
 use crate::{Error, SqliteStore, id};
 
 const BY_PAIR: &str = "select id from sessions where harness = ?1 and harness_session = ?2";
-const RECORD_BY_PAIR: &str =
-    "select id, cwd, title, kept from sessions where harness = ?1 and harness_session = ?2";
-const BY_ID: &str = "select harness, harness_session, cwd, title, kept from sessions where id = ?1";
-const INSERT: &str =
-    "insert into sessions (id, harness, harness_session, cwd, kept) values (?1, ?2, ?3, ?4, ?5)";
+const RECORD_BY_PAIR: &str = "select id, cwd, title, kept, origin from sessions where harness = ?1 \
+     and harness_session = ?2";
+const BY_ID: &str =
+    "select harness, harness_session, cwd, title, kept, origin from sessions where id = ?1";
+const INSERT: &str = "insert into sessions (id, harness, harness_session, cwd, kept, origin) \
+     values (?1, ?2, ?3, ?4, ?5, ?6)";
+const MADE_HERE: &str = "update sessions set origin = 'made' where id = ?1";
 const RANDOM: &str = "select randomblob(16)";
 const REBIND: &str =
     "update sessions set harness = ?1, harness_session = ?2, kept = 0 where id = ?3";
@@ -24,8 +27,9 @@ const RENAME: &str = "update sessions set title = ?1 where id = ?2";
 const REMOVE: &str = "delete from sessions where id = ?1";
 
 impl SqliteStore {
-    /// Our id for a harness session, made on first sight (not kept by its harness yet) and stable
-    /// after.
+    /// Our id for a harness session a client made through the daemon (`session/new`), made on
+    /// first sight (not kept by its harness yet, origin `made`) and stable after. One a list of
+    /// its harness named first (a read that raced the making) is made here all the same.
     ///
     /// # Errors
     /// [`Error::Sqlite`] when SQLite refuses the read or the write.
@@ -36,7 +40,9 @@ impl SqliteStore {
         cwd: &str,
     ) -> Result<SessionId, Error> {
         // The common case, a session seen before, is one cached read and no write lock.
-        if let Some(record) = by_pair(&self.conn, harness, harness_session)? {
+        if let Some(record) = by_pair(&self.conn, harness, harness_session)?
+            && record.origin == SessionOrigin::Made
+        {
             return Ok(record.id);
         }
         let tx = begin(&mut self.conn)?;
@@ -98,13 +104,14 @@ impl SqliteStore {
                             row.get(2)?,
                             row.get(3)?,
                             row.get(4)?,
+                            row.get(5)?,
                         ))
                     })
                     .optional()
             })
             .map_err(Error::sqlite("read a session"))?;
-        Ok(
-            row.and_then(|(harness, harness_session, cwd, title, kept): Row| {
+        Ok(row.and_then(
+            |(harness, harness_session, cwd, title, kept, origin): Row| {
                 Some(SessionRecord {
                     id: id.clone(),
                     harness: HarnessId::try_from(harness).ok()?,
@@ -112,9 +119,10 @@ impl SqliteStore {
                     cwd,
                     title,
                     kept,
+                    origin: origin_of(origin.as_deref()),
                 })
-            }),
-        )
+            },
+        ))
     }
 
     /// Points our id at another harness session, not kept by its harness yet (a move before the
@@ -184,8 +192,27 @@ impl SqliteStore {
     }
 }
 
-/// A row of `sessions` as stored: harness, harness session, folder, title, kept.
-type Row = (String, String, String, Option<String>, bool);
+/// A row of `sessions` as stored: harness, harness session, folder, title, kept, origin.
+type Row = (String, String, String, Option<String>, bool, Option<String>);
+
+/// A stored origin: `made`, `found`, or anything else (null before step 12, a value damaged by
+/// hand) unknown (S4).
+fn origin_of(stored: Option<&str>) -> SessionOrigin {
+    match stored {
+        Some("made") => SessionOrigin::Made,
+        Some("found") => SessionOrigin::Found,
+        _ => SessionOrigin::Unknown,
+    }
+}
+
+/// An origin as stored; none for unknown.
+const fn stored(origin: SessionOrigin) -> Option<&'static str> {
+    match origin {
+        SessionOrigin::Made => Some("made"),
+        SessionOrigin::Found => Some("found"),
+        SessionOrigin::Unknown => None,
+    }
+}
 
 fn pair(
     conn: &Connection,
@@ -222,13 +249,26 @@ fn all_seen(conn: &Connection, keys: &[SessionKey]) -> Result<Option<Vec<Session
 }
 
 /// The record of a harness session under the write lock: the one stored, read again as another
-/// connection may have made it since, or a new id drawn and inserted, `kept` as said.
+/// connection may have made it since, or a new id drawn and inserted, `kept` as said. One not
+/// kept is a client's (`id_for`): made through the daemon, even when a list named it first; one
+/// kept is a list's, found there.
 fn found_or_made(
     tx: &Transaction<'_>,
     (harness, harness_session, cwd): (&HarnessId, &str, &str),
     kept: bool,
 ) -> Result<SessionRecord, Error> {
-    if let Some(record) = by_pair(tx, harness, harness_session)? {
+    let origin = if kept {
+        SessionOrigin::Found
+    } else {
+        SessionOrigin::Made
+    };
+    if let Some(mut record) = by_pair(tx, harness, harness_session)? {
+        if origin == SessionOrigin::Made && record.origin != origin {
+            tx.prepare_cached(MADE_HERE)
+                .and_then(|mut made| made.execute([record.id.as_str()]))
+                .map_err(Error::sqlite("mark a session made"))?;
+            record.origin = origin;
+        }
         return Ok(record);
     }
     let random: [u8; 16] = tx
@@ -238,7 +278,15 @@ fn found_or_made(
     let id = id::uuid_v4(random);
     tx.prepare_cached(INSERT)
         .and_then(|mut insert| {
-            insert.execute(params![id, harness.as_str(), harness_session, cwd, kept])
+            let origin = stored(origin);
+            insert.execute(params![
+                id,
+                harness.as_str(),
+                harness_session,
+                cwd,
+                kept,
+                origin
+            ])
         })
         .map_err(Error::sqlite("keep an id"))?;
     Ok(SessionRecord {
@@ -248,6 +296,7 @@ fn found_or_made(
         cwd: cwd.to_owned(),
         title: None,
         kept,
+        origin,
     })
 }
 
@@ -261,18 +310,25 @@ fn by_pair(
         .and_then(|mut by_pair| {
             by_pair
                 .query_row([harness.as_str(), harness_session], |row| {
-                    Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get::<_, Option<String>>(4)?,
+                    ))
                 })
                 .optional()
         })
         .map(|row| {
-            row.map(|(id, cwd, title, kept)| SessionRecord {
+            row.map(|(id, cwd, title, kept, origin)| SessionRecord {
                 id: SessionId::new(id),
                 harness: harness.clone(),
                 harness_session: harness_session.to_owned(),
                 cwd,
                 title,
                 kept,
+                origin: origin_of(origin.as_deref()),
             })
         })
         .map_err(Error::sqlite("find a session"))

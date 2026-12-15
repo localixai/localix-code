@@ -6,12 +6,41 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Added
+- Each listed session says where it came from (`ai.localix/origin` on every `session/list` entry
+  and the session of `_ai.localix/sessions/changed`): `made`, a client made it through this
+  daemon; `found`, the daemon found it in its harness's own list (started elsewhere); `unknown`,
+  kept before this release. It is decided when the daemon first gives the session its id and
+  never changes: a found session resumed here stays found, and a made one stays made even when a
+  list read named it before `session/new` was answered. The store keeps it (format 12, step 12:
+  `sessions.origin`; an older `daemon.db` is migrated in place with its copy beside it, and its
+  sessions read as `unknown`).
+
+### Changed
+- `localixd acp` replaces an older `serve` only when it is idle. Ending one ended its running
+  turns and its terminals' programs without a word. `acp` now asks it first (`session/list`'s
+  `ai.localix/turn`, `_ai.localix/terminals/list`, one 5-second deadline) and ends it only when
+  no turn runs or waits and no terminal's program runs. A `serve` that holds work, or cannot say
+  (before protocol 5, or no answer in time), is kept; the client reads its `initialize` answer
+  with the new `ai.localix/outdated` (`serveVersion`, `acpVersion`, `idle`: `yes`, `no`,
+  `unknown`) and can offer the person a restart (`docs/running.md`).
+- Each `mcp/message` relayed for `_ai.localix/browser/call` names its caller in `_meta`
+  (`ai.localix/caller`, the calling connection's number), so the machine's browser keeps each
+  program's tabs apart: one caller no longer sees, reads or closes the tabs another opened. A new
+  `_meta` key, so the version is 0.9.0 (D9); the protocol number stays 5
+  (`docs/protocol.md`, "`_ai.localix/browser/serve` and `browser/call`").
+
 ### Fixed
+- A `session/resume` that names no `acp` server (a client reading a chat's transcript) no longer
+  leaves the chat's own tools out when its harness opens the session for it: the harness is
+  given the chat's `acp` servers as they were last given, and the client that declared them keeps
+  serving them. Before, a read that reopened a chat gave its harness no `window` tool until the
+  session was closed there again (`docs/protocol.md`, "MCP servers a client serves").
 - `localixd acp` replaces a `serve` older than itself. A `serve` started from another file (an
   older install, an app's own copy) kept the folder after an update, and a client read an older
   daemon than it installed ("speaks no protocol number"). `acp` now holds the answer to the
-  client's `initialize`; when it names a lower version, no version or a lower protocol, `acp` ends
-  that `serve` as `localixd stop` does (only the pid its claim wrote, only while it holds the
+  client's `initialize`; when it names a lower version, no version or a lower protocol and the
+  `serve` is idle (above), `acp` ends it as `localixd stop` does (only the pid its claim wrote, only while it holds the
   socket), starts its own and sends it the same `initialize`, so the client reads the new answer
   alone. A newer `serve`, or one with no pid, is left alone; one replacement per run, logged as
   `serve.older`, `serve.replaced` or `serve.kept` (`docs/running.md`).

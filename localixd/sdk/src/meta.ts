@@ -11,12 +11,15 @@ import {
   decodeApprovalsMeta,
   decodeProviderMeta,
   decodeAt,
+  decodeCallerMeta,
   decodeCursor,
   decodeDaemonMeta,
   decodeHarnessMeta,
   decodeHarnessPick,
   decodeHistoryMeta,
   decodeListMeta,
+  decodeOriginMeta,
+  decodeOutdatedMeta,
   decodePlaceMeta,
   decodePromptMeta,
   decodeProtocolMeta,
@@ -43,11 +46,18 @@ const userUpdate = { ...update, 'ai.localix/prompt': decodePromptMeta }
 const harness = { 'ai.localix/harness': decodeHarnessMeta }
 
 const carriers: CarrierDecoders = {
-  InitializeResponse: { 'ai.localix/daemon': decodeDaemonMeta },
+  InitializeResponse: {
+    'ai.localix/daemon': decodeDaemonMeta,
+    'ai.localix/outdated': decodeOutdatedMeta,
+  },
   AgentCapabilities: { 'ai.localix/protocol': decodeProtocolMeta },
   NewSessionResponse: harness,
   ResumeSessionResponse: harness,
-  SessionInfo: { ...harness, 'ai.localix/turn': decodeTurnMeta },
+  SessionInfo: {
+    ...harness,
+    'ai.localix/turn': decodeTurnMeta,
+    'ai.localix/origin': decodeOriginMeta,
+  },
   SessionConfigSelectGroup: harness,
   AuthStatusUpdateNotification: { 'ai.localix/harness': decodeHarnessPick },
   ContentChunk: userUpdate,
@@ -80,13 +90,18 @@ const carriers: CarrierDecoders = {
     'ai.localix/at': decodeAt,
     'ai.localix/history': decodeHistoryMeta,
   },
-  SessionEntry: { ...harness, 'ai.localix/turn': decodeTurnMeta },
+  SessionEntry: {
+    ...harness,
+    'ai.localix/turn': decodeTurnMeta,
+    'ai.localix/origin': decodeOriginMeta,
+  },
   ListSessionsResponse: { 'ai.localix/list': decodeListMeta },
   ConfigOptionUpdate: { 'ai.localix/place': decodePlaceMeta },
   SessionConfigSelectOption: {
     'ai.localix/approvals': decodeApprovalsMeta,
     'ai.localix/provider': decodeProviderMeta,
   },
+  MessageMcpRequest: { 'ai.localix/caller': decodeCallerMeta },
 }
 
 /** A value that may carry `_meta`, as every generated carrier type does. */

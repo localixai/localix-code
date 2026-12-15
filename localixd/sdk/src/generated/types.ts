@@ -7804,6 +7804,11 @@ export type ApprovalsMeta = false;
 export type At = number;
 
 /**
+ * Not checked by this type: minimum, maximum.
+ */
+export type CallerMeta = number;
+
+/**
  * Not checked by this type: maximum, exclusiveMinimum.
  */
 export type ProtocolMeta = number;
@@ -8942,6 +8947,21 @@ export type SessionsSinceResult = {
 };
 
 export type StateMeta = {
+  [key: string]: unknown;
+};
+
+/**
+ * Where a session came from: made (a client made it through this daemon, session/new), found (the daemon found it in its harness's own list: started elsewhere, in a terminal, another editor or tool) or unknown (the daemon knew it before it kept this). It never changes for a session: one found and resumed here stays found. A value a client does not know is read as unknown.
+ */
+export type OriginMeta = "made" | "found" | "unknown" | string;
+
+export type OutdatedMeta = {
+  /** The version the serve said; absent when it said none. */
+  serveVersion?: string;
+  /** The version of the acp that found it older. */
+  acpVersion: string;
+  /** yes: it said it holds no turn and no running terminal, and was kept for another reason (its pid unknown, or it could not be stopped); no: it holds a turn running or waiting, or a terminal whose program runs; unknown: it could not say. A value a client does not know is read as unknown. */
+  idle: "yes" | "no" | "unknown" | string;
   [key: string]: unknown;
 };
 

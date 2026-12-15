@@ -68,20 +68,34 @@ the lock of `daemon.pid`, the `serve` that loses says the other is running and e
 `localixd: already running on <socket> (pid <n>)` and exits 0; a socket left by one that died is
 replaced.
 
-A `serve` older than the `acp` that reached it is replaced. A `serve` started from another file
-(an older install, an app's own copy, npm) does not follow the file a newer `acp` runs from, so it
-can hold the folder after an update. `acp` judges the `serve` by its answer to the client's
-`initialize`, held until then: older is a version under `ai.localix/daemon` below the `acp`'s
-own, no such key at all, or a protocol below the one the `acp` would speak to that client. It
-then ends that `serve` as `localixd stop` does, starts its own and sends it the same
-`initialize`, so the client reads one answer, the new daemon's. Nothing else the client sent is
-read before that answer, so no line is lost or sent twice. Only the pid that `daemon.pid` named
-before the old `serve` answered is signalled, and only while that process still holds the socket:
-a `serve` another `acp` started in the meantime is left alone, and so is one whose claim wrote no
-pid. A newer `serve` is left alone. An `acp` replaces at most one `serve`; when the replacement
-fails or is still older, it carries the answer it has, and its log says why (`serve.older`,
-`serve.kept`, `serve.replaced`). Ending the old `serve` stops its harnesses, so a turn running in
-it fails, as after `localixd stop`.
+A `serve` older than the `acp` that reached it is replaced when it is idle. A `serve` started
+from another file (an older install, an app's own copy, npm) does not follow the file a newer
+`acp` runs from, so it can hold the folder after an update. `acp` judges the `serve` by its
+answer to the client's `initialize`, held until then: older is a version under
+`ai.localix/daemon` below the `acp`'s own, no such key at all, or a protocol below the one the
+`acp` would speak to that client.
+
+Ending a `serve` ends what runs in it: its turns fail and its terminals' programs end. So `acp`
+first asks the older `serve`, on a connection of its own and within 5 seconds, for
+`_ai.localix/terminals/list` and every page of `session/list` (at most 64). It is idle when no
+session's `ai.localix/turn` is `running`, `waiting` or `unknown` (a turn seen only outside the
+daemon does not count: it does not run there) and no terminal's program still runs. A `serve`
+before protocol 5 does not say turns, and one that does not answer in time cannot say either.
+
+Only an idle `serve` is replaced: `acp` ends it as `localixd stop` does, starts its own and sends
+it the same `initialize`, so the client reads one answer, the new daemon's. Nothing else the
+client sent is read before that answer, so no line is lost or sent twice. Only the pid that
+`daemon.pid` named before the old `serve` answered is signalled, and only while that process
+still holds the socket: a `serve` another `acp` started in the meantime is left alone, and so is
+one whose claim wrote no pid.
+
+A `serve` that holds work, or cannot say, is kept, and so is an idle one that could not be ended.
+The client reads its answer with `ai.localix/outdated` on the result's `_meta`: `serveVersion`
+(absent when it said none), `acpVersion`, and `idle` (`yes`, `no` or `unknown`). A client shows
+that an older daemon still holds the folder and lets the person restart it when they choose:
+`localixd stop`, then the client starts `acp` again. A newer `serve` is left alone. An `acp`
+replaces at most one `serve`, and its log says what it did and why (`serve.older`, `serve.kept`,
+`serve.replaced`).
 
 A `serve` started by `acp` reads the login shell's `PATH` once as it starts (`$SHELL -lc`, at most
 3 seconds) and adds its folders after its own: the harnesses it starts, and the shell of a
@@ -231,7 +245,7 @@ without regard to case. The verbatim forms (`\\?\C:\…`, `\\.\…`) are refused
 | `device.key`, `identity.key`                                    | the machine's Ed25519 key it proves itself to the relay with, and its X25519 Noise key ([link](link.md#keys); 0600, made by the first `serve`) |
 | `trust/log.json`                                                | the account's trust log as this machine holds it: every entry, where it stands, a conflict or split to settle ([trust](trust.md#on-each-machine); 0600 in a 0700 folder, written by the daemon) |
 | `link.status.json`                                              | how the link to the relay fares, read by `link --status` (0600)                                                                                                            |
-| `daemon.db`                                                     | the session id map (and whether each harness keeps its session yet), titles, the models the person starred, the settings the person's clients keep, the projects the person opened, the person's work (tasks with their place on the board, notes, steps and links, their projects' ids and limits, a day's receipts of changes), each harness's last options and slash commands (SQLite, 0600; format 11: an older file is migrated in place, below) |
+| `daemon.db`                                                     | the session id map (whether each harness keeps its session yet, and where each came from: made here or found in its harness's list), titles, the models the person starred, the settings the person's clients keep, the projects the person opened, the person's work (tasks with their place on the board, notes, steps and links, their projects' ids and limits, a day's receipts of changes), each harness's last options and slash commands (SQLite, 0600; format 12: an older file is migrated in place, below) |
 | `daemon.sock`                                                   | the Unix socket of the one `serve` (0600)                                                                                                                                 |
 | `daemon.pid`                                                    | the pid of the `serve` that claimed the socket, locked while a claim is made (0600)                                                                                       |
 | `daemon.log`                                                    | the log of a `serve` that `acp` started, unless `LOCALIXD_LOG_FILE` names another (0600)                                                                                  |
@@ -244,7 +258,7 @@ each harness, nothing of a conversation: sessions stay where the agents keep the
 
 ### The store's format
 
-`daemon.db` carries its format's number (`pragma user_version`); this daemon writes 11. A file of
+`daemon.db` carries its format's number (`pragma user_version`); this daemon writes 12. A file of
 an older format a released localixd wrote (5, written by 0.1.0 to 0.6.1) is migrated in place the
 first time a newer daemon opens it, one step per format, each step all or nothing. Before the
 first step, a file that holds anything is copied whole beside itself, as

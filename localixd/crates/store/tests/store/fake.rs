@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use localixd_contracts::ids::{HarnessId, SessionId};
+use localixd_contracts::meta::SessionOrigin;
 use localixd_contracts::store::{SessionKey, SessionRecord};
 
 use super::port::{Failure, FullStore, HarnessFacts};
@@ -16,7 +17,9 @@ pub(crate) struct FakeStore {
 }
 
 impl FakeStore {
-    /// The id of a harness session, made on first sight with `kept` as said.
+    /// The id of a harness session, made on first sight with `kept` as said: made through the
+    /// daemon when not kept (`id_for`), found in its harness's list when kept (`records`). A
+    /// session `id_for` names is made here, whoever saw it first.
     fn found_or_made(
         &mut self,
         harness: &HarnessId,
@@ -24,8 +27,11 @@ impl FakeStore {
         cwd: &str,
         kept: bool,
     ) -> SessionId {
-        if let Some(id) = self.by_pair(harness, session) {
-            return id.clone();
+        if let Some(id) = self.by_pair(harness, session).cloned() {
+            if !kept && let Some(record) = self.sessions.get_mut(&id) {
+                record.origin = SessionOrigin::Made;
+            }
+            return id;
         }
         self.made += 1;
         let id = SessionId::new(format!("fake-{}", self.made));
@@ -36,6 +42,11 @@ impl FakeStore {
             cwd: cwd.to_owned(),
             title: None,
             kept,
+            origin: if kept {
+                SessionOrigin::Found
+            } else {
+                SessionOrigin::Made
+            },
         };
         self.sessions.insert(id.clone(), record);
         id

@@ -20,6 +20,7 @@ use crate::ext::models::ModelValue;
 use crate::ext::prefs::{PrefKey, Prefs};
 use crate::ext::usage::UsageWindow;
 use crate::ids::{HarnessId, SessionId};
+use crate::meta::SessionOrigin;
 
 /// A project the person opened, as the store keeps it (`_ai.localix/projects/*`).
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -51,6 +52,9 @@ pub struct SessionRecord {
     /// session only once it has a message, so one not kept holds nothing there, and a harness
     /// that no longer finds it has lost nothing: it is made anew there (D5).
     pub kept: bool,
+    /// Where it came from: made through the daemon ([`Store::id_for`]), found in its harness's
+    /// list ([`Store::records`]), or kept before the store said (`unknown`).
+    pub origin: SessionOrigin,
 }
 
 /// A harness session as the store keys it, with the folder it was first seen in: what

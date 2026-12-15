@@ -4,7 +4,9 @@
 //! does, under its `serverId`, until it closes; then the one that said so before it, if it is
 //! still here (two Chrome profiles with the extension, one of them closed). A call goes to it as the very `mcp/message` a
 //! harness's call does, through the same relay, bound and deadline (`bridge_calls.rs`), so the
-//! extension answers both alike; its answer, an MCP result or error, is the caller's.
+//! extension answers both alike; its answer, an MCP result or error, is the caller's. Each call
+//! names its caller's connection (`ai.localix/caller`), so the browser keeps each caller's tabs
+//! apart.
 //!
 //! Which device may serve and which may call is the gate's (`Only` rows, S1): the core here
 //! only relays. With nobody serving, a call is refused with `-32012`, never held (E5): a browser
@@ -16,6 +18,8 @@ use localixd_contracts::ext::browser::{
     BrowserCallParams, BrowserRefusal, BrowserRefusalReason, BrowserServeParams, NO_BROWSER,
     NO_BROWSER_MESSAGE,
 };
+use localixd_contracts::meta::MetaKey;
+use localixd_contracts::wire::Meta;
 use serde_json::{Value, json};
 
 use super::bridge::Holder;
@@ -68,8 +72,13 @@ impl Sessions {
         }
         self.bridge.browser_relayed = self.bridge.browser_relayed.saturating_add(1);
         let request_id = format!("localixd-browser-{}", self.bridge.browser_relayed);
-        let request =
-            MessageMcpRequest::new(holder.server, request_id, call.method).params(call.params);
+        // The caller's connection, so the browser keeps each caller's tabs apart (D4: our key,
+        // added by the daemon alone).
+        let caller =
+            Meta::from_iter([(MetaKey::Caller.as_str().to_owned(), from.conn.get().into())]);
+        let request = MessageMcpRequest::new(holder.server, request_id, call.method)
+            .params(call.params)
+            .meta(caller);
         let Ok(asked) = world.serialized(&request) else {
             let error = failed("the call could not be relayed");
             return world.answer(from.conn, from.req, Err(error));

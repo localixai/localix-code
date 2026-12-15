@@ -13,7 +13,11 @@
 //! Who serves a server is the client connection that last declared it, by its name, in a
 //! `session/new` or `session/resume` of that chat, with the `serverId` it said: replaced by the
 //! next declaration (another connection's, or the same one's again) and forgotten when that
-//! connection closes. Every map is bounded by a count (S6), oldest first, never by a timer (E5).
+//! connection closes. Declaring is serving: a resume that names no `acp` server is a read (a
+//! client taking the chat's transcript) and changes no holder, and when its harness opens the
+//! session for it, the harness is given the chat's servers as they were last given
+//! ([`Bridge::servers`]), so a read never takes a chat's tools from it or from the client that
+//! serves them. Every map is bounded by a count (S6), oldest first, never by a timer (E5).
 //!
 //! The machine's browser is served the same way with no chat (`browser.rs`): the last connection
 //! that said `_ai.localix/browser/serve` serves it under its `serverId`, until it closes.
@@ -93,6 +97,8 @@ pub(super) struct Bridge {
     asked: Lru<Caller, u64>,
     /// Who serves each server now.
     holders: Lru<Server, Holder>,
+    /// The `acp` servers each chat was last given, for a read that names none.
+    tools: Lru<Chat, Vec<Value>>,
     /// The last `initialize` and `tools/list` results relayed for each server.
     remembered: Lru<(Server, Kind), Value>,
     /// The calls relayed to clients, waiting for their answers (`bridge_calls.rs`).
@@ -109,13 +115,15 @@ pub(super) struct Bridge {
 impl Bridge {
     /// The servers a harness is given for `chat`: each `acp` one as the bridge's `http` server
     /// under `base`, every other as it came; with no bridge, the `acp` ones are left out (no
-    /// client was offered them). Each address given is kept, so its messages are taken.
+    /// client was offered them). Each address given is kept, so its messages are taken. A list
+    /// that names no `acp` server (a read) is given the chat's own as they were last given.
     pub(super) fn servers(&mut self, base: Option<&str>, chat: &Chat, mcp: &Value) -> Value {
-        let Some(entries) = mcp.as_array() else {
+        let Some(asked) = mcp.as_array() else {
             return mcp.clone();
         };
+        let entries = self.with_chat_tools(chat, asked);
         let mut given = Vec::with_capacity(entries.len());
-        for entry in entries {
+        for entry in &entries {
             let Some(acp) = acp_of(entry) else {
                 given.push(entry.clone());
                 continue;
@@ -136,6 +144,23 @@ impl Bridge {
         }
         self.given.bound(MOST_ADDRESSES);
         Value::Array(given)
+    }
+
+    /// `asked` when it names an `acp` server, kept as the chat's own from now; else `asked` and
+    /// the chat's own as they were last given.
+    fn with_chat_tools(&mut self, chat: &Chat, asked: &[Value]) -> Vec<Value> {
+        let own: Vec<Value> = asked
+            .iter()
+            .filter(|entry| acp_of(entry).is_some())
+            .cloned()
+            .collect();
+        if own.is_empty() {
+            let kept = self.tools.get(chat).cloned().unwrap_or_default();
+            return asked.iter().cloned().chain(kept).collect();
+        }
+        self.tools.put(chat.clone(), own);
+        self.tools.bound(MOST_ADDRESSES);
+        asked.to_vec()
     }
 
     /// A `session/new` (`from`) names `acp` servers: its chat, by the number `drawn`, until the
@@ -168,6 +193,9 @@ impl Bridge {
             if let Some(holder) = self.holders.remove(&(chat, name.clone())) {
                 self.holders.put((now.clone(), name), holder);
             }
+        }
+        if let Some(own) = self.tools.remove(&was) {
+            self.tools.put(now.clone(), own);
         }
         let kept: Vec<(Server, Kind)> = self
             .remembered

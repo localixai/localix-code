@@ -888,6 +888,33 @@
         },
         "in": ["ClientCapabilities"]
       }
+    ],
+    "ai.localix/outdated": [
+      {
+        "on": "the initialize result an acp carries from a serve older than itself that it did not replace (it holds a turn or a terminal, cannot say, or could not be ended): which serve answered, which acp found it older, and whether it was idle, so a person can choose to restart it",
+        "schema": {
+          "$ref": "#/$defs/OutdatedMeta"
+        },
+        "in": ["InitializeResponse"]
+      }
+    ],
+    "ai.localix/origin": [
+      {
+        "on": "each session/list entry and the session of _ai.localix/sessions/changed: where the session came from",
+        "schema": {
+          "$ref": "#/$defs/OriginMeta"
+        },
+        "in": ["SessionInfo", "SessionEntry"]
+      }
+    ],
+    "ai.localix/caller": [
+      {
+        "on": "an mcp/message the daemon relays for _ai.localix/browser/call: the calling connection's number, the same for each of its calls and another for every other connection in the daemon's run",
+        "schema": {
+          "$ref": "#/$defs/CallerMeta"
+        },
+        "in": ["MessageMcpRequest"]
+      }
     ]
   },
   "x-errors": {
@@ -1237,6 +1264,11 @@
       "const": false
     },
     "At": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "CallerMeta": {
       "type": "integer",
       "minimum": 0,
       "maximum": 9007199254740991
@@ -4672,6 +4704,64 @@
         "type": "string"
       },
       "additionalProperties": {}
+    },
+    "OriginMeta": {
+      "description": "Where a session came from: made (a client made it through this daemon, session/new), found (the daemon found it in its harness's own list: started elsewhere, in a terminal, another editor or tool) or unknown (the daemon knew it before it kept this). It never changes for a session: one found and resumed here stays found. A value a client does not know is read as unknown.",
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "made"
+        },
+        {
+          "type": "string",
+          "const": "found"
+        },
+        {
+          "type": "string",
+          "const": "unknown"
+        },
+        {
+          "title": "other",
+          "type": "string",
+          "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+        }
+      ]
+    },
+    "OutdatedMeta": {
+      "type": "object",
+      "properties": {
+        "serveVersion": {
+          "description": "The version the serve said; absent when it said none.",
+          "type": "string"
+        },
+        "acpVersion": {
+          "description": "The version of the acp that found it older.",
+          "type": "string"
+        },
+        "idle": {
+          "description": "yes: it said it holds no turn and no running terminal, and was kept for another reason (its pid unknown, or it could not be stopped); no: it holds a turn running or waiting, or a terminal whose program runs; unknown: it could not say. A value a client does not know is read as unknown.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "yes"
+            },
+            {
+              "type": "string",
+              "const": "no"
+            },
+            {
+              "type": "string",
+              "const": "unknown"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        }
+      },
+      "required": ["acpVersion", "idle"]
     },
     "SubagentMeta": {
       "type": "object",

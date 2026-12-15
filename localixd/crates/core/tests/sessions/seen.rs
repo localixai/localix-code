@@ -63,6 +63,7 @@ impl Rig {
             cwd,
             title: None,
             kept: false,
+            origin: localixd_contracts::meta::SessionOrigin::Made,
         };
         self.records.insert(id.as_str().to_owned(), record);
         id
@@ -86,9 +87,14 @@ impl Rig {
             StoreCall::Records(keys) => StoreAnswer::Records(
                 keys.into_iter()
                     .map(|key| {
+                        let known = (self.records.values())
+                            .any(|record| record.harness_session == key.harness_session);
                         let id = self.id_for(key.harness, key.harness_session, key.cwd);
                         let record = self.records.get_mut(id.as_str()).unwrap();
                         record.kept = true;
+                        if !known {
+                            record.origin = localixd_contracts::meta::SessionOrigin::Found;
+                        }
                         record.clone()
                     })
                     .collect(),

@@ -64,7 +64,7 @@ fn text<'a>(value: &'a Value, key: &str) -> &'a str {
     value[key].as_str().unwrap()
 }
 
-/// Every recorded session reads back with its harness, folder, title and kept mark, its id stays
+/// Every recorded session reads back with its harness, folder, title, kept mark and origin, its id stays
 /// its harness session's, and the removed one is gone.
 pub(super) fn sessions_read_as_recorded(store: &mut SqliteStore, expected: &Value) {
     for recorded in expected["sessions"].as_array().unwrap() {
@@ -75,6 +75,9 @@ pub(super) fn sessions_read_as_recorded(store: &mut SqliteStore, expected: &Valu
         assert_eq!(record.cwd, text(recorded, "cwd"));
         assert_eq!(record.title.as_deref(), recorded["title"].as_str());
         assert_eq!(Some(record.kept), recorded["kept"].as_bool());
+        // Where it came from: as recorded, and `unknown` for a recording before step 12.
+        let origin = recorded["origin"].as_str().unwrap_or("unknown");
+        assert_eq!(serde_json::to_value(record.origin).unwrap(), origin);
         // The id stays the harness session's: seen again, it is not made anew.
         let again = store
             .id_for(&record.harness, &record.harness_session, "/elsewhere")

@@ -1076,17 +1076,29 @@ export interface MetaKeys {
    * On clientCapabilities._meta of a v1 client's initialize params: it takes each ACP v2 state_update as _ai.localix/session/state.
    */
   "ai.localix/state": T.StateMeta;
+  /**
+   * On the initialize result an acp carries from a serve older than itself that it did not replace (it holds a turn or a terminal, cannot say, or could not be ended): which serve answered, which acp found it older, and whether it was idle, so a person can choose to restart it.
+   */
+  "ai.localix/outdated": T.OutdatedMeta;
+  /**
+   * On each session/list entry and the session of _ai.localix/sessions/changed: where the session came from.
+   */
+  "ai.localix/origin": T.OriginMeta;
+  /**
+   * On an mcp/message the daemon relays for _ai.localix/browser/call: the calling connection's number, the same for each of its calls and another for every other connection in the daemon's run.
+   */
+  "ai.localix/caller": T.CallerMeta;
 }
 
 /** The types whose own `_meta` carries keys of the protocol: each with those keys. */
 export interface MetaCarriers {
-  "InitializeResponse": { "ai.localix/daemon"?: T.DaemonMeta };
+  "InitializeResponse": { "ai.localix/daemon"?: T.DaemonMeta; "ai.localix/outdated"?: T.OutdatedMeta };
   "AgentCapabilities": { "ai.localix/protocol"?: T.ProtocolMeta };
   "ClientCapabilities": { "ai.localix/protocol"?: T.ProtocolMeta; "ai.localix/terminals"?: T.TerminalsMeta; "ai.localix/state"?: T.StateMeta };
   "NewSessionResponse": { "ai.localix/harness"?: T.HarnessMeta };
   "ResumeSessionResponse": { "ai.localix/harness"?: T.HarnessMeta };
-  "SessionInfo": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/turn"?: T.TurnMeta };
-  "SessionEntry": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/turn"?: T.TurnMeta };
+  "SessionInfo": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/turn"?: T.TurnMeta; "ai.localix/origin"?: T.OriginMeta };
+  "SessionEntry": { "ai.localix/harness"?: T.HarnessMeta; "ai.localix/turn"?: T.TurnMeta; "ai.localix/origin"?: T.OriginMeta };
   "SessionConfigSelectGroup": { "ai.localix/harness"?: T.HarnessMeta };
   "NewSessionRequest": { "ai.localix/harness"?: T.HarnessPick };
   "SessionOptionsRequest": { "ai.localix/harness"?: T.HarnessPick };
@@ -1126,10 +1138,11 @@ export interface MetaCarriers {
   "ListSessionsResponse": { "ai.localix/list"?: T.ListMeta };
   "ConfigOptionUpdate": { "ai.localix/place"?: T.PlaceMeta };
   "SessionConfigSelectOption": { "ai.localix/approvals"?: T.ApprovalsMeta; "ai.localix/provider"?: T.ProviderMeta };
+  "MessageMcpRequest": { "ai.localix/caller"?: T.CallerMeta };
 }
 
 /** The types this module's side receives whose own `_meta` carries keys: each with those keys. */
-export type ReceivedCarriers = Pick<MetaCarriers, "InitializeResponse" | "AgentCapabilities" | "NewSessionResponse" | "ResumeSessionResponse" | "SessionInfo" | "SessionEntry" | "SessionConfigSelectGroup" | "AuthStatusUpdateNotification" | "ContentChunk" | "UserMessage" | "AgentMessage" | "AgentThought" | "RunningStateUpdate" | "IdleStateUpdate" | "RequiresActionStateUpdate" | "UnknownStateUpdate" | "ToolCallContentChunk" | "ToolCallUpdate" | "TerminalUpdate" | "TerminalOutputChunk" | "PlanUpdate" | "PlanRemoved" | "AvailableCommandsUpdate" | "SessionInfoUpdate" | "UsageUpdate" | "Notice" | "CompactionUpdate" | "CompactionSummaryChunk" | "PromptSuggestionsUpdate" | "CursorUpdate" | "SubagentUpdate" | "SessionMessage" | "SessionMessageChunk" | "UpdateSessionNotification" | "ListSessionsResponse" | "ConfigOptionUpdate" | "SessionConfigSelectOption">;
+export type ReceivedCarriers = Pick<MetaCarriers, "InitializeResponse" | "AgentCapabilities" | "NewSessionResponse" | "ResumeSessionResponse" | "SessionInfo" | "SessionEntry" | "SessionConfigSelectGroup" | "AuthStatusUpdateNotification" | "ContentChunk" | "UserMessage" | "AgentMessage" | "AgentThought" | "RunningStateUpdate" | "IdleStateUpdate" | "RequiresActionStateUpdate" | "UnknownStateUpdate" | "ToolCallContentChunk" | "ToolCallUpdate" | "TerminalUpdate" | "TerminalOutputChunk" | "PlanUpdate" | "PlanRemoved" | "AvailableCommandsUpdate" | "SessionInfoUpdate" | "UsageUpdate" | "Notice" | "CompactionUpdate" | "CompactionSummaryChunk" | "PromptSuggestionsUpdate" | "CursorUpdate" | "SubagentUpdate" | "SessionMessage" | "SessionMessageChunk" | "UpdateSessionNotification" | "ListSessionsResponse" | "ConfigOptionUpdate" | "SessionConfigSelectOption" | "MessageMcpRequest">;
 
 /** The error codes the protocol defines: each with the type of its `data`. */
 export interface ProtocolErrorData {

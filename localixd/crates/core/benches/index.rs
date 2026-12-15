@@ -220,6 +220,7 @@ fn main() -> ExitCode {
             cwd: key.cwd,
             title: None,
             kept: true,
+            origin: localixd_contracts::meta::SessionOrigin::Found,
         })
         .collect();
     core.on(now, Input::Store(ask, StoreAnswer::Records(records)))

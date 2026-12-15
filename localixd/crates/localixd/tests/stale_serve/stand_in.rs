@@ -1,8 +1,10 @@
 //! A `serve` of an older release, as a machine that updated its daemon may still run: this test
 //! program run again as a child ([`OldServe::start`]), it claims the folder's socket as every
 //! `serve` does (`daemon.pid` written, or left empty as a release that wrote none) and answers
-//! `initialize` with what it is told to say, and every other request `-32601`. It ends only when
-//! signalled, so a case sees whether the bridge ended it.
+//! `initialize` with what it is told to say, `session/list` and `_ai.localix/terminals/list`
+//! with what it is told it holds (a turn running, a terminal open, nothing) or, as a release
+//! before them, `-32601`, as it answers every other request. It ends only when signalled, so a
+//! case sees whether the bridge ended it.
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -21,6 +23,8 @@ const HOME: &str = "STALE_SERVE_STAND_IN_HOME";
 const VERSION: &str = "STALE_SERVE_STAND_IN_VERSION";
 /// Set when it leaves `daemon.pid` empty.
 const NO_PID: &str = "STALE_SERVE_STAND_IN_NO_PID";
+/// What it holds ([`Holds`]); absent, it answers neither list.
+const HOLDS: &str = "STALE_SERVE_STAND_IN_HOLDS";
 /// What it says once it listens.
 const LISTENING: &str = "stand-in: listening";
 
@@ -32,12 +36,36 @@ pub(crate) enum Says {
     Version(&'static str),
 }
 
+/// What the old `serve` says it holds when asked.
+#[derive(Clone, Copy)]
+pub(crate) enum Holds {
+    /// One session whose turn is idle, and no terminal.
+    Nothing,
+    /// One session whose turn runs.
+    Turn,
+    /// One terminal whose program runs.
+    Terminal,
+    /// It answers neither list (`-32601`), as a release before them.
+    Unsaid,
+}
+
+impl Holds {
+    fn name(self) -> Option<&'static str> {
+        match self {
+            Self::Nothing => Some("nothing"),
+            Self::Turn => Some("turn"),
+            Self::Terminal => Some("terminal"),
+            Self::Unsaid => None,
+        }
+    }
+}
+
 /// The old `serve` running as a child, killed when dropped.
 pub(crate) struct OldServe(pub(crate) Child);
 
 impl OldServe {
     /// Starts it on `home`'s socket and waits until it listens.
-    pub(crate) async fn start(home: &Path, says: &Says, writes_pid: bool) -> Self {
+    pub(crate) async fn start(home: &Path, says: &Says, holds: Holds, writes_pid: bool) -> Self {
         let mut command = Command::new(std::env::current_exe().unwrap());
         command
             .args([
@@ -55,6 +83,9 @@ impl OldServe {
         }
         if !writes_pid {
             command.env(NO_PID, "1");
+        }
+        if let Some(holds) = holds.name() {
+            command.env(HOLDS, holds);
         }
         let mut child = command.spawn().unwrap();
         let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
@@ -99,12 +130,13 @@ pub(crate) async fn serve_when_asked() {
         std::fs::write(home.join("daemon.pid"), "").unwrap();
     }
     let answer = initialized(std::env::var(VERSION).ok());
+    let holds = std::env::var(HOLDS).ok();
     // Said on its own output, which the case reads (a test's print is captured).
     let mut out = std::io::stdout();
     std::io::Write::write_all(&mut out, format!("{LISTENING}\n").as_bytes()).unwrap();
     std::io::Write::flush(&mut out).unwrap();
     while let Ok(stream) = socket.accept().await {
-        let answer = answer.clone();
+        let (answer, holds) = (answer.clone(), holds.clone());
         tokio::spawn(async move {
             let Ok(request) = localixd_transport::read_request(stream).await else {
                 return;
@@ -118,11 +150,15 @@ pub(crate) async fn serve_when_asked() {
                 let (Some(id), Some(method)) = (message.get("id"), message.get("method")) else {
                     continue;
                 };
-                let reply = if method == "initialize" {
-                    json!({ "jsonrpc": "2.0", "id": id, "result": answer })
-                } else {
-                    json!({ "jsonrpc": "2.0", "id": id,
-                        "error": { "code": -32601, "message": "Method not found" } })
+                let result = match method.as_str() {
+                    Some("initialize") => Some(answer.clone()),
+                    Some(method) => listed(method, holds.as_deref()),
+                    None => None,
+                };
+                let reply = match result {
+                    Some(result) => json!({ "jsonrpc": "2.0", "id": id, "result": result }),
+                    None => json!({ "jsonrpc": "2.0", "id": id,
+                        "error": { "code": -32601, "message": "Method not found" } }),
                 };
                 if to.send(reply.to_string()).await.is_err() {
                     return;
@@ -147,4 +183,20 @@ fn initialized(version: Option<String>) -> Value {
         result["capabilities"]["_meta"] = json!({ "ai.localix/protocol": protocol });
     }
     result
+}
+
+/// Its answer to a list it is asked, by what it `holds`; none when it says neither.
+fn listed(method: &str, holds: Option<&str>) -> Option<Value> {
+    let holds = holds?;
+    let turn = if holds == "turn" { "running" } else { "idle" };
+    match method {
+        "session/list" => Some(json!({ "sessions": [{
+            "sessionId": "s-1", "cwd": "/",
+            "_meta": { "ai.localix/turn": { "state": turn } } }] })),
+        "_ai.localix/terminals/list" if holds == "terminal" => Some(json!({ "terminals": [{
+            "terminalId": "t-1", "source": { "kind": "shell" }, "cwd": "/",
+            "cols": 80, "rows": 24 }] })),
+        "_ai.localix/terminals/list" => Some(json!({ "terminals": [] })),
+        _ => None,
+    }
 }

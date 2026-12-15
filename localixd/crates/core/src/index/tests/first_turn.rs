@@ -98,6 +98,7 @@ fn event(step: &Step, id: &SessionId, world: &World, at: &str) -> sessions::Even
             harness: harness(on),
             harness_session: format!("{on}-{}", id.as_str()),
             cwd: "/work".to_owned(),
+            making: sessions::Making::New,
         },
         Step::Turned(state) => sessions::Event::Turned {
             session,

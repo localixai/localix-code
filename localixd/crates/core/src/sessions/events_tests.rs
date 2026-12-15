@@ -197,6 +197,7 @@ fn created_is_raised_once_when_the_store_gives_the_id_and_the_answer_waits_for_t
         harness: fake(),
         harness_session: "h-1".into(),
         cwd: "/w".into(),
+        making: super::Making::New,
     };
     assert_eq!(raised, vec![created]);
     assert_eq!(sessions.announcing(), 0);

@@ -19,6 +19,7 @@ pub(super) fn store(call: &StoreCall) -> StoreAnswer {
         cwd: "/w".into(),
         title: None,
         kept: true,
+        origin: localixd_contracts::meta::SessionOrigin::Made,
     };
     match call {
         StoreCall::IdFor { .. } => StoreAnswer::Id(SessionId::new("s-1".into())),

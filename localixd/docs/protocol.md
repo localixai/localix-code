@@ -274,6 +274,18 @@ by `(machine, projectId, workId)`. A client hides what the grant denies.
 
 `folders` and `harnesses` are absent when the grant covers every one.
 
+`ai.localix/outdated` is on the answer's `_meta` only when `localixd acp` carried it from a
+`serve` older than itself that it kept rather than replaced: one that holds a turn or a terminal,
+cannot say whether it does, or could not be ended ([Running](running.md#running-it)). It names
+the `serve`'s version (`serveVersion`, absent when it said none), the `acp`'s (`acpVersion`) and
+whether the `serve` was idle (`yes`, `no` or `unknown`; a value a client does not know reads as
+`unknown`). A client says that an older daemon holds the folder and offers the person a restart:
+`localixd stop`, then `acp` again.
+
+```json localix ai.localix/outdated
+{ "serveVersion": "0.7.0", "acpVersion": "0.9.0", "idle": "no" }
+```
+
 ## Sessions
 
 A session lives in one harness, the agent that runs it. The daemon gives each session its own id
@@ -380,7 +392,11 @@ such servers out of what a harness is given.
 
 A request the harness posts there goes as `mcp/message` to the one connection that last declared
 the server for that session (by `session/new` or `session/resume`), never to the other watchers;
-a later declaration takes over, and a connection's close forgets its own:
+a later declaration takes over, and a connection's close forgets its own. Declaring is serving:
+a `session/resume` that names no `acp` server is a read (a client taking the chat's transcript for
+another chat) and takes over nothing, and when the harness opens the session again for it, the
+harness is given the chat's `acp` servers as they were last given, so a read never takes a chat's
+tools from it or from the client that serves them:
 
 ```json acp-v2 MessageMcpRequest
 { "serverId": "srv-1", "requestId": "localixd-7", "method": "tools/list", "params": {} }
@@ -1785,14 +1801,18 @@ request, its `method` and `params` passed on as they came:
 
 The daemon relays it to the serving connection as the very `mcp/message` a chat's bridge sends
 ([MCP servers a client serves](#mcp-servers-a-client-serves-acp)), with a fresh `requestId` and no
-chat, so the extension answers both alike:
+chat, so the extension answers both alike. Its `_meta` names the caller, `ai.localix/caller`: the
+calling connection's number, the same for each of its calls and another for every other
+connection in the daemon's run, so the browser keeps each caller's tabs apart and one program
+never reaches the tabs another opened:
 
 ```json acp-v2 MessageMcpRequest
 {
   "serverId": "srv-b",
   "requestId": "localixd-browser-1",
   "method": "tools/call",
-  "params": { "name": "tabs", "arguments": {} }
+  "params": { "name": "tabs", "arguments": {} },
+  "_meta": { "ai.localix/caller": 7 }
 }
 ```
 
@@ -2208,6 +2228,7 @@ harness sent (D4); between a client and a harness only trace keys cross. A clien
 | `ai.localix/daemon`    | the `initialize` result's `_meta`                                                                                                                            |
 | `ai.localix/harness`   | a session (`session/new`, `session/resume` results), each list entry and each model group; on `session/new` and `session/options` params, the harness picked |
 | `ai.localix/turn`      | each list entry, and the session of `_ai.localix/sessions/changed`                                                                                           |
+| `ai.localix/origin`    | each list entry, and the session of `_ai.localix/sessions/changed`: where the session came from                                                              |
 | `ai.localix/list`      | the `session/list` result                                                                                                                                    |
 | `ai.localix/cursor`    | the params of every `session/update` the daemon sends a watcher, and of `replay_complete`                                                                    |
 | `ai.localix/at`        | the params of every numbered `session/update`                                                                                                                |
@@ -2249,6 +2270,18 @@ shown as it came.
 
 ```json localix ai.localix/turn
 { "state": "waiting", "since": "2026-11-29T12:00:05Z", "turnId": "t-5f1c2a9e0b7d4c31", "source": "harness", "confidence": "authoritative", "waitingFor": "permission" }
+```
+
+`ai.localix/origin` is where the session came from: `made`, a client made it through this daemon
+(`session/new`); `found`, the daemon found it in its harness's own list, so it was started
+elsewhere (in a terminal, another editor or tool); `unknown`, the daemon knew it before it kept
+this. It is decided once, when the daemon first gives the session its id, and never changes: a
+found session resumed and prompted here stays `found`, and one made here that its harness lists
+stays `made`, even when a list read named it before `session/new` was answered. A value a client
+does not know reads as `unknown`. A client may group the `found` sessions apart from its own.
+
+```json localix ai.localix/origin
+"found"
 ```
 
 `ai.localix/list` is where the list stood when it was read, and the harnesses still being read:
