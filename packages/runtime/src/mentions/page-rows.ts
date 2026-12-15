@@ -15,7 +15,7 @@ export type OpenPages = () => readonly PageRef[]
 const SCOPE = encodeScope({ level: 'pages' })
 
 /** The top row that leads into the open pages. */
-export function pagesRow(count: number): Suggestion {
+function pagesRow(count: number): Suggestion {
   return {
     ref: null,
     scope: SCOPE,
@@ -30,11 +30,11 @@ export function pagesRow(count: number): Suggestion {
 export const pagesCrumb = (): Crumb => ({ scope: SCOPE, label: 'Pages' })
 
 /** An address as a row shows it beside the title: without its scheme or a closing slash. */
-export const pageAddress = (url: string): string =>
+const pageAddress = (url: string): string =>
   url.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').replace(/\/$/, '')
 
 /** One open page, which attaches as its chip. */
-export function pageRow(page: PageRef): Suggestion {
+function pageRow(page: PageRef): Suggestion {
   return {
     ref: page,
     scope: null,

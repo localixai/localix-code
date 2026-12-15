@@ -17,8 +17,10 @@ const LEVELS: Levels = {
   ...simpleLevels,
   ...gitLevels,
   ...githubLevels,
-  // The board is the app's: the editor lists no cards, so it never leads there.
+  // The board and the web pages are the app's: the editor lists no cards and has no pages of its
+  // own, so it never leads there.
   board: () => Promise.resolve({ results: [], crumbs: [], partial: false }),
+  pages: () => Promise.resolve({ results: [], crumbs: [], partial: false }),
 }
 
 /** The rows for `text` at the level `scope` names; `token` is cancelled by a newer query. */
