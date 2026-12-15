@@ -403,7 +403,9 @@ why; on again, the chats that had it have it again.
 
 The tree's and the tabs' menus show an entry in the Finder and open a file in its own app
 through the opener (`on-disk`, `opener:allow-reveal-item-in-dir` and `opener:allow-open-path`),
-only where the localixd the window reaches runs on this Mac.
+only where the localixd the window reaches runs on this Mac. There, Open Folder… is the system's own
+panel (the shell's `pick_folder`, folders only, with New Folder); on another machine it is the
+window's folder browser, which walks that machine through its localixd.
 
 ## Pictures, films and sounds
 

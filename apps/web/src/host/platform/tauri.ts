@@ -57,6 +57,8 @@ const onDisk: OnDisk = {
     void revealItemInDir(path).catch((error: unknown) => warn(`Show in Finder: ${String(error)}`)),
   open: (path) =>
     void openPath(path).catch((error: unknown) => warn(`Open in Default App: ${String(error)}`)),
+  // The macOS shell's `pick_folder`: the system's open panel, folders only.
+  chooseFolder: (message) => invoke<string | null>('pick_folder', { title: message }),
 }
 
 /** The shell's own commands and events for the app's updates (macOS). */

@@ -18,6 +18,9 @@ export interface OnDisk {
   readonly reveal: (path: string) => void
   /** Opens the file in the app the system opens it with. */
   readonly open: (path: string) => void
+  /** The system's own panel for choosing a folder, `message` at its head: the path chosen, none
+   *  when cancelled. */
+  readonly chooseFolder: (message: string) => Promise<string | null>
 }
 
 export function treeWays(of: {

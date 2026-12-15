@@ -134,7 +134,13 @@ test('a card runs in a new chat with its chip, into Doing, and is given the chat
   })
   act(() => {
     store.receive({ type: 'route', route: { kind: 'session', session: 's-7' as never } })
-    store.receive({ type: 'launch', key: started.prompt?.key as never, error: null, signIn: false })
+    store.receive({
+      type: 'launch',
+      key: started.prompt?.key as never,
+      session: null,
+      error: null,
+      signIn: false,
+    })
   })
   expect(posted.find((one) => one.type === 'task.chat')).toMatchObject({ task: 'a', chat: 's-7' })
   act(() => root.unmount())

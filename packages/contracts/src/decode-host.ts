@@ -14,7 +14,7 @@ import type {
   Suggestion,
 } from './context.ts'
 import { SUGGESTION_GROUPS, SUGGESTION_ICONS } from './context.ts'
-import { promptKey } from './brand.ts'
+import { promptKey, sessionId } from './brand.ts'
 import type { Decoder } from './decode.ts'
 import {
   array,
@@ -117,6 +117,7 @@ export const decodeHostMessage: Decoder<HostMessage> = tagged<'type', HostMessag
   launch: fields({
     type: literal('launch'),
     key: branded(promptKey),
+    session: orNull(branded(sessionId)),
     error: orNull(string),
     signIn: boolean,
   }),

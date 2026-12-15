@@ -20,6 +20,7 @@ import { SessionList } from '../home/session-list.tsx'
 import { useSessionManage } from '../home/session-manage.tsx'
 import type { PageStore } from '../page/store.ts'
 import { draftChat } from './draft-chat.ts'
+import { useNewWork } from './new-work.ts'
 import { chatOf } from './route.ts'
 import { usePageSnapshot } from './snapshot.ts'
 import { useReached } from '../home/use-reached.ts'
@@ -90,6 +91,7 @@ function Sessions(props: {
 }) {
   const { store, folder, openProject } = props
   const { view, route } = usePageSnapshot(store)
+  const newWork = useNewWork()
   const { manage, questions } = useSessionManage(store)
   return (
     <>
@@ -107,7 +109,10 @@ function Sessions(props: {
         manage={manage}
         searchRef={props.search}
         work={{ add: props.add, chosen: chatOf(route) }}
-        draft={draftChat({ route, sessions: view.sessions, folder }, props.add)}
+        draft={draftChat(
+          { route, sessions: view.sessions, folder, holds: newWork?.holds === true },
+          props.add,
+        )}
       />
     </>
   )

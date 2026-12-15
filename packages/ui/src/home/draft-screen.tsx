@@ -38,9 +38,10 @@ import { SetupProgress, useSetupStep } from './setup-progress.tsx'
 import type { FirstPrompt } from './use-first-prompt.ts'
 import { useFirstPrompt } from './use-first-prompt.ts'
 import type { Alert } from '../dock/alert.ts'
+import { NEW_CHAT_DRAFT, blankDraft } from '../workspace/new-work.ts'
 
 /** The draft's own id: it keeps the unsent text across a reload, and is never sent. */
-const DRAFT = sessionId('draft')
+const DRAFT = sessionId(NEW_CHAT_DRAFT)
 
 /** The draft as a session the dock can draw; `opening` while its first prompt waits, so it cannot send. */
 function draftView(
@@ -75,7 +76,7 @@ function draftView(
 /** The host as the draft's composer sees it: its prompt starts the chat, nothing else of it is sent. */
 function useDraftHost(start: FirstPrompt['send']): { host: UiHost; empty: boolean } {
   const host = useHost()
-  const [empty, setEmpty] = useState(() => blank(host.readDraft(DRAFT ?? 'draft')))
+  const [empty, setEmpty] = useState(() => blankDraft(host.readDraft(DRAFT ?? NEW_CHAT_DRAFT)))
   const draftHost = useMemo(() => {
     const post = (intent: Intent) => {
       if (!('session' in intent) || intent.session !== DRAFT) return host.post(intent)
@@ -89,15 +90,12 @@ function useDraftHost(start: FirstPrompt['send']): { host: UiHost; empty: boolea
     }
     const writeDraft = (key: string, draft: Draft) => {
       host.writeDraft(key, draft)
-      if (key === DRAFT) setEmpty(blank(draft))
+      if (key === DRAFT) setEmpty(blankDraft(draft))
     }
     return { ...host, post, writeDraft }
   }, [host, start])
   return { host: draftHost, empty }
 }
-
-/** A draft with nothing typed and nothing attached. */
-const blank = (draft: Draft): boolean => draft.text.trim() === '' && draft.parts.length === 0
 
 function Starting() {
   const step = useSetupStep()
@@ -195,7 +193,7 @@ export function DraftScreen({ state }: { readonly state: ViewState }) {
   const cwd = folder ?? state.workspace.folders[0]?.path ?? null
   useDraftFolder((intent) => host.post(intent), cwd)
   const allowed = !denies(state, 'sessions.start')
-  const first = useFirstPrompt(DRAFT ?? 'draft', { harness: null, cwd })
+  const first = useFirstPrompt(DRAFT ?? NEW_CHAT_DRAFT, { harness: null, cwd })
   const { host: draftHost, empty } = useDraftHost(first.send)
   // A swipe down over the chat puts the on-screen keyboard away.
   useKeyboardSwipe()

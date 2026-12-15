@@ -105,11 +105,13 @@ export type HostMessage =
   | { readonly type: 'said'; readonly text: string }
   /**
    * How a new chat started by its first prompt went: `error` null when the session exists and
-   * the prompt was sent (a `route` to it comes too), else why not; the page keeps the draft then.
+   * the prompt was sent (a `route` to it comes too), with the `session` made, else why not and no
+   * session; the page keeps the draft then.
    */
   | {
       readonly type: 'launch'
       readonly key: PromptKey
+      readonly session: SessionId | null
       readonly error: string | null
       /** The agent refused for want of a sign-in (ACP's `-32000`). */
       readonly signIn: boolean
