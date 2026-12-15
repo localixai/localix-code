@@ -81,10 +81,10 @@ fn a_raised_system_revision_offers_the_packages() {
 fn a_localixd_taken_back_is_left_by_the_updater_but_a_tap_tries_it() {
     let mut held = held_builtin();
     held.refused = Some(Refused {
-        version: "0.9.0".to_owned(),
+        version: "0.10.0".to_owned(),
         why: "no".to_owned(),
     });
-    let offer = offer(&held, &pins_with_localixd("0.9.0"), None, &BTreeSet::new());
+    let offer = offer(&held, &pins_with_localixd("0.10.0"), None, &BTreeSet::new());
     assert!(offer.layers[0].refused);
     assert!(steps(&offer, Choice::All, false, true).is_empty());
     assert_eq!(
@@ -95,7 +95,7 @@ fn a_localixd_taken_back_is_left_by_the_updater_but_a_tap_tries_it() {
 
 #[test]
 fn steps_take_the_system_then_agents_then_localixd_and_start_last() -> Result<(), String> {
-    let mut pins = pins_with_localixd("0.9.0");
+    let mut pins = pins_with_localixd("0.10.0");
     pins.system = "3".into();
     pins.node.version = "26.15.0".into();
     let mut held = held_builtin();

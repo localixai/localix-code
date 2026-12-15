@@ -339,9 +339,9 @@ mod tests {
 
     #[test]
     fn the_base_download_and_labels_follow_the_pins() {
-        assert_eq!(base_download(), 132_706_029);
+        assert_eq!(base_download(), 132_749_125);
         assert_eq!(Step::Node.label(), "Node.js 26");
-        assert_eq!(Step::Localixd.label(), "localixd 0.8.0");
+        assert_eq!(Step::Localixd.label(), "localixd 0.9.0");
         assert_eq!(Step::Tools.pin(), "tools-2");
     }
 
