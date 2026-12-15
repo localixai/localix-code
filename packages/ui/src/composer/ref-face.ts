@@ -191,7 +191,7 @@ const FACES: Faces = {
     labelled(
       'element',
       ref.label,
-      `${ref.element.role} on ${ref.page.label}\n${ref.page.url}\n${ref.note}`,
+      `${roleWords(ref.element.role)} on ${ref.page.label}\n${ref.page.url}\n${ref.note}`,
     ),
   card: (ref) => labelled('card', ref.label, `Card ${ref.card} of the board: ${ref.label}`),
 }
@@ -210,6 +210,10 @@ export const SOURCE_GLYPHS: { readonly [S in ContextSource]: Glyph } = {
   element: 'element',
   card: 'card',
 }
+
+/** An element's role as its chip's hover says it: a box with no role of its own is "An element". */
+const roleWords = (role: string): string =>
+  role === 'generic' || role === '' ? 'An element' : role
 
 const COMMIT_SUBJECT = 40
 

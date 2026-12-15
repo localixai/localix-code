@@ -71,5 +71,9 @@ describe('a comment for the agent', () => {
       title: `button on Profile\n${picked.url}\nmake it primary`,
       open: null,
     })
+    const plain = { ...picked, element: { ...element, role: 'generic' } }
+    expect(refFace(commentRef(plain, 'x', { page: 'p1', id: 'c3' }).ref).title).toStartWith(
+      'An element on Profile',
+    )
   })
 })

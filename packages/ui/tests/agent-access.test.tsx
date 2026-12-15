@@ -58,7 +58,7 @@ test('offered where the window is served: on by default, off at a choice', () =>
   act(() => root.unmount())
 })
 
-const switchOf = (element: HTMLElement, name: string) =>
+const switchOf = (element: ReturnType<typeof drawn>['element'], name: string) =>
   [...element.querySelectorAll('[role="switch"]')].find((each) =>
     each.textContent?.startsWith(name),
   ) as unknown as HTMLButtonElement | undefined
