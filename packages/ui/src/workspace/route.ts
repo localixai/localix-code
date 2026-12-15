@@ -9,7 +9,10 @@ type ByKind<T> = { readonly [K in Route['kind']]: (route: Extract<Route, { kind:
 const read = <T>(table: ByKind<T>, route: Route): T =>
   (table[route.kind] as (route: Route) => T)(route)
 
-const SESSIONS: ByKind<string> = { home: () => 'new', session: (route) => route.session }
+/** The work session of a route that shows no chat: the new chat's (`new-work.ts`). */
+export const NEW_WORK = 'new'
+
+const SESSIONS: ByKind<string> = { home: () => NEW_WORK, session: (route) => route.session }
 const CHATS: ByKind<string | null> = { home: () => null, session: (route) => route.session }
 
 /** The work session a route is in: a chat's, or the new chat's. */

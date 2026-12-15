@@ -8,6 +8,7 @@ import { SessionList } from '../home/session-list.tsx'
 import { useSessionManage } from '../home/session-manage.tsx'
 import { TerminalList } from '../terminals/terminal-list.tsx'
 import { draftChat } from './draft-chat.ts'
+import { useNewWork } from './new-work.ts'
 import { RecentProjects } from './recent-projects.tsx'
 import { usePageSnapshot } from './snapshot.ts'
 
@@ -23,6 +24,7 @@ export function DrawerChats(props: {
 }) {
   const { store, folder, close, openProject } = props
   const { view, route } = usePageSnapshot(store)
+  const newWork = useNewWork()
   const { manage, questions } = useSessionManage(store)
   return (
     <>
@@ -50,10 +52,13 @@ export function DrawerChats(props: {
         held
         query={props.query}
         manage={manage}
-        draft={draftChat({ route, sessions: view.sessions, folder }, () => {
-          close()
-          props.newSession()
-        })}
+        draft={draftChat(
+          { route, sessions: view.sessions, folder, holds: newWork?.holds === true },
+          () => {
+            close()
+            props.newSession()
+          },
+        )}
       />
     </>
   )

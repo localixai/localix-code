@@ -60,6 +60,19 @@
   margin-top: 0;
 }
 
+/* A day after the new chat's row or after another day stands apart from the rows above it, more
+   than rows are apart within one, so its name never sits on the framed row before it. */
+.lx-sessions[data-look='work'] :is(.lx-draft-rows, .lx-session-group) + .lx-session-group {
+  margin-top: var(--lx-space-4);
+}
+
+/* A day's name starts where its rows' glyphs do: past the row's padding, the glyph centred in its
+   28px tile. */
+.lx-sessions[data-look='work'] .lx-group-label {
+  --lx-glyph-inset: calc((var(--lx-space-7) + var(--lx-space-1) - 14px) / 2);
+  padding: 0 calc(var(--lx-space-3) + var(--lx-glyph-inset));
+}
+
 .lx-sessions[data-look='work'] .lx-session-rows {
   display: flex;
   flex-direction: column;

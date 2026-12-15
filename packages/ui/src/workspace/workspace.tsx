@@ -19,7 +19,6 @@ import { useReached } from '../home/use-reached.ts'
 import { usePhone } from '../lib/screen.ts'
 import type { MachinesSlot } from '../machines/machine-list.ts'
 import { useGlide } from '../motion/glide.ts'
-import { PageScope } from '../page/page.tsx'
 import type { PageStore } from '../page/store.ts'
 import type { HostPlaces } from '../slots.tsx'
 import { useSaidOnce } from '../toast/said-once.ts'
@@ -50,6 +49,7 @@ import { usePageSnapshot } from './snapshot.ts'
 import { StatusBar } from './status-bar.tsx'
 import type { Carry } from './tear-out.ts'
 import { windowWays } from './tear-way.ts'
+import { WindowScope } from './new-work-scope.tsx'
 import { useTellChat } from './tell-chat.ts'
 import { TitleBar } from './title-bar.tsx'
 import type { OnDisk } from './tree-ways.ts'
@@ -282,7 +282,7 @@ export function Workspace(props: WorkspaceProps) {
   // shows the side all the same, its own list in it.
   const project = props.folder !== ''
   return (
-    <PageScope store={store} slots={offerSlots(props)}>
+    <WindowScope store={store} docs={props.docs} slots={offerSlots(props)}>
       <div className="lx-ground lx-window" data-phone={data.phone || undefined}>
         <TitleBar {...titleOf(data, props)} />
         <div className="lx-window-body">
@@ -352,6 +352,6 @@ export function Workspace(props: WorkspaceProps) {
         ) : null}
         <WorkspacePalette {...paletteOf(data, props)} />
       </div>
-    </PageScope>
+    </WindowScope>
   )
 }

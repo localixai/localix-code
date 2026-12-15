@@ -1,0 +1,43 @@
+/**
+ * The window's new work session given to the parts drawn inside it (`new-work.ts`): the side's
+ * list and the phone's drawer read whether it holds something, the new chat's first prompt tells
+ * it when its chat exists. Its documents are followed as they change; its unsent words are read
+ * as the window draws, which it does as the route moves away from it.
+ */
+import type { ComponentProps, ReactNode } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
+
+import { PageScope } from '../page/page.tsx'
+import type { PageStore } from '../page/store.ts'
+import type { DocsStore } from './docs-store.ts'
+import type { NewWork } from './new-work.ts'
+import { NEW_CHAT_DRAFT, NEW_WORK, NewWorkContext, adoptNewWork, blankDraft } from './new-work.ts'
+
+function NewWorkScope(props: {
+  readonly docs: DocsStore
+  readonly store: PageStore
+  readonly children: ReactNode
+}) {
+  const { docs, store } = props
+  const open = useSyncExternalStore(docs.subscribe, () => docs.get(NEW_WORK).docs.length > 0)
+  const holds = open || !blankDraft(store.host.readDraft(NEW_CHAT_DRAFT))
+  const value = useMemo<NewWork>(
+    () => ({ holds, launched: (session) => adoptNewWork(docs, session) }),
+    [holds, docs],
+  )
+  return <NewWorkContext.Provider value={value}>{props.children}</NewWorkContext.Provider>
+}
+
+/** The window's scope: the page's (`PageScope`), and its new work session over its documents. */
+export function WindowScope(
+  props: ComponentProps<typeof PageScope> & { readonly docs: DocsStore },
+) {
+  const { docs, children, ...page } = props
+  return (
+    <PageScope {...page}>
+      <NewWorkScope docs={docs} store={page.store}>
+        {children}
+      </NewWorkScope>
+    </PageScope>
+  )
+}

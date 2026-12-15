@@ -44,7 +44,9 @@ describe('a chat started by its first prompt', () => {
       prompt: [{ type: 'text', text: 'fix the build' }],
     })
     expect(driver.view.open[SID]?.items.at(-1)).toMatchObject({ kind: 'user', echo: 'sent' })
-    expect(launches(driver)).toEqual([{ type: 'launch', key: KEY, error: null, signIn: false }])
+    expect(launches(driver)).toEqual([
+      { type: 'launch', key: KEY, session: SID, error: null, signIn: false },
+    ])
   })
 
   test('a refused session/new tells the page why and sends no prompt', () => {
@@ -56,6 +58,7 @@ describe('a chat started by its first prompt', () => {
       {
         type: 'launch',
         key: KEY,
+        session: null,
         error: 'Refused: Invalid params (no such harness)',
         signIn: false,
       },

@@ -31,6 +31,9 @@ turn's changes and the project's board, each a document with a key of its kind (
 
 - **Each session keeps its own documents** (`docs-store.ts`, in the store the page gives: the
   browser's `localStorage`), so going back to a session brings back its files and its terminals.
+- **The new work session** (the chat not sent yet, `new-work.ts`) is a work session too: what it
+  has open goes with the chat its first message starts. Its row heads Sessions while it is shown,
+  and while another chat is, as long as it holds words or a document; an empty one is no row.
   What was kept and no longer reads is left out, never a failure; a store that refuses a write
   keeps the documents for this visit only.
 - **Closing the document in front** brings the last left forward. The closed ones are kept to

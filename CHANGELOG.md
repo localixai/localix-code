@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A new work session keeps what it holds. A terminal or file opened in it before its first message
+  goes with the chat that message starts; before, it stayed behind in the next new work session.
+  Left for another chat with words typed or a document open, its row stays at the head of
+  Sessions, so one press brings it back; an empty one goes as before.
+- Sessions: a day's name stands apart from the row above it and lines up with the rows' glyphs.
+
 ## 0.10.0
 
 - The app updates itself from one signed manifest on dl.localix.ai (`localix-code/app/manifest.json`), signed with the key localixd's releases are signed by under its own namespace; each release publishes it after the GitHub release. An app before 0.10.0 updates to it from releases/latest, as before.

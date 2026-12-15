@@ -5,12 +5,14 @@
  * and chips stay in the composer, which cannot send; when it fails they stay too, with the reason
  * and a Retry, said over the composer; when the agent only wanted a sign-in there is no failure
  * to say (the offer comes from its state). Success clears the draft, as the route takes the page
- * to the new chat.
+ * to the new chat, and the window gives that chat what the new work session had open
+ * (`workspace/new-work.ts`).
  */
 import type { DraftPart, HarnessId, PromptKey } from '@localix-code/contracts'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { EMPTY_DRAFT, useHost } from '../host.tsx'
+import { useNewWork } from '../workspace/new-work.ts'
 import { newPromptKey } from '../lib/prompt-key.ts'
 
 interface Launching {
@@ -34,6 +36,7 @@ export function useFirstPrompt(
   target: { readonly harness: HarnessId | null; readonly cwd: string | null },
 ): FirstPrompt {
   const host = useHost()
+  const newWork = useNewWork()
   const [waiting, setWaiting] = useState<Launching | null>(null)
   const [failed, setFailed] = useState<{
     parts: readonly DraftPart[]
@@ -67,10 +70,13 @@ export function useFirstPrompt(
         if (!('error' in signal) || !kept || signal.key !== kept.key) return
         pending.current = null
         setWaiting(null)
-        if (signal.error === null) host.writeDraft(draftKey, EMPTY_DRAFT)
-        else setFailed({ parts: kept.parts, error: signal.signIn ? null : signal.error })
+        if (signal.error === null) {
+          host.writeDraft(draftKey, EMPTY_DRAFT)
+          // The work session it was is the chat's now: what it had open goes with it.
+          if (signal.session !== null) newWork?.launched(signal.session)
+        } else setFailed({ parts: kept.parts, error: signal.signIn ? null : signal.error })
       }),
-    [host, draftKey],
+    [host, draftKey, newWork],
   )
 
   // Leaving while it waits (the route came first): the chat has the words now, not the draft.

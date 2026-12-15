@@ -84,7 +84,7 @@ export function onCreated(tx: Tx, tag: Extract<Tag, { kind: 'new' }>, result: un
   }
   if (!launch) return
   onPrompt(tx, { type: 'prompt', session: id, key: launch.key, parts: launch.parts })
-  launched(tx, view, launch)
+  launched(tx, view, launch, id)
 }
 
 /** `session/new` was refused: a launch hears why, a plain one is told as before. */
