@@ -181,7 +181,6 @@ impl Rig {
         }
     }
 
-    /// The same, with an MCP bridge at `base` (`Core::with_mcp_bridge`), before any client.
     /// The same, with the daemon's OS user set, so a component of it is let in (LXD-043).
     pub(crate) fn computing(self, user: &str) -> Self {
         Self {
@@ -198,7 +197,10 @@ impl Rig {
         }
     }
 
-    pub(crate) fn bridged(self, base: &str) -> Self {
+    /// The same, with an MCP bridge at `base` (`Core::with_mcp_bridge`), before any client, and
+    /// a harness that advertises `http` MCP servers, as one must to be sent the bridge's.
+    pub(crate) fn bridged(mut self, base: &str) -> Self {
+        self.harness_caps["session"]["mcp"]["http"] = json!({});
         Self {
             core: self.core.with_mcp_bridge(Some(base.to_owned())),
             ..self

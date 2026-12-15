@@ -11,12 +11,16 @@ import type { Toolbox } from '@localix-code/runtime'
 import { serveMachine } from '../src/machine/serve.ts'
 
 /** A caller's toolbox, saying whose it is in each answer. */
-const toolbox = (caller: number | null): Toolbox => ({
+const toolbox = (caller: number | null, scope: string | null = null): Toolbox => ({
   instructions: 'The browser.',
   list: () => [{ name: 'window', description: 'w', inputSchema: { type: 'object' } }],
-  call: async () => ({ text: `Opened for ${String(caller)}.`, isError: false }),
+  call: async () => ({
+    text: `Opened for ${String(caller)}${scope === null ? '' : ` in ${scope}`}.`,
+    isError: false,
+  }),
 })
-const tools = (caller: number | null): Toolbox => toolbox(caller)
+const tools = (caller: number | null, scope: string | null = null): Toolbox =>
+  toolbox(caller, scope)
 
 /** A daemon that says it has the machine's browser or not, and what it was asked. */
 function daemon(browser: boolean) {
@@ -137,5 +141,55 @@ describe('the machine’s browser’s callers', () => {
       )
     expect(await call(7)).toMatchObject({ result: { content: [{ text: 'Opened for 7.' }] } })
     expect(await call(9)).toMatchObject({ result: { content: [{ text: 'Opened for 9.' }] } })
+  })
+})
+
+async function relayedTo() {
+  const lxd = daemon(true)
+  await serveMachine({
+    transport,
+    connect: lxd.connect,
+    tools,
+    serverId: 'chrome-machine-1',
+    version: '0.1.0',
+    log: () => undefined,
+  })
+  const handler = lxd.options()?.handlers?.['mcp/message']
+  return (params: unknown) =>
+    handler?.(
+      {
+        serverId: 'chrome-machine-1',
+        requestId: 'r',
+        method: 'tools/call',
+        params,
+        _meta: { 'ai.localix/caller': 7 },
+      } as never,
+      {} as never,
+    )
+}
+
+const call = (scope?: unknown) => ({
+  name: 'window',
+  arguments: {},
+  ...(scope === undefined ? {} : { _meta: { 'ai.localix.code/scope': scope } }),
+})
+
+describe('the machine’s browser’s chats', () => {
+  test('two chats on one connection are answered by tools of their own', async () => {
+    const send = await relayedTo()
+    expect(await send(call('chat-a'))).toMatchObject({
+      result: { content: [{ text: 'Opened for 7 in chat-a.' }] },
+    })
+    expect(await send(call('chat-b'))).toMatchObject({
+      result: { content: [{ text: 'Opened for 7 in chat-b.' }] },
+    })
+    expect(await send(call())).toMatchObject({ result: { content: [{ text: 'Opened for 7.' }] } })
+  })
+
+  test('a scope that is no scope is refused before any tool is reached', async () => {
+    const send = await relayedTo()
+    for (const scope of ['', 5, null]) {
+      expect(await send(call(scope))).toMatchObject({ error: { code: -32602 } })
+    }
   })
 })

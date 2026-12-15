@@ -5,7 +5,7 @@
  * relays as `mcp/message`, with the same tools a panel serves its chat. An agent of the app opens
  * its pages here, in tabs of its own (`hands/tabs-chrome.ts`): each call is answered by the tools
  * of the caller the daemon names (`ai.localix/caller`), so one program never reaches the tabs
- * another opened. The connection asks nothing of a person: a permission the daemon asks of it is
+ * another opened, nor, on one connection, the tabs of another chat (the scope the app adds). The connection asks nothing of a person: a permission the daemon asks of it is
  * declined.
  */
 import type {
@@ -15,6 +15,7 @@ import type {
   Transport,
 } from '@localix-ai/localixd-sdk'
 import { readMeta } from '@localix-ai/localixd-sdk'
+import { readScope } from '@localix-code/contracts'
 import type { Toolbox } from '@localix-code/runtime'
 import { respond } from '@localix-code/runtime'
 
@@ -22,8 +23,11 @@ export interface MachineDeps {
   readonly transport: Transport
   /** The SDK's `connect`. */
   readonly connect: (options: ConnectOptions) => Promise<Connection>
-  /** The tools of a caller the daemon names, or of `null` when it names none (an older one). */
-  readonly tools: (caller: number | null) => Toolbox
+  /**
+   * The tools of a caller the daemon names (`null` when it names none, an older daemon) in the
+   * scope of the chat the app names (`null` for a call with none).
+   */
+  readonly tools: (caller: number | null, scope: string | null) => Toolbox
   /** The id the daemon relays the calls under: new for each worker. */
   readonly serverId: string
   readonly version: string
@@ -39,10 +43,16 @@ export type Served =
 
 /** Connects and serves; not served when this daemon has no machine browser (then it is closed). */
 export async function serveMachine(deps: MachineDeps): Promise<Served> {
-  const relayed: ClientHandlers['mcp/message'] = (params) => {
+  const relayed: ClientHandlers['mcp/message'] = async (params) => {
     const named = readMeta('MessageMcpRequest', params, 'ai.localix/caller')
     const caller = named.ok ? (named.value ?? null) : null
-    return respond(deps.tools(caller), params.method, params.params)
+    const scope = readScope(params.params)
+    if (!scope.ok) {
+      return {
+        error: { code: -32602, message: 'the request’s chat scope is not a fitting string' },
+      }
+    }
+    return respond(deps.tools(caller, scope.scope), params.method, params.params)
   }
   const handlers: ClientHandlers = {
     'session/request_permission': async () => ({ outcome: { outcome: 'cancelled' } }),

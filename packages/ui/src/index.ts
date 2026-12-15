@@ -124,7 +124,10 @@ export type { OnDisk } from './workspace/tree-ways.ts'
 export { setComputerFiles } from './drag/computer.ts'
 export type { ComputerFiles, ComputerPlace, Walked } from './drag/computer.ts'
 export { WebPagesContext, useWebPages } from './web/web-context.ts'
-export { openInside } from './web/in-app.ts'
+export { newPageId, openInside } from './web/in-app.ts'
+export { pageTitles } from './web/page-keeper.tsx'
+export { pageSight } from './web/page-sight.ts'
+export { pageWorkBegins, setPageWorkStop, stopPageWork, usePageWorking } from './web/page-work.ts'
 export type {
   FindAsk,
   Found,

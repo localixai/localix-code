@@ -30,6 +30,7 @@ export function followEvents(
       phase: view.connection.phase,
       keeper: null,
       update: null,
+      outdated: view.connection.outdated ?? null,
     })
       .filter((event) => LOOKS[event.kind].urgent)
       .map((event) => ({

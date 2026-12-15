@@ -49,6 +49,7 @@ const quiet = {
   phase: 'ready',
   keeper: null,
   update: null,
+  outdated: null,
 } as const
 
 test('nothing waits: no event and no sign on the bell', () => {
@@ -228,4 +229,20 @@ test('the app’s update at work rings the bell; one that failed or was refused 
     ],
   ])
   expect(eventsOf({ ...quiet, update: appUpdate({ state: 'current' }) })).toEqual([])
+})
+
+test("an older localixd kept for its work offers a restart, quietly, in localixd's panel", () => {
+  const busy = eventsOf({ ...quiet, outdated: { serve: '0.8.0', acp: '0.9.0', idle: 'no' } })
+  expect(busy).toEqual([
+    {
+      key: 'daemon:outdated:0.8.0:0.9.0:no',
+      kind: 'update',
+      title: 'localixd 0.9.0 is ready',
+      detail: 'You have 0.8.0, which runs work now. Restart it when that is done.',
+      lead: { to: 'daemon' },
+    },
+  ])
+  expect(bellSign(busy)).toBeNull()
+  const unknown = eventsOf({ ...quiet, outdated: { serve: null, acp: '0.9.0', idle: 'unknown' } })
+  expect(unknown[0]?.detail).toBe('An older one runs. Restart it to use 0.9.0.')
 })

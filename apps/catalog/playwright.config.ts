@@ -26,9 +26,11 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
   expect: { toHaveScreenshot: { animations: 'disabled', caret: 'hide', maxDiffPixels: 0 } },
   webServer: {
-    // Its own server beside the catalogue a person keeps open (`bun run dev`, 5330), which the
-    // dev server's lock on the project would otherwise refuse.
-    command: 'bunx vite --bypass-lock',
+    // The catalogue built and served as files, beside the one a person keeps open (`bun run dev`,
+    // 5330): a dev server shares the project's dependency cache with every other one, and when one
+    // optimizes it again the others restart, so a frame opened then was never drawn (TERM-139).
+    // Built, there is no optimizer and no socket to lose; the build takes about a second.
+    command: 'bunx vite build && bunx vite preview --port 5198 --strictPort --host 127.0.0.1',
     url: 'http://127.0.0.1:5198',
     timeout: 120_000,
     reuseExistingServer: !process.env['CI'],

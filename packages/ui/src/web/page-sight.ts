@@ -5,14 +5,14 @@
  * small handle, never its text (`resolve-page.ts`). Told again only when what the ref holds
  * changes: a new address, title or load, not every loading step.
  */
-import type { ContextRef } from '@localix-code/contracts'
+import type { ContextRef, PageRef } from '@localix-code/contracts'
 import { useEffect, useState } from 'react'
 
 import { useWebPages } from './web-context.ts'
 import type { PageState } from './web-pages.ts'
 
 /** Page `id` as a ref: named by its title, by its address while it has none. */
-export function pageSight(id: string, state: PageState): ContextRef {
+export function pageSight(id: string, state: PageState): PageRef {
   const title = state.title.trim()
   return {
     kind: 'page',

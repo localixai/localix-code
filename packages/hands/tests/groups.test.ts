@@ -6,7 +6,10 @@
  */
 import { describe, expect, test } from 'bun:test'
 
+import { CHROME_TAB_PREFIX } from '@localix-code/runtime'
+
 import type { GroupInfo, TabInfo, WindowTabsPort } from '../src/groups.ts'
+import type { KeyPrefix } from '../src/keys.ts'
 import { WindowGroups } from '../src/groups.ts'
 
 const failure = (work: Promise<unknown>): Promise<string> =>
@@ -15,7 +18,7 @@ const failure = (work: Promise<unknown>): Promise<string> =>
     (error: unknown) => (error instanceof Error ? error.message : String(error)),
   )
 
-function fake() {
+function fake(prefix: KeyPrefix = '') {
   const tabs: TabInfo[] = [
     {
       id: 10,
@@ -84,7 +87,7 @@ function fake() {
       if (group !== undefined) Object.assign(group, change)
     },
   }
-  return { groups: new WindowGroups(port, 11), calls }
+  return { groups: new WindowGroups(port, 11, prefix), calls }
 }
 
 describe('WindowGroups', () => {
@@ -96,6 +99,7 @@ describe('WindowGroups', () => {
       '- 11 Shop (127.0.0.1:17788/shop.html), w1: beside this chat, in front',
     )
     expect(listing).toContain('Group 7 "Code" (blue):\n  - 12 Repo (github.com/a/b)')
+    expect(await fake(CHROME_TAB_PREFIX).groups.list()).toContain('c:w1: beside this chat')
   })
 
   test('group makes a group of tabs with a title and a colour', async () => {

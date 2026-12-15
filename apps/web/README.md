@@ -221,8 +221,14 @@ asks the shell where they are (`drop.rs`, the drag pasteboard's file addresses m
 and the shell reads only inside what was dropped.
 
 Web pages show inside the window (TERM-136, the capability `pages`): the ui's `WebPages` is
-`src/host/platform/tauri-pages.ts` over the shell's `page_*` commands and its `page` event, and
-each page is a WebKit view of its own (`src-tauri/plugins/macos` `pages`, where the native calls
+`src/host/platform/tauri-pages.ts` over the shell's `page_*` commands and its `page` event, the
+same on the Mac and on Android (what no system owns is `src-tauri/src/pages`: what a page may
+load, where it stands, its state and epoch, find and pick and their scripts, the event's kinds).
+The pages are the device's, not a machine's: every window the app draws has them, whichever
+machine it shows and however it is reached (`src/host/platform/device-pages.ts`, set as the
+platform starts). The agent's hands in them are a capability of their own (`page-hands`, the
+Mac's alone), given to the Mac's own window. On the
+Mac each page is a WebKit view of its own (`src-tauri/plugins/macos` `pages`, where the native calls
 are; the shell's `src/platform/macos/pages/` keeps them by id with their windows). The view is laid
 over the page's slot as a sibling of the app's web view in the window's content view, never a
 child webview of Tauri's, and hidden while anything of the ui is drawn over it. A page reaches
@@ -234,6 +240,27 @@ script that asks for a new window opens the address as a page tab instead, and a
 refused, the page's state saying so. Find draws its matches with the CSS Custom Highlight API and
 leaves the page's DOM as it was; a pick outlines the element under the pointer, takes the click
 from the page and answers it as the hands' outline names a control.
+
+On Android each page is a `WebView` of its own (`PagesPlugin.kt` and `PageView.kt`, the Kotlin side
+of the phone crate's second Tauri plugin, `localix-pages`, apart from `localix-phone` since Tauri
+keys a plugin's Kotlin class by its name; the shell's `src/platform/android/pages`), added to the
+container the app's web view is the content of, above it, over the page's slot: the slot's CSS
+pixels turned into the phone's by the screen's density and the app's web view's place
+(`src/pages/laid.rs`), a page size of its own laid out whole and scaled down to fit. The commands
+only queue what was asked; one thread of the pages' own does it in order and keeps every page, since
+each call to Kotlin waits for Android's main thread, and every page's words come back on one
+channel. A page has no interface of the app's, no file or content access and no mixed content, its
+cookies and storage in a profile of its own where the phone's web view has profiles (else the app's,
+apart from it by origin), and it loads only http, https, about and blob addresses; a link or a
+script that asks for a new window after a tap opens the address as a page tab, and a download is
+refused, the page's state saying so. Android has no world of its own for the app's scripts, so find
+and the pick run in the page's, whose own scripts share it, see what they do and can send a pick of
+their own: find keeps the page's DOM as it was, and the pick's end is named on no global. A pick
+answers through a listener (`localixPages`) heard from the main frame alone, once while a pick is
+under way and never past 64 KiB, held by the shell to the pick's ask and the page's origin; the
+chip's address and title are the page's own, never the post's. A pick is given up when its document
+goes. A page whose renderer ends is taken away and said to have stopped. The agent's hands are not
+carried here, so the shell names no `page-hands`.
 
 ## This computer (a browser)
 

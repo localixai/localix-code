@@ -48,7 +48,7 @@ const statusOf = async (tab: number): Promise<string | undefined> =>
   (await chrome.tabs.get(tab).catch(() => undefined))?.status
 
 /** Until tab `tab` has loaded, at most `ms`: false when it is still loading or gone. */
-export async function loaded(tab: number, ms: number = LOAD_MS): Promise<boolean> {
+async function loaded(tab: number, ms: number = LOAD_MS): Promise<boolean> {
   const complete = waiter(tab, 'complete', ms)
   const status = await statusOf(tab)
   if (status === 'complete' || status === undefined) complete.end(status === 'complete')

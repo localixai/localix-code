@@ -10,6 +10,8 @@ import react from '@vitejs/plugin-react'
 import { resolve } from 'node:path'
 import { defineConfig } from 'vite'
 
+import { probeBuild } from '@localix-code/hands/build'
+
 import type { Plugin } from 'vite'
 
 /** The account page is the one at `/`, so the bare address (the redirect URI) opens it. */
@@ -30,6 +32,7 @@ export default defineConfig({
   root: resolve(import.meta.dirname, 'src'),
   cacheDir: resolve(import.meta.dirname, '../node_modules/.vite-preview-account'),
   publicDir: resolve(import.meta.dirname, 'public'),
-  plugins: [react(), tailwind(), accountRoot],
+  // The same page as the app's: the hands' probe it hands the Mac's shell (none here).
+  plugins: [react(), tailwind(), accountRoot, probeBuild({ target: 'safari16' })],
   server: { port: 5312, strictPort: true, host: '127.0.0.1' },
 })

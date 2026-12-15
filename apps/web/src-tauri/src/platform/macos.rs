@@ -10,7 +10,8 @@
 //! person works and finished by a restart (`update.rs`); several windows, a tab torn out into its
 //! own (`windows.rs`), each kept where it was left between launches (`placement.rs`); Minimize
 //! putting a window out of sight still drawing, the app's icon bringing it back, and Quit
-//! (`presence.rs`); web pages shown inside the window, each a WebKit view of its own over the
+//! (`presence.rs`); what the person types kept as typed, no quote made curly (`typing.rs`); web
+//! pages shown inside the window, each a WebKit view of its own over the
 //! page, apart from the app (`pages/`); links go to the person's own browser, and the page's own
 //! sign-in to the
 //! Localix Account comes back from it by the app's scheme (`ai.localix.code:`, RFC 8252's
@@ -28,6 +29,7 @@ mod pick;
 mod placement;
 mod presence;
 mod told;
+mod typing;
 mod update;
 mod windows;
 
@@ -42,6 +44,8 @@ pub(crate) struct Macos;
 
 impl Platform for Macos {
     fn attach(builder: Builder<Wry>) -> Builder<Wry> {
+        // Before the first web view: what the person types reaches the page as typed.
+        typing::turn_off();
         builder
             .plugin(told::plugin())
             .plugin(tauri_plugin_deep_link::init())
@@ -95,7 +99,10 @@ impl Platform for Macos {
                 pages::page_go,
                 pages::page_find,
                 pages::page_size,
-                pages::page_pick
+                pages::page_pick,
+                pages::hands_commands::page_hands_install,
+                pages::hands_commands::page_hands,
+                pages::hands_commands::page_shot
             ])
             .on_menu_event(|app, event| menu::fired(app, event.id().as_ref()))
             .on_window_event(|window, event| {
@@ -144,5 +151,6 @@ impl Platform for Macos {
         "windows",
         "returns",
         "pages",
+        "page-hands",
     ];
 }

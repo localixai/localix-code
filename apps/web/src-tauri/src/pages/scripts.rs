@@ -1,9 +1,12 @@
-//! Localix's own scripts in a page (TERM-136), each run in Localix's content world and never the
-//! page's: find in page (`scripts/find.js`) and the pick of an element to comment on
-//! (`scripts/pick.js`, its evidence taken by `scripts/evidence.js`), the call made from the ui's ask, and the find's answer read back (the
-//! pick's is `evidence.rs`). The
-//! message handler their posts reach is registered in that world alone, so no script of the
-//! page can post to it. Pure: the native view runs and hears them.
+//! Localix's own scripts in a page (TERM-136): find in page (`scripts/find.js`) and the pick of an
+//! element to comment on (`scripts/pick.js`, its evidence taken by `scripts/evidence.js`), the
+//! call made from the ui's ask, and the find's answer read back (the pick's is `evidence.rs`). On
+//! the Mac they run in Localix's content world, never the page's, and the message handler their
+//! posts reach is registered in that world alone. Android has no such world: they run in the
+//! page's, whose own scripts share it, see what they do and can send a pick of their own; the
+//! shell hears a post only from the page's main frame and origin while a pick waits, and takes the
+//! chip's address and title from the page it shows (`watch.rs`). Pure: the native view runs and
+//! hears them.
 
 use serde::{Deserialize, Serialize};
 
@@ -40,9 +43,10 @@ pub(crate) fn find_call(ask: &FindAsk) -> String {
     format!("{FIND}({ask})")
 }
 
-/// The pick's call, its answer posted under `ask`, the element's evidence taken by `evidence.js`.
-pub(crate) fn pick_call(ask: u64) -> String {
-    format!("{PICK}({ask}, {EVIDENCE})")
+/// The pick's call, its answer posted under `ask` through `post` (the system's own channel back,
+/// a function of the post's text), the element's evidence taken by `evidence.js`.
+pub(crate) fn pick_call(ask: u64, post: &str) -> String {
+    format!("{PICK}({ask}, {EVIDENCE}, {post})")
 }
 
 /// The find's answer, held to what the ui may be told; none when it is no answer of the find.

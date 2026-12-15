@@ -176,7 +176,8 @@ impl World {
             Phase::Waiting(queue) | Phase::Starting(queue) => queue.push(frame),
             Phase::Ready => {
                 let conn = running.conn;
-                self.send_harness(conn, sent(frame));
+                let frame = self.sent(harness, frame);
+                self.send_harness(conn, frame);
             }
             Phase::Stopping => {}
         }
@@ -219,7 +220,8 @@ impl World {
                         .insert(harness.clone(), (argv.unwrap_or_default(), said.version));
                 }
                 for frame in queue {
-                    self.send_harness(conn, sent(frame));
+                    let frame = self.sent(&harness, frame);
+                    self.send_harness(conn, frame);
                 }
                 if signs_in {
                     self.emit(machine::Event::Pool(Event::SignIn(harness.clone())));
@@ -265,17 +267,35 @@ impl World {
     }
 }
 
-fn sent(frame: Queued) -> ToHarness {
-    match frame {
-        Queued::Request {
-            ask,
-            method,
-            params,
-        } => ToHarness::Request {
-            ask,
-            method,
-            params,
-        },
-        Queued::Notify { method, params } => ToHarness::Notify { method, params },
+impl World {
+    /// A frame as it goes to `harness`, whose `initialize` answer is known by now: a request's
+    /// `mcpServers` keep the MCP bridge's `http` servers only when it advertised `http` ones
+    /// (`sessions::for_harness`), said in the log when any is cut.
+    fn sent(&mut self, harness: &HarnessId, frame: Queued) -> ToHarness {
+        match frame {
+            Queued::Request {
+                ask,
+                method,
+                mut params,
+            } => {
+                let caps = self.pool.capabilities.get(harness);
+                let cut = match (self.mcp_bridge.as_deref(), params.get_mut("mcpServers")) {
+                    (Some(base), Some(servers)) => {
+                        crate::sessions::for_harness(base, caps, servers)
+                    }
+                    (None, _) | (_, None) => 0,
+                };
+                if cut > 0 {
+                    let said = crate::Log::new(crate::Level::Debug, "mcp.not_given");
+                    self.log(said.with("harness", harness.as_str()).with("servers", cut));
+                }
+                ToHarness::Request {
+                    ask,
+                    method,
+                    params,
+                }
+            }
+            Queued::Notify { method, params } => ToHarness::Notify { method, params },
+        }
     }
 }

@@ -262,6 +262,12 @@
   padding-inline: max(var(--lx-gutter), calc((100% - var(--lx-history-column)) / 2));
 }
 
+/* A wide page (a machine's log) takes the panel's whole width, as it takes the window's place
+   (`prefs.css`): a stream read in a column of a list's width would cut its lines short. */
+.lx-history-list:has(.lx-dpage[data-wide]) {
+  padding-inline: 0;
+}
+
 .lx-history-list .lx-sessions {
   margin-top: 0;
 }

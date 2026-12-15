@@ -4,13 +4,19 @@
  * ones beside it in its work session, whether the person is looking at them or not. A terminal is
  * one of localixd's (`_ai.localix/terminals/*`): opened in the chat's folder, typed into, waited
  * on by the daemon (`terminals/wait`, never polled), read as text. A file is shown in a tab and
- * read through localixd. The host gives the tabs (`WindowDocs`) and whether its agents may reach
- * the window at all (Settings › Agents › Agent access): off, every call is refused, saying why.
+ * read through localixd. The host gives the tabs (`WindowDocs`), the window's own pages where it
+ * has a browser's hands for them (`WindowHands`, `hands.ts`), and whether its agents may reach the
+ * window at all (Settings › Agents › Agent access): off, every call is refused, saying why, the
+ * pages' actions too.
  */
 import type { Request } from '../daemon-files.ts'
 import { daemonFiles } from '../daemon-files.ts'
 import type { Toolbox } from '../mcp/protocol.ts'
 import { withWindow } from '../mcp/protocol.ts'
+import type { ChromeBrowser } from '../chrome/chrome-browser.ts'
+import { CHROME_FIELDS, CHROME_WORDS, chromeListing, withChrome } from './chrome.ts'
+import type { WindowHands } from './hands.ts'
+import { openKind, withHands } from './hands.ts'
 import { lineOf, MOST_INPUT, textOf, typed, waitOf } from './input.ts'
 import type { WindowAct, WindowAnswer, WindowImage, WindowTab, WindowTool } from './tool.ts'
 import { windowTool } from './tool.ts'
@@ -43,6 +49,12 @@ export interface DaemonWindowParts {
    * not drawn. Absent where the host draws none: a screenshot is then the screen's text alone.
    */
   readonly picture?: (id: string) => Promise<WindowImage | null>
+  /** The window's own pages a chat's agent drives (the Mac's in-app browser): the hands of chat
+   *  `chat`; absent where the window has no pages. */
+  readonly hands?: (chat: string) => WindowHands
+  /** The person's own Chrome (`browser: "chrome"`), where the host reaches it: in the schema only
+   *  while it is offered; a call for it otherwise refused with why. */
+  readonly chrome?: ChromeBrowser
 }
 
 const DESCRIPTION =
@@ -162,7 +174,7 @@ function actsOf(parts: DaemonWindowParts, chat: string): Readonly<Record<string,
 
   return {
     open: (input) => {
-      const kind = textOf(input, 'kind') ?? (textOf(input, 'path') === null ? 'terminal' : 'file')
+      const kind = openKind(input)
       const open = OPENS[kind]
       if (open === undefined) throw new Error(`\`kind\` is file or terminal here, not ${kind}`)
       return open(input)
@@ -198,19 +210,43 @@ function actsOf(parts: DaemonWindowParts, chat: string): Readonly<Record<string,
   }
 }
 
-/** The tool of one chat; `allowed` read at each call, so the switch takes effect at once. */
-function chatWindow(parts: DaemonWindowParts, chat: string): WindowTool {
-  const tool = windowTool({
-    kinds: ['terminal', 'file'],
-    description: DESCRIPTION,
+/** The tool of one chat, with Chrome offered or not; `tabs` its pages beside its files. */
+function toolOf(parts: DaemonWindowParts, chat: string, offered: boolean): WindowTool {
+  const hands = parts.hands?.(chat) ?? null
+  const chrome = parts.chrome ?? null
+  const withIt = offered && chrome !== null
+  const kinds = ['terminal', 'file', ...(hands?.kinds ?? [])]
+  const fields = { ...hands?.fields, ...(withIt ? CHROME_FIELDS : {}) }
+  const words = [DESCRIPTION, hands?.description, withIt ? CHROME_WORDS : undefined]
+  return windowTool({
+    kinds: withIt && !kinds.includes('browser') ? [...kinds, 'browser'] : kinds,
+    description: words.filter((part) => part !== undefined).join('\n\n'),
     state: () => [],
-    tabs: () => parts.docs.tabs(chat),
-    acts: actsOf(parts, chat),
+    tabs: () => [...parts.docs.tabs(chat), ...(hands?.tabs() ?? [])],
+    acts: withChrome(withHands(actsOf(parts, chat), hands), chrome, { chat, offered: withIt }),
+    ...(Object.keys(fields).length === 0 ? {} : { fields }),
   })
+}
+
+/** The tool of one chat; `allowed` read at each call, so the switch takes effect at once, and
+ *  Chrome's offer read at each listing and call, so its schema follows the setting. */
+function chatWindow(parts: DaemonWindowParts, chat: string): WindowTool {
+  const plain = toolOf(parts, chat, false)
+  const chrome = parts.chrome ?? null
+  const full = chrome === null ? plain : toolOf(parts, chat, true)
+  const now = () => (chrome?.offered() === true ? full : plain)
+  const call = async (input: Readonly<Record<string, unknown>>) => {
+    const out = await now().call(input)
+    if (input['action'] !== 'list' || out.isError || chrome === null) return out
+    const listed = await chromeListing(chrome, chat)
+    return listed === null ? out : { ...out, text: `${out.text}\n\n${listed}` }
+  }
   return {
-    info: tool.info,
+    get info() {
+      return now().info
+    },
     call: (input) =>
-      parts.allowed() ? tool.call(input) : Promise.resolve({ text: REFUSED, isError: true }),
+      parts.allowed() ? call(input) : Promise.resolve({ text: REFUSED, isError: true }),
   }
 }
 

@@ -12,12 +12,12 @@ import type {
   ContextRef,
   DraftPart,
   ElementEvidence,
+  PageRef,
   PageSeen,
   PageTarget,
   PromptPart,
 } from '@localix-code/contracts'
 
-type PageRef = Extract<ContextRef, { readonly kind: 'page' }>
 type ElementRef = Extract<ContextRef, { readonly kind: 'element' }>
 
 /** What a host knows of a page as it is now. */

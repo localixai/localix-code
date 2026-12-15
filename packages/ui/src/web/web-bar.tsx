@@ -13,6 +13,7 @@ import type { ListEntry } from '../controls/option-list.tsx'
 import { Icon } from '../icons/icon.tsx'
 import type { NamedSize } from './page-address.ts'
 import { PAGE_SIZES, typedAddress } from './page-address.ts'
+import { stopPageWork, usePageWorking } from './page-work.ts'
 import type { PageState } from './web-pages.ts'
 
 export type Going = 'back' | 'forward' | 'reload' | 'stop' | { readonly url: string }
@@ -112,6 +113,17 @@ export interface WebBarProps {
   readonly find: () => void
   readonly commenting: boolean
   readonly comment: () => void
+  /**
+   * The page's id: while an agent works in it, a control after the address stops the agent. It
+   * comes in ahead of the others, so none of them moves under the pointer as it comes and goes.
+   */
+  readonly page: string
+}
+
+/** Stop the Agent, while an agent acts in page `page`; nothing otherwise. */
+function StopAgent({ page }: { readonly page: string }) {
+  if (!usePageWorking(page)) return null
+  return <IconButton icon="stop" label="Stop the Agent" onClick={() => stopPageWork(page)} />
 }
 
 export function WebBar(props: WebBarProps) {
@@ -136,6 +148,7 @@ export function WebBar(props: WebBarProps) {
         <IconButton icon="retry" label="Reload" onClick={() => go('reload')} />
       )}
       <AddressField url={state.url} go={go} />
+      <StopAgent page={props.page} />
       <SizeMenu size={props.size} sized={props.sized} />
       <IconButton icon="search" label="Find" aria-pressed={props.finding} onClick={props.find} />
       <IconButton

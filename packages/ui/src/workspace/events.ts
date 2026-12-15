@@ -9,6 +9,7 @@
  */
 import type {
   LocalixAccountView,
+  OutdatedView,
   Phase,
   SessionRow,
   TerminalEntry,
@@ -36,6 +37,8 @@ export interface EventSources {
   readonly phase: Phase
   readonly keeper: KeeperTold | null
   readonly update: AppUpdateState | null
+  /** The daemon answering is an older `serve` kept for its work; null when it is current. */
+  readonly outdated: OutdatedView | null
 }
 
 /** The phases in which localixd cannot be reached until the person looks. */
@@ -112,6 +115,34 @@ const keeperEvents = (told: KeeperTold | null): WindowEvent[] => {
   return []
 }
 
+/** What an older `serve` kept says of restarting it, by how idle it was: one that runs work is
+ *  restarted when that is done, since a restart ends it. */
+const RESTART_WORDS: {
+  readonly [I in OutdatedView['idle']]: (serve: string | null, acp: string) => string
+} = {
+  no: (serve) =>
+    `You have ${serve ?? 'an older one'}, which runs work now. Restart it when that is done.`,
+  unknown: (serve, acp) =>
+    `${serve === null ? 'An older one runs' : `You have ${serve}`}. Restart it to use ${acp}.`,
+  yes: (serve, acp) =>
+    `${serve === null ? 'An older one runs' : `You have ${serve}`}. Restart it to use ${acp}.`,
+}
+
+/** An older localixd kept for its work (TERM-133): its row leads to localixd's panel, whose
+ *  Restart starts the newer one; never a restart from the row, which would end that work. */
+const outdatedEvents = (outdated: OutdatedView | null): WindowEvent[] =>
+  outdated === null
+    ? []
+    : [
+        {
+          key: `daemon:outdated:${outdated.serve ?? ''}:${outdated.acp}:${outdated.idle}`,
+          kind: 'update',
+          title: `localixd ${outdated.acp} is ready`,
+          detail: RESTART_WORDS[outdated.idle](outdated.serve, outdated.acp),
+          lead: { to: 'daemon' },
+        },
+      ]
+
 const RANK = new Map<EventKind, number>(EVENT_KINDS.map((kind, at) => [kind, at]))
 const rankOf = (event: WindowEvent) => RANK.get(event.kind) ?? EVENT_KINDS.length
 
@@ -122,6 +153,7 @@ export function eventsOf(sources: EventSources): readonly WindowEvent[] {
     ...accountEvents(sources.account, sources.phase),
     ...terminalEvents(sources.terminals ?? []),
     ...keeperEvents(sources.keeper),
+    ...outdatedEvents(sources.outdated),
     ...updateEvents(sources.update),
   ].toSorted((one, other) => rankOf(one) - rankOf(other))
 }

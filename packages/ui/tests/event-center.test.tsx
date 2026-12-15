@@ -62,6 +62,7 @@ const events = eventsOf({
   phase: 'ready',
   keeper: null,
   update: null,
+  outdated: null,
 })
 
 async function draw(node: React.ReactNode) {

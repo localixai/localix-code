@@ -2,7 +2,8 @@
 //! harness is given the bridge's `http` server, what it posts there reaches the client that last
 //! declared the server as `mcp/message`, and the client's answer is the response; a server no
 //! client serves is answered by the bridge, and a client that does not answer in time is withdrawn
-//! from. The core in process, the harness and the bridge's poster played by the test.
+//! from. The core in process, the harness and the bridge's poster played by the test. Which of a
+//! client's servers a harness is given at all is `mcp_given.rs`.
 
 #![allow(
     clippy::unwrap_used,
@@ -296,23 +297,4 @@ fn what_is_not_a_given_address_or_a_request_is_answered_by_the_bridge() {
         rig.drain(me).iter().all(|got| !matches!(got, Got::Ask(..))),
         "nothing asked"
     );
-}
-
-#[test]
-fn without_a_bridge_a_clients_acp_servers_are_left_out_for_the_harness() {
-    let mut rig = Rig::new();
-    let me = rig.client();
-    let mixed = json!([
-        { "type": "http", "name": "x", "url": "https://mcp.example.com/", "headers": [] },
-        { "type": "acp", "name": "browser", "serverId": "srv-1" },
-    ]);
-    rig.request(
-        me,
-        "session/new",
-        json!({ "cwd": CWD, "mcpServers": mixed }),
-    );
-    let asked = rig.take("session/new");
-    let given = asked.params["mcpServers"].as_array().unwrap();
-    assert_eq!(given.len(), 1, "{given:?}");
-    assert_eq!(given[0]["name"], "x");
 }

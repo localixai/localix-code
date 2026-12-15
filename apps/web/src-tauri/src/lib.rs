@@ -3,6 +3,8 @@
 //! and reaches localixd itself; the shell gives it what only an app has, by system
 //! (`platform`, one strategy each), and tells the page which capabilities it has.
 
+#[cfg(any(target_os = "macos", target_os = "android"))]
+mod pages;
 mod platform;
 
 use platform::{Current, Platform, capabilities_script};

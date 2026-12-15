@@ -13,6 +13,7 @@ import type {
   ContextRef,
   DraftPart,
   Lines,
+  PageRef,
   PromptPart,
 } from '@localix-code/contracts'
 import { CONTEXT_KINDS } from '@localix-code/contracts'
@@ -49,6 +50,9 @@ export interface ContextReaders {
   ) => Promise<string | null>
   /** A page as it is now (its address, title, load, selection, agent access); null once gone. */
   readonly page?: ReadPage
+  /** The window's open pages as their chips name them, for the `@` list's Pages level; a host
+   *  gives it with `page`, so a page the list offers is one a message reads. */
+  readonly pages?: () => readonly PageRef[]
   /** A card of the chat's project's board: its column, note and what happened to it. */
   readonly card?: (card: string) => Promise<string | null>
   readonly log: (text: string) => void

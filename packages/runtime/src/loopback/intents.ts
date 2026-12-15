@@ -2,7 +2,7 @@
  * The intents a page over the loopback port answers itself (the phone's, the browser panel's, the
  * web's), the rest going to the core (`HOST_HANDLED`). A message's chips are read as it goes
  * (`resolveDraft`, with the readers the page has); the `@` list is the chat's folder as localixd
- * lists and searches it (`mentionLevel`). What only an editor does (open a file, show a diff, pick
+ * lists and searches it (`mentionLevel`), with the window's open pages where it has them. What only an editor does (open a file, show a diff, pick
  * a file of this device) has no answer, so the pages do not draw it (`hostAbilities`).
  *
  * A page says only how it differs: the problem's actions it does beyond Retry (Settings goes back
@@ -82,7 +82,12 @@ export function pageIntents(deps: PageIntentDeps, view: ViewId): HostIntents {
           crumbs: [],
           partial: false,
         })
-      void mentionLevel(deps.request, folder, intent.text, intent.scope)
+      void mentionLevel(
+        { request: deps.request, ...(deps.readers.pages ? { pages: deps.readers.pages } : {}) },
+        folder,
+        intent.text,
+        intent.scope,
+      )
         .then(({ results, crumbs }) =>
           post({ type: 'mentions', query: intent.query, results, crumbs, partial: false }),
         )

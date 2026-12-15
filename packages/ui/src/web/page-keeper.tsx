@@ -28,6 +28,10 @@ const subscribe = (listener: () => void) => {
   return () => void heard.delete(listener)
 }
 
+/** The pages' titles by id as the keeper last heard them, for what reads them outside a render
+ *  (the window's list of pages). */
+export const pageTitles = (): ReadonlyMap<string, string> => titles
+
 /** The pages' titles by id, for their tabs (`labelOf` falls back to the host while there is none). */
 export const usePageTitles = (): ReadonlyMap<string, string> =>
   useSyncExternalStore(subscribe, () => titles)

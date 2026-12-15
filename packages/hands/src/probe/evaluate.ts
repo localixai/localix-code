@@ -8,10 +8,12 @@ import { find, type FindArgs } from './find'
 import { keys, type KeysArgs } from './keys'
 import { begin } from './network'
 import { epoch } from './refind'
+import { selection } from './selection'
 import { snapshot } from './snapshot'
 import { nth } from './nth'
 import { chain, KEY, messageOf, resolved, send, stringify, textOf } from './start'
 import { type Answer, answer, told } from './told'
+import { wait, type WaitArgs } from './wait'
 
 // `evaluate`: the caller's script runs in the page realm and its value comes back
 // as compact text (the host that loads the probe says how it is started).
@@ -92,6 +94,8 @@ const CALLS: { readonly [name: string]: Call | null | undefined } = {
   comment,
   answer: (args) => answer(args as Answer | null),
   find: (args) => find(args as FindArgs | null),
+  wait: (args) => wait(args as WaitArgs | null),
+  selection,
 }
 
 /** What the probe answers a call with: its value, or what went wrong. */

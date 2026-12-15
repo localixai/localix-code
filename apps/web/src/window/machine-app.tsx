@@ -17,7 +17,6 @@ import type {
   OnDisk,
   LayoutStore,
   PageStore,
-  WebPages,
   WorkspaceAsks,
   WorkspaceReaders,
 } from '@localix-code/ui'
@@ -34,6 +33,7 @@ import type { ReactNode } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 
 import { WindowPage } from '@localix-code/ui/window'
+import { devicePages } from '../host/platform/device-pages.ts'
 import { openFolderWith } from './open-folder.ts'
 
 export interface MachineAppParts {
@@ -69,8 +69,6 @@ export interface MachineAppParts {
   /** The localixd the app keeps for this machine (this Mac's own), for its status item and Settings. */
   readonly keeper?: Keeper
   readonly onDisk?: OnDisk
-  /** Web pages inside the window (the macOS app's in-app browser); none where a link opens outside. */
-  readonly pages?: WebPages
   /** What the app adds to Settings of its own (a phone's: its updates, the hand's touches). */
   readonly app?: AppSettings
   /** The window is served to its chats' agents: Settings offers Agent access. */
@@ -212,7 +210,9 @@ export function MachineApp({ parts }: { readonly parts: MachineAppParts }) {
       {parts.body !== undefined ? (
         <WindowPage lead={lead}>{parts.body}</WindowPage>
       ) : (
-        <WebPagesContext.Provider value={parts.pages ?? null}>
+        // The device's pages, in every window it draws (`device-pages.ts`); none where a link
+        // opens outside.
+        <WebPagesContext.Provider value={devicePages()}>
           <Workspace
             lead={lead}
             store={store}

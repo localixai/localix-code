@@ -3,10 +3,11 @@
 //! scheme that would start another app, `data:`, `javascript:`) is refused. A link or a script
 //! that asks for a new window (`target=_blank`, `window.open`) does not get one: the ui is asked to
 //! open the address as a page tab of its own, so a page never makes windows of the app. Pure: the
-//! native view asks it at each navigation (`plugins/macos`, `pages`).
+//! native view asks it at each navigation (`plugins/macos`, `pages`; Android's `PageView.kt`).
 
-/// The schemes a page may load.
-const ALLOWED: [&str; 4] = ["http", "https", "about", "blob"];
+/// The schemes a page may load: the native view holds each navigation to them (Android's is told
+/// them as its page opens).
+pub(crate) const ALLOWED: [&str; 4] = ["http", "https", "about", "blob"];
 
 /// An address's scheme, in lower case; none when it has none.
 fn scheme(url: &str) -> Option<String> {

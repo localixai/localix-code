@@ -1,0 +1,79 @@
+//! What a page shows, kept from what its view says: a failure said until the next load starts,
+//! and a load of its own at each navigation committed.
+
+use super::Seen;
+use crate::pages::state::{Facts, Unloaded};
+
+fn facts(url: &str, loading: bool) -> Facts {
+    Facts {
+        url: url.to_owned(),
+        title: "T".to_owned(),
+        loading,
+        back: true,
+        forward: false,
+    }
+}
+
+#[test]
+fn a_page_before_its_first_load_has_no_epoch() {
+    let seen = Seen::default();
+    let state = seen.state();
+    assert_eq!(state.epoch, None);
+    assert_eq!(state.failed, None);
+    assert_eq!(seen.epoch(), None);
+}
+
+#[test]
+fn each_navigation_committed_is_a_load_of_its_own() {
+    let mut seen = Seen::default();
+    seen.committed();
+    let first = seen.epoch();
+    seen.committed();
+    let second = seen.epoch();
+    assert!(first.is_some());
+    assert_ne!(first, second);
+    assert_eq!(seen.state().epoch, second);
+}
+
+#[test]
+fn a_failure_is_said_until_the_next_load_starts() {
+    let mut seen = Seen::default();
+    seen.failed(Unloaded::Download);
+    seen.changed(facts("https://a.test/", false));
+    let said = seen.state();
+    assert_eq!(said.url, "https://a.test/");
+    assert!(said.back);
+    assert!(
+        said.failed.is_some(),
+        "kept across what the view says meanwhile"
+    );
+    seen.committed();
+    assert!(
+        seen.state().failed.is_some(),
+        "a commit alone does not clear it"
+    );
+    seen.started();
+    assert_eq!(seen.state().failed, None);
+}
+
+#[test]
+fn an_address_not_loaded_is_shown_with_why() {
+    let mut seen = Seen::default();
+    seen.changed(facts("https://a.test/", true));
+    seen.unloaded("file:///etc/hosts", Unloaded::NotWeb);
+    let said = seen.state();
+    assert_eq!(said.url, "file:///etc/hosts");
+    assert!(!said.loading);
+    assert_eq!(
+        said.failed.as_deref(),
+        Some("Pages here open only web addresses (http and https).")
+    );
+}
+
+#[test]
+fn a_load_that_did_not_come_is_loading_no_more() {
+    let mut seen = Seen::default();
+    seen.changed(facts("https://a.test/", true));
+    seen.failed(Unloaded::Download);
+    assert!(!seen.state().loading);
+}

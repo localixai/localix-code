@@ -92,7 +92,7 @@ fn initialize(agent: &Agent, params: &Value) -> Result<Value, RpcError> {
     let capabilities = v1::AgentCapabilities::new()
         .load_session(true)
         .prompt_capabilities(prompt)
-        .mcp_capabilities(v1::McpCapabilities::new().http(true))
+        .mcp_capabilities(v1::McpCapabilities::new().http(takes_http(agent)))
         .session_capabilities(sessions)
         .auth(auth);
     let info = v1::Implementation::new(agent.options.name.clone(), "1.0.0");
@@ -110,7 +110,7 @@ async fn new(agent: &Agent, params: &Value, cancel: &Abort) -> Result<Value, Rpc
         return Err(RpcError::cancelled());
     }
     let asked = parsed::<v1::NewSessionRequest>(params)?;
-    mcp_servers(params)?;
+    mcp_servers(agent, params)?;
     if !agent.signed_in.get() {
         return Err(RpcError::auth_required());
     }
@@ -136,7 +136,7 @@ async fn opened(agent: &Agent, params: &Value, replay: bool) -> Result<Value, Rp
         parsed::<v1::ResumeSessionRequest>(params)?;
     }
     let session = session_of(agent, params)?;
-    mcp_servers(params)?;
+    mcp_servers(agent, params)?;
     if replay {
         agent.replay(&session).await?;
     }
@@ -247,12 +247,18 @@ fn picker(
     ))
 }
 
+/// Whether the fake takes `http` MCP servers (`mcp::transports`), as v1's `mcpCapabilities` says.
+fn takes_http(agent: &Agent) -> bool {
+    super::super::mcp::transports(&agent.options).contains(&"http")
+}
+
 /// The MCP servers the fake takes, from v1's list: stdio (no `type` in v1) by an absolute
-/// command, and `http`; `sse` is not advertised (v1 initialization, "MCP capabilities").
-fn mcp_servers(params: &Value) -> Result<(), RpcError> {
+/// command, and `http` when it takes them; `sse` is not advertised (v1 initialization, "MCP
+/// capabilities").
+fn mcp_servers(agent: &Agent, params: &Value) -> Result<(), RpcError> {
     for server in params["mcpServers"].as_array().into_iter().flatten() {
         match server["type"].as_str() {
-            Some("http") => {}
+            Some("http") if takes_http(agent) => {}
             None if server["command"].as_str().is_some_and(is_absolute) => {}
             None => {
                 let data = json!({ "name": server["name"], "command": server["command"] });

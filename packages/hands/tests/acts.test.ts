@@ -1,13 +1,18 @@
 /**
  * The window tool's actions in Chrome over a fake tab and page: `open` loads an address in the
  * tab beside the chat and answers its whole outline, an `interact` after it only what changed,
- * `steps` give the caller's reads back before each step, and `guide` prints a topic.
+ * `steps` give the caller's reads back before each step, and `guide` prints a topic. Tabs keyed
+ * under a prefix (a chat's scope, `c:w1`) are named so in every answer, step and guide.
  */
 import { describe, expect, test } from 'bun:test'
+
+import { CHROME_TAB_PREFIX } from '@localix-code/runtime'
 
 import type { HandsPorts } from '../src/acts.ts'
 import { HandActs } from '../src/acts.ts'
 import type { PagePort } from '../src/interact.ts'
+import type { KeyPrefix } from '../src/keys.ts'
+import type { HandTab } from '../src/tabs.ts'
 import { HandTabs } from '../src/tabs.ts'
 
 /** What `work` failed with, or `no error`. */
@@ -24,13 +29,17 @@ const LINES = [
   '- link "Help"',
 ]
 
-function fake() {
+function fake(prefix: KeyPrefix = '') {
   let made = 1
-  const tabs = new HandTabs(1, {
-    create: async () => ({ id: (made += 1), split: true }),
-    remove: async () => undefined,
-    watch: () => () => undefined,
-  })
+  const tabs = new HandTabs(
+    1,
+    {
+      create: async () => ({ id: (made += 1), split: true }),
+      remove: async () => undefined,
+      watch: () => () => undefined,
+    },
+    prefix,
+  )
   let lines = [...LINES]
   /** The document the tab shows: a navigation the agent did not read makes a new one. */
   const doc = { epoch: '1' }
@@ -56,8 +65,8 @@ function fake() {
     read: async () => ({ text: '', offset: 0, total: 0 }),
     told: () => [],
   })
-  const ports: HandsPorts = {
-    beside: true,
+  const ports: HandsPorts<HandTab> = {
+    where: 'beside',
     tabs,
     page,
     go: async (tab, url) => {
@@ -142,14 +151,30 @@ describe('HandActs', () => {
 
   test('guide prints a topic, and the overview names the rest', async () => {
     const { acts } = fake()
-    expect((await acts.doers.guide({ topic: 'pages' })).report).toStartWith(
-      'A site in the tab `w1`',
-    )
+    expect((await acts.doers.guide({ topic: 'pages' })).report).toStartWith('A site in a tab')
     const overview = (await acts.doers.guide({})).report
     expect(overview).toContain('- commands: Short steps')
-    expect(overview).toContain('- pages: A site in the tab `w1`')
+    expect(overview).toContain('- pages: A site in a tab')
     expect(await failure(acts.doers.guide({ topic: 'terminals' }))).toContain(
       'no topic `terminals`: the topics are window, commands, pages, tabs.',
     )
+  })
+})
+
+describe('HandActs under a prefix', () => {
+  test('tabs keyed under a prefix are named so in answers, steps and the guide', async () => {
+    const { acts, went } = fake(CHROME_TAB_PREFIX)
+    const opened = await acts.doers.open({ url: 'shop.test' })
+    expect(opened.report).toBe('c:w1 (browser): Opened https://shop.test.')
+    const beside = await acts.doers.open({ url: 'docs.test', beside: true })
+    expect(beside.report).toStartWith(
+      'c:w2 (browser): Opened https://docs.test. It is side by side with c:w1',
+    )
+    expect(went).toEqual(['c:w1 https://shop.test', 'c:w2 https://docs.test'])
+    const done = await acts.doers.steps({ steps: ['click c:w1 e2'] })
+    expect(done.report).toBe('c:w1: Clicked e2.')
+    const overview = (await acts.doers.guide({})).report
+    expect(overview).toContain('`c:w1`')
+    expect((await acts.doers.guide({ topic: 'commands' })).report).toContain('`wait c:w3')
   })
 })

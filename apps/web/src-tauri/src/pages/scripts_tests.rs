@@ -43,9 +43,9 @@ fn a_finds_answer_is_held_to_its_bounds() {
 }
 
 #[test]
-fn a_pick_is_called_under_its_ask() {
-    let call = pick_call(7);
-    assert!(call.contains("localixPages"));
+fn a_pick_is_called_under_its_ask_with_its_way_back() {
+    let call = pick_call(7, "(body) => globalThis.localixPages.postMessage(body)");
+    assert!(call.ends_with(", (body) => globalThis.localixPages.postMessage(body))"));
     assert!(
         call.contains("(7, /**"),
         "the ask, then the evidence's function: {}",

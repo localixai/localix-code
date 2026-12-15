@@ -73,3 +73,17 @@ export function readRect(value: unknown): { x: number; y: number; width: number;
     height: count(value, 'height'),
   }
 }
+
+/** The `wait` call's value: whether the text showed, and after how long. */
+export function readWaited(value: unknown): { shown: boolean; ms: number } {
+  if (!isObject(value) || typeof value['shown'] !== 'boolean') {
+    throw new Error("the probe's wait reply is not one")
+  }
+  return { shown: value['shown'], ms: count(value, 'ms') }
+}
+
+/** The `selection` call's value: the person's selection as text. */
+export function readSelection(value: unknown): string {
+  if (typeof value !== 'string') throw new Error("the probe's selection is no text")
+  return value
+}

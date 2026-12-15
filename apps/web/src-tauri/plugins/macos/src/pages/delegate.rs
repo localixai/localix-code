@@ -2,7 +2,8 @@
 //! for by the listener's word (a new window never opens: the listener is told its address), refuses
 //! a download, and tells the listener what the page did: a load started, changed (WebKit's own
 //! observed values: its address, title, loading, Back and Forward), failed, or a post of
-//! Localix's own scripts, which reach it only from Localix's content world (`pages.rs`).
+//! Localix's own scripts, which reach it only from Localix's content world (`pages.rs`). Each
+//! document committed is told again to keep the person's selection (`selection.rs`).
 
 use std::ffi::c_void;
 
@@ -129,6 +130,7 @@ define_class!(
 
         #[unsafe(method(webView:didCommitNavigation:))]
         fn committed(&self, web: &WKWebView, _navigation: Option<&WKNavigation>) {
+            super::selection::keep(web);
             self.ivars().listener.heard(Heard::Committed);
             self.ivars().listener.heard(Heard::Changed(facts(web)));
         }

@@ -6,10 +6,14 @@
  * opened side by side with `w1` (Chrome's split view), or behind it where Chrome has none. With no
  * chat beside (another client's agent, through localixd), every tab is the agent's own, in the
  * window's tab group. Only the agent's own tabs are closed here; the person's other tabs are seen
- * only as `groups.ts` lists them. What each tab shows is kept as Chrome tells it (`watch`).
+ * only as `groups.ts` lists them. What each tab shows is kept as Chrome tells it (`watch`). The
+ * keys are made here alone, under the prefix of the caller's tabs (`keys.ts`): a chat's scope keys
+ * them `c:w1`, and every word about a tab names it so.
  */
 import type { WindowTab } from '@localix-code/runtime'
 
+import type { KeyPrefix } from './keys.ts'
+import { tabKey } from './keys.ts'
 import { clipped } from './reading.ts'
 
 /** A tab the agent acts in: its key and Chrome's id. */
@@ -45,8 +49,6 @@ export interface TabsChrome {
 /** How a tab came to be, as `open` reports it: side by side, behind the chat's, or its own. */
 export type Made = 'split' | 'behind' | 'own' | null
 
-const BESIDE = 'w1'
-
 const refused = (why: string): Error => new Error(why)
 
 export class HandTabs {
@@ -55,13 +57,15 @@ export class HandTabs {
   private readonly made = new Map<number, Made>()
   private next = 1
   private last: HandTab | null = null
-  /** The person's tab the chat is beside, `w1`, while it is open. */
+  /** The person's tab the chat is beside, the first key, while it is open. */
   private home: HandTab | null = null
   private readonly unwatch: () => void
 
   constructor(
     beside: number | null,
     private readonly chrome: TabsChrome,
+    /** What every key of these tabs starts with. */
+    readonly prefix: KeyPrefix = '',
   ) {
     if (beside !== null) this.home = this.add(beside, null)
     this.unwatch = chrome.watch({
@@ -138,13 +142,14 @@ export class HandTabs {
   private whose(tab: HandTab): string {
     const made = this.made.get(tab.id)
     if (made === null) return 'the tab this chat is beside'
-    if (made === 'split') return `yours, side by side with ${BESIDE}`
-    if (made === 'behind') return `yours, behind ${BESIDE}`
+    const beside = tabKey(this.prefix, 1)
+    if (made === 'split') return `yours, side by side with ${beside}`
+    if (made === 'behind') return `yours, behind ${beside}`
     return 'yours, in the tab group Localix'
   }
 
   private add(id: number, made: Made): HandTab {
-    const tab = { key: `w${this.next}`, id }
+    const tab = { key: tabKey(this.prefix, this.next), id }
     this.next += 1
     this.tabs.set(tab.key, tab)
     this.made.set(id, made)

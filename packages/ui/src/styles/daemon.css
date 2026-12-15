@@ -183,11 +183,14 @@
   color: var(--lx-fg-faint);
 }
 
+/* The mark stands by the line's first row: a wrapped line keeps it beside its clock and event. */
 .lx-dlog-mark {
   display: inline-grid;
   flex: none;
   place-items: center;
+  align-self: flex-start;
   width: var(--lx-space-4);
+  height: 1lh;
 }
 
 .lx-dlog-line[data-level='warn'] :is(.lx-dlog-mark, .lx-dlog-event) {

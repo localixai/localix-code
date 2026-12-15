@@ -17,6 +17,7 @@ import { useTabDrag } from './doc-drag.tsx'
 import type { Doc } from './docs.ts'
 import { byKind, docKey, pathOf } from './docs.ts'
 import { hostOf } from '../web/page-address.ts'
+import { usePageWorking } from '../web/page-work.ts'
 import type { TabSplit, TabWays } from './tab-menu.tsx'
 import { TabMenu, useTabMenu } from './tab-menu.tsx'
 
@@ -30,6 +31,23 @@ const glyphOf = (doc: Doc): IconName =>
     page: () => 'globe',
   })
 
+/** A page's mark: the working mark in the glyph's place while an agent acts in it, as a chat
+ *  that works is marked in the list; its glyph otherwise. */
+function PageGlyph({ id }: { readonly id: string }) {
+  if (!usePageWorking(id)) return <Icon name="globe" size={14} />
+  return (
+    // In the glyph's own 14px box, so the tab's name does not move.
+    <span
+      className="inline-grid size-3.5 flex-none place-items-center"
+      role="img"
+      aria-label="Agent working"
+      title="Agent working"
+    >
+      <span className="lx-spinner" />
+    </span>
+  )
+}
+
 /** A tab's mark (and a tile's on the shut side): a file's own by its type, as the Files tree draws it; the kind's for the rest. */
 export function TabGlyph({ doc }: { readonly doc: Doc }) {
   const glyph = <Icon name={glyphOf(doc)} size={14} />
@@ -39,7 +57,7 @@ export function TabGlyph({ doc }: { readonly doc: Doc }) {
     terminal: () => glyph,
     compare: () => glyph,
     board: () => glyph,
-    page: () => glyph,
+    page: (d) => <PageGlyph id={d.id} />,
   })
 }
 

@@ -196,6 +196,20 @@ export interface AgentsView {
   readonly terminal: SignInTerminal | null
 }
 
+/** How idle a kept older `serve` said it was: `no` while a turn or a terminal's program runs. */
+export const OUTDATED_IDLES = ['yes', 'no', 'unknown'] as const
+
+/**
+ * A `serve` older than the `acp` that reached it, kept because ending it would end its work
+ * (`ai.localix/outdated`, TERM-133): its version (null when it said none), the `acp`'s, and
+ * whether it was idle. The person may restart it to run the newer one.
+ */
+export interface OutdatedView {
+  readonly serve: string | null
+  readonly acp: string
+  readonly idle: (typeof OUTDATED_IDLES)[number]
+}
+
 export interface ConnectionView {
   readonly phase: Phase
   readonly daemon: { readonly version: string; readonly protocol: number } | null
@@ -210,6 +224,8 @@ export interface ConnectionView {
    * what is shown may be behind until it clears. The window is usable meanwhile. Absent: not.
    */
   readonly recovering?: boolean
+  /** The daemon answering is an older `serve` that was kept; absent when it is current. */
+  readonly outdated?: OutdatedView
 }
 
 export const LISTINGS = ['loading', 'partial', 'complete'] as const

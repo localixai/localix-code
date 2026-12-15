@@ -57,7 +57,7 @@
     },
     "apps/vscode/extension": {
       "name": "code",
-      "version": "0.7.0",
+      "version": "0.8.0",
       "devDependencies": {
         "@localix-ai/localixd-sdk": "workspace:*",
         "@localix-code/contracts": "workspace:*",
@@ -89,9 +89,10 @@
     },
     "apps/web": {
       "name": "@localix-code/web",
-      "version": "0.10.0",
+      "version": "0.11.0",
       "dependencies": {
         "@localix-code/contracts": "workspace:*",
+        "@localix-code/hands": "workspace:*",
         "@localix-code/runtime": "workspace:*",
         "@localix-code/transport-relay": "workspace:*",
         "@localix-code/ui": "workspace:*",
@@ -108,6 +109,7 @@
         "@tailwindcss/vite": "4.3.4",
         "@tauri-apps/cli": "2.13.0",
         "@vitejs/plugin-react": "6.3.1",
+        "happy-dom": "21.0.4",
         "vite": "8.4.1",
       },
     },
@@ -152,6 +154,9 @@
       "version": "0.0.0",
       "dependencies": {
         "@localix-code/runtime": "workspace:*",
+      },
+      "devDependencies": {
+        "vite": "8.4.1",
       },
     },
     "packages/patch": {

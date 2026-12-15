@@ -17,6 +17,7 @@ export {
   fronted,
   NO_DOCS,
   opened,
+  pageOf,
   sessionsOf,
   withTerminals,
 } from './docs.ts'

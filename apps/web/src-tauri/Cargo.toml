@@ -4,7 +4,7 @@
 # window's bridge, the phone's own servers) is the phone plugin (`plugins/phone`).
 [package]
 name = "localix-code"
-version = "0.10.0"
+version = "0.11.0"
 edition = "2024"
 rust-version = "1.92"
 description = "Localix Code: your coding agents through localixd, on the Mac and the phone"
@@ -88,8 +88,12 @@ tauri-plugin-localix-phone = { path = "plugins/phone" }
 # the phone and the Mac alike.
 [target.'cfg(any(target_os = "android", target_os = "macos"))'.dependencies]
 tauri-plugin-deep-link = "=2.6.3"
-# The context the build writes holds the deep-link plugin's settings as JSON values.
+# The context the build writes holds the deep-link plugin's settings as JSON values; the web
+# pages inside the window (`src/pages`) are asked and told in JSON on both, and an address's
+# origin is read as a browser reads it (`src/pages/heard.rs`).
 serde_json = "1"
+serde = { version = "=1.0.230", features = ["derive"] }
+url = "=2.5.9"
 
 [workspace]
 members = ["plugins/phone", "plugins/macos", "update"]

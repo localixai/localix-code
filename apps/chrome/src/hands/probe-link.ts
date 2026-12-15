@@ -10,10 +10,10 @@
  * could do it twice; the agent is told its outcome is unknown. What the page told
  * (probe/told.ts) comes with the replies and is kept until drained.
  */
-import type { Notice } from '@localix-code/hands'
+import type { Notice, ProbeOutcome } from '@localix-code/hands'
+import { Notices, probeAnswer } from '@localix-code/hands'
 
-/** The probe's file in the extension, as the build writes it (`vite.config.ts`). */
-export const PROBE_FILE = 'hands/probe.js'
+import { PROBE_FILE } from './probe-file.ts'
 
 /** The key a call carries to be the extension's: the probe's own placeholder, which no page can
  *  reach in an isolated world. */
@@ -24,13 +24,6 @@ const PROBE_ENTRY = '__dloop_call'
 
 /** What waits for the probe's replies by id, on the same `window`. */
 const HELD = 'localixHands'
-
-/** The probe's calls that change the page: never made twice when their outcome is unknown. */
-const MUTATING: ReadonlySet<string> = new Set(['act', 'keys', 'settled'])
-
-/** What a call that changes the page fails with when its page went away before it answered. */
-export const unknownOutcome = (name: string): string =>
-  `the page went on to another document while \`${name}\` ran, so whether it took effect is unknown; it is not done again: read the page before acting again`
 
 /** How long a call waits for its reply. */
 const CALL_MS = 20_000
@@ -146,44 +139,34 @@ const isReply = (value: unknown): value is Reply => typeof value === 'object' &&
 /** The calls to the probes of every tab the hands act in. */
 export class ProbeLink {
   private next = 0
-  private readonly notices = new Map<number, Notice[]>()
+  private readonly notices = new Notices<number>()
 
   constructor(
     private readonly injector: Injector = chromeInjector,
     private readonly callMs: number = CALL_MS,
   ) {}
 
-  /** The probe's answer to `name` in tab `tab`, or an `Error` that says why there is none. */
-  async call(tab: number, name: string, args: unknown): Promise<unknown> {
-    let reply = await this.once(tab, name, args)
-    if (reply.lost === true && MUTATING.has(name)) throw new Error(unknownOutcome(name))
-    if (reply.gone === true || reply.lost === true) {
-      await this.install(tab)
-      reply = await this.once(tab, name, args)
-    }
-    if (reply.lost === true && MUTATING.has(name)) throw new Error(unknownOutcome(name))
-    if (reply.gone === true || reply.lost === true)
-      throw new Error('the page has no probe: it went on to another document')
-    if (reply.told !== undefined && reply.told.length > 0) {
-      this.notices.set(tab, [...(this.notices.get(tab) ?? []), ...reply.told])
-    }
-    if (typeof reply.err === 'string') throw new Error(reply.err)
-    return reply.ok ?? null
+  /** The probe's answer to `name` in tab `tab`, or an `Error` that says why there is none: the
+   *  hands' one policy (`probeAnswer`), the probe put in again before a second try. */
+  call(tab: number, name: string, args: unknown): Promise<unknown> {
+    return probeAnswer(
+      name,
+      { once: () => this.once(tab, name, args), again: () => this.install(tab) },
+      (told) => this.notices.keep(tab, told),
+    )
   }
 
   /** What tab `tab`'s pages told since it was last asked. */
   told(tab: number): readonly Notice[] {
-    const told = this.notices.get(tab) ?? []
-    this.notices.delete(tab)
-    return told
+    return this.notices.drain(tab)
   }
 
   /** Tab `tab` closed: nothing kept for it. */
   forget(tab: number): void {
-    this.notices.delete(tab)
+    this.notices.forget(tab)
   }
 
-  private async once(tab: number, name: string, args: unknown): Promise<Reply> {
+  private async once(tab: number, name: string, args: unknown): Promise<ProbeOutcome> {
     const id = String(++this.next)
     try {
       const reply = await bounded(
@@ -195,7 +178,9 @@ export class ProbeLink {
       )
       // A document that unloaded during the call leaves no value: the call may have reached the
       // probe and done its work before it went.
-      return isReply(reply) ? reply : { lost: true }
+      if (!isReply(reply) || reply.lost === true) return { lost: true }
+      if (reply.gone === true) return { gone: true }
+      return { reply }
     } catch (error) {
       throw error instanceof Error && error.message.startsWith('the page did not answer')
         ? error

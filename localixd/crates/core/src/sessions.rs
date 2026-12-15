@@ -76,6 +76,8 @@ use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::time::Now;
 use serde_json::Value;
 
+/// The bridge's servers a harness is sent, by what it advertised (the pool's sends).
+pub(crate) use bridge::for_harness;
 pub use bridge_calls::{MCP_CALL_WITHIN_MS, MOST_MCP_CALLS, Relay};
 pub use call::{Call, HarnessCall, HarnessNote, Note, Update};
 pub use made::Making;

@@ -3,9 +3,15 @@
  * protocol, harnesses with their icons, the device's grant), as the SDK's `connect` decoded it, and
  * harness lists. Harnesses are opaque data here: nothing branches on one (S21, localixd D1).
  */
-import type { DaemonMeta } from '@localix-ai/localixd-sdk'
-import type { HarnessSource, HarnessView, SignInKind, SignInMethod } from '@localix-code/contracts'
-import { HARNESS_SOURCES, harnessId, SIGN_IN_KINDS } from '@localix-code/contracts'
+import type { DaemonMeta, OutdatedMeta } from '@localix-ai/localixd-sdk'
+import type {
+  HarnessSource,
+  HarnessView,
+  OutdatedView,
+  SignInKind,
+  SignInMethod,
+} from '@localix-code/contracts'
+import { HARNESS_SOURCES, harnessId, OUTDATED_IDLES, SIGN_IN_KINDS } from '@localix-code/contracts'
 
 import type { Obj } from './wire.ts'
 import { bool, child, list, str } from './wire.ts'
@@ -87,4 +93,12 @@ export function daemonInfo(daemon: DaemonMeta): DaemonInfo {
     denied: deniedOf(daemon.access ?? null),
     device: str(daemon.access ?? null, 'device'),
   }
+}
+
+/** What `ai.localix/outdated` of the `initialize` answer says, as the view shows it; null when the
+ *  `serve` is current. An idleness this client does not know reads as unknown. */
+export function outdatedView(meta: OutdatedMeta | null): OutdatedView | null {
+  if (meta === null) return null
+  const idle = OUTDATED_IDLES.find((one) => one === meta.idle) ?? 'unknown'
+  return { serve: meta.serveVersion ?? null, acp: meta.acpVersion, idle }
 }

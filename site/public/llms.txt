@@ -1,8 +1,10 @@
 # Localix Code
 
-> Localix Code is an open source workspace for many coding agents at once: a work session per task, the chat with Claude Code, Codex or any ACP agent beside its terminals, files and Git. It is an app for macOS, an extension for VS Code and for Chrome, and an app for Android.
+> Localix Code runs your coding agents on your own machines. Each task gets a work session: the chat with Claude Code, Codex or any ACP agent beside its terminals, files and Git. You work with it from the Mac app, a browser, Android, VS Code and Chrome.
 
-The agents run on the person's own machine through localixd, the daemon every place of Localix
-Code speaks to; nothing is installed into them, and Localix Code has no model of its own. A person
-signs in once with their Localix ID. A project is a folder; its work sessions, tabs, history and
-board are its own.
+The agents run on a machine through localixd, the daemon every place of Localix Code speaks to;
+nothing is installed into them, and Localix Code has no model of its own. A machine is where
+localixd runs and the projects live; a device is where you open Localix Code. A project is a
+folder on one machine, and its work sessions, terminals, files and board stay there. Devices on
+the same computer reach localixd directly; reaching a machine from another device goes through a
+Localix Account and an end-to-end encrypted relay, which is not hosted yet.

@@ -1,27 +1,39 @@
-# Files and the editor
+# Files and Git
 
-The project's tree is in the side, under its tabs, live as an agent or you change it. A file picked in it opens in an editor tab.
+The project's files and Git are on the machine that holds the project. Every device reads and changes them through that machine's localixd, by the same rules.
+
+## Which machine holds the files
+
+The crumbs name the machine first. The tree, the editor and Git show that machine's disk, wherever you are: a file you save from a phone or a browser is written on the machine. localixd reaches nothing outside the project's folder, never writes over a change another hand made, and a file you delete goes to the system's trash.
 
 ## The tree
 
-A folder is read when you open it and heard from the system (FSEvents, inotify) while it is in sight, so what an agent or you create, rename or delete shows as it happens, with nothing running while nothing changes. The folders you left open stay open.
+Files in the side shows the project's tree, live as an agent or you change it. A folder is read when you open it, and localixd follows it while it is in sight (FSEvents on macOS, inotify on Linux), so a file created, renamed or deleted shows as it happens. The folders you left open stay open.
 
-A double click or Return opens a file in a tab. Its menu also offers **Open as Text** for SVG, **Open in Default App**, a terminal in a folder, and its path to copy.
+A double click or Return opens a file in a tab. Its menu offers Open as Text for an SVG, a terminal in a folder and its path to copy. The menu also makes a file or a folder, renames an entry (F2) and moves it to the Trash (⌘⌫), with the name written in the row itself.
 
-The menu makes a file or a folder, names an entry anew (F2) and moves it to the Trash (⌘⌫), the name written in the row itself. Drag an entry into another folder to move it, or out over a terminal to type its path there. Nothing is ever written over, and what is refused is said under the entry.
+Drag an entry onto another folder to move it, onto a terminal to type its path, or into the chat as context. On a phone, a long press lifts the row first.
 
 ## The editor
 
-A file picked in the tree opens in a tab on the right of what you look at, the next one in its place. It has syntax colours for the common languages, and ⌘S saves the file as the disk wrote it, its line ends kept. A script with no ending is coloured by the program its first line names (`#!/bin/sh`, `#!/usr/bin/env python3`).
+A file opens in a tab of the work session. It has syntax colours for the common languages, and ⌘S saves it with its line endings kept. A script with no extension is coloured by the program its first line names (`#!/bin/sh`, `#!/usr/bin/env python3`).
 
-A Markdown file opens drawn as a document to read. The button in its corner, or ⇧⌘V, turns to its text and back; a file with text left unsaved, or one opened at a line, opens as its text. A link to another file of the project opens that file, a link to the web opens a page, and a picture is shown as its words: the page loads nothing.
+A Markdown file opens drawn as a document. ⇧⌘V, or the button in its corner, turns it to its text and back.
 
-A file changed on disk is followed while you have not edited it. Where both changed, a save writes nothing and says so. What you left unsaved is kept with the file, past the tab and the app.
+## Saving and conflicts
+
+A file changed on disk is followed while you have not edited it. When both you and something else changed it, a save writes nothing and says so, so the other change is not lost.
+
+Text you left unsaved stays as the file's draft when its tab closes, and comes back when you open it again on the same device.
 
 ## What opens how
 
 | File | Opens as |
 | --- | --- |
 | Text, up to 2 MB | The editor. |
-| A picture (SVG too), a film, a sound, a PDF | A page that shows or plays it. |
-| What no page shows (an archive, a program) | One line that says so. |
+| A picture (SVG too), a film, a sound, a PDF | A view that shows or plays it. |
+| Anything else (an archive, a program) | One line that says so. |
+
+## Git
+
+Git in the side lists the project's changes. Each opens its diff. A turn's changes show under the agent's answer in the chat, and open as one diff of what that turn did.

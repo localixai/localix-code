@@ -1,36 +1,31 @@
-# Localix Code for Android
+# Android
 
-The chat of Localix Code on an Android phone: the same agents, chats, files and changes as the app, VS Code and Chrome. The phone runs a server of its own, set up in one tap.
+Localix Code on an Android phone: the same work sessions, files and terminals, laid out for one hand. Your agents can run in a Linux system on the phone itself.
 
 ## Install
 
-Install [Localix Code from Google Play](https://play.google.com/store/apps/details?id=ai.localix.code). It needs Android 10 or later on a 64-bit ARM phone.
+The Android app is not in Google Play yet. To try it, build it from [the repository](https://github.com/localixai/localix-code) as [its README](https://github.com/localixai/localix-code/blob/main/apps/web/README.md#build) describes. It is built for 64-bit ARM phones. Which Android versions it runs well on has not been measured on real phones yet.
 
-## A server on the phone
+## Choose where agents run
 
-On the first screen, **Set up on this phone** makes a server inside the app's own storage: an Ubuntu system with localixd and the agents you pick (Claude Code, Codex, Localix CLI), with no root and nothing else to install. Every download is checked against its published checksum, and each step is kept, so an install that stopped resumes where it was.
+The first screen asks "Where should your agents run?"
 
-Sign an agent in from the model picker, or from its row in the agents panel. A sign-in that opens a page opens it in the phone's browser and comes back to the app.
+- On this phone sets up a Linux system inside the app and runs your agents there. [Your Android as a server](android-server.md) covers it.
+- On your computer is for a machine elsewhere. A phone reaches another machine through a Localix Account and the relay, and this release of the app offers no account yet ([Connect another device](devices.md#what-works-today)).
+- Skip for Now opens the window with no machine. The first screen does not come back, and Machines (Add Machine…) has the same choices.
 
-A notification with **Stop** keeps the server running while the app is in the background and the screen is off. Keep few servers running at once: Android stops apps that start many processes in the background. If an agent stops during long work, turn on Developer options → **Disable child process restrictions** (Android 14 and later).
+Once the phone has a server, the app opens on it.
 
-## localixd you run yourself
+## A work session on a small screen
 
-**Add server** → **Another machine** connects to a localixd you started yourself and reach on the phone's own loopback, such as one in Termux. Let the app in and give it a token:
+The chat fills the screen. A file, a diff or a terminal rises over it as a sheet, and the side is a drawer from the left: swipe right across the chat to pull it out, left to push it shut. Neither swipe starts at the screen's edges, where Android's Back gesture begins, and Back shuts the sheet or the drawer.
 
-```toml
-# daemon.toml
-[listen]
-tcp = "127.0.0.1:7787"
-allowed_origins = ["http://tauri.localhost"]
-```
+A long press on a chat, a file or a changed file lifts its row and opens its actions. Dragged instead, a file goes onto a folder to move it, or out of the drawer into the chat as context. A swipe down over the chat puts the keyboard away.
 
-```sh
-localixd devices add phone --token
-```
+## Files from the phone
 
-The token is printed once; type it on the phone with the port and the folder new chats start in.
++ › Attach files or images… takes a file from the system's chooser. An image goes to the chat as an image. Another file is written into `/tmp/localix-attachments` on the machine and attached by its path. A file over 20 MB is refused, with why.
 
-## On the phone
+## Settings on the phone
 
-The drawer holds the server, the folder new chats start in, and that folder's chats and files. A new chat starts with the agent and model you pick in the composer. An agent that asks you something waits in its chat until you answer, and the chat shows the files it changed under its answer.
+Settings is the same page as everywhere, with the phone's own rows: Text size, Haptic feedback and Updates. Settings › Updates checks for a newer app, downloads it, checks its checksum and hands it to Android's installer.

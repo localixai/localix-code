@@ -1,0 +1,45 @@
+# How devices sync
+
+Your projects stay on the machine that runs them. Your devices connect to that machine and see the same work, and each device keeps its own layout.
+
+```text
+ Mac app ─┐
+ browser ─┼── localixd on the machine ── agents, terminals, files, Git, board
+ phone ───┘
+```
+
+## What lives where
+
+| What | Where it lives |
+| --- | --- |
+| Agents, their installations and credentials | On the machine running them. |
+| Chats, questions, project history and the board | With localixd on that machine. Each device sees what its grant allows. |
+| Running terminals | On the machine. They outlive the page that shows them, and their programs keep running while no device is connected. |
+| Files and Git | On the machine's disk. Devices read and change them through localixd. |
+| Starred models, commit message rules, finished-command notices | With localixd, the same for every client of the machine. |
+| Open tabs, panes, unsaved drafts and the window's layout | In each app, window or browser's own storage. |
+| Device membership | In the account's trust log, signed by your devices. |
+
+Chrome's side panel keeps its chats apart: each starts in a folder of its own, and its history shows only those chats ([Chrome](chrome.md)).
+
+## Catching up
+
+localixd holds the truth about sessions, work, terminals and questions. A device that connects again reads what it missed from localixd and draws it, so two devices on one machine show the same chat.
+
+## Three questions
+
+### Do my files get copied to every device?
+
+No. Opening the same project from another device reaches the original machine. Two copies of a repository on two machines are two projects.
+
+### What happens when I lose the connection?
+
+Work already running on the machine goes on. A device catches up when it connects again. A device on another network needs the relay to reach the machine, while a device on the machine itself connects to localixd directly. Agent providers and sign-in may still need the internet.
+
+### What can Localix see?
+
+The relay carries end-to-end encrypted traffic between your devices and your machines. It sees connection details (account and device ids, times, addresses and traffic volume) and stores the signed trust log. It cannot read a message. The agent you choose may send your code and prompts to its own provider. [How the relay works](relay.md) has the full list.
+
+## What needs an account
+
+Working on the machine you sit at needs no account. Reaching a machine from another device needs a Localix Account and the relay. The hosted relay is not running yet ([Connect another device](devices.md#what-works-today)).

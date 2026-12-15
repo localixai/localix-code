@@ -13,6 +13,7 @@ import manifest from '../package.json' with { type: 'json' }
 import { APP_VERSION, machineWindow } from '../src/host/machine-window.ts'
 import type { MachineWindowDeps } from '../src/host/machine-window.ts'
 import { Machines } from '../src/host/machines.ts'
+import { setDevicePages } from '../src/host/platform/device-pages.ts'
 
 Object.assign(globalThis, {
   requestAnimationFrame: (run: () => void) => (run(), null),
@@ -82,4 +83,17 @@ test('a window that hears the network is held among the page’s machines', () =
   )
   const again = machines.host(SCOPE, 'm1', () => ({}) as PageClient)
   expect(again).toBe(window.host)
+})
+
+test("every machine's window has the device's pages, wherever it was opened from", () => {
+  // Pages are the device's, not a machine's: the phone's own server, an account's machine
+  // through the relay and the Mac's own localixd all open them in the same in-app browser.
+  const pages = { live: () => [] } as unknown as NonNullable<Parameters<typeof setDevicePages>[0]>
+  expect(machineWindow(deps({ storage: storage().keeping })).pages).toBeNull()
+  setDevicePages(pages)
+  try {
+    expect(machineWindow(deps({ storage: storage().keeping })).pages).toBe(pages)
+  } finally {
+    setDevicePages(null)
+  }
 })

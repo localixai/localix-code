@@ -5,9 +5,13 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./probe": "./src/probe/probe.ts"
+    "./probe": "./src/probe/probe.ts",
+    "./build": "./src/build/probe-build.ts"
   },
   "dependencies": {
     "@localix-code/runtime": "workspace:*"
+  },
+  "devDependencies": {
+    "vite": "8.4.1"
   }
 }

@@ -6,10 +6,11 @@
  * debugger, no bar), no script of the agent's runs in a page, and a page keeps the size of its
  * window.
  */
-import type { WindowAnswer, WindowHost } from '@localix-code/runtime'
+import type { WindowHost } from '@localix-code/runtime'
 
-import type { Done, HandAction } from '@localix-code/hands'
+import type { Done, HandAction, KeyPrefix } from '@localix-code/hands'
 import {
+  answered,
   BROWSER_FIELDS,
   description,
   doersOf,
@@ -25,14 +26,6 @@ import { chromeInjector, ProbeLink } from './probe-link.ts'
 import { shoot } from './shot.ts'
 import { followed, START_MS } from './tab-load.ts'
 import { chromeTabs } from './tabs-chrome.ts'
-
-/** A call's report and page, as one text. */
-const textOf = (done: Done): string =>
-  [done.report, done.state ?? ''].filter((part) => part.trim() !== '').join('\n\n')
-
-/** A call's `Done` as the tool answers it: its text, and a picture when there is one. */
-const answerOf = (done: Done): WindowAnswer =>
-  done.shot === undefined ? textOf(done) : { text: textOf(done), images: [done.shot] }
 
 /** Chrome's tab `id`, its id known. */
 async function tabOf(id: number): Promise<chrome.tabs.Tab & { readonly id: number }> {
@@ -50,37 +43,38 @@ type Input = Readonly<Record<string, unknown>>
  * The window tool's host for the panel beside tab `panelTab`, or with none (`null`) for the
  * machine's browser, where the person's own tabs are out of reach (`dispatch.ts`). Its `fields`
  * are the page's own, for the tool's schema beside the shared ones; `dispose` stops following
- * Chrome's tabs for it.
+ * Chrome's tabs for it. Its tabs are keyed under `prefix` (a chat of the app's scope, `c:w1`), and
+ * every word of the tool names them so; with none, `w1`.
  */
 export function browserHands(deps: {
   readonly panelTab: number | null
   readonly log: (text: string) => void
+  readonly prefix?: KeyPrefix
 }): WindowHost & {
   readonly fields: Readonly<Record<string, object>>
   readonly dispose: () => void
 } {
   const link = new ProbeLink(chromeInjector)
-  const tabs = new HandTabs(deps.panelTab, chromeTabs)
+  const tabs = new HandTabs(deps.panelTab, chromeTabs, deps.prefix)
   const acts = new HandActs({
-    beside: deps.panelTab !== null,
+    where: deps.panelTab === null ? 'own' : 'beside',
     tabs,
-    page: (tab) => chromePage(tab.id, link, chromeInjector),
+    page: (tab) => chromePage(tab.id, link),
     go: (tab, url) => followed(tab.id, () => chrome.tabs.update(tab.id, { url }), START_MS),
     shoot: async (tab, selector) =>
       shoot(link, chromeInjector, { tab: await tabOf(tab.id), selector }),
   })
   const beside = deps.panelTab !== null
-  const groups = beside ? new WindowGroups(chromeWindowTabs(deps.panelTab), deps.panelTab) : null
+  const groups = beside
+    ? new WindowGroups(chromeWindowTabs(deps.panelTab), deps.panelTab, tabs.prefix)
+    : null
   const doers: Readonly<Record<Action, (input: Input) => Promise<Done>>> = doersOf(
     acts.doers,
     groups,
   )
-  const answered = (action: Action) => async (input: Input) => {
+  const act = (action: Action) => async (input: Input) => {
     try {
-      const done = await doers[action](input)
-      // Steps that stopped at one that missed are the agent's to see as an error.
-      if (action === 'steps' && done.missed) throw new Error(textOf(done))
-      return answerOf(done)
+      return answered(action, await doers[action](input))
     } catch (error) {
       deps.log(
         `window ${action}: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`,
@@ -90,11 +84,11 @@ export function browserHands(deps: {
   }
   return {
     kinds: ['browser'],
-    description: description(beside),
+    description: description(beside ? 'beside' : 'own', tabs.prefix),
     state: () => [],
     tabs: () => tabs.list(),
     acts: Object.fromEntries(
-      [...ACTIONS, ...(beside ? TAB_ACTIONS : [])].map((action) => [action, answered(action)]),
+      [...ACTIONS, ...(beside ? TAB_ACTIONS : [])].map((action) => [action, act(action)]),
     ),
     fields: BROWSER_FIELDS,
     dispose: () => tabs.dispose(),

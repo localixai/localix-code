@@ -2,8 +2,8 @@
 //! build's update channel (`LOCALIX_CODE_CHANNEL`) is the update crate's (`../../update/build.rs`).
 
 /// The plugin's commands, each with its generated permission: the servers on this phone
-/// (`src/commands.rs`), and the page's kept secrets. What the Rust side asks of Kotlin (`paths`, `keep`, `waitStop`…) is no
-/// command of the page's and has no permission.
+/// (`src/commands.rs`), and the page's kept secrets. What the Rust side asks of Kotlin (`paths`,
+/// `keep`, `waitStop`…) is no command of the page's and has no permission.
 const COMMANDS: &[&str] = &[
     "local_catalog",
     "local_servers",

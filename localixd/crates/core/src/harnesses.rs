@@ -227,6 +227,14 @@ pub struct Pool {
     auth: BTreeMap<HarnessId, Vec<SignInMethod>>,
 }
 
+/// Whether `capabilities` (an `initialize` answer's, none when not known yet) advertise the one at
+/// `path`: an object there, `{}` included, as ACP has it; `null`, a missing key or none, not.
+#[must_use]
+pub(crate) fn advertises(capabilities: Option<&Value>, path: &[&str]) -> bool {
+    let found = capabilities.and_then(|caps| path.iter().try_fold(caps, |at, key| at.get(key)));
+    found.is_some_and(Value::is_object)
+}
+
 impl Pool {
     /// A pool of `entries` whose processes nothing holds stop after [`IDLE_MS`].
     pub(crate) fn new(entries: Vec<HarnessEntry>, default: Option<HarnessId>) -> Self {
@@ -313,11 +321,7 @@ impl Pool {
     /// harness not started this run has advertised nothing.
     #[must_use]
     pub fn advertised(&self, harness: &HarnessId, path: &[&str]) -> bool {
-        let found = self
-            .capabilities
-            .get(harness)
-            .and_then(|caps| path.iter().try_fold(caps, |at, key| at.get(key)));
-        found.is_some_and(Value::is_object)
+        advertises(self.capabilities.get(harness), path)
     }
 
     fn entry_mut(&mut self, id: &HarnessId) -> Option<&mut HarnessEntry> {

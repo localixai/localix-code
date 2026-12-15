@@ -2,12 +2,72 @@
 
 ## Unreleased
 
+## 0.11.0
+
+- The Mac: what you type reaches the chat, a terminal or a page as you typed it. macOS's smart
+  quotes, dashes, text replacements and autocorrection no longer change it (a message `grep "a"`
+  was sent as `grep “a”`, and JSON did not parse). Only this app's web views are changed, for its
+  run; misspelled words are still underlined.
+- The Mac: with Chrome for agents on (and Agent access), a chat's `window` tool offers the
+  person's own Chrome beside the window's pages: `open` with `browser: "chrome"` opens a page in a
+  Chrome tab of that chat's, keyed `c:w1`, every action on a `c:` key acts there, and the listing
+  shows the chat's Chrome tabs after its own. With the setting off the tool has no Chrome option,
+  and a call for Chrome is refused with the reason, as it is while Chrome is not connected; a
+  call is never moved to another browser. `@` › Pages lists every page tab of the window, a
+  restored one not loaded yet too, and such a page reads as open, not closed.
+  - Chrome itself keys a chat's tabs `c:w1`, so what it says reaches the agent as it said it: a
+    page's words and addresses (`https://www.w3.org`) are no longer rewritten. Its side panel's
+    chat and another client's agent keep `w1`.
+- Android: web pages open inside the app as page tabs, as on the Mac. Each page is a web view of
+  its own over the page's place, with its bar, Back and Forward, Find (Match Case kept), Comment
+  on an Element (tap the element) and a page size of its own, scaled to fit. A page reaches
+  nothing of the app: no bridge, no file access, its cookies and storage apart from the app's
+  where the phone's web view allows it, and only web addresses; a link asking for a new window
+  opens a page tab, and a download is refused, the page saying so. The agent's hands in pages
+  stay on the Mac for now (a capability of their own, `page-hands`), so a phone's agent is never
+  offered them.
+- A page opened in a sheet is shown in it: the sheet that holds a page no longer counts as
+  covering it, and the page follows the sheet once it has risen.
+- The Mac: a chat's agent works in the window's own pages with the same actions it has in Chrome,
+  through its `window` tool: `open` with `kind: "browser"` (or an address) opens a page tab of
+  that chat, loaded and acted in whether the person looks at the chat or not, without taking
+  their focus or their session; `interact` reads it as an outline of refs, clicks, fills, picks,
+  presses keys and waits for text; `screenshot` pictures the page or one element (at most 1440
+  pixels on the longest edge, about 500 KB); `steps`, `close` and `guide` as in Chrome. The
+  listing names each page `p:<id> (browser, internal)` with its title and host. No script of the
+  agent's runs in a page: only the probe's named calls, in Localix's own world of the page. With
+  Agent access off no page is reached, and a page's handle in a message names its tools only
+  while it is on. A message's page chip now carries the text the person selected on that page.
+  While the agent acts in a page, its tab shows the working mark in place of its glyph and the
+  page's bar shows Stop the Agent after the address, ahead of its other controls so none of them
+  moves under the pointer; it ends what the agent waits on there and tells it the person stopped
+  it.
+- A page in the window keeps what the person selected on it when they click into the composer,
+  drawn as an inactive selection as the system's browser draws it, so the message's page chip
+  carries it; before, the page dropped its selection as soon as it lost the keyboard.
+- Settings › Machines › This Mac names a localixd of the person's own in `~/.local/bin` "Your own
+  copy" before its path, no longer saying the folder twice.
+- On a phone, when the system puts the keyboard away (Back, or the keyboard's own key), the field
+  lets go of its focus as after a swipe down, so a new chat's mark and start rows come back
+  instead of an empty screen.
+- When the localixd answering is an older one that was kept because it runs work (localixd 0.9.0
+  tells this as `ai.localix/outdated`), the Event Center says the newer one is ready, with a
+  row to localixd's panel, where Restart localixd starts it. The row never restarts it itself,
+  since a restart ends the work it runs.
+- Chrome for the app's agents is the person's word to give: a new setting, Allow Agents to Use
+  Chrome (`agentChrome`, off by default, beside Agent access), and with either off the app's chats
+  are offered no Chrome. A call to Chrome carries its chat's scope (`params._meta`,
+  `ai.localix.code/scope`), and the extension keeps each chat's tabs apart by caller and scope, so
+  two chats of one app window never see each other's tabs. Turning the setting off refuses the
+  chat's next call with the reason; its tabs stay open. The window tool's wiring comes with the
+  in-app browser.
 - Comment on an Element puts one chip in the composer, the way a file is attached: the element's
   name on it, the page, the element's role and your note on hover, removable before you send.
   Before, the comment was typed into your message as words. What goes with it is the element as
   the page showed it when you picked it (its role, name, a selector, its text and markup, with
   tokens, handlers and query strings stripped), so the agent finds it even after the page moved.
-  A page tab in front of the chat is offered as the message's context, as the file in front is.
+  A page tab in front of the chat is offered as the message's context, as the file in front is,
+  and any page open in the window is attached from `@` › Pages, as the same chip.
 - A page in the prompt is a small handle, not its text: its id as the agent's tools name it
   (`p:7`, `c:4`), title, address, whether it is still open, closed or has gone on to another
   load, what the agent may do with it, and the text the person selected (at most 2000
@@ -69,7 +129,10 @@
 - A machine's Log is a console: it fills the page and scrolls on its own, long lines in full
   (sideways, or wrapped by Wrap Lines), a Filter over every word of a line, Copy Lines, and Follow,
   which keeps the newest line in view until the list is scrolled up. A warning and an error have
-  a glyph beside their event, and a log over midnight says where each day starts.
+  a glyph beside their event's first row, and a log over midnight says where each day starts.
+  Times are read in your own time zone (localixd writes them in UTC), so a line's clock is the
+  one on your wall and the day turns at your midnight. In a panel (VS Code, a narrow window) the
+  log takes the panel's whole width too.
 - Web pages are documents of a work session: a tab with Back, Forward, Reload, the address, Page
   Size, Find and Comment on an Element (the comment goes into the message being written). The
   window shows them where the platform has a page view of its own.

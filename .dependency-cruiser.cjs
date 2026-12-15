@@ -62,8 +62,9 @@ module.exports = {
       name: 'not-to-unresolvable',
       severity: 'error',
       from: {},
-      // `vscode` is the editor's own module, given to the extension at run time (types only here).
-      to: { couldNotResolve: true, pathNot: '^vscode$' },
+      // `vscode` is the editor's own module, given to the extension at run time (types only here);
+      // the hands' probe is a module of the page's own build (`probeBuild`, `virtual:`).
+      to: { couldNotResolve: true, pathNot: ['^vscode$', '^virtual:localix-hands-probe$'] },
     },
   ],
   options: {

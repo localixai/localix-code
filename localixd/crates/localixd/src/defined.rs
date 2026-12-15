@@ -107,7 +107,8 @@ pub async fn define(
     Ok(found(env, &definition).into_iter().collect())
 }
 
-/// Why the harness will read `missing`, when its command is not found here.
+/// Why the harness will read `missing`, when its command is not found here: by the name the
+/// person gave it, as the agents' list shows it.
 fn found(env: &BTreeMap<String, String>, definition: &HarnessDefinition) -> Option<String> {
     let command = definition.argv.args().first()?.as_str();
     let cwd = std::env::current_dir().unwrap_or_else(|_unknown| PathBuf::from("/"));
@@ -115,8 +116,8 @@ fn found(env: &BTreeMap<String, String>, definition: &HarnessDefinition) -> Opti
     let at = localixd_fs::command::find_command(command, path, &cwd);
     at.is_none().then(|| {
         format!(
-            "{command} is not found here, so {} reads missing until it is installed",
-            definition.id
+            "{command} is not found on this machine, so {} cannot start until it is installed",
+            definition.name.as_str()
         )
     })
 }
@@ -162,4 +163,31 @@ pub fn remove_named(home: &Path, id: &str) -> Result<String, AddError> {
         ChangeFailure::Failed(why) => AddError::Failed(why),
     })?;
     Ok(format!("removed {id}\n"))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use serde_json::json;
+
+    use super::found;
+
+    #[test]
+    fn a_command_not_found_is_told_by_the_agents_name_in_plain_words() {
+        let definition = serde_json::from_value(json!({
+            "id": "hands-test",
+            "name": "Hands Test",
+            "argv": ["no-such-command-here", "acp"],
+            "requires": [{ "command": "no-such-command-here" }],
+        }))
+        .unwrap();
+        let env = BTreeMap::from([("PATH".to_owned(), "/nowhere".to_owned())]);
+        assert_eq!(
+            found(&env, &definition).as_deref(),
+            Some(
+                "no-such-command-here is not found on this machine, so Hands Test cannot start until it is installed"
+            )
+        );
+    }
 }

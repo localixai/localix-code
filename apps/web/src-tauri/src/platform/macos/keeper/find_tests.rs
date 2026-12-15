@@ -135,3 +135,16 @@ fn the_version_is_the_last_word_said_and_read_once_per_file() {
     );
     std::fs::remove_dir_all(&root).unwrap();
 }
+
+#[test]
+fn where_a_copy_is_from_never_repeats_the_path_shown_after_it() {
+    // Settings draws "<words>: <path>", so words naming the copy's folder say it twice.
+    for origin in [Origin::Named, Origin::Path, Origin::LocalBin, Origin::Kept] {
+        assert!(
+            !origin.words().contains("/"),
+            "{origin:?} says a path: {}",
+            origin.words()
+        );
+    }
+    assert_eq!(Origin::LocalBin.words(), "your own copy");
+}

@@ -22,6 +22,7 @@ import { tauriKept } from './tauri-kept.ts'
 import { tauriKeeper } from './tauri-keeper.ts'
 import { followMenuBar } from './tauri-menu.ts'
 import { tauriReturns } from './tauri-returns.ts'
+import { tauriHands } from './tauri-hands.ts'
 import type { Told } from './tauri-pages.ts'
 import { tauriPages } from './tauri-pages.ts'
 import { phoneServersShell } from './tauri-servers.ts'
@@ -85,6 +86,21 @@ const shellPages = () =>
     warn,
   })
 
+/** The probe in the window's pages over the shell's commands: its source the hands' own build,
+ *  taken once it is first needed (`probeBuild` in the page's Vite configs). */
+const shellProbes = () =>
+  tauriHands({
+    invoke: (command, args) => invoke(command, args),
+    listen: (heard) =>
+      void getCurrentWebviewWindow()
+        .listen<{ readonly kind: string }>('page', ({ payload }) => heard(payload))
+        .catch((error: unknown) =>
+          warn(`the agent's hands in the window's pages: ${String(error)}`),
+        ),
+    probe: () =>
+      import('virtual:localix-hands-probe').then((module: { default: string }) => module.default),
+  })
+
 /** The platform the shell's `capabilities` make. */
 export function tauriPlatform(capabilities: ReadonlySet<ShellCapability>): Platform {
   const has = (one: ShellCapability) => capabilities.has(one)
@@ -122,5 +138,8 @@ export function tauriPlatform(capabilities: ReadonlySet<ShellCapability>): Platf
     newWindow: has('windows') ? (carry) => openAppWindow(carry, warn) : null,
     followTitle: has('windows') ? () => followTitle(warn) : null,
     pages: has('pages') ? shellPages() : null,
+    // The agent's hands in those pages are a capability of their own: a shell whose pages carry no
+    // probe (Android's) names `pages` alone, and the window tool offers no hands there.
+    pageProbes: has('page-hands') ? shellProbes() : null,
   }
 }

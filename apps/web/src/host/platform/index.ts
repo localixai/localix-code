@@ -6,6 +6,7 @@ import type { PageStore } from '@localix-code/ui'
 import { setComputerFiles, setTouchPlayer, watchCues, watchLinks } from '@localix-code/ui'
 
 import { browserPlatform } from './browser.ts'
+import { setDevicePages } from './device-pages.ts'
 import type { Platform } from './port.ts'
 import { inShell, shellCapabilities } from './shell.ts'
 import { tauriPlatform } from './tauri.ts'
@@ -36,5 +37,6 @@ export function startPlatform(platform: Platform): { readonly cues: (store: Page
   platform.menuBar?.(keeper)
   platform.followTitle?.()
   if (platform.computerFiles !== null) setComputerFiles(platform.computerFiles)
+  setDevicePages(platform.pages)
   return { cues: (store) => (haptics === null ? undefined : void watchCues(store)) }
 }

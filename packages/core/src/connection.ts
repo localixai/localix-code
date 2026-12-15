@@ -5,10 +5,10 @@
  */
 import type { ConnectFailure } from '@localix-ai/localixd-sdk'
 import { checkInitialize, LOCALIX_PROTOCOL } from '@localix-ai/localixd-sdk'
-import type { ConnectionView } from '@localix-code/contracts'
+import type { ConnectionView, OutdatedView } from '@localix-code/contracts'
 
 import type { HostEvent } from './api.ts'
-import { daemonInfo } from './daemon.ts'
+import { daemonInfo, outdatedView } from './daemon.ts'
 import { fetchDraft } from './draft.ts'
 import { dropHandovers } from './handover-answer.ts'
 import { describe } from './errors.ts'
@@ -24,6 +24,7 @@ import { askPrefs } from './prefs.ts'
 import { askProjects, holdFolders } from './projects.ts'
 import { tasksConnected, tasksLost } from './tasks/index.ts'
 import { terminalsConnected } from './person-terminals.ts'
+import { metaOf } from './wire.ts'
 import { osName, systemsWords, systemWords } from './systems.ts'
 import { resumeAll } from './open.ts'
 import type { Tx } from './tx.ts'
@@ -37,6 +38,14 @@ export const STOPPED = 'localixd stopped before the session was made.'
 
 export function setConnection(tx: Tx, change: Partial<ConnectionView>): void {
   emit(tx, { op: 'connection', connection: { ...tx.state.view.connection, ...change } })
+}
+
+/** The connection as a greeting leaves it: `change`, and the older `serve` it told of, if any
+ *  (what an earlier greeting told of goes). */
+function setGreeted(tx: Tx, change: Partial<ConnectionView>, outdated: OutdatedView | null): void {
+  const { outdated: _earlier, ...connection } = tx.state.view.connection
+  const told = outdated === null ? {} : { outdated }
+  emit(tx, { op: 'connection', connection: { ...connection, ...change, ...told } })
 }
 
 /** The process started: the host connects, and the core waits for `connected` or `refused`. */
@@ -111,14 +120,16 @@ export function onConnected(tx: Tx, event: Extract<HostEvent, { kind: 'connected
   const info = daemonInfo(verdict.daemon)
   setConn(tx, { greeted: true, attempts: 0, greetedAt: tx.now, climbed: tx.state.conn.attempts })
   tx.state = { ...tx.state, held: {} }
-  setConnection(tx, {
+  const outdated = outdatedView(metaOf('InitializeResponse', event.answer, 'ai.localix/outdated'))
+  const change = {
     phase: 'ready',
     daemon: { version: info.version, protocol: info.protocol },
     problem: null,
     harnesses: info.harnesses,
     denied: info.denied,
     ...(info.device === null ? {} : { device: info.device }),
-  })
+  } as const
+  setGreeted(tx, change, outdated)
   log(tx, 'info', `localixd ${info.version} (protocol ${info.protocol}) is ready`)
   requestList(tx)
   askEverySignIn(tx)
