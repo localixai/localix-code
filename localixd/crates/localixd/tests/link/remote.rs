@@ -4,7 +4,9 @@
 //! agent's question, which waited for it, and its answer ends the turn; it finds the task the
 //! machine began at the terminal, with no chat and the terminal linked; it reads the folder's
 //! changes as git has them; and it finds the terminal the machine left, its screen as it was, and
-//! types on in it. Every message the browser opens is checked against the ACP v2 schema.
+//! types on in it. Every message the browser opens is checked against the ACP v2 schema. The
+//! browser's grant is changed by the command line first, and the case goes on once the daemon told
+//! the browser so (its watch takes `access.toml` after the command returned).
 
 use std::process::Command;
 
@@ -84,6 +86,20 @@ fn shows(web: &mut crate::browser::Session, id: &Value, wanted: &str) -> Outcome
     Err(Failure(format!("no frame of {id} showed {wanted:?}")))
 }
 
+/// Waits until the browser is told a grant that lets it use a shell (`_ai.localix/access/changed`):
+/// the last of the changes made to it.
+fn granted_the_shell(web: &mut crate::browser::Session) -> Outcome {
+    for _ in 0..MOST {
+        let changed = web.told("_ai.localix/access/changed")?;
+        if changed["access"]["decisions"]["terminals.shell"] == "allow" {
+            return Ok(());
+        }
+    }
+    Err(Failure(
+        "the browser was never granted the shell".to_owned(),
+    ))
+}
+
 /// What the machine's client left the browser: the session, its shell, the task begun there.
 struct Left {
     id: Value,
@@ -138,6 +154,9 @@ pub(crate) fn link_remote_answers_reads_a_diff_and_types_on_in_a_terminal(
             "devices allow",
         )?;
     }
+    // The commands change `access.toml`; the daemon takes it by its watch, after they returned,
+    // and tells the browser its new grant. Only then may it see the terminal a task links.
+    granted_the_shell(&mut web)?;
     let app = repository(rig)?;
 
     let Left {
