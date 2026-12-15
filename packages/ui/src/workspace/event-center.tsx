@@ -48,6 +48,7 @@ export function useWindowEvents(store: PageStore): readonly WindowEvent[] {
     phase: view.connection.phase,
     keeper: kept?.told ?? null,
     update,
+    outdated: view.connection.outdated ?? null,
   })
 }
 

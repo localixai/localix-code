@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- When the localixd answering is an older one that was kept because it runs work (localixd 0.9.0
+  tells this as `ai.localix/outdated`), the Event Center says the newer one is ready, with a
+  row to localixd's panel, where Restart localixd starts it. The row never restarts it itself,
+  since a restart ends the work it runs.
 - Comment on an Element puts one chip in the composer, the way a file is attached: the element's
   name on it, the page, the element's role and your note on hover, removable before you send.
   Before, the comment was typed into your message as words. What goes with it is the element as
