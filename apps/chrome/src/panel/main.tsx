@@ -113,7 +113,8 @@ async function chat(first: Opened): Promise<void> {
         type: 'sight',
         sight: page && {
           kind: 'page',
-          tab: page.tab,
+          target: { kind: 'chrome', tab: page.tab },
+          epoch: null,
           url: page.url,
           label: page.title || page.url,
         },

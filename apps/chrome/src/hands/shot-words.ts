@@ -16,6 +16,11 @@ export const NO_FRAME = `no frame drawn within ${FRAME_MS / 1000} s`
 export const BEHIND =
   'the person is on another tab now, and their screen is not moved for a picture. Read the page with `interact` with `read` instead, or ask them to come back to it.'
 
+/** What a picture fails with when the tab in front of its window changed while it was taken:
+ *  Chrome draws whatever is in front, so it could be the person's own page, and is not given. */
+export const MOVED =
+  'the person switched tabs while the picture was taken, so it is not given: it could show their own page. Take it again, or read the page with `interact` with `read` instead.'
+
 const UNDRAWN = /image readback failed|readback|not visible|no frame drawn/i
 
 /** The error a screenshot answers with, in words the agent can act on. */

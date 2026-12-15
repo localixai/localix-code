@@ -34,6 +34,7 @@ import {
 } from './settings-at.ts'
 import type { ClaimHead, PanelHead } from './panel-head.tsx'
 import { PanelHeadContext, usePanelHead } from './panel-head.tsx'
+import { SectionHead } from './section-head.tsx'
 import { AppSections } from './settings-app.tsx'
 import { GeneralSection } from './settings-general.tsx'
 import { KeysSection } from './settings-keys.tsx'
@@ -176,6 +177,10 @@ export function SettingsSectionPage(props: {
 }) {
   const { place: at, here, n } = useSettingsAt()
   const words = PLACE_WORDS[at]
+  // Where no panel frames it, the section's own head says the way down its pages.
+  const outer = usePanelHead()
+  const [path, setPath] = useState<readonly PanelHead[]>([])
+  const body = BODIES[at]({ state: props.state, here, n })
   return (
     <motion.section
       key={at}
@@ -186,11 +191,12 @@ export function SettingsSectionPage(props: {
       transition={MOTION.item}
     >
       {props.back ?? null}
-      <header className="lx-prefs-head">
-        <h1 className="lx-prefs-title">{words.label}</h1>
-        <p className="lx-prefs-lead">{words.lead}</p>
-      </header>
-      {BODIES[at]({ state: props.state, here, n })}
+      <SectionHead title={words.label} lead={words.lead} path={outer === null ? path : []} />
+      {outer === null ? (
+        <PanelHeadContext.Provider value={setPath}>{body}</PanelHeadContext.Provider>
+      ) : (
+        body
+      )}
     </motion.section>
   )
 }

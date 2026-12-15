@@ -10,11 +10,13 @@ import type { Toolbox } from '@localix-code/runtime'
 
 import { serveMachine } from '../src/machine/serve.ts'
 
-const tools: Toolbox = {
+/** A caller's toolbox, saying whose it is in each answer. */
+const toolbox = (caller: number | null): Toolbox => ({
   instructions: 'The browser.',
   list: () => [{ name: 'window', description: 'w', inputSchema: { type: 'object' } }],
-  call: async () => ({ text: 'Opened.', isError: false }),
-}
+  call: async () => ({ text: `Opened for ${String(caller)}.`, isError: false }),
+})
+const tools = (caller: number | null): Toolbox => toolbox(caller)
 
 /** A daemon that says it has the machine's browser or not, and what it was asked. */
 function daemon(browser: boolean) {
@@ -97,7 +99,9 @@ describe('the machine’s browser', () => {
       {} as never,
     )
 
-    expect(reply).toMatchObject({ result: { content: [{ text: 'Opened.' }], isError: false } })
+    expect(reply).toMatchObject({
+      result: { content: [{ text: 'Opened for null.' }], isError: false },
+    })
     const asked = await handlers?.['session/request_permission']({} as never, {} as never)
     expect(asked).toEqual({ outcome: { outcome: 'cancelled' } })
     expect(lxd.options()?.client).toEqual({
@@ -105,5 +109,33 @@ describe('the machine’s browser', () => {
       title: 'Localix Code for Chrome',
       version: '0.1.0',
     })
+  })
+})
+
+describe('the machine’s browser’s callers', () => {
+  test('each caller the daemon names is answered by its own tools', async () => {
+    const lxd = daemon(true)
+    await serveMachine({
+      transport,
+      connect: lxd.connect,
+      tools,
+      serverId: 'chrome-machine-1',
+      version: '0.1.0',
+      log: () => undefined,
+    })
+    const relayed = lxd.options()?.handlers?.['mcp/message']
+    const call = (caller: number) =>
+      relayed?.(
+        {
+          serverId: 'chrome-machine-1',
+          requestId: `localixd-browser-${caller}`,
+          method: 'tools/call',
+          params: { name: 'window', arguments: { action: 'tabs' } },
+          _meta: { 'ai.localix/caller': caller },
+        },
+        {} as never,
+      )
+    expect(await call(7)).toMatchObject({ result: { content: [{ text: 'Opened for 7.' }] } })
+    expect(await call(9)).toMatchObject({ result: { content: [{ text: 'Opened for 9.' }] } })
   })
 })

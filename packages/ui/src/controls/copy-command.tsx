@@ -5,7 +5,9 @@
  * lines): a long one scrolls sideways under the finger, the wheel or the keyboard, and fades at
  * the edge that has more, so its end is never hidden without a sign. Where the person must read
  * the whole line before running it (an install that joins their account, owner 2026-12-13: never
- * cut), `whole` shows it all, wrapped at any character, the Copy button beside it. Copying goes through
+ * cut), `whole` shows it all, wrapped at any character, the Copy button beside it. A `line` is the
+ * same without its box: a small line of the text's own font and the copy glyph at its end (a link's
+ * address over the ways it opens, owner 2026-12-15: "not as a command, a small line"). Copying goes through
  * `copy` when the host owns the clipboard (a webview posts it to its host), else the browser's.
  */
 import { useRef, useState } from 'react'
@@ -22,6 +24,8 @@ export interface CopyCommandProps {
   readonly className?: string | undefined
   /** Shown whole, wrapped, never scrolled: a line the person reads before running it. */
   readonly whole?: boolean
+  /** A command in its box (the default), or a bare line in the text's font. */
+  readonly look?: 'box' | 'line'
 }
 
 function clipboard(text: string) {
@@ -29,23 +33,53 @@ function clipboard(text: string) {
   return navigator.clipboard.writeText(text)
 }
 
-export function CopyCommand({ command, label, copy, className, whole }: CopyCommandProps) {
+/** The copy glyph at the line's end: a check once copied (until it loses focus), said to screen
+ *  readers by a hidden status. */
+export function CopyButton(props: {
+  readonly text: string
+  readonly label: string
+  readonly small: boolean
+  readonly copy: ((text: string) => void) | undefined
+}) {
   const [copied, setCopied] = useState(false)
-  const line = useRef<HTMLDivElement>(null)
-  const edges = useEdges(line)
   const press = () => {
-    if (copy) {
-      copy(command)
+    if (props.copy) {
+      props.copy(props.text)
       setCopied(true)
       return
     }
-    clipboard(command).then(
+    clipboard(props.text).then(
       () => setCopied(true),
       () => setCopied(false),
     )
   }
   return (
-    <div className={className ? `lx-command ${className}` : 'lx-command'}>
+    <>
+      <IconButton
+        size={props.small ? 'sm' : 'md'}
+        icon={copied ? 'check' : 'copy'}
+        label={copied ? 'Copied' : props.label}
+        // The check lands as the line is copied (`lx-pop`), the answer to the press.
+        data-done={copied ? '' : undefined}
+        onClick={press}
+        onBlur={() => setCopied(false)}
+      />
+      <span className="lx-sr" role="status">
+        {copied ? 'Copied' : ''}
+      </span>
+    </>
+  )
+}
+
+export function CopyCommand(props: CopyCommandProps) {
+  const { command, className, whole, look = 'box' } = props
+  const line = useRef<HTMLDivElement>(null)
+  const edges = useEdges(line)
+  return (
+    <div
+      className={className ? `lx-command ${className}` : 'lx-command'}
+      data-look={look === 'line' ? 'line' : undefined}
+    >
       <div
         ref={line}
         className={whole ? 'lx-command-text' : 'lx-across lx-command-text'}
@@ -57,17 +91,12 @@ export function CopyCommand({ command, label, copy, className, whole }: CopyComm
       >
         <code>{command}</code>
       </div>
-      <IconButton
-        icon={copied ? 'check' : 'copy'}
-        label={copied ? 'Copied' : (label ?? 'Copy')}
-        // The check lands as the line is copied (`lx-pop`), the answer to the press.
-        data-done={copied ? '' : undefined}
-        onClick={press}
-        onBlur={() => setCopied(false)}
+      <CopyButton
+        text={command}
+        label={props.label ?? 'Copy'}
+        small={look === 'line'}
+        copy={props.copy}
       />
-      <span className="lx-sr" role="status">
-        {copied ? 'Copied' : ''}
-      </span>
     </div>
   )
 }

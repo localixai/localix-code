@@ -4,8 +4,8 @@
  * cursor by `_ai.localix/sessions/since` instead of read again. Also plan usage and the device's
  * grant, which the daemon pushes the same way.
  */
-import type { Listing, SessionRow, TurnState } from '@localix-code/contracts'
-import { harnessId, TURN_STATES } from '@localix-code/contracts'
+import type { Listing, SessionOrigin, SessionRow, TurnState } from '@localix-code/contracts'
+import { harnessId, SESSION_ORIGINS, TURN_STATES } from '@localix-code/contracts'
 
 import { harnessViews, deniedOf } from './daemon.ts'
 import { closeLocal } from './open.ts'
@@ -15,6 +15,10 @@ import type { Tx } from './tx.ts'
 import { call, emit, log, meta, setConn } from './tx.ts'
 import type { Obj } from './wire.ts'
 import { child, list, metaOf, obj, sessionOf, str, strings, time, within } from './wire.ts'
+
+/** Where an entry's session came from, as localixd says it; null where it says nothing. */
+const originOf = (entry: Obj | null): string | null =>
+  metaOf('SessionInfo', entry, 'ai.localix/origin') ?? null
 
 /**
  * A list entry (`SessionInfo` with its `_meta`) as a row; a change's session (`SessionEntry`) is
@@ -33,6 +37,8 @@ function rowOf(entry: Obj | null): SessionRow | null {
     harness: harnessKey ? { id: harnessKey, name: harness?.name ?? harnessKey } : null,
     turn: within<TurnState>(TURN_STATES, turn?.state ?? null, 'idle'),
     updatedAt: time(entry, 'updatedAt') ?? time(turn, 'since') ?? 0,
+    // A value this client does not know yet reads as unknown, as the daemon's docs ask.
+    origin: within<SessionOrigin>(SESSION_ORIGINS, originOf(entry), 'unknown'),
   }
 }
 

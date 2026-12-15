@@ -23,6 +23,7 @@ export const CONTEXT_SOURCES = [
   'issue',
   'pull',
   'page',
+  'element',
   'card',
 ] as const
 /** Where a `context` part's text came from. */

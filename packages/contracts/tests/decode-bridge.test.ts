@@ -178,3 +178,16 @@ test('what the host says over the composer is its words, nothing else', () => {
   expect(decodeHostMessage({ type: 'said' })).toBeNull()
   expect(decodeHostMessage({ type: 'said', text: 3 })).toBeNull()
 })
+
+describe('a terminal key', () => {
+  test('a wheel over a terminal cell decodes, its rows whole', () => {
+    const intent = {
+      type: 'term.keys',
+      pane: null,
+      keys: [{ type: 'wheel', by: -3, x: 4, y: 10 }],
+    }
+    expect(decodeIntent(intent) as unknown).toEqual(intent)
+    const half = { ...intent, keys: [{ type: 'wheel', by: 0.5, x: 4, y: 10 }] }
+    expect(decodeIntent(half)).toBeNull()
+  })
+})

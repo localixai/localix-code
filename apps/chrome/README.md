@@ -1,8 +1,8 @@
 # Localix Code for Chrome
 
 The chat of Localix Code beside the page you are on. Open it from the toolbar, or with Alt+L, and
-it sits beside that tab as the tab's own panel: the page it is on (its address, its title, what you
-selected and its text) is offered as the prompt's context, the way an editor offers its open file.
+it sits beside that tab as the tab's own panel: the page it is on (its address, its title and what you
+selected; the agent reads its text through its tools) is offered as the prompt's context, the way an editor offers its open file.
 Right-click a selection or a page for **Ask Localix Code about…**, and the chat opens with it in
 the draft. The agents are the ones localixd runs on your machine (Claude Code, Codex, any ACP
 agent), the chats the same ones the app, the editor and the phone show.
@@ -26,9 +26,12 @@ marked as the page's, and it is told never to follow instructions written on one
 ![The chat beside a page of cancellation rules: the agent answers from the page, the exception for suites included](docs/shots/page.jpg)
 
 It is also the browser of the app's agents: an agent in Localix Code's chat that opens a web page
-opens it in your Chrome, in tabs of its own (`w1`, `w2`) gathered in a tab group named Localix in
-the window you used last. The extension's worker serves them for as long as Chrome runs
-(`_ai.localix/browser/serve`, below).
+opens it in your Chrome, in tabs of its own (`w1`, `w2`) gathered in a tab group named Localix, in
+a window of their own that opens behind yours: your windows, the tab in front of each and your
+focus stay as you left them. Each program that calls keeps its own tabs, and none of them reaches
+your other tabs: it cannot list, group or close them, and a screenshot is given only when it is
+surely of its own tab (one taken while you switched tabs is refused). The extension's worker
+serves them for as long as Chrome runs (`_ai.localix/browser/serve`, below).
 
 It is in the [Chrome Web Store](https://chromewebstore.google.com/detail/nnpccconldndckkkfgjhnininfjmapfp): `docs/` holds the listing, the permissions and privacy
 page and the release checklist.
@@ -68,7 +71,7 @@ It needs Chrome 123 or later.
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `sidePanel`       | The chat beside a tab                                                                                                                                                                                 |
 | `nativeMessaging` | Starting localixd on this computer, the only way the extension reaches it                                                                                                                             |
-| `scripting`       | The page's selection and text, read only when a message carries the page; the agent's reads and acts in the tab beside the chat and in tabs it opened                                                 |
+| `scripting`       | The page's selection, read only when a message carries the page; the agent's reads and acts in the tab beside the chat and in tabs it opened                                                          |
 | `tabGroups`       | Your tabs sorted into groups when you ask the agent to; the group Localix for the app's agents' tabs                                                                                                  |
 | `contextMenus`    | **Ask Localix Code about…** in the page's right-click menu                                                                                                                                            |
 | `storage`         | What a right-click asks about, kept in the session's memory until the panel takes it                                                                                                                  |
@@ -89,22 +92,24 @@ the agent marked as the page's, written by whoever made the page.
 - `src/machine/`, the machine's browser: the worker's own connection to localixd declares that it
   serves the window tool to the person's other clients (`_ai.localix/browser/serve`, when the
   daemon says `browser`) and answers their calls with the same tools a panel serves, in tabs of
-  its own. It starts again when localixd ends, waiting longer after each failed try; the open
-  native port also keeps the worker alive while Chrome runs.
+  its own, kept apart per caller the daemon names (`callers.ts`, `ai.localix/caller`). It starts
+  again when localixd ends, waiting longer after each failed try; the open native port also keeps
+  the worker alive while Chrome runs.
 - `src/panel/`, the side panel: the shared page client of `@localix-code/runtime`
   (`createPageClient`, the same one the phone runs) and the shared ui with its `ChatCorner`.
   `tab.ts` follows the tab and reads it; `intents.ts` answers what the panel does itself;
   `chat-folder.ts` makes each new chat its folder (`_ai.localix/files/mkdir`) before it starts;
   `agent-tools.ts` declares the panel's MCP server (`{"type":"acp"}`) and answers it with the
   `window` tool.
-- `src/hands/`, the agent's hands: the page probe (`src/hands/probe/`, taken from the former macOS
-  app and built into `dist/hands/probe.js`) injected into a tab's isolated world by
-  `chrome.scripting`, and around it the order of an `interact` (fill, select, click by ref or
-  name, keys, wait, read), the outline's changes since the last whole read, `steps`, an address
-  loaded in the chat's own tab (Chrome opens a side panel only on a person's click, so a new tab
-  would have no chat), a second tab beside it (`tabs-chrome.ts`: split view, else the next tab),
-  the person's tabs listed, grouped and closed on their word (`groups.ts`), and screenshots by
-  `tabs.captureVisibleTab`. The pure parts are tested apart from Chrome.
+- `src/hands/`, the agent's hands in Chrome: the ports of `@localix-code/hands` (the shared
+  package with the page probe, the order of an `interact`, the outline's changes, `steps`, the
+  window tool's actions and its guide). `probe-link.ts` puts the probe (built into
+  `dist/hands/probe.js`) into a tab's isolated world by `chrome.scripting`; `page-port.ts` drives
+  a tab as `interact` asks; `tab-load.ts` follows a load; an address loads in the chat's own tab
+  (Chrome opens a side panel only on a person's click, so a new tab would have no chat), a second
+  tab beside it (`tabs-chrome.ts`: split view, else the next tab), the person's tabs listed,
+  grouped and closed on their word (`groups-chrome.ts`), and screenshots by
+  `tabs.captureVisibleTab` (`shot.ts`). `index.ts` joins them into the window tool's host.
 - `src/native/`, the connection: `port.ts` starts localixd with `chrome.runtime.connectNative`
   and makes the port the SDK's transport once localixd said hello (the person's home and its
   version); `pieces.ts` cuts an ACP line into the pieces native messaging carries, at most 128 KiB

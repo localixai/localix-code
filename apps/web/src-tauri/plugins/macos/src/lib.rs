@@ -1,5 +1,7 @@
-//! What Localix Code's app answers the system on macOS with an object of its own class: a press on
-//! one of its notices, told back by the notice's key (`follow_clicks`). Elsewhere nothing.
+//! What Localix Code's app does on macOS with the system's own objects, where the bindings ask
+//! `unsafe`: a press on one of its notices, told back by the notice's key (`follow_clicks`), and
+//! the in-app browser's pages, each a WebKit view of its own over the window's page (`pages`).
+//! Elsewhere nothing.
 
 #[cfg(target_os = "macos")]
 #[allow(
@@ -10,3 +12,10 @@ mod clicks;
 
 #[cfg(target_os = "macos")]
 pub use clicks::follow_clicks;
+
+#[cfg(target_os = "macos")]
+#[allow(
+    unsafe_code,
+    reason = "WebKit's views, stores, worlds and delegates are reached only through `unsafe` calls"
+)]
+pub mod pages;

@@ -1,15 +1,17 @@
 /**
- * The tab a panel sits beside: which it is, what it shows as it changes, and its text when a
+ * The tab a panel sits beside: which it is, what it shows as it changes, and its selection when a
  * prompt carries it. The panel tells its page each change of the tab's address or title (the
  * composer offers the page as implicit context, as an editor's file is), and nothing once the tab
- * closed. Reading runs `readPage` in the tab; a page Chrome lets no extension script (its own
+ * closed. Reading runs `readSelection` in the tab; a page Chrome lets no extension script (its own
  * pages, the web store) is told by what the tab says of itself.
  */
-import type { ActivePage } from '@localix-code/contracts'
+import type { ActivePage, PageTarget } from '@localix-code/contracts'
+import type { PageLive } from '@localix-code/runtime'
 
-import { isPageRead, pageContext, readPage, unreadPage } from '../page-text.ts'
+import { readSelection, selectionOf } from '../page-text.ts'
 import { tabOf } from '../panel-path.ts'
-import { type PageAt, type PageTarget, pageTarget } from './page-target.ts'
+import { chromeTab } from './chrome-tab.ts'
+import { type PageAt, type PageTarget as Opening, pageTarget } from './page-target.ts'
 
 /** The panel's tab: the one in its address, else the tab in front of its window. */
 export async function panelTab(search: string): Promise<number | null> {
@@ -47,23 +49,32 @@ export function watchTab(tab: number, seen: (page: ActivePage | null) => void): 
   }
 }
 
-/** The tab's page as context text, as it is now; null when the tab is gone. */
-export async function readTab(tab: number): Promise<string | null> {
+/**
+ * The tab's page as it is now, for a prompt's chip: its address, title and selection. Chrome tells
+ * no load id and gives an agent no hands here, so `epoch` is null and `agent` false. Null when the
+ * tab is gone; a page Chrome lets no extension script (its own pages, the web store) has no
+ * selection.
+ */
+export async function liveTab(target: PageTarget): Promise<PageLive | null> {
+  const tab = chromeTab(target)
+  if (tab === null) return null
   let now: chrome.tabs.Tab
   try {
     now = await chrome.tabs.get(tab)
   } catch {
     return null
   }
-  const url = now.url ?? ''
-  const title = now.title ?? ''
+  let selection = ''
   try {
-    const [done] = await chrome.scripting.executeScript({ target: { tabId: tab }, func: readPage })
-    const read: unknown = done?.result
-    return isPageRead(read) ? pageContext(read) : unreadPage(url, title, 'the page gave no text')
-  } catch (error) {
-    return unreadPage(url, title, error instanceof Error ? error.message : String(error))
+    const [done] = await chrome.scripting.executeScript({
+      target: { tabId: tab },
+      func: readSelection,
+    })
+    selection = selectionOf(done?.result)
+  } catch {
+    // A page no script may run in has no selection to carry.
   }
+  return { url: now.url ?? '', title: now.title ?? '', epoch: null, selection, agent: false }
 }
 
 /** Brings the tab to the front of its window. */
@@ -80,7 +91,7 @@ export async function showPage(page: PageAt): Promise<void> {
 }
 
 const OPENS: {
-  readonly [K in PageTarget['kind']]: (target: Extract<PageTarget, { kind: K }>) => Promise<void>
+  readonly [K in Opening['kind']]: (target: Extract<Opening, { kind: K }>) => Promise<void>
 } = {
   focus: (target) => toFront(target.tab),
   open: async (target) => {

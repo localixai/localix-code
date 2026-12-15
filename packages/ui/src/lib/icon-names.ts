@@ -76,5 +76,6 @@ export const ICON_NAMES = [
   'coffee',
   'phone',
   'computer',
+  'wrap',
 ] as const
 export type IconName = (typeof ICON_NAMES)[number]

@@ -1,7 +1,7 @@
 /**
  * Everything the catalogue shows, in groups (TERM-123, owner 2026-12-14): the foundations, the
  * primitives, the dialogs (stories and questions), the steps of signing in, the terminal's states,
- * and the screens, the fixtures' stories sorted by what they show. Each entry is a frame of its
+ * a web page's, and the screens, the fixtures' stories sorted by what they show. Each entry is a frame of its
  * own, its address the one the page opens alone; how it is laid out (`fit`): a page of
  * specimens, a window, or a screen at several widths. A story no group names lands in Other, so
  * a new one is never lost (`entries.test.ts` keeps Other empty).
@@ -10,6 +10,7 @@ import { STORY_NAMES, TERMINAL_STATE_NAMES } from '@localix-code/fixtures'
 
 import { CONTROLS } from './control-frame.tsx'
 import { FOUNDATIONS } from './foundation-frame.tsx'
+import { PAGE_STATES } from './page-frame.tsx'
 
 /** How a frame is laid out: specimens down a page, one window, or a screen at several widths. */
 type Fit = 'page' | 'window' | 'widths'
@@ -37,6 +38,8 @@ const DIALOGS = [
   ['?gate=join-code', 'Allow This Browser, its code', 'Stories'],
   ['?dialog=shell-off', 'Terminals Are Off', 'Stories'],
   ['?dialog=remove', 'Remove', 'Questions'],
+  ['?dialog=link', 'A link asks where it opens', 'Questions'],
+  ['?dialog=link-outside', 'A mail link asks', 'Questions'],
   ['?dialog=rename', 'Rename', 'Questions'],
   ['?dialog=allow', 'Allow by a code', 'Questions'],
   ['?dialog=access', 'A device asks for a terminal', 'Questions'],
@@ -82,7 +85,15 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
   ],
   Questions: ['questions', 'permission', 'form', 'subagent-ask', 'run-ask', 'link-ask'],
   'Model picker': ['picker-signin', 'picker-waiting', 'picker-failed'],
-  Sessions: ['list', 'list-empty', 'many', 'chats', 'chats-empty', 'chats-no-match'],
+  Sessions: [
+    'list',
+    'list-empty',
+    'many',
+    'chats',
+    'chats-empty',
+    'chats-no-match',
+    'chats-others',
+  ],
   Account: [
     'account',
     'account-request',
@@ -133,6 +144,7 @@ const SHOWN: Readonly<Record<string, Shown>> = {
   many: { label: 'Chats, a thousand', press: ['Chat history'] },
   'chats-empty': { label: 'Chats, empty workspace' },
   'chats-no-match': { label: 'Chats, no match' },
+  'chats-others': { label: 'Chats, other sessions open', press: ['3 Other Sessions'] },
   'plan-silent': { press: ['Usage'] },
   account: { press: ACCOUNT },
   'account-signed-out': { label: 'Account, signed out', press: ACCOUNT },
@@ -259,6 +271,13 @@ export const ENTRIES: readonly Entry[] = [
     label: said(state),
     group: 'Terminal',
     src: `?terminal=${state}`,
+    fit: 'window' as const,
+  })),
+  ...PAGE_STATES.map((state) => ({
+    id: `page:${state}`,
+    label: said(state),
+    group: 'Web page',
+    src: `?page=${state}`,
     fit: 'window' as const,
   })),
   ...screens(),

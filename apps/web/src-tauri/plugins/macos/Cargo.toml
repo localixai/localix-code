@@ -1,13 +1,15 @@
-# What on macOS can only be said to the system by an object of the app's own class: today the
-# answer to a press on one of the app's notices (`src/clicks.rs`). Apart from the shell so that the
-# shell keeps `unsafe_code` forbidden; here `unsafe` is denied everywhere but that one module,
-# where each block says why it holds.
+# What on macOS can only be said to the system by an object of the app's own class, or only
+# through calls the bindings mark `unsafe`: the answer to a press on one of the app's notices
+# (`src/clicks.rs`), and the in-app browser's pages, each a WebKit view of its own over the
+# window's page (`src/pages`). Apart from the shell so that the shell keeps `unsafe_code`
+# forbidden; here `unsafe` is denied everywhere but those two modules, where each block says why
+# it holds.
 [package]
 name = "localix-macos"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.92"
-description = "What Localix Code's app answers the system on macOS: a press on its notices"
+description = "What Localix Code's app does with the system's own objects on macOS: its notices' presses, its web pages"
 license = "MIT"
 publish = false
 
@@ -18,6 +20,48 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = [
   "std",
   "NSObject",
   "NSString",
+  "NSArray",
+  "NSDictionary",
+  "NSError",
+  "NSGeometry",
+  "NSKeyValueObserving",
+  "NSURL",
+  "NSURLRequest",
+  "NSUUID",
+  "NSValue",
+] }
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "CFCGTypes",
+] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "NSApplication",
+  "NSResponder",
+  "NSView",
+  "NSWindow",
+] }
+# The in-app browser's pages (`src/pages`): WebKit's own view, its store, its worlds and delegates.
+objc2-web-kit = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "block2",
+  "objc2-app-kit",
+  "objc2-core-foundation",
+  "WKContentWorld",
+  "WKFrameInfo",
+  "WKNavigation",
+  "WKNavigationAction",
+  "WKNavigationDelegate",
+  "WKNavigationResponse",
+  "WKScriptMessage",
+  "WKScriptMessageHandler",
+  "WKUIDelegate",
+  "WKUserContentController",
+  "WKUserScript",
+  "WKWebView",
+  "WKWebViewConfiguration",
+  "WKWebsiteDataStore",
+  "WKWindowFeatures",
 ] }
 objc2-user-notifications = { version = "0.3.2", default-features = false, features = [
   "std",

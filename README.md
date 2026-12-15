@@ -57,8 +57,11 @@ left it, even after a restart.
   [localixd](localixd/README.md) on your machine; any command-line agent runs in a
   terminal as its maker ships it. Agents of the ACP registry are added, and signed in, from the
   chat's Manage Agents, without a terminal, and so is any other ACP agent, by its command.
-- One window for the task. Terminals, the editor, Git and the project's board. Web pages open
-  in your Chrome, through Localix Code for Chrome (below).
+- One window for the task. Terminals, the editor, Git and the project's board. On the Mac, web
+  pages open inside the window as tabs, with their address, Page Size, Find and Comment on an
+  Element: the comment goes to the chat as a chip, the way a file does, and a page in front is
+  offered as the message's context. Elsewhere they open in your Chrome, through Localix Code for
+  Chrome (below).
 - The agent works the window. The agent in the chat reads the window as it stands (the project,
   the work session, its branch and uncommitted files, what waits for you), opens terminals and
   files beside it and pages in your Chrome, acts in them and works the board, through the window's own MCP tools,
@@ -171,8 +174,8 @@ Its features, commands, settings and privacy are in
 
 ## Localix Code for Chrome
 
-The same chat beside the page you are on, in Chrome's side panel: the page (its address, what
-you selected, its text) goes to the agent as context, and the agent reads the page, fills in
+The same chat beside the page you are on, in Chrome's side panel: the page (its title, address
+and what you selected) goes to the agent as context, and the agent reads the page, fills in
 forms, clicks, opens a second page beside yours and sorts your tabs into groups when you ask.
 Alt+L opens it, and the page's right-click menu asks it about the page or a selection.
 

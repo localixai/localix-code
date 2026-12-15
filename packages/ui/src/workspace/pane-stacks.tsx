@@ -4,8 +4,6 @@ import type { EmptyActs } from './empty-window.tsx'
 import { EmptyWindow } from './empty-window.tsx'
 import { useMemo, useRef, useState } from 'react'
 import { ChatFindRow } from '../session/chat-find-row.tsx'
-import { ChatCorner } from '../chat-corner.tsx'
-import { NEW_WORK_SESSION } from './keys.ts'
 import { cn } from '../kit/cn.ts'
 import { Page, placeOf } from '../page/page.tsx'
 import type { PageStore } from '../page/store.ts'
@@ -20,9 +18,10 @@ import { ChatTabButton } from './chat-tab.tsx'
 import { CHAT, CHAT_LEAST } from './panes.ts'
 import { Splitter } from '../controls/splitter.tsx'
 import { ProjectChoice } from './project-choice.tsx'
-/** The chat's slots in the workspace: its places, its corner, the host's offer of agents and what
- *  a new chat shows with no machine. */
-function useChatSlots(store: PageStore, places: HostPlaces) {
+/** The chat's slots in the workspace: its places, the host's offer of agents and what a new chat
+ *  shows with no machine. No corner: the window's bar already starts a work session, the side lists
+ *  the sessions and the foot opens Settings, so the chat repeats none of them. */
+function useChatSlots(places: HostPlaces) {
   // The host's own, given to the workspace's scope, reach the chat's too.
   const { agentsOffer, noDaemon, openProject } = useSlots()
   return useMemo(
@@ -30,12 +29,11 @@ function useChatSlots(store: PageStore, places: HostPlaces) {
       places,
       ownAccount: true,
       pickerOverComposer: true,
-      corner: <ChatCorner tell={store.receive} newLabel={NEW_WORK_SESSION} />,
       ...(agentsOffer ? { agentsOffer } : {}),
       ...(noDaemon ? { noDaemon } : {}),
       ...(openProject ? { openProject } : {}),
     }),
-    [places, store, agentsOffer, noDaemon, openProject],
+    [places, agentsOffer, noDaemon, openProject],
   )
 }
 
@@ -95,7 +93,7 @@ export function Panes(props: {
   const { store, work, front, merged } = props
   // A tab another window took is closed here on its word, where the page has other windows.
   useTakenAway(work, props.tabWays?.session !== undefined)
-  const slots = useChatSlots(store, props.places)
+  const slots = useChatSlots(props.places)
   const hasDocs = work.docs.docs.length > 0
   const chatTab = chatTabOf(props.title, merged, front)
   const chatOpen = props.project && front.chatOpen

@@ -11,7 +11,14 @@ import type { Intent } from '@localix-code/contracts'
 import type { PageClient } from '@localix-code/runtime'
 import { consoleLog, workspaceOf } from '@localix-code/runtime'
 import type { Scope } from '@localix-code/transport-relay'
-import type { Carry, DocsStore, LayoutStore, PageStore, WorkspaceAsks } from '@localix-code/ui'
+import type {
+  Carry,
+  DocsStore,
+  LayoutStore,
+  PageStore,
+  WebPages,
+  WorkspaceAsks,
+} from '@localix-code/ui'
 import {
   createDocsStore,
   createLayoutStore,
@@ -66,6 +73,8 @@ export interface MachineWindowDeps {
   readonly hub?: { readonly machines: Machines; readonly scope: Scope | null }
   /** Where the tabs and layout are kept: the page's storage, or a test's. */
   readonly storage?: Pick<Storage, 'getItem' | 'setItem'>
+  /** The window's own pages (the Mac's in-app browser), read for a page chip as a message goes. */
+  readonly pages?: WebPages
 }
 
 /** What a host's window is drawn from and acts by. */
@@ -114,6 +123,7 @@ export function machineWindow(deps: MachineWindowDeps): MachineWindow {
       ...(deps.walk ? { openFolder: () => walk.open() } : {}),
       ...(deps.missed ? { missed: deps.missed } : {}),
       window: agentWindow(store, docs, (intent) => intents.act(intent)),
+      ...(deps.pages ? { pages: deps.pages } : {}),
     })
   const host = hub ? hub.machines.host(hub.scope, at.id, open) : open()
   if (at.closed) host.setFolder(null)

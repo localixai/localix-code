@@ -289,3 +289,23 @@
   font-size: var(--lx-text-xs);
   white-space: pre-wrap;
 }
+
+/* The link's ask (`page/link-leave.tsx`): the ui's one menu, its anchor laid over the link's box,
+   unseen and taking no press, so the menu stands by the link itself. */
+.lx-link-anchor {
+  position: fixed;
+  pointer-events: none;
+}
+
+.lx-link-anchor > .lx-menu,
+.lx-link-anchor button {
+  position: absolute;
+  inset: 0;
+}
+
+.lx-link-anchor button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  opacity: 0;
+}

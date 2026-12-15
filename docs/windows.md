@@ -26,8 +26,8 @@ or a window of the shell; each keeps its own tabs and panes apart by its name
 ## Work sessions and their documents
 
 A work session is a chat and what it has open beside it (`docs.ts`): files, diffs, terminals, a
-turn's changes and the project's board, each a document with a key of its kind (`f:<path>`,
-`d:<path>`, `t:<id>`, `c:<id>`, `b:board`), and the one in front of them.
+turn's changes, the project's board and web pages, each a document with a key of its kind
+(`f:<path>`, `d:<path>`, `t:<id>`, `c:<id>`, `b:board`, `p:<id>`), and the one in front of them.
 
 - **Each session keeps its own documents** (`docs-store.ts`, in the store the page gives: the
   browser's `localStorage`), so going back to a session brings back its files and its terminals.
@@ -45,6 +45,20 @@ turn's changes and the project's board, each a document with a key of its kind (
   through the page's store, fitted to its pane (`center.tsx`).
 - **A turn's changes** the chat showed are kept for this visit, not across a reload
   (`compares.ts`): their texts come from the chat, not from the disk.
+- **A web page** is the platform's own view laid over the pane (`web/`, `WebPages`: a WebKit view
+  on the Mac, a WebView on Android; none in a browser or the editor, where a page's tab says so and
+  opens it outside). It lives while some session has its tab and ends with the last one
+  (`page-keeper.tsx`); its tab is named by its title once it comes, and the address it moves to is
+  kept, so it opens there again. Over it: Back, Forward, Reload (Stop while loading), the address,
+  Page Size, Find (the terminal's row, read from the top) and Comment on an Element, which puts
+  the page as a chip and the element and the note as words into the composer, for the person to
+  send. Anything drawn over a page (a menu, a dialog) hides its view while it is up. On the Mac the
+  view is WebKit's own, laid over the slot beside the app's web view and apart from the app (no
+  bridge, a data store of its own, the app's scripts in a world of their own); a page that asks
+  for a window gets a page tab instead, and a download is refused (`apps/web/README.md`, This Mac).
+- **A link asks where it opens**, every time (`page/link-leave.tsx`): the ui's menu at the link,
+  the address as a small line with Copy at its end, then Open in Localix Code (a page tab of the
+  session in front, where the window shows pages) and Open in Browser; a mail link has Open.
 - **A file's unsaved text** stays its draft when its tab closes; opened again, the text comes back
   (`editor/drafts.ts`).
 - **What the chat sits beside is told to it** (`tell-chat.ts`): the file in front and the lines
@@ -72,7 +86,12 @@ The side (`side.tsx`) shows three views of the project the crumbs name: **Sessio
 The chosen view is the page's to keep (`layout-store.ts`). A session is renamed in its row by a
 double click on it (`home/session-row.tsx`); its second line says what waits on the person, else
 its agent and whether it is at work. **Search Sessions** (⇧⌘A) puts the keys in the sessions'
-search.
+search. The list is the person's own work: a session localixd found in an agent's own list
+(started in a terminal or another app, `ai.localix/origin` `found`) folds under one line at its
+foot, "3 Other Sessions" (`home/other-sessions.tsx`), until it is shown, its agent works or asks,
+or the person opens it here, after which it stays with the rest (`sessions-here.ts`); one kept
+from before localixd said where sessions came from stays with the rest. A search looks through
+both and opens the fold on what it finds there.
 
 The side is one frame whose content is a stack of layers (`side-stack.tsx`): at its root the
 project's views, and over them a layer a part of the app pushes (Settings first), which draws its

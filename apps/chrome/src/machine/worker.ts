@@ -5,25 +5,32 @@
  * also what keeps the worker alive while Chrome runs. A localixd that is missing, not allowed or
  * too old is tried again the same way (an update replaces the program for a moment); Chrome ends
  * an idle worker after half a minute, and starts it again, and this with it, on the next click.
- * The panel's setup screen is where the person is told.
+ * The panel's setup screen is where the person is told. Each connection keeps its callers'
+ * tools apart (`callers.ts`): every program the daemon names has tabs of its own.
  */
 import { connect } from '@localix-ai/localixd-sdk'
+import type { Toolbox } from '@localix-code/runtime'
 import { consoleLog } from '@localix-code/runtime'
 
 import pkg from '../../package.json' with { type: 'json' }
 import { browserHands } from '../hands/index.ts'
 import { HOST, openNative } from '../native/port.ts'
 import { agentTools } from '../panel/agent-tools.ts'
+import type { CallerTools } from './callers.ts'
+import { Callers } from './callers.ts'
 import { serveMachine } from './serve.ts'
 
 const FIRST_WAIT = 2_000
 const LONGEST_WAIT = 5 * 60_000
 
+/** A caller's window tool, in tabs of its own: no chat sits beside any tab here. */
+function callerTools(): CallerTools<Toolbox> {
+  const hands = browserHands({ panelTab: null, log: (text) => consoleLog.info(text) })
+  return { tools: agentTools(hands, undefined, false).tools, dispose: hands.dispose }
+}
+
 /** Serves the machine's browser for as long as the worker lives. */
 export function serveWhileRunning(): void {
-  // The window tool in tabs of its own: no chat sits beside any tab here.
-  const hands = browserHands({ panelTab: null, log: (text) => consoleLog.info(text) })
-  const box = agentTools(hands, undefined, false).tools
   const serverId = `chrome-machine-${crypto.randomUUID()}`
   let wait = FIRST_WAIT
   const again = (): void => {
@@ -34,25 +41,26 @@ export function serveWhileRunning(): void {
     openNative({
       connect: () => chrome.runtime.connectNative(HOST),
       lastError: () => chrome.runtime.lastError?.message,
-    })
-      .then(({ transport }) =>
-        serveMachine({
-          transport,
-          connect,
-          tools: box,
-          serverId,
-          version: pkg.version,
-          log: (text) => consoleLog.info(text),
-        }),
-      )
-      .then(
-        (served) => {
-          if (!served.served) return
-          wait = FIRST_WAIT
-          served.ended.then(again, again)
-        },
-        () => again(),
-      )
+    }).then(({ transport }) => {
+      // A caller's number is the daemon run's: a new connection starts with none.
+      const callers = new Callers(callerTools)
+      const ended = (): void => {
+        callers.dispose()
+        again()
+      }
+      return serveMachine({
+        transport,
+        connect,
+        tools: (caller) => callers.of(caller),
+        serverId,
+        version: pkg.version,
+        log: (text) => consoleLog.info(text),
+      }).then((served) => {
+        if (!served.served) return callers.dispose()
+        wait = FIRST_WAIT
+        served.ended.then(ended, ended)
+      }, ended)
+    }, again)
   }
   start()
 }

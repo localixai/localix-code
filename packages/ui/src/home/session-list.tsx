@@ -19,6 +19,8 @@ import { useClock } from '../motion/use-clock.ts'
 import type { DraftChat } from './session-draft.tsx'
 import { DraftRow } from './session-draft.tsx'
 import { SessionGroups } from './session-groups.tsx'
+import { OtherSessions, splitOthers } from './other-sessions.tsx'
+import { openedHere, useOpenedHere } from './sessions-here.ts'
 import type { SessionManage } from './session-manage.tsx'
 import type { WorkSessions } from './session-work.tsx'
 import { WorkBand } from './session-work.tsx'
@@ -240,10 +242,19 @@ export function SessionList(props: SessionListProps) {
     [scope.shown, query],
   )
   const work = props.work
-  const groups = useMemo(() => groupsOf(found.slice(0, limit), now), [found, limit, now])
+  const here = useOpenedHere()
+  const chosen = work?.chosen ?? null
+  const { own, others } = useMemo(() => splitOthers(found, here, chosen), [found, here, chosen])
+  const groups = useMemo(() => groupsOf(own.slice(0, limit), now), [own, limit, now])
+  const openHere = (row: Row) => {
+    openedHere(row.id)
+    open(row)
+  }
   const loading = listing === 'loading' && rows.length === 0
   const draft = draftShown(query, props.draft)
-  const emptyHere = isEmpty(query, found.length, listing, draft)
+  const emptyHere = isEmpty(query, own.length + others.length, listing, draft)
+  const showFolder = scope.all || folders.length > 1
+  const shared = { harnesses, now, open: openHere, showFolder, manage: props.manage, work }
   return (
     <section className="lx-sessions" aria-label="Chats" data-look={work ? 'work' : undefined}>
       <ListHead
@@ -258,24 +269,17 @@ export function SessionList(props: SessionListProps) {
       ) : null}
       {loading ? <SkeletonRows count={6} /> : null}
       {draft ? <DraftRow draft={draft} /> : null}
-      <SessionGroups
-        groups={groups}
-        harnesses={harnesses}
-        now={now}
-        open={open}
-        showFolder={scope.all || folders.length > 1}
-        manage={props.manage}
-        work={work}
-      />
-      {found.length > limit ? (
+      <SessionGroups {...shared} groups={groups} />
+      {own.length > limit ? (
         <button
           type="button"
           className="lx-link-button lx-show-more"
           onClick={() => setLimit(limit + PAGE * 2)}
         >
-          Show more ({found.length - limit})
+          Show more ({own.length - limit})
         </button>
       ) : null}
+      <OtherSessions {...shared} rows={others} query={query} />
       <ListNotes
         query={found.length === 0 ? query : ''}
         empty={emptyHere ? (work ? 'work' : emptyKind(props.held, scope.all)) : null}

@@ -3,7 +3,7 @@
  * then a short list of things to start with, each a row with its glyph, its label and its keys as
  * separate keycaps; only the rows that apply, in a fixed order (ask about the focused file, fix
  * the workspace's problems, review its changes, add context, commands, the history, the chat in an
- * editor tab). The rows put what they need into the composer (`composer-handle.tsx`) and focus it;
+ * editor tab, and where no agent runs, adding one in Settings). The rows put what they need into the composer (`composer-handle.tsx`) and focus it;
  * ↑↓ move between them, Enter runs one. They fade out while the draft holds anything.
  */
 import { StartList } from '../controls/start-list.tsx'
@@ -19,7 +19,7 @@ import { Codicon } from '../icons/icon.tsx'
 import { keycaps } from '../lib/keycaps.ts'
 import { onMac } from '../workspace/key-table.ts'
 import { useAbilities, useBindings } from '../abilities.tsx'
-import { useHistoryToggle } from './history.tsx'
+import { useHistoryToggle, useShowAgents } from './history.tsx'
 import { startRows } from './start-rows.ts'
 import type { StartRow } from './start-rows.ts'
 
@@ -28,6 +28,8 @@ export interface EmptyDraftProps {
   readonly slot: Slot
   /** The draft holds something: the rows step back. */
   readonly quiet: boolean
+  /** An agent runs on the machine; with none, the last row adds one. */
+  readonly agent: boolean
 }
 
 function useEditor(host: UiHost): ActiveEditor | null {
@@ -36,10 +38,11 @@ function useEditor(host: UiHost): ActiveEditor | null {
   return editor
 }
 
-export function EmptyDraft({ workspace, slot, quiet }: EmptyDraftProps) {
+export function EmptyDraft({ workspace, slot, quiet, agent }: EmptyDraftProps) {
   const host = useHost()
   const editor = useEditor(host)
   const history = useHistoryToggle()
+  const showAgents = useShowAgents()
   const mac = onMac()
   const bindings = useBindings()
   const insert = (parts: readonly DraftPart[]) => host.signal({ type: 'insert', parts })
@@ -49,6 +52,7 @@ export function EmptyDraft({ workspace, slot, quiet }: EmptyDraftProps) {
     workspace,
     inEditor: usePlace() === 'editor',
     can: useAbilities().intents,
+    agent,
   })
   const run: { readonly [K in StartRow['action']]: (row: StartRow) => void } = {
     insert: (row) => insert(row.parts),
@@ -58,6 +62,7 @@ export function EmptyDraft({ workspace, slot, quiet }: EmptyDraftProps) {
     command: () => slot.current?.command(),
     history: () => history(),
     editor: () => host.post({ type: 'chat.pop' }),
+    agents: () => showAgents?.(),
   }
   return (
     <div className="lx-empty-draft">

@@ -9,7 +9,6 @@
  */
 import { MAIN_PANE, shownIn } from '@localix-code/contracts'
 import type { RefObject } from 'react'
-import { terminalNames } from '@localix-code/view'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 
 import { fit as fitTerminal, keptFont as terminalFont } from '../terminals/terminal-pad.ts'
@@ -38,6 +37,7 @@ import { leavesOf } from './pane-tree.ts'
 import { splitOf } from './split-keys.ts'
 import { SplitView, tooSmall } from './split-view.tsx'
 import type { Rect, Side } from './pane-geometry.ts'
+import { useTabNames } from './tab-names.ts'
 
 export interface CenterProps {
   readonly adding: boolean
@@ -181,9 +181,8 @@ export function Center(props: CenterProps) {
   const phone = usePhone()
   const split = frontSplit(docs)
   const narrow = split !== null && (phone || (room !== null && tooSmall(split, room)))
-  // A terminal's tab is named by what runs in it, as the app's are, not by its shell's title;
-  // the chat is told it by the same name.
-  const programs = terminalNames(view.terminals.list ?? [])
+  // The chat is told a terminal by the name its tab has.
+  const programs = useTabNames(view.terminals.list)
   const chat = props.chat
   const chatFront = chat?.front === true
   useMainTerminal(props, chatFront, pane)

@@ -1,7 +1,9 @@
 /**
  * The MCP servers the host sets (`mcp` event): none by default, and once set, sent in every
  * `session/new`, `session/resume` of an opened chat and `session/resume` of a chat read apart for
- * a handed-over prompt. A list set later reaches only the sessions requested after it.
+ * a handed-over prompt; a read declares none this client serves itself (`acp`), since declaring
+ * one takes over the chat's tools from the client that serves them. A list set later reaches only
+ * the sessions requested after it.
  */
 import { describe, expect, test } from 'bun:test'
 
@@ -61,9 +63,10 @@ describe('the host sets servers', () => {
     expect(driver.last('session/resume')?.params?.['mcpServers']).toEqual([STUDIO])
   })
 
-  test('a chat read apart for a handed-over prompt is resumed with them', () => {
+  test('a chat read apart for a handed-over prompt is resumed with them, but its own', () => {
     const driver = new Driver().ready()
-    driver.event({ kind: 'mcp', servers: [STUDIO] })
+    const window: McpServer = { type: 'acp', name: 'window', serverId: 'window' }
+    driver.event({ kind: 'mcp', servers: [window, STUDIO] })
     driver.intent({ type: 'session.open', id: SID })
     driver.answer('session/resume', RESUME_RESULT)
     driver.line({

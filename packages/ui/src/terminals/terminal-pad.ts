@@ -18,8 +18,9 @@ import { pressed } from '../controls/terminal-keys.ts'
 /** The font's size in px: its least, its most and its first. */
 export const FONT = { least: 9, most: 22, first: 13 } as const
 /** A cell of the monospace font, by its size: as wide as 0.6 of it, as tall as its line. */
-const WIDE = 0.6
-const TALL = 1.3
+export const CELL = { wide: 0.6, tall: 1.3 } as const
+const WIDE = CELL.wide
+const TALL = CELL.tall
 /** The most arrows one drag sends at once. */
 const MOST_ARROWS = 10
 

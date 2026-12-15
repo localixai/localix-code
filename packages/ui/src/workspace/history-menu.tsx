@@ -29,7 +29,7 @@ export function HistoryMenu(props: {
 }) {
   const past = historyOf(props.docs)
   const shortcut = keyWords('history')
-  const name = shortcut === '' ? 'History' : `History (${shortcut})`
+  const name = shortcut === '' ? 'Tab History' : `Tab History (${shortcut})`
   const entries: readonly ListEntry[] = past.length
     ? past.map((each) => ({
         id: each.key,
@@ -41,7 +41,7 @@ export function HistoryMenu(props: {
     : [{ id: NONE, label: 'No History', disabled: true }]
   return (
     <Menu
-      label="History"
+      label="Tab History"
       side="bottom"
       align="end"
       fixed

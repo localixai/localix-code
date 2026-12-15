@@ -1,12 +1,13 @@
 /**
  * A new prompt's key, a version 4 UUID. `crypto.randomUUID` is offered only to a secure context,
  * and a page loaded from a string (the app's window loads the chat so) is none; its random bytes
- * (`crypto.getRandomValues`) are offered everywhere, so the key is made from them there.
+ * (`crypto.getRandomValues`) are offered everywhere, so the key is made from them there. Other
+ * ids made in the window (a comment on a page) take the same `uuid`.
  */
 import type { PromptKey } from '@localix-code/contracts'
 import { promptKey } from '@localix-code/contracts'
 
-function uuid(): string {
+export function uuid(): string {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
   const bytes = crypto.getRandomValues(new Uint8Array(16))
   bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40

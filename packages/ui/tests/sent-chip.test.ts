@@ -20,10 +20,23 @@ const part = (over: Partial<Context>): Context => ({
 })
 
 describe('sentOpens', () => {
-  test('a page with its address shows it, the tab it came from not known any more', () => {
+  test('a page with its address shows it, the page it came from not known any more', () => {
     expect(sentOpens(part({}))).toEqual({
       type: 'ref.show',
-      ref: { kind: 'page', tab: null, url: 'https://e.com/docs', label: 'Docs' },
+      ref: { kind: 'page', target: null, url: 'https://e.com/docs', label: 'Docs', epoch: null },
+    })
+  })
+
+  test("comments on a page's elements open the page they are on", () => {
+    expect(sentOpens(part({ source: 'element', label: 'Comments on Docs' }))).toEqual({
+      type: 'ref.show',
+      ref: {
+        kind: 'page',
+        target: null,
+        url: 'https://e.com/docs',
+        label: 'https://e.com/docs',
+        epoch: null,
+      },
     })
   })
 

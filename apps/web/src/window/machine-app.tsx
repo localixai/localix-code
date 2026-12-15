@@ -17,6 +17,7 @@ import type {
   OnDisk,
   LayoutStore,
   PageStore,
+  WebPages,
   WorkspaceAsks,
   WorkspaceReaders,
 } from '@localix-code/ui'
@@ -26,6 +27,7 @@ import {
   FolderPicker,
   machineShown,
   usePageSnapshot,
+  WebPagesContext,
   Workspace,
 } from '@localix-code/ui'
 import type { ReactNode } from 'react'
@@ -67,6 +69,8 @@ export interface MachineAppParts {
   /** The localixd the app keeps for this machine (this Mac's own), for its status item and Settings. */
   readonly keeper?: Keeper
   readonly onDisk?: OnDisk
+  /** Web pages inside the window (the macOS app's in-app browser); none where a link opens outside. */
+  readonly pages?: WebPages
   /** What the app adds to Settings of its own (a phone's: its updates, the hand's touches). */
   readonly app?: AppSettings
   /** The window is served to its chats' agents: Settings offers Agent access. */
@@ -208,20 +212,22 @@ export function MachineApp({ parts }: { readonly parts: MachineAppParts }) {
       {parts.body !== undefined ? (
         <WindowPage lead={lead}>{parts.body}</WindowPage>
       ) : (
-        <Workspace
-          lead={lead}
-          store={store}
-          readers={parts.readers}
-          folder={folder}
-          docs={parts.docs}
-          layout={parts.layout}
-          asks={parts.asks}
-          openProject={openProject}
-          openFolder={openFolder}
-          {...(closed ? {} : { closeProject: parts.closeProject })}
-          {...(machineShown(parts.list) || folder === '' ? { machine: machine.name } : {})}
-          {...ownParts(parts, addServer)}
-        />
+        <WebPagesContext.Provider value={parts.pages ?? null}>
+          <Workspace
+            lead={lead}
+            store={store}
+            readers={parts.readers}
+            folder={folder}
+            docs={parts.docs}
+            layout={parts.layout}
+            asks={parts.asks}
+            openProject={openProject}
+            openFolder={openFolder}
+            {...(closed ? {} : { closeProject: parts.closeProject })}
+            {...(machineShown(parts.list) || folder === '' ? { machine: machine.name } : {})}
+            {...ownParts(parts, addServer)}
+          />
+        </WebPagesContext.Provider>
       )}
       {parts.over}
       <AddHere parts={parts} open={adding} close={() => setAdding(false)} />

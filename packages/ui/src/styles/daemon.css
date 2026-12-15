@@ -107,41 +107,113 @@
   font-size: var(--lx-text-sm);
 }
 
-/* The daemon's log: its lines, the newest last, each its time, its event and its fields, on the
-   page's one left edge with its title (the panel's rule above). */
-.lx-daemon-lines {
+/* The daemon's log (`home/daemon-log.tsx`): a console in the page, no frame round it. One bar of
+   Filter, Wrap, Copy and Follow over a hairline, then the lines filling the rest of the height,
+   scrolling on their own both ways: each its quiet time, a warning's or an error's glyph in a
+   column of its own, its event in the text's colour (a warning's and an error's in theirs) and its
+   fields soft. Unwrapped, a line keeps one row and the list scrolls sideways; wrapped, its words
+   break under themselves, the time and mark kept in their columns. */
+.lx-dlog {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.lx-dlog-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-1);
+  padding-bottom: var(--lx-space-3);
+  border-bottom: 1px solid var(--lx-line-soft);
+}
+
+.lx-dlog-filter {
+  flex: 1;
+  min-width: 0;
+  max-width: 24rem;
+  margin-right: auto;
+  font-size: var(--lx-text-sm);
+}
+
+.lx-dlog-said {
+  flex: none;
+  margin: 0;
+  padding-top: var(--lx-space-3);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+}
+
+.lx-dlog-lines {
   flex: 1;
   min-height: 0;
   margin: 0;
-  padding: 0;
+  padding: var(--lx-space-2) 0 0;
   overflow: auto;
   list-style: none;
   font-family: var(--lx-mono);
-  font-size: var(--lx-text-sm);
+  font-size: var(--lx-text-xs);
   line-height: 20px;
 }
 
-.lx-daemon-line {
+.lx-dlog-line {
   display: flex;
-  gap: var(--lx-space-2);
-  white-space: nowrap;
+  gap: var(--lx-space-3);
+  width: max-content;
+  min-width: 100%;
+  white-space: pre;
 }
 
-.lx-daemon-line-at,
-.lx-daemon-line-fields {
-  color: var(--lx-fg-soft);
+.lx-dlog-lines[data-wrap] .lx-dlog-line {
+  width: auto;
+}
+
+.lx-dlog-lines[data-wrap] .lx-dlog-words {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 /* The time is a column of its own, as wide as `21:43:35`: a line localixd gave no time keeps it
    empty, so every line's event starts in one place. */
-.lx-daemon-line-at {
+.lx-dlog-at {
   flex: none;
   min-width: 8ch;
+  color: var(--lx-fg-faint);
 }
 
-.lx-daemon-line[data-level='warn'] .lx-daemon-line-event,
-.lx-daemon-line[data-level='error'] .lx-daemon-line-event {
+.lx-dlog-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--lx-space-4);
+}
+
+.lx-dlog-line[data-level='warn'] :is(.lx-dlog-mark, .lx-dlog-event) {
   color: var(--lx-warning);
+}
+
+.lx-dlog-line[data-level='error'] :is(.lx-dlog-mark, .lx-dlog-event) {
+  color: var(--lx-error);
+}
+
+.lx-dlog-fields {
+  color: var(--lx-fg-soft);
+}
+
+/* Where a day starts, in a log over midnight: the day's name, quiet, in the text's own font. */
+.lx-dlog-day {
+  padding: var(--lx-space-3) 0 var(--lx-space-1);
+  color: var(--lx-fg-faint);
+  font-family: var(--lx-font);
+}
+
+/* What the filter found, lit as a find's matches are, the words unchanged. */
+.lx-dlog mark {
+  border-radius: var(--lx-radius-1);
+  background: var(--lx-match);
+  color: inherit;
 }
 
 /* A page's own buttons under its groups (the account's Sign Out), at its right edge. */

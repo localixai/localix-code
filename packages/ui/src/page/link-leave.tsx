@@ -1,23 +1,28 @@
 /**
  * Every link that leaves an app around the page goes through here, one rule for all of them: an
- * address the person has not seen yet (a link in the chat, in a file) is asked about first: the
- * address in full, Open, Copy Link. Under a finger that is the ui's one bottom sheet, as the
- * phone's others are (a swipe down, a tap above it or Back cancels); with a mouse, the window's
- * one dialog with its Cancel. Where the person already chose (`data-lx-asked`), the link opens at
- * once. Open is the phone's own app for it (the browser, mail), never the page's WebView. A
- * browser has no need of it: its links open tabs.
+ * address the person has not seen yet (a link in the chat, in a file, a page chip) is asked about
+ * every time, by the ui's one menu at the link: the address as a small line over the rows, the
+ * copy glyph at its end (a long one scrolls sideways), then where it goes. Where the window shows
+ * web pages of its own (`web/in-app.ts`), a web address opens in Localix Code, as a page tab of the
+ * work session in front, or in the browser; a mail link, or a window with no pages, has one way,
+ * Open. Return takes the first row, Escape or a press outside gives up. Under a finger the menu is
+ * the ui's one bottom sheet. Where the person already chose (`data-lx-asked`), the link opens
+ * outside at once. Outside is the system's own app for it, never the page's WebView. A browser has
+ * no need of any of it: its links open tabs, and a chip's address opens one (`askAboutLink`).
  */
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
-import { Button } from '../controls/button.tsx'
-import { Dialog } from '../controls/dialog.tsx'
-import { Drawer } from '../controls/drawer.tsx'
+import { CopyCommand } from '../controls/copy-command.tsx'
+import { Menu } from '../controls/menu.tsx'
+import type { MenuAsk } from '../controls/menu.tsx'
+import type { ListEntry } from '../controls/option-list.tsx'
 import { tappedLink } from '../lib/outside-link.ts'
-import { useCoarse } from '../lib/screen.ts'
+import { openInside } from '../web/in-app.ts'
+import { webAddress } from '../web/page-address.ts'
 
 export interface LinkActions {
-  /** Opens the address in the phone's own app for it. */
+  /** Opens the address in the system's own app for it. */
   readonly open: (url: string) => Promise<void>
   readonly copy: (text: string) => Promise<void>
   readonly log: (text: string) => void
@@ -31,37 +36,92 @@ const run = (
   url: string,
 ) => job(url).catch((error: unknown) => actions.log(`${what} ${url} failed: ${String(error)}`))
 
-const TITLE = 'Open This Link?'
+/** The address asked about, where the menu stands (the link's box), and the way inside, if any. */
+/** A box in the window, as `getBoundingClientRect` gives it. */
+interface Box {
+  readonly left: number
+  readonly top: number
+  readonly width: number
+  readonly height: number
+}
 
-/** The sheet's ask under a finger: the address in full, Open and Copy Link, a finger's width. */
-function LinkSheet(props: {
-  readonly url: string | null
-  readonly shown: string
-  readonly close: () => void
-  readonly open: () => void
-  readonly copy: () => void
+export interface Asked {
+  readonly url: string
+  readonly at: Box
+  readonly inside: ((url: string) => void) | null
+  readonly ask: MenuAsk
+}
+
+/** The ask, where it can be made: the layer drawn, else none (a browser). */
+let ask: ((url: string, at: Element | null) => void) | null = null
+/** What was last pressed, a chip's address being asked about where it was pressed. */
+let pressed: Element | null = null
+
+/** The address a chip or the chat gives asked about as a tapped link is; a browser opens a tab. */
+export function askAboutLink(url: string): void {
+  if (ask !== null) ask(url, pressed?.isConnected === true ? pressed : null)
+  else void globalThis.open?.(url, '_blank', 'noopener,noreferrer')
+}
+
+/** The rows: in Localix Code first where it can be, then the browser. */
+const linkEntries = (inside: boolean): readonly ListEntry[] =>
+  inside
+    ? [
+        { id: 'inside', label: 'Open in Localix Code' },
+        { id: 'outside', label: 'Open in Browser' },
+      ]
+    : [{ id: 'outside', label: 'Open' }]
+
+/** The box the menu stands by: the line of the link the press was on (a link may wrap), the
+ *  pressed element's, or the window's top middle with none. */
+function boxOf(at: Element | null, point?: { readonly x: number; readonly y: number }): Box {
+  if (at === null) {
+    const { innerWidth: wide, innerHeight: high } = document.defaultView ?? globalThis
+    return { left: wide / 2, top: high / 4, width: 0, height: 0 }
+  }
+  const lines = [...at.getClientRects()]
+  const hit = point ? lines.find((box) => point.y >= box.top && point.y <= box.bottom) : undefined
+  return hit ?? at.getBoundingClientRect()
+}
+
+/** The menu at the link: an anchor laid over the link's box, the menu's rows, the address on top. */
+export function LinkMenu(props: {
+  readonly asked: Asked
+  readonly pick: (id: string) => void
+  readonly copy: (text: string) => void
 }) {
+  const { at, url } = props.asked
   return (
-    <Drawer open={props.url !== null} close={props.close} title={TITLE} head={{}} fit>
-      <div className="lx-link-sheet">
-        <p className="lx-link-url">{props.shown}</p>
-        <Button look="ink" block onClick={props.open}>
-          Open
-        </Button>
-        <Button look="quiet" block onClick={props.copy}>
-          Copy Link
-        </Button>
-      </div>
-    </Drawer>
+    <div
+      className="lx-link-anchor"
+      style={{ left: at.left, top: at.top, width: at.width, height: at.height }}
+    >
+      <Menu
+        label="Open Link"
+        entries={linkEntries(props.asked.inside !== null)}
+        pick={(entry) => props.pick(entry.id)}
+        openAsk={props.asked.ask}
+        fixed
+        head={<CopyCommand look="line" command={url} label="Copy Link" copy={props.copy} />}
+        trigger={(trigger) => (
+          <button type="button" tabIndex={-1} aria-hidden="true" {...trigger} />
+        )}
+      />
+    </div>
   )
 }
 
 function LinkLayer({ actions }: { readonly actions: LinkActions }) {
-  const [url, setUrl] = useState<string | null>(null)
-  // The last address stays in the sheet while it slides away.
-  const [shown, setShown] = useState('')
-  const finger = useCoarse()
+  const [asked, setAsked] = useState<Asked | null>(null)
   useEffect(() => {
+    const show = (url: string, at: Box) => {
+      const inside = webAddress(url) ? openInside() : null
+      setAsked({ url, at, inside, ask: { asked: () => undefined } })
+    }
+    ask = (url, at) => show(url, boxOf(at))
+    const onPress = (event: PointerEvent) => {
+      pressed = event.target instanceof Element ? event.target : null
+    }
     const onClick = (event: MouseEvent): void => {
       const link = tappedLink(event.target)
       if (link === null) return
@@ -73,44 +133,24 @@ function LinkLayer({ actions }: { readonly actions: LinkActions }) {
         return
       }
       event.stopPropagation()
-      setShown(link.url)
-      setUrl(link.url)
+      const anchor = event.target instanceof Element ? event.target.closest('a') : null
+      show(link.url, boxOf(anchor, { x: event.clientX, y: event.clientY }))
     }
+    document.addEventListener('pointerdown', onPress, true)
     document.addEventListener('click', onClick, true)
-    return () => document.removeEventListener('click', onClick, true)
+    return () => {
+      document.removeEventListener('pointerdown', onPress, true)
+      document.removeEventListener('click', onClick, true)
+      ask = null
+    }
   }, [actions])
-  const close = () => setUrl(null)
-  const then = (what: string, job: (url: string) => Promise<void>) => () => {
-    close()
-    if (url !== null) void run(actions, what, job, url)
+  if (asked === null) return null
+  const pick = (id: string) => {
+    if (id === 'inside' && asked.inside !== null) asked.inside(asked.url)
+    else void run(actions, 'opening', actions.open, asked.url)
   }
-  if (finger)
-    return (
-      <LinkSheet
-        url={url}
-        shown={shown}
-        close={close}
-        open={then('opening', actions.open)}
-        copy={then('copying', actions.copy)}
-      />
-    )
-  return (
-    <Dialog
-      open={url !== null}
-      tone="neutral"
-      icon="open"
-      title={TITLE}
-      detail={url ?? ''}
-      yes="Open"
-      body={
-        <Button look="quiet" onClick={then('copying', actions.copy)}>
-          Copy Link
-        </Button>
-      }
-      onYes={then('opening', actions.open)}
-      onClose={close}
-    />
-  )
+  const copy = (text: string) => void run(actions, 'copying', actions.copy, text)
+  return <LinkMenu asked={asked} pick={pick} copy={copy} />
 }
 
 /** Catches the page's web and mail links from now on, each asked about before it leaves. */

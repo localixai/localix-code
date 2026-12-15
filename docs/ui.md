@@ -959,6 +959,20 @@ The tokens set the timings (the kit's `tokens.css`); a component never picks its
   value or chevron on the right. A fill belongs only to what is pressed or typed into: a row's
   hover, a field, a selection. A new settings screen starts from these sections, never from a
   card of its own.
+- **One column, near its list.** A section's page is one column at most 55rem (880 px) wide,
+  with a third of the room left over before it and two thirds after, so it stands near the list
+  it belongs to and the room around it reads as a margin (`prefs.css`); its groups stand one under
+  another, each title over its rows, 32 px apart; a hint keeps to 35rem. A quiet button on a
+  row's right ends its words on the column's edge, where a value's end. A page of a stream or a
+  table (a machine's Log) is wide: it takes the place's whole width and height and scrolls on its
+  own.
+- **A page inside a section takes the section's head**: "Machines › This Mac › Log" in place of
+  the title and its line, each step above the last a way back and Back one step up
+  (`section-head.tsx`, `StepScope`); no page draws a second head under it.
+- **A log is a console in the page** (`home/daemon-log.tsx`): no frame round it; one bar of
+  Filter, Wrap Lines, Copy Lines and Follow over a hairline; each line its quiet time, a glyph for
+  a warning or an error (in their colours), its event and its soft fields; unwrapped, a long line
+  scrolls sideways with the list; where the day turns, the day's name.
 
 ## Known gaps
 

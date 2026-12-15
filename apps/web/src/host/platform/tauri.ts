@@ -2,11 +2,11 @@
  * The app's shell as a platform: each field there when the shell says it has the capability
  * (`shell.ts`). The hand's touches through the window's bridge or the haptics plugin, links
  * through the opener, Android's Back, the ground under the system's bars, the page laid out
- * again on resume, the app's own updates by the shell's commands.
+ * again on resume, the app's own updates by the shell's commands, web pages inside the window.
  */
 import { consoleLog } from '@localix-code/runtime'
 import type { OnDisk, WaitingNotice } from '@localix-code/ui'
-import { eventFired } from '@localix-code/ui'
+import { eventFired, openInside } from '@localix-code/ui'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
@@ -22,6 +22,8 @@ import { tauriKept } from './tauri-kept.ts'
 import { tauriKeeper } from './tauri-keeper.ts'
 import { followMenuBar } from './tauri-menu.ts'
 import { tauriReturns } from './tauri-returns.ts'
+import type { Told } from './tauri-pages.ts'
+import { tauriPages } from './tauri-pages.ts'
 import { phoneServersShell } from './tauri-servers.ts'
 import { watchResume } from './tauri-ground.ts'
 import { playTouch } from './tauri-haptics.ts'
@@ -67,6 +69,22 @@ const shellCommands: UpdatesShell = {
   listen: async (event, heard) => listen(event, ({ payload }) => heard(payload)),
 }
 
+/** The in-app browser over the shell's commands; this window hears its own pages' events. */
+const shellPages = () =>
+  tauriPages({
+    invoke: (command, args) => invoke(command, args),
+    listen: (heard) =>
+      void getCurrentWebviewWindow()
+        .listen<Told>('page', ({ payload }) => heard(payload))
+        .catch((error: unknown) => warn(`the window's pages: ${String(error)}`)),
+    openTab: (url) => {
+      const inside = openInside()
+      if (inside === null) warn('a page asked for a window, and no workspace takes it')
+      else inside(url)
+    },
+    warn,
+  })
+
 /** The platform the shell's `capabilities` make. */
 export function tauriPlatform(capabilities: ReadonlySet<ShellCapability>): Platform {
   const has = (one: ShellCapability) => capabilities.has(one)
@@ -103,5 +121,6 @@ export function tauriPlatform(capabilities: ReadonlySet<ShellCapability>): Platf
     updates: given('updates', shellCommands),
     newWindow: has('windows') ? (carry) => openAppWindow(carry, warn) : null,
     followTitle: has('windows') ? () => followTitle(warn) : null,
+    pages: has('pages') ? shellPages() : null,
   }
 }

@@ -123,3 +123,14 @@ export { eventFired } from './workspace/event-center.tsx'
 export type { OnDisk } from './workspace/tree-ways.ts'
 export { setComputerFiles } from './drag/computer.ts'
 export type { ComputerFiles, ComputerPlace, Walked } from './drag/computer.ts'
+export { WebPagesContext, useWebPages } from './web/web-context.ts'
+export { openInside } from './web/in-app.ts'
+export type {
+  FindAsk,
+  Found,
+  PagePlace,
+  PageSize,
+  PageState,
+  PickedElement,
+  WebPages,
+} from './web/web-pages.ts'

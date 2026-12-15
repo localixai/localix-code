@@ -2,7 +2,8 @@
  * A prompt that hands another chat to the agent: a `context` part of source `session`, its `ref`
  * the chat's id, comes from the host with no text. The core fills it with that chat's transcript
  * as text: at once from its own state when the chat is open here, else by resuming it apart for
- * its newest turns (`handover-answer.ts` reads the replay), the prompt held meanwhile.
+ * its newest turns (`handover-answer.ts` reads the replay), the prompt held meanwhile. A read
+ * declares no server this client serves (`readServers`): the chat's tools stay with their client.
  */
 import type { ReplayFrom } from '@localix-ai/localixd-sdk'
 import type { ContextSource, PromptPart, SessionId } from '@localix-code/contracts'
@@ -11,7 +12,7 @@ import { sessionId } from '@localix-code/contracts'
 import type { Hole, Peek } from './state.ts'
 import { transcriptText } from './transcript-text.ts'
 import type { Tx } from './tx.ts'
-import { call, mcpServers } from './tx.ts'
+import { call, readServers } from './tx.ts'
 
 /** Turns of a closed chat read for it. */
 const TURNS = 10
@@ -27,6 +28,7 @@ const READ_BY_CORE: { readonly [K in ContextSource]: boolean } = {
   issue: false,
   pull: false,
   page: false,
+  element: false,
   card: false,
 }
 
@@ -72,6 +74,6 @@ export function askChat(tx: Tx, hole: Hole, part: PromptPart): void {
   if (peek) return
   const cwd = tx.state.view.sessions.find((entry) => entry.id === chat)?.cwd ?? ''
   const replayFrom: ReplayFrom = { type: '_ai.localix/tail', turns: TURNS }
-  const params = { sessionId: chat, cwd, mcpServers: mcpServers(tx, chat), replayFrom }
+  const params = { sessionId: chat, cwd, mcpServers: readServers(tx), replayFrom }
   call(tx, 'session/resume', params, { kind: 'peek', chat })
 }

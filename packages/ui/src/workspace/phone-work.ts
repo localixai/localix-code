@@ -53,6 +53,7 @@ const diffPath = (doc: Doc): string | null =>
     terminal: () => null,
     compare: () => null,
     board: () => null,
+    page: () => null,
   })
 
 /** Two paths in the order of the Git view's tree: a folder's files before the files beside it. */

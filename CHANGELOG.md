@@ -2,13 +2,77 @@
 
 ## Unreleased
 
+- Comment on an Element puts one chip in the composer, the way a file is attached: the element's
+  name on it, the page, the element's role and your note on hover, removable before you send.
+  Before, the comment was typed into your message as words. What goes with it is the element as
+  the page showed it when you picked it (its role, name, a selector, its text and markup, with
+  tokens, handlers and query strings stripped), so the agent finds it even after the page moved.
+  A page tab in front of the chat is offered as the message's context, as the file in front is.
+- A page in the prompt is a small handle, not its text: its id as the agent's tools name it
+  (`p:7`, `c:4`), title, address, whether it is still open, closed or has gone on to another
+  load, what the agent may do with it, and the text the person selected (at most 2000
+  characters). The agent reads more through its tools; Chrome no longer sends up to 60,000
+  characters of the page with every message. Comments on a page's elements go as one group per
+  page, the person's notes apart from the page's own data about the elements, and the page's
+  header is said once.
+- The wheel and the trackpad scroll a terminal. On a shell they move through its history; on a
+  full-screen program that takes the mouse they reach it, and one that does not (less, man, top)
+  gets arrow keys, as a desktop terminal sends there. Before, a terminal took only a finger's drag,
+  so on the Mac and in a browser nothing scrolled. Works with localixd 0.8.0.
+- A new chat on a machine where no agent runs shows the same quiet start list as any new chat,
+  with Add a Coding Agent… as its last row, which opens Settings' Agents, instead of the whole
+  agents' panel in the chat. A prompt sent there says that no coding agent runs on this machine,
+  with Add Agent…, instead of the daemon's "Invalid params".
+- Chrome: an agent's ref (`e12`) acts only on the page whose snapshot showed it. After the tab
+  went on to another page, an old ref is refused as stale instead of naming whatever element now
+  has that number; a ref in a tab the agent never read is refused too. An `interact` whose address
+  did not open stops there, and a click or keys whose page went away before it answered is never
+  done a second time: the agent is told its outcome is unknown and reads the page. The browser's
+  hands are now the package `@localix-code/hands`, so an in-app browser can take them.
+- Chrome, as the browser of the app's agents: each program that calls keeps its own tabs, so one
+  agent never reads or closes the tabs another opened. Their tabs open in a Chrome window of their
+  own, behind yours, instead of in front in the window you used last, so your tab in front and your
+  focus are never taken. They cannot list, group or close your own tabs any more (the side panel's
+  chat still can, on your word), and a screenshot taken while you switched tabs is refused rather
+  than given, since it could show your page. Needs localixd 0.9.0.
+- Handing one chat to another no longer moves the first chat's tools. Reading its transcript
+  declared this window's own `window` server for it, so its agent's browser, terminal and file
+  calls went to the window that read it instead of the one serving it. A read now names no tool of
+  its own, and the chat's tools stay with the client that serves them.
+- On this Mac, web pages open inside the window as tabs of a work session: Open in Localix Code on
+  a link shows the page in place, with Back, Forward, Reload, its address, Page Size, Find and
+  Comment on an Element. Each page is a WebKit view apart from the app: it reaches nothing of it,
+  keeps its cookies apart from Safari's and the app's own, and opens only web addresses; a link
+  that asks for a new window opens as another page tab, and a download is refused.
 - A new work session keeps what it holds. A terminal or file opened in it before its first message
   goes with the chat that message starts; before, it stayed behind in the next new work session.
   Left for another chat with words typed or a document open, its row stays at the head of
   Sessions, so one press brings it back; an empty one goes as before.
 - On this Mac, Open Folder… is macOS's own open panel. On another machine, a phone's server or in a
   browser it is the window's folder browser, as before.
+- The window shows each action once: the chat no longer repeats New Work Session, Chat History and
+  Settings in its corner (the window's bar, the side's list and the foot have them), and the
+  window's History, which reopens closed tabs, is called Tab History (⌘Y).
 - Sessions: a day's name stands apart from the row above it and lines up with the rows' glyphs.
+- A link asks where it opens with a small menu at the link instead of a dialog: the address on one
+  line with Copy at its end (a long one scrolls sideways), then Open in Localix Code, where the
+  window shows web pages, and Open in Browser. A page chip asks the same way.
+- Sessions shows your own work: sessions an agent started elsewhere (in a terminal, another app)
+  fold under one line at the list's foot, "3 Other Sessions". One opened here, shown, or whose
+  agent works or asks stays with the rest; a search looks through both. It needs localixd 0.9.0,
+  which says where each session came from; an older one's sessions all stay in the list.
+- Settings read as one page in a wide window: one column up to 880 px, near the list of sections
+  rather than in the middle of the window, groups under their titles, hints kept to a short line.
+  Manage… and Sign Out end on the column's edge, as the values above them do. A page inside a
+  section says the way down in the section's head ("Machines › This Mac › Log"), each step a way
+  back, with no second head under it.
+- A machine's Log is a console: it fills the page and scrolls on its own, long lines in full
+  (sideways, or wrapped by Wrap Lines), a Filter over every word of a line, Copy Lines, and Follow,
+  which keeps the newest line in view until the list is scrolled up. A warning and an error have
+  a glyph beside their event, and a log over midnight says where each day starts.
+- Web pages are documents of a work session: a tab with Back, Forward, Reload, the address, Page
+  Size, Find and Comment on an Element (the comment goes into the message being written). The
+  window shows them where the platform has a page view of its own.
 
 ## 0.10.0
 

@@ -3,7 +3,8 @@
  * runtime's `workspaceAnswers` and `workspacePorts`), carried out for it: a file opens as a tab at
  * its lines and shows in the Files tree, a folder shows in the tree, a terminal comes forward, Git
  * shows in the side (with its branch menu open, for the composer's branch chip), a turn's changes
- * open as one tab, an address opens in a new browser tab. The page makes the channel
+ * open as one tab, an address is asked about as any link is (`link-leave.tsx`), and Open in
+ * Localix Code opens it as a page tab here. The page makes the channel
  * (`createWorkspaceAsks`) and gives it to both: an ask made before the workspace is drawn waits for
  * it.
  */
@@ -12,6 +13,9 @@ import { useEffect, useRef, useState } from 'react'
 
 import type { MenuAsk } from '../controls/menu.tsx'
 import { goTo } from '../editor/go-to.ts'
+import { askAboutLink } from '../page/link-leave.tsx'
+import { newPageId, useOpenInside } from '../web/in-app.ts'
+import { useWebPages } from '../web/web-context.ts'
 import { keepCompare } from './compares.ts'
 import type { Doc } from './docs.ts'
 import type { SideView } from './side.tsx'
@@ -73,7 +77,7 @@ const CARRY: Carry = {
   },
   compare: (ask, hands) =>
     hands.open({ kind: 'compare', id: keepCompare(ask.files), title: ask.title }),
-  link: (ask) => void globalThis.open?.(ask.url, '_blank', 'noopener,noreferrer'),
+  link: (ask) => askAboutLink(ask.url),
 }
 
 const carry = (ask: WorkspaceAsk, hands: Hands): void =>
@@ -101,5 +105,7 @@ export function useWorkspaceAsks(
   const latest = useRef<Hands>({ ...hands, ...own })
   latest.current = { ...hands, ...own }
   useEffect(() => asks?.listen((ask) => carry(ask, latest.current)), [asks])
+  const pages = useWebPages() !== null
+  useOpenInside(pages ? (url) => latest.current.open({ kind: 'page', id: newPageId(), url }) : null)
   return { revealed, branchMenu }
 }

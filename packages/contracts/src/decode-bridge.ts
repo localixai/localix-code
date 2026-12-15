@@ -7,7 +7,7 @@
 import type { Answer, Intent } from './bridge.ts'
 import { PICK_WHATS } from './bridge.ts'
 import type { ContextRef, DraftPart } from './context.ts'
-import { CHANGE_SCOPES, SYMBOL_KINDS } from './context.ts'
+import { CHANGE_SCOPES, ELEMENT_LIMITS, SYMBOL_KINDS } from './context.ts'
 import { askId, harnessId, itemId, promptKey, sessionId } from './brand.ts'
 import type { Decoder } from './decode.ts'
 import {
@@ -25,6 +25,7 @@ import {
   tagged,
 } from './decode.ts'
 import { ACCOUNT_INTENTS } from './decode-account.ts'
+import { evidence, pageSeen, within } from './decode-page.ts'
 import { TASK_INTENTS } from './decode-tasks.ts'
 import { TERMINAL_INTENTS, terminalKey } from './decode-terminal.ts'
 import type { FieldValue } from './session.ts'
@@ -66,7 +67,15 @@ export const ref = tagged<'kind', ContextRef>('kind', {
   session: fields({ kind: literal('session'), session: string, label: string }),
   issue: fields({ kind: literal('issue'), repo: string, number, label: string }),
   pull: fields({ kind: literal('pull'), repo: string, number, label: string }),
-  page: fields({ kind: literal('page'), tab: orNull(number), url: string, label: string }),
+  page: fields({ kind: literal('page'), ...pageSeen }),
+  element: fields({
+    kind: literal('element'),
+    id: string,
+    page: fields(pageSeen),
+    note: within(ELEMENT_LIMITS.note),
+    element: evidence,
+    label: string,
+  }),
   card: fields({ kind: literal('card'), card: string, label: string }),
 })
 

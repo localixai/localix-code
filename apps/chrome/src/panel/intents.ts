@@ -5,18 +5,26 @@
  * (`page-target.ts`). Chrome starts localixd and the setup screen installs it, so a problem offers
  * Retry alone.
  */
-import type { ContextRef, ViewId } from '@localix-code/contracts'
+import type { ContextRef, PageSeen, ViewId } from '@localix-code/contracts'
 import type { HostIntents, Log, PageIntentDeps } from '@localix-code/runtime'
 import { logFailure, pageIntents, pageReaders } from '@localix-code/runtime'
 
-import { readTab, showPage } from './tab.ts'
+import { chromeTab } from './chrome-tab.ts'
+import type { PageAt } from './page-target.ts'
+import { liveTab, showPage } from './tab.ts'
 
 export type PanelIntentDeps = Omit<PageIntentDeps, 'readers' | 'own' | 'actions'>
 
-const READERS = { page: readTab }
+const READERS = { page: liveTab }
 
 /** The panel reads the tabs of this browser into a prompt, and nothing of a file system. */
 export const panelReaders = (log: Log) => pageReaders(log, READERS)
+
+/** What a chip keeps of its page for a click: the Chrome tab it came from, when it came from one. */
+const pageAt = (page: PageSeen): PageAt => ({
+  tab: chromeTab(page.target),
+  url: page.url,
+})
 
 type Shows = {
   readonly [K in ContextRef['kind']]: (ref: Extract<ContextRef, { kind: K }>) => Promise<void>
@@ -39,7 +47,8 @@ const SHOWS: Shows = {
   issue: nothing,
   pull: nothing,
   card: nothing,
-  page: (ref) => showPage(ref),
+  page: (ref) => showPage(pageAt(ref)),
+  element: (ref) => showPage(pageAt(ref.page)),
 }
 
 const showRef = (ref: ContextRef): Promise<void> =>

@@ -220,6 +220,21 @@ WebKit's (`dragDropEnabled` off, so the page's own drags work); for files from t
 asks the shell where they are (`drop.rs`, the drag pasteboard's file addresses matched by name),
 and the shell reads only inside what was dropped.
 
+Web pages show inside the window (TERM-136, the capability `pages`): the ui's `WebPages` is
+`src/host/platform/tauri-pages.ts` over the shell's `page_*` commands and its `page` event, and
+each page is a WebKit view of its own (`src-tauri/plugins/macos` `pages`, where the native calls
+are; the shell's `src/platform/macos/pages/` keeps them by id with their windows). The view is laid
+over the page's slot as a sibling of the app's web view in the window's content view, never a
+child webview of Tauri's, and hidden while anything of the ui is drawn over it. A page reaches
+nothing of the app: no Tauri bridge, its cookies and storage in a data store of its own (by a fixed
+identifier, kept across launches, on macOS 14 and later; a store that keeps nothing before), and
+the app's own scripts (find, pick) only in a content world of their own, the one world whose
+message handler is registered. It loads only http, https, about and blob addresses; a link or a
+script that asks for a new window opens the address as a page tab instead, and a download is
+refused, the page's state saying so. Find draws its matches with the CSS Custom Highlight API and
+leaves the page's DOM as it was; a pick outlines the element under the pointer, takes the click
+from the page and answers it as the hands' outline names a control.
+
 ## This computer (a browser)
 
 In a browser the page's start tries this computer's own localixd first, before anything else

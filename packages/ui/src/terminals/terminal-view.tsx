@@ -3,7 +3,8 @@
  * folder over it with Back, its screen edge to edge and sized to the place (`terminal-pad.ts`),
  * the hidden field that takes the phone's keyboard (`terminal-field.tsx`) laid over the screen so a
  * tap brings the keyboard up, and the keys the keyboard lacks under it (`terminal-keys-bar.tsx`).
- * Scrolled back into the history, a button goes back to the screen. While the program reads a
+ * The wheel or a trackpad moves through its history, or goes to a full-screen program
+ * (`terminal-wheel.ts`); scrolled back into the history, a button goes back to the screen. While the program reads a
  * password, a line says what is typed is not shown. Back stops showing it here; the program goes
  * on. One that ended says how, and Close lets it go on every device. In a pane (`frame: 'pane'`,
  * a workspace's tab that names it) it fills its place instead of the screen, with no head; its key
@@ -13,6 +14,7 @@
  * drawn, an agent's screenshot of it is a picture of it as drawn (`terminal-shot.ts`).
  */
 import type { Intent, ShownTerminal, TerminalEntry, TerminalKey } from '@localix-code/contracts'
+import type { RefObject } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { Button, IconButton } from '../controls/button.tsx'
@@ -26,6 +28,7 @@ import { terminalName } from './terminal-name.ts'
 import { usePad } from './terminal-pad.ts'
 import { useShotSource } from './terminal-shot.ts'
 import { useTerminalFind } from './use-terminal-find.ts'
+import { useTerminalWheel } from './terminal-wheel.ts'
 import type { Held } from './typed.ts'
 import { NONE_HELD } from './typed.ts'
 
@@ -119,6 +122,31 @@ export function keysShown(running: boolean, frame: 'screen' | 'pane', finger: bo
   return running && (frame === 'screen' || finger)
 }
 
+/** The font the screen's place fits, its size sent as the place changes; a finger's drag and the
+ *  wheel move through it, or go to its program (`terminal-pad.ts`, `terminal-wheel.ts`). */
+function useScreenPlace(
+  body: RefObject<HTMLDivElement | null>,
+  shown: ShownTerminal,
+  post: (intent: Intent) => void,
+  type: ((keys: readonly TerminalKey[]) => void) | null,
+): number {
+  const font = usePad({
+    place: body,
+    resize: (cols, rows) => post({ type: 'term.size', cols, rows }),
+    scroll: (by) => post({ type: 'term.scroll', by }),
+    type: type ?? (() => undefined),
+    alternate: shown.screen.alternate,
+  })
+  useTerminalWheel({
+    place: body,
+    font,
+    size: shown.screen,
+    screen: { alternate: shown.screen.alternate, mouse: shown.mouse },
+    type,
+  })
+  return font
+}
+
 export function TerminalView({ shown, entry, post, frame = 'screen' }: TerminalViewProps) {
   const body = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLTextAreaElement>(null)
@@ -130,13 +158,7 @@ export function TerminalView({ shown, entry, post, frame = 'screen' }: TerminalV
     (keys: readonly TerminalKey[]) => post({ type: 'term.keys', keys }),
     [post],
   )
-  const font = usePad({
-    place: body,
-    resize: (cols, rows) => post({ type: 'term.size', cols, rows }),
-    scroll: (by) => post({ type: 'term.scroll', by }),
-    type,
-    alternate: shown.screen.alternate,
-  })
+  const font = useScreenPlace(body, shown, post, running ? type : null)
   // The keyboard comes up as a terminal opens, as a terminal opened for typing would.
   useEffect(() => {
     if (running) field.current?.focus()

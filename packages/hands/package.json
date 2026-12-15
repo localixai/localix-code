@@ -1,0 +1,13 @@
+{
+  "name": "@localix-code/hands",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./probe": "./src/probe/probe.ts"
+  },
+  "dependencies": {
+    "@localix-code/runtime": "workspace:*"
+  }
+}

@@ -1,0 +1,117 @@
+/*
+ * A web page as a document (`web/web-doc.tsx`): its bar, the find and comment rows under it, then
+ * the place the platform lays the page in. The page itself is a native view over `.lx-web-frame`;
+ * nothing of the ui draws over it. At a size of its own the frame stands in the middle of its
+ * place on the window's ground, its edge a hairline; past the place it is cut to it.
+ */
+.lx-web-doc {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.lx-web-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-1);
+  padding: var(--lx-space-2);
+  border-bottom: 1px solid var(--lx-line-soft);
+}
+
+/* Open in Browser is a link drawn as the bar's glyph buttons are: no underline. */
+.lx-web-bar a.lx-icon-button {
+  color: var(--lx-fg-soft);
+  text-decoration: none;
+}
+
+.lx-web-address {
+  flex: 1;
+  min-width: 0;
+  margin-inline: var(--lx-space-1);
+  font-size: var(--lx-text-sm);
+  text-overflow: ellipsis;
+}
+
+.lx-web-address[aria-invalid='true'],
+.lx-web-address[aria-invalid='true']:focus-visible {
+  border-color: var(--lx-error);
+  outline-color: var(--lx-error);
+}
+
+/* The rows under the bar: their words start where the bar's first glyph does. */
+.lx-web-comment {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-2);
+  padding: var(--lx-space-2) var(--lx-space-2) var(--lx-space-2) var(--lx-space-4);
+  border-bottom: 1px solid var(--lx-line-soft);
+}
+
+.lx-web-comment-on {
+  flex: 0 1 auto;
+  max-width: 40%;
+  overflow: hidden;
+  color: var(--lx-fg-soft);
+  font-family: var(--lx-mono);
+  font-size: var(--lx-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-web-comment-field {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--lx-text-sm);
+}
+
+.lx-web-slot {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.lx-web-frame {
+  flex: 1;
+  min-width: 0;
+}
+
+.lx-web-slot[data-sized] {
+  align-items: flex-start;
+  justify-content: center;
+  padding: var(--lx-space-4);
+}
+
+/* A page at a size of its own: the frame takes the size fitted in the slot (`page-fit.ts`), the
+   one rectangle the platform draws the page in, centred across and at the top, with one hairline
+   for its edge. */
+.lx-web-slot[data-sized] > .lx-web-frame {
+  flex: none;
+  outline: 1px solid var(--lx-line-soft);
+}
+
+.lx-web-said {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-3);
+  min-height: calc(var(--lx-control-md) + 2 * var(--lx-space-2));
+  margin: 0;
+  padding: 0 var(--lx-space-4);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+}
+
+.lx-web-slot > .lx-web-said {
+  align-self: flex-start;
+}
+
+/* A line between the bar and the page (picking an element) is a row as the others are. */
+.lx-web-said:has(+ .lx-web-slot) {
+  border-bottom: 1px solid var(--lx-line-soft);
+}

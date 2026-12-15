@@ -1,12 +1,13 @@
 /**
  * A page inside a panel (its detail, with Back) takes the panel's own head, where the ui frames
- * the panel (`history.tsx`): the path from the panel down to it ("Settings › Machines › This
- * Machine") and one Back, its last step's. A page that holds pages of its own (Settings' section,
- * narrow) puts its step before theirs, so the head says the whole way and no page draws a second
- * Back. In a host's frame without a head (the phone's sheet) there is none, and the page draws its
- * own.
+ * the panel (`history.tsx`, a Settings section's head, `section-head.tsx`): the path from the panel
+ * down to it ("Machines › This Mac › Log") and one Back, its last step's. A page that holds pages
+ * of its own (Settings' section, narrow; a machine's page and its Log) puts its step before theirs
+ * (`StepScope`), so the head says the whole way and no page draws a second Back. In a host's frame
+ * without a head (the phone's sheet) there is none, and the page draws its own.
  */
-import { createContext, useContext } from 'react'
+import type { ReactNode } from 'react'
+import { createContext, useContext, useMemo, useRef } from 'react'
 
 /** One step of the way down a panel: its name, and the way back to the step above it. */
 export interface PanelHead {
@@ -21,4 +22,26 @@ export const PanelHeadContext = createContext<ClaimHead | null>(null)
 
 export function usePanelHead(): ClaimHead | null {
   return useContext(PanelHeadContext)
+}
+
+/** The pages inside claim the head after `step`, the page that holds them; with no step, or no
+ *  head to claim, as they would alone. */
+export function StepScope(props: {
+  readonly step: PanelHead | null
+  readonly children: ReactNode
+}) {
+  const outer = usePanelHead()
+  const step = useRef(props.step)
+  step.current = props.step
+  const claim = useMemo<ClaimHead | null>(
+    () =>
+      outer === null
+        ? null
+        : (path) => {
+            const above = step.current
+            outer(above === null || path.length === 0 ? path : [above, ...path])
+          },
+    [outer],
+  )
+  return <PanelHeadContext.Provider value={claim}>{props.children}</PanelHeadContext.Provider>
 }

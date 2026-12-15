@@ -39,6 +39,7 @@ const REF_PATH: RefPaths = {
   issue: (ref) => ref.label,
   pull: (ref) => ref.label,
   page: (ref) => ref.url,
+  element: (ref) => ref.page.url,
   card: (ref) => ref.label,
 }
 

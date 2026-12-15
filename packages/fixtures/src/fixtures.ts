@@ -128,6 +128,7 @@ function rows(now: number): SessionRow[] {
     harness: claude,
     turn: 'idle',
     updatedAt: now - ago,
+    origin: 'made',
     ...extra,
   })
   return [

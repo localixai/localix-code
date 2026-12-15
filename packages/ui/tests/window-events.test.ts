@@ -26,6 +26,7 @@ const chat = (raw: string, turn: SessionRow['turn'], cwd = '/w/shop'): SessionRo
   harness: null,
   turn,
   updatedAt: 1,
+  origin: 'made',
 })
 
 const terminal = (raw: string, state: TerminalEntry['state'], cwd = '/w/shop'): TerminalEntry => ({

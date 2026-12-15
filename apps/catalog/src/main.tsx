@@ -4,7 +4,7 @@
  * a foundation (`foundation-frame.tsx`); `?control=` a primitive's states (`control-frame.tsx`);
  * `?dialog=<kind>` the ui's dialog (`dialog-frame.tsx`); `?gate=<step>` a step of signing in or
  * the join's dialog (`gate-frame.tsx`); `?terminal=<state>` the terminal in one state
- * (`terminal-frame.tsx`); `?story=<name>&width=<px>&height=<px>` one story of
+ * (`terminal-frame.tsx`); `?page=<state>` a web page as a document (`page-frame.tsx`); `?story=<name>&width=<px>&height=<px>` one story of
  * `@localix-code/fixtures` alone, as the layout tests open it (`frame.tsx`); without any, the
  * catalogue's screen (`shell.tsx`), its groups down the side, opened on `show=<id>`.
  */
@@ -24,6 +24,7 @@ import { drawStory } from './frame.tsx'
 import { drawDialog } from './dialog-frame.tsx'
 import { drawGate } from './gate-frame.tsx'
 import { drawCatalogue } from './shell.tsx'
+import { drawPage } from './page-frame.tsx'
 import { drawTerminal } from './terminal-frame.tsx'
 
 const query = new URLSearchParams(location.search)
@@ -36,6 +37,7 @@ const FRAMES: readonly (readonly [string, (root: HTMLElement, name: string) => v
   ['dialog', drawDialog],
   ['gate', drawGate],
   ['terminal', (at, name) => drawTerminal(at, name, query)],
+  ['page', drawPage],
   ['story', (at, name) => drawStory(at, name, query)],
 ]
 

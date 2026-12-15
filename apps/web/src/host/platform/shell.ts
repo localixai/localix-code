@@ -23,6 +23,7 @@ export const SHELL_CAPABILITIES = [
   'on-disk',
   'updates',
   'windows',
+  'pages',
 ] as const
 export type ShellCapability = (typeof SHELL_CAPABILITIES)[number]
 
