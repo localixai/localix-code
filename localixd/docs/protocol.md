@@ -392,7 +392,11 @@ such servers out of what a harness is given.
 
 A request the harness posts there goes as `mcp/message` to the one connection that last declared
 the server for that session (by `session/new` or `session/resume`), never to the other watchers;
-a later declaration takes over, and a connection's close forgets its own:
+a later declaration takes over, and a connection's close forgets its own. Declaring is serving:
+a `session/resume` that names no `acp` server is a read (a client taking the chat's transcript for
+another chat) and takes over nothing, and when the harness opens the session again for it, the
+harness is given the chat's `acp` servers as they were last given, so a read never takes a chat's
+tools from it or from the client that serves them:
 
 ```json acp-v2 MessageMcpRequest
 { "serverId": "srv-1", "requestId": "localixd-7", "method": "tools/list", "params": {} }

@@ -26,6 +26,11 @@ Every change a person who runs localixd would notice. The format is
   `unknown`) and can offer the person a restart (`docs/running.md`).
 
 ### Fixed
+- A `session/resume` that names no `acp` server (a client reading a chat's transcript) no longer
+  leaves the chat's own tools out when its harness opens the session for it: the harness is
+  given the chat's `acp` servers as they were last given, and the client that declared them keeps
+  serving them. Before, a read that reopened a chat gave its harness no `window` tool until the
+  session was closed there again (`docs/protocol.md`, "MCP servers a client serves").
 - `localixd acp` replaces a `serve` older than itself. A `serve` started from another file (an
   older install, an app's own copy) kept the folder after an update, and a client read an older
   daemon than it installed ("speaks no protocol number"). `acp` now holds the answer to the
