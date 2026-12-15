@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-- The phone's own server installs localixd 0.9.0 (pinned with its digest and size; it was 0.8.0).
+## 0.11.1
+
+- The phone's own server installs localixd 0.9.0 (pinned with its digest and size; it was 0.8.0),
+  the daemon 0.11.0 is built for: 0.11.0's update manifest was refused for that, so the Mac
+  updates from 0.10.0 straight to this release.
 
 ## 0.11.0
 
