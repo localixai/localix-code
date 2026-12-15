@@ -114,3 +114,13 @@ strip = true
 opt-level = "z"
 lto = true
 codegen-units = 1
+
+[profile.dev]
+# Line tables only: a panic and a backtrace keep their files and lines, and no variable or type is
+# described; full debug info grew target/debug past 30 GB and filled the disk (2026-12-15). A
+# debugger session that needs variables sets `CARGO_PROFILE_DEV_DEBUG=full` for its build.
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+# No debug info for dependencies: nobody steps into them, and they are most of what is linked.
+debug = false
