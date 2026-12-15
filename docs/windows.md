@@ -51,8 +51,9 @@ turn's changes, the project's board and web pages, each a document with a key of
   (`page-keeper.tsx`); its tab is named by its title once it comes, and the address it moves to is
   kept, so it opens there again. Over it: Back, Forward, Reload (Stop while loading), the address,
   Page Size, Find (the terminal's row, read from the top) and Comment on an Element, which puts
-  the page as a chip and the element and the note as words into the composer, for the person to
-  send. Anything drawn over a page (a menu, a dialog) hides its view while it is up. On the Mac the
+  one chip into the composer, the way a file is attached: the element as the page showed it and
+  the person's note (`page-comment.tsx`). The page in front is offered as the message's context,
+  and any open page is attached from `@` › Pages, as the same chip. Anything drawn over a page (a menu, a dialog) hides its view while it is up. On the Mac the
   view is WebKit's own, laid over the slot beside the app's web view and apart from the app (no
   bridge, a data store of its own, the app's scripts in a world of their own); a page that asks
   for a window gets a page tab instead, and a download is refused (`apps/web/README.md`, This Mac).
