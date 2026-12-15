@@ -1,13 +1,13 @@
 /**
  * The new chat's start rows: only those that apply, in their order, with what they insert; the
- * problems' label; and the keycaps.
+ * problems' label; the keycaps; and, on a machine where no agent runs, the row that adds one.
  */
 import { expect, test } from 'bun:test'
 
-import type { WorkspaceView } from '@localix-code/contracts'
-import { OPTIONAL_HOST_INTENTS } from '@localix-code/contracts'
+import type { HarnessView, WorkspaceView } from '@localix-code/contracts'
+import { harnessId, OPTIONAL_HOST_INTENTS } from '@localix-code/contracts'
 
-import { problemsLabel, startRows } from '../src/home/start-rows.ts'
+import { canStartChat, problemsLabel, startRows } from '../src/home/start-rows.ts'
 import { keycaps } from '../src/lib/keycaps.ts'
 
 /** A host that does everything optional. */
@@ -30,6 +30,7 @@ test('a quiet workspace with no editor: context, commands, history, the editor t
     workspace: workspace(0, 0, 0),
     inEditor: false,
     can: ALL,
+    agent: true,
   })
   expect(rows.map((row) => row.id)).toEqual(['context', 'commands', 'history', 'editor'])
   expect(rows.map((row) => row.keys)).toEqual([['@'], ['/'], [], []])
@@ -42,6 +43,7 @@ test('every row that applies, in order, with what it inserts', () => {
     workspace: workspace(3, 2, 4),
     inEditor: true,
     can: ALL,
+    agent: true,
   })
   expect(rows.map((row) => row.label)).toEqual([
     'Ask about x.ts',
@@ -76,6 +78,44 @@ test('a row whose action the host does not do is not shown', () => {
     workspace: workspace(3, 2, 4),
     inEditor: false,
     can: [],
+    agent: true,
   })
   expect(rows.map((row) => row.id)).toEqual(['context', 'commands', 'history'])
+})
+
+const idOf = (raw: string) =>
+  harnessId(raw) ??
+  (() => {
+    throw new Error(raw)
+  })()
+
+const harness = (raw: string, state: HarnessView['state']): HarnessView => ({
+  id: idOf(raw),
+  name: raw,
+  state,
+  icon: null,
+  source: 'installed',
+  removable: true,
+  signIn: [],
+})
+
+// A machine where no agent can run: a first prompt has nothing to start, and the daemon's
+// "Refused: Invalid params" told the person nothing. The start page stays the same quiet list,
+// and its last row opens Settings' Agents, never the agents' panel in the chat.
+test('a chat starts only with an agent that runs; with none, the last row adds one', () => {
+  expect(canStartChat([])).toBe(false)
+  expect(canStartChat([harness('gone', 'missing')])).toBe(false)
+  expect(canStartChat([harness('gone', 'missing'), harness('here', 'ready')])).toBe(true)
+  expect(canStartChat([harness('old', 'outdated')])).toBe(true)
+  const facts = {
+    editor: null,
+    label: null,
+    workspace: workspace(0, 0, 0),
+    inEditor: true,
+    can: ALL,
+  }
+  const none = startRows({ ...facts, agent: false })
+  expect(none.map((row) => row.id)).toEqual(['context', 'commands', 'history', 'agent'])
+  expect(none.at(-1)).toMatchObject({ label: 'Add a Coding Agent…', action: 'agents' })
+  expect(startRows({ ...facts, agent: true }).some((row) => row.id === 'agent')).toBe(false)
 })

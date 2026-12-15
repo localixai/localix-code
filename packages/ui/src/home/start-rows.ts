@@ -2,9 +2,17 @@
  * Which rows the new chat's start page shows, in their order, and what each does: ask about the
  * focused file (its ref into the composer), fix the workspace's problems and review its changes
  * (the host fills the composer for those), add context (`@`), commands (`/`), the history, and the chat in
- * an editor tab. A row shows only when it applies and the host does what it asks for. Pure.
+ * an editor tab; on a machine where no agent runs, last, Add a Coding Agent…, which opens Settings'
+ * Agents (the start page stays this quiet list; no settings panel stands in a chat). A row shows
+ * only when it applies and the host does what it asks for. Pure.
  */
-import type { ContextRef, DraftPart, HostAbility, WorkspaceView } from '@localix-code/contracts'
+import type {
+  ContextRef,
+  DraftPart,
+  HarnessView,
+  HostAbility,
+  WorkspaceView,
+} from '@localix-code/contracts'
 
 const START_ACTIONS = [
   'insert',
@@ -14,6 +22,7 @@ const START_ACTIONS = [
   'command',
   'history',
   'editor',
+  'agents',
 ] as const
 type StartAction = (typeof START_ACTIONS)[number]
 
@@ -39,7 +48,16 @@ export interface StartFacts {
   readonly inEditor: boolean
   /** The optional intents the host answers: a row that posts another is not shown. */
   readonly can: readonly HostAbility[]
+  /** An agent runs on the machine, so a first prompt has one to start (`canStartChat`). */
+  readonly agent: boolean
 }
+
+/** The daemon's states in which a harness starts: `ready`, and `outdated`, which still runs. */
+const RUNS: readonly HarnessView['state'][] = ['ready', 'outdated']
+
+/** Whether a first prompt has an agent to start. */
+export const canStartChat = (harnesses: readonly HarnessView[]): boolean =>
+  harnesses.some((harness) => RUNS.includes(harness.state))
 
 const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`
 
@@ -101,6 +119,9 @@ export function startRows(facts: StartFacts): readonly StartRow[] {
     rows.push(
       row({ id: 'editor', glyph: 'link-external', label: 'Open chat in editor', action: 'editor' }),
     )
+  }
+  if (!facts.agent) {
+    rows.push(row({ id: 'agent', glyph: 'add', label: 'Add a Coding Agent…', action: 'agents' }))
   }
   return rows
 }

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A new chat on a machine where no agent runs shows the same quiet start list as any new chat,
+  with Add a Coding Agent… as its last row, which opens Settings' Agents, instead of the whole
+  agents' panel in the chat. A prompt sent there says that no coding agent runs on this machine,
+  with Add Agent…, instead of the daemon's "Invalid params".
 - Chrome: an agent's ref (`e12`) acts only on the page whose snapshot showed it. After the tab
   went on to another page, an old ref is refused as stale instead of naming whatever element now
   has that number; a ref in a tab the agent never read is refused too. An `interact` whose address
