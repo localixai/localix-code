@@ -5,11 +5,11 @@ import type { SiteConfig } from '@/shared/config';
 const GITHUB = 'https://github.com/localixai/localix-code';
 const RELEASE = `${GITHUB}/releases/latest/download`;
 const DESCRIPTION =
-  'A work session per task for Claude Code, Codex or any ACP agent, the chat beside its terminals, files and Git. In the app, VS Code, Chrome and on Android. Free, MIT.';
+  'Your coding agents on your machines: a work session per task, the chat beside its terminals, files and changes. Mac, web, Android, VS Code and Chrome. Free, MIT.';
 
 const site: SiteConfig = {
   name: 'Localix Code',
-  title: 'Localix Code: the native workspace for many coding agents at once',
+  title: 'Localix Code: your coding agents on your machines',
   description: DESCRIPTION,
   url: 'https://code.localix.ai',
   github: GITHUB,
@@ -59,7 +59,7 @@ const site: SiteConfig = {
   },
   // IndexNow: the lab's one key, on every site (lab-seo indexnow announces their pages).
   indexnow: '11254c49281269eef603b4537b75fb4c',
-  llms: '> Localix Code is an open source terminal for a person and their coding agents: its sessions belong to a project and come back as they were left, and Claude Code, Codex or any CLI agent runs in them as it ships and uses the same board the person does, and the person’s own Chrome for web pages. It is also an extension for VS Code and for Chrome.',
+  llms: '> Localix Code gives each task a work session: a coding agent’s chat (Claude Code, Codex or any ACP agent) beside the terminals, files, changes and web pages it opens, run by localixd on the person’s own machine. Sessions belong to a project and come back as they were left. It is a Mac app, a page in a browser, an Android app that can run agents on the phone itself, and extensions for VS Code and Chrome.',
 };
 
 export default site;
