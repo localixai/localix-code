@@ -6,12 +6,13 @@
 import { BESIDE, OVERVIEW, OWN, PAGES, TABS } from './guide-texts.ts'
 import { commandsGuide } from './short.ts'
 
-/** Every topic by name, the overview first: beside a chat's tab, or in tabs of the agent's own. */
+/** Every topic by name, the overview first: beside a chat's tab, or in tabs of the agent's own,
+ *  where the person's tabs are out of reach and have no topic. */
 const topics = (beside: boolean): Readonly<Record<string, string>> => ({
   window: beside ? OVERVIEW : OWN,
   commands: commandsGuide(),
   pages: PAGES,
-  tabs: TABS,
+  ...(beside ? { tabs: TABS } : {}),
 })
 
 /** The list of every topic but the overview, a line each: its first line. */

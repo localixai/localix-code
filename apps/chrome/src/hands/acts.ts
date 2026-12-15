@@ -30,7 +30,7 @@ interface TabsPort {
 const MADE: Readonly<Record<Exclude<Made, null>, string>> = {
   split: ' It is side by side with w1, so the person sees both.',
   behind: ' It is a tab behind w1 (this Chrome has no split view): the person sees w1.',
-  own: ' It is a tab of yours, in the tab group Localix.',
+  own: ' It is a tab of yours, in your own window, in the tab group Localix.',
 }
 
 /** What the actions reach Chrome through. */

@@ -29,7 +29,7 @@ function fake() {
   const tabs = new HandTabs(1, {
     create: async () => ({ id: (made += 1), split: true }),
     remove: async () => undefined,
-    watch: () => undefined,
+    watch: () => () => undefined,
   })
   let lines = [...LINES]
   const went: string[] = []

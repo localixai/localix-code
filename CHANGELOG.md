@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Chrome, as the browser of the app's agents: each program that calls keeps its own tabs, so one
+  agent never reads or closes the tabs another opened. Their tabs open in a Chrome window of their
+  own, behind yours, instead of in front in the window you used last, so your tab in front and your
+  focus are never taken. They cannot list, group or close your own tabs any more (the side panel's
+  chat still can, on your word), and a screenshot taken while you switched tabs is refused rather
+  than given, since it could show your page. Needs localixd 0.9.0.
 - Handing one chat to another no longer moves the first chat's tools. Reading its transcript
   declared this window's own `window` server for it, so its agent's browser, terminal and file
   calls went to the window that read it instead of the one serving it. A read now names no tool of

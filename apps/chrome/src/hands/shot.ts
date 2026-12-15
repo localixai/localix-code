@@ -2,12 +2,15 @@
  * A picture of a tab: what Chrome shows of it (`tabs.captureVisibleTab`, so the tab must be the
  * one in front of its window), as a JPEG, cropped to an element when a CSS selector names one
  * (the probe's `locate` says where it sits). The tab is the person's: when they look at another
- * one, there is no picture rather than their screen moved.
+ * one, there is no picture rather than their screen moved. Chrome draws whatever tab is in front
+ * of the window, so a picture is given only when that tab was in front before it and after it, and
+ * no tab came to the front of its window while it was taken (Chrome tells an activation before
+ * the answer of a capture that follows it): else it could be of the person's own page.
  */
 import type { Picture } from './interact.ts'
 import { bounded, type Injector, type ProbeLink } from './probe-link.ts'
 import { readRect } from './probe-replies.ts'
-import { BEHIND, FRAME_MS, NO_FRAME, shotFailed } from './shot-words.ts'
+import { BEHIND, FRAME_MS, MOVED, NO_FRAME, shotFailed } from './shot-words.ts'
 
 const QUALITY = 70
 
@@ -72,23 +75,49 @@ interface Subject {
   readonly selector: string | null
 }
 
+/** Whether `tab` is the one in front of its window. */
+async function inFront(tab: Subject['tab']): Promise<boolean> {
+  const [front] = await chrome.tabs.query({ active: true, windowId: tab.windowId })
+  return front === undefined || front.id === tab.id
+}
+
+/** Follows the tabs coming to the front of `windowId`: whether any did, until `stop`. */
+function activations(windowId: number): {
+  readonly moved: () => boolean
+  readonly stop: () => void
+} {
+  let moved = false
+  const heard = (info: { readonly windowId: number }): void => {
+    if (info.windowId === windowId) moved = true
+  }
+  chrome.tabs.onActivated.addListener(heard)
+  return { moved: () => moved, stop: () => chrome.tabs.onActivated.removeListener(heard) }
+}
+
 /** A picture of `subject`'s tab, of the element its `selector` matches when it names one. */
 export async function shoot(
   link: ProbeLink,
   injector: Injector,
   { tab, selector }: Subject,
 ): Promise<Shot> {
-  const [front] = await chrome.tabs.query({ active: true, windowId: tab.windowId })
-  if (front !== undefined && front.id !== tab.id) throw new Error(BEHIND)
+  if (!(await inFront(tab))) throw new Error(BEHIND)
   const rect = selector === null ? null : readRect(await link.call(tab.id, 'locate', { selector }))
   const width = rect === null ? 0 : ((await injector.run(tab.id, viewWidth, [])) ?? 0)
-  const url = await bounded(
-    chrome.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: QUALITY }),
-    FRAME_MS,
-    NO_FRAME,
-  ).catch((error: unknown) => {
-    throw shotFailed(error instanceof Error ? error.message : String(error))
-  })
+  const followed = activations(tab.windowId)
+  let url: string
+  try {
+    if (!(await inFront(tab))) throw new Error(BEHIND)
+    url = await bounded(
+      chrome.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: QUALITY }),
+      FRAME_MS,
+      NO_FRAME,
+    ).catch((error: unknown) => {
+      throw shotFailed(error instanceof Error ? error.message : String(error))
+    })
+    if (followed.moved() || !(await inFront(tab))) throw new Error(MOVED)
+  } finally {
+    followed.stop()
+  }
   if (rect !== null) return await cropped(url, rect, width)
   return { picture: pictureOf(url), ...(await sides(url)) }
 }

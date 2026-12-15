@@ -10,6 +10,7 @@ import type { WindowAnswer, WindowHost } from '@localix-code/runtime'
 
 import type { HandAction } from './acts.ts'
 import { HandActs } from './acts.ts'
+import { doersOf, TAB_ACTIONS } from './dispatch.ts'
 import { BROWSER_FIELDS } from './fields.ts'
 import { description } from './guide.ts'
 import { WindowGroups } from './groups.ts'
@@ -35,24 +36,26 @@ async function tabOf(id: number): Promise<chrome.tabs.Tab & { readonly id: numbe
   return { ...(await chrome.tabs.get(id)), id }
 }
 
-/** The actions a call may be, as the tool lists them: the page's, then the window's tabs'. */
+/** The actions a call may be, as the tool lists them: the page's, then (beside a chat alone) the
+ *  person's tabs'. */
 const ACTIONS: readonly HandAction[] = ['open', 'interact', 'steps', 'screenshot', 'close', 'guide']
-const TAB_ACTIONS = ['tabs', 'group', 'ungroup'] as const
 type Action = HandAction | (typeof TAB_ACTIONS)[number]
 
 type Input = Readonly<Record<string, unknown>>
 
-/** An action that answers in words alone, as a `Done`. */
-const told =
-  (work: (input: Input) => Promise<string>) =>
-  async (input: Input): Promise<Done> => ({ report: await work(input), state: null, missed: false })
-
-/** The window tool's host for the panel beside tab `panelTab`. Its `fields` are the page's own,
- *  for the tool's schema beside the shared ones. */
+/**
+ * The window tool's host for the panel beside tab `panelTab`, or with none (`null`) for the
+ * machine's browser, where the person's own tabs are out of reach (`dispatch.ts`). Its `fields`
+ * are the page's own, for the tool's schema beside the shared ones; `dispose` stops following
+ * Chrome's tabs for it.
+ */
 export function browserHands(deps: {
   readonly panelTab: number | null
   readonly log: (text: string) => void
-}): WindowHost & { readonly fields: Readonly<Record<string, object>> } {
+}): WindowHost & {
+  readonly fields: Readonly<Record<string, object>>
+  readonly dispose: () => void
+} {
   const link = new ProbeLink(chromeInjector)
   const tabs = new HandTabs(deps.panelTab, chromeTabs)
   const acts = new HandActs({
@@ -63,16 +66,12 @@ export function browserHands(deps: {
     shoot: async (tab, selector) =>
       shoot(link, chromeInjector, { tab: await tabOf(tab.id), selector }),
   })
-  const groups = new WindowGroups(chromeWindowTabs(deps.panelTab), deps.panelTab)
-  const doers: Readonly<Record<Action, (input: Input) => Promise<Done>>> = {
-    ...acts.doers,
-    // `ids` are the person's tabs, as `tabs` lists them; without, the agent's own by key.
-    close: (input) =>
-      input['ids'] === undefined ? acts.doers.close(input) : told((i) => groups.close(i))(input),
-    tabs: told(() => groups.list()),
-    group: told((input) => groups.group(input)),
-    ungroup: told((input) => groups.ungroup(input)),
-  }
+  const beside = deps.panelTab !== null
+  const groups = beside ? new WindowGroups(chromeWindowTabs(deps.panelTab), deps.panelTab) : null
+  const doers: Readonly<Record<Action, (input: Input) => Promise<Done>>> = doersOf(
+    acts.doers,
+    groups,
+  )
   const answered = (action: Action) => async (input: Input) => {
     try {
       const done = await doers[action](input)
@@ -88,12 +87,13 @@ export function browserHands(deps: {
   }
   return {
     kinds: ['browser'],
-    description: description(deps.panelTab !== null),
+    description: description(beside),
     state: () => [],
     tabs: () => tabs.list(),
     acts: Object.fromEntries(
-      [...ACTIONS, ...TAB_ACTIONS].map((action) => [action, answered(action)]),
+      [...ACTIONS, ...(beside ? TAB_ACTIONS : [])].map((action) => [action, answered(action)]),
     ),
     fields: BROWSER_FIELDS,
+    dispose: () => tabs.dispose(),
   }
 }

@@ -35,11 +35,11 @@ export interface TabsChrome {
   /** A new blank tab at `place`: its id, and whether it stands side by side with the chat's. */
   readonly create: (place: Place) => Promise<{ readonly id: number; readonly split: boolean }>
   readonly remove: (ids: readonly number[]) => Promise<void>
-  /** Tells `saw` each tab's change, and `gone` each tab closed. */
+  /** Tells `saw` each tab's change, and `gone` each tab closed, until the call it returns. */
   readonly watch: (heard: {
     readonly saw: (id: number, shows: Shows) => void
     readonly gone: (id: number) => void
-  }) => void
+  }) => () => void
 }
 
 /** How a tab came to be, as `open` reports it: side by side, behind the chat's, or its own. */
@@ -57,18 +57,24 @@ export class HandTabs {
   private last: HandTab | null = null
   /** The person's tab the chat is beside, `w1`, while it is open. */
   private home: HandTab | null = null
+  private readonly unwatch: () => void
 
   constructor(
     beside: number | null,
     private readonly chrome: TabsChrome,
   ) {
     if (beside !== null) this.home = this.add(beside, null)
-    chrome.watch({
+    this.unwatch = chrome.watch({
       saw: (id, shows) => {
         if (this.made.has(id)) this.shows.set(id, shows)
       },
       gone: (id) => this.forget(id),
     })
+  }
+
+  /** Stops following Chrome's tabs: these tabs are no agent's any more (their caller left). */
+  dispose(): void {
+    this.unwatch()
   }
 
   /** The tab `key` names; none means the chat's tab, else the last one opened or used. */

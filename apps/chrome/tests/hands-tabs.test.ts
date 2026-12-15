@@ -27,7 +27,7 @@ function fake(split = true) {
     remove: async (ids) => {
       removed.push(...ids)
     },
-    watch: () => undefined,
+    watch: () => () => undefined,
   }
   return { chrome, made, removed }
 }
