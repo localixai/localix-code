@@ -32,4 +32,4 @@ Start a chat (⇧⌘K): its agent is one localixd runs, already [connected to th
 
 ## Updates
 
-A newer release installs the way the first one did: the script or the disk image puts the new app in place of the old one whole, and your projects and settings stay. A build from source is updated the way it was made.
+From 0.10.0 the app updates itself. It reads one signed list of releases on dl.localix.ai, downloads a newer one when you choose Update in Settings, checks its checksum, its Developer ID signature and its notarization, and puts it in place of the old app whole when it restarts. Your projects and settings stay. Localix Code 0.9.0 and earlier take 0.10.0 the way they always updated, from its release on GitHub. A build from source is updated the way it was made.
