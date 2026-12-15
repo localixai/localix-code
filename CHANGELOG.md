@@ -6,7 +6,7 @@
   quotes, dashes, text replacements and autocorrection no longer change it (a message `grep "a"`
   was sent as `grep “a”`, and JSON did not parse). Only this app's web views are changed, for its
   run; misspelled words are still underlined.
-- The Mac: with Allow Agents to Use Chrome on (and Agent access), a chat's `window` tool offers the
+- The Mac: with Chrome for agents on (and Agent access), a chat's `window` tool offers the
   person's own Chrome beside the window's pages: `open` with `browser: "chrome"` opens a page in a
   Chrome tab of that chat's, keyed `c:w1`, every action on a `c:` key acts there, and the listing
   shows the chat's Chrome tabs after its own. With the setting off the tool has no Chrome option,
@@ -16,13 +16,6 @@
   - Chrome itself keys a chat's tabs `c:w1`, so what it says reaches the agent as it said it: a
     page's words and addresses (`https://www.w3.org`) are no longer rewritten. Its side panel's
     chat and another client's agent keep `w1`.
-- The Mac: with Allow Agents to Use Chrome on (and Agent access), a chat's `window` tool offers the
-  person's own Chrome beside the window's pages: `open` with `browser: "chrome"` opens a page in a
-  Chrome tab of that chat's, keyed `c:w1`, every action on a `c:` key acts there, and the listing
-  shows the chat's Chrome tabs after its own. With the setting off the tool has no Chrome option,
-  and a call for Chrome is refused with the reason, as it is while Chrome is not connected; a
-  call is never moved to another browser. `@` › Pages lists every page tab of the window, a
-  restored one not loaded yet too, and such a page reads as open, not closed.
 - The Mac: a chat's agent works in the window's own pages with the same actions it has in Chrome,
   through its `window` tool: `open` with `kind: "browser"` (or an address) opens a page tab of
   that chat, loaded and acted in whether the person looks at the chat or not, without taking
