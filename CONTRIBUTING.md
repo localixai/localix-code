@@ -85,9 +85,33 @@ on `next` is checked by hand before its push (`bun run check`, `localixd/scripts
 
 ## Releasing
 
-The product's Mac and phone apps have no release workflow yet (TERM-120); the former macOS app's
-releases (the `v<version>` tags so far, which `install.sh` fetches) and their workflow are on the
-branch `archive/old-apps`. Localix Code for VS Code releases on its own tag (above).
+The app releases on a tag `v<version>` by `.github/workflows/release.yml` (its header says why
+each step is there), for macOS on Apple silicon; Linux and the phone have no release yet
+(TERM-120). The version is `apps/web/package.json`'s (the shell's `tauri.conf.json` reads it) and
+the same in `apps/web/src-tauri/Cargo.toml` and its `Cargo.lock`; it must be above every earlier
+`v*` tag, the former macOS app's included (0.9.0 was its last), since the release becomes the
+repository's Latest, which `install.sh` and the site download. Set the version, rename
+`## Unreleased` in `CHANGELOG.md` to `## <version>`, squash it into `main`, and once CI passed
+there, `git tag v<version> && git push origin v<version>`. `apps/web/scripts/check-version.sh
+v<version>` says beforehand what the gate will say of the version.
+
+1. `gate`: the tag is on `main`, names that version, and `ci.yml` and `vscode.yml` passed on the
+   tree as tagged (`scripts/ci-passed.sh`, the extension's gate too); the localixd the app needs
+   (the version of `localixd/sdk`) is released, so **the daemon's `localixd-v*` release comes
+   first**.
+2. `macos`, on GitHub's Mac in the `release` environment (its Apple secrets): `bun run tauri build
+   --bundles app,dmg` in `apps/web`, the app signed with the Developer ID, notarized and stapled
+   by Tauri, the disk image signed, notarized and stapled after it, then both checked as
+   Gatekeeper would. Run by hand (`gh workflow run release.yml --ref main`) it stops here, a dry
+   run whose files stay on the run.
+3. `release`: `SHA256SUMS`, a build provenance attestation per file, and the GitHub release of
+   `Localix-Code-macos.dmg` and `Localix-Code-macos.zip` with the version's `CHANGELOG.md` section
+   as notes, marked Latest.
+
+The signed update manifest the app's updater reads on dl.localix.ai
+(`apps/web/scripts/update-manifest.mjs`) is not published by it yet. The former macOS app's
+workflow is on the branch `archive/old-apps`. Localix Code for VS Code releases on its own tag
+(above).
 
 The workflows run on pushes, tags and by hand only, never on a pull request: the Linux jobs run on the
 project's self-hosted runners, which a fork's code must never reach.

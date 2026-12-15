@@ -3,7 +3,8 @@
 # request: a fork's code never reaches them. workflow_dispatch runs them on any branch.
 #
 # The product (`apps/web` and its shell) and the shared packages are checked by vscode.yml with
-# the TypeScript workspace; the daemon by localixd-*.yml; the site by site.yml.
+# the TypeScript workspace; the daemon by localixd-*.yml; the site by site.yml. Here: install.sh,
+# and the scripts of the app's release gate (release.yml), which waits for this workflow too.
 name: CI
 
 on:
@@ -11,6 +12,8 @@ on:
     branches: [main]
     paths:
       - 'install.sh'
+      - 'scripts/ci-passed.sh'
+      - 'apps/web/scripts/check-version.sh'
       - '.github/workflows/ci.yml'
   workflow_dispatch:
 
@@ -33,4 +36,4 @@ jobs:
         with:
           tool: shellcheck@0.11.0
       - run: sh -n install.sh
-      - run: shellcheck install.sh
+      - run: shellcheck install.sh scripts/ci-passed.sh apps/web/scripts/check-version.sh

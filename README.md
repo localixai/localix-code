@@ -13,14 +13,14 @@
 
 <p align="center">
   A work session per task for Claude Code, Codex or any ACP agent.<br>
-  In the app for macOS and Linux, in VS Code, in Chrome and on Android.
+  In the app for macOS, in VS Code, in Chrome and on Android.
 </p>
 
 <p align="center">
   <a href="https://github.com/localixai/localix-code/actions/workflows/ci.yml"><img src="https://github.com/localixai/localix-code/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
   <a href="https://github.com/localixai/localix-code/releases/latest"><img src="https://img.shields.io/github/v/release/localixai/localix-code?color=black&label=release" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-black" alt="MIT License"></a>
-  <img src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux-black" alt="macOS and Linux">
+  <img src="https://img.shields.io/badge/macOS-black" alt="macOS">
   <a href="https://buymeacoffee.com/localix"><img src="https://img.shields.io/badge/Buy%20us%20a%20coffee-black?logo=buymeacoffee&logoColor=white" alt="Buy us a coffee"></a>
 </p>
 
@@ -86,16 +86,16 @@ left it, even after a restart.
 ## Install
 
 macOS 13 or later on Apple Silicon: download the app from
-[code.localix.ai](https://code.localix.ai) and drag it to Applications. It is signed and notarized, and it updates itself.
+[code.localix.ai](https://code.localix.ai) and drag it to Applications. It is signed and notarized.
 
-Or, on macOS and Linux, one line in a terminal:
+Or one line in a terminal:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/localixai/localix-code/main/install.sh | sh
 ```
 
-Linux needs WebKitGTK 4.1 and GTK 3 (Ubuntu 22.04 or later). Building from source and the other
-options are in [Getting started](https://code.localix.ai/docs/getting-started).
+Builds for Linux and Windows are to come. Building from source and the other options are in
+[Getting started](https://code.localix.ai/docs/getting-started).
 
 ## Quick start
 
