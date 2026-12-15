@@ -7,13 +7,7 @@
 import type { Injector, ProbeLink } from './probe-link.ts'
 import { bounded } from './probe-link.ts'
 import type { PagePort } from '@localix-code/hands'
-import {
-  readEpoch,
-  readNavigating,
-  readPageText,
-  readPressed,
-  readSnapshot,
-} from '@localix-code/hands'
+import { readNavigating, readPageText, readPressed, readSnapshot } from '@localix-code/hands'
 import { followed, loaded, settledLoad, START_MS } from './tab-load.ts'
 
 /** Runs in the tab: until it shows `wanted` (its text, or a control's name or value as the
@@ -58,7 +52,6 @@ export function chromePage(tab: number, link: ProbeLink, injector: Injector): Pa
     goto: async (url) =>
       moved(await followed(tab, () => chrome.tabs.update(tab, { url }), START_MS)),
     snapshot: async () => readSnapshot(await link.call(tab, 'snapshot', null)),
-    epoch: async () => readEpoch(await link.call(tab, 'epoch', null)),
     act: async (act) => {
       await moving('act', act)
     },

@@ -32,18 +32,20 @@ function fake() {
     watch: () => () => undefined,
   })
   let lines = [...LINES]
+  /** The document the tab shows: a navigation the agent did not read makes a new one. */
+  const doc = { epoch: '1' }
   const went: string[] = []
   const page = (): PagePort => ({
     goto: async () => {},
     snapshot: async () => ({
-      epoch: '1',
+      epoch: doc.epoch,
       url: 'https://shop.test/',
       title: 'Shop',
       outline: lines.join('\n'),
       elements: [],
     }),
-    epoch: async () => '1',
-    act: async () => {
+    act: async (act) => {
+      if (act.epoch !== doc.epoch) throw new Error('stale: the page changed since the snapshot')
       lines = lines.map((line) =>
         line.replace(/"(\d+) items?"/, (_, n: string) => `"${Number(n) + 1} items"`),
       )
@@ -64,7 +66,7 @@ function fake() {
     },
     shoot: async () => ({ picture: { data: 'AA==', mimeType: 'image/jpeg' }, width: 2, height: 1 }),
   }
-  return { acts: new HandActs(ports), went }
+  return { acts: new HandActs(ports), went, doc }
 }
 
 describe('HandActs', () => {
@@ -79,6 +81,25 @@ describe('HandActs', () => {
     expect(clicked.state).toBe(
       '### Page changes since you last read it whole (untrusted content)\n  - heading "Cart"\n- - text "0 items"\n+ - text "1 items"',
     )
+  })
+
+  test('a ref the agent read is refused once the tab went on to another document', async () => {
+    const { acts, doc } = fake()
+    await acts.doers.open({ url: 'shop.test' })
+    doc.epoch = '2'
+    const clicked = await acts.doers.interact({ tab: 'w1', click: 'e2' })
+    expect(clicked.report).toBe(
+      'w1: Clicked e2 not done: stale: the page changed since the snapshot',
+    )
+    expect(clicked.missed).toBe(true)
+    // The page it was shown with that refusal names the new document's refs.
+    expect((await acts.doers.interact({ tab: 'w1', click: 'e2' })).report).toBe('w1: Clicked e2.')
+  })
+
+  test('a ref in a tab the agent never read is refused', async () => {
+    const { acts } = fake()
+    const clicked = await acts.doers.interact({ tab: 'w1', click: 'e2' })
+    expect(clicked.report).toStartWith('w1: Clicked e2 not done: no snapshot of this tab named e2')
   })
 
   test("steps give the caller's reads back before each step", async () => {

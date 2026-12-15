@@ -14,10 +14,9 @@ export { BROWSER_FIELDS } from './fields.ts'
 export type { GroupInfo, TabInfo, WindowTabsPort } from './groups.ts'
 export { WindowGroups } from './groups.ts'
 export { description, guide } from './guide.ts'
-export type { Done, PagePort, Picture, Snapshot } from './interact.ts'
+export type { Done, Interacted, PagePort, Picture, Snapshot } from './interact.ts'
 export { runInteract } from './interact.ts'
 export {
-  readEpoch,
   readNavigating,
   readPageText,
   readPressed,

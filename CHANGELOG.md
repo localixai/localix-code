@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Chrome: an agent's ref (`e12`) acts only on the page whose snapshot showed it. After the tab
+  went on to another page, an old ref is refused as stale instead of naming whatever element now
+  has that number; a ref in a tab the agent never read is refused too. An `interact` whose address
+  did not open stops there, and a click or keys whose page went away before it answered is never
+  done a second time: the agent is told its outcome is unknown and reads the page. The browser's
+  hands are now the package `@localix-code/hands`, so an in-app browser can take them.
 - Chrome, as the browser of the app's agents: each program that calls keeps its own tabs, so one
   agent never reads or closes the tabs another opened. Their tabs open in a Chrome window of their
   own, behind yours, instead of in front in the window you used last, so your tab in front and your

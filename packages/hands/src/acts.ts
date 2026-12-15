@@ -2,12 +2,13 @@
  * The window tool's actions in Chrome, each one `Done` (a report, the page, a picture): `open` an
  * address in the tab beside the chat, `interact` in it, `screenshot`, `guide`, and `steps` of
  * them. A page's snapshot after an act is told as its changes against what the agent last read
- * whole (`changes.ts`).
+ * whole (`changes.ts`), and the refs the agent gives are acted in the snapshot it last read of
+ * that tab (`interact.ts`).
  */
 import { webAddress } from './address.ts'
 import { Seen } from './changes.ts'
 import { guide } from './guide.ts'
-import type { Done, PagePort, Picture } from './interact.ts'
+import type { Done, Interacted, PagePort, Picture } from './interact.ts'
 import { runInteract, unread } from './interact.ts'
 import type { Step } from './steps.ts'
 import { planSteps, runSteps, STEP_ACTIONS } from './steps.ts'
@@ -58,9 +59,16 @@ const text = (input: Input, key: string): string | null => {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : null
 }
 
+/** What the agent knows of a tab: the page it read whole, and the epoch of the snapshot it last
+ *  read, whose refs it gives. */
+interface Known {
+  readonly seen: Seen
+  readonly issued: string | null
+}
+
 /** Every action, each answering `Done`. */
 export class HandActs {
-  private seen = new Map<string, Seen>()
+  private known = new Map<string, Known>()
 
   constructor(private readonly ports: HandsPorts) {}
 
@@ -81,8 +89,9 @@ export class HandActs {
     const url = webAddress(text(input, 'url') ?? SEARCH_PAGE)
     const { tab, made } = await this.ports.tabs.forOpen(input['tab'], input['beside'] === true)
     const ready = await this.ports.go(tab, url)
-    const read = await runInteract(this.ports.page(tab), {}, null)
-    if (read.state !== null) this.seen.set(tab.key, Seen.read(read.state))
+    const read = await runInteract(this.ports.page(tab), {}, null, null)
+    if (read.state !== null)
+      this.known.set(tab.key, { seen: Seen.read(read.state), issued: read.epoch })
     const opened =
       (ready
         ? `Opened ${url}.`
@@ -100,11 +109,12 @@ export class HandActs {
       this.ports.page(tab),
       input,
       url === null ? null : webAddress(url),
+      this.known.get(tab.key)?.issued ?? null,
     )
     return {
-      ...done,
       report: done.report === '' ? `${tab.key}:` : `${tab.key}: ${done.report}`,
-      state: this.told(tab, done.state),
+      state: this.told(tab, done),
+      missed: done.missed,
     }
   }
 
@@ -115,17 +125,20 @@ export class HandActs {
       ? many.filter((key): key is string => typeof key === 'string')
       : [this.ports.tabs.get(input['tab']).key]
     const closed = await this.ports.tabs.close(keys)
-    for (const key of closed) this.seen.delete(key)
+    for (const key of closed) this.known.delete(key)
     return { report: `Closed ${closed.join(', ')}.`, state: null, missed: false }
   }
 
-  /** The page after an act: its changes since the agent read it whole, or whole again. */
-  private told(tab: HandTab, page: string | null): string | null {
+  /** The page after an act: its changes since the agent read it whole, or whole again. Either
+   *  way the agent reads that snapshot's refs from now. */
+  private told(tab: HandTab, done: Interacted): string | null {
+    const page = done.state
     if (page === null) return null
-    const changed = this.seen.get(tab.key)?.after(page) ?? null
-    if (changed !== null) return changed
-    this.seen.set(tab.key, Seen.read(page))
-    return page
+    const known = this.known.get(tab.key)
+    const changed = known?.seen.after(page) ?? null
+    const seen = changed === null || known === undefined ? Seen.read(page) : known.seen
+    this.known.set(tab.key, { seen, issued: done.epoch })
+    return changed ?? page
   }
 
   private async screenshot(input: Input): Promise<Done> {
@@ -154,7 +167,7 @@ export class HandActs {
     const done = await runSteps(
       steps,
       (step) => this.step(step),
-      () => (this.seen = this.copyOf(caller)),
+      () => (this.known = this.copyOf(caller)),
     )
     return done
   }
@@ -165,11 +178,11 @@ export class HandActs {
     return this.doers[action](step)
   }
 
-  private copy(): Map<string, Seen> {
-    return this.copyOf(this.seen)
+  private copy(): Map<string, Known> {
+    return this.copyOf(this.known)
   }
 
-  private copyOf(seen: ReadonlyMap<string, Seen>): Map<string, Seen> {
-    return new Map([...seen].map(([key, page]) => [key, page.copy()]))
+  private copyOf(known: ReadonlyMap<string, Known>): Map<string, Known> {
+    return new Map([...known].map(([key, tab]) => [key, { ...tab, seen: tab.seen.copy() }]))
   }
 }

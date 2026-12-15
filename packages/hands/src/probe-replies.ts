@@ -47,12 +47,6 @@ export function readSnapshot(value: unknown): Snapshot {
   }
 }
 
-/** The `epoch` call's value. */
-export function readEpoch(value: unknown): string {
-  if (typeof value !== 'string') throw new Error("the probe's epoch is not one")
-  return value
-}
-
 /** The `read` call's value. */
 export function readPageText(value: unknown): PageText {
   if (!isObject(value)) throw new Error("the probe's text is not one")

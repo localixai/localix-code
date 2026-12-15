@@ -90,7 +90,8 @@ closing, say which tabs you will close if they did not name them, and tell them 
 export const PAGES = `A site in the tab \`w1\`: read as an outline of refs and acted on by them.
 \`open\` with \`url\`: a site loaded there (http or https; for a search, its results page's address). The
 snapshot is the page's outline, each control with its ref, \`[e12]\`; the toolbar's \`back\` and
-\`reload\` are controls like the page's.
+\`reload\` are controls like the page's. A ref is the last snapshot's you read of that tab: once the
+tab went on to another page it is refused as stale, so read the page again for its refs.
 
 \`\`\`json
 {"action": "open", "url": "localhost:3000"}

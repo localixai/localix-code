@@ -3,7 +3,11 @@
  * filled, options picked, clicks), keys, a wait for text, then the page as an outline, with its
  * whole text when `read` asks. A control that is gone, covered or not found stops the call there:
  * its keys and wait were meant for that control (a fill that missed and an Enter would send the
- * form without the field). The page is a port, so this holds no `chrome.*`.
+ * form without the field), and so does an address that did not open: what follows was meant for
+ * the page it would have shown. A ref (`e12`) names an element of the snapshot that showed it,
+ * the one of the epoch `issued`: the probe refuses it once the page went on to another document
+ * (whose refs start again from `e1`), and a ref no snapshot of the tab showed is refused here.
+ * The page is a port, so this holds no platform.
  */
 import type { Control, ControlAct } from './controls.ts'
 import { controlRef, named, planActs, saidAct } from './controls.ts'
@@ -28,7 +32,6 @@ interface ProbeAct {
 export interface PagePort {
   readonly goto: (url: string) => Promise<void>
   readonly snapshot: () => Promise<Snapshot>
-  readonly epoch: () => Promise<string>
   /** The act, the page's settling after it, and the load it started followed. */
   readonly act: (act: ProbeAct) => Promise<void>
   readonly toolbar: (control: ToolbarControl) => Promise<void>
@@ -49,6 +52,12 @@ export interface Done {
   readonly missed: boolean
   /** A picture of the page, base64 with its type (`screenshot`). */
   readonly shot?: Picture
+}
+
+/** A call's answer, and the epoch of the snapshot it showed (null when it showed none): the
+ *  snapshot the refs the agent reads next were issued by. */
+export interface Interacted extends Done {
+  readonly epoch: string | null
 }
 
 /** A picture as a tool's answer carries it: base64 with no `data:` prefix, and its type. */
@@ -97,11 +106,26 @@ export function unread(input: Input): void {
   )
 }
 
+/** A ref the agent gave, with the epoch of the snapshot that showed it; or why it cannot act. */
+function given(
+  ref: string,
+  issued: string | null,
+): { ref: string; epoch: string } | { why: string } {
+  if (issued !== null || TOOLBAR.some((control) => control === ref))
+    return { ref, epoch: issued ?? '' }
+  return { why: `no snapshot of this tab named ${ref}; read the page for its refs` }
+}
+
 /** The call's acts on controls, in order; false when one did not land (the rest not done). */
-async function controls(page: PagePort, input: Input, report: string[]): Promise<boolean> {
+async function controls(
+  page: PagePort,
+  input: Input,
+  issued: string | null,
+  report: string[],
+): Promise<boolean> {
   for (const act of planActs(input)) {
     const ref = controlRef(act.at)
-    const found = ref !== null ? { ref, epoch: '' } : await byName(page, act.at.trim())
+    const found = ref !== null ? given(ref, issued) : await byName(page, act.at.trim())
     const notDone = (at: string, why: string) =>
       `${saidAct(act, at).replace(/\.$/, '')} not done: ${why}`
     if ('why' in found) {
@@ -112,11 +136,10 @@ async function controls(page: PagePort, input: Input, report: string[]): Promise
       const toolbar = TOOLBAR.find((control) => control === found.ref)
       if (toolbar !== undefined) await page.toolbar(toolbar)
       else {
-        const epoch = found.epoch === '' ? await page.epoch() : found.epoch
         await page.act({
           op: act.op,
           ref: found.ref,
-          epoch,
+          epoch: found.epoch,
           ...(act.value === undefined ? {} : { value: act.value }),
         })
       }
@@ -170,24 +193,50 @@ async function press(page: PagePort, keys: readonly string[], delay: number): Pr
   await flush()
 }
 
-/** The page as the agent reads it now, with its whole text when asked. */
-async function state(page: PagePort, input: Input): Promise<string> {
-  let text: string
+/** The page as the agent reads it now, with its whole text when asked, and its snapshot's epoch. */
+async function state(
+  page: PagePort,
+  input: Input,
+): Promise<{ text: string; epoch: string | null }> {
+  let seen: Snapshot
   try {
-    text = outlineText(await page.snapshot())
+    seen = await page.snapshot()
   } catch (error) {
-    return `### Page\nThe page could not be read: ${message(error)}`
+    return { text: `### Page\nThe page could not be read: ${message(error)}`, epoch: null }
   }
-  if (input['read'] !== true) return text
+  const text = outlineText(seen)
+  if (input['read'] !== true) return { text, epoch: seen.epoch }
   try {
-    return text + readText(await page.read(num(input['offset']) ?? 0, READ_LIMIT))
+    const whole = readText(await page.read(num(input['offset']) ?? 0, READ_LIMIT))
+    return { text: text + whole, epoch: seen.epoch }
   } catch (error) {
-    return `${text}\n\n### Full text\nThe text could not be read: ${message(error)}`
+    const why = `\n\n### Full text\nThe text could not be read: ${message(error)}`
+    return { text: text + why, epoch: seen.epoch }
   }
 }
 
-/** The call's fields carried out on `page`, in order, then the page as it is. */
-export async function runInteract(page: PagePort, input: Input, url: string | null): Promise<Done> {
+/** The call's answer: its report with what the page told, and the page as it is now. */
+async function answer(
+  page: PagePort,
+  input: Input,
+  report: readonly string[],
+  missed: boolean,
+): Promise<Interacted> {
+  const now = await state(page, input)
+  return { report: withTold(page, report), state: now.text, missed, epoch: now.epoch }
+}
+
+/**
+ * The call's fields carried out on `page`, in order, then the page as it is. `issued` is the epoch
+ * of the snapshot the agent last read of this tab (null when it read none): its refs are that
+ * snapshot's.
+ */
+export async function runInteract(
+  page: PagePort,
+  input: Input,
+  url: string | null,
+  issued: string | null,
+): Promise<Interacted> {
   const report: string[] = []
   let missed = false
   if (url !== null) {
@@ -195,12 +244,11 @@ export async function runInteract(page: PagePort, input: Input, url: string | nu
       await page.goto(url)
       report.push(`Opened ${url}.`)
     } catch (error) {
-      report.push(`Opening ${url} did not finish cleanly (${message(error)}).`)
+      report.push(`Opening ${url} did not finish (${message(error)}): nothing after it was done.`)
+      return answer(page, {}, report, true)
     }
   }
-  if (!(await controls(page, input, report))) {
-    return { report: withTold(page, report), state: await state(page, {}), missed: true }
-  }
+  if (!(await controls(page, input, issued, report))) return answer(page, {}, report, true)
   const keys = Array.isArray(input['keys'])
     ? input['keys'].filter((key) => typeof key === 'string')
     : []
@@ -221,7 +269,7 @@ export async function runInteract(page: PagePort, input: Input, url: string | nu
     missed ||= !said.shown
     report.push(said.text)
   }
-  return { report: withTold(page, report), state: await state(page, input), missed }
+  return answer(page, input, report, missed)
 }
 
 async function waitFor(page: PagePort, wanted: string, most: number) {
