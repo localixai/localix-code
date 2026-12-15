@@ -60,8 +60,9 @@ live in Code's own Postgres database, `code` (roles `code_owner` for `relay-serv
 `code_app` at run time). Work inside it by its guide. localixd's link tests and the browser's rig
 (`bun run test:relay`) run against its crates in process, by path from `localixd/Cargo.toml`, so
 a change to the relay runs the daemon's CI and the browser's too; nothing in the product imports
-it. The relay is not deployed for now; the workspace's local stand (`lab-local`) runs it at
-`http://localhost:8787/relay`, built from this tree.
+it. Its image and the Web's (`apps/web/Dockerfile`) are released to GHCR by a `server-v<version>`
+tag (`.github/workflows/server-release.yml`), for code.localix.ai; the workspace's local stand
+(`lab-local`) runs the relay at `http://localhost:8787/relay`, built from this tree.
 
 ## Always
 

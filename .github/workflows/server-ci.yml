@@ -11,7 +11,10 @@ name: server-ci
 on:
   push:
     branches: [main]
-    paths: ['server/**', '.github/workflows/server-ci.yml']
+    # A block list: server-release.yml's gate reads these with scripts/ci-passed.sh.
+    paths:
+      - 'server/**'
+      - '.github/workflows/server-ci.yml'
   pull_request:
     paths: ['server/**', '.github/workflows/server-ci.yml']
 

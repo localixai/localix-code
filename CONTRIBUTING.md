@@ -119,6 +119,29 @@ v<version>` says beforehand what the gate will say of the version.
    key's public half is not `apps/web/src-tauri/update/src/trust.rs`'s, and uploaded last. An app
    before 0.10.0 takes the release from releases/latest, as it always did.
 
+### The server's images
+
+The relay (`server/`) and the Web (`apps/web` served by nginx) release together as images on a
+tag `server-v<version>` by `.github/workflows/server-release.yml` (its header says why each step
+is there), for linux/amd64, the platform's servers. The version is `server/Cargo.toml`'s
+`[workspace.package]` version, both images'. Set it, squash into `main`, and once `server-ci.yml`
+and `vscode.yml` passed there, `git tag server-v<version> && git push origin server-v<version>`.
+
+1. `gate`: the tag is on `main`, names that version, and `server-ci.yml` and `vscode.yml` passed
+   on the tree as tagged (`scripts/ci-passed.sh`).
+2. `images`, on the lab's `docker` runners, the two side by side:
+   `ghcr.io/localixai/localix-code-relay` from `server/Dockerfile`, and
+   `ghcr.io/localixai/localix-code-web` from `apps/web/Dockerfile` after `bun install
+   --frozen-lockfile` and `bun run build:app` (no `LOCALIX_ACCOUNT`: Localix ID and the relay at
+   `https://code.localix.ai/relay`). Each is pushed as `:<version>` and `:<commit>` with a build
+   provenance attestation (`gh attestation verify oci://<image>:<version> -R
+   localixai/localix-code`), and the run's summary names each digest, which the deployment pins.
+
+A version already on GHCR is never pushed again: the run fails before it, and a fix is the next
+version. Run by hand (`gh workflow run server-release.yml --ref main`) it builds both images and
+pushes nothing. The deployment (the platform's cluster) takes a digest from the summary; nothing
+here reaches a server.
+
 The former macOS app's workflow is on the branch `archive/old-apps`. Localix Code for VS Code releases on its own tag
 (above).
 

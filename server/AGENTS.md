@@ -87,7 +87,13 @@ nothing else (`RELAY_SERVER_DATABASE_URL`). Both are made with the database, bef
 | `scripts/acceptance` | builds `relay-server` and runs `tests/acceptance/relay/` against it, on the memory store and, with Docker, on Postgres (`postgres:18.7-alpine`, one container for the run); Node 22 or later |
 | `cargo run -p relay-server -- --config <relay.toml>` | the relay (`docs/RELAY.md`, "Configuration") |
 | `cargo run -p relay-server -- migrate` | its Postgres to head, with `RELAY_SERVER_DATABASE_OWNER_URL` |
-| `docker build server/` from the repository's root | the relay's image (`Dockerfile`), as the local stand builds it |
+| `docker build server/` from the repository's root | the relay's image (`Dockerfile`, bases pinned by digest), as the local stand builds it |
+
+The relay's image is released with the Web's by a `server-v<version>` tag, the version this
+workspace's `Cargo.toml` (`[workspace.package]`) holds: `.github/workflows/server-release.yml`
+pushes `ghcr.io/localixai/localix-code-relay:<version>` (and `:<commit>`) for linux/amd64, with a
+build provenance attestation, once the tag is on main and `server-ci.yml` passed on its tree
+(the repository's CONTRIBUTING.md, "Releasing"). A version is published once; a fix is the next.
 
 The toolchain is `rust-toolchain.toml`'s, the daemon's. CI (`server-ci.yml` in the repository's
 `.github/workflows/`) runs `scripts/check --all` on every push and pull request that touches

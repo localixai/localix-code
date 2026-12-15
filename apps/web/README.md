@@ -17,6 +17,11 @@ the page never asks which system it is on.
 ## Build
 
 - The page: `bun run build:app`.
+- The Web's image (code.localix.ai in a browser): `docker build apps/web` from the repository's
+  root after `build:app`, nginx serving `dist-app/` on 8080 as an unprivileged user (`Dockerfile`,
+  `nginx.conf`): a path that is no file is the page, every response `no-cache` (the files have
+  fixed names), `/index.html` the readiness probe. Released to GHCR with the relay's by a
+  `server-v<version>` tag (CONTRIBUTING.md, "Releasing").
 - Android: `bun run tauri android build --debug --apk --target aarch64` (`JAVA_HOME` a JDK 21,
   `ANDROID_HOME` and `NDK_HOME` set). The shell's checks: `cargo fmt --check`,
   `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` in
