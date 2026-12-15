@@ -6,6 +6,15 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Fixed
+- `_ai.localix/harnesses/remove` of an agent the daemon was still learning (its process started
+  only to learn what a new session offers, not answered yet) answers a list without it. The
+  removal stops that process, and a process stopping no longer keeps a removed agent listed as
+  `missing`. Before, it stayed in the list until the daemon restarted.
+- A process started only to learn an agent is stopped when its learning ends even if it never
+  answered `initialize` (its 120-second deadline passed while it started); before, the daemon's
+  own `initialize` counted as a use of it and kept it running.
+
 ## [0.8.0] - 2026-12-15
 
 ### Added
