@@ -8,9 +8,10 @@
 //! else a store that keeps nothing), and Localix's own scripts only in a content world of their
 //! own, the one world whose message handler is registered, so no script of the page can post to
 //! it. Its delegate (`delegate.rs`) asks the listener before each navigation and tells it what the
-//! page does. Every call is on the main thread, as AppKit and WebKit ask.
+//! page does. It keeps the person's selection when it loses the keyboard (`selection.rs`). Every call is on the main thread, as AppKit and WebKit ask.
 
 mod delegate;
+mod selection;
 mod shot;
 
 use std::ffi::c_void;

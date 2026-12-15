@@ -34,6 +34,9 @@
   page's bar shows Stop the Agent after the address, ahead of its other controls so none of them
   moves under the pointer; it ends what the agent waits on there and tells it the person stopped
   it.
+- A page in the window keeps what the person selected on it when they click into the composer,
+  drawn as an inactive selection as the system's browser draws it, so the message's page chip
+  carries it; before, the page dropped its selection as soon as it lost the keyboard.
 - When the localixd answering is an older one that was kept because it runs work (localixd 0.9.0
   tells this as `ai.localix/outdated`), the Event Center says the newer one is ready, with a
   row to localixd's panel, where Restart localixd starts it. The row never restarts it itself,
