@@ -18,7 +18,7 @@ Any chat of the project can take a card as context. Type `@`, go into **Board**,
 
 ## Where it is kept
 
-The board is kept in the app's database (`~/.local/share/localix-code/localix-code.sqlite`), so it outlives the app and every session reads the same one. After each change it is written out to `.localix/board.json` in the project, for git and for an agent in a terminal to read.
+The board is kept by localixd, the daemon on your machine, so it outlives the app and every window and device of the machine reads the same one.
 
 ## From an agent
 

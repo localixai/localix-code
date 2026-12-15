@@ -16,5 +16,4 @@ The app needs no configuration to run. These are the few things it keeps, and th
 | --- | --- |
 | `~/.config/localix-code/settings.json` | Settings: the theme, the fonts, the shortcuts. |
 | localixd's settings | Finished commands, kept by localixd for every client of the machine. |
-| `~/.local/share/localix-code/localix-code.sqlite` | Projects, tabs, history, boards. |
-| `.localix/board.json` in a project | The project's board, for git. |
+| localixd's store | Projects and their boards, kept by localixd for every client of the machine. |
