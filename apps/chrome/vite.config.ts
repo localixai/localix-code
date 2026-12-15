@@ -7,8 +7,8 @@
  */
 import tailwind from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
 import { build, defineConfig } from 'vite'
 
@@ -31,8 +31,10 @@ const manifest = (): Plugin => ({
 })
 
 /** The page probe (`@localix-code/hands`' `probe/`), built from its source into one script for
- *  Chrome's tabs. */
-const PROBE = fileURLToPath(import.meta.resolve('@localix-code/hands/probe'))
+ *  Chrome's tabs. Found by `require.resolve`: Vite rewrites `import.meta.resolve` in a config to a
+ *  loader hook of its own, which a config loaded right after another build's sometimes lacked
+ *  ("Cannot find package 'vite-module-runner:import-meta-resolve'"). */
+const PROBE = createRequire(import.meta.url).resolve('@localix-code/hands/probe')
 
 /** Builds the probe as one script that runs as it is injected (`src/hands/probe-link.ts`): a
  *  window nobody sees is never one here, and a script's run is held to 20 seconds. */
