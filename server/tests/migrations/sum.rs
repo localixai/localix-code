@@ -28,10 +28,11 @@ fn lines(text: &str) -> Vec<String> {
 }
 
 /// The snapshot as committed at `HEAD`: its lines, none when it is not committed yet, or why git
-/// could not say.
+/// could not say. The path is the workspace's own (`./`), wherever the workspace sits in the
+/// repository (`server/` of localix-code).
 fn committed() -> Result<Vec<String>, String> {
     let out = Command::new("git")
-        .args(["show", &format!("HEAD:{SUM}")])
+        .args(["show", &format!("HEAD:./{SUM}")])
         .current_dir(root())
         .output()
         .map_err(|e| format!("git did not start: {e}"))?;
