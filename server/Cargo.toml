@@ -1,0 +1,158 @@
+# Localix Code's server: the relay that joins a person's machines (localixd) to their other
+# devices (docs/RELAY.md), and later Code's own server at code.localix.ai. A Cargo workspace of
+# its own (AGENTS.md), apart from the daemon's (`../localixd`), which takes the relay's crates by
+# path for its tests. The layers are an onion, checked by `tests/repo.rs` (AGENTS.md, "Layers"):
+#
+#   core            relay-domain        the relay's rules, no I/O, no_std
+#   application     relay-application   the use cases over ports
+#   protocol        relay-wire          the frames, headers and bodies read into types
+#   infrastructure  relay-crypto, relay-memory, relay-postgres, relay-issuer: the ports' adapters
+#   interface       relay-http          the endpoints and WebSockets
+#   bootstrap       relay-server        the binary
+#   tests           relay-testkit (a dev-dependency), server-rules (`tests/`)
+[workspace]
+resolver = "3"
+members = ["crates/*", "tests"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+# The toolchain is pinned in rust-toolchain.toml, the daemon's; the MSRV is that toolchain.
+rust-version = "1.100"
+license = "MIT"
+publish = false
+
+# Exact pins (AGENTS.md R7), each the version the daemon's workspace pins where both take one, so
+# the daemon's tests build these crates in its own lock without a second copy.
+[workspace.dependencies]
+relay-domain = { path = "crates/relay-domain" }
+relay-application = { path = "crates/relay-application" }
+relay-wire = { path = "crates/relay-wire" }
+relay-crypto = { path = "crates/relay-crypto" }
+relay-memory = { path = "crates/relay-memory" }
+relay-postgres = { path = "crates/relay-postgres" }
+relay-issuer = { path = "crates/relay-issuer" }
+relay-http = { path = "crates/relay-http" }
+relay-testkit = { path = "crates/relay-testkit" }
+# JSON: the frames, the log's bodies, the issuer's answers, JWT claims.
+serde = { version = "=1.0.230", default-features = false, features = ["derive", "alloc"] }
+serde_json = { version = "=1.0.157", default-features = false, features = ["alloc"] }
+# Keys, signatures, challenges and JWT segments travel as base64url without padding.
+base64 = { version = "=0.23.1", default-features = false, features = ["alloc"] }
+# RS256 verification of the issuer's access tokens (relay-crypto); signing in the test kit only.
+rsa = { version = "=0.10.0", default-features = false, features = ["pkcs1v15"] }
+sha2 = { version = "=0.11.3", default-features = false }
+# The device's proof and the trust log's signatures (relay-crypto): pure Rust, and `verify_strict`
+# refuses small-order keys and non-canonical signatures. ring lost: its Ed25519 takes small-order
+# keys, and it is C and assembly.
+ed25519-dalek = { version = "=3.0.0", default-features = false }
+# The operating system's random source (relay-crypto).
+getrandom = { version = "=0.4.3", default-features = false, features = ["std"] }
+# The HTTP server and its runtime (interface and bootstrap).
+axum = { version = "=0.8.9", default-features = false, features = ["http1", "tokio", "query", "form"] }
+tokio = { version = "=1.54.1", features = ["rt-multi-thread", "macros", "net", "sync", "time"] }
+hyper = { version = "=1.13.0", default-features = false, features = ["server", "http1"] }
+hyper-util = { version = "=0.1.21", default-features = false, features = ["tokio", "service"] }
+# The WebSockets on hyper's upgraded connections (relay-http): tungstenite's typed errors tell a
+# frame over the limit from a broken connection, which the close code needs.
+tokio-tungstenite = { version = "=0.30.0", default-features = false, features = ["handshake"] }
+futures-util = { version = "=0.3.34", default-features = false, features = ["sink"] }
+# The issuer's discovery and JWKS over HTTPS (relay-issuer), rustls with the platform's roots.
+reqwest = { version = "=0.12.28", default-features = false, features = ["json", "rustls-tls"] }
+# The configuration file.
+toml = { version = "=1.2.3", default-features = false, features = ["parse", "serde"] }
+# Postgres (relay-postgres): the pool, the queries and the embedded migrations; TLS by rustls.
+sqlx = { version = "=0.9.1", default-features = false, features = ["postgres", "runtime-tokio", "tls-rustls-ring-webpki", "migrate", "macros"] }
+# The log on stderr: adapters record why they failed, the binary prints it.
+tracing = { version = "=0.1.44", default-features = false, features = ["std"] }
+tracing-subscriber = { version = "=0.3.23", default-features = false, features = ["fmt", "std", "registry"] }
+# Property tests against a model (LS-EVID-3).
+proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
+
+[workspace.lints.cargo]
+# P6: a dependency nothing uses is refused.
+unused_dependencies = "deny"
+
+[workspace.lints.rust]
+# LS-SEC-3: no unsafe anywhere.
+unsafe_code = "forbid"
+missing_docs = "deny"
+# LS-RS-3: the tightest visibility that compiles.
+unreachable_pub = "deny"
+unused_qualifications = "deny"
+
+[workspace.lints.clippy]
+# The daemon's floor: every pedantic lint, denied.
+pedantic = { level = "deny", priority = -1 }
+# LS-ERR-1: a panic is a bug. No unwrap, expect, panic or unreachable in working code.
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+unreachable = "deny"
+todo = "deny"
+unimplemented = "deny"
+indexing_slicing = "deny"
+string_slice = "deny"
+panic_in_result_fn = "deny"
+# LS-ERR-6: no number cut short in silence.
+cast_possible_truncation = "deny"
+cast_sign_loss = "deny"
+cast_possible_wrap = "deny"
+# LS-ERR-3: an error keeps its cause and is never dropped.
+map_err_ignore = "deny"
+unwrap_in_result = "deny"
+unused_result_ok = "deny"
+# A library prints nothing and never ends the process (LS-CORE-1).
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+exit = "deny"
+mem_forget = "deny"
+# LS-RS-2: the lists are in clippy.toml.
+disallowed_methods = "deny"
+disallowed_types = "deny"
+# LS-REPO-2: small functions.
+too_many_lines = "deny"
+cognitive_complexity = "deny"
+# LS-TYPE-3: our own enums are matched exhaustively.
+wildcard_enum_match_arm = "deny"
+match_wildcard_for_single_variants = "deny"
+wildcard_imports = "deny"
+# LS-TYPE-1, LS-TYPE-6: a state, not flags.
+fn_params_excessive_bools = "deny"
+struct_excessive_bools = "deny"
+option_option = "deny"
+# LS-GATE-5: an exception is `#[expect(lint, reason = "...")]`, never a bare allow.
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+# Explicit where it matters.
+clone_on_ref_ptr = "deny"
+redundant_clone = "deny"
+unused_self = "deny"
+unnecessary_wraps = "deny"
+needless_collect = "deny"
+format_push_string = "deny"
+or_fun_call = "deny"
+return_self_not_must_use = "deny"
+# The daemon's concurrency floor: no lock held across an await or in a match's scrutinee.
+await_holding_lock = "deny"
+significant_drop_in_scrutinee = "deny"
+unchecked_time_subtraction = "deny"
+large_futures = "deny"
+infinite_loop = "deny"
+rc_mutex = "deny"
+mutex_atomic = "deny"
+iter_over_hash_type = "deny"
+partial_pub_fields = "deny"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+# The tests sign and verify RSA tokens; unoptimised, a signature takes long.
+[profile.dev.package.rsa]
+opt-level = 3
+[profile.dev.package.crypto-bigint]
+opt-level = 3
+[profile.dev.package.sha2]
+opt-level = 3

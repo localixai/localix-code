@@ -1,0 +1,35 @@
+# The server's architecture as tests (AGENTS.md, "Layers"): the crate map, inward dependencies,
+# the pure layers, the lint policy, file sizes and headers; and the rules of the migration files
+# (AGENTS.md, "Migrations", tests/migrations.rs). A crate of its own so
+# `cargo test -p server-rules` runs them alone, in seconds.
+[package]
+name = "server-rules"
+description = "The server's rules, as tests."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+autobins = false
+autoexamples = false
+autotests = false
+autobenches = false
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+# The workspace as cargo resolves it (`cargo metadata` output).
+serde_json = { workspace = true, features = ["std"] }
+# The lint tables of Cargo.toml and clippy.toml.
+toml.workspace = true
+# The SHA-384 of the migration files, as sqlx checksums them (tests/migrations.rs).
+sha2.workspace = true
+
+[[test]]
+name = "repo"
+path = "repo.rs"
+
+[[test]]
+name = "migrations"
+path = "migrations.rs"

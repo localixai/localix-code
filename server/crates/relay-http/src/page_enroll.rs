@@ -1,0 +1,239 @@
+//! A page's enrolment socket, `/v1/enroll` (docs/RELAY.md, "Pages"): opened with a ticket and
+//! proven as every socket, it carries the page's own enrolment and nothing else. The page sends
+//! `req`, then `rev` once a device accepted, or `cancel`; the relay sends it `acc`, `done` or
+//! `cancel`, passed as a new machine's are (`enroll.rs`). A step that is not the page's, not for
+//! its own request, or out of turn, a second request, a binary frame or any other frame closes
+//! it `4400 enroll`. A `rev` not sent within the step's wait after the `acc`, or an enrolment not
+//! done within the request's life, is told `cancel timeout` on both sides; a `done` or a `cancel`
+//! closes it `1000`. A socket that goes with its request in flight is its `cancel user` to the
+//! other side. Each wait is one timer on its moment (LS-EVT-1).
+
+use crate::enroll::{from_page, tell_targets};
+use crate::fate::Watch;
+use crate::relay::{LinkCmd, Relay, Who};
+use crate::socket::{Step as Act, Ws, act, close, until};
+use crate::trail;
+use futures_util::StreamExt as _;
+use relay_domain::{CancelReason, Close, ConnId, DeviceId, Moment, Rid};
+use relay_wire::{LinkFrame, Step, cancel_frame, read_link_frame};
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
+use tokio::sync::mpsc;
+use tokio_tungstenite::tungstenite::{Error as WsError, Message};
+
+/// How many frames may wait for one page.
+const QUEUE: usize = 16;
+
+/// The pages' enrolment sockets, by device.
+#[derive(Default)]
+pub(crate) struct PageSockets(Mutex<BTreeMap<DeviceId, (ConnId, mpsc::Sender<LinkCmd>)>>);
+
+impl PageSockets {
+    /// Where the steps for `device`'s page go, while its socket is open.
+    pub(crate) fn of(&self, device: &DeviceId) -> Option<mpsc::Sender<LinkCmd>> {
+        self.lock().get(device).map(|(_, tx)| tx.clone())
+    }
+
+    fn hold(&self, device: &DeviceId, conn: ConnId, tx: mpsc::Sender<LinkCmd>) {
+        self.lock().insert(device.clone(), (conn, tx));
+    }
+
+    /// The socket `conn` of `device` ended; a newer one keeps its place.
+    fn leave(&self, device: &DeviceId, conn: ConnId) {
+        let mut all = self.lock();
+        if all.get(device).is_some_and(|(held, _)| *held == conn) {
+            all.remove(device);
+        }
+    }
+
+    fn lock(
+        &self,
+    ) -> std::sync::MutexGuard<'_, BTreeMap<DeviceId, (ConnId, mpsc::Sender<LinkCmd>)>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// Where the page's enrolment stands.
+#[derive(Default)]
+struct Turn {
+    /// Its request, once it made one.
+    rid: Option<Rid>,
+    /// Whether a device accepted it.
+    accepted: bool,
+    /// When its `rev` is due, after the `acc`.
+    reveal_by: Option<Moment>,
+    /// Whether the enrolment ended (`done` or a `cancel`, either side).
+    ended: bool,
+    /// Whether it waited past its time.
+    timed_out: bool,
+}
+
+impl Turn {
+    /// Whether the page may send `step` now.
+    fn allows(&self, step: &Step) -> bool {
+        match step {
+            Step::Request(_) => self.rid.is_none(),
+            Step::Reveal { rid, .. } => self.rid == Some(*rid) && self.accepted,
+            Step::Cancel { rid, .. } => self.rid == Some(*rid),
+            Step::Accept { .. } | Step::Done { .. } => false,
+        }
+    }
+}
+
+/// Serves a page's proven enrolment socket.
+pub(crate) async fn serve(relay: Arc<Relay>, mut ws: Ws, who: Who) {
+    let (tx, mut rx) = mpsc::channel(QUEUE);
+    let conn = relay.presence.conn();
+    let (account, device) = (&who.proven.account, &who.proven.device);
+    relay.page_sockets.hold(device, conn, tx);
+    let mut turn = Turn::default();
+    let whole = relay.ticks.now().after(relay.settings.enroll.request_ttl);
+    let why = run(&relay, &mut ws, &who, (&mut rx, &mut turn), whole).await;
+    relay.page_sockets.leave(device, conn);
+    if let (Some(rid), false) = (turn.rid, turn.ended) {
+        let reason = if turn.timed_out {
+            CancelReason::Timeout
+        } else {
+            CancelReason::User
+        };
+        let targets = relay.enrolling.cancel(account, (&rid, device), reason);
+        tell_targets(&relay, &who, targets, &cancel_frame(&rid, reason)).await;
+    }
+    trail::page_enrol_ended(device, why);
+    close(ws, why).await;
+}
+
+/// What came next on a page's socket.
+enum Event {
+    /// The page sent something, or its socket ended.
+    Said(Option<Result<Message, WsError>>),
+    /// The relay passes a frame.
+    Told(Option<LinkCmd>),
+    /// The enrolment's time ran out.
+    Due,
+    /// The device was removed, or its token ended.
+    Fate(Close),
+}
+
+/// The socket's life: the page's steps and the relay's, until one ends it.
+async fn run(
+    relay: &Relay,
+    ws: &mut Ws,
+    who: &Who,
+    (rx, turn): (&mut mpsc::Receiver<LinkCmd>, &mut Turn),
+    whole: Moment,
+) -> Close {
+    let within = Duration::from_millis(relay.settings.hello.millis());
+    let (account, device) = (&who.proven.account, &who.proven.device);
+    let mut fate = relay.fates.watch(account, device, who.admitted.exp);
+    loop {
+        let due = turn.reveal_by.map_or(whole, |by| by.min(whole));
+        let why = match next(relay, ws, (rx, &mut fate), due).await {
+            Event::Said(said) => {
+                let step = page_message(relay, who, turn, said).await;
+                let ended = act(ws, step, within).await;
+                ended.or_else(|| turn.ended.then_some(Close::Normal))
+            }
+            Event::Told(Some(LinkCmd::Text(frame))) => {
+                relay_said(relay, ws, turn, frame, within).await
+            }
+            Event::Told(_) => None,
+            Event::Due => Some(timed_out(ws, turn, within).await),
+            Event::Fate(why) => Some(why),
+        };
+        if let Some(why) = why {
+            return why;
+        }
+    }
+}
+
+/// Waits for the next thing on the socket.
+async fn next(
+    relay: &Relay,
+    ws: &mut Ws,
+    (rx, fate): (&mut mpsc::Receiver<LinkCmd>, &mut Watch),
+    due: Moment,
+) -> Event {
+    tokio::select! {
+        said = ws.next() => Event::Said(said),
+        told = rx.recv() => Event::Told(told),
+        () = until(relay.ticks.as_ref(), due) => Event::Due,
+        why = fate.ended(relay) => Event::Fate(why),
+    }
+}
+
+/// What the socket does about what the page sent: a text frame is its step, a binary one or
+/// anything else `4400`, a ping is answered, a close or an error ends the socket.
+async fn page_message(
+    relay: &Relay,
+    who: &Who,
+    turn: &mut Turn,
+    said: Option<Result<Message, WsError>>,
+) -> Act {
+    let step = match said {
+        Some(Ok(Message::Text(text))) => page_said(relay, who, turn, &text).await,
+        Some(Ok(Message::Ping(_) | Message::Pong(_) | Message::Frame(_))) => Ok(Act::Flush),
+        Some(Ok(Message::Binary(_))) => Err(Close::Enroll),
+        Some(Ok(Message::Close(_)) | Err(_)) | None => Err(Close::Normal),
+    };
+    step.unwrap_or_else(Act::End)
+}
+
+/// The enrolment waited past its time: the page is told `cancel timeout`, the other side after.
+async fn timed_out(ws: &mut Ws, turn: &mut Turn, within: Duration) -> Close {
+    turn.timed_out = true;
+    if let Some(rid) = turn.rid {
+        let timeout = Message::text(cancel_frame(&rid, CancelReason::Timeout));
+        let _told = act(ws, Act::Send(timeout), within).await;
+    }
+    Close::Normal
+}
+
+/// A frame the page said: passed on when it is its own step in its turn, else `4400 enroll`.
+async fn page_said(relay: &Relay, who: &Who, turn: &mut Turn, text: &str) -> Result<Act, Close> {
+    let Some(LinkFrame::Enroll(step)) = read_link_frame(text) else {
+        return Err(Close::Enroll);
+    };
+    if !turn.allows(&step) {
+        return Err(Close::Enroll);
+    }
+    let answer = from_page(relay, who, &step).await?.ok_or(Close::Enroll)?;
+    match &step {
+        Step::Request(request) => turn.rid = Some(request.rid),
+        Step::Reveal { .. } => turn.reveal_by = None,
+        Step::Cancel { .. } => turn.ended = true,
+        Step::Accept { .. } | Step::Done { .. } => {}
+    }
+    // A request refused at once (`cancel limited`) ends the enrolment: the page is told, then closed.
+    if matches!(answer, Act::Send(_)) {
+        turn.ended = true;
+    }
+    Ok(answer)
+}
+
+/// A step the relay passes to the page: sent, then the socket closed after a `done` or a `cancel`.
+async fn relay_said(
+    relay: &Relay,
+    ws: &mut Ws,
+    turn: &mut Turn,
+    frame: String,
+    within: Duration,
+) -> Option<Close> {
+    let step = read_link_frame(&frame);
+    if let Some(why) = act(ws, Act::Send(Message::text(frame)), within).await {
+        return Some(why);
+    }
+    match step {
+        Some(LinkFrame::Enroll(Step::Accept { .. })) => {
+            turn.accepted = true;
+            turn.reveal_by = Some(relay.ticks.now().after(relay.settings.enroll.reveal));
+            None
+        }
+        Some(LinkFrame::Enroll(Step::Done { .. } | Step::Cancel { .. })) => {
+            turn.ended = true;
+            Some(Close::Normal)
+        }
+        _ => None,
+    }
+}

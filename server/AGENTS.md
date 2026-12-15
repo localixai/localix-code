@@ -1,0 +1,94 @@
+# AGENTS.md: server
+
+The guide for any agent working in `server/`: Localix Code's server side. Today it is the relay
+that joins a person's machines (`localixd`) to their other devices, `docs/RELAY.md` its wire;
+Code's own server (`code.localix.ai`: the app's session, its API, discovery) comes next, as a
+second context beside the relay. A Cargo workspace of its own (its own `Cargo.toml`,
+`Cargo.lock`, `rust-toolchain.toml` and `target/`), apart from the daemon's (`../localixd`). It
+moved here from the private `localix-platform` on 2026-12-14: the relay is Code's alone, and the
+daemon, the page and the relay now change in one repository. `docs/RELAY.md` is binding; the
+acceptance tests, the socket tests and `tests/repo.rs` hold it.
+
+Each rule has an id here and the lab's id beside it (the Localix Lab Engineering Standard, `LS-`
+ids, `standard/README.md` in the lab's workspace repository). Cite the id in a change it touches.
+
+## Layers
+
+Dependencies point inward only; the table is data in `tests/repo/map.rs` (LS-ARCH-1).
+
+| Layer | Crates | What lives there |
+| --- | --- | --- |
+| core (`no_std`) | `relay-domain` | Rules with no I/O: the account a token names, admission, proof bytes, the trust log's rules, enrollment's limits, presence, stream pairing, guests' invites, the byte bucket and liveness |
+| application | `relay-application` | Use cases over ports (traits it owns: the clocks, randomness, the token reader, the issuer's keys, the trust store): the gate, presence, the trust log (cached, compare-and-swap), enrollment and the pages' tickets |
+| protocol | `relay-wire` | The wire read into types and answers written: the frames, the headers, the log's bodies, the pairing frames |
+| infrastructure | `relay-crypto`, `relay-memory`, `relay-postgres`, `relay-issuer` | The ports' adapters: Ed25519, SHA-256, RS256 access tokens, randomness and the clocks; the trust logs in memory and in Postgres (the migrations of database `code`); the issuer's JWKS over HTTPS |
+| interface | `relay-http` | The endpoints and WebSockets |
+| bootstrap | `relay-server` | The binary: configuration, `migrate`, the wiring |
+| tests | `relay-testkit` (a dev-dependency only), `server-rules` (`tests/`) | An issuer on fixed keys for tests; the repository's rules |
+
+The daemon's tests take `relay-http`, `relay-application`, `relay-domain`, `relay-crypto`,
+`relay-memory` and `relay-testkit` by path (`localixd/crates/conformance`), so every link test
+and the browser suite run against this relay in the process. A change here is a change to what
+they test: run them (`localixd/scripts/check`, `bun run test:relay`) before calling it done.
+
+## How a change is made
+
+1. Read `docs/RELAY.md` for what the change touches; a change to the wire changes it first, and
+   the daemon's `docs/link.md` with it, in the same change.
+2. Test first: a domain or application change starts with its test beside the file
+   (`x_tests.rs`, wired by `#[path]`), then the code. Ports are tested with in-test fakes.
+3. Rules in the core, effects in adapters: time, randomness and ids only through the ports
+   (LS-CORE-3). A new crate takes its row in the map first.
+4. `scripts/check` before calling it done.
+
+## Rules
+
+"Checked by" names what holds a rule; **review** means nothing does yet.
+
+| Id | Lab id | Rule | Checked by |
+| --- | --- | --- | --- |
+| R1 | LS-ARCH-1, LS-ARCH-2, LS-ARCH-4 | The crate map above: inward only; a context names no other context's crate. | `tests/repo.rs` `arch_members_are_the_crate_map`, `arch_crates_depend_only_inward`, `arch_contexts_stay_apart` |
+| R2 | LS-CORE-1, LS-CORE-3, LS-CORE-6 | Core, application and protocol reach no I/O, runtime, HTTP, database, randomness or crypto crate and name no clock or hash map. | `tests/repo.rs` `arch_pure_crates_reach_no_io_or_crypto_crate`, `arch_pure_sources_name_no_clock_randomness_or_io`; `clippy.toml` |
+| R3 | LS-CORE-5 | The core is `no_std`; the pure crates build for `wasm32-unknown-unknown`. | `tests/repo.rs` `arch_core_crates_are_no_std`; `scripts/check` (`wasm`) |
+| R4 | LS-ERR-1, LS-ERR-3, LS-ERR-6 | No panic in working code; errors keep their cause; no silent cast. | the clippy deny list in `Cargo.toml` (pedantic, as the daemon's) |
+| R5 | LS-ERR-2, LS-TYPE-2, LS-TYPE-3, LS-TYPE-5 | Each crate's errors are its own enums; ids are newtypes parsed at the edge (`Sub`, `DeviceId`, `StreamId`, `Nameplate`); own enums are matched without a `_` arm. | clippy `wildcard_enum_match_arm`, **review** |
+| R6 | LS-EVID-2, LS-REPO-3 | Unit tests sit beside their file as `x_tests.rs`. | `tests/repo.rs` `arch_unit_tests_sit_beside_their_file` |
+| R7 | LS-DEP-1, LS-DEP-2, LS-DEP-3 | Every dependency is pinned exactly, the version the daemon's workspace pins where both take one, with its reason beside it; `Cargo.lock` is committed; `cargo deny` passes; none unused. | **review**; `deny.toml`; cargo `unused_dependencies` |
+| R8 | LS-EVID-6 | The relay is held to `docs/RELAY.md` over HTTP and WebSockets, in the process and as the binary. | `crates/relay-http/tests/sockets/`, `tests/acceptance/relay/` (`scripts/acceptance`) |
+| R9 | LS-REPO-1, LS-REPO-2 | At most 300 lines of working code a file, 80 a function, cognitive complexity 8. | `tests/repo.rs` `arch_files_are_small`; `clippy.toml` |
+| R10 | LS-DOC-3, LS-DOC-7 | Every file opens with `//!`; English only; no outside project an idea came from is named. | `tests/repo.rs` `arch_every_file_says_what_it_is`, `arch_english_only`; **review** |
+| R11 | LS-RS-1, LS-GATE-5 | Every crate takes the workspace lints; an exception is `#[expect(…, reason)]` on one item. | `tests/repo.rs` `arch_every_crate_takes_the_workspace_lints`, `arch_workspace_lints_are_at_least_the_template` |
+| R12 | LS-SEC-3 | No `unsafe`. | `unsafe_code = "forbid"` |
+| R13 | LS-SEC-1 | A token is read only as RS256 with a known `kid`, never a key source of its own; tickets are kept as their digest; the log names no token, ticket, hello or frame, and no guest's address. | **review**; `relay-crypto` unit tests |
+| R14 | LS-GATE-1, LS-GATE-4 | The hooks and CI call `scripts/check`, nothing of their own. | `../.github/workflows/server-ci.yml`, `../lefthook.yml` |
+| R15 | LS-CORE-2, LS-EVT-1 | The store ports return boxed futures; nothing blocks on a future but the binary's `main`; no timer, sleep, interval or background task. A wait for one known moment (a proof's deadline, a socket's next ping, its silence or its token's deadline, a drain) is a `timeout`/`timeout_at` in the task that owns it. | `tests/repo/storage.rs` `arch_store_ports_are_async_and_never_blocked_on`, `arch_no_background_task`; clippy `disallowed-methods` |
+
+## Migrations
+
+The trust logs live in Localix Code's own database, `code`, apart from Localix ID's. Two roles:
+the owner (`code_owner`) applies the migrations with `relay-server migrate`
+(`RELAY_SERVER_DATABASE_OWNER_URL`); the runtime role (`code_app`) reads and writes rows and
+nothing else (`RELAY_SERVER_DATABASE_URL`). Both are made with the database, before the first
+`migrate`. The files are `crates/relay-postgres/migrations/NNNN_<slug>.sql`, embedded in the binary.
+
+| Id | Lab id | Rule | Checked by |
+| --- | --- | --- | --- |
+| M1 | LS-EVID-6 | Forward only, numbered from `0001`, each in one transaction with `lock_timeout` and `statement_timeout` set; indexes on live tables built concurrently; constraints added `NOT VALID`, then validated; no database clock; one naming scheme. | `tests/migrations.rs` |
+| M2 | LS-EVID-6 | An applied file never changes: `crates/relay-postgres/migrations.sum` holds each file's SHA-384, and a line committed at `HEAD` never changes or goes. A fix is a new file. | `tests/migrations.rs` `migrations_applied_are_never_edited` |
+| M3 | LS-SEC-1 | The runtime role has DML only; serving never migrates; a schema the binary was not built for stops the start. | `relay-postgres` `check_schema`; the `store` case of `tests/acceptance/relay/` |
+
+## Commands
+
+| Command | What |
+| --- | --- |
+| `scripts/check --fast` | shellcheck, fmt, clippy (pedantic, `-D warnings`), the repository's rules; seconds on a warm build |
+| `scripts/check` | the fast checks, every test, the pure crates' wasm build, `cargo deny`; `--all` adds `scripts/acceptance` |
+| `scripts/check --only a,b` | named checks: `shell`, `fmt`, `clippy`, `rules`, `test`, `wasm`, `deny`, `acceptance` |
+| `scripts/acceptance` | builds `relay-server` and runs `tests/acceptance/relay/` against it, on the memory store and, with Docker, on Postgres (`postgres:18.7-alpine`, one container for the run); Node 22 or later |
+| `cargo run -p relay-server -- --config <relay.toml>` | the relay (`docs/RELAY.md`, "Configuration") |
+| `cargo run -p relay-server -- migrate` | its Postgres to head, with `RELAY_SERVER_DATABASE_OWNER_URL` |
+| `docker build server/` from the repository's root | the relay's image (`Dockerfile`), as the local stand builds it |
+
+The toolchain is `rust-toolchain.toml`'s, the daemon's. CI (`server-ci.yml` in the repository's
+`.github/workflows/`) runs `scripts/check --all` on every push and pull request that touches
+`server/`.

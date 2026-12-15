@@ -1,0 +1,30 @@
+//! The relay's wire, pure (docs/RELAY.md): the text frames of the admission and the link read
+//! into the domain's types and written from them, the list `GET /v1/machines` answers, and the
+//! two request headers the relay reads, the subprotocol and the bearer token; the trust log's
+//! pages, bodies and frames, the link's `auth`, enrollment and pairing frames, and a page's ticket. Keys, signatures and
+//! challenges travel as base64url without padding. A frame of another shape reads as nothing; the
+//! adapter decides what nothing costs (a proof that does not read is a wrong proof).
+
+mod enroll;
+mod frames;
+mod headers;
+mod log;
+mod machines;
+mod pairing;
+mod ticket;
+
+pub use enroll::{
+    AUTH_MOST, ENROLL_MOST, LinkFrame, Request, Step, cancel_frame, enroll_frame, read_link_frame,
+};
+pub use frames::{
+    HELLO_MOST, challenge_frame, open_frame, read_hello, read_proof, restarting_frame,
+    throttled_frame,
+};
+pub use headers::{SUBPROTOCOL, bearer, offers_subprotocol};
+pub use log::{
+    LOG_BODY_MOST, auth_ok_frame, log_error_json, log_frame, log_page_json, log_tip_json,
+    read_entry_body,
+};
+pub use machines::machines_json;
+pub use pairing::{PAIRING_MOST, Pairing, read_pairing};
+pub use ticket::{TICKET_ASK_MOST, read_ticket, read_ticket_ask, ticket_json};

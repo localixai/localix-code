@@ -1,0 +1,73 @@
+# CI of the browser's link to a machine (TERM-118 E5.6): `bun run test:relay`, a real browser in
+# each engine (Chromium, Firefox, WebKit) against a real localixd behind the relay (server/'s
+# crates, in the rig's process) and a test issuer (`localixd/crates/conformance/src/bin/web-rig`):
+# enrolment, the encrypted stream, work through the relay, revocation, reconnection. Its own
+# workflow, so a change to the daemon or the relay runs it as a change to the page does. Actions are pinned by commit and the token reads only
+# (LS-SEC-6); the browsers come from Playwright's image pinned by digest, as the layout job's.
+name: relay
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/**'
+      - 'apps/web/**'
+      - 'localixd/**'
+      - 'server/**'
+      - 'package.json'
+      - 'bun.lock'
+      - 'tsconfig.json'
+      - '.github/workflows/relay.yml'
+  pull_request:
+    paths:
+      - 'packages/**'
+      - 'apps/web/**'
+      - 'localixd/**'
+      - 'server/**'
+      - 'package.json'
+      - 'bun.lock'
+      - 'tsconfig.json'
+      - '.github/workflows/relay.yml'
+permissions:
+  contents: read
+concurrency:
+  group: relay-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  relay:
+    # A pull request from a fork runs on GitHub's runner, never the lab's own.
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || fromJSON('["self-hosted", "docker"]') }}
+    timeout-minutes: 45
+    container:
+      # mcr.microsoft.com/playwright:v1.66.0-noble, the version `apps/web` pins.
+      image: mcr.microsoft.com/playwright@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
+    env:
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # rustup from Ubuntu's archive, then the toolchain localixd/rust-toolchain.toml pins: the
+      # rig builds the daemon and web-rig from this tree (apps/web/tests/support/rig-setup.ts).
+      - name: Rust toolchain
+        run: |
+          apt-get update -qq && apt-get install -y -qq rustup >/dev/null
+          cd localixd && rustup toolchain install --no-self-update && rustc --version
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: localixd
+          key: relay
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # Zig for libghostty-vt (localixd AGENTS.md P5): Linux builds the pinned release's source.
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.17.0
+      # Bun at the workspace's version from npm: the image has Node but no unzip.
+      - run: npm install -g --allow-scripts=bun "bun@$(node -p "require('./package.json').packageManager.split('@')[1]")"
+      - run: bun install --frozen-lockfile
+      - run: bun run test:relay
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: relay-failures
+          path: apps/web/test-results/
+          retention-days: 14

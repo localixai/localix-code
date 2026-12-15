@@ -1,0 +1,29 @@
+#!/bin/sh
+# The relay's acceptance cases (tests/acceptance/relay, AGENTS.md R8): relay-server built from this
+# workspace, then driven over HTTP and WebSockets as docs/RELAY.md says, by node:test, with a test
+# issuer of its own (tests/acceptance/lib/issuer.mjs). Every case runs on the memory store, then
+# on Postgres: one postgres:18.7-alpine container for the run (Docker), each relay in a database of
+# its own that `relay-server migrate` brought to head. Exit 0 only when every case passed on both.
+#
+#   scripts/acceptance              build, then both stores
+#   scripts/acceptance --memory     the memory store alone (no Docker)
+set -eu
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root"
+
+cargo build --locked -p relay-server
+RELAY_SERVER_BIN="$root/target/debug/relay-server"
+export RELAY_SERVER_BIN TZ=UTC
+
+cases() { find tests/acceptance/relay -name '*.test.mjs' | sort; }
+
+echo "acceptance: the memory store"
+# shellcheck disable=SC2046 # one argument per test file.
+CODE_TEST_STORE=memory node --test --test-concurrency=3 $(cases)
+
+[ "${1:-}" = "--memory" ] && exit 0
+
+echo "acceptance: Postgres"
+# shellcheck disable=SC2046 # one argument per test file.
+node tests/acceptance/postgres-run.mjs $(cases)

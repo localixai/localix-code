@@ -1,0 +1,186 @@
+//! The relay's shared state: the gate, presence with the adapter's handles, the trust logs,
+//! enrollment, the pages' origins, tickets and enrolment sockets, the devices' fates, the settings, the clocks, the counters, the bound on open
+//! sockets, and the phase a shutdown moves through. A
+//! shutdown first drains (links are told `restarting` and closed `1012`, spares closed, new
+//! sockets refused `503`, streams left to end), then closes what is left `1012`.
+
+use crate::fate::Fates;
+use crate::metrics::Metrics;
+use crate::page_enroll::PageSockets;
+use crate::routes;
+use crate::socket::Ws;
+use axum::Router;
+use relay_application::Clock;
+use relay_application::{Admitted, Enrolling, Entropy, Gate, Pages, Presence, Ticks, TrustLog};
+use relay_domain::{DeviceId, EnrollRules, Handles, Limits, Proven, Rate, Span, StreamId, Timing};
+use std::sync::Arc;
+use tokio::sync::{Semaphore, mpsc, oneshot, watch};
+
+/// The relay's numbers (docs/RELAY.md, "Limits").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Settings {
+    /// Streams per device and machines per account.
+    pub limits: Limits,
+    /// Each device's byte budget.
+    pub rate: Rate,
+    /// The largest frame on a stream, in bytes.
+    pub max_frame: usize,
+    /// Pings and the silence that ends a socket.
+    pub liveness: Timing,
+    /// How long a link has to say hello.
+    pub hello: Span,
+    /// How long a client waits for the machine to dial its stream.
+    pub pairing: Span,
+    /// The spread of the delays a restart asks machines to wait.
+    pub restart_spread: Span,
+    /// The most WebSockets open at once.
+    pub connections: usize,
+    /// Enrollment's request life, windows and limits.
+    pub enroll: EnrollRules,
+}
+
+/// What the relay is built from.
+pub struct RelayPorts {
+    /// Admission.
+    pub gate: Gate,
+    /// The wall clock, for a link's `since`.
+    pub clock: Arc<dyn Clock>,
+    /// The relay's clock.
+    pub ticks: Arc<dyn Ticks>,
+    /// Stream ids and restart delays.
+    pub entropy: Arc<dyn Entropy>,
+    /// The accounts' trust logs.
+    pub trust: TrustLog,
+    /// The origins of the pages served and their tickets (docs/RELAY.md, "Pages").
+    pub pages: Pages,
+}
+
+/// Where the relay is in its life.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Phase {
+    /// Taking sockets.
+    Serving,
+    /// Refusing new sockets; links and spares are ended, streams left to end.
+    Draining,
+    /// Ending every socket.
+    Closing,
+}
+
+/// What the link task is asked to do.
+#[derive(Debug)]
+pub(crate) enum LinkCmd {
+    /// Send `{"open":"<id>"}`.
+    Open(StreamId),
+    /// Send `{"throttled":…}`.
+    Throttled(Span),
+    /// A newer link of the device took this one's place.
+    Replaced,
+    /// Send this text frame: the log's tip, or an enrollment step.
+    Text(String),
+}
+
+/// Who a socket is: its device, proven, and the token it was admitted by.
+#[derive(Clone, Debug)]
+pub(crate) struct Who {
+    pub(crate) proven: Proven,
+    pub(crate) admitted: Admitted,
+}
+
+/// A client's socket handed to the machine's spare, with the `exp` of the token it came by.
+pub(crate) struct Joining {
+    pub(crate) socket: Ws,
+    pub(crate) client: DeviceId,
+    pub(crate) exp: u64,
+}
+
+/// The adapter's handles in the registry.
+pub(crate) struct Sockets;
+
+impl Handles for Sockets {
+    type Link = mpsc::Sender<LinkCmd>;
+    type Spare = oneshot::Sender<Joining>;
+    type Deliver = oneshot::Sender<(Ws, u64)>;
+}
+
+/// The relay.
+pub struct Relay {
+    pub(crate) gate: Gate,
+    pub(crate) presence: Presence<Sockets>,
+    pub(crate) trust: TrustLog,
+    pub(crate) enrolling: Enrolling<String>,
+    pub(crate) pages: Pages,
+    /// The enrolment sockets of pages, by device: where the steps for a page go.
+    pub(crate) page_sockets: PageSockets,
+    pub(crate) fates: Fates,
+    pub(crate) settings: Settings,
+    pub(crate) clock: Arc<dyn Clock>,
+    pub(crate) ticks: Arc<dyn Ticks>,
+    pub(crate) metrics: Metrics,
+    pub(crate) open: Arc<Semaphore>,
+    pub(crate) phase: watch::Sender<Phase>,
+}
+
+impl Relay {
+    /// A relay with `settings` over `ports`.
+    #[must_use]
+    pub fn new(settings: Settings, ports: RelayPorts) -> Arc<Self> {
+        let presence = Presence::new(
+            settings.limits,
+            settings.rate,
+            Arc::clone(&ports.ticks),
+            ports.entropy,
+        );
+        let enrolling = Enrolling::new(settings.enroll, Arc::clone(&ports.ticks));
+        Arc::new(Self {
+            gate: ports.gate,
+            presence,
+            trust: ports.trust,
+            enrolling,
+            pages: ports.pages,
+            page_sockets: PageSockets::default(),
+            fates: Fates::default(),
+            settings,
+            clock: ports.clock,
+            ticks: ports.ticks,
+            metrics: Metrics::default(),
+            open: Arc::new(Semaphore::new(settings.connections)),
+            phase: watch::Sender::new(Phase::Serving),
+        })
+    }
+
+    /// The public endpoints, under the path of the relay's address (`/relay/v1/link`); any
+    /// other path is `404`.
+    pub fn router(self: &Arc<Self>) -> Router {
+        let endpoints = routes::public(Arc::clone(self)).layer(
+            axum::middleware::from_fn_with_state(Arc::clone(self), crate::origin::guard),
+        );
+        match self.gate.path() {
+            "" => endpoints,
+            path => Router::new()
+                .nest(path, endpoints)
+                .fallback(|| async { routes::not_found() }),
+        }
+    }
+
+    /// `GET /metrics`, for the loopback address alone.
+    pub fn metrics_router(self: &Arc<Self>) -> Router {
+        routes::metrics(Arc::clone(self))
+    }
+
+    /// Fetches the issuer's keys ahead of the first socket; whether they are known.
+    pub async fn warm(&self) -> bool {
+        self.gate.warm().await
+    }
+
+    /// Moves to `phase`.
+    pub fn enter(&self, phase: Phase) {
+        self.phase.send_replace(phase);
+    }
+
+    /// Waits until no WebSocket is open.
+    pub async fn idle(&self) {
+        let all = u32::try_from(self.settings.connections).unwrap_or(u32::MAX);
+        // Holding every place means every socket gave its own back; they are let go at once.
+        let _all = self.open.acquire_many(all).await;
+    }
+}

@@ -1,0 +1,17 @@
+# The relay's trust logs in memory: `[store] kind = "memory"`, and the store the tests run on.
+# Layer: infrastructure.
+[package]
+name = "relay-memory"
+description = "The relay's trust logs in memory, gone when the process ends."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+relay-domain.workspace = true
+relay-application.workspace = true

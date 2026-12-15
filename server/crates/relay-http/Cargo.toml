@@ -1,0 +1,40 @@
+# The relay's interface: its HTTP and WebSocket endpoints on hyper's connections, the tasks that
+# serve each socket, and its metrics. Layer: interface.
+[package]
+name = "relay-http"
+description = "The relay's interface: HTTP and WebSocket endpoints, socket tasks, metrics."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+relay-domain.workspace = true
+relay-application.workspace = true
+relay-wire.workspace = true
+axum.workspace = true
+# io-util: a close drains what still comes after a frame refused by its header (socket.rs).
+tokio = { workspace = true, features = ["io-util"] }
+# The upgrade of an HTTP/1 connection to a WebSocket, and its bytes as tokio's I/O.
+hyper.workspace = true
+# The connection served (`serve.rs`): its timer and the router as hyper's service.
+hyper-util = { workspace = true, features = ["server", "http1"] }
+tokio-tungstenite.workspace = true
+futures-util.workspace = true
+# Each socket's end, with short ids and close codes, never a frame or a whole hello.
+tracing.workspace = true
+
+[dev-dependencies]
+# The integration tests: a real issuer's tokens and keys, a device's Ed25519 key, a WebSocket
+# client, a listener served as the binary serves it (`connection`), the trust logs in memory.
+relay-crypto.workspace = true
+relay-memory.workspace = true
+relay-testkit.workspace = true
+ed25519-dalek.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "sync", "time"] }
+serde_json = { workspace = true, features = ["std"] }
+base64.workspace = true
