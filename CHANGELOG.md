@@ -4,6 +4,7 @@
 
 ## 0.10.0
 
+- The app updates itself from one signed manifest on dl.localix.ai (`localix-code/app/manifest.json`), signed with the key localixd's releases are signed by under its own namespace; each release publishes it after the GitHub release. An app before 0.10.0 updates to it from releases/latest, as before.
 - The phone's own server installs localixd 0.8.0 (pinned with its digest and size; it was 0.7.0).
 - The relay is Localix Code's own, in `server/` (a Cargo workspace beside the daemon's, guide
   `server/AGENTS.md`, wire `server/docs/RELAY.md`), moved from the platform. Its trust logs live in
