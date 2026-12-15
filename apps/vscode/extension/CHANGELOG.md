@@ -5,6 +5,8 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-15
+
 - Settings in the chat's title bar: a gear opens the one Settings on its list. More holds
   Machines… and Agents… (each opening Settings on its section), then Show Logs and the daemon's
   settings file. Menus and the model's settings stand on the editor widget's own ground again.
