@@ -48,12 +48,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # rustup from Ubuntu's archive, then the toolchain localixd/rust-toolchain.toml pins: the
-      # rig builds the daemon and web-rig from this tree (apps/web/tests/support/rig-setup.ts).
+      # rustup from Ubuntu's archive, then the toolchain localixd/rust-toolchain.toml pins, named
+      # (the archive's rustup does not read the file on `toolchain install`): the rig builds the
+      # daemon and web-rig from this tree (apps/web/tests/support/rig-setup.ts).
       - name: Rust toolchain
         run: |
           apt-get update -qq && apt-get install -y -qq rustup >/dev/null
-          cd localixd && rustup toolchain install --no-self-update && rustc --version
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' localixd/rust-toolchain.toml)
+          rustup toolchain install --no-self-update --profile minimal --component rustfmt,clippy "$channel"
+          cd localixd && PATH="$HOME/.cargo/bin:$PATH" rustc --version
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: localixd
