@@ -206,6 +206,8 @@ module.exports = {
       '@tauri-apps/cli',
       // The page's end-to-end tests (`tests/e2e`, `playwright.config.ts`).
       '@playwright/test',
+      // A DOM for the shell's page scripts run as a page's web view runs them (tests/ only).
+      'happy-dom',
     ],
   },
 }

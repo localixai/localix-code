@@ -106,22 +106,19 @@ function listed(side: ThisSide, named: Named, home: string) {
 
 /** What the platform adds to the window where it has it; its disk only on this computer. */
 function platformParts(platform: Platform, here: boolean, app: AppSettings | null) {
-  const { keeper, onDisk, newWindow, pages } = platform
+  const { keeper, onDisk, newWindow } = platform
   return {
     ...(keeper === null ? {} : { keeper }),
-    ...(pages === null ? {} : { pages }),
     ...(onDisk === null || !here ? {} : { onDisk }),
     ...(app === null ? {} : { app }),
     ...(newWindow === null ? {} : { newWindow }),
   }
 }
 
-/** The window's own pages, where the platform has them, read for a page chip as a message goes,
- *  with the probe the agents' hands act in them through. */
-const pagesOf = (platform: Platform) => ({
-  ...(platform.pages === null ? {} : { pages: platform.pages }),
-  ...(platform.pageProbes === null ? {} : { probes: platform.pageProbes }),
-})
+/** The probe the agents' hands act in the device's pages through, where the platform has it:
+ *  this window's own (the pages themselves are every window's, `device-pages.ts`). */
+const probesOf = (platform: Platform) =>
+  platform.pageProbes === null ? {} : { probes: platform.pageProbes }
 
 /** The Mac's localixd follows the app's account (signed in once, another one said, not
  *  switched), and its page joins the account by that localixd's approval, shown to no one.
@@ -173,7 +170,7 @@ export async function thisComputerWindow(platform: Platform, side: ThisSide): Pr
     // This window's own tabs and panes, and a tab torn out of another window, from its address.
     place: { name: windowOf(location.search), carry: carriedOf(location.search) },
     walk: true,
-    ...pagesOf(platform),
+    ...probesOf(platform),
   })
   const { store, host } = built
   if (platform.notices !== null) followEvents(store, platform.notices)

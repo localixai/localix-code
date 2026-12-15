@@ -1,5 +1,5 @@
-//! What the person picked to comment on (TERM-136), as the pick posts it (`scripts/pick.js`):
-//! the element's evidence (`ElementEvidence` of `packages/contracts/src/context.ts`) and the page it
+//! What the person picked to comment on (TERM-136), as the pick posts it (`scripts/pick.js`): the
+//! element's evidence (`ElementEvidence` of `packages/contracts/src/context.ts`) and the page it
 //! was on. The page side cuts each part to its limit and leaves secrets out of the markup; it is
 //! cut again here to the contract's limits (`ELEMENT_LIMITS`), since a page's script could have
 //! changed what Localix's world sent, and a selector that would not fit is dropped rather than cut

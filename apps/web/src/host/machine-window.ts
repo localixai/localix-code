@@ -35,6 +35,7 @@ import { agentWindow } from './agent-window.ts'
 import type { Machines } from './machines.ts'
 import type { PageActs } from './page-acts.ts'
 import { actOf } from './page-acts.ts'
+import { devicePages } from './platform/device-pages.ts'
 import type { Transport } from './platform/port.ts'
 import type { PageReading } from './page-reader.ts'
 import type { PageProbes } from './platform/port.ts'
@@ -76,9 +77,8 @@ export interface MachineWindowDeps {
   readonly hub?: { readonly machines: Machines; readonly scope: Scope | null }
   /** Where the tabs and layout are kept: the page's storage, or a test's. */
   readonly storage?: Pick<Storage, 'getItem' | 'setItem'>
-  /** The window's own pages (the Mac's in-app browser), read for a page chip as a message goes. */
-  readonly pages?: WebPages
-  /** The probe in those pages, which the agents' hands act through (the Mac's). */
+  /** The probe in the device's pages, which the agents' hands act through (the Mac's own
+   *  window's); the pages themselves are the device's (`device-pages.ts`). */
   readonly probes?: PageProbes
 }
 
@@ -96,6 +96,8 @@ export interface MachineWindow {
   readonly walk: { open: () => void }
   /** The window ends: what it set for the whole page (the pages' stop) is let go. */
   readonly dispose: () => void
+  /** The device's pages, which the window reads a page chip from; null where it has none. */
+  readonly pages: WebPages | null
 }
 
 const warn = (text: string) => consoleLog.warn(text)
@@ -112,6 +114,7 @@ export function machineWindow(deps: MachineWindowDeps): MachineWindow {
   const storage = deps.storage ?? localStorage
   const name = deps.place?.name ?? null
   const carry = deps.place?.carry ?? null
+  const pages = devicePages()
   // The store's intents reach the host once it is made, just below.
   const intents: { act: (intent: Intent) => void } = { act: () => undefined }
   const store = createPageStore({
@@ -131,7 +134,7 @@ export function machineWindow(deps: MachineWindowDeps): MachineWindow {
   const served = () => {
     const window = agentWindow(
       { store, docs, act: (intent) => intents.act(intent) },
-      deps.pages && deps.probes ? { pages: deps.pages, probes: deps.probes } : null,
+      pages && deps.probes ? { pages, probes: deps.probes } : null,
     )
     releases.push(window.release)
     return window
@@ -148,7 +151,7 @@ export function machineWindow(deps: MachineWindowDeps): MachineWindow {
       ...(deps.walk ? { openFolder: () => walk.open() } : {}),
       ...(deps.missed ? { missed: deps.missed } : {}),
       window: served(),
-      ...(deps.pages ? { pages: { live: deps.pages, docs } } : {}),
+      ...(pages ? { pages: { live: pages, docs } } : {}),
       ...(deps.probes ? { pageReading: pageReading(deps.probes) } : {}),
     })
   const host = hub ? hub.machines.host(hub.scope, at.id, open) : open()
@@ -170,5 +173,6 @@ export function machineWindow(deps: MachineWindowDeps): MachineWindow {
     dispose: () => {
       for (const release of releases.splice(0)) release()
     },
+    pages,
   }
 }

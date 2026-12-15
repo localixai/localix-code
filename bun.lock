@@ -109,6 +109,7 @@
         "@tailwindcss/vite": "4.3.4",
         "@tauri-apps/cli": "2.13.0",
         "@vitejs/plugin-react": "6.3.1",
+        "happy-dom": "21.0.4",
         "vite": "8.4.1",
       },
     },

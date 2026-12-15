@@ -8,7 +8,7 @@
 //! the native side reads the frames and sets them.
 
 /// A rectangle in points or CSS pixels, its origin a corner as the context says.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
 pub(crate) struct Rect {
     pub(crate) x: f64,
     pub(crate) y: f64,

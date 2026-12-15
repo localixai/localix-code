@@ -1,12 +1,14 @@
 //! A page's state as the ui reads it (`packages/ui/src/web/web-pages.ts`, `PageState`): its
 //! address, title, whether it loads, whether Back and Forward go anywhere, and why it did not come
-//! as one sentence for the person, and the load it shows (its epoch), made from what WebKit said (an error's domain and code). A load
-//! the person or the page stopped is no failure; a file to download is refused and said so. Pure.
+//! as one sentence for the person, and the load it shows (its epoch), made from what the system's
+//! web view said (an error's domain and code: WebKit's on the Mac, Android's `WebViewClient`
+//! codes on a phone). A load the person or the page stopped is no failure; a file to download is
+//! refused and said so. Pure.
 
 use serde::Serialize;
 
 /// What the native view says of a page now.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Deserialize)]
 pub(crate) struct Facts {
     pub(crate) url: String,
     pub(crate) title: String,
@@ -18,7 +20,7 @@ pub(crate) struct Facts {
 /// Why the last load ended without the page.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Unloaded {
-    /// WebKit's error: its domain and code, and its own words.
+    /// The web view's error: its domain and code, and its own words.
     Error {
         domain: String,
         code: i64,
@@ -50,6 +52,10 @@ const WEBKIT_DOMAIN: &str = "WebKitErrorDomain";
 const CANCELLED: i64 = -999;
 /// WebKit's "frame load interrupted by policy change": a load the page's own policy ended.
 const INTERRUPTED: i64 = 102;
+/// The domain the Android side gives its `WebViewClient` errors under (`PageView.kt`).
+pub(crate) const ANDROID_DOMAIN: &str = "WebViewClient";
+/// The code, under Android's domain and none of `WebViewClient`'s, of a page whose renderer ended.
+pub(crate) const ANDROID_GONE: i64 = -1000;
 
 /// The sentence for the person of why a page did not come; none when it was only stopped.
 pub(crate) fn failure_sentence(unloaded: &Unloaded) -> Option<String> {
@@ -81,7 +87,35 @@ pub(crate) fn failure_sentence(unloaded: &Unloaded) -> Option<String> {
     if domain == WEBKIT_DOMAIN && code == INTERRUPTED {
         return None;
     }
+    if domain == ANDROID_DOMAIN {
+        return android_sentence(code, said);
+    }
     Some(plain(said))
+}
+
+/// The sentence for one of Android's `WebViewClient` errors, its words the network stack's own
+/// (`net::ERR_…`), which say more than its code but are no words for a person.
+fn android_sentence(code: i64, said: &str) -> Option<String> {
+    if said.contains("ERR_ABORTED") {
+        return None;
+    }
+    let sentence = if code == ANDROID_GONE {
+        "The page stopped working. Close it and open it again."
+    } else if said.contains("ERR_INTERNET_DISCONNECTED") {
+        "This phone is not connected to the internet."
+    } else {
+        match code {
+            -2 => "No site was found at this address.",
+            -6 => "No server answered at this address.",
+            -8 => "The site took too long to answer.",
+            -7 => "The connection to the site was lost.",
+            -11 => "The site's secure connection could not be trusted.",
+            -14 => "The site has no page at this address.",
+            -10 => "Pages here open only web addresses (http and https).",
+            _ => "The page could not be loaded.",
+        }
+    };
+    Some(sentence.to_owned())
 }
 
 /// WebKit's own words as a sentence, or a plain one when it said nothing.

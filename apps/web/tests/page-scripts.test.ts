@@ -1,17 +1,20 @@
 /**
- * The Mac page's own scripts as the shell calls them (`scripts.rs`, `hands.rs`, TERM-136): find
- * in page with its ask, the pick with its ask and the evidence function handed in, and the agent's
- * hands: the shim the probe posts through and a call of the probe. Each call is one expression the
- * page's web view runs; one that does not parse is never run, so the pick would end at once with
- * nothing picked. Parsed here; the hands' shim and call are run too, in a realm of their own with
- * a stand-in message handler, since the page itself is the twin's to show.
+ * The pages' own scripts as the shell calls them (`scripts.rs`, `hands.rs`, TERM-136): find in page
+ * with its ask, the pick with its ask, the evidence function and the system's way back handed in,
+ * and the agent's hands: the shim the probe posts through and a call of the probe. Each call is one
+ * expression the page's web view runs; one that does not parse is never run, so the pick would end
+ * at once with nothing picked. Parsed here; the hands' shim and call are run too, in a realm of
+ * their own with a stand-in message handler, since the page itself is the twin's to show.
  */
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { createContext, runInContext } from 'node:vm'
 
-const SCRIPTS = new URL('../src-tauri/src/platform/macos/pages/scripts/', import.meta.url)
-const read = (name: string): string => readFileSync(new URL(name, SCRIPTS), 'utf8')
+/** Every system's page scripts (find, pick, evidence), and the Mac's own hands. */
+const SCRIPTS = new URL('../src-tauri/src/pages/scripts/', import.meta.url)
+const HANDS = new URL('../src-tauri/src/platform/macos/pages/scripts/', import.meta.url)
+const read = (name: string): string =>
+  readFileSync(new URL(name, name.startsWith('hands-') ? HANDS : SCRIPTS), 'utf8')
 
 const parser = new Bun.Transpiler({ loader: 'js' })
 
@@ -26,8 +29,11 @@ function parses(code: string): true | string {
 }
 
 describe("the page's scripts, as the shell calls them", () => {
-  test('the pick, its evidence handed in, parses', () => {
-    expect(parses(`${read('pick.js')}(7, ${read('evidence.js')})`)).toBe(true)
+  test("the pick, its evidence and each system's way back handed in, parses", () => {
+    const mac = '(body) => globalThis.webkit.messageHandlers.localixPages.postMessage(body)'
+    const android = '(body) => globalThis.localixPages.postMessage(body)'
+    for (const post of [mac, android])
+      expect(parses(`${read('pick.js')}(7, ${read('evidence.js')}, ${post})`)).toBe(true)
   })
 
   test('find in page parses', () => {

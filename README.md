@@ -70,7 +70,9 @@ it missed. The hosted relay that joins devices on different networks is not runn
 ## Run agents on your phone
 
 Localix Code for Android sets up Ubuntu inside the app, with localixd, the agents you pick and a
-terminal, without root. Your agents then run on the phone itself.
+terminal, without root. Your agents then run on the phone itself. Web pages open inside the app as
+they do on the Mac, with Find, Comment on an Element and a page size of their own; the agent's
+hands in those pages are on the Mac only for now.
 [Your Android as a server](https://code.localix.ai/docs/android-server) covers setup, storage and
 repair.
 

@@ -2042,6 +2042,7 @@ dependencies = [
  "tauri-plugin-haptics",
  "tauri-plugin-localix-phone",
  "tauri-plugin-opener",
+ "url",
 ]
 
 [[package]]

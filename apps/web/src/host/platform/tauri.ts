@@ -138,6 +138,8 @@ export function tauriPlatform(capabilities: ReadonlySet<ShellCapability>): Platf
     newWindow: has('windows') ? (carry) => openAppWindow(carry, warn) : null,
     followTitle: has('windows') ? () => followTitle(warn) : null,
     pages: has('pages') ? shellPages() : null,
-    pageProbes: has('pages') ? shellProbes() : null,
+    // The agent's hands in those pages are a capability of their own: a shell whose pages carry no
+    // probe (Android's) names `pages` alone, and the window tool offers no hands there.
+    pageProbes: has('page-hands') ? shellProbes() : null,
   }
 }

@@ -151,5 +151,6 @@ impl Platform for Macos {
         "windows",
         "returns",
         "pages",
+        "page-hands",
     ];
 }

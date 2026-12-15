@@ -1,6 +1,6 @@
 //! A page's state from WebKit's facts, and why it did not come in a sentence for the person.
 
-use super::{Facts, Unloaded, failure_sentence, state_of};
+use super::{ANDROID_DOMAIN, Facts, Unloaded, failure_sentence, state_of};
 
 fn error(domain: &str, code: i64, said: &str) -> Unloaded {
     Unloaded::Error {
@@ -87,5 +87,43 @@ fn the_state_carries_the_facts_and_the_failure() {
             "back": true, "forward": false, "failed": "No server answered at this address.",
             "epoch": "e-2"
         }))
+    );
+}
+
+#[test]
+fn androids_web_view_errors_are_said_plainly() {
+    let said = |code, words| failure_sentence(&error(ANDROID_DOMAIN, code, words));
+    assert_eq!(
+        said(-2, "net::ERR_NAME_NOT_RESOLVED").as_deref(),
+        Some("No site was found at this address.")
+    );
+    assert_eq!(
+        said(-2, "net::ERR_INTERNET_DISCONNECTED").as_deref(),
+        Some("This phone is not connected to the internet.")
+    );
+    assert_eq!(
+        said(-6, "net::ERR_CONNECTION_REFUSED").as_deref(),
+        Some("No server answered at this address.")
+    );
+    assert_eq!(
+        said(-8, "").as_deref(),
+        Some("The site took too long to answer.")
+    );
+    assert_eq!(
+        said(-11, "").as_deref(),
+        Some("The site's secure connection could not be trusted.")
+    );
+    assert_eq!(
+        said(-1, "net::ERR_SOMETHING_ODD").as_deref(),
+        Some("The page could not be loaded."),
+        "the view's own codes are no words for a person"
+    );
+}
+
+#[test]
+fn a_load_android_stopped_is_no_failure() {
+    assert_eq!(
+        failure_sentence(&error(ANDROID_DOMAIN, -1, "net::ERR_ABORTED")),
+        None
     );
 }

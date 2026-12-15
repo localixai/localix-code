@@ -16,6 +16,16 @@
   - Chrome itself keys a chat's tabs `c:w1`, so what it says reaches the agent as it said it: a
     page's words and addresses (`https://www.w3.org`) are no longer rewritten. Its side panel's
     chat and another client's agent keep `w1`.
+- Android: web pages open inside the app as page tabs, as on the Mac. Each page is a web view of
+  its own over the page's place, with its bar, Back and Forward, Find (Match Case kept), Comment
+  on an Element (tap the element) and a page size of its own, scaled to fit. A page reaches
+  nothing of the app: no bridge, no file access, its cookies and storage apart from the app's
+  where the phone's web view allows it, and only web addresses; a link asking for a new window
+  opens a page tab, and a download is refused, the page saying so. The agent's hands in pages
+  stay on the Mac for now (a capability of their own, `page-hands`), so a phone's agent is never
+  offered them.
+- A page opened in a sheet is shown in it: the sheet that holds a page no longer counts as
+  covering it, and the page follows the sheet once it has risen.
 - The Mac: a chat's agent works in the window's own pages with the same actions it has in Chrome,
   through its `window` tool: `open` with `kind: "browser"` (or an address) opens a page tab of
   that chat, loaded and acted in whether the person looks at the chat or not, without taking

@@ -4,21 +4,15 @@
 //! window's page as a sibling of the app's web view (`localix_macos::pages`, where the native
 //! calls are), never a child webview of Tauri's. A page reaches nothing of the app: no bridge, a
 //! data store of its own, Localix's scripts only in Localix's content world. Here, with no
-//! `unsafe`: the commands, the pages kept by id on the main thread with their windows, where each
-//! is placed (`geometry.rs`), what it may load (`policy.rs`), its state (`state.rs`), find and
-//! pick (`scripts.rs`), the agent's hands and pictures (`hands_commands.rs`, `hands.rs`,
-//! `shot.rs`, `waits.rs`) and what it tells its window (`teller.rs`). Commands without `async` run
-//! on the main thread, where AppKit and WebKit are reached.
+//! `unsafe`: the commands, the pages kept by id on the main thread with their windows, the agent's
+//! hands and pictures (`hands_commands.rs`, `hands.rs`, `shot.rs`, `waits.rs`) and what it tells
+//! its window (`teller.rs`); where each is placed, what it may load, its state, find and pick are
+//! every system's (`crate::pages`). Commands without `async` run on the main thread, where AppKit
+//! and WebKit are reached.
 
-mod epoch;
-mod evidence;
-mod geometry;
 mod hands;
 pub(crate) mod hands_commands;
-mod policy;
-mod scripts;
 mod shot;
-mod state;
 mod teller;
 mod waits;
 
@@ -28,16 +22,17 @@ use std::rc::Rc;
 
 use localix_macos::pages::{Frame, Page, Shown, Step};
 use objc2::MainThreadMarker;
-use serde::Deserialize;
 use tauri::{Manager, WebviewWindow};
 
-use geometry::{Host, Rect, fitted, slot_frame};
-use scripts::{FindAsk, find_call, found_of, pick_call};
-use state::Unloaded;
+use crate::pages::asks::{Going, MOST_PAGES, Named, Place, Size};
+use crate::pages::geometry::{Host, Rect, fitted, slot_frame};
+use crate::pages::policy;
+use crate::pages::scripts::{FindAsk, find_call, found_of, pick_call};
+use crate::pages::state::Unloaded;
 use teller::{Heeded, Teller};
 
-/// The most pages one app keeps at once: past it a new one is refused, never an old one closed.
-const MOST_PAGES: usize = 64;
+/// The pick's way back: Localix's own message handler, registered in Localix's world alone.
+const POST: &str = "(body) => globalThis.webkit.messageHandlers.localixPages.postMessage(body)";
 
 /// A page, its teller, its window and where the ui last placed it.
 struct Kept {
@@ -52,41 +47,6 @@ struct Kept {
 thread_local! {
     /// The pages by id, on the main thread alone, as their views are.
     static PAGES: RefCell<HashMap<String, Kept>> = RefCell::new(HashMap::new());
-}
-
-/// The ui's place (`PagePlace`).
-#[derive(Debug, Clone, Copy, Deserialize)]
-pub(crate) struct Place {
-    x: f64,
-    y: f64,
-    width: f64,
-    height: f64,
-    revision: u64,
-}
-
-/// A size of a page's own (`PageSize`).
-#[derive(Debug, Clone, Copy, Deserialize)]
-pub(crate) struct Size {
-    width: f64,
-    height: f64,
-}
-
-/// Where `page_go` goes: a step, or an address typed.
-#[derive(Debug, Clone, Deserialize)]
-#[serde(untagged)]
-pub(crate) enum Going {
-    Step(Named),
-    Address { url: String },
-}
-
-/// A step by its name.
-#[derive(Debug, Clone, Copy, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) enum Named {
-    Back,
-    Forward,
-    Reload,
-    Stop,
 }
 
 fn main_thread() -> Result<MainThreadMarker, String> {
@@ -199,12 +159,7 @@ pub(crate) fn page_place(id: String, place: Option<Place>) -> Result<(), String>
             }
             kept.revision = place.revision;
         }
-        kept.place = place.map(|place| Rect {
-            x: place.x,
-            y: place.y,
-            width: place.width,
-            height: place.height,
-        });
+        kept.place = place.map(Place::rect);
         lay(kept);
     });
     Ok(())
@@ -260,7 +215,7 @@ pub(crate) fn page_pick(id: String, ask: u64) -> Result<(), String> {
     main_thread()?;
     with_page(&id, |kept| {
         let teller = Rc::clone(&kept.teller);
-        kept.page.run(&pick_call(ask), move |answer| {
+        kept.page.run(&pick_call(ask, POST), move |answer| {
             // A pick that could not start ends at once, as given up.
             if answer.is_err() {
                 teller.picked(ask, None);

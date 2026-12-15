@@ -3,7 +3,10 @@
  * as it moves or resizes (a split dragged, the side folded), once a frame at most, each with a
  * revision that grows, so a late one is dropped. A native view lies over everything the page draws,
  * so while a dialog, a menu or a list stands over the slot, or the slot is out of sight (its tab
- * behind another), the view is hidden and the page keeps running behind it.
+ * behind another), the view is hidden and the page keeps running behind it. A layer that holds the
+ * slot (the sheet a page opens in on a phone) is the page's own place, not over it. A motion of the
+ * ui that moves the slot (the sheet rising) is no resize: the end of a motion of what holds the
+ * slot, or of what is in it, tells the place again.
  */
 import type { RefObject } from 'react'
 import { useEffect, useRef } from 'react'
@@ -17,11 +20,12 @@ const OVER = '[aria-modal="true"]:not([inert]), [role="menu"], [role="listbox"],
 const meet = (a: DOMRect, b: DOMRect): boolean =>
   a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 
-/** Whether something of the ui stands over `slot` (and is not inside it). */
+/** Whether something of the ui stands over `slot` (neither inside it nor holding it). */
 function covered(slot: Element): boolean {
   const own = slot.getBoundingClientRect()
   return [...document.querySelectorAll(OVER)].some(
-    (layer) => !slot.contains(layer) && meet(layer.getBoundingClientRect(), own),
+    (layer) =>
+      !slot.contains(layer) && !layer.contains(slot) && meet(layer.getBoundingClientRect(), own),
   )
 }
 
@@ -69,11 +73,20 @@ export function usePagePlace(
       attributeFilter: ['inert', 'aria-modal', 'hidden'],
     })
     addEventListener('resize', soon)
+    // A sheet's or a column's motion that holds the slot, or one inside it, ends where the slot now
+    // stands; any other motion of the app moves nothing of it.
+    const moved = ({ target }: Event) => {
+      if (target instanceof Node && (target.contains(at) || at.contains(target))) soon()
+    }
+    document.addEventListener('transitionend', moved, true)
+    document.addEventListener('animationend', moved, true)
     soon()
     return () => {
       sized.disconnect()
       layers.disconnect()
       removeEventListener('resize', soon)
+      document.removeEventListener('transitionend', moved, true)
+      document.removeEventListener('animationend', moved, true)
       if (frame !== null) cancelAnimationFrame(frame)
       revision.current += 1
       pages.place(id, null)

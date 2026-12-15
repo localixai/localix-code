@@ -2,8 +2,11 @@
 //! hand's touches, links to the phone's own apps, the Back key, the ground under the bars, and the
 //! servers this phone runs for itself (the phone plugin's `local_*` commands), and the account's
 //! sign-in coming back from the phone's browser by the app's own scheme (`ai.localix.code:`,
-//! RFC 8252's private-use scheme; `tauri.android.conf.json`), and the page's few secrets kept in
-//! the app's private files (the phone plugin's `kept_*` commands).
+//! RFC 8252's private-use scheme; `tauri.android.conf.json`), the page's few secrets kept in the
+//! app's private files (the phone plugin's `kept_*` commands), and web pages inside the window
+//! (`pages`, the capability `pages`; the agent's hands in them are the Mac's alone).
+
+mod pages;
 
 use tauri::{Builder, Wry};
 
@@ -17,7 +20,17 @@ impl Platform for Android {
         builder
             .plugin(tauri_plugin_haptics::init())
             .plugin(tauri_plugin_localix_phone::init())
+            .plugin(tauri_plugin_localix_phone::init_pages())
             .plugin(tauri_plugin_deep_link::init())
+            .invoke_handler(tauri::generate_handler![
+                pages::page_open,
+                pages::page_close,
+                pages::page_place,
+                pages::page_go,
+                pages::page_find,
+                pages::page_size,
+                pages::page_pick,
+            ])
     }
 
     const CAPABILITIES: &'static [&'static str] = &[
@@ -29,5 +42,6 @@ impl Platform for Android {
         "servers",
         "returns",
         "kept",
+        "pages",
     ];
 }

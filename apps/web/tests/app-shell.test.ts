@@ -39,6 +39,31 @@ describe('what the platform has', () => {
     expect(tauriPlatform(capabilitiesOf([])).newWindow).toBeNull()
     expect(tauriPlatform(capabilitiesOf(['windows'])).newWindow).not.toBeNull()
   })
+
+  test("pages inside the window come without the agent's hands, which a shell names apart", () => {
+    // The pages' event is heard through Tauri's own window: a stand-in for its internals.
+    const internals = {
+      metadata: {
+        currentWindow: { label: 'main' },
+        currentWebview: { windowLabel: 'main', label: 'main' },
+      },
+      invoke: () => Promise.resolve(0),
+      transformCallback: () => 1,
+    }
+    const before = Object.getOwnPropertyDescriptor(globalThis, 'window')
+    Object.assign(globalThis, { window: { __TAURI_INTERNALS__: internals } })
+    try {
+      const phone = tauriPlatform(capabilitiesOf(['pages']))
+      expect(phone.pages).not.toBeNull()
+      expect(phone.pageProbes).toBeNull()
+      const mac = tauriPlatform(capabilitiesOf(['pages', 'page-hands']))
+      expect(mac.pages).not.toBeNull()
+      expect(mac.pageProbes).not.toBeNull()
+    } finally {
+      if (before === undefined) Reflect.deleteProperty(globalThis, 'window')
+      else Object.defineProperty(globalThis, 'window', before)
+    }
+  })
 })
 
 /** What one press of Back does with something open over the page or not. */

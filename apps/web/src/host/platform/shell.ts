@@ -24,6 +24,7 @@ export const SHELL_CAPABILITIES = [
   'updates',
   'windows',
   'pages',
+  'page-hands',
 ] as const
 export type ShellCapability = (typeof SHELL_CAPABILITIES)[number]
 
