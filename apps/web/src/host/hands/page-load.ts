@@ -2,8 +2,10 @@
  * A window's page followed through a load (TERM-136), by the state the platform tells of it, never
  * asked on a period: something that may move the page is done, a load that begins within a short
  * while (the page loading, or a new load committed) is followed until it ends, and the state it
- * ended in is the answer; still loading at the bound, there is none. A page that was loading
- * already is followed until it is not.
+ * ended in is the answer; still loading at the bound, there is none. A load ends when it stopped
+ * with a load committed since the ask (a new epoch) or failed: a new view's first word (its blank,
+ * no load committed) and a stop before the commit are not its end. A page that was loading
+ * already is followed until its load ends so.
  */
 import type { PageState, WebPages } from '@localix-code/ui'
 
@@ -53,7 +55,8 @@ export function followLoad(
         return
       }
       if (!begun && (state.loading || state.epoch !== first.epoch)) begin()
-      if (begun && !state.loading) end(state)
+      const committed = state.epoch !== first.epoch || state.failed !== null
+      if (begun && !state.loading && committed) end(state)
     }
     stop = pages.follow(id, heard)
     if (ended) return

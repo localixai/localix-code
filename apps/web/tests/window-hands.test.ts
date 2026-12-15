@@ -30,7 +30,11 @@ function fakePages() {
     states.set(id, state)
     for (const heard of followers.get(id) ?? []) heard(state)
   }
-  const load = (id: string, url: string, epoch: string) => {
+  // Each committed load is a new epoch, as the shell names them (`epoch.rs`).
+  let loads = 0
+  const load = (id: string, url: string) => {
+    loads += 1
+    const epoch = `e-${loads}`
     const base = { title: 'Shop', back: false, forward: false, failed: null }
     queueMicrotask(() => tell(id, { ...base, url, loading: true, epoch }))
     queueMicrotask(() => tell(id, { ...base, url, loading: false, epoch }))
@@ -47,12 +51,12 @@ function fakePages() {
         failed: null,
         epoch: null,
       })
-      load(id, url, 'e-1')
+      load(id, url)
     },
     close: () => undefined,
     place: () => undefined,
     go: (id, to) => {
-      if (typeof to === 'object') load(id, to.url, 'e-2')
+      if (typeof to === 'object') load(id, to.url)
     },
     follow: (id, heard) => {
       const own = followers.get(id) ?? new Set()
@@ -70,7 +74,20 @@ function fakePages() {
   return { pages, opened }
 }
 
+/** The address page `id` shows now, as its last state told. */
+function urlNow(pages: WebPages, id: string): string {
+  let url = ''
+  pages.follow(id, (state) => {
+    url ||= state.url
+  })()
+  return url
+}
+
+/** The chats whose page tabs the window draws, and the pages it started. */
+const drawn = { chats: ['chat-1', 'chat-2', 'c'], ids: new Set<string>() }
+
 function rig() {
+  drawn.ids.clear()
   const kept = new Map<string, string>()
   const docs = createDocsStore(
     { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => void kept.set(key, value) },
@@ -78,11 +95,23 @@ function rig() {
     () => undefined,
   )
   const { pages, opened } = fakePages()
+  // The window draws a new page tab as it comes, and its page starts at the tab's address, as
+  // `WebDoc` does on mount.
+  docs.subscribe(() => {
+    for (const chat of drawn.chats)
+      for (const doc of docs.get(chat).docs) {
+        const page = pageOf(doc)
+        if (page !== null && !drawn.ids.has(page.id)) {
+          drawn.ids.add(page.id)
+          pages.open(page.id, page.url)
+        }
+      }
+  })
   const asked: string[] = []
   const probes: PageProbes = {
     call: async (page, name, args) => {
       asked.push(`${page} ${name} ${JSON.stringify(args)}`)
-      if (name === 'snapshot') return SNAPSHOT
+      if (name === 'snapshot') return { ...SNAPSHOT, url: urlNow(pages, page) }
       if (name === 'locate') return { x: 10, y: 20, width: 30, height: 40 }
       if (name === 'settle') return { navigating: false }
       return null
@@ -115,9 +144,13 @@ describe("the agent's hands in the window's pages", () => {
     const [id] = pageIds('chat-1')
     expect(id).toBeDefined()
     expect(pageIds('chat-2')).toEqual([])
-    expect(opened).toEqual([`${id} http://localhost:3000`])
+    // The window starts the new tab at its blank; the hands move it to the address.
+    expect(opened).toEqual([`${id} about:blank`])
     expect(said).toStartWith(`p:${id} (browser): Opened http://localhost:3000.`)
     expect(said).toContain('button "Pay"')
+    // The page is read once the asked address has loaded, never at the blank it began at.
+    expect(said).toContain('http://localhost:3000')
+    expect(said).not.toContain('about:blank')
     expect(hands.owns(null)).toBe(true)
     expect(hands.owns(`p:${id}`)).toBe(true)
     expect(hands.tabs()).toEqual([
