@@ -124,15 +124,6 @@
   height: var(--lx-space-3);
   background: var(--lx-line);
 }
-/* A page's working mark stands in its glyph's 14px box, so the tab's name does not move. */
-.lx-tab-working {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 14px;
-  height: 14px;
-}
-
 .lx-tab-zoom {
   display: flex;
   flex: none;

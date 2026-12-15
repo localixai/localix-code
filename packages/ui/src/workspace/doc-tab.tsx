@@ -36,7 +36,13 @@ const glyphOf = (doc: Doc): IconName =>
 function PageGlyph({ id }: { readonly id: string }) {
   if (!usePageWorking(id)) return <Icon name="globe" size={14} />
   return (
-    <span className="lx-tab-working" role="img" aria-label="Agent working" title="Agent working">
+    // In the glyph's own 14px box, so the tab's name does not move.
+    <span
+      className="inline-grid size-3.5 flex-none place-items-center"
+      role="img"
+      aria-label="Agent working"
+      title="Agent working"
+    >
       <span className="lx-spinner" />
     </span>
   )
