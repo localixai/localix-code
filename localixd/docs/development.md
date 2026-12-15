@@ -156,8 +156,8 @@ test kit's fake agent and finds nothing.
 
 `localixd-release.yml` (in the repository's root `.github/workflows/`) runs on a tag
 `localixd-v<version>`, whose version must be `Cargo.toml`'s `[workspace.package]` version, and `CHANGELOG.md` must have a `## [<version>]` section with notes
-(`scripts/release-notes <version>` prints it). It runs the gate, builds, signs and installs, then
-publishes in four places:
+(`scripts/release-notes <version>` prints it). It runs the gate, builds, signs, packs the npm
+packages and installs both, then publishes in four places:
 
 - https://dl.localix.ai (the R2 bucket `localixd-releases`): `localixd/<version>/` first, then
   `install.sh` at the root and `localixd/latest`. This is where `install.sh` reads from. A version
@@ -169,12 +169,13 @@ publishes in four places:
   marked Latest: the app's `install.sh` and its updater read the app's files from the
   repository's latest release, which stays the app's own `v*` one.
 
-- npm, after the GitHub release (`localixd-npm.yml`): the platform packages
+- npm, after the GitHub release (`localixd-npm.yml`, stage `publish`): the platform packages
   `@localix-ai/localixd-<os>-<arch>`, each holding one executable as it was signed, then
   `localixd`, the launcher that takes them as optional dependencies at the same version, then the
   client SDK `@localix-ai/localixd-sdk`, built from `sdk/` of the ref the run publishes from when
   its version is the release's. Each is published with provenance (`npm publish --provenance`).
-  A version npm has already is left alone.
+  A version npm has already is left alone. The tarballs published are the ones the run packed
+  and installed before the upload, unchanged.
 
 GitHub attests in a private repository only on Enterprise Cloud, so while the repository is
 private the attestation is skipped and the release goes out signed but not attested.
@@ -184,9 +185,13 @@ nothing: the gate, every build, the signing, the notarization and the install te
 release is left in the run's `release` artifact for seven days. The upload, the attestation and
 the GitHub release are three jobs (`publish`, `attest`, `github`) that run only on a tag, or on a
 dispatch with `publish` true from the tag, each after the one before has passed. They are the only
-jobs given the Cloudflare secrets, the right to attest and the right to write releases. The `npm`
-job runs on a dry run too, but only packs the npm packages and installs them on macOS and Linux
-(`scripts/npm-pack`, `scripts/npm-smoke`; the tarballs stay in the run's `npm` artifact). Its
+jobs given the Cloudflare secrets, the right to attest and the right to write releases. The npm
+packages are packed right after the signing (`npm-pack`: `localixd-npm.yml`, stage `pack`, which
+runs `scripts/npm-pack`), on a dry run too, and the tarballs stay in the run's `npm` artifact.
+One `install` job per machine (macOS, Linux x64, Linux arm64) then installs the release with
+`install.sh` and the tarballs with `scripts/npm-smoke`, so a release waits for one of GitHub's
+macOS runners only twice, for the build and for this. The upload to dl.localix.ai waits for every
+one of them. The `npm` job, stage `publish`, runs only after the GitHub release, and its
 publishing job is the only one that sees `NPM_TOKEN`.
 
 ```sh
@@ -197,8 +202,9 @@ gh workflow run localixd-release.yml --ref main -f publish=false -f version=0.1.
 version (`--ref localixd-v<version>`); from anywhere else the check refuses it.
 
 A version already at dl.localix.ai reaches npm without a new release: `localixd-npm.yml` run by
-hand downloads it, checks its signature and sums, packs, installs and, with `publish` true from
-main or the version's tag, publishes. On a machine, the same with the release's files in a folder:
+hand (no `stage`) downloads it, checks its signature and sums, packs, installs on macOS and Linux
+and, with `publish` true from main or the version's tag, publishes. On a machine, the same with
+the release's files in a folder:
 
 ```sh
 gh workflow run localixd-npm.yml --ref main -f version=0.1.0 -f publish=true
@@ -214,12 +220,13 @@ scripts/npm-pack 0.1.0 <release-folder> <out> && scripts/npm-smoke 0.1.0 <out>
 The macOS executables are built on Apple silicon (x64 cross-compiled), signed with the Developer
 ID with the hardened runtime, and notarized; a bare executable holds no stapled ticket, so
 Gatekeeper checks the notarization online. The Linux ones are linked statically against musl,
-cross-compiled with cargo-zigbuild, so one file runs on any Linux. Each build job runs the
-executable its runner can before any secret is on the machine. `SHA256SUMS` is signed with
+cross-compiled with cargo-zigbuild, so one file runs on any Linux, one job per target side by
+side (x64 on the lab's runner, arm64 on GitHub's x64 one). Each build job runs the executable its
+runner can before any secret is on the machine. `SHA256SUMS` is signed with
 `ssh-keygen -Y sign` (namespace `localixd-release`) only by the key whose public half is
 `install.sh`'s `RELEASE_KEY`, and verified before it is kept. `install.sh` then installs the
-release from a local mirror on macOS, Linux x64, and Alpine x64 and arm64 (arm64 under QEMU on
-an x64 runner).
+release from a local mirror on macOS, Linux x64 and Linux arm64, and on Alpine on each Linux
+machine's own architecture.
 
 A downloaded release is checked the way `install.sh` checks it: the signature of `SHA256SUMS`
 against the release key, then each file against `SHA256SUMS`. Its build attestation is checked

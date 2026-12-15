@@ -12,22 +12,28 @@
 # toolchain), signed with the Developer ID (hardened runtime, a secure timestamp) and notarized
 # with notarytool. A bare executable cannot hold a stapled ticket; Gatekeeper finds it online.
 #
-# Linux: both executables on one x64 runner, static against musl, cross-compiled with
-# cargo-zigbuild (zig as the C compiler for SQLite and ring): one file runs on any glibc or musl
-# Linux, with no libc version to match, and one job is fewer minutes than two native ones.
+# Linux: static against musl, cross-compiled with cargo-zigbuild (zig as the C compiler for
+# SQLite and ring, and for libghostty-vt): one file runs on any glibc or musl Linux, with no libc
+# version to match. One job per target, side by side: x64 on the lab's runner, arm64 on GitHub's
+# x64 one, each by the same zigbuild path (one after the other in one job took 29 minutes).
 #
 # Then one `SHA256SUMS` over every file, signed with the release key (`ssh-keygen -Y sign`,
-# namespace `localixd-release`, the key install.sh holds). install.sh installs the release from a
-# `file://` mirror on macOS, on Linux x64, and on Alpine (musl) x64 and arm64 (arm64 under QEMU,
-# so no arm64 runner is needed), with nothing on PATH but the system's. Then, on a tag only, it
-# goes to the R2 bucket behind https://dl.localix.ai: `localixd/<version>/` first, `install.sh`
-# at the root, `localixd/latest` last, so a half-done upload never moves `latest`. A version is
-# never replaced. After the upload, the same files get a build attestation each and are attached
-# to the GitHub release `localixd-v<version>`, whose notes are the version's CHANGELOG.md
-# section. Last, localixd-npm.yml packs the same executables as the npm packages `localixd` and
-# `@localix-ai/localixd-<os>-<arch>`, installs them on macOS and Linux, and publishes them after
-# the GitHub release (a dry run packs and installs them only).
-# Everything runs on GitHub's runners.
+# namespace `localixd-release`, the key install.sh holds), and right after it localixd-npm.yml
+# (stage `pack`) packs the same signed files as the npm packages `localixd` and
+# `@localix-ai/localixd-<os>-<arch>`. One job per machine then checks both before anything is
+# published: install.sh installs the release from a `file://` mirror with nothing on PATH but the
+# system's, and the npm tarballs are installed with no registry and run (scripts/npm-smoke), on
+# macOS, Linux x64 and Linux arm64, and install.sh on Alpine (musl) on each Linux machine's own
+# architecture. A release takes a Mac twice, for the build and for this check: GitHub's macOS
+# runners may wait long for one, so the checks of one machine share it.
+# Then, on a tag only, it goes to the R2 bucket behind https://dl.localix.ai:
+# `localixd/<version>/` first, `install.sh` at the root, `localixd/latest` last, so a half-done
+# upload never moves `latest`. A version is never replaced. After the upload, the same files get a
+# build attestation each and are attached to the GitHub release `localixd-v<version>`, whose notes
+# are the version's CHANGELOG.md section. Last, localixd-npm.yml (stage `publish`) publishes the
+# tarballs that were checked, unchanged (a dry run packs and checks them only).
+# GitHub's runners take macOS, the arm64 check, the Linux arm64 build, the gate and npm's
+# publishing (provenance needs one); the lab's own runners take the rest.
 name: localixd-release
 
 on:
@@ -332,10 +338,24 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # One target per job, side by side. Both build by cargo-zigbuild, which the C of the build
+  # needs (SQLite, ring, libghostty-vt for musl): arm64 on GitHub's x64 runner is the same path
+  # as x64's, cross-compiled, where a native arm64 runner would still need zig for every C file.
   linux:
-    name: localixd build (Linux, static)
+    name: localixd build (Linux ${{ matrix.system }}, static)
     needs: check
-    runs-on: [self-hosted, docker]
+    strategy:
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            system: x64
+            machine: X86-64
+            runner: [self-hosted, docker]
+          - target: aarch64-unknown-linux-musl
+            system: arm64
+            machine: AArch64
+            runner: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     defaults:
       run:
@@ -345,65 +365,68 @@ jobs:
         with:
           persist-credentials: false
       - name: Rust toolchain
+        env:
+          TARGET: ${{ matrix.target }}
         run: |
           rustup toolchain install --no-self-update
-          rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl
+          rustup target add "$TARGET"
       # The zig version cargo-zigbuild's own CI builds with, and the one ghostty-vt-sys builds
-      # libghostty-vt's source with for these targets (crates/vt).
+      # libghostty-vt's source with for these targets (crates/vt). No cache: what a release links
+      # is never taken from a cache another run could have written.
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
           version: 0.17.0
+          use-cache: false
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-zigbuild@0.24.1
       - name: Build
-        run: |
-          for target in x86_64-unknown-linux-musl aarch64-unknown-linux-musl; do
-            cargo zigbuild --release --locked -p localixd --target "$target"
-          done
-      # file and readelf read the executables; the lab's runner image may lack them.
+        env:
+          TARGET: ${{ matrix.target }}
+        run: cargo zigbuild --release --locked -p localixd --target "$TARGET"
+      # file and readelf read the executable; the lab's runner image may lack them.
       - name: file and readelf on the lab's runners
         if: runner.environment == 'self-hosted'
         run: scripts/lab-packages file:file readelf:binutils
       # Rust's musl targets link static-pie, which `file` calls "static-pie linked", not
       # "statically linked": static is read from the ELF itself, as no program interpreter and no
-      # shared library needed, for either kind.
-      - name: Both are static for their machine, and the x64 one runs
+      # shared library needed, for either kind. The executable runs where the runner is its
+      # machine (x64 here; both runners are x64).
+      - name: It is static for its machine, and runs where it can
         env:
           VERSION: ${{ needs.check.outputs.version }}
+          TARGET: ${{ matrix.target }}
+          MACHINE: ${{ matrix.machine }}
         run: |
-          for pair in x86_64-unknown-linux-musl:X86-64 aarch64-unknown-linux-musl:AArch64; do
-            target="${pair%%:*}" machine="${pair#*:}"
-            bin="target/$target/release/localixd"
-            file "$bin"
-            readelf -hW "$bin" | grep -qE "Machine:[[:space:]]+.*$machine" ||
-              { echo "the $target executable is not for $machine" >&2; exit 1; }
-            if readelf -lW "$bin" | grep -q 'Requesting program interpreter' ||
-              readelf -dW "$bin" | grep -q '(NEEDED)'; then
-              echo "the $target executable is not static" >&2
-              exit 1
-            fi
-          done
-          bin=target/x86_64-unknown-linux-musl/release/localixd
+          bin="target/$TARGET/release/localixd"
+          file "$bin"
+          readelf -hW "$bin" | grep -qE "Machine:[[:space:]]+.*$MACHINE" ||
+            { echo "the $TARGET executable is not for $MACHINE" >&2; exit 1; }
+          if readelf -lW "$bin" | grep -q 'Requesting program interpreter' ||
+            readelf -dW "$bin" | grep -q '(NEEDED)'; then
+            echo "the $TARGET executable is not static" >&2
+            exit 1
+          fi
+          if [ "$(uname -m)" != "${TARGET%%-*}" ]; then
+            echo "a $(uname -m) runner does not run the $TARGET executable"
+            exit 0
+          fi
           home="$(mktemp -d)"
           [ "$(LOCALIXD_HOME="$home" "$bin" --version)" = "$VERSION" ] ||
             { echo "the executable does not say $VERSION" >&2; exit 1; }
           LOCALIXD_HOME="$home" "$bin" harnesses
-      # The notices are the checked-in file, which the gate holds to Cargo.lock.
       - name: Pack
         env:
           VERSION: ${{ needs.check.outputs.version }}
+          TARGET: ${{ matrix.target }}
+          SYSTEM: ${{ matrix.system }}
         run: |
           mkdir -p dist
-          gzip -9 -n -c target/x86_64-unknown-linux-musl/release/localixd \
-            > "dist/localixd-$VERSION-linux-x64.gz"
-          gzip -9 -n -c target/aarch64-unknown-linux-musl/release/localixd \
-            > "dist/localixd-$VERSION-linux-arm64.gz"
-          cp THIRD_PARTY_NOTICES.txt dist/THIRD_PARTY_NOTICES.txt
+          gzip -9 -n -c "target/$TARGET/release/localixd" > "dist/localixd-$VERSION-linux-$SYSTEM.gz"
           ls -la dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: localixd-linux
+          name: localixd-linux-${{ matrix.system }}
           path: localixd/dist/
           if-no-files-found: error
           retention-days: 7
@@ -425,6 +448,10 @@ jobs:
           pattern: localixd-*
           merge-multiple: true
           path: localixd/dist
+      # The notices are the checked-in file, which the gate holds to Cargo.lock: one copy, from the
+      # commit every build job checked out, not one per Linux build.
+      - name: The notices
+        run: cp THIRD_PARTY_NOTICES.txt dist/THIRD_PARTY_NOTICES.txt
       # SHA256SUMS is `<sha256>  <name>` for every file a person may download, in byte order of
       # the names. The key's private half reaches only this step's environment and a scratch file
       # removed on exit; a key whose public half is not install.sh's RELEASE_KEY is refused, and
@@ -476,9 +503,34 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  install:
-    name: localixd install on ${{ matrix.runner }}
+  # The npm packages of the signed files, packed as soon as they are signed (localixd-npm.yml,
+  # stage `pack`: scripts/npm-pack checks the signature and every sum first) into this run's `npm`
+  # artifact, so `install` checks them beside install.sh, and the `npm` job publishes these same
+  # tarballs. `publish` is whether this run publishes: the stage refuses a ref npm may not
+  # publish from before anything is uploaded. GitHub checks a called workflow's every job against
+  # the caller's permissions when the run starts, skipped ones too, so `id-token` is granted here
+  # for the `publish` job this stage never runs; the `pack` job itself has `contents: read`.
+  npm-pack:
+    name: localixd npm (pack)
     needs: [check, sign]
+    permissions:
+      contents: read # the checkout and this run's artifacts
+      id-token: write # asked by the called `publish` job, which this stage skips
+    uses: ./.github/workflows/localixd-npm.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
+      stage: pack
+      publish: >-
+        ${{ startsWith(github.ref, 'refs/tags/localixd-v') &&
+        (github.event_name == 'push' ||
+         (github.event_name == 'workflow_dispatch' && inputs.publish == true)) }}
+
+  # Each machine checks the release the two ways a person installs it, in one job, so a release
+  # waits for a Mac only twice (`darwin` and this): install.sh from a file:// mirror, and the npm
+  # tarballs installed with no registry and run (scripts/npm-smoke).
+  install:
+    name: localixd install and npm on ${{ matrix.runner }}
+    needs: [check, sign, npm-pack]
     strategy:
       matrix:
         # Each Linux machine tests its own: the lab's runner x64, GitHub's arm64 one arm64, natively;
@@ -487,11 +539,10 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:
-      # install.sh checks the release's signature with ssh-keygen, which the lab's runner image
-      # lacks: scripts/lab-packages brings it. The release itself is in the workspace (dist/),
-      # read without a checkout, so only this step runs in localixd/.
+      # scripts/ only: npm-smoke, and on the lab's runner lab-packages for ssh-keygen, which
+      # install.sh checks the signature with and their image lacks. The release itself is in the
+      # workspace (dist/), installed from there, never from the checkout.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: runner.environment == 'self-hosted'
         with:
           persist-credentials: false
           sparse-checkout: localixd/scripts
@@ -499,10 +550,19 @@ jobs:
         if: runner.environment == 'self-hosted'
         working-directory: localixd
         run: scripts/lab-packages ssh-keygen:openssh-client
+      # Node.js with npm for npm-smoke; the lab's runners have none.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release
           path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm
+          path: localixd/npm
       - name: install.sh installs this release from a file:// mirror
         env:
           VERSION: ${{ needs.check.outputs.version }}
@@ -548,6 +608,11 @@ jobs:
                 [ "$(su person -c "/home/person/.local/bin/localixd --version")" = "$VERSION" ]
                 su person -c "/home/person/.local/bin/localixd harnesses"
               '
+      - name: The npm packages install with no registry and run
+        working-directory: localixd
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: scripts/npm-smoke "$VERSION" npm
 
   # Reached only by a tag run, or by a dispatch with `publish` true, which the check job lets
   # through only from the tag localixd-v<version>. A dispatch with `publish` false (the default) never
@@ -555,7 +620,7 @@ jobs:
   # job is given the Cloudflare secrets.
   publish:
     name: localixd publish
-    needs: [check, gate, sign, install]
+    needs: [check, gate, sign, npm-pack, install]
     if: >-
       startsWith(github.ref, 'refs/tags/localixd-v') &&
       (github.event_name == 'push' ||
@@ -691,29 +756,20 @@ jobs:
             --verify-tag --latest=false --title "localixd $VERSION" \
             --notes-file "$RUNNER_TEMP/notes.md"
 
-  # The npm packages `localixd` and `@localix-ai/localixd-<os>-<arch>` (localixd-npm.yml), from this run's
-  # release: packed and installed on macOS and Linux on every run that built and installed it,
-  # published only once the GitHub release was made, so a dry run publishes nothing. A run that
-  # should publish and did not reach the GitHub release does not start it.
+  # The npm packages `localixd` and `@localix-ai/localixd-<os>-<arch>` (localixd-npm.yml, stage
+  # `publish`): the tarballs `npm-pack` made and `install` checked, published as they are, only once
+  # the GitHub release was made, so a dry run never starts it. Only this job passes NPM_TOKEN.
   npm:
-    name: localixd npm
-    needs: [check, sign, install, github]
-    if: >-
-      always() &&
-      needs.sign.result == 'success' &&
-      needs.install.result == 'success' &&
-      (needs.github.result == 'success' ||
-       (needs.github.result == 'skipped' &&
-        !(startsWith(github.ref, 'refs/tags/localixd-v') &&
-          (github.event_name == 'push' ||
-           (github.event_name == 'workflow_dispatch' && inputs.publish == true)))))
+    name: localixd npm (publish)
+    needs: [check, github]
+    if: ${{ !cancelled() && needs.github.result == 'success' }}
     permissions:
       contents: read
       id-token: write
     uses: ./.github/workflows/localixd-npm.yml
     with:
       version: ${{ needs.check.outputs.version }}
-      publish: ${{ needs.github.result == 'success' }}
-      from_run: true
+      stage: publish
+      publish: true
     secrets:
       NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
