@@ -68,6 +68,18 @@ export function mcpServers(tx: Tx, chat: string): McpServer[] {
   )
 }
 
+/**
+ * The MCP servers a chat is read with (its transcript taken for another chat's prompt): the
+ * host's, but none it serves itself (`acp`). A read serves the chat nothing, and declaring a server
+ * would take over its route from the client that serves the chat's tools (the daemon routes each
+ * to the connection that declared it last; a resume naming none keeps the chat's own).
+ */
+export function readServers(tx: Tx): McpServer[] {
+  return tx.state.mcp.filter(
+    (server) => !('serverId' in server && typeof server.serverId === 'string'),
+  )
+}
+
 /** Whether the host serves tools of its own to its chats (`acp` servers). */
 export const servesTools = (tx: Tx): boolean =>
   tx.state.mcp.some((server) => 'serverId' in server && typeof server.serverId === 'string')

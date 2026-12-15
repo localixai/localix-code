@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Handing one chat to another no longer moves the first chat's tools. Reading its transcript
+  declared this window's own `window` server for it, so its agent's browser, terminal and file
+  calls went to the window that read it instead of the one serving it. A read now names no tool of
+  its own, and the chat's tools stay with the client that serves them.
 - A new work session keeps what it holds. A terminal or file opened in it before its first message
   goes with the chat that message starts; before, it stayed behind in the next new work session.
   Left for another chat with words typed or a document open, its row stays at the head of
