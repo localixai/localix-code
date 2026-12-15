@@ -218,7 +218,8 @@ pub async fn host(
     let mut stdout = tokio::io::stdout();
     stdout.write_all(&native_frame(&json)).await?;
     stdout.flush().await?;
-    crate::bridge::carry(native(CLIENT_MESSAGE_BYTES), daemon).await
+    let opened = crate::bridge::opening::Opened::default();
+    crate::bridge::carry(native(CLIENT_MESSAGE_BYTES), daemon, opened).await
 }
 
 #[cfg(test)]

@@ -124,6 +124,22 @@ impl Socket {
         Ok(Some(Holder { pid: held.pid() }))
     }
 
+    /// The pid the last claim of the socket at `path` wrote, read under the claim's lock and
+    /// without dialing it: for a client already connected, whose own connection says a daemon
+    /// answers, and which must not open a second one. None when no claim wrote a number.
+    ///
+    /// # Errors
+    /// [`TransportError::Io`] when the pid file cannot be opened or locked.
+    pub async fn claimed_pid(path: &Path) -> Result<Option<u32>, TransportError> {
+        let held = holder::Held::existing(path)
+            .await
+            .map_err(|source| TransportError::Io {
+                path: holder::pid_path(path),
+                source,
+            })?;
+        Ok(held.and_then(|mut held| held.pid()))
+    }
+
     /// Where it listens.
     #[must_use]
     pub fn path(&self) -> &Path {

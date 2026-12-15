@@ -68,6 +68,21 @@ the lock of `daemon.pid`, the `serve` that loses says the other is running and e
 `localixd: already running on <socket> (pid <n>)` and exits 0; a socket left by one that died is
 replaced.
 
+A `serve` older than the `acp` that reached it is replaced. A `serve` started from another file
+(an older install, an app's own copy, npm) does not follow the file a newer `acp` runs from, so it
+can hold the folder after an update. `acp` judges the `serve` by its answer to the client's
+`initialize`, held until then: older is a version under `ai.localix/daemon` below the `acp`'s
+own, no such key at all, or a protocol below the one the `acp` would speak to that client. It
+then ends that `serve` as `localixd stop` does, starts its own and sends it the same
+`initialize`, so the client reads one answer, the new daemon's. Nothing else the client sent is
+read before that answer, so no line is lost or sent twice. Only the pid that `daemon.pid` named
+before the old `serve` answered is signalled, and only while that process still holds the socket:
+a `serve` another `acp` started in the meantime is left alone, and so is one whose claim wrote no
+pid. A newer `serve` is left alone. An `acp` replaces at most one `serve`; when the replacement
+fails or is still older, it carries the answer it has, and its log says why (`serve.older`,
+`serve.kept`, `serve.replaced`). Ending the old `serve` stops its harnesses, so a turn running in
+it fails, as after `localixd stop`.
+
 A `serve` started by `acp` reads the login shell's `PATH` once as it starts (`$SHELL -lc`, at most
 3 seconds) and adds its folders after its own: the harnesses it starts, and the shell of a
 terminal, find their commands on that `PATH`, and an editor started from the Dock has a short one.
@@ -112,7 +127,8 @@ A session whose harness was stopped opens again in a new process on its next use
 the harness ended on its own.
 
 `serve` follows the file it was started from. When that file is replaced (`install.sh` links
-`~/.local/bin/localixd` to a new version, npm writes a new file) it retires: it serves on until no
+`~/.local/bin/localixd` to a new version, or a plain file there with a link, npm writes a new
+file) it retires: it serves on until no
 session has a turn running, work beside one or a question waiting (D6), then ends as on SIGTERM.
 `localixd stop` ends it at once, as SIGTERM does: its harnesses are stopped, so a turn in flight
 fails. Either way the daemon ends only once the store has written what it told its clients,
