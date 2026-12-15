@@ -6,6 +6,8 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-15
+
 ### Added
 - `install.sh` sets the computer up in the same run: it starts `localixd serve` in the background
   and signs in (the browser's page on a desktop, a code elsewhere, or at once with
