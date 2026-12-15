@@ -18,7 +18,8 @@
   Before, the comment was typed into your message as words. What goes with it is the element as
   the page showed it when you picked it (its role, name, a selector, its text and markup, with
   tokens, handlers and query strings stripped), so the agent finds it even after the page moved.
-  A page tab in front of the chat is offered as the message's context, as the file in front is.
+  A page tab in front of the chat is offered as the message's context, as the file in front is,
+  and any page open in the window is attached from `@` › Pages, as the same chip.
 - A page in the prompt is a small handle, not its text: its id as the agent's tools name it
   (`p:7`, `c:4`), title, address, whether it is still open, closed or has gone on to another
   load, what the agent may do with it, and the text the person selected (at most 2000

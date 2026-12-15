@@ -3,14 +3,14 @@
  * pick answers none (a page has no picker of its own), a link is answered as text, a problem's
  * `retry` asks the core to connect again and the other actions do what the page gave, nothing
  * otherwise; a chip that names something of localixd's machine shows nothing unless the page
- * shows it its own way (`own`).
+ * shows it its own way (`own`); the window's open pages are the `@` list's Pages level.
  */
 import { describe, expect, test } from 'bun:test'
 
 import type { HostMessage, PromptKey, SessionId, ViewId } from '@localix-code/contracts'
 import { promptKey, sessionId, viewId } from '@localix-code/contracts'
 import type { PageParts } from '../src/loopback/client.ts'
-import type { PageActions } from '../src/loopback/intents.ts'
+import type { PageActions, PageIntentDeps } from '../src/loopback/intents.ts'
 import { pageActions, pageIntents } from '../src/loopback/intents.ts'
 
 const VIEW = viewId('page') as ViewId
@@ -26,7 +26,7 @@ const quiet = {
   error: () => undefined,
 }
 
-function harness(actions?: PageActions) {
+function harness(actions?: PageActions, readers: PageIntentDeps['readers'] = {}) {
   const fed: HostEvent[] = []
   const posted: HostMessage[] = []
   const intents = pageIntents(
@@ -37,7 +37,7 @@ function harness(actions?: PageActions) {
       post: (message) => posted.push(message),
       copy: () => Promise.resolve(),
       log: quiet,
-      readers: {},
+      readers,
       ...(actions ? { actions } : {}),
     },
     VIEW,
@@ -141,6 +141,37 @@ test('a chip is read by the readers the page has, so a terminal’s screen goes 
           },
         ],
       },
+    },
+  ])
+})
+
+test('the window’s open pages are the @ list’s Pages level', async () => {
+  const open = {
+    kind: 'page',
+    target: { kind: 'internal', id: 'a' },
+    url: 'https://shop.test/',
+    label: 'Shop',
+    epoch: 'e1',
+  } as const
+  const { intents, posted } = harness(undefined, { pages: () => [open] })
+  intents.mentions(VIEW, { type: 'mentions', query: 4, text: '', scope: 'pages' })
+  await new Promise((done) => setTimeout(done, 0))
+  expect(posted).toEqual([
+    {
+      type: 'mentions',
+      query: 4,
+      results: [
+        {
+          ref: open,
+          scope: null,
+          label: 'Shop',
+          detail: 'shop.test',
+          group: 'context',
+          icon: 'page',
+        },
+      ],
+      crumbs: [{ scope: 'pages', label: 'Pages' }],
+      partial: false,
     },
   ])
 })

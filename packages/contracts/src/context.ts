@@ -142,6 +142,9 @@ export type ContextRef =
     }
   | { readonly kind: 'card'; readonly card: string; readonly label: string }
 
+/** A web page's chip: the page in front, or one picked from the `@` list's pages. */
+export type PageRef = Extract<ContextRef, { readonly kind: 'page' }>
+
 export const SYMBOL_KINDS = [
   'class',
   'interface',
@@ -199,6 +202,7 @@ export const SUGGESTION_ICONS = [
   'git',
   'editors',
   'card',
+  'page',
 ] as const
 /** The codicon a row (and a chip of its ref) is drawn with, when not a file of the icon theme. */
 export type SuggestionIcon = (typeof SUGGESTION_ICONS)[number]

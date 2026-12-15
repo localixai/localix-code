@@ -3,7 +3,8 @@
  * first, each attaching and leading in, as the editor's folder level); a folder's level lists that
  * folder, typed text filtering it, with crumbs from the chat's folder down; typed text at the top
  * is searched for in the whole folder (`files/search`) and ranked as every host ranks it. The
- * board's row (`@ › Board`) leads to localixd's tasks of the folder (`board-level.ts`). The rows
+ * board's row (`@ › Board`) leads to localixd's tasks of the folder (`board-level.ts`), and where
+ * the window has web pages open, the pages' row (`@ › Pages`) to them (`page-rows.ts`). The rows
  * and crumbs are the runtime's, shared with the editor.
  */
 import type { Crumb, Suggestion } from '@localix-code/contracts'
@@ -13,6 +14,8 @@ import { boardCrumb } from './board-rows.ts'
 import { fileRow, folderRow } from './context-rows.ts'
 import type { DirEntry } from './dir-level.ts'
 import { dirCrumbs, dirRows, joinPath } from './dir-level.ts'
+import type { OpenPages } from './page-rows.ts'
+import { pageRows, pagesCrumb, pagesTop } from './page-rows.ts'
 import { basename } from './paths.ts'
 import { filterLevel, rankSuggestions } from './rank-suggestions.ts'
 import { parseScope } from './scope.ts'
@@ -87,7 +90,7 @@ async function folderLevel(
   return filterLevel(text, dirRows(trimmed(path), entriesOf(answer))).slice(0, MAX_ENTRIES)
 }
 
-async function searched(request: Request, folder: string, text: string) {
+async function searched(request: Request, folder: string, text: string, pages?: OpenPages) {
   const [found, board] = await Promise.all([
     request('_ai.localix/files/search', { root: folder, query: text, limit: 30 }),
     boardTop(request, folder),
@@ -99,16 +102,23 @@ async function searched(request: Request, folder: string, text: string) {
       one.path,
     ),
   )
-  return rankSuggestions(text, [...board, ...rows])
+  return rankSuggestions(text, [...board, ...pagesTop(pages), ...rows])
+}
+
+/** Where the `@` rows come from: localixd, and the window's open pages where it has any. */
+export interface MentionFrom {
+  readonly request: Request
+  readonly pages?: OpenPages
 }
 
 /** The `@` rows for `text` at `scope` (null: the top), the chat's folder being `folder`. */
 export async function mentionLevel(
-  request: Request,
+  from: MentionFrom,
   folder: string,
   text: string,
   scope: string | null,
 ): Promise<MentionLevel> {
+  const { request, pages } = from
   const level = parseScope(scope)
   if (level.level === 'dir') {
     const root = trimmed(folder)
@@ -120,12 +130,15 @@ export async function mentionLevel(
   if (level.level === 'board') {
     return { results: filterLevel(text, await boardCards(request, folder)), crumbs: [boardCrumb()] }
   }
+  if (level.level === 'pages') {
+    return { results: filterLevel(text, pageRows(pages)), crumbs: [pagesCrumb()] }
+  }
   if (text === '') {
     const [board, entries] = await Promise.all([
       boardTop(request, folder),
       folderLevel(request, folder, folder, ''),
     ])
-    return { results: [...board, ...entries], crumbs: [] }
+    return { results: [...board, ...pagesTop(pages), ...entries], crumbs: [] }
   }
-  return { results: await searched(request, folder, text), crumbs: [] }
+  return { results: await searched(request, folder, text, pages), crumbs: [] }
 }

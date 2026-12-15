@@ -25,6 +25,7 @@ const ROW_CODICONS: { readonly [I in SuggestionIcon]: string } = {
   git: 'source-control',
   editors: 'files',
   card: 'project',
+  page: 'globe',
 }
 
 /** The refs whose rows take the file icon theme. */

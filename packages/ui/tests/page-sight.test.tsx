@@ -46,6 +46,7 @@ function platform() {
     find: () => Promise.resolve({ at: 0, total: 0 }),
     size: () => undefined,
     pick: () => Promise.resolve(null),
+    live: () => [...heard.keys()],
   }
   return { pages, heard }
 }

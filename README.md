@@ -59,8 +59,8 @@ left it, even after a restart.
   chat's Manage Agents, without a terminal, and so is any other ACP agent, by its command.
 - One window for the task. Terminals, the editor, Git and the project's board. On the Mac, web
   pages open inside the window as tabs, with their address, Page Size, Find and Comment on an
-  Element: the comment goes to the chat as a chip, the way a file does, and a page in front is
-  offered as the message's context. Elsewhere they open in your Chrome, through Localix Code for
+  Element: the comment goes to the chat as a chip, the way a file does, a page in front is
+  offered as the message's context, and any open page is attached from `@` › Pages. Elsewhere they open in your Chrome, through Localix Code for
   Chrome (below).
 - The agent works the window. The agent in the chat reads the window as it stands (the project,
   the work session, its branch and uncommitted files, what waits for you), opens terminals and

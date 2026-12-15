@@ -33,7 +33,7 @@ const LISTING = {
 describe('the @ list on a phone', () => {
   test('nothing typed: the folder itself, folders first, each leading in', async () => {
     const { calls, request } = daemon({ '_ai.localix/files/list': LISTING })
-    const level = await mentionLevel(request, '/w/shop', '', null)
+    const level = await mentionLevel({ request }, '/w/shop', '', null)
     expect(calls).toContainEqual({
       method: '_ai.localix/files/list',
       params: { root: '/w/shop', path: '' },
@@ -48,7 +48,7 @@ describe('the @ list on a phone', () => {
 
   test("a folder's level: its entries and the crumbs from the chat's folder down", async () => {
     const { calls, request } = daemon({ '_ai.localix/files/list': LISTING })
-    const level = await mentionLevel(request, '/w/shop', 're', 'dir:/w/shop/src')
+    const level = await mentionLevel({ request }, '/w/shop', 're', 'dir:/w/shop/src')
     expect(calls[0]?.params).toEqual({ root: '/w/shop', path: 'src' })
     expect(level.results.map((row) => row.label)).toEqual(['README.md'])
     expect(level.crumbs).toEqual([
@@ -66,7 +66,7 @@ describe('the @ list on a phone', () => {
         ],
       },
     })
-    const level = await mentionLevel(request, '/w/shop', 'app', null)
+    const level = await mentionLevel({ request }, '/w/shop', 'app', null)
     expect(calls[0]).toEqual({
       method: '_ai.localix/files/search',
       params: { root: '/w/shop', query: 'app', limit: 30 },
@@ -78,7 +78,7 @@ describe('the @ list on a phone', () => {
 
   test("a folder outside the chat's folder is listed by its own root", async () => {
     const { calls, request } = daemon({ '_ai.localix/files/list': LISTING })
-    const level = await mentionLevel(request, '/w/shop', '', 'dir:/tmp/x')
+    const level = await mentionLevel({ request }, '/w/shop', '', 'dir:/tmp/x')
     expect(calls[0]?.params).toEqual({ root: '/tmp/x', path: '' })
     expect(level.crumbs).toEqual([{ scope: 'dir:/tmp/x', label: 'x' }])
   })
@@ -117,7 +117,7 @@ describe('the @ list’s Board: localixd’s tasks of the folder', () => {
       '_ai.localix/files/list': LISTING,
       '_ai.localix/work/list': TASKS,
     })
-    const level = await mentionLevel(request, '/w/shop', '', null)
+    const level = await mentionLevel({ request }, '/w/shop', '', null)
     expect(level.results[0]).toMatchObject({ label: 'Board', detail: '2 cards', scope: 'board' })
   })
 
@@ -132,14 +132,14 @@ describe('the @ list’s Board: localixd’s tasks of the folder', () => {
         : Promise.resolve(LISTING),
     )
     for (const request of [empty.request, failing]) {
-      const level = await mentionLevel(request, '/w/shop', '', null)
+      const level = await mentionLevel({ request }, '/w/shop', '', null)
       expect(level.results.some((row) => row.label === 'Board')).toBe(false)
     }
   })
 
   test('the board’s level lists each task as a card’s chip, filtered by what is typed', async () => {
     const { calls, request } = daemon({ '_ai.localix/work/list': TASKS })
-    const level = await mentionLevel(request, '/w/shop', 'login', 'board')
+    const level = await mentionLevel({ request }, '/w/shop', 'login', 'board')
     expect(calls).toEqual([{ method: '_ai.localix/work/list', params: { root: '/w/shop' } }])
     expect(level.results.map((row) => row.ref)).toEqual([
       { kind: 'card', card: 'w-1', label: 'Fix the login' },

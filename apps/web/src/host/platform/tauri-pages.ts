@@ -72,6 +72,9 @@ function answers<T>(none: T) {
 
 export function tauriPages(shell: PagesShell): WebPages {
   const states = new Map<string, PageState>()
+  // The pages opened and not yet closed, apart from `states`: a state told late for a page closed
+  // does not bring it back.
+  const opened = new Set<string>()
   const followers = new Map<string, Set<(state: PageState) => void>>()
   const finds = answers<Found>(NONE)
   const picks = answers<Picked>(null)
@@ -96,10 +99,12 @@ export function tauriPages(shell: PagesShell): WebPages {
   shell.listen((said) => (hearers[said.kind] as (told: Told) => void)(said))
   return {
     open: (id, url) => {
+      opened.add(id)
       if (!states.has(id)) states.set(id, opening(url))
       quiet('page_open', { id, url })
     },
     close: (id) => {
+      opened.delete(id)
       finds.settle(id)
       picks.settle(id)
       states.delete(id)
@@ -127,5 +132,6 @@ export function tauriPages(shell: PagesShell): WebPages {
       const ask = asks
       return picks.wait(id, ask, () => call('page_pick', { id, ask }))
     },
+    live: () => [...opened],
   }
 }

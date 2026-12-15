@@ -125,6 +125,7 @@ export { setComputerFiles } from './drag/computer.ts'
 export type { ComputerFiles, ComputerPlace, Walked } from './drag/computer.ts'
 export { WebPagesContext, useWebPages } from './web/web-context.ts'
 export { openInside } from './web/in-app.ts'
+export { pageSight } from './web/page-sight.ts'
 export type {
   FindAsk,
   Found,

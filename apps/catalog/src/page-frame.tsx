@@ -98,9 +98,10 @@ function standIn(frame: PageFrame & { readonly state: PageState }): WebPages {
       height: `${at.height}px`,
     })
   }
+  const opened = new Set<string>()
   return {
-    open: () => undefined,
-    close: () => undefined,
+    open: (id) => void opened.add(id),
+    close: (id) => void opened.delete(id),
     place,
     go: () => undefined,
     follow: (_id, heard) => {
@@ -118,6 +119,7 @@ function standIn(frame: PageFrame & { readonly state: PageState }): WebPages {
             epoch: EPOCH,
           })
         : new Promise(() => undefined),
+    live: () => [...opened],
   }
 }
 

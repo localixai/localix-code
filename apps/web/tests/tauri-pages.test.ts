@@ -2,7 +2,8 @@
  * The in-app browser over the macOS shell, against a fake shell: each ask is the shell's command
  * with its arguments, a page's state is told to its followers (the last one at once to a new
  * follower), an address a page asks a window for opens as a page tab, and a find and a pick are
- * answered by the event that names their ask; closing a page ends what waited on it.
+ * answered by the event that names their ask; closing a page ends what waited on it. The pages
+ * live are the ones opened and not yet closed.
  */
 import { describe, expect, test } from 'bun:test'
 
@@ -139,5 +140,19 @@ describe('tauriPages', () => {
       "a page's find: Error: no page p",
       "a page's pick: Error: no page p",
     ])
+  })
+})
+
+describe('the pages live', () => {
+  test('the pages live are those opened and not closed, in the order opened', () => {
+    const { pages, tell } = fakeShell()
+    pages.open('a', 'https://a.test/')
+    pages.open('b', 'https://b.test/')
+    pages.open('a', 'https://a.test/again')
+    tell({ kind: 'state', id: 'stray', state: STATE })
+    expect(pages.live()).toEqual(['a', 'b'])
+    pages.close('a')
+    tell({ kind: 'state', id: 'a', state: STATE })
+    expect(pages.live()).toEqual(['b'])
   })
 })

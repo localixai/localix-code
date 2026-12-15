@@ -4,10 +4,13 @@
  * load). The agent is offered no action on it: the window's `window` tool acts on terminals and
  * files, not on its pages, so the handle names none. A page the window no longer has is null, so
  * its chip says it closed; a Chrome tab is the Chrome extension's to tell, never this window's.
+ * The open pages are listed for the `@` list (`@ › Pages`) as the page in front is offered, so a
+ * page attached from either is one chip.
  */
-import type { PageTarget } from '@localix-code/contracts'
+import type { PageRef, PageTarget } from '@localix-code/contracts'
 import type { PageLive, ReadPage } from '@localix-code/runtime'
 import type { PageState, WebPages } from '@localix-code/ui'
+import { pageSight } from '@localix-code/ui'
 
 /** Page `id`'s state now, the one its follower hears at once; null when it is not live. */
 function stateNow(pages: WebPages, id: string): PageState | null {
@@ -37,3 +40,12 @@ export const pageReader =
     const read = READS[target.kind] as (target: PageTarget, pages: WebPages) => PageLive | null
     return Promise.resolve(read(target, pages))
   }
+
+/** The window's open pages as chips name them, for the `@` list. */
+export const pageList =
+  (pages: WebPages): (() => readonly PageRef[]) =>
+  () =>
+    pages.live().flatMap((id) => {
+      const state = stateNow(pages, id)
+      return state === null ? [] : [pageSight(id, state)]
+    })
