@@ -78,7 +78,8 @@ for (const slot of SLOTS) {
       const room = rooms(frame)[slot]
       if (room === undefined) continue
       if (!(await open(page, room))) {
-        found.push(`${room.name}: never drawn`)
+        const unpressed = await page.evaluate(() => document.documentElement.dataset['unpressed'])
+        found.push(`${room.name}: never drawn${unpressed ? `, no control "${unpressed}"` : ''}`)
         continue
       }
       for (const [said, check] of Object.entries(CHECKS))
