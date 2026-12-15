@@ -1,7 +1,8 @@
 /**
  * The ui's one dialog alone (`?dialog=<kind>`, TERM-123), open over a quiet frame as a window
  * shows it: a question that cannot be undone, one that takes a name, one that takes a code, a
- * device asking the machine's owner for a terminal (`access`), and the stories: Add Machine
+ * device asking the machine's owner for a terminal (`access`), a link's ask where the window shows
+ * pages (`link`) and where it does not or for mail (`link-outside`), and the stories: Add Machine
  * (`add`, with no machine in use to hear the new one), Add Another Computer as a machine of the
  * account hears it (`add-watch`, `add-code`: `join-story.tsx`) and a terminal that is off
  * (`shell-off`). Presses go nowhere; it stays open.
@@ -13,8 +14,11 @@ import type { ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { JoinStory } from './join-story.tsx'
+import { LinkStory } from './link-story.tsx'
 
 const none = () => undefined
+const LINK =
+  'https://github.com/acme/console/pull/482/files#diff-6b1f0c2a9e1d4f8b0a7e3c5d9f2b4a6c8e0d1f3aR118'
 
 const KINDS: Readonly<Record<string, Omit<DialogProps, 'open' | 'onYes' | 'onClose'>>> = {
   remove: {
@@ -59,6 +63,8 @@ const OWN: Readonly<Record<string, () => ReactNode>> = {
   'add-watch': () => <JoinStory keyless={false} />,
   'add-code': () => <JoinStory keyless />,
   'shell-off': () => <ShellOff device="4c769ca19f77" machine="okak’s MacBook Pro" close={none} />,
+  link: () => <LinkStory url={LINK} inside />,
+  'link-outside': () => <LinkStory url="mailto:dana@acme.dev" inside={false} />,
 }
 
 export function drawDialog(root: HTMLElement, kind: string): void {

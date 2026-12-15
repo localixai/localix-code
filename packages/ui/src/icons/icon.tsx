@@ -83,6 +83,7 @@ const CODICONS: { readonly [N in IconName]: string } = {
   computer: 'device-desktop',
   coffee: 'coffee',
   board: 'project',
+  wrap: 'word-wrap',
 }
 
 export interface IconProps {

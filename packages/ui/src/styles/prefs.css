@@ -195,7 +195,30 @@
   gap: var(--lx-space-8);
   min-height: 0;
   overflow-y: auto;
-  padding: var(--lx-space-7) max(var(--lx-space-7), calc((100% - 42.5rem) / 2)) var(--lx-space-8);
+  padding: var(--lx-space-6) var(--lx-space-8) var(--lx-space-8);
+}
+
+/* A section's parts share one left edge beside the list and keep a reading width, so a row's name
+   and its control stay near each other however wide the window is (owner 2026-12-15: settings
+   pressed to the centre); the room past them is left free at the right. */
+.lx-settings-page > :not(.lx-settings-back) {
+  width: 100%;
+  max-width: 44rem;
+}
+
+/* A wide page (a stream or a table: a machine's log) takes the whole place, and scrolls on its own
+   under the section's head. */
+.lx-settings-page:has(.lx-dpage[data-wide]) {
+  overflow: hidden;
+}
+
+.lx-settings-page:has(.lx-dpage[data-wide]) > :not(.lx-settings-back) {
+  max-width: none;
+}
+
+.lx-settings-page:has(.lx-dpage[data-wide]) > .lx-prefs {
+  flex: 1;
+  min-height: 0;
 }
 
 .lx-settings-back {

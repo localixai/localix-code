@@ -122,6 +122,8 @@ export function FactRow(props: {
 export function Page(props: {
   readonly title: string
   readonly back: () => void
+  /** A page of a stream or a table (the log): the place's whole width and height, its own scroll. */
+  readonly wide?: boolean
   readonly children: ReactNode
 }) {
   const claim = usePanelHead()
@@ -133,7 +135,7 @@ export function Page(props: {
     return () => claim([])
   }, [claim, props.title])
   return (
-    <div className="lx-dpage">
+    <div className="lx-dpage" data-wide={props.wide === true ? '' : undefined}>
       {claim ? null : (
         <div className="lx-dpage-head">
           <IconButton icon="back" size="sm" label="Back" onClick={props.back} />

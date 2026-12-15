@@ -1,5 +1,5 @@
 /**
- * What a pane draws of its document: a file's editor, a picture, film or sound, a diff, one of the app's pages, a turn's
+ * What a pane draws of its document: a file's editor, a picture, film or sound, a diff, a web page, a turn's
  * changes, the project's board, or a terminal once localixd shows it there. The tab in front of a session of one
  * document draws it in the main pane (`MAIN_PANE`, shown by the centre); a pane of a split names
  * its own by its document's key, asks localixd to show its terminal there sized to it as it comes
@@ -24,6 +24,7 @@ import type { Doc } from './docs.ts'
 import { byKind } from './docs.ts'
 import type { WorkspaceReaders } from './readers.ts'
 import { usePageSnapshot } from './snapshot.ts'
+import { WebDoc } from '../web/web-doc.tsx'
 
 /** The terminal intents a pane names itself in; the rest are the terminal's own. */
 const PANED: ReadonlySet<string> = new Set([
@@ -117,5 +118,6 @@ export function PaneBody(props: PaneBodyProps) {
     terminal: (d) => terminal(d.id),
     compare: (d) => <CompareDoc id={d.id} />,
     board: () => <BoardDoc store={store} />,
+    page: (d) => <WebDoc id={d.id} url={d.url} />,
   })
 }

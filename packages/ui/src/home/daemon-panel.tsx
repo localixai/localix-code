@@ -18,6 +18,7 @@ import type { MachineEntry } from '../machines/machine-list.ts'
 import { useSlots } from '../slots.tsx'
 import { DaemonLog } from './daemon-log.tsx'
 import { Group, Page, Row } from './daemon-rows.tsx'
+import { StepScope } from './panel-head.tsx'
 import { Status } from './machine-section.tsx'
 
 /** A page one step from the machine's own: each a row of it opens. */
@@ -130,7 +131,11 @@ export function DaemonPanel(props: {
   }, [host, devices])
   if (shown !== 'main') {
     const self = slots.machines?.self ?? 'This device'
-    return SUBS[shown]({ state, entry, self, back: () => show('main') })
+    return (
+      <StepScope step={props.head ?? null}>
+        {SUBS[shown]({ state, entry, self, back: () => show('main') })}
+      </StepScope>
+    )
   }
   const rows = <MainRows state={state} entry={entry} own={props.own ?? null} show={show} />
   return props.head ? (

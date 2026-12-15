@@ -9,6 +9,7 @@ import { useMemo, useSyncExternalStore } from 'react'
 
 import { PageScope } from '../page/page.tsx'
 import type { PageStore } from '../page/store.ts'
+import { PageKeeper } from '../web/page-keeper.tsx'
 import type { DocsStore } from './docs-store.ts'
 import type { NewWork } from './new-work.ts'
 import { NEW_CHAT_DRAFT, NEW_WORK, NewWorkContext, adoptNewWork, blankDraft } from './new-work.ts'
@@ -28,7 +29,8 @@ function NewWorkScope(props: {
   return <NewWorkContext.Provider value={value}>{props.children}</NewWorkContext.Provider>
 }
 
-/** The window's scope: the page's (`PageScope`), and its new work session over its documents. */
+/** The window's scope: the page's (`PageScope`), its new work session over its documents, and its
+ *  web pages kept in step with them. */
 export function WindowScope(
   props: ComponentProps<typeof PageScope> & { readonly docs: DocsStore },
 ) {
@@ -36,6 +38,7 @@ export function WindowScope(
   return (
     <PageScope {...page}>
       <NewWorkScope docs={docs} store={page.store}>
+        <PageKeeper docs={docs} />
         {children}
       </NewWorkScope>
     </PageScope>

@@ -39,6 +39,8 @@ export interface MenuProps {
   readonly fixed?: boolean
   /** An ask from elsewhere to open: the menu opens once for each, and says it took it. */
   readonly openAsk?: MenuAsk | null | undefined
+  /** What the rows are about, over them (a link's address): no row of its own, keys skip it. */
+  readonly head?: ReactNode
 }
 
 /** One ask to open a menu, a new object each time; `asked` tells the asker it was taken. */
@@ -96,6 +98,7 @@ function MenuPanel({ props, choose, shut }: PanelProps) {
       aria-activedescendant={filtering ? undefined : activeId}
       onKeyDown={filtering ? undefined : onKeyDown}
     >
+      {props.head === undefined ? null : <div className="lx-menu-head">{props.head}</div>}
       {filtering ? (
         <input
           ref={field}

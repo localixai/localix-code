@@ -6,7 +6,7 @@ import { expect, test } from 'bun:test'
 
 import type { LogLineView, MachineView } from '@localix-code/contracts'
 
-import { clockOf, fieldsText } from '../src/home/daemon-log.tsx'
+import { clockOf, fieldsText } from '../src/home/log-lines.ts'
 import { agentsSaid } from '../src/home/daemon-panel.tsx'
 import { factsOf, sizeOf, spanOf } from '../src/home/machine-section.tsx'
 

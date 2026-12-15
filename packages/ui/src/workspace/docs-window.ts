@@ -45,6 +45,7 @@ const KIND_OF = (doc: Doc): DocTab['kind'] | null =>
     diff: () => null,
     compare: () => null,
     board: () => null,
+    page: () => null,
   })
 
 export function docsWindow(parts: DocsWindowParts): DocsWindow {

@@ -142,25 +142,6 @@
   margin-bottom: env(safe-area-inset-bottom);
 }
 
-/* A link's ask under a finger (`page/link-leave.tsx`): the address in full, which may be long and
-   is the person's to read and copy, then Open and Copy Link, clear of the home bar. */
-.lx-link-sheet {
-  display: flex;
-  flex-direction: column;
-  gap: var(--lx-space-3);
-  padding: var(--lx-space-3) var(--lx-space-4) calc(var(--lx-space-6) + env(safe-area-inset-bottom));
-}
-
-.lx-link-url {
-  max-height: 30dvh;
-  margin: 0;
-  overflow-y: auto;
-  color: var(--lx-fg-soft);
-  font-family: var(--lx-mono);
-  font-size: var(--lx-text-sm);
-  overflow-wrap: anywhere;
-}
-
 /* A menu under a finger, in the ui's one bottom sheet (`Drawer`): rows of 44px, clear of the
    home bar. */
 .lx-drawer .lx-menu-panel {
@@ -175,6 +156,11 @@
 
 .lx-drawer .lx-menu-filter {
   height: var(--lx-touch);
+}
+
+/* A menu's head in the sheet takes the sheet's width, as its rows do. */
+.lx-drawer .lx-menu-panel:has(> .lx-menu-head) {
+  width: auto;
 }
 
 @media (pointer: coarse) {

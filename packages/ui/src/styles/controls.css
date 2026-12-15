@@ -226,7 +226,9 @@
   height: var(--lx-control-sm);
 }
 
-.lx-icon-button[aria-expanded='true'] {
+/* Open (its menu) or on (a find row, a page's size): the veil it has pointed at, kept. */
+.lx-icon-button[aria-expanded='true'],
+.lx-icon-button[aria-pressed='true'] {
   background: var(--lx-veil-2);
   color: var(--lx-fg);
 }
@@ -927,6 +929,19 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
    are on shows where they are, so the panel draws no focus ring round itself. */
 .lx-menu-panel:focus-visible {
   outline: none;
+}
+
+/* A menu's head (`head`): what its rows are about, over a hairline; the menu is then a fixed width,
+   so a long head scrolls inside it rather than widening it. */
+.lx-menu-panel:has(> .lx-menu-head) {
+  width: min(20rem, calc(100vw - 2 * var(--lx-space-3)));
+}
+
+.lx-menu-head {
+  flex: none;
+  padding: var(--lx-space-1) 0 var(--lx-space-2) var(--lx-space-2);
+  border-bottom: 1px solid var(--lx-line-soft);
+  margin-bottom: var(--lx-space-1);
 }
 
 .lx-menu-scroll {
@@ -1635,6 +1650,22 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 .lx-command-text {
   flex: 1;
   min-width: 0;
+  font-size: var(--lx-text-sm);
+}
+
+/* A bare line (`look="line"`): no frame or ground, the text's own font in the soft ink, the copy
+   glyph at its end; it still scrolls sideways and fades at the edge that has more. */
+.lx-command[data-look='line'] {
+  gap: var(--lx-space-1);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.lx-command[data-look='line'] code {
+  color: var(--lx-fg-soft);
+  font-family: inherit;
   font-size: var(--lx-text-sm);
 }
 

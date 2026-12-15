@@ -7,6 +7,7 @@
  * Pure: the store that keeps them (`docs-store.ts`) and the pages that draw them take these.
  */
 
+import { webAddress } from '../web/page-address.ts'
 import type { Split } from './split-keys.ts'
 import { leavesOf } from './pane-tree.ts'
 import {
@@ -27,6 +28,9 @@ export type Doc =
   | { readonly kind: 'compare'; readonly id: string; readonly title: string }
   /** The project's board: localixd's tasks of the workspace's folder (`board/`), open once. */
   | { readonly kind: 'board' }
+  /** A web page in the in-app browser (`web/web-pages.ts`): its id, and the address it was last at,
+   *  kept so the page comes back there. */
+  | { readonly kind: 'page'; readonly id: string; readonly url: string }
 
 export interface WorkDocs {
   readonly docs: readonly Doc[]
@@ -58,6 +62,7 @@ export const pathOf = (doc: Doc): string | null =>
     terminal: () => null,
     compare: () => null,
     board: () => null,
+    page: () => null,
   })
 
 /** The file an editor document shows; null for a diff or a terminal. */
@@ -68,6 +73,7 @@ export const fileOf = (doc: Doc): string | null =>
     terminal: () => null,
     compare: () => null,
     board: () => null,
+    page: () => null,
   })
 
 /** The terminal a document shows; null for a file, a diff or a page. */
@@ -78,6 +84,18 @@ export const terminalOf = (doc: Doc): string | null =>
     terminal: (d) => d.id,
     compare: () => null,
     board: () => null,
+    page: () => null,
+  })
+
+/** The page a document shows; null for any other document. */
+export const pageOf = (doc: Doc): { readonly id: string; readonly url: string } | null =>
+  byKind<{ readonly id: string; readonly url: string } | null>(doc, {
+    file: () => null,
+    diff: () => null,
+    terminal: () => null,
+    compare: () => null,
+    board: () => null,
+    page: (d) => d,
   })
 
 /** A document's key, one per document: a file and its diff are two, a page is open once. */
@@ -88,6 +106,7 @@ export const docKey = (doc: Doc): string =>
     terminal: (d) => `t:${d.id}`,
     compare: (d) => `c:${d.id}`,
     board: () => 'b:board',
+    page: (d) => `p:${d.id}`,
   })
 
 /** The document in front, or null. */
@@ -175,6 +194,15 @@ export function withTerminals(now: WorkDocs, live: ReadonlySet<string>): WorkDoc
   return gone.reduce((docs, doc) => closed(docs, docKey(doc)), now)
 }
 
+/** Page `id` now at `url`, so it comes back there; the same documents when it already was. */
+export function pageMoved(now: WorkDocs, id: string, url: string): WorkDocs {
+  const at = now.docs.findIndex((doc) => pageOf(doc)?.id === id)
+  const page = at < 0 ? null : pageOf(now.docs[at] as Doc)
+  if (page === null || page.url === url || !webAddress(url)) return now
+  const docs = now.docs.with(at, { kind: 'page', id, url })
+  return { ...now, docs }
+}
+
 /** The path `path` names after the entry `from` was renamed to `to`: itself or one under it. */
 const movedPath = (path: string, from: string, to: string): string =>
   path === from || path.startsWith(`${from}/`) ? to + path.slice(from.length) : path
@@ -189,6 +217,7 @@ export function renamed(now: WorkDocs, from: string, to: string): WorkDocs {
       terminal: (d) => d,
       compare: (d) => d,
       board: (d) => d,
+      page: (d) => d,
     })
   const docs = now.docs.map(move)
   const at = now.docs.findIndex((doc) => docKey(doc) === now.front)
@@ -214,6 +243,8 @@ export function readDoc(value: unknown): Doc | null {
   if ((kind === 'file' || kind === 'diff') && text(path)) return { kind, path }
   if (kind === 'terminal' && text(id)) return { kind, id }
   if (kind === 'board') return { kind }
+  const { url } = value as Record<string, unknown>
+  if (kind === 'page' && text(id) && text(url) && webAddress(url)) return { kind, id, url }
   return null
 }
 

@@ -12,6 +12,19 @@
   Settings in its corner (the window's bar, the side's list and the foot have them), and the
   window's History, which reopens closed tabs, is called Tab History (⌘Y).
 - Sessions: a day's name stands apart from the row above it and lines up with the rows' glyphs.
+- A link asks where it opens with a small menu at the link instead of a dialog: the address on one
+  line with Copy at its end (a long one scrolls sideways), then Open in Localix Code, where the
+  window shows web pages, and Open in Browser. A page chip asks the same way.
+- Settings stand beside their list on one left edge, at a reading width, instead of a column in
+  the middle of a wide window. A page inside a section says the way down in the section's head
+  ("Machines › This Mac › Log"), each step a way back, with no second head under it.
+- A machine's Log is a console: it fills the page and scrolls on its own, long lines in full
+  (sideways, or wrapped by Wrap Lines), a Filter over every word of a line, Copy Lines, and Follow,
+  which keeps the newest line in view until the list is scrolled up. A warning and an error have
+  a glyph beside their event, and a log over midnight says where each day starts.
+- Web pages are documents of a work session: a tab with Back, Forward, Reload, the address, Page
+  Size, Find and Comment on an Element (the comment goes into the message being written). The
+  window shows them where the platform has a page view of its own.
 
 ## 0.10.0
 

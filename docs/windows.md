@@ -26,8 +26,8 @@ or a window of the shell; each keeps its own tabs and panes apart by its name
 ## Work sessions and their documents
 
 A work session is a chat and what it has open beside it (`docs.ts`): files, diffs, terminals, a
-turn's changes and the project's board, each a document with a key of its kind (`f:<path>`,
-`d:<path>`, `t:<id>`, `c:<id>`, `b:board`), and the one in front of them.
+turn's changes, the project's board and web pages, each a document with a key of its kind
+(`f:<path>`, `d:<path>`, `t:<id>`, `c:<id>`, `b:board`, `p:<id>`), and the one in front of them.
 
 - **Each session keeps its own documents** (`docs-store.ts`, in the store the page gives: the
   browser's `localStorage`), so going back to a session brings back its files and its terminals.
@@ -45,6 +45,17 @@ turn's changes and the project's board, each a document with a key of its kind (
   through the page's store, fitted to its pane (`center.tsx`).
 - **A turn's changes** the chat showed are kept for this visit, not across a reload
   (`compares.ts`): their texts come from the chat, not from the disk.
+- **A web page** is the platform's own view laid over the pane (`web/`, `WebPages`: a WebKit view
+  on the Mac, a WebView on Android; none in a browser or the editor, where a page's tab says so and
+  opens it outside). It lives while some session has its tab and ends with the last one
+  (`page-keeper.tsx`); its tab is named by its title once it comes, and the address it moves to is
+  kept, so it opens there again. Over it: Back, Forward, Reload (Stop while loading), the address,
+  Page Size, Find (the terminal's row, read from the top) and Comment on an Element, which puts
+  the page as a chip and the element and the note as words into the composer, for the person to
+  send. Anything drawn over a page (a menu, a dialog) hides its view while it is up.
+- **A link asks where it opens**, every time (`page/link-leave.tsx`): the ui's menu at the link,
+  the address as a small line with Copy at its end, then Open in Localix Code (a page tab of the
+  session in front, where the window shows pages) and Open in Browser; a mail link has Open.
 - **A file's unsaved text** stays its draft when its tab closes; opened again, the text comes back
   (`editor/drafts.ts`).
 - **What the chat sits beside is told to it** (`tell-chat.ts`): the file in front and the lines

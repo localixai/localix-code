@@ -11,7 +11,6 @@
  * of its own (`SHEET_PANE`), so a terminal is sized to the sheet; the last one stays in the sheet
  * as it slides away.
  */
-import { terminalNames } from '@localix-code/view'
 import { useRef } from 'react'
 
 import { Drawer } from '../controls/drawer.tsx'
@@ -26,6 +25,7 @@ import { PaneBody } from './pane-body.tsx'
 import type { DiffSteps, PhonePage } from './phone-work.ts'
 import type { WorkspaceReaders } from './readers.ts'
 import { usePageSnapshot } from './snapshot.ts'
+import { useTabNames } from './tab-names.ts'
 
 /** The pane a document in the sheet is drawn in, apart from the centre's own. */
 const SHEET_PANE = 'phone-sheet'
@@ -35,7 +35,8 @@ const DOC_STOPS: readonly number[] = [0.88, 1]
 /** A page of the app's: half the screen, then the whole of it, as the phone's panels. */
 const PAGE_STOPS: readonly number[] = [0.55, 1]
 
-/** What a document's sheet is: a page of the app, a terminal (which keeps its drags), or text. */
+/** What a document's sheet is: a page of the app, a terminal or a web page (which keep their
+ * drags), or text. */
 const kindOf = (doc: Doc): 'page' | 'terminal' | 'text' =>
   byKind<'page' | 'terminal' | 'text'>(doc, {
     file: () => 'text',
@@ -43,6 +44,7 @@ const kindOf = (doc: Doc): 'page' | 'terminal' | 'text' =>
     terminal: () => 'terminal',
     compare: () => 'text',
     board: () => 'page',
+    page: () => 'terminal',
   })
 
 /** ‹ 2 of 4 ›: the previous and the next changed file's diff (or a split's pane), in its place. */
@@ -82,7 +84,7 @@ function noClose(): void {}
 
 export function PhoneSheet(props: PhoneSheetProps) {
   const { page, store, readers, changed } = props
-  const programs = terminalNames(usePageSnapshot(store).view.terminals.list ?? [])
+  const programs = useTabNames(usePageSnapshot(store).view.terminals.list)
   // The last document stays in the sheet while it slides away.
   const last = useRef<PhonePage | null>(null)
   if (page !== null) last.current = page

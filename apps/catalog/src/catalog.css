@@ -330,3 +330,21 @@ body {
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-xs);
 }
+
+/* The site a page frame shows where the platform's native view would lie (`page-frame.tsx`). */
+.catalog-site {
+  position: fixed;
+  overflow: hidden;
+  border: 0;
+}
+
+/* A line of a chat with a link in it, for the link's ask (`link-story.tsx`). */
+.catalog-link-story {
+  max-width: 40rem;
+  padding: calc(8 * var(--lx-space-4));
+}
+
+.catalog-link-story a {
+  color: var(--lx-link);
+  text-decoration: underline;
+}

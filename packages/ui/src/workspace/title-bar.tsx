@@ -17,9 +17,9 @@ import { EventCenter, useLeadTo, useWindowEvents } from './event-center.tsx'
 import { HistoryMenu } from './history-menu.tsx'
 import { reopenedOf } from './tab-history.ts'
 import { usePageSnapshot } from './snapshot.ts'
-import { terminalNames } from '@localix-code/view'
 import { bellSign } from './events.ts'
 import type { useFind } from './workspace-acts.ts'
+import { useTabNames } from './tab-names.ts'
 
 interface Command {
   readonly label: string
@@ -111,6 +111,7 @@ export function TitleBar(props: TitleBarProps) {
   }
   const events = useWindowEvents(store)
   const { view } = usePageSnapshot(store)
+  const names = useTabNames(view.terminals.list)
   const lead = useLeadTo(store, front, places)
   if (props.phone !== null)
     return (
@@ -150,7 +151,7 @@ export function TitleBar(props: TitleBarProps) {
           />
           <HistoryMenu
             docs={props.work.docs}
-            programs={terminalNames(view.terminals.list ?? [])}
+            programs={names}
             show={front.show}
             again={(key) => {
               props.work.change((now) => reopenedOf(now, key))

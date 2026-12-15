@@ -16,6 +16,7 @@ import type { DocDrag } from './doc-drag.tsx'
 import { useTabDrag } from './doc-drag.tsx'
 import type { Doc } from './docs.ts'
 import { byKind, docKey, pathOf } from './docs.ts'
+import { hostOf } from '../web/page-address.ts'
 import type { TabSplit, TabWays } from './tab-menu.tsx'
 import { TabMenu, useTabMenu } from './tab-menu.tsx'
 
@@ -26,6 +27,7 @@ const glyphOf = (doc: Doc): IconName =>
     terminal: () => 'terminal',
     compare: () => 'diff',
     board: () => 'board',
+    page: () => 'globe',
   })
 
 /** A tab's mark (and a tile's on the shut side): a file's own by its type, as the Files tree draws it; the kind's for the rest. */
@@ -37,6 +39,7 @@ export function TabGlyph({ doc }: { readonly doc: Doc }) {
     terminal: () => glyph,
     compare: () => glyph,
     board: () => glyph,
+    page: () => glyph,
   })
 }
 
@@ -49,6 +52,7 @@ export const labelOf = (doc: Doc, programs: ReadonlyMap<string, string>): string
     terminal: (d) => programs.get(d.id) ?? 'Terminal',
     compare: (d) => d.title,
     board: () => 'Board',
+    page: (d) => programs.get(d.id) ?? hostOf(d.url),
   })
 
 /** A tab's close button: its cross, or a dot while its file holds typed text not saved. */

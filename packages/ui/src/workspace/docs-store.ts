@@ -26,6 +26,8 @@ export interface Keeping {
 export interface DocsStore {
   readonly subscribe: (listener: () => void) => () => void
   readonly get: (session: string) => WorkDocs
+  /** Every session's documents: the pages kept live are the ones some session still has. */
+  readonly every: () => readonly WorkDocs[]
   readonly change: (session: string, how: (now: WorkDocs) => WorkDocs) => void
   /** `how` applied to every session's documents: a file renamed follows in each. */
   readonly changeEvery: (how: (now: WorkDocs) => WorkDocs) => void
@@ -64,6 +66,7 @@ export function createDocsStore(
       return () => listeners.delete(listener)
     },
     get: (session) => all[session] ?? NO_DOCS,
+    every: () => Object.values(all),
     change: (session, how) => {
       const now = all[session] ?? NO_DOCS
       const next = how(now)
