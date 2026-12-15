@@ -44,6 +44,9 @@ jobs:
       image: mcr.microsoft.com/playwright@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
     env:
       CI: 'true'
+      # Firefox will not start where $HOME is not the user's own: the container runs as root
+      # over the runner's home.
+      HOME: /root
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
