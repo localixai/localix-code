@@ -116,6 +116,27 @@ test('a glyph touching its words is caught; one a step apart is not', async ({ p
   expect(found.fine).toEqual([])
 })
 
+test('words a scroller hides are not beside a glyph; words it shows are', async ({ page }) => {
+  const mark = 'display:inline-block;width:14px;height:14px'
+  // A bar with a glyph, over a list scrolled so its first lines sit hidden behind the bar's row.
+  const lines = Array.from({ length: 30 }, (_, at) => `<li>line ${at} of a long log</li>`).join('')
+  await withParts(
+    page,
+    `<div style="display:flex;flex-direction:column;width:200px">` +
+      `<div class="fine-bar"><span class="lx-icon" style="${mark}"></span></div>` +
+      `<ol class="fine-scrolled" style="height:60px;overflow:auto;margin:0;padding:0">${lines}</ol>` +
+      `</div>` +
+      `<div><span class="lx-icon probe-near" style="${mark}"></span><span>Near</span></div>`,
+  )
+  await page.evaluate(() => {
+    const list = document.querySelector('.fine-scrolled')
+    if (list) list.scrollTop = list.scrollHeight
+  })
+  const found = among(await page.evaluate(crowded, '#root'))
+  expect(found.probes).toHaveLength(1)
+  expect(found.fine).toEqual([])
+})
+
 test('a short word broken over lines is caught; a long address and words wrapped apart are not', async ({
   page,
 }) => {

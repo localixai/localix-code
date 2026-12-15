@@ -147,17 +147,21 @@ export function crowded(scope: string): string[] {
   if (frame === null) return ['no frame']
   const GLYPH = 'svg, img, .lx-icon, .lx-harness-icon'
   const range = document.createRange()
-  /** A line as far as it shows: cut to each box between it and `top` that hides its overflow
-   *  (a line ending in an ellipsis shows only to its box's end). */
+  /** A line as far as it shows: cut to each box between it and `top` that hides its overflow,
+   *  across (a line ending in an ellipsis shows only to its box's end) and down (a list scrolled
+   *  past its first lines hides them behind its top edge, where the row above it stands). */
   const seen = (line: DOMRect, text: Node, top: Element | null): DOMRect => {
-    let [left, right] = [line.left, line.right]
+    let [left, right, upper, lower] = [line.left, line.right, line.top, line.bottom]
     for (let up = text.parentElement; up !== null && up !== top; up = up.parentElement) {
-      if (getComputedStyle(up).overflowX === 'visible') continue
+      const { overflowX, overflowY } = getComputedStyle(up)
       const box = up.getBoundingClientRect()
-      left = Math.max(left, box.left)
-      right = Math.min(right, box.right)
+      if (overflowX !== 'visible')
+        [left, right] = [Math.max(left, box.left), Math.min(right, box.right)]
+      if (overflowY !== 'visible')
+        [upper, lower] = [Math.max(upper, box.top), Math.min(lower, box.bottom)]
     }
-    return new DOMRect(left, line.top, Math.max(0, right - left), line.height)
+    const width = lower > upper ? Math.max(0, right - left) : 0
+    return new DOMRect(left, upper, width, Math.max(0, lower - upper))
   }
   /** The lines of the words a node holds: a range over an element would add its parts' boxes. */
   const linesOf = (node: Node): DOMRect[] => {
