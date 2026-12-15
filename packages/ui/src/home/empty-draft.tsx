@@ -19,8 +19,7 @@ import { Codicon } from '../icons/icon.tsx'
 import { keycaps } from '../lib/keycaps.ts'
 import { onMac } from '../workspace/key-table.ts'
 import { useAbilities, useBindings } from '../abilities.tsx'
-import { useHistoryToggle } from './history.tsx'
-import { askSettings } from './settings-at.ts'
+import { useHistoryToggle, useShowAgents } from './history.tsx'
 import { startRows } from './start-rows.ts'
 import type { StartRow } from './start-rows.ts'
 
@@ -43,6 +42,7 @@ export function EmptyDraft({ workspace, slot, quiet, agent }: EmptyDraftProps) {
   const host = useHost()
   const editor = useEditor(host)
   const history = useHistoryToggle()
+  const showAgents = useShowAgents()
   const mac = onMac()
   const bindings = useBindings()
   const insert = (parts: readonly DraftPart[]) => host.signal({ type: 'insert', parts })
@@ -62,7 +62,7 @@ export function EmptyDraft({ workspace, slot, quiet, agent }: EmptyDraftProps) {
     command: () => slot.current?.command(),
     history: () => history(),
     editor: () => host.post({ type: 'chat.pop' }),
-    agents: () => askSettings('agents'),
+    agents: () => showAgents?.(),
   }
   return (
     <div className="lx-empty-draft">

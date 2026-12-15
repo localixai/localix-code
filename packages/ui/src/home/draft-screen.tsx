@@ -33,7 +33,7 @@ import { useDraftFolder } from './use-draft-folder.ts'
 import { EmptyDraft } from './empty-draft.tsx'
 import { LaunchState } from './launch-state.tsx'
 import { NoFolder } from './no-folder.tsx'
-import { askSettings } from './settings-at.ts'
+import { useShowAgents } from './history.tsx'
 import { canStartChat } from './start-rows.ts'
 import { SetupProgress, useSetupStep } from './setup-progress.tsx'
 import type { FirstPrompt } from './use-first-prompt.ts'
@@ -130,7 +130,11 @@ interface BodyProps {
 /** A chat that did not start, said over the composer with its Retry; null when none failed. Where
  *  no agent runs, the daemon's refusal says nothing to a person: the line says what is missing,
  *  with the way to add one. */
-function launchAlert(first: FirstPrompt, runs: boolean): Alert | null {
+function launchAlert(
+  first: FirstPrompt,
+  runs: boolean,
+  showAgents: (() => void) | null,
+): Alert | null {
   if (first.error === null) return null
   if (!runs)
     return {
@@ -138,7 +142,7 @@ function launchAlert(first: FirstPrompt, runs: boolean): Alert | null {
       icon: 'warn',
       text: 'No coding agent runs on this machine yet.',
       aside: null,
-      action: { label: 'Add Agent…', run: () => askSettings('agents') },
+      action: showAgents ? { label: 'Add Agent…', run: showAgents } : null,
       hide: null,
     }
   return {
@@ -208,6 +212,7 @@ export function DraftScreen({ state }: { readonly state: ViewState }) {
   // A swipe down over the chat puts the on-screen keyboard away.
   useKeyboardSwipe()
   const slot = useComposerSlot()
+  const showAgents = useShowAgents()
   const view = useDraftView(state, harness, cwd ?? '', first.waiting !== null)
   const starting = state.connection.phase === 'starting'
   useEffect(() => {
@@ -228,7 +233,7 @@ export function DraftScreen({ state }: { readonly state: ViewState }) {
             settings={state.settings}
             harnesses={state.connection.harnesses}
             signedIn={state.agents.signedIn}
-            alert={launchAlert(first, canStartChat(state.connection.harnesses))}
+            alert={launchAlert(first, canStartChat(state.connection.harnesses), showAgents)}
             limits={limitsFor(state, harness?.id ?? null)}
             draft={{ loading: state.draft.loading }}
             folder={folderSlot}
