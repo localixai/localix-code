@@ -72,6 +72,7 @@ pub(crate) async fn upgrade(
                     tx,
                     first: None,
                     partner: None,
+                    direct: false,
                 },
             );
             let number = (kind == Kind::Client).then(|| {
