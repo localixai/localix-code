@@ -257,3 +257,29 @@ fn initialize_says_the_daemon_offers_the_browser() {
     let answer = answered(&mut rig, app, req).unwrap();
     assert_eq!(answer["_meta"]["ai.localix/daemon"]["browser"], true);
 }
+
+#[test]
+fn each_call_names_its_caller_so_the_browser_keeps_callers_apart() {
+    let mut rig = Rig::new();
+    let chrome = extension(&mut rig);
+    let (first, second) = (rig.client(), rig.client());
+    serve(&mut rig, chrome, "srv-b");
+    let caller = |rig: &mut Rig, conn: ConnId| {
+        rig.request(conn, CALL, json!({ "method": "tools/list" }));
+        let (ask, asked) = asked_mcp(rig, chrome);
+        rig.answer_ask(chrome, ask, json!({ "result": { "tools": [] } }));
+        asked["_meta"]["ai.localix/caller"].clone()
+    };
+    let one = caller(&mut rig, first);
+    assert!(one.is_u64(), "a number: {one}");
+    assert_eq!(
+        caller(&mut rig, first),
+        one,
+        "the same for each of its calls"
+    );
+    assert_ne!(
+        caller(&mut rig, second),
+        one,
+        "another for another connection"
+    );
+}

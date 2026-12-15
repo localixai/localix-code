@@ -11,6 +11,7 @@ import {
   decodeApprovalsMeta,
   decodeProviderMeta,
   decodeAt,
+  decodeCallerMeta,
   decodeCursor,
   decodeDaemonMeta,
   decodeHarnessMeta,
@@ -100,6 +101,7 @@ const carriers: CarrierDecoders = {
     'ai.localix/approvals': decodeApprovalsMeta,
     'ai.localix/provider': decodeProviderMeta,
   },
+  MessageMcpRequest: { 'ai.localix/caller': decodeCallerMeta },
 }
 
 /** A value that may carry `_meta`, as every generated carrier type does. */

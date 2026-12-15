@@ -124,6 +124,10 @@ async fn a_program_here_drives_the_browser_the_extension_serves() {
     assert_eq!(asked["params"]["serverId"], "srv-b");
     assert_eq!(asked["params"]["method"], "tools/call");
     assert_eq!(asked["params"]["params"], json!({ "name": "tabs" }));
+    assert!(
+        asked["params"]["_meta"]["ai.localix/caller"].is_u64(),
+        "the caller named: {asked}"
+    );
     let result = json!({ "content": [{ "type": "text", "text": "2 tabs" }] });
     let answer = json!({ "jsonrpc": "2.0", "id": asked["id"], "result": { "result": result } });
     chrome

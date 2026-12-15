@@ -1801,14 +1801,18 @@ request, its `method` and `params` passed on as they came:
 
 The daemon relays it to the serving connection as the very `mcp/message` a chat's bridge sends
 ([MCP servers a client serves](#mcp-servers-a-client-serves-acp)), with a fresh `requestId` and no
-chat, so the extension answers both alike:
+chat, so the extension answers both alike. Its `_meta` names the caller, `ai.localix/caller`: the
+calling connection's number, the same for each of its calls and another for every other
+connection in the daemon's run, so the browser keeps each caller's tabs apart and one program
+never reaches the tabs another opened:
 
 ```json acp-v2 MessageMcpRequest
 {
   "serverId": "srv-b",
   "requestId": "localixd-browser-1",
   "method": "tools/call",
-  "params": { "name": "tabs", "arguments": {} }
+  "params": { "name": "tabs", "arguments": {} },
+  "_meta": { "ai.localix/caller": 7 }
 }
 ```
 

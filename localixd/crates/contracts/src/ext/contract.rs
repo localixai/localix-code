@@ -33,9 +33,9 @@ use crate::ext::work::{
     WorkResource, WorkStepEntry,
 };
 use crate::meta::{
-    ApprovalsMeta, AtMeta, DaemonMeta, HarnessMeta, HarnessPick, ListMeta, MetaKey, OriginMeta,
-    OutdatedMeta, PlaceMeta, PromptMeta, ProtocolMeta, ProviderMeta, StateMeta, SubagentMeta,
-    TerminalsMeta, TurnEnded, TurnMeta,
+    ApprovalsMeta, AtMeta, CallerMeta, DaemonMeta, HarnessMeta, HarnessPick, ListMeta, MetaKey,
+    OriginMeta, OutdatedMeta, PlaceMeta, PromptMeta, ProtocolMeta, ProviderMeta, StateMeta,
+    SubagentMeta, TerminalsMeta, TurnEnded, TurnMeta,
 };
 use crate::stream::{Cursor, HistoryMeta};
 use crate::wire::{Open, OpenKind};
@@ -143,6 +143,7 @@ pub fn visit(visit: &mut impl Visit) {
     visit.meta::<StateMeta>(MetaKey::State, "StateMeta");
     visit.meta::<OutdatedMeta>(MetaKey::Outdated, "OutdatedMeta");
     visit.meta::<OriginMeta>(MetaKey::Origin, "OriginMeta");
+    visit.meta::<CallerMeta>(MetaKey::Caller, "CallerMeta");
     visit.error::<AccessRefusal>(ACCESS_REFUSED, "AccessRefusal");
     visit.error::<GitRefusal>(GIT_REFUSED, "GitRefusal");
     visit.error::<BrowserRefusal>(NO_BROWSER, "BrowserRefusal");

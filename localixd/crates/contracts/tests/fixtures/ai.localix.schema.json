@@ -906,6 +906,15 @@
         },
         "in": ["SessionInfo", "SessionEntry"]
       }
+    ],
+    "ai.localix/caller": [
+      {
+        "on": "an mcp/message the daemon relays for _ai.localix/browser/call: the calling connection's number, the same for each of its calls and another for every other connection in the daemon's run",
+        "schema": {
+          "$ref": "#/$defs/CallerMeta"
+        },
+        "in": ["MessageMcpRequest"]
+      }
     ]
   },
   "x-errors": {
@@ -1255,6 +1264,11 @@
       "const": false
     },
     "At": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "CallerMeta": {
       "type": "integer",
       "minimum": 0,
       "maximum": 9007199254740991

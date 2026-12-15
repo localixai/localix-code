@@ -100,11 +100,13 @@ pub enum MetaKey {
     Outdated,
     /// [`OriginMeta`] on each `session/list` entry.
     Origin,
+    /// [`CallerMeta`] on an `mcp/message` relayed for `_ai.localix/browser/call`.
+    Caller,
 }
 
 impl MetaKey {
     /// Every key, in the contract's order (`META`).
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::Harness,
         Self::Daemon,
         Self::Protocol,
@@ -122,6 +124,7 @@ impl MetaKey {
         Self::State,
         Self::Outdated,
         Self::Origin,
+        Self::Caller,
     ];
 
     /// The key as `_meta` holds it.
@@ -145,6 +148,7 @@ impl MetaKey {
             Self::State => "ai.localix/state",
             Self::Outdated => "ai.localix/outdated",
             Self::Origin => "ai.localix/origin",
+            Self::Caller => "ai.localix/caller",
         }
     }
 }
@@ -372,6 +376,10 @@ pub struct SubagentMeta {
 
 /// `ai.localix/at`: when the daemon first saw an update, in milliseconds since the epoch.
 pub type AtMeta = Count;
+/// `ai.localix/caller` on an `mcp/message` the daemon relays for `_ai.localix/browser/call`: the
+/// calling connection's number, the same for each of its calls and another for every other
+/// connection in the daemon's run, so the browser keeps each caller's tabs apart.
+pub type CallerMeta = Count;
 /// `ai.localix/approvals` on a mode value: `false` when the agent acts without asking under it.
 pub type ApprovalsMeta = False;
 /// `ai.localix/terminals` under a v1 client's `clientCapabilities._meta` (`{}`): it takes a

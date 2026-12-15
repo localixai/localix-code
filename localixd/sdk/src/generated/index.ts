@@ -289,6 +289,7 @@ export type {
   AccessRefusal,
   ApprovalsMeta,
   At,
+  CallerMeta,
   ProtocolMeta,
   Cursor,
   DaemonMeta,

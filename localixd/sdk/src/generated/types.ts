@@ -7804,6 +7804,11 @@ export type ApprovalsMeta = false;
 export type At = number;
 
 /**
+ * Not checked by this type: minimum, maximum.
+ */
+export type CallerMeta = number;
+
+/**
  * Not checked by this type: maximum, exclusiveMinimum.
  */
 export type ProtocolMeta = number;

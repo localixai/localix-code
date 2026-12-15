@@ -24,6 +24,11 @@ Every change a person who runs localixd would notice. The format is
   (before protocol 5, or no answer in time), is kept; the client reads its `initialize` answer
   with the new `ai.localix/outdated` (`serveVersion`, `acpVersion`, `idle`: `yes`, `no`,
   `unknown`) and can offer the person a restart (`docs/running.md`).
+- Each `mcp/message` relayed for `_ai.localix/browser/call` names its caller in `_meta`
+  (`ai.localix/caller`, the calling connection's number), so the machine's browser keeps each
+  program's tabs apart: one caller no longer sees, reads or closes the tabs another opened. A new
+  `_meta` key, so the version is 0.9.0 (D9); the protocol number stays 5
+  (`docs/protocol.md`, "`_ai.localix/browser/serve` and `browser/call`").
 
 ### Fixed
 - A `session/resume` that names no `acp` server (a client reading a chat's transcript) no longer

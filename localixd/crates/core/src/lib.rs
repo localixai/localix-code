@@ -84,6 +84,12 @@ impl ConnId {
     pub const fn new(id: u64) -> Self {
         Self(id)
     }
+
+    /// The number, as the machine's browser is told its caller (`ai.localix/caller`).
+    #[must_use]
+    pub const fn get(self) -> u64 {
+        self.0
+    }
 }
 
 /// A harness process's connection, numbered by the core when it asks for the process.
