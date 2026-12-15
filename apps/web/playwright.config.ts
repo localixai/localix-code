@@ -36,8 +36,17 @@ const BENCH = process.env['LOCALIX_BENCH'] === '1'
 
 /** `preview/audit`, the Web's design audit and parity board: only by `bun run audit:web`. */
 const AUDIT = process.env['LOCALIX_AUDIT'] === '1'
-/** A project's own `testIgnore` replaces the run's, so each repeats the audit's absence. */
 const NO_AUDIT = AUDIT ? [] : ['**/preview/audit.e2e.test.ts']
+/** What a run leaves out unless its script asks for it. A project's own `testIgnore` replaces the
+ *  run's, so each project repeats all of it: without it Firefox and WebKit ran `rig/` and `bench/`
+ *  in the link's run, which has no rig. */
+const LEFT_OUT = [
+  ...(PREVIEW ? [] : ['**/preview/**']),
+  ...(APP ? [] : ['**/app/**']),
+  ...(RIG ? [] : ['**/rig/**']),
+  ...(BENCH ? [] : ['**/bench/**']),
+  ...NO_AUDIT,
+]
 
 /** What serves the page under test: the app's build, the preview, or the empty test page. */
 const SERVER = APP
@@ -49,13 +58,7 @@ const SERVER = APP
 export default defineConfig({
   testDir: APP ? 'tests/e2e/app' : PREVIEW ? 'tests/e2e/preview' : 'tests/e2e',
   testMatch: '*.e2e.test.ts',
-  testIgnore: [
-    ...(PREVIEW ? [] : ['**/preview/**']),
-    ...(APP ? [] : ['**/app/**']),
-    ...(RIG ? [] : ['**/rig/**']),
-    ...(BENCH ? [] : ['**/bench/**']),
-    ...NO_AUDIT,
-  ],
+  testIgnore: LEFT_OUT,
   ...(RIG ? { globalSetup: './tests/support/rig-setup.ts' } : {}),
   fullyParallel: true,
   workers: PREVIEW ? 1 : 2,
@@ -80,7 +83,7 @@ export default defineConfig({
       testMatch: PREVIEW ? '*.e2e.test.ts' : RELAY,
       // Firefox stands in for no touch screen: the phone's pages run in Chromium and WebKit.
       testIgnore: [
-        ...NO_AUDIT,
+        ...LEFT_OUT,
         '**/preview/phone.e2e.test.ts',
         '**/preview/phone-sheet*.e2e.test.ts',
         '**/preview/phone-hold.e2e.test.ts',
@@ -93,7 +96,7 @@ export default defineConfig({
       // A sheet's drag follows a finger, which Chromium emulates; WebKit's desktop engine sends it
       // a mouse the drag does not take (the phone's own finger is checked on the device).
       testIgnore: [
-        ...NO_AUDIT,
+        ...LEFT_OUT,
         '**/preview/phone-sheet-drag.e2e.test.ts',
         // A long press is sent through Chromium's own touch input (its devtools protocol).
         '**/preview/phone-hold.e2e.test.ts',
