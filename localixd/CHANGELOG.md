@@ -14,6 +14,9 @@ Every change a person who runs localixd would notice. The format is
 - A process started only to learn an agent is stopped when its learning ends even if it never
   answered `initialize` (its 120-second deadline passed while it started); before, the daemon's
   own `initialize` counted as a use of it and kept it running.
+- The SDK's connections share one turn of the event loop when none is given. In a browser each
+  connection made a `MessageChannel` of its own, whose listening port stayed alive as long as the
+  page: one port kept for every connection a page opened and closed.
 
 ## [0.8.0] - 2026-12-15
 
