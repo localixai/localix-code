@@ -13,9 +13,9 @@ name: localixd-ci
 on:
   push:
     branches: [main]
-    paths: ['localixd/**', 'server/**', '.github/workflows/localixd-*.yml']
+    paths: ['localixd/**', 'server/**', '.gitleaksignore', '.github/workflows/localixd-*.yml']
   pull_request:
-    paths: ['localixd/**', 'server/**', '.github/workflows/localixd-*.yml']
+    paths: ['localixd/**', 'server/**', '.gitleaksignore', '.github/workflows/localixd-*.yml']
 
 concurrency:
   group: localixd-ci-${{ github.ref }}

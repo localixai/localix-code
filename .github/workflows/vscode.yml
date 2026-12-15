@@ -31,6 +31,8 @@ on:
       - '.oxlintrc.json'
       - '.dependency-cruiser.cjs'
       - 'lefthook.yml'
+      # The secrets job reads the reviewed false positives.
+      - '.gitleaksignore'
       - '.github/workflows/vscode.yml'
 permissions:
   contents: read
