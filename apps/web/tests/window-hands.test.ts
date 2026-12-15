@@ -11,7 +11,7 @@ import type { PageState, WebPages } from '@localix-code/ui'
 import { createDocsStore, pageOf } from '@localix-code/ui'
 
 import { windowPages } from '../src/host/hands/window-hands.ts'
-import type { PageProbes } from '../src/host/platform/tauri-hands.ts'
+import type { PageProbes } from '../src/host/platform/port.ts'
 
 const SNAPSHOT = {
   epoch: '1',

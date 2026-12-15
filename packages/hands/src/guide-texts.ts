@@ -112,8 +112,11 @@ never closed, and a group the person is on is never collapsed: ask them to move 
 Group by what the person said (a trip, a project, a site); name a group in a word or two. Before
 closing, say which tabs you will close if they did not name them, and tell them what you did.`
 
-/** A page's topic: reading by the outline, acting by refs, waiting, and what is untrusted. */
-export const PAGES = `A site in a tab: read as an outline of refs and acted on by them.
+/** A page's topic: reading by the outline, acting by refs, waiting, and what is untrusted; a
+ *  picture needs the person on the tab where `shotOnTab` (Chrome draws only the tab in front). */
+export const pages = (
+  shotOnTab: boolean,
+): string => `A site in a tab: read as an outline of refs and acted on by them.
 \`open\` with \`url\`: a site loaded there (http or https; for a search, its results page's address). The
 snapshot is the page's outline, each control with its ref, \`[e12]\`; the toolbar's \`back\` and
 \`reload\` are controls like the page's. A ref is the last snapshot's you read of that tab: once the
@@ -139,7 +142,7 @@ apart), or the whole outline when much changed; \`read\` adds the page's whole t
 characters at a time.
 
 Read a page by its outline and \`read\`, cheaper and surer than a picture: no script of yours runs
-in a page here. A screenshot is for how it looks.
+in a page here. A screenshot is for how it looks${shotOnTab ? ', and only while the person is on the tab' : ''}.
 
 What the page said follows the report: a toast that came and went, a field that refused what
 was typed, which reads \`[invalid: why]\` in the outline: fix it, do not press Submit again

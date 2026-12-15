@@ -4,14 +4,16 @@
  * opened listed again so its tab stays, a terminal's picture as the page draws it for a screenshot
  * (`terminalShot`), and Settings › Agents › Agent access read at each call. Where the window has
  * its own pages (the Mac's), each chat's agent drives its page tabs too (`hands/window-hands.ts`),
- * and the person's stop on a page ends what the agent waits on there.
+ * and the person's own Chrome beside them while the settings allow it (`browser: "chrome"`),
+ * and the person's stop on a page ends what the agent waits on there, until the window lets go
+ * of it (`release`, as the window ends; a later window's stop stays).
  */
 import type { Intent } from '@localix-code/contracts'
 import type { DocsStore, PageStore, WebPages } from '@localix-code/ui'
 import { docsWindow, preferences, setPageWorkStop, terminalShot } from '@localix-code/ui'
 
 import { windowPages } from './hands/window-hands.ts'
-import type { PageProbes } from './platform/tauri-hands.ts'
+import type { PageProbes } from './platform/port.ts'
 import type { MachineWindow } from './relay-host.ts'
 
 /** What the window is drawn from: its store, its documents, and how it acts. */
@@ -21,13 +23,20 @@ interface Drawn {
   readonly act: (intent: Intent) => void
 }
 
+/** The window served to the agents, and the way to let go of what it set for the page. */
+export type AgentWindow = MachineWindow & { readonly release: () => void }
+
+/** What lets go of nothing: a window with no pages set no stop. */
+const NOTHING_SET = (): void => undefined
+
 export function agentWindow(
   { store, docs, act }: Drawn,
   own: { readonly pages: WebPages; readonly probes: PageProbes } | null,
-): MachineWindow {
+): AgentWindow {
   const pages = own === null ? null : windowPages({ docs, ...own })
-  if (pages !== null) setPageWorkStop(pages.stop)
+  const release = pages === null ? NOTHING_SET : setPageWorkStop(pages.stop)
   return {
+    release,
     docs: docsWindow({
       docs,
       terminals: () => store.snapshot().view.terminals.list,
@@ -36,5 +45,15 @@ export function agentWindow(
     allowed: () => preferences().agentAccess,
     picture: terminalShot,
     ...(pages === null ? {} : { hands: pages.hands }),
+    // The person's own Chrome, reached through this computer's localixd: offered beside the
+    // window's own pages, with Agent access and Allow Agents to Use Chrome both on.
+    ...(pages === null
+      ? {}
+      : {
+          chrome: () => ({
+            agentAccess: preferences().agentAccess,
+            agentChrome: preferences().agentChrome,
+          }),
+        }),
   }
 }

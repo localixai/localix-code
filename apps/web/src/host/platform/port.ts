@@ -17,7 +17,7 @@ import type {
 import type { Carry } from '@localix-code/ui'
 
 import type { UpdatesShell } from '../app-updates.ts'
-import type { PageProbes } from './tauri-hands.ts'
+import type { Notice, Picture } from '@localix-code/hands'
 import type { KeptShell } from '../phone/kept.ts'
 import type { ServersShell } from '../phone/servers.ts'
 
@@ -78,6 +78,34 @@ export interface Platform {
   /** The probe in each of those pages, which the agents' hands act through (macOS, TERM-136);
    *  null where the window has no pages, so no agent acts in one. */
   readonly pageProbes: PageProbes | null
+}
+
+/** A picture of a page, as the hands' `shoot` gives it. */
+export interface PageShot {
+  readonly picture: Picture
+  readonly width: number
+  readonly height: number
+}
+
+/** An element's box in the page's viewport, in CSS pixels. */
+interface BoxRect {
+  readonly x: number
+  readonly y: number
+  readonly width: number
+  readonly height: number
+}
+
+/** The probe of each of the window's pages, as the agents' hands reach it (the Mac's shell:
+ *  `tauri-hands.ts`). */
+export interface PageProbes {
+  /** The probe's answer to `name` in page `page`, or an `Error` that says why there is none. */
+  readonly call: (page: string, name: string, args: unknown, ms?: number) => Promise<unknown>
+  /** What page `page` told since it was last asked. */
+  readonly told: (page: string) => readonly Notice[]
+  /** A picture of page `page`, of `rect` in it when one is given. */
+  readonly shoot: (page: string, rect: BoxRect | null) => Promise<PageShot>
+  /** Ends every call and picture that waits on page `page`, each failing with `why`. */
+  readonly stop: (page: string, why: string) => void
 }
 
 /** The SDK's transport, as the relay's is. */

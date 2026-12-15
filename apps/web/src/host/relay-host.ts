@@ -16,11 +16,12 @@
 import type { HostMessage, ViewId, WorkspaceAsk } from '@localix-code/contracts'
 import { viewId } from '@localix-code/contracts'
 import type { Log, PageClient } from '@localix-code/runtime'
-import type { DaemonWindowParts, WindowDocs } from '@localix-code/runtime'
+import type { ChromeParts, DaemonWindowParts, WindowDocs } from '@localix-code/runtime'
 import {
   attachAnswers,
   createPageClient,
   cardReader,
+  chromeBrowser,
   daemonTerminal,
   daemonWindow,
   pageActions,
@@ -31,7 +32,7 @@ import {
 } from '@localix-code/runtime'
 import type { Crypto, Scope } from '@localix-code/transport-relay'
 import { relayTransport, webCrypto } from '@localix-code/transport-relay'
-import type { WebPages } from '@localix-code/ui'
+import type { DocsStore, WebPages } from '@localix-code/ui'
 
 import type { PageReading } from './page-reader.ts'
 import { pageList, pageReader } from './page-reader.ts'
@@ -104,9 +105,10 @@ export interface MachineHostDeps {
    * that chat's tabs, terminals on the machine; none where the host serves none.
    */
   readonly window?: MachineWindow
-  /** The window's own pages (the Mac's in-app browser), read for a page chip as a message goes;
-   *  none where a link opens outside. */
-  readonly pages?: WebPages
+  /** The window's own pages (the Mac's in-app browser) and the documents that hold their tabs,
+   *  read for a page chip as a message goes and listed for `@ › Pages`; none where a link opens
+   *  outside. */
+  readonly pages?: { readonly live: WebPages; readonly docs: Pick<DocsStore, 'every'> }
   /** What the agents' hands add to a page as a message reads it (its selection, their access);
    *  none where they have no hands in the window's pages. */
   readonly pageReading?: PageReading
@@ -120,6 +122,9 @@ export interface MachineWindow {
   readonly picture?: DaemonWindowParts['picture']
   /** The window's own pages a chat's agent drives (`DaemonWindowParts.hands`), where it has them. */
   readonly hands?: DaemonWindowParts['hands']
+  /** The person's settings that offer their own Chrome to the agents (`chromeBrowser`), read at
+   *  each call; absent where the window offers no Chrome (its machine is not this computer). */
+  readonly chrome?: ChromeParts['access']
 }
 
 /** A request passed on as it came, to the client made below. */
@@ -133,10 +138,33 @@ interface MachineWorkspace {
   readonly ask: (ask: WorkspaceAsk) => void
 }
 
+/** The window served to each chat's agent as a server of this client's own over ACP. */
+function windowServer(
+  served: MachineWindow,
+  request: PageClient['request'],
+  folder: () => string | null,
+) {
+  return {
+    server: WINDOW_SERVER,
+    tools: daemonWindow({
+      request,
+      docs: served.docs,
+      folder,
+      allowed: served.allowed,
+      ...(served.picture ? { picture: served.picture } : {}),
+      ...(served.hands ? { hands: served.hands } : {}),
+      ...(served.chrome ? { chrome: chromeBrowser({ request, access: served.chrome }) } : {}),
+    }),
+  }
+}
+
 export function machineHost(deps: MachineHostDeps): PageClient {
   const { log } = deps
   const work = deps.workspace
   const served = deps.window
+  // The client's requests, once it is made: a call comes only after it is.
+  const forwarded = ((method: string, params: unknown) =>
+    (client.request as Forward)(method, params)) as unknown as PageClient['request']
   const client: PageClient = createPageClient({
     post: deps.post,
     connect: deps.connect,
@@ -186,8 +214,8 @@ export function machineHost(deps: MachineHostDeps): PageClient {
             card: cardReader(parts.request),
             ...(deps.pages
               ? {
-                  page: pageReader(deps.pages, deps.pageReading ?? null),
-                  pages: pageList(deps.pages),
+                  page: pageReader(deps.pages.live, deps.pages.docs, deps.pageReading ?? null),
+                  pages: pageList(deps.pages.live, deps.pages.docs),
                 }
               : {}),
           })
@@ -196,21 +224,7 @@ export function machineHost(deps: MachineHostDeps): PageClient {
     log,
     ...(served === undefined
       ? {}
-      : {
-          mcp: {
-            server: WINDOW_SERVER,
-            tools: daemonWindow({
-              // The client's requests, once it is made: a call comes only after it is.
-              request: ((method: string, params: unknown) =>
-                (client.request as Forward)(method, params)) as unknown as PageClient['request'],
-              docs: served.docs,
-              folder: () => work?.folder ?? null,
-              allowed: served.allowed,
-              ...(served.picture ? { picture: served.picture } : {}),
-              ...(served.hands ? { hands: served.hands } : {}),
-            }),
-          },
-        }),
+      : { mcp: windowServer(served, forwarded, () => work?.folder ?? null) }),
   })
   return client
 }

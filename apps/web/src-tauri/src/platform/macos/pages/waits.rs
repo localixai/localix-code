@@ -40,6 +40,24 @@ impl Waits {
         self.by_ask.contains_key(&ask)
     }
 
+    /// The probe's reply to call `ask`, carrying back `word`: told only when the word is the load
+    /// the call was made on; any other is no reply of that call, which keeps waiting.
+    pub(crate) fn replied(
+        &mut self,
+        id: &str,
+        ask: u64,
+        word: &str,
+        outcome: Outcome,
+    ) -> Option<Told> {
+        let Some(Waiting::Call(epoch)) = self.by_ask.get(&ask) else {
+            return None;
+        };
+        if epoch.as_deref().unwrap_or("") != word {
+            return None;
+        }
+        self.answered(id, ask, outcome)
+    }
+
     /// Call `ask` came to `outcome`: what to tell, none when it waits no more.
     pub(crate) fn answered(&mut self, id: &str, ask: u64, outcome: Outcome) -> Option<Told> {
         if !matches!(self.by_ask.get(&ask), Some(Waiting::Call(_))) {

@@ -41,13 +41,16 @@ test('a page is marked while an agent works in it', async () => {
   await act(async () => root.unmount())
 })
 
-test("the person's stop reaches the host", () => {
+test("the person's stop reaches the host until its window lets go, and only its own", () => {
   const stopped: string[] = []
-  setPageWorkStop((id) => void stopped.push(id))
+  const release = setPageWorkStop((id) => void stopped.push(`first ${id}`))
   stopPageWork('p2')
-  setPageWorkStop(null)
+  const later = setPageWorkStop((id) => void stopped.push(`later ${id}`))
+  release()
   stopPageWork('p3')
-  expect(stopped).toEqual(['p2'])
+  later()
+  stopPageWork('p4')
+  expect(stopped).toEqual(['first p2', 'later p3'])
 })
 
 const STATE = {
@@ -97,10 +100,10 @@ test('while an agent works in a page, its tab shows it and its bar can stop it',
   await act(async () => undefined)
   expect(working()).not.toBeNull()
   const stopped: string[] = []
-  setPageWorkStop((id) => void stopped.push(id))
+  const release = setPageWorkStop((id) => void stopped.push(id))
   await act(async () => (stopButton() as HTMLButtonElement).click())
   expect(stopped).toEqual(['p4'])
-  setPageWorkStop(null)
+  release()
   ends()
   await act(async () => undefined)
   expect(stopButton()).toBeNull()

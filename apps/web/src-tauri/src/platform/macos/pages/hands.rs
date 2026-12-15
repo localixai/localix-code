@@ -106,9 +106,13 @@ pub(crate) struct Reply {
 }
 
 /// A post of the shim's (`{"kind":"hands","body"}`, the body the probe's sealed message: a token
-/// line, then JSON) read as a reply; none for any other post, or a message of the probe's that
-/// answers no call (a comment, a popup's close).
+/// line, then JSON) read as a reply; none for any other post, a message of the probe's that
+/// answers no call (a comment, a popup's close), or a post past `MOST_REPLY`, which is never
+/// parsed: its call ends at the bound the app's side gives it.
 pub(crate) fn reply_of(posted: &str) -> Option<Reply> {
+    if posted.len() > MOST_REPLY {
+        return None;
+    }
     let post: Value = serde_json::from_str(posted).ok()?;
     if post.get("kind")?.as_str()? != "hands" {
         return None;
@@ -118,15 +122,28 @@ pub(crate) fn reply_of(posted: &str) -> Option<Reply> {
     let mut message: Value = serde_json::from_str(json).ok()?;
     let ask = message.get("id")?.as_str()?.parse::<u64>().ok()?;
     let word = message.get("word")?.as_str()?.to_owned();
-    let outcome = if json.len() > MOST_REPLY {
-        Outcome::Error("the page's answer was too large to read".to_owned())
-    } else {
-        let object = message.as_object_mut()?;
-        object.remove("id");
-        object.remove("word");
-        Outcome::Reply(message)
-    };
-    Some(Reply { ask, word, outcome })
+    let object = message.as_object_mut()?;
+    object.remove("id");
+    object.remove("word");
+    Some(Reply {
+        ask,
+        word,
+        outcome: Outcome::Reply(message),
+    })
+}
+
+/// Whether the probe's `source` is taken, given the one taken already this run (`kept`): the
+/// first is; the same again changes nothing; any other is refused, so no later script of the
+/// app's page puts other code into the pages' world.
+pub(crate) fn takes_probe(kept: Option<&str>, source: &str) -> Result<bool, String> {
+    if source.len() > MOST_SOURCE {
+        return Err("the probe is larger than a page takes".to_owned());
+    }
+    match kept {
+        None => Ok(true),
+        Some(kept) if kept == source => Ok(false),
+        Some(_) => Err("the pages' probe is set once a run, and it is set already".to_owned()),
+    }
 }
 
 #[cfg(test)]

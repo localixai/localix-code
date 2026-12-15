@@ -39,7 +39,7 @@
 
 | Place | What it is for | |
 | --- | --- | --- |
-| Mac | Agents, terminals, files, Git and web pages in one window | [Download](https://code.localix.ai) |
+| Mac | Agents, terminals, files, Git and web pages in one window; agents work in its pages, and in your Chrome when you allow it | [Download](https://code.localix.ai) |
 | Web | The same window in a browser | [Web](https://code.localix.ai/docs/web) |
 | Android | Agents running on the phone itself, or a chat on another machine | [Android](https://code.localix.ai/docs/phone) |
 | VS Code | An agent beside your code, your selection and a failed test | [VS Code](https://code.localix.ai/docs/vscode) |

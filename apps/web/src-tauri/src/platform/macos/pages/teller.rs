@@ -187,7 +187,11 @@ impl Teller {
         if let Some(Posted::Picked { ask, picked }) = posted_of(body) {
             self.picked(ask, picked);
         } else if let Some(reply) = reply_of(body) {
-            self.answered(reply.ask, reply.outcome);
+            let told =
+                self.waits
+                    .borrow_mut()
+                    .replied(&self.id, reply.ask, &reply.word, reply.outcome);
+            self.tell_all(told);
         }
     }
 }

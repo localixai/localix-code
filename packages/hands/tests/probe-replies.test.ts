@@ -4,7 +4,13 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import { readNavigating, readPageText, readSnapshot, readWaited } from '../src/probe-replies.ts'
+import {
+  readNavigating,
+  readPageText,
+  readSelection,
+  readSnapshot,
+  readWaited,
+} from '../src/probe-replies.ts'
 
 describe('readSnapshot', () => {
   test('keeps what reading and acting need', () => {
@@ -33,5 +39,10 @@ describe('readSnapshot', () => {
   test("a wait's reply says whether the text showed", () => {
     expect(readWaited({ shown: true, ms: 200 })).toEqual({ shown: true, ms: 200 })
     expect(() => readWaited({ ms: 1 })).toThrow("the probe's wait reply is not one")
+  })
+
+  test("a selection's reply is text, or says it is none", () => {
+    expect(readSelection('Total')).toBe('Total')
+    expect(() => readSelection(42)).toThrow("the probe's selection is no text")
   })
 })

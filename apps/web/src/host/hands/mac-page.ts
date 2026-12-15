@@ -15,7 +15,7 @@ import {
 } from '@localix-code/hands'
 import type { PageState, WebPages } from '@localix-code/ui'
 
-import type { PageProbes } from '../platform/tauri-hands.ts'
+import type { PageProbes } from '../platform/port.ts'
 import { followLoad } from './page-load.ts'
 
 /** A wait's own bound, past which its call is ended by the link. */

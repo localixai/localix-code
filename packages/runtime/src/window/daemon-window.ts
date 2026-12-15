@@ -13,6 +13,8 @@ import type { Request } from '../daemon-files.ts'
 import { daemonFiles } from '../daemon-files.ts'
 import type { Toolbox } from '../mcp/protocol.ts'
 import { withWindow } from '../mcp/protocol.ts'
+import type { ChromeBrowser } from '../chrome/chrome-browser.ts'
+import { CHROME_FIELDS, CHROME_WORDS, chromeListing, withChrome } from './chrome.ts'
 import type { WindowHands } from './hands.ts'
 import { openKind, withHands } from './hands.ts'
 import { lineOf, MOST_INPUT, textOf, typed, waitOf } from './input.ts'
@@ -50,6 +52,9 @@ export interface DaemonWindowParts {
   /** The window's own pages a chat's agent drives (the Mac's in-app browser): the hands of chat
    *  `chat`; absent where the window has no pages. */
   readonly hands?: (chat: string) => WindowHands
+  /** The person's own Chrome (`browser: "chrome"`), where the host reaches it: in the schema only
+   *  while it is offered; a call for it otherwise refused with why. */
+  readonly chrome?: ChromeBrowser
 }
 
 const DESCRIPTION =
@@ -205,21 +210,43 @@ function actsOf(parts: DaemonWindowParts, chat: string): Readonly<Record<string,
   }
 }
 
-/** The tool of one chat; `allowed` read at each call, so the switch takes effect at once. */
-function chatWindow(parts: DaemonWindowParts, chat: string): WindowTool {
+/** The tool of one chat, with Chrome offered or not; `tabs` its pages beside its files. */
+function toolOf(parts: DaemonWindowParts, chat: string, offered: boolean): WindowTool {
   const hands = parts.hands?.(chat) ?? null
-  const tool = windowTool({
-    kinds: ['terminal', 'file', ...(hands?.kinds ?? [])],
-    description: hands === null ? DESCRIPTION : `${DESCRIPTION}\n\n${hands.description}`,
+  const chrome = parts.chrome ?? null
+  const withIt = offered && chrome !== null
+  const kinds = ['terminal', 'file', ...(hands?.kinds ?? [])]
+  const fields = { ...hands?.fields, ...(withIt ? CHROME_FIELDS : {}) }
+  const words = [DESCRIPTION, hands?.description, withIt ? CHROME_WORDS : undefined]
+  return windowTool({
+    kinds: withIt && !kinds.includes('browser') ? [...kinds, 'browser'] : kinds,
+    description: words.filter((part) => part !== undefined).join('\n\n'),
     state: () => [],
     tabs: () => [...parts.docs.tabs(chat), ...(hands?.tabs() ?? [])],
-    acts: withHands(actsOf(parts, chat), hands),
-    ...(hands === null ? {} : { fields: hands.fields }),
+    acts: withChrome(withHands(actsOf(parts, chat), hands), chrome, { chat, offered: withIt }),
+    ...(Object.keys(fields).length === 0 ? {} : { fields }),
   })
+}
+
+/** The tool of one chat; `allowed` read at each call, so the switch takes effect at once, and
+ *  Chrome's offer read at each listing and call, so its schema follows the setting. */
+function chatWindow(parts: DaemonWindowParts, chat: string): WindowTool {
+  const plain = toolOf(parts, chat, false)
+  const chrome = parts.chrome ?? null
+  const full = chrome === null ? plain : toolOf(parts, chat, true)
+  const now = () => (chrome?.offered() === true ? full : plain)
+  const call = async (input: Readonly<Record<string, unknown>>) => {
+    const out = await now().call(input)
+    if (input['action'] !== 'list' || out.isError || chrome === null) return out
+    const listed = await chromeListing(chrome, chat)
+    return listed === null ? out : { ...out, text: `${out.text}\n\n${listed}` }
+  }
   return {
-    info: tool.info,
+    get info() {
+      return now().info
+    },
     call: (input) =>
-      parts.allowed() ? tool.call(input) : Promise.resolve({ text: REFUSED, isError: true }),
+      parts.allowed() ? call(input) : Promise.resolve({ text: REFUSED, isError: true }),
   }
 }
 

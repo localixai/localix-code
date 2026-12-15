@@ -81,3 +81,9 @@ export function readWaited(value: unknown): { shown: boolean; ms: number } {
   }
   return { shown: value['shown'], ms: count(value, 'ms') }
 }
+
+/** The `selection` call's value: the person's selection as text. */
+export function readSelection(value: unknown): string {
+  if (typeof value !== 'string') throw new Error("the probe's selection is no text")
+  return value
+}

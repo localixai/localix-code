@@ -1,8 +1,9 @@
-//! The agent's hands' commands on a page (TERM-136): the probe's source taken once from the page
-//! (`page_hands_install`), a call of the probe's under an ask (`page_hands`), the probe put into a
+//! The agent's hands' commands on a page (TERM-136): the probe's source taken once a run from the
+//! page (`page_hands_install`; another source is refused, `takes_probe`), a call of the probe's under an ask (`page_hands`), the probe put into a
 //! document that has none and the call made again, and a picture of the page or of an element's
 //! box (`page_shot`). Each answers at once; what a call or a picture came to is told later as a
-//! `hands` or `shot` event (`teller.rs`), matched by the page, the ask and the load.
+//! `hands` or `shot` event (`teller.rs`), matched by the page and the ask, a reply only when the
+//! word it carries back is the load its call was made on (`waits.rs`).
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -10,7 +11,7 @@ use std::rc::Rc;
 use localix_macos::pages::Frame;
 use serde_json::Value;
 
-use super::hands::{Called, MOST_SOURCE, Outcome, call_script, called_of, install_script};
+use super::hands::{Called, Outcome, call_script, called_of, install_script, takes_probe};
 use super::shot::{Rect, Shooting, area_of, fitted, shot_of, width_for};
 use super::{Kept, main_thread, with_page};
 
@@ -19,15 +20,17 @@ thread_local! {
     static PROBE: RefCell<Option<Rc<str>>> = const { RefCell::new(None) };
 }
 
-/// Takes the probe's source, which every page's hands put into their documents.
+/// Takes the probe's source, which every page's hands put into their documents: once a run (each
+/// window sends the same; any other is refused).
 #[tauri::command]
 pub(crate) fn page_hands_install(source: String) -> Result<(), String> {
     main_thread()?;
-    if source.len() > MOST_SOURCE {
-        return Err("the probe is larger than a page takes".to_owned());
-    }
-    PROBE.with_borrow_mut(|probe| *probe = Some(Rc::from(source)));
-    Ok(())
+    PROBE.with_borrow_mut(|probe| {
+        if takes_probe(probe.as_deref(), &source)? {
+            *probe = Some(Rc::from(source));
+        }
+        Ok(())
+    })
 }
 
 /// The probe's call `name` with `args` in page `id`, under `ask`.

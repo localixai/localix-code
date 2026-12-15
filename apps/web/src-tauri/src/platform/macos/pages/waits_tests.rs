@@ -27,6 +27,30 @@ fn a_call_is_answered_once_with_the_load_it_was_made_on() {
 }
 
 #[test]
+fn a_reply_is_told_only_with_the_load_its_call_was_made_on() {
+    let mut waits = Waits::default();
+    waits.call(4, Some("e-1".to_owned()));
+    // A reply carrying another load's word is no reply of this call: it keeps waiting.
+    assert_eq!(
+        waits.replied("p", 4, "e-0", Outcome::Reply(json!({ "ok": 0 }))),
+        None
+    );
+    assert!(waits.waits(4));
+    let told = waits.replied("p", 4, "e-1", Outcome::Reply(json!({ "ok": 1 })));
+    assert_eq!(
+        said(told),
+        json!({ "kind": "hands", "id": "p", "ask": 4, "epoch": "e-1", "reply": { "ok": 1 } })
+    );
+    // A call made before any load carries back no word.
+    waits.call(5, None);
+    assert!(
+        waits
+            .replied("p", 5, "", Outcome::Reply(json!({})))
+            .is_some()
+    );
+}
+
+#[test]
 fn a_navigation_makes_every_waiting_call_lost_and_leaves_pictures() {
     let mut waits = Waits::default();
     waits.call(2, Some("e-1".to_owned()));

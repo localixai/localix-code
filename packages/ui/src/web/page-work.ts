@@ -32,9 +32,13 @@ export function pageWorkBegins(id: string): () => void {
   }
 }
 
-/** The host's way to stop what an agent does in a page; null where nothing acts in pages. */
-export function setPageWorkStop(stop: ((id: string) => void) | null): void {
+/** The host's way to stop what an agent does in a page. The returned call lets go of it as the
+ *  host's window ends, only while it is still the one set (a later window's stays). */
+export function setPageWorkStop(stop: (id: string) => void): () => void {
   stopper = stop
+  return () => {
+    if (stopper === stop) stopper = null
+  }
 }
 
 /** The person stops the agent's work in page `id`. */

@@ -9,8 +9,10 @@
  */
 import type { KeyedTab } from '@localix-code/hands'
 import type { WindowTab } from '@localix-code/runtime'
-import type { DocsStore, PageState, WebPages } from '@localix-code/ui'
+import type { DocsStore, WebPages } from '@localix-code/ui'
 import { closed, docKey, newPageId, opened, pageOf } from '@localix-code/ui'
+
+import { hostOf, stateNow } from '../page-reader.ts'
 
 /** A page as the hands act in it: its key and the window's id of it. */
 export interface PageTab extends KeyedTab {
@@ -21,24 +23,6 @@ export interface PageTab extends KeyedTab {
 const BLANK = 'about:blank'
 
 const tabOf = (id: string): PageTab => ({ key: `p:${id}`, id })
-
-/** Page `id`'s state now, the one a follower hears at once; null when it is not live. */
-export function stateNow(pages: WebPages, id: string): PageState | null {
-  let now: PageState | null = null
-  pages.follow(id, (state) => {
-    now ??= state
-  })()
-  return now
-}
-
-/** `url`'s host, or the address itself when it has none. */
-const hostOf = (url: string): string => {
-  try {
-    return new URL(url).host || url
-  } catch {
-    return url
-  }
-}
 
 export class PageTabs {
   private last: string | null = null

@@ -58,6 +58,9 @@ describe('the guide', () => {
     expect(said).not.toContain('w1')
     expect(() => guide('tabs', 'window')).toThrow('no topic `tabs`')
     expect(guide('pages', 'window')).not.toContain('w1')
+    expect(guide('pages', 'window')).not.toContain('only while the person is on the tab')
+    expect(guide('pages', 'beside')).toContain('only while the person is on the tab')
+    expect(guide('pages', 'own')).toContain('only while the person is on the tab')
   })
 
   test("the schema has every field interact reads, each a page's", () => {

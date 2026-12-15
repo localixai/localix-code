@@ -4,7 +4,10 @@
 
 use serde_json::{Value, json};
 
-use super::{Called, MOST_REPLY, Outcome, call_script, called_of, install_script, reply_of};
+use super::{
+    Called, MOST_REPLY, MOST_SOURCE, Outcome, call_script, called_of, install_script, reply_of,
+    takes_probe,
+};
 
 /// A post of the shim's carrying `message`, sealed with a token as the probe seals it.
 fn posted(message: &Value) -> String {
@@ -102,11 +105,24 @@ fn a_message_that_answers_no_call_is_no_reply() {
 }
 
 #[test]
-fn a_reply_past_its_bound_is_an_error_for_its_call() {
+fn a_post_past_its_bound_is_never_read() {
     let big = "x".repeat(MOST_REPLY);
-    let reply = reply_of(&posted(&json!({ "ok": big, "id": "4", "word": "w" }))).unwrap();
-    assert_eq!(reply.ask, 4);
-    assert!(matches!(reply.outcome, Outcome::Error(_)));
+    assert_eq!(
+        reply_of(&posted(&json!({ "ok": big, "id": "4", "word": "w" }))),
+        None
+    );
+    // Past the bound before anything is parsed: not even JSON is looked at.
+    assert_eq!(reply_of(&"{".repeat(MOST_REPLY + 1)), None);
+    let within = "x".repeat(1000);
+    assert!(reply_of(&posted(&json!({ "ok": within, "id": "4", "word": "w" }))).is_some());
+}
+
+#[test]
+fn the_probe_is_taken_once_a_run() {
+    assert_eq!(takes_probe(None, "PROBE"), Ok(true));
+    assert_eq!(takes_probe(Some("PROBE"), "PROBE"), Ok(false));
+    assert!(takes_probe(Some("PROBE"), "OTHER").is_err());
+    assert!(takes_probe(None, &"x".repeat(MOST_SOURCE + 1)).is_err());
 }
 
 #[test]

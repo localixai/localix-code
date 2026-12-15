@@ -13,11 +13,12 @@ import type { WindowAct, WindowHands } from '@localix-code/runtime'
 import type { DocsStore, WebPages } from '@localix-code/ui'
 import { pageWorkBegins } from '@localix-code/ui'
 
-import type { PageProbes } from '../platform/tauri-hands.ts'
+import type { PageProbes } from '../platform/port.ts'
 import { macPage } from './mac-page.ts'
 import { followLoad } from './page-load.ts'
 import type { PageTab } from './page-tabs.ts'
-import { PageTabs, stateNow } from './page-tabs.ts'
+import { stateNow } from '../page-reader.ts'
+import { PageTabs } from './page-tabs.ts'
 
 type Input = Readonly<Record<string, unknown>>
 

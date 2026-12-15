@@ -5,7 +5,7 @@
  * then a line a topic. The overview is the place's: Chrome's tab beside the chat, Chrome tabs of
  * the agent's own, or the in-app browser's pages in the window beside the chat.
  */
-import { BESIDE, INSIDE, OVERVIEW, OWN, PAGES, TABS } from './guide-texts.ts'
+import { BESIDE, INSIDE, OVERVIEW, OWN, pages, TABS } from './guide-texts.ts'
 import { commandsGuide } from './short.ts'
 
 /** Where the hands act: beside a chat in Chrome (`w1`), in Chrome tabs of the agent's own, or in
@@ -13,6 +13,10 @@ import { commandsGuide } from './short.ts'
 export type Where = 'beside' | 'own' | 'window'
 
 const OVERVIEWS: Readonly<Record<Where, string>> = { beside: OVERVIEW, own: OWN, window: INSIDE }
+
+/** Whether a picture needs the person on the tab: Chrome draws only the tab in front of its window;
+ *  the window's own pages are drawn by the app, in sight or not. */
+const SHOT_ON_TAB: Readonly<Record<Where, boolean>> = { beside: true, own: true, window: false }
 
 /** The person's own tabs' topic, beside a chat in Chrome alone. */
 const PERSONAL: Readonly<Record<Where, Readonly<Record<string, string>>>> = {
@@ -28,7 +32,7 @@ const FIRST: Readonly<Record<Where, string>> = { beside: `\n\n${BESIDE}`, own: '
 const topics = (where: Where): Readonly<Record<string, string>> => ({
   window: OVERVIEWS[where],
   commands: commandsGuide(),
-  pages: PAGES,
+  pages: pages(SHOT_ON_TAB[where]),
   ...PERSONAL[where],
 })
 

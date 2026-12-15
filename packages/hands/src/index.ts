@@ -18,12 +18,14 @@ export type { Where } from './guide.ts'
 export { description, guide } from './guide.ts'
 export type { Done, Interacted, PagePort, Picture, Snapshot } from './interact.ts'
 export { runInteract } from './interact.ts'
-export { MUTATING, unknownOutcome } from './probe-calls.ts'
+export type { ProbeOutcome, ProbeReply } from './probe-calls.ts'
+export { Notices, probeAnswer, unknownOutcome } from './probe-calls.ts'
 export {
   readNavigating,
   readPageText,
   readPressed,
   readRect,
+  readSelection,
   readSnapshot,
   readWaited,
 } from './probe-replies.ts'

@@ -4,14 +4,17 @@
  * the hands' own build of it), each of the probe's named calls a command under an ask
  * (`page_hands`), and a picture a command too (`page_shot`); what each came to is told later as
  * the shell's `page` event, of kind `hands` or `shot`, matched here by the page and the ask. A call
- * whose document went on before it answered is told lost: a read is made again, a call that
- * changes the page never (`MUTATING`), and the agent is told its outcome is unknown. A page that
+ * whose document went on before it answered is told lost, and the hands' one policy
+ * (`probeAnswer`) reads it: a read is made again, a call that changes the page never, its outcome
+ * unknown to the agent. This implements the platform's `PageProbes` (`port.ts`). A page that
  * closed answers what waited on it with why (the shell's). A call no answer comes for ends at its
  * bound, saying so, and a person who stops the agent in a page ends what waits there at once
  * (`stop`). What the page told comes with the replies and is kept until drained.
  */
-import type { Notice, Picture } from '@localix-code/hands'
-import { MUTATING, unknownOutcome } from '@localix-code/hands'
+import type { Picture, ProbeOutcome, ProbeReply } from '@localix-code/hands'
+import { Notices, probeAnswer } from '@localix-code/hands'
+
+import type { PageProbes, PageShot } from './port.ts'
 
 /** What the shell tells of a hands call or a picture (`teller.rs`, `Told::Hands`, `Told::Shot`). */
 export type HandsTold =
@@ -32,13 +35,6 @@ export type HandsTold =
       readonly error?: string
     }
 
-/** A reply as the probe posts it, less its id and word. */
-interface ProbeReply {
-  readonly ok?: unknown
-  readonly err?: string
-  readonly told?: readonly Notice[]
-}
-
 /** What the hands take of the shell, given so a test can play it. */
 export interface HandsShell {
   readonly invoke: (command: string, args: Record<string, unknown>) => Promise<unknown>
@@ -48,39 +44,9 @@ export interface HandsShell {
   readonly probe: () => Promise<string>
 }
 
-/** A picture of a page, as the hands' `shoot` gives it. */
-interface PageShot {
-  readonly picture: Picture
-  readonly width: number
-  readonly height: number
-}
-
-/** An element's box in the page's viewport, in CSS pixels. */
-interface BoxRect {
-  readonly x: number
-  readonly y: number
-  readonly width: number
-  readonly height: number
-}
-
-/** The probe of each of the window's pages, as the hands reach it. */
-export interface PageProbes {
-  /** The probe's answer to `name` in page `page`, or an `Error` that says why there is none. */
-  readonly call: (page: string, name: string, args: unknown, ms?: number) => Promise<unknown>
-  /** What page `page` told since it was last asked. */
-  readonly told: (page: string) => readonly Notice[]
-  /** A picture of page `page`, of `rect` in it when one is given. */
-  readonly shoot: (page: string, rect: BoxRect | null) => Promise<PageShot>
-  /** Ends every call and picture that waits on page `page`, each failing with `why`. */
-  readonly stop: (page: string, why: string) => void
-}
-
 /** How long a call waits for its reply, and a picture for its own. */
 const CALL_MS = 20_000
 const SHOT_MS = 10_000
-
-/** An outcome as `once` reads it. */
-type Outcome = { readonly reply: ProbeReply } | { readonly lost: true } | { readonly error: string }
 
 type Settle<T> = (value: T) => void
 
@@ -115,11 +81,11 @@ function waiting<T>(failed: (why: string) => T) {
 }
 
 export function tauriHands(shell: HandsShell, callMs: number = CALL_MS): PageProbes {
-  const calls = waiting<Outcome>((error) => ({ error }))
+  const calls = waiting<ProbeOutcome>((error) => ({ error }))
   const shots = waiting<{ readonly shot?: PageShot; readonly error?: string }>((error) => ({
     error,
   }))
-  const notices = new Map<string, Notice[]>()
+  const notices = new Notices<string>()
   let asks = 0
   let installed: Promise<unknown> | null = null
   const hearers: {
@@ -157,27 +123,14 @@ export function tauriHands(shell: HandsShell, callMs: number = CALL_MS): PagePro
     )
   }
   return {
-    call: async (page, name, args, ms = callMs) => {
-      let outcome = await once(page, name, args, ms)
-      if ('lost' in outcome && !MUTATING.has(name)) outcome = await once(page, name, args, ms)
-      if ('lost' in outcome) {
-        throw new Error(
-          MUTATING.has(name)
-            ? unknownOutcome(name)
-            : 'the page has no probe: it went on to another document',
-        )
-      }
-      if ('error' in outcome) throw new Error(outcome.error)
-      const told = outcome.reply.told ?? []
-      if (told.length > 0) notices.set(page, [...(notices.get(page) ?? []), ...told])
-      if (typeof outcome.reply.err === 'string') throw new Error(outcome.reply.err)
-      return outcome.reply.ok ?? null
-    },
-    told: (page) => {
-      const told = notices.get(page) ?? []
-      notices.delete(page)
-      return told
-    },
+    call: (page, name, args, ms = callMs) =>
+      probeAnswer(
+        name,
+        // The shell puts the probe into a document that has none: nothing to do between tries.
+        { once: () => once(page, name, args, ms), again: async () => undefined },
+        (told) => notices.keep(page, told),
+      ),
+    told: (page) => notices.drain(page),
     shoot: async (page, rect) => {
       asks += 1
       const ask = asks
@@ -196,7 +149,7 @@ export function tauriHands(shell: HandsShell, callMs: number = CALL_MS): PagePro
 }
 
 /** A told call's outcome. */
-function outcomeOf(told: Extract<HandsTold, { kind: 'hands' }>): Outcome {
+function outcomeOf(told: Extract<HandsTold, { kind: 'hands' }>): ProbeOutcome {
   if (told.reply !== undefined) return { reply: told.reply }
   if (told.lost === true) return { lost: true }
   return { error: told.error ?? 'the page answered nothing' }
