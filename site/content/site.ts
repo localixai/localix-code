@@ -11,7 +11,7 @@ const site: SiteConfig = {
   name: 'Localix Code',
   title: 'Localix Code: your coding agents on your machines',
   description: DESCRIPTION,
-  url: 'https://code.localix.ai',
+  url: 'https://localix.ai/code',
   github: GITHUB,
   // The site is a folder of the product's repository, not a repository of its own.
   sourceDir: 'site',

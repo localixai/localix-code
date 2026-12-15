@@ -2,7 +2,7 @@ import { Download } from '@/features/download';
 import { Film } from '@/features/film';
 import { InstallCommand } from '@/features/install-command';
 import { Tour } from '@/features/tour';
-import { LANDING, SITE } from '@/shared/config';
+import { LANDING, SITE, onSite } from '@/shared/config';
 import { rich } from '@/shared/lib/rich';
 import { Action } from '@/shared/ui';
 import './Hero.css';
@@ -32,7 +32,7 @@ export function Hero() {
         {SITE.downloads ? (
           <Download builds={SITE.downloads} after={rich(under)}>
             {links?.map((link) => (
-              <Action key={link.href} href={link.href}>
+              <Action key={link.href} href={onSite(link.href)}>
                 {link.label}
               </Action>
             ))}
@@ -46,10 +46,10 @@ export function Hero() {
       </div>
       {picture ? (
         <figure className="hero-demo hero-picture">
-          <img src={picture.src} alt={picture.alt} width={picture.width} height={picture.height} decoding="async" fetchPriority="high" />
+          <img src={onSite(picture.src)} alt={picture.alt} width={picture.width} height={picture.height} decoding="async" fetchPriority="high" />
         </figure>
       ) : (tour ?? film) && (
-        <figure className="hero-demo">{tour ? <Tour tour={tour} /> : film && <Film src={film.src} label={film.label} />}</figure>
+        <figure className="hero-demo">{tour ? <Tour tour={tour} /> : film && <Film src={onSite(film.src)} label={film.label} />}</figure>
       )}
     </section>
   );

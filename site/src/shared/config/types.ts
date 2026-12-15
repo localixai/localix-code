@@ -11,7 +11,9 @@ export type SiteConfig = {
   title: string;
   /** One or two sentences: the meta description, the link preview. */
   description: string;
-  /** Where the site is published, with no trailing slash: canonical URLs, the sitemap. */
+  /** Where the site is published, with no trailing slash: canonical URLs, the sitemap. A path
+   *  after the domain (`https://example.com/code`) builds the site to live under it: every page
+   *  then links and loads under `/code/` (content/docs/deploy.md, "Under a path"). */
   url: string;
   /** The product's repository. */
   github: string;
