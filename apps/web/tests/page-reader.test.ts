@@ -1,8 +1,9 @@
 /**
  * The window's pages as a message reads them (TERM-136): a page chip asks what its page is now,
- * answered from the state the platform last told, with no action offered to the agent (the
- * window's tool does not act on its pages); a page the window no longer has, and a Chrome tab,
- * are not this window's to tell (null), so the chip says it closed. Its open pages are listed
+ * answered from the state the platform last told, the person's selection on it read then (never
+ * a reason for the message to fail: none, or one that does not come in time, is ''), and the
+ * agent's tools offered while Agent access is on; a page the window no longer has, and a Chrome
+ * tab, are not this window's to tell (null), so the chip says it closed. Its open pages are listed
  * for the `@` list as the chips of the page in front name them.
  */
 import { describe, expect, test } from 'bun:test'
@@ -42,9 +43,11 @@ function pagesOf(live: ReadonlyMap<string, PageState>): WebPages {
   }
 }
 
+const LIVE = new Map([['p1', STATE]])
+
 describe('the window reads its pages for a message', () => {
   test('a live page is its address, title and load, with no action offered to the agent', async () => {
-    const read = pageReader(pagesOf(new Map([['p1', STATE]])))
+    const read = pageReader(pagesOf(LIVE))
     expect(await read({ kind: 'internal', id: 'p1' })).toEqual({
       url: STATE.url,
       title: 'Profile',
@@ -52,6 +55,39 @@ describe('the window reads its pages for a message', () => {
       selection: '',
       agent: false,
     })
+  })
+
+  test("the person's selection is read as the message goes, and the agent may act while allowed", async () => {
+    const asked: string[] = []
+    let allowed = true
+    const read = pageReader(pagesOf(LIVE), {
+      selection: async (id) => {
+        asked.push(id)
+        return 'Total: $42'
+      },
+      agent: () => allowed,
+    })
+    expect(await read({ kind: 'internal', id: 'p1' })).toMatchObject({
+      selection: 'Total: $42',
+      agent: true,
+    })
+    allowed = false
+    expect(await read({ kind: 'internal', id: 'p1' })).toMatchObject({ agent: false })
+    expect(asked).toEqual(['p1', 'p1'])
+  })
+
+  test('a selection that fails or does not come in time is none, and the message goes', async () => {
+    const failing = pageReader(pagesOf(LIVE), {
+      selection: () => Promise.reject(new Error('the page has no probe')),
+      agent: () => true,
+    })
+    expect(await failing({ kind: 'internal', id: 'p1' })).toMatchObject({ selection: '' })
+    const late = pageReader(pagesOf(LIVE), {
+      selection: () => new Promise<string>(() => undefined),
+      agent: () => true,
+      selectionMs: 10,
+    })
+    expect(await late({ kind: 'internal', id: 'p1' })).toMatchObject({ selection: '' })
   })
 
   test('a page the window no longer has, and a Chrome tab, are none', async () => {

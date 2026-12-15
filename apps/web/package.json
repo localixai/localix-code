@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@localix-code/contracts": "workspace:*",
+    "@localix-code/hands": "workspace:*",
     "@localix-code/runtime": "workspace:*",
     "@localix-code/transport-relay": "workspace:*",
     "@localix-code/ui": "workspace:*",

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- The Mac: a chat's agent works in the window's own pages with the same actions it has in Chrome,
+  through its `window` tool: `open` with `kind: "browser"` (or an address) opens a page tab of
+  that chat, loaded and acted in whether the person looks at the chat or not, without taking
+  their focus or their session; `interact` reads it as an outline of refs, clicks, fills, picks,
+  presses keys and waits for text; `screenshot` pictures the page or one element (at most 1440
+  pixels on the longest edge, about 500 KB); `steps`, `close` and `guide` as in Chrome. The
+  listing names each page `p:<id> (browser, internal)` with its title and host. No script of the
+  agent's runs in a page: only the probe's named calls, in Localix's own world of the page. With
+  Agent access off no page is reached, and a page's handle in a message names its tools only
+  while it is on. A message's page chip now carries the text the person selected on that page.
 - When the localixd answering is an older one that was kept because it runs work (localixd 0.9.0
   tells this as `ai.localix/outdated`), the Event Center says the newer one is ready, with a
   row to localixd's panel, where Restart localixd starts it. The row never restarts it itself,

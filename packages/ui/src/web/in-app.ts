@@ -6,13 +6,15 @@
  */
 import { useEffect, useRef } from 'react'
 
+import { uuid } from '../lib/prompt-key.ts'
+
 let inside: ((url: string) => void) | null = null
 
 /** The way to open an address inside the window, or null where none can. */
 export const openInside = (): ((url: string) => void) | null => inside
 
-/** A new page's id, unique in the window. */
-export const newPageId = (): string => `page-${crypto.randomUUID()}`
+/** A new page's id, unique in the window, made where `crypto.randomUUID` is not offered too. */
+export const newPageId = (): string => `page-${uuid()}`
 
 /** `open` takes the addresses Open in Localix Code gives, for as long as the caller is drawn and
  *  `open` is given; the latest one drawn wins. */

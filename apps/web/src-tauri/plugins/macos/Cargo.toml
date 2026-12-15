@@ -21,6 +21,7 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = [
   "NSObject",
   "NSString",
   "NSArray",
+  "NSData",
   "NSDictionary",
   "NSError",
   "NSGeometry",
@@ -36,7 +37,12 @@ objc2-core-foundation = { version = "0.3.2", default-features = false, features 
 ] }
 objc2-app-kit = { version = "0.3.2", default-features = false, features = [
   "std",
+  "objc2-core-foundation",
   "NSApplication",
+  "NSBitmapImageRep",
+  "NSGraphics",
+  "NSImage",
+  "NSImageRep",
   "NSResponder",
   "NSView",
   "NSWindow",
@@ -55,6 +61,7 @@ objc2-web-kit = { version = "0.3.2", default-features = false, features = [
   "WKNavigationResponse",
   "WKScriptMessage",
   "WKScriptMessageHandler",
+  "WKSnapshotConfiguration",
   "WKUIDelegate",
   "WKUserContentController",
   "WKUserScript",

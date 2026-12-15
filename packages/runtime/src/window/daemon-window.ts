@@ -4,13 +4,17 @@
  * ones beside it in its work session, whether the person is looking at them or not. A terminal is
  * one of localixd's (`_ai.localix/terminals/*`): opened in the chat's folder, typed into, waited
  * on by the daemon (`terminals/wait`, never polled), read as text. A file is shown in a tab and
- * read through localixd. The host gives the tabs (`WindowDocs`) and whether its agents may reach
- * the window at all (Settings › Agents › Agent access): off, every call is refused, saying why.
+ * read through localixd. The host gives the tabs (`WindowDocs`), the window's own pages where it
+ * has a browser's hands for them (`WindowHands`, `hands.ts`), and whether its agents may reach the
+ * window at all (Settings › Agents › Agent access): off, every call is refused, saying why, the
+ * pages' actions too.
  */
 import type { Request } from '../daemon-files.ts'
 import { daemonFiles } from '../daemon-files.ts'
 import type { Toolbox } from '../mcp/protocol.ts'
 import { withWindow } from '../mcp/protocol.ts'
+import type { WindowHands } from './hands.ts'
+import { openKind, withHands } from './hands.ts'
 import { lineOf, MOST_INPUT, textOf, typed, waitOf } from './input.ts'
 import type { WindowAct, WindowAnswer, WindowImage, WindowTab, WindowTool } from './tool.ts'
 import { windowTool } from './tool.ts'
@@ -43,6 +47,9 @@ export interface DaemonWindowParts {
    * not drawn. Absent where the host draws none: a screenshot is then the screen's text alone.
    */
   readonly picture?: (id: string) => Promise<WindowImage | null>
+  /** The window's own pages a chat's agent drives (the Mac's in-app browser): the hands of chat
+   *  `chat`; absent where the window has no pages. */
+  readonly hands?: (chat: string) => WindowHands
 }
 
 const DESCRIPTION =
@@ -162,7 +169,7 @@ function actsOf(parts: DaemonWindowParts, chat: string): Readonly<Record<string,
 
   return {
     open: (input) => {
-      const kind = textOf(input, 'kind') ?? (textOf(input, 'path') === null ? 'terminal' : 'file')
+      const kind = openKind(input)
       const open = OPENS[kind]
       if (open === undefined) throw new Error(`\`kind\` is file or terminal here, not ${kind}`)
       return open(input)
@@ -200,12 +207,14 @@ function actsOf(parts: DaemonWindowParts, chat: string): Readonly<Record<string,
 
 /** The tool of one chat; `allowed` read at each call, so the switch takes effect at once. */
 function chatWindow(parts: DaemonWindowParts, chat: string): WindowTool {
+  const hands = parts.hands?.(chat) ?? null
   const tool = windowTool({
-    kinds: ['terminal', 'file'],
-    description: DESCRIPTION,
+    kinds: ['terminal', 'file', ...(hands?.kinds ?? [])],
+    description: hands === null ? DESCRIPTION : `${DESCRIPTION}\n\n${hands.description}`,
     state: () => [],
-    tabs: () => parts.docs.tabs(chat),
-    acts: actsOf(parts, chat),
+    tabs: () => [...parts.docs.tabs(chat), ...(hands?.tabs() ?? [])],
+    acts: withHands(actsOf(parts, chat), hands),
+    ...(hands === null ? {} : { fields: hands.fields }),
   })
   return {
     info: tool.info,

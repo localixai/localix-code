@@ -10,7 +10,9 @@ import { describe, expect, test } from 'bun:test'
 import { createContext, runInContext } from 'node:vm'
 
 import type { Injector } from '../src/hands/probe-link.ts'
-import { ProbeLink, unknownOutcome } from '../src/hands/probe-link.ts'
+import { unknownOutcome } from '@localix-code/hands'
+
+import { ProbeLink } from '../src/hands/probe-link.ts'
 
 /** What `work` failed with, or `no error`. */
 const failure = (work: Promise<unknown>): Promise<string> =>

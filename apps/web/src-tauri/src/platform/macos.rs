@@ -95,7 +95,10 @@ impl Platform for Macos {
                 pages::page_go,
                 pages::page_find,
                 pages::page_size,
-                pages::page_pick
+                pages::page_pick,
+                pages::hands_commands::page_hands_install,
+                pages::hands_commands::page_hands,
+                pages::hands_commands::page_shot
             ])
             .on_menu_event(|app, event| menu::fired(app, event.id().as_ref()))
             .on_window_event(|window, event| {

@@ -1,44 +1,60 @@
 /**
- * The window tool's guide in Chrome: the overview, the short commands' table (`short.ts`) and the
- * pages' topic, printed by the `guide` action a topic at a time, and the tool's description, which
- * every call's model reads whole: the overview up to its first example, then a line a topic.
+ * The window tool's guide for a browser's hands: the overview, the short commands' table
+ * (`short.ts`) and the pages' topic, printed by the `guide` action a topic at a time, and the
+ * tool's description, which every call's model reads whole: the overview up to its first example,
+ * then a line a topic. The overview is the place's: Chrome's tab beside the chat, Chrome tabs of
+ * the agent's own, or the in-app browser's pages in the window beside the chat.
  */
-import { BESIDE, OVERVIEW, OWN, PAGES, TABS } from './guide-texts.ts'
+import { BESIDE, INSIDE, OVERVIEW, OWN, PAGES, TABS } from './guide-texts.ts'
 import { commandsGuide } from './short.ts'
 
-/** Every topic by name, the overview first: beside a chat's tab, or in tabs of the agent's own,
- *  where the person's tabs are out of reach and have no topic. */
-const topics = (beside: boolean): Readonly<Record<string, string>> => ({
-  window: beside ? OVERVIEW : OWN,
+/** Where the hands act: beside a chat in Chrome (`w1`), in Chrome tabs of the agent's own, or in
+ *  the window's own pages (the in-app browser). */
+export type Where = 'beside' | 'own' | 'window'
+
+const OVERVIEWS: Readonly<Record<Where, string>> = { beside: OVERVIEW, own: OWN, window: INSIDE }
+
+/** The person's own tabs' topic, beside a chat in Chrome alone. */
+const PERSONAL: Readonly<Record<Where, Readonly<Record<string, string>>>> = {
+  beside: { tabs: TABS },
+  own: {},
+  window: {},
+}
+
+/** What the description says first after the overview: the tab beside the chat, in Chrome. */
+const FIRST: Readonly<Record<Where, string>> = { beside: `\n\n${BESIDE}`, own: '', window: '' }
+
+/** Every topic by name, the overview first; the person's tabs have a topic beside a chat alone. */
+const topics = (where: Where): Readonly<Record<string, string>> => ({
+  window: OVERVIEWS[where],
   commands: commandsGuide(),
   pages: PAGES,
-  ...(beside ? { tabs: TABS } : {}),
+  ...PERSONAL[where],
 })
 
 /** The list of every topic but the overview, a line each: its first line. */
-function listed(beside: boolean): string {
-  return Object.entries(topics(beside))
+function listed(where: Where): string {
+  return Object.entries(topics(where))
     .filter(([name]) => name !== 'window')
     .map(([name, text]) => `\n- ${name}: ${text.split('\n')[0] ?? ''}`)
     .join('')
 }
 
 /** The guide on `topic`, or the overview and the topics with none named. */
-export function guide(topic: unknown, beside = true): string {
+export function guide(topic: unknown, where: Where = 'beside'): string {
   const name = typeof topic === 'string' && topic.trim() !== '' ? topic.trim() : 'window'
-  const all = topics(beside)
+  const all = topics(where)
   const text = all[name]
   if (text === undefined) {
     throw new Error(`no topic \`${name}\`: the topics are ${Object.keys(all).join(', ')}.`)
   }
   if (name !== 'window') return text
-  return `${text}\n\nThe topics, each printed by the \`guide\` action with its \`topic\`:${listed(beside)}`
+  return `${text}\n\nThe topics, each printed by the \`guide\` action with its \`topic\`:${listed(where)}`
 }
 
 /** The tool's description: the overview up to its first example, then a line a topic. */
-export function description(beside: boolean): string {
-  const overview = beside ? OVERVIEW : OWN
+export function description(where: Where): string {
+  const overview = OVERVIEWS[where]
   const lead = (overview.split('```')[0] ?? overview).trimEnd()
-  const first = beside ? `\n\n${BESIDE}` : ''
-  return `${lead}${first}\n\nThe rest, a topic each, is printed by the \`guide\` action with its \`topic\`; every field says what it does in the schema.${listed(beside)}`
+  return `${lead}${FIRST[where]}\n\nThe rest, a topic each, is printed by the \`guide\` action with its \`topic\`; every field says what it does in the schema.${listed(where)}`
 }

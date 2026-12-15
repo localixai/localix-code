@@ -36,8 +36,8 @@
  *                                                                               hands
  *   3 web         apps/web: the product's page, in a browser and in its Tauri   contracts,
  *                 shell, reaching the account's machines through the relay      runtime,
- *                 (the page client on a relay transport, one per machine)       transport-relay,
- *                                                                               ui, view
+ *                 (the page client on a relay transport, one per machine); the  transport-relay,
+ *                 hands composed with the Mac's pages                           ui, view, hands
  *   3 catalog     apps/catalog: the stand the shared ui is proven on            ui, fixtures
  *
  * The wire is `@localix-ai/localixd-sdk`'s: its types, decoders and `readMeta` (no I/O) in the core,
@@ -131,12 +131,13 @@ module.exports = {
     ],
   },
   // A browser's hands with no platform (the probe, interact, the window tool's actions over a
-  // host's ports): Chrome's extension takes it, and an in-app browser on the Mac and Android next.
+  // host's ports): Chrome's extension takes it, and the app's page for the Mac's own pages. Vite
+  // builds the probe for both (`src/build`, the one build its hosts' configs use).
   [`${SCOPE}hands`]: {
     dir: 'packages/hands',
     layer: 2.5,
     uses: [`${SCOPE}runtime`],
-    npm: [],
+    npm: ['vite'],
   },
   [`${SCOPE}fixtures`]: {
     dir: 'packages/fixtures',
@@ -186,6 +187,9 @@ module.exports = {
       `${SCOPE}transport-relay`,
       `${SCOPE}ui`,
       `${SCOPE}view`,
+      // The host composes the agent's hands with its platform's ports: the Mac's own pages
+      // driven through the shell, the probe built once by the hands' own build.
+      `${SCOPE}hands`,
     ],
     npm: [
       '@localix-ai/localixd-sdk',

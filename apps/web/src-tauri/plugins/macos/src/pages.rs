@@ -11,6 +11,7 @@
 //! page does. Every call is on the main thread, as AppKit and WebKit ask.
 
 mod delegate;
+mod shot;
 
 use std::ffi::c_void;
 
@@ -27,6 +28,8 @@ use objc2_foundation::{
 use objc2_web_kit::{WKContentWorld, WKWebView, WKWebViewConfiguration, WKWebsiteDataStore};
 
 use delegate::PageDelegate;
+
+pub use shot::Snapshot;
 
 /// What a page's view says now.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -122,6 +125,14 @@ const WORLD: &str = "localix";
 const HANDLER: &str = "localixPages";
 /// The view's values whose change is told: as the ui's `PageState` reads them.
 const OBSERVED: [&str; 5] = ["URL", "title", "loading", "canGoBack", "canGoForward"];
+/// The size a page is laid out at until the ui places it: an agent's page in a session nobody
+/// looks at has a viewport as a laptop's window would, so what it reads and acts on is laid out.
+const RESTING: Frame = Frame {
+    x: 0.0,
+    y: 0.0,
+    width: 1280.0,
+    height: 800.0,
+};
 
 const fn rect(frame: Frame) -> CGRect {
     CGRect {
@@ -194,15 +205,9 @@ impl Page {
                     &world,
                     &NSString::from_str(HANDLER),
                 );
-            let zero = rect(Frame {
-                x: 0.0,
-                y: 0.0,
-                width: 0.0,
-                height: 0.0,
-            });
             let web = WKWebView::initWithFrame_configuration(
                 WKWebView::alloc(main),
-                zero,
+                rect(RESTING),
                 &configuration,
             );
             web.setNavigationDelegate(Some(ProtocolObject::from_ref(&*delegate)));

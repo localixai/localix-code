@@ -4,7 +4,7 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import { readNavigating, readPageText, readSnapshot } from '../src/probe-replies.ts'
+import { readNavigating, readPageText, readSnapshot, readWaited } from '../src/probe-replies.ts'
 
 describe('readSnapshot', () => {
   test('keeps what reading and acting need', () => {
@@ -28,5 +28,10 @@ describe('readSnapshot', () => {
   test('a settle that names no navigation is none', () => {
     expect(readNavigating({ navigating: true })).toBe(true)
     expect(readNavigating(null)).toBe(false)
+  })
+
+  test("a wait's reply says whether the text showed", () => {
+    expect(readWaited({ shown: true, ms: 200 })).toEqual({ shown: true, ms: 200 })
+    expect(() => readWaited({ ms: 1 })).toThrow("the probe's wait reply is not one")
   })
 })

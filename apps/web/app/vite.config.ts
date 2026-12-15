@@ -9,12 +9,15 @@ import react from '@vitejs/plugin-react'
 import { resolve } from 'node:path'
 import { defineConfig } from 'vite'
 
+import { probeBuild } from '@localix-code/hands/build'
+
 const here = import.meta.dirname
 
 export default defineConfig({
   root: here,
   publicDir: resolve(here, '../preview/public'),
-  plugins: [react(), tailwind()],
+  // The agents' hands' probe, by the hands' own build: its text the shell puts into the Mac's pages.
+  plugins: [react(), tailwind(), probeBuild({ target: 'safari16' })],
   // Asset URLs relative to the page, as the app's own origin serves them.
   base: './',
   define: {

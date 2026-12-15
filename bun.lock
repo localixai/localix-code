@@ -92,6 +92,7 @@
       "version": "0.10.0",
       "dependencies": {
         "@localix-code/contracts": "workspace:*",
+        "@localix-code/hands": "workspace:*",
         "@localix-code/runtime": "workspace:*",
         "@localix-code/transport-relay": "workspace:*",
         "@localix-code/ui": "workspace:*",
@@ -152,6 +153,9 @@
       "version": "0.0.0",
       "dependencies": {
         "@localix-code/runtime": "workspace:*",
+      },
+      "devDependencies": {
+        "vite": "8.4.1",
       },
     },
     "packages/patch": {

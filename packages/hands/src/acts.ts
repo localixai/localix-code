@@ -1,28 +1,35 @@
 /**
- * The window tool's actions in Chrome, each one `Done` (a report, the page, a picture): `open` an
- * address in the tab beside the chat, `interact` in it, `screenshot`, `guide`, and `steps` of
- * them. A page's snapshot after an act is told as its changes against what the agent last read
+ * The window tool's actions in a browser, each one `Done` (a report, the page, a picture): `open`
+ * an address in a tab (Chrome's beside the chat, one of the agent's own, a page of the window),
+ * `interact` in it, `screenshot`, `guide`, and `steps` of them. A tab is its key here; what the
+ * host knows it by (Chrome's number, the window's page id) stays the host's. A page's snapshot after an act is told as its changes against what the agent last read
  * whole (`changes.ts`), and the refs the agent gives are acted in the snapshot it last read of
  * that tab (`interact.ts`).
  */
 import { webAddress } from './address.ts'
 import { Seen } from './changes.ts'
+import type { Where } from './guide.ts'
 import { guide } from './guide.ts'
 import type { Done, Interacted, PagePort, Picture } from './interact.ts'
 import { runInteract, unread } from './interact.ts'
 import type { Step } from './steps.ts'
 import { planSteps, runSteps, STEP_ACTIONS } from './steps.ts'
-import type { HandTab, Made } from './tabs.ts'
+import type { Made } from './tabs.ts'
 
 /** Where a tab opens when no address is given. */
 const SEARCH_PAGE = 'https://duckduckgo.com/'
 
 type Input = Readonly<Record<string, unknown>>
 
-/** The tabs the agent acts in (`tabs.ts`). */
-interface TabsPort {
-  readonly get: (key: unknown) => HandTab
-  readonly forOpen: (key: unknown, beside: boolean) => Promise<{ tab: HandTab; made: Made }>
+/** A tab as the actions know it: its key, as the listing says it. */
+export interface KeyedTab {
+  readonly key: string
+}
+
+/** The tabs the agent acts in (Chrome's: `tabs.ts`). */
+interface TabsPort<T extends KeyedTab> {
+  readonly get: (key: unknown) => T
+  readonly forOpen: (key: unknown, beside: boolean) => Promise<{ tab: T; made: Made }>
   readonly close: (keys: readonly string[]) => Promise<string[]>
 }
 
@@ -41,14 +48,14 @@ export interface Shot {
 }
 
 /** What the actions reach the browser through: a host's tabs, pages and pictures. */
-export interface HandsPorts {
-  /** Whether a chat sits beside the tab `w1`, which is what the guide's overview says. */
-  readonly beside: boolean
-  readonly tabs: TabsPort
-  readonly page: (tab: HandTab) => PagePort
+export interface HandsPorts<T extends KeyedTab> {
+  /** Where the hands act, which is what the guide's overview says. */
+  readonly where: Where
+  readonly tabs: TabsPort<T>
+  readonly page: (tab: T) => PagePort
   /** `url` loaded in `tab`, followed until it is: false when it is still loading. */
-  readonly go: (tab: HandTab, url: string) => Promise<boolean>
-  readonly shoot: (tab: HandTab, selector: string | null) => Promise<Shot>
+  readonly go: (tab: T, url: string) => Promise<boolean>
+  readonly shoot: (tab: T, selector: string | null) => Promise<Shot>
 }
 
 /** The name of each action a step or a call may be. */
@@ -67,10 +74,10 @@ interface Known {
 }
 
 /** Every action, each answering `Done`. */
-export class HandActs {
+export class HandActs<T extends KeyedTab> {
   private known = new Map<string, Known>()
 
-  constructor(private readonly ports: HandsPorts) {}
+  constructor(private readonly ports: HandsPorts<T>) {}
 
   readonly doers: Readonly<Record<HandAction, (input: Input) => Promise<Done>>> = {
     open: (input) => this.open(input),
@@ -78,7 +85,7 @@ export class HandActs {
     screenshot: (input) => this.screenshot(input),
     close: (input) => this.close(input),
     guide: async (input) => ({
-      report: guide(input['topic'], this.ports.beside),
+      report: guide(input['topic'], this.ports.where),
       state: null,
       missed: false,
     }),
@@ -131,7 +138,7 @@ export class HandActs {
 
   /** The page after an act: its changes since the agent read it whole, or whole again. Either
    *  way the agent reads that snapshot's refs from now. */
-  private told(tab: HandTab, done: Interacted): string | null {
+  private told(tab: T, done: Interacted): string | null {
     const page = done.state
     if (page === null) return null
     const known = this.known.get(tab.key)

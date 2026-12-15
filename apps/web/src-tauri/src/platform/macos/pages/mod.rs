@@ -6,16 +6,21 @@
 //! data store of its own, Localix's scripts only in Localix's content world. Here, with no
 //! `unsafe`: the commands, the pages kept by id on the main thread with their windows, where each
 //! is placed (`geometry.rs`), what it may load (`policy.rs`), its state (`state.rs`), find and
-//! pick (`scripts.rs`) and what it tells its window (`teller.rs`). Commands without `async` run on
-//! the main thread, where AppKit and WebKit are reached.
+//! pick (`scripts.rs`), the agent's hands and pictures (`hands_commands.rs`, `hands.rs`,
+//! `shot.rs`, `waits.rs`) and what it tells its window (`teller.rs`). Commands without `async` run
+//! on the main thread, where AppKit and WebKit are reached.
 
 mod epoch;
 mod evidence;
 mod geometry;
+mod hands;
+pub(crate) mod hands_commands;
 mod policy;
 mod scripts;
+mod shot;
 mod state;
 mod teller;
+mod waits;
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -176,6 +181,9 @@ pub(crate) fn page_close(id: String) -> Result<(), String> {
     main_thread()?;
     // Dropped outside the borrow: the view's teardown may call back into nothing of ours.
     let gone = PAGES.with_borrow_mut(|pages| pages.remove(&id));
+    if let Some(kept) = &gone {
+        kept.teller.settle("the page was closed");
+    }
     drop(gone);
     Ok(())
 }
@@ -275,5 +283,8 @@ pub(crate) fn forget(label: &str) {
             .collect();
         ids.iter().filter_map(|id| pages.remove(id)).collect()
     });
+    for kept in &gone {
+        kept.teller.settle("the window was closed");
+    }
     drop(gone);
 }

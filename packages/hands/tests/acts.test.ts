@@ -8,6 +8,7 @@ import { describe, expect, test } from 'bun:test'
 import type { HandsPorts } from '../src/acts.ts'
 import { HandActs } from '../src/acts.ts'
 import type { PagePort } from '../src/interact.ts'
+import type { HandTab } from '../src/tabs.ts'
 import { HandTabs } from '../src/tabs.ts'
 
 /** What `work` failed with, or `no error`. */
@@ -56,8 +57,8 @@ function fake() {
     read: async () => ({ text: '', offset: 0, total: 0 }),
     told: () => [],
   })
-  const ports: HandsPorts = {
-    beside: true,
+  const ports: HandsPorts<HandTab> = {
+    where: 'beside',
     tabs,
     page,
     go: async (tab, url) => {
@@ -142,12 +143,10 @@ describe('HandActs', () => {
 
   test('guide prints a topic, and the overview names the rest', async () => {
     const { acts } = fake()
-    expect((await acts.doers.guide({ topic: 'pages' })).report).toStartWith(
-      'A site in the tab `w1`',
-    )
+    expect((await acts.doers.guide({ topic: 'pages' })).report).toStartWith('A site in a tab')
     const overview = (await acts.doers.guide({})).report
     expect(overview).toContain('- commands: Short steps')
-    expect(overview).toContain('- pages: A site in the tab `w1`')
+    expect(overview).toContain('- pages: A site in a tab')
     expect(await failure(acts.doers.guide({ topic: 'terminals' }))).toContain(
       'no topic `terminals`: the topics are window, commands, pages, tabs.',
     )

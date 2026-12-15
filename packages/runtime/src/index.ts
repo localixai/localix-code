@@ -87,6 +87,7 @@ export type {
 } from './window/tool.ts'
 export { windowTool } from './window/tool.ts'
 export type { DaemonWindowParts, WindowDocs } from './window/daemon-window.ts'
+export type { WindowHands } from './window/hands.ts'
 export { daemonWindow } from './window/daemon-window.ts'
 export { lineOf, MOST_INPUT, textOf, typed, waitOf } from './window/input.ts'
 export type { McpReply, ToolImage, ToolInfo, Toolbox, ToolOutput } from './mcp/protocol.ts'

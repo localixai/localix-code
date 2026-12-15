@@ -95,8 +95,11 @@ export function tauriPages(shell: PagesShell): WebPages {
     found: ({ ask, found }) => finds.answer(ask, found),
     picked: ({ ask, picked }) => picks.answer(ask, picked),
   }
-  // Each kind's own hearer; the union's member for a kind, which TS cannot pick for an index.
-  shell.listen((said) => (hearers[said.kind] as (told: Told) => void)(said))
+  // Each kind's own hearer; the union's member for a kind, which TS cannot pick for an index. The
+  // agent's hands' kinds are theirs (`tauri-hands.ts`).
+  shell.listen((said) => {
+    if (Object.hasOwn(hearers, said.kind)) (hearers[said.kind] as (told: Told) => void)(said)
+  })
   return {
     open: (id, url) => {
       opened.add(id)

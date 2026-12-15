@@ -25,6 +25,7 @@ import {
   createPageStore,
   createWorkspaceAsks,
   followWindowTitle,
+  preferences,
 } from '@localix-code/ui'
 
 import { version } from '../../package.json' with { type: 'json' }
@@ -35,6 +36,8 @@ import type { Machines } from './machines.ts'
 import type { PageActs } from './page-acts.ts'
 import { actOf } from './page-acts.ts'
 import type { Transport } from './platform/port.ts'
+import type { PageReading } from './page-reader.ts'
+import type { PageProbes } from './platform/tauri-hands.ts'
 import { machineHost } from './relay-host.ts'
 import { keyed, openCarried, routeOf } from './window-place.ts'
 
@@ -75,6 +78,8 @@ export interface MachineWindowDeps {
   readonly storage?: Pick<Storage, 'getItem' | 'setItem'>
   /** The window's own pages (the Mac's in-app browser), read for a page chip as a message goes. */
   readonly pages?: WebPages
+  /** The probe in those pages, which the agents' hands act through (the Mac's). */
+  readonly probes?: PageProbes
 }
 
 /** What a host's window is drawn from and acts by. */
@@ -92,6 +97,18 @@ export interface MachineWindow {
 }
 
 const warn = (text: string) => consoleLog.warn(text)
+
+/** How long a message waits for the person's selection on a page, at most. */
+const SELECTION_MS = 1500
+
+/** A page as its probe adds to a message: the person's selection, and Agent access. */
+const pageReading = (probes: PageProbes): PageReading => ({
+  selection: async (id) => {
+    const text = await probes.call(id, 'selection', null, SELECTION_MS)
+    return typeof text === 'string' ? text : ''
+  },
+  agent: () => preferences().agentAccess,
+})
 
 export function machineWindow(deps: MachineWindowDeps): MachineWindow {
   const { at, hub } = deps
@@ -122,8 +139,12 @@ export function machineWindow(deps: MachineWindowDeps): MachineWindow {
       signOut: deps.signOut,
       ...(deps.walk ? { openFolder: () => walk.open() } : {}),
       ...(deps.missed ? { missed: deps.missed } : {}),
-      window: agentWindow(store, docs, (intent) => intents.act(intent)),
+      window: agentWindow(
+        { store, docs, act: (intent) => intents.act(intent) },
+        deps.pages && deps.probes ? { pages: deps.pages, probes: deps.probes } : null,
+      ),
       ...(deps.pages ? { pages: deps.pages } : {}),
+      ...(deps.probes ? { pageReading: pageReading(deps.probes) } : {}),
     })
   const host = hub ? hub.machines.host(hub.scope, at.id, open) : open()
   if (at.closed) host.setFolder(null)

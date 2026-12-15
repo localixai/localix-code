@@ -11,9 +11,9 @@
  * (probe/told.ts) comes with the replies and is kept until drained.
  */
 import type { Notice } from '@localix-code/hands'
+import { MUTATING, unknownOutcome } from '@localix-code/hands'
 
-/** The probe's file in the extension, as the build writes it (`vite.config.ts`). */
-export const PROBE_FILE = 'hands/probe.js'
+import { PROBE_FILE } from './probe-file.ts'
 
 /** The key a call carries to be the extension's: the probe's own placeholder, which no page can
  *  reach in an isolated world. */
@@ -24,13 +24,6 @@ const PROBE_ENTRY = '__dloop_call'
 
 /** What waits for the probe's replies by id, on the same `window`. */
 const HELD = 'localixHands'
-
-/** The probe's calls that change the page: never made twice when their outcome is unknown. */
-const MUTATING: ReadonlySet<string> = new Set(['act', 'keys', 'settled'])
-
-/** What a call that changes the page fails with when its page went away before it answered. */
-export const unknownOutcome = (name: string): string =>
-  `the page went on to another document while \`${name}\` ran, so whether it took effect is unknown; it is not done again: read the page before acting again`
 
 /** How long a call waits for its reply. */
 const CALL_MS = 20_000

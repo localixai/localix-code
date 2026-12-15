@@ -17,6 +17,7 @@ import type {
 import type { Carry } from '@localix-code/ui'
 
 import type { UpdatesShell } from '../app-updates.ts'
+import type { PageProbes } from './tauri-hands.ts'
 import type { KeptShell } from '../phone/kept.ts'
 import type { ServersShell } from '../phone/servers.ts'
 
@@ -74,6 +75,9 @@ export interface Platform {
   /** Web pages shown inside the window, each a native view of its own over the page (macOS, the
    *  in-app browser, TERM-136); null where none can be, so a link opens outside. */
   readonly pages: WebPages | null
+  /** The probe in each of those pages, which the agents' hands act through (macOS, TERM-136);
+   *  null where the window has no pages, so no agent acts in one. */
+  readonly pageProbes: PageProbes | null
 }
 
 /** The SDK's transport, as the relay's is. */

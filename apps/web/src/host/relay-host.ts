@@ -33,6 +33,7 @@ import type { Crypto, Scope } from '@localix-code/transport-relay'
 import { relayTransport, webCrypto } from '@localix-code/transport-relay'
 import type { WebPages } from '@localix-code/ui'
 
+import type { PageReading } from './page-reader.ts'
 import { pageList, pageReader } from './page-reader.ts'
 import { pickFiles } from './pick-files.ts'
 
@@ -106,6 +107,9 @@ export interface MachineHostDeps {
   /** The window's own pages (the Mac's in-app browser), read for a page chip as a message goes;
    *  none where a link opens outside. */
   readonly pages?: WebPages
+  /** What the agents' hands add to a page as a message reads it (its selection, their access);
+   *  none where they have no hands in the window's pages. */
+  readonly pageReading?: PageReading
 }
 
 export interface MachineWindow {
@@ -114,6 +118,8 @@ export interface MachineWindow {
   readonly allowed: () => boolean
   /** A terminal's picture as the page draws it, for a screenshot (`DaemonWindowParts.picture`). */
   readonly picture?: DaemonWindowParts['picture']
+  /** The window's own pages a chat's agent drives (`DaemonWindowParts.hands`), where it has them. */
+  readonly hands?: DaemonWindowParts['hands']
 }
 
 /** A request passed on as it came, to the client made below. */
@@ -178,7 +184,12 @@ export function machineHost(deps: MachineHostDeps): PageClient {
         ? pageReaders(log, {
             terminal: daemonTerminal(parts.request),
             card: cardReader(parts.request),
-            ...(deps.pages ? { page: pageReader(deps.pages), pages: pageList(deps.pages) } : {}),
+            ...(deps.pages
+              ? {
+                  page: pageReader(deps.pages, deps.pageReading ?? null),
+                  pages: pageList(deps.pages),
+                }
+              : {}),
           })
         : { log: (text) => log.debug(text) },
     daemonActions: pageActions(),
@@ -196,6 +207,7 @@ export function machineHost(deps: MachineHostDeps): PageClient {
               folder: () => work?.folder ?? null,
               allowed: served.allowed,
               ...(served.picture ? { picture: served.picture } : {}),
+              ...(served.hands ? { hands: served.hands } : {}),
             }),
           },
         }),

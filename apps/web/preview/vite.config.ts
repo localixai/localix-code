@@ -9,6 +9,8 @@ import react from '@vitejs/plugin-react'
 import { resolve } from 'node:path'
 import { defineConfig } from 'vite'
 
+import { probeBuild } from '@localix-code/hands/build'
+
 import { rigPlugin } from './rig-plugin.ts'
 
 const PORT = process.env['LOCALIX_PREVIEW'] === '1' ? 5311 : 5310
@@ -22,6 +24,12 @@ export default defineConfig({
     ? {}
     : { cacheDir: resolve(import.meta.dirname, '../node_modules/.vite-preview-tests') }),
   publicDir: resolve(import.meta.dirname, 'public'),
-  plugins: [react(), tailwind(), rigPlugin(`http://127.0.0.1:${PORT}`)],
+  plugins: [
+    react(),
+    tailwind(),
+    rigPlugin(`http://127.0.0.1:${PORT}`),
+    // The same page as the app's: the hands' probe it hands the Mac's shell (none here).
+    probeBuild({ target: 'safari16' }),
+  ],
   server: { port: PORT, strictPort: true, host: '127.0.0.1' },
 })

@@ -2,8 +2,10 @@
 //! (`plugins/macos`, `pages::Listener`), which decides each navigation by the policy (`policy.rs`)
 //! and tells the window's page one event, `page`, of four kinds: the page's state as the ui reads
 //! it (`state.rs`) with the load it shows (`epoch.rs`, new at each navigation committed), an address the page asked a window for (the ui opens it as a page tab), where
-//! a find stands, and what was picked to comment on. A failure is kept until the next load starts,
-//! so every state told meanwhile says it.
+//! a find stands, what was picked to comment on, and what an agent's hands call (`hands.rs`) and
+//! picture (`shot.rs`) came to. A failure is kept until the next load starts, so every state told
+//! meanwhile says it. The hands' calls are kept while they wait: a navigation committed meanwhile
+//! tells each lost, and the page's end tells each why, so nothing waits on a page gone.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -14,9 +16,12 @@ use tauri::{AppHandle, Emitter};
 
 use super::epoch;
 use super::evidence::{Picked, Posted, posted_of};
+use super::hands::{Outcome, reply_of};
 use super::policy::{Navigation, navigation};
 use super::scripts::Found;
+use super::shot::Shooting;
 use super::state::{Facts, PageState, Unloaded, state_of};
+use super::waits::Waits;
 
 /// The event the window's page hears its pages by.
 pub(super) const EVENT: &str = "page";
@@ -45,6 +50,21 @@ pub(crate) enum Told {
         ask: u64,
         picked: Option<PickedOn>,
     },
+    /// What the hands' call `ask` came to, on the load it was made on.
+    Hands {
+        id: String,
+        ask: u64,
+        epoch: Option<String>,
+        #[serde(flatten)]
+        outcome: Outcome,
+    },
+    /// What the picture `ask` came to.
+    Shot {
+        id: String,
+        ask: u64,
+        #[serde(flatten)]
+        shooting: Shooting,
+    },
 }
 
 /// A page's teller: its window, its id, and what it last knew.
@@ -56,6 +76,8 @@ pub(crate) struct Teller {
     unloaded: RefCell<Option<Unloaded>>,
     /// The load the page shows: new at each navigation it commits.
     epoch: RefCell<Option<String>>,
+    /// The hands' calls and pictures that wait, by ask.
+    waits: RefCell<Waits>,
 }
 
 impl Teller {
@@ -67,6 +89,7 @@ impl Teller {
             facts: RefCell::new(Facts::default()),
             unloaded: RefCell::new(None),
             epoch: RefCell::new(None),
+            waits: RefCell::new(Waits::default()),
         })
     }
 
@@ -109,6 +132,64 @@ impl Teller {
         let picked = picked.map(|picked| PickedOn { picked, epoch });
         self.tell(&Told::Picked { id, ask, picked });
     }
+
+    /// A hands call `ask` is made on the load the page shows now, which is its word.
+    pub(crate) fn calling(&self, ask: u64) -> Option<String> {
+        let epoch = self.epoch.borrow().clone();
+        self.waits.borrow_mut().call(ask, epoch.clone());
+        epoch
+    }
+
+    /// Whether `ask` still waits (a call told lost meanwhile does not).
+    pub(crate) fn waits(&self, ask: u64) -> bool {
+        self.waits.borrow().waits(ask)
+    }
+
+    /// What hands call `ask` came to; one that waits no more is not told again.
+    pub(crate) fn answered(&self, ask: u64, outcome: Outcome) {
+        let told = self.waits.borrow_mut().answered(&self.id, ask, outcome);
+        self.tell_all(told);
+    }
+
+    /// A picture `ask` is being taken.
+    pub(crate) fn shooting(&self, ask: u64) {
+        self.waits.borrow_mut().shot(ask);
+    }
+
+    /// What picture `ask` came to.
+    pub(crate) fn shot(&self, ask: u64, shooting: Shooting) {
+        let told = self.waits.borrow_mut().shot_taken(&self.id, ask, shooting);
+        self.tell_all(told);
+    }
+
+    /// The page ends: everything that waits on it is told `why`.
+    pub(crate) fn settle(&self, why: &str) {
+        let told = self.waits.borrow_mut().ended(&self.id, why);
+        self.tell_all(told);
+    }
+
+    /// A navigation committed: a new load, and every call made on another one told lost.
+    fn committed(&self) {
+        *self.epoch.borrow_mut() = Some(epoch::next());
+        let told = self.waits.borrow_mut().committed(&self.id);
+        self.tell_all(told);
+    }
+
+    /// Tells each of `told`, outside any borrow.
+    fn tell_all(&self, told: impl IntoIterator<Item = Told>) {
+        for one in told {
+            self.tell(&one);
+        }
+    }
+
+    /// A post of one of Localix's scripts: a pick's end, or a hands call's reply.
+    fn posted(&self, body: &str) {
+        if let Some(Posted::Picked { ask, picked }) = posted_of(body) {
+            self.picked(ask, picked);
+        } else if let Some(reply) = reply_of(body) {
+            self.answered(reply.ask, reply.outcome);
+        }
+    }
 }
 
 /// The listener the native view holds: the teller it shares with the page's commands.
@@ -131,7 +212,7 @@ impl Listener for Heeded {
         let teller = &self.0;
         match heard {
             Heard::Started => *teller.unloaded.borrow_mut() = None,
-            Heard::Committed => *teller.epoch.borrow_mut() = Some(epoch::next()),
+            Heard::Committed => teller.committed(),
             Heard::Changed(facts) => {
                 *teller.facts.borrow_mut() = facts_of(facts);
                 teller.tell_state();
@@ -149,11 +230,7 @@ impl Listener for Heeded {
                 *teller.unloaded.borrow_mut() = Some(Unloaded::Download);
                 teller.tell_state();
             }
-            Heard::Posted(body) => {
-                if let Some(Posted::Picked { ask, picked }) = posted_of(&body) {
-                    teller.picked(ask, picked);
-                }
-            }
+            Heard::Posted(body) => teller.posted(&body),
         }
     }
 }

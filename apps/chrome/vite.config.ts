@@ -7,13 +7,14 @@
  */
 import tailwind from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import type { Plugin } from 'vite'
-import { build, defineConfig } from 'vite'
+import { defineConfig } from 'vite'
+
+import { probeBuild } from '@localix-code/hands/build'
 
 import pkg from './package.json'
-import { PROBE_FILE } from './src/hands/probe-link.ts'
+import { PROBE_FILE } from './src/hands/probe-file.ts'
 import { manifestOf, PAGES, WORKER } from './src/manifest.ts'
 
 const here = import.meta.dirname
@@ -30,37 +31,9 @@ const manifest = (): Plugin => ({
   },
 })
 
-/** The page probe (`@localix-code/hands`' `probe/`), built from its source into one script for
- *  Chrome's tabs. Found by `require.resolve`: Vite rewrites `import.meta.resolve` in a config to a
- *  loader hook of its own, which a config loaded right after another build's sometimes lacked
- *  ("Cannot find package 'vite-module-runner:import-meta-resolve'"). */
-const PROBE = createRequire(import.meta.url).resolve('@localix-code/hands/probe')
-
-/** Builds the probe as one script that runs as it is injected (`src/hands/probe-link.ts`): a
- *  window nobody sees is never one here, and a script's run is held to 20 seconds. */
-const probe = (): Plugin => ({
-  name: 'localix-chrome-probe',
-  async generateBundle() {
-    const built = await build({
-      configFile: false,
-      logLevel: 'warn',
-      define: { __HEADLESS__: 'false', __SCRIPT_MS__: '20000' },
-      build: {
-        write: false,
-        target: 'chrome123',
-        minify: true,
-        lib: { entry: PROBE, formats: ['iife'], name: 'localixProbe', fileName: () => 'probe.js' },
-      },
-    })
-    const [output] = Array.isArray(built) ? built : [built]
-    const chunk = output && 'output' in output ? output.output[0] : undefined
-    if (chunk?.type !== 'chunk') throw new Error('the probe built nothing')
-    this.emitFile({ type: 'asset', fileName: PROBE_FILE, source: chunk.code })
-  },
-})
-
 export default defineConfig({
-  plugins: [react(), tailwind(), manifest(), probe()],
+  // The hands' probe, by the hands' own build: one script Chrome puts into a tab (probe-link.ts).
+  plugins: [react(), tailwind(), manifest(), probeBuild({ target: 'chrome123', file: PROBE_FILE })],
   base: './',
   define: { 'process.env.NODE_ENV': JSON.stringify('production') },
   build: {

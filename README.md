@@ -64,7 +64,8 @@ left it, even after a restart.
   Chrome (below).
 - The agent works the window. The agent in the chat reads the window as it stands (the project,
   the work session, its branch and uncommitted files, what waits for you), opens terminals and
-  files beside it and pages in your Chrome, acts in them and works the board, through the window's own MCP tools,
+  files beside it and pages (on the Mac in the window's own page tabs, elsewhere in your Chrome),
+  acts in them and works the board, through the window's own MCP tools,
   granted to that chat alone; Agent access in Settings turns them off for every chat. A card of
   the board runs in a chat, and is context for any chat of the project: `@` › Board, or the
   card open on the board, offered as the open file is.

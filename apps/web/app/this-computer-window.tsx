@@ -116,8 +116,12 @@ function platformParts(platform: Platform, here: boolean, app: AppSettings | nul
   }
 }
 
-/** The window's own pages, where the platform has them, read for a page chip as a message goes. */
-const pagesOf = (platform: Platform) => (platform.pages === null ? {} : { pages: platform.pages })
+/** The window's own pages, where the platform has them, read for a page chip as a message goes,
+ *  with the probe the agents' hands act in them through. */
+const pagesOf = (platform: Platform) => ({
+  ...(platform.pages === null ? {} : { pages: platform.pages }),
+  ...(platform.pageProbes === null ? {} : { probes: platform.pageProbes }),
+})
 
 /** The Mac's localixd follows the app's account (signed in once, another one said, not
  *  switched), and its page joins the account by that localixd's approval, shown to no one.
