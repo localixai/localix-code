@@ -5,6 +5,22 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-15
+
+- Settings is one column beside its list, each row's buttons quiet on the column's right edge.
+- Sessions lists your own work first; sessions started elsewhere wait folded under one line,
+  Other Sessions.
+- localixd's log reads like a console, its times in your own time zone, with a day's heading
+  where the day changes, and fills the panel.
+- A terminal scrolls with the wheel and the trackpad; over `less`, `man` or `top` the wheel sends
+  arrow keys, as in a terminal app.
+- When the localixd answering is an older one kept because it runs work, the event center says a
+  newer one is ready, with a way to localixd's panel and its Restart.
+- Add a Coding Agent… opens Settings on Agents, and a new chat with no agent keeps its quiet
+  start list.
+- A chat with Localix CLI starts again: localixd 0.9.0 no longer hands it the window's tools in a
+  form it refuses. Needs localixd 0.9.0.
+
 ## [0.7.0] - 2026-12-15
 
 - Settings in the chat's title bar: a gear opens the one Settings on its list. More holds
