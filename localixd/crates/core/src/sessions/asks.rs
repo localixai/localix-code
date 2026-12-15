@@ -82,6 +82,13 @@ pub(super) struct Asks {
     pub(super) tied: super::tied::Tied,
 }
 
+impl Asks {
+    /// The kind of open question `number`.
+    pub(super) fn kind_of(&self, number: u64) -> Option<&Kind> {
+        self.open.get(&number).map(|open| &open.kind)
+    }
+}
+
 /// Whether `conn`'s device may answer and its client takes a question of `kind`.
 fn answers(world: &World, conn: ConnId, kind: &Kind) -> bool {
     world.peers().get(conn).is_some_and(|peer| {

@@ -17,6 +17,8 @@
 #[path = "model/world.rs"]
 mod world;
 
+#[path = "model/dpop.rs"]
+mod dpop;
 #[path = "model/picture.rs"]
 mod picture;
 #[path = "model/profile.rs"]
@@ -173,7 +175,7 @@ fn a_page_from_elsewhere_changes_nothing() {
 #[test]
 fn a_refused_refresh_needs_a_login_and_a_changed_issuer_too() {
     let stored = Stored::from_bytes(
-        br#"{"version":1,"issuer":"http://127.0.0.1:9","subject":"s","refreshToken":"gone"}"#,
+        br#"{"version":2,"issuer":"http://127.0.0.1:9","subject":"s","refreshToken":"gone","dpopKey":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc"}"#,
     )
     .unwrap();
     let mut world = World::new(Ok(Some(stored.clone())));

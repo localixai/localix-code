@@ -7,6 +7,7 @@ use std::future::Future;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use localixd_account::secrets::Secret;
 use localixd_account::{HttpId, Input, Page, Request, Response, Seed, Stored};
 use localixd_contracts::ext::account::AttemptId;
 use localixd_http::Client;
@@ -83,16 +84,24 @@ impl Wire for Net {
     fn http(&mut self, id: HttpId, request: Request, back: Back) {
         let client = self.client.clone();
         tokio::spawn(async move {
-            let answer = match (&request.form, &request.bearer) {
-                (Some(form), _) => (client.post_form(&request.url, form.as_bytes(), ANSWER_BYTES))
+            let (url, dpop) = (&request.url, request.dpop.as_ref().map(Secret::expose));
+            let answer = match (&request.form, &request.access, dpop) {
+                (Some(form), _, None) => (client.post_form(url, form.as_bytes(), ANSWER_BYTES))
                     .await
                     .map(|(status, body)| Response { status, body }),
-                (None, Some(token)) => {
-                    (client.get_bearer(&request.url, token.expose(), ANSWER_BYTES))
+                (Some(form), _, Some(proof)) => {
+                    (client.post_form_proven(url, form.as_bytes(), proof, ANSWER_BYTES))
                         .await
                         .map(|(status, body)| Response { status, body })
                 }
-                (None, None) => client
+                (None, Some(token), Some(proof)) => {
+                    (client.get_proven(url, token.expose(), proof, ANSWER_BYTES))
+                        .await
+                        .map(|(status, body)| Response { status, body })
+                }
+                // The machine sends an access token only with its proof; a `GET` without one
+                // is a plain one (discovery, the keys, a picture).
+                (None, _, _) => client
                     .get(&request.url, ANSWER_BYTES)
                     .await
                     .map(|body| Response { status: 200, body }),

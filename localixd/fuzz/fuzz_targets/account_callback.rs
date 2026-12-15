@@ -11,19 +11,19 @@ use localixd_account::{Account, CallId, Effect, Input, PageId, Response, Seed, S
 use localixd_contracts::ext::account::{AuthHow, Issuer};
 use localixd_contracts::time::Now;
 
-const DISCOVERY: &str = r#"{"issuer":"https://platform.localix.ai",
-"authorization_endpoint":"https://platform.localix.ai/authorize",
-"token_endpoint":"https://platform.localix.ai/token",
-"jwks_uri":"https://platform.localix.ai/jwks"}"#;
+const DISCOVERY: &str = r#"{"issuer":"https://id.localix.ai",
+"authorization_endpoint":"https://id.localix.ai/authorize",
+"token_endpoint":"https://id.localix.ai/token",
+"jwks_uri":"https://id.localix.ai/jwks"}"#;
 
 fuzz_target!(|data: &[u8]| {
-    let Ok(issuer) = Issuer::try_from("https://platform.localix.ai".to_owned()) else {
+    let Ok(issuer) = Issuer::try_from("https://id.localix.ai".to_owned()) else {
         return;
     };
     let settings = Settings {
         issuer,
         wall_ms: 1_795_996_800_000,
-        relay: Some("https://platform.localix.ai/relay".to_owned()),
+        relay: Some("https://code.localix.ai/relay".to_owned()),
     };
     let mut account = Account::new(settings, Ok(None), Now::from_millis(0));
     let mut out = Vec::new();

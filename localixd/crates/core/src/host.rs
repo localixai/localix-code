@@ -187,7 +187,11 @@ fn tell(world: &mut World, changed: &[HarnessId]) {
 }
 
 /// The answer to `_ai.localix/machine/info`: the machine's facts and the daemon's own.
-fn info(world: &mut World, reply: Reply) -> Result<Value, localixd_contracts::acp::Error> {
+fn info(
+    world: &mut World,
+    from: Caller,
+    reply: Reply,
+) -> Result<Value, localixd_contracts::acp::Error> {
     let Reply::Read(ReadAnswer::Machine(facts)) = reply else {
         return Err(localixd_contracts::acp::Error::internal_error().data("no machine facts"));
     };
@@ -203,6 +207,8 @@ fn info(world: &mut World, reply: Reply) -> Result<Value, localixd_contracts::ac
         cpus: facts.cpus,
         memory: facts.memory,
         daemon,
+        // The home is a path of the person's: only a device that may read there is told it.
+        home: (facts.home).filter(|home| crate::files::may_read(world, from.conn, home)),
         meta: None,
     };
     world.serialized(&result)
@@ -264,7 +270,7 @@ impl Machine for Host {
     fn answered(&mut self, world: &mut World, waiting: Waiting, reply: Reply) {
         match waiting {
             Waiting::Info(from) => {
-                let answer = info(world, reply);
+                let answer = info(world, from, reply);
                 world.answer(from.conn, from.req, answer);
             }
             Waiting::Refresh => self.checked(world, reply),

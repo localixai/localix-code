@@ -2,6 +2,7 @@
 
 use crate::access::AccessChanged;
 use crate::ext::account::AuthSnapshot;
+use crate::ext::computer::ComputerStatus;
 use crate::ext::daemon::DaemonLog;
 use crate::ext::files::FilesChanged;
 use crate::ext::harnesses::{HarnessesChanged, HarnessesPreparing};
@@ -18,6 +19,7 @@ use crate::ext::terminal_frame::TerminalFrame;
 use crate::ext::terminals::{TerminalExited, TerminalSecret};
 use crate::ext::trust::{TrustRequestNote, TrustState};
 use crate::ext::usage::UsageChanged;
+use crate::ext::work::{WorkChanged, WorkDeleted, WorkProjectChanged};
 use crate::stream::SessionGap;
 
 /// One notification of ours: its name on the wire and what it carries.
@@ -99,6 +101,14 @@ notifications! {
     TerminalsTitleNote = "_ai.localix/terminals/title": TerminalTitle;
     /// A harness's usage reads differently now.
     UsageChangedNote = "_ai.localix/usage/changed": UsageChanged;
+    /// A task was made or changed: the task now, to every client whose device may read it.
+    WorkChangedNote = "_ai.localix/work/changed": WorkChanged;
+    /// A task was deleted; only to clients whose device may read its project.
+    WorkDeletedNote = "_ai.localix/work/deleted": WorkDeleted;
+    /// A project's limit changed; only to clients whose device may read it.
+    WorkProjectChangedNote = "_ai.localix/work/projectChanged": WorkProjectChanged;
+    /// Where using the computer stands changed; only to clients that named the computer protocol.
+    ComputerChangedNote = "_ai.localix/computer/changed": ComputerStatus;
     /// The sign-in to the person's Localix Account changed: where it stands now, whole.
     AuthChangedNote = "_ai.localix/auth/changed": AuthSnapshot;
     /// A step of an enrolment into the account's trust log, on either side.

@@ -57,6 +57,13 @@ pub fn terminal_limits(settings: &DaemonSettings) -> TerminalLimits {
     }
 }
 
+/// This machine's id, of the device key `serve` made or found (its one derivation,
+/// `localixd_e2e::device::device_id`); none while there is none (`ai.localix/daemon.machine`).
+fn machine(home: &Path) -> Option<localixd_contracts::ext::machines::MachineId> {
+    let key = crate::identity::read_device(home).ok().flatten()?;
+    localixd_contracts::ext::machines::MachineId::try_from(key.id()).ok()
+}
+
 /// The core over what was read at boot: the models the person starred, the settings and the
 /// projects, the
 /// terminals' limits `daemon.toml` gives, the shell a terminal of the shell source runs
@@ -77,11 +84,13 @@ pub(crate) async fn core(
         .with_favorites(chosen.favorites)
         .with_prefs(chosen.prefs)
         .with_projects(chosen.projects)
+        .with_work(chosen.work)
         .with_terminal_limits(limits)
         .with_shell(Some(shell))
         .with_home(Native::home(env).map(str::to_owned))
         .with_mcp_bridge(adapters.serve_mcp().await)
         .with_restart(restart)
+        .on_machine(machine(home))
 }
 
 /// What earlier runs learned of each harness, read once at boot; a harness whose facts cannot be

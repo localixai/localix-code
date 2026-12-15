@@ -170,13 +170,15 @@ impl Account {
             && let Some(token) = self.discovery.as_ref().map(|d| d.token.clone())
         {
             let code = device_code.expose().to_owned();
-            let id = self.post(
+            let key = attempt.secrets.dpop.clone();
+            let id = self.post_proven(
                 &token,
                 &[
                     ("grant_type", DEVICE_GRANT),
                     ("device_code", &code),
                     ("client_id", CLIENT_ID),
                 ],
+                &key,
                 out,
             );
             *ask = Ask::Sent { id, at: now };
@@ -242,7 +244,8 @@ impl Account {
         // UserInfo endpoint, when the issuer offers one, before the sign-in is kept.
         match self.discovery.as_ref().and_then(|d| d.userinfo.clone()) {
             Some(endpoint) => {
-                let id = self.get_bearer(&endpoint, tokens.access.clone(), out);
+                let key = attempt.secrets.dpop.clone();
+                let id = self.get_proven(&endpoint, tokens.access.clone(), &key, out);
                 attempt.stage = Stage::Profiling {
                     id,
                     tokens,
@@ -270,10 +273,14 @@ impl Account {
             out.push(Effect::Page(page, SIGNED_IN));
         }
         attempt.close(out);
-        out.push(Effect::Save(Some(Stored::new(&account, Some(&refresh)))));
+        let key = attempt.secrets.dpop.clone();
+        out.push(Effect::Save(Some(Stored::new(
+            &account,
+            Some((&refresh, &key)),
+        ))));
         self.ended = None;
         let relay = self.settings.relay.as_deref();
-        let session = Session::fresh((account, refresh), tokens, (unread, relay), now);
+        let session = Session::fresh((account, refresh, key), tokens, (unread, relay), now);
         self.state = State::In(session);
     }
 }

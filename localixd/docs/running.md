@@ -9,9 +9,15 @@ command. Adding agents is in [harnesses.md](harnesses.md), letting other devices
 
 ```sh
 curl -fsSL https://dl.localix.ai/install.sh | sh
-localixd login                     # sign in to a Localix Account: serve links to the relay
-tmux new -d -s localixd localixd serve
 ```
+
+That one line is the whole set-up: after installing, it starts `localixd serve` in the background
+(one already running is joined) and, unless the computer is signed in already, runs `localixd
+login`: on a desktop it opens the sign-in page in the browser, elsewhere it prints a code to type
+on any device. With `--enroll-key=<key>` (or `LOCALIXD_ENROLL_KEY`), the key Add Machine makes on
+a device of the account, the computer joins the account's devices at once; without one, a
+computer of an account that has devices waits until one approves it. `--no-login` (or
+`LOCALIXD_NO_LOGIN=1`) installs and stops there, for `localixd login` and `localixd serve` by hand.
 
 To build it yourself instead, see the [README](https://github.com/localixai/localix-code/blob/main/localixd/README.md#building-from-source). The daemon is one static executable for macOS and
 Linux, arm64 and x86_64, on glibc or musl; Android runs the Linux one, in Termux or in a Linux
@@ -146,11 +152,19 @@ last, so a port can be opened for one run without editing the file:
 | `--allow <list>` | `allow` | none | who else may connect to the port: addresses and blocks, comma separated (`10.0.0.5,192.168.1.0/24,fd00::/8`); this machine always may |
 | `--origin <list>` | `allowed_origins` (added to it) | none | pages, beyond the port's own, that may connect |
 | `--insecure` | `insecure = true` | off | lets a port other machines reach carry tokens in plain `ws://` |
+| none | `local = false` | on | with no `tcp`, listens on `127.0.0.1:7787` for pages' own streams alone |
 
 A connection from an address the allow list does not name is closed before anything it sent is
 read; the log says its address (`tcp.refused`) and `access.log` a refusal, `address not
 allowed`. The start's log line `tcp.listening` says the host and port, who may connect, and where
 each value came from (`flag`, `daemon.toml`, `default`).
+
+With no TCP port set and the relay on, `serve` still listens on `127.0.0.1:7787`, for one path
+alone: `/v1/local`, where a page of your account reaches this machine with no relay between, by
+the same end-to-end handshake as through the relay and no token
+([link.md](link.md#the-same-stream-on-this-machine)). Every other path there is `404`. When
+another program holds the port, the log says `local.unbound` once and pages go through the
+relay; `local = false` turns it off.
 
 A loopback port (`127.0.0.1`, `[::1]`, `localhost`) needs nothing more. A port other machines
 reach is refused at start unless both an allow list and `--insecure` (or `insecure = true`) are
@@ -201,7 +215,7 @@ without regard to case. The verbatim forms (`\\?\C:\…`, `\\.\…`) are refused
 | `device.key`, `identity.key`                                    | the machine's Ed25519 key it proves itself to the relay with, and its X25519 Noise key ([link](link.md#keys); 0600, made by the first `serve`) |
 | `trust/log.json`                                                | the account's trust log as this machine holds it: every entry, where it stands, a conflict or split to settle ([trust](trust.md#on-each-machine); 0600 in a 0700 folder, written by the daemon) |
 | `link.status.json`                                              | how the link to the relay fares, read by `link --status` (0600)                                                                                                            |
-| `daemon.db`                                                     | the session id map (and whether each harness keeps its session yet), titles, the models the person starred, the settings the person's clients keep, the projects the person opened, each harness's last options and slash commands (SQLite, 0600; format 8: an older file is migrated in place, below) |
+| `daemon.db`                                                     | the session id map (and whether each harness keeps its session yet), titles, the models the person starred, the settings the person's clients keep, the projects the person opened, the person's work (tasks with their place on the board, notes, steps and links, their projects' ids and limits, a day's receipts of changes), each harness's last options and slash commands (SQLite, 0600; format 11: an older file is migrated in place, below) |
 | `daemon.sock`                                                   | the Unix socket of the one `serve` (0600)                                                                                                                                 |
 | `daemon.pid`                                                    | the pid of the `serve` that claimed the socket, locked while a claim is made (0600)                                                                                       |
 | `daemon.log`                                                    | the log of a `serve` that `acp` started, unless `LOCALIXD_LOG_FILE` names another (0600)                                                                                  |
@@ -214,7 +228,7 @@ each harness, nothing of a conversation: sessions stay where the agents keep the
 
 ### The store's format
 
-`daemon.db` carries its format's number (`pragma user_version`); this daemon writes 8. A file of
+`daemon.db` carries its format's number (`pragma user_version`); this daemon writes 11. A file of
 an older format a released localixd wrote (5, written by 0.1.0 to 0.6.1) is migrated in place the
 first time a newer daemon opens it, one step per format, each step all or nothing. Before the
 first step, a file that holds anything is copied whole beside itself, as

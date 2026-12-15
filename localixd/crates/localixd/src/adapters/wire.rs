@@ -3,9 +3,19 @@
 //! place each way. What a wire answers at once goes straight back to the connection; what it makes
 //! for the core waits in [`Wires`] for the shell to take before its next mail. What a translation
 //! could not carry is logged by name, never by content (S7).
+//!
+//! A client that does not keep up holds no one else (S6, P2): a frame waits for room in its
+//! outbox at most [`SLOW_CLIENT`], and a client whose transport took nothing in that time is cut
+//! (`client.too_slow`); one that still moves is slow, not stopped, and waits again. The waits of
+//! one input share one deadline, so clients that stopped together cost the others one wait, not
+//! one each. A cut client's turns go on (D6); it comes back from its cursor as after any close.
 
 use std::collections::{BTreeMap, VecDeque};
+use std::time::Duration;
 
+use tokio::time::Instant;
+
+use localixd_acp::Busy;
 use localixd_acp1::Loss;
 use localixd_contracts::frame::{ToClient, ToHarness};
 use localixd_core::{ConnId, HarnessConn, Input, Level, Log};
@@ -14,18 +24,30 @@ use super::Adapters;
 use crate::shell::Arrived;
 use crate::versions::{ClientWire, HarnessWire};
 
+/// How long the shell waits for room in a client's full outbox before it cuts that client: the
+/// most one client that stopped reading may hold the others, once.
+pub const SLOW_CLIENT: Duration = Duration::from_millis(250);
+
 /// Each open connection's wire, and the inputs made for the core in order.
 #[derive(Debug, Default)]
 pub(super) struct Wires {
     clients: BTreeMap<ConnId, ClientWire>,
     harnesses: BTreeMap<HarnessConn, HarnessWire>,
     made: VecDeque<Input>,
+    /// When the waits for full outboxes of the input being carried out end: set by the first,
+    /// shared by the rest, cleared once the input's effects are out ([`Wires::settled`]).
+    full_until: Option<Instant>,
 }
 
 impl Wires {
     /// The next input made for the core.
     pub(super) fn made(&mut self) -> Option<Input> {
         self.made.pop_front()
+    }
+
+    /// Every effect of one input is out: the next input's waits get a deadline of their own.
+    pub(super) fn settled(&mut self) {
+        self.full_until = None;
     }
 
     /// A client connection closed: its wire is forgotten.
@@ -93,10 +115,40 @@ impl Adapters {
         }
     }
 
-    /// Sends a client a frame; a connection gone drops it, its close comes back as mail.
-    async fn send_client(&self, conn: ConnId, frame: ToClient) {
-        if let Some(outbox) = self.clients.get(&conn) {
-            let _gone = outbox.send(frame).await;
+    /// Sends a client a frame; a connection gone drops it, its close comes back as mail. A full
+    /// outbox is waited for until the input's shared deadline (a moving transport earns a
+    /// [`SLOW_CLIENT`] of its own each time); a client that took nothing by then is cut and the
+    /// frame dropped with everything it was still owed: its close comes back as mail too.
+    async fn send_client(&mut self, conn: ConnId, mut frame: ToClient) {
+        let Some(outbox) = self.clients.get(&conn) else {
+            return;
+        };
+        let mut until = None;
+        loop {
+            frame = match outbox.try_send(frame) {
+                Ok(()) | Err(Busy::Gone) => return,
+                Err(Busy::Full(frame)) => frame,
+            };
+            let deadline = *until.get_or_insert_with(|| {
+                *self
+                    .wires
+                    .full_until
+                    .get_or_insert_with(|| Instant::now() + SLOW_CLIENT)
+            });
+            let written = outbox.written();
+            match tokio::time::timeout_at(deadline, outbox.room()).await {
+                Ok(Ok(())) => {}
+                Ok(Err(_gone)) => return,
+                Err(_late) if outbox.written() > written => {
+                    until = Some(Instant::now() + SLOW_CLIENT);
+                }
+                Err(_late) => break,
+            }
+        }
+        if let Some(outbox) = self.clients.remove(&conn) {
+            outbox.cut();
+            let slow = Log::new(Level::Warn, "client.too_slow").with("conn", format!("{conn:?}"));
+            self.log.write(&slow);
         }
     }
 

@@ -1,1 +1,5 @@
 /target
+
+# SQLite opens a recorded store beside it with these; the recording is the .db alone.
+*.db-shm
+*.db-wal

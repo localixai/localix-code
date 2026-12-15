@@ -29,13 +29,14 @@ pub mod boundary;
 mod desk;
 pub mod devices;
 mod gate;
+mod kept;
 mod machine_impl;
 pub mod touches;
 
 pub use address::reaches_this_machine;
 pub use desk::{ACCESS_ASK, HELD_PER_CONNECTION};
 use desk::{Held, Stage, Step};
-pub use gate::{Need, Reach, decision_for, needs_of, reaches_here, refusal};
+pub use gate::{Need, Reach, allows, decision_for, needs_of, reaches_here, refusal};
 use touches::Touches as _;
 
 /// A client's request of access and devices: `_ai.localix/devices/*` ([`devices`]).

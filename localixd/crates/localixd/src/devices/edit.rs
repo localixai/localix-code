@@ -230,8 +230,10 @@ pub fn add_device(home: &Path, name: &str, changes: &Changes) -> Result<Added, D
     })
 }
 
-/// Changes one device's entry; `local` unlisted starts from what it may do unlisted: the owner's
-/// profile and a shell (`DeviceGrant::local`), so a change lists it without taking that away.
+/// Changes one device's entry. One unlisted starts from what it may do unlisted, so a change
+/// lists it without taking that away: `local`, the owner's profile and a shell
+/// (`DeviceGrant::local`); a device of the account's trust log, the account's devices' profile
+/// (`AccessConfig::account_entry`), named as the log names it.
 pub(super) fn change_device(
     home: &Path,
     id: &str,
@@ -254,7 +256,12 @@ pub(super) fn change_device(
                 harnesses: None,
                 expires: None,
             },
-            None => return Err(unknown()),
+            None => crate::trust::devices(home)
+                .unwrap_or_default()
+                .into_iter()
+                .find(|each| each.device == device)
+                .and_then(|each| config.account_entry(&each.name))
+                .ok_or_else(unknown)?,
         };
         change(&mut entry)?;
         check_profile(config, entry.profile.as_str())?;

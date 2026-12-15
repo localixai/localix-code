@@ -25,4 +25,6 @@ pub struct MachineFacts {
     pub cpus: Count,
     /// Memory, in bytes.
     pub memory: Count,
+    /// The person's home folder, as the system names it; none when it does not.
+    pub home: Option<String>,
 }

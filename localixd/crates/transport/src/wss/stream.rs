@@ -16,7 +16,9 @@ use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use tokio_tungstenite::tungstenite::{Error, Message};
 
-use super::Socket;
+use tokio::io::{AsyncRead, AsyncWrite};
+use tokio_tungstenite::WebSocketStream;
+
 use super::control::ended_by;
 
 /// The most a stream holds toward its peer before a send waits.
@@ -74,7 +76,12 @@ pub struct StreamSocket {
 }
 
 impl StreamSocket {
-    pub(super) fn new(socket: Socket) -> Self {
+    /// Starts the stream's task on an upgraded socket: one the link dialled, or one a page opened
+    /// on the TCP port ([`crate::Request::upgrade_stream`]).
+    pub(crate) fn new<T>(socket: WebSocketStream<T>) -> Self
+    where
+        T: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+    {
         let (out, commands) = mpsc::channel(8);
         let (heard, incoming) = mpsc::channel(1);
         tokio::spawn(run(socket, commands, heard));
@@ -166,7 +173,10 @@ impl StreamFrames {
 /// The stream's one task: frames out as they are sent, frames in as the reader makes room. The
 /// socket is read only while a place for the next frame is reserved, so a reader that does not
 /// read stops the reading here, never the writing.
-async fn run(socket: Socket, commands: mpsc::Receiver<Out>, heard: mpsc::Sender<In>) {
+async fn run<T>(socket: WebSocketStream<T>, commands: mpsc::Receiver<Out>, heard: mpsc::Sender<In>)
+where
+    T: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+{
     let (mut sink, mut source) = socket.split();
     let mut commands = Some(commands);
     let mut reading = true;

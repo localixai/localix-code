@@ -26,10 +26,21 @@ tungstenite.workspace = true
 # (`issuer/key.rs`), and PKCE's challenge checked: the copies `localixd-account` links.
 rsa.workspace = true
 sha2.workspace = true
-# The fake relay's admission (`relay/admit.rs`): a device's proof verified strictly, as the relay
-# verifies it, over a message the fake builds from docs/link.md on its own; the copy `e2e` links.
-# Lost: `localixd-e2e`'s `verify_proof`, which would hold the daemon's proof to the daemon's code.
+# A page's proof of its key (`relay/page.rs`), signed as a browser signs it; the copy `e2e` links.
 ed25519-dalek.workspace = true
+# The relay of the link's cases, Localix Code's own (`../../../server`, docs/RELAY.md): served in
+# the process with its trust logs in memory, the fake issuer's key as its issuer's
+# (`relay-testkit`'s `Published`), the operating system's clocks and randomness (`relay-crypto`).
+relay-domain.workspace = true
+relay-application.workspace = true
+relay-crypto.workspace = true
+relay-memory.workspace = true
+relay-http.workspace = true
+relay-testkit.workspace = true
+# The relay's runtime, and the front's and the cases' sockets on it (`relay/front`).
+tokio = { workspace = true, features = ["rt-multi-thread", "net", "sync", "time", "macros", "io-util"] }
+tokio-tungstenite.workspace = true
+futures.workspace = true
 
 [dev-dependencies]
 # The documentation's link and configuration examples (`tests/docs.rs`), read by the code that

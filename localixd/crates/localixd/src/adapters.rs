@@ -18,6 +18,8 @@ mod revocations;
 mod terminals;
 mod wire;
 
+pub use wire::SLOW_CLIENT;
+
 use crate::files::FilesLink;
 use crate::git::GitShell;
 use crate::log::Logger;
@@ -227,11 +229,12 @@ impl Executor for Adapters {
         match effect {
             // A connection gone drops what is sent to it; its close comes back as mail.
             Effect::Client(conn, frame) => self.carry_client(conn, frame).await,
-            // The core closes a connection only when its device is revoked: said first.
+            // The core closes a connection only when its device is revoked: said first, then the
+            // connection is cut, so nothing it was sent before is still written (S1, S6).
             Effect::CloseClient(conn) => {
                 self.revocations.revoke(conn);
                 if let Some(outbox) = self.clients.remove(&conn) {
-                    let _gone = outbox.close().await;
+                    outbox.cut();
                 }
             }
             Effect::Spawn(spawn) => self.spawn(*spawn).await,
@@ -281,6 +284,14 @@ impl Executor for Adapters {
             Effect::Devices(ask, call) => self.devices.call(&mut self.tasks, ask, call),
             Effect::Account(ask, call) => self.account.call(&mut self.tasks, ask, call),
             Effect::Terminal(call) => self.terminals.call(&mut self.tasks, call),
+            // No component of the machine is built in yet (LXD-043 A, B4): the core lets none in
+            // without the OS user, which this shell never gives, so no ask reaches here; one
+            // that did is dropped and said, never acted on.
+            Effect::Computer(_) => {
+                let dropped =
+                    localixd_core::Log::new(localixd_core::Level::Warn, "computer.no_component");
+                self.log.write(&dropped);
+            }
             Effect::Mcp(call, reply) => {
                 if let Some(mcp) = &self.mcp {
                     mcp.reply(call, reply).await;
@@ -321,6 +332,7 @@ impl Executor for Adapters {
 
     fn settled(&mut self) {
         self.revocations.settle(self.log);
+        self.wires.settled();
     }
 
     fn heard(&mut self, input: &Input) {
@@ -339,6 +351,7 @@ impl Executor for Adapters {
             }
             Input::Client(..)
             | Input::Terminal(..)
+            | Input::Computer(_)
             | Input::Harness(..)
             | Input::Store(..)
             | Input::Read(..)

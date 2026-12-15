@@ -91,7 +91,8 @@ device removed, `4410 removed`; it comes back waiting.
 
 ## Enrolment
 
-A new device N asks on its link; a device A of the log answers. Frames are text of at most 4 KiB
+A new device N asks on its link (a browser, which holds no link, on its own enrolment socket,
+[link.md](link.md#a-browser)); a device A of the log answers. Frames are text of at most 4 KiB
 on `/v1/link`, bytes in base64url without padding. `rid` is 16 random bytes; the relay keeps a
 request five minutes and passes its frames between the two.
 
@@ -119,8 +120,10 @@ request five minutes and passes its frames between the two.
 6. N waits for the entry that holds its own keys.
 
 `{"enroll":{"cancel":{"rid","reason"}}}` ends a request, `reason` one of `denied`, `mismatch`,
-`commitment`, `timeout`, `accepted`, `limited`, `user`. The whole takes at most five minutes, and
-60 seconds between steps, each side keeping its own clock. The commitment comes first so that a
+`commitment`, `timeout`, `accepted`, `limited`, `user`. The whole takes at most five minutes, each
+side keeping its own clock. A step taken without a person has 60 seconds besides: N's `rev` after
+A's `acc`, and the entry after `done`; a person looking at the requests or typing the code has
+the rest of the five minutes. The commitment comes first so that a
 relay in the middle, which sees both halves, cannot choose its own keys after seeing N's to reach
 a code it wants: N's key is fixed before A's is known, and a code made from the public keys alone
 would fall at the birthday bound (`crates/trust/tests/sas.rs`).
@@ -148,8 +151,10 @@ device of the log, and a `remove` closes that device's sessions at once. The fin
 the same log.
 
 What a device of the log may do on a machine is that machine's word: the profile
-`[defaults] account_profile` in `access.toml` names, `owner` when it names none, unless the file
-lists the device on its own ([devices.md](devices.md#another-machine-of-yours)).
+`[defaults] account_profile` in `access.toml` names, `owner` when it names none, and a shell
+(`terminals.shell`, in no profile) asked of the machine's owner, unless the file lists the device
+on its own ([devices.md](devices.md#another-machine-of-yours)). The app on the machine asks the
+person; "always" writes the device's line, so it is asked once.
 
 ## Vectors
 

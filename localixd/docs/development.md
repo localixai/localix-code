@@ -30,7 +30,7 @@ crates/
   os           2  the system under the adapters: private files, the person's places, their shell
   localixd     3  the command line, the shell that drives the core, the assembly
   testkit      -  deterministic simulation and fakes (tests only)
-  conformance  -  black-box runs, a fake relay and issuer, the live check `live` (tests, by hand)
+  conformance  -  black-box runs, the relay in process and a fake issuer, the live check `live`
 benches/        criterion budgets for every crate (V7), and `compare` (V8)
 fuzz/           cargo-fuzz targets, a workspace of its own (V5, nightly); `scripts/fuzz [SECONDS]`
 sdk/            `@localix-ai/localixd-sdk`, the TypeScript client, generated from the two schemas (D3)

@@ -1,7 +1,10 @@
 //! A session the daemon made enters the list at its first turn, against a simple model (V1): until
 //! a turn begins it is neither listed nor told nor given by `since`; its first turn lists it and
-//! tells `created` once, at that moment; made and deleted with no turn, it is never told; one
-//! already listed stays listed when it moves to another harness.
+//! tells `created` once, at that moment; a turn that begins or ends is told `updated`, an idle
+//! session said idle again (only opened) is not, nor a title the list already holds (a harness
+//! says it again at every opening), and a new title is told without moving the session's moment;
+//! made and deleted with no turn, it is never told; one already listed stays listed when it moves
+//! to another harness.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -98,7 +101,10 @@ fn event(step: &Step, id: &SessionId, world: &World, at: &str) -> sessions::Even
         },
         Step::Turned(state) => sessions::Event::Turned {
             session,
-            state: *state,
+            shown: sessions::Shown {
+                state: *state,
+                ..sessions::Shown::first()
+            },
             at: world.now,
         },
         Step::Titled => sessions::Event::Titled {
@@ -153,6 +159,59 @@ fn a_made_session_is_listed_and_told_created_once_at_its_first_turn() {
 }
 
 #[test]
+fn a_session_only_opened_is_not_told_updated_so_a_list_keeps_its_place() {
+    let (mut index, mut world) = (Index::default(), world());
+    let id = SessionId::new("s-1".to_owned());
+    for step in [Step::Made("alpha"), Step::Turned(TurnState::Running)] {
+        let made = event(&step, &id, &world, "alpha");
+        apply(&mut index, &mut world, &made);
+    }
+    let idle = event(&Step::Turned(TurnState::Idle), &id, &world, "alpha");
+    let told = apply(&mut index, &mut world, &idle);
+    assert_eq!(
+        told,
+        vec![(SessionOp::Updated, "s-1".to_owned())],
+        "the turn ended"
+    );
+    // Opened again (a load says idle of a session already idle): nothing moves.
+    let opened = event(&Step::Turned(TurnState::Idle), &id, &world, "alpha");
+    assert_eq!(apply(&mut index, &mut world, &opened), vec![]);
+}
+
+#[test]
+fn a_title_said_again_as_a_session_opens_moves_nothing_and_a_new_one_keeps_its_moment() {
+    let (mut index, mut world) = (Index::default(), world());
+    let id = SessionId::new("s-1".to_owned());
+    for step in [
+        Step::Made("alpha"),
+        Step::Titled,
+        Step::Turned(TurnState::Running),
+        Step::Turned(TurnState::Idle),
+    ] {
+        let made = event(&step, &id, &world, "alpha");
+        apply(&mut index, &mut world, &made);
+    }
+    let moment = index.rows.get(&id).map(|row| row.updated_at.clone());
+    // Opened again: the harness says the title the list holds.
+    let again = event(&Step::Titled, &id, &world, "alpha");
+    assert_eq!(apply(&mut index, &mut world, &again), vec![]);
+    assert_eq!(
+        index.rows.get(&id).map(|row| row.updated_at.clone()),
+        moment
+    );
+    // A new title is told, at the moment the session already had.
+    let renamed = sessions::Event::Titled {
+        session: id.clone(),
+        title: "another title".to_owned(),
+    };
+    let told = apply(&mut index, &mut world, &renamed);
+    assert_eq!(told, vec![(SessionOp::Updated, "s-1".to_owned())]);
+    let row = index.rows.get(&id).cloned().unwrap();
+    assert_eq!(row.title.as_deref(), Some("another title"));
+    assert_eq!(Some(row.updated_at), moment);
+}
+
+#[test]
 fn a_session_made_and_deleted_with_no_turn_is_never_told_nor_given_by_since() {
     let (mut index, mut world) = (Index::default(), world());
     let id = SessionId::new("s-1".to_owned());
@@ -180,6 +239,10 @@ proptest! {
         // The model: each live session's harness, and whether it is listed.
         let mut live: BTreeMap<SessionId, &'static str> = BTreeMap::new();
         let mut listed: BTreeSet<SessionId> = BTreeSet::new();
+        // Each session's last turn as the index holds it: an idle one said again is no change.
+        let mut turns: BTreeMap<SessionId, TurnState> = BTreeMap::new();
+        // The sessions whose row holds the title already: said again, it is no change.
+        let mut titled: BTreeSet<SessionId> = BTreeSet::new();
         for (pick, step) in steps {
             let id = SessionId::new(format!("s-{pick}"));
             // The sessions raise a turn, a title or a deletion only of a session they hold.
@@ -187,17 +250,32 @@ proptest! {
             let Some(at) = live.get(&id).copied().or(made) else { continue };
             let expected: Vec<SessionOp> = match &step {
                 Step::Made(on) => {
-                    live.insert(id.clone(), on);
+                    // A move to another harness starts the row's title anew.
+                    if live.insert(id.clone(), on) != Some(on) {
+                        titled.remove(&id);
+                    }
                     if listed.contains(&id) { vec![SessionOp::Updated] } else { vec![] }
                 }
                 Step::Turned(state) if !listed.contains(&id) && *state != TurnState::Idle => {
+                    turns.insert(id.clone(), *state);
                     listed.insert(id.clone());
                     vec![SessionOp::Created]
                 }
-                Step::Turned(_) | Step::Titled => {
-                    if listed.contains(&id) { vec![SessionOp::Updated] } else { vec![] }
+                Step::Turned(state) => {
+                    // A turn that begins, goes on or ends moves the row; idle said of an idle
+                    // session (one only opened) does not.
+                    let was = turns.insert(id.clone(), *state);
+                    let ended = was.is_some_and(|was| was != TurnState::Idle);
+                    let moves = *state != TurnState::Idle || ended;
+                    if listed.contains(&id) && moves { vec![SessionOp::Updated] } else { vec![] }
+                }
+                Step::Titled => {
+                    let new = titled.insert(id.clone());
+                    if listed.contains(&id) && new { vec![SessionOp::Updated] } else { vec![] }
                 }
                 Step::Deleted => {
+                    turns.remove(&id);
+                    titled.remove(&id);
                     live.remove(&id);
                     if listed.remove(&id) { vec![SessionOp::Deleted] } else { vec![] }
                 }

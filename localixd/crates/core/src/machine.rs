@@ -15,8 +15,8 @@ use serde_json::Value;
 use crate::input::StoreAnswer;
 use crate::io::{GitAnswer, ReadAnswer};
 use crate::{
-    ConnId, HarnessConn, World, access, account, auth, daemon, files, git, harnesses, host, index,
-    models, prefs, projects, sessions, terminals, usage,
+    ConnId, HarnessConn, World, access, account, auth, computer, daemon, files, git, harnesses,
+    host, index, models, prefs, projects, sessions, terminals, usage, work,
 };
 
 /// Who sent a client request: its connection and the adapter's number for it.
@@ -124,6 +124,8 @@ pub enum Waiting {
     Models(models::Waiting),
     /// The settings' (the store keeping a change).
     Prefs(prefs::Waiting),
+    /// The work's.
+    Work(work::Waiting),
     /// The projects' (a folder's root read, the store keeping a change).
     Projects(projects::Waiting),
     /// The daemon's own (its facts, its log read).
@@ -156,6 +158,7 @@ impl Waiting {
             | Self::Terminals(_)
             | Self::Models(_)
             | Self::Prefs(_)
+            | Self::Work(_)
             | Self::Projects(_)
             | Self::Daemon(_)
             | Self::Account(_) => None,
@@ -184,6 +187,7 @@ impl Waiting {
             | Self::Terminals(_)
             | Self::Models(_)
             | Self::Prefs(_)
+            | Self::Work(_)
             | Self::Projects(_)
             | Self::Daemon(_)
             | Self::Account(_) => None,
@@ -209,6 +213,8 @@ pub enum Due {
     Terminals(terminals::Due),
     /// The daemon's own (a restart's wait for the turns in flight).
     Daemon(daemon::Due),
+    /// Using the computer's (a permit's start deadline and last moment).
+    Computer(computer::Due),
 }
 
 /// What one machine raised for the others, by the family that raised it.

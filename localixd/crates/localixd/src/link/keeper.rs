@@ -1,9 +1,10 @@
-//! The keeper: the one task that owns the link machine, the invites and access's view of the
-//! browser keys (P2: nothing else touches them, nothing locks). Each step hands the machine what
-//! happened with the moment it happened and carries out what it says (`super::effects`); the one
-//! timer is for the moment `Link::next_due` names (E5). The account's relay token decides whether
-//! a link runs: a sign-in starts one, a refresh only changes the token the next dial carries, and
-//! a sign-out stops it, all with no restart; events of a link stopped are told to nobody.
+//! The keeper: the one task that owns the link machine and the invites (P2: nothing else touches
+//! them, nothing locks); which device a key is, it reads from access's files anew for each
+//! handshake (S1). Each step hands the machine what happened with the moment it happened and
+//! carries out what it says (`super::effects`); the one timer is for the moment `Link::next_due`
+//! names (E5). The account's relay token decides whether a link runs: a sign-in starts one, a
+//! refresh only changes the token the next dial carries, and a sign-out stops it, all with no
+//! restart; events of a link stopped are told to nobody.
 
 use std::collections::BTreeMap;
 use std::future::Future;
@@ -12,6 +13,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use localixd_account::secrets::Secret;
+use localixd_contracts::ext::devices::INVITE_MS;
 use localixd_contracts::relay::RelayUrl;
 use localixd_contracts::time::Now;
 use localixd_core::{Level, Log};
@@ -28,7 +30,6 @@ use super::stream::Order;
 use super::wire::{Wire, Wss};
 use super::{KeeperMail, LinkHandle, QUEUE};
 use crate::adapters::Mailbox;
-use crate::devices::AccessView;
 use crate::invites::{InviteAsk, InviteDesk, Invites};
 use crate::log::Logger;
 use crate::relay::Admission;
@@ -44,8 +45,6 @@ pub struct Setup {
     pub log: Logger,
     /// The shell's mailbox, where a served stream becomes a client connection.
     pub mailbox: Mailbox,
-    /// What access says at the start.
-    pub view: AccessView,
     /// The run's seed, for the backoff's jitter (V2).
     pub seed: u64,
     /// The relay `daemon.toml` names.
@@ -82,7 +81,6 @@ pub(super) struct Keeper {
     pub(super) own: mpsc::Sender<KeeperMail>,
     pub(super) started: Instant,
     pub(super) invites: Invites,
-    pub(super) view: AccessView,
     pub(super) status: LinkStatus,
     pub(super) status_path: PathBuf,
     pub(super) relay: RelayUrl,
@@ -134,7 +132,6 @@ pub(super) async fn start_on(
         own: own.clone(),
         started: Instant::now(),
         invites,
-        view: setup.view,
         status_path,
         admission: Admission::new(&setup.relay, setup.device),
         relay: setup.relay,
@@ -184,7 +181,12 @@ impl Keeper {
                     None => break,
                 },
                 Some(asked) = asks.recv() => {
+                    let nameplate = asked.invite.nameplate.as_str().to_owned();
                     let held = self.invites.add(asked.invite, &asked.by, files::unix_millis());
+                    if held.is_ok() {
+                        let said = super::pairing::announce(&nameplate, INVITE_MS);
+                        self.say(said);
+                    }
                     drop(asked.reply.send(held));
                 }
                 changed = token.changed(), if following => {
@@ -206,7 +208,6 @@ impl Keeper {
 
     async fn mail(&mut self, mail: KeeperMail) {
         match mail {
-            KeeperMail::View(view) => self.view = *view,
             KeeperMail::Control {
                 generation,
                 dial,
@@ -236,8 +237,18 @@ impl Keeper {
                 }
             }
             KeeperMail::Ask(ask) => self.answer(ask),
-            KeeperMail::Enrolled { result, reply } => self.enrolled(result, reply),
             KeeperMail::Say(text) => self.say(text),
+            KeeperMail::Local(socket, via) => {
+                let responder = super::answer::Responder {
+                    identity: Arc::clone(&self.identity),
+                    keeper: self.own.clone(),
+                    mailbox: self.mailbox.clone(),
+                    log: self.log,
+                    trust: self.trust.clone(),
+                    via,
+                };
+                tokio::spawn(super::local::serve(socket, responder));
+            }
             KeeperMail::Stop => self.stopped = true,
         }
     }
@@ -263,7 +274,7 @@ impl Keeper {
     /// Says `text` on the dial that is up; nothing while none is, or while that dial's socket
     /// has a full queue: the keeper never waits on one socket, and whoever said the frame learns
     /// it was lost by its own deadline.
-    fn say(&self, text: String) {
+    pub(super) fn say(&self, text: String) {
         let Some(current) = self.current.as_ref() else {
             return;
         };

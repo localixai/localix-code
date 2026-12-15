@@ -14,6 +14,7 @@
 //! a responder is always kept before the core's answer to it is taken (one order, no lock, P2).
 
 mod client;
+mod credit;
 mod harness;
 mod ids;
 mod outbox;
@@ -21,9 +22,10 @@ mod owed;
 
 pub use agent_client_protocol::Lines;
 pub use client::serve_client;
+pub use credit::BACKLOG;
 pub use harness::drive_harness;
 pub use localixd_contracts::frame::{Inbound, ToClient, ToHarness};
-pub use outbox::{Gone, Inbox, OUTBOX, Outbox, outbox};
+pub use outbox::{Busy, Gone, Inbox, OUTBOX, Outbox, outbox};
 
 use std::future::Future;
 

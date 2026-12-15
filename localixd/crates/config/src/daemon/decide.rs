@@ -8,7 +8,7 @@ use core::net::IpAddr;
 use std::fmt;
 
 use super::allow::{Allow, Allowed};
-use super::tcp::Tcp;
+use super::tcp::{Host, Tcp};
 use super::{Listen, Origin};
 
 /// What `serve`'s flags say of where it listens, parsed at the command line; each over its key
@@ -96,6 +96,9 @@ pub enum Port {
         /// Who may connect.
         allow: Allow,
     },
+    /// The network door (`[listen] door`): any peer, since only devices' own end-to-end streams
+    /// are taken there and each handshake is its admission.
+    Door(Tcp),
 }
 
 impl Port {
@@ -103,7 +106,7 @@ impl Port {
     #[must_use]
     pub const fn tcp(&self) -> &Tcp {
         match self {
-            Self::Loopback(tcp) | Self::Network { tcp, .. } => tcp,
+            Self::Loopback(tcp) | Self::Network { tcp, .. } | Self::Door(tcp) => tcp,
         }
     }
 
@@ -113,9 +116,16 @@ impl Port {
         match self {
             Self::Loopback(_) => peer.to_canonical().is_loopback(),
             Self::Network { allow, .. } => allow.admits(peer),
+            Self::Door(_) => true,
         }
     }
 }
+
+/// Where pages' own streams come to while no TCP port is set: this machine alone.
+const LOCAL: Tcp = Tcp {
+    host: Host::Ip(IpAddr::V4(core::net::Ipv4Addr::LOCALHOST)),
+    port: 7787,
+};
 
 /// Where `serve` listens.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -124,6 +134,10 @@ pub struct ListenPlan {
     pub socket: bool,
     /// The TCP port, when one is set.
     pub port: Option<Port>,
+    /// With no TCP port set, the loopback address pages' own streams come to (`[listen] local`).
+    pub local: Option<Tcp>,
+    /// The network door (`[listen] door`): devices' own streams alone, from any peer.
+    pub door: Option<Tcp>,
     /// Pages, beyond the port's own, that may connect: the file's, then the flags' not among them.
     pub origins: Vec<Origin>,
     /// Where each came from.
@@ -208,9 +222,12 @@ impl Listen {
                 }
             },
         };
+        let local = (port.is_none() && self.local).then_some(LOCAL);
         Ok(ListenPlan {
             socket: self.socket,
             port,
+            local,
+            door: self.door,
             origins,
             from,
         })

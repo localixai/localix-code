@@ -19,6 +19,7 @@ use crate::route::{Family, Parsed};
 use crate::{ConnId, World};
 
 mod props;
+mod slice;
 
 fn world() -> World {
     let mut world = World::new("0".to_owned(), Pool::new(Vec::new(), None), 1, 0);

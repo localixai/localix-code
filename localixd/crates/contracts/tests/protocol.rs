@@ -51,7 +51,7 @@ fn every_method_of_each_side_has_one_row() {
         names(acp::PROTOCOL_LEVEL_METHOD_NAMES)
     );
     let ours: BTreeSet<String> = Method::ALL.iter().map(|m| m.name().to_owned()).collect();
-    assert_eq!(keys(EXTENSION_METHODS_V2), ours);
+    assert_eq!(keys(&EXTENSION_METHODS_V2.concat()), ours);
     assert_eq!(keys(EXTENSION_ACCESS), ours);
 }
 

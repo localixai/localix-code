@@ -49,6 +49,8 @@ pub enum Command {
     Link(LinkCommand),
     /// The `devices` group.
     Devices(DevicesCommand),
+    /// `pair [name] [--profile <profile>]`.
+    Pair(crate::pair_command::PairCommand),
     /// `login`, `logout`, `account`, `machines`.
     Account(crate::account_command::AccountCommand),
     /// `licenses`.
@@ -196,6 +198,7 @@ fn dispatch(command: Command) -> ExitCode {
         }
         Command::Link(link) => crate::link_command::run(link),
         Command::Devices(devices) => crate::devices_command::run(devices),
+        Command::Pair(pair) => crate::pair_command::run(pair),
         Command::Account(account) => crate::account_command::run(account),
         Command::Licenses => {
             write(false, crate::licenses::NOTICES);

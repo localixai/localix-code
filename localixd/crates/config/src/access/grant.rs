@@ -192,22 +192,32 @@ impl AccessConfig {
         if self.devices.contains_key(device) {
             return self.grant_for(device, today, reals);
         }
+        let entry = self.account_entry(name)?;
+        self.grant_of(device, &entry, today, reals)
+    }
+
+    /// What a device of the account's trust log, named `name` there, may do while the file does
+    /// not list it: the profile `[defaults] account_profile` names, `owner` when it names none,
+    /// and a shell asked of the machine's owner (`terminals.shell` is never in a profile: a device
+    /// of the account asks for it, and "always" writes it here). A change to such a device
+    /// (`devices allow`) starts from it, so listing it takes nothing away.
+    #[must_use]
+    pub fn account_entry(&self, name: &str) -> Option<Device> {
         let named = (self.defaults.as_ref()).and_then(|defaults| defaults.account_profile.clone());
         let profile = match named {
             Some(profile) => profile,
             None => AccessProfile::try_from(BuiltIn::Owner.name().to_owned()).ok()?,
         };
-        let entry = Device {
+        Some(Device {
             name: DeviceName::try_from(name.to_owned()).ok(),
             profile,
             allow: None,
-            ask: None,
+            ask: Some(vec![Capability::TerminalsShell]),
             deny: None,
             folders: None,
             harnesses: None,
             expires: None,
-        };
-        self.grant_of(device, &entry, today, reals)
+        })
     }
 
     /// The grant of the person at this machine (`local`): everything while `access.toml` does

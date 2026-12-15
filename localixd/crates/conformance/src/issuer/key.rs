@@ -54,9 +54,21 @@ pub(super) fn jwks(key: &PrivateKey) -> serde_json::Value {
     })
 }
 
-/// `claims` as a compact JWS signed RS256 with `key`.
-pub(super) fn sign(key: &PrivateKey, claims: &serde_json::Value) -> String {
-    let header = serde_json::json!({ "alg": "RS256", "kid": KID, "typ": "JWT" });
+/// What a token is, in its header's `typ`: an ID token is a plain `JWT`; an access token for a
+/// resource is `at+jwt` (RFC 9068 2.1), which the relay asks of every token it takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Typ {
+    Id,
+    Access,
+}
+
+/// `claims` as a compact JWS signed RS256 with `key`, typed `typ`.
+pub(super) fn sign(key: &PrivateKey, typ: Typ, claims: &serde_json::Value) -> String {
+    let typ = match typ {
+        Typ::Id => "JWT",
+        Typ::Access => "at+jwt",
+    };
+    let header = serde_json::json!({ "alg": "RS256", "kid": KID, "typ": typ });
     let head = encode_url(header.to_string().as_bytes());
     let body = encode_url(claims.to_string().as_bytes());
     format!(
@@ -85,4 +97,16 @@ pub fn claims(token: &str) -> Option<serde_json::Value> {
         return None;
     }
     serde_json::from_slice(&localixd_contracts::wire::base64::decode_url(body).ok()?).ok()
+}
+
+/// The fake's published key as the relay reads an issuer's keys: what the relay of the cases
+/// takes in place of a fetch of the fake's JWKS.
+#[must_use]
+pub fn issuer_keys() -> Vec<relay_application::IssuerKey> {
+    let key = key();
+    vec![relay_application::IssuerKey {
+        kid: KID.to_owned(),
+        n: encode_url(&key.n_bytes()),
+        e: encode_url(&key.e_bytes()),
+    }]
 }

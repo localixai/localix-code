@@ -1,7 +1,8 @@
 //! The daemon's sign-in with the person's Localix Account, as a sans-IO state machine (layer 1, P1;
 //! `docs/account.md`). The daemon is the one holder of the sign-in on a machine: it speaks OpenID
 //! Connect to the issuer (discovery, RFC 6749's authorization code with PKCE, RFC 7636 `S256`,
-//! through a loopback redirect, RFC 8252; or the device grant, RFC 8628), checks the ID token,
+//! through a loopback redirect, RFC 8252; or the device grant, RFC 8628), proves its own key on
+//! every request that makes or uses its grant (DPoP, RFC 9449, `dpop.rs`), checks the ID token,
 //! reads the account's profile at the UserInfo endpoint, keeps the refresh token in `account.json`
 //! and the access token in memory, refreshes it before it ends, and revokes it at sign-out (RFC
 //! 7009). Beside its own access token it keeps the relay's, asked with the relay as the
@@ -16,6 +17,7 @@
 
 mod attempt;
 mod browser;
+pub mod dpop;
 mod form;
 mod io;
 pub mod jwt;
@@ -24,6 +26,7 @@ pub mod oidc;
 pub mod picture;
 pub mod profile;
 mod relay;
+mod requests;
 pub mod secrets;
 mod session;
 mod sign_out;

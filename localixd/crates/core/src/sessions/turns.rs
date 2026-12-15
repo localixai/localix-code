@@ -5,34 +5,18 @@
 
 use localixd_contracts::acp::{Error, PromptRequest};
 use localixd_contracts::ids::SessionId;
+use localixd_contracts::meta::{TurnSource, TurnStop};
 use serde_json::{Value, json};
 
 use super::feed::JoinFrom;
 use super::live::Work;
 use super::prompt_keys::{Once, stamp};
-use super::{Event, Sessions, Wait, Waiting};
+use super::{Sessions, Wait, Waiting};
 use crate::World;
 use crate::effect::StoreCall;
 use crate::machine::{self, Caller};
 
 impl Sessions {
-    /// Raises `Turned` when the session's turn as a list shows it changed since last said.
-    pub(super) fn turned(&mut self, world: &mut World, id: &SessionId) {
-        let Some(live) = self.live.get_mut(id) else {
-            return;
-        };
-        let state = live.turn_state();
-        if state != live.turn {
-            live.turn = state;
-            let at = world.now();
-            world.emit(machine::Event::Sessions(Event::Turned {
-                session: id.clone(),
-                state,
-                at,
-            }));
-        }
-    }
-
     pub(super) fn prompt(
         &mut self,
         world: &mut World,
@@ -208,6 +192,7 @@ impl Sessions {
         }
         self.flush(world, id);
         let next = self.streams.get(id).map_or(1, |stream| stream.last() + 1);
+        self.new_turn(world, id);
         if let Some(live) = self.live.get_mut(id) {
             live.running = true;
             live.turn_from = Some(next);
@@ -236,6 +221,11 @@ impl Sessions {
         }
         let update = json!({ "sessionUpdate": "state_update", "state": "idle", "stopReason": "error", "error": { "code": -32603, "message": message } });
         self.broadcast(world, id, update, None);
+        if let Some(live) = self.live.get_mut(id) {
+            live.stop = Some(TurnStop::Error);
+            live.source = TurnSource::Daemon;
+            live.said = super::turn_state::Said::Idle;
+        }
         self.end_turn(world, id);
     }
 

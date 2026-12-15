@@ -72,7 +72,7 @@ Next: [protocol.md](protocol.md), from "Sessions" on.
 
 A relay lets a browser, a phone or another machine of the same Localix Account reach a machine
 anywhere. The daemon dials out to it while it is signed in; the relay only passes bytes. The
-minimum, as the test relay in `crates/conformance/src/relay/` serves it:
+minimum, as Localix Code's relay (`server/` of this repository) serves it:
 
 ```text
 every upgrade                Sec-WebSocket-Protocol: localix-relay.v1 (else 426)

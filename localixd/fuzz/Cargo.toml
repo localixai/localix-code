@@ -256,3 +256,10 @@ path = "fuzz_targets/account_stored.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "turn_marks"
+path = "fuzz_targets/turn_marks.rs"
+test = false
+doc = false
+bench = false

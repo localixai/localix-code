@@ -113,6 +113,10 @@ fn answer(store: &mut SqliteStore, call: StoreCall) -> StoreAnswer {
                 .set_pref(key.as_str(), text.as_deref())
                 .map(|()| StoreAnswer::Done)
         }
+        StoreCall::SaveWork(write) => Ok(Store::save_work(store, &write).map_or_else(
+            |error| StoreAnswer::Failed(error.to_string()),
+            |()| StoreAnswer::Done,
+        )),
         // Through the port, which turns records into rows; its error is said as any other's.
         StoreCall::SetProjects(projects) => Ok(Store::set_projects(store, &projects).map_or_else(
             |error| StoreAnswer::Failed(error.to_string()),
@@ -131,6 +135,8 @@ pub(crate) struct Chosen {
     pub(crate) prefs: Prefs,
     /// The projects the person opened.
     pub(crate) projects: Vec<ProjectRecord>,
+    /// The person's work: project identities, tasks, receipts.
+    pub(crate) work: localixd_contracts::store::WorkKept,
 }
 
 /// The models the person starred, the settings and the projects, as the store kept them; each is
@@ -150,9 +156,14 @@ pub(crate) fn chosen(store: &SqliteStore, log: Logger) -> Chosen {
         log.write(&Log::new(Level::Warn, "store.projects_unread").with("error", error));
         Vec::new()
     });
+    let work = Store::work(store).unwrap_or_else(|error| {
+        log.write(&Log::new(Level::Warn, "store.work_unread").with("error", error));
+        localixd_contracts::store::WorkKept::default()
+    });
     Chosen {
         favorites,
         prefs,
         projects,
+        work,
     }
 }

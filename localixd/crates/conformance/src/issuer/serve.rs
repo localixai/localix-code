@@ -9,10 +9,9 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, sync_channel};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use super::Issuer;
+use super::http::{Head, answer, answer_with, thread};
+use super::{FOUND, Issuer};
 use crate::Failure;
-use crate::relay::http::{Head, answer};
-use crate::relay::thread;
 
 type Change = Box<dyn FnOnce(&mut Issuer) + Send>;
 
@@ -22,7 +21,8 @@ enum ToHub {
         method: String,
         target: String,
         body: String,
-        bearer: Option<String>,
+        authorization: Option<String>,
+        dpop: Option<String>,
     },
     Change(Change),
 }
@@ -74,15 +74,15 @@ fn read(mut socket: TcpStream, hub: &SyncSender<ToHub>) {
         Vec::new()
     };
     let body = String::from_utf8_lossy(&body).into_owned();
-    let bearer = (head.header("authorization"))
-        .and_then(|value| value.strip_prefix("Bearer "))
-        .map(str::to_owned);
+    let authorization = head.header("authorization").map(str::to_owned);
+    let dpop = head.header("dpop").map(str::to_owned);
     let _ = hub.send(ToHub::Request {
         socket,
         method: head.method,
         target: head.path,
         body,
-        bearer,
+        authorization,
+        dpop,
     });
 }
 
@@ -90,7 +90,10 @@ struct Held {
     socket: TcpStream,
     target: String,
     body: String,
-    bearer: Option<String>,
+    authorization: Option<String>,
+    dpop: Option<String>,
+    /// Answered once already and held: its proof was taken then.
+    again: bool,
     until: Instant,
 }
 
@@ -117,7 +120,8 @@ fn run(mut issuer: Issuer, inbox: &Receiver<ToHub>, hold: Duration) {
                 method,
                 target,
                 body,
-                bearer,
+                authorization,
+                dpop,
             }) => {
                 if down || issuer.is_down() {
                     down = true;
@@ -128,7 +132,9 @@ fn run(mut issuer: Issuer, inbox: &Receiver<ToHub>, hold: Duration) {
                     socket,
                     target: format!("{method} {target}"),
                     body,
-                    bearer,
+                    authorization,
+                    dpop,
+                    again: false,
                     until: held_until,
                 });
             }
@@ -140,15 +146,26 @@ fn run(mut issuer: Issuer, inbox: &Receiver<ToHub>, hold: Duration) {
         let now = Instant::now();
         waiting.retain_mut(|request| {
             let (method, target) = request.target.split_once(' ').unwrap_or(("GET", ""));
-            let bearer = request.bearer.as_deref();
-            let (status, body) = issuer.answer((method, target), &request.body, bearer, unix_s());
+            let presented = super::Presented {
+                authorization: request.authorization.as_deref(),
+                dpop: request.dpop.as_deref(),
+                again: request.again,
+            };
+            let (status, body) =
+                issuer.answer((method, target), &request.body, presented, unix_s());
+            request.again = true;
             let pending = body.contains("\"authorization_pending\"");
             if pending && request.until > now && !down {
                 issuer.unask();
                 return true;
             }
             if !down {
-                answer(&mut request.socket, status, &body);
+                if status == FOUND {
+                    let to = format!("location: {body}\r\n");
+                    answer_with(&mut request.socket, FOUND, "", &to);
+                } else {
+                    answer(&mut request.socket, status, &body);
+                }
             }
             false
         });

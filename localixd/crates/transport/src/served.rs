@@ -23,6 +23,7 @@ use tokio_tungstenite::tungstenite::protocol::{Role, WebSocketConfig};
 use crate::TransportError;
 use crate::lines::Lines;
 use crate::socket::line_of;
+use crate::wss::StreamSocket;
 use head::parse_head;
 
 /// The most a request's head may hold, its line and headers (S6); a longer one is refused.
@@ -253,5 +254,42 @@ where
             Box::pin(outgoing::Outgoing::new(sink, revoked)),
             Box::pin(incoming),
         ))
+    }
+
+    /// Upgrades it to a stream of the link's kind (`docs/link.md`, "The same stream on this
+    /// machine"): opaque binary frames, each at most `most` bytes, under the subprotocol
+    /// `protocol`, as a stream the link dials at the relay is.
+    ///
+    /// # Errors
+    /// As [`Request::upgrade`].
+    pub async fn upgrade_stream(
+        mut self,
+        most: usize,
+        protocol: &str,
+    ) -> Result<StreamSocket, TransportError> {
+        let key = self
+            .head
+            .header("sec-websocket-key")
+            .ok_or_else(|| TransportError::Request("no WebSocket key".to_owned()))?;
+        let text = format!(
+            "HTTP/1.1 101 Switching Protocols\r\nupgrade: websocket\r\nconnection: Upgrade\r\n\
+             sec-websocket-accept: {}\r\nsec-websocket-protocol: {protocol}\r\n\r\n",
+            derive_accept_key(key.as_bytes())
+        );
+        self.stream
+            .write_all(text.as_bytes())
+            .await
+            .map_err(TransportError::Answer)?;
+        let config = WebSocketConfig::default()
+            .max_message_size(Some(most))
+            .max_frame_size(Some(most));
+        let socket = WebSocketStream::from_partially_read(
+            self.stream,
+            self.rest,
+            Role::Server,
+            Some(config),
+        )
+        .await;
+        Ok(StreamSocket::new(socket))
     }
 }

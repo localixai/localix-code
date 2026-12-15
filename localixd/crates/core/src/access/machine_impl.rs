@@ -53,6 +53,7 @@ impl Machine for Access {
                     Reply::Read(
                         ReadAnswer::Folder(FolderRead::Missing | FolderRead::NotAFolder)
                         | ReadAnswer::Print(_)
+                        | ReadAnswer::Lines(_)
                         | ReadAnswer::Files(_)
                         | ReadAnswer::Machine(_)
                         | ReadAnswer::Daemon(_)

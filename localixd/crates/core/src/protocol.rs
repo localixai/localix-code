@@ -50,9 +50,12 @@ impl Family for Call {
     }
 }
 
-/// The protocol's machine: it keeps nothing of its own; the peers keep who said `initialize`.
+/// The protocol's machine: it keeps which machine this is (`ai.localix/daemon.machine`,
+/// `Core::on_machine`); the peers keep who said `initialize`.
 #[derive(Debug, Default)]
-pub struct Protocol;
+pub struct Protocol {
+    pub(crate) machine: Option<localixd_contracts::ext::machines::MachineId>,
+}
 
 impl Machine for Protocol {
     type Call = Call;
@@ -70,7 +73,7 @@ impl Machine for Protocol {
                 // The connection speaks the client's number while the daemon serves it, so a
                 // newer daemon answers an older client in its own terms (`meta::spoken`).
                 let protocol = spoken(advertised(request.capabilities.meta.as_ref()));
-                let answer = initialize_response(world, from.conn, protocol)
+                let answer = initialize_response(world, from.conn, protocol, self.machine.clone())
                     .and_then(|response| world.serialized(&response))
                     .map(with_auth_methods);
                 let ready = answer.is_ok();
@@ -130,6 +133,7 @@ fn initialize_response(
     world: &mut World,
     conn: ConnId,
     protocol: u32,
+    machine: Option<localixd_contracts::ext::machines::MachineId>,
 ) -> Result<InitializeResponse, localixd_contracts::acp::Error> {
     let daemon = DaemonMeta {
         version: world.version().to_owned(),
@@ -145,6 +149,7 @@ fn initialize_response(
         // Every daemon of this contract relays to the machine's browser; whether one is
         // connected is learned by a call (`-32012`, `sessions/browser.rs`).
         browser: Some(True),
+        machine,
     };
     let mut meta = serde_json::Map::new();
     meta.insert(DAEMON.to_owned(), world.serialized(&daemon)?);

@@ -1,11 +1,11 @@
-//! What every link case stands on: the fake relay and the fake issuer, the daemon's folder, its
-//! `serve`, and the steps most cases share (sign in so the machine links, invite a browser with
-//! `devices add`, pair the browser over the relay).
+//! What every link case stands on: the relay (Localix Code's own, in the process) and the fake
+//! issuer, the daemon's folder, its `serve`, and the steps most cases share (sign in so the machine
+//! links, invite a browser with `devices add`, pair the browser over the relay).
 
 use crate::browser::{Browser, Session};
 use localixd_conformance::issuer::{self, Served};
 use localixd_conformance::serve::{self, Ran, Serve};
-use localixd_conformance::{Failure, Home, Outcome, Relay, Trace, ensure};
+use localixd_conformance::{Failure, Home, Options, Outcome, Relay, Trace, ensure};
 use localixd_e2e::PairingCode;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -25,23 +25,65 @@ pub(crate) struct Rig {
     pub(crate) home: Home,
     /// The opened ACP of the streams a case keeps, for the recorded trace.
     pub(crate) trace: Trace,
+    /// The loopback port the rig's `serve` listens on as well, once a case asked for one.
+    port: Option<u16>,
+    /// The network door's port, once a case asked for one.
+    door: Option<u16>,
 }
 
 impl Rig {
     pub(crate) fn new(binary: &Path) -> Result<Self, Failure> {
+        let issuer = issuer::serve(HOLD)?;
         Ok(Self {
             binary: binary.into(),
-            relay: Relay::start()?,
-            issuer: issuer::serve(HOLD)?,
+            relay: Relay::start(&Self::options(&issuer))?,
+            issuer,
             serve: None,
             home: Home::new(),
             trace: Trace::default(),
+            port: None,
+            door: None,
         })
     }
 
-    /// Starts `serve` in the rig's folder, set to sign in at the issuer and link to the relay.
+    /// What the rig's relay is started with: the fake issuer's tokens, and the pages of the web
+    /// cases' origin.
+    fn options(issuer: &Served) -> Options {
+        Options::new(issuer.url()).web(crate::web::ORIGIN)
+    }
+
+    /// The relay started again, before anything dialled it, its page's enrolment waiting at most
+    /// `step` for each step and `whole` in all.
+    pub(crate) fn enrolment_waits(&mut self, step: Duration, whole: Duration) -> Outcome {
+        let options = Self::options(&self.issuer).enrolment_waits(step, whole);
+        self.relay = Relay::start(&options)?;
+        Ok(())
+    }
+
+    /// The rig's `serve` will listen on a free loopback TCP port too: its address.
+    pub(crate) fn listen_locally(&mut self) -> Result<String, Failure> {
+        let port = serve::free_port()?;
+        self.port = Some(port);
+        Ok(format!("127.0.0.1:{port}"))
+    }
+
+    /// The rig's `serve` will open the network door on a free port (`[listen] door`): its
+    /// address.
+    pub(crate) fn open_door(&mut self) -> Result<String, Failure> {
+        let port = serve::free_port()?;
+        self.door = Some(port);
+        Ok(format!("127.0.0.1:{port}"))
+    }
+
+    /// Starts `serve` in the rig's folder, set to sign in at the issuer and link to the relay,
+    /// and to listen on the rig's port when a case asked for one.
     pub(crate) fn serve(&mut self) -> Outcome {
-        self.serve = Some(self.serve_in(&self.home)?);
+        let (issuer, relay) = (self.issuer.url(), self.relay.url());
+        match self.door {
+            Some(door) => serve::write_relay_door(&self.home, issuer, &relay, door)?,
+            None => serve::write_relay_on(&self.home, issuer, &relay, self.port)?,
+        }
+        self.serve = Some(Serve::start(&self.binary, &self.home)?);
         Ok(())
     }
 

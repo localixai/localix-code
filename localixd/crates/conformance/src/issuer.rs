@@ -1,6 +1,7 @@
 //! A fake OpenID Connect issuer, as the Localix Account server speaks to the daemon: discovery, its
 //! keys, the authorization code with PKCE `S256` through a loopback redirect, the device grant,
-//! refresh, revocation and the UserInfo profile. [`Issuer`] is the fake's state and its answers,
+//! refresh, revocation and the UserInfo profile, every request that makes or uses a grant proven
+//! by the daemon's key (DPoP, RFC 9449, `issuer/dpop.rs`) and every grant bound to that key. [`Issuer`] is the fake's state and its answers,
 //! with no socket, so the daemon's simulation on a paused clock asks it directly; [`serve`] puts it
 //! on a loopback port for the black-box cases, where a device code's ask is held until the person's
 //! answer or a deadline, as the real server holds one.
@@ -9,13 +10,18 @@
 //! address to the redirect a browser would be sent to, [`Issuer::approve`] and [`Issuer::deny`]
 //! answer a device code.
 
+mod dpop;
 mod form;
+mod http;
 mod key;
+mod proven;
 mod serve;
 mod token;
 mod userinfo;
 
-pub use key::claims;
+pub use dpop::Break;
+pub use key::{claims, issuer_keys};
+pub use proven::Presented;
 pub use serve::{Served, serve};
 pub use userinfo::Profile;
 
@@ -24,13 +30,14 @@ use form::{encode_query, form, get};
 use rsa::PrivateKey;
 use serde_json::json;
 
-/// The account the fake signs in.
+/// The account the fake signs in. It is named as a test's (a preview of the page shows it in its
+/// account row), so it is never taken for a person's own.
 pub const SUBJECT: &str = "person-1";
 /// Its email, which the fake's ID token leaves out, as the real server's does: it is read at the
 /// UserInfo endpoint.
-pub const EMAIL: &str = "person@example.com";
+pub const EMAIL: &str = "test@example.com";
 /// Its name, at the UserInfo endpoint too.
-pub const NAME: &str = "Person One";
+pub const NAME: &str = "Test Account";
 
 /// What of the person an ID token names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,11 +73,16 @@ pub struct Issuer {
     url: String,
     key: PrivateKey,
     grants: Vec<Grant>,
-    devices: Vec<(String, String, Device)>,
-    /// Every refresh token the fake takes, with the account it signs in.
-    refresh: Vec<(String, String)>,
-    /// Every access token it gave for its own endpoints, with the account.
-    access: Vec<(String, String)>,
+    /// Every device code: its code, the code a person types, its state, and the key it is bound to.
+    devices: Vec<(String, String, Device, String)>,
+    /// Every refresh token the fake takes, with the account it signs in and the key it is bound to.
+    refresh: Vec<(String, String, String)>,
+    /// Every access token it gave for its own endpoints, with the account and its key.
+    access: Vec<(String, String, String)>,
+    /// Every proof's key and `jti` taken, until its window ends: each is taken once.
+    seen: Vec<(String, String, u64)>,
+    /// The rule a case makes every proof break, when one does.
+    broken: Option<Break>,
     /// The account the next sign-in is.
     subject: String,
     profile: Profile,
@@ -88,6 +100,9 @@ fn error(code: &str) -> (u16, String) {
     (400, json!({ "error": code }).to_string())
 }
 
+/// The status of a browser sent on (`/authorize`): its body is the address it goes to.
+pub(crate) const FOUND: u16 = 302;
+
 impl Issuer {
     /// A fake issuer whose address is `url` (`http://127.0.0.1:<port>`).
     #[must_use]
@@ -99,6 +114,8 @@ impl Issuer {
             devices: Vec::new(),
             refresh: Vec::new(),
             access: Vec::new(),
+            seen: Vec::new(),
+            broken: None,
             subject: SUBJECT.to_owned(),
             profile: Profile::Given,
             person: (None, None),
@@ -176,13 +193,13 @@ impl Issuer {
         format!("{what}-{}", self.next)
     }
 
-    /// The answer to `method target` with `body` (a form, for a post) and the bearer token a
-    /// `GET` carried, at `unix_s` seconds.
+    /// The answer to `method target` with `body` (a form, for a post) and the `Authorization`
+    /// and `DPoP` headers it carried, at `unix_s` seconds.
     pub fn answer(
         &mut self,
         (method, target): (&str, &str),
         body: &str,
-        bearer: Option<&str>,
+        presented: Presented<'_>,
         unix_s: u64,
     ) -> (u16, String) {
         let path = target.split('?').next().unwrap_or(target);
@@ -209,16 +226,34 @@ impl Issuer {
                     "response_types_supported": ["code"],
                     "code_challenge_methods_supported": ["S256"],
                     "id_token_signing_alg_values_supported": ["RS256"],
+                    "dpop_signing_alg_values_supported": ["Ed25519", "EdDSA", "ES256"],
                 })
                 .to_string(),
             ),
             ("GET", "/jwks") => (200, key::jwks(&self.key).to_string()),
-            ("GET", "/userinfo") => self.userinfo(bearer),
+            // A person's browser on a preview: the test account approves at once, and the
+            // browser goes back to the daemon's loopback port (`FOUND`: the body is where).
+            ("GET", "/authorize") => match self.browser(&format!("{base}{target}")) {
+                Some(back) => (FOUND, back),
+                None => (400, String::new()),
+            },
+            ("GET", "/userinfo") => self.userinfo(presented, unix_s),
             ("POST", "/device") => {
+                if get(&posted, "client_id") != Some("localixd") {
+                    return (401, json!({ "error": "invalid_client" }).to_string());
+                }
+                let Some(jkt) = self.proven(
+                    (presented.dpop, presented.again),
+                    ("POST", "/device"),
+                    None,
+                    unix_s,
+                ) else {
+                    return error("invalid_dpop_proof");
+                };
                 let code = self.fresh("device");
                 let user = format!("CODE-{}", self.next);
                 self.devices
-                    .push((code.clone(), user.clone(), Device::Pending));
+                    .push((code.clone(), user.clone(), Device::Pending, jkt));
                 (
                     200,
                     json!({
@@ -232,10 +267,10 @@ impl Issuer {
                     .to_string(),
                 )
             }
-            ("POST", "/token") => self.token(&posted, unix_s),
+            ("POST", "/token") => self.token(&posted, presented, unix_s),
             ("POST", "/revoke") => {
                 let token = get(&posted, "token").unwrap_or_default().to_owned();
-                self.refresh.retain(|(live, _)| *live != token);
+                self.refresh.retain(|(live, ..)| *live != token);
                 (200, String::new())
             }
             _ => (404, String::new()),
@@ -279,7 +314,7 @@ impl Issuer {
     }
 
     fn answer_device(&mut self, user_code: &str, answer: Device) {
-        for (_, user, state) in &mut self.devices {
+        for (_, user, state, _) in &mut self.devices {
             if user == user_code {
                 *state = answer;
             }
@@ -291,4 +326,19 @@ impl Issuer {
     pub fn live_refresh_tokens(&self) -> usize {
         self.refresh.len()
     }
+}
+
+/// An access token of the fake issuer at `issuer` for a page (docs/link.md, "A browser"): the
+/// client `localix-web`, for the relay at `audience`, the account `subject`, lasting `lasts_s`
+/// seconds from now (a case gives a short one to see a ticket end with it). `n` makes it its own.
+#[must_use]
+pub fn web_token(issuer: &str, audience: &str, subject: &str, lasts_s: u64, n: u64) -> String {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs());
+    let claims = serde_json::json!({
+        "iss": issuer, "sub": subject, "aud": audience, "client_id": "localix-web",
+        "iat": now, "exp": now + lasts_s, "jti": format!("web-{n}"),
+    });
+    key::sign(&key::key(), key::Typ::Access, &claims)
 }

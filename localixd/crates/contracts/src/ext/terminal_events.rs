@@ -203,6 +203,14 @@ pub struct TerminalStep {
         skip_serializing_if = "Option::is_none"
     )]
     pub exit: Option<SafeInt>,
+    /// How long the command ran, in milliseconds, on `commandEnded`.
+    #[serde(
+        rename = "ranMs",
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub ran_ms: Option<Count>,
 }
 
 /// The process in front of a terminal: the leader of the group its terminal gives the keyboard to

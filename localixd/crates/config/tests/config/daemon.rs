@@ -13,7 +13,7 @@ fn defaults_to_the_socket_alone() {
     assert_eq!(settings.listen.tcp, None);
     assert_eq!(settings.listen.allowed_origins, []);
     let relay = settings.relay.relay().unwrap();
-    assert_eq!(relay.as_str(), "https://platform.localix.ai/relay");
+    assert_eq!(relay.as_str(), "https://code.localix.ai/relay");
 }
 
 #[test]
@@ -169,10 +169,7 @@ fn terminals_limits_are_bounded_unset_say_the_daemons_own_and_are_written_back()
 #[test]
 fn account_issuer_defaults_to_localix_and_refuses_plain_http_elsewhere() {
     let unset = parse("");
-    assert_eq!(
-        unset.account.issuer().as_str(),
-        "https://platform.localix.ai"
-    );
+    assert_eq!(unset.account.issuer().as_str(), "https://id.localix.ai");
     assert!(!unset.print().unwrap().contains("[account]"));
     let set = parse("[account]\nissuer = \"http://127.0.0.1:8080/\"\n");
     assert_eq!(set.account.issuer().as_str(), "http://127.0.0.1:8080");

@@ -3,8 +3,8 @@
 //! what a device of the account's trust log gets when the file does not list it.
 
 use localixd_contracts::access::Capability::{
-    self, AccountManage, DevicesManage, FilesRead, SessionsApprove, SessionsCancel, SessionsPrompt,
-    SessionsRead, SessionsStart, TerminalsShell, UsageRead,
+    self, AccountManage, ComputerLocked, ComputerUse, DevicesManage, FilesRead, SessionsApprove,
+    SessionsCancel, SessionsPrompt, SessionsRead, SessionsStart, TerminalsShell, UsageRead,
 };
 
 /// The profiles every daemon knows, by name, and what each allows.
@@ -62,14 +62,18 @@ impl BuiltIn {
         }
     }
 
-    /// Whether it allows `capability`. No profile allows `terminals.shell`: a person names it
+    /// Whether it allows `capability`. No profile allows `terminals.shell`, `computer.use` or
+    /// `computer.locked`: a person names it
     /// in a device's or a profile's `allow` (S1); only an unlisted `local` has it unnamed. The
     /// devices and the person's sign-in are the owner's alone to change.
     #[must_use]
     pub fn allows(self, capability: Capability) -> bool {
         match self {
-            Self::Owner => capability != TerminalsShell,
-            Self::Full => !matches!(capability, AccountManage | DevicesManage | TerminalsShell),
+            Self::Owner => !matches!(capability, TerminalsShell | ComputerUse | ComputerLocked),
+            Self::Full => !matches!(
+                capability,
+                AccountManage | DevicesManage | TerminalsShell | ComputerUse | ComputerLocked
+            ),
             Self::Chat => CHAT.contains(&capability),
             Self::Approver => APPROVER.contains(&capability),
             Self::Viewer => VIEWER.contains(&capability),

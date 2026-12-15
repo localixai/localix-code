@@ -1,7 +1,7 @@
 //! A request whose answer is read whatever its status: the OpenID Connect issuer's form posts (the token, the device
-//! authorization and the revocation endpoints, `localixd-account`), whose errors come as a
-//! 4xx with a JSON body to read, its UserInfo `GET` with the access token (a 401 for one it no
-//! longer takes), and the relay's machines list with the relay's token. The address held to the same rule as every fetch, no redirect followed, the
+//! authorization and the revocation endpoints, `localixd-account`, with the daemon's DPoP proof
+//! where it goes), whose errors come as a 4xx with a JSON body to read, its UserInfo `GET` with the
+//! access token and its proof (a 401 for one it no longer takes), and the relay's machines list with the relay's token. The address held to the same rule as every fetch, no redirect followed, the
 //! answer's body cut at its cap.
 
 use crate::HttpError;
@@ -23,8 +23,38 @@ impl Client {
         body: &[u8],
         limit: u64,
     ) -> Result<(u16, Vec<u8>), HttpError> {
-        self.post(url, "application/x-www-form-urlencoded", None, body, limit)
-            .await
+        self.post(
+            url,
+            "application/x-www-form-urlencoded",
+            Vec::new(),
+            body,
+            limit,
+        )
+        .await
+    }
+
+    /// `body` posted to `url` as [`Client::post_form`] does, with `proof` as its `DPoP` header
+    /// (RFC 9449 section 4.1: the issuer's device authorization and token endpoints). The proof
+    /// is never in an error.
+    ///
+    /// # Errors
+    /// What [`Client::post_form`] fails with.
+    pub async fn post_form_proven(
+        &self,
+        url: &str,
+        body: &[u8],
+        proof: &str,
+        limit: u64,
+    ) -> Result<(u16, Vec<u8>), HttpError> {
+        let headers = vec![("dpop", proof.to_owned())];
+        self.post(
+            url,
+            "application/x-www-form-urlencoded",
+            headers,
+            body,
+            limit,
+        )
+        .await
     }
 
     /// `body`, JSON, posted to `url` with `Authorization: Bearer <token>` (the relay's trust
@@ -40,8 +70,8 @@ impl Client {
         body: &[u8],
         limit: u64,
     ) -> Result<(u16, Vec<u8>), HttpError> {
-        let authorization = Some(format!("Bearer {token}"));
-        self.post(url, "application/json", authorization, body, limit)
+        let headers = vec![("authorization", format!("Bearer {token}"))];
+        self.post(url, "application/json", headers, body, limit)
             .await
     }
 
@@ -57,19 +87,50 @@ impl Client {
         token: &str,
         limit: u64,
     ) -> Result<(u16, Vec<u8>), HttpError> {
+        let headers = vec![("authorization", format!("Bearer {token}"))];
+        self.get_with(url, headers, limit).await
+    }
+
+    /// `url` fetched with `Authorization: DPoP <token>` and `proof` as its `DPoP` header (RFC
+    /// 9449 section 7.1; the issuer's UserInfo endpoint for a bound token), answered as
+    /// [`Client::get_bearer`] is. Neither the token nor the proof is ever in an error.
+    ///
+    /// # Errors
+    /// What [`Client::post_form`] fails with.
+    pub async fn get_proven(
+        &self,
+        url: &str,
+        token: &str,
+        proof: &str,
+        limit: u64,
+    ) -> Result<(u16, Vec<u8>), HttpError> {
+        let headers = vec![
+            ("authorization", format!("DPoP {token}")),
+            ("dpop", proof.to_owned()),
+        ];
+        self.get_with(url, headers, limit).await
+    }
+
+    async fn get_with(
+        &self,
+        url: &str,
+        headers: Vec<(&'static str, String)>,
+        limit: u64,
+    ) -> Result<(u16, Vec<u8>), HttpError> {
         let agent = self.agent().clone();
-        let (url, authorization) = (url.to_owned(), format!("Bearer {token}"));
+        let url = url.to_owned();
         tokio::task::spawn_blocking(move || {
             let address = Address::parse(&url)?;
-            let response = agent
+            let mut request = agent
                 .get(address.uri().clone())
-                .header("authorization", &authorization)
-                .header("accept", "application/json")
-                .call()
-                .map_err(|source| HttpError::Transport {
-                    url: url.clone(),
-                    source: Box::new(source),
-                })?;
+                .header("accept", "application/json");
+            for (name, value) in &headers {
+                request = request.header(*name, value);
+            }
+            let response = request.call().map_err(|source| HttpError::Transport {
+                url: url.clone(),
+                source: Box::new(source),
+            })?;
             answered(response, &address, &url, limit)
         })
         .await?
@@ -79,7 +140,7 @@ impl Client {
         &self,
         url: &str,
         content_type: &'static str,
-        authorization: Option<String>,
+        headers: Vec<(&'static str, String)>,
         body: &[u8],
         limit: u64,
     ) -> Result<(u16, Vec<u8>), HttpError> {
@@ -91,8 +152,8 @@ impl Client {
                 .post(address.uri().clone())
                 .header("content-type", content_type)
                 .header("accept", "application/json");
-            if let Some(authorization) = &authorization {
-                request = request.header("authorization", authorization);
+            for (name, value) in &headers {
+                request = request.header(*name, value);
             }
             let response = request
                 .send(&body[..])

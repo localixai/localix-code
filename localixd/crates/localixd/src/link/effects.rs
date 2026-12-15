@@ -22,7 +22,13 @@ impl Keeper {
     pub(super) async fn carry(&mut self, effects: Vec<Effect>) {
         for effect in effects {
             match effect {
-                Effect::Report(report) => self.report(report).await,
+                Effect::Report(report) => {
+                    let up = matches!(report, Report::Up);
+                    self.report(report).await;
+                    if up {
+                        self.announce_held();
+                    }
+                }
                 Effect::DialControl { dial, url } => {
                     let Some(current) = self.current.as_mut() else {
                         continue;

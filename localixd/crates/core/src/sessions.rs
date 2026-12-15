@@ -24,6 +24,7 @@ mod elicit;
 mod feed;
 mod folder;
 mod held;
+mod held_at;
 mod initial;
 mod kinds;
 mod learning;
@@ -32,6 +33,7 @@ mod lru;
 mod made;
 mod merge;
 mod moves;
+mod narrowed;
 mod open;
 mod options;
 mod options_of;
@@ -53,6 +55,7 @@ mod subagents;
 mod tail;
 mod tied;
 mod titles;
+mod turn_state;
 mod turns;
 mod wait;
 
@@ -70,7 +73,6 @@ mod subagent_props;
 use std::collections::{BTreeMap, BTreeSet};
 
 use localixd_contracts::ids::{HarnessId, SessionId};
-use localixd_contracts::meta::TurnState;
 use localixd_contracts::time::Now;
 use serde_json::Value;
 
@@ -80,6 +82,7 @@ pub use outside::OWN_WRITES_MS;
 pub use rules::{Match, Rules, Subagents};
 /// A fresh epoch for a stream, the session list's too.
 pub(crate) use streams::epoch_of;
+pub use turn_state::Shown;
 
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
 use crate::{ConnId, HarnessConn, World, index};
@@ -137,12 +140,12 @@ pub enum Event {
         /// The folder, as the client gave it.
         cwd: String,
     },
-    /// The turn's state as a list shows it changed: an edge, never a repeat.
+    /// The turn as a list shows it changed: an edge, never a repeat.
     Turned {
         /// The session.
         session: SessionId,
         /// Its turn now.
-        state: TurnState,
+        shown: Shown,
         /// When, on the core's clock.
         at: Now,
     },

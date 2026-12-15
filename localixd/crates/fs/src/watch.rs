@@ -31,6 +31,7 @@ use tokio::sync::oneshot;
 use crate::Error;
 
 mod actor;
+mod guard;
 mod looks;
 mod route;
 mod scan;

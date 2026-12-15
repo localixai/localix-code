@@ -11,6 +11,7 @@ use localixd_contracts::wire::Count;
 use localixd_vt::Engine;
 
 use super::screen::mark;
+use super::terminal::Terminal;
 use super::{Call, Terminals, empty, invalid};
 use crate::World;
 use crate::machine::Caller;
@@ -67,24 +68,13 @@ impl Terminals {
                 let look = viewer.look(engine);
                 let inside = viewer.cell(engine, x, y).is_some();
                 terminal.show(look);
-                let link = (inside)
-                    .then(|| {
-                        let (x, y) = (u16::try_from(x).ok()?, u16::try_from(y).ok()?);
-                        terminal.screen.link_at(x, y)
-                    })
-                    .flatten();
-                let stretches = (link.as_ref())
-                    .map(|link| link.spans.iter().copied().filter_map(mark).collect());
-                let uri = link.map(|link| link.uri);
-                let result = TerminalsLinkAtResult {
-                    uri,
-                    stretches,
-                    meta: None,
-                };
+                let result = linked(terminal, inside.then_some((x, y)));
                 return world.answer_with(from.conn, from.req, &result);
             }
             Call::Open(_)
             | Call::List(_)
+            | Call::Follow(_)
+            | Call::Unfollow(_)
             | Call::Attach(_)
             | Call::Detach(_)
             | Call::Input(_)
@@ -98,5 +88,21 @@ impl Terminals {
         }
         world.answer(from.conn, from.req, Ok(empty()));
         self.at_once(world, at);
+    }
+}
+
+/// What links the cell at `at` (none, a cell outside the rows it is shown) of `terminal`, as its
+/// engine is set to the viewer's look: the address and the stretches of the screen it covers.
+fn linked(terminal: &mut Terminal, at: Option<(u64, u64)>) -> TerminalsLinkAtResult {
+    let link = at.and_then(|(x, y)| {
+        let (x, y) = (u16::try_from(x).ok()?, u16::try_from(y).ok()?);
+        terminal.screen.link_at(x, y)
+    });
+    let stretches =
+        (link.as_ref()).map(|link| link.spans.iter().copied().filter_map(mark).collect());
+    TerminalsLinkAtResult {
+        uri: link.map(|link| link.uri),
+        stretches,
+        meta: None,
     }
 }

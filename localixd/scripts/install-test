@@ -90,6 +90,8 @@ install() {
     >"$home.out" 2>"$home.err" || status=$?
 }
 
+# not_said <text> <file>: the file does not hold the text.
+not_said() { ! grep -qF -- "$1" "$2"; }
 new_dir() { mktemp -d "$work/$1.XXXXXX"; }
 installed() { "$1/.local/bin/localixd" "$2"; }
 
@@ -107,15 +109,25 @@ check() {
 done_case() { passed=$((passed + 1)); echo "ok   $case_name"; }
 
 # 1
-start "installs this system's build of the latest version and says what to run next"
+start "installs this system's build of the latest version, starts it and signs it in"
 mirror=$(new_dir mirror) && release "$mirror" 1.2.3
 home=$(new_dir home) && install "$mirror" "$home"
 check [ "$status" = 0 ] &&
   check [ "$(installed "$home" --version)" = 1.2.3 ] &&
   check [ "$(installed "$home" which)" = "localixd-1.2.3-$here.gz" ] &&
   check [ "$(readlink "$home/.local/bin/localixd")" = "$home/.localixd/bin/localixd-1.2.3" ] &&
-  check grep -qF "localixd login" "$home.err" &&
-  check grep -qF "localixd serve" "$home.err" && done_case
+  check grep -qF "localixd serve is running in the background" "$home.err" &&
+  check grep -qF "Signing this computer in to your Localix Account" "$home.err" && done_case
+
+# 1b
+start "--no-login installs and says what to run next, starting nothing"
+mirror=$(new_dir mirror) && release "$mirror" 1.2.3
+home=$(new_dir home) && install "$mirror" "$home" -- --no-login
+check [ "$status" = 0 ] &&
+  check grep -qF "Next: localixd login" "$home.err" &&
+  check not_said "running in the background" "$home.err" &&
+  home=$(new_dir home) && install "$mirror" "$home" LOCALIXD_NO_LOGIN=1 &&
+  check [ "$status" = 0 ] && check grep -qF "Next: localixd login" "$home.err" && done_case
 
 # 2
 start "installs the version --version= or LOCALIXD_VERSION names, not the latest"

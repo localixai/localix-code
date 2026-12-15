@@ -1,7 +1,7 @@
 //! What access says of every credential now: the grant of each device let in today, which device
 //! each paired browser's key, each program's token and each Noise key of the account's trust log
-//! is (`docs/trust.md`). Read whole and handed to the link's keeper, so a browser or a machine that
-//! connects is decided without a read; read anew for each request to the TCP port.
+//! is (`docs/trust.md`). Read whole and anew for each new connection (S1): each request to the TCP
+//! port and each stream's handshake, so a revoke that returned refuses the next one.
 
 use std::collections::BTreeMap;
 use std::path::Path;

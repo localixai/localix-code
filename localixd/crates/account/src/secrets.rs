@@ -1,7 +1,7 @@
 //! An attempt's secrets, all drawn from the [`Seed`] the shell gives (P1: the machine never
 //! reaches for randomness itself, so a simulation replays): its id, PKCE's verifier and
-//! challenge (RFC 7636, `S256`), OAuth's `state` (RFC 6749 section 10.12) and OpenID Connect's
-//! `nonce`. Each is SHA-256 over a label and the seed, so no two share a byte of output and
+//! challenge (RFC 7636, `S256`), OAuth's `state` (RFC 6749 section 10.12), OpenID Connect's
+//! `nonce` and the DPoP key the sign-in's grant is bound to (RFC 9449, `dpop.rs`). Each is SHA-256 over a label and the seed, so no two share a byte of output and
 //! none says anything of another. A [`Secret`] never shows itself in a log (S7).
 
 use std::fmt;
@@ -10,6 +10,7 @@ use localixd_contracts::ext::account::AttemptId;
 use localixd_contracts::wire::base64::encode_url;
 use sha2::{Digest, Sha256};
 
+use crate::dpop::DpopKey;
 use crate::io::Seed;
 
 /// A value that must not reach a log: a verifier, a code, a token. `Debug` hides it.
@@ -47,6 +48,8 @@ pub struct Secrets {
     pub state: Secret,
     /// OpenID Connect's `nonce`, checked in the ID token.
     pub nonce: Secret,
+    /// The key every request of the sign-in proves, kept with the refresh token once signed in.
+    pub dpop: DpopKey,
 }
 
 fn labelled(label: &str, seed: &Seed) -> [u8; 32] {
@@ -69,6 +72,7 @@ impl Secrets {
             verifier: Secret(encode_url(&labelled("verifier", seed))),
             state: Secret(encode_url(&labelled("state", seed))),
             nonce: Secret(encode_url(&labelled("nonce", seed))),
+            dpop: DpopKey::from_seed(labelled("dpop", seed)),
         }
     }
 }

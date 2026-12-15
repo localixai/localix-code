@@ -11,7 +11,7 @@ use localixd_account::{
     Account, Answer, CallId, Effect, HttpId, Input, Page, PageId, Request, Response, Seed,
     Settings, Stored,
 };
-use localixd_conformance::issuer::Issuer;
+use localixd_conformance::issuer::{Issuer, Presented};
 use localixd_contracts::ext::account::{AttemptId, AuthHow, AuthSnapshot, Issuer as IssuerUrl};
 use localixd_contracts::time::Now;
 
@@ -45,11 +45,16 @@ pub(crate) struct World {
     seeds: u8,
 }
 
+/// Runs made so far: each machine a run of its own, as each start of the daemon is.
+static RUNS: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
 pub(crate) fn settings() -> Settings {
+    let run = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     Settings {
         issuer: IssuerUrl::try_from(ISSUER.to_owned()).unwrap(),
         wall_ms: WALL_MS,
         relay: Some(RELAY.to_owned()),
+        run: Seed([run; 32]),
     }
 }
 
@@ -145,10 +150,19 @@ impl World {
             "GET"
         };
         let unix_s = (WALL_MS + self.now.as_millis()) / 1000;
+        let authorization = request
+            .access
+            .as_ref()
+            .map(|token| format!("DPoP {}", token.expose()));
+        let presented = Presented {
+            authorization: authorization.as_deref(),
+            dpop: request.dpop.as_ref().map(Secret::expose),
+            again: false,
+        };
         let (status, body) = self.issuer.answer(
             (method, target),
             request.form.as_deref().unwrap_or(""),
-            request.bearer.as_ref().map(Secret::expose),
+            presented,
             unix_s,
         );
         Ok(Response {

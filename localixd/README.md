@@ -44,7 +44,8 @@
 curl -fsSL https://dl.localix.ai/install.sh | sh
 ```
 
-or with Node 18 or newer, the same executable from npm:
+It starts the daemon and signs the computer in to your Localix Account in the same run
+([Running](docs/running.md#install)). Or with Node 18 or newer, the same executable from npm:
 
 ```sh
 npx localixd --version   # runs it without installing
@@ -82,9 +83,10 @@ in the background, and every editor window and script after it shares that one: 
 sessions, the same agent processes, and a turn that goes on when the window that started it
 closes. Each agent is asked once, before any chat, what it offers (its models, modes and
 commands), so a client's model menu lists every agent's models from the start. A chat enters the
-session list at its first message: one opened and left empty shows up in nobody's history. An
-agent's process
-starts as a client opens a new chat in it and stops after ten minutes nobody uses it
+session list at its first message. A chat left empty stays out of history. A reconnecting
+client can ask `_ai.localix/sessions/since` for the latest visible change per session since
+its cursor. If the cursor has expired, the client reads the list again.
+An agent's process starts as a client opens a new chat in it and stops after ten minutes nobody uses it
 (`[harnesses] idle_minutes` in `daemon.toml`). `localixd stop` ends the daemon; an
 update ends it once no turn is running, and the next client starts the new version, which
 carries the daemon's file forward to its format and keeps a copy of the old one beside it
@@ -114,7 +116,9 @@ localixd acp --machine <device>
   in, so the machine needs no open port for it.
 - **Access per device.** Each device has a grant of its own: the folders and agents it may see,
   what it may do and what it must ask for. A grant is read on every call, and a revoked device
-  loses its connections at once.
+  loses its connections at once, with nothing that waited for them still sent. A client that
+  stops reading is closed once it falls a bounded way behind, so it neither holds the others nor
+  grows the daemon's memory.
 - **Terminals that follow you.** An agent's own interactive program, its terminal sign-in, or
   your shell (on this machine, or where a grant allows it) runs in a terminal the daemon keeps:
   open it on the laptop, attach from the phone, and the screen is the same: the daemon keeps it
@@ -136,7 +140,7 @@ localixd acp --machine <device>
 | -------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | an editor or any ACP client here | `localixd acp` speaks ACP on stdin and stdout, through the one `serve`, started when none runs | [Running](docs/running.md#running-it)                                                 |
 | Chrome on this machine           | Localix Code for Chrome starts `localixd` itself: `install.sh` runs `localixd browsers`, which lets each Chromium browser here start it (native messaging, the device `local`) | [Protocol](docs/protocol.md#a-browser-on-this-machine) |
-| a phone, a browser or another machine, anywhere | `localixd login` signs the machine in, `localixd serve` keeps its link to the relay open; a browser pairs once by a code, another machine joins the account's trust log by one, `localixd acp --machine` reaches it | [Link](docs/link.md#commands), [Trust log](docs/trust.md), [Devices](docs/devices.md#another-machine-of-yours) |
+| a phone, a browser or another machine, anywhere | `localixd login` signs the machine in, `localixd serve` keeps its link to the relay open; a phone pairs once by `localixd pair`'s QR code (on the network door, `[listen] door`, or through the relay), a browser by a code, another machine joins the account's trust log by one, `localixd acp --machine` reaches it | [Link](docs/link.md#commands), [Pairing a phone](docs/link.md#pairing-a-phone), [Trust log](docs/trust.md), [Devices](docs/devices.md#another-machine-of-yours) |
 | a program on your network        | `localixd serve --listen 0.0.0.0:7787 --allow 192.168.1.0/24 --insecure`: a TCP port for the addresses you name (tokens in plain `ws://` until the encrypted password login comes) | [Running](docs/running.md#where-serve-listens) |
 | your own client or relay         | ACP v2 or v1 with the `_ai.localix/*` extension; a relay carries sealed frames it cannot open  | [Quick start](docs/quickstart.md), [Protocol](docs/protocol.md), [Link](docs/link.md) |
 | a client in TypeScript           | `@localix-ai/localixd-sdk`: the protocol typed and checked, over stdio, the socket or your own transport | [SDK](docs/sdk.md), [sdk/README.md](sdk/README.md) |
@@ -158,7 +162,16 @@ map of keys to JSON values every client reads and sets, a key of one product und
 `prefs/changed` to each client at a change), and the projects the person opened, one list of
 recent and pinned folders for every client, each a repository's root or a plain folder
 (`_ai.localix/projects/list`, `open`, `close`, `pin`, `forget`, and `projects/changed` to each
-client at a change); a project a client holds open is kept warm, its files watched and its search
+client at a change), and the person's work, tasks every client of the machine reads and changes,
+each in a project with an id of its own, with or without a chat (`_ai.localix/work/list`, `get`,
+`create`, `update`, `delete`, `export`, each change once per operation and at a revision, `work/changed` and
+`work/deleted` to each client that may read it, and `work/since` for what a client missed while
+away), on one board every client shows: each task in a column at a place the daemon gives, with
+its note, worker, block, result and last steps, a person, the agent or a named worker making each
+change by the board's rules, and each project's limit in `doing` (`work/limit`,
+`work/projectChanged`). Using the computer from a turn
+(`_ai.localix/computer/*`) is decided here and off by default: it needs `computer.use`, which no
+built-in grant allows, and the machine's own component, which is not built in yet; a project a client holds open is kept warm, its files watched and its search
 listing ready, so a search there answers at once. The machine's owner can ask the daemon about itself,
 restart it in place and read or follow its log (`_ai.localix/daemon/info`, `daemon/restart`,
 `daemon/logs`, `daemon/logs/follow`).

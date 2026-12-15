@@ -1,5 +1,6 @@
 //! `account.json`, the one file of a sign-in: whom the daemon is signed in as, at which issuer,
-//! and the refresh token that keeps it so. The shell writes it 0600 and atomically; the access
+//! the refresh token that keeps it so, and the DPoP key its grant is bound to (`dpop.rs`): kept
+//! with the token, so the grant stays bound across restarts. The shell writes it 0600 and atomically; the access
 //! token and every attempt live in memory alone, so a restart keeps a finished sign-in and
 //! forgets one still waiting. Its format is ours, held by vectors (`tests/vectors.rs`, V4).
 
@@ -8,10 +9,11 @@ use std::fmt;
 use localixd_contracts::ext::account::LocalixAccount;
 use serde::{Deserialize, Serialize};
 
+use crate::dpop::DpopKey;
 use crate::secrets::Secret;
 
 /// The format's version; another is refused, never guessed at.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 
 /// What `account.json` holds.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -41,23 +43,27 @@ pub struct Stored {
     /// The refresh token; absent once the issuer refused it, so the account needs a login.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refresh_token: Option<String>,
+    /// The DPoP key's seed, base64url: the key the refresh token is bound to, with it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dpop_key: Option<String>,
 }
 
 impl fmt::Debug for Stored {
-    /// Everything but the refresh token (S7).
+    /// Everything but the refresh token and the key (S7).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Stored")
             .field("issuer", &self.issuer)
             .field("subject", &self.subject)
             .field("refresh_token", &self.refresh_token.as_ref().map(|_| ".."))
+            .field("dpop_key", &self.dpop_key.as_ref().map(|_| ".."))
             .finish_non_exhaustive()
     }
 }
 
 impl Stored {
-    /// The record of `account` with `refresh`.
+    /// The record of `account` with `refresh` and the key it is bound to.
     #[must_use]
-    pub fn new(account: &LocalixAccount, refresh: Option<&Secret>) -> Self {
+    pub fn new(account: &LocalixAccount, refresh: Option<(&Secret, &DpopKey)>) -> Self {
         Self {
             version: VERSION,
             issuer: account.issuer.clone(),
@@ -67,8 +73,17 @@ impl Stored {
             name: account.name.clone(),
             login: account.login.clone(),
             picture: account.picture.clone(),
-            refresh_token: refresh.map(|token| token.expose().to_owned()),
+            refresh_token: refresh.map(|(token, _)| token.expose().to_owned()),
+            dpop_key: refresh.map(|(_, key)| key.to_text().expose().to_owned()),
         }
+    }
+
+    /// The refresh token with the key it is bound to; `None` when either is missing or the key
+    /// unreadable: the account then needs a login.
+    #[must_use]
+    pub fn grant(&self) -> Option<(Secret, DpopKey)> {
+        let key = DpopKey::from_text(self.dpop_key.as_deref()?)?;
+        Some((Secret::new(self.refresh_token.clone()?), key))
     }
 
     /// The account it names.

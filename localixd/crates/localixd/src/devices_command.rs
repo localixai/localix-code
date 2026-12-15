@@ -268,6 +268,37 @@ fn log(home: &Path, id: Option<&str>) {
 /// A one-time code for one more browser, held by the running `serve`, shown once: only a
 /// running `serve` can hold it, so none is left on disk.
 fn add(home: &Path, name: Option<String>, profile: Option<String>) -> Result<(), String> {
+    let invited = invite(home, name, profile)?;
+    say(&format!(
+        "on the other device, add this machine and type: {}",
+        invited.code
+    ));
+    say(&format!(
+        "good until {}; it pairs one device, as {}",
+        invited.until, invited.profile
+    ));
+    Ok(())
+}
+
+/// An invite the running `serve` holds: its code, its profile and until when.
+pub(crate) struct Invited {
+    /// The one-time code, shown once.
+    pub code: PairingCode,
+    /// The profile the device it pairs is given.
+    pub profile: String,
+    /// When the invite runs out.
+    pub until: localixd_contracts::time::Timestamp,
+}
+
+/// Makes a code and hands its invite to the running `serve` of `home` (`devices add`, `pair`).
+///
+/// # Errors
+/// In words: no randomness, no `serve` running, or the invite refused.
+pub(crate) fn invite(
+    home: &Path,
+    name: Option<String>,
+    profile: Option<String>,
+) -> Result<Invited, String> {
     let code = PairingCode::generate().map_err(|error| error.to_string())?;
     let keys = code.keys();
     let profile = profile.unwrap_or_else(|| INVITE_PROFILE.to_owned());
@@ -291,13 +322,11 @@ fn add(home: &Path, name: Option<String>, profile: Option<String>) -> Result<(),
             "localixd is not running: start it (localixd serve), then add the device".to_owned(),
         );
     };
-    say(&format!(
-        "on the other device, add this machine and type: {code}"
-    ));
-    say(&format!(
-        "good until {until}; it pairs one device, as {profile}"
-    ));
-    Ok(())
+    Ok(Invited {
+        code,
+        profile,
+        until,
+    })
 }
 
 #[cfg(test)]

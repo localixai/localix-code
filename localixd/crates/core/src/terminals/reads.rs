@@ -48,6 +48,8 @@ impl Terminals {
             Call::Wait(p) => self.wait(world, from, at, *p),
             Call::Open(_)
             | Call::List(_)
+            | Call::Follow(_)
+            | Call::Unfollow(_)
             | Call::Attach(_)
             | Call::Detach(_)
             | Call::Input(_)

@@ -9,6 +9,7 @@
 //! ends once, as its rule says; a line read unseen is told once per change (`settle_steps.rs`).
 
 mod agents;
+mod follow;
 mod home;
 mod input;
 mod lossless;

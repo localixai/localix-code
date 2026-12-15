@@ -202,7 +202,6 @@ async fn serve(
         home: home.clone(),
         env: env.clone(),
         log,
-        link: link.clone(),
         serve: claimed.is_some(),
     };
     adapters.follow_access(follow).await;
@@ -219,6 +218,7 @@ async fn serve(
             allowed: plan.origins.iter().map(ToString::to_string).collect(),
             owner,
             machines,
+            link: link.clone(),
         };
         Some(listen(claimed, &plan, &setup, &adapters).await?)
     } else {

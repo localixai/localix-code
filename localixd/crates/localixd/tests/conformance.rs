@@ -23,6 +23,8 @@ mod browser;
 mod bytes;
 #[path = "conformance/cases.rs"]
 mod cases;
+#[path = "conformance/computer.rs"]
+mod computer;
 #[path = "conformance/daemon.rs"]
 mod daemon;
 #[path = "conformance/detected.rs"]
@@ -61,6 +63,10 @@ mod terminals;
 mod usage;
 #[path = "conformance/v1.rs"]
 mod v1;
+#[path = "conformance/work.rs"]
+mod work;
+#[path = "conformance/work_board.rs"]
+mod work_board;
 
 use localixd_conformance::{Daemon, Failure, Outcome};
 use std::path::Path;
@@ -94,6 +100,8 @@ fn run(case: &str, body: fn(&mut Daemon) -> Outcome) -> Outcome {
         .or_else(|| usage::shape(case))
         .or_else(|| models::shape(case))
         .or_else(|| prefs::shape(case))
+        .or_else(|| work::shape(case))
+        .or_else(|| work_board::shape(case))
         .or_else(|| projects::shape(case))
         .or_else(|| daemon::shape(case))
         .or_else(|| extension::shape(case))
@@ -180,6 +188,10 @@ cases!(
     terminals_restored_settled_cleared,
     models_starred_told_and_kept,
     prefs_set_told_and_kept,
+    work_made_renamed_and_kept,
+    work_deleted_and_given_by_since,
+    work_on_the_board,
+    computer_unavailable_and_refused,
     projects_opened_pinned_and_kept,
     daemon_info_logs_and_restart_refused,
     browser_call_without_one_refused,

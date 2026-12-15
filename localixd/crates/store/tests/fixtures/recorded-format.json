@@ -66,7 +66,9 @@
           "type": "terminal",
           "methodId": "login",
           "name": "Log in",
-          "args": ["/login"]
+          "args": [
+            "/login"
+          ]
         }
       ]
     },
@@ -74,15 +76,180 @@
     "wrong-shape": {},
     "never": {}
   },
-  "favorites": ["claude-opus-4-7", "openrouter/x-ai/grok:beta", "gpt-5"],
+  "favorites": [
+    "claude-opus-4-7",
+    "openrouter/x-ai/grok:beta",
+    "gpt-5"
+  ],
   "prefs": {
     "chat.enter-sends": true,
     "desktop.theme": "light",
-    "vscode.location": { "side": "right", "width": 320, "pinned": ["chat", "git"] }
+    "vscode.location": {
+      "side": "right",
+      "width": 320,
+      "pinned": [
+        "chat",
+        "git"
+      ]
+    }
   },
   "projects": [
-    { "path": "/home/p/app", "pinned": 2, "opened": 1765400000000, "repo": true },
-    { "path": "/home/p/notes", "opened": 1765300000000, "repo": false },
-    { "path": "/home/p/other", "pinned": 1, "opened": 1765100000000, "repo": true }
+    {
+      "path": "/home/p/app",
+      "pinned": 2,
+      "opened": 1765400000000,
+      "repo": true
+    },
+    {
+      "path": "/home/p/notes",
+      "opened": 1765300000000,
+      "repo": false
+    },
+    {
+      "path": "/home/p/other",
+      "pinned": 1,
+      "opened": 1765100000000,
+      "repo": true
+    }
+  ],
+  "projectIds": [
+    {
+      "id": "p-02aa",
+      "root": "/home/p/other",
+      "made": 1765500001000
+    },
+    {
+      "id": "p-7d1e",
+      "root": "/home/p/app",
+      "made": 1765500000000,
+      "doingLimit": 3
+    }
+  ],
+  "work": [
+    {
+      "id": "w-5b03",
+      "project": "p-7d1e",
+      "title": "Read the terminal only",
+      "revision": 2,
+      "made": 1765500011000,
+      "updated": 1765500030000,
+      "archived": 1765500030000,
+      "column": "done",
+      "order": 1048576,
+      "result": "Read only, no writes.",
+      "steps": [
+        {
+          "at": 1765500011000,
+          "by": {
+            "kind": "person"
+          },
+          "device": "local",
+          "to": "backlog"
+        }
+      ]
+    },
+    {
+      "id": "w-91c4",
+      "project": "p-7d1e",
+      "title": "Fix the login and sign-up",
+      "revision": 3,
+      "made": 1765500010000,
+      "updated": 1765500040000,
+      "chat": {
+        "session": "af4a1967-ae00-4173-b606-a2e68a8ccfac",
+        "harness": "codex-acp"
+      },
+      "resources": [
+        {
+          "kind": "file",
+          "path": "src/login.rs"
+        },
+        {
+          "kind": "gitBranch",
+          "branch": "fix/login"
+        },
+        {
+          "kind": "terminal",
+          "terminalId": "t-4c1d"
+        },
+        {
+          "kind": "gitBranch",
+          "repoPath": "crates/vendored",
+          "branch": "release/1.0"
+        }
+      ],
+      "column": "doing",
+      "order": 2097152,
+      "note": "Check both forms.\nThen the e-mail.",
+      "worker": "tests",
+      "blocked": "waits for the staging key",
+      "steps": [
+        {
+          "at": 1765500010000,
+          "by": {
+            "kind": "person"
+          },
+          "device": "local",
+          "to": "backlog"
+        },
+        {
+          "at": 1765500030000,
+          "by": {
+            "kind": "worker",
+            "name": "tests"
+          },
+          "device": "phone",
+          "to": "doing"
+        },
+        {
+          "at": 1765500035000,
+          "by": {
+            "kind": "agent"
+          },
+          "device": "local",
+          "text": "Both forms, please."
+        },
+        {
+          "at": 1765500040000,
+          "by": {
+            "kind": "worker",
+            "name": "tests"
+          },
+          "device": "phone",
+          "text": "waits for the staging key"
+        }
+      ]
+    },
+    {
+      "id": "w-e610",
+      "project": "p-02aa",
+      "title": "Same name, other clone",
+      "revision": 1,
+      "made": 1765500012000,
+      "updated": 1765500012000,
+      "resources": [
+        {
+          "kind": "file",
+          "path": "README.md"
+        }
+      ],
+      "order": 1048576
+    }
+  ],
+  "receipts": [
+    {
+      "device": "local",
+      "operation": "op-1",
+      "body": "{\"root\":\"/home/p/app\",\"title\":\"Fix the login flow\"}",
+      "answer": "{\"work\":{\"workId\":\"w-91c4\"}}",
+      "keptUntil": 1765586410000
+    },
+    {
+      "device": "phone",
+      "operation": "op-1",
+      "body": "{\"workId\":\"w-5b03\",\"revision\":1,\"archived\":true}",
+      "answer": "{\"work\":{\"workId\":\"w-5b03\"}}",
+      "keptUntil": 1765586430000
+    }
   ]
 }

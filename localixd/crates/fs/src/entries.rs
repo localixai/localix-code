@@ -1,4 +1,4 @@
-//! A root's entries changed (`files/mkdir`, `/rename`, `/delete`).
+//! A root's entries changed (`files/mkdir`, `/rename`, `/copy`, `/delete`).
 //! Every path is absolute and already kept inside its root by the caller (`localixd-files`'s
 //! `resolve_inside` on the entry's folder, S2); the entry itself is never followed, so a link is
 //! moved or deleted as a link and what it points to is never touched. Each refusal names the
@@ -111,6 +111,37 @@ pub fn move_entry(source: &Path, target: &Path) -> Result<(), Error> {
             source: source_error,
         }
     })
+}
+
+/// Copies the entry at `source` to `target`, where nothing is yet: a file with its bytes and
+/// access, a folder with what it holds, a link as a link (`PrivateFiles::link_inside`: on
+/// Windows, a copy of the file it leads to). The whole entry is looked at first and refused
+/// before anything is written when it holds what a copy must not open or passes the copy's
+/// bounds (`crate::copy`); each new entry is made only where nothing is, so a name taken
+/// meanwhile stops the copy there and what was copied before it stays.
+///
+/// # Errors
+/// [`Error::Missing`] of `source`, or of `target`'s folder; [`Error::IntoItself`] when `target`
+/// is under `source`; [`Error::Exists`] of `target`; [`Error::NotAFolder`] of `target`'s folder
+/// when it is not one; [`Error::NotAFile`] of a named pipe, socket or device in it;
+/// [`Error::Io`], a bound passed or the machine's failure.
+pub fn copy_entry(source: &Path, target: &Path) -> Result<(), Error> {
+    let found = entry(source)?;
+    if target != source && target.starts_with(source) {
+        return Err(Error::IntoItself {
+            path: target.to_path_buf(),
+        });
+    }
+    if fs::symlink_metadata(target).is_ok() {
+        return Err(Error::Exists {
+            path: target.to_path_buf(),
+        });
+    }
+    let folder = parent(target);
+    if !entry(&folder)?.is_dir() {
+        return Err(Error::NotAFolder { path: folder });
+    }
+    crate::copy::copy_whole(source, found, target)
 }
 
 /// The entry at `path` (a file, a link as the link, a folder with what it holds) moved to the

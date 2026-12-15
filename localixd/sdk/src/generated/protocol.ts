@@ -311,7 +311,7 @@ export interface AgentRequests {
    */
   "_ai.localix/files/list": { params: T.FilesListParams; result: T.FilesListResult };
   /**
-   * One file: its text when it is text and small enough, and always its size and hash; with `bytes`, its bytes too (`data`, base64) when it is no larger than 4 MiB.
+   * One file: its text when it is text and small enough, and always its size and hash; with `bytes`, its bytes too (`data`, base64) when it is no larger than 4 MiB. With offset and/or length (and bytes), a slice instead: at most length bytes (1 to 4 MiB, 4 MiB when absent) from offset, empty past the end, with the whole file's size and modified time and no text or hash; read in one bounded read, never the whole file.
    */
   "_ai.localix/files/read": { params: T.FilesReadParams; result: T.FilesReadResult };
   /**
@@ -326,6 +326,10 @@ export interface AgentRequests {
    * Renames or moves a file, folder or link inside the root; never over something that exists (`exists`). A link is moved as a link.
    */
   "_ai.localix/files/rename": { params: T.FilesRenameParams; result: T.FilesRenameResult };
+  /**
+   * Copies a file, a folder with what it holds, or a link as a link inside the root; never over something that exists (`exists`), never a folder into itself (`outside`).
+   */
+  "_ai.localix/files/copy": { params: T.FilesCopyParams; result: T.FilesCopyResult };
   /**
    * Deletes a file, a link (never what it points to) or a folder, for good: there is no trash. A folder with anything in it needs `recursive`, else `not-empty`. The client confirms first.
    */
@@ -471,6 +475,14 @@ export interface AgentRequests {
    */
   "_ai.localix/terminals/list": { params?: T.TerminalsListParams; result: T.TerminalsListResult };
   /**
+   * From now on this connection hears what every terminal it may reach says beyond its screen (title, folder, bell, notice, status, step, foreground, exited), attached to none; never a frame. Each is told only while the device may reach that terminal.
+   */
+  "_ai.localix/terminals/follow": { params?: T.TerminalsFollowParams; result: T.TerminalsFollowResult };
+  /**
+   * This connection hears no more of the terminals it does not view.
+   */
+  "_ai.localix/terminals/unfollow": { params?: T.TerminalsUnfollowParams; result: T.TerminalsUnfollowResult };
+  /**
    * Attaches this connection: the daemon answers, then sends it a full _ai.localix/terminals/frame of the screen it keeps for the terminal, then a frame of the rows that changed as the screen changes, until it detaches, the terminal is closed or the connection goes; an ended terminal's _ai.localix/terminals/exited follows its last frame. Attaching again sends a full frame again. A connection going away only detaches: the terminal runs on.
    */
   "_ai.localix/terminals/attach": { params: T.TerminalsAttachParams; result: T.TerminalsAttachResult };
@@ -550,6 +562,50 @@ export interface AgentRequests {
    * Gives `key` the JSON `value`, or takes the key away when `value` is null, and answers every setting after the call. A key is segments of a-z, 0-9 and -, each starting with a letter, joined by dots, at most 64 bytes; its first segment may name the product that owns it. The daemon keeps at most 256 keys, each value at most 16 KiB of JSON: a key or a value past a limit is refused with -32602 and nothing is kept. Setting a key to the value it has, or removing one that is not there, changes nothing and is told to no one. Any device may call it; a change is told to every client as _ai.localix/prefs/changed, the caller included.
    */
   "_ai.localix/prefs/set": { params: T.PrefsSetParams; result: T.PrefsSetResult };
+  /**
+   * A page of one project's tasks (work the daemon keeps for every client, with or without a chat), the last changed first, at most 100 a page; archived ones when archived is true. The project is named by its projectId or by any folder of it (root). A root no task was ever kept in answers no projectId and no work. Carries the changes' cursor apart from its page mark (page, nextPage): keep the first page's and ask _ai.localix/work/since with it after the last page. Needs sessions.read on the project's root; nothing is started to answer it. Answers the project's doingLimit; a client shows a column's tasks by their order.
+   */
+  "_ai.localix/work/list": { params?: T.WorkListParams; result: T.WorkListResult };
+  /**
+   * One task. A task the device may not read (sessions.read on its project's root) is refused as one that does not exist, with -32602, so its title is never shown.
+   */
+  "_ai.localix/work/get": { params: T.WorkGetParams; result: T.WorkGetResult };
+  /**
+   * Makes a task in the project of root (by its real path), optionally with its chat (a session of the daemon's in that project), at revision 1, at the end of its column (backlog unless column says), and answers it; actor says who makes it, with the board's rules of update. Needs sessions.start on the root. The same operationId sent again by the same device within a day with the same params answers the task it made, never another; with other params it is refused with -32602. At most 1000 tasks a project: past it, -32602. Told to every client that may read it as _ai.localix/work/changed, the caller included.
+   */
+  "_ai.localix/work/create": { params: T.WorkCreateParams; result: T.WorkCreateResult };
+  /**
+   * Changes a task read at revision and answers it at its next revision: renames, archives or restores it, gives it a chat or takes it off, adds or takes off links, moves it on the board (column and before; the daemon gives its order, making room in the column when there is none: the tasks renumbered are told as changed too), sets its note, worker, block or result, or comments on it. Each move and each comment, result or reason given is a step. actor says who: a worker changes only its own task or one nobody holds, only a person moves a task into done, and the agent or a worker moving one into doing past the project's limit is refused with -32602 and the reason. Needs sessions.configure on its project's root. A task changed since (another revision) is refused with -32013 and the task now. The same operationId sent again within a day with the same params answers what it answered, even past a later change; with other params, -32602. A change that changes nothing answers the task as it is and is told to no one. Told to every client that may read it as _ai.localix/work/changed, the caller included.
+   */
+  "_ai.localix/work/update": { params: T.WorkUpdateParams; result: T.WorkUpdateResult };
+  /**
+   * Deletes a task read at a revision, once per operation; its chat and files stay.
+   */
+  "_ai.localix/work/delete": { params: T.WorkDeleteParams; result: T.WorkDeleteResult };
+  /**
+   * A project's tasks (by projectId or a folder in it), or one task (workId), whole for a client to save: each as work/get answers it to this device, archived ones too, never a file's content, a chat's history or a terminal's output. Needs sessions.read on the project's root. Pages of 100 in the order made, all of one state of the work: a change to the project or the grants after the first page answers the next with reset.
+   */
+  "_ai.localix/work/export": { params?: T.WorkExportParams; result: T.WorkExportResult };
+  /**
+   * The tasks changed after cursor (a work/list, work/since or work/changed cursor) that this client may read now, each once as it is now; reset when the changes are no longer kept, the cursor is of another daemon run, or the grants changed after it: forget every task held and read work/list again. Answered from memory.
+   */
+  "_ai.localix/work/since": { params: T.WorkSinceParams; result: T.WorkSinceResult };
+  /**
+   * Sets how many tasks one worker, or the agent, holds in doing in a project (by projectId or any folder of it; a root with no task yet is given a project id), 1 to 9; a person may move tasks past it. Needs sessions.configure on the project's root. Once per operation like every change of the work. Told to every client that may read the project as _ai.localix/work/projectChanged, the caller included, and given by work/since in projects.
+   */
+  "_ai.localix/work/limit": { params: T.WorkLimitParams; result: T.WorkLimitResult };
+  /**
+   * Where using the computer from a turn stands on this machine (LXD-043): unavailable (no component of the machine, or one of another protocol or OS user), off, ready, active, paused (a person touched the machine: unlock it by hand), check (an end not confirmed locked again). Names the client's computer protocol (version: 1; another is refused with -32014 version); only a client that named it is told computer/changed. A device without computer.use is told the state, never a permit's id. Says nothing of the screen.
+   */
+  "_ai.localix/computer/status": { params: T.ComputerStatusParams; result: T.ComputerStatusResult };
+  /**
+   * A permit for one tool call of a running turn to use one approved app, answered once the machine's component began it. Off by default: needs computer.use (and computer.locked for the locked mode), which no built-in grant allows, the owner's and local's included, and sessions.prompt in the session's folder and harness; the component there, turned on and the app approved by the owner; no pause or check outstanding; no other permit; the tool call not used before. Each failure is -32014 with its reason. A permit lasts at most 60 s, lives in memory only, and ends with its turn, its caller leaving, a narrowed grant, a stop or a person's touch. There is no unlock.
+   */
+  "_ai.localix/computer/begin": { params: T.ComputerBeginParams; result: T.ComputerBeginResult };
+  /**
+   * Stops a permit (needs computer.use); answers where it stands after. The machine counts as busy until its component confirms the end, and must be checked when it does not confirm it locked again.
+   */
+  "_ai.localix/computer/end": { params: T.ComputerEndParams; result: T.ComputerEndResult };
   /**
    * The projects the person opened, one list for the machine kept in `daemon.db`, so every client shows the same recent and pinned projects: the pinned first, in the order pinned, then the rest, the last opened first. Only the projects whose root the device may read (files.read) are listed. At most 100 are kept: past it, the one opened longest ago that is not pinned goes.
    */
@@ -788,7 +844,7 @@ export interface ClientNotifications {
    */
   "_ai.localix/sessions/pending": T.SessionsPendingNotification;
   /**
-   * A terminal's program rang the bell (BEL), to each connection attached that may reach it. Several in one read of its output are one.
+   * A terminal's program rang the bell (BEL), to each connection attached or following that may reach it. Several in one read of its output are one.
    */
   "_ai.localix/terminals/bell": T.TerminalsBellNotification;
   /**
@@ -796,11 +852,11 @@ export interface ClientNotifications {
    */
   "_ai.localix/terminals/clipboard": T.TerminalsClipboardNotification;
   /**
-   * A terminal's program ended, with its exit code or the signal that ended it; to each connection attached, after its last frame. The terminal stays until closed, so its last screen can still be seen.
+   * A terminal's program ended, with its exit code or the signal that ended it; to each connection attached, after its last frame, and following. The terminal stays until closed, so its last screen can still be seen.
    */
   "_ai.localix/terminals/exited": T.TerminalsExitedNotification;
   /**
-   * The folder a terminal's shell says it is in changed (OSC 7, which the daemon's shell integration sends at each prompt), to each connection attached that may reach it.
+   * The folder a terminal's shell says it is in changed (OSC 7, which the daemon's shell integration sends at each prompt), to each connection attached or following that may reach it.
    */
   "_ai.localix/terminals/folder": T.TerminalsFolderNotification;
   /**
@@ -808,33 +864,45 @@ export interface ClientNotifications {
    */
   "_ai.localix/terminals/frame": T.TerminalsFrameNotification;
   /**
-   * A terminal's program asked the person be told something (OSC 9, OSC 777 notify): an agent that finished, a build that failed. To each connection attached that may reach it. The words are the program's: plain text on one line, at most 1024 characters each, to show as text, saying which terminal they came from, never acted on.
+   * A terminal's program asked the person be told something (OSC 9, OSC 777 notify): an agent that finished, a build that failed. To each connection attached or following that may reach it. The words are the program's: plain text on one line, at most 1024 characters each, to show as text, saying which terminal they came from, never acted on.
    */
   "_ai.localix/terminals/notice": T.TerminalsNoticeNotification;
   /**
-   * Whether the program in front of a terminal reads a line it does not show (its terminal's echo off, its lines gathered: a password), told when it changes, to each connection attached that may reach it. Read from the terminal a moment after its output, as the process in front is.
+   * Whether the program in front of a terminal reads a line it does not show (its terminal's echo off, its lines gathered: a password), told when it changes, to each connection attached or following that may reach it. Read from the terminal a moment after its output, as the process in front is.
    */
   "_ai.localix/terminals/secret": T.TerminalsSecretNotification;
   /**
-   * What a terminal's program says it is doing changed (OSC 7501, the program status protocol): every record now, the program's own first, empty when none is left. A report replaces its record; working and blocked records go at the shell's next prompt and when the program ends; done and error records stay until a client types into the terminal or its view gains the keyboard. At most 64 records. To each connection attached that may reach it.
+   * What a terminal's program says it is doing changed (OSC 7501, the program status protocol): every record now, the program's own first, empty when none is left. A report replaces its record; working and blocked records go at the shell's next prompt and when the program ends; done and error records stay until a client types into the terminal or its view gains the keyboard. At most 64 records. To each connection attached or following that may reach it.
    */
   "_ai.localix/terminals/status": T.TerminalsStatusNotification;
   /**
-   * A terminal's shell reported a step of a command (OSC 133), to each connection attached that may reach it. The daemon's shell source makes zsh and bash report them; another program may report them itself. commandEnded follows only a commandStarted.
+   * A terminal's shell reported a step of a command (OSC 133), to each connection attached or following that may reach it; commandEnded says how long it ran (ranMs). The daemon's shell source makes zsh and bash report them; another program may report them itself. commandEnded follows only a commandStarted.
    */
   "_ai.localix/terminals/step": T.TerminalsStepNotification;
   /**
-   * A terminal's program set its title (OSC 0, OSC 2), to each connection attached that may reach it: plain text on one line, at most 1024 characters.
+   * A terminal's program set its title (OSC 0, OSC 2), to each connection attached or following that may reach it: plain text on one line, at most 1024 characters.
    */
   "_ai.localix/terminals/title": T.TerminalsTitleNotification;
   /**
-   * Another process came to the front of a terminal (the leader of the group its terminal gives the keyboard to: the shell at its prompt, the command it runs, a full-screen program), to each connection attached that may reach it. Read by the daemon from the system a moment after the terminal's output, never from what the program writes; at most 64 arguments of at most 1024 bytes each.
+   * Another process came to the front of a terminal (the leader of the group its terminal gives the keyboard to: the shell at its prompt, the command it runs, a full-screen program), to each connection attached or following that may reach it. Read by the daemon from the system a moment after the terminal's output, never from what the program writes; at most 64 arguments of at most 1024 bytes each.
    */
   "_ai.localix/terminals/foreground": T.TerminalsForegroundNotification;
   /**
    * A harness's usage reads differently now (`_ai.localix/usage/watch`).
    */
   "_ai.localix/usage/changed": T.UsageChangedNotification;
+  /**
+   * A task was made or changed (by any client): the task now. Sent to every client that advertised the extension and whose device may read the task's project (sessions.read on its root), the one that made the change included.
+   */
+  "_ai.localix/work/changed": T.WorkChangedNotification;
+  /**
+   * A task was deleted; only to clients whose device may read its project.
+   */
+  "_ai.localix/work/deleted": T.WorkDeletedNotification;
+  /**
+   * Where using the computer stands changed; only to clients that named the computer protocol in computer/status, begin or end.
+   */
+  "_ai.localix/computer/changed": T.ComputerChangedNotification;
   /**
    * The starred models changed (`_ai.localix/models/favorite`, from any client): the whole list now, in the order starred. Sent to every client that advertised the extension, the one that made the change included, and only after a change that altered the list.
    */
@@ -859,6 +927,10 @@ export interface ClientNotifications {
    * A step of an enrolment, on either side: on a device of the log, a new device asks to join (`side` `approve`); on the machine that asks, the code to show once a device has answered (`side` `join`, `code`); and how either ended (`ended`). Sent to every client that advertised the extension and manages devices.
    */
   "_ai.localix/trust/request": T.TrustRequestNotification;
+  /**
+   * A project's limit changed (by any client): the project now. Only to clients whose device may read it.
+   */
+  "_ai.localix/work/projectChanged": T.WorkProjectChangedNotification;
 }
 
 /** The requests the `proxy` side handles: each by its method to its params and result. */
@@ -1073,19 +1145,31 @@ export interface ProtocolErrorData {
    * no connection serves the machine's browser
    */
   "-32012": T.BrowserRefusal;
+  /**
+   * the task changed since it was read
+   */
+  "-32013": T.WorkConflict;
+  /**
+   * using the computer was refused
+   */
+  "-32014": T.ComputerRefusal;
 }
 
 /** An error the protocol defines, by its code. */
 export type ProtocolError =
   | { code: -32003; message: string; data: T.AccessRefusal }
   | { code: -32011; message: string; data: T.GitRefusal }
-  | { code: -32012; message: string; data: T.BrowserRefusal };
+  | { code: -32012; message: string; data: T.BrowserRefusal }
+  | { code: -32013; message: string; data: T.WorkConflict }
+  | { code: -32014; message: string; data: T.ComputerRefusal };
 
 /** The message each error code of the protocol is sent with. */
 export const errorMessages = {
   "-32003": "refused for want of a capability",
   "-32011": "git refused the change",
   "-32012": "no connection serves the machine's browser",
+  "-32013": "the task changed since it was read",
+  "-32014": "using the computer was refused",
 } as const;
 
 /**
@@ -1432,6 +1516,36 @@ export function isKnownLogEntry(value: T.LogEntry): value is KnownLogEntry {
 }
 
 const knownLogEntry: ReadonlySet<string> = new Set(["line", "text"]);
+
+/**
+ * `WorkEntryResource` without its catch-all: the variants the protocol names, each by its `kind`, which
+ * a `switch` narrows. `WorkEntryResource` stays the type of what arrives.
+ */
+export type KnownWorkEntryResource = Extract<T.WorkEntryResource, { "kind": "file" | "gitBranch" | "terminal" }>;
+
+/**
+ * Whether a `WorkEntryResource` is one of the variants the protocol names.
+ */
+export function isKnownWorkEntryResource(value: T.WorkEntryResource): value is KnownWorkEntryResource {
+  return knownWorkEntryResource.has(value["kind"]);
+}
+
+const knownWorkEntryResource: ReadonlySet<string> = new Set(["file", "gitBranch", "terminal"]);
+
+/**
+ * `WorkEntryActor` without its catch-all: the variants the protocol names, each by its `kind`, which
+ * a `switch` narrows. `WorkEntryActor` stays the type of what arrives.
+ */
+export type KnownWorkEntryActor = Extract<T.WorkEntryActor, { "kind": "person" | "agent" | "worker" }>;
+
+/**
+ * Whether a `WorkEntryActor` is one of the variants the protocol names.
+ */
+export function isKnownWorkEntryActor(value: T.WorkEntryActor): value is KnownWorkEntryActor {
+  return knownWorkEntryActor.has(value["kind"]);
+}
+
+const knownWorkEntryActor: ReadonlySet<string> = new Set(["person", "agent", "worker"]);
 
 /** Every table of the protocol, as the peer reads them. */
 export interface ProtocolTables {

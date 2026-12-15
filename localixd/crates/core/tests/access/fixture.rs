@@ -4,7 +4,7 @@
 //! harness. A folder read is answered at once, as this machine's links say (none but those a test
 //! places with [`Daemon::link`]).
 
-use localixd_contracts::access::DeviceGrant;
+use localixd_contracts::access::{Capability, DeviceGrant};
 use localixd_contracts::acp::Error;
 use localixd_contracts::frame::{AskId, Inbound, ReqId, ToClient, ToHarness};
 use localixd_contracts::ids::{HarnessId, SessionId};
@@ -14,7 +14,8 @@ use std::collections::BTreeMap;
 
 use localixd_core::access::{ACCESS_ASK, Settings};
 use localixd_core::{
-    Boot, ClientEvent, ConnId, Core, Effect, Input, ReadAnswer, ReadCall, StoreAnswer, StoreCall,
+    Boot, ClientEvent, ConnId, Core, DevicesAsk, Effect, Input, ReadAnswer, ReadCall, StoreAnswer,
+    StoreCall,
 };
 use serde_json::{Value, json};
 
@@ -236,6 +237,19 @@ impl Daemon {
                 && *to == conn
             {
                 found.push(*ask);
+                return false;
+            }
+            true
+        });
+        found
+    }
+
+    /// What the core asked the keeper to put on a device's allow list, taken.
+    pub(crate) fn kept(&mut self) -> Vec<(String, Capability)> {
+        let mut found = Vec::new();
+        self.sent.retain(|effect| {
+            if let Effect::Devices(_, DevicesAsk::Allow { device, capability }) = effect {
+                found.push((device.to_string(), *capability));
                 return false;
             }
             true

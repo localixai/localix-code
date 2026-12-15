@@ -186,7 +186,12 @@ impl Terminals {
                 }
                 Ok(empty())
             }
-            Call::Open(_) | Call::List(_) | Call::Detach(_) | Call::OfProcess(_) => Ok(empty()),
+            Call::Open(_)
+            | Call::List(_)
+            | Call::Follow(_)
+            | Call::Unfollow(_)
+            | Call::Detach(_)
+            | Call::OfProcess(_) => Ok(empty()),
         };
         world.answer(from.conn, from.req, answer);
     }

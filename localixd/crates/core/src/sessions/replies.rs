@@ -52,6 +52,7 @@ fn kind(reply: &Reply) -> &'static str {
         Reply::Store(_) => "store",
         Reply::Read(ReadAnswer::Folder(_)) => "folder",
         Reply::Read(ReadAnswer::Print(_)) => "print",
+        Reply::Read(ReadAnswer::Lines(_)) => "lines",
         Reply::Read(ReadAnswer::Files(_)) => "files",
         Reply::Read(ReadAnswer::Machine(_)) => "machine",
         Reply::Read(ReadAnswer::Daemon(_)) => "daemon",

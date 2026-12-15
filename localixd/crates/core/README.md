@@ -126,7 +126,9 @@ meanwhile coalesces into the next read), `failed.rs` a read that fails (a first 
 told in `_ai.localix/sessions/pending`'s `failed`) and the harnesses no read starts (the pool's
 `Pool::refusal`, one that did not start while launched the same way, and one whose read was
 answered `-32601`: it has no list), `outside.rs` the folder followed (`WatchCall::Follow`)
-and the quiet moment (`OUTSIDE_QUIET_MS`, `Due::Quiet`), `own.rs` the sessions' own events
+and an outside turn shown `unknown` when its harness gives no marks, `observed.rs` the files
+read on by their harness's turn marks (`marks.rs`, `ReadCall::Lines`; nothing is due: silence
+ends no turn), `own.rs` the sessions' own events
 (`Created` answered by `Event::Listed`, `Turned`, `Titled`, `Deleted`), `tell.rs` who hears.
 The shell's half is `crates/localixd/src/watch.rs`: `localixd-fs` watches folded by
 `localixd-files`'s `Watches::watch_names`. Tests: `index/tests.rs` (pages, cursors, `Listed`),

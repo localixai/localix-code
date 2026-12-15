@@ -1,7 +1,8 @@
 //! What a folder holds when the watch cannot have seen it written: a folder moved into the root
 //! whole (on both systems the move is one event for the folder, none for what it holds), and,
 //! on Linux, a file written into a new folder after notify read that the folder was made but
-//! before it added the folder's own watch.
+//! before it added the folder's own watch. On macOS nothing inside another app's container is
+//! looked at, so the system never asks the person whether the daemon may read other apps' data.
 
 use std::time::Duration;
 
@@ -60,6 +61,29 @@ async fn a_folder_renamed_inside_the_root_is_named_by_what_it_holds_under_its_ne
         })
         .await;
     assert!(said, "names {:?}", shell.names);
+}
+
+#[cfg(target_os = "macos")]
+#[tokio::test]
+async fn a_folder_moved_into_another_apps_container_is_named_but_never_looked_into() {
+    let root = Folder::new();
+    let outside = Folder::new();
+    outside.write("app/data.txt", "theirs\n");
+    std::fs::create_dir_all(root.at("Library/Containers")).unwrap();
+    let mut shell = watched(&root).await;
+    std::fs::rename(outside.at("app"), root.at("Library/Containers/app")).unwrap();
+    let named = shell
+        .until(Duration::from_secs(10), |shell| {
+            shell.said_name("Library/Containers/app")
+        })
+        .await;
+    assert!(named, "names {:?}", shell.names);
+    let looked = shell
+        .until(Duration::from_secs(2), |shell| {
+            shell.said_name("Library/Containers/app/data.txt")
+        })
+        .await;
+    assert!(!looked, "a look went inside: {:?}", shell.names);
 }
 
 /// Holds notify's thread inside its handler (the mailbox holds one report and nobody takes it)

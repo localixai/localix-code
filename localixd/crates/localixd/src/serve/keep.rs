@@ -67,7 +67,6 @@ pub(super) async fn keep(
         home: home.to_path_buf(),
         env: env.clone(),
         log,
-        link: Some(link.clone()),
         serve: true,
     };
     // The keeper runs as long as the daemon: its handle's senders end it.

@@ -193,10 +193,26 @@ impl Terminal {
         self.send_frames(world);
         self.over(world);
         self.waits_end(world);
-        let viewers: Vec<ConnId> = self.viewers.keys().copied().collect();
-        for conn in viewers {
+        for conn in self.hearers(world) {
             self.tell_exited(world, conn);
         }
+    }
+
+    /// Who hears what its program says beyond its screen: its viewers, and every connection
+    /// that follows the terminals (`_ai.localix/terminals/follow`); each still only while it may
+    /// reach it (S1), which the teller checks.
+    pub(super) fn hearers(&self, world: &World) -> Vec<ConnId> {
+        let following = world
+            .peers()
+            .iter()
+            .filter(|(_, peer)| peer.follows_terminals());
+        let mut hearers: Vec<ConnId> = self.viewers.keys().copied().collect();
+        for (conn, _) in following {
+            if !hearers.contains(&conn) {
+                hearers.push(conn);
+            }
+        }
+        hearers
     }
 
     /// Tells `conn` how its program ended, once it has and while `conn` may reach it.

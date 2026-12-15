@@ -9,8 +9,7 @@ use localixd_contracts::time::{Now, Timestamp};
 use localixd_contracts::wire::Open;
 
 use crate::attempt::Attempt;
-use crate::form;
-use crate::io::{Answer, Effect, HttpId, Input, Request, Response, Settings};
+use crate::io::{Answer, Effect, HttpId, Input, Response, Settings};
 use crate::oidc::{self, Discovery};
 use crate::secrets::Secret;
 use crate::session::Session;
@@ -43,7 +42,11 @@ pub struct Account {
     pub(crate) revokes: Vec<Revoke>,
     pub(crate) ended: Option<localixd_contracts::ext::account::AuthEnded>,
     pub(crate) problem: Option<String>,
-    next_http: u64,
+    pub(crate) next_http: u64,
+    /// Proofs made so far: each proof's `jti` is made of it (`dpop::jti`).
+    pub(crate) proofs: u64,
+    /// The moment of the input being handled: a proof's `iat`.
+    pub(crate) at: Now,
     told: AuthSnapshot,
     /// The relay's token the shell was last given.
     relay_told: Option<Secret>,
@@ -77,6 +80,8 @@ impl Account {
             ended: None,
             problem,
             next_http: 0,
+            proofs: 0,
+            at: now,
             told: AuthSnapshot::signed_out(),
             relay_told: None,
         };
@@ -92,10 +97,10 @@ impl Account {
         if stored.issuer != settings.issuer.as_str() {
             return needs(NeedsLoginReason::IssuerChanged);
         }
-        match &stored.refresh_token {
-            Some(token) => {
+        match stored.grant() {
+            Some(grant) => {
                 let relay = settings.relay.as_deref();
-                State::In(Session::kept(stored.account(), token, relay, now))
+                State::In(Session::kept(stored.account(), grant, relay, now))
             }
             None => needs(NeedsLoginReason::RefreshRefused),
         }
@@ -103,6 +108,7 @@ impl Account {
 
     /// `input` handled at `now`; what the shell must do is pushed to `out`.
     pub fn on(&mut self, now: Now, input: Input, out: &mut Vec<Effect>) {
+        self.at = now;
         match input {
             Input::Status(call) => out.push(Effect::Answer(
                 call,
@@ -239,55 +245,6 @@ impl Account {
             State::Out { attempt, .. } => attempt.as_ref(),
             State::In(_) => None,
         }
-    }
-
-    /// A `GET` of `url`.
-    pub(crate) fn get(&mut self, url: &str, out: &mut Vec<Effect>) -> HttpId {
-        self.send(
-            Request {
-                url: url.to_owned(),
-                form: None,
-                bearer: None,
-            },
-            out,
-        )
-    }
-
-    /// A `GET` of `url` carrying `token` (the UserInfo endpoint's).
-    pub(crate) fn get_bearer(&mut self, url: &str, token: Secret, out: &mut Vec<Effect>) -> HttpId {
-        self.send(
-            Request {
-                url: url.to_owned(),
-                form: None,
-                bearer: Some(token),
-            },
-            out,
-        )
-    }
-
-    /// `pairs` posted to `url` as a form.
-    pub(crate) fn post(
-        &mut self,
-        url: &str,
-        pairs: &[(&str, &str)],
-        out: &mut Vec<Effect>,
-    ) -> HttpId {
-        let form = Some(form::encode(pairs));
-        self.send(
-            Request {
-                url: url.to_owned(),
-                form,
-                bearer: None,
-            },
-            out,
-        )
-    }
-
-    fn send(&mut self, request: Request, out: &mut Vec<Effect>) -> HttpId {
-        self.next_http += 1;
-        let id = HttpId(self.next_http);
-        out.push(Effect::Http(id, request));
-        id
     }
 
     /// The discovery document when it was read, or a request for it.

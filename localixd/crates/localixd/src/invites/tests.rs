@@ -60,3 +60,18 @@ fn a_profile_access_does_not_know_is_refused() {
             .is_ok()
     );
 }
+
+#[test]
+fn the_held_invites_are_said_with_the_time_they_have_left() {
+    let home = TempDir::new().unwrap();
+    let mut held = invites(&home);
+    held.add(invite(None), &DeviceId::local(), NOW).unwrap();
+    assert_eq!(held.held(NOW + 1000), [("0".repeat(32), INVITE_MS - 1000)]);
+    assert!(
+        held.held(NOW + INVITE_MS).is_empty(),
+        "run out at its moment"
+    );
+    held.add(invite(None), &DeviceId::local(), NOW).unwrap();
+    held.take(&"0".repeat(32), NOW + 1);
+    assert!(held.held(NOW + 2).is_empty(), "taken, never said again");
+}

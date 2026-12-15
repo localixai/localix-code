@@ -8,7 +8,7 @@
 
 use localixd_contracts::ext::files::{FileKind, LIST_ENTRIES, WriteContent};
 use localixd_contracts::wire::{Base64, Count};
-use localixd_core::{FilesDone, FilesOp};
+use localixd_core::{FileRead, FilesDone, FilesOp};
 
 use super::{Files, Folder, path};
 
@@ -31,7 +31,7 @@ fn write_bytes(at: &str, bytes: &[u8], base: Option<&str>) -> FilesOp {
 fn hash(done: FilesDone) -> String {
     match done {
         FilesDone::Written(written) => written.hash,
-        FilesDone::Read(read) => read.hash,
+        FilesDone::Read(read) => read.hash.unwrap_or_default(),
         other @ (FilesDone::Listed(_) | FilesDone::Changed | FilesDone::Found(_)) => {
             panic!("not a write or a read: {other:?}")
         }
@@ -47,7 +47,7 @@ async fn a_link_out_of_the_root_is_refused_for_a_file_and_for_a_new_file_under_i
     let files = Files::start();
     let read = |at: &str| FilesOp::Read {
         path: path(at),
-        bytes: false,
+        read: FileRead::Whole { bytes: false },
     };
     assert_eq!(
         files.said(&root, read("out/secret")).await,
@@ -113,14 +113,14 @@ async fn text_comes_with_its_hash_a_write_names_the_hash_it_replaces() {
     );
     let read = FilesOp::Read {
         path: path("docs/a.md"),
-        bytes: false,
+        read: FileRead::Whole { bytes: false },
     };
     let FilesDone::Read(first) = files.call(&root, read.clone()).await.unwrap() else {
         panic!("not a read");
     };
     let text = (first.text.as_deref(), first.size.get(), first.binary);
     assert_eq!(
-        (text, first.hash.as_str()),
+        (text, first.hash.as_deref().unwrap_or_default()),
         ((Some("one"), 3, false), made.as_str())
     );
     let again = write("docs/a.md", "two", None);
@@ -132,7 +132,7 @@ async fn text_comes_with_its_hash_a_write_names_the_hash_it_replaces() {
     assert_eq!(hash(files.call(&root, read).await.unwrap()), next);
     let read = |at: &str| FilesOp::Read {
         path: path(at),
-        bytes: false,
+        read: FileRead::Whole { bytes: false },
     };
     assert_eq!(files.said(&root, read("docs")).await, "not-a-file docs");
     assert_eq!(files.said(&root, read("gone.md")).await, "missing gone.md");
@@ -171,13 +171,13 @@ async fn bytes_are_written_and_read_back_as_they_are_with_the_hash_a_read_gives(
     assert_eq!(made.size.get(), 260);
     let read = FilesOp::Read {
         path: path("in/a.bin"),
-        bytes: true,
+        read: FileRead::Whole { bytes: true },
     };
     let FilesDone::Read(read) = files.call(&root, read).await.unwrap() else {
         panic!("not a read");
     };
     assert_eq!(
-        (read.hash.as_str(), read.binary),
+        (read.hash.as_deref().unwrap_or_default(), read.binary),
         (made.hash.as_str(), true)
     );
     // The bytes asked for come back as they were written.

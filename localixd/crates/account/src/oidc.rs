@@ -125,15 +125,18 @@ pub enum TokenAnswer {
 pub fn token_answer(response: &Response) -> TokenAnswer {
     if response.status == 200 {
         return match serde_json::from_slice::<RawTokens>(&response.body) {
-            Ok(raw) if raw.token_type.eq_ignore_ascii_case("bearer") => {
-                TokenAnswer::Tokens(Tokens {
-                    access: Secret::new(raw.access_token),
-                    expires_in: raw.expires_in,
-                    refresh: raw.refresh_token.map(Secret::new),
-                    id_token: raw.id_token.map(Secret::new),
-                })
-            }
-            Ok(raw) => TokenAnswer::Broken(format!("a token of type {:?}", raw.token_type)),
+            // The daemon proves its key on every token request, so its tokens are bound to it
+            // (RFC 9449 section 5): an answer of another type was not bound, and is not taken.
+            Ok(raw) if raw.token_type.eq_ignore_ascii_case("dpop") => TokenAnswer::Tokens(Tokens {
+                access: Secret::new(raw.access_token),
+                expires_in: raw.expires_in,
+                refresh: raw.refresh_token.map(Secret::new),
+                id_token: raw.id_token.map(Secret::new),
+            }),
+            Ok(raw) => TokenAnswer::Broken(format!(
+                "a token of type {:?}, not bound to the daemon's key (DPoP)",
+                raw.token_type
+            )),
             Err(error) => TokenAnswer::Broken(format!("the token answer is not readable: {error}")),
         };
     }

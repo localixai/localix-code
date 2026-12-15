@@ -3,6 +3,9 @@
 //! (every request it is sent waits in `asked` until the test says), the store is a map. Every
 //! effect lands where a test can look at it.
 
+#[path = "reads.rs"]
+mod reads;
+
 use std::collections::BTreeMap;
 
 use localixd_contracts::access::DeviceGrant;
@@ -12,8 +15,7 @@ use localixd_contracts::ids::HarnessId;
 use localixd_contracts::store::{HarnessFacts, SessionRecord};
 use localixd_contracts::time::Now;
 use localixd_core::{
-    Boot, ClientEvent, ConnId, Core, Effect, FolderRead, HarnessConn, HarnessEntry, Input, Launch,
-    Print, ReadAnswer, ReadCall,
+    Boot, ClientEvent, ConnId, Core, Effect, HarnessConn, HarnessEntry, Input, Launch, Print,
 };
 use serde_json::{Value, json};
 
@@ -75,6 +77,10 @@ pub(crate) struct Rig {
     pub(crate) harness_answers: BTreeMap<ReqId, Result<Value, i32>>,
     /// What the core answered the messages posted to its MCP bridge, in order.
     pub(crate) mcp: Vec<(localixd_core::McpCallId, localixd_core::McpReply)>,
+    /// What the core asked the machine's component (LXD-043).
+    pub(crate) computer: Vec<localixd_core::computer::ComputerCall>,
+    /// Every log line the core wrote.
+    pub(crate) logs: Vec<localixd_core::Log>,
 }
 
 pub(crate) const CWD: &str = "/work";
@@ -170,10 +176,28 @@ impl Rig {
             harness_caps: Value::Null,
             harness_answers: BTreeMap::new(),
             mcp: Vec::new(),
+            computer: Vec::new(),
+            logs: Vec::new(),
         }
     }
 
     /// The same, with an MCP bridge at `base` (`Core::with_mcp_bridge`), before any client.
+    /// The same, with the daemon's OS user set, so a component of it is let in (LXD-043).
+    pub(crate) fn computing(self, user: &str) -> Self {
+        Self {
+            core: self.core.with_computer_user(user.to_owned()),
+            ..self
+        }
+    }
+
+    /// The same, with the person's work as the store kept it (`Core::with_work`).
+    pub(crate) fn working(self, kept: localixd_contracts::store::WorkKept) -> Self {
+        Self {
+            core: self.core.with_work(kept),
+            ..self
+        }
+    }
+
     pub(crate) fn bridged(self, base: &str) -> Self {
         Self {
             core: self.core.with_mcp_bridge(Some(base.to_owned())),
@@ -238,26 +262,21 @@ impl Rig {
                     self.harness_answers.insert(req, result);
                 }
                 Effect::Stop(_) => self.stops += 1,
-                // The rig's folders are folders, by the path they were named by.
-                Effect::Read(ask, ReadCall::Folder(path)) => {
-                    let answer = ReadAnswer::Folder(FolderRead::Real(path));
-                    stored.push(Input::Read(ask, answer));
-                }
-                Effect::Read(ask, ReadCall::Print(path)) => {
-                    let print = self.prints.get(&path).copied();
-                    self.printed.push(path);
-                    stored.push(Input::Read(ask, ReadAnswer::Print(print)));
+                Effect::Read(ask, call) => {
+                    if let Some(answer) = self.read(call) {
+                        stored.push(Input::Read(ask, answer));
+                    }
                 }
                 Effect::Mcp(call, reply) => self.mcp.push((call, reply)),
+                Effect::Computer(call) => self.computer.push(call),
+                Effect::Log(line) => self.logs.push(line),
                 // The sessions' rig reads no other files, git or machine: nothing answers.
                 Effect::CloseClient(_)
                 | Effect::Terminal(_)
-                | Effect::Log(_)
                 | Effect::Devices(..)
                 | Effect::Account(..)
                 | Effect::Watch(_)
                 | Effect::Listing(_)
-                | Effect::Read(..)
                 | Effect::Git(..)
                 | Effect::FollowLog(_) => {}
             }

@@ -11,6 +11,7 @@ use std::time::Duration;
 use localixd_contracts::ext::account::{CLIENT_ID, LocalixAccount, NeedsLoginReason};
 use localixd_contracts::time::Now;
 
+use crate::dpop::DpopKey;
 use crate::io::{Effect, HttpId, Response};
 use crate::machine::{Account, State};
 use crate::oidc::{self, TokenAnswer, Tokens};
@@ -45,6 +46,8 @@ pub(crate) enum Refresh {
 pub(crate) struct Session {
     pub(crate) account: LocalixAccount,
     pub(crate) refresh: Secret,
+    /// The DPoP key the grant is bound to: every refresh and UserInfo request proves it.
+    pub(crate) key: DpopKey,
     /// The access token, once refreshed; later phases send it.
     access: Option<Secret>,
     step: Refresh,
@@ -67,14 +70,14 @@ impl Session {
     /// A sign-in read from `account.json`: refreshed at once, then the relay's token.
     pub(crate) fn kept(
         account: LocalixAccount,
-        refresh: &str,
+        (refresh, key): (Secret, DpopKey),
         relay: Option<&str>,
         now: Now,
     ) -> Self {
-        let refresh = Secret::new(refresh.to_owned());
         Self {
             account,
             refresh,
+            key,
             access: None,
             step: Refresh::At(now),
             failures: 0,
@@ -89,7 +92,7 @@ impl Session {
     /// A sign-in just made; `unread` is why its profile could not be read, if it could not.
     /// The relay's token is asked at once.
     pub(crate) fn fresh(
-        (account, refresh): (LocalixAccount, Secret),
+        (account, refresh, key): (LocalixAccount, Secret, DpopKey),
         tokens: &Tokens,
         (unread, relay): (Option<String>, Option<&str>),
         now: Now,
@@ -98,6 +101,7 @@ impl Session {
         Self {
             account,
             refresh,
+            key,
             access: Some(tokens.access.clone()),
             step,
             failures: 0,
@@ -181,13 +185,13 @@ impl Account {
         let State::In(session) = &self.state else {
             return HttpId(0);
         };
-        let refresh = session.refresh.expose().to_owned();
+        let (refresh, key) = (session.refresh.expose().to_owned(), session.key.clone());
         let pairs = [
             ("grant_type", "refresh_token"),
             ("refresh_token", refresh.as_str()),
             ("client_id", CLIENT_ID),
         ];
-        self.post(token_endpoint, &pairs, out)
+        self.post_proven(token_endpoint, &pairs, &key, out)
     }
 
     pub(crate) fn session_answered(
@@ -218,10 +222,18 @@ impl Account {
             TokenAnswer::Refused { error, .. } if error == "invalid_grant" => {
                 self.refresh_refused(out);
             }
-            TokenAnswer::Refused { .. } | TokenAnswer::Broken(_) => self.with_session(|session| {
-                session.step = Refresh::At(now.after(retry_after(session.failures)));
-                session.failures = session.failures.saturating_add(1);
-            }),
+            TokenAnswer::Refused { error, .. } | TokenAnswer::Broken(error) => {
+                self.with_session(|session| {
+                    // A refused proof of the key is said, not only retried: the person sees why
+                    // the sign-in stopped renewing.
+                    if error == "invalid_dpop_proof" {
+                        session.unread =
+                            Some("the issuer refused the proof of this computer's key".to_owned());
+                    }
+                    session.step = Refresh::At(now.after(retry_after(session.failures)));
+                    session.failures = session.failures.saturating_add(1);
+                });
+            }
         }
     }
 
@@ -249,7 +261,8 @@ impl Account {
         self.with_session(|session| {
             if let Some(refresh) = tokens.refresh.clone().filter(|new| *new != session.refresh) {
                 session.refresh = refresh;
-                rotated = Some(Stored::new(&session.account, Some(&session.refresh)));
+                let grant = (&session.refresh, &session.key);
+                rotated = Some(Stored::new(&session.account, Some(grant)));
             }
             session.access = Some(tokens.access.clone());
             session.failures = 0;

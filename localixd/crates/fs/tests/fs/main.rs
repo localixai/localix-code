@@ -17,6 +17,8 @@
 
 mod archive;
 mod bounded;
+#[cfg(unix)]
+mod copy;
 mod guard;
 mod hub;
 mod list;

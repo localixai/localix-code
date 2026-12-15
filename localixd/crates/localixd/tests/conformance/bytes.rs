@@ -1,6 +1,7 @@
 //! A file of any bytes written through `_ai.localix/files/write`'s `data` (docs/protocol.md,
 //! "`_ai.localix/files/write`"): the bytes land as they were sent, a read gives the same hash and
-//! calls them binary, and a write with two contents or with text that is not base64 is refused.
+//! calls them binary, a slice of them (`offset`, `length`) comes with no hash, a slice without
+//! `bytes` is refused, and a write with two contents or with text that is not base64 is refused.
 
 use std::path::Path;
 
@@ -42,6 +43,16 @@ pub(crate) fn files_bytes_written_and_read(daemon: &mut Daemon) -> Outcome {
         read["result"]["hash"] == made["result"]["hash"] && read["result"]["binary"] == true,
         || format!("{made} then {read}"),
     )?;
+    // A slice of the bytes: the whole file's size and time, the slice's bytes, no hash.
+    let part = json!({ "root": root, "path": "in/a.pdf", "bytes": true, "offset": 1, "length": 2 });
+    let part = daemon.request("_ai.localix/files/read", &part)?;
+    let sliced = localixd_contracts::wire::base64::encode(BYTES.get(1..3).unwrap_or_default());
+    ensure(
+        part["result"]["data"] == sliced.as_str() && part["result"].get("hash").is_none(),
+        || format!("a slice: {part}"),
+    )?;
+    let unasked = json!({ "root": root, "path": "in/a.pdf", "offset": 1 });
+    refused_as_params(&daemon.request("_ai.localix/files/read", &unasked)?)?;
     let both = json!({ "root": root, "path": "b", "text": "x", "data": "eA==", "base": null });
     refused_as_params(&daemon.request("_ai.localix/files/write", &both)?)?;
     let bad = json!({ "root": root, "path": "b", "data": "eA=", "base": null });

@@ -31,6 +31,8 @@ const REFINED: &[(&str, &str, &str)] = &[
     ("FilesMkdirParams", "/path", "an entry inside the root"),
     ("FilesRenameParams", "/from", "an entry inside the root"),
     ("FilesRenameParams", "/to", "an entry inside the root"),
+    ("FilesCopyParams", "/from", "an entry inside the root"),
+    ("FilesCopyParams", "/to", "an entry inside the root"),
     ("FilesDeleteParams", "/path", "an entry inside the root"),
     ("GitDiffParams", "/path", "an entry inside the root"),
     ("GitDiffParams", "/from", "an entry inside the root"),

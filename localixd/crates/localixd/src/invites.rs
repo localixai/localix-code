@@ -115,6 +115,14 @@ impl Invites {
             .filter(|invite| invite.until > now)
     }
 
+    /// Each invite held and not run out at `now`: its nameplate and the milliseconds it has left.
+    pub fn held(&mut self, now: u64) -> Vec<(String, u64)> {
+        self.sweep(now);
+        (self.held.iter())
+            .map(|(nameplate, invite)| (nameplate.clone(), invite.until.saturating_sub(now)))
+            .collect()
+    }
+
     /// How many are held and not run out at `now`.
     pub fn size(&mut self, now: u64) -> usize {
         self.sweep(now);

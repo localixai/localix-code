@@ -4,7 +4,7 @@
 use localixd_contracts::ext::files::FILE_READ_BYTES;
 use localixd_contracts::wire::NonNegative;
 use localixd_files::read::{
-    ANCHOR_BYTES, ReadFile, SNIFF_BYTES, Span, anchor_span, answer, is_text,
+    ANCHOR_BYTES, ReadFile, SNIFF_BYTES, Span, anchor_span, answer, answer_slice, is_text,
 };
 
 fn read(size: u64, bytes: &[u8]) -> ReadFile {
@@ -39,7 +39,7 @@ fn a_file_past_the_limit_is_hashed_and_its_text_not_sent() {
     let answered = answer(read(FILE_READ_BYTES + 1, b"text"), modified(), false).unwrap();
     assert!(answered.too_large);
     assert_eq!(answered.text, None);
-    assert_eq!(answered.hash, "h");
+    assert_eq!(answered.hash.as_deref(), Some("h"));
 }
 
 #[test]
@@ -82,4 +82,21 @@ fn an_anchor_hashes_the_bytes_before_it_fewer_near_the_start() {
         }
     );
     assert_eq!(anchor_span(0).len, 0);
+}
+
+#[test]
+fn a_slice_of_a_file_past_the_limit_is_sent_with_its_size_and_no_text_or_hash() {
+    let size = FILE_READ_BYTES * 2;
+    let slice = answer_slice(size, modified(), vec![0, 1, 2]).unwrap();
+    assert_eq!(slice.size.get(), size, "the whole file's size");
+    assert_eq!((slice.hash, slice.text), (None, None));
+    assert!(slice.binary && !slice.too_large);
+    let bytes = slice.data.map(localixd_contracts::wire::Base64::into_bytes);
+    assert_eq!(bytes, Some(vec![0, 1, 2]));
+    let past = answer_slice(size, modified(), Vec::new()).unwrap();
+    assert_eq!(
+        past.data.map(|data| data.into_bytes().len()),
+        Some(0),
+        "past the end"
+    );
 }

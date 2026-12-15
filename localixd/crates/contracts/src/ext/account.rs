@@ -21,7 +21,7 @@ pub const ATTEMPT_MS: u64 = 10 * 60_000;
 pub const CLIENT_ID: &str = "localixd";
 
 /// The issuer the daemon signs in with unless `daemon.toml` names another (`[account] issuer`).
-pub const DEFAULT_ISSUER: &str = "https://platform.localix.ai";
+pub const DEFAULT_ISSUER: &str = "https://id.localix.ai";
 
 fn attempt_id(text: &str) -> Option<&str> {
     let digit = |byte: &u8| byte.is_ascii_digit() || (b'a'..=b'f').contains(byte);
@@ -112,7 +112,7 @@ impl Variant for AuthEndedWhy {}
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self", rename_all = "camelCase")]
 pub struct LocalixAccount {
-    /// The issuer, `https://platform.localix.ai` unless `daemon.toml` names another.
+    /// The issuer, `https://id.localix.ai` unless `daemon.toml` names another.
     pub issuer: String,
     /// The account's id at the issuer (`sub`).
     pub subject: String,

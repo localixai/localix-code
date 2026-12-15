@@ -68,6 +68,16 @@ pub enum Capability {
     /// grants it in `access.toml`. Scoped.
     #[serde(rename = "terminals.shell")]
     TerminalsShell,
+    /// Let an agent's tool call use an approved app of this machine's own session
+    /// (`_ai.localix/computer/*`). No built-in grant allows it, the owner's and an unlisted
+    /// `local`'s included: a person grants it in `access.toml`, and the machine's owner must
+    /// still turn it on there (LXD-043).
+    #[serde(rename = "computer.use")]
+    ComputerUse,
+    /// The same while the machine stays locked (the locked mode), beside `computer.use`. No
+    /// built-in grant allows it either.
+    #[serde(rename = "computer.locked")]
+    ComputerLocked,
     /// Update the daemon and the harnesses.
     #[serde(rename = "daemon.update")]
     DaemonUpdate,
@@ -84,7 +94,7 @@ impl Variant for Capability {}
 
 impl Capability {
     /// Every capability, in the contract's order.
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 20] = [
         Self::SessionsRead,
         Self::SessionsPrompt,
         Self::SessionsApprove,
@@ -100,10 +110,16 @@ impl Capability {
         Self::AgentsLogin,
         Self::McpLocal,
         Self::TerminalsShell,
+        Self::ComputerUse,
+        Self::ComputerLocked,
         Self::DaemonUpdate,
         Self::DevicesManage,
         Self::AccountManage,
     ];
+
+    /// The capabilities a daemon of the same protocol may not name yet (they came after it): a
+    /// grant that leaves one out reads it as `Deny`.
+    pub const LATER: [Self; 2] = [Self::ComputerUse, Self::ComputerLocked];
 
     /// Whether it counts only inside the device's folders and harnesses (`SCOPED`).
     #[must_use]
@@ -124,6 +140,8 @@ impl Capability {
             | Self::UsageRead
             | Self::AgentsLogin
             | Self::McpLocal
+            | Self::ComputerUse
+            | Self::ComputerLocked
             | Self::DaemonUpdate
             | Self::DevicesManage
             | Self::AccountManage => false,
@@ -182,12 +200,15 @@ pub struct DeviceGrant {
 
 impl DeviceGrant {
     /// The grant of the person at this machine (`local`) when `access.toml` says nothing of
-    /// them: everything, a shell in a terminal too. `local` is the daemon's 0600 socket, which
-    /// only the person's own programs reach (S4), and those already run as them.
+    /// them: everything, a shell in a terminal too, but using the computer, which only a grant
+    /// names. `local` is the daemon's 0600 socket, which only the person's own programs reach
+    /// (S4), and those already run as them; a program there is not the person at the machine.
     #[must_use]
     pub fn local() -> Self {
         Self {
-            decisions: Decisions::all(Decision::Allow),
+            decisions: Decisions::all(Decision::Allow)
+                .with(Capability::ComputerUse, Decision::Deny)
+                .with(Capability::ComputerLocked, Decision::Deny),
             ..Self::owner()
         }
     }
@@ -234,7 +255,9 @@ impl DeviceGrant {
             device: DeviceId::local(),
             name: "This machine".to_owned(),
             decisions: Decisions::all(Decision::Allow)
-                .with(Capability::TerminalsShell, Decision::Deny),
+                .with(Capability::TerminalsShell, Decision::Deny)
+                .with(Capability::ComputerUse, Decision::Deny)
+                .with(Capability::ComputerLocked, Decision::Deny),
             folders: None,
             harnesses: None,
             paths: PathFlavor::Posix,

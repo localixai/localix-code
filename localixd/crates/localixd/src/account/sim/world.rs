@@ -211,11 +211,18 @@ impl World {
                     return Err("connection refused".to_owned());
                 }
                 let unix_s = (WALL_MS / 1000) + state.started.elapsed().as_secs();
-                let bearer = request
-                    .bearer
-                    .as_ref()
-                    .map(localixd_account::secrets::Secret::expose);
-                state.issuer.answer((method, target), body, bearer, unix_s)
+                let expose = localixd_account::secrets::Secret::expose;
+                let authorization =
+                    (request.access.as_ref()).map(|token| format!("DPoP {}", token.expose()));
+                let presented = localixd_conformance::issuer::Presented {
+                    authorization: authorization.as_deref(),
+                    dpop: request.dpop.as_ref().map(expose),
+                    // Asked again while held: the proof was taken the first time.
+                    again: held,
+                };
+                state
+                    .issuer
+                    .answer((method, target), body, presented, unix_s)
             };
             if held || !text.contains("authorization_pending") {
                 let body = text.into_bytes();

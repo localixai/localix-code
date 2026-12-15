@@ -25,6 +25,8 @@ pub enum ReadCall {
     /// Which file is at a path now and how it ends ([`Print`]): a harness's session file,
     /// compared with the print the sessions kept to tell whether it changed.
     Print(String),
+    /// A session file's new lines since the last read (`lines.rs`).
+    Lines(super::LinesAsk),
     /// A call on a folder's files (`_ai.localix/files/*`): a read, or a change the shell makes
     /// atomically (`FilesOp`).
     Files(Box<FilesCall>),
@@ -66,6 +68,8 @@ pub enum ReadAnswer {
     /// What the file of a [`ReadCall::Print`] is now; `None` when no regular file is there, or
     /// the machine would not say (either is a file not known unchanged).
     Print(Option<Print>),
+    /// What a [`ReadCall::Lines`] read; `None` when no regular file is there or it cannot be read.
+    Lines(Option<super::Lines>),
     /// What a [`ReadCall::Files`] did, or why not.
     Files(Result<FilesDone, FilesFailure>),
     /// What a [`ReadCall::Machine`] found.

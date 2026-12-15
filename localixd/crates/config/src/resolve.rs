@@ -154,6 +154,7 @@ pub fn resolve_harness(definition: &HarnessDefinition, machine: &Machine) -> Res
         source: None,
         removable: false,
         subagents: definition.subagents.clone(),
+        turns: definition.turns.clone(),
         limits: definition.limits.clone(),
         unguarded_modes: definition
             .unguarded_modes

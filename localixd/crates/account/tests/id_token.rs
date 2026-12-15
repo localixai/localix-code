@@ -3,9 +3,10 @@
 
 #![allow(clippy::unwrap_used, clippy::panic, reason = "test code")]
 
+use localixd_account::dpop::DpopKey;
 use localixd_account::jwt::{Expect, verify};
 use localixd_account::secrets::challenge;
-use localixd_conformance::issuer::Issuer;
+use localixd_conformance::issuer::{Issuer, Presented};
 use localixd_contracts::ext::account::Issuer as IssuerUrl;
 use localixd_contracts::wire::base64::{decode_url, encode_url};
 use serde_json::Value;
@@ -39,10 +40,16 @@ fn signed(nonce: &str, claims: bool) -> (String, Vec<u8>) {
         "grant_type=authorization_code&client_id=localixd&code={code}&code_verifier={VERIFIER}&redirect_uri={}",
         redirect.replace(':', "%3A").replace('/', "%2F"),
     );
-    let (status, body) = issuer.answer(("POST", "/token"), &form, None, NOW_S);
+    let proof =
+        DpopKey::from_seed([7; 32]).proof("POST", &format!("{URL}/token"), NOW_S, "j", None);
+    let proven = Presented {
+        dpop: Some(proof.expose()),
+        ..Presented::default()
+    };
+    let (status, body) = issuer.answer(("POST", "/token"), &form, proven, NOW_S);
     assert_eq!(status, 200, "{body}");
     let tokens: Value = serde_json::from_str(&body).unwrap();
-    let (_, jwks) = issuer.answer(("GET", "/jwks"), "", None, NOW_S);
+    let (_, jwks) = issuer.answer(("GET", "/jwks"), "", Presented::default(), NOW_S);
     (
         tokens["id_token"].as_str().unwrap().to_owned(),
         jwks.into_bytes(),
@@ -110,7 +117,10 @@ fn the_profile_an_id_token_carries_is_taken() {
     let issuer = IssuerUrl::try_from(URL.to_owned()).unwrap();
     let (token, jwks) = signed("n-1", true);
     let claims = verify(&token, &jwks, expect(&issuer, Some("n-1"), NOW_S)).unwrap();
-    assert_eq!(claims.email.as_deref(), Some("person@example.com"));
+    assert_eq!(
+        claims.email.as_deref(),
+        Some(localixd_conformance::issuer::EMAIL)
+    );
     assert_eq!(
         claims.email_verified,
         Some(true),

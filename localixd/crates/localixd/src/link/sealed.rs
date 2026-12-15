@@ -19,7 +19,8 @@ use localixd_e2e::{Opener, Sealer};
 use localixd_transport::{StreamFrames, StreamSender};
 use tokio::sync::{mpsc, oneshot};
 
-use super::stream::{Held, Order, Served};
+use super::answer::Served;
+use super::stream::{Held, Order};
 use crate::access_log::AccessEvent;
 use crate::adapters::{Accepted, Mailbox};
 use crate::log::Logger;

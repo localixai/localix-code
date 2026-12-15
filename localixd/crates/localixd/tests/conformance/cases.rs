@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 pub(crate) use crate::account::{account_embedded_keeps_none, trust_embedded_reach_none};
 pub(crate) use crate::browser::browser_call_without_one_refused;
 pub(crate) use crate::bytes::files_bytes_written_and_read;
+pub(crate) use crate::computer::computer_unavailable_and_refused;
 pub(crate) use crate::daemon::daemon_info_logs_and_restart_refused;
 pub(crate) use crate::detected::{
     harnesses_detected_from_cache, harnesses_refresh_finds_installed,
@@ -53,6 +54,8 @@ pub(crate) use crate::v1::{
     initialize_v1, initialize_version_zero_refused, v1_client_through_v2_harness,
     v2_client_through_v1_harness,
 };
+pub(crate) use crate::work::{work_deleted_and_given_by_since, work_made_renamed_and_kept};
+pub(crate) use crate::work_board::work_on_the_board;
 
 /// The client the suite says it is.
 fn info() -> Value {
@@ -107,15 +110,22 @@ pub(crate) fn shape(case: &str) -> (&'static [&'static str], &'static [&'static 
             &[
                 "/params/session/updatedAt",
                 "/params/session/_meta/ai.localix~1turn/since",
+                "/params/session/_meta/ai.localix~1turn/turnId",
                 "/params/_meta/ai.localix~1at",
                 "/result/sessions/0/updatedAt",
                 "/result/sessions/1/updatedAt",
                 "/result/sessions/2/updatedAt",
                 "/result/sessions/0/_meta/ai.localix~1turn/since",
+                "/result/sessions/0/_meta/ai.localix~1turn/turnId",
                 "/result/sessions/1/_meta/ai.localix~1turn/since",
+                "/result/sessions/1/_meta/ai.localix~1turn/turnId",
                 "/result/sessions/2/_meta/ai.localix~1turn/since",
+                "/result/sessions/2/_meta/ai.localix~1turn/turnId",
                 "/result/changes/0/session/updatedAt",
                 "/result/changes/0/session/_meta/ai.localix~1turn/since",
+                "/result/changes/0/session/_meta/ai.localix~1turn/turnId",
+                "/result/ended/0/turnId",
+                "/result/ended/0/at",
             ],
             LIST_IDS,
         ),

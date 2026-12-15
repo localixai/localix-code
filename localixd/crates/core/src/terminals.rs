@@ -22,6 +22,7 @@ mod environment;
 mod frames;
 mod looks;
 mod process;
+mod reached;
 mod reads;
 mod records;
 mod said;
@@ -299,6 +300,12 @@ impl Machine for Terminals {
         match call {
             Call::Open(params) => self.open(world, from, *params),
             Call::List(_) => self.list(world, from),
+            // Following only hears; every word is still told by each terminal's own reach (S1).
+            Call::Follow(_) | Call::Unfollow(_) => {
+                let on = matches!(call, Call::Follow(_));
+                world.peers.follow_terminals(from.conn, on);
+                world.answer(from.conn, from.req, Ok(empty()));
+            }
             Call::OfProcess(p) => Self::of_process(world, from, &p),
             // Leaving is always allowed, and leaving one already gone is done (D6).
             Call::Detach(p) => {

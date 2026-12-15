@@ -1,7 +1,7 @@
 //! The link out to the relay, as `serve` keeps it while the person is signed in: one task, the
-//! keeper ([`keeper`]), owns the pure link machine (`localixd-link`), the invites a browser pairs
-//! under (`crate::invites`), and what access says of every browser key
-//! (`crate::devices::AccessView`); another machine of the account is let in by the account's trust
+//! keeper ([`keeper`]), owns the pure link machine (`localixd-link`) and the invites a browser
+//! pairs under (`crate::invites`); which device a browser's key is, each handshake reads anew from
+//! access's files (`crate::devices::read_view`, S1); another machine of the account is let in by the account's trust
 //! log (`crate::trust`). It arms one timer, for the
 //! moment the machine names (E5, P2), and carries out the machine's effects with the WSS transport
 //! (`localixd-transport`): the link's own socket ([`control`]) and each stream's ([`stream`]),
@@ -14,11 +14,14 @@
 //! restart. How the link fares is written to `link.status.json` (never the token), only from what
 //! happened to the link.
 
+mod answer;
 mod asks;
 mod control;
 mod effects;
 pub(crate) mod files;
 mod keeper;
+mod local;
+mod pairing;
 mod sealed;
 #[cfg(test)]
 #[allow(
@@ -36,7 +39,7 @@ use localixd_contracts::access::DeviceGrant;
 use localixd_link::{Control, DialId, StreamEvent, StreamKey};
 use tokio::sync::{mpsc, oneshot};
 
-use crate::devices::{AccessView, KeyRefusal};
+use crate::devices::KeyRefusal;
 use crate::invites::HeldInvite;
 
 pub use keeper::{Setup, start};
@@ -57,7 +60,7 @@ pub struct RelaySetup {
     pub trust: crate::trust::TrustHandle,
 }
 
-/// The link as `serve` keeps it: access read as it is now, the keeper started on it, and the
+/// The link as `serve` keeps it: access checked to read, the keeper started, and the
 /// devices' keeper the core's `_ai.localix/devices/*` reach, holding invites through the
 /// keeper's desk.
 ///
@@ -69,8 +72,9 @@ pub async fn serve(
     (log, mailbox, seed): (crate::log::Logger, crate::adapters::Mailbox, u64),
     relay: RelaySetup,
 ) -> Result<(LinkHandle, crate::devices::DevicesKeeper), String> {
+    // A file that does not read stops `serve` here, said whole; each handshake reads it anew.
     let (folder, environment) = (home.to_path_buf(), env.clone());
-    let view = keeper::blocking(move || {
+    keeper::blocking(move || {
         crate::devices::read_view(&folder, &environment).map_err(|error| error.to_string())
     })
     .await?;
@@ -79,7 +83,6 @@ pub async fn serve(
         env: env.clone(),
         log,
         mailbox,
-        view,
         seed,
         relay: relay.relay,
         token: relay.token,
@@ -103,8 +106,6 @@ const QUEUE: usize = 256;
 /// What the keeper is told.
 #[derive(Debug)]
 pub(crate) enum KeeperMail {
-    /// What access says now (`access.toml`, `devices.json` read again).
-    View(Box<AccessView>),
     /// Something on one dial of the link's own socket.
     Control {
         /// The link it belongs to (a link stopped and begun again is a new generation).
@@ -125,15 +126,11 @@ pub(crate) enum KeeperMail {
     },
     /// A stream's handshake asks what only the keeper knows.
     Ask(Ask),
-    /// A paired browser's files are written (or could not be): its grant is read back.
-    Enrolled {
-        /// What access says now and the device, or why the files could not be written.
-        result: Result<(Box<AccessView>, localixd_contracts::ids::DeviceId), String>,
-        /// Where the stream waits for its grant.
-        reply: oneshot::Sender<Result<DeviceGrant, String>>,
-    },
     /// A text frame to say to the relay on the link, if it is up (an enrolment's step).
     Say(String),
+    /// A device's own stream on the TCP port or the network door, to answer and serve as a
+    /// stream of the link, and the way it came.
+    Local(localixd_transport::StreamSocket, crate::access_log::Via),
     /// The daemon is ending.
     Stop,
 }
@@ -141,7 +138,7 @@ pub(crate) enum KeeperMail {
 /// What a stream's handshake asks the keeper.
 #[derive(Debug)]
 pub(crate) enum Ask {
-    /// Which device a browser's key is, and whether it may connect now.
+    /// Which device a browser's key is, and whether it may connect now, as the files say now.
     Identify {
         /// The browser's static public key.
         key: [u8; 32],
@@ -173,16 +170,20 @@ pub(crate) enum Ask {
 pub struct LinkHandle(mpsc::Sender<KeeperMail>);
 
 impl LinkHandle {
-    /// What access says now; told before the core hears the same change, so a stream whose
-    /// handshake ends after it is decided by it.
-    pub async fn view(&self, view: AccessView) {
-        drop(self.0.send(KeeperMail::View(Box::new(view))).await);
-    }
-
     /// Says `text` to the relay on the link while it is up; lost when it is not, which the one
     /// who said it learns by its own deadline.
     pub async fn say(&self, text: String) {
         drop(self.0.send(KeeperMail::Say(text)).await);
+    }
+
+    /// Answers and serves a page's own stream that the TCP port upgraded (`/v1/local`) as a
+    /// stream of the link is: its handshake says which device it is.
+    pub async fn local(
+        &self,
+        socket: localixd_transport::StreamSocket,
+        via: crate::access_log::Via,
+    ) {
+        drop(self.0.send(KeeperMail::Local(socket, via)).await);
     }
 
     /// Stops dialling and closes the link and its streams.

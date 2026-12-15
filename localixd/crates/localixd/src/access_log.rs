@@ -25,6 +25,11 @@ pub enum Via {
     Tcp,
     /// A stream of the link.
     Link,
+    /// A page's own stream on the TCP port, as the link's (`docs/link.md`, "The same stream on
+    /// this machine").
+    Local,
+    /// A device's own stream on the network door (`docs/link.md`, "The network door").
+    Door,
 }
 
 /// One event as it is written: `{at, event, ...}`, its fields in the file's order.

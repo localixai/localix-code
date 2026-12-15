@@ -203,6 +203,9 @@ impl Rig {
                 Effect::Read(ask, ReadCall::Print(_)) => {
                     then.push(Input::Read(ask, ReadAnswer::Print(None)));
                 }
+                Effect::Read(ask, ReadCall::Lines(_)) => {
+                    then.push(Input::Read(ask, ReadAnswer::Lines(None)));
+                }
                 Effect::Read(ask, ReadCall::Ask(call)) => self.asks.push((ask, *call)),
                 Effect::Log(log) => self.logs.push(log),
                 Effect::Client(..)
@@ -216,6 +219,7 @@ impl Rig {
                 | Effect::Devices(..)
                 | Effect::Account(..)
                 | Effect::Terminal(_)
+                | Effect::Computer(_)
                 | Effect::Mcp(..)
                 | Effect::FollowLog(_)
                 | Effect::Exit => {}
@@ -246,7 +250,8 @@ impl Rig {
             | StoreCall::SaveFacts { .. }
             | StoreCall::SetFavorites(_)
             | StoreCall::SetPref { .. }
-            | StoreCall::SetProjects(_) => StoreAnswer::Done,
+            | StoreCall::SetProjects(_)
+            | StoreCall::SaveWork(_) => StoreAnswer::Done,
         }
     }
 

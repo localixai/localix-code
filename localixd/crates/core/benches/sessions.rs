@@ -125,6 +125,9 @@ impl Rig {
                 Effect::Read(ask, ReadCall::Print(_)) => {
                     Some(Input::Read(ask, ReadAnswer::Print(None)))
                 }
+                Effect::Read(ask, ReadCall::Lines(_)) => {
+                    Some(Input::Read(ask, ReadAnswer::Lines(None)))
+                }
                 Effect::Client(conn, frame) => {
                     self.told.push((conn, frame));
                     None
@@ -149,6 +152,7 @@ impl Rig {
                 | Effect::Watch(_)
                 | Effect::Listing(_)
                 | Effect::Terminal(_)
+                | Effect::Computer(_)
                 | Effect::Log(_)
                 | Effect::Exit
                 | Effect::Devices(..)
@@ -225,7 +229,8 @@ fn stored(call: &StoreCall) -> StoreAnswer {
         | StoreCall::SaveFacts { .. }
         | StoreCall::SetFavorites(_)
         | StoreCall::SetPref { .. }
-        | StoreCall::SetProjects(_) => StoreAnswer::Done,
+        | StoreCall::SetProjects(_)
+        | StoreCall::SaveWork(_) => StoreAnswer::Done,
     }
 }
 

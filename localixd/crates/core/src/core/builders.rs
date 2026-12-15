@@ -29,6 +29,17 @@ impl Core {
         self
     }
 
+    /// The same, on the machine of device id `machine` (`ai.localix/daemon.machine`); none while
+    /// it has no device key.
+    #[must_use]
+    pub fn on_machine(
+        mut self,
+        machine: Option<localixd_contracts::ext::machines::MachineId>,
+    ) -> Self {
+        self.protocol.machine = machine;
+        self
+    }
+
     /// The same, with how many terminals may be open at once and the history each keeps, as
     /// `daemon.toml` says; without, the daemon's own.
     #[must_use]
@@ -50,6 +61,22 @@ impl Core {
     #[must_use]
     pub fn with_prefs(mut self, prefs: Kept) -> Self {
         self.prefs = Prefs::new(prefs);
+        self
+    }
+
+    /// The same, using the computer for `user`, the OS user the daemon runs as: only a component
+    /// of that user's session is let in (LXD-043). Without it, none is.
+    #[must_use]
+    pub fn with_computer_user(mut self, user: String) -> Self {
+        self.computer = Box::new(crate::computer::Computer::for_user(user));
+        self
+    }
+
+    /// The same, with the person's work as the store kept it: project identities, tasks and the
+    /// receipts still kept.
+    #[must_use]
+    pub fn with_work(mut self, kept: localixd_contracts::store::WorkKept) -> Self {
+        self.work = crate::work::Work::new(kept);
         self
     }
 

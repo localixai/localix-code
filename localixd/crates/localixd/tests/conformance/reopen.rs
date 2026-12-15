@@ -19,6 +19,7 @@ const NOISE: &[&str] = &[
     "/params/_meta/ai.localix~1at",
     "/params/session/updatedAt",
     "/params/session/_meta/ai.localix~1turn/since",
+    "/params/session/_meta/ai.localix~1turn/turnId",
     "/params/cursor",
 ];
 

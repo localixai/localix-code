@@ -184,3 +184,30 @@ fn harnesses_that_never_answer_are_stopped_at_their_deadline_and_the_next_is_lea
     ended(&mut rig, "codex");
     assert_eq!(rig.spawned.len(), 3);
 }
+
+/// "the daemon's own folder is nobody's" (S2): a trial session the harness made in the folder it
+/// learns in, listed by the harness beside a person's session, never reaches a client's list.
+#[test]
+fn a_trial_session_in_the_learning_folder_is_never_listed() {
+    let mut rig = Rig::new();
+    rig.core = Core::new(boot(&rig, Some(HOME)));
+    let me = rig.client();
+    let first = rig.request(me, "session/list", json!({}));
+    let asked = rig.take("session/list");
+    let page = json!({ "sessions": [
+        { "sessionId": "trial", "cwd": HOME, "updatedAt": "2026-12-12T00:00:01Z" },
+        { "sessionId": "theirs", "cwd": CWD, "updatedAt": "2026-12-12T00:00:00Z" },
+    ] });
+    rig.answer(&asked, page);
+    rig.drain(me);
+    let _ = first;
+    let again = rig.request(me, "session/list", json!({}));
+    let listed = Rig::answer_to(&rig.drain(me), again).unwrap();
+    let cwds: Vec<&str> = listed["sessions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|session| session["cwd"].as_str().unwrap())
+        .collect();
+    assert_eq!(cwds, vec![CWD], "listed: {listed}");
+}

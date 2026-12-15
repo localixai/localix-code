@@ -4,7 +4,7 @@
 //! is `localixd-files`'s.
 
 use std::fs::{self, File, Metadata};
-use std::io::Read;
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use localixd_os::{Native, Places as _};
@@ -187,6 +187,54 @@ pub fn read(path: &Path, whole: u64, head: usize) -> Result<Content, Error> {
         size: if small { size } else { meta.len() },
         modified,
         hash: crate::hex(&hasher.finalize()),
+        bytes,
+    })
+}
+
+/// A slice of a file as `files/read` reads it with `offset`: the file's size and time, and the
+/// bytes of the slice alone.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Slice {
+    /// The whole file's size, by `lstat`.
+    pub size: u64,
+    /// Last modified, milliseconds since the epoch with their fraction.
+    pub modified: NonNegative,
+    /// At most `length` bytes from `offset`; fewer near the end, none past it.
+    pub bytes: Vec<u8>,
+}
+
+/// At most `length` bytes of the file at `path` (by `lstat`: a link is not a file) from
+/// `offset`, in one bounded read: the rest of the file is never read.
+///
+/// # Errors
+/// [`Error::NotAFile`], [`Error::Missing`], or the system's failure to open or read it.
+pub fn read_slice(path: &Path, offset: u64, length: u64) -> Result<Slice, Error> {
+    let meta = fs::symlink_metadata(path).map_err(Error::io("read", path))?;
+    if !meta.is_file() {
+        return Err(Error::NotAFile {
+            path: path.to_path_buf(),
+        });
+    }
+    let modified = modified_ms(&meta).ok_or_else(|| Error::Io {
+        op: "stat",
+        path: path.to_path_buf(),
+        source: std::io::Error::other("a modified time the wire cannot hold"),
+    })?;
+    let size = meta.len();
+    let wanted = length.min(size.saturating_sub(offset));
+    let mut bytes = Vec::with_capacity(usize::try_from(wanted).unwrap_or(0));
+    if wanted > 0 {
+        let mut file = File::open(path).map_err(Error::io("open", path))?;
+        file.seek(SeekFrom::Start(offset))
+            .map_err(Error::io("seek", path))?;
+        (&mut file)
+            .take(wanted)
+            .read_to_end(&mut bytes)
+            .map_err(Error::io("read", path))?;
+    }
+    Ok(Slice {
+        size,
+        modified,
         bytes,
     })
 }

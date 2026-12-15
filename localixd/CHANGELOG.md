@@ -7,7 +7,110 @@ Every change a person who runs localixd would notice. The format is
 ## [Unreleased]
 
 ### Added
+- `install.sh` sets the computer up in the same run: it starts `localixd serve` in the background
+  and signs in (the browser's page on a desktop, a code elsewhere, or at once with
+  `--enroll-key=`/`LOCALIXD_ENROLL_KEY`); `--no-login` installs alone.
+- `_ai.localix/machine/info` says `home`, the person's home folder, to a device that may read
+  files there, so a client's folder picker starts there and never at the file system's root.
+- `localixd pair`: a phone, or any device outside the account, pairs by one scan. The running
+  `serve` holds a one-time invite (profile `full`, ten minutes) and the command draws its QR code
+  in the terminal, with the code to type and the link the code holds: the code, the machine's
+  Noise key, the network door's addresses, the relay and the machine's name (`docs/link.md`,
+  "Pairing a phone").
+- The network door, `[listen] door = "<host:port>"`: an address other machines reach that
+  takes devices' own end-to-end streams alone (`/v1/local`, every other path `404`), with no
+  token on it; each stream's handshake is its admission. `access.log` says `via door`.
+- While it holds an invite, the machine says its nameplate on the link (`{"pairing": …}`, again
+  when the link comes up) and withdraws it once a pairing takes it (`{"paired": …}`), so a relay
+  can route a device with only the code to it (`docs/link.md`, "Pairing from anywhere").
+- `_ai.localix/files/read` reads a slice of a file's bytes: with `bytes`, `offset` and `length`
+  (1 to 4 MiB) answer that slice alone with the whole file's `size` and `modified`, so a video or a
+  sound past 4 MiB is read a slice at a time. A slice answer has no `text` and no `hash` (`hash`
+  is now absent there; a whole read still gives it), and the daemon reads only the slice.
 
+- `_ai.localix/terminals/follow` and `unfollow`: a connection hears what every terminal it may
+  reach says beyond its screen (title, folder, bell, notice, status, step, foreground, exit),
+  attached to none and never a frame, so a window's Event Center and its notices hear a terminal
+  that is not on screen. A `commandEnded` step says how long the command ran (`ranMs`).
+- `_ai.localix/files/copy` (`files.write`): a file with its bytes and access, a folder with what
+  it holds, a link as a link, inside the root and never over something that exists (`exists`)
+  nor a folder into itself (`outside`); what a page drags with ⌥ held. The entry is looked at
+  whole first: a named pipe, socket or device in it is refused (`not-a-file`), and so is one past
+  64 folders deep, 10 000 entries or 1 GiB, before anything is written (S6).
+- A page reaches this machine with no relay between (`docs/link.md`, "The same stream on this
+  machine"): `GET /v1/local` on a loopback TCP port takes the stream a relay would carry, under
+  the relay's subprotocol, with no ticket or token; its `IK` handshake is the whole admission, so
+  a page that meant another machine is closed `4400 key_mismatch` and goes through the relay, and
+  a key that is no device here `4403 unknown_key`. With no `[listen] tcp`, `serve` listens on
+  `127.0.0.1:7787` for this path alone while the relay is on (`[listen] local = false` turns it
+  off). `access.log` says such a device came `via local`.
+- Where a turn stands, said with how it is known (`ai.localix/turn`): the turn's id, `unknown`
+  when the harness lost sight of its work, what a waiting turn waits for (`waitingFor`), why the
+  last turn ended (`stopReason`), who says so (`source`: the harness, the daemon, or what was seen
+  outside) and whether that is `authoritative` or `inferred`. `_ai.localix/sessions/since` gives
+  every turn ended after the cursor (`ended`), not only each session's last state, so a client
+  away through two turns learns of both.
+- A browser reaches the relay as a device of the account (`docs/link.md`, "A browser"): the
+  client `localix-web` may read the machines and the trust log and ask `POST /v1/ticket` for a
+  ticket, one socket's, 30 seconds, kept by its hash, tied to its purpose, machine and origin,
+  taken once; with it the page opens `/v1/connect/<device>` or enrols on `/v1/enroll`, which
+  carries its own enrolment's steps in turn and nothing else. Membership is read after the
+  key's proof. The test relay serves it, with its negative cases; the relay's own admission of
+  `localixd` is unchanged. An enrolment's 60-second step wait holds only the steps taken without
+  a person (`rev` after `acc`, the entry after `done`); a person viewing the requests or typing
+  the code has the whole five minutes.
+- `initialize` says which machine a client speaks to (`ai.localix/daemon.machine`): its device
+  id, the same on the machine and through the relay and across restarts, so a project is named
+  across machines by `(machine, projectId)`. Absent while the machine has no device key.
+- A turn run outside the daemon, in the agent's own CLI, is seen in its session files by the
+  marks its harness's definition gives (`turns` in `harnesses.toml` and the adapter list):
+  `running` from the line that begins it to the line that ends it, with its id and why it ended,
+  `source: observation`, `confidence: inferred`, and given by `sessions/since` once. The adapter
+  list gives marks for the two agents it knows.
+
+- Using the computer from a turn, the daemon's half (`_ai.localix/computer/status`, `begin`,
+  `end`, `computer/changed`): one permit for one tool call of a running turn to use one approved
+  app, off by default. It needs the new `computer.use` (and `computer.locked` for the locked mode),
+  which no built-in grant allows, the owner's and `local`'s included; the machine's own component,
+  which this build does not have yet, so the state is `unavailable`; and an agreed computer
+  protocol. A permit lives in memory, lasts at most 60 s and ends with its turn, its caller, a
+  narrowed grant, a stop or a person's touch, which pauses everything until the machine is
+  unlocked by hand. There is no unlock call. A grant from an older daemon without the two new
+  capabilities reads them as `deny`.
+- The person's work: tasks kept for every client of the machine, each in a project with an id
+  of its own (`projectId`, apart from the recent list) and with or without a chat
+  (`_ai.localix/work/list`, `get`, `create`, `update`, and `work/changed` to each client that may
+  read the project). A change carries an `operationId`, so one sent again is done once and
+  answered as the first time, and the revision it read, so a stale one is refused with `-32013`
+  and the task as it is now. Changes are written one at a time and no client reads or hears one
+  before the store kept it. A client that comes back asks `_ai.localix/work/since` with the
+  cursor a list or a `work/changed` gave it and is given each task it missed, as it is now, or a
+  reset after a restart, lost history or new grants. A task's chat is checked against the
+  session's folder and harness, and shown only to a device that may list that harness; an update
+  gives a task a chat (`sessionId`) or takes it off (`detachChat`). `_ai.localix/work/delete`
+  deletes a task at its revision (`sessions.delete`), once per operation, its chat and files left
+  as they are: told as `work/deleted`, and given by `work/since` in `deleted`. A task links to a
+  file under its root, a branch of a repository there (`repoPath`) or a terminal opened there
+  (`resources`, at most 32, added and taken off by `work/update`'s `addResources` and
+  `removeResources`): a reference only, shown to a device that may read files (`files.read`) or
+  reach a shell (`terminals.shell`) there, and kept when another device changes the task.
+  `_ai.localix/work/export` gives a project's tasks, or one, whole for a client to save, in pages
+  of one state of the work (`reset` when it changed after the first).
+  `daemon.db` goes to format 11 (the board: a task's column, place, note, worker, block, result
+  and steps, a project's limit); before it, format 10 (a table of links) and format 9 (three
+  tables: project ids, tasks and the receipts of a day's changes); an older file is migrated in
+  place with a copy kept, its tasks put in `backlog` in the order they were made.
+- One board of the work for every client, kept by the daemon: a task has a `column` (`backlog`,
+  `todo`, `doing`, `review`, `done`, `discarded`; a new one in `backlog` unless `work/create`
+  names another) and an `order` the daemon gives (`work/update`'s `column` and `before`; a move
+  takes the middle of the gap and changes no other task while there is room, a column numbered
+  again otherwise, each task moved told), a `note`, the `worker` that holds it, why it is
+  `blocked`, the `result` handed in, a `comment`, and its last 50 `steps` (who, from which
+  device, to which column, what was said). `work/create`, `update` and `delete` take an `actor`
+  (a person, the agent or a named worker): a worker changes only its own task or one nobody holds,
+  only a person moves a task into `done`, and the agent or a worker is refused past the project's
+  limit in `doing`. `_ai.localix/work/limit` sets that limit (1 to 9, 1 until set), `work/list`
+  answers it, `work/projectChanged` tells it and `work/since` gives it in `projects`.
 - The browser's page at the end of a sign-in is a page of its own: the lab's bird, a heading
   (signed in, declined, did not finish, no longer waiting) and one line of what to do now, on the
   lab's dark page. It is HTML whole in itself, loads nothing and runs no script
@@ -107,7 +210,41 @@ Every change a person who runs localixd would notice. The format is
   it was given, and says why (`until`, with `tookMs` for a command that finished).
 
 ### Changed
+- The person signs in to Localix ID: the issuer is `https://id.localix.ai` unless `daemon.toml`
+  names another, and the relay's address is `https://code.localix.ai/relay` (`[relay] url`), Localix Code's.
+  `platform.localix.ai` is served no more.
+- The Localix Account sign-in proves a key of the daemon's own on every request that makes or
+  uses its grant (DPoP, RFC 9449): the device authorization, every token request and UserInfo
+  carry a fresh proof, the access token goes to UserInfo as `Authorization: DPoP`, and the tokens
+  the issuer answers are bound to the key. The key is Ed25519, made at each sign-in and kept in
+  `account.json` (now version 2, `dpopKey`) with the refresh token, so the grant stays bound
+  across restarts. An `account.json` of version 1 is refused: sign in again. A refused proof ends
+  a sign-in at once with the issuer's reason (`invalid_dpop_proof`).
+- The link's conformance and the browser's rig (`web-rig`) run against Localix Code's own relay
+  (`../server`), served in the test's process with its trust logs in memory, instead of a relay
+  written for the tests; what a case observes or breaks (dials, frames, silence, a restart, a
+  lying log) goes through a front before it. The test relay is gone.
+- A device of the account asks the machine's owner for a shell instead of being refused: an
+  unlisted account device's grant puts `terminals.shell` on its `ask` list, so the app on the
+  machine shows the person a question (`_ai.localix/access/ask`).
+- An ask answered "always" is kept: the daemon writes the capability onto the device's `allow`
+  list in `access.toml` (as `localixd devices allow` does), so the device is not asked again. It
+  held for that connection alone before.
 
+- A session written outside the daemon is no longer shown `idle` three seconds after its last
+  write: silence ends no turn. With no marks from its harness it shows `unknown`.
+- A client that stops reading no longer grows the daemon's memory. At most 32 messages wait
+  between a client's connection and its transport, then 256 in its outbox; past that a message
+  waits at most 250 ms for room, and a client whose transport took nothing in that time is closed
+  (`client.too_slow` in the log); one still reading slowly waits again. Clients that stop
+  together share one wait, so the others are held 250 ms once, not once for each. Before,
+  everything sent to such a client stayed in memory for as long as its connection was open
+  (16.6 MB for 1,000 settings changes in `benches/results/2026-12-12-slow-client.md`). Its turns go
+  on, and it resumes from its cursors.
+- A revoked device's connection is cut at once: what waited for it is dropped, never written
+  after the revocation. Before, it was written in full ahead of the `4403` close.
+- Session list catch-up scans only the changes missed by a returning client. Live updates
+  skip serialization when no eligible client listens and avoid copying device grants.
 - Git calls cover the folder they name and what is under it. A folder inside a repository sees
   only its own changes, by paths from the folder, where before `status` listed the whole
   repository by paths from its top and a `diff` of one of them missed.
@@ -128,6 +265,13 @@ Every change a person who runs localixd would notice. The format is
 - The registry's agents come in the order to offer them: Localix CLI, Claude Code and Codex first,
   then the best known (GitHub Copilot, Gemini CLI, Cursor, OpenCode, Qwen Code, Cline, Goose,
   Kimi Code, Kilo, Grok), then the rest as the registry lists them. Every client shows one order.
+- `docs/protocol.md` says how long a work change's receipt is kept: a device's last 256 changes
+  at most, so the oldest can go before its day is out and an operation sent again after it went
+  is done anew. A client that lost an answer reads the work again (`work/since`) before it sends
+  the change again. The daemon's behaviour is unchanged.
+- The relay moved to `https://platform.localix.ai/relay`, the default of `[relay] url`. A relay's
+  address may now carry a path: its endpoints are under it (`…/relay/v1/link`), and it is what
+  the relay's access token is asked for (`resource`) and what a device's proof is bound to.
 
 ### Removed
 
@@ -137,7 +281,37 @@ Every change a person who runs localixd would notice. The format is
   `daemon.toml` is refused; the relay links a signed-in machine instead (above).
 
 ### Fixed
+- `devices allow|ask|deny|set` take a device of the account's trust log that `access.toml` does
+  not list yet (a browser signed in to the account): it starts from what it may already do, the
+  account's devices' profile and its name in the log. Before, the command said "no device" for
+  the very id a refused client showed.
 
+- A session only opened (resumed or loaded) keeps its place in the sessions list: its moment
+  moves when a turn begins or ends. Opening one no longer lifts it to the top of every client's
+  list: neither the idle state a load reports nor the title the agent says again as the session
+  opens counts as a change, and a new title from the agent is told without moving the session.
+- A device revoked by `localixd devices revoke` could still open a new stream (through the relay
+  or on `/v1/local`) for a moment after the command returned, until the daemon's watch saw the
+  change: each stream's handshake now reads access's files anew, so the next connection is
+  refused at once (S1).
+
+- The file watch on macOS never looks inside another app's container (`~/Library/Containers`,
+  `~/Library/Group Containers`) below a watched root, so a folder like the home folder opened as a
+  project no longer makes the system ask whether the app may access data from other apps.
+- A client connection the daemon closes while it still owes answers (its own shutdown, a
+  revoked device) no longer answers them with `-32603 Internal error` ("request handler dropped
+  its responder"): they are let go after the connection ends, so the client sees the connection
+  close and a request in flight fails with it.
+- The trial session a harness makes in the folder its options are learned in no longer shows up
+  in a client's session list now and then, depending on timing: that folder is the daemon's own.
+- A harness's first session list is no longer lost when it comes while the daemon stops that
+  harness's process after learning its options (or at its idle moment). The list used to fail
+  with "localixd is stopping" and show 2 of 100 sessions; it now waits for that process to end
+  and starts a new one. Only a daemon that is really ending still refuses so.
+- A device narrowed out of a session (its folder or its agent taken out of its grant) no longer
+  gets that session's updates and questions: it leaves the sessions its new grant does not cover,
+  and their questions are taken back from it. Before, a client already watching kept getting
+  them until it left.
 - `git/repositories` on the person's home, or a folder that holds it, no longer looks for `.git`
   in every folder below it: the home itself is looked at alone, as a file search lists it. On
   macOS the walk made the system ask for the person's photos, music and other apps' data.
@@ -149,12 +323,6 @@ Every change a person who runs localixd would notice. The format is
 - A harness signed in or out through the daemon (`auth/login`, `auth/logout` answered without an
   error) forgets its plan figure, here and in what is kept for the next start, and watchers are
   told: the old account's numbers are no longer shown under the new one until it says its own.
-
-### Changed
-
-- The relay moved to `https://platform.localix.ai/relay`, the default of `[relay] url`. A relay's
-  address may now carry a path: its endpoints are under it (`…/relay/v1/link`), and it is what
-  the relay's access token is asked for (`resource`) and what a device's proof is bound to.
 
 ## [0.7.0] - 2026-12-09
 

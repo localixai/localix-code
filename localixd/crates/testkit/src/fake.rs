@@ -99,6 +99,7 @@ impl FakeWorld {
             | Effect::Log(_)
             | Effect::Listing(_)
             | Effect::Terminal(_)
+            | Effect::Computer(_)
             | Effect::Mcp(..)
             | Effect::FollowLog(_) => {}
             Effect::Spawn(spawn) => {

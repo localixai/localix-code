@@ -28,6 +28,7 @@ mod projects;
 mod schema;
 mod sessions;
 mod steps;
+mod work;
 
 use std::path::Path;
 

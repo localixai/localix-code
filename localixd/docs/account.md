@@ -52,14 +52,37 @@ once is asked again only after the interval it named, and `slow_down` adds five 
 One attempt waits at a time. A second `begin` of the same way joins the one that waits and gets
 the same address; one of the other way ends it (`replaced`) and starts its own.
 
+## Proof of possession
+
+The daemon's grant is bound to a key of its own (DPoP, RFC 9449), so a token or a refresh token
+copied off the machine is of no use without it. The key is an Ed25519 key made at each new sign-in
+(from the attempt's randomness) and kept in `account.json` beside the refresh token, so the grant
+stays bound across restarts; it is the account's alone, apart from the link's Noise key and the
+device key that signs the trust log, so no signature made for one protocol can stand in another.
+
+Every request that makes or uses the grant carries a fresh proof in its `DPoP` header: the device
+authorization, every token request (the code's exchange, each ask of a device code, each
+renewal, the relay's token) and UserInfo. A proof is a compact JWS whose header is `typ:
+"dpop+jwt"`, `alg: "Ed25519"` and the public key as a JWK (`kty: "OKP"`, `crv: "Ed25519"`, `x`),
+and whose claims are a `jti` no other proof of the daemon repeats, `htm` (the method), `htu` (the
+endpoint's address without its query or fragment) and `iat` (now, in seconds); at UserInfo the
+access token goes as `Authorization: DPoP <token>` and the proof adds `ath`, the base64url SHA-256
+of that token. The issuer answers `token_type: "DPoP"`; an answer of another type was not bound,
+and is not taken. Revocation needs no proof. An issuer that refuses a proof (`invalid_dpop_proof`)
+ends a sign-in at once with that reason; a refused renewal is said as the snapshot's `problem` and
+tried again as an unreachable issuer is.
+
+The relay takes the relay's token as it is: it reads the token's audience and signature, not its
+key binding (`cnf`), and the link proves the device's own key to it.
+
 ## The issuer
 
 ```toml daemon
 [account]
-issuer = "https://platform.localix.ai"
+issuer = "https://id.localix.ai"
 ```
 
-The issuer is `https://platform.localix.ai` unless `daemon.toml` names another; a plain `http://`
+The issuer is `https://id.localix.ai` unless `daemon.toml` names another; a plain `http://`
 one is taken only on a loopback address (a test's issuer on this machine). The daemon is a public
 client with the fixed id `localixd`, asks for `openid email profile offline_access`, and reads the
 issuer's endpoints from its discovery document (`/.well-known/openid-configuration`), each of which
@@ -95,7 +118,10 @@ needs a login again (`issuerChanged`).
 
 `account.json` in the daemon's folder (0600) holds the issuer, the account's id there (`sub`), its
 email, whether the issuer verified it, its name, its login and its picture (as the `data:` URL clients are told) when
-the issuer gave them, and the refresh token. The access token lives in the
+the issuer gave them, the refresh token, and the DPoP key it is bound to (`dpopKey`, its 32-byte
+seed in base64url; version 2 of the file: a file of version 1, whose grant was bound to no key,
+is refused and the person signs in again). A refresh token without its key needs a login. The
+access token lives in the
 running daemon's memory only, and an attempt is never written down: a daemon restarted while one
 waits starts with none. A file the daemon cannot read is reported as a problem in the snapshot,
 naming where it broke and never what it holds.

@@ -122,7 +122,8 @@ impl Account {
             self.put(attempt);
             return out.push(Effect::Page(page, NOT_WAITING));
         };
-        let id = self.post(
+        let key = attempt.secrets.dpop.clone();
+        let id = self.post_proven(
             &token,
             &[
                 ("grant_type", "authorization_code"),
@@ -131,6 +132,7 @@ impl Account {
                 ("client_id", CLIENT_ID),
                 ("code_verifier", attempt.secrets.verifier.expose()),
             ],
+            &key,
             out,
         );
         self.put(Attempt {

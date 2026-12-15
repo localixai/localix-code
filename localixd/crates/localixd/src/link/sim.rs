@@ -68,7 +68,6 @@ fn run(seed: u64) -> Result<Vec<(u64, Seen)>, String> {
         // The account stays signed in for the whole run; its sender lives as long as the run.
         let (_account, token) = watch::channel(Some(Secret::new("the-credential".to_owned())));
         let env = BTreeMap::new();
-        let view = crate::devices::read_view(home.path(), &env).unwrap();
         let (mailbox, _shell) = mpsc::channel(1);
         let (to, mut from) = mpsc::channel(MOST_EVENTS);
         let log = Log::new(Instant::now(), to);
@@ -81,7 +80,6 @@ fn run(seed: u64) -> Result<Vec<(u64, Seen)>, String> {
             env,
             log: Logger::from_env(None),
             mailbox,
-            view,
             seed,
             relay: RelayUrl::try_from("https://relay.test".to_owned()).unwrap(),
             token,
@@ -121,6 +119,15 @@ fn bounded(seed: u64) -> Vec<(u64, Seen)> {
     run(seed).unwrap_or_else(|why| panic!("seed {seed}: {why}\n(replay: LOCALIXD_SIM_SEED={seed})"))
 }
 
+/// One seed run twice and checked: its counts, or why it failed.
+fn seeded(seed: u64, stop: u64) -> check::Counts {
+    let first = bounded(seed);
+    let counts = check::check(&first, stop)
+        .unwrap_or_else(|error| panic!("seed {seed}: {error}\n(replay: LOCALIXD_SIM_SEED={seed})"));
+    assert_eq!(first, bounded(seed), "seed {seed} replays its run");
+    counts
+}
+
 #[test]
 fn the_keeper_holds_the_link_model_over_seeded_relays() {
     let seeds: Vec<u64> = match std::env::var("LOCALIXD_SIM_SEED") {
@@ -128,13 +135,33 @@ fn the_keeper_holds_the_link_model_over_seeded_relays() {
         Err(_) => (0..SEEDS).collect(),
     };
     let stop = u64::try_from(HORIZON.as_millis()).unwrap();
+    // Each seed is a run of its own (its own runtime on a paused clock), so the seeds are shared
+    // out among threads; a failing one still panics with its seed, and every one is checked.
+    let threads = std::thread::available_parallelism()
+        .map_or(1, std::num::NonZero::get)
+        .min(4);
+    let share = seeds.len().div_ceil(threads).max(1);
+    let all: Vec<check::Counts> = std::thread::scope(|scope| {
+        let runs: Vec<_> = seeds
+            .chunks(share)
+            .map(|chunk| {
+                scope.spawn(move || {
+                    chunk
+                        .iter()
+                        .map(|&seed| seeded(seed, stop))
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        runs.into_iter()
+            .flat_map(|run| {
+                run.join()
+                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+            })
+            .collect()
+    });
     let mut total = check::Counts::default();
-    for seed in seeds {
-        let first = bounded(seed);
-        let counts = check::check(&first, stop).unwrap_or_else(|error| {
-            panic!("seed {seed}: {error}\n(replay: LOCALIXD_SIM_SEED={seed})")
-        });
-        assert_eq!(first, bounded(seed), "seed {seed} replays its run");
+    for counts in all {
         total.dials += counts.dials;
         total.ups += counts.ups;
         total.given_up += counts.given_up;

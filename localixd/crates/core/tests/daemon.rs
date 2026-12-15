@@ -101,6 +101,7 @@ impl Rig {
                 | Effect::Devices(..)
                 | Effect::Account(..)
                 | Effect::Terminal(_)
+                | Effect::Computer(_)
                 | Effect::Mcp(..) => {}
             }
         }

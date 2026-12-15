@@ -14,6 +14,7 @@ use crate::wire::{Meta, present};
 
 pub mod account;
 pub mod browser;
+pub mod computer;
 pub mod contract;
 pub mod daemon;
 pub mod devices;
@@ -44,6 +45,7 @@ pub mod terminal_view;
 pub mod terminals;
 pub mod trust;
 pub mod usage;
+pub mod work;
 
 /// Params that carry nothing but ACP's `_meta`, and results that answer nothing else.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]

@@ -33,8 +33,10 @@ mod driver;
 mod ends;
 mod failed;
 mod fault;
+mod files;
 mod heard;
 mod model;
+mod observed;
 mod outside;
 mod store;
 

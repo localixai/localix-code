@@ -11,6 +11,8 @@
 
 #[path = "sessions/exit.rs"]
 mod exit;
+#[path = "sessions/narrowed.rs"]
+mod narrowed;
 #[path = "sessions/restart.rs"]
 mod restart;
 #[path = "sessions/rig.rs"]

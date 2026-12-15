@@ -97,8 +97,8 @@ mod tests {
     #[test]
     fn an_issuer_is_https_or_loopback_http_and_loses_a_last_slash() {
         assert_eq!(
-            issuer("https://platform.localix.ai/").as_deref(),
-            Some("https://platform.localix.ai")
+            issuer("https://id.localix.ai/").as_deref(),
+            Some("https://id.localix.ai")
         );
         assert_eq!(
             issuer("https://id.example/tenant").as_deref(),
@@ -114,7 +114,7 @@ mod tests {
             Some("http://localhost:1")
         );
         for refused in [
-            "http://platform.localix.ai",
+            "http://id.localix.ai",
             "http://127.0.0.1.example",
             "https://a@b.example",
             "https://b.example?x=1",
@@ -136,18 +136,18 @@ mod tests {
 
     #[test]
     fn an_address_is_held_by_its_origin_alone() {
-        let Ok(issuer) = Issuer::try_from("https://platform.localix.ai".to_owned()) else {
+        let Ok(issuer) = Issuer::try_from("https://id.localix.ai".to_owned()) else {
             panic!("a fine issuer");
         };
-        assert!(issuer.holds("https://platform.localix.ai/device?user_code=AB"));
-        assert!(issuer.holds("https://PLATFORM.localix.ai/x"));
-        assert!(!issuer.holds("https://platform.localix.ai.evil.example/x"));
-        assert!(!issuer.holds("https://platform.localix.ai@evil.example/x"));
-        assert!(!issuer.holds("http://platform.localix.ai/x"));
-        assert!(!issuer.holds("https://platform.localix.ai:444/x"));
+        assert!(issuer.holds("https://id.localix.ai/device?user_code=AB"));
+        assert!(issuer.holds("https://ID.localix.ai/x"));
+        assert!(!issuer.holds("https://id.localix.ai.evil.example/x"));
+        assert!(!issuer.holds("https://id.localix.ai@evil.example/x"));
+        assert!(!issuer.holds("http://id.localix.ai/x"));
+        assert!(!issuer.holds("https://id.localix.ai:444/x"));
         assert_eq!(
             issuer.discovery(),
-            "https://platform.localix.ai/.well-known/openid-configuration"
+            "https://id.localix.ai/.well-known/openid-configuration"
         );
     }
 }

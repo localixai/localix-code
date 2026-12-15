@@ -7,7 +7,7 @@ use crate::ext::account::origin;
 use crate::wire::text;
 
 /// The Localix relay, which a daemon links to unless told otherwise.
-pub const DEFAULT_RELAY: &str = "https://platform.localix.ai/relay";
+pub const DEFAULT_RELAY: &str = "https://code.localix.ai/relay";
 
 /// The WebSocket subprotocol of every connection to the relay (`Sec-WebSocket-Protocol`); a
 /// relay that does not speak it answers 426.
@@ -169,10 +169,10 @@ mod tests {
     #[test]
     fn a_relay_is_an_address_in_the_clear_only_to_this_machine() {
         for fine in [
-            "https://relay.localix.ai",
-            "https://relay.localix.ai/",
-            "https://platform.localix.ai/relay",
-            "https://platform.localix.ai/relay/",
+            "https://code.localix.ai/relay",
+            "https://code.localix.ai/relay/",
+            "https://code.localix.ai/relay",
+            "https://code.localix.ai/relay/",
             "https://relay.example/a/b-c.d_e~f",
             "wss://relay.example:8443",
             "http://127.0.0.1:9",
@@ -206,24 +206,21 @@ mod tests {
     #[test]
     fn its_paths_are_under_its_address() {
         let default = RelayUrl::default();
-        assert_eq!(default.address(), "https://platform.localix.ai/relay");
-        assert_eq!(default.link(), "wss://platform.localix.ai/relay/v1/link");
+        assert_eq!(default.address(), "https://code.localix.ai/relay");
+        assert_eq!(default.link(), "wss://code.localix.ai/relay/v1/link");
         assert_eq!(
             default.stream("spare"),
-            "wss://platform.localix.ai/relay/v1/stream/spare"
+            "wss://code.localix.ai/relay/v1/stream/spare"
         );
         assert_eq!(
             default.machines(),
-            "https://platform.localix.ai/relay/v1/machines"
+            "https://code.localix.ai/relay/v1/machines"
         );
         assert_eq!(
             default.log(7),
-            "https://platform.localix.ai/relay/v1/log?after=7"
+            "https://code.localix.ai/relay/v1/log?after=7"
         );
-        assert_eq!(
-            default.log_post(),
-            "https://platform.localix.ai/relay/v1/log"
-        );
+        assert_eq!(default.log_post(), "https://code.localix.ai/relay/v1/log");
         let local = relay("ws://127.0.0.1:9/").unwrap();
         assert_eq!(local.address(), "http://127.0.0.1:9");
         assert_eq!(local.connect("ab"), "ws://127.0.0.1:9/v1/connect/ab");

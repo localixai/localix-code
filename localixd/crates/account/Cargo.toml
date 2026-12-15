@@ -9,6 +9,8 @@ publish.workspace = true
 
 [dependencies]
 localixd-contracts = { path = "../contracts" }
+# The DPoP key's Ed25519 signature (`dpop.rs`): e2e's, the one implementation of the curve (R2).
+localixd-e2e = { path = "../e2e" }
 # The issuer's JSON answers and `account.json` (R2's pure vendors).
 serde.workspace = true
 serde_json.workspace = true

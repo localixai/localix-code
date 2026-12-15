@@ -13,8 +13,8 @@ same vectors, so the two ends meet on the same bytes.
 `tests/interop.rs` replays `interop.json` (the same handshake bytes, every recorded frame opened,
 every uncompressed frame sealed to the same bytes, the same verdicts, codes, keys and fingerprints)
 and fails when this crate seals other frames than `rust-frames.json` holds; `tests/device.rs`
-holds the device key and its proof to `proof`, and the test relay checks the same vector with an
-Ed25519 verifier of its own (`crates/conformance/src/relay/admit.rs`). Compressed frames may
+holds the device key and its proof to `proof`, and the relay checks the same vector with an
+Ed25519 verifier of its own (`../server/crates/relay-crypto`, docs/RELAY.md there). Compressed frames may
 differ between the two ends by design: the browser deflates with zlib, this crate with
 `miniz_oxide`, and any valid deflate-raw stream opens on either side. `tests/vectors.rs` runs
 `noise-vectors.json` through snow.

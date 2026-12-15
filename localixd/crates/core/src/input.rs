@@ -69,6 +69,9 @@ pub enum Input {
     /// What a terminal's PTY wrote, or its end (an [`Effect::Terminal`](crate::Effect::Terminal)
     /// opened it).
     Terminal(TerminalId, TerminalEvent),
+    /// The machine's own component's word on using the computer (LXD-043), through the system
+    /// port: who it is, a permit begun or ended, a person's touch.
+    Computer(crate::computer::ComputerEvent),
     /// A message a harness posted to the MCP bridge: a client's `acp` server reached as the
     /// daemon's loopback `http` one. Answered exactly once by an [`Effect::Mcp`](crate::Effect::Mcp)
     /// with its id.

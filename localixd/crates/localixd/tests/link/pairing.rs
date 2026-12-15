@@ -106,6 +106,28 @@ pub(crate) fn link_revoked_device(rig: &mut Rig) -> Outcome {
     })
 }
 
+/// S1: `localixd devices revoke <id>` returned, the browser's very next open is refused
+/// `4403 unknown_key`, with no wait for the daemon's watch to see the change: the handshake reads
+/// the grants anew. The stream that was open is still closed `4403 revoked`.
+pub(crate) fn link_revoked_then_opened_at_once(rig: &mut Rig) -> Outcome {
+    let (browser, mut paired) = rig.paired()?;
+    let device = paired.device().unwrap_or_default();
+    // The relay's stream is asked for first, so the open follows the revoke with nothing between.
+    let stream = rig.relay.stream()?;
+    ran_ok(
+        &rig.command(&["devices", "revoke", &device])?,
+        "devices revoke",
+    )?;
+    let next = browser.open(stream)?.closed()?;
+    ensure(next.code == 4403 && next.reason == "unknown_key", || {
+        format!("the open at once after the revoke: {next:?}")
+    })?;
+    let closed = paired.closed()?;
+    ensure(closed.code == 4403 && closed.reason == "revoked", || {
+        format!("the open stream: {closed:?}")
+    })
+}
+
 /// `access.log` through the relay: the browser paired under its invite, its stream let
 /// in, a second one let in by its key, and the open one closed by a revoke, each a line of the
 /// browser's device with the Bun daemon's fields.

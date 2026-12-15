@@ -58,6 +58,14 @@ pub struct MachineInfoResult {
     pub memory: Count,
     /// The daemon.
     pub daemon: DaemonInfo,
+    /// The person's home folder, where a folder picker starts: told only to a device that may
+    /// read files there (`files.read` on it), absent to any other and when the system names none.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub home: Option<String>,
     /// ACP's extension space.
     #[serde(rename = "_meta", default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]

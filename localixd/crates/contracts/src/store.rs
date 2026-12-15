@@ -1,12 +1,19 @@
 //! The store port: what the daemon keeps on the machine and nowhere else (D5): which harness
 //! session each of its session ids stands for and whether the harness keeps it yet, the titles
 //! people gave, the models they starred, the settings their clients keep, the projects they
-//! opened, and each harness's last facts (its options, slash commands, sign-in methods and plan
+//! opened, their work (each project's identity, each task, a day's receipts of changes), and
+//! each harness's last facts (its options, slash commands, sign-in methods and plan
 //! windows).
 //! The adapter is `localixd-store` (SQLite in a recorded format, `STORE_VERSION`, migrated
 //! forward in place, so a machine keeps its ids from one build to the next).
 
 use serde::{Deserialize, Serialize};
+
+mod work;
+
+pub use work::{
+    Chat, ProjectIdentity, Receipt, TaskStep, WorkChange, WorkKept, WorkRecord, WorkWrite,
+};
 
 use crate::acp::{AuthMethod, AvailableCommand, SessionConfigOption};
 use crate::ext::models::ModelValue;
@@ -282,4 +289,16 @@ pub trait Store: Send {
     /// # Errors
     /// [`StoreError::Backend`] when the database refuses the write; the old list stays.
     fn set_projects(&mut self, projects: &[ProjectRecord]) -> Result<(), StoreError>;
+
+    /// Everything kept of the work: read once, at boot. A damaged row reads as nothing (S4).
+    ///
+    /// # Errors
+    /// [`StoreError::Backend`] when the database refuses the read.
+    fn work(&self) -> Result<WorkKept, StoreError>;
+
+    /// Keeps one change of the work with its receipt, in one transaction.
+    ///
+    /// # Errors
+    /// [`StoreError::Backend`] when the database refuses the write; then nothing of it is kept.
+    fn save_work(&mut self, write: &WorkWrite) -> Result<(), StoreError>;
 }

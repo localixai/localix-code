@@ -12,6 +12,10 @@ use crate::ext::account::{
     AuthBeginParams, AuthBeginResult, AuthCancelParams, AuthSignOutResult, AuthStatusResult,
 };
 use crate::ext::browser::{BrowserCallParams, BrowserCallResult, BrowserServeParams};
+use crate::ext::computer::{
+    ComputerBeginParams, ComputerBeginResult, ComputerEndParams, ComputerStatus,
+    ComputerStatusParams,
+};
 use crate::ext::daemon::{
     DaemonInfoResult, DaemonLogsFollowParams, DaemonLogsParams, DaemonLogsResult,
 };
@@ -19,9 +23,9 @@ use crate::ext::devices::{
     DevicesInviteParams, DevicesInviteResult, DevicesListResult, DevicesRevokeParams,
 };
 use crate::ext::files::{
-    AtEntry, FilesDeleteParams, FilesListParams, FilesListResult, FilesReadParams, FilesReadResult,
-    FilesRenameParams, FilesSearchParams, FilesSearchResult, FilesWriteParams, FilesWriteResult,
-    InRoot,
+    AtEntry, FilesCopyParams, FilesDeleteParams, FilesListParams, FilesListResult, FilesReadParams,
+    FilesReadResult, FilesRenameParams, FilesSearchParams, FilesSearchResult, FilesWriteParams,
+    FilesWriteResult, InRoot,
 };
 use crate::ext::git::{
     GitApplyParams, GitBranchesResult, GitCheckoutParams, GitCommitParams, GitCommitResult,
@@ -63,6 +67,11 @@ use crate::ext::trust::{
     TrustJoinParams, TrustRemoveParams, TrustRenameParams, TrustRequestsResult, TrustState,
 };
 use crate::ext::usage::UsageListResult;
+use crate::ext::work::{
+    WorkCreateParams, WorkDeleteParams, WorkDeleteResult, WorkExportParams, WorkExportResult,
+    WorkGetParams, WorkLimitParams, WorkLimitResult, WorkListParams, WorkListResult, WorkResult,
+    WorkSinceParams, WorkSinceResult, WorkUpdateParams,
+};
 
 /// A value of the wire: what every params, result and notification type is.
 pub trait Shape:
@@ -211,6 +220,9 @@ methods! {
     FilesMkdir = "_ai.localix/files/mkdir": AtEntry => Bare;
     /// Renames or moves an entry inside the root, never over something that exists.
     FilesRename = "_ai.localix/files/rename": FilesRenameParams => Bare;
+    /// Copies a file, a folder with what it holds, or a link as a link inside the root, never
+    /// over something that exists.
+    FilesCopy = "_ai.localix/files/copy": FilesCopyParams => Bare;
     /// Deletes an entry for good; a folder with anything in it needs `recursive`.
     FilesDelete = "_ai.localix/files/delete": FilesDeleteParams => Bare;
     /// Files and folders whose names match a query, best first.
@@ -283,6 +295,11 @@ methods! {
     TerminalsOpen = "_ai.localix/terminals/open": TerminalsOpenParams => TerminalsOpenResult;
     /// Every open terminal this device may reach.
     TerminalsList = "_ai.localix/terminals/list": Bare => TerminalsListResult;
+    /// The connection hears what every terminal it may reach says beyond its screen (title,
+    /// folder, bell, notice, status, step, foreground, exit), without attaching to any.
+    TerminalsFollow = "_ai.localix/terminals/follow": Bare => Bare;
+    /// The connection hears no more of the terminals it does not view.
+    TerminalsUnfollow = "_ai.localix/terminals/unfollow": Bare => Bare;
     /// Sends this connection a full frame of a terminal's screen, then a frame as it changes.
     TerminalsAttach = "_ai.localix/terminals/attach": TerminalRef => Bare;
     /// Stops a terminal's frames reaching this connection; the terminal runs on.
@@ -324,6 +341,31 @@ methods! {
     PrefsGet = "_ai.localix/prefs/get": Bare => PrefsResult;
     /// Gives a key a value, or takes it away with `null`; answers every setting after the call.
     PrefsSet = "_ai.localix/prefs/set": PrefsSetParams => PrefsResult;
+    /// A page of one project's tasks, the last changed first.
+    WorkList = "_ai.localix/work/list": WorkListParams => WorkListResult;
+    /// One task.
+    WorkGet = "_ai.localix/work/get": WorkGetParams => WorkResult;
+    /// Makes a task in a project, once per operation; answers it.
+    WorkCreate = "_ai.localix/work/create": WorkCreateParams => WorkResult;
+    /// Renames, archives or restores a task read at a revision, gives it a chat or takes it off,
+    /// moves it on the board, sets its note, worker, block or result or comments on it, once per
+    /// operation; answers it.
+    WorkUpdate = "_ai.localix/work/update": WorkUpdateParams => WorkResult;
+    /// Deletes a task read at a revision, once per operation; its chat and files stay.
+    WorkDelete = "_ai.localix/work/delete": WorkDeleteParams => WorkDeleteResult;
+    /// A project's tasks, or one task, whole for a client to save, a page at a time.
+    WorkExport = "_ai.localix/work/export": WorkExportParams => WorkExportResult;
+    /// The tasks changed after a cursor that the device may read, or a reset.
+    WorkSince = "_ai.localix/work/since": WorkSinceParams => WorkSinceResult;
+    /// Sets how many tasks one worker, or the agent, holds in `doing` in a project, once per
+    /// operation; answers the project.
+    WorkLimit = "_ai.localix/work/limit": WorkLimitParams => WorkLimitResult;
+    /// Where using the computer stands; names the client's computer protocol.
+    ComputerStatusAsk = "_ai.localix/computer/status": ComputerStatusParams => ComputerStatus;
+    /// A permit for one tool call of a running turn to use an app, once the component began it.
+    ComputerBegin = "_ai.localix/computer/begin": ComputerBeginParams => ComputerBeginResult;
+    /// Stops a permit; answers where using the computer stands after.
+    ComputerEnd = "_ai.localix/computer/end": ComputerEndParams => ComputerStatus;
     /// The projects the person opened, the pinned first, then the last opened first.
     ProjectsList = "_ai.localix/projects/list": Bare => ProjectsListResult;
     /// Opens a folder's project: its record made or freshened, held warm for this connection.

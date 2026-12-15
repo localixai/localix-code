@@ -257,12 +257,15 @@ pub(crate) fn params_refused_by_the_contract(daemon: &mut Daemon) -> Outcome {
     ensure(code(&option) == -32602, || format!("{option}"))
 }
 
-/// A device without `files.read` may not read the repository.
+/// A device without `files.read` may not read the repository, nor learn the home folder.
 pub(crate) fn git_approver_refused(daemon: &mut Daemon) -> Outcome {
     initialize(daemon)?;
     let root = root(daemon)?;
     let status = daemon.request("_ai.localix/git/status", &json!({ "root": root }))?;
-    ensure(code(&status) == -32003, || format!("{status}"))
+    ensure(code(&status) == -32003, || format!("{status}"))?;
+    // Nor is it told where the person's home is: that is a path only a reader there learns.
+    let info = result(&daemon.request("_ai.localix/machine/info", &json!({}))?)?;
+    ensure(info.get("home").is_none(), || format!("{info}"))
 }
 
 /// The machine, the daemon's version and uptime; every harness with its state.
@@ -275,6 +278,8 @@ pub(crate) fn machine_info_and_harnesses(daemon: &mut Daemon) -> Outcome {
     ensure(info["daemon"]["uptimeSeconds"].is_u64(), || {
         format!("{info}")
     })?;
+    // The owner's device may read its home, so it is told where a folder picker starts.
+    ensure(info["home"].is_string(), || format!("{info}"))?;
     let listed = result(&daemon.request("_ai.localix/harnesses/list", &json!({}))?)?;
     ensure(listed["harnesses"][0]["id"] == "fake", || {
         format!("{listed}")
@@ -310,7 +315,8 @@ pub(crate) fn shape(case: &str) -> Option<(&'static [&'static str], &'static [&'
         "files_write_list_read" | "files_made_moved_deleted" | "files_viewer_reads_only" => {
             (&["/result/entries/0/modified", "/result/modified"], roots)
         }
-        "files_watch_told" | "git_approver_refused" => (&[], roots),
+        "files_watch_told" => (&[], roots),
+        "git_approver_refused" => (MACHINE_NOISE, roots),
         // A -32602's data is diagnostics, not contract: zod's tree in Bun, serde's text in Rust.
         "params_refused_by_the_contract" => (&["/error/data"], roots),
         "git_read_and_changed" => (
@@ -323,21 +329,22 @@ pub(crate) fn shape(case: &str) -> Option<(&'static [&'static str], &'static [&'
                 "/result/branches/0/head",
             ],
         ),
-        "machine_info_and_harnesses" => (
-            &[
-                "/result/os",
-                "/result/osName",
-                "/result/kernel",
-                "/result/arch",
-                "/result/name",
-                "/result/hostname",
-                "/result/cpus",
-                "/result/memory",
-                "/result/daemon/startedAt",
-                "/result/daemon/uptimeSeconds",
-            ],
-            &[],
-        ),
+        "machine_info_and_harnesses" => (MACHINE_NOISE, &[]),
         _ => return None,
     })
 }
+
+/// What `machine/info` says of the machine the case runs on, and of the daemon's moment.
+const MACHINE_NOISE: &[&str] = &[
+    "/result/os",
+    "/result/osName",
+    "/result/kernel",
+    "/result/arch",
+    "/result/name",
+    "/result/hostname",
+    "/result/cpus",
+    "/result/memory",
+    "/result/home",
+    "/result/daemon/startedAt",
+    "/result/daemon/uptimeSeconds",
+];

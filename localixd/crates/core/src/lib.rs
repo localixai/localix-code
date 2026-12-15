@@ -27,6 +27,7 @@ pub mod access;
 pub mod account;
 pub mod auth;
 pub mod cancel;
+pub mod computer;
 pub mod daemon;
 pub mod files;
 pub mod git;
@@ -41,6 +42,7 @@ pub mod route;
 pub mod sessions;
 pub mod terminals;
 pub mod usage;
+pub mod work;
 
 pub use clock::Deadlines;
 pub use core::Core;
@@ -56,10 +58,11 @@ pub use io::{
 pub use io::{Bytes, Foreground, TerminalCall, TerminalEvent, TerminalOpen, TerminalSize};
 pub use io::{DaemonFacts, LogAsk, LogTail};
 pub use io::{
-    FilesCall, FilesDone, FilesFailure, FilesOp, FolderRead, GitAnswer, GitCall, GitDone,
+    FileRead, FilesCall, FilesDone, FilesFailure, FilesOp, FolderRead, GitAnswer, GitCall, GitDone,
     GitFailure, GitMaking, GitOp, GitPaths, ListingCall, MachineFacts, Print, ProjectRead,
-    ReadAnswer, ReadCall, RootKind, WatchCall, WatchEvent,
+    ReadAnswer, ReadCall, ReadSlice, RootKind, WatchCall, WatchEvent,
 };
+pub use io::{LINES_MOST_BYTES, Lines, LinesAsk, LinesPlace};
 pub use io::{McpCall, McpCallId, McpReply};
 pub use localixd_contracts::access::DeviceGrant;
 pub use machine::{Caller, Due, Event, HarnessCaller, Machine, Reply, Unfilled, Waiting};

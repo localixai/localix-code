@@ -209,6 +209,7 @@ disabled = true
 | `covers`         | a list of registry ids                                                                                    | an agent found on PATH under one of them is this harness, not a second one                      |
 | `limits`         | a table (below)                                                                                           | where its plan usage sits: in the `_meta` it sends, or in its own program's answer              |
 | `subagents`      | a table (below)                                                                                           | how it marks its subagents' work                                                                |
+| `turns`          | a table (below)                                                                                           | how its own session files mark a turn's beginning and end                                       |
 | `unguardedModes` | at most 50 values of its `mode` option                                                                    | the modes in which it runs every tool without asking                                            |
 | `sessionsAt`     | a table (below)                                                                                           | where it keeps its sessions on disk                                                             |
 | `extends`        | the id of any harness the person has: one added, one found on PATH, or another entry                      | makes the entry a change: each key it sets replaces the base's, `env` is merged over the base's |
@@ -385,6 +386,40 @@ background = { field = ["rawOutput", "status"], is = ["running_in_background"] }
 Each update these rules match carries `ai.localix/subagent` in its own `_meta`
 ([protocol.md](protocol.md#meta-keys)); `unguardedModes` puts `ai.localix/approvals: false` on
 those values of the harness's `mode` option wherever the daemon presents a session's options.
+
+### `turns`
+
+How the harness's own session files (under `sessionsAt`, one JSON object a line) say that a turn
+run outside the daemon began and ended, so a session the person drives from the agent's own CLI
+shows `running` while it runs and `idle` with why it stopped, inferred
+([protocol.md](protocol.md#meta-keys), `ai.localix/turn`). `began` and `ended` are each 1 to 8
+marks: every field of `all` (1 to 6, `field` a path and the values `is` it takes; a key that is a
+number reads an array at that index, a `true` or a number matches its JSON text), none of `not`,
+and `turn`, where the line names its turn. An end also says why: `stop`, one of `end_turn`,
+`max_tokens`, `max_turn_requests`, `refusal`, `cancelled`, `error`. An end is looked for before a
+beginning, and a field matches only its whole value.
+
+```toml harnesses
+[[harness]]
+id = "my-agent"
+name = "My agent"
+argv = ["my-agent", "--acp"]
+
+[[harness.turns.began]]
+all = [{ field = ["type"], is = ["turn_started"] }]
+turn = ["turn", "id"]
+
+[[harness.turns.ended]]
+all = [{ field = ["type"], is = ["turn_done"] }]
+turn = ["turn", "id"]
+stop = "end_turn"
+```
+
+The daemon reads each file the folder's watch names from where it last stopped, a bounded window
+of whole lines at a time; a turn begins and ends only by a line, so a long silent turn stays
+`running`, and silence never ends one. The first read of a file (after the daemon starts, or of a
+file replaced) takes where it stands without telling an end it did not see happen. A harness
+without `turns` has a session written outside shown `unknown`.
 
 ### `sessionsAt`
 

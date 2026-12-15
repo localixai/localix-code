@@ -7,7 +7,9 @@ use localixd_contracts::access::{AskTarget, Capability, Decision, DeviceGrant};
 use localixd_contracts::ext::notifications::{Notify, SessionsChangedNote, SessionsPendingNote};
 use localixd_contracts::ext::sessions::{SessionEntry, SessionOp, SessionsPending};
 use localixd_contracts::ids::{HarnessId, SessionId};
-use localixd_contracts::meta::{HARNESS, HarnessMeta, MetaKey, TurnMeta, TurnState};
+use localixd_contracts::meta::{
+    HARNESS, HarnessMeta, MetaKey, TurnConfidence, TurnEnded, TurnMeta, TurnSource, TurnState,
+};
 use localixd_contracts::wire::Meta;
 
 use super::Index;
@@ -47,13 +49,14 @@ pub(crate) fn listed(world: &World, grant: &DeviceGrant) -> Vec<HarnessId> {
         .collect()
 }
 
-/// The connections that hear the list: those that said `initialize`.
-fn listeners(world: &World) -> Vec<(ConnId, DeviceGrant)> {
+/// Select recipients before serializing. Both list notifications require the extension.
+/// Only connection IDs survive the borrow, even for devices with large grants.
+fn listeners(world: &World, folder: Option<&str>, harness: &HarnessId) -> Vec<ConnId> {
     world
         .peers()
         .iter()
-        .filter(|(_, peer)| peer.initialized())
-        .map(|(conn, peer)| (conn, peer.grant().clone()))
+        .filter(|(_, peer)| peer.speaks_extension() && may_list(peer.grant(), folder, harness))
+        .map(|(conn, _)| conn)
         .collect()
 }
 
@@ -73,24 +76,74 @@ impl Index {
             .collect()
     }
 
-    /// `ai.localix/turn` of a session, as a list shows it now.
+    /// `ai.localix/turn` of a session, as a list shows it now: a turn the daemon runs as its
+    /// harness or the daemon said it; one seen outside running, as its files showed (inferred).
     pub(crate) fn turn_of(&self, id: &SessionId) -> TurnMeta {
         if let Some(turn) = self.turns.get(id) {
+            let shown = &turn.shown;
             return TurnMeta {
-                state: turn.state.into(),
+                state: shown.state.into(),
                 since: turn.since.clone(),
+                turn_id: shown.turn.clone(),
+                source: Some(shown.source.into()),
+                confidence: Some(confidence(shown.source).into()),
+                waiting_for: shown.waiting_for.map(Into::into),
+                stop_reason: shown.stop.map(Into::into),
             };
         }
-        match self.outside.get(id) {
-            Some(outside) => TurnMeta {
-                state: TurnState::Running.into(),
-                since: outside.since.clone(),
-            },
-            None => TurnMeta {
+        let Some(outside) = self.outside.get(id) else {
+            return TurnMeta {
                 state: TurnState::Idle.into(),
                 since: None,
-            },
+                turn_id: None,
+                source: None,
+                confidence: None,
+                waiting_for: None,
+                stop_reason: None,
+            };
+        };
+        TurnMeta {
+            state: outside.state.into(),
+            since: outside.since.clone(),
+            turn_id: outside.turn.clone(),
+            source: Some(TurnSource::Observation.into()),
+            confidence: Some(confidence(TurnSource::Observation).into()),
+            waiting_for: None,
+            stop_reason: outside.stop.map(Into::into),
         }
+    }
+
+    /// A turn the daemon runs ended: numbered for `sessions/since`, with why and who says so.
+    pub(super) fn turn_ended(
+        &mut self,
+        world: &mut World,
+        session: &SessionId,
+        shown: &crate::sessions::Shown,
+        at: Option<localixd_contracts::time::Timestamp>,
+    ) {
+        let (Some(turn_id), Some(at)) = (shown.turn.clone(), at) else {
+            return;
+        };
+        let Some(row) = self
+            .rows
+            .get(session)
+            .or_else(|| self.unturned.get(session))
+        else {
+            return;
+        };
+        let place = Where {
+            folder: row.cwd.clone(),
+            harness: row.harness.clone(),
+        };
+        let ended = TurnEnded {
+            session_id: session.clone(),
+            turn_id,
+            at,
+            stop_reason: shown.stop.map(Into::into),
+            source: shown.source.into(),
+            confidence: confidence(shown.source).into(),
+        };
+        self.changes(world).turn_ended(place, ended);
     }
 
     /// The session as `session/list` gives it: the person's title over the harness's.
@@ -141,22 +194,19 @@ impl Index {
         id: SessionId,
         entry: Option<SessionEntry>,
     ) {
-        let may = |grant: &DeviceGrant| may_list(grant, Some(&at.folder), &at.harness);
-        let hearing: Vec<ConnId> = listeners(world)
-            .into_iter()
-            .filter(|(_, grant)| may(grant))
-            .map(|(conn, _)| conn)
-            .collect();
+        let hearing = listeners(world, Some(&at.folder), &at.harness);
         let changed = self.changes(world).add(at, op, id, entry);
-        if hearing.is_empty() {
+        let Some((last, others)) = hearing.split_last() else {
             return;
-        }
+        };
         let Ok(params) = world.serialized(&changed) else {
             return;
         };
-        for conn in hearing {
+        // Move the JSON into the last notification. A single listener needs no copy.
+        for &conn in others {
             world.notify(conn, SessionsChangedNote::NAME, params.clone());
         }
+        world.notify(*last, SessionsChangedNote::NAME, params);
     }
 
     /// The harness's first read ended, whole (after every change it told) or failed: each
@@ -164,19 +214,28 @@ impl Index {
     /// reads failed.
     pub(crate) fn tell_pending(&mut self, world: &mut World, harness: &HarnessId) {
         let cursor = self.changes(world).cursor();
-        for (conn, grant) in listeners(world) {
-            if !may_list(&grant, None, harness) {
+        for conn in listeners(world, None, harness) {
+            let Some(peer) = world.peers().get(conn) else {
                 continue;
-            }
-            let failed = self.failed_of(&grant);
+            };
+            let grant = peer.grant();
+            let failed = self.failed_of(grant);
             let pending = SessionsPending {
                 cursor: cursor.clone(),
-                pending: self.pending_of(world, &grant),
+                pending: self.pending_of(world, grant),
                 failed: (!failed.is_empty()).then_some(failed),
             };
             if let Ok(params) = world.serialized(&pending) {
                 world.notify(conn, SessionsPendingNote::NAME, params);
             }
         }
+    }
+}
+
+/// How sure a state is, by who says it: the party that runs the turn, or what it left behind.
+const fn confidence(source: TurnSource) -> TurnConfidence {
+    match source {
+        TurnSource::Daemon | TurnSource::Harness => TurnConfidence::Authoritative,
+        TurnSource::Observation => TurnConfidence::Inferred,
     }
 }

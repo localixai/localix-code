@@ -192,7 +192,8 @@ impl Account {
                 };
                 let scope = crate::steps::SCOPE;
                 let client_id = localixd_contracts::ext::account::CLIENT_ID;
-                let id = self.post(device, &[("client_id", client_id), ("scope", scope)], out);
+                let pairs = [("client_id", client_id), ("scope", scope)];
+                let id = self.post_proven(device, &pairs, &attempt.secrets.dpop, out);
                 attempt.stage = Stage::Authorizing(id);
             }
         }

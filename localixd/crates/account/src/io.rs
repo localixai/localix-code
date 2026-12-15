@@ -21,9 +21,13 @@ pub struct Settings {
     pub issuer: Issuer,
     /// Milliseconds since the Unix epoch at `Now` zero.
     pub wall_ms: u64,
-    /// The relay's address (`daemon.toml`'s `[relay] url`, `https://platform.localix.ai/relay`), whose
+    /// The relay's address (`daemon.toml`'s `[relay] url`, `https://code.localix.ai/relay`), whose
     /// access token is kept beside the account's own; `None` with the relay off.
     pub relay: Option<String>,
+    /// This run's randomness, from the system's source: each DPoP proof's `jti` is drawn from it
+    /// with the proof's count and moment, so no two proofs repeat one, even of two runs that
+    /// start at the same moment with the same key (`dpop::jti`).
+    pub run: Seed,
 }
 
 /// A call the shell was asked, by its own number: the machine answers each once.
@@ -56,13 +60,18 @@ pub struct Request {
     pub url: String,
     /// The `application/x-www-form-urlencoded` body of a post; `None` for a `GET`.
     pub form: Option<String>,
-    /// The access token a `GET` carries as `Authorization: Bearer` (RFC 6750 section 2.1): the
-    /// UserInfo endpoint's. Such a `GET` is answered whatever its status, as a post is.
-    pub bearer: Option<Secret>,
+    /// The `DPoP` header (RFC 9449): the proof of the daemon's key, on every request that makes
+    /// or uses its grant (the device authorization, a token request, UserInfo).
+    pub dpop: Option<Secret>,
+    /// The access token a `GET` carries as `Authorization: DPoP` (RFC 9449 section 7.1): the
+    /// UserInfo endpoint's, with its proof. Such a `GET` is answered whatever its status, as a
+    /// post is.
+    pub access: Option<Secret>,
 }
 
 impl fmt::Debug for Request {
-    /// The address alone: a form holds a code, a verifier or a token, and so does `bearer` (S7).
+    /// The address alone: a form holds a code, a verifier or a token, and so do `access` and
+    /// `dpop` (S7).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let method = if self.form.is_some() { "POST" } else { "GET" };
         write!(f, "{method} {}", self.url)

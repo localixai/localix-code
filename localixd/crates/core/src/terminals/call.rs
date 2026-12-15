@@ -26,6 +26,10 @@ pub enum Call {
     Open(Box<TerminalsOpenParams>),
     /// `_ai.localix/terminals/list`.
     List(Bare),
+    /// `_ai.localix/terminals/follow`.
+    Follow(Bare),
+    /// `_ai.localix/terminals/unfollow`.
+    Unfollow(Bare),
     /// `_ai.localix/terminals/attach`.
     Attach(Box<TerminalRef>),
     /// `_ai.localix/terminals/detach`.
@@ -66,6 +70,8 @@ impl Family for Call {
         Parsed::Mine(match method {
             "_ai.localix/terminals/open" => params(given).map(|p| Self::Open(Box::new(p))),
             "_ai.localix/terminals/list" => params(given).map(Self::List),
+            "_ai.localix/terminals/follow" => params(given).map(Self::Follow),
+            "_ai.localix/terminals/unfollow" => params(given).map(Self::Unfollow),
             "_ai.localix/terminals/attach" => params(given).map(|p| Self::Attach(Box::new(p))),
             "_ai.localix/terminals/detach" => params(given).map(|p| Self::Detach(Box::new(p))),
             "_ai.localix/terminals/input" => params(given).map(|p| Self::Input(Box::new(p))),
@@ -92,6 +98,8 @@ impl Family for Call {
         match self {
             Self::Open(_) => "_ai.localix/terminals/open",
             Self::List(_) => "_ai.localix/terminals/list",
+            Self::Follow(_) => "_ai.localix/terminals/follow",
+            Self::Unfollow(_) => "_ai.localix/terminals/unfollow",
             Self::Attach(_) => "_ai.localix/terminals/attach",
             Self::Detach(_) => "_ai.localix/terminals/detach",
             Self::Input(_) => "_ai.localix/terminals/input",
@@ -116,7 +124,11 @@ impl Call {
     /// The terminal a call on an open one names; none for `open`, `list` and `ofProcess`.
     pub(super) fn terminal(&self) -> Option<&TerminalId> {
         match self {
-            Self::Open(_) | Self::List(_) | Self::OfProcess(_) => None,
+            Self::Open(_)
+            | Self::List(_)
+            | Self::Follow(_)
+            | Self::Unfollow(_)
+            | Self::OfProcess(_) => None,
             Self::Attach(p)
             | Self::Detach(p)
             | Self::Close(p)
@@ -141,6 +153,8 @@ impl Touches for Call {
         match self {
             Self::Open(p) => Touched::terminal(&p.source, p.cwd.as_deref()),
             Self::List(_)
+            | Self::Follow(_)
+            | Self::Unfollow(_)
             | Self::Attach(_)
             | Self::Detach(_)
             | Self::Input(_)

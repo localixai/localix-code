@@ -34,28 +34,38 @@ the person's own programs reach its socket), and a `devices` command that change
 the owner with `terminals.shell` allowed, so it keeps what it had. A device sees only the
 sessions, updates and questions inside its folders and harnesses.
 
-The file is read on every call and watched: a device revoked or narrowed out loses its
-connections at once, and a connection that advertised the extension hears its new grant
+The file is read on every call and watched: a new connection, on any path (the socket, the TCP
+port, `/v1/local`, a stream the relay carries), is decided by the files as they are when it
+comes, so once `localixd devices revoke` returns the device's next connection is refused; a
+device revoked or narrowed out loses its open connections at once, and a connection that advertised the extension hears its new grant
 (`_ai.localix/access/changed`). The keys, with an example, are in
 [protocol.md](protocol.md#devices-and-grants).
 
 An `ask` is put to the other connected devices allowed `devices.manage`, and the first answer
-holds: once, for the session, always (for the rest of that connection) or no. No answer is written
-into `access.toml`; a lasting grant is a line there, written by the person.
+holds: once, for the session (the rest of that connection), always or no. "Always" holds on that
+connection at once and is written into `access.toml` by the daemon, the capability put on the
+device's `allow` list (a device of the account not listed yet gets its line, starting from what
+it may do), so the device is not asked again; a person changes or takes it back there, or with
+`localixd devices`.
 
 ## Commands
 
 ```sh
+localixd pair [<name>]               # a phone: a QR code, a code and a link, profile full
 localixd devices add                 # a code for one more device: ten minutes, profile chat
 localixd devices add <name> --token  # a program on the TCP port: its token, shown once
 localixd devices list                # id, name, profile, expiry, a browser's key fingerprint
 localixd devices show <id>           # one device and its grant
 localixd devices set <id> ...        # change its name, profile, folders, agents or expiry
-localixd devices allow|ask|deny <id> <capability>
+localixd devices allow|ask|deny <id> <capability>   # also a device of the account not listed yet
 localixd devices revoke <id>         # its tokens or key and its grant; its connections close
 localixd devices log                 # access.log: connections, refusals, pairings, revokes
 localixd devices                     # the account's trust log: its devices, requests, fingerprint
 ```
+
+`localixd pair` is how a phone pairs from anywhere: by the QR code's link, on the network door
+when it answers, else through the relay by the code's nameplate
+([link.md](link.md#pairing-a-phone)).
 
 The last device of the `owner` profile but `local` cannot be revoked from a browser, so no
 browser locks the others out.

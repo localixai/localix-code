@@ -4,6 +4,7 @@
 #
 #   curl -fsSL https://dl.localix.ai/install.sh | sh
 #   curl -fsSL https://dl.localix.ai/install.sh | sh -s -- --version=0.1.0
+#   curl -fsSL https://dl.localix.ai/install.sh | sh -s -- --enroll-key=lxe_...
 #
 # A release is at https://dl.localix.ai/localixd/<version>/: one static executable per system,
 # gzipped (`localixd-<version>-<os>-<arch>.gz`, the same file for glibc and musl), with
@@ -13,7 +14,15 @@
 # ~/.localixd/bin/localixd-<version> (the one in use before is kept, for a rollback, and no
 # other), and ~/.local/bin/localixd links to it. Run again, it installs the same version again or
 # a newer one beside it; a `localixd serve` already running keeps its version until it is
-# started again. The daemon is a foreground process the person keeps running (tmux, screen).
+# started again.
+#
+# Then the computer is made ready in the same run, so a person pastes one line and nothing more:
+# `localixd serve` is started in the background (one already running is joined, not doubled), and,
+# unless it is signed in already, `localixd login` runs: with an enrolment key (--enroll-key= or
+# LOCALIXD_ENROLL_KEY, made by Add Machine on a device of the account) it joins at once; on a
+# desktop it opens the sign-in page in the browser; elsewhere it prints a code to type on any
+# device. A machine of an account that has devices then waits for one of them to approve it, which
+# Localix Code asks on each. --no-login (or LOCALIXD_NO_LOGIN=1) installs and stops there.
 #
 # LOCALIXD_VERSION (or --version=) picks a version, else `latest` names it; LOCALIXD_RELEASE_URL
 # moves where releases are read from (an https:// or file:// address).
@@ -76,11 +85,15 @@ system() {
 }
 
 version="${LOCALIXD_VERSION:-}"
+enroll_key="${LOCALIXD_ENROLL_KEY:-}"
+no_login="${LOCALIXD_NO_LOGIN:-}"
 for arg in "$@"; do
   case "$arg" in
     --version=*) version="${arg#--version=}" ;;
+    --enroll-key=*) enroll_key="${arg#--enroll-key=}" ;;
+    --no-login) no_login=1 ;;
     -h | --help)
-      say "usage: install.sh [--version=<version>]"
+      say "usage: install.sh [--version=<version>] [--enroll-key=<key>] [--no-login]"
       exit 0
       ;;
     *) fail "unknown argument $arg" ;;
@@ -153,11 +166,47 @@ case ":$PATH:" in
   *) say "Add ${link%/*} to your PATH to run localixd by name" ;;
 esac
 
-say ""
-say "Next:"
-say "  localixd login"
-say "      signs this computer in to your Localix Account, so your other devices reach it through the relay."
-say "  localixd serve"
-say "      runs the daemon. Keep it running, for example in tmux:"
-say "      tmux new -d -s localixd localixd serve"
-say "If localixd serve is running already, stop it and start it again to use this version."
+# A desktop has a browser for the sign-in page; elsewhere a code is typed on another device.
+desktop() { [ "$(uname -s)" = Darwin ] || [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; }
+
+# Opens the first sign-in address `login` prints in this desktop's browser, passing every line on.
+open_address() {
+  opened=''
+  while IFS= read -r line; do
+    printf '%s\n' "$line" >&2
+    case "$line" in
+      *"://"*/oauth/authorize*)
+        [ -n "$opened" ] && continue
+        opened=1
+        address=$(printf '%s\n' "$line" | sed 's/^[[:space:]]*//')
+        if command -v open >/dev/null 2>&1; then open "$address" 2>/dev/null || true
+        elif command -v xdg-open >/dev/null 2>&1; then xdg-open "$address" >/dev/null 2>&1 || true
+        fi
+        ;;
+    esac
+  done
+}
+
+if [ -n "$no_login" ]; then
+  say ""
+  say "Next: localixd login, then localixd serve (keep it running, for example in tmux)."
+  exit 0
+fi
+
+# Running from now on: a serve already running is joined, not started twice.
+nohup "$link" serve >/dev/null 2>&1 &
+say "localixd serve is running in the background."
+
+if "$link" account 2>/dev/null | grep -q '^Signed in as'; then
+  say "$("$link" account 2>/dev/null)"
+  exit 0
+fi
+say "Signing this computer in to your Localix Account..."
+if [ -n "$enroll_key" ]; then
+  # The key goes by the environment, never on a command line another user could list.
+  LOCALIXD_ENROLL_KEY="$enroll_key" "$link" login >&2
+elif desktop; then
+  "$link" login 2>&1 | open_address
+else
+  "$link" login --code >&2
+fi

@@ -57,6 +57,9 @@ pub enum Effect {
     /// A terminal's PTY opened, typed into, resized or closed (`terminals`); what it writes and
     /// its end come back as [`Input::Terminal`](crate::Input::Terminal).
     Terminal(TerminalCall),
+    /// Asks the machine's own component to begin or end a permit to use the computer (LXD-043);
+    /// its word comes back as [`Input::Computer`](crate::Input::Computer). No other ask exists.
+    Computer(crate::computer::ComputerCall),
     /// The answer to a message posted to the MCP bridge ([`Input::Mcp`](crate::Input::Mcp)).
     Mcp(McpCallId, McpReply),
     /// Every line the daemon's logger writes from now on told back as
@@ -136,6 +139,8 @@ pub enum StoreCall {
     SetFavorites(Vec<ModelValue>),
     /// Keeps the projects the person opened, the whole list.
     SetProjects(Vec<ProjectRecord>),
+    /// Keeps one change of the person's work with its receipt, in one transaction.
+    SaveWork(Box<localixd_contracts::store::WorkWrite>),
     /// Keeps one of the person's settings: `value` under `key`, or the key forgotten when none.
     SetPref {
         /// The key.

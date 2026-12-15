@@ -143,7 +143,8 @@ impl Account {
         let Some(token) = session.access().cloned() else {
             return;
         };
-        let id = self.get_bearer(&endpoint, token, out);
+        let key = session.key.clone();
+        let id = self.get_proven(&endpoint, token, &key, out);
         self.with_session(|session| session.profiling = Some(id));
     }
 
@@ -165,7 +166,10 @@ impl Account {
                     let account = merged(&session.account, profile);
                     if account != session.account {
                         session.account = account;
-                        kept = Some(Stored::new(&session.account, Some(&session.refresh)));
+                        kept = Some(Stored::new(
+                            &session.account,
+                            Some((&session.refresh, &session.key)),
+                        ));
                     }
                 }
                 Ok(Err(why)) => session.unread = Some(why),
@@ -241,7 +245,10 @@ impl Account {
             session.picturing = None;
             if picture.is_some() && picture != session.account.picture {
                 session.account.picture = picture;
-                kept = Some(Stored::new(&session.account, Some(&session.refresh)));
+                kept = Some(Stored::new(
+                    &session.account,
+                    Some((&session.refresh, &session.key)),
+                ));
             } else if picture.is_none() {
                 // Not taken: a later profile may ask again.
                 session.picture_from = None;

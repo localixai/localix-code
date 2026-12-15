@@ -206,12 +206,16 @@ impl Access {
             AccessAnswer::Deny => Some(Err(refusal(RefusalReason::Denied, Some(capability)))),
             AccessAnswer::Once | AccessAnswer::Session | AccessAnswer::Always => {
                 if answer != AccessAnswer::Once {
-                    // "Always" holds for the connection too; writing it into `access.toml` is
-                    // the keeper's, which the shell does not run yet.
+                    // "Session" and "always" hold for the connection at once; "always" is also
+                    // kept in `access.toml` by the keeper, for the device's next connections.
                     self.allowed
                         .entry(pending.from.conn)
                         .or_default()
                         .insert(capability);
+                }
+                if answer == AccessAnswer::Always {
+                    let device = peer_device(world, pending.from.conn);
+                    super::kept::keep(world, device, capability);
                 }
                 if let Stage::Asking { next, .. } = &mut pending.stage {
                     *next += 1;

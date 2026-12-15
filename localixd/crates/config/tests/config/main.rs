@@ -31,6 +31,7 @@ mod harnesses;
 mod icon;
 mod json;
 mod listen;
+mod pages;
 mod properties;
 mod recorded;
 mod replay;

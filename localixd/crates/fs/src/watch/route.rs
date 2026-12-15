@@ -21,6 +21,7 @@ use tokio::sync::mpsc::{Receiver, Sender, channel};
 use tokio::sync::watch;
 
 use super::actor::{Entry, Table};
+use super::guard::guarded;
 use super::looks::{Look, Looks};
 use super::scan;
 
@@ -102,8 +103,8 @@ fn route(result: notify::Result<Event>, table: &[Entry], looks: &Looks) {
                     entry.listener.seen(Some(path.clone()));
                 }
             }
-            for (folder, deep) in asks(&event) {
-                for entry in table.iter().filter(|entry| folder.starts_with(&entry.root)) {
+            for (folder, deep) in asks(&event, |path| looked(table, path)) {
+                for entry in table.iter().filter(|entry| looks_under(entry, &folder)) {
                     looks.ask(Look {
                         folder: folder.clone(),
                         deep,
@@ -143,19 +144,34 @@ fn near<'a>(table: &'a [Entry], paths: &'a [PathBuf]) -> impl Iterator<Item = &'
     })
 }
 
+/// Whether a root's listener may be told what `folder` holds: it is under the root and not in a
+/// place the system guards below it (`guard.rs`).
+fn looks_under(entry: &Entry, folder: &Path) -> bool {
+    folder
+        .strip_prefix(&entry.root)
+        .is_ok_and(|below| !guarded(below))
+}
+
+/// Whether anything under `path` may be looked at, for some root: before it is asked even whether
+/// it is a folder, since that too reads in a guarded place.
+fn looked(table: &[Entry], path: &Path) -> bool {
+    table.iter().any(|entry| looks_under(entry, path))
+}
+
 /// The folders `event` says the watch cannot have seen filled, with whether to look into their
 /// folders too: one made, under inotify (only its own entries: notify reports its folders one by
 /// one) and on Windows (all it holds: one moved in from outside is reported as made), and one
 /// moved to (all it holds: a move is one event on both systems). A rename's new
 /// name is the last path (`Both`) or every path (`To`; `Any` on `FSEvents`, which does not say
 /// which name is the new one); only one that is a folder now is looked into, so a file renamed
-/// over is not.
-fn asks(event: &Event) -> Vec<(PathBuf, bool)> {
-    let made = |path: &PathBuf| (path.clone(), scan::LOOKS_DEEP_INTO_NEW_FOLDERS);
-    let moved = |path: &PathBuf| is_folder(path).then(|| (path.clone(), true));
+/// over is not. A path `looked` refuses is not asked about at all.
+fn asks(event: &Event, looked: impl Fn(&Path) -> bool) -> Vec<(PathBuf, bool)> {
+    let made =
+        |path: &PathBuf| looked(path).then(|| (path.clone(), scan::LOOKS_DEEP_INTO_NEW_FOLDERS));
+    let moved = |path: &PathBuf| (looked(path) && is_folder(path)).then(|| (path.clone(), true));
     let renamed = |mode| matches!(event.kind, EventKind::Modify(ModifyKind::Name(m)) if m == mode);
     if scan::LOOKS_INTO_NEW_FOLDERS && matches!(event.kind, EventKind::Create(CreateKind::Folder)) {
-        event.paths.iter().map(made).collect()
+        event.paths.iter().filter_map(made).collect()
     } else if renamed(RenameMode::Both) {
         event.paths.last().and_then(moved).into_iter().collect()
     } else if renamed(RenameMode::To) || renamed(RenameMode::Any) {

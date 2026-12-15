@@ -129,6 +129,11 @@ rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled
 aes = { version = "=0.9.4", default-features = false, features = ["zeroize"] }
 aes-gcm = { version = "=0.11.1", default-features = false, features = ["zeroize"] }
 sha2 = { version = "=0.11.3", default-features = false }
+# The QR code `localixd pair` draws in the terminal (TERM-111, 2026-12-13): the reference
+# encoder, no dependencies, no image or SVG renderers we would not use; the terminal's text is
+# drawn by `pair_command`. Lost: qrcode 0.15 (renderers behind features, a wider API for one
+# matrix), writing an encoder of our own (Reed-Solomon and masks: a library's tested work).
+qrcodegen = "=1.8.0"
 hkdf = { version = "=0.13.0", default-features = false }
 pbkdf2 = { version = "=0.13.0", default-features = false, features = ["hmac"] }
 zeroize = { version = "=1.9.2", default-features = false }
@@ -249,12 +254,21 @@ rustls-platform-verifier = { version = "=0.7.1", default-features = false }
 # A TLS server for the transport's tests only (a self-signed certificate the roots refuse): the
 # copy tokio-tungstenite's connector links. Lost: a hand-made TLS handshake in the test.
 tokio-rustls = { version = "=0.26.4", default-features = false, features = ["ring"] }
-# The fake relay of the link's conformance only (`localixd-conformance`, test code, R5): the sync
-# WebSocket under tokio-tungstenite 0.30.0, the copy it already links, so Cargo.lock gains no
-# crate; `handshake` for the accept key. Lost: tokio-tungstenite itself (a runtime in a test
-# helper that is threads and blocking sockets), a hand-made frame codec (masking, fragments,
-# close handshakes written again).
+# The link's conformance only (`localixd-conformance`, test code, R5): a case's own blocking
+# WebSockets (a page's socket, a stream with no relay) under tokio-tungstenite 0.30.0, the copy it
+# already links.
 tungstenite = { version = "=0.30.0", default-features = false, features = ["handshake"] }
+# The relay itself, Localix Code's (`../server`, its own workspace), for the link's conformance and
+# the browser rig only (`localixd-conformance`, R5): every link case runs against the real relay in
+# the process, its trust logs in memory and its issuer the fake one, so the daemon is held to the
+# relay it meets in production and not to a copy of it (2026-12-14: the copy had drifted). Lost: a
+# relay written again for the tests, which accepted what the real one refuses.
+relay-domain = { path = "../server/crates/relay-domain" }
+relay-application = { path = "../server/crates/relay-application" }
+relay-crypto = { path = "../server/crates/relay-crypto" }
+relay-memory = { path = "../server/crates/relay-memory" }
+relay-http = { path = "../server/crates/relay-http" }
+relay-testkit = { path = "../server/crates/relay-testkit" }
 
 [workspace.lints.cargo]
 # A dependency no target uses is an error (P6): cargo's own check, so no separate tool is needed.
@@ -313,3 +327,18 @@ await_holding_lock = "deny"
 lto = "fat"
 codegen-units = 1
 strip = true
+
+[profile.dev]
+# Line tables only: a panic and a backtrace keep their files and lines, and no variable or type
+# is described. Full debug info made each of the many test executables hundreds of MB, filled the
+# disk (46 GB of target/debug) and swap while they linked (2026-12-12). A debugger session that
+# needs variables sets `CARGO_PROFILE_DEV_DEBUG=full` for its build.
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+# Dependencies optimized: the tests spend their time in them (the schema validator, serde_json,
+# the cryptography), and they are built once, not on every edit. The contract's drift test went
+# from 28 s to 17 s (2026-12-12); our own crates stay unoptimized, so an edit rebuilds as fast.
+opt-level = 2
+# No debug info for dependencies: nobody steps into them, and they are most of what is linked.
+debug = false

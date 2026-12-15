@@ -42,6 +42,7 @@ pub struct Peer {
     grant: DeviceGrant,
     hello: Hello,
     takes: Takes,
+    follows: bool,
 }
 
 impl Peer {
@@ -62,6 +63,13 @@ impl Peer {
     #[must_use]
     pub const fn speaks_extension(&self) -> bool {
         matches!(self.hello, Hello::Said(Speaks::Extension))
+    }
+
+    /// Whether it follows the terminals (`_ai.localix/terminals/follow`): it hears what each
+    /// one it may reach says beyond its screen, attached or not.
+    #[must_use]
+    pub const fn follows_terminals(&self) -> bool {
+        self.follows
     }
 
     /// The questions beyond permissions its `initialize` said it takes.
@@ -108,6 +116,7 @@ impl Peers {
                 grant,
                 hello: Hello::Waiting,
                 takes: Takes::default(),
+                follows: false,
             },
         );
     }
@@ -122,6 +131,13 @@ impl Peers {
     pub(crate) fn taking(&mut self, conn: ConnId, takes: Takes) {
         if let Some(peer) = self.open.get_mut(&conn) {
             peer.takes = takes;
+        }
+    }
+
+    /// Whether a connection follows the terminals from now on.
+    pub(crate) fn follow_terminals(&mut self, conn: ConnId, on: bool) {
+        if let Some(peer) = self.open.get_mut(&conn) {
+            peer.follows = on;
         }
     }
 

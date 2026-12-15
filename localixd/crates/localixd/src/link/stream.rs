@@ -2,29 +2,23 @@
 //! with the account's token and admitted with the device's proof; its frames held, bounded, until
 //! the link machine adopts it (a stream the relay asked for, once open; the spare, once its first
 //! frame is heard); then the browser's handshake
-//! is answered (`localixd_e2e::respond`) and, once its key is a device let in here, the stream is
+//! is answered ([`super::answer`]) and, once its key is a device let in here, the stream is
 //! served sealed ([`super::sealed`]). Nothing a frame holds is ever logged.
 
 use std::collections::VecDeque;
 use std::sync::Arc;
 
-use localixd_contracts::access::DeviceGrant;
-use localixd_contracts::link_e2e::PairingHello;
-use localixd_core::{Level, Log};
-use localixd_e2e::respond::{self, First};
-use localixd_e2e::wire::Close;
-use localixd_e2e::{FrameChannel, FrameOptions, KeyPair, Psk};
+use localixd_e2e::KeyPair;
 use localixd_link::{DialFailure, StreamEvent, StreamKey};
 use localixd_transport::{
     CLIENT_MESSAGE_BYTES, DialError, StreamFrames, StreamSender, dial_stream,
 };
-use localixd_trust::{Standing, payload};
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::mpsc;
 
-use super::{Ask, KeeperMail};
-use crate::access_log::{AccessEvent, Via};
+use super::KeeperMail;
+use super::answer::{self, Responder};
+use crate::access_log::Via;
 use crate::adapters::Mailbox;
-use crate::devices::KeyRefusal;
 use crate::log::Logger;
 use crate::relay::{Admission, dial_to};
 use crate::trust::TrustHandle;
@@ -65,14 +59,18 @@ pub(super) struct Dialing {
     pub trust: Option<TrustHandle>,
 }
 
-/// A stream whose browser proved its key: the device's grant and the sealed channel.
-pub(super) struct Served {
-    /// What the device may do.
-    pub grant: DeviceGrant,
-    /// The keys both ways.
-    pub channel: FrameChannel,
-    /// The browser's first ACP message, carried in an open's first handshake message.
-    pub first: Option<Vec<u8>>,
+impl Dialing {
+    /// What answers this stream's browser.
+    fn responder(&self) -> Responder {
+        Responder {
+            identity: Arc::clone(&self.identity),
+            keeper: self.keeper.clone(),
+            mailbox: self.mailbox.clone(),
+            log: self.log,
+            trust: self.trust.clone(),
+            via: Via::Link,
+        }
+    }
 }
 
 /// Frames heard before they could be taken, bounded at twice a message (S6).
@@ -122,8 +120,9 @@ async fn run(dialing: Dialing, mut orders: mpsc::Receiver<Order>) {
     let (mut sender, mut frames) = socket.split();
     let mut held = Held::default();
     if hold(&dialing, &mut sender, &mut frames, &mut held, &mut orders).await {
+        let responder = dialing.responder();
         let answered = tokio::select! {
-            served = handshake(&dialing, &mut sender, &mut frames, &mut held) => Some(served),
+            served = answer::handshake(&responder, &mut sender, &mut frames, &mut held) => Some(served),
             // Closed by the keeper mid-handshake (the link stopped or was replaced).
             _ = orders.recv() => None,
         };
@@ -195,165 +194,9 @@ async fn hold(
 }
 
 /// The next frame: a held one first, then the socket's.
-async fn next(frames: &mut StreamFrames, held: &mut Held) -> Option<Vec<u8>> {
+pub(super) async fn next(frames: &mut StreamFrames, held: &mut Held) -> Option<Vec<u8>> {
     match held.pop() {
         Some(frame) => Some(frame),
         None => frames.next().await,
     }
-}
-
-/// Asks the keeper; `None` once it is gone (the daemon is ending).
-async fn ask<T>(dialing: &Dialing, make: impl FnOnce(oneshot::Sender<T>) -> Ask) -> Option<T> {
-    let (reply, answer) = oneshot::channel();
-    dialing
-        .keeper
-        .send(KeeperMail::Ask(make(reply)))
-        .await
-        .ok()?;
-    answer.await.ok()
-}
-
-/// Answers the browser's handshake: its device and channel once it is let in,
-/// or `None` once the stream is closed unserved (`4400` a frame that did not open, `4403` an
-/// unknown or revoked key or no such invite, `4426` a first byte of another scheme).
-async fn handshake(
-    dialing: &Dialing,
-    sender: &mut StreamSender,
-    frames: &mut StreamFrames,
-    held: &mut Held,
-) -> Option<Served> {
-    let frame = next(frames, held).await?;
-    let refused = match respond::first(&dialing.identity, &frame) {
-        Err(close) => close,
-        Ok(First::Open(verdict)) => {
-            let key = *verdict.key().as_bytes();
-            match ask(dialing, |reply| Ask::Identify { key, reply }).await? {
-                Err(KeyRefusal::UnknownKey) => Close::UnknownKey,
-                Err(KeyRefusal::Revoked) => Close::Revoked,
-                Ok(grant) => match admit(dialing, verdict, &key).await {
-                    Ok((opened, first)) => {
-                        sender.send(opened.reply).await.ok()?;
-                        return Some(served(dialing, grant, opened.channel, Some(first)));
-                    }
-                    Err(close) => close,
-                },
-            }
-        }
-        Ok(First::Pair(invite)) => {
-            let nameplate = invite.nameplate().to_string();
-            match ask(dialing, |reply| Ask::Invite { nameplate, reply }).await? {
-                None => Close::NoInvite,
-                Some(held_invite) => {
-                    let psk = Psk::from_bytes(held_invite.psk);
-                    match invite.answer(&dialing.identity, &psk) {
-                        Err(close) => close,
-                        Ok((awaiting, second)) => {
-                            sender.send(second).await.ok()?;
-                            let third = next(frames, held).await?;
-                            match pair(dialing, awaiting, &third, held_invite).await? {
-                                Ok(served) => return Some(served),
-                                Err(close) => close,
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    };
-    refuse(dialing, sender, refused).await;
-    None
-}
-
-/// Lets an open in: a browser as it is; a machine of the account only once its trust log and
-/// this one's agree (`docs/link.md`, "Opening"). Its message 1 says where its log stands beside
-/// its `initialize`; a log further on is caught up with first, and one that is not in this
-/// machine's history is a split, closed `4403 split` and kept for the person to settle. Message 2
-/// says where this machine's log stands. Answers the reply and the client's first ACP message.
-async fn admit(
-    dialing: &Dialing,
-    verdict: respond::IkVerdict,
-    key: &[u8; 32],
-) -> Result<(respond::Opened, Vec<u8>), Close> {
-    let trust = dialing.trust.as_ref();
-    let machine = trust.is_some_and(|trust| {
-        let now = trust.now();
-        now.log
-            .state()
-            .and_then(|state| state.by_noise(key))
-            .is_some()
-    });
-    let (Some(trust), true) = (trust, machine) else {
-        let opened = verdict.admit(FrameOptions::default())?;
-        let first = opened.first.clone();
-        return Ok((opened, first));
-    };
-    let (head, first) = payload::read_opening(verdict.payload()).ok_or(Close::Failed)?;
-    if trust.peer(head).await == Standing::Split {
-        return Err(Close::Split);
-    }
-    let ours = payload::answer(&trust.now().log.head());
-    let opened = verdict.admit_saying(FrameOptions::default(), &ours)?;
-    Ok((opened, first))
-}
-
-/// The pairing's third message: the browser proves the code, says its name, and is made a
-/// device of the invite's profile (`Some(Err)` is a close; `None`, the keeper gone).
-async fn pair(
-    dialing: &Dialing,
-    awaiting: respond::PairAwaitingThird,
-    third: &[u8],
-    invite: crate::invites::HeldInvite,
-) -> Option<Result<Served, Close>> {
-    let paired = match awaiting.read_third(third, FrameOptions::default()) {
-        Ok(paired) => paired,
-        Err(close) => return Some(Err(close)),
-    };
-    let Ok(hello) = serde_json::from_slice::<PairingHello>(&paired.hello) else {
-        return Some(Err(Close::Failed));
-    };
-    let key = *paired.key.as_bytes();
-    let name = invite.name.clone().unwrap_or(hello.name);
-    let enrolled = ask(dialing, |reply| Ask::Enrol {
-        key,
-        name,
-        invite,
-        reply,
-    })
-    .await?;
-    Some(match enrolled {
-        Ok(grant) => Ok(served(dialing, grant, paired.channel, None)),
-        Err(said) => {
-            let log = Log::new(Level::Warn, "link.enrol_failed").with("error", said);
-            dialing.log.write(&log);
-            Err(Close::Failed)
-        }
-    })
-}
-
-fn served(
-    dialing: &Dialing,
-    grant: DeviceGrant,
-    channel: FrameChannel,
-    first: Option<Vec<u8>>,
-) -> Served {
-    dialing.log.access(&AccessEvent::Connect {
-        device: grant.device.to_string(),
-        via: Via::Link,
-    });
-    Served {
-        grant,
-        channel,
-        first,
-    }
-}
-
-/// Closes a stream it will not serve, with the reason in the clear, and says so (the reason
-/// alone: never a frame).
-async fn refuse(dialing: &Dialing, sender: &mut StreamSender, close: Close) {
-    dialing.log.access(&AccessEvent::Refused {
-        via: Via::Link,
-        status: None,
-        reason: close.reason().to_owned(),
-    });
-    sender.close(close.code(), close.reason()).await;
 }

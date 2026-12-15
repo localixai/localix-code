@@ -1,4 +1,4 @@
-//! The shell's keeper of devices (`invite`, `devices`, `revoke`): each
+//! The shell's keeper of devices (`invite`, `devices`, `revoke`, a manager's "always"): each
 //! [`Effect::Devices`](localixd_core::Effect::Devices) carried out on a task of its own, the files
 //! read and written on a blocking thread (async-spawn-blocking), the answer mailed back as
 //! [`Input::Devices`]. A revoke reads the grants again and mails them ([`Input::Grants`]) before
@@ -13,9 +13,10 @@ use localixd_core::{DevicesAnswer, DevicesAsk, Input, Level, Log};
 use tokio::sync::oneshot;
 use tokio::task::JoinSet;
 
-use super::{list_devices, revoke_device};
+use super::{capability_name, list_devices, revoke_device, rule_device};
 use crate::access::AccessFile;
 use crate::adapters::Mailbox;
+use crate::devices_command::RuleList;
 use crate::invites::{InviteAsk, InviteDesk};
 use crate::log::Logger;
 use crate::shell::Mail;
@@ -78,7 +79,9 @@ async fn keep(
     call: DevicesAsk,
 ) {
     let answer = match (keeper, call) {
-        (None, DevicesAsk::List | DevicesAsk::Revoke { .. }) => unavailable(NO_DEVICES),
+        (None, DevicesAsk::List | DevicesAsk::Revoke { .. } | DevicesAsk::Allow { .. }) => {
+            unavailable(NO_DEVICES)
+        }
         (None, DevicesAsk::Invite { .. }) => unavailable(NO_INVITES),
         (Some(keeper), DevicesAsk::List) => {
             let home = keeper.home;
@@ -90,6 +93,19 @@ async fn keep(
         }
         (Some(keeper), DevicesAsk::Revoke { device, .. }) => {
             revoke(&mailbox, keeper, log, device).await
+        }
+        (Some(keeper), DevicesAsk::Allow { device, capability }) => {
+            let home = keeper.home;
+            let words = [capability_name(capability)];
+            let done = tokio::task::spawn_blocking(move || {
+                rule_device(&home, device.as_str(), RuleList::Allow, &words)
+            })
+            .await;
+            match done {
+                Ok(Ok(())) => DevicesAnswer::Allowed,
+                Ok(Err(error)) => unavailable(&error.to_string()),
+                Err(error) => unavailable(&error.to_string()),
+            }
         }
         (Some(keeper), DevicesAsk::Invite { invite, by }) => match keeper.desk {
             None => unavailable(NO_INVITES),

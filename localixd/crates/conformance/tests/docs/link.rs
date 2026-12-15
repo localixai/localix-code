@@ -111,6 +111,25 @@ fn ticket(fields: &Map<String, Value>) -> Result<(), String> {
     Ok(())
 }
 
+/// A page's ask for a ticket (`docs/link.md`, "A browser"): `connect` with a machine's device
+/// id, or `enroll` alone.
+fn ticket_ask(fields: &Map<String, Value>) -> Result<(), String> {
+    match text(fields, "purpose")? {
+        "enroll" => keys(fields, &["purpose"]),
+        "connect" => {
+            keys(fields, &["purpose", "device"])?;
+            let device = text(fields, "device")?;
+            let hex = device.len() == 32
+                && device
+                    .bytes()
+                    .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'));
+            hex.then_some(())
+                .ok_or_else(|| format!("{device:?} is no device id"))
+        }
+        other => Err(format!("{other:?} is no purpose")),
+    }
+}
+
 /// The trust log's shapes (`docs/link.md`, "The trust log"), each read by the trust crate's
 /// reader of it: a page, an answer to an entry, a refusal, the link's frames about the log and an
 /// enrolment's step; the two that only the relay reads held to what the daemon writes.
@@ -143,6 +162,31 @@ fn trust(shape: &str, body: &str) -> Result<(), String> {
     }
 }
 
+/// A nameplate as the machine says it: 32 lower-case hex characters.
+fn nameplate(text: &str) -> Result<(), String> {
+    let hex = text.len() == 32
+        && text
+            .bytes()
+            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'));
+    hex.then_some(())
+        .ok_or_else(|| format!("{text:?} is not a nameplate (32 lower-case hex)"))
+}
+
+/// What the machine says on the link of the invites it holds (`pairing`, `paired`).
+fn pairing(shape: &str, body: &str) -> Result<(), String> {
+    let fields = object(body)?;
+    keys(&fields, &[shape])?;
+    if shape == "paired" {
+        return nameplate(text(&fields, "paired")?);
+    }
+    let said = inner(body, "pairing")?;
+    keys(&said, &["expiresInMs", "nameplate"])?;
+    said["expiresInMs"]
+        .as_u64()
+        .ok_or_else(|| "expiresInMs is not a count of milliseconds".to_owned())?;
+    nameplate(text(&said, "nameplate")?)
+}
+
 /// What is wrong with a `json link <shape>` block.
 pub(crate) fn check(shape: &str, body: &str) -> Vec<String> {
     let checked = match shape {
@@ -156,7 +200,9 @@ pub(crate) fn check(shape: &str, body: &str) -> Vec<String> {
         "pairing-hello" => serde_json::from_str::<PairingHello>(body)
             .map(drop)
             .map_err(|error| error.to_string()),
+        "pairing" | "paired" => pairing(shape, body),
         "ticket" => object(body).and_then(|fields| ticket(&fields)),
+        "ticket-ask" => object(body).and_then(|fields| ticket_ask(&fields)),
         _ => trust(shape, body),
     };
     checked.err().into_iter().collect()

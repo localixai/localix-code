@@ -173,7 +173,7 @@ fn the_shells_steps_are_told_once_per_command() {
     let step = |step: &str| ("step".to_owned(), json!({"step": step}));
     let ended = (
         "step".to_owned(),
-        json!({"step": "commandEnded", "exit": 3}),
+        json!({"step": "commandEnded", "exit": 3, "ranMs": 0}),
     );
     assert_eq!(
         heard(&mut rig, 2),

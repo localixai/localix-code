@@ -4,9 +4,9 @@
 //! and keeps each watch up after a failure. Its waits are the due moments `Watches` names, one
 //! timer for the earliest (E5); each settled burst reaches the shell as one
 //! [`WatchEvent::Names`]. The same task follows the daemon's own folder ([`AccessFollow`]):
-//! a settled change to `access.toml` or `devices.json` is read again and reaches the link's
-//! keeper, then the shell as [`Input::Grants`] (a file that does not read keeps the grants as
-//! they were, said in the log); one to the link's files reaches the keeper. And it follows the roots of
+//! a settled change to `access.toml` or `devices.json` is read again and reaches the shell as
+//! [`Input::Grants`] (a file that does not read keeps the grants as they were, said in the log);
+//! a new connection's handshake reads them anew and never waits for it (S1); one to the link's files reaches the keeper. And it follows the roots of
 //! `_ai.localix/files/watch` (`crate::files::follow`): each root's changes, and the git folder
 //! above a root inside a larger repository, reach the shell as [`WatchEvent::Files`]. And the
 //! folders the harnesses are installed in: any settled change there reaches the shell as

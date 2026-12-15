@@ -19,6 +19,7 @@ pub struct Acp {
     lines: Receiver<String>,
     next_id: u64,
     notes: Vec<Value>,
+    initialized: Value,
 }
 
 impl Acp {
@@ -45,6 +46,7 @@ impl Acp {
             lines: crate::stdio::lines_of(stdout)?,
             next_id: 0,
             notes: Vec::new(),
+            initialized: Value::Null,
         };
         let capabilities = json!({ "_meta": localixd_contracts::meta::advertisement() });
         let info = json!({ "name": "conformance", "version": "0" });
@@ -53,6 +55,7 @@ impl Acp {
         if answer.get("result").is_none() {
             return Err(Failure(format!("{args:?}: initialize answered {answer}")));
         }
+        acp.initialized = answer;
         Ok(acp)
     }
 
@@ -61,16 +64,7 @@ impl Acp {
     /// # Errors
     /// A [`Failure`] when it cannot be sent or no answer comes.
     pub fn request(&mut self, method: &str, params: &Value) -> Result<Value, Failure> {
-        self.next_id += 1;
-        let id = self.next_id;
-        let line = json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params });
-        let stdin = self
-            .stdin
-            .as_mut()
-            .ok_or_else(|| Failure("stdin closed".into()))?;
-        writeln!(stdin, "{line}")
-            .and_then(|()| stdin.flush())
-            .map_err(|error| Failure(format!("{method}: {error}")))?;
+        let id = self.call(method, params)?;
         let until = Instant::now() + WITHIN;
         loop {
             let left = until.saturating_duration_since(Instant::now());
@@ -86,6 +80,51 @@ impl Acp {
                 self.notes.push(message);
             }
         }
+    }
+
+    /// Sends a request and does not wait for its answer (a turn a client starts and leaves):
+    /// its id.
+    ///
+    /// # Errors
+    /// A [`Failure`] when it cannot be sent.
+    pub fn call(&mut self, method: &str, params: &Value) -> Result<u64, Failure> {
+        self.next_id += 1;
+        let id = self.next_id;
+        let line = json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params });
+        let stdin = self
+            .stdin
+            .as_mut()
+            .ok_or_else(|| Failure("stdin closed".into()))?;
+        writeln!(stdin, "{line}")
+            .and_then(|()| stdin.flush())
+            .map_err(|error| Failure(format!("{method}: {error}")))?;
+        Ok(id)
+    }
+
+    /// Reads until the daemon asks this client `method` (a request to it, left unanswered): its
+    /// params.
+    ///
+    /// # Errors
+    /// A [`Failure`] when it is not asked within 30 s.
+    pub fn asked(&mut self, method: &str) -> Result<Value, Failure> {
+        let until = Instant::now() + WITHIN;
+        loop {
+            let left = until.saturating_duration_since(Instant::now());
+            let line = (self.lines.recv_timeout(left))
+                .map_err(|error| Failure(format!("{method}: not asked ({error})")))?;
+            let Ok(message) = serde_json::from_str::<Value>(&line) else {
+                continue;
+            };
+            if message["method"] == method && message.get("id").is_some() {
+                return Ok(message["params"].clone());
+            }
+        }
+    }
+
+    /// The daemon's answer to this client's `initialize`.
+    #[must_use]
+    pub const fn initialized(&self) -> &Value {
+        &self.initialized
     }
 
     /// The notifications heard so far, in order.

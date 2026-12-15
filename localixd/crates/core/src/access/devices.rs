@@ -100,15 +100,24 @@ pub enum Waiting {
         /// The device that revoked it.
         by: DeviceId,
     },
+    /// A manager's "always" kept (`kept.rs`): no caller waits on it.
+    Kept {
+        /// The device asked about.
+        device: DeviceId,
+        /// What it may now do unasked.
+        capability: Capability,
+    },
 }
 
 impl Waiting {
-    const fn caller(&self) -> Caller {
+    /// The client call that waits on the keeper; none for a manager's "always" kept.
+    const fn caller(&self) -> Option<Caller> {
         match self {
             Self::Invited { from, .. }
             | Self::Listed { from }
             | Self::Checked { from, .. }
-            | Self::Revoked { from, .. } => *from,
+            | Self::Revoked { from, .. } => Some(*from),
+            Self::Kept { .. } => None,
         }
     }
 }
@@ -124,7 +133,7 @@ fn internal(why: &str) -> Error {
 }
 
 /// Asks the keeper; its answer comes back as `Input::Devices`.
-fn ask(world: &mut World, call: DevicesAsk, waiting: Waiting) {
+pub(super) fn ask(world: &mut World, call: DevicesAsk, waiting: Waiting) {
     let waiting = machine::Waiting::Access(super::Waiting::Devices(waiting));
     let asked = world.ask(waiting, Dest::Machine);
     world.out.push(Effect::Devices(asked, call));
@@ -176,7 +185,9 @@ impl Access {
 
     /// The keeper's answer to what a devices call asked.
     pub(crate) fn devices_back(world: &mut World, waiting: Waiting, answer: DevicesAnswer) {
-        let from = waiting.caller();
+        let Some(from) = waiting.caller() else {
+            return super::kept::kept(world, &waiting, &answer);
+        };
         let result = match (waiting, answer) {
             (_, DevicesAnswer::Refused(why)) => Err(invalid(&why)),
             (_, DevicesAnswer::Unavailable(why)) => Err(internal(&why)),
@@ -217,8 +228,12 @@ impl Access {
                 Waiting::Invited { .. }
                 | Waiting::Listed { .. }
                 | Waiting::Checked { .. }
-                | Waiting::Revoked { .. },
-                DevicesAnswer::Invited(_) | DevicesAnswer::Listed(_) | DevicesAnswer::Revoked,
+                | Waiting::Revoked { .. }
+                | Waiting::Kept { .. },
+                DevicesAnswer::Invited(_)
+                | DevicesAnswer::Listed(_)
+                | DevicesAnswer::Revoked
+                | DevicesAnswer::Allowed,
             ) => Err(internal("the devices' keeper answered another call")),
         };
         world.answer(from.conn, from.req, result);
@@ -227,10 +242,11 @@ impl Access {
     /// A devices call answered with anything but the keeper's answer (a bug of the shell's):
     /// failed, so nothing waits on it for ever.
     pub(super) fn devices_failed(world: &mut World, waiting: &Waiting) {
-        let from = waiting.caller();
         world.log(Log::new(Level::Warn, "access.devices_unexpected"));
-        let error = internal("the devices' keeper did not answer");
-        world.answer(from.conn, from.req, Err(error));
+        if let Some(from) = waiting.caller() {
+            let error = internal("the devices' keeper did not answer");
+            world.answer(from.conn, from.req, Err(error));
+        }
     }
 }
 

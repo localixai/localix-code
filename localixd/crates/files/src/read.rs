@@ -86,11 +86,34 @@ pub fn answer(
     Ok(FilesReadResult {
         size,
         modified,
-        hash: file.hash,
+        hash: Some(file.hash),
         text,
         binary,
         too_large,
         data,
+        meta: None,
+    })
+}
+
+/// `files/read`'s answer for a slice of a file of `size` bytes, modified at `modified`: the
+/// slice's bytes (empty past the end) and whether they look like text, never the file's text or
+/// its hash, which only a read of all of it gives.
+///
+/// # Errors
+/// A size past what the wire's numbers hold (2^53 bytes), which no file has.
+pub fn answer_slice(
+    size: u64,
+    modified: NonNegative,
+    slice: Vec<u8>,
+) -> Result<FilesReadResult, WireError> {
+    Ok(FilesReadResult {
+        size: Count::new(size)?,
+        modified,
+        hash: None,
+        text: None,
+        binary: !is_text(&slice),
+        too_large: false,
+        data: Some(Base64::new(slice)),
         meta: None,
     })
 }

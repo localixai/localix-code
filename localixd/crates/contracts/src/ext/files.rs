@@ -7,14 +7,19 @@ use serde::{Deserialize, Serialize};
 
 use crate::wire::{Base64, Count, Meta, NonNegative, Open, SafeInt, Variant, nullable, present};
 
+mod read;
+
 pub use super::paths::{EntryPath, RelativePath, Root};
 pub use super::search::{
     FilesSearchParams, FilesSearchResult, MatchKind, SEARCH_FILES, SEARCH_LIMIT, SearchLimit,
     SearchMatch, SearchQuery,
 };
+pub use read::{FilesReadParams, FilesReadResult, ReadLength};
 
-/// The largest file a read sends whole: larger ones answer their size and hash only.
+/// The largest file a read sends whole: larger ones answer their size and hash only, or are read
+/// a slice at a time (`offset`, `length`).
 pub const FILE_READ_BYTES: u64 = 4 * 1024 * 1024;
+
 /// How many entries a list answers at most; past it, `truncated`.
 pub const LIST_ENTRIES: usize = 5000;
 /// The code a write is refused with when the file changed since the version it names.
@@ -123,64 +128,6 @@ pub struct AtEntry {
     pub root: Root,
     /// The entry.
     pub path: EntryPath,
-    /// ACP's extension space.
-    #[serde(rename = "_meta", default, deserialize_with = "present")]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub meta: Option<Meta>,
-}
-
-/// `_ai.localix/files/read`'s params: one file of a root, and whether its bytes are wanted too.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(remote = "Self")]
-pub struct FilesReadParams {
-    /// The folder.
-    pub root: Root,
-    /// The file.
-    pub path: EntryPath,
-    /// Send the file's bytes too (`data`), whatever they are, when it is no larger than
-    /// [`FILE_READ_BYTES`]: an image a chat attaches. Not said: no bytes.
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub bytes: Option<bool>,
-    /// ACP's extension space.
-    #[serde(rename = "_meta", default, deserialize_with = "present")]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub meta: Option<Meta>,
-}
-
-/// `_ai.localix/files/read`'s result: text when it is text, nothing when binary or too large.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(remote = "Self")]
-#[serde(rename_all = "camelCase")]
-pub struct FilesReadResult {
-    /// Bytes.
-    pub size: Count,
-    /// Last modified, in milliseconds since the epoch.
-    pub modified: NonNegative,
-    /// SHA-256 of the whole file, hex: what a write names as the version it replaces.
-    pub hash: String,
-    /// Present when the file is UTF-8 text no larger than [`FILE_READ_BYTES`].
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub text: Option<String>,
-    /// It is not text.
-    pub binary: bool,
-    /// Larger than the read's limit: no text is sent.
-    pub too_large: bool,
-    /// The file's bytes, when the read asked for them and it is no larger than
-    /// [`FILE_READ_BYTES`].
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub data: Option<Base64>,
     /// ACP's extension space.
     #[serde(rename = "_meta", default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -329,6 +276,22 @@ pub struct FilesRenameParams {
     pub meta: Option<Meta>,
 }
 
+/// `_ai.localix/files/copy`'s params: a copy inside the root, never over something that exists.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+pub struct FilesCopyParams {
+    /// The folder.
+    pub root: Root,
+    /// The entry copied.
+    pub from: EntryPath,
+    /// Where the copy goes.
+    pub to: EntryPath,
+    /// ACP's extension space.
+    #[serde(rename = "_meta", default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub meta: Option<Meta>,
+}
+
 /// `_ai.localix/files/delete`'s params: for good, or to the person's trash with `trash`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
@@ -397,11 +360,10 @@ crate::wire::objects!(
     FilesListParams,
     FilesListResult,
     AtEntry,
-    FilesReadParams,
-    FilesReadResult,
     WriteWire,
     FilesWriteResult,
     FilesRenameParams,
+    FilesCopyParams,
     FilesDeleteParams,
     FilesChanged,
 );

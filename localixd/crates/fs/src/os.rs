@@ -11,3 +11,14 @@ pub(crate) const LOOKS_INTO_NEW_FOLDERS: bool = cfg!(any(target_os = "linux", wi
 /// Whether that look goes into the new folder's folders too: on Windows, where the folder may
 /// have come in whole, filled; inotify reports each folder made under it as made, one by one.
 pub(crate) const LOOKS_DEEP_INTO_NEW_FOLDERS: bool = cfg!(windows);
+
+/// The folders in which the system guards other apps' data with a question of its own, each as the
+/// names that lead to it: on macOS a look into another app's container makes the system ask the
+/// person whether this program may access data from other apps, blamed on the app that started
+/// the daemon. A watch never looks inside one below its root (`watch/guard.rs`); a root opened
+/// inside one is the person's own ask and is watched as any other.
+pub(crate) const GUARDED: &[&[&str]] = if cfg!(target_os = "macos") {
+    &[&["Library", "Containers"], &["Library", "Group Containers"]]
+} else {
+    &[]
+};

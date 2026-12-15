@@ -56,6 +56,12 @@ impl Serve {
         }
     }
 
+    /// Every line it logged so far (a test reads what the daemon said of a failure it saw).
+    #[must_use]
+    pub fn logged(&self) -> String {
+        std::fs::read_to_string(&self.log).unwrap_or_default()
+    }
+
     /// A failure that quotes the end of what `serve` logged.
     #[must_use]
     pub fn failed(&self, why: &str) -> Failure {
@@ -140,11 +146,51 @@ pub fn run(binary: &Path, home: &Home, args: &[&str]) -> Result<Ran, Failure> {
 /// # Errors
 /// A [`Failure`] when the file could not be written.
 pub fn write_relay(home: &Home, issuer: &str, relay: &str) -> Result<(), Failure> {
+    write_relay_on(home, issuer, relay, None)
+}
+
+/// As [`write_relay`], with the daemon listening on the loopback TCP `port` too when one is
+/// given: where a page's own stream comes in (`docs/link.md`, "The same stream on this machine")
+/// with no daemon taking the shared default port.
+///
+/// # Errors
+/// A [`Failure`] when the file could not be written.
+pub fn write_relay_on(
+    home: &Home,
+    issuer: &str,
+    relay: &str,
+    port: Option<u16>,
+) -> Result<(), Failure> {
+    let tcp = port.map_or_else(String::new, |port| format!("tcp = \"127.0.0.1:{port}\"\n"));
     let toml = format!(
-        "[listen]\nsocket = true\n\n[account]\nissuer = \"{issuer}\"\n\n[relay]\nurl = \"{relay}\"\n"
+        "[listen]\nsocket = true\n{tcp}\n[account]\nissuer = \"{issuer}\"\n\n[relay]\nurl = \"{relay}\"\n"
     );
     home.settings(&toml)
         .map_err(|error| Failure(format!("daemon.toml: {error}")))
+}
+
+/// As [`write_relay`], with the network door (`[listen] door`) on the loopback `port`: devices'
+/// own streams alone, as a phone at home reaches it (`docs/link.md`, "The network door").
+///
+/// # Errors
+/// A [`Failure`] when the file could not be written.
+pub fn write_relay_door(home: &Home, issuer: &str, relay: &str, port: u16) -> Result<(), Failure> {
+    let toml = format!(
+        "[listen]\nsocket = true\ndoor = \"127.0.0.1:{port}\"\n\n[account]\nissuer = \"{issuer}\"\n\n[relay]\nurl = \"{relay}\"\n"
+    );
+    home.settings(&toml)
+        .map_err(|error| Failure(format!("daemon.toml: {error}")))
+}
+
+/// A loopback TCP port free a moment ago, for a daemon to listen on.
+///
+/// # Errors
+/// A [`Failure`] when the system gives none.
+pub fn free_port() -> Result<u16, Failure> {
+    std::net::TcpListener::bind("127.0.0.1:0")
+        .and_then(|listener| listener.local_addr())
+        .map(|address| address.port())
+        .map_err(|error| Failure(format!("no free port: {error}")))
 }
 
 /// `localixd <args>` in `home` given `line` on its stdin: the first line it answers, within 30

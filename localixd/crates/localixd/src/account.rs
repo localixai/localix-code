@@ -26,7 +26,7 @@ mod wire;
 use std::path::Path;
 
 use localixd_account::secrets::Secret;
-use localixd_account::{Account, Settings, Stored};
+use localixd_account::{Account, Seed, Settings, Stored};
 use localixd_contracts::ext::account::{AuthSnapshot, Issuer};
 use localixd_contracts::relay::RelayUrl;
 use localixd_core::{AccountAnswer, AccountAsk};
@@ -65,10 +65,15 @@ impl AccountKeeper {
         let path = home.join(ACCOUNT_FILE);
         let loaded = read(&path);
         let clock = Clock::start();
+        // A source that fails leaves the run's part of each `jti` zero: the moment and the count
+        // still tell this run's proofs apart, and a refused one shows as the issuer's refusal.
+        let mut run = [0_u8; 32];
+        drop(localixd_e2e::random(&mut run));
         let settings = Settings {
             issuer,
             wall_ms: clock.wall_ms(),
             relay: relay.map(RelayUrl::address),
+            run: Seed(run),
         };
         let account = Account::new(settings, loaded, clock.now());
         Self::run(account, wire::Net::new(path), clock, log)
@@ -79,10 +84,12 @@ impl AccountKeeper {
     #[must_use]
     pub fn kept(home: &Path, issuer: Issuer) -> AuthSnapshot {
         let loaded = read(&home.join(ACCOUNT_FILE));
+        // Read alone: no request is sent, so no proof is made.
         let settings = Settings {
             issuer,
             wall_ms: 0,
             relay: None,
+            run: Seed([0; 32]),
         };
         Account::new(
             settings,

@@ -191,7 +191,7 @@ async fn a_code_sign_in_through_serve_is_told_kept_shown_and_revoked() {
         line.starts_with("Signed in as ").then(|| line.to_owned())
     })
     .await;
-    assert_eq!(signed, "Signed in as person@example.com.");
+    assert_eq!(signed, format!("Signed in as {}.", issuer::EMAIL));
     assert!(
         tokio::time::timeout(WITHIN, child.wait())
             .await
@@ -200,18 +200,22 @@ async fn a_code_sign_in_through_serve_is_told_kept_shown_and_revoked() {
             .success()
     );
     let told = client.told(|now| now["state"] == "signedIn").await;
-    assert_eq!(told["account"]["email"], "person@example.com");
+    assert_eq!(told["account"]["email"], issuer::EMAIL);
     let kept = private(&home);
     assert!(kept["refreshToken"].is_string(), "{kept}");
+    assert!(
+        kept["dpopKey"].is_string(),
+        "the key the grant is bound to, kept with it"
+    );
 
     assert_eq!(
         ran(&home, &["account"]).await,
-        (0, "Signed in as person@example.com.\n".to_owned())
+        (0, format!("Signed in as {}.\n", issuer::EMAIL))
     );
     let (code, said) = ran(&home, &["login"]).await;
     assert_eq!(code, 1, "{said}");
     assert!(
-        said.contains("already signed in as person@example.com"),
+        said.contains(&format!("already signed in as {}", issuer::EMAIL)),
         "{said}"
     );
     assert_eq!(
@@ -250,7 +254,7 @@ async fn a_browser_sign_in_with_no_serve_answers_at_its_own_port() {
         line.starts_with("Signed in as ").then(|| line.to_owned())
     })
     .await;
-    assert_eq!(signed, "Signed in as person@example.com.");
+    assert_eq!(signed, format!("Signed in as {}.", issuer::EMAIL));
     assert!(
         tokio::time::timeout(WITHIN, child.wait())
             .await
@@ -261,8 +265,21 @@ async fn a_browser_sign_in_with_no_serve_answers_at_its_own_port() {
     assert!(private(&home)["refreshToken"].is_string());
     assert_eq!(
         ran(&home, &["account"]).await,
-        (0, "Signed in as person@example.com.\n".to_owned())
+        (0, format!("Signed in as {}.\n", issuer::EMAIL))
     );
+}
+
+/// The served issuer refuses the daemon's proof of its key (its signature, here): `login --code`
+/// ends at once on the issuer's reason, never waits, and keeps nothing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_refused_proof_ends_the_sign_in_with_its_reason() {
+    let served = issuer::serve(Duration::from_secs(30)).unwrap();
+    served.with(|issuer| issuer.break_proofs(Some(issuer::Break::Signature)));
+    let home = home_of(&served);
+    let (code, said) = ran(&home, &["login", "--code"]).await;
+    assert_ne!(code, 0, "{said}");
+    assert!(said.contains("invalid_dpop_proof"), "{said}");
+    assert!(!home.path().join("account.json").exists());
 }
 
 /// A browser's `GET` of `url` (`http://127.0.0.1:<port>/…`): the whole answer.

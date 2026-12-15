@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 fn every_method() -> Vec<&'static str> {
     AGENT_METHODS_V2
         .iter()
-        .chain(EXTENSION_METHODS_V2)
+        .chain(EXTENSION_METHODS_V2.iter().copied().flatten())
         .map(|(name, _)| *name)
         .collect()
 }

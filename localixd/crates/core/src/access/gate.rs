@@ -301,6 +301,22 @@ fn servers(needs: &mut Vec<Need>, reach: &Reach, place: &AskTarget, opening: boo
     }
 }
 
+/// Whether `grant` allows `capability` outright on a folder and a harness (none: any): an `ask`
+/// is no, for the families that decide a call themselves and ask no one (the work, the computer).
+#[must_use]
+pub fn allows(
+    grant: &DeviceGrant,
+    capability: Capability,
+    folder: Option<&str>,
+    harness: Option<&HarnessId>,
+) -> bool {
+    let target = AskTarget {
+        folder: folder.map(str::to_owned),
+        harness: harness.cloned(),
+    };
+    decision_for(grant, &Need { capability, target }, false) == Decision::Allow
+}
+
 /// The device's decision for one need. Its folders and harnesses bound every capability that names
 /// a session, not only the scoped ones; a capability the owner allowed for this connection
 /// (`allowed`) counts as allowed where the grant says ask.

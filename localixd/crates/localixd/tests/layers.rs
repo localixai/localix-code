@@ -24,7 +24,8 @@ const LAYERS: &[(&str, Option<&[&str]>)] = &[
     ("core", Some(&["contracts", "vt"])),
     ("link", Some(&["contracts"])),
     // The Localix Account sign-in (`docs/account.md`).
-    ("account", Some(&["contracts"])),
+    // Its DPoP proofs are signed by e2e's Ed25519 (R2, 2026-12-15).
+    ("account", Some(&["contracts", "e2e"])),
     ("e2e", Some(&[])),
     // A password login keys e2e's sealed frames (R2).
     ("login", Some(&["e2e"])),
@@ -373,3 +374,6 @@ mod unsafe_home;
 
 #[path = "layers/os_edge.rs"]
 mod os_edge;
+
+#[path = "layers/computer_edge.rs"]
+mod computer_edge;

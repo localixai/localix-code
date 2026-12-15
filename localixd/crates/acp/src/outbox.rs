@@ -1,10 +1,13 @@
 //! A connection's one bounded channel: the shell's frames for it, the responders the SDK hands
-//! over, the requests settled, and the shell's word to close, in the order they were sent.
+//! over, the requests settled, and the shell's word to close, in the order they were sent. Beside
+//! it, the connection's credits (`credit`): how far it may run ahead of its transport, and the
+//! shell's cut, which ends it at once with nothing more written.
 
 use agent_client_protocol::{RawJsonRpcId, Responder};
 use localixd_contracts::frame::{AskId, ReqId};
 use tokio::sync::{mpsc, oneshot};
 
+use crate::credit::Credits;
 use crate::owed::Kind;
 
 /// How many messages a connection's outbox holds before its sender waits (S6).
@@ -14,6 +17,15 @@ pub const OUTBOX: usize = 256;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("the connection is gone")]
 pub struct Gone;
+
+/// Why a frame was not taken at once.
+#[derive(Debug)]
+pub enum Busy<F> {
+    /// The outbox is full: the frame, given back.
+    Full(F),
+    /// The connection is gone: the frame is dropped.
+    Gone,
+}
 
 /// What reaches a connection's task.
 pub(crate) enum Msg<F> {
@@ -36,11 +48,11 @@ pub(crate) enum Msg<F> {
 
 /// The sending half of a connection's channel, cloned freely; `F` is the frame type of its
 /// direction ([`ToClient`](crate::ToClient) or [`ToHarness`](crate::ToHarness)).
-pub struct Outbox<F>(pub(crate) mpsc::Sender<Msg<F>>);
+pub struct Outbox<F>(pub(crate) mpsc::Sender<Msg<F>>, pub(crate) Credits);
 
 impl<F> Clone for Outbox<F> {
     fn clone(&self) -> Self {
-        Self(self.0.clone())
+        Self(self.0.clone(), self.1.clone())
     }
 }
 
@@ -59,6 +71,49 @@ impl<F> Outbox<F> {
         self.0.send(Msg::Frame(frame)).await.map_err(|_closed| Gone)
     }
 
+    /// Sends the connection a frame if its outbox has room, without waiting.
+    ///
+    /// # Errors
+    /// [`Busy::Full`] with the frame when the outbox is full, [`Busy::Gone`] when the connection
+    /// has ended.
+    pub fn try_send(&self, frame: F) -> Result<(), Busy<F>> {
+        self.0
+            .try_send(Msg::Frame(frame))
+            .map_err(|error| match error {
+                mpsc::error::TrySendError::Full(Msg::Frame(frame)) => Busy::Full(frame),
+                mpsc::error::TrySendError::Full(_) | mpsc::error::TrySendError::Closed(_) => {
+                    Busy::Gone
+                }
+            })
+    }
+
+    /// Waits until the outbox has room for a frame.
+    ///
+    /// # Errors
+    /// [`Gone`] when the connection has ended.
+    pub async fn room(&self) -> Result<(), Gone> {
+        self.0.reserve().await.map(drop).map_err(|_closed| Gone)
+    }
+
+    /// How many lines the connection's transport has taken: a full connection whose count moves
+    /// is slow, one whose count stands still has stopped reading.
+    #[must_use]
+    pub fn written(&self) -> u64 {
+        self.1.written()
+    }
+
+    /// Ends the connection now: what waits in its outbox and in the SDK is dropped, never
+    /// written, and its transport closes. A client connection's task ends at once; one whose
+    /// transport takes nothing more is the shell's to let go.
+    pub fn cut(&self) {
+        self.1.cut();
+    }
+
+    /// Waits until the connection is cut ([`Outbox::cut`]).
+    pub async fn cut_off(&self) {
+        self.1.cut_off().await;
+    }
+
     /// Closes the connection once what was sent before is out.
     ///
     /// # Errors
@@ -74,7 +129,7 @@ impl<F> Outbox<F> {
 
 /// The receiving half, handed to [`serve_client`](crate::serve_client) or
 /// [`drive_harness`](crate::drive_harness).
-pub struct Inbox<F>(pub(crate) mpsc::Receiver<Msg<F>>);
+pub struct Inbox<F>(pub(crate) mpsc::Receiver<Msg<F>>, pub(crate) Credits);
 
 impl<F> std::fmt::Debug for Inbox<F> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -86,5 +141,6 @@ impl<F> std::fmt::Debug for Inbox<F> {
 #[must_use]
 pub fn outbox<F>() -> (Outbox<F>, Inbox<F>) {
     let (send, receive) = mpsc::channel(OUTBOX);
-    (Outbox(send), Inbox(receive))
+    let credits = Credits::new();
+    (Outbox(send, credits.clone()), Inbox(receive, credits))
 }

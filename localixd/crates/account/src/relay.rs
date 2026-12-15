@@ -72,13 +72,14 @@ impl Account {
             return HttpId(0);
         };
         let (refresh, origin) = (session.refresh.expose().to_owned(), relay.origin.clone());
+        let key = session.key.clone();
         let pairs = [
             ("grant_type", "refresh_token"),
             ("refresh_token", refresh.as_str()),
             ("client_id", CLIENT_ID),
             ("resource", origin.as_str()),
         ];
-        self.post(token_endpoint, &pairs, out)
+        self.post_proven(token_endpoint, &pairs, &key, out)
     }
 
     /// The issuer's answer to the relay's refresh.
@@ -124,7 +125,10 @@ impl Account {
         self.with_session(|session| {
             if let Some(refresh) = tokens.refresh.clone().filter(|new| *new != session.refresh) {
                 session.refresh = refresh;
-                rotated = Some(Stored::new(&session.account, Some(&session.refresh)));
+                rotated = Some(Stored::new(
+                    &session.account,
+                    Some((&session.refresh, &session.key)),
+                ));
             }
         });
         self.with_relay(|relay| {

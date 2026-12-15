@@ -1,4 +1,4 @@
-//! The account's trust log with real daemons and the fake relay (`docs/trust.md`): the first
+//! The account's trust log with real daemons and the relay (`docs/trust.md`): the first
 //! machine signs its genesis; another joins by the code it shows, typed on the first by the
 //! command line or by ACP, or by an enrolment key once; a wrong code, a denial and a used key
 //! let nothing in; a device removed is cut off at once, its open session with it; a relay that

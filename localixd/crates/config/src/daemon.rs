@@ -11,6 +11,7 @@
 //! allowed_origins = ["http://localhost:5173"]  # pages, beyond its own, that may connect
 //! # allow = ["192.168.1.0/24"] # who else may reach a network port (this machine always)
 //! # insecure = true            # a network port carries tokens in plain ws://; accepted
+//! # local = false              # with no tcp: no 127.0.0.1:7787 for pages' own streams
 //!
 //! [harnesses]
 //! idle_minutes = 10             # a harness process nothing uses is stopped after this long
@@ -23,10 +24,10 @@
 //! history_mib = 16              # and the most memory that history takes (the default)
 //!
 //! [account]
-//! issuer = "https://platform.localix.ai"  # who signs the person in (the default)
+//! issuer = "https://id.localix.ai"  # who signs the person in (the default)
 //!
 //! [relay]
-//! url = "https://platform.localix.ai/relay"  # linked to while signed in (the default)
+//! url = "https://code.localix.ai/relay"  # linked to while signed in (the default)
 //! enabled = true                     # the default
 //! ```
 //!
@@ -107,6 +108,27 @@ pub struct Listen {
     /// Whether a port other machines reach may carry tokens in plain ws://.
     #[serde(default, skip_serializing_if = "is_false")]
     pub insecure: bool,
+    /// With no `tcp`, whether `127.0.0.1:7787` is listened on for pages' own streams alone
+    /// (`docs/link.md`, "The same stream on this machine").
+    #[serde(default = "yes", skip_serializing_if = "is_true")]
+    pub local: bool,
+    /// An address other machines reach (a phone at home, a private network) where only devices'
+    /// own end-to-end streams are taken (`docs/link.md`, "The network door"): no token or ticket
+    /// crosses it, each stream's handshake is its whole admission. Off unless set.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub door: Option<Tcp>,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's skip_serializing_if passes a reference"
+)]
+const fn is_true(value: &bool) -> bool {
+    *value
 }
 
 #[expect(
@@ -125,6 +147,8 @@ impl Default for Listen {
             allowed_origins: Vec::new(),
             allow: Vec::new(),
             insecure: false,
+            local: true,
+            door: None,
         }
     }
 }
@@ -241,7 +265,14 @@ impl DaemonSettings {
     pub fn print(&self) -> Result<String, ConfigError> {
         let listen = fields_of(
             &self.listen,
-            &["socket", "tcp", "allowed_origins", "allow", "insecure"],
+            &[
+                "socket",
+                "tcp",
+                "allowed_origins",
+                "allow",
+                "insecure",
+                "local",
+            ],
         )?;
         let mut tables = vec![(vec!["listen".to_owned()], listen)];
         if !self.harnesses.is_empty() {

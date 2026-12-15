@@ -4,6 +4,8 @@
 
 use std::path::{Path, PathBuf};
 
+use super::guard::is_guarded;
+
 /// More entries than this in one look is said as "read again" (`None`), the rest not named: a
 /// big tree moved in is a reason to read the root again, not to name every file.
 pub(super) const MOST_SCANNED: usize = 1024;
@@ -53,7 +55,7 @@ fn name_entries(
             };
             let path = folder.join(name);
             if kind.is_dir() {
-                if deep {
+                if deep && !is_guarded(&path) {
                     folders.push(path);
                 }
             } else if !report(Some(path)) {

@@ -59,6 +59,7 @@ pub(crate) fn rules() -> BTreeMap<localixd_contracts::ids::HarnessId, Rules> {
     let rules = Rules {
         unguarded: BTreeSet::from(["yolo".to_owned()]),
         subagents: Some(subagents),
+        turns: None,
     };
     BTreeMap::from([(rig::id("alpha"), rules)])
 }

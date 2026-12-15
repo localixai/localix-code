@@ -13,7 +13,7 @@ mod world;
 
 use std::time::Duration;
 
-use localixd_account::{Account, Settings, Stored};
+use localixd_account::{Account, Seed, Settings, Stored};
 use localixd_contracts::ext::account::{
     ATTEMPT_MS, AuthBeginResult, AuthEndedWhy, AuthHow, AuthSnapshot, AuthState, Issuer,
     NeedsLoginReason,
@@ -48,6 +48,8 @@ async fn keeper_for(
         issuer: Issuer::try_from(ISSUER.to_owned()).unwrap(),
         wall_ms: clock.wall_ms(),
         relay: relay.map(str::to_owned),
+        // Each keeper a run of its own, as each start of the daemon is.
+        run: Seed([u8::try_from(seeds % 251).unwrap(); 32]),
     };
     let account = Account::new(settings, Ok(loaded), clock.now());
     let wire = Fake(world.clone(), seeds);
@@ -121,7 +123,10 @@ async fn a_browser_signs_in_end_to_end() {
     assert_eq!(page.status, 200);
     let signed = until(&keeper, is(AuthState::SignedIn)).await;
     let account = signed.account.unwrap();
-    assert_eq!(account.email.as_deref(), Some("person@example.com"));
+    assert_eq!(
+        account.email.as_deref(),
+        Some(localixd_conformance::issuer::EMAIL)
+    );
     assert_eq!((signed.problem, signed.attempt), (None, None));
     let kept = saved(&world).await.pop().flatten().unwrap();
     assert!(kept.refresh_token.is_some());
