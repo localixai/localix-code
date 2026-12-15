@@ -1,11 +1,12 @@
 //! A slow client beside a fast one (LXD-044, section 2; S6, P2, S1, D6): the real shell and
 //! adapters over in-memory transports, on tokio's paused clock. The store's blocking thread holds
-//! that clock still, so the test moves it while it waits ([`ticking`]): the shell's bounded waits
-//! then come due without real sleeping. Clients that stopped reading are sent every settings
-//! change a fast client makes. Checked: the fast client is answered and told every change; a
-//! revoked client, reading or not, is sent nothing of what waited for it; a client that stopped
-//! reading is cut once it is a bounded way behind, and never holds the others for long. Run with
-//! `--nocapture` for the figures (`benches/results/`, D8).
+//! that clock still, so the test moves it while it waits ([`ticking`]) by the time that really
+//! passed: the shell's bounded waits come due as they would, and a slow machine's store writes
+//! cost the paused clock what they cost the wall's. Clients that stopped reading are sent every
+//! settings change a fast client makes. Checked: the fast client is answered and told every
+//! change; a revoked client, reading or not, is sent nothing of what waited for it; a client that
+//! stopped reading is cut once it is a bounded way behind, and never holds the others for long.
+//! Run with `--nocapture` for the figures (`benches/results/`, D8).
 
 #![allow(
     clippy::unwrap_used,
@@ -42,14 +43,21 @@ const BEFORE: usize = 100;
 /// Changes after it, far more than a stalled client may be behind.
 const AFTER: usize = 900;
 
-/// Runs `future` while moving the paused clock a millisecond at a time between its polls.
+/// Runs `future` while moving the paused clock between its polls by the wall time that passed.
+/// A fixed step per poll made the clock run ahead of the wall while the store's thread wrote: on a
+/// loaded machine a write polled a thousand times read as a second's hold.
 async fn ticking<F: Future>(future: F) -> F::Output {
     tokio::pin!(future);
+    let mut last = Instant::now();
     loop {
         tokio::select! {
             biased;
             out = &mut future => return out,
-            () = tokio::task::yield_now() => tokio::time::advance(Duration::from_millis(1)).await,
+            () = tokio::task::yield_now() => {
+                let now = Instant::now();
+                tokio::time::advance(now.duration_since(last)).await;
+                last = now;
+            }
         }
     }
 }
