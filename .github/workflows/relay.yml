@@ -48,12 +48,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # rustup from Ubuntu's archive, then the toolchain localixd/rust-toolchain.toml pins, named
+      # rustup, xz (setup-zig unpacks with it) and a C toolchain (the crates' build scripts) from
+      # Ubuntu's archive, which Playwright's image lacks; then the toolchain
+      # localixd/rust-toolchain.toml pins, named
       # (the archive's rustup does not read the file on `toolchain install`): the rig builds the
       # daemon and web-rig from this tree (apps/web/tests/support/rig-setup.ts).
       - name: Rust toolchain
         run: |
-          apt-get update -qq && apt-get install -y -qq rustup >/dev/null
+          apt-get update -qq && apt-get install -y -qq rustup xz-utils build-essential pkg-config >/dev/null
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
           channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' localixd/rust-toolchain.toml)
           rustup toolchain install --no-self-update --profile minimal --component rustfmt,clippy "$channel"
