@@ -76,12 +76,12 @@ devDependencies of the extension, run from the lockfile.
 
 ## Branches
 
-Work is committed to `next` and pushed there to keep it; `main` takes it by a merge when the
-owner says so (2026-12-07), always squashed into one commit (`git merge --squash next`, owner
-2026-12-11), so `main` holds one commit per merge. `main` is then merged back into `next`, so the
-next squash starts from it. CI, the extension's checks and the site run on `main`, so a commit
-on `next` is checked by hand before its push (`bun run check`, `localixd/scripts/check`). The code this repository held before Localix Code moved in is the tag
-`talk-codebase`.
+Work is committed to `main` and pushed there (owner, 2026-12-15); CI, the extension's checks and
+the site run on every push, and a push that touches the site deploys it. A commit is checked by
+hand before its push all the same (`bun run check`, `localixd/scripts/check`), so CI confirms
+rather than finds. The branch `next`, which held the work from 2026-12-07 until `main` took it by
+a squashed merge, is no longer used. The code this repository held before Localix Code moved in
+is the tag `talk-codebase`.
 
 ## Releasing
 
