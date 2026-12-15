@@ -1,6 +1,7 @@
 //! What Localix Code's app does on macOS with the system's own objects, where the bindings ask
-//! `unsafe`: a press on one of its notices, told back by the notice's key (`follow_clicks`), and
-//! the in-app browser's pages, each a WebKit view of its own over the window's page (`pages`).
+//! `unsafe`: a press on one of its notices, told back by the notice's key (`follow_clicks`), the
+//! app's registered defaults (`defaults`), and the in-app browser's pages, each a WebKit view of
+//! its own over the window's page (`pages`).
 //! Elsewhere nothing.
 
 #[cfg(target_os = "macos")]
@@ -12,6 +13,13 @@ mod clicks;
 
 #[cfg(target_os = "macos")]
 pub use clicks::follow_clicks;
+
+#[cfg(target_os = "macos")]
+#[allow(
+    unsafe_code,
+    reason = "registering defaults asks `unsafe` for the property-list values it takes"
+)]
+pub mod defaults;
 
 #[cfg(target_os = "macos")]
 #[allow(

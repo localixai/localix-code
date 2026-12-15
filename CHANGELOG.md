@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The Mac: what you type reaches the chat, a terminal or a page as you typed it. macOS's smart
+  quotes, dashes, text replacements and autocorrection no longer change it (a message `grep "a"`
+  was sent as `grep “a”`, and JSON did not parse). Only this app's web views are changed, for its
+  run; misspelled words are still underlined.
 - The Mac: with Allow Agents to Use Chrome on (and Agent access), a chat's `window` tool offers the
   person's own Chrome beside the window's pages: `open` with `browser: "chrome"` opens a page in a
   Chrome tab of that chat's, keyed `c:w1`, every action on a `c:` key acts there, and the listing
