@@ -6,7 +6,7 @@
  * network.
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -54,15 +54,17 @@ function run(script: string, args: readonly string[], env: Record<string, string
   return {
     code: done.exitCode,
     out: done.stdout.toString() + done.stderr.toString(),
-    log: Bun.file(log).text(),
+    // Read now: a read left pending for a test that never looks at it would end after afterAll
+    // removed the folder, as an error between tests.
+    log: readFileSync(log, 'utf8'),
   }
 }
 
 describe('daemon-released.sh', () => {
-  test('passes when the SDK’s version is on dl.localix.ai and npm and latest is not older', async () => {
+  test('passes when the SDK’s version is on dl.localix.ai and npm and latest is not older', () => {
     const result = run('daemon-released.sh', [sdk])
     expect(result.code).toBe(0)
-    const asked = await result.log
+    const asked = result.log
     expect(asked).toContain('https://dl.localix.ai/localixd/0.6.1/SHA256SUMS')
     expect(asked).toContain('https://registry.npmjs.org/localixd/0.6.1')
   })
@@ -113,10 +115,10 @@ describe('is-listed.sh', () => {
     expect(run('is-listed.sh', ['marketplace', '0.6.0'], { STUB_GALLERY: found }).code).toBe(0)
   })
 
-  test('marketplace: fails, after its tries, when the gallery does not list it', async () => {
+  test('marketplace: fails, after its tries, when the gallery does not list it', () => {
     const result = run('is-listed.sh', ['marketplace', '0.6.0'], { STUB_GALLERY: empty })
     expect(result.code).toBe(1)
-    expect((await result.log).trim().split('\n')).toHaveLength(3)
+    expect(result.log.trim().split('\n')).toHaveLength(3)
     expect(result.out).toContain('0.6.0')
   })
 
@@ -124,10 +126,10 @@ describe('is-listed.sh', () => {
     expect(run('is-listed.sh', ['marketplace', '0.6'], { STUB_GALLERY: found }).code).toBe(1)
   })
 
-  test('openvsx: passes when the registry has the version', async () => {
+  test('openvsx: passes when the registry has the version', () => {
     const result = run('is-listed.sh', ['openvsx', '0.6.0'])
     expect(result.code).toBe(0)
-    expect(await result.log).toContain('https://open-vsx.org/api/localix/code/0.6.0')
+    expect(result.log).toContain('https://open-vsx.org/api/localix/code/0.6.0')
   })
 
   test('openvsx: fails when it does not', () => {
