@@ -49,7 +49,7 @@ project or across many, and you move between them with ⌘1–9. Every session c
 left it, even after a restart.
 
 <p align="center">
-  <img src="assets/window-dark.png" width="860" alt="A Localix Code window on a shop's project: the project's files on the left, cart.ts open in the centre, and on the right the work session's chat, where Claude Code searched the code, read three files, edited two and ran the tests, with the changed files under its answer"><br>
+  <img src="assets/window-dark.png" width="860" alt="A Localix Code window on a shop's project: the project's files on the left, cart.ts open in the centre with the agent's promo code, and on the right the work session's chat, where Claude Code searched the code, read three files, edited two and ran the tests, with the changed files under its answer"><br>
   <sub>The app on macOS: a project's files, the editor and the session's chat</sub>
 </p>
 
@@ -190,7 +190,7 @@ The same chats on an Android phone. One tap sets up a server on the phone itself
 the agents you pick and nothing else to install. Start a chat, answer an agent's question and
 follow its work from wherever you are.
 
-![Localix Code for Android: a folder's chats on the phone's own server, and a new chat](assets/phone-dark.png)
+![Localix Code on an Android phone: the same chat on the shop's project, with the agent's edits, the test run and the two changed files](assets/phone-dark.png)
 
 Install it from [Google Play](https://play.google.com/store/apps/details?id=ai.localix.code);
 [its README](apps/web/README.md) says how it is built.

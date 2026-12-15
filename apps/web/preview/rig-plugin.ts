@@ -2,7 +2,8 @@
  * The preview's machine (TERM-118, dev only): Vite starts `localixd`'s `web-rig` beside the page,
  * a real daemon behind the test relay with a test account, and answers the page at `/rig/*` for
  * what a person would do on the machine: the rig's ready line, the code the page shows approved,
- * the device let use a shell, and a project with a Git repository opened. The binaries are the
+ * the device let use a shell, and a project with a Git repository opened; `/rig/scene` passes
+ * one rig command through for a scene set up from outside the page. The binaries are the
  * daemon's debug build, copied to a folder of the run so a later build cannot retire them.
  */
 import { execFileSync, spawn } from 'node:child_process'
@@ -205,6 +206,11 @@ export function rigPlugin(origin: string): Plugin {
         '/rig/approve': ({ code }) => rig.ask({ approve: code }),
         '/rig/token': async () => ({ token: (await rig.ask({ token: {} }))['token'] }),
         '/rig/shell': ({ id }) => shell(id),
+        // One command of the rig's as a person would act on the machine (`openProject`,
+        // `writeFile`, `git`, `createWork`, `updateWork`, `call`), for a scene set up from outside
+        // the page: the landing's stills (the workspace's brand kit) put a project, an agent and
+        // its cards on the machine through it.
+        '/rig/scene': (command) => rig.ask(command),
       }
       server.middlewares.use((request, response, next) => {
         const route = routes[request.url ?? '']
