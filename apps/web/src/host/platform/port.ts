@@ -12,6 +12,7 @@ import type {
   LinkActions,
   OnDisk,
   WaitingNotice,
+  WebPages,
 } from '@localix-code/ui'
 import type { Carry } from '@localix-code/ui'
 
@@ -70,6 +71,9 @@ export interface Platform {
   /** Keeps the window's own title to the page's (macOS: the Window menu lists the windows by
    *  it); null where the page's title is the window's already (a browser tab). */
   readonly followTitle: (() => void) | null
+  /** Web pages shown inside the window, each a native view of its own over the page (macOS, the
+   *  in-app browser, TERM-136); null where none can be, so a link opens outside. */
+  readonly pages: WebPages | null
 }
 
 /** The SDK's transport, as the relay's is. */

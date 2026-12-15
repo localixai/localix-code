@@ -25,4 +25,5 @@ export const browserPlatform: Platform = {
   updates: null,
   newWindow: (carry) => openBrowserWindow(carry),
   followTitle: null,
+  pages: null,
 }

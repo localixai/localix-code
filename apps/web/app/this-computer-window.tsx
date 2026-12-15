@@ -106,9 +106,10 @@ function listed(side: ThisSide, named: Named, home: string) {
 
 /** What the platform adds to the window where it has it; its disk only on this computer. */
 function platformParts(platform: Platform, here: boolean, app: AppSettings | null) {
-  const { keeper, onDisk, newWindow } = platform
+  const { keeper, onDisk, newWindow, pages } = platform
   return {
     ...(keeper === null ? {} : { keeper }),
+    ...(pages === null ? {} : { pages }),
     ...(onDisk === null || !here ? {} : { onDisk }),
     ...(app === null ? {} : { app }),
     ...(newWindow === null ? {} : { newWindow }),

@@ -1,0 +1,125 @@
+/**
+ * The in-app browser over the macOS shell, against a fake shell: each ask is the shell's command
+ * with its arguments, a page's state is told to its followers (the last one at once to a new
+ * follower), an address a page asks a window for opens as a page tab, and a find and a pick are
+ * answered by the event that names their ask; closing a page ends what waited on it.
+ */
+import { describe, expect, test } from 'bun:test'
+
+import type { PageState } from '@localix-code/ui'
+
+import type { Told } from '../src/host/platform/tauri-pages.ts'
+import { tauriPages } from '../src/host/platform/tauri-pages.ts'
+
+function fakeShell(refuse: readonly string[] = []) {
+  const asked: { command: string; args: Record<string, unknown> }[] = []
+  const tabs: string[] = []
+  const warned: string[] = []
+  const heard: { tell: (told: Told) => void } = { tell: () => undefined }
+  const pages = tauriPages({
+    invoke: async (command, args) => {
+      asked.push({ command, args })
+      if (refuse.includes(command)) throw new Error('no page p')
+      return null
+    },
+    listen: (told) => (heard.tell = told),
+    openTab: (url) => tabs.push(url),
+    warn: (text) => warned.push(text),
+  })
+  return { pages, asked, tabs, warned, tell: (told: Told) => heard.tell(told) }
+}
+
+const STATE: PageState = {
+  url: 'https://example.com/',
+  title: 'Example',
+  loading: false,
+  back: true,
+  forward: false,
+  failed: null,
+}
+
+const settled = () => new Promise((done) => setTimeout(done, 0))
+
+describe('tauriPages', () => {
+  test('each ask is the shell’s command with its arguments', async () => {
+    const { pages, asked } = fakeShell()
+    pages.open('p', 'https://example.com/')
+    pages.place('p', { x: 1, y: 2, width: 3, height: 4, revision: 5 })
+    pages.go('p', 'back')
+    pages.go('p', { url: 'https://other.test/' })
+    pages.size('p', { width: 375, height: 667 })
+    pages.close('p')
+    await settled()
+    expect(asked).toEqual([
+      { command: 'page_open', args: { id: 'p', url: 'https://example.com/' } },
+      {
+        command: 'page_place',
+        args: { id: 'p', place: { x: 1, y: 2, width: 3, height: 4, revision: 5 } },
+      },
+      { command: 'page_go', args: { id: 'p', to: 'back' } },
+      { command: 'page_go', args: { id: 'p', to: { url: 'https://other.test/' } } },
+      { command: 'page_size', args: { id: 'p', size: { width: 375, height: 667 } } },
+      { command: 'page_close', args: { id: 'p' } },
+    ])
+  })
+
+  test('a follower hears the page loading at first, then each state told, the last at once', () => {
+    const { pages, tell } = fakeShell()
+    pages.open('p', 'https://example.com/')
+    const heard: PageState[] = []
+    const stop = pages.follow('p', (state) => heard.push(state))
+    expect(heard).toEqual([{ ...STATE, title: '', loading: true, back: false }])
+    tell({ kind: 'state', id: 'p', state: STATE })
+    tell({ kind: 'state', id: 'q', state: { ...STATE, title: 'Other' } })
+    expect(heard.at(-1)).toEqual(STATE)
+    stop()
+    tell({ kind: 'state', id: 'p', state: { ...STATE, loading: true } })
+    expect(heard).toHaveLength(2)
+    const late: PageState[] = []
+    pages.follow('p', (state) => late.push(state))
+    expect(late).toEqual([{ ...STATE, loading: true }])
+  })
+
+  test('an address a page asks a window for opens as a page tab', () => {
+    const { tell, tabs } = fakeShell()
+    tell({ kind: 'new', id: 'p', url: 'https://help.test/' })
+    expect(tabs).toEqual(['https://help.test/'])
+  })
+
+  test('a find and a pick are answered by the event naming their ask', async () => {
+    const { pages, asked, tell } = fakeShell()
+    const found = pages.find('p', { type: 'query', text: 'pay', matchCase: false })
+    const picked = pages.pick('p')
+    await settled()
+    expect(asked.map(({ command, args }) => [command, args['ask']])).toEqual([
+      ['page_find', 1],
+      ['page_pick', 2],
+    ])
+    expect(asked[0]?.args['find']).toEqual({ type: 'query', text: 'pay', matchCase: false })
+    tell({
+      kind: 'picked',
+      id: 'p',
+      ask: 2,
+      picked: { element: 'button "Pay"', url: 'https://a.test/' },
+    })
+    tell({ kind: 'found', id: 'p', ask: 1, found: { at: 1, total: 3 } })
+    expect(await found).toEqual({ at: 1, total: 3 })
+    expect(await picked).toEqual({ element: 'button "Pay"', url: 'https://a.test/' })
+  })
+
+  test('a page closed, or a shell that refuses, ends what waits: nowhere found, nothing picked', async () => {
+    const { pages } = fakeShell()
+    const found = pages.find('p', { type: 'step', back: false })
+    const picked = pages.pick('p')
+    pages.close('p')
+    expect(await found).toEqual({ at: 0, total: 0 })
+    expect(await picked).toBeNull()
+    const refusing = fakeShell(['page_find', 'page_pick'])
+    expect(await refusing.pages.find('p', { type: 'close' })).toEqual({ at: 0, total: 0 })
+    expect(await refusing.pages.pick('p')).toBeNull()
+    expect(refusing.warned).toEqual([
+      "a page's find: Error: no page p",
+      "a page's pick: Error: no page p",
+    ])
+  })
+})
