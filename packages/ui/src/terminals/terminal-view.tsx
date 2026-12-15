@@ -14,6 +14,7 @@
  * drawn, an agent's screenshot of it is a picture of it as drawn (`terminal-shot.ts`).
  */
 import type { Intent, ShownTerminal, TerminalEntry, TerminalKey } from '@localix-code/contracts'
+import type { RefObject } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { Button, IconButton } from '../controls/button.tsx'
@@ -121,6 +122,31 @@ export function keysShown(running: boolean, frame: 'screen' | 'pane', finger: bo
   return running && (frame === 'screen' || finger)
 }
 
+/** The font the screen's place fits, its size sent as the place changes; a finger's drag and the
+ *  wheel move through it, or go to its program (`terminal-pad.ts`, `terminal-wheel.ts`). */
+function useScreenPlace(
+  body: RefObject<HTMLDivElement | null>,
+  shown: ShownTerminal,
+  post: (intent: Intent) => void,
+  type: ((keys: readonly TerminalKey[]) => void) | null,
+): number {
+  const font = usePad({
+    place: body,
+    resize: (cols, rows) => post({ type: 'term.size', cols, rows }),
+    scroll: (by) => post({ type: 'term.scroll', by }),
+    type: type ?? (() => undefined),
+    alternate: shown.screen.alternate,
+  })
+  useTerminalWheel({
+    place: body,
+    font,
+    size: shown.screen,
+    screen: { alternate: shown.screen.alternate, mouse: shown.mouse },
+    type,
+  })
+  return font
+}
+
 export function TerminalView({ shown, entry, post, frame = 'screen' }: TerminalViewProps) {
   const body = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLTextAreaElement>(null)
@@ -132,15 +158,7 @@ export function TerminalView({ shown, entry, post, frame = 'screen' }: TerminalV
     (keys: readonly TerminalKey[]) => post({ type: 'term.keys', keys }),
     [post],
   )
-  const font = usePad({
-    place: body,
-    resize: (cols, rows) => post({ type: 'term.size', cols, rows }),
-    scroll: (by) => post({ type: 'term.scroll', by }),
-    type,
-    alternate: shown.screen.alternate,
-  })
-  // The wheel and the trackpad move through it, or go to its program (`terminal-wheel.ts`).
-  useTerminalWheel(body, font, shown.screen, running ? type : null)
+  const font = useScreenPlace(body, shown, post, running ? type : null)
   // The keyboard comes up as a terminal opens, as a terminal opened for typing would.
   useEffect(() => {
     if (running) field.current?.focus()

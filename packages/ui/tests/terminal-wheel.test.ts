@@ -1,11 +1,12 @@
 /**
  * The wheel over a terminal, as a mouse and a trackpad turn it: whole rows from pixels, lines or
  * pages, what is left over kept for the next turn so a slow trackpad still moves, a burst held to
- * a few dozen rows, and the cell under the pointer.
+ * a few dozen rows, the cell under the pointer, and what it sends: arrows to a full-screen program
+ * that does not take the mouse (less, top, man), as a desktop terminal does, else the wheel itself.
  */
 import { expect, test } from 'bun:test'
 
-import { wheelCell, wheelPixels, wheelStep } from '../src/terminals/terminal-wheel.ts'
+import { wheelCell, wheelKeys, wheelPixels, wheelStep } from '../src/terminals/terminal-wheel.ts'
 
 test('a turn in lines or pages is pixels of the screen', () => {
   // A row of a 13px font is 16.9px tall; the screen shows 30 rows.
@@ -35,4 +36,26 @@ test('the cell under the pointer, held to the screen', () => {
   // A 13px font: cells 7.8px wide, 16.9px tall.
   expect(wheelCell(40, 50, 13, { cols: 80, rows: 24 })).toEqual({ x: 5, y: 2 })
   expect(wheelCell(-5, 9999, 13, { cols: 80, rows: 24 })).toEqual({ x: 0, y: 23 })
+})
+
+/** What keys a turn sends, by their codes (a key's) or their type (the wheel's). */
+const codes = (keys: ReturnType<typeof wheelKeys>) =>
+  keys.map((key) => (key.type === 'key' ? key.code : key.type))
+
+test('a full-screen program that does not take the mouse is sent arrows; any other, the wheel', () => {
+  const at = { x: 3, y: 7 }
+  // less or top: arrows, at most ten a turn.
+  expect(codes(wheelKeys(-3, at, { alternate: true, mouse: false }))).toEqual([
+    'ArrowUp',
+    'ArrowUp',
+    'ArrowUp',
+  ])
+  expect(wheelKeys(25, at, { alternate: true, mouse: false })).toHaveLength(10)
+  // A program that takes the mouse, and a shell's history: the wheel over its cell.
+  expect(wheelKeys(-3, at, { alternate: true, mouse: true })).toEqual([
+    { type: 'wheel', by: -3, x: 3, y: 7 },
+  ])
+  expect(wheelKeys(2, at, { alternate: false, mouse: false })).toEqual([
+    { type: 'wheel', by: 2, x: 3, y: 7 },
+  ])
 })
