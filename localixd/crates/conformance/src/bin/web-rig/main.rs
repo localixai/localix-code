@@ -10,8 +10,9 @@
 //! signs it in and waits until it is linked and trusted, lets the page's origin in, and prints
 //! one line, `{"ready":{"relay","account","machine","token","local"}}`: the token is the issuer's
 //! for `localix-web`, the same account; `local` the daemon's own port for a page's stream with no
-//! relay between (`ws://127.0.0.1:<port>/v1/local`). Then it reads one command a line on stdin and answers each
-//! with one line on stdout:
+//! relay between (`ws://127.0.0.1:<port>/v1/local`). `WEB_RIG_NAME` names the account's person
+//! (the profile's `name`, a test's own unless set), for a picture of the page. Then it reads one
+//! command a line on stdin and answers each with one line on stdout:
 //!
 //! - the machine's trust: `{"requests":{}}` (waits until the machine lists one request ready, as
 //!   a person running `devices requests` sees it), `{"approve":"<code>"}`, `{"deny":"<id>"}`,
@@ -95,6 +96,10 @@ fn args() -> Result<(PathBuf, String), Failure> {
 impl Rig {
     fn start(daemon: &Path, origin: &str) -> Result<(Self, Value), Failure> {
         let issuer = issuer::serve(HOLD)?;
+        // A picture of the page names its person as a person (`WEB_RIG_NAME`), not as a test.
+        if let Ok(name) = std::env::var("WEB_RIG_NAME") {
+            issuer.with(move |fake| fake.named(&name));
+        }
         let relay = Relay::start(&Options::new(issuer.url()).web(origin))?;
         let home = Home::new();
         let port = serve::free_port()?;

@@ -88,6 +88,8 @@ pub struct Issuer {
     profile: Profile,
     /// The `preferred_username` and `picture` the profile names, when a test set them.
     person: (Option<String>, Option<String>),
+    /// The `name` the profile says in place of [`NAME`], when a run set one.
+    name: Option<String>,
     id_token: IdToken,
     next: u64,
     refuse_refresh: bool,
@@ -119,6 +121,7 @@ impl Issuer {
             subject: SUBJECT.to_owned(),
             profile: Profile::Given,
             person: (None, None),
+            name: None,
             id_token: IdToken::SubOnly,
             next: 0,
             refuse_refresh: false,
@@ -147,6 +150,12 @@ impl Issuer {
     /// from now on.
     pub fn person(&mut self, login: &str, picture: &str) {
         self.person = (Some(login.to_owned()), Some(picture.to_owned()));
+    }
+
+    /// Say `name` as the profile's `name` from now on, in place of [`NAME`]: a picture of the page
+    /// (the web rig's `WEB_RIG_NAME`) shows a person's name where a test's would read as one.
+    pub fn named(&mut self, name: &str) {
+        self.name = Some(name.to_owned());
     }
 
     /// Put the email (verified, said as the string `"true"`, as some issuers do) in the ID

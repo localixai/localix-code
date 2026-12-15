@@ -47,8 +47,7 @@ impl Issuer {
             Profile::Other => format!("{own}-other"),
             Profile::Down => return (503, String::new()),
         };
-        let mut profile =
-            json!({ "sub": subject, "email": EMAIL, "email_verified": true, "name": NAME });
+        let mut profile = json!({ "sub": subject, "email": EMAIL, "email_verified": true, "name": self.name.as_deref().unwrap_or(NAME) });
         if let (Some(login), Some(said)) = (&self.person.0, profile.as_object_mut()) {
             said.insert("preferred_username".to_owned(), json!(login));
         }
