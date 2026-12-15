@@ -1,0 +1,119 @@
+/**
+ * A picture, a film or a sound drawn in a tab: its bytes read through the host (`FilesPort.bytes`,
+ * localixd's `files/read`), made a local address of this page alone, and drawn by the browser's own
+ * element with its own controls. An svg is drawn as an image, so nothing in it runs or reaches the
+ * page. Read again on each change the project tells (`changed`). What cannot be drawn says why in
+ * one quiet line: too large for the read, gone, or a kind this browser does not play.
+ */
+import { useEffect, useState } from 'react'
+
+import { sizeOf } from '../home/machine-section.tsx'
+import type { FilesPort } from './files-port.ts'
+import type { Media, MediaKind } from './media.ts'
+import { mediaOf } from './media.ts'
+
+/** What is drawn: a local address of the bytes, or why there is none; null while it reads. */
+type Shown = { readonly url: string } | { readonly note: string } | null
+
+const CANNOT: Readonly<Record<MediaKind, string>> = {
+  picture: 'This picture cannot be shown here.',
+  video: 'This film cannot be played here.',
+  sound: 'This sound cannot be played here.',
+}
+
+/** The bytes of `path` as a local address while the view lives, read again on `changed`. */
+function useBytes(files: FilesPort, path: string, type: string, changed: unknown): Shown {
+  const [shown, setShown] = useState<{ readonly path: string; readonly shown: Shown } | null>(null)
+  useEffect(() => {
+    const read = files.bytes
+    if (read === undefined) {
+      setShown({ path, shown: { note: 'This file has no text to show.' } })
+      return undefined
+    }
+    let live = true
+    let url: string | null = null
+    void read(path).then((bytes) => {
+      if (!live) return
+      if ('data' in bytes) {
+        url = URL.createObjectURL(new Blob([bytes.data as BlobPart], { type }))
+        setShown({ path, shown: { url } })
+      } else if ('tooLarge' in bytes) {
+        const size = sizeOf(bytes.tooLarge)
+        setShown({ path, shown: { note: `This file is too large to show here (${size}).` } })
+      } else if ('gone' in bytes) {
+        setShown({ path, shown: { note: 'This file is no longer there.' } })
+      } else setShown({ path, shown: { note: bytes.note } })
+    })
+    return () => {
+      live = false
+      if (url !== null) URL.revokeObjectURL(url)
+    }
+  }, [files, path, type, changed])
+  return shown?.path === path ? shown.shown : null
+}
+
+/** The browser's element for `kind`, drawing `url`; `failed` when it cannot. */
+function Played(props: {
+  readonly kind: MediaKind
+  readonly url: string
+  readonly name: string
+  readonly failed: () => void
+}) {
+  const { kind, url, name, failed } = props
+  if (kind === 'picture')
+    return <img className="lx-media-picture" src={url} alt={name} onError={failed} />
+  if (kind === 'video') {
+    return (
+      // A film's own controls keep their drags: a phone's sheet does not move under them.
+      <video
+        className="lx-media-video"
+        src={url}
+        controls
+        playsInline
+        aria-label={name}
+        onError={failed}
+        data-vaul-no-drag=""
+      />
+    )
+  }
+  return (
+    <audio
+      className="lx-media-sound"
+      src={url}
+      controls
+      aria-label={name}
+      onError={failed}
+      data-vaul-no-drag=""
+    />
+  )
+}
+
+/** Why nothing is drawn: not a kind drawn here, the element could not draw it, or the read's
+ * note; null while it is drawn or read. */
+function noteOf(media: Media | null, shown: Shown, failed: boolean): string | null {
+  if (media === null) return 'This file has no text to show.'
+  if (failed) return CANNOT[media.kind]
+  return shown !== null && 'note' in shown ? shown.note : null
+}
+
+export function MediaView(props: {
+  readonly files: FilesPort
+  readonly path: string
+  readonly changed: unknown
+}) {
+  const { files, path, changed } = props
+  const media = mediaOf(path)
+  const shown = useBytes(files, path, media?.type ?? 'application/octet-stream', changed)
+  const [failed, setFailed] = useState<string | null>(null)
+  const name = path.split('/').at(-1) ?? path
+  const url = shown !== null && 'url' in shown ? shown.url : null
+  const note = noteOf(media, shown, failed !== null && failed === url)
+  return (
+    <div className="lx-media" data-kind={media?.kind}>
+      {note !== null ? <p className="lx-media-note">{note}</p> : null}
+      {note === null && url !== null && media !== null ? (
+        <Played kind={media.kind} url={url} name={name} failed={() => setFailed(url)} />
+      ) : null}
+    </div>
+  )
+}

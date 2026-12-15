@@ -2,7 +2,7 @@
  * The names of the chat's line glyphs, a closed set (LS-TYPE-4). The drawings are in
  * `icons/icon.tsx`; pure helpers name a glyph by this union without pulling in React.
  */
-const ICON_NAMES = [
+export const ICON_NAMES = [
   'arrow-down',
   'arrow-left',
   'arrow-right',
@@ -10,6 +10,7 @@ const ICON_NAMES = [
   'back',
   'check',
   'chevron-down',
+  'chevron-left',
   'chevron-right',
   'copy',
   'cross',
@@ -42,6 +43,9 @@ const ICON_NAMES = [
   'link',
   'open',
   'compact',
+  'chat',
+  'bell',
+  'sidebar',
   'gear',
   'doc',
   'eye',
@@ -67,5 +71,10 @@ const ICON_NAMES = [
   'sync',
   'publish',
   'folder-plus',
+  'fill',
+  'board',
+  'coffee',
+  'phone',
+  'computer',
 ] as const
 export type IconName = (typeof ICON_NAMES)[number]

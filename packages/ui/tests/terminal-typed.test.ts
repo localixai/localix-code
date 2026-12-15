@@ -19,8 +19,8 @@ describe('a phone keyboard’s edits as terminal keys', () => {
 
   test('a word the keyboard corrects is taken back and typed again', () => {
     expect(typedBetween(`${GUARD}teh`, `${GUARD}the `, NONE_HELD)).toEqual([
-      { type: 'key', code: 'Backspace', text: null, mods: expect.anything() },
-      { type: 'key', code: 'Backspace', text: null, mods: expect.anything() },
+      { type: 'key', code: 'Backspace', text: null, mods: expect.anything(), optionMeta: false },
+      { type: 'key', code: 'Backspace', text: null, mods: expect.anything(), optionMeta: false },
       { type: 'text', text: 'he ' },
     ])
   })
@@ -34,7 +34,7 @@ describe('a phone keyboard’s edits as terminal keys', () => {
     const keys = typedBetween(GUARD, `${GUARD}make\n`, NONE_HELD)
     expect(keys).toEqual([
       { type: 'text', text: 'make' },
-      { type: 'key', code: 'Enter', text: '\r', mods: expect.anything() },
+      { type: 'key', code: 'Enter', text: '\r', mods: expect.anything(), optionMeta: false },
     ])
   })
 
@@ -45,6 +45,7 @@ describe('a phone keyboard’s edits as terminal keys', () => {
         code: 'KeyC',
         text: 'c',
         mods: { shift: false, ctrl: true, alt: false, meta: false },
+        optionMeta: false,
       },
       { type: 'text', text: 'd' },
     ])

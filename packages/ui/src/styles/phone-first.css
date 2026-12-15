@@ -1,0 +1,494 @@
+/*
+ * The first screen (`first-run/`), on the phone alone and in a window's new chat with no
+ * machine: a column no wider than a phone, the picture and its words in the middle of what is left
+ * and the actions at the thumb (under a mouse, right under what they act on); each step slides in
+ * from the side it was reached from, under its back arrow and title. The places are large cards;
+ * this phone's agents are rows on one card a step above the ground, a hairline between them. Colours come only from the
+ * tokens; the cards' fill is the text's colour over the ground, so it follows the theme.
+ */
+/* The old phone's own type scale, a step over the editor's: its body 15, its large 16, its small
+   13 and its note 14 at the default text size, and as much larger or smaller with Settings' Text
+   size, since each is drawn from the scale's tokens. */
+.lx-first {
+  --lx-first-body: calc((var(--lx-text-lg) + var(--lx-text-xl)) / 2);
+  --lx-first-large: var(--lx-text-xl);
+  --lx-first-small: var(--lx-text-md);
+  --lx-first-note: var(--lx-text-lg);
+  font-size: var(--lx-first-body);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--lx-space-4);
+  width: 100%;
+  max-width: 26.25rem;
+  height: 100%;
+  min-height: 0;
+  margin: 0 auto;
+  padding: var(--lx-space-8) var(--lx-space-5);
+  overflow-y: auto;
+  color: var(--lx-fg);
+}
+
+/* The column scrolls when it is taller than the screen: its parts keep their own height and never
+   shrink to fit it (a squeezed button cannot be tapped). */
+.lx-first > *,
+.lx-first-step > * {
+  flex-shrink: 0;
+}
+
+.lx-first-step {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--lx-space-4);
+  animation: lx-first-on var(--lx-duration-item) var(--lx-ease-soft) both;
+}
+
+.lx-first-step[data-way='back'] {
+  animation-name: lx-first-back;
+}
+
+@keyframes lx-first-on {
+  from {
+    opacity: 0;
+    transform: translateX(var(--lx-space-7));
+  }
+}
+
+@keyframes lx-first-back {
+  from {
+    opacity: 0;
+    transform: translateX(calc(-1 * var(--lx-space-7)));
+  }
+}
+
+.lx-first-top {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--lx-space-3);
+}
+
+.lx-first-title {
+  margin: 0;
+  font-size: calc(var(--lx-text-display) + var(--lx-space-1));
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-align: center;
+}
+
+.lx-first-lead {
+  margin: 0 0 var(--lx-space-2);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-first-body);
+  text-align: center;
+}
+
+.lx-first-hint {
+  margin: 0;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-first-small);
+  text-align: center;
+}
+
+.lx-first-note {
+  margin: 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-first-note);
+  line-height: 1.45;
+}
+
+.lx-first-problem {
+  margin: 0;
+  color: var(--lx-error);
+}
+
+/* A step's actions stay in sight on a short screen (landscape, large text): the step scrolls
+   under them, and the main action is never cut by the screen's edge. */
+/* The first server's setup, as a flow (`FirstInstall`): the column a dialog's width, its note
+   under it. */
+.lx-first-flow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-5);
+  width: min(var(--lx-dialog-width), 100%);
+  margin-inline: auto;
+  padding-block-start: var(--lx-space-7);
+}
+
+.lx-first-flow > .lx-first-hint {
+  margin: 0;
+  text-align: center;
+}
+
+.lx-first-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--lx-z-sticky);
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-2);
+  padding-top: var(--lx-space-3);
+  background: var(--lx-bg);
+}
+
+/* What to run, when a step's way is a command: how to open a terminal, the command to copy, and
+   the other ways under it, on the column's left edge. */
+.lx-first-how {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-2);
+  min-width: 0;
+  margin-bottom: var(--lx-space-3);
+  text-align: start;
+}
+
+.lx-first-how > .lx-first-hint {
+  color: var(--lx-fg-soft);
+  text-align: start;
+}
+
+/* A way one step away (another way to install, what the system said): a quiet summary, its ring
+   a step clear of the words, which keep the column's edge; what it opens under it. */
+.lx-first-more > summary {
+  width: fit-content;
+  margin-inline: auto;
+  padding-inline: var(--lx-space-1);
+  border-radius: var(--lx-radius-1);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-first-small);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .lx-first-more > summary:hover {
+    color: var(--lx-fg);
+  }
+}
+
+.lx-first-more[open] > summary {
+  margin-bottom: var(--lx-space-2);
+}
+
+.lx-first-more[data-said] p {
+  margin: 0;
+  color: var(--lx-fg-soft);
+  font: var(--lx-text-xs) / 1.5 var(--lx-mono);
+  overflow-wrap: anywhere;
+}
+
+/* Nothing settled yet: the note breathes while the first try runs. */
+.lx-first[data-at='starting'] .lx-first-note {
+  animation: lx-first-breathe 1.6s ease-in-out infinite;
+}
+
+@keyframes lx-first-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-first[data-at='starting'] .lx-first-note {
+    animation: none;
+  }
+}
+
+/* A form's actions stand at the screen's foot, where an answer grows up into the empty space and
+   the main button stays under the finger. */
+.lx-first-foot {
+  margin-top: auto;
+}
+
+.lx-first-back:focus-visible,
+.lx-where-way:focus-visible,
+.lx-first-row:focus-visible {
+  outline: var(--lx-space-0) solid var(--lx-focus);
+  outline-offset: calc(-1 * var(--lx-space-0));
+}
+
+/* A step's top: the back arrow at the left, the title centred over the step. */
+.lx-first-head {
+  display: grid;
+  grid-template-columns:
+    calc(var(--lx-space-8) + var(--lx-space-4)) 1fr
+    calc(var(--lx-space-8) + var(--lx-space-4));
+  align-items: center;
+  margin: calc(-1 * var(--lx-space-4)) calc(-1 * var(--lx-space-3)) var(--lx-space-2);
+}
+
+.lx-first-head-title {
+  margin: 0;
+  font-size: var(--lx-first-large);
+  font-weight: 600;
+  text-align: center;
+}
+
+.lx-first-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--lx-space-8) + var(--lx-space-4));
+  height: calc(var(--lx-space-8) + var(--lx-space-4));
+  padding: 0;
+  border: 0;
+  border-radius: var(--lx-radius-round);
+  background: transparent;
+  color: var(--lx-fg);
+}
+
+.lx-first-back:active {
+  background: var(--lx-veil-3);
+}
+
+/* The two places a person's agents run, as two large cards one over the other. */
+.lx-where-ways {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-3);
+}
+
+.lx-where-way {
+  display: grid;
+  /* The glyph's column is the glyph's own width (a way's mark or its 20 glyph), so it never
+     runs into the words, whatever the look's spacing steps are. */
+  grid-template-columns: auto 1fr;
+  column-gap: var(--lx-space-4);
+  row-gap: var(--lx-space-1);
+  align-content: center;
+  align-items: center;
+  width: 100%;
+  min-height: calc(2 * var(--lx-space-8) + var(--lx-space-5));
+  padding: var(--lx-space-4);
+  border: 0;
+  border-radius: calc(var(--lx-radius-4) + var(--lx-space-1));
+  background: color-mix(in srgb, var(--lx-fg) 7%, var(--lx-bg));
+  color: var(--lx-fg);
+  font: inherit;
+  text-align: left;
+}
+
+.lx-where-way:active {
+  background: color-mix(in srgb, var(--lx-fg) 11%, var(--lx-bg));
+}
+
+/* The glyph alone, in the soft ink: the card is the one box. */
+.lx-where-way-icon {
+  display: grid;
+  grid-row: span 2;
+  place-items: center;
+  color: var(--lx-fg-soft);
+}
+
+/* A sign-in way's own mark in the glyph's place, in the text's colour. */
+.lx-where-way-mark {
+  flex: none;
+  width: var(--lx-space-5);
+  height: var(--lx-space-5);
+  color: var(--lx-fg);
+}
+
+.lx-where-way-title {
+  font-size: var(--lx-first-large);
+  font-weight: 600;
+}
+
+.lx-where-way-about {
+  grid-column: 2;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-first-small);
+  line-height: 1.35;
+}
+
+/* A card that only says something awaited (a machine that shows by itself once on): its glyph
+   breathes, as a skeleton does; still under reduced motion. */
+.lx-where-way[data-waiting] .lx-where-way-icon {
+  animation: lx-breathe 1.6s var(--lx-ease-standard) infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-where-way[data-waiting] .lx-where-way-icon {
+    animation: none;
+  }
+}
+
+/* This phone's agents: the note, the card of rows, and Set up at the thumb. */
+.lx-first-new {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--lx-space-6);
+}
+
+.lx-first-new > .lx-button-block {
+  margin-top: auto;
+}
+
+/* The main button's words at the scale's body size, as every word of the first screen. */
+.lx-first .lx-button-block {
+  font-size: var(--lx-first-body);
+}
+
+.lx-first-group {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: calc(var(--lx-radius-4) + var(--lx-space-2));
+  background: color-mix(in srgb, var(--lx-fg) 7%, var(--lx-bg));
+}
+
+.lx-first-group > * + * {
+  box-shadow: inset 0 1px 0 var(--lx-line-soft);
+}
+
+.lx-first-row {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--lx-space-4) + var(--lx-space-0));
+  width: 100%;
+  min-width: 0;
+  min-height: calc(var(--lx-space-8) + var(--lx-space-7));
+  padding: calc(var(--lx-space-3) + var(--lx-space-0)) var(--lx-space-5);
+  border: 0;
+  background: transparent;
+  color: var(--lx-fg);
+  font: inherit;
+  text-align: left;
+}
+
+.lx-first-row-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--lx-fg-soft);
+}
+
+.lx-first-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lx-first-row-label {
+  font-size: var(--lx-first-large);
+  overflow-wrap: anywhere;
+}
+
+.lx-first-row-detail {
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-first-small);
+  overflow-wrap: anywhere;
+}
+
+/* The way to a computer: the command, the code's field, and Connect at the foot. */
+.lx-first-form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--lx-space-4);
+}
+
+.lx-first-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-1);
+}
+
+.lx-first-label {
+  font-weight: 600;
+}
+
+/* A field a finger types into is a finger tall. */
+.lx-first-field .lx-input {
+  height: calc(var(--lx-space-8) + var(--lx-space-5));
+  font-size: var(--lx-first-large);
+  letter-spacing: 0.08em;
+}
+
+/* Under a mouse (a browser, a computer's app) there is no thumb to reach: the ways stand in one
+   centred column at a reading width, each step as tall as it is, its action right under its
+   field, never at the window's foot. */
+@media (pointer: fine) {
+  .lx-first {
+    justify-content: center;
+  }
+
+  .lx-first-step,
+  .lx-first-top,
+  .lx-first-form,
+  .lx-first-new {
+    flex: none;
+  }
+
+  .lx-first-foot,
+  .lx-first-new > .lx-button-block {
+    margin-top: 0;
+  }
+
+  .lx-first-actions {
+    position: static;
+  }
+
+  /* A computer's screen reads at its own size, as the Desktop app's window does: the window's
+     text, a smaller picture, and each way a compact row rather than a finger's card. */
+  .lx-first {
+    --lx-first-body: var(--lx-text-md);
+    --lx-first-large: var(--lx-text-md);
+    --lx-first-small: var(--lx-text-sm);
+    max-width: 22.5rem;
+    gap: var(--lx-space-3);
+  }
+
+  .lx-first .lx-pic-hero {
+    height: 5.5rem;
+  }
+
+  .lx-first-title {
+    font-size: var(--lx-text-xl);
+  }
+
+  .lx-first-lead {
+    margin-bottom: var(--lx-space-1);
+  }
+
+  .lx-first-actions {
+    gap: var(--lx-space-1);
+    padding-top: var(--lx-space-2);
+  }
+
+  .lx-where-ways {
+    gap: var(--lx-space-1);
+  }
+
+  .lx-where-way {
+    column-gap: var(--lx-space-4);
+    row-gap: 0;
+    min-height: calc(var(--lx-space-8) + var(--lx-space-3));
+    padding: var(--lx-space-2) var(--lx-space-3);
+    border-radius: var(--lx-radius-3);
+    background: color-mix(in srgb, var(--lx-fg) 4%, var(--lx-bg));
+  }
+
+  .lx-where-way:hover {
+    background: color-mix(in srgb, var(--lx-fg) 7%, var(--lx-bg));
+  }
+
+  .lx-where-way-icon svg {
+    width: var(--lx-space-5);
+    height: var(--lx-space-5);
+  }
+
+  .lx-where-way-title {
+    font-weight: 500;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-first-step {
+    animation: none;
+  }
+}

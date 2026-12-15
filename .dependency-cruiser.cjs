@@ -15,6 +15,50 @@ module.exports = {
       to: { circular: true },
     },
     {
+      // TERM-119: the fixtures are for development and tests only. A shipped page, a host or a
+      // shared package never takes them; a dev page, the catalogue and the tests may.
+      name: 'TERM-119-fixtures-not-in-product',
+      severity: 'error',
+      from: { pathNot: ['^packages/fixtures/', '/src/dev/', '/tests/', '^apps/catalog/'] },
+      to: { path: '^packages/fixtures/' },
+    },
+    {
+      // TERM-120: the page's technical preview (`apps/web/preview`) is for development alone. The
+      // shipped page (`app/`) and its host (`src/`) never take from it; it takes from them.
+      name: 'TERM-120-preview-not-in-product',
+      severity: 'error',
+      from: { path: '^apps/web/(app|src)/' },
+      to: { path: '^apps/web/preview/' },
+    },
+    {
+      // TERM-118: inside the relay transport, the platform is `browser/`'s alone and each part
+      // reaches only those below it: protocol ← crypto's port ← noise ← core ← transport.
+      name: 'TERM-118-relay-pure-parts',
+      severity: 'error',
+      from: { path: '^packages/transport-relay/src/(protocol|crypto|noise|trust|core)/' },
+      to: { path: '^packages/transport-relay/src/(browser|transport)/' },
+    },
+    {
+      name: 'TERM-118-relay-protocol-below-all',
+      severity: 'error',
+      from: { path: '^packages/transport-relay/src/(protocol|crypto)/' },
+      to: { path: '^packages/transport-relay/src/(noise|trust|core)/' },
+    },
+    {
+      // noise and trust are side by side under core: the channel and the log know nothing of
+      // each other, and neither knows the core that joins them.
+      name: 'TERM-118-relay-noise-below-core',
+      severity: 'error',
+      from: { path: '^packages/transport-relay/src/noise/' },
+      to: { path: '^packages/transport-relay/src/(core|trust)/' },
+    },
+    {
+      name: 'TERM-118-relay-trust-below-core',
+      severity: 'error',
+      from: { path: '^packages/transport-relay/src/trust/' },
+      to: { path: '^packages/transport-relay/src/(core|noise)/' },
+    },
+    {
       name: 'not-to-unresolvable',
       severity: 'error',
       from: {},

@@ -124,13 +124,21 @@ const HANDLERS: Handlers = {
     agents: { ...state.agents, terminal: op.terminal },
   }),
   'terminal.frame': (state, op) => {
-    const shown = state.terminals.shown
-    if (shown && shownId(shown) === op.frame.terminal) {
+    const { panes } = state.terminals
+    const showing = Object.keys(panes).filter(
+      (pane) => shownId(panes[pane] ?? null) === op.frame.terminal,
+    )
+    if (showing.length > 0) {
       const { total, offset, len } = op.frame.scroll
-      const screen = applyFrame(shown.screen, op.frame)
-      const back = Math.max(0, total - offset - len)
-      const terminal = { ...shown, screen, back, history: total, mouse: op.frame.mouse }
-      return { ...state, terminals: { ...state.terminals, shown: terminal } }
+      const next = { ...panes }
+      for (const pane of showing) {
+        const shown = panes[pane]
+        if (shown === undefined) continue
+        const screen = applyFrame(shown.screen, op.frame)
+        const back = Math.max(0, total - offset - len)
+        next[pane] = { ...shown, screen, back, history: total, mouse: op.frame.mouse }
+      }
+      return { ...state, terminals: { ...state.terminals, panes: next } }
     }
     const signIn = state.agents.terminal
     const on = signIn && 'terminal' in signIn.state ? signIn.state.terminal : null
@@ -142,10 +150,11 @@ const HANDLERS: Handlers = {
     ...state,
     terminals: { ...state.terminals, list: op.list },
   }),
-  'terminal.shown': (state, op) => ({
-    ...state,
-    terminals: { ...state.terminals, shown: op.shown },
-  }),
+  'terminal.shown': (state, op) => {
+    const { [op.pane]: _was, ...rest } = state.terminals.panes
+    const panes = op.shown === null ? rest : { ...rest, [op.pane]: op.shown }
+    return { ...state, terminals: { ...state.terminals, panes } }
+  },
   workspace: (state, op) => ({ ...state, workspace: op.workspace }),
   host: (state, op) => ({ ...state, host: op.host }),
   settings: (state, op) => ({ ...state, settings: op.settings }),
@@ -153,8 +162,20 @@ const HANDLERS: Handlers = {
   favourites: (state, op) => ({ ...state, favourites: op.favourites }),
   projects: (state, op) => ({ ...state, projects: op.projects }),
   machine: (state, op) => ({ ...state, machine: op.machine }),
+  system: (state, op) => ({ ...state, system: op.system }),
+  devices: (state, op) => ({ ...state, devices: op.devices }),
   log: (state, op) => ({ ...state, log: op.log }),
   account: (state, op) => ({ ...state, account: op.account }),
+  tasks: (state, op) => ({ ...state, tasks: op.tasks }),
+  task: (state, op) => ({
+    ...state,
+    tasks: { ...state.tasks, byId: { ...state.tasks.byId, [op.task.id]: op.task } },
+  }),
+  'task.remove': (state, op) => {
+    const { [op.id]: _gone, ...byId } = state.tasks.byId
+    return { ...state, tasks: { ...state.tasks, byId } }
+  },
+  'tasks.status': (state, op) => ({ ...state, tasks: { ...state.tasks, status: op.status } }),
 }
 
 /** The state after `op`. */

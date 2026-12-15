@@ -4,7 +4,12 @@
 import { describe, expect, test } from 'bun:test'
 
 import type { PaletteSources } from '../src/palette/palette-entries.ts'
-import { fileEntries, paletteSections, syncEntries } from '../src/palette/palette-entries.ts'
+import {
+  fileEntries,
+  paletteCounts,
+  paletteSections,
+  syncEntries,
+} from '../src/palette/palette-entries.ts'
 
 const none = () => undefined
 const sources: PaletteSources = {
@@ -62,5 +67,22 @@ describe('the palette', () => {
     expect(titles(paletteSections(all, [], '', 'Commands'))).toEqual([
       ['Commands', ['New Chat', 'New Terminal', 'Show Files']],
     ])
+  })
+})
+
+describe('the scopes while something is typed', () => {
+  test('each counts what answers in it, and All counts every one', () => {
+    const files = fileEntries(sources, [{ path: 'src/cart.ts', folder: false }])
+    expect(paletteCounts(all, files, 'cart')).toEqual({
+      All: 7,
+      Sessions: 6,
+      Files: 1,
+      Commands: 0,
+      Projects: 0,
+    })
+  })
+
+  test('nothing typed counts nothing', () => {
+    expect(paletteCounts(all, [], '  ')).toBeNull()
   })
 })

@@ -1,0 +1,254 @@
+/**
+ * The one Settings (TERM-121), the same on every host: its sections in a list on the left, with a
+ * search over their names and what they hold, and the chosen section's page on the right under its
+ * title and one line. Account: the Localix Account, the machines, the agents of the machine in use,
+ * the plans' usage. App: General (how chats behave), Appearance, Terminal, Keyboard (not under a
+ * finger) and About (where the host is an app). Each thing has one section and no other place.
+ * Every way in asks for its section (`settings-at.ts`). In the window it is a layer of the side
+ * (`side-stack.tsx`): the list in the side, the section in the main place; in a place of its own
+ * (`SettingsPage`), narrow, the list is a page and a section opens over it with Back.
+ */
+import type { ViewState } from '@localix-code/contracts'
+import { SettingsSection } from '@localix-code/ui-kit'
+import { motion } from 'motion/react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+
+import { Icon } from '../icons/icon.tsx'
+import { useNarrower } from '../lib/use-narrower.ts'
+import { useCoarse } from '../lib/screen.ts'
+import { MOTION } from '../motion/transitions.ts'
+import { MachinesPage } from '../machines/machines-page.tsx'
+import { OwnAccountRow } from '../machines/own-account.tsx'
+import { useSlots } from '../slots.tsx'
+import { AccountBody } from './account-section.tsx'
+import { AgentsPanel } from './agents-panel.tsx'
+import type { SettingsPlace } from './settings-at.ts'
+import {
+  askSettings,
+  PLACE_WORDS,
+  putSectionOver,
+  SETTINGS_PLACES,
+  useSectionOver,
+  useSettingsAt,
+} from './settings-at.ts'
+import type { ClaimHead, PanelHead } from './panel-head.tsx'
+import { PanelHeadContext, usePanelHead } from './panel-head.tsx'
+import { AppSections } from './settings-app.tsx'
+import { GeneralSection } from './settings-general.tsx'
+import { KeysSection } from './settings-keys.tsx'
+import { AppearanceSection, TerminalSection } from './settings-look.tsx'
+import { Usage } from './usage-page.tsx'
+import { ChosenMark } from '../motion/chosen-mark.tsx'
+
+/** The Localix Account: the window's own where the host signs in itself, else localixd's. */
+function AccountPlace({ state }: { readonly state: ViewState }) {
+  const { machines } = useSlots()
+  return machines?.account === true ? (
+    <SettingsSection>
+      <OwnAccountRow account={state.account} />
+    </SettingsSection>
+  ) : (
+    <AccountBody account={state.account} />
+  )
+}
+
+function AboutPlace() {
+  const { app } = useSlots()
+  return app ? <AppSections app={app} /> : null
+}
+
+/** Each section's page. */
+const BODIES: {
+  readonly [P in SettingsPlace]: (props: {
+    readonly state: ViewState
+    /** Machines: whether it opens on the machine in use; `n` remakes it at each ask. */
+    readonly here: boolean
+    readonly n: number
+  }) => ReactNode
+} = {
+  account: ({ state }) => <AccountPlace state={state} />,
+  machines: ({ state, here, n }) => (
+    <MachinesPage key={n} state={state} start={here ? 'here' : 'list'} />
+  ),
+  agents: ({ state }) => <AgentsPanel state={state} />,
+  usage: ({ state }) => <Usage state={state} />,
+  general: ({ state }) => <GeneralSection state={state} />,
+  appearance: () => <AppearanceSection />,
+  terminal: () => <TerminalSection />,
+  keyboard: () => <KeysSection />,
+  about: () => <AboutPlace />,
+}
+
+/** The sections this host has: no keys to record under a finger, no About without an app. */
+function usePlaces(): readonly SettingsPlace[] {
+  const touch = useCoarse()
+  const { app } = useSlots()
+  return SETTINGS_PLACES.filter(
+    (place) => !(place === 'keyboard' && touch) && !(place === 'about' && app === undefined),
+  )
+}
+
+/** The sections whose name or words hold every word of `query`. */
+function found(places: readonly SettingsPlace[], query: string): readonly SettingsPlace[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  return places.filter((place) => {
+    const text = `${PLACE_WORDS[place].label} ${PLACE_WORDS[place].words}`.toLowerCase()
+    return words.every((word) => text.includes(word))
+  })
+}
+
+function Nav(props: {
+  readonly places: readonly SettingsPlace[]
+  readonly at: SettingsPlace
+  readonly pick: (place: SettingsPlace) => void
+  readonly close: (() => void) | undefined
+}) {
+  const [query, setQuery] = useState('')
+  const shown = found(props.places, query)
+  const groups = (['Account', 'App'] as const).map((group) => ({
+    group,
+    places: shown.filter((place) => PLACE_WORDS[place].group === group),
+  }))
+  return (
+    <nav className="lx-settings-nav" aria-label="Settings">
+      {props.close ? (
+        <button type="button" className="lx-settings-leave" onClick={props.close}>
+          <Icon name="back" />
+          Back to App
+        </button>
+      ) : null}
+      <label className="lx-search">
+        <Icon name="search" />
+        <input
+          type="search"
+          value={query}
+          placeholder="Search"
+          aria-label="Search settings"
+          spellCheck={false}
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => (event.key === 'Escape' && query ? setQuery('') : undefined)}
+        />
+      </label>
+      {groups.map(({ group, places }) =>
+        places.length === 0 ? null : (
+          <div key={group} className="lx-settings-group">
+            <h2 className="lx-settings-group-name">{group}</h2>
+            {places.map((place) => (
+              <button
+                key={place}
+                type="button"
+                className="lx-settings-place"
+                aria-current={place === props.at ? 'page' : undefined}
+                onClick={() => props.pick(place)}
+              >
+                {place === props.at ? (
+                  <ChosenMark group="lx-settings-here" className="lx-settings-here" />
+                ) : null}
+                <Icon name={PLACE_WORDS[place].icon} />
+                <span>{PLACE_WORDS[place].label}</span>
+              </button>
+            ))}
+          </div>
+        ),
+      )}
+      {shown.length === 0 ? <p className="lx-quiet lx-settings-none">Nothing matches.</p> : null}
+    </nav>
+  )
+}
+
+/** The sections' list bound to the one Settings: the side's, or the left of the two columns. */
+export function SettingsNav(props: { readonly close?: (() => void) | undefined }) {
+  const { place: at } = useSettingsAt()
+  const places = usePlaces()
+  return <Nav places={places} at={at} pick={(place) => askSettings(place)} close={props.close} />
+}
+
+/** A section's page comes in as it is chosen: a short fade and a small rise (only the fade under
+ *  Reduce Motion), its scroll at its top. */
+const PAGE_IN = { opacity: 0, y: 6 } as const
+const PAGE_SHOWN = { opacity: 1, y: 0 } as const
+
+/** The chosen section's page: its title and line, then what it holds; `back` at its head. */
+export function SettingsSectionPage(props: {
+  readonly state: ViewState
+  readonly back?: ReactNode
+}) {
+  const { place: at, here, n } = useSettingsAt()
+  const words = PLACE_WORDS[at]
+  return (
+    <motion.section
+      key={at}
+      className="lx-settings-page"
+      aria-label={words.label}
+      initial={PAGE_IN}
+      animate={PAGE_SHOWN}
+      transition={MOTION.item}
+    >
+      {props.back ?? null}
+      <header className="lx-prefs-head">
+        <h1 className="lx-prefs-title">{words.label}</h1>
+        <p className="lx-prefs-lead">{words.lead}</p>
+      </header>
+      {BODIES[at]({ state: props.state, here, n })}
+    </motion.section>
+  )
+}
+
+/**
+ * Settings in one place of its own (a panel over the screen, a phone's page): the list and the
+ * section side by side, or, narrow, the list and then the section over it with Back.
+ */
+export function SettingsPage(props: {
+  readonly state: ViewState
+  /** Where Settings stands in place of the window's work: Back to App puts it away. */
+  readonly close?: () => void
+}) {
+  // Narrow, whether a section's page stands over the list: an ask puts it there (`settings-at.ts`).
+  const open = useSectionOver()
+  const frame = useRef<HTMLDivElement>(null)
+  const over = useNarrower(frame, NARROW_REM) && open
+  const head = useSectionHead(over)
+  // A panel's head says the way back where there is one; the section draws its own Back alone.
+  const back = head.owned ? null : (
+    <button type="button" className="lx-settings-back" onClick={() => putSectionOver(false)}>
+      <Icon name="back" />
+      Settings
+    </button>
+  )
+  return (
+    <div ref={frame} className="lx-settings-frame">
+      <div className="lx-settings" data-open={open ? '' : undefined}>
+        <SettingsNav close={props.close} />
+        <PanelHeadContext.Provider value={head.inner}>
+          <SettingsSectionPage state={props.state} back={back} />
+        </PanelHeadContext.Provider>
+      </div>
+    </div>
+  )
+}
+
+/** The width under which the section stands over the list (`prefs.css`, its container query). */
+const NARROW_REM = 40
+
+/**
+ * The panel's head while Settings has a way back: narrow, the section standing over the list
+ * (`over`) is a step, its pages' steps after it; wide, the list beside the section, its pages'
+ * steps alone. `inner` is what its pages claim by; none where no panel gives a head.
+ */
+function useSectionHead(over: boolean): {
+  readonly owned: boolean
+  readonly inner: ClaimHead | null
+} {
+  const claim = usePanelHead()
+  const { place } = useSettingsAt()
+  const [inner, setInner] = useState<readonly PanelHead[]>([])
+  const shown = over || inner.length > 0
+  useLayoutEffect(() => {
+    if (claim === null || !shown) return undefined
+    const section = { title: PLACE_WORDS[place].label, back: () => putSectionOver(false) }
+    claim(over ? [section, ...inner] : inner)
+    return () => claim([])
+  }, [claim, shown, over, place, inner])
+  return { owned: claim !== null, inner: claim === null ? null : setInner }
+}

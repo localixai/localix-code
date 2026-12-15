@@ -1,20 +1,24 @@
 /**
- * The Git panel, as the desktop's Git view: the branch row, the message field with its one
- * commit button, the changes grouped as Staged Changes and Changes with each file's actions, and
- * the failure block of the last operation. Every operation is asked of the host's port and the
- * panel reads again when it answers, or when the project tells a change.
+ * The Git panel: the branch row, the message field with its one commit button, the changes grouped
+ * as Staged Changes and Changes with each file's actions, and the last operation's failure said as
+ * a toast. Every operation is asked of the host's port and the panel reads again when it answers,
+ * or when the project tells a change.
  */
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { Window } from 'happy-dom'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
+import { MotionGlobalConfig } from 'motion/react'
 
 import type { Entry, Failure, GitOp, State } from '@localix-code/view/git'
 
 import { CommitBox, commitOf } from '../src/git/commit-box.tsx'
 import { GitPanel } from '../src/git/git-panel.tsx'
 import type { GitPort } from '../src/git/git-panel.tsx'
+import { dismissToast, onToast, toastNow } from '../src/toast/store.ts'
 
+// The More menu opens with motion: settled at once in a test page.
+MotionGlobalConfig.skipAnimations = true
 const page = new Window()
 
 beforeAll(() => {
@@ -170,7 +174,7 @@ test('the commit button commits what the message says; off with nothing to commi
   expect(commitOf(STATE, '', true)).toMatchObject({ amend: true, tracked: false })
 })
 
-test('a failed operation shows its title, line and hint until dismissed', async () => {
+test('a failed operation is a toast with Git’s line, never a block in the panel', async () => {
   const failed: Failure = {
     title: 'Push rejected',
     line: 'error: failed to push',
@@ -182,20 +186,34 @@ test('a failed operation shows its title, line and hint until dismissed', async 
   await act(async () => {
     button(node, 'Publish').click()
   })
-  const alert = node.querySelector('[role="alert"]')
-  expect(alert?.textContent).toContain('Push rejected')
-  expect(alert?.textContent).toContain('Pull first, then push.')
-  await act(async () => {
-    button(node, 'Dismiss').click()
+  expect(toastNow()).toMatchObject({
+    text: 'Push rejected: error: failed to push. Pull first, then push.',
+    look: 'error',
   })
   expect(node.querySelector('[role="alert"]')).toBeNull()
+  expect(node.querySelector('.git-error')).toBeNull()
+  dismissToast(toastNow()?.id ?? 0)
+})
+
+test('a status that cannot be read is said once as a toast, not again at each read', async () => {
+  const broken = { ...STATE, error: { title: 'Status failed', line: 'Invalid params', output: '' } }
+  const { git } = port([broken])
+  const told: string[] = []
+  const stop = onToast(() => told.push(toastNow()?.text ?? ''))
+  const { node, render } = await draw(git)
+  await render(1)
+  await render(2)
+  expect(told.filter((text) => text === 'Status failed: Invalid params')).toHaveLength(1)
+  expect(node.querySelector('[role="alert"]')).toBeNull()
+  stop()
+  dismissToast(toastNow()?.id ?? 0)
 })
 
 test('outside a repository it offers to initialize one; a tick reads again', async () => {
   const bare = { ...STATE, repo: 'none' as const, staged: [], changes: [] }
   const { git, asked, reads } = port([bare])
   const { node, render } = await draw(git)
-  expect(node.textContent).toContain('No Git repository')
+  expect(node.textContent).toContain('No Git Repository')
   await act(async () => {
     button(node, 'Initialize Repository').click()
   })
@@ -221,4 +239,58 @@ test('a project of several repositories names the one shown and opens its files 
   ) as HTMLElement
   await act(async () => row.click())
   expect(opened).toEqual(['api/src/b.ts'])
+})
+
+test('the repository band refreshes from More and deleted files retain both counts in the tree', async () => {
+  const gone = { ...entry('src/old.md', 'D'), added: 0, removed: 222 }
+  const { git, reads } = port([{ ...STATE, upstream: null, remote: false, changes: [gone] }])
+  const { node } = await draw(git)
+  // Nothing to sync: no lone refresh glyph in the band, Refresh is More's.
+  expect(node.querySelector('[aria-label="Refresh"]')).toBeNull()
+  const before = reads()
+  await act(async () => button(node, 'More Git Actions').click())
+  const refresh = [
+    ...document.querySelectorAll<HTMLElement>('[role=menuitem], [role=option]'),
+  ].find((item) => item.textContent?.trim() === 'Refresh')
+  await act(async () => refresh?.click())
+  expect(reads()).toBeGreaterThan(before)
+  expect(node.querySelector('.gr-name[data-gone]')?.textContent).toBe('old.md')
+  expect(node.textContent).toContain('+0 −222')
+  expect(node.querySelector('.git-compose .git-commit')).toBe(button(node, 'Commit'))
+})
+
+test('a commit message belongs only to its repository and survives a round trip', async () => {
+  const { git } = port([
+    { ...STATE, at: 'api' },
+    { ...STATE, at: 'web' },
+    { ...STATE, at: 'api' },
+  ])
+  const { node, render } = await draw(git)
+  const field = () => node.querySelector('textarea')
+  await act(async () => {
+    const input = field()
+    if (!input) throw Error('missing message')
+    input.value = 'Fix API'
+    input.dispatchEvent(new window.Event('input', { bubbles: true }))
+  })
+  expect(field()?.value).toBe('Fix API')
+  await render(1)
+  expect(field()?.value).toBe('')
+  await render(2)
+  expect(field()?.value).toBe('Fix API')
+})
+
+test("a change's row drags as the project's file only where the project's folder is known", async () => {
+  const { git } = port([{ ...STATE, at: 'api', changes: [entry('src/a.ts', 'M')] }])
+  const loose = await draw(git)
+  // No folder: nothing drags, so a finger's long press opens the row's sheet at the hold.
+  expect(loose.node.querySelector('.gr-file')?.getAttribute('draggable')).toBeNull()
+  const node = document.createElement('div')
+  document.body.append(node)
+  await act(async () =>
+    createRoot(node).render(
+      <GitPanel git={git} root="/work/app" tick={0} openDiff={() => undefined} />,
+    ),
+  )
+  expect(node.querySelector('.gr-file')?.getAttribute('draggable')).toBe('true')
 })

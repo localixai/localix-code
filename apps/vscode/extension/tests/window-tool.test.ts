@@ -5,7 +5,9 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import { Keys, typed, waitFor, waitOf } from '../src/mcp/window-parts.ts'
+import { typed, waitOf } from '@localix-code/runtime'
+
+import { Keys, waitFor } from '../src/mcp/window-parts.ts'
 
 describe('the window tool in VS Code', () => {
   test('a key stays with its thing, and a new thing never takes a gone one', () => {

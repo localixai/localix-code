@@ -1,7 +1,7 @@
 /**
- * The controls an `interact` names, as the desktop's pages find them (`web_controls.rs`): fields
- * filled, then options picked, then clicks in order; a ref as `e12`, `@e12` or `[e12]`, or the
- * browser's own `back` and `reload`; else a control's exact name, the closest names on a miss.
+ * The controls an `interact` names: fields filled, then options picked, then clicks in order; a ref
+ * as `e12`, `@e12` or `[e12]`, or the browser's own `back` and `reload`; else a control's exact
+ * name, the closest names on a miss.
  */
 import { describe, expect, test } from 'bun:test'
 

@@ -136,6 +136,11 @@ export type TerminalKey =
       /** What it types with the layout and the modifiers; null for a key that types nothing. */
       readonly text: string | null
       readonly mods: TerminalMods
+      /**
+       * The Option (Alt) held is Meta, as the person set it: the key goes with ESC before its
+       * unmodified character. False: Option types the layout's character.
+       */
+      readonly optionMeta: boolean
     }
 
 /** How a terminal's program ended: its exit code, or the signal that ended it. */

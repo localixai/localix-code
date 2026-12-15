@@ -6,6 +6,9 @@ import { describe, expect, test } from 'bun:test'
 
 import { keptSettings, parseSettings } from '../src/loopback/settings.ts'
 
+/** The field a check found wrong; null when it parsed. */
+const fieldOf = (parsed: ReturnType<typeof parseSettings>) => (parsed.ok ? null : parsed.field)
+
 describe('parseSettings', () => {
   test('takes a port, a token and a full path, trimmed', () => {
     expect(parseSettings({ port: ' 7787 ', token: ' abc ', folder: ' /root ' })).toEqual({
@@ -17,11 +20,11 @@ describe('parseSettings', () => {
   test('says what is wrong with each field', () => {
     const typed = { port: '7787', token: 'abc', folder: '/root' }
     for (const port of ['', '0', '65536', '77.5', 'x']) {
-      expect(parseSettings({ ...typed, port }).ok).toBe(false)
+      expect(fieldOf(parseSettings({ ...typed, port }))).toBe('port')
     }
-    expect(parseSettings({ ...typed, token: '' }).ok).toBe(false)
-    expect(parseSettings({ ...typed, token: 'a b' }).ok).toBe(false)
-    expect(parseSettings({ ...typed, folder: 'root' }).ok).toBe(false)
+    expect(fieldOf(parseSettings({ ...typed, token: '' }))).toBe('token')
+    expect(fieldOf(parseSettings({ ...typed, token: 'a b' }))).toBe('token')
+    expect(fieldOf(parseSettings({ ...typed, folder: 'root' }))).toBe('folder')
   })
 })
 

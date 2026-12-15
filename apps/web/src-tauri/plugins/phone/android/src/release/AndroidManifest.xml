@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A release build: plain traffic only to the phone's own servers (`res/xml/loopback_only.xml`). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:networkSecurityConfig="@xml/loopback_only" />
+</manifest>

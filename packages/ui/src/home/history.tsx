@@ -16,8 +16,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { CrumbPath } from '../controls/crumb-path.tsx'
 import type { CrumbStep } from '../controls/crumb-path.tsx'
 import { AccountFoot } from './account-foot.tsx'
-import { APP_PAGE_TITLE, AppPageBody } from './app-page.tsx'
-import { Page } from './daemon-rows.tsx'
+import { SettingsPage } from './settings-page.tsx'
+import { askSettingsFor } from './settings-at.ts'
 import { PanelHeadContext, type PanelHead } from './panel-head.tsx'
 import type { AskedScreen } from '../host.tsx'
 import { useHost } from '../host.tsx'
@@ -27,25 +27,29 @@ import { touchFirst } from '../lib/caret.ts'
 import { useSlots } from '../slots.tsx'
 import type { AppPage, HostPlaces } from '../slots.tsx'
 
-/** Which panel is over the screen. */
-type Shown = 'chats' | AppPage
+/** Which panel is over the screen: the chat history, or Settings on the section asked for. */
+type Shown = 'chats' | 'settings'
 
-/** The panel each screen a host asks for opens. */
-const SHOWN_FOR: { readonly [S in Screen]: Shown } = {
-  history: 'chats',
-  agents: 'agents',
-  usage: 'usage',
-  daemon: 'daemon',
+/** The panel each screen a host asks for opens, Settings asked for the screen's section first. */
+const SHOWN_FOR: { readonly [S in Screen]: () => Shown } = {
+  history: () => 'chats',
+  settings: () => settingsOn('settings'),
+  agents: () => settingsOn('agents'),
+  usage: () => settingsOn('usage'),
+  daemon: () => settingsOn('daemon'),
 }
 
-/** Each panel's title and the name its back button says. */
+function settingsOn(page: AppPage): Shown {
+  askSettingsFor(page)
+  return 'settings'
+}
+
+/** Each panel's title and the name its close button says. */
 const PANELS: {
   readonly [S in Shown]: { readonly title: string; readonly label: string; readonly close: string }
 } = {
   chats: { title: 'Chats', label: 'Chat history', close: 'Close history' },
-  usage: { title: APP_PAGE_TITLE.usage, label: 'Usage', close: 'Close usage' },
-  agents: { title: APP_PAGE_TITLE.agents, label: 'Agents', close: 'Close agents' },
-  daemon: { title: APP_PAGE_TITLE.daemon, label: 'localixd', close: 'Close localixd' },
+  settings: { title: 'Settings', label: 'Settings', close: 'Close settings' },
 }
 
 interface History {
@@ -81,21 +85,10 @@ interface PanelProps {
   readonly shown: Shown
   readonly state: ViewState
   readonly close: () => void
-  /** Moves to another panel, one step deeper: the localixd panel's ways into the agents and the
-   *  usage. */
-  readonly go: (shown: Shown) => void
-  /** The panel this one was opened from, and the way back to it; none for one opened alone. */
-  readonly up: Up | null
-}
-
-/** The panel a panel was opened from: the first step of its path, and Back's way. */
-interface Up {
-  readonly title: string
-  readonly back: () => void
 }
 
 /** A panel's content, the same in the ui's own frame and in a host's (`Slots.panel`). */
-function PanelBody({ shown, state, close, go }: Omit<PanelProps, 'up'>) {
+function PanelBody({ shown, state, close }: PanelProps) {
   const host = useHost()
   const folders = useMemo(() => state.workspace.folders.map((f) => f.path), [state.workspace])
   const open = (row: SessionRow) => {
@@ -110,7 +103,7 @@ function PanelBody({ shown, state, close, go }: Omit<PanelProps, 'up'>) {
       }
   return (
     <>
-      {shown !== 'chats' ? <AppPageBody page={shown} state={state} go={go} /> : null}
+      {shown === 'settings' ? <SettingsPage state={state} /> : null}
       {shown === 'chats' ? (
         <SessionList
           rows={state.sessions}
@@ -125,19 +118,22 @@ function PanelBody({ shown, state, close, go }: Omit<PanelProps, 'up'>) {
   )
 }
 
-/** Where the panel stands: the panel it came from, itself, and the page shown inside it. */
-function panelPath(shown: Shown, up: Up | null, page: PanelHead | null): CrumbStep[] {
-  const steps: CrumbStep[] = up ? [{ key: 'up', label: up.title, go: up.back }] : []
-  steps.push({ key: shown, label: PANELS[shown].title, go: page ? page.back : null })
-  if (page) steps.push({ key: 'page', label: page.title, go: null })
-  return steps
+/** Where the panel stands: itself, then each page down to the one shown; a step above the last
+ *  goes back to it by the back of the step under it. */
+function panelPath(shown: Shown, path: readonly PanelHead[]): CrumbStep[] {
+  const titles = [PANELS[shown].title, ...path.map((step) => step.title)]
+  return titles.map((label, at) => ({
+    key: at === 0 ? shown : `page-${at}`,
+    label,
+    go: path[at]?.back ?? null,
+  }))
 }
 
-function Panel({ shown, state, close, go, up }: PanelProps) {
+function Panel({ shown, state, close }: PanelProps) {
   const still = useReducedMotion() ?? false
   const box = useRef<HTMLDivElement>(null)
-  const [page, setPage] = useState<PanelHead | null>(null)
-  const back = page ? page.back : (up?.back ?? close)
+  const [path, setPath] = useState<readonly PanelHead[]>([])
+  const back = path.at(-1)?.back ?? close
   useEffect(() => {
     const field = box.current?.querySelector('input')
     if (field && !touchFirst()) field.focus({ preventScroll: true })
@@ -164,15 +160,15 @@ function Panel({ shown, state, close, go, up }: PanelProps) {
     >
       <header className="lx-header">
         <CrumbPath
-          steps={panelPath(shown, up, page)}
+          steps={panelPath(shown, path)}
           back={back}
-          backLabel={page || up ? 'Back' : PANELS[shown].close}
+          backLabel={path.length > 0 ? 'Back' : PANELS[shown].close}
           label="Where this panel stands"
         />
       </header>
       <div className="lx-home lx-history-list">
-        <PanelHeadContext.Provider value={setPage}>
-          <PanelBody shown={shown} state={state} close={close} go={go} />
+        <PanelHeadContext.Provider value={setPath}>
+          <PanelBody shown={shown} state={state} close={close} />
         </PanelHeadContext.Provider>
       </div>
       {shown === 'chats' ? <AccountFoot account={state.account} /> : null}
@@ -188,8 +184,6 @@ function Panels(props: {
   readonly shown: Shown | null
   readonly state: ViewState
   readonly close: () => void
-  readonly go: (shown: Shown) => void
-  readonly up: Up | null
 }) {
   const frame = useSlots().panel
   const last = useRef<Shown>('chats')
@@ -198,7 +192,7 @@ function Panels(props: {
     const kind = last.current
     const body = (
       <>
-        <PanelBody shown={kind} state={props.state} close={props.close} go={props.go} />
+        <PanelBody shown={kind} state={props.state} close={props.close} />
         {kind === 'chats' ? <AccountFoot account={props.state.account} /> : null}
       </>
     )
@@ -206,27 +200,13 @@ function Panels(props: {
       open: props.shown !== null,
       title: PANELS[kind].title,
       close: props.close,
-      // A host's frame has no head of the ui's: a panel opened from another draws its Back.
-      body: props.up ? (
-        <Page title={PANELS[kind].title} back={props.up.back}>
-          {body}
-        </Page>
-      ) : (
-        body
-      ),
+      body,
     })
   }
   return (
     <AnimatePresence>
       {props.shown ? (
-        <Panel
-          key={props.shown}
-          shown={props.shown}
-          state={props.state}
-          close={props.close}
-          go={props.go}
-          up={props.up}
-        />
+        <Panel key={props.shown} shown={props.shown} state={props.state} close={props.close} />
       ) : null}
     </AnimatePresence>
   )
@@ -251,15 +231,11 @@ export function HistoryProvider(props: {
 }) {
   const host = useHost()
   const places = useSlots().places ?? null
-  // The panel over the screen, and the one it was opened from (the localixd panel, for the agents
-  // and the usage it opens), which Back comes back to.
-  const [{ shown, from }, set] = useState<{ shown: Shown | null; from: Shown | null }>({
-    shown: null,
-    from: null,
-  })
+  // The panel over the screen.
+  const [shown, set] = useState<Shown | null>(null)
   const setShown = useCallback(
     (next: Shown | null) => {
-      if (next === null || !elsewhere(places, next)) set({ shown: next, from: null })
+      if (next === null || !elsewhere(places, next)) set(next)
     },
     [places],
   )
@@ -268,26 +244,18 @@ export function HistoryProvider(props: {
   // After the route's close, in the same pass: the ask that came with it stands.
   const asked = props.asked ?? null
   useEffect(() => {
-    if (asked !== null) setShown(SHOWN_FOR[asked.screen])
+    if (asked !== null) setShown(SHOWN_FOR[asked.screen]())
   }, [asked?.n, asked?.screen, setShown])
   const toggle = useCallback(() => {
-    if (!elsewhere(places, 'chats'))
-      set((now) => ({ shown: now.shown === 'chats' ? null : 'chats', from: null }))
+    if (!elsewhere(places, 'chats')) set((now) => (now === 'chats' ? null : 'chats'))
   }, [places])
-  const showUsage = useCallback(() => setShown('usage'), [setShown])
-  const showAgents = useCallback(() => setShown('agents'), [setShown])
-  const go = useCallback(
-    (next: Shown) => {
-      if (!elsewhere(places, next)) set((now) => ({ shown: next, from: now.shown }))
-    },
-    [places],
-  )
-  const back = useCallback(() => set((now) => ({ shown: now.from, from: null })), [])
+  const showUsage = useCallback(() => setShown(SHOWN_FOR.usage()), [setShown])
+  const showAgents = useCallback(() => setShown(SHOWN_FOR.agents()), [setShown])
   // The host's actions (VS Code's title bar and commands, the app's menu) ask for one by `show`.
   useEffect(
     () =>
       host.listen((signal) =>
-        'screen' in signal ? setShown(SHOWN_FOR[signal.screen]) : undefined,
+        'screen' in signal ? setShown(SHOWN_FOR[signal.screen]()) : undefined,
       ),
     [host, setShown],
   )
@@ -295,13 +263,7 @@ export function HistoryProvider(props: {
   return (
     <HistoryContext.Provider value={value}>
       {props.children}
-      <Panels
-        shown={shown}
-        state={props.state}
-        close={close}
-        go={go}
-        up={from ? { title: PANELS[from].title, back } : null}
-      />
+      <Panels shown={shown} state={props.state} close={close} />
     </HistoryContext.Provider>
   )
 }

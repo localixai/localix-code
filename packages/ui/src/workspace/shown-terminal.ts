@@ -12,10 +12,12 @@ export interface ShownNow {
   readonly id: string | null
   /** A new terminal is opening in the view. */
   readonly opening: boolean
+  /** The new shell has answered before its tab joined the document row. */
+  readonly adding?: boolean
 }
 
 export function terminalAsk(wanted: string | null, shown: ShownNow): TerminalAsk {
-  if (shown.opening || wanted === shown.id) return null
+  if (shown.adding || shown.opening || wanted === shown.id) return null
   if (wanted !== null) return 'show'
   return shown.id === null ? null : 'hide'
 }

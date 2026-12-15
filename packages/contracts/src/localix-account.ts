@@ -60,7 +60,7 @@ export interface LocalixAccountView {
   readonly login: string | null
   /** The account's picture, a `data:image/…` URL localixd fetched and keeps: never an address. */
   readonly picture: string | null
-  /** The issuer the account is of, where it is managed: `https://platform.localix.ai`. */
+  /** The issuer the account is of, where it is managed: `https://id.localix.ai`. */
   readonly issuer: string | null
   readonly attempt: SignInAttemptView | null
   readonly standing: TrustStanding
@@ -94,7 +94,6 @@ export const NO_ACCOUNT: LocalixAccountView = {
 /** The person's acts on the account and its devices, by their type. */
 export const ACCOUNT_INTENT_NAMES = [
   'account.signin',
-  'account.signin.cancel',
   'account.signout',
   'device.approve',
   'device.deny',
@@ -104,9 +103,9 @@ export const ACCOUNT_INTENT_NAMES = [
 
 export type AccountIntent =
   /** Sign localixd in to the Localix Account: in a browser of this machine, or by a code typed on
-   *  any device (`_ai.localix/auth/begin`); stop a sign-in begun; sign out. */
+   *  any device (`_ai.localix/auth/begin`); sign out. A sign-in begun ends by itself (localixd's
+   *  time for it runs out, or a new one takes its place); the person never cancels it. */
   | { readonly type: 'account.signin'; readonly how: 'browser' | 'code' }
-  | { readonly type: 'account.signin.cancel' }
   | { readonly type: 'account.signout' }
   /** Let a new device into the account with the code it shows, or turn it away
    *  (`_ai.localix/trust/approve`, `trust/deny`). */

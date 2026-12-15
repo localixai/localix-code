@@ -1,14 +1,15 @@
 /**
  * S23: colours come from the host's theme through `--lx-*` tokens. No hex, rgb or hsl colour
- * literal appears in the ui's sources outside `styles/tokens.css`, and that sheet names no host's
- * theme: each host puts its own over it.
+ * literal appears in the ui's sources: the tokens are the kit's (`@localix-code/ui-kit`'s
+ * `tokens.css`, held by its own test), and no sheet of the ui names a host's theme.
  */
 import { expect, test } from 'bun:test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 const SRC = join(import.meta.dir, '..', 'src')
-const TOKENS = join('styles', 'tokens.css')
+/** The kit's tokens sheet, as the ui takes it. */
+const TOKENS = Bun.resolveSync('@localix-code/ui-kit/tokens.css', import.meta.dir)
 const COLOUR = /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\(/
 
 function files(dir: string): string[] {
@@ -25,10 +26,8 @@ function literals(path: string): string[] {
     .flatMap((line, index) => (COLOUR.test(line) ? [`${relative(SRC, path)}:${index + 1}`] : []))
 }
 
-test('no colour literal outside the tokens file', () => {
-  const found = files(SRC)
-    .filter((path) => relative(SRC, path) !== TOKENS)
-    .flatMap(literals)
+test('no colour literal in the ui: every colour is a token of the kit', () => {
+  const found = files(SRC).flatMap(literals)
   expect(found).toEqual([])
 })
 
@@ -51,7 +50,7 @@ test('the composer stands on its panel with no fill, its edge darkening as it is
   // ground, its edge the field's, a little darker when pointed at and more when typed in. (A high
   // contrast theme drawing both edges itself is the editor's page's: its own test.)
   // The formatter wraps a long value, so the sheet is read with its whitespace folded.
-  const tokens = readFileSync(join(SRC, TOKENS), 'utf8')
+  const tokens = readFileSync(TOKENS, 'utf8')
     .replace(/\(\s+/g, '(')
     .replace(/,\s+/g, ', ')
     .replace(/\s+\)/g, ')')

@@ -5,3 +5,8 @@ bun = true
 # Exact versions only (LS-DEP-2): `bun add` writes `1.2.3`, never `^1.2.3`.
 [install]
 exact = true
+
+# A `*.e2e.test.ts` is Playwright's (apps/catalog, apps/web `tests/e2e`), run by its own script in
+# a browser, never by `bun test`.
+[test]
+pathIgnorePatterns = ["**/*.e2e.test.ts"]

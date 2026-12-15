@@ -115,3 +115,34 @@ describe('a project’s files through localixd', () => {
     })
   })
 })
+
+const read = (over: Record<string, unknown>) => () => ({
+  hash: 'h',
+  size: 3,
+  modified: 0,
+  binary: true,
+  tooLarge: false,
+  ...over,
+})
+
+describe('a file’s bytes, for a picture, a film or a sound drawn in a tab', () => {
+  test('asks for the bytes and gives them decoded', async () => {
+    const { files, asked } = daemon({ read: read({ data: btoa('\u0001\u0002\u0003') }) })
+    expect(await files.bytes('a.png')).toEqual({ data: new Uint8Array([1, 2, 3]) })
+    expect(asked).toEqual([['_ai.localix/files/read', { root: ROOT, path: 'a.png', bytes: true }]])
+  })
+
+  test('past the read’s limit, says the size and sends nothing', async () => {
+    const { files } = daemon({ read: read({ size: 9_000_000, tooLarge: true }) })
+    expect(await files.bytes('film.mp4')).toEqual({ tooLarge: 9_000_000 })
+  })
+
+  test('a file gone, or a refusal, in the person’s words', async () => {
+    expect(await daemon({ read: refusal(-32602, 'missing') }).files.bytes('a.png')).toEqual({
+      gone: true,
+    })
+    expect(await daemon({ read: refusal(-32602, 'outside') }).files.bytes('a.png')).toEqual({
+      note: 'This file could not be read: That place is outside the project.',
+    })
+  })
+})

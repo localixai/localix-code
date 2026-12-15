@@ -1,0 +1,21 @@
+/*
+ * The account gate (`welcome/gate.tsx`): the first screen's column (`phone-first.css`) over the
+ * whole page before the window, so its step sits in the middle of the screen. What to do next is
+ * one centred sentence. Written on the column it changes, so it wins by that, not by the order the
+ * sheets load in.
+ */
+.lx-first.lx-gate {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.lx-gate-next {
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* The gate takes the keys as it shows, so a key reaches its step; that focus is the page's own,
+   not a person's move, and draws no ring around the column. */
+.lx-gate:focus {
+  outline: none;
+}

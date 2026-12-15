@@ -9,33 +9,31 @@ import type { Phase } from '@localix-code/contracts'
 import { useState } from 'react'
 
 import { usePageFlag } from '../flags.tsx'
-import type { Product } from './products.ts'
+import type { Welcomed } from './products.ts'
 
 /** The flag that marks a product's welcome seen. */
-export function welcomeFlag(here: Product | undefined): string {
+export function welcomeFlag(here: Welcomed | undefined): string {
   return `welcome-seen.${here ?? 'none'}`
 }
 
-/** Whether a chat shows the welcome; never where the host shows it over its window (`own`). */
+/** Whether a chat shows the welcome. */
 export function shouldWelcome(
-  here: Product | undefined,
+  here: Welcomed | undefined,
   phase: Phase,
   seen: { readonly on: boolean; readonly known: boolean },
-  own = false,
 ): boolean {
-  return !own && here !== undefined && phase === 'ready' && seen.known && !seen.on
+  return here !== undefined && phase === 'ready' && seen.known && !seen.on
 }
 
 /** Whether to show it now, and how to say it was seen. */
 export function useWelcome(
-  here: Product | undefined,
+  here: Welcomed | undefined,
   phase: Phase,
-  own = false,
 ): { readonly show: boolean; readonly done: () => void } {
   const seen = usePageFlag(welcomeFlag(here))
   // Once finished it stays gone in this page, whatever the flag reads back.
   const [finished, setFinished] = useState(false)
-  const show = !finished && shouldWelcome(here, phase, seen, own)
+  const show = !finished && shouldWelcome(here, phase, seen)
   const done = (): void => {
     seen.set(true)
     setFinished(true)

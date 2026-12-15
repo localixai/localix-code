@@ -59,7 +59,7 @@ export function DiffDoc(props: {
     <div className="absolute inset-0 overflow-auto px-3 py-3">
       {note !== null ? <p className="text-sm text-text-faint">{note}</p> : null}
       {read !== null && 'diff' in read && read.diff !== null && note === null ? (
-        <DiffHunks file={read.diff} />
+        <DiffHunks file={read.diff} whole />
       ) : null}
     </div>
   )
@@ -83,7 +83,7 @@ export function CompareDoc(props: { readonly id: string }) {
             {file.hunks.length === 0 ? (
               <p className="text-sm text-text-faint">No changes in this file.</p>
             ) : (
-              <DiffHunks file={file} />
+              <DiffHunks file={file} whole />
             )}
           </section>
         ))

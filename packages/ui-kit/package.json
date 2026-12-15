@@ -1,0 +1,25 @@
+{
+  "name": "@localix-code/ui-kit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The lab's design tokens and the primitives every Localix surface shares: settings, their navigation and pages.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles.css": "./src/styles/index.css",
+    "./tokens.css": "./src/styles/tokens.css"
+  },
+  "scripts": {
+    "pack": "bun scripts/pack.ts"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "happy-dom": "21.0.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  }
+}

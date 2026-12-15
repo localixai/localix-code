@@ -1,9 +1,9 @@
 /**
- * A file edited in a tab, as the desktop editor keeps it (`apps/desktop/src/editor/page.ts`),
- * sans I/O so every client's editor follows the same rules: the text is the person's until they
- * save it; a text they did not touch follows the disk; one they did stays theirs, and the disk's
- * change is told with Reload and Keep Mine; a file gone keeps its text, to be saved again; a save
- * is sent once, against the disk's hash the text was based on (null: the file is written anew).
+ * A file edited in a tab, sans I/O so every client's editor follows the same rules: the text is the
+ * person's until they save it; a text they did not touch follows the disk; one they did stays
+ * theirs, and the disk's change is told with Reload and Keep Mine; a file gone keeps its text, to
+ * be saved again; a save is sent once, against the disk's hash the text was based on (null: the
+ * file is written anew).
  */
 
 /** What a notice offers, each a button under its words; none shuts it but its own press. */

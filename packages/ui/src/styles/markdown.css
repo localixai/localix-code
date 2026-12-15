@@ -34,8 +34,10 @@
   text-decoration-color: color-mix(in srgb, var(--lx-link) 40%, transparent);
 }
 
-.lx-markdown.flowdown a:hover {
-  color: var(--lx-link-active);
+@media (hover: hover) {
+  .lx-markdown.flowdown a:hover {
+    color: var(--lx-link-active);
+  }
 }
 
 .lx-thought-body .lx-markdown.flowdown,

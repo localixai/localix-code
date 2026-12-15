@@ -1,0 +1,237 @@
+/**
+ * The drawer pulled by a finger: once a swipe across the page is the drawer's (`swipe.ts`), the
+ * drawer opens and its edge stays under the finger, one to one, by `transform` alone, with the
+ * scrim (where it has one) following; past its full width it gives like a rubber band. As the
+ * finger lets go, its speed over the last moments (`fling.ts`) settles it open or shut, gliding
+ * on from that speed by the one settling ease; under reduced motion it lands at once. The hand
+ * feels the moment the drawer would stay, once each way.
+ *
+ * A drawer that stays in the page while shut (the workspace's on a phone) is swiped shut here
+ * the same way; one that leaves the page has a drag of its own and is only pulled out.
+ */
+import { useEffect, useRef } from 'react'
+import { flushSync } from 'react-dom'
+
+import { feelTouch } from './feel.ts'
+import { holdKeepsFinger } from './use-hold.ts'
+import { glideMs, reach, SETTLE_EASE, settlesOpen, track, velocity, type Sample } from './fling.ts'
+import { type Point, shutOf, shuttable, swipeable, swipeOf } from './swipe.ts'
+
+export interface DrawerParts {
+  readonly sheet: HTMLElement | null
+  readonly scrim: HTMLElement | null
+}
+
+export interface PullAt {
+  readonly open: boolean
+  /** The swipe across the page is decided: the drawer opens under the finger. */
+  readonly show: () => void
+  /** Where the drawer came to rest as the finger let go. */
+  readonly settle: (open: boolean) => void
+  /** The drawer and its scrim, as they are in the page now. */
+  readonly parts: () => DrawerParts
+  /** The drawer stays in the page while shut: it is swiped shut here too, its styles given back. */
+  readonly kept: boolean
+}
+
+const reduced = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** Puts the drawer `shown` pixels out, with no motion of its own. */
+function place({ sheet, scrim }: DrawerParts, shown: number, width: number): void {
+  if (sheet) {
+    sheet.style.animation = 'none'
+    sheet.style.transition = 'none'
+    sheet.style.visibility = 'visible'
+    sheet.style.transform = `translate3d(${shown - width}px, 0, 0)`
+  }
+  if (scrim) {
+    scrim.style.animation = 'none'
+    scrim.style.transition = 'none'
+    scrim.style.opacity = String(Math.min(1, Math.max(0, shown / width)))
+  }
+}
+
+/** Where a drag let go is headed: the drawer, where the finger left it, its speed and its rest. */
+interface Release {
+  readonly parts: DrawerParts
+  readonly drag: Drag
+  readonly speed: number
+  readonly open: boolean
+}
+
+/** Glides the drawer from where the finger left it to open or shut at its speed, then `done`. */
+function glide({ parts, drag, speed, open }: Release, done: () => void) {
+  const { sheet, scrim } = parts
+  const shown = Math.min(drag.width, drag.shown)
+  const ms = glideMs((open ? drag.width : 0) - shown, speed, reduced())
+  if (!sheet || ms === 0) {
+    done()
+    return
+  }
+  const motion = (property: string): string => `${property} ${ms}ms ${SETTLE_EASE}`
+  sheet.style.transition = motion('transform')
+  sheet.style.transform = `translate3d(${open ? 0 : -drag.width}px, 0, 0)`
+  if (scrim) {
+    scrim.style.transition = motion('opacity')
+    scrim.style.opacity = open ? '1' : '0'
+  }
+  window.setTimeout(done, ms)
+}
+
+/**
+ * Gives the drawer back its own styles where the finger left it: with no motion of its own, so
+ * nothing plays again from where its styles would start, and its animations ended at once.
+ */
+function release({ sheet, scrim }: DrawerParts): void {
+  for (const element of [sheet, scrim]) {
+    if (!element) continue
+    element.style.transition = 'none'
+    for (const name of ['animation', 'transform', 'opacity', 'visibility'])
+      element.style.removeProperty(name)
+    for (const animation of element.getAnimations()) animation.finish()
+    // Read once with no motion, so the styles' own transition starts only from here.
+    void element.getBoundingClientRect()
+    element.style.removeProperty('transition')
+  }
+}
+
+/** A drag of the drawer by one finger, from its start to where it is now. */
+export interface Drag {
+  readonly start: Point
+  /** How far out the drawer was as the finger came down: shut (0) or open (its width). */
+  readonly base: number
+  decided: boolean
+  samples: Sample[]
+  shown: number
+  width: number
+  stays: boolean
+  frame: number
+}
+
+/** A drag from `start` with the drawer `base` pixels out of `width`: not decided yet. */
+export function dragFrom(start: Point, base: number, width: number): Drag {
+  return { start, base, decided: false, samples: [], shown: base, width, stays: base > 0, frame: 0 }
+}
+
+/** A drag that may become the drawer's, from a finger come down on `target`; null: none. */
+function dragOf(event: TouchEvent, at: PullAt): Drag | null {
+  const touch = event.touches[0]
+  if (event.touches.length !== 1 || !touch) return null
+  const sheet = at.open ? at.parts().sheet : null
+  const width = sheet?.offsetWidth || window.innerWidth
+  const takes = at.open
+    ? at.kept && sheet !== null && shuttable(event.target, sheet)
+    : swipeable(event.target)
+  if (!takes) return null
+  return dragFrom({ x: touch.clientX, y: touch.clientY }, at.open ? width : 0, width)
+}
+
+/**
+ * Where the finger lifted: the lift's own point, since the moves before it may not carry the
+ * last stretch (a quick flick's last move comes folded into its lift); null when it has none.
+ * A lift where the last move was adds nothing: the drag is let go as its moves left it.
+ */
+export function liftedAt(touches: ArrayLike<{ clientX: number; clientY: number }>): Point | null {
+  const touch = touches[0]
+  return touch ? { x: touch.clientX, y: touch.clientY } : null
+}
+
+/** Whether the drawer the finger let go comes to rest open: by its place and its speed. */
+export const restsOpen = (drag: Drag): boolean =>
+  settlesOpen(drag.shown, velocity(drag.samples), drag.width)
+
+/** Follows the finger at `now`; false once the drag is the page's after all. */
+export function follow(drag: Drag, now: Point, stamp: number, at: PullAt): boolean {
+  if (!drag.decided) {
+    const swipe = drag.base === 0 ? swipeOf(drag.start, now) : shutOf(drag.start, now)
+    if (swipe === null) return true
+    if (swipe === 'page') return false
+    drag.decided = true
+    if (drag.base === 0) at.show()
+  }
+  drag.samples = track(drag.samples, { at: stamp, x: now.x })
+  drag.width = at.parts().sheet?.offsetWidth || drag.width
+  drag.shown = reach(drag.base + now.x - drag.start.x, drag.width)
+  // Felt as the drawer passes half its width, the point past which it stays; once each way.
+  const stays = drag.shown >= drag.width / 2
+  if (stays !== drag.stays) feelTouch('threshold')
+  drag.stays = stays
+  // Placed at once where the drawer is in the page, and again on the frame for one that is only
+  // coming into it as it opens.
+  place(at.parts(), drag.shown, drag.width)
+  cancelAnimationFrame(drag.frame)
+  drag.frame = requestAnimationFrame(() => place(at.parts(), drag.shown, drag.width))
+  return true
+}
+
+/**
+ * Where a drag the page lost comes to rest: where it began. The system takes a touch it decides
+ * is its own (the Back gesture from an edge) by cancelling it, and the drawer must not settle by
+ * a place and a speed that were the system's.
+ */
+export const restsAfterCancel = (drag: Drag): boolean => drag.base > 0
+
+/** Settles the drawer the finger let go: open or shut by its place and its speed. */
+function letGo(drag: Drag, at: PullAt, cancelled = false): void {
+  cancelAnimationFrame(drag.frame)
+  const speed = cancelled ? 0 : velocity(drag.samples)
+  const stays = cancelled ? restsAfterCancel(drag) : restsOpen(drag)
+  // A flick that settles it the other way from where it stands is felt as it lets go.
+  if (stays !== drag.stays) feelTouch('threshold')
+  const parts = at.parts()
+  glide({ parts, drag, speed, open: stays }, () => {
+    flushSync(() => at.settle(stays))
+    if (stays || at.kept) release(parts)
+  })
+}
+
+/** Pulls the drawer out from a swipe across the page, and swipes a kept drawer shut. */
+export function useDrawerPull(at: PullAt): void {
+  // The listeners outlive the render that opens the drawer mid-swipe: they read these as they are.
+  const latest = useRef(at)
+  useEffect(() => {
+    latest.current = at
+  })
+  useEffect(() => {
+    let drag: Drag | null = null
+    const begin = (event: TouchEvent): void => {
+      drag = dragOf(event, latest.current)
+    }
+    const move = (event: TouchEvent): void => {
+      const touch = event.touches[0]
+      if (!drag || !touch) return
+      // A held row's move is its drag (`use-hold.ts`), never the drawer's.
+      if (holdKeepsFinger() && !drag.decided) {
+        drag = null
+        return
+      }
+      const now = { x: touch.clientX, y: touch.clientY }
+      if (!follow(drag, now, event.timeStamp, latest.current)) drag = null
+      else if (drag.decided && event.cancelable) event.preventDefault()
+    }
+    const end = (event: TouchEvent): void => {
+      const done = drag
+      drag = null
+      if (!done?.decided) return
+      const lift = liftedAt(event.changedTouches)
+      if (lift && lift.x !== done.samples.at(-1)?.x)
+        follow(done, lift, event.timeStamp, latest.current)
+      letGo(done, latest.current)
+    }
+    const cancel = (): void => {
+      const done = drag
+      drag = null
+      if (done?.decided) letGo(done, latest.current, true)
+    }
+    document.addEventListener('touchstart', begin, { passive: true })
+    document.addEventListener('touchmove', move, { passive: false })
+    document.addEventListener('touchend', end, { passive: true })
+    document.addEventListener('touchcancel', cancel, { passive: true })
+    return () => {
+      document.removeEventListener('touchstart', begin)
+      document.removeEventListener('touchmove', move)
+      document.removeEventListener('touchend', end)
+      document.removeEventListener('touchcancel', cancel)
+    }
+  }, [])
+}

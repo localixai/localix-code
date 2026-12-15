@@ -1,0 +1,36 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "desktop",
+  "description": "The page's window on a computer: Tauri's core defaults and opening a web or mail link the person chose in their own browser or mail app; on macOS, the window moved and zoomed by its bar's empty part, and its title kept to its page's for the Window menu's list of windows (the first window and every other, `w2`…); this computer's files shown in the Finder or opened in their own app, as the tree's and the tabs' menus ask.",
+  "platforms": ["macOS", "windows", "linux"],
+  "windows": ["main", "w*"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
+    "core:window:allow-set-title",
+    "opener:allow-reveal-item-in-dir",
+    {
+      "identifier": "opener:allow-open-path",
+      "allow": [
+        {
+          "path": "**"
+        }
+      ]
+    },
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        {
+          "url": "https://*"
+        },
+        {
+          "url": "http://*"
+        },
+        {
+          "url": "mailto:*"
+        }
+      ]
+    }
+  ]
+}

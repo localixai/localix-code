@@ -34,10 +34,7 @@ export type DaemonTell = {
   }
 }[keyof AgentNotifications]
 
-/**
- * The daemon's requests the core answers. `_ai.localix/access/ask` has no flow in the ui yet: it
- * is refused as not offered, as before, but the core sees and logs it.
- */
+/** The daemon's requests the core answers: a chat's questions, and a device's asks of the owner. */
 export const ASK_METHODS = [
   'session/request_permission',
   'elicitation/create',
@@ -63,6 +60,9 @@ export const NOTE_METHODS = [
   '_ai.localix/models/favorites_changed',
   '_ai.localix/prefs/changed',
   '_ai.localix/projects/changed',
+  '_ai.localix/work/changed',
+  '_ai.localix/work/deleted',
+  '_ai.localix/work/projectChanged',
   '_ai.localix/daemon/log',
   '_ai.localix/auth/changed',
   '_ai.localix/trust/changed',
@@ -79,6 +79,9 @@ export const NOTE_METHODS = [
   '_ai.localix/terminals/foreground',
   '_ai.localix/terminals/folder',
   '_ai.localix/terminals/status',
+  '_ai.localix/terminals/step',
+  '_ai.localix/terminals/bell',
+  '_ai.localix/terminals/notice',
 ] as const satisfies readonly (keyof ClientNotifications)[]
 export type NoteMethod = (typeof NOTE_METHODS)[number]
 

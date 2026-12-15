@@ -7,6 +7,7 @@
  * While the host sets the daemon up, its progress instead (`setup-progress.tsx`).
  */
 import type { Action, ConnectionView, Intent, Problem, ProblemLink } from '@localix-code/contracts'
+import { INSTALL_COMMAND } from '@localix-code/contracts'
 
 import { useDaemonActions } from '../abilities.tsx'
 import { useSlots } from '../slots.tsx'
@@ -17,8 +18,6 @@ import type { ButtonLook } from '../controls/button.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { SetupProgress, useSetupStep } from './setup-progress.tsx'
 import type { IconName } from '../lib/icon-names.ts'
-
-const INSTALL_COMMAND = 'curl -fsSL https://dl.localix.ai/install.sh | sh'
 
 const ACTION_FACES: {
   readonly [A in Action]: {
@@ -31,7 +30,7 @@ const ACTION_FACES: {
   'install-terminal': { label: 'Install from a Terminal', icon: 'terminal', look: 'ink' },
   retry: { label: 'Retry', icon: 'retry', look: 'ink' },
   settings: { label: 'Settings', icon: 'gear', look: 'quiet' },
-  logs: { label: 'Show logs', icon: 'doc', look: 'quiet' },
+  logs: { label: 'Show Logs', icon: 'doc', look: 'quiet' },
   'update-extension': { label: 'Check for Extension Updates', icon: 'arrow-up', look: 'quiet' },
   'show-extension': { label: 'Show Extension', icon: 'open', look: 'quiet' },
 }

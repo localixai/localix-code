@@ -75,7 +75,11 @@ export function daemonFiles(request: Request, roots: () => readonly string[]) {
   }
   const readHashed = async (place: Place) => {
     const read: FilesReadResult = await request('_ai.localix/files/read', place)
-    return read.text === undefined ? null : { text: read.text, hash: read.hash }
+    // A whole read always carries its hash; a text without one (never sent) is not trusted to
+    // save against, so a write is never made without the base it was read at.
+    return read.text === undefined || read.hash === undefined
+      ? null
+      : { text: read.text, hash: read.hash }
   }
   return {
     /** A file's text, or null when it is binary, too large or gone; refused outside the folders. */

@@ -6,6 +6,7 @@ import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import type { TerminalEntry } from '@localix-code/contracts'
+import { UNTOLD } from '@localix-code/contracts'
 
 import { TerminalList } from '../src/terminals/terminal-list.tsx'
 
@@ -19,6 +20,7 @@ const entry = (over: Partial<TerminalEntry>): TerminalEntry => ({
   end: null,
   cols: 80,
   rows: 24,
+  told: UNTOLD,
   ...over,
 })
 

@@ -19,21 +19,27 @@ export interface Typed {
   readonly folder: string
 }
 
-/** The settings, or the sentence that says what is wrong with what was typed. */
+/** The settings, or the sentence that says what is wrong with what was typed and the field it
+ *  is about, so a form clears it as that field is typed into again. */
 export type Parsed =
   | { readonly ok: true; readonly settings: Settings }
-  | { readonly ok: false; readonly problem: string }
+  | { readonly ok: false; readonly problem: string; readonly field: keyof Typed }
 
 export function parseSettings(typed: Typed): Parsed {
   const port = Number(typed.port.trim())
   if (!Number.isInteger(port) || port < 1 || port > 65_535)
-    return { ok: false, problem: 'The port is a whole number from 1 to 65535.' }
+    return { ok: false, field: 'port', problem: 'The port is a whole number from 1 to 65535.' }
   const token = typed.token.trim()
   if (token === '')
-    return { ok: false, problem: 'Paste the token localixd printed for this device.' }
-  if (/\s/.test(token)) return { ok: false, problem: 'A token has no spaces.' }
+    return {
+      ok: false,
+      field: 'token',
+      problem: 'Paste the token localixd printed for this device.',
+    }
+  if (/\s/.test(token)) return { ok: false, field: 'token', problem: 'A token has no spaces.' }
   const folder = typed.folder.trim()
-  if (!folder.startsWith('/')) return { ok: false, problem: 'The folder is a full path, from /.' }
+  if (!folder.startsWith('/'))
+    return { ok: false, field: 'folder', problem: 'The folder is a full path, from /.' }
   return { ok: true, settings: { port, token, folder } }
 }
 

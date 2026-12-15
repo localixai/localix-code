@@ -3,13 +3,8 @@
  * tag, a request or a notification by its method, each through a registry typed over its union.
  * An answer to a request no longer waited for is logged; nothing is dropped unsaid.
  */
-import {
-  onElicitation,
-  onElicitationComplete,
-  onPermission,
-  onUnknownRequest,
-  onWithdrawnAsk,
-} from './asks.ts'
+import { onElicitation, onElicitationComplete, onPermission, onWithdrawnAsk } from './asks.ts'
+import { onAccessAsk, onAccessWithdrawn } from './access-asks.ts'
 import { refused } from './errors.ts'
 import type { RpcId, UpdateSessionNotification } from '@localix-ai/localixd-sdk'
 
@@ -39,7 +34,17 @@ import {
   onTerminalsListed,
   onTerminalStatus,
 } from './terminal-entries.ts'
-import { onAccess, onChanged, onHarnesses, onList, onPending, onSince } from './list.ts'
+import { onTerminalBell, onTerminalNotice, onTerminalStep } from './terminal-told.ts'
+import {
+  endRecovery,
+  onAccess,
+  onChanged,
+  onHarnesses,
+  onList,
+  onPending,
+  onSince,
+  onSinceFailed,
+} from './list.ts'
 import { onTurnUsage, onUsage } from './usage.ts'
 import { onGap, onHistory, onHistoryFailed, onResumed, onResumeFailed } from './open.ts'
 import { onOptionFailed, onOptionResult } from './options.ts'
@@ -57,6 +62,8 @@ import {
 } from './projects.ts'
 import type { Answers } from './answers.ts'
 import { ACCOUNT_ANSWERS, onAuthChanged, onRequest, onTrust } from './localix-account.ts'
+import { TASK_ANSWERS, TASK_NOTES } from './tasks/index.ts'
+import { DEVICE_ANSWERS } from './devices.ts'
 import {
   onLogFailed,
   onLogged,
@@ -75,11 +82,19 @@ const quiet = () => undefined
 const ANSWERS: Answers = {
   list: {
     ok: (tx, tag, result) => onList(tx, tag.page, result),
-    fail: (tx, _tag, error) => refused(tx, 'The session list could not be read', null, error),
+    // What is shown is all there will be for now: not recovering any more, whatever came.
+    fail: (tx, _tag, error) => {
+      endRecovery(tx)
+      refused(tx, 'The session list could not be read', null, error)
+    },
   },
   since: {
     ok: (tx, _tag, result) => onSince(tx, result),
-    fail: (tx, _tag, error) => refused(tx, 'The session list could not be caught up', null, error),
+    // A catch-up that failed is not retried from the same cursor: the list is read whole.
+    fail: (tx, _tag, error) => {
+      log(tx, 'warn', `the session list could not be caught up: ${error.message}`)
+      onSinceFailed(tx)
+    },
   },
   favourites: {
     ok: (tx, _tag, result) => onFavourites(tx, result),
@@ -122,6 +137,8 @@ const ANSWERS: Answers = {
   },
   follow: { ok: () => undefined, fail: (tx, _tag, error) => onLogFailed(tx, error) },
   ...ACCOUNT_ANSWERS,
+  ...DEVICE_ANSWERS,
+  ...TASK_ANSWERS,
 
   usage: {
     ok: (tx, _tag, result) => onUsage(tx, result, true),
@@ -149,9 +166,9 @@ const ANSWERS: Answers = {
   term: {
     ok: (tx, tag, result) => {
       if (tag.action === 'list') onTerminalsListed(tx, result)
-      if (tag.action === 'open') onTermOpened(tx, result)
+      if (tag.action === 'open') onTermOpened(tx, result, tag.pane)
     },
-    fail: (tx, tag, error) => onTermFailed(tx, tag.action, error),
+    fail: (tx, tag, error) => onTermFailed(tx, tag.action, error, tag.pane),
   },
   watch: {
     ok: quiet,
@@ -248,6 +265,7 @@ const NOTIFICATIONS: Notes = {
   '_ai.localix/models/favorites_changed': (tx, params) => onFavourites(tx, params),
   '_ai.localix/prefs/changed': (tx, params) => onPrefs(tx, params),
   '_ai.localix/projects/changed': (tx, params) => onProjects(tx, params),
+  ...TASK_NOTES,
   '_ai.localix/daemon/log': (tx, params) => onLogged(tx, params),
   '_ai.localix/auth/changed': (tx, params) => onAuthChanged(tx, params),
   '_ai.localix/trust/changed': (tx, params) => onTrust(tx, params),
@@ -264,6 +282,9 @@ const NOTIFICATIONS: Notes = {
   '_ai.localix/terminals/foreground': onTerminalForeground,
   '_ai.localix/terminals/folder': onTerminalFolder,
   '_ai.localix/terminals/status': onTerminalStatus,
+  '_ai.localix/terminals/step': onTerminalStep,
+  '_ai.localix/terminals/bell': onTerminalBell,
+  '_ai.localix/terminals/notice': onTerminalNotice,
 }
 
 export function onNotified(tx: Tx, note: DaemonNote): void {
@@ -282,8 +303,7 @@ type Asks = {
 const REQUESTS: Asks = {
   'session/request_permission': onPermission,
   'elicitation/create': onElicitation,
-  // No flow in the ui answers a device's access yet: refused as not offered, as before.
-  '_ai.localix/access/ask': (tx, ask) => onUnknownRequest(tx, ask, '_ai.localix/access/ask'),
+  '_ai.localix/access/ask': onAccessAsk,
 }
 
 export function onAsked(tx: Tx, ask: RpcId, request: DaemonAsk): void {
@@ -293,5 +313,5 @@ export function onAsked(tx: Tx, ask: RpcId, request: DaemonAsk): void {
 
 /** The daemon withdrew a question (`$/cancel_request`: answered elsewhere, or its work ended). */
 export function onWithdrawn(tx: Tx, ask: RpcId): void {
-  onWithdrawnAsk(tx, ask)
+  if (!onAccessWithdrawn(tx, ask)) onWithdrawnAsk(tx, ask)
 }

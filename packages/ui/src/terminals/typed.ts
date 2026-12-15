@@ -49,7 +49,8 @@ export function heldKey(char: string, held: Held): TerminalKey {
   const code = held.ctrl || held.alt ? codeOf(char) : null
   if (code === null) return { type: 'text', text: char }
   const mods: TerminalMods = { shift: false, ctrl: held.ctrl, alt: held.alt, meta: false }
-  return { type: 'key', code, text: char.toLowerCase(), mods }
+  // The bar's Alt is held to send Meta: there is no layout character it would type instead.
+  return { type: 'key', code, text: char.toLowerCase(), mods, optionMeta: held.alt }
 }
 
 /** The keys that turn `before` into `after`, the first of them with what was held. */

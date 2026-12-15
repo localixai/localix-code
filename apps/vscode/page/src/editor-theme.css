@@ -62,6 +62,7 @@
   --lx-error: var(--vscode-errorForeground, #f2706a);
   --lx-warning: var(--vscode-editorWarning-foreground, #e2b450);
   --lx-ok: var(--vscode-testing-iconPassed, #72c48b);
+  --lx-info: var(--vscode-notificationsInfoIcon-foreground, #4aa3ff);
   --lx-added: var(--vscode-gitDecoration-addedResourceForeground, #72c48b);
   --lx-removed: var(--vscode-gitDecoration-deletedResourceForeground, #e5736a);
   --lx-added-bg: var(--vscode-diffEditor-insertedLineBackground, rgb(114 196 139 / 0.12));

@@ -1,7 +1,7 @@
 /**
- * What an action changed on a page, told against the outline the agent last read whole, as the
- * desktop's pages tell it (`changes.rs`): a change after the kept line above it, `…` between
- * changes apart, nothing said twice, and the whole page again when much changed.
+ * What an action changed on a page, told against the outline the agent last read whole: a change
+ * after the kept line above it, `…` between changes apart, nothing said twice, and the whole page
+ * again when much changed.
  */
 import { describe, expect, test } from 'bun:test'
 

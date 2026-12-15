@@ -14,6 +14,9 @@ const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as const
 function Digit({ digit, still }: { readonly digit: number; readonly still: boolean }) {
   return (
     <span className="lx-roll-digit" aria-hidden="true">
+      {/* A digit in the flow, unseen: it gives the cell the line's baseline and a digit's width,
+          so the rolling column over it stands on the words' baseline beside it. */}
+      <span className="lx-roll-ghost">0</span>
       <motion.span
         className="lx-roll-column"
         initial={false}

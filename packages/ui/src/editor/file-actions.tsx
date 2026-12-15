@@ -1,0 +1,57 @@
+/**
+ * A file's own actions, where its document is named: at the end of the centre's row of tabs for
+ * the file in front, and in the head of a phone's sheet. A drawn file (Markdown, an svg) has the
+ * turn between drawn and its text, one icon that says what it turns to. Save is ⌘S and the tab's
+ * dot says what is not saved; where there are no keys (a phone, a tablet's touch) Save shows as
+ * a word while the file holds typed text, and Saving… while it goes. Nothing at rest otherwise:
+ * the editor keeps the whole height for the text.
+ */
+import { dirty } from '@localix-code/view/draft'
+import { useSyncExternalStore } from 'react'
+
+import { Button, IconButton } from '../controls/button.tsx'
+import type { FilesPort } from '../files/files-port.ts'
+import { touchFirst } from '../lib/caret.ts'
+import { draftOf, draftsOf } from './drafts.ts'
+import { isDrawn, turn, turnWords, useFileView } from './file-view.ts'
+
+/** The turn between drawn and text, for a file that opens drawn. */
+function Turn({ path }: { readonly path: string }) {
+  const view = useFileView(path)
+  const { label, title } = turnWords(view)
+  return (
+    <IconButton
+      icon={view === 'preview' ? 'code' : 'eye'}
+      label={label}
+      title={title}
+      size="sm"
+      onClick={() => turn(path)}
+    />
+  )
+}
+
+/** Save as a word, where no key saves: shown only while the file holds typed text. */
+function SaveWord({ files, path }: { readonly files: FilesPort; readonly path: string }) {
+  const drafts = draftsOf(files)
+  const draft = draftOf(useSyncExternalStore(drafts.subscribe, drafts.all).get(path))
+  if (draft === null || !dirty(draft)) return null
+  const sending = draft.sending !== null
+  return (
+    <Button look="quiet" small disabled={sending} onClick={() => void drafts.save(path)}>
+      {sending ? 'Saving…' : 'Save'}
+    </Button>
+  )
+}
+
+/** The actions of the file at `path`; nothing when it has none now. */
+export function FileActions({ files, path }: { readonly files: FilesPort; readonly path: string }) {
+  const drawn = isDrawn(path)
+  const keyless = touchFirst()
+  if (!drawn && !keyless) return null
+  return (
+    <span className="lx-file-actions">
+      {keyless ? <SaveWord files={files} path={path} /> : null}
+      {drawn ? <Turn path={path} /> : null}
+    </span>
+  )
+}

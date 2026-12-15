@@ -1,0 +1,8 @@
+/* The Web's own face: Inter, a choice in Settings. Its colours and measures are the window's look
+   (`data-look='window'`, `@localix-code/ui-kit` tokens). */
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/inter.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}

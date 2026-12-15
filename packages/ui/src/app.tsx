@@ -7,14 +7,15 @@
  */
 import type { Route, ViewState } from '@localix-code/contracts'
 import type { FC } from 'react'
-import { useRef } from 'react'
 
 import type { AskedScreen, Place, UiHost } from './host.tsx'
 import { useHost } from './host.tsx'
 import { faceOf } from './home/connection-face.ts'
 import { ConnectionScreen } from './home/connection-screen.tsx'
+import { useReached } from './home/use-reached.ts'
 import { DraftScreen } from './home/draft-screen.tsx'
 import { HistoryProvider } from './home/history.tsx'
+import { AccessAsks } from './home/access-ask.tsx'
 import { JoinAsks } from './home/account-section.tsx'
 import { SessionScreen } from './session/session-screen.tsx'
 import type { Slots } from './slots.tsx'
@@ -44,11 +45,10 @@ const ROUTES: RouteViews = {
  */
 function Screen({ state, route }: { readonly state: ViewState; readonly route: Route }) {
   const host = useHost()
-  const { here, ownWelcome } = useSlots()
-  const welcome = useWelcome(here, state.connection.phase, ownWelcome === true)
-  const reached = useRef(false)
-  if (state.connection.phase === 'ready') reached.current = true
-  const face = faceOf(state.connection.phase, reached.current)
+  const { here } = useSlots()
+  const welcome = useWelcome(here, state.connection.phase)
+  const reached = useReached(state.connection.phase)
+  const face = faceOf(state.connection.phase, reached, state.connection.problem?.passing === true)
   // Once localixd first answers, a product not yet welcomed shows its welcome over the route.
   if (welcome.show && here !== undefined) return <Welcome here={here} done={welcome.done} />
   if (face === 'connection')
@@ -61,6 +61,11 @@ function Screen({ state, route }: { readonly state: ViewState; readonly route: R
         <div className="lx-down">
           <ConnectionScreen connection={state.connection} post={host.post} />
         </div>
+      ) : null}
+      {face === 'mending' ? (
+        <p className="lx-mending" role="status">
+          {state.connection.problem?.title}
+        </p>
       ) : null}
     </>
   )
@@ -86,6 +91,7 @@ export function App({ state, route, asked = null, host, place, slots = {} }: App
           <Screen state={state} route={route} />
         </HistoryProvider>
         <JoinAsks account={state.account} />
+        <AccessAsks devices={state.devices} machine={state.system?.name ?? 'this machine'} />
       </div>
     </UiScope>
   )

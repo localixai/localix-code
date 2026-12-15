@@ -1,0 +1,21 @@
+/**
+ * What the catalogue (`apps/catalog`, `@localix-code/ui/catalog`) draws beyond the ui's own
+ * exports: the primitives every screen is built from, each the very one the product uses, so the
+ * catalogue shows them exactly as every product does. Nothing but the catalogue takes this entry.
+ */
+export { SettingsItemRow, SettingsNotice, SettingsRow, SettingsSection } from '@localix-code/ui-kit'
+export { Key, LinkButton } from './controls/button.tsx'
+export { CodeCells, CodeShown } from './controls/code-cells.tsx'
+export { Fold } from './controls/fold.tsx'
+export { FirstInstall } from './first-run/first-install.tsx'
+export { HoldButton } from './controls/hold-button.tsx'
+export { OptionList } from './controls/option-list.tsx'
+export type { ListEntry } from './controls/option-list.tsx'
+export { PlanBars } from './controls/plan-bars.tsx'
+export { ProgressBar } from './controls/progress-bar.tsx'
+export { SkeletonBar, SkeletonRows } from './controls/skeleton.tsx'
+export { SwitchMark } from './controls/switch.tsx'
+export { FactRow, SwitchRow } from './home/daemon-rows.tsx'
+export { ICON_NAMES } from './lib/icon-names.ts'
+export { ShellOff } from './workspace/shell-off.tsx'
+export { PRODUCTS } from './welcome/products.ts'

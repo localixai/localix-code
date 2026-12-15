@@ -34,6 +34,7 @@ function setup(connect: () => Promise<Transport>) {
       transport.start({ message: () => undefined, value: () => undefined, end: () => undefined })
       return new Promise((resolve) => void opens.push(resolve))
     },
+    chance: () => 0.25,
   })
   return { events, opens, port }
 }
@@ -83,5 +84,31 @@ describe('daemonPort', () => {
     for (const open of opens) open()
     await settled()
     expect(events).toEqual([{ kind: 'spawned' }, { kind: 'spawned' }])
+  })
+
+  test('a relay connection says why it ended, with the draw for its wait', async () => {
+    const transport = fakeTransport()
+    const { events, opens, port } = setup(() => Promise.resolve(transport))
+    await port.start()
+    transport.end({ kind: 'transient', detail: 'closed 1006', retryAfter: 3 })
+    opens[0]?.()
+    await settled()
+    expect(events.at(-1)).toEqual({
+      kind: 'exited',
+      code: 1,
+      signal: null,
+      stderr: 'closed 1006',
+      ended: { kind: 'transient', retryAfter: 3, chance: 0.25 },
+    })
+  })
+
+  test('an end of a kind no one knows is a plain unclean end', async () => {
+    const transport = fakeTransport()
+    const { events, opens, port } = setup(() => Promise.resolve(transport))
+    await port.start()
+    transport.end({ kind: 'weather', detail: 'rain', retryAfter: null })
+    opens[0]?.()
+    await settled()
+    expect(events.at(-1)).toEqual({ kind: 'exited', code: 1, signal: null, stderr: '' })
   })
 })

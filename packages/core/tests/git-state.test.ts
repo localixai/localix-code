@@ -1,6 +1,5 @@
 /**
- * A project's Git state built from localixd's answers, as the desktop builds it: each file in the
- * group its marks say, the branch or a detached head, and the last commit pushed only when the
+ * A project's Git state built from localixd's answers: each file in the group its marks say, the branch or a detached head, and the last commit pushed only when the
  * branch is level with its upstream.
  */
 import { describe, expect, test } from 'bun:test'
@@ -35,7 +34,7 @@ const STATUS = {
   ],
 }
 
-describe('the Git state is built from localixd as the desktop builds it', () => {
+describe("the Git state is built from localixd's answers", () => {
   test('each file goes to the group its marks say, with its lines', () => {
     const state = stateOf(STATUS, { current: 'main', branches: [] }, [], 3)
     expect(state.seq).toBe(3)

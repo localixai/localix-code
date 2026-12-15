@@ -1,7 +1,7 @@
 /**
- * The language a file is written in, told as the desktop's editor tells it
- * (`apps/desktop/src/editor/language.rs`, its tests): by the file's name, else by the program
- * its first line names; which files wrap their long lines; which are drawn as a document.
+ * The language a file is written in (the cases ported from the former Mac app's tests, branch
+ * `archive/old-apps`, `apps/desktop/src/editor/language.rs`): by the file's name, else by the
+ * program its first line names; which files wrap their long lines; which are drawn as a document.
  */
 import { describe, expect, test } from 'bun:test'
 

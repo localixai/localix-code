@@ -1,8 +1,8 @@
 /**
  * A project's Git when its folder holds several repositories (`api/`, `web/`): the Git view shows
- * one at a time, named first in its band, the others in its menu, as the desktop's does
- * (`apps/desktop/src/desk/git_repos.rs`). The repositories are the ones localixd lists under the
- * project (`git/repositories`, `''` the project itself), listed again at each read. The one shown
+ * one at a time, named first in its band, the others in its menu. The repositories are the ones
+ * localixd lists under the project (`git/repositories`, `''` the project itself), listed again at
+ * each read. The one shown
  * is the person's pick, else the project's own, else the first with changes, else the first. A
  * project with no repository below it (one inside a repository, or none) is read at its folder.
  *
@@ -84,11 +84,12 @@ export function projectGit(request: Request, root: string) {
   return {
     root,
     /** The state of the repository shown, with the others when there are several. */
-    read: async (seq: number): Promise<State> => {
+    read: async (seq: number): Promise<State | null> => {
       await list()
       const repos = folders.length < 2 ? [] : await Promise.all(folders.map(summary))
       if (repos.length > 0) at = shownOf(repos, picked)
       const state = await gitAt(at).read(seq)
+      if (state === null) return null
       return { ...state, ...(repos.length > 0 ? { repos } : {}), ...(at === '' ? {} : { at }) }
     },
     /** Asks `op` of the repository shown. */

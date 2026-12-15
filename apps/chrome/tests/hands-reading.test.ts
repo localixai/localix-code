@@ -1,7 +1,7 @@
 /**
- * The page as the agent reads it, as the desktop's pages write it (`web_read.rs`): marked as the
- * page's, its title and address clipped, the browser's own controls first, refs short, the outline
- * cut at its limit; the whole text a window at a time; what the page announced, labelled too.
+ * The page as the agent reads it: marked as the page's, its title and address clipped, the
+ * browser's own controls first, refs short, the outline cut at its limit; the whole text a window
+ * at a time; what the page announced, labelled too.
  */
 import { describe, expect, test } from 'bun:test'
 

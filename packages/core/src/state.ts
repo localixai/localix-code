@@ -22,9 +22,11 @@ import type {
 import type { McpServer, RpcId } from '@localix-ai/localixd-sdk'
 import type { PatchFile } from '@localix-code/patch'
 
+import type { ChangeTag, ListTag, TasksCore } from './tasks/types.ts'
+
 /** The first prompt a new session is to send (`session.new` with a prompt). */
 /** What a call on one of the person's terminals was: its answer is read by it. */
-export type TermAction = 'list' | 'open' | 'attach' | 'other'
+export type TermAction = 'list' | 'open' | 'attach' | 'follow' | 'other'
 
 export interface Launch {
   readonly key: PromptKey
@@ -53,13 +55,23 @@ export type Tag =
   | { readonly kind: 'restart' }
   | { readonly kind: 'logs' }
   | { readonly kind: 'follow' }
+  /** The machine's system (`system`), its devices read (`devices`) and one revoked (`revoke`)
+   *  (`devices.ts`). */
+  | { readonly kind: 'system' }
+  | { readonly kind: 'devices' }
+  | { readonly kind: 'revoke' }
   /** The Localix Account and its devices (`localix-account.ts`): the sign-in asked (`account`) or
    *  begun (`accountBegin`); an act answered by the devices as they are now (`trust`), or by
-   *  nothing to show (`accountAct`); the requests waiting (`trustRequests`). `what` names the act
+   *  nothing to show (`accountAct`), or the sign-out, shown at once and read again if refused
+   *  (`accountOut`); the requests waiting (`trustRequests`). `what` names the act
    *  for its refusal; `rid` the request it answers, gone once answered. */
   | { readonly kind: 'account' }
   | { readonly kind: 'accountBegin' }
+  | ListTag
+  | { readonly kind: 'workSince' }
+  | ChangeTag
   | { readonly kind: 'accountAct'; readonly what: string }
+  | { readonly kind: 'accountOut'; readonly what: string }
   | { readonly kind: 'trust'; readonly what: string | null; readonly rid: string | null }
   | { readonly kind: 'trustRequests' }
   | { readonly kind: 'catalog' }
@@ -72,12 +84,14 @@ export type Tag =
       readonly action: 'open' | 'input' | 'close'
     }
   /** A call on one of the person's terminals (`person-terminals.ts`). */
-  | { readonly kind: 'term'; readonly action: TermAction }
+  | { readonly kind: 'term'; readonly action: TermAction; readonly pane?: string }
   | { readonly kind: 'watch' }
   | {
       readonly kind: 'new'
       readonly view: ViewId | null
       readonly cwd: string
+      /** The key the chat's own tools were declared under (`mcpServers`), until it has an id. */
+      readonly served: string
       /** The first prompt to send once it is made, and answer the page with `launch`. */
       readonly launch: Launch | null
     }
@@ -220,6 +234,15 @@ export interface Conn {
   readonly replacing: boolean
   /** The session list's cursor, for `sessions/since` after a restart. */
   readonly listCursor: string | null
+  /** When `initialize` was last answered (ms), while it holds: a remote connection that held
+   *  long enough starts its retries over (`recovery.ts`). */
+  readonly greetedAt: number | null
+  /** The retries a remote connection had climbed to when it was last greeted. */
+  readonly climbed: number
+  /** What a remote connection waits for before it is made again, besides a timer. */
+  readonly awaiting: 'network' | 'token' | null
+  /** Whether the host says the network is there. */
+  readonly online: boolean
 }
 
 /** Some tools' changes to one file: the tools as asked, put in order when used. */
@@ -268,6 +291,8 @@ export interface CoreState {
   readonly conn: Conn
   readonly live: Readonly<Record<SessionId, Live>>
   readonly asks: Readonly<Record<AskId, AskRef>>
+  /** A device's asks of the machine's owner, by the id the view shows: localixd's request's id. */
+  readonly accessAsks: Readonly<Record<string, RpcId>>
   readonly routes: Readonly<Record<ViewId, Route>>
   /** The MCP servers the host set (`mcp` event): sent in every `session/new` and `session/resume`. */
   readonly mcp: readonly McpServer[]
@@ -296,6 +321,10 @@ export interface CoreState {
   readonly writes: Readonly<Record<number, FileChange>>
   /** The next number for an id the core makes (a notice's, a file read's, a review's). */
   readonly seq: number
+  /** Whether the person is at the window (`term.looking`): a terminal shown here is in sight. */
+  readonly looking: boolean
+  /** The tasks beyond the view: the machine's cursor, the lists followed, the changes sent. */
+  readonly tasks: TasksCore
   /** What the last `status` and `persist` effects said, to send them only on a change. */
   readonly said: { readonly status: string; readonly persist: string }
 }

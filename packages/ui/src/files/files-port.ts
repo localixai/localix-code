@@ -11,6 +11,14 @@ export type Opened =
   | { readonly gone: true }
   | { readonly note: string }
 
+/** A file's bytes, for a picture, a film or a sound drawn in a tab: the bytes, its size past the
+ * read's limit, gone, or why it was not read. */
+export type Bytes =
+  | { readonly data: Uint8Array }
+  | { readonly tooLarge: number }
+  | { readonly gone: true }
+  | { readonly note: string }
+
 /** A save: kept, with the disk's new hash; refused as the disk moved under it; or why not. */
 export type Saved =
   | { readonly hash: string }
@@ -27,11 +35,18 @@ export interface FilesPort {
   /** The project's folder, absolute, for Copy Path. */
   readonly root: string
   readonly open: (path: string) => Promise<Opened>
+  /** The file's bytes; absent where the host cannot read them, and a picture is then its note. */
+  readonly bytes?: (path: string) => Promise<Bytes>
   /** Writes `text` over the version `base` names; null base: the file must not exist. */
   readonly save: (path: string, text: string, base: string | null) => Promise<Saved>
   /** A new empty file or a folder; null once made, else why not. */
   readonly create: (path: string, what: 'file' | 'folder') => Promise<string | null>
   readonly rename: (from: string, to: string) => Promise<string | null>
+  /** A copy of `from` at `to`, never over what is there; absent where the host cannot copy. */
+  readonly copy?: (from: string, to: string) => Promise<string | null>
+  /** A new file at `path` with `data` (base64), never over what is there; absent where the host
+   * cannot write bytes. */
+  readonly upload?: (path: string, data: string) => Promise<string | null>
   /** To the trash, a folder with what it holds. */
   readonly remove: (path: string) => Promise<string | null>
   readonly search: (query: string) => Promise<Found>

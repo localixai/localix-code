@@ -14,6 +14,8 @@
   border: 1px solid var(--lx-suggest-border);
   border-radius: var(--lx-radius-2);
   background: var(--lx-suggest-bg);
+  -webkit-backdrop-filter: var(--lx-popover-backdrop, none);
+  backdrop-filter: var(--lx-popover-backdrop, none);
   color: var(--lx-suggest-fg);
   box-shadow: 0 0 8px 2px var(--lx-shadow-color);
   font-family: var(--lx-suggest-font);

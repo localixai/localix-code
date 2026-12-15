@@ -12,11 +12,17 @@ const mods = fields({ shift: boolean, ctrl: boolean, alt: boolean, meta: boolean
 export const terminalKey: Decoder<TerminalKey> = tagged<'type', TerminalKey>('type', {
   text: fields({ type: literal('text'), text: string }),
   paste: fields({ type: literal('paste'), text: string }),
-  key: fields({ type: literal('key'), code: string, text: orNull(string), mods }),
+  key: fields({
+    type: literal('key'),
+    code: string,
+    text: orNull(string),
+    mods,
+    optionMeta: boolean,
+  }),
 })
 
 /** A terminal's size each way, as the daemon takes it: 1 to 1000 cells. */
-const cells: Decoder<number> = (input) =>
+export const cells: Decoder<number> = (input) =>
   Number.isInteger(input) && (input as number) >= 1 && (input as number) <= 1000
     ? (input as number)
     : null
@@ -41,12 +47,34 @@ export const TERMINAL_INTENTS: {
   readonly [T in TerminalIntent['type']]: Decoder<Extract<TerminalIntent, { type: T }>>
 } = {
   'term.list': fields({ type: literal('term.list') }),
-  'term.new': fields({ type: literal('term.new'), cwd: string, cols: cells, rows: cells }),
-  'term.show': fields({ type: literal('term.show'), id: string, cols: cells, rows: cells }),
-  'term.hide': fields({ type: literal('term.hide') }),
-  'term.keys': fields({ type: literal('term.keys'), keys: array(terminalKey) }),
-  'term.size': fields({ type: literal('term.size'), cols: cells, rows: cells }),
-  'term.scroll': fields({ type: literal('term.scroll'), by: orNull(number) }),
+  'term.new': fields({
+    type: literal('term.new'),
+    pane: orNull(string),
+    cwd: string,
+    cols: cells,
+    rows: cells,
+  }),
+  'term.show': fields({
+    type: literal('term.show'),
+    pane: orNull(string),
+    id: string,
+    cols: cells,
+    rows: cells,
+  }),
+  'term.hide': fields({ type: literal('term.hide'), pane: orNull(string) }),
+  'term.keys': fields({
+    type: literal('term.keys'),
+    pane: orNull(string),
+    keys: array(terminalKey),
+  }),
+  'term.size': fields({
+    type: literal('term.size'),
+    pane: orNull(string),
+    cols: cells,
+    rows: cells,
+  }),
+  'term.scroll': fields({ type: literal('term.scroll'), pane: orNull(string), by: orNull(number) }),
   'term.close': fields({ type: literal('term.close'), id: string }),
-  'term.find': fields({ type: literal('term.find'), find: findStep }),
+  'term.find': fields({ type: literal('term.find'), pane: orNull(string), find: findStep }),
+  'term.looking': fields({ type: literal('term.looking'), looking: boolean }),
 }

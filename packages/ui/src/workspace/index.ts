@@ -1,9 +1,13 @@
 /** A project's workspace for a page: the side, the work session's documents, the chat beside. */
 export { Workspace } from './workspace.tsx'
+export { FolderWalk } from './folder-walk.tsx'
+export { FolderPicker } from './folder-picker.tsx'
+export type { FolderWalkProps, WalkFolder } from './folder-walk.tsx'
 export { sessionOf } from './route.ts'
 export type { WorkspaceProps } from './workspace.tsx'
 export { createDocsStore, useWorkDocs } from './docs-store.ts'
 export type { DocsStore, Keeping } from './docs-store.ts'
+export { docsWindow } from './docs-window.ts'
 export { createLayoutStore } from './layout-store.ts'
 export type { Layout, LayoutStore } from './layout-store.ts'
 export {
@@ -17,9 +21,12 @@ export {
   withTerminals,
 } from './docs.ts'
 export type { Doc, WorkDocs } from './docs.ts'
+export { carryOf } from './tear-out.ts'
+export type { Carry } from './tear-out.ts'
 export { NO_REPOSITORY, useGitStatus, useProjectTick } from './readers.ts'
 export type { GitStatusView, ProjectChange, WorkspaceReaders } from './readers.ts'
 export { SIDE_VIEWS } from './side.tsx'
+export { usePageSnapshot } from './snapshot.ts'
 export type { SideView } from './side.tsx'
 export { createWorkspaceAsks } from './asks.ts'
 export type { WorkspaceAsks } from './asks.ts'

@@ -1,9 +1,9 @@
 /**
- * How the person laid the workspace out, kept between visits as the desktop keeps its window's:
- * the side's width, the chat's beside the documents, and which of Sessions, Files and Git the side
- * shows. In a store the page gives (the browser's `localStorage`) under one key; what no longer
- * reads (another version's, hand-edited) is left out, so the default stands in for it. A store
- * that refuses a write keeps the layout for this visit only.
+ * How the person laid the workspace out, kept between visits: the side's width, the chat's beside
+ * the documents, and which of Sessions, Files and Git the side shows. In a store the page gives
+ * (the browser's `localStorage`) under one key; what no longer reads (another version's,
+ * hand-edited) is left out, so the default stands in for it. A store that refuses a write keeps the
+ * layout for this visit only.
  */
 import { useState, useSyncExternalStore } from 'react'
 import type { RefObject } from 'react'

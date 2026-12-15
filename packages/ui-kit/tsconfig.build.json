@@ -1,0 +1,14 @@
+{
+  // The packed files (PLT-017): `src/` as JavaScript with declarations, for a host outside this
+  // workspace (the Platform's cabinet), which takes the kit as a built package, not its sources.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "dist",
+    "rootDir": "src",
+    "declaration": true,
+    "sourceMap": false,
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": ["src"]
+}

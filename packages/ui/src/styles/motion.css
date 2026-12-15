@@ -69,21 +69,22 @@
   }
 }
 
+/* Each digit's cell holds an unseen digit in the flow (`lx-roll-ghost`): the cell is a line of
+   the words' own height and stands on their baseline, and the rolling column lies over it. */
 .lx-roll {
   display: inline-flex;
-  align-items: flex-start;
-  height: 1.25em;
-  line-height: 1.25em;
-  vertical-align: bottom;
+  align-items: baseline;
   font-variant-numeric: tabular-nums;
 }
 
 .lx-roll-digit {
   position: relative;
   display: inline-block;
-  height: 1.25em;
-  width: 0.62em;
   overflow: hidden;
+}
+
+.lx-roll-ghost {
+  visibility: hidden;
 }
 
 .lx-roll-column {
@@ -94,12 +95,11 @@
 }
 
 .lx-roll-column > span {
-  height: 1.25em;
-  line-height: 1.25em;
   text-align: center;
 }
 
-/* A body that opens by its height: rows from 0fr to 1fr, the content rising out of a blur. */
+/* A body that opens by its height: rows from 0fr to 1fr, the content settling down into place a
+   moment after the room opens (no blur: only transform and opacity move). */
 .lx-collapse {
   display: grid;
   grid-template-rows: 0fr;
@@ -121,15 +121,12 @@
 
 .lx-collapse-inner > * {
   transform: translateY(-4px);
-  filter: blur(2px);
-  transition:
-    transform var(--lx-duration-section) var(--lx-ease-soft),
-    filter var(--lx-duration-section) var(--lx-ease-soft);
+  transition: transform var(--lx-duration-section) var(--lx-ease-soft);
 }
 
 .lx-collapse[data-open] > .lx-collapse-inner > * {
   transform: none;
-  filter: none;
+  transition-delay: 60ms;
 }
 
 @keyframes lx-rise {
@@ -142,6 +139,62 @@
 @keyframes lx-fade {
   from {
     opacity: 0;
+  }
+}
+
+/* A glyph that takes another's place as an act is done (Copy's check): it lands from a little
+   smaller, as the act's answer. */
+@keyframes lx-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+/* A refusal (a wrong code, nothing found): the row shakes once, sideways, and keeps the keys. */
+@keyframes lx-shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  15% {
+    transform: translateX(-6px);
+  }
+  30% {
+    transform: translateX(6px);
+  }
+  45% {
+    transform: translateX(-4px);
+  }
+  60% {
+    transform: translateX(4px);
+  }
+  75% {
+    transform: translateX(-2px);
+  }
+}
+
+.lx-shake {
+  animation: lx-shake 400ms var(--lx-ease-soft);
+}
+
+/* A check that draws itself, stroke first (`pathLength` 1): an act's done mark. */
+@keyframes lx-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+.lx-drawn {
+  stroke-dasharray: 1;
+  animation: lx-draw 350ms 120ms var(--lx-ease-soft) both;
+}
+
+/* A digit typed into a code's cell settles into it from a little below. */
+@keyframes lx-digit-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.92);
   }
 }
 
@@ -163,12 +216,42 @@
   }
   .lx-collapse-inner > * {
     transform: none;
-    filter: none;
   }
   :where(.lx-app, .lx-ground) *,
   :where(.lx-app, .lx-ground) *::before,
   :where(.lx-app, .lx-ground) *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+  }
+}
+
+/* Words that changed rise into their line (`rolling-words.tsx`); the line is one cell, so the
+   label beside them keeps its place. */
+.lx-roll-words {
+  display: inline-grid;
+  overflow: hidden;
+  vertical-align: top;
+}
+
+/* The words keep the white space of where they stand: one line in a button, which never wraps;
+   wrapping in a sentence that is longer than its room (a flow's line under its title). */
+.lx-roll-word {
+  grid-area: 1 / 1;
+}
+
+.lx-roll-word[data-rolled] {
+  animation: lx-roll-in 350ms var(--lx-ease-soft) both;
+}
+
+@keyframes lx-roll-in {
+  from {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-roll-word[data-rolled] {
+    animation: none;
   }
 }

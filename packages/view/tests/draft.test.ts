@@ -1,8 +1,8 @@
 /**
- * A file's draft follows the desktop editor's rules (`apps/desktop/src/editor/page.ts`): the
- * text is the person's until they save it; a text they did not touch follows the disk; one they
- * did stays theirs, and the disk's change is told with Reload and Keep Mine; a file gone keeps
- * its text, to be saved again; a save is sent once, against the disk's hash it was based on.
+ * A file's draft follows the editor's rules: the text is the person's until they save it; a text
+ * they did not touch follows the disk; one they did stays theirs, and the disk's change is told
+ * with Reload and Keep Mine; a file gone keeps its text, to be saved again; a save is sent once,
+ * against the disk's hash it was based on.
  */
 import { describe, expect, test } from 'bun:test'
 

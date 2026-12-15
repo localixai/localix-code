@@ -1,0 +1,50 @@
+/**
+ * The catalogue (TERM-119, TERM-123, docs/client-architecture.md), the stand the shared ui is
+ * proven and agreed on: every frame takes `appearance=dark|light` and draws in it. `?foundation=`
+ * a foundation (`foundation-frame.tsx`); `?control=` a primitive's states (`control-frame.tsx`);
+ * `?dialog=<kind>` the ui's dialog (`dialog-frame.tsx`); `?gate=<step>` a step of signing in or
+ * the join's dialog (`gate-frame.tsx`); `?terminal=<state>` the terminal in one state
+ * (`terminal-frame.tsx`); `?story=<name>&width=<px>&height=<px>` one story of
+ * `@localix-code/fixtures` alone, as the layout tests open it (`frame.tsx`); without any, the
+ * catalogue's screen (`shell.tsx`), its groups down the side, opened on `show=<id>`.
+ */
+// A stylesheet is imported for its effect: Vite bundles it.
+// oxlint-disable-next-line import/no-unassigned-import
+import '@localix-code/ui/styles.css'
+// oxlint-disable-next-line import/no-unassigned-import
+import '@localix-code/ui/page.css'
+// oxlint-disable-next-line import/no-unassigned-import
+import './tailwind.css'
+// oxlint-disable-next-line import/no-unassigned-import
+import './catalog.css'
+
+import { drawControl } from './control-frame.tsx'
+import { drawFoundation } from './foundation-frame.tsx'
+import { drawStory } from './frame.tsx'
+import { drawDialog } from './dialog-frame.tsx'
+import { drawGate } from './gate-frame.tsx'
+import { drawCatalogue } from './shell.tsx'
+import { drawTerminal } from './terminal-frame.tsx'
+
+const query = new URLSearchParams(location.search)
+const root = document.getElementById('root')
+
+/** Each frame's kind, by the parameter that names it; the first one present is drawn. */
+const FRAMES: readonly (readonly [string, (root: HTMLElement, name: string) => void])[] = [
+  ['foundation', drawFoundation],
+  ['control', drawControl],
+  ['dialog', drawDialog],
+  ['gate', drawGate],
+  ['terminal', (at, name) => drawTerminal(at, name, query)],
+  ['story', (at, name) => drawStory(at, name, query)],
+]
+
+// Every frame and the catalogue's screen are the window's look (`data-look='window'`, the one
+// product's: the Web, the Mac, the phone), so the appearance a frame is asked (`appearance`)
+// decides light or dark; the catalogue's screen follows the system's.
+document.documentElement.dataset['look'] = 'window'
+const appearance = query.get('appearance')
+if (appearance !== null) document.documentElement.dataset['appearance'] = appearance
+const frame = FRAMES.find(([key]) => query.has(key))
+if (root && frame) frame[1](root, query.get(frame[0]) ?? '')
+else if (root) drawCatalogue(root, query)

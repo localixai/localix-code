@@ -66,20 +66,20 @@ describe('a project of several repositories', () => {
   test('a read names each with its branch and changes, and shows one', async () => {
     const { request } = daemon(['api', 'web'], { web: ['index.ts'] })
     const state = await projectGit(request, ROOT).read(1)
-    expect(state.repos).toEqual([
+    expect(state?.repos).toEqual([
       { folder: 'api', name: 'api', branch: 'api-main', changes: 0 },
       { folder: 'web', name: 'web', branch: 'web-main', changes: 1 },
     ])
-    expect(state.at).toBe('web')
-    expect(state.branch).toBe('web-main')
+    expect(state?.at).toBe('web')
+    expect(state?.branch).toBe('web-main')
   })
 
   test('a pick is shown from the next read on, and its operations go to it', async () => {
     const { request, asked } = daemon(['', 'api'], {})
     const git = projectGit(request, ROOT)
-    expect((await git.read(1)).at).toBeUndefined()
+    expect((await git.read(1))?.at).toBeUndefined()
     git.pick('api')
-    expect((await git.read(2)).at).toBe('api')
+    expect((await git.read(2))?.at).toBe('api')
     await git.run({ op: 'stage-all' })
     expect(asked.at(-1)).toEqual(['_ai.localix/git/stage', { root: `${ROOT}/api`, all: true }])
   })
@@ -87,8 +87,8 @@ describe('a project of several repositories', () => {
   test('one repository below the project is shown with no picker', async () => {
     const { request } = daemon(['api'], {})
     const state = await projectGit(request, ROOT).read(1)
-    expect(state.repos).toBeUndefined()
-    expect(state.at).toBe('api')
+    expect(state?.repos).toBeUndefined()
+    expect(state?.at).toBe('api')
   })
 
   test('the tree marks the changes of every repository at their paths in the project', async () => {

@@ -1,91 +1,108 @@
 /**
- * The workspace's keys, the desktop's chords for what a page can do (the desktop's one catalog,
- * `apps/desktop/src/browser/shortcuts/catalog.rs`, with its ids and chords). A key is matched by
- * its place on the keyboard (`code`), so any layout presses it as an English one does. Off a Mac,
- * ⌘ is Ctrl and ⌃ is Alt, so the desktop's ⌃⌘ pairs stay two keys. A browser keeps some of its own
- * (⌘W, ⇧⌘T, ⌘1…9 in a tab); in an installed app's window the page has them.
+ * The workspace's keys at the press and on the page: which shortcut a press is, by the chords in
+ * effect (the person's, else the table's: `shortcuts.ts`), and a chord as a person reads it, whole
+ * (`⌥⌘N`, `Ctrl+Alt+N`) or as keycaps. The table and the chord's grammar are `key-table.ts`.
  */
+import { touchFirst } from '../lib/caret.ts'
+import type { Held, Pressed, WorkspaceKeyId } from './key-table.ts'
+import { codesOf, onMac, splitChord, WORKSPACE_KEYS } from './key-table.ts'
+import type { Bindings } from './shortcuts.ts'
+import { bindings } from './shortcuts.ts'
 
-export const WORKSPACE_KEYS = [
-  { id: 'new-work-session', title: 'New Work Session', keys: 'cmd+alt+n' },
-  { id: 'chat', title: 'Chat', keys: 'cmd+shift+k' },
-  { id: 'new-terminal', title: 'New Terminal', keys: 'cmd+alt+t' },
-  { id: 'show-terminal', title: 'Show Terminal', keys: 'ctrl+`' },
-  { id: 'search', title: 'Search…', keys: 'cmd+p' },
-  { id: 'find-tab', title: 'Search Sessions', keys: 'cmd+shift+a' },
-  { id: 'switch-project', title: 'Switch Project…', keys: 'ctrl+cmd+p' },
-  { id: 'tab-place', title: 'Show a Tab by Its Place', keys: 'cmd+digit' },
-  { id: 'tab-last', title: 'Show Last Tab', keys: 'cmd+9' },
-  { id: 'tab-next', title: 'Next Tab', keys: 'cmd+shift+]' },
-  { id: 'tab-previous', title: 'Previous Tab', keys: 'cmd+shift+[' },
-  { id: 'close-tab', title: 'Close Tab', keys: 'cmd+w' },
-  { id: 'reopen-tab', title: 'Reopen Closed Tab', keys: 'cmd+shift+t' },
-] as const
-
-type Key = (typeof WORKSPACE_KEYS)[number]
-export type WorkspaceKeyId = Key['id']
-
-/** A key's press, as a keyboard event gives it. */
-export interface Pressed {
-  readonly code: string
-  readonly metaKey: boolean
-  readonly ctrlKey: boolean
-  readonly altKey: boolean
-  readonly shiftKey: boolean
-}
+export type { Pressed, WorkspaceKeyId } from './key-table.ts'
+export { onMac, WORKSPACE_KEYS } from './key-table.ts'
 
 /** What a press asks: a key of the table, and for ⌘1…8 the tab's place from 0. */
 export type KeyAsked =
   | { readonly id: Exclude<WorkspaceKeyId, 'tab-place'> }
   | { readonly id: 'tab-place'; readonly place: number }
 
-const MODIFIERS = ['cmd', 'ctrl', 'alt', 'shift'] as const
-type Modifier = (typeof MODIFIERS)[number]
-type Held = 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'
-
-const HELD: { readonly [M in Modifier]: (mac: boolean) => Held } = {
-  cmd: (mac) => (mac ? 'metaKey' : 'ctrlKey'),
-  ctrl: (mac) => (mac ? 'ctrlKey' : 'altKey'),
-  alt: () => 'altKey',
-  shift: () => 'shiftKey',
-}
-
-const CODES: Readonly<Record<string, string>> = {
-  '`': 'Backquote',
-  '[': 'BracketLeft',
-  ']': 'BracketRight',
-  '\\': 'Backslash',
-}
-
-/** The key's places a chord's last part names: `digit` is 1…8. */
-function codesOf(part: string): readonly string[] {
-  if (part === 'digit') return [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `Digit${n}`)
-  if (/^\d$/.test(part)) return [`Digit${part}`]
-  if (/^[a-z]$/.test(part)) return [`Key${part.toUpperCase()}`]
-  return CODES[part] === undefined ? [] : [CODES[part]]
-}
+const ALL_HELD: readonly Held[] = ['metaKey', 'ctrlKey', 'altKey', 'shiftKey']
 
 /** Whether `pressed` is the chord `keys` (`cmd+shift+v`), on a Mac or off one. */
 export function pressedIs(keys: string, pressed: Pressed, mac: boolean): boolean {
-  const parts = keys.split('+')
-  const last = parts.at(-1) ?? ''
-  if (!codesOf(last).includes(pressed.code)) return false
-  const wanted = new Set(
-    parts.filter((part): part is Modifier => (MODIFIERS as readonly string[]).includes(part)),
+  const { held, key } = splitChord(keys, mac)
+  if (!codesOf(key).includes(pressed.code)) return false
+  return ALL_HELD.every((each) => pressed[each] === held.has(each))
+}
+
+/** The workspace key `pressed` is, by the chords `bound` (those in effect), or null. */
+export function keyOf(
+  pressed: Pressed,
+  mac: boolean,
+  bound: Bindings = bindings(),
+): KeyAsked | null {
+  for (const key of WORKSPACE_KEYS) {
+    const keys = bound[key.id]
+    if (keys === null || !pressedIs(keys, pressed, mac)) continue
+    // A row of places (`digit`) is only ever the tab-place's: it asks the place pressed.
+    if (keys.endsWith('+digit'))
+      return { id: 'tab-place', place: Number(pressed.code.slice(5)) - 1 }
+    return { id: key.id } as KeyAsked
+  }
+  return null
+}
+
+/** Each modifier as macOS draws it and as the others write it, in the order ⌃⌥⇧⌘. */
+const WRITTEN: readonly (readonly [Held, string, string])[] = [
+  ['ctrlKey', '⌃', 'Ctrl'],
+  ['altKey', '⌥', 'Alt'],
+  ['shiftKey', '⇧', 'Shift'],
+  ['metaKey', '⌘', 'Meta'],
+]
+
+/** The keys a chord's last part is drawn as, where its letter would not say it. */
+const NAMED: Readonly<Record<string, string>> = {
+  digit: '1…8',
+  enter: '↩',
+  tab: '⇥',
+  space: 'Space',
+  backspace: '⌫',
+  delete: '⌦',
+  up: '↑',
+  down: '↓',
+  left: '←',
+  right: '→',
+}
+
+/** A chord's last part as its keycap reads. */
+export const keyName = (part: string): string => NAMED[part] ?? part.toUpperCase()
+
+/**
+ * A chord as its keycaps: one for each modifier, in the order each system writes them (macOS
+ * ⌃⌥⇧⌘, the others Ctrl, Alt, Shift), then the key; a row of places is one wide cap, `1…8`. A
+ * part is read as the matcher reads it, so a cap says the key pressed (⌃ is Alt off a Mac).
+ */
+export function keyCaps(keys: string, mac: boolean): readonly string[] {
+  const { held, key } = splitChord(keys, mac)
+  const mods = WRITTEN.filter(([name]) => held.has(name)).map(([, glyph, word]) =>
+    mac ? glyph : word,
   )
-  const needed = new Set([...wanted].map((modifier) => HELD[modifier](mac)))
-  const all: readonly Held[] = ['metaKey', 'ctrlKey', 'altKey', 'shiftKey']
-  return all.every((held) => pressed[held] === needed.has(held))
+  return [...mods, keyName(key)]
 }
 
-/** The workspace key `pressed` is, or null. */
-export function keyOf(pressed: Pressed, mac: boolean): KeyAsked | null {
-  const key = WORKSPACE_KEYS.find((each) => pressedIs(each.keys, pressed, mac))
-  if (key === undefined) return null
-  if (key.id === 'tab-place') return { id: 'tab-place', place: Number(pressed.code.slice(5)) - 1 }
-  return { id: key.id }
+/** A chord as a person reads it: `⌥⌘N` on a Mac, `Ctrl+Alt+N` elsewhere. */
+export function keyLabel(keys: string, mac: boolean): string {
+  return keyCaps(keys, mac).join(mac ? '' : '+')
 }
 
-/** Whether this page runs on a Mac, where ⌘ is the command key. */
-export const onMac = (): boolean =>
-  typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '')
+/**
+ * A chord as the words a place shows beside its action (a tooltip, a placeholder, a start row's
+ * caps): empty on a touch screen, which has no keys to press, so no chord is offered there.
+ */
+export function chordWords(keys: string): string {
+  return touchFirst() ? '' : keyLabel(keys, onMac())
+}
+
+/** The chord in effect for `id`, as a person reads it; empty when it has none or no keys. */
+export function keyWords(id: WorkspaceKeyId): string {
+  const keys = bindings()[id]
+  return keys === null ? '' : chordWords(keys)
+}
+
+/** An action's name as the table writes it, the one wording every place that offers it uses. */
+const keyTitle = (id: WorkspaceKeyId): string =>
+  WORKSPACE_KEYS.find((key) => key.id === id)?.title ?? id
+
+/** What a new chat in the project is called wherever it is offered. */
+export const NEW_WORK_SESSION = keyTitle('new-work-session')

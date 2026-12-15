@@ -49,14 +49,22 @@ export function placeOf(root: HTMLElement): Place {
  */
 export function PageScope({
   store,
+  slots,
   children,
 }: {
   readonly store: PageStore
+  /** The host's own widgets for what is drawn in this scope (the agents page's offer). */
+  readonly slots?: Slots
   readonly children: ReactNode
 }) {
   const snap = useSyncExternalStore(store.subscribe, store.snapshot)
   return (
-    <UiScope state={snap.view} host={store.host} place={placeOf(document.documentElement)}>
+    <UiScope
+      state={snap.view}
+      host={store.host}
+      place={placeOf(document.documentElement)}
+      {...(slots ? { slots } : {})}
+    >
       {children}
     </UiScope>
   )

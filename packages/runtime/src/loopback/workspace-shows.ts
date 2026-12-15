@@ -1,10 +1,10 @@
 /**
  * A chat inside a page's workspace (the web): what the chat shows outside itself becomes the
- * workspace's asks (`WorkspaceAsk`), which the ui's workspace carries out, as the desktop's window
- * does for its chat. A file or a chip's file opens as a tab at its lines, a folder shows in the
- * Files tree, a terminal chip brings its terminal forward, a changes, commit or branch chip shows
- * Git, a page chip opens its address; a path written in a reply is a link when localixd lists it
- * (`links.ts`); a turn's diff and its Review all open as one tab of changes
+ * workspace's asks (`WorkspaceAsk`), which the ui's workspace carries out. A file or a chip's file
+ * opens as a tab at its lines, a folder shows in the Files tree, a terminal chip brings its
+ * terminal forward, a changes, commit or branch chip shows Git (the composer's branch chip, Git
+ * with its branch menu open), a page chip opens its address; a path written in a reply is a link
+ * when localixd lists it (`links.ts`); a turn's diff and its Review all open as one tab of changes
  * (the `diff` and `changes` ports, made from each file's two texts). A path the chat names in full
  * is turned into the project's; one outside the project is told to the log, since the workspace
  * reads its project alone.
@@ -54,10 +54,21 @@ const REF_SHOWS: RefShows = {
 const refAsk = (ref: ContextRef): WorkspaceAsk | null =>
   (REF_SHOWS[ref.kind] as (ref: ContextRef) => WorkspaceAsk | null)(ref)
 
-/** The answers of a chat in a workspace: what it shows of the project goes to the workspace. */
-export type WorkspaceAnswers = Pick<
-  HostIntents,
-  'links' | 'file.open' | 'file.reveal' | 'ref.show' | 'changes.show'
+/**
+ * The answers of a chat in a workspace: what it shows of the project goes to the workspace. Each
+ * is given, the optional ones too, since a workspace does every one.
+ */
+export type WorkspaceAnswers = Required<
+  Pick<
+    HostIntents,
+    | 'links'
+    | 'file.open'
+    | 'file.reveal'
+    | 'ref.show'
+    | 'changes.show'
+    | 'changes.review'
+    | 'branch.pick'
+  >
 >
 
 /** What the answers are made with: the chat's requests and messages, the project, the asks. */
@@ -96,6 +107,10 @@ export function workspaceAnswers(deps: ShowsDeps): WorkspaceAnswers {
       if (next !== null) pathed(next)
     },
     'changes.show': () => ask({ kind: 'git' }),
+    // The branch chip opens the Git view with its branch row's menu open, to pick or make one;
+    // the new chat's Review opens the view, its changes listed there to open one by one.
+    'branch.pick': () => ask({ kind: 'branches' }),
+    'changes.review': () => ask({ kind: 'git' }),
   }
 }
 

@@ -1,25 +1,17 @@
-# The checks of CONTRIBUTING.md on every push to main: on the project's own runners for Linux, which
-# are self-hosted, and on GitHub's Mac runner for the code that is macOS's. The repository is public,
-# so nothing here runs for a pull request: a fork's code never reaches the self-hosted runners.
-# workflow_dispatch runs the checks on any branch, before it is merged.
+# The repository's own checks that no other workflow runs, on every push to main, on the
+# project's self-hosted Linux runners. The repository is public, so nothing here runs for a pull
+# request: a fork's code never reaches them. workflow_dispatch runs them on any branch.
+#
+# The product (`apps/web` and its shell) and the shared packages are checked by vscode.yml with
+# the TypeScript workspace; the daemon by localixd-*.yml; the site by site.yml.
 name: CI
 
 on:
   push:
     branches: [main]
-    # The extension has its own (vscode.yml); the shared packages are the app's chat too. The site
-    # is deployed by site.yml and nothing here reads it. The daemon, localixd/, has its own
-    # (localixd-*.yml), but for its client SDK, which the WebViews take through the workspace. A
-    # later pattern overrides an earlier one for the same path.
     paths:
-      - '**'
-      - '!apps/vscode/**'
-      - '!.github/workflows/vscode*.yml'
-      - '!site/**'
-      - '!.github/workflows/site.yml'
-      - '!localixd/**'
-      - 'localixd/sdk/**'
-      - '!.github/workflows/localixd-*.yml'
+      - 'install.sh'
+      - '.github/workflows/ci.yml'
   workflow_dispatch:
 
 permissions:
@@ -30,92 +22,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  install:
     runs-on: [self-hosted, linux, x64, localix-code]
-    timeout-minutes: 60
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: apps/desktop/scripts/check-versions.sh
-      - run: sh -n install.sh
-      # ssh-keygen for the tests of localixd's install (they sign a test release); the lab's
-      # runner image lacks it and allows apt-get through sudo for a workflow's own packages.
-      - name: ssh-keygen on the lab's runners
-        run: command -v ssh-keygen || { sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends openssh-client; }
-      - run: cargo fmt --check
-      - run: cargo clippy --locked --all-targets -- -D warnings
-      - run: cargo test --locked
-
-  msrv:
-    runs-on: [self-hosted, linux, x64, localix-code]
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: cargo check on the rust-version of Cargo.toml
-        run: |
-          msrv=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' apps/desktop/Cargo.toml)
-          rustup toolchain install "$msrv" --profile minimal --no-self-update
-          cargo "+$msrv" check --locked --all-targets
-
-  # What is the same on every system and needs no Rust build: the scripts, the dependency tree's
-  # advisories and licences, and the TypeScript of the WebViews and the editor.
-  web:
-    runs-on: [self-hosted, linux, x64, localix-code]
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: 1.4.5
       - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
         with:
-          tool: cargo-deny@0.20.2,shellcheck@0.11.0
-      - run: shellcheck install.sh apps/desktop/scripts/*.sh apps/desktop/e2e/agent/home.sh
-      # Advisories, licences and sources of the dependency tree, as deny.toml says.
-      - run: cargo deny --locked check
-      - run: bun test src/browser src/editor
-        working-directory: apps/desktop
-      # The editor's packages first: the WebViews' typecheck checks its page and scripts with them.
-      - name: The editor's packages
-        working-directory: apps/desktop/editor
-        run: bun install --frozen-lockfile
-      # The WebViews' packages are the root workspace's: the chat takes the shared client from it.
-      - run: bun install --frozen-lockfile
-      - name: React WebViews, the page scripts and their generated bundles
-        working-directory: apps/desktop/ui
-        run: bun run typecheck && bun test && bun run build --check
-
-  # Only what is macOS's own runs on GitHub's Mac: the AppKit code's lints and tests, and the app's
-  # bundle and signature. GitHub's Mac is the slowest runner here, so nothing the Linux jobs check
-  # is checked again on it.
-  macos:
-    runs-on: macos-latest
-    timeout-minutes: 60
-    env:
-      # No incremental state and line tables only: a smaller cache to save and restore, and a
-      # faster link, for a build that is never rebuilt in place.
-      CARGO_INCREMENTAL: "0"
-      CARGO_PROFILE_DEV_DEBUG: line-tables-only
-      CARGO_PROFILE_TEST_DEBUG: line-tables-only
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # Dependencies and the build, kept between runs by Cargo.lock and the toolchain. Only main
-      # saves it: a branch's run reads main's and leaves the cache to main.
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo clippy --locked --all-targets -- -D warnings
-      - run: cargo test --locked
-      - name: The app bundles and its signature holds (ad hoc, nothing is notarized)
-        run: |
-          cargo build --locked
-          app=$(apps/desktop/scripts/bundle-macos.sh target/debug/localix-code target/smoke)
-          codesign --verify --deep --strict --verbose=2 "$app"
-          lipo -archs "$app/Contents/MacOS/localix-code"
+          tool: shellcheck@0.11.0
+      - run: sh -n install.sh
+      - run: shellcheck install.sh

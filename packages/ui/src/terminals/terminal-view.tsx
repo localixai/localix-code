@@ -6,21 +6,25 @@
  * Scrolled back into the history, a button goes back to the screen. While the program reads a
  * password, a line says what is typed is not shown. Back stops showing it here; the program goes
  * on. One that ended says how, and Close lets it go on every device. In a pane (`frame: 'pane'`,
- * a workspace's tab that names it) it fills its place instead of the screen, with no head and no
- * key bar: the device has a keyboard of its own. Find (⌘F, or the head's Find on a phone) opens a
- * row under the screen (`terminal-find.tsx`) that searches the screen and its history.
+ * a workspace's tab that names it) it fills its place instead of the screen, with no head; its key
+ * bar shows only where the main pointer is a finger, a device with no keyboard of its own
+ * (`keysShown`). Find (⌘F, or the head's Find on a phone) opens a
+ * row under the screen (`terminal-find.tsx`) that searches the screen and its history. While it is
+ * drawn, an agent's screenshot of it is a picture of it as drawn (`terminal-shot.ts`).
  */
 import type { Intent, ShownTerminal, TerminalEntry, TerminalKey } from '@localix-code/contracts'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { Button, IconButton } from '../controls/button.tsx'
 import { TerminalScreen } from '../controls/terminal-screen.tsx'
+import { useCoarse } from '../lib/screen.ts'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { TerminalField } from './terminal-field.tsx'
 import { TerminalFind } from './terminal-find.tsx'
 import { TerminalKeysBar } from './terminal-keys-bar.tsx'
 import { terminalName } from './terminal-name.ts'
 import { usePad } from './terminal-pad.ts'
+import { useShotSource } from './terminal-shot.ts'
 import { useTerminalFind } from './use-terminal-find.ts'
 import type { Held } from './typed.ts'
 import { NONE_HELD } from './typed.ts'
@@ -40,13 +44,19 @@ export function endedText(end: { readonly code: number | null; readonly signal: 
   return end.code === 0 || end.code === null ? 'Ended' : `Ended with code ${end.code}`
 }
 
-/** The line under the screen: starting, ended, failed, or reading a password. */
+/** The line under the screen: starting, reconnecting, ended, failed, or reading a password. */
 function Said({ shown, close }: { readonly shown: ShownTerminal; readonly close: () => void }) {
   const { state } = shown
   if (state.at === 'opening')
     return (
       <p className="lx-tty-said">
         <ShimmerText>Starting the shell…</ShimmerText>
+      </p>
+    )
+  if (state.at === 'recovering')
+    return (
+      <p className="lx-tty-said">
+        <ShimmerText>Reconnecting to the terminal…</ShimmerText>
       </p>
     )
   if (state.at === 'failed') return <p className="lx-tty-said lx-tty-said-bad">{state.why}</p>
@@ -103,11 +113,18 @@ function Head(props: {
   )
 }
 
+/** Whether the keys a phone's keyboard lacks show under a running terminal: always on the
+ * screen, and in a pane only where the main pointer is a finger. */
+export function keysShown(running: boolean, frame: 'screen' | 'pane', finger: boolean): boolean {
+  return running && (frame === 'screen' || finger)
+}
+
 export function TerminalView({ shown, entry, post, frame = 'screen' }: TerminalViewProps) {
   const body = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLTextAreaElement>(null)
   const [held, setHeld] = useState<Held>(NONE_HELD)
   const running = shown.state.at === 'running'
+  const finger = useCoarse()
   const id = 'id' in shown.state ? shown.state.id : null
   const type = useCallback(
     (keys: readonly TerminalKey[]) => post({ type: 'term.keys', keys }),
@@ -124,7 +141,9 @@ export function TerminalView({ shown, entry, post, frame = 'screen' }: TerminalV
   useEffect(() => {
     if (running) field.current?.focus()
   }, [running, id])
-  const find = useTerminalFind(post, id, field)
+  const find = useTerminalFind(post, id, field, body)
+  // An agent's screenshot pictures it as drawn here (`terminal-shot.ts`).
+  useShotSource(id, shown.screen, body)
   const release = useCallback(() => setHeld(NONE_HELD), [])
   const hold = (mod: keyof Held) => setHeld((was) => ({ ...was, [mod]: !was[mod] }))
   const title = terminalName(entry, shown.title)
@@ -173,7 +192,7 @@ export function TerminalView({ shown, entry, post, frame = 'screen' }: TerminalV
         />
       ) : null}
       <Said shown={shown} close={() => id !== null && post({ type: 'term.close', id })} />
-      {running && frame === 'screen' ? (
+      {keysShown(running, frame, finger) ? (
         <TerminalKeysBar type={type} held={held} hold={hold} release={release} />
       ) : null}
     </section>

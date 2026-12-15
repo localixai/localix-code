@@ -5,8 +5,7 @@
  */
 import type { PrefIntent } from './prefs.ts'
 import type { SignInRunIntent } from './terminal.ts'
-import { ACCOUNT_INTENT_NAMES, type AccountIntent } from './localix-account.ts'
-import { TERMINAL_INTENT_NAMES, type TerminalIntent } from './terminals.ts'
+import { MODULE_INTENT_NAMES, type ModuleIntent } from './module-intents.ts'
 import type { AskId, HarnessId, ItemId, PromptKey, SessionId } from './brand.ts'
 import type { ViewOp } from './ops.ts'
 import type { CommandWords } from './own-agent.ts'
@@ -39,6 +38,7 @@ export const HOST_MESSAGES = [
   'show',
   'setup',
   'tips',
+  'said',
 ] as const
 export type HostMessageType = (typeof HOST_MESSAGES)[number]
 
@@ -54,11 +54,11 @@ export interface HostTip {
   readonly url: string
 }
 
-export const SCREENS = ['history', 'agents', 'usage', 'daemon'] as const
+export const SCREENS = ['history', 'settings', 'agents', 'usage', 'daemon'] as const
 /**
- * A layer a page opens over its chat when a host's action asks: the chat history, the agents,
- * the plan's usage (the phone's Settings opens the last two), and localixd itself, the one place
- * every host manages the daemon from.
+ * A layer a page opens over its chat when a host's action asks: the chat history, Settings on its
+ * list (a host's own gear), or Settings on one section: the agents, the plan's usage, and
+ * localixd itself, the one place every host manages the daemon from.
  */
 export type Screen = (typeof SCREENS)[number]
 
@@ -100,6 +100,9 @@ export type HostMessage =
   | { readonly type: 'icons'; readonly theme: FileIconTheme | null }
   /** The tips the host offers now, the whole list each time; none when it offers nothing. */
   | { readonly type: 'tips'; readonly tips: readonly HostTip[] }
+  /** One line the host says over the composer for what the person just did and what came of it
+   *  (files that could not be attached, and why): a warning they may hide. */
+  | { readonly type: 'said'; readonly text: string }
   /**
    * How a new chat started by its first prompt went: `error` null when the session exists and
    * the prompt was sent (a `route` to it comes too), else why not; the page keeps the draft then.
@@ -169,7 +172,6 @@ export const INTENTS = [
   'agent.signin.keys',
   'agent.signin.cancel',
   'agent.signout',
-  ...TERMINAL_INTENT_NAMES,
   'mentions',
   'links',
   'attach',
@@ -186,7 +188,7 @@ export const INTENTS = [
   'flag',
   'daemon.restart',
   'daemon.log',
-  ...ACCOUNT_INTENT_NAMES,
+  ...MODULE_INTENT_NAMES,
   'problems.fix',
   'changes.review',
   'branch.pick',
@@ -341,7 +343,6 @@ export type Intent =
   | { readonly type: 'agent.signin'; readonly id: HarnessId; readonly method: string }
   | SignInRunIntent
   | { readonly type: 'agent.signout'; readonly id: HarnessId }
-  | TerminalIntent
   /** The `@` rows for `text` at `scope` (null: the top); answered by `mentions`, same number. */
   | {
       readonly type: 'mentions'
@@ -404,7 +405,7 @@ export type Intent =
   | { readonly type: 'daemon.restart' }
   /** The localixd screen starts or stops following the daemon's own log. */
   | { readonly type: 'daemon.log'; readonly on: boolean }
-  | AccountIntent
+  | ModuleIntent
   /**
    * Choose an option of the new chat before it exists; a model of another harness makes that the
    * chat's harness (the daemon is asked for its options again).

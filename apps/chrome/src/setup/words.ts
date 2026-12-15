@@ -7,14 +7,15 @@
  * has no localixd release yet, so there the panel says it is coming and offers nothing to run.
  * Installing and updating are the same: the app or the installer brings the latest localixd.
  */
+import { INSTALL_COMMAND, MAC_DOWNLOAD } from '@localix-code/contracts'
+
 import type { Problem } from '../native/port.ts'
 
 /** The installer: the latest localixd, and every Chromium browser here may start it. */
-export const INSTALL = 'curl -fsSL https://dl.localix.ai/install.sh | sh'
+export const INSTALL = INSTALL_COMMAND
 
-/** The Mac app, the latest release's disk image: opened once, it installs localixd for Chrome. */
-export const APP =
-  'https://github.com/localixai/localix-code/releases/latest/download/Localix-Code-macos.dmg'
+/** Where the Mac app is downloaded from, the product's page. */
+export const APP = MAC_DOWNLOAD
 
 /** The same with npm, for a person who keeps their tools there. */
 export const NPM = 'npm i -g localixd && localixd browsers'

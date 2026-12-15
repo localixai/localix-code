@@ -12,7 +12,9 @@ import { blankScreen } from '@localix-code/contracts'
 
 import { TerminalScreen } from '../src/controls/terminal-screen.tsx'
 import { countText, TerminalFind } from '../src/terminals/terminal-find.tsx'
-import { page, typeInto } from './support/page.ts'
+import { openPage, typeInto } from './support/page.ts'
+
+const page = openPage()
 
 afterAll(async () => {
   await page.happyDOM.close()
@@ -97,7 +99,7 @@ describe('the find row', () => {
   test('the count says the match it is at, how many, or that there is none', async () => {
     expect(countText(found(2, 7), 'err')).toBe('2 of 7')
     expect(countText(found(0, 7), 'err')).toBe('7')
-    expect(countText({ ...found(0, 0), marks: [], current: null }, 'err')).toBe('No results')
+    expect(countText(found(0, 0), 'err')).toBe('No results')
     expect(countText(found(2, 7), '')).toBe('')
     expect(countText(null, 'err')).toBe('')
     const row = await drawn(found(2, 7))

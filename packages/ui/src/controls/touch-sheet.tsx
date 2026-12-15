@@ -1,0 +1,104 @@
+/**
+ * The ui's drawer under a finger (`drawer.tsx` picks it where the main pointer is a finger): the
+ * same sheet from the bottom, moved by the hand. The whole sheet drags, not only its grip; a drag
+ * down shuts it past a fifth of its height or on a flick, felt at the moment letting go would shut
+ * it; with stops it opens at the lowest and a swipe up raises it to the whole screen, a swipe down
+ * lowers it, then shuts it; a list inside scrolls until its top, and only then does the drag move
+ * the sheet. A tap on the veil, Escape and the system's Back (`Slots.useLayer`) shut it too. Only
+ * transforms move; under Reduce Motion it comes and goes at once and the gestures still work.
+ */
+import type { ReactNode } from 'react'
+import { useState } from 'react'
+import { Root as Scope } from '@radix-ui/react-dialog'
+import { Drawer as Sheet } from 'vaul'
+
+import { CLOSE_SHARE } from '../lib/sheet-moves.ts'
+import {
+  useDragOwner,
+  useEscapeOverDialog,
+  useFeelOpening,
+  useLetGoOfSelection,
+  useRelease,
+  useStops,
+} from './sheet-hooks.ts'
+
+export interface TouchSheetProps {
+  readonly open: boolean
+  readonly close: () => void
+  readonly title: string
+  /** The sheet's class: `lx-drawer` and the caller's own. */
+  readonly className: string
+  /** Its heights, as shares of the screen (`[0.55, 1]`); none keeps its own. */
+  readonly stops?: readonly number[]
+  /** It takes the size of what it holds (`data-fit`). */
+  readonly fit?: boolean
+  readonly children: ReactNode
+}
+
+export function TouchSheet(props: TouchSheetProps) {
+  const { open, close, title, className, stops, fit, children } = props
+  const [node, setNode] = useState<HTMLDivElement | null>(null)
+  const snaps = useStops(stops, open)
+  const release = useRelease(close)
+  useDragOwner(node)
+  useFeelOpening(open)
+  useLetGoOfSelection(open, node)
+  const overDialog = useEscapeOverDialog(open)
+  return (
+    <Sheet.Root
+      open={open}
+      onOpenChange={(next) => (next ? undefined : close())}
+      direction="bottom"
+      closeThreshold={CLOSE_SHARE}
+      // The window follows the keyboard itself (the phone's window is sized to what shows); vaul's
+      // own pass would set the sheet's height for the keyboard and keep it after it went.
+      repositionInputs={false}
+      shouldScaleBackground={false}
+      setBackgroundColorOnScale={false}
+      noBodyStyles
+      // Not the library's modal: its trap would keep the focus from the ui's one dialog, which
+      // asks over a sheet from outside it (a server's Remove). The veil below keeps what is under
+      // the sheet out of reach, as a modal's does. The drag's library does not hand `modal` on to
+      // its dialog, so the sheet's own scope says it.
+      modal={false}
+      {...release}
+    >
+      <Scope modal={false} open={open} onOpenChange={(next) => (next ? undefined : close())}>
+        {/* The veil and the sheet are the portal's own children, each kept while it leaves. */}
+        <Sheet.Portal>
+          {open ? (
+            <div className="lx-drawer-veil" data-touch="" aria-hidden="true" onClick={close} />
+          ) : null}
+          <Sheet.Content
+            ref={setNode}
+            className={`lx-ground ${className}`}
+            aria-describedby={undefined}
+            // Modal, as the window's sheet is: the system's Back shuts the newest one open.
+            aria-modal="true"
+            data-fit={fit ? '' : undefined}
+            style={snaps.height === undefined ? undefined : { height: snaps.height }}
+            // A sheet shuts by a gesture, the veil, Escape or Back, never because focus or a touch
+            // went elsewhere: back from the browser (a sign-in) focus lands on the page's body, and
+            // a dialog over the sheet is outside it.
+            onInteractOutside={(event) => event.preventDefault()}
+            // Escape is a dialog's over the sheet when one is up: it shuts the dialog, not the sheet.
+            onEscapeKeyDown={(event) => {
+              if (overDialog()) event.preventDefault()
+            }}
+            // Its content takes the focus it asks for itself; a field is not focused unasked, which
+            // would raise the keyboard.
+            onOpenAutoFocus={(event) => {
+              event.preventDefault()
+              node?.focus({ preventScroll: true })
+            }}
+            {...snaps.content}
+          >
+            <Sheet.Title className="lx-sr">{title}</Sheet.Title>
+            <div className="lx-drawer-grip" aria-hidden="true" />
+            {children}
+          </Sheet.Content>
+        </Sheet.Portal>
+      </Scope>
+    </Sheet.Root>
+  )
+}

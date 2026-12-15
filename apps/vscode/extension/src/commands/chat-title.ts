@@ -2,8 +2,9 @@
  * The chat's native title actions, for the sidebar view (`view/title`) and for our editor tabs
  * (`editor/title`, the `.editor` ids, acting on the tab in front): a new chat, the history, and
  * on a session, Rename (a native input box, then the core's `session.rename`) and Delete (a modal
- * confirm, then `session.delete`, and the page goes home). Show Logs and Settings are the
- * existing commands.
+ * confirm, then `session.delete`, and the page goes home); the gear opens the one Settings on its
+ * list, and Machines… and Agents… open it on their sections. Show Logs and the daemon's own
+ * settings file are the existing commands.
  */
 import type { CoreIntent, HostMessage, ViewId } from '@localix-code/contracts'
 import * as vscode from 'vscode'
@@ -49,6 +50,7 @@ type Action = (deps: TitleDeps, view: ViewId) => Promise<void> | void
 
 const ACTIONS: Readonly<Record<string, Action>> = {
   'localix.history': (deps, view) => deps.post(view, { type: 'show', screen: 'history' }),
+  'localix.settings': (deps, view) => deps.post(view, { type: 'show', screen: 'settings' }),
   'localix.agents': (deps, view) => deps.post(view, { type: 'show', screen: 'agents' }),
   'localix.daemon': (deps, view) => deps.post(view, { type: 'show', screen: 'daemon' }),
   'localix.renameChat': rename,

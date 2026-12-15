@@ -73,6 +73,15 @@ test('the second line says what waits, else the agent and whether it works', asy
   expect(metaOf(await drawn(row('idle')))).toBe('Claude Codeshop')
 })
 
+test('an idle chat leads with its agent’s mark, also just after it changed; one at work spins', async () => {
+  // `now` is 0 and so is the row's moment: it changed this instant (opened, or a turn just ended).
+  const idle = await drawn(row('idle'))
+  expect(idle.querySelector('.lx-row-lead [aria-label="Just finished"]')).toBeNull()
+  expect(idle.querySelector('.lx-row-lead')?.textContent).not.toBe('')
+  const running = await drawn(row('running'))
+  expect(running.querySelector('.lx-row-lead [aria-label="Working"]')).not.toBeNull()
+})
+
 test('a row with no hands has no menu and no field', async () => {
   const node = await drawn(row('idle'))
   expect(node.querySelector('[data-session-menu]')).toBeNull()

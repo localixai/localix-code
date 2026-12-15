@@ -1,6 +1,6 @@
 /**
  * A project's files through localixd, as an editor and a tree need them: a file opened with its
- * hash (`files/read`), or gone, or why it has no text; a save against the hash it was based on
+ * hash (`files/read`), or gone, or why it has no text; its bytes for what is drawn rather than read; a save against the hash it was based on
  * (`files/write`, `base`; null writes a file that must not exist), refused as a conflict when the
  * disk moved; a new file or folder, a rename, a delete to the person's trash, and a search by
  * name (`files/search`). A refusal comes back as one sentence for the person, never thrown.
@@ -16,6 +16,14 @@ const CONFLICT = -32010
 /** A file opened: its text and hash, gone from the disk, or why it has no text to show. */
 export type Opened =
   | { readonly text: string; readonly hash: string }
+  | { readonly gone: true }
+  | { readonly note: string }
+
+/** A file's bytes, for a picture, a film or a sound: the bytes, its size past the read's limit
+ * (localixd sends no bytes then), gone, or why it was not read. */
+export type Bytes =
+  | { readonly data: Uint8Array }
+  | { readonly tooLarge: number }
   | { readonly gone: true }
   | { readonly note: string }
 
@@ -57,6 +65,9 @@ const NOTES: Readonly<Record<'binary' | 'tooLarge', string>> = {
   tooLarge: 'This file is too large to show here.',
 }
 
+const decoded = (data: string): Uint8Array =>
+  Uint8Array.from(atob(data), (char) => char.charCodeAt(0))
+
 /** The kinds `files/search` names that a client opens: a file, or a folder to show. */
 const FOLDER: Readonly<Record<string, boolean>> = { file: false, dir: true }
 
@@ -72,8 +83,21 @@ export function filesOf(request: Request, root: string) {
     open: async (path: string): Promise<Opened> => {
       try {
         const read = await request('_ai.localix/files/read', { root, path })
-        if (read.text !== undefined) return { text: read.text, hash: read.hash }
+        // A whole read always carries its hash; only a slice has none, and this never asks one.
+        if (read.text !== undefined && read.hash !== undefined) {
+          return { text: read.text, hash: read.hash }
+        }
         return { note: read.tooLarge ? NOTES.tooLarge : NOTES.binary }
+      } catch (error) {
+        if (kindOf(error) === 'missing') return { gone: true }
+        return { note: `This file could not be read: ${sayWhy(error)}` }
+      }
+    },
+    bytes: async (path: string): Promise<Bytes> => {
+      try {
+        const read = await request('_ai.localix/files/read', { root, path, bytes: true })
+        if (read.data !== undefined) return { data: decoded(read.data) }
+        return read.tooLarge ? { tooLarge: read.size } : { note: NOTES.binary }
       } catch (error) {
         if (kindOf(error) === 'missing') return { gone: true }
         return { note: `This file could not be read: ${sayWhy(error)}` }
@@ -97,6 +121,12 @@ export function filesOf(request: Request, root: string) {
       ),
     rename: (from: string, to: string): Promise<string | null> =>
       done(request('_ai.localix/files/rename', { root, from, to })),
+    /** A copy of a file or a whole folder, never over what is there. */
+    copy: (from: string, to: string): Promise<string | null> =>
+      done(request('_ai.localix/files/copy', { root, from, to })),
+    /** A new file of bytes (base64), dropped from the computer; never over what is there. */
+    upload: (path: string, data: string): Promise<string | null> =>
+      done(request('_ai.localix/files/write', { root, path, data, base: null })),
     /** To the person's trash, a folder with what it holds. */
     remove: (path: string): Promise<string | null> =>
       done(request('_ai.localix/files/delete', { root, path, recursive: true, trash: true })),

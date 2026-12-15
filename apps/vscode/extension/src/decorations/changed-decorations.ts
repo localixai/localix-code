@@ -33,6 +33,7 @@ const OPS_OF: OpsOf = {
   picked: noOps,
   show: noOps,
   setup: noOps,
+  said: noOps,
 }
 
 /** The view ops a host message carries; none for every other message. */

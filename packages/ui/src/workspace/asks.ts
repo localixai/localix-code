@@ -1,14 +1,16 @@
 /**
  * What the chat asks of the workspace around it (`WorkspaceAsk`, read from its intents by the
- * runtime's `workspaceAnswers` and `workspacePorts`), carried out as the desktop's window does
- * for its chat: a file opens as a tab at its lines and shows in the Files tree, a folder shows in
- * the tree, a terminal comes forward, Git shows in the side, a turn's changes open as one tab, an
- * address opens in a new browser tab. The page makes the channel (`createWorkspaceAsks`) and gives it to both: an ask
- * made before the workspace is drawn waits for it.
+ * runtime's `workspaceAnswers` and `workspacePorts`), carried out for it: a file opens as a tab at
+ * its lines and shows in the Files tree, a folder shows in the tree, a terminal comes forward, Git
+ * shows in the side (with its branch menu open, for the composer's branch chip), a turn's changes
+ * open as one tab, an address opens in a new browser tab. The page makes the channel
+ * (`createWorkspaceAsks`) and gives it to both: an ask made before the workspace is drawn waits for
+ * it.
  */
 import type { WorkspaceAsk } from '@localix-code/contracts'
 import { useEffect, useRef, useState } from 'react'
 
+import type { MenuAsk } from '../controls/menu.tsx'
 import { goTo } from '../editor/go-to.ts'
 import { keepCompare } from './compares.ts'
 import type { Doc } from './docs.ts'
@@ -41,6 +43,8 @@ interface Hands {
   readonly open: (doc: Doc) => void
   readonly showSide: (view: SideView) => void
   readonly reveal: (path: string) => void
+  /** Opens the Git view's branch menu. */
+  readonly branches: () => void
 }
 
 type Carry = {
@@ -63,6 +67,10 @@ const CARRY: Carry = {
   },
   terminal: (ask, hands) => hands.open({ kind: 'terminal', id: ask.terminal }),
   git: (_ask, hands) => hands.showSide('git'),
+  branches: (_ask, hands) => {
+    hands.showSide('git')
+    hands.branches()
+  },
   compare: (ask, hands) =>
     hands.open({ kind: 'compare', id: keepCompare(ask.files), title: ask.title }),
   link: (ask) => void globalThis.open?.(ask.url, '_blank', 'noopener,noreferrer'),
@@ -71,17 +79,27 @@ const CARRY: Carry = {
 const carry = (ask: WorkspaceAsk, hands: Hands): void =>
   (CARRY[ask.kind] as (ask: WorkspaceAsk, hands: Hands) => void)(ask, hands)
 
-/**
- * The chat's asks carried out with `hands` (the latest ones); the entry the Files tree is to show
- * next, a new object each time so the same one shows again.
- */
+/** What the asks leave for the side to show: the entry the Files tree shows, the branch menu. */
+export interface AskedShows {
+  /** The entry the Files tree is to show next, a new object each time so the same one shows again. */
+  readonly revealed: { readonly path: string } | null
+  /** An ask to open the Git view's branch menu, spent once the menu opens. */
+  readonly branchMenu: MenuAsk | null
+}
+
+/** The chat's asks carried out with `hands` (the latest ones), and what they leave to show. */
 export function useWorkspaceAsks(
   asks: WorkspaceAsks | undefined,
-  hands: Omit<Hands, 'reveal'>,
-): { readonly path: string } | null {
+  hands: Omit<Hands, 'reveal' | 'branches'>,
+): AskedShows {
   const [revealed, setRevealed] = useState<{ readonly path: string } | null>(null)
-  const latest = useRef<Hands>({ ...hands, reveal: (path) => setRevealed({ path }) })
-  latest.current = { ...hands, reveal: (path) => setRevealed({ path }) }
+  const [branchMenu, setBranchMenu] = useState<MenuAsk | null>(null)
+  const own = {
+    reveal: (path: string) => setRevealed({ path }),
+    branches: () => setBranchMenu({ asked: () => setBranchMenu(null) }),
+  }
+  const latest = useRef<Hands>({ ...hands, ...own })
+  latest.current = { ...hands, ...own }
   useEffect(() => asks?.listen((ask) => carry(ask, latest.current)), [asks])
-  return revealed
+  return { revealed, branchMenu }
 }

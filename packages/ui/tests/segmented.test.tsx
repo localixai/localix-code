@@ -1,6 +1,7 @@
 /**
  * The segmented control, one for the dock's radios and a side's tabs: the role its children take,
- * which one is selected and in the tab order, a click, and the arrow keys moving round the row.
+ * which one is selected and in the tab order, a click, the arrow keys moving round the row, and a
+ * choice's count.
  */
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { Window } from 'happy-dom'
@@ -99,4 +100,22 @@ test('a click picks; the arrows move round the row', async () => {
   await key('Enter')
   expect(picked).toEqual(['git', 'git', 'files'])
   await done()
+})
+
+test('a choice may carry a count after its name, one of nothing marked quieter', async () => {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  const choices = [
+    { value: 'all', label: 'All', count: 3 },
+    { value: 'files', label: 'Files', count: 0 },
+    { value: 'git', label: 'Git' },
+  ] as const
+  await act(async () => {
+    root.render(<Segmented label="Search in" choices={choices} value="all" pick={() => {}} />)
+  })
+  const counts = [...host.querySelectorAll('.lx-segment-count')]
+  expect(counts.map((count) => count.textContent)).toEqual(['3', '0'])
+  expect(counts.map((count) => count.hasAttribute('data-none'))).toEqual([false, true])
+  await act(async () => root.unmount())
 })

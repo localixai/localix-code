@@ -37,7 +37,9 @@ afterEach(async () => {
 
 const card = () => window.document.querySelector('[role="alertdialog"]')
 const buttons = () =>
-  [...(card()?.querySelectorAll('button') ?? [])].map((button) => button.textContent)
+  [...(card()?.querySelectorAll('.lx-dialog-acts button') ?? [])].map(
+    (button) => button.textContent,
+  )
 
 async function show(props: Partial<DialogProps>, layers: boolean[] = []) {
   const answers: string[] = []
@@ -78,13 +80,24 @@ test('it asks in words, with Cancel and the act it asks about', async () => {
 
 test('the act answers yes, Cancel and Escape answer no', async () => {
   const answers = await show({})
-  const [cancel, remove] = [...(card()?.querySelectorAll('button') ?? [])] as unknown[]
+  const [cancel, remove] = [
+    ...(card()?.querySelectorAll('.lx-dialog-acts button') ?? []),
+  ] as unknown[]
   await act(async () => (remove as HTMLElement).click())
   await act(async () => (cancel as HTMLElement).click())
   await act(async () => {
     window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }))
   })
   expect(answers).toEqual(['yes', 'no', 'no'])
+})
+
+test('its head names the question beside Close, and Close answers no', async () => {
+  const answers = await show({})
+  const head = card()?.querySelector('.lx-dialog-head')
+  expect(head?.querySelector('h2')?.textContent).toBe('Remove this server?')
+  const close = head?.querySelector('[aria-label="Close"]') as unknown as HTMLElement | undefined
+  await act(async () => close?.click())
+  expect(answers).toEqual(['no'])
 })
 
 test('a dialog with a field answers with its text, and not while it is empty', async () => {
@@ -96,7 +109,9 @@ test('a dialog with a field answers with its text, and not while it is empty', a
   })
   const input = card()?.querySelector('input') as unknown as HTMLInputElement
   expect(input.value).toBe('This phone')
-  const [, saveButton] = [...(card()?.querySelectorAll('button') ?? [])] as unknown[]
+  const [, saveButton] = [
+    ...(card()?.querySelectorAll('.lx-dialog-acts button') ?? []),
+  ] as unknown[]
   const save = () => (saveButton as HTMLElement).click()
   await act(async () => save())
   expect(answers).toEqual(['yes This phone'])

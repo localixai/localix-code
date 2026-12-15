@@ -24,6 +24,94 @@
   -webkit-font-smoothing: antialiased;
 }
 
+/*
+ * Scrollbars as the system's overlay ones: thin, no track, and the thumb only while the place that
+ * scrolls is pointed at. A browser with classic scrollbars (a mouse on a Mac, or another system)
+ * would otherwise draw a grey gutter and slab beside every list. `:where()` keeps this as weak as
+ * a bare element, so a place that hides its bar (`scrollbar-width: none`) still does.
+ */
+:where(.lx-app, .lx-ground) :where(*) {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+:where(.lx-app, .lx-ground) :where(*:focus-within) {
+  scrollbar-color: color-mix(in srgb, var(--lx-fg) 24%, transparent) transparent;
+}
+@media (hover: hover) {
+  :where(.lx-app, .lx-ground) :where(*:hover) {
+    scrollbar-color: color-mix(in srgb, var(--lx-fg) 24%, transparent) transparent;
+  }
+}
+
+/* A tap shows as each control's own pressed state, never as the phone's blue box over it. */
+:where(.lx-app, .lx-ground) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/*
+ * Under a finger the ground is no text to select: a long touch, or one resting at the screen's
+ * edge before the system's Back takes it, on the welcome, an empty place or a row would raise the
+ * system's selection handles on whatever text lies nearest. What a person reads and may copy opts
+ * back in: the conversation, Markdown, code and a file's text, a diff, a terminal, a notice's
+ * words, a link's address, Git's output, and every field (a field is always its own text to select).
+ */
+@media (pointer: coarse) {
+  :where(.lx-app, .lx-ground) {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  :where(.lx-app, .lx-ground)
+    :where(
+      .lx-log,
+      .lx-layer-body,
+      .lx-markdown,
+      .lx-user-text,
+      .lx-tool-text,
+      .lx-codeview,
+      .lx-file-code,
+      .lx-diff-line,
+      .lx-signin-screen,
+      .lx-tty-said,
+      .lx-alert-words,
+      .lx-link-url,
+      input,
+      textarea,
+      [contenteditable]
+    ) {
+    -webkit-touch-callout: default;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+}
+
+/*
+ * What a person presses is no text to select, under a finger or a mouse, even inside what is read:
+ * a button, a tab, a menu's or a list's row, a switch, a control's label or a row that drags
+ * never raises the system's selection handles or its long-press menu (the row's own long press
+ * stands for that, `use-hold.ts`).
+ */
+:where(.lx-app, .lx-ground)
+  :where(
+    button,
+    summary,
+    label,
+    [role='button'],
+    [role='tab'],
+    [role='menuitem'],
+    [role='menuitemradio'],
+    [role='menuitemcheckbox'],
+    [role='option'],
+    [role='treeitem'],
+    [role='switch'],
+    [draggable='true']
+  ) {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 .lx-app {
   position: relative;
   height: 100%;
@@ -75,6 +163,13 @@
 :where(.lx-app, .lx-ground) :focus-visible {
   outline: 1px solid var(--lx-focus);
   outline-offset: 1px;
+}
+
+/* A button under the keyboard: a firmer ring with a gap of the ground between it and the button,
+   which reads on any ground, where a ring touching the button's edge blurs into it. */
+:where(.lx-app, .lx-ground) :where(.lx-button, .lx-icon-button):focus-visible {
+  outline-width: 2px;
+  outline-offset: 2px;
 }
 
 /* Said to screen readers, not drawn. */

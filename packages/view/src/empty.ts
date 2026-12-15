@@ -3,7 +3,14 @@
  * A page draws it until its first `snapshot`; the core starts from it.
  */
 import type { ViewState } from '@localix-code/contracts'
-import { DEFAULT_SETTINGS, NO_ACCOUNT, NO_LOG, NO_TERMINALS } from '@localix-code/contracts'
+import {
+  DEFAULT_SETTINGS,
+  EMPTY_TASKS,
+  NO_ACCOUNT,
+  NO_DEVICES,
+  NO_LOG,
+  NO_TERMINALS,
+} from '@localix-code/contracts'
 
 export const EMPTY_STATE: ViewState = {
   host: { intents: [], context: [], bindings: {}, dropHint: null, daemon: [] },
@@ -19,8 +26,11 @@ export const EMPTY_STATE: ViewState = {
   favourites: [],
   projects: [],
   machine: null,
+  system: null,
+  devices: NO_DEVICES,
   log: NO_LOG,
   account: NO_ACCOUNT,
+  tasks: EMPTY_TASKS,
   terminals: NO_TERMINALS,
   agents: {
     catalog: 'idle',

@@ -1,8 +1,8 @@
 /**
  * The pure half of this window's `window` tool: the stable keys its tabs are listed under (`f1`
- * for an editor's file, `t2` for a terminal), what an agent types turned into what a terminal
- * reads (a line break is Enter), and the wait for a terminal's output, driven by its output's
- * events and one timeout, never by polling.
+ * for an editor's file, `t2` for a terminal), and the wait for a terminal's output, driven by
+ * its output's events and one timeout, never by polling. What an agent's input reads as is the
+ * runtime's (`window/input.ts`), every host's alike.
  */
 
 /** Keys of one prefix, given in order and kept while their thing lives. */
@@ -31,22 +31,6 @@ export class Keys<T> {
   keep(living: readonly T[]): void {
     for (const thing of this.byThing.keys()) if (!living.includes(thing)) this.byThing.delete(thing)
   }
-}
-
-/** What an agent types, as a terminal reads it: a line break is Enter. */
-export const typed = (input: string): string => input.replace(/\r?\n/g, '\r')
-
-/** The most an agent may type at once, as the app allows. */
-export const MOST_INPUT = 4096
-
-/** The longest a call waits when it names no wait, and the longest it may ask. */
-const SETTLE_MS = 1500
-const MOST_WAIT_MS = 30_000
-
-/** How long a call waits: what it asked, within the limit, else the settle. */
-export function waitOf(input: Readonly<Record<string, unknown>>): number {
-  const asked = input['yield_ms']
-  return typeof asked === 'number' && asked >= 100 ? Math.min(asked, MOST_WAIT_MS) : SETTLE_MS
 }
 
 export interface Waiting {

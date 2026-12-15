@@ -3,7 +3,7 @@
  * the daemon is ready and followed as it tells; a sign-in begun shows its page and code; a new
  * device asking to join is shown, asked again for its code, approved with the six digits or
  * denied, and gone once answered; a device removed or renamed shows as localixd answers; a
- * refused act is said and its request gone.
+ * refused act is said and its request gone; an account that cannot be read is said as read.
  */
 import { describe, expect, test } from 'bun:test'
 
@@ -16,7 +16,7 @@ const account = (driver: Driver) => plain(driver.replayed().account) as LocalixA
 const X1 = '1'.repeat(32)
 const X2 = '2'.repeat(32)
 
-const ANA = { issuer: 'https://account.localix.ai', subject: 's1', email: 'ana@example.com' }
+const ANA = { issuer: 'https://id.localix.ai', subject: 's1', email: 'ana@example.com' }
 
 const TRUST = {
   standing: 'member',
@@ -63,6 +63,15 @@ describe('the Localix Account', () => {
     ])
   })
 
+  test('an account that cannot be read is said as read, so the page offers Sign In', () => {
+    const driver = new Driver().ready()
+    expect(driver.posted().filter((op) => op.op === 'account')).toEqual([])
+    driver.fail('_ai.localix/auth/status', -32603, 'the store is locked')
+    const said = driver.posted().filter((op) => op.op === 'account')
+    expect(said).toHaveLength(1)
+    expect(account(driver).state).toBe('signedOut')
+  })
+
   test('a sign-in by code shows its page and code; signing out forgets the devices', () => {
     const driver = new Driver().ready()
     driver.answer('_ai.localix/auth/status', { state: 'signedOut' })
@@ -70,13 +79,13 @@ describe('the Localix Account', () => {
     expect(driver.last('_ai.localix/auth/begin')?.params).toEqual({ how: 'code' })
     driver.answer('_ai.localix/auth/begin', {
       attemptId: X1,
-      url: 'https://account.localix.ai/device',
+      url: 'https://id.localix.ai/device',
       userCode: 'WDJB-MJHT',
       expiresAt: '2026-12-10T12:00:00Z',
     })
     expect(account(driver).attempt).toEqual({
       id: X1,
-      url: 'https://account.localix.ai/device',
+      url: 'https://id.localix.ai/device',
       userCode: 'WDJB-MJHT',
     })
     note(driver, '_ai.localix/auth/changed', { state: 'signedIn', account: ANA })
@@ -93,18 +102,37 @@ describe('the Localix Account', () => {
     expect(out.attempt).toBeNull()
   })
 
-  test('a sign-in that ended says why; one stopped by the person says nothing', () => {
+  test('a sign-in turned down says why; one that ran out of time ends quietly', () => {
     const driver = new Driver().ready()
     note(driver, '_ai.localix/auth/changed', {
       state: 'signedOut',
-      ended: { attemptId: X1, why: 'expired' },
+      ended: { attemptId: X1, why: 'denied' },
     })
-    expect(account(driver).problem).toContain('too long')
+    expect(account(driver).problem).toContain('turned down')
     note(driver, '_ai.localix/auth/changed', {
       state: 'signedOut',
-      ended: { attemptId: X2, why: 'cancelled' },
+      ended: { attemptId: X2, why: 'expired' },
     })
     expect(account(driver).problem).toBeNull()
+  })
+})
+
+describe('signing out', () => {
+  test('Sign Out shows signed out at once; refused, localixd is read again and says why', () => {
+    const driver = new Driver().ready()
+    driver.answer('_ai.localix/auth/status', { state: 'signedIn', account: ANA })
+    driver.answer('_ai.localix/trust/state', TRUST)
+    driver.intent({ type: 'account.signout' })
+    // At once, before localixd's word: the press is seen, the account's devices gone.
+    expect(account(driver).state).toBe('signedOut')
+    expect(account(driver).devices).toEqual([])
+    const reads = driver.count('_ai.localix/auth/status')
+    const effects = driver.fail('_ai.localix/auth/signOut', -32603, 'the keeper is busy')
+    // Refused: said, and the sign-in read again as localixd holds it.
+    expect(effects.some((effect) => effect.kind === 'notify')).toBe(true)
+    expect(driver.count('_ai.localix/auth/status')).toBe(reads + 1)
+    driver.answer('_ai.localix/auth/status', { state: 'signedIn', account: ANA })
+    expect(account(driver).state).toBe('signedIn')
   })
 })
 

@@ -1,9 +1,8 @@
 /**
- * What a person does to the project's files in its tree, as the desktop's tree lets them
- * (`apps/desktop/src/browser/tree_keys.ts`): an entry's menu (`entry-menu.ts`) from its "…" button,
- * a right click or a long press; a new file or folder named, or an entry named anew, in a field in
- * its row (Return or leaving the field keeps the name, Escape lets it go); F2 renames and
- * ⌘⌫ moves to the trash. A refusal is said in one line over the tree until the next act.
+ * What a person does to the project's files in its tree: an entry's menu (`entry-menu.ts`) from its
+ * "…" button, a right click or a long press; a new file or folder named, or an entry named anew, in
+ * a field in its row (Return or leaving the field keeps the name, Escape lets it go); F2 renames
+ * and ⌘⌫ moves to the trash. A refusal is said in one line over the tree until the next act.
  */
 import type { KeyboardEvent } from 'react'
 import { useRef, useState } from 'react'
@@ -14,7 +13,9 @@ import { cn } from '../kit/cn.ts'
 import { ICON_BUTTON } from '../kit/classes.ts'
 import { Icon } from '../icons/icon.tsx'
 import { FileIcon } from '../controls/file-icon.tsx'
-import type { EntryAct } from './entry-menu.ts'
+import { askText } from '../editor/go-to.ts'
+import { showToast } from '../toast/store.ts'
+import type { EntryAct, HostAct } from './entry-menu.ts'
 import { entryMenu, MENU_WORDS } from './entry-menu.ts'
 import type { FilesPort } from './files-port.ts'
 import type { EditRow, TreeEdit } from './tree-rows.ts'
@@ -25,15 +26,56 @@ export interface TreeManage {
   readonly copy: (text: string) => void
   /** An entry was renamed: its documents and drafts follow it. */
   readonly renamed: (from: string, to: string) => void
+  /** What only some hosts do with an entry; each is offered only where given. */
+  readonly ways?: TreeWays
 }
+
+/** The host's own ways with an entry, each given its absolute path. */
+export interface TreeWays {
+  readonly openProject?: (path: string) => void
+  readonly newTerminal?: (path: string) => void
+  readonly reveal?: (path: string) => void
+  readonly openOutside?: (path: string) => void
+  /** Types the path at the terminal in sight; null while none is (its item is greyed). */
+  readonly give?: ((path: string) => void) | null
+}
+
+const WAYS: { readonly [A in HostAct]: keyof TreeWays } = {
+  'open-project': 'openProject',
+  'new-terminal': 'newTerminal',
+  reveal: 'reveal',
+  'open-outside': 'openOutside',
+  give: 'give',
+}
+
+/** The acts the host gives. */
+const hostActs = (ways: TreeWays | undefined): ReadonlySet<HostAct> =>
+  new Set((Object.keys(WAYS) as HostAct[]).filter((act) => ways !== undefined && WAYS[act] in ways))
 
 const parentOf = (path: string): string => path.slice(0, Math.max(0, path.lastIndexOf('/')))
 const nameOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
 const join = (dir: string, name: string): string => (dir === '' ? name : `${dir}/${name}`)
 
+/** The host's acts, each with the entry's absolute path; one the host does not give does nothing. */
+function hostWays(
+  ways: TreeWays | undefined,
+  whole: (path: string) => string,
+): { readonly [A in HostAct]: (path: string) => void } {
+  const run = (act: HostAct) => (path: string) => ways?.[WAYS[act]]?.(whole(path))
+  return {
+    'open-project': run('open-project'),
+    'new-terminal': run('new-terminal'),
+    reveal: run('reveal'),
+    'open-outside': run('open-outside'),
+    give: run('give'),
+  }
+}
+
 export interface TreeHands {
+  /** The acts the host gives, and whether a path can be typed into a terminal now. */
+  readonly ways: ReadonlySet<HostAct>
+  readonly canGive: boolean
   readonly edit: TreeEdit | null
-  readonly error: string | null
   readonly act: (act: EntryAct, path: string, folder: boolean) => void
   /** The field's name kept (`keep`) or let go. */
   readonly wrote: (name: string | null) => void
@@ -56,12 +98,12 @@ export function useTreeHands(
     open.current = next
     setEditState(next)
   }
-  const [error, setError] = useState<string | null>(null)
   if (manage === undefined) return null
   const { files } = manage
+  const whole = (path: string) => join(files.root.replace(/\/$/, ''), path)
+  // What did not happen is said as the page's toast, never a line in the tree.
   const after = (dir: string, why: string | null, then?: () => void) => {
-    setError(why)
-    if (why !== null) return
+    if (why !== null) return showToast(why, 'error')
     tree.reread(dir)
     then?.()
   }
@@ -69,18 +111,18 @@ export function useTreeHands(
     'new-file': (path) => (tree.open(path), setEdit({ dir: path, folder: false })),
     'new-folder': (path) => (tree.open(path), setEdit({ dir: path, folder: true })),
     open: (path) => tree.pick(path),
+    'open-text': (path) => (askText(path), tree.pick(path)),
     rename: (path, folder) => setEdit({ dir: parentOf(path), folder, from: path }),
     trash: (path) => void files.remove(path).then((why) => after(parentOf(path), why)),
-    'copy-path': (path) => manage.copy(join(files.root.replace(/\/$/, ''), path)),
+    'copy-path': (path) => manage.copy(whole(path)),
     'copy-relative': (path) => manage.copy(path),
+    ...hostWays(manage.ways, whole),
   }
   return {
+    ways: hostActs(manage.ways),
+    canGive: manage.ways?.give !== null,
     edit,
-    error,
-    act: (act, path, folder) => {
-      setError(null)
-      acts[act](path, folder)
-    },
+    act: (act, path, folder) => acts[act](path, folder),
     wrote: (name) => {
       const was = open.current
       setEdit(null)
@@ -117,12 +159,13 @@ export function EntryMenu(props: {
   readonly className?: string
 }) {
   const { path, folder, hands } = props
-  const entries = entryMenu(path, folder).flatMap((group) =>
+  const entries = entryMenu(path, folder, hands.ways).flatMap((group) =>
     group.map((act, index) => ({
       id: act,
       label: MENU_WORDS[act],
       divided: index === 0,
       danger: act === 'trash',
+      disabled: act === 'give' && !hands.canGive,
     })),
   )
   return (
@@ -196,8 +239,38 @@ export function TreeEditRow(props: { readonly row: EditRow; readonly hands: Tree
 }
 
 /** The tree's own two acts, for the project's folder: a new file and a new folder in it. */
-export function TreeTools(props: { readonly hands: TreeHands }) {
+export function TreeTools(props: {
+  readonly hands: TreeHands
+  readonly project?: string | undefined
+}) {
   const { hands } = props
+  if (props.project)
+    return (
+      <div className="lx-files-band">
+        <strong>{props.project}</strong>
+        <Menu
+          label="Folder Actions"
+          side="bottom"
+          align="end"
+          fixed
+          entries={[
+            { id: 'new-file', label: 'New File' },
+            { id: 'new-folder', label: 'New Folder' },
+          ]}
+          pick={(entry) => hands.act(entry.id === 'new-file' ? 'new-file' : 'new-folder', '', true)}
+          trigger={(trigger) => (
+            <button
+              type="button"
+              className="lx-icon-button"
+              {...trigger}
+              aria-label="Folder Actions"
+            >
+              <Icon name="dots" />
+            </button>
+          )}
+        />
+      </div>
+    )
   return (
     <div className="flex items-center justify-end gap-0.5 px-1">
       <IconButton

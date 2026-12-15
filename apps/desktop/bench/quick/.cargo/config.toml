@@ -1,3 +1,0 @@
-# The bench crate's target folder: localix-code and its dependencies, built once for both.
-[build]
-target-dir = "../target"

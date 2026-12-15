@@ -4,10 +4,15 @@
  * foot): signed in, the
  * person's picture (else their initial) and name, a press opening a menu over the row with
  * Manage Account… (the account's page at its issuer) and Sign Out; signed out, Sign In, which
- * opens the sign-in in the browser; while it waits, Signing In…, whose menu opens the page again
- * or cancels. Every word of state is localixd's (`LocalixAccountView`); every act is an intent.
+ * opens the sign-in's page in the browser by itself (`sign-in-page.ts`); while it waits, Signing
+ * In…, a press opening that page again. A sign-in ends by itself (it is done, or localixd's time
+ * for it runs out), so there is nothing to cancel. Every word of state is localixd's
+ * (`LocalixAccountView`); every act is an intent.
+ * Until localixd has said anything of the account the row waits, quiet and at its size: "Sign In"
+ * is for a page that truly has no account, never one still reading it.
  */
 import type { AccountState, LocalixAccountView } from '@localix-code/contracts'
+import { NO_ACCOUNT } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
 
 import { Menu } from '../controls/menu.tsx'
@@ -15,20 +20,12 @@ import type { ListEntry } from '../controls/option-list.tsx'
 import { useHost } from '../host.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { useSlots } from '../slots.tsx'
+import { beginSignIn, openPage, useSignInPage } from './sign-in-page.ts'
 
 /** Who is signed in, by the first of the name, the login and the email that says anything. */
 export function shownName(account: LocalixAccountView): string | null {
   const said = [account.name, account.login, account.email].find((one) => one?.trim())
   return said?.trim() ?? null
-}
-
-/** Opens a web address the way every link of the ui does, so each host opens it its own way. */
-function openPage(url: string): void {
-  const link = document.createElement('a')
-  link.href = url
-  link.target = '_blank'
-  link.rel = 'noreferrer'
-  link.click()
 }
 
 /** The picture localixd keeps, else the name's first letter on a quiet disc. */
@@ -43,9 +40,10 @@ function Avatar(props: { readonly account: LocalixAccountView; readonly name: st
   )
 }
 
-/** Where the account's control stands: a row at the foot of the chats, or a quiet button in a
- *  bar (the web's foot), the same control either way. */
-type AcctSize = 'foot' | 'bar'
+/** Where the account's control stands: a row at the foot of the chats, a quiet button in a bar
+ *  (the web's foot), or the picture alone at the foot of a rail (as the account cabinet's), its
+ *  name its tooltip; the same control either way. */
+type AcctSize = 'foot' | 'bar' | 'rail'
 
 /** A menu entry and what picking it does. */
 interface Act extends ListEntry {
@@ -76,6 +74,7 @@ function MenuRow(props: {
           className="lx-acct"
           data-size={props.size}
           title={props.title}
+          aria-label={props.size === 'rail' ? props.label : undefined}
         >
           {props.children}
           {props.size === 'foot' ? <Icon name="updown" /> : null}
@@ -115,25 +114,25 @@ function SignedIn(props: {
   )
 }
 
-/** A sign-in begun: its menu opens the page again or cancels it. */
+/** A sign-in begun: its page opened by itself; a press opens it again. */
 function SigningIn(props: { readonly account: LocalixAccountView; readonly size: AcctSize }) {
   const host = useHost()
-  const url = props.account.attempt?.url
-  const acts: Act[] = [
-    ...(url ? [{ id: 'page', label: 'Open Sign-In Page', act: () => openPage(url) }] : []),
-    {
-      id: 'cancel',
-      label: 'Cancel Sign-In',
-      act: () => host.post({ type: 'account.signin.cancel' }),
-    },
-  ]
+  const url = props.account.attempt?.url ?? null
+  useSignInPage(url)
   return (
-    <MenuRow size={props.size} label="Sign-in" acts={acts}>
+    <button
+      type="button"
+      className="lx-acct"
+      data-size={props.size}
+      title="Open the sign-in page again"
+      aria-label={props.size === 'rail' ? 'Signing In…' : undefined}
+      onClick={() => (url === null ? beginSignIn(host, 'browser') : openPage(url))}
+    >
       <span className="lx-acct-glyph">
         <Icon name="person" />
       </span>
       <span className="lx-acct-name lx-acct-quiet">Signing In…</span>
-    </MenuRow>
+    </button>
   )
 }
 
@@ -145,7 +144,9 @@ function SignIn(props: { readonly words: string; readonly size: AcctSize }) {
       type="button"
       className="lx-acct"
       data-size={props.size}
-      onClick={() => host.post({ type: 'account.signin', how: 'browser' })}
+      title={props.size === 'rail' ? props.words : undefined}
+      aria-label={props.size === 'rail' ? props.words : undefined}
+      onClick={() => beginSignIn(host, 'browser')}
     >
       <span className="lx-acct-glyph">
         <Icon name="person" />
@@ -172,13 +173,33 @@ const ROWS: Readonly<
   signedOut: (_account, size) => <SignIn words="Sign In" size={size} />,
 }
 
+/** Whether localixd has said anything of the account: before, it is the view's `NO_ACCOUNT`. */
+export const accountRead = (account: LocalixAccountView): boolean => account !== NO_ACCOUNT
+
+/** The row while the account is read: its place and size kept, nothing said yet. */
+function Reading({ size }: { readonly size: AcctSize }) {
+  return (
+    <div className="lx-acct" data-size={size} aria-busy="true" aria-label="Account">
+      <span className="lx-acct-glyph" />
+    </div>
+  )
+}
+
+/** The row for the account as localixd has it, or the quiet wait before it has said. */
+const rowOf = (account: LocalixAccountView, size: AcctSize): ReactNode =>
+  accountRead(account) ? ROWS[account.state](account, size) : <Reading size={size} />
+
 /** The account's row at the foot of the chats, unless the host shows it in its own place. */
 export function AccountFoot(props: { readonly account: LocalixAccountView }) {
   if (useSlots().ownAccount) return null
-  return <div className="lx-acct-foot">{ROWS[props.account.state](props.account, 'foot')}</div>
+  return <div className="lx-acct-foot">{rowOf(props.account, 'foot')}</div>
 }
 
-/** The account as a quiet button in a bar, its menu opening above it. */
-export function AccountButton(props: { readonly account: LocalixAccountView }) {
-  return ROWS[props.account.state](props.account, 'bar')
+/** The account as a quiet button in a bar, or its picture alone at a rail's foot, its menu
+ *  opening above it. */
+export function AccountButton(props: {
+  readonly account: LocalixAccountView
+  readonly place?: 'bar' | 'rail'
+}) {
+  return rowOf(props.account, props.place ?? 'bar')
 }

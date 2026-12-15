@@ -8,8 +8,7 @@
  * `=text` types into the focused field), `open=<label>` / `menu=<label>` (press or right-press a
  * control, by its label or else its text; `a,b` presses one after the other), `model=<value>` (the new chat's model), `probe=picker`, `drag=over|drop` (`probe.ts`),
  * `show=history` (the host's `show`), `setup=<step>` (the host setting localixd up), `here=<product>`
- * (the host names its product: its welcome shows first, `desktop|vscode|chrome|mobile`),
- * `signin=github,google` (the host offers an account: the welcome opens on the ways to sign in),
+ * (the host names its product: its welcome shows first, `vscode|chrome`),
  * `corner` (the host has no title bar and gives the chat's corner, as the app and Chrome do).
  */
 // A stylesheet is imported for its effect: Vite bundles it.
@@ -29,15 +28,15 @@ import './themes.css'
 import type { ViewOp } from '@localix-code/contracts'
 import { harnessId } from '@localix-code/contracts'
 
-import { ChatCorner, createPageStore, mount, PRODUCTS, SIGN_IN_WAYS } from '@localix-code/ui'
+import { ChatCorner, createPageStore, mount, WELCOMED } from '@localix-code/ui'
 import { createFakeHost } from './fake-host.ts'
-import { FAKE_ICONS } from './fake-icons.ts'
-import { harnessOf } from './models.ts'
-import { optionsFor } from './real-options.ts'
-import { CWD } from './fixtures.ts'
+import { FAKE_ICONS } from '@localix-code/fixtures'
+import { harnessOf } from '@localix-code/fixtures'
+import { optionsFor } from '@localix-code/fixtures'
+import { CWD } from '@localix-code/fixtures'
 import { pressKeys, typeInto } from './type-into.ts'
 import { dragDev, probePicker } from './probe.ts'
-import { story } from './stories.ts'
+import { story } from '@localix-code/fixtures'
 
 const query = new URLSearchParams(location.search)
 const root = document.documentElement
@@ -81,13 +80,10 @@ if (query.has('settled')) {
 }
 
 const element = document.getElementById('root')
-const here = PRODUCTS.find((product) => product === query.get('here'))
-const ways = SIGN_IN_WAYS.filter((way) => (query.get('signin') ?? '').split(',').includes(way))
-const signIn = ways.length > 0 ? { ways, start: () => {} } : undefined
+const here = WELCOMED.find((product) => product === query.get('here'))
 if (element)
   mount(element, store, {
     ...(here === undefined ? {} : { here }),
-    ...(signIn === undefined ? {} : { signIn }),
     ...(query.has('corner') ? { corner: <ChatCorner tell={store.receive} /> } : {}),
   })
 

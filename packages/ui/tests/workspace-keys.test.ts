@@ -1,6 +1,6 @@
 /**
- * The workspace's keys: the desktop's chords, matched by the key's place (`code`), so a Russian
- * or any other layout presses them as an English one does; ⌘ is Ctrl off a Mac.
+ * The workspace's keys: the default chords, matched by the key's place (`code`), so a Russian or
+ * any other layout presses them as an English one does; ⌘ is Ctrl off a Mac.
  */
 import { describe, expect, test } from 'bun:test'
 
@@ -66,6 +66,7 @@ describe('off a Mac', () => {
 })
 
 test('no two keys share a chord', () => {
-  const chords = WORKSPACE_KEYS.map((key) => key.keys)
+  // A key with no chord of its own (Move Pane to New Tab, New Chat Pane) is a menu item alone.
+  const chords = WORKSPACE_KEYS.map((key) => key.keys).filter((keys) => keys !== null)
   expect(new Set(chords).size).toBe(chords.length)
 })

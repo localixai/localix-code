@@ -15,6 +15,7 @@ import type {
 import { installRunning } from '@localix-code/contracts'
 
 import { HarnessIcon } from '../controls/harness-icon.tsx'
+import { ProgressBar } from '../controls/progress-bar.tsx'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
 
 /** Which actions put an agent on the machine before the daemon says it is there. */
@@ -64,27 +65,6 @@ function stepNow(steps: readonly PrepStep[]): string {
   return what ? `Installing ${what}…` : 'Installing…'
 }
 
-/** The bar: filled to `share`, or the moving stripe while it is not known. */
-function InstallBar({ share, name }: { readonly share: number | null; readonly name: string }) {
-  const known = share !== null
-  return (
-    <span
-      className="lx-install-bar"
-      role="progressbar"
-      aria-label={`Installing ${name}`}
-      aria-valuemin={known ? 0 : undefined}
-      aria-valuemax={known ? 100 : undefined}
-      aria-valuenow={known ? Math.round(share * 100) : undefined}
-      data-known={known ? '' : undefined}
-    >
-      <span
-        className="lx-install-fill"
-        style={known ? { transform: `scaleX(${Math.max(share, 0.04)})` } : undefined}
-      />
-    </span>
-  )
-}
-
 export function InstallRow({
   agent,
   steps,
@@ -94,11 +74,11 @@ export function InstallRow({
 }) {
   return (
     <li className="lx-agents-row" aria-busy="true">
-      <HarnessIcon svg={agent.icon} name={agent.name} size={16} />
+      <HarnessIcon svg={agent.icon} name={agent.name} size={18} />
       <span className="lx-agents-text">
         <span className="lx-agents-name">{agent.name}</span>
         <ShimmerText className="lx-agents-said">{stepNow(steps)}</ShimmerText>
-        <InstallBar share={installShare(steps)} name={agent.name} />
+        <ProgressBar share={installShare(steps)} label={`Installing ${agent.name}`} />
       </span>
     </li>
   )

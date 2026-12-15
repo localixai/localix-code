@@ -53,7 +53,7 @@ const SIGNED_IN: LocalixAccountView = {
   name: 'Ana',
   login: 'ana',
   picture: PICTURE,
-  issuer: 'https://platform.localix.ai',
+  issuer: 'https://id.localix.ai',
 }
 
 /** The foot drawn for `account`, what it posts, and a way to take it down. */
@@ -63,21 +63,38 @@ async function drawn(account: LocalixAccountView, ownAccount = false) {
   const element = page.document.createElement('div')
   page.document.body.appendChild(element)
   const root = createRoot(element as unknown as Element)
-  await act(async () =>
-    root.render(
-      <HostProvider value={host}>
-        <SlotsProvider value={{ ownAccount }}>
-          <AccountFoot account={account} />
-        </SlotsProvider>
-      </HostProvider>,
-    ),
-  )
-  const button = element.querySelector('button.lx-acct') as unknown as HTMLButtonElement
+  const redraw = (shown: LocalixAccountView) =>
+    act(async () =>
+      root.render(
+        <HostProvider value={host}>
+          <SlotsProvider value={{ ownAccount }}>
+            <AccountFoot account={shown} />
+          </SlotsProvider>
+        </HostProvider>,
+      ),
+    )
+  await redraw(account)
+  const button = () => element.querySelector('button.lx-acct') as unknown as HTMLButtonElement
   const done = async () => {
     await act(async () => root.unmount())
     element.remove()
   }
-  return { element, button, posted, done }
+  return { element, button: button(), now: button, posted, redraw, done }
+}
+
+/** Every web address a link of the page opened while `run` ran, as a host hears its links. */
+async function opened(run: () => Promise<void>): Promise<string[]> {
+  const heard: string[] = []
+  const hear = (event: Event) => {
+    const link = (event.target as Element | null)?.closest?.('a[href]')
+    if (!link) return
+    event.preventDefault()
+    heard.push(link.getAttribute('href') ?? '')
+  }
+  page.document.addEventListener('click', hear as never)
+  await run()
+  page.document.removeEventListener('click', hear as never)
+  return heard
 }
 
 /** The open menu's entry whose words are `label`. */
@@ -121,8 +138,18 @@ test('the menu says whose it is, and Sign Out signs out', async () => {
   await done()
 })
 
+test('before localixd says anything of the account the row waits: no Sign In, no words', async () => {
+  const { element, button, done } = await drawn(NO_ACCOUNT)
+  expect(button).toBeNull()
+  const row = element.querySelector('.lx-acct')
+  expect(row?.getAttribute('aria-busy')).toBe('true')
+  expect(row?.textContent).toBe('')
+  await done()
+})
+
 test('signed out, one press begins the sign-in in the browser', async () => {
-  const { button, posted, done } = await drawn(NO_ACCOUNT)
+  // Read from localixd: a copy of the empty account, not the view's own before it says anything.
+  const { button, posted, done } = await drawn({ ...NO_ACCOUNT })
   expect(button.textContent).toBe('Sign In')
   expect(button.getAttribute('aria-haspopup')).toBeNull()
   await act(async () => button.click())
@@ -136,17 +163,32 @@ test('an account that needs a login asks to sign in again', async () => {
   await done()
 })
 
-test('while a sign-in waits, its menu cancels it', async () => {
-  const { button, posted, done } = await drawn({
-    ...NO_ACCOUNT,
-    state: 'signingIn',
-    attempt: { id: 'a', url: 'https://platform.localix.ai/device', userCode: null },
+const WAITING: LocalixAccountView = {
+  ...NO_ACCOUNT,
+  state: 'signingIn',
+  attempt: { id: 'a', url: 'https://id.localix.ai/authorize?state=s1', userCode: null },
+}
+
+test('Sign In is one press: its page opens by itself once localixd gives it, and once only', async () => {
+  const { button, posted, redraw, done } = await drawn({ ...NO_ACCOUNT, state: 'signedOut' })
+  const pages = await opened(async () => {
+    await act(async () => button.click())
+    await redraw(WAITING)
+    await redraw({ ...WAITING })
   })
-  expect(button.textContent).toContain('Signing In…')
-  await act(async () => button.click())
-  expect(entry('Open Sign-In Page')).toBeDefined()
-  await act(async () => entry('Cancel Sign-In').click())
-  expect(posted).toEqual([{ type: 'account.signin.cancel' }])
+  expect(posted).toEqual([{ type: 'account.signin', how: 'browser' }])
+  expect(pages).toEqual(['https://id.localix.ai/authorize?state=s1'])
+  await done()
+})
+
+test('a sign-in begun elsewhere opens nothing here; Signing In… opens its page, nothing to cancel', async () => {
+  const { now, posted, done } = await drawn(WAITING)
+  expect(now().textContent).toContain('Signing In…')
+  expect(await opened(() => Promise.resolve())).toEqual([])
+  const pages = await opened(async () => act(async () => now().click()))
+  expect(pages).toEqual(['https://id.localix.ai/authorize?state=s1'])
+  expect(page.document.querySelectorAll('[role="menuitem"]')).toHaveLength(0)
+  expect(posted).toEqual([])
   await done()
 })
 

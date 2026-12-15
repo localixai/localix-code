@@ -90,6 +90,8 @@
   right: var(--lx-space-2);
   bottom: var(--lx-space-2);
   background: var(--lx-popover-bg);
+  -webkit-backdrop-filter: var(--lx-popover-backdrop, none);
+  backdrop-filter: var(--lx-popover-backdrop, none);
   box-shadow: var(--lx-shadow-pop);
 }
 
@@ -103,6 +105,13 @@
   margin-top: var(--lx-space-2);
   padding: var(--lx-space-2) var(--lx-space-2);
   border-top: 1px solid var(--lx-line-soft);
+}
+
+/* Over the conversation (the chat's find) it lies at the top, the hairline under it. */
+.lx-tty-find[data-place='over'] {
+  margin-top: 0;
+  border-top: 0;
+  border-bottom: 1px solid var(--lx-line-soft);
 }
 
 .lx-tty-find > :first-child {
@@ -150,6 +159,11 @@
 }
 
 .lx-tty-key {
+  /* Its word or its glyph in the key's middle: a glyph in a line of text would sit on the line's
+     baseline instead. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: 1 0 44px;
   min-width: 44px;
   height: 44px;
@@ -171,4 +185,21 @@
 .lx-tty-key[aria-pressed='true'] {
   background: var(--lx-fg);
   color: var(--lx-bg);
+}
+
+/* A terminal out of focus draws its cursor hollow: of a split's panes, only the one in use has a
+   solid caret, the only mark of which pane the keys go to. */
+.lx-tty-view:not(:focus-within) .lx-signin-cursor {
+  background: transparent;
+  color: inherit;
+  box-shadow: inset 0 0 0 1px var(--lx-fg);
+}
+
+/* The chat's matches (`session/chat-find.ts`), lit over the words as a terminal's are. */
+.lx-log ::highlight(lx-find) {
+  background-color: var(--lx-match);
+}
+
+.lx-log ::highlight(lx-find-shown) {
+  background-color: var(--lx-match-current);
 }

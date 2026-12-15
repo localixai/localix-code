@@ -8,9 +8,19 @@
  * so there is nothing more to type: the panel tries again whenever the person comes back to it
  * (it gains focus or shows again) and when they say they installed it, and opens the chat the
  * moment localixd answers. Before the first try settles it shows only the picture, and that
- * late, so a quick start never flashes a screen.
+ * late, so a quick start never flashes a screen. It is the product's first screen (`FirstLook`,
+ * the phone's and the gate's), with Chrome's picture and its own title: no look of its own.
  */
-import { Button, CopyCommand, ProductPicture } from '@localix-code/ui'
+import {
+  Button,
+  CopyCommand,
+  FirstHint,
+  FirstHow,
+  FirstLook,
+  FirstMore,
+  FirstPage,
+  FirstStarting,
+} from '@localix-code/ui'
 import { useEffect, useRef, useState } from 'react'
 
 import type { Opened, Problem } from '../native/port.ts'
@@ -83,27 +93,21 @@ export function SetupScreen(props: SetupProps) {
   const { state, check } = useAttempts(props)
   if (state.at === 'starting')
     return (
-      <main className="lx-app su-screen" data-at="starting">
-        <div className="su-top">
-          <ProductPicture product="chrome" size="hero" live />
-          <p className="su-status">Starting Localix Code…</p>
-        </div>
-      </main>
+      <FirstPage at="starting">
+        <FirstStarting product="chrome" words="Starting Localix Code…" />
+      </FirstPage>
     )
   const words = setupWords(state.problem, props.platform)
   return (
-    <main className="lx-app su-screen">
-      <div className="su-top">
-        <ProductPicture product="chrome" size="hero" live />
-        <h1 className="su-title">{words.title}</h1>
-        <p className="su-lead">{words.lead}</p>
-      </div>
-      {words.way === 'app' ? (
-        <AppWay state={state} check={check} words={words} platform={props.platform} />
-      ) : words.way === 'command' ? (
-        <CommandWay state={state} check={check} words={words} platform={props.platform} />
-      ) : null}
-    </main>
+    <FirstPage>
+      <FirstLook product="chrome" title={words.title} lead={words.lead}>
+        {words.way === 'app' ? (
+          <AppWay state={state} check={check} words={words} platform={props.platform} />
+        ) : words.way === 'command' ? (
+          <CommandWay state={state} check={check} words={words} platform={props.platform} />
+        ) : null}
+      </FirstLook>
+    </FirstPage>
   )
 }
 
@@ -118,20 +122,18 @@ interface WayProps {
 function CommandWay({ state, check, words, platform }: WayProps) {
   return (
     <>
-      <section className="su-how" aria-label="What to do">
+      <FirstHow label="What to do">
         <TerminalSteps words={words} platform={platform} npm={state.problem !== 'forbidden'} />
-      </section>
-      <div className="su-actions">
-        <Button look="ink" block disabled={state.checking} onClick={check}>
-          {state.checking ? 'Checking…' : 'Done'}
-        </Button>
-        <p className="su-status" role="status">
-          {state.still
-            ? 'Not there yet. Once the command finishes, press Done again.'
-            : 'This panel connects by itself once it is done.'}
-        </p>
-        <WhatChromeSaid state={state} />
-      </div>
+      </FirstHow>
+      <Button look="ink" block disabled={state.checking} onClick={check}>
+        {state.checking ? 'Checking…' : 'Done'}
+      </Button>
+      <FirstHint status>
+        {state.still
+          ? 'Not there yet. Once the command finishes, press Done again.'
+          : 'This panel connects by itself once it is done.'}
+      </FirstHint>
+      <WhatChromeSaid state={state} />
     </>
   )
 }
@@ -144,28 +146,27 @@ function AppWay({ state, check, words, platform }: WayProps) {
     setFetched(true)
   }
   return (
-    <div className="su-actions">
+    <>
       <Button look="ink" block onClick={download}>
         Download Localix Code
       </Button>
       <Button look="quiet" block disabled={state.checking} onClick={check}>
-        {state.checking ? 'Checking…' : 'I’ve installed it'}
+        {state.checking ? 'Checking…' : 'I’ve Installed It'}
       </Button>
-      <p className="su-status" role="status">
+      <FirstHint status>
         {state.still
           ? 'Not there yet. Open Localix Code once it is in Applications, then come back.'
           : fetched
             ? 'Open the download, drag Localix Code to Applications and open it. This panel connects by itself.'
             : 'For Macs with Apple silicon. This panel connects by itself once it is open.'}
-      </p>
-      <details className="su-more su-alt">
-        <summary>Install with Terminal instead</summary>
-        <div className="su-how">
+      </FirstHint>
+      <FirstMore summary="Install with Terminal instead">
+        <FirstHow>
           <TerminalSteps words={words} platform={platform} npm />
-        </div>
-      </details>
+        </FirstHow>
+      </FirstMore>
       <WhatChromeSaid state={state} />
-    </div>
+    </>
   )
 }
 
@@ -180,13 +181,12 @@ function TerminalSteps({
 }) {
   return (
     <>
-      <p className="su-text">{terminalHow(platform)}</p>
+      <FirstHint>{terminalHow(platform)}</FirstHint>
       <CopyCommand command={words.command} label="Copy the command" />
       {npm ? (
-        <details className="su-more">
-          <summary>Use npm instead</summary>
+        <FirstMore summary="Use npm instead">
           <CopyCommand command={NPM} label="Copy the npm command" />
-        </details>
+        </FirstMore>
       ) : null}
     </>
   )
@@ -195,9 +195,8 @@ function TerminalSteps({
 /** Chrome's own words when localixd ended, for whoever is helping the person. */
 function WhatChromeSaid({ state }: { state: WayProps['state'] }) {
   return state.problem === 'ended' ? (
-    <details className="su-more su-said">
-      <summary>What Chrome said</summary>
+    <FirstMore summary="What Chrome said" said>
       <p>{state.said}</p>
-    </details>
+    </FirstMore>
   ) : null
 }

@@ -21,3 +21,9 @@ test('a terminal opening beside a shown one is not let go for the tab in front',
   expect(terminalAsk('a', { id: null, opening: true })).toBeNull()
   expect(terminalAsk(null, { id: null, opening: true })).toBeNull()
 })
+
+test('the first running frame of a new shell belongs to the tab being added', () => {
+  const incoming = { id: 'new', opening: false, adding: true }
+  expect(terminalAsk(null, incoming)).toBeNull()
+  expect(terminalAsk('older', incoming)).toBeNull()
+})

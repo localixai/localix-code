@@ -1,148 +1,60 @@
 # Projects: the scope of everything
 
-A project is a folder. Everything the window holds belongs to exactly one: its tabs (terminals,
-files, the board), what an agent works in, the history and the Event Center's events. Web pages
-open in the person's Chrome, not in the window. The window shows one project at a time; the others go on working
-out of sight. This replaces the owner string (a path or a name) and its basename "group".
+A project is a folder on a machine. Everything the workspace holds belongs to exactly one: its
+work sessions (each a chat and the documents beside it), its board, its files and its Git. The
+window shows one project at a time (docs/windows.md); the others go on working out of sight.
 
 ## Identity
 
-- A project is identified by its folder: an absolute, canonical path (links resolved). Its name is
-  the folder's name; two projects of the same name are told apart by their parent
-  (`app — work`, `app — side`).
+- A project is identified by its folder: an absolute, canonical path (links resolved), and across
+  machines by `(machine, projectId)` (docs/client-architecture.md, Identity). Its name is the
+  folder's name; two projects of the same name are told apart by their paths in the project's
+  menu.
 - Which project a path is in is localixd's to say, one rule for every client: the nearest folder
   at or above it with `.git`, never above the person's home, links followed, else the path
-  itself (`projects/open` answers the root). A folder the person opens in the app opens at that
-  root; with no localixd here, at the folder itself.
-- **Home** is the project of the home folder (`~`). It always exists and cannot be removed: what
-  is opened without a project (the app opened from the Dock, a shell in `~`) is Home's.
-- Projects are rows (below) and outlive the app: each project's tabs to restore, its history.
-- **The recent list is localixd's**, one for every client of the machine (the app, VS Code,
-  Chrome, the phone): the switcher lists the daemon's projects in its order
-  (`_ai.localix/projects/list`, heard again on `projects/changed`), each found or made as a row of
-  the window, then any other this run knows. The project the window shows is held open in
-  localixd (`projects/open`, the one before closed), so the daemon puts it first and keeps it
-  warm for search; Home is not held. With no localixd here the switcher lists what this run
-  knows. The app's own recent rows are carried to localixd once (oldest first, Home left out),
-  marked done by the setting `desktop.projects-carried` localixd keeps.
+  itself (`projects/open` answers the root). A folder the person opens opens at that root.
+- **The recent list is localixd's**, one for every client of the machine (the page in a browser
+  and in its shell, VS Code, Chrome): the page lists the daemon's projects in its order, pinned
+  first, then the last opened first (`_ai.localix/projects/list`, heard again on
+  `projects/changed`), and a pin or a forget is sent to the daemon, whose answer is the list that
+  stays (`packages/core/src/projects.ts`). The folders the workspace shows are held open in
+  localixd (`projects/open`, `close`), so the daemon keeps them warm.
 
 ## Hierarchy
 
 ```text
-project ─┬─ pane (terminal | board | file) open, or closed (the history); shown in a tab of a
-         │    │                             window's workspace of the project (docs/windows.md)
-         │    ├─ visits (the built-in browser's pages, from before Chrome: kept, read no more)
-         │    └─ screen (terminal: its last screen, restored above a new prompt)
-         ├─ board                           one per project; shown as a pane of one work session
-         │                                  at a time, its cards each of a session (`session`)
-         ├─ events                          the Event Center's journal
-         └─ agents                          who works in its tabs (live, in memory)
+project ─┬─ work session        a chat and its documents: files, diffs, terminals, a turn's
+         │                      changes (docs/windows.md); kept by the page (`docs-store.ts`)
+         ├─ board               localixd's tasks of the folder, opened as a document (⇧⌘B)
+         ├─ files               the side's tree, read through localixd
+         └─ Git                 the side's changes, each opening its diff
 ```
 
-- An **agent** is who calls: an agent's session, or a worker given a name (`--as cart-button`).
-  It is a name within a project, not a scope of its own: its tabs are the project's, its notes
-  (what the person sends) are its own, `--end` closes its tabs. With no name, it is the project's
-  main agent.
-- **Settings** belong to no project: one window-level tab, shown in whichever project is shown.
-
-## Store (SQLite)
-
-A new schema; the old tables (`boards` by owner string) are not carried over.
-
-```sql
-projects (id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
-          created INTEGER NOT NULL, opened INTEGER NOT NULL)
-panes    (id INTEGER PRIMARY KEY, project INTEGER NOT NULL REFERENCES projects ON DELETE CASCADE,
-          kind TEXT NOT NULL,          -- web | terminal | board
-          agent TEXT,                  -- who opened it; NULL: the person
-          title TEXT NOT NULL, url TEXT, cwd TEXT, command TEXT,
-          place INTEGER NOT NULL,      -- its order in the project's list
-          opened INTEGER NOT NULL, shown INTEGER, closed INTEGER)   -- closed NULL: open
-visits   (id INTEGER PRIMARY KEY, project INTEGER NOT NULL REFERENCES projects ON DELETE CASCADE,
-          pane INTEGER REFERENCES panes ON DELETE SET NULL, url TEXT NOT NULL, title TEXT NOT NULL,
-          at INTEGER NOT NULL)
-screens  (pane INTEGER PRIMARY KEY REFERENCES panes ON DELETE CASCADE, text TEXT NOT NULL,
-          at INTEGER NOT NULL)          -- a terminal's last lines, as text
-boards   (project INTEGER PRIMARY KEY REFERENCES projects ON DELETE CASCADE, board TEXT NOT NULL,
-          updated INTEGER NOT NULL)
-center_events (... project INTEGER REFERENCES projects ON DELETE CASCADE ...)
-state    (key TEXT PRIMARY KEY, value TEXT NOT NULL)   -- a few named values of the desk's
-change_events, change_cursors                          -- the feed, as now
-```
-
-`tabs` is the layout's table, not the ledger's: a workspace's tabs, each holding a tree of panes
-(`pane_nodes`; docs/windows.md). The ledger's rows are `panes`.
-
-- A pane's row is written as it opens, changes (title, page, place) and closes; a closed pane stays
-  as history, pruned after a while (a project keeps its last 200).
-- A pane's key in the window and the protocol (`w3`, `t2`, `b1`) stays a handle of the run; the row
-  id is the pane's identity across runs. A restored pane gets a new key.
-- `settings.json` stays a file (the person may edit it).
-
-## Protocol
-
-- Every call names its project by path: `project` (absolute) replaces `owner`, with `agent`
-  (optional) and `cwd`. The server canonicalizes it and finds or makes its row.
-- A caller names its project as it is (`client::Caller`); the server takes it as named.
-- `window/present` with `go`: the window on the project of `cwd`.
-- A note (`comment/added`) carries the project's path and the agent's name. It reaches the
-  tab's owner and, as well, the session in the terminal of the app's that the opening call came
-  from (its watcher is known by its process's lineage): a session's Bash that went into another
-  repository opens tabs as that one's, and its watcher subscribes as the session's folder's.
-- The protocol's version moved on: a client of the owner string is told it speaks another.
+- **Settings** belong to no project: a layer of the side (docs/windows.md, The side), the same
+  whichever project is shown.
 
 ## The window
 
-- **Switcher** in the bar, left of the address: the project's name and a chevron. Its menu: recent
-  projects (a dot where an agent works or something waits for the person), Open Folder… (⌘O),
-  Close Project. Switch with ⌃⌘P; the row of project pills under the bar goes.
-- **Scope**: the side and the tab row list the shown project's tabs; ⌘1…⌘9, Search Sessions, the
-  history menu and New Terminal ("+", in the project's
-  folder) are the project's. The Event Center shows every project's events, each named by its
-  project.
-- **An agent in another project** never moves the window: its project's dot lights in the
-  switcher, its events wait in the Event Center.
-- **The tab shown is one of the project shown, or none.** Going to a project shows its last
-  tab and gives it the keys; a project with no tab open shows none (the window's start of a
-  new tab), and so does one whose last tab closes: the window never follows a tab into a
-  project the person did not go to. A tab of a project out of sight is out of sight and out
-  of the keys' reach, so nothing typed or pressed lands in it. This is kept in one place
-  (`On::settle`, `browser/host_project.rs`), after every command that may change the tab
-  shown.
-- **Out of sight is not out of work.** A terminal and a page out of sight keep the size of
-  their part of the window (`browser/tabs_layout.rs`), so a program draws and an agent reads
-  and works a page there as in sight.
-- **Going back is drawn at once.** A project's tabs stay as they were, out of sight, and the
-  side shows its tree of files as it was left (the trees left last are kept,
-  `browser/tree.rs`) while the app reads it anew.
-- **Close Project** (⌃⌘W) closes its tabs as the person's close does (a terminal's program runs on
-  out of sight, in its history as any closed terminal); its history, board and events stay. The
-  window goes to the project used last with tabs open, else Home.
+- **The crumbs** in the head (`packages/ui/src/workspace/crumbs.tsx`) name the machine, the
+  project and the chat; the project's step is a menu of the machine's projects, with Open Folder…
+  (⌘O) and Close Project where the host gives them. Switch Project (⌃⌘P) opens the palette on
+  Projects.
+- **Scope**: the side lists the shown project's sessions, files and Git; the row of tabs and its
+  keys (⌘1…⌘9, History) are the session's. The Event Center shows every project's events, each
+  named by its project.
+- **An agent in another project** never moves the window: its events wait in the Event Center.
+- **What is in front is of the project shown.** A document is a session's and a session is its
+  project's, so nothing typed or pressed lands in a project out of sight.
+- **Out of sight is not out of work.** A session's terminals run on in localixd, and a pane put
+  by keeps its size, so nothing it holds is told a new one (`split-view.tsx`).
+- **Close Project** (⌃⌘W) leaves the window with no project open, on the choice of a project
+  (`project-choice.tsx`: the machine's recent projects and its folders); the project's sessions,
+  documents and board stay as kept.
 
 ## Restore
 
-As a terminal that restores its sessions: the windows, tabs and recent output come back; programs
-do not.
-
-- On launch the project used last (the one the window showed last) opens with the tabs it had
-  open; the tabs other windows had gather into the first window, each in its project's workspace
-  there (windows are not opened again across a restart); another project's come back the first
-  time the person goes to it (the switcher).
-- A page reopens at its address.
-- A terminal opens a new shell in its last folder, with its last screen shown above the new
-  prompt, dimmed. The program that ran is not run again, a coding agent no more than any other.
-- The board is as kept.
-
-## Layers
-
-- `projects.rs` (core): the `Project` row, find-or-make, opened, recent, labels.
-- `desk/places.rs`: localixd's list heard and the shown project held (over
-  `terminal/daemon/projects.rs`, the app's one connection to localixd); what the switcher lists.
-- `ledger.rs` (core): a project's panes and screens in the store; `desk/ledger.rs` keeps it
-  as panes open, change and close, and tells the window each project's past.
-- `desk/`: every call resolved to a project first; the registry keyed by project and agent; the
-  feed's entities carry the project id or the owner (`Pane`, `Terminal`, `Board`, `Said`, `Ask`).
-- `browser/`: the window knows the shown project (`scope.rs`) and each tab's project; the strip and
-  the side draw the shown one's tabs; history and suggestions are told by the desk (the store), not
-  kept in the window; the switcher is `host_project.rs`.
-- A client: no owner logic of its own; it passes the folder.
+- A session's documents come back as it left them, from the page's store (`docs-store.ts`); a
+  turn's changes are kept for the visit alone.
+- A terminal is localixd's and outlives the page: the session finds it in the daemon's list as
+  the page connects again, and one gone from that list leaves the session.
+- The board is as localixd keeps it.

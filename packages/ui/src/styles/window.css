@@ -1,0 +1,345 @@
+/* A browser window has the strip's three bands and an optional rail beside the workspace. */
+.lx-window {
+  --lx-inset: inset 0 0 0 1px var(--lx-line);
+  --lx-out: 100ms;
+  --lx-ease: ease-out;
+  --red: var(--lx-error);
+  --green: var(--lx-ok);
+  --orange: var(--lx-warning);
+  --blue: var(--lx-code-number);
+  /* The frame's measures: the window's own where its look gives them (bar 38, tabs 32). */
+  --lx-tab-band: var(--lx-frame-tabs, var(--lx-space-8));
+  --lx-window-band: var(--lx-frame-bar, calc(var(--lx-space-8) + var(--lx-space-2)));
+  --lx-work-button: calc(var(--lx-space-7) + var(--lx-space-1));
+  /* The window's text on whole-pixel lines, the system's Body (13/16); the chat inside it keeps
+     the chat's own measure, as it reads in every host. */
+  --lx-line-body: 16px;
+  line-height: var(--lx-line-body);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  height: 100dvh;
+  container: window / inline-size;
+}
+.lx-window #bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(160px, 26vw, 300px) minmax(0, 1fr);
+  height: var(--lx-window-band);
+  flex: none;
+  align-items: center;
+  padding: 0 var(--lx-space-3);
+  gap: var(--lx-space-3);
+  color: var(--lx-fg-soft);
+}
+.lx-window :is(#lead, #end, .grp, .st-side),
+.lx-window-search,
+.lx-window-action,
+.lx-work-foot button,
+.lx-chat-tab,
+.lx-chat-tab button,
+.lx-files-band,
+.lx-work-side .btn {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--lx-space-2);
+}
+.lx-window #end {
+  justify-content: flex-end;
+}
+.lx-window .grp {
+  gap: var(--lx-space-0);
+}
+.lx-window-search,
+.lx-window-action,
+.lx-work-foot button,
+.lx-work-side .btn:not([role='tab']) {
+  height: var(--lx-work-button);
+  border-radius: var(--lx-radius-2);
+  font-weight: 500;
+}
+.lx-window-action,
+.lx-work-side .btn.ico {
+  width: var(--lx-work-button);
+  justify-content: center;
+  position: relative;
+}
+.lx-window-action[data-alert]::after {
+  content: '';
+  position: absolute;
+  top: var(--lx-space-1);
+  right: var(--lx-space-1);
+  width: var(--lx-space-2);
+  height: var(--lx-space-2);
+  border-radius: var(--lx-radius-round);
+  background: var(--lx-warning);
+}
+/* The bell while work goes on and nothing wants the person: a still ring on its shoulder, where
+   the dot would be (docs/ui.md "Menus, suggestions and notices"). It never turns. */
+.lx-window-action[data-working]::after {
+  content: '';
+  position: absolute;
+  top: var(--lx-space-1);
+  right: var(--lx-space-1);
+  width: var(--lx-space-2);
+  height: var(--lx-space-2);
+  box-sizing: border-box;
+  border: 1px solid var(--lx-fg-soft);
+  border-radius: var(--lx-radius-round);
+}
+/* An Event Center row's dot, in its kind's tone. */
+.lx-event-dot {
+  width: var(--lx-space-2);
+  height: var(--lx-space-2);
+  border-radius: var(--lx-radius-round);
+  background: var(--lx-fg-soft);
+}
+.lx-event-dot[data-tone='warn'] {
+  background: var(--lx-warning);
+}
+.lx-event-dot[data-tone='error'] {
+  background: var(--lx-error);
+}
+.lx-event-dot[data-tone='ok'] {
+  background: var(--lx-ok);
+}
+.lx-event-dot[data-tone='info'] {
+  background: var(--lx-info);
+}
+.lx-window-search {
+  width: 100%;
+  /* At rest the field is a regular control, 24 tall, as the system's search field. */
+  height: var(--lx-space-7);
+  padding: 0 var(--lx-space-3);
+  color: var(--lx-fg-faint);
+  font-weight: 400;
+}
+.lx-window-search kbd {
+  font: inherit;
+  font-size: var(--lx-text-xs);
+  margin-left: auto;
+}
+.lx-window
+  :is(
+    .lx-window-action,
+    .lx-window-search,
+    .lx-work-foot button,
+    .btn.plain
+  )[aria-expanded='true']:enabled {
+  background: var(--lx-veil-3);
+  color: var(--lx-fg);
+}
+@media (hover: hover) {
+  .lx-window
+    :is(.lx-window-action, .lx-window-search, .lx-work-foot button, .btn.plain):hover:enabled {
+    background: var(--lx-veil-3);
+    color: var(--lx-fg);
+  }
+}
+.lx-window
+  :is(.lx-window-action, .lx-window-search, .lx-work-foot button, .btn.plain):active:enabled {
+  background: var(--lx-veil-4);
+}
+.lx-window-body,
+.lx-window-page,
+.lx-work-row,
+.lx-work-side,
+.lx-side-content,
+.lx-empty-work {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+}
+.lx-window-page,
+.lx-work-side,
+.lx-side-content {
+  flex-direction: column;
+}
+.lx-window-page {
+  overflow: hidden;
+}
+.lx-window .lx-chat-stack {
+  line-height: var(--lx-leading);
+}
+.lx-work-row {
+  position: relative;
+}
+.lx-work-side {
+  background: var(--lx-side-bg, var(--lx-bg));
+}
+.lx-side-content {
+  overflow-y: auto;
+  padding: 0 var(--lx-space-3);
+}
+.lx-side-content#git-view {
+  overflow: hidden;
+}
+.lx-window #sh,
+.lx-work-tabs {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-1);
+  height: var(--lx-tab-band);
+  padding: 0 var(--lx-space-3);
+  border-bottom: 1px solid var(--lx-line);
+}
+.lx-window #side-views {
+  flex: 1;
+}
+.lx-work-side .lx-acct-foot {
+  padding: var(--lx-space-0) var(--lx-space-3);
+  border: 0;
+}
+.lx-work-side .lx-acct {
+  font-size: var(--lx-text-base);
+}
+.lx-work-side .lx-acct-pic {
+  width: var(--lx-space-6);
+  height: var(--lx-space-6);
+}
+.lx-work-side .side-band,
+.lx-files-band {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: var(--lx-space-1);
+  height: var(--lx-frame-tools, calc(var(--lx-space-8) + var(--lx-space-3)));
+}
+.lx-files-band {
+  justify-content: space-between;
+  padding-left: var(--lx-space-1);
+}
+.lx-files-band strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+.lx-work-side .files-tree [role='treeitem'] {
+  font-size: var(--lx-text-base);
+}
+@container window (width < 44rem) {
+  .lx-window #bar {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: var(--lx-space-0);
+  }
+  .lx-window-search {
+    width: var(--lx-work-button);
+    height: var(--lx-work-button);
+    padding: 0;
+    justify-content: center;
+  }
+  .lx-window-search :is(span, kbd),
+  .lx-work-foot .st-side:last-child button span {
+    display: none;
+  }
+}
+@container window (width < 30rem) {
+  .lx-work-foot .lx-work-count,
+  .lx-work-foot .st-side:last-child button:first-child {
+    display: none;
+  }
+  .lx-work-foot button {
+    padding-inline: var(--lx-space-1);
+  }
+}
+@media (pointer: coarse) {
+  .lx-window {
+    --lx-tab-band: var(--lx-touch);
+    --lx-work-button: var(--lx-touch);
+    --lx-window-band: var(--lx-touch);
+  }
+  .lx-window-search,
+  .lx-work-side #side-segments .btn,
+  .lx-work-side .gr,
+  .lx-work-side .git-commit.btn,
+  .lx-work-foot,
+  .lx-work-foot button {
+    min-height: var(--lx-touch);
+  }
+  /* A finger has no hover: a row's actions show on the row it picked alone, never on every row
+     at once, so each name keeps its room and its status letter. */
+  .lx-work-side .gr[data-pick] .gr-acts {
+    display: flex;
+  }
+  .lx-work-side .gr[data-pick]:has(.gr-acts) .gr-end {
+    display: none;
+  }
+}
+
+.lx-window :where(.lx-window-search, .lx-window-action, .lx-work-foot button, .lx-chat-tab button) {
+  appearance: none;
+  border: 0;
+  background: transparent;
+}
+.lx-window #lead button {
+  font-size: var(--lx-text-sm);
+  font-weight: 500;
+  gap: var(--lx-space-1);
+}
+.lx-window #lead button:last-child {
+  color: inherit;
+}
+.lx-split-chat {
+  border-left: 1px solid var(--lx-line);
+}
+
+/* Nothing open: the column of what to start (`controls/start-list.tsx`), in the middle of the
+   pane, as the app's empty window; its chords faint after the words. */
+.lx-empty-work {
+  align-items: center;
+  justify-content: center;
+}
+.lx-start-chord {
+  flex: none;
+  color: var(--lx-fg-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A window told the system's own buttons lie over its bar (`data-buttons`, not full screen): the
+   bar keeps their room clear, and a press on its empty part is the window's; so does the phone's
+   top line, the bar of a window narrowed to a phone's width. Glass alone says nothing of
+   buttons: a window may have one without the other. */
+html[data-buttons]:not([data-full]) .lx-window :is(#bar, .lx-title-line) {
+  padding-left: var(--lx-frame-buttons);
+}
+/* The inactive window recedes (docs/ui.md "Focus and selection"): the chrome's glyphs dim; its
+   accent, selection, ring and lines are the tokens' (`data-inactive`). */
+html[data-inactive] .lx-window :is(#bar, .lx-work-side, .lx-work-tabs, .lx-work-foot) svg {
+  opacity: 0.6;
+}
+
+/* The side put away beside the panes: it slides out to the left, fading, as the panes glide into
+   its place (`side-frame.tsx`); nothing in it takes the pointer on the way. */
+.lx-side-leave {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  display: flex;
+  border-right: 1px solid var(--lx-line);
+  background: var(--lx-bg);
+  pointer-events: none;
+  animation: lx-side-out var(--lx-t-settle) var(--lx-ease-soft) both;
+}
+
+/* The panes back from under a layer of the side (Settings): they fade in where they stood. */
+.lx-panes-back {
+  animation: lx-panes-in var(--lx-t-settle) var(--lx-ease-soft) both;
+}
+
+@keyframes lx-panes-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes lx-side-out {
+  to {
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+}

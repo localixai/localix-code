@@ -1,0 +1,40 @@
+/* The preview's own screens; its frame and its face are the Web's (`src/styles`). */
+
+/* The page before it is the window (joining, signed out, the test machine not answering): one
+   line and, when there is one, the way on, in the middle of the ground. */
+.preview-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--lx-space-4);
+  height: 100dvh;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-md);
+}
+
+.preview-status button {
+  height: var(--lx-control-lg);
+  padding: 0 var(--lx-space-4);
+  border: 0;
+  border-radius: var(--lx-radius-3);
+  background: var(--lx-fg);
+  color: var(--lx-bg);
+  font: inherit;
+  font-weight: 500;
+}
+
+/* The account preview's few steps (`account-gate.tsx`): a narrow column in the middle. */
+.preview-local {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-4);
+  width: min(30rem, calc(100% - 2 * var(--lx-space-5)));
+  margin: 12vh auto 0;
+}
+
+.preview-local-refused {
+  margin: 0;
+  color: var(--lx-error);
+  font-size: var(--lx-text-md);
+}

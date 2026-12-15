@@ -1,19 +1,20 @@
 /**
  * A new chat in a window with no folder: a session runs in a folder, so there is no model to offer
- * and nothing a first prompt could start. The new chat says so and opens a folder from its button,
- * where it used to show a composer with no model or mode.
+ * and nothing a first prompt could start. The new chat is drawn as every new chat is, the lab's
+ * mark over quiet start rows: the machine's recent projects and Open Folder… with its keys.
  */
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { Window } from 'happy-dom'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
-import type { Intent, OptionalHostIntent } from '@localix-code/contracts'
+import type { Intent, OptionalHostIntent, ProjectRow } from '@localix-code/contracts'
 
 import { AbilitiesProvider } from '../src/abilities.tsx'
 import { NoFolder } from '../src/home/no-folder.tsx'
 import { HostProvider } from '../src/host.tsx'
 import type { UiHost } from '../src/host.tsx'
+import { SlotsProvider } from '../src/slots.tsx'
 
 const page = new Window()
 
@@ -40,16 +41,32 @@ function recording(posted: Intent[]): UiHost {
   }) as UiHost
 }
 
-/** Draws the no-folder chat for a host that does `can`, keeping what it posts. */
-async function draw(can: readonly OptionalHostIntent[], posted: Intent[]): Promise<HTMLElement> {
+const PROJECTS: readonly ProjectRow[] = ['shop', 'api', 'notes', 'old'].map((name) => ({
+  path: `/Users/me/work/${name}`,
+  name,
+  pinned: name === 'shop',
+  openedAt: 1,
+  repo: true,
+}))
+
+/** Draws the no-folder chat for a host that does `can`, keeping what it posts and the projects
+ *  it opens (none where the host opens no project). */
+async function draw(
+  can: readonly OptionalHostIntent[],
+  posted: Intent[],
+  opened?: string[],
+): Promise<HTMLElement> {
   const root = page.document.createElement('div')
   page.document.body.append(root)
   const host = { intents: can, context: [], bindings: {}, dropHint: null, daemon: [] }
+  const slots = opened ? { openProject: (path: string) => void opened.push(path) } : {}
   await act(async () => {
     createRoot(root as unknown as Element).render(
       <HostProvider value={recording(posted)}>
         <AbilitiesProvider value={host}>
-          <NoFolder />
+          <SlotsProvider value={slots}>
+            <NoFolder projects={PROJECTS} />
+          </SlotsProvider>
         </AbilitiesProvider>
       </HostProvider>,
     )
@@ -57,21 +74,42 @@ async function draw(can: readonly OptionalHostIntent[], posted: Intent[]): Promi
   return root as unknown as HTMLElement
 }
 
-test('with no folder open, the new chat asks for one and its button opens one', async () => {
+/** The start row whose words are `label` (one line, or the first of two). */
+const card = (root: HTMLElement, label: string) =>
+  Array.from(root.querySelectorAll('button')).find(
+    (each) =>
+      (each.querySelector('.lx-start-line') ?? each.querySelector('.lx-start-label'))
+        ?.textContent === label,
+  )
+
+/** Every row's words, in order. */
+const rows = (root: HTMLElement) =>
+  Array.from(root.querySelectorAll('button')).map(
+    (each) =>
+      (each.querySelector('.lx-start-line') ?? each.querySelector('.lx-start-label'))?.textContent,
+  )
+
+test('with no project open, the window asks for one under the mark, and one opens a folder', async () => {
   const posted: Intent[] = []
   const root = await draw(['folder.open'], posted)
-  expect(root.textContent).toContain('Open a folder to start a chat')
-  const button = root.querySelector('button')
-  expect(button?.textContent).toBe('Open Folder…')
-  await act(async () => {
-    ;(button as unknown as HTMLButtonElement).click()
-  })
+  expect(root.querySelector('.lx-empty-mark')).not.toBeNull()
+  expect(root.querySelector('h1')?.textContent).toBe('Open a Project')
+  await act(async () => card(root, 'Open Folder…')?.click())
   expect(posted).toEqual([{ type: 'folder.open' }])
 })
 
-test('a host that opens no folder says what is needed and draws no button for it', async () => {
+test('every recent project of the machine is a row with its folder, opened with one press', async () => {
+  const opened: string[] = []
+  const root = await draw(['folder.open'], [], opened)
+  expect(rows(root)).toEqual(['Open Folder…', ...PROJECTS.map((project) => project.name)])
+  expect(root.textContent).toContain('/Users/me/work/api')
+  await act(async () => card(root, 'api')?.click())
+  expect(opened).toEqual(['/Users/me/work/api'])
+})
+
+test('a host that opens neither draws no button and says where projects will be', async () => {
   const posted: Intent[] = []
   const root = await draw([], posted)
-  expect(root.textContent).toContain('Open a folder to start a chat')
+  expect(root.textContent).toContain('The projects you open show here.')
   expect(root.querySelector('button')).toBeNull()
 })

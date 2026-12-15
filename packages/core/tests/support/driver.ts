@@ -12,7 +12,7 @@ import type { Effect, HostEvent, Persisted } from '../../src/api.ts'
 import type { CoreState } from '../../src/client.ts'
 import { init, step, viewOf } from '../../src/client.ts'
 import { initResult, LIST_RESULT, S } from './fixtures.ts'
-import type { Wire } from './wire.ts'
+import type { Out, Wire } from './wire.ts'
 import { answered, greeted, received, written } from './wire.ts'
 
 /** The value, or a thrown error for a null one: test data is never empty. */
@@ -43,7 +43,7 @@ function parsed(text: string): Wire | null {
 
 export class Driver {
   state: CoreState
-  readonly effects: Effect[] = []
+  readonly effects: Out[] = []
   now = 1_000_000
 
   constructor(persisted: Persisted | null = null) {
@@ -64,7 +64,7 @@ export class Driver {
   }
 
   /** One message from the daemon, as it writes it. */
-  line(line: string | object): readonly Effect[] {
+  line(line: string | object): readonly Out[] {
     const message = typeof line === 'string' ? parsed(line) : (line as Wire)
     // Text that is no JSON is the peer's to answer and report; the core never sees it.
     if (message === null) return []
@@ -104,14 +104,14 @@ export class Driver {
   }
 
   /** The answer to the last `method` sent; `initialize` is the host's `connect` answered. */
-  answer(method: string, result: unknown): readonly Effect[] {
+  answer(method: string, result: unknown): readonly Out[] {
     if (method === 'initialize') return this.event(greeted(result))
     const request = this.last(method)
     if (request?.id === undefined) throw new Error(`no ${method} was sent`)
     return this.line({ jsonrpc: '2.0', id: request.id, result })
   }
 
-  fail(method: string, code: number, message: string, data: unknown = null): readonly Effect[] {
+  fail(method: string, code: number, message: string, data: unknown = null): readonly Out[] {
     const request = this.last(method)
     if (request?.id === undefined) throw new Error(`no ${method} was sent`)
     return this.line({ jsonrpc: '2.0', id: request.id, error: { code, message, data } })
@@ -127,7 +127,7 @@ export class Driver {
   }
 
   of(kind: Effect['kind']): Effect[] {
-    return this.effects.filter((effect) => effect.kind === kind)
+    return this.effects.filter((effect): effect is Effect => effect.kind === kind)
   }
 
   /** The ops posted to every page, in order. */

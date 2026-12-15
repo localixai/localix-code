@@ -1,8 +1,8 @@
 /**
  * The words of a failed Git operation, for the failure block every Git view shows: the common
  * cases of what Git prints get a title and a hint, anything else the operation's title and Git's
- * last error line; a refusal localixd named (`GitRefusal`) is worded by its kind. The desktop's
- * host words them the same (`apps/desktop/src/git/failure.rs`), until localixd words them itself.
+ * last error line; a refusal localixd named (`GitRefusal`) is worded by its kind. Worded here
+ * once for every host, until localixd words them itself.
  */
 import type { Failure } from '@localix-code/view/git'
 

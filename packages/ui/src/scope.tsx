@@ -3,6 +3,7 @@
  * slots, the agents, the page's flags, the file icon theme and the person's reduced motion. The
  * chat (`App`) stands in it, and so does any part of the ui a host draws outside the chat (a
  * workspace's side with the session and terminal lists), so the two read one host and one state.
+ * The page's one toaster stands in the first scope drawn (`toast/toaster.tsx`).
  */
 import type { ViewState } from '@localix-code/contracts'
 import { MotionConfig } from 'motion/react'
@@ -17,6 +18,7 @@ import { HostProvider, PlaceProvider } from './host.tsx'
 import { placeOptions } from './lib/session-facts.ts'
 import type { Slots } from './slots.tsx'
 import { SlotsProvider } from './slots.tsx'
+import { Toasts } from './toast/toaster.tsx'
 
 export interface UiScopeProps {
   readonly state: ViewState
@@ -41,7 +43,10 @@ export function UiScope({ state, host, place, slots = {}, children }: UiScopePro
                 favourites={state.favourites}
               >
                 <FlagsProvider value={state.flags}>
-                  <IconThemeProvider>{children}</IconThemeProvider>
+                  <IconThemeProvider>
+                    {children}
+                    <Toasts />
+                  </IconThemeProvider>
                 </FlagsProvider>
               </AgentsProvider>
             </SlotsProvider>

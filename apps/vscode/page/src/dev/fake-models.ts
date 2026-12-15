@@ -8,8 +8,8 @@ import type { OptionView, SettingsView } from '@localix-code/contracts'
 import { harnessId } from '@localix-code/contracts'
 
 import type { FakeContext, Handlers } from './fake-context.ts'
-import { harnessOf } from './models.ts'
-import { optionsFor } from './real-options.ts'
+import { harnessOf } from '@localix-code/fixtures'
+import { optionsFor } from '@localix-code/fixtures'
 
 const MOST_RECENT = 8
 

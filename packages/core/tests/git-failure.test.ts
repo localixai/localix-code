@@ -1,13 +1,13 @@
 /**
- * The words of a failed Git operation, from what Git 2.50 prints, as the desktop words them: the
- * common cases get a title and a hint, anything else the operation's title and Git's last error
- * line; a refusal localixd named is worded by its kind.
+ * The words of a failed Git operation, from what Git 2.50 prints: the common cases get a title
+ * and a hint, anything else the operation's title and Git's last error line; a refusal localixd
+ * named is worded by its kind.
  */
 import { describe, expect, test } from 'bun:test'
 
 import { failure, refused } from '../src/git/failure.ts'
 
-describe('a failed Git operation is worded as the desktop words it', () => {
+describe('a failed Git operation is worded for the person, from what Git printed', () => {
   test('nothing to commit', () => {
     const told = failure('Commit', 'On branch main\nnothing to commit, working tree clean\n')
     expect(told.title).toBe('Nothing to commit')

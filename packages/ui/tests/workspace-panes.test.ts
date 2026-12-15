@@ -1,5 +1,5 @@
 /**
- * The workspace narrows as the desktop window does: the side with the window to its least, then
+ * The workspace narrows the side first, then the panes: the side with the window to its least, then
  * out of the way (the page's one rail is the host's); the documents and the chat into one pane,
  * parting again only past the line (`panes.ts`).
  */
@@ -16,10 +16,11 @@ import {
   fit,
 } from '../src/workspace/panes.ts'
 
-// The desktop's numbers (apps/desktop/src/browser/split.rs, strip.rs): the web follows them.
+// The widths are ported from the former Mac app (branch `archive/old-apps`,
+// `apps/desktop/src/browser/split.rs`, `strip.rs`).
 const NEED = 809 // the chat's 320, a gap, the documents' 488
 
-describe('the workspace narrows as the desktop window does', () => {
+describe('the workspace narrows the side first, then the panes', () => {
   test('the documents beside the chat need 809, and nothing merges without documents', () => {
     expect(besideChat(true)).toBe(NEED)
     expect(besideChat(false)).toBeNull()
@@ -30,7 +31,7 @@ describe('the workspace narrows as the desktop window does', () => {
   })
 
   test('the side narrows with the window, only to its least, then steps out of the way', () => {
-    expect(fit({ width: NEED + 230, docs: true, merged: false }).side).toBe(230)
+    expect(fit({ width: NEED + 300, docs: true, merged: false }).side).toBe(300)
     expect(fit({ width: NEED + SIDE_MIN, docs: true, merged: false }).side).toBe(SIDE_MIN)
     expect(fit({ width: NEED + SIDE_MIN - 1, docs: true, merged: false }).side).toBeNull()
   })

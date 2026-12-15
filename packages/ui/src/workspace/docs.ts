@@ -7,15 +7,26 @@
  * Pure: the store that keeps them (`docs-store.ts`) and the pages that draw them take these.
  */
 
-import type { AppPage } from '../slots.tsx'
+import type { Split } from './split-keys.ts'
+import { leavesOf } from './pane-tree.ts'
+import {
+  focusedIn,
+  heirOf,
+  splitOf,
+  splitsOf,
+  splitsRenamed,
+  splitsWithout,
+  withSplits,
+} from './split-keys.ts'
 
 export type Doc =
   | { readonly kind: 'file'; readonly path: string }
   | { readonly kind: 'diff'; readonly path: string }
   | { readonly kind: 'terminal'; readonly id: string }
-  | { readonly kind: 'page'; readonly page: AppPage }
   /** A turn's changes the chat showed (`compares.ts`): kept for this visit, not across a reload. */
   | { readonly kind: 'compare'; readonly id: string; readonly title: string }
+  /** The project's board: localixd's tasks of the workspace's folder (`board/`), open once. */
+  | { readonly kind: 'board' }
 
 export interface WorkDocs {
   readonly docs: readonly Doc[]
@@ -23,6 +34,8 @@ export interface WorkDocs {
   readonly front: string | null
   /** The documents closed, the last closed last, for Reopen Closed Tab (⇧⌘T). */
   readonly closed?: readonly Doc[]
+  /** The tabs of several panes (`split-keys.ts`); a document in none is a tab of its own. */
+  readonly splits?: readonly Split[]
 }
 
 /** How many closed documents a session keeps. */
@@ -43,8 +56,8 @@ export const pathOf = (doc: Doc): string | null =>
     file: (d) => d.path,
     diff: (d) => d.path,
     terminal: () => null,
-    page: () => null,
     compare: () => null,
+    board: () => null,
   })
 
 /** The file an editor document shows; null for a diff or a terminal. */
@@ -53,8 +66,8 @@ export const fileOf = (doc: Doc): string | null =>
     file: (file) => file.path,
     diff: () => null,
     terminal: () => null,
-    page: () => null,
     compare: () => null,
+    board: () => null,
   })
 
 /** The terminal a document shows; null for a file, a diff or a page. */
@@ -63,8 +76,8 @@ export const terminalOf = (doc: Doc): string | null =>
     file: () => null,
     diff: () => null,
     terminal: (d) => d.id,
-    page: () => null,
     compare: () => null,
+    board: () => null,
   })
 
 /** A document's key, one per document: a file and its diff are two, a page is open once. */
@@ -73,8 +86,8 @@ export const docKey = (doc: Doc): string =>
     file: (d) => `f:${d.path}`,
     diff: (d) => `d:${d.path}`,
     terminal: (d) => `t:${d.id}`,
-    page: (d) => `p:${d.page}`,
     compare: (d) => `c:${d.id}`,
+    board: () => 'b:board',
   })
 
 /** The document in front, or null. */
@@ -85,13 +98,21 @@ export const frontOf = (now: WorkDocs): Doc | null =>
 export function opened(now: WorkDocs, doc: Doc): WorkDocs {
   const key = docKey(doc)
   const there = now.docs.some((each) => docKey(each) === key)
-  return { ...now, docs: there ? now.docs : [...now.docs, doc], front: key }
+  const docs = there ? now.docs : [...now.docs, doc]
+  return { ...now, docs, front: key, ...withSplits(focusedIn(now.splits, key)) }
 }
 
 /** Whether a closed document can open again: a terminal's shell ends with its tab. */
 const reopens = (doc: Doc): boolean => terminalOf(doc) === null
 
-/** The document `key` closed, kept to reopen; the last one left comes forward if it was in front. */
+/** The key in front for `key`: the pane in focus of its split when it is in one, else itself. */
+const focusOf = (splits: readonly Split[] | undefined, key: string): string =>
+  splitOf(splits, key)?.focus ?? key
+
+/**
+ * The document `key` closed, kept to reopen. In front, the pane before it in its split takes the
+ * keys, else the last tab left comes forward; a split left with one pane is a tab again.
+ */
 export function closed(now: WorkDocs, key: string): WorkDocs {
   const gone = now.docs.find((each) => docKey(each) === key)
   const docs = now.docs.filter((each) => docKey(each) !== key)
@@ -100,10 +121,14 @@ export function closed(now: WorkDocs, key: string): WorkDocs {
     gone === undefined || !reopens(gone)
       ? kept
       : [...kept.filter((each) => docKey(each) !== key), gone].slice(-CLOSED_KEPT)
-  const withClosed = closedNow.length === 0 ? {} : { closed: closedNow }
-  if (now.front !== key) return { docs, front: now.front, ...withClosed }
+  const split = splitOf(now.splits, key)
+  const splits = splitsWithout(now.splits, key)
+  const rest = { ...(closedNow.length === 0 ? {} : { closed: closedNow }), ...withSplits(splits) }
+  if (now.front !== key) return { docs, front: now.front, ...rest }
+  const heir = split === null ? null : heirOf(split, key)
   const last = docs.at(-1)
-  return { docs, front: last === undefined ? null : docKey(last), ...withClosed }
+  const next = heir ?? (last === undefined ? null : docKey(last))
+  return { docs, front: next === null ? null : focusOf(splits, next), ...rest }
 }
 
 /** The document closed last opened again in front; as it was when nothing was closed. */
@@ -114,9 +139,32 @@ export function reopened(now: WorkDocs): WorkDocs {
   return { ...back, closed: (now.closed ?? []).slice(0, -1) }
 }
 
+/** The documents' keys in their row's order that stand with `key`: its split's, else itself. */
+const withIt = (now: WorkDocs, key: string): readonly string[] => {
+  const split = splitOf(now.splits, key)
+  if (split === null) return [key]
+  const keys = new Set(leavesOf(split.tree))
+  return now.docs.map(docKey).filter((one) => keys.has(one))
+}
+
+/** The document `key` moved to stand before `before` (at the end when null), as a tab dragged
+ * along the row, a split's panes moving together; the front stays as it was. */
+export function moved(now: WorkDocs, key: string, before: string | null): WorkDocs {
+  const moving = new Set(withIt(now, key))
+  if (!now.docs.some((each) => docKey(each) === key) || moving.has(before ?? '')) return now
+  const block = now.docs.filter((each) => moving.has(docKey(each)))
+  const rest = now.docs.filter((each) => !moving.has(docKey(each)))
+  const target = before === null ? null : (withIt(now, before)[0] ?? before)
+  const at = target === null ? -1 : rest.findIndex((each) => docKey(each) === target)
+  const docs = at < 0 ? [...rest, ...block] : [...rest.slice(0, at), ...block, ...rest.slice(at)]
+  return { ...now, docs }
+}
+
 /** The document `key` brought to the front, if it is open. */
 export const fronted = (now: WorkDocs, key: string): WorkDocs =>
-  now.docs.some((doc) => docKey(doc) === key) ? { ...now, front: key } : now
+  now.docs.some((doc) => docKey(doc) === key)
+    ? { ...now, front: key, ...withSplits(focusedIn(now.splits, key)) }
+    : now
 
 /** Documents of a terminal that is gone dropped, as a terminal closes with its shell. */
 export function withTerminals(now: WorkDocs, live: ReadonlySet<string>): WorkDocs {
@@ -139,36 +187,42 @@ export function renamed(now: WorkDocs, from: string, to: string): WorkDocs {
       file: (d) => ({ kind: 'file', path: movedPath(d.path, from, to) }),
       diff: (d) => ({ kind: 'diff', path: movedPath(d.path, from, to) }),
       terminal: (d) => d,
-      page: (d) => d,
       compare: (d) => d,
+      board: (d) => d,
     })
   const docs = now.docs.map(move)
   const at = now.docs.findIndex((doc) => docKey(doc) === now.front)
   const front = at < 0 ? now.front : docKey(docs[at] as Doc)
-  return { docs, front, ...(now.closed === undefined ? {} : { closed: now.closed.map(move) }) }
+  const keyMoved = (key: string): string => {
+    const was = now.docs.findIndex((doc) => docKey(doc) === key)
+    return was < 0 ? key : docKey(docs[was] as Doc)
+  }
+  return {
+    docs,
+    front,
+    ...(now.closed === undefined ? {} : { closed: now.closed.map(move) }),
+    ...withSplits(splitsRenamed(now.splits ?? [], keyMoved)),
+  }
 }
-
-const APP_PAGES: readonly AppPage[] = ['usage', 'agents', 'daemon']
 
 const text = (value: unknown): value is string => typeof value === 'string' && value !== ''
 
-function docOf(value: unknown): Doc | null {
+/** A document read back from what was kept or carried; null for anything that does not read. */
+export function readDoc(value: unknown): Doc | null {
   if (typeof value !== 'object' || value === null) return null
   const { kind, path, id } = value as Record<string, unknown>
   if ((kind === 'file' || kind === 'diff') && text(path)) return { kind, path }
   if (kind === 'terminal' && text(id)) return { kind, id }
-  const { page } = value as Record<string, unknown>
-  if (kind === 'page' && APP_PAGES.some((one) => one === page))
-    return { kind, page: page as AppPage }
+  if (kind === 'board') return { kind }
   return null
 }
 
 const docsOf = (value: unknown): Doc[] =>
-  Array.isArray(value) ? value.map(docOf).filter((doc): doc is Doc => doc !== null) : []
+  Array.isArray(value) ? value.map(readDoc).filter((doc): doc is Doc => doc !== null) : []
 
 function workDocsOf(value: unknown): WorkDocs | null {
   if (typeof value !== 'object' || value === null) return null
-  const { docs, front, closed: gone } = value as Record<string, unknown>
+  const { docs, front, closed: gone, splits } = value as Record<string, unknown>
   if (!Array.isArray(docs)) return null
   const kept = docsOf(docs)
   const keys = new Set(kept.map(docKey))
@@ -177,6 +231,7 @@ function workDocsOf(value: unknown): WorkDocs | null {
     docs: kept,
     front: text(front) && keys.has(front) ? front : null,
     ...(back.length === 0 ? {} : { closed: back }),
+    ...withSplits(splitsOf(splits, keys)),
   }
 }
 

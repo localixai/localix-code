@@ -1,7 +1,7 @@
 /**
- * A project's Git through localixd: read into the shared state (a folder outside a repository or
- * a machine without Git is a bare state, a status that fails is a state that says why), and each
- * operation asked as the desktop asks it, its refusal worded for the failure block.
+ * A project's Git through localixd: read into the shared state (a folder outside a repository or a
+ * machine without Git is a bare state, a status that fails is a state that says why), and each
+ * operation asked of localixd by its own method, its refusal worded for the failure block.
  */
 import { RpcError } from '@localix-ai/localixd-sdk'
 import { describe, expect, test } from 'bun:test'
@@ -47,6 +47,7 @@ describe('a project Git through localixd', () => {
       }),
     })
     const state = await git.read(4)
+    if (state === null) throw new Error('read nothing')
     expect(state.seq).toBe(4)
     expect(state.behind).toBe(2)
     expect(state.changes.map((entry) => entry.path)).toEqual(['a.ts'])
@@ -57,16 +58,21 @@ describe('a project Git through localixd', () => {
 
   test('outside a repository or without Git the state is bare; a failed status says why', async () => {
     const none = daemon({ status: refusal('not-a-repository', 'not a repository') })
-    expect((await none.git.read(1)).repo).toBe('none')
+    expect((await none.git.read(1))?.repo).toBe('none')
     const noGit = daemon({ status: refusal('no-git', 'git missing') })
-    expect((await noGit.git.read(1)).repo).toBe('no-git')
+    expect((await noGit.git.read(1))?.repo).toBe('no-git')
     const failed = daemon({ status: refusal('failed', 'status failed', 'fatal: bad object HEAD') })
     const state = await failed.git.read(1)
-    expect(state.repo).toBe('ok')
-    expect(state.error?.title).toBe('Status failed')
+    expect(state?.repo).toBe('ok')
+    expect(state?.error?.title).toBe('Status failed')
   })
 
-  test('each operation is asked as the desktop asks it', async () => {
+  test('a read while localixd is not reached is nothing yet, no failure of Git', async () => {
+    const git = gitOf(() => Promise.reject(new Error('localixd is not connected')), ROOT)
+    expect(await git.read(1)).toBeNull()
+  })
+
+  test('each operation is asked of localixd by its own method and parameters', async () => {
     const { git, asked } = daemon({})
     await git.run({ op: 'stage', paths: ['a.ts'] })
     await git.run({ op: 'unstage-all' })
@@ -103,4 +109,13 @@ describe('a project Git through localixd', () => {
     )
     expect(asked).toEqual([])
   })
+})
+
+test('a folder localixd says is in no repository is bare, never a detached head', async () => {
+  const { git } = daemon({
+    status: () => ({ repository: false, ahead: 0, behind: 0, files: [], truncated: false }),
+  })
+  const state = await git.read(2)
+  expect(state?.repo).toBe('none')
+  expect(state?.detached).toBe(false)
 })

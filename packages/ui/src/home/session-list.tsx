@@ -16,8 +16,12 @@ import { inFolders, matchesQuery } from '../lib/paths.ts'
 import { groupByDay } from '../lib/time.ts'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { useClock } from '../motion/use-clock.ts'
+import type { DraftChat } from './session-draft.tsx'
+import { DraftRow } from './session-draft.tsx'
 import { SessionGroups } from './session-groups.tsx'
 import type { SessionManage } from './session-manage.tsx'
+import type { WorkSessions } from './session-work.tsx'
+import { WorkBand } from './session-work.tsx'
 
 /** The page preference that shows chats of every folder. */
 const ALL_FOLDERS = 'sessions.all-folders'
@@ -46,6 +50,10 @@ export interface SessionListProps {
   readonly manage?: SessionManage | undefined
   /** The list's own search field, for a key that puts the keyboard in it. */
   readonly searchRef?: RefObject<HTMLInputElement | null> | undefined
+  /** Drawn as a workspace's side draws its sessions (`session-work.tsx`). */
+  readonly work?: WorkSessions | undefined
+  /** The chat shown while it is new, at the head of a project's list (`session-draft.tsx`). */
+  readonly draft?: DraftChat | null | undefined
 }
 
 function Search(props: {
@@ -115,31 +123,42 @@ function EmptyWorkspace({
 interface NotesProps {
   /** The query that found nothing, or empty. */
   readonly query: string
-  readonly empty: 'all' | 'workspace' | 'held' | null
+  readonly empty: 'all' | 'workspace' | 'held' | 'work' | null
   readonly partial: boolean
   readonly start: (() => void) | null
   readonly showAll: () => void
+  /** The list is a project's (held to it, or a workspace side's): the product's words. */
+  readonly held: boolean
 }
 
+/**
+ * The one quiet line of an empty list, by the list's kind: a project's list (held to it, or drawn
+ * as a workspace side's) says the product's words, title case; the chats' history its own.
+ */
+const EMPTY_WORDS = {
+  held: { none: 'No Work Sessions', missed: () => 'No Matching Work Sessions' },
+  work: { none: 'No Work Sessions', missed: () => 'No Matching Work Sessions' },
+  all: { none: 'No chats yet.', missed: (query: string) => `No chats match “${query}”.` },
+} as const
+
 /** What the list says under its rows: nothing found, nothing yet, more on its way. */
-function ListNotes({ query, empty, partial, start, showAll }: NotesProps) {
+function ListNotes({ query, empty, partial, start, showAll, held }: NotesProps) {
+  const words = EMPTY_WORDS[held ? 'held' : 'all']
   return (
     <>
       {query ? (
         <p className="lx-quiet lx-list-note" data-empty="">
-          No chats match “{query}”.
+          {words.missed(query)}
         </p>
       ) : null}
       {empty === 'workspace' ? <EmptyWorkspace start={start} showAll={showAll} /> : null}
-      {empty === 'held' ? (
+      {empty === 'held' || empty === 'all' ? (
         <p className="lx-quiet lx-list-note" data-empty="">
-          No chats in this project yet.
+          {EMPTY_WORDS[empty].none}
         </p>
       ) : null}
-      {empty === 'all' ? (
-        <p className="lx-quiet lx-list-note" data-empty="">
-          No chats yet.
-        </p>
+      {empty === 'work' ? (
+        <p className="lx-quiet lx-list-note lx-work-empty">{EMPTY_WORDS.work.none}</p>
       ) : null}
       {partial ? (
         <p className="lx-quiet lx-list-note">
@@ -183,6 +202,32 @@ const showsScope = (scoped: boolean, count: number, held: boolean | undefined): 
 const emptyKind = (held: boolean | undefined, all: boolean): 'held' | 'all' | 'workspace' =>
   held === true ? 'held' : all ? 'all' : 'workspace'
 
+/** The rows' groups by day, under their quiet headings, in a workspace's side as anywhere. */
+const groupsOf = (rows: readonly Row[], now: number) =>
+  groupByDay(rows, (row) => row.updatedAt, now)
+
+/** The list's head: a workspace side's band, else its own search once it has chats. */
+function ListHead(props: {
+  readonly work: WorkSessions | undefined
+  readonly search: boolean
+  readonly query: string
+  readonly setQuery: (query: string) => void
+  readonly field: RefObject<HTMLInputElement | null> | undefined
+}) {
+  const { work, query, setQuery, field } = props
+  if (work) return <WorkBand query={query} setQuery={setQuery} field={field} add={work.add} />
+  return props.search ? <Search query={query} setQuery={setQuery} field={field} /> : null
+}
+
+/** The new chat at the list's head, unless a search narrows the list. */
+const draftShown = (query: string, draft: DraftChat | null | undefined): DraftChat | null =>
+  query ? null : (draft ?? null)
+
+/** Whether the list says its empty line: nothing found with no search, the list read, and no new
+ *  chat at its head. */
+const isEmpty = (query: string, found: number, listing: Listing, draft: DraftChat | null) =>
+  !query && found === 0 && listing !== 'loading' && draft === null
+
 export function SessionList(props: SessionListProps) {
   const { rows, listing, harnesses, folders, open, start } = props
   const { query, setQuery, ownField } = useQuery(props.query)
@@ -194,21 +239,25 @@ export function SessionList(props: SessionListProps) {
       scope.shown.filter((row) => matchesQuery(query, row.title, row.cwd, row.harness?.name ?? '')),
     [scope.shown, query],
   )
-  const groups = useMemo(
-    () => groupByDay(found.slice(0, limit), (row) => row.updatedAt, now),
-    [found, limit, now],
-  )
+  const work = props.work
+  const groups = useMemo(() => groupsOf(found.slice(0, limit), now), [found, limit, now])
   const loading = listing === 'loading' && rows.length === 0
-  const emptyHere = !loading && !query && found.length === 0 && listing !== 'loading'
+  const draft = draftShown(query, props.draft)
+  const emptyHere = isEmpty(query, found.length, listing, draft)
   return (
-    <section className="lx-sessions" aria-label="Chats">
-      {scope.shown.length > 0 && ownField ? (
-        <Search query={query} setQuery={setQuery} field={props.searchRef} />
-      ) : null}
+    <section className="lx-sessions" aria-label="Chats" data-look={work ? 'work' : undefined}>
+      <ListHead
+        work={work}
+        search={ownField && scope.shown.length > 0}
+        query={query}
+        setQuery={setQuery}
+        field={props.searchRef}
+      />
       {showsScope(scope.scoped, rows.length, props.held) ? (
         <Scope all={scope.all} hidden={scope.hidden} toggle={() => scope.setScope(!scope.all)} />
       ) : null}
       {loading ? <SkeletonRows count={6} /> : null}
+      {draft ? <DraftRow draft={draft} /> : null}
       <SessionGroups
         groups={groups}
         harnesses={harnesses}
@@ -216,6 +265,7 @@ export function SessionList(props: SessionListProps) {
         open={open}
         showFolder={scope.all || folders.length > 1}
         manage={props.manage}
+        work={work}
       />
       {found.length > limit ? (
         <button
@@ -228,10 +278,11 @@ export function SessionList(props: SessionListProps) {
       ) : null}
       <ListNotes
         query={found.length === 0 ? query : ''}
-        empty={emptyHere ? emptyKind(props.held, scope.all) : null}
+        empty={emptyHere ? (work ? 'work' : emptyKind(props.held, scope.all)) : null}
         partial={listing === 'partial'}
         start={start}
         showAll={() => scope.setScope(true)}
+        held={props.held === true || work !== undefined}
       />
     </section>
   )

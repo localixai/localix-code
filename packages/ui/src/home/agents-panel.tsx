@@ -14,22 +14,22 @@ import type {
   HarnessId,
   HarnessView,
   PrepStep,
-  PrepState,
   SignInState,
   ViewState,
 } from '@localix-code/contracts'
-import { busyWith, installRunning } from '@localix-code/contracts'
-import type { ReactNode } from 'react'
-import { useEffect, useState } from 'react'
+import { busyWith } from '@localix-code/contracts'
+import { useEffect } from 'react'
 
-import { IconButton } from '../controls/button.tsx'
-import { Dialog } from '../controls/dialog.tsx'
 import { HarnessIcon } from '../controls/harness-icon.tsx'
+import { FROM_PLAN, Steps } from '../controls/step-flow-parts.tsx'
 import { AgentsProvider } from '../agents-context.tsx'
+import { useSaidOnce } from '../toast/said-once.ts'
 import { useHost } from '../host.tsx'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { InstallRow, installing } from './agent-install.tsx'
-import { AgentCatalog } from './agent-catalog.tsx'
+import { RegistryGroup } from './agent-catalog.tsx'
+import { Group } from './daemon-rows.tsx'
+import { HarnessActs } from './harness-acts.tsx'
 import { HarnessSignIn } from './harness-sign-in.tsx'
 import { SignInUnderWay } from './agent-sign-in.tsx'
 
@@ -40,8 +40,17 @@ const SIGNED_WORDS: Readonly<Record<SignInState, string | null>> = {
   unknown: null,
 }
 
-/** A harness state not worth saying beside its name. */
-const QUIET_STATES: ReadonlySet<string> = new Set(['ready'])
+/** A harness's state as a person reads it (the daemon's word otherwise, a word it may add);
+ *  null, nothing worth saying beside its name. */
+const STATE_WORDS: Readonly<Record<string, string | null>> = {
+  ready: null,
+  missing: 'Not installed',
+  unsupported: 'Not for this system',
+  failed: 'Did not start',
+  starting: 'Starting…',
+}
+const stateWords = (state: string): string | null =>
+  state in STATE_WORDS ? (STATE_WORDS[state] ?? null) : state
 
 const BUSY_WORDS = {
   add: 'Installing…',
@@ -65,21 +74,15 @@ export function harnessSaid(harness: HarnessView, agents: AgentsView): string {
   const account = accounts.find((each) => each.active) ?? accounts[0]
   // Signed in with a known account, its plan and email say more than "Signed in".
   const sign = account ? [account.label, account.email].filter(Boolean).join(' · ') : null
-  return [QUIET_STATES.has(harness.state) ? null : harness.state, sign ?? SIGNED_WORDS[signed]]
-    .filter(Boolean)
-    .join(' · ')
+  return [stateWords(harness.state), sign ?? SIGNED_WORDS[signed]].filter(Boolean).join(' · ')
 }
 
 function HarnessRow({ harness, agents }: { harness: HarnessView; agents: AgentsView }) {
-  const host = useHost()
   const busy = busyFor(agents, harness.id)
-  // Its own change, or the one install the daemon runs at a time, holds its Remove.
-  const locked = busyWith(agents, harness.id) !== null || installRunning(agents) !== null
-  const [removing, setRemoving] = useState(false)
   const said = harnessSaid(harness, agents)
   return (
     <li className="lx-agents-row">
-      <HarnessIcon svg={harness.icon} name={harness.name} size={16} />
+      <HarnessIcon svg={harness.icon} name={harness.name} size={18} />
       <span className="lx-agents-text">
         <span className="lx-agents-name">{harness.name}</span>
         {busy ? (
@@ -90,28 +93,7 @@ function HarnessRow({ harness, agents }: { harness: HarnessView; agents: AgentsV
       </span>
       <span className="lx-agents-actions">
         <HarnessSignIn harness={harness} agents={agents} />
-        {harness.removable ? (
-          <IconButton
-            icon="trash"
-            size="sm"
-            label={`Remove ${harness.name}`}
-            disabled={locked}
-            onClick={() => setRemoving(true)}
-          />
-        ) : null}
-        <Dialog
-          open={removing}
-          tone="danger"
-          icon="trash"
-          title={`Remove ${harness.name}?`}
-          detail="Its install leaves this machine. Its chats stay; adding it again brings it back."
-          yes="Remove"
-          onYes={() => {
-            setRemoving(false)
-            host.post({ type: 'agent.remove', id: harness.id })
-          }}
-          onClose={() => setRemoving(false)}
-        />
+        <HarnessActs harness={harness} agents={agents} />
       </span>
       <SignInUnderWay harness={harness} />
     </li>
@@ -128,29 +110,21 @@ function stepWords(step: PrepStep): string {
   return STEP_WORDS[step.kind] ?? (what ? `Installing ${what}` : step.kind)
 }
 
-/** How a step reads in each state: running shimmers, failed says why in the error tone. */
-const STEP_LOOKS: { readonly [S in PrepState]: (step: PrepStep) => ReactNode } = {
-  waiting: stepWords,
-  running: (step) => <ShimmerText>{stepWords(step)}</ShimmerText>,
-  done: stepWords,
-  failed: (step) => (
-    <span className="lx-agents-failed">
-      {stepWords(step)}: {step.error ?? 'failed'}
-    </span>
-  ),
-}
-
-/** The daemon's steps while it makes harnesses ready, and a failed one kept once all ended. */
-function Steps({ steps }: { readonly steps: readonly PrepStep[] }) {
+/** The daemon's steps while it makes harnesses ready, and a failed one kept once all ended: the
+ *  flow's step list, each with its state and why it failed. */
+function PrepSteps({ steps }: { readonly steps: readonly PrepStep[] }) {
   if (steps.length === 0) return null
   return (
-    <ul className="lx-agents-steps" aria-live="polite">
-      {steps.map((step, index) => (
-        <li key={`${step.kind}-${step.harness ?? index}`} className="lx-agents-said">
-          {STEP_LOOKS[step.state](step)}
-        </li>
-      ))}
-    </ul>
+    <div className="lx-flow-well lx-agents-steps" aria-live="polite">
+      <Steps
+        steps={steps.map((step, index) => ({
+          id: `${step.kind}-${step.harness ?? index}`,
+          label: stepWords(step),
+          state: FROM_PLAN[step.state],
+          detail: step.error,
+        }))}
+      />
+    </div>
   )
 }
 
@@ -159,6 +133,8 @@ export function AgentsPanel({ state }: { readonly state: ViewState }) {
   const { agents } = state
   const { harnesses } = state.connection
   const adding = installing(agents, harnesses)
+  // An install or a removal that failed is said as the page's toast, once.
+  useSaidOnce(agents.failed?.message ?? null)
   useEffect(() => {
     host.post({ type: 'agents.catalog' })
   }, [host])
@@ -166,32 +142,28 @@ export function AgentsPanel({ state }: { readonly state: ViewState }) {
   // agents it was given, so the sign-in under way under a row reads the same state as the row.
   return (
     <AgentsProvider agents={agents} harnesses={harnesses} draftModel={null} favourites={[]}>
-      <div className="lx-agents">
-        <h2 className="lx-agents-head">On this machine</h2>
-        {harnesses.length === 0 && !adding ? (
-          <p className="lx-quiet lx-panel-empty">No agent yet.</p>
-        ) : (
-          <ul className="lx-agents-list">
-            {harnesses.map((harness) => (
-              <HarnessRow key={harness.id} harness={harness} agents={agents} />
-            ))}
-            {adding ? <InstallRow agent={adding} steps={agents.preparing} /> : null}
-          </ul>
-        )}
-        {/* What comes after an action stands under the agents, never over them: a row a finger
-            is on does not move when the answer arrives. */}
-        {adding ? null : <Steps steps={agents.preparing} />}
-        {agents.failed ? (
-          <p className="lx-agents-failed" role="alert">
-            {agents.failed.message}
-          </p>
-        ) : null}
-        {agents.notes.map((note) => (
-          <p key={note} className="lx-agents-said">
-            {note}
-          </p>
-        ))}
-        <AgentCatalog agents={agents} harnesses={harnesses} />
+      <div className="lx-settings-stack">
+        <Group head="On This Machine">
+          {harnesses.length === 0 && !adding ? (
+            <p className="lx-quiet lx-panel-empty">No agent yet.</p>
+          ) : (
+            <ul className="lx-agents-list">
+              {harnesses.map((harness) => (
+                <HarnessRow key={harness.id} harness={harness} agents={agents} />
+              ))}
+              {adding ? <InstallRow agent={adding} steps={agents.preparing} /> : null}
+            </ul>
+          )}
+          {/* What comes after an action stands under the agents, never over them: a row a
+              finger is on does not move when the answer arrives. */}
+          {adding ? null : <PrepSteps steps={agents.preparing} />}
+          {agents.notes.map((note) => (
+            <p key={note} className="lx-agents-said">
+              {note}
+            </p>
+          ))}
+        </Group>
+        <RegistryGroup agents={agents} harnesses={harnesses} />
       </div>
     </AgentsProvider>
   )

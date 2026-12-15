@@ -196,13 +196,16 @@
   opacity: 0;
 }
 
-.lx-model-row:hover .lx-model-star,
+/* A favourite's star stays, in the quiet ink. */
 .lx-model-star[data-on] {
+  color: var(--lx-fg-soft);
   opacity: 1;
 }
 
-.lx-model-star[data-on] {
-  color: var(--lx-fg-soft);
+@media (hover: hover) {
+  .lx-model-row:hover .lx-model-star {
+    opacity: 1;
+  }
 }
 
 @media (hover: hover) {
@@ -440,6 +443,7 @@
 }
 
 .lx-model-side-row {
+  position: relative;
   display: flex;
   flex: none;
   align-items: center;
@@ -460,8 +464,17 @@
   }
 }
 
-.lx-model-side-row[aria-selected='true'] {
+/* The chosen tab's veil is its mark (`ChosenMark`), gliding to the next tab chosen; the tab's
+   glyph and words lie over it. */
+.lx-model-side-here {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   background: var(--lx-veil-3);
+}
+
+.lx-model-side-row > :not(.lx-model-side-here) {
+  position: relative;
 }
 
 .lx-model-side-row[data-focused] {
@@ -469,8 +482,14 @@
   outline-offset: -1px;
 }
 
+/* An agent that cannot run here (not installed): its words in the faint ink, its mark faded; it
+   stays readable and stays a row to open, its pane saying how to add it. */
 .lx-model-side-row[data-off] {
-  opacity: 0.4;
+  color: var(--lx-fg-faint);
+}
+
+.lx-model-side-row[data-off] .lx-model-side-mark {
+  opacity: 0.5;
 }
 
 .lx-model-side-mark {
@@ -569,6 +588,8 @@
   gap: var(--lx-space-2);
   padding: var(--lx-space-3) var(--lx-space-2) var(--lx-space-1);
   background: var(--lx-popover-bg);
+  -webkit-backdrop-filter: var(--lx-popover-backdrop, none);
+  backdrop-filter: var(--lx-popover-backdrop, none);
   color: var(--lx-fg-faint);
   font-size: var(--lx-text-xs);
   font-weight: 600;

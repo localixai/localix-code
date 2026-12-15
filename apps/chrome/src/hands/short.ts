@@ -1,9 +1,8 @@
 /**
- * Short steps: `click e12` is one `window` action in a few words, given as a string in `steps`.
- * The verbs are one table, the desktop app's for pages, which builds each step's action and is
- * printed as the guide's `commands` topic, so the short form and the action never drift apart.
- * A verb Chrome cannot do (a script, a size, a terminal) is not in it, nor `list`, the tool's
- * own call.
+ * Short steps: `click e12` is one `window` action in a few words, given as a string in `steps`. The
+ * verbs are one table, which builds each step's action and is printed as the guide's `commands`
+ * topic, so the short form and the action never drift apart. A verb Chrome cannot do (a script, a
+ * size, a terminal) is not in it, nor `list`, the tool's own call.
  */
 import { distance, words } from './short-words.ts'
 

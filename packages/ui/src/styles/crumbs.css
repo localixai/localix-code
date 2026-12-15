@@ -1,0 +1,66 @@
+/* The window bar's steps, as the app's crumbs: a quiet step for each place (machine, project, chat),
+   its glyph, its name and a small chevron; grey at rest, the text's colour pointed at or open,
+   the last step (where the person is) in the text's colour and a little heavier. */
+.lx-bar-step {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-1);
+  min-width: 0;
+  height: var(--lx-space-7);
+  padding: 0 var(--lx-space-2);
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background: transparent;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: 1.25;
+  font-weight: 400;
+  transition:
+    background-color var(--lx-duration-fast) var(--lx-ease-soft),
+    color var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+.lx-bar-step[aria-expanded='true'] {
+  background: var(--lx-veil-2);
+  color: var(--lx-fg);
+  transition: none;
+}
+@media (hover: hover) {
+  .lx-bar-step:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+    transition: none;
+  }
+}
+
+.lx-bar-step:active {
+  background: var(--lx-veil-3);
+}
+
+.lx-bar-step:focus-visible {
+  outline: 2px solid var(--lx-focus);
+  outline-offset: -2px;
+}
+
+.lx-bar-step[data-here] {
+  color: var(--lx-fg);
+  font-weight: 500;
+}
+
+.lx-bar-step > .lx-icon {
+  flex: none;
+}
+
+.lx-bar-step-name {
+  max-width: 20rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-bar-step-sep {
+  flex: none;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-sm);
+}

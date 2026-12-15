@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/localixai/localix-code/releases/latest/download/Localix-Code-macos.dmg">Download for macOS</a> ·
+  <a href="https://code.localix.ai">Download for macOS</a> ·
   <a href="#install">Install</a> ·
   <a href="#localix-code-for-vs-code">VS Code</a> ·
   <a href="#localix-code-for-chrome">Chrome</a> ·
@@ -72,6 +72,12 @@ left it, even after a restart.
 - Files and Git through the daemon. The tree, the editor and the Git view read and change the
   disk through localixd, by the rules it keeps for every client: nothing outside the project,
   nothing written over a change another hand made, a discarded file to the system's trash.
+  In the Web, things are dragged where they go, one or several chosen together: a file or
+  folder into the chat as context, onto a folder to move it (⌥ copies; Undo moves it back),
+  onto a terminal to type its path, a tab along the row, and files from your computer onto a
+  folder of the project.
+- The same window on the Web: the desktop window's light and dark themes and frame, and where
+  its shell has glass, the desktop through it at the Transparency you set.
 - Native and local. One small Rust program on the system's WebView, no Electron. No account and
   no model inside: the agents are the ones you already run.
 - In your editor too. The same chat and agents in VS Code, Cursor and Windsurf, and the same
@@ -79,9 +85,8 @@ left it, even after a restart.
 
 ## Install
 
-macOS 13 or later on Apple Silicon: download
-[Localix-Code-macos.dmg](https://github.com/localixai/localix-code/releases/latest/download/Localix-Code-macos.dmg)
-and drag the app to Applications. It is signed and notarized, and it updates itself.
+macOS 13 or later on Apple Silicon: download the app from
+[code.localix.ai](https://code.localix.ai) and drag it to Applications. It is signed and notarized, and it updates itself.
 
 Or, on macOS and Linux, one line in a terminal:
 
@@ -110,12 +115,12 @@ and it does not come back.
 ## Your Localix Account
 
 Sign in once on a computer and every place on it knows who you are. localixd signs in to your
-Localix Account at [platform.localix.ai](https://platform.localix.ai) and keeps the tokens on
+Localix ID at [id.localix.ai](https://id.localix.ai) and keeps the tokens on
 that computer: the app, VS Code and Chrome never hold them. They show who is signed in and ask
 localixd to sign in or out. Without an account everything on the computer works as before.
 
 <p align="center">
-  <img src="assets/account-dark.png" width="860" alt="How the account fits together: on this computer the Localix Code app, VS Code and Chrome speak to localixd over ACP; localixd alone signs in to platform.localix.ai with OpenID Connect and keeps the tokens, and with its token reaches relay.localix.ai, which joins it to your other machines (a phone, a server), each with its own localixd signed in to the same account"><br>
+  <img src="assets/account-dark.png" width="860" alt="How the account fits together: on this computer the Localix Code app, VS Code and Chrome speak to localixd over ACP; localixd alone signs in to id.localix.ai with OpenID Connect and keeps the tokens, and with its token reaches the relay at code.localix.ai/relay, which joins it to your other machines (a phone, a server), each with its own localixd signed in to the same account"><br>
   <sub>One sign-in per computer, held by localixd; the places on it only show it</sub>
 </p>
 
@@ -136,7 +141,7 @@ On [code.localix.ai/docs](https://code.localix.ai/docs/getting-started):
 - [Shortcuts and settings](https://code.localix.ai/docs/shortcuts), [configuration](https://code.localix.ai/docs/configuration)
 - [Security](https://code.localix.ai/docs/security): what the app can reach, and what it never does
 
-How it is built: [ARCHITECTURE.md](ARCHITECTURE.md). What changed: [CHANGELOG.md](CHANGELOG.md).
+How it is built: [docs/client-architecture.md](docs/client-architecture.md). What changed: [CHANGELOG.md](CHANGELOG.md).
 
 ## Localix Code for VS Code
 
@@ -188,7 +193,7 @@ follow its work from wherever you are.
 ![Localix Code for Android: a folder's chats on the phone's own server, and a new chat](assets/phone-dark.png)
 
 Install it from [Google Play](https://play.google.com/store/apps/details?id=ai.localix.code);
-[its README](apps/mobile/README.md) says how it is built.
+[its README](apps/web/README.md) says how it is built.
 
 ## Support
 
@@ -198,9 +203,10 @@ Localix Code is free and made by a small lab without investors. If it saves you 
 ## Contributing
 
 Start with [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md). More:
-[ARCHITECTURE.md](ARCHITECTURE.md) · demo sites in `apps/desktop/demo/` · the landing page and
+[docs/client-architecture.md](docs/client-architecture.md) · the landing page and
 docs site in `site/` · the daemon every client speaks to, [localixd](localixd/README.md), in
-`localixd/` with its own guide, checks and licence.
+`localixd/` with its own guide, checks and licence · the relay that joins your machines, in
+`server/` ([its wire](server/docs/RELAY.md), [its guide](server/AGENTS.md)).
 
 ## License
 

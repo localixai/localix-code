@@ -1,9 +1,10 @@
 /**
  * The person's terminals as a list shows them: each one's folder, title, program in front and
  * the state its program said, read from `_ai.localix/terminals/list` and kept up to date by what
- * the daemon tells a connection that views a terminal (its title, the folder its shell says, the
- * process in front, the status records). A terminal not viewed here is told nothing: its row is
- * as the last list said, and the list is asked again as a host is about to show it.
+ * the daemon tells a connection that follows every terminal (`_ai.localix/terminals/follow`, sent
+ * on each connection): its title, the folder its shell says, the process in front, the status
+ * records, how it ended. A terminal heard of that the list lacks (opened since, on any device)
+ * has the list asked again.
  */
 import type {
   TerminalEntry as WireEntry,
@@ -13,10 +14,10 @@ import type {
   TerminalsStatusNotification,
 } from '@localix-ai/localixd-sdk'
 import type { TerminalEntry, TerminalState } from '@localix-code/contracts'
-import { TERMINAL_STATES } from '@localix-code/contracts'
+import { TERMINAL_STATES, UNTOLD } from '@localix-code/contracts'
 
 import type { Tx } from './tx.ts'
-import { emit } from './tx.ts'
+import { call, emit } from './tx.ts'
 import { obj } from './wire.ts'
 
 const STATES: readonly string[] = TERMINAL_STATES
@@ -65,6 +66,7 @@ function entryOf(wire: WireEntry): TerminalEntry {
       : null,
     cols: wire.cols,
     rows: wire.rows,
+    told: UNTOLD,
   }
 }
 
@@ -72,19 +74,36 @@ function entryOf(wire: WireEntry): TerminalEntry {
 export const terminalEntries = (result: unknown): readonly TerminalEntry[] =>
   ((obj(result)?.['terminals'] ?? []) as readonly WireEntry[]).map(entryOf)
 
+/** The list as the daemon answered it, each terminal keeping what it told the person here. */
 export function onTerminalsListed(tx: Tx, result: unknown): void {
-  emit(tx, { op: 'terminals.list', list: terminalEntries(result) })
+  const was = new Map((tx.state.view.terminals.list ?? []).map((entry) => [entry.id, entry.told]))
+  const list = terminalEntries(result).map((entry) => {
+    const told = was.get(entry.id)
+    return told === undefined ? entry : { ...entry, told }
+  })
+  emit(tx, { op: 'terminals.list', list })
+}
+
+/** Whether a `terminals/list` is asked and not yet answered. */
+const listing = (tx: Tx): boolean =>
+  // Only a call on the person's terminals is a `list` action.
+  Object.values(tx.state.calls.pending).some((tag) => 'action' in tag && tag.action === 'list')
+
+/** The list asked again for a terminal it lacks, unless an answer is on its way. */
+function relist(tx: Tx): void {
+  if (!listing(tx)) call(tx, '_ai.localix/terminals/list', {}, { kind: 'term', action: 'list' })
 }
 
 /** One terminal's row changed as `change` says; the list told again only when it did change. */
 export function changeEntry(
   tx: Tx,
   id: string,
-  change: Partial<Pick<TerminalEntry, 'folder' | 'title' | 'program' | 'state'>>,
+  change: Partial<Pick<TerminalEntry, 'folder' | 'title' | 'program' | 'state' | 'end' | 'told'>>,
 ): void {
   const list = tx.state.view.terminals.list
-  const was = list?.find((entry) => entry.id === id)
-  if (list === null || was === undefined) return
+  if (list === null) return
+  const was = list.find((entry) => entry.id === id)
+  if (was === undefined) return relist(tx)
   const keys = Object.keys(change) as (keyof typeof change)[]
   if (keys.every((key) => was[key] === change[key])) return
   const next = { ...was, ...change }

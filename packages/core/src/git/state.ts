@@ -1,9 +1,8 @@
 /**
- * A project's Git state (`@localix-code/view/git`) built from localixd's answers, as the desktop's
- * host builds it (`apps/desktop/src/git/status.rs`, `read.rs`): each file in the group its index
- * and work-tree marks say (a conflict, staged, a change; an ignored file in none), the branch or a
- * detached head, the branches, and the last commit, pushed only when the branch is level with
- * its upstream. Pure: the runtime reads localixd (`packages/runtime/src/git/actions.ts`).
+ * A project's Git state (`@localix-code/view/git`) built from localixd's answers: each file in
+ * the group its index and work-tree marks say (a conflict, staged, a change; an ignored file in
+ * none), the branch or a detached head, the branches, and the last commit, pushed only when the
+ * branch is level with its upstream. Pure: the runtime reads localixd (`packages/runtime/src/git/actions.ts`).
  */
 import type { GitBranchesResult, GitLogResult, GitStatusResult } from '@localix-ai/localixd-sdk'
 import type { Entry, State, Status } from '@localix-code/view/git'

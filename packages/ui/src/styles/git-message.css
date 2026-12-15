@@ -1,0 +1,33 @@
+/* The Git view's empty state in both hosts. */
+/* A view with nothing in it: the side's quiet line (`.empty`) in the room left under the rows above
+   it, the way on, when there is one, under it. */
+.lx-git .empty {
+  flex: 1;
+  margin: 0;
+  min-height: 0;
+}
+:where(.lx-git) .git-quiet {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: var(--git-12);
+}
+.lx-git .git-quiet .empty {
+  flex: none;
+  padding: 0;
+}
+:where(.lx-git) .git-init.btn {
+  flex: none;
+}
+:where(.lx-git) .git-root {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--git-4);
+  padding: 0 var(--git-4);
+  white-space: nowrap;
+  font-weight: 500;
+}

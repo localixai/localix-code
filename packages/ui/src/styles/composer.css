@@ -9,8 +9,10 @@
   transition: border-color var(--lx-duration-micro) var(--lx-ease-soft);
 }
 
-.lx-composer:hover {
-  border-color: var(--lx-composer-border-hover);
+@media (hover: hover) {
+  .lx-composer:hover {
+    border-color: var(--lx-composer-border-hover);
+  }
 }
 
 .lx-composer:focus-within {
@@ -87,7 +89,9 @@
   border-radius: var(--lx-radius-2);
   background: transparent;
   color: var(--lx-fg-soft);
-  font-size: var(--lx-text-xs);
+  /* A host may give the chips the system's Callout (12/15, the web's window); else the ui's. */
+  font-size: var(--lx-chip-text, var(--lx-text-xs));
+  line-height: var(--lx-chip-line, var(--lx-leading));
   white-space: nowrap;
   transition:
     background-color var(--lx-duration-fast) var(--lx-ease-soft),
@@ -189,18 +193,20 @@
   background: var(--lx-fg-soft);
 }
 
-/* The round button: quiet until there is something to do, then ink. */
+/* The send button: quiet until there is something to do, then ink. Round by default; a host may
+   make it the window's square push button (`--lx-send-size`, `--lx-send-radius`), as the web's
+   window does. */
 .lx-send {
   position: relative;
   display: grid;
   place-items: center;
   flex: none;
-  width: 26px;
-  height: 26px;
+  width: var(--lx-send-size, 26px);
+  height: var(--lx-send-size, 26px);
   padding: 0;
   overflow: hidden;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--lx-send-radius, 50%);
   background: var(--lx-veil-2);
   color: var(--lx-fg-faint);
   cursor: default;
@@ -253,8 +259,10 @@
   color: inherit;
 }
 
-.lx-chip-main:hover {
-  color: var(--lx-fg);
+@media (hover: hover) {
+  .lx-chip-main:hover {
+    color: var(--lx-fg);
+  }
 }
 
 /* Every chip opens what it points at: it says so under the pointer. */
@@ -262,14 +270,18 @@ button.lx-chip-main {
   cursor: pointer;
 }
 
-.lx-chip:has(> button.lx-chip-main:hover) {
-  box-shadow: inset 0 0 0 1px var(--lx-composer-border-hover);
+@media (hover: hover) {
+  .lx-chip:has(> button.lx-chip-main:hover) {
+    box-shadow: inset 0 0 0 1px var(--lx-composer-border-hover);
+  }
 }
 
-button.lx-chip-main:hover .lx-chip-name {
-  text-decoration: underline;
-  text-decoration-color: var(--lx-line-strong);
-  text-underline-offset: 2px;
+@media (hover: hover) {
+  button.lx-chip-main:hover .lx-chip-name {
+    text-decoration: underline;
+    text-decoration-color: var(--lx-line-strong);
+    text-underline-offset: 2px;
+  }
 }
 
 button.lx-chip-main:focus-visible {
@@ -350,7 +362,11 @@ button.lx-chip-main:focus-visible {
   object-fit: contain;
 }
 
-.lx-chip-image:hover .lx-chip-preview,
 .lx-chip-image:has(.lx-chip-main:focus-visible) .lx-chip-preview {
   display: block;
+}
+@media (hover: hover) {
+  .lx-chip-image:hover .lx-chip-preview {
+    display: block;
+  }
 }

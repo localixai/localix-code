@@ -4,7 +4,9 @@
  * searches the screen and its history and counts again as output comes, so the count and the
  * marks come back on the screen (`found`); this row only says what to look for and which way to
  * step. A find starts at the newest output, so Return goes back to the match above (as ⌘G does)
- * and Shift-Return to the one below; Escape closes.
+ * and Shift-Return to the one below; Escape closes. The chat's find is the same row over the
+ * conversation (`session/chat-find-row.tsx`), read from the top: there Return goes to the match
+ * below.
  */
 import type { KeyboardEvent, MouseEvent, Ref } from 'react'
 import { useState } from 'react'
@@ -14,7 +16,7 @@ import type { TerminalFindStep, TerminalFound } from '@localix-code/contracts'
 import { FIND_ROW } from '../kit/classes.ts'
 
 /** What the count says: the match it is at of how many, or that there is none. */
-export function countText(found: TerminalFound | null, text: string): string {
+export function countText(found: Pick<TerminalFound, 'at' | 'total'> | null, text: string): string {
   if (text === '' || found === null) return ''
   if (found.total === 0) return 'No results'
   return found.at === 0 ? `${found.total}` : `${found.at} of ${found.total}`
@@ -55,13 +57,41 @@ function Glyph({
   )
 }
 
+/** The row's own keys: Escape closes, Return and Shift-Return step the way `returnGoes` says. */
+const rowKeys =
+  (row: {
+    readonly text: string
+    readonly returnGoes: 'above' | 'below'
+    readonly step: (step: TerminalFindStep) => void
+    readonly close: () => void
+  }) =>
+  (event: KeyboardEvent) => {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      row.close()
+    } else if (event.key === 'Enter' && row.text !== '') {
+      event.preventDefault()
+      const above = event.shiftKey === (row.returnGoes === 'below')
+      row.step({ type: above ? 'next' : 'previous' })
+    }
+  }
+
 export function TerminalFind({
   found,
   step,
   close,
   field,
+  label = 'Find in the terminal',
+  returnGoes = 'above',
+  place = 'under',
 }: {
-  readonly found: TerminalFound | null
+  readonly found: Pick<TerminalFound, 'at' | 'total'> | null
+  /** Its name for assistive tools. */
+  readonly label?: string
+  /** Where Return goes: to the match above (`next`, a terminal's newest first) or below. */
+  readonly returnGoes?: 'above' | 'below'
+  /** Under what it finds in (a terminal's screen) or over it (the conversation). */
+  readonly place?: 'under' | 'over'
   /** A step of the find, sent to the daemon. */
   readonly step: (step: TerminalFindStep) => void
   /** The row closes: the find ends and the keys go back to the terminal. */
@@ -75,21 +105,14 @@ export function TerminalFind({
     setMatchCase(folded)
     step(queryStep(next, folded))
   }
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      close()
-    } else if (event.key === 'Enter' && text !== '') {
-      event.preventDefault()
-      step({ type: event.shiftKey ? 'previous' : 'next' })
-    }
-  }
+  const onKeyDown = rowKeys({ text, returnGoes, step, close })
   const count = countText(found, text)
   return (
     <div
       role="search"
       className="lx-tty-find"
-      aria-label="Find in the terminal"
+      data-place={place === 'over' ? 'over' : undefined}
+      aria-label={label}
       onKeyDown={onKeyDown}
     >
       <div className={FIND_ROW.field}>

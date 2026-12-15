@@ -1,6 +1,5 @@
 /**
- * The search's matcher and its list, as a person typing would find things (moved here with the
- * desktop's window search, whose tests these were).
+ * The search's matcher and its list, as a person typing would find things.
  */
 import { describe, expect, test } from 'bun:test'
 import { assert, property, string } from 'fast-check'

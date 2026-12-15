@@ -4,6 +4,9 @@
  * anchor and leaves faster, on the lab's eases; reduced motion fades only. It stays inside the
  * page's width, so a narrow side bar never cuts it. A `fixed` panel is drawn in the page's one
  * floating layer (`body > .lx-float-layer`), out of every row and frame that could clip or shift it.
+ * An `over` panel stands on its anchor itself, in that layer too: it only fades, so nothing under
+ * it seems to move, and the page under it takes no press while it is up. A menu under a finger is
+ * not a popover: it is the ui's one bottom sheet (`Drawer`, `menu.tsx`).
  */
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { ReactNode, RefObject } from 'react'
@@ -26,7 +29,7 @@ export interface PopoverProps {
    * panel then never moves or resizes while open, whatever its content does.
    */
   readonly place?: PanelPlace | null | undefined
-  /** Escape closes it (true by default); false leaves Escape to the panel. */
+  /** Escape closes it (true by default); false leaves Escape to the panel while it has focus. */
   readonly escape?: boolean | undefined
   /**
    * The panel stands in the viewport by its anchor's box, drawn in the page's floating layer: for
@@ -35,10 +38,13 @@ export interface PopoverProps {
    */
   readonly fixed?: boolean | undefined
   /**
-   * The panel stands at the top of the page, centred, in the floating layer, by no anchor's box:
-   * a finder over everything (the palette). The anchor still holds what a press may not close it.
+   * The panel stands over its anchor, its top on the anchor's top, centred on it and at least
+   * this many pixels wide (kept inside the page): a field that opens in place into a frame with
+   * its list (the title bar's search). The anchor's height is the panel's `--lx-over-height`, so
+   * the panel's first row lies exactly on it. The page under it takes no press while it is up:
+   * a press outside only closes it.
    */
-  readonly spot?: boolean | undefined
+  readonly over?: number | undefined
   readonly children: ReactNode
 }
 
@@ -71,7 +77,10 @@ function useDismiss(at: {
       close()
     }
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || !escape) return
+      if (event.key !== 'Escape') return
+      // A panel that takes Escape itself hears it only from inside: with the focus elsewhere (a
+      // tap left it on the page, the phone's Back sent the key there), the popover shuts.
+      if (!escape && panel.current?.contains(document.activeElement)) return
       event.stopPropagation()
       close()
     }
@@ -107,14 +116,52 @@ interface FixedPlace {
   readonly right: number | 'auto'
 }
 
-/** Where a spot panel stands: centred, a little under the page's top. */
-const SPOT = {
-  position: 'fixed',
-  top: 'max(48px, 12dvh)',
-  left: 0,
-  right: 0,
-  marginInline: 'auto',
-} as const
+/** Where an over panel stands, in the viewport's pixels: on its anchor, centred on it. */
+interface OverPlace {
+  readonly position: 'fixed'
+  readonly top: number
+  readonly left: number
+  readonly width: number
+  readonly '--lx-over-height': string
+}
+
+/** The place of a panel at least `least` wide over the anchor's `box`, inside the page. */
+export function overPlace(
+  box: Pick<DOMRectReadOnly, 'left' | 'top' | 'width' | 'height'>,
+  least: number,
+  page: number,
+): OverPlace {
+  const width = Math.min(Math.max(box.width, least), page - 2 * EDGE)
+  const centred = box.left + box.width / 2 - width / 2
+  const left = Math.min(Math.max(centred, EDGE), page - EDGE - width)
+  return { position: 'fixed', top: box.top, left, width, '--lx-over-height': `${box.height}px` }
+}
+
+/** Where an over panel stands: on its anchor as it opens, again as the page is resized. */
+function useOverPlace(
+  open: boolean,
+  least: number | null,
+  anchor: RefObject<HTMLElement | null>,
+): OverPlace | null {
+  const [place, setPlace] = useState<OverPlace | null>(null)
+  useLayoutEffect(() => {
+    if (!open || least === null) {
+      setPlace(null)
+      return undefined
+    }
+    const measure = () => {
+      const node = anchor.current
+      if (node)
+        setPlace(
+          overPlace(node.getBoundingClientRect(), least, document.documentElement.clientWidth),
+        )
+    }
+    measure()
+    globalThis.addEventListener('resize', measure)
+    return () => globalThis.removeEventListener('resize', measure)
+  }, [open, least, anchor])
+  return place
+}
 
 /** Where a fixed panel stands: by the anchor's box as it opens. */
 function useFixedPlace(at: {
@@ -165,21 +212,21 @@ function useInside(open: boolean, placed: boolean) {
   return { panel, shift }
 }
 
-/** A fixed or spot panel drawn in the floating layer; any other where it stands. */
+/** A fixed or over panel drawn in the floating layer; any other where it stands. */
 function floated(node: ReactNode, layered: boolean): ReactNode {
   if (!layered || typeof document === 'undefined') return node
   return createPortal(node, floatLayer())
 }
 
-/** The panel's place: the spot's, the caller's fixed one, or by its anchor slid inside. */
+/** The panel's place: over its anchor, the caller's fixed one, or by its anchor slid inside. */
 function styleOf(at: {
-  readonly spot: boolean
+  readonly over: OverPlace | null
   readonly place: PanelPlace | null
   readonly standing: FixedPlace | null
   readonly shift: number
 }) {
-  const { spot, place, standing, shift } = at
-  if (spot) return SPOT
+  const { over, place, standing, shift } = at
+  if (over) return over
   if (place) {
     const { left, width, height, above } = place
     return above === undefined
@@ -189,40 +236,69 @@ function styleOf(at: {
   return { ...standing, translate: `${shift}px 0` }
 }
 
+/** Where the open panel stands, by whichever of its ways the caller asked; `ready` once known. */
+function usePanelPlace(props: PopoverProps, side: Side, align: 'start' | 'end') {
+  const { open, anchor } = props
+  const place = props.place ?? null
+  const least = props.over ?? null
+  const { panel, shift } = useInside(open, place !== null || least !== null)
+  const fixed = props.fixed === true && least === null
+  const standing = useFixedPlace({ open, fixed, anchor, side, align })
+  const over = useOverPlace(open, least, anchor)
+  const style = styleOf({ over, place, standing, shift })
+  return {
+    panel,
+    style,
+    ready: least === null || over !== null,
+    over: least !== null,
+    // Drawn in the floating layer, out of every frame that could clip it.
+    layered: props.fixed === true || least !== null,
+  }
+}
+
+/** How the panel comes and goes: over its anchor it only fades, since a slide or a scale would
+ *  move the field the person pressed; a dropdown slides from its
+ *  trigger; under Reduce Motion each only fades. */
+function motionOf(at: { readonly still: boolean; readonly over: boolean; readonly side: Side }) {
+  const { still, over, side } = at
+  const y = still || over ? 0 : OFFSET[side]
+  return {
+    initial: { opacity: 0, y, scale: still || over ? 1 : 0.98 },
+    animate: {
+      opacity: 1,
+      y: 0,
+      scale: 1,
+      transition: { duration: 0.16, ease: [0.22, 1, 0.36, 1] as const },
+    },
+    exit: { opacity: 0, y: y / 2, transition: { duration: 0.1, ease: [0.4, 0, 1, 1] as const } },
+  }
+}
+
 export function Popover(props: PopoverProps) {
   const { open, close, anchor, side = 'bottom', align = 'start', className, children } = props
-  const { place = null, escape = true } = props
-  const still = useReducedMotion() ?? false
-  const spot = props.spot === true
-  const { panel, shift } = useInside(open, place !== null || spot)
-  useDismiss({ open, close, anchor, panel, escape })
-  const fixed = props.fixed === true && !spot
-  const standing = useFixedPlace({ open, fixed, anchor, side, align })
-  const style = styleOf({ spot, place, standing, shift })
-  const y = still ? 0 : OFFSET[side]
+  const { panel, style, ready, over, layered } = usePanelPlace(props, side, align)
+  useDismiss({ open, close, anchor, panel, escape: props.escape ?? true })
+  const moves = motionOf({ still: useReducedMotion() ?? false, over, side })
   const floating = (
-    <AnimatePresence>
-      {open ? (
-        <motion.div
-          ref={panel}
-          style={style}
-          className={className ? `lx-popover ${className}` : 'lx-popover'}
-          data-side={side}
-          data-align={align}
-          data-spot={spot || undefined}
-          initial={{ opacity: 0, y, scale: still ? 1 : 0.98 }}
-          animate={{
-            opacity: 1,
-            y: 0,
-            scale: 1,
-            transition: { duration: 0.16, ease: [0.22, 1, 0.36, 1] },
-          }}
-          exit={{ opacity: 0, y: y / 2, transition: { duration: 0.1, ease: [0.4, 0, 1, 1] } }}
-        >
-          {children}
-        </motion.div>
-      ) : null}
-    </AnimatePresence>
+    <>
+      {/* Under an over panel: the page takes no press while it is up, one only closes it. */}
+      {open && over ? <div className="lx-popover-shield" /> : null}
+      <AnimatePresence>
+        {open && ready ? (
+          <motion.div
+            ref={panel}
+            style={style}
+            className={`lx-popover ${className ?? ''}`}
+            data-side={side}
+            data-align={align}
+            data-over={over || undefined}
+            {...moves}
+          >
+            {children}
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+    </>
   )
-  return floated(floating, props.fixed === true || spot)
+  return floated(floating, layered)
 }

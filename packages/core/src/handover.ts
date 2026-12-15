@@ -72,6 +72,6 @@ export function askChat(tx: Tx, hole: Hole, part: PromptPart): void {
   if (peek) return
   const cwd = tx.state.view.sessions.find((entry) => entry.id === chat)?.cwd ?? ''
   const replayFrom: ReplayFrom = { type: '_ai.localix/tail', turns: TURNS }
-  const params = { sessionId: chat, cwd, mcpServers: mcpServers(tx), replayFrom }
+  const params = { sessionId: chat, cwd, mcpServers: mcpServers(tx, chat), replayFrom }
   call(tx, 'session/resume', params, { kind: 'peek', chat })
 }

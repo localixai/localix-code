@@ -1,7 +1,7 @@
 /**
- * One `interact` in a page, in the desktop's order and words (`web.rs` `run`): an address, the
- * controls, keys, a wait for text, then the page as an outline; a control that misses stops the
- * call there, its keys and wait not done. Run against a page port that records what it was asked.
+ * One `interact` in a page, in a fixed order and words: an address, the controls, keys, a wait for
+ * text, then the page as an outline; a control that misses stops the call there, its keys and wait
+ * not done. Run against a page port that records what it was asked.
  */
 import { describe, expect, test } from 'bun:test'
 

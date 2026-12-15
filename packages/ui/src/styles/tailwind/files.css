@@ -31,7 +31,11 @@
   pointer-events: none;
 }
 
-.files-tree:hover .tree-guide,
 .files-tree:focus-within .tree-guide {
   background: color-mix(in oklch, var(--text-faint) 45%, transparent);
+}
+@media (hover: hover) {
+  .files-tree:hover .tree-guide {
+    background: color-mix(in oklch, var(--text-faint) 45%, transparent);
+  }
 }

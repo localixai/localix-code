@@ -12,9 +12,15 @@ import type {
   Intent,
   OptionalHostIntent,
   SessionId,
+  TaskIntent,
   ViewId,
 } from '@localix-code/contracts'
-import { ACTIONS, HOST_SHOWN_INTENTS, OPTIONAL_HOST_INTENTS } from '@localix-code/contracts'
+import {
+  ACTIONS,
+  HOST_SHOWN_INTENTS,
+  OPTIONAL_HOST_INTENTS,
+  TASK_INTENT_NAMES,
+} from '@localix-code/contracts'
 
 import type { EffectPorts } from './handlers.ts'
 import type { ContextReaders } from './resolve-draft.ts'
@@ -95,6 +101,16 @@ function optional(host: HostIntents): Pick<IntentHandlers, OptionalHostIntent> {
   return table as Pick<IntentHandlers, OptionalHostIntent>
 }
 
+/** The tasks' intents: each is the core's (TERM-118 E6). */
+function tasksToCore(
+  toCore: (view: ViewId, intent: CoreIntent) => void,
+): Pick<IntentHandlers, TaskIntent['type']> {
+  return Object.fromEntries(TASK_INTENT_NAMES.map((name) => [name, toCore])) as Pick<
+    IntentHandlers,
+    TaskIntent['type']
+  >
+}
+
 export function intentHandlers(
   host: HostIntents,
   toCore: (view: ViewId, intent: CoreIntent) => void,
@@ -134,13 +150,16 @@ export function intentHandlers(
     flag: toCore,
     'daemon.restart': toCore,
     'daemon.log': toCore,
+    'devices.read': toCore,
+    'devices.revoke': toCore,
+    'devices.answer': toCore,
     'account.signin': toCore,
-    'account.signin.cancel': toCore,
     'account.signout': toCore,
     'device.approve': toCore,
     'device.deny': toCore,
     'device.remove': toCore,
     'device.rename': toCore,
+    ...tasksToCore(toCore),
     'agents.catalog': toCore,
     'agents.status': toCore,
     'agent.signin.keys': toCore,
@@ -154,6 +173,7 @@ export function intentHandlers(
     'term.scroll': toCore,
     'term.close': toCore,
     'term.find': toCore,
+    'term.looking': toCore,
     'agent.add': toCore,
     'agent.define': toCore,
     'agent.remove': toCore,

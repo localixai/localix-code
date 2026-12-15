@@ -232,6 +232,7 @@ test('the keys a phone lacks and typed text go into the program; Cancel closes i
           code: 'ArrowDown',
           text: null,
           mods: { shift: false, ctrl: false, alt: false, meta: false },
+          optionMeta: false,
         },
       ],
     },
@@ -252,6 +253,7 @@ test('a key pressed on the focused screen goes into the program', () => {
     code: 'KeyX',
     text: 'x',
     mods: { shift: false, ctrl: false, alt: false, meta: false },
+    optionMeta: false,
   })
 })
 
@@ -286,5 +288,5 @@ test('Add is the rail’s last tab and offers the registry there', () => {
   expect(tabs.at(-1)?.textContent).toBe('Add Agent')
   act(() => (tabs.at(-1) as HTMLElement | undefined)?.click())
   expect(posted).toContainEqual({ type: 'agents.catalog' })
-  expect(text()).toContain('Add from the ACP registry')
+  expect(text()).toContain('Add from the ACP Registry')
 })

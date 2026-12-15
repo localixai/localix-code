@@ -5,7 +5,7 @@
  * worker serves the same tools to the person's other clients, with no chat beside
  * (`../machine/`).
  */
-import type { McpServer } from '@localix-ai/localixd-sdk'
+import type { McpServerAcp } from '@localix-ai/localixd-sdk'
 import type { Toolbox, WindowHost } from '@localix-code/runtime'
 import { windowTool, withWindow } from '@localix-code/runtime'
 
@@ -33,7 +33,7 @@ export function agentTools(
   hands: WindowHost,
   id: () => string = () => crypto.randomUUID(),
   beside = true,
-): { readonly server: McpServer; readonly tools: Toolbox } {
+): { readonly server: McpServerAcp & { readonly type: 'acp' }; readonly tools: Toolbox } {
   return {
     server: { type: 'acp', name: SERVER_NAME, serverId: `chrome-${id()}` },
     tools: withWindow(windowTool(hands), none(beside ? INSTRUCTIONS.beside : INSTRUCTIONS.own)),

@@ -1,0 +1,307 @@
+/**
+ * The connection machine's effects carried out in a page (`core/connection.ts`; localixd
+ * `docs/link.md`, "A browser", "Opening: IK"): the page's log checked and the machine's Noise key
+ * taken from it, never from the relay's list; the admission's effects (`admit.ts`); `0x01 ||
+ * message 1` carrying the page's head and the SDK's `initialize`; the answer finished once and
+ * the machine's head held to the log (a page behind catches up; another history is a conflict,
+ * kept); then one sealed frame per message each way. With a local address, this computer's own
+ * port is tried first (`local.ts`), the same handshake run there with no ticket or admission;
+ * the machine decides when to leave it for the relay. The machine owns the state; this file only
+ * does what it says and tells it what came of it.
+ */
+import type { EndKind } from '@localix-code/contracts'
+
+import type { Connection, ConnectionEffect, ConnectionEvent } from '../core/connection.ts'
+import { DISCONNECTED, connectionDue, stepConnection } from '../core/connection.ts'
+import type { FailureKind } from '../core/failure.ts'
+import type { Route } from '../core/connection.ts'
+import { statusKind } from '../core/failure.ts'
+import type { Crypto } from '../crypto/port.ts'
+import { Opener, Sealer } from '../noise/frames.ts'
+import type { IkAwaiting } from '../noise/ik.ts'
+import { IK_HEADER, beginIk, ikPrologue } from '../noise/ik.ts'
+import { concat, utf8 } from '../protocol/bytes.ts'
+import type { Head, Log } from '../trust/log.ts'
+import { Conflict } from '../trust/log.ts'
+import { opening, readAnswer } from '../trust/payload.ts'
+import { holdsKeys } from '../trust/state.ts'
+import { AdmissionCarrier } from './admit.ts'
+import { StorageError } from './idb.ts'
+import { Inbox } from './inbox.ts'
+import { KEY_MISMATCH, notHere, openLocal, worthTrying } from './local.ts'
+import { syncLog } from './log-sync.ts'
+import type { Frames, Reach } from './relay.ts'
+import { RelayError } from './relay.ts'
+import type { DeviceKeys, Scope } from './store.ts'
+import { deviceKeys, markConflict } from './store.ts'
+
+/** Which machine a page reaches, through which relay, as which account's device. */
+export interface Target {
+  readonly reach: Reach
+  readonly scope: Scope
+  /** The machine's device id in the account's log. */
+  readonly machine: string
+  /** This computer's own port to try before the relay (`LOCAL_ADDRESS`), or none. */
+  readonly local: string | null
+}
+
+/** How a connection through the relay ended, as its transport says it: the reason the SDK's
+ *  `end` carries, which a host reads into the core's `exited` (`EndKind`, `contracts`). */
+export interface RelayEnd {
+  readonly kind: EndKind
+  readonly detail: string
+  readonly retryAfter: number | null
+}
+
+/** Where what arrives goes, and the end, said once with its kind. */
+export interface Delivery {
+  readonly message: (text: string) => void
+  readonly end: (reason: RelayEnd) => void
+}
+
+const UTF8 = new TextDecoder('utf-8', { fatal: true })
+
+function failureOf(error: unknown): { kind: FailureKind; detail: string } {
+  if (error instanceof Conflict)
+    return { kind: error.refused ? 'protocol' : 'trust', detail: error.message }
+  if (error instanceof RelayError) return { kind: statusKind(error.status), detail: error.message }
+  if (error instanceof StorageError) return { kind: 'storage', detail: error.message }
+  return { kind: 'transient', detail: String(error) }
+}
+
+/** One attempt's resources: nothing of an earlier attempt is reached from a later one. */
+interface Held {
+  keys?: DeviceKeys
+  log?: Log
+  carrier?: AdmissionCarrier
+  local?: Frames
+  awaiting?: IkAwaiting
+  machineHead?: Head
+  ciphers?: { sealer: Sealer; opener: Opener }
+}
+
+export class BrowserConnection {
+  private state: Connection = DISCONNECTED
+  private readonly inbox = new Inbox<ConnectionEvent>()
+  private held: Held = {}
+  private readonly waiting: string[] = []
+  private sending: Promise<unknown> = Promise.resolve()
+
+  constructor(
+    private readonly crypto: Crypto,
+    private readonly target: Target,
+    private readonly delivery: Delivery,
+  ) {}
+
+  /** Opens attempt `attempt` with the SDK's `initialize` as message 1's. */
+  start(attempt: number, initialize: string): void {
+    this.waiting.push(initialize)
+    this.inbox.tell({ kind: 'connect', attempt, machine: this.target.machine })
+    void this.run()
+  }
+
+  /** A later message: sealed at once when connected, else after the ones before it. */
+  send(text: string): void {
+    this.waiting.push(text)
+    if (this.state.stage === 'connected') this.flush()
+  }
+
+  close(): void {
+    this.inbox.tell({ kind: 'close', attempt: this.state.attempt })
+  }
+
+  private async run(): Promise<void> {
+    for (;;) {
+      const event = (await this.inbox.next(connectionDue(this.state))) ?? { kind: 'due' }
+      const next = stepConnection(this.state, event, performance.now())
+      this.state = next.connection
+      for (const effect of next.effects) this.carry(effect)
+      const { stage } = this.state
+      if ((stage === 'disconnected' || stage === 'blocked') && this.state.endSaid) return
+    }
+  }
+
+  private tell(event: ConnectionEvent): void {
+    this.inbox.tell(event)
+  }
+
+  private carry(effect: ConnectionEffect): void {
+    const { attempt } = effect
+    const effects: {
+      readonly [K in ConnectionEffect['kind']]: (e: Extract<ConnectionEffect, { kind: K }>) => void
+    } = {
+      check_trust: () => void this.checkTrust(attempt),
+      admission: (e) => this.held.carrier?.carry(e.effect),
+      open_local: () => this.openLocal(attempt),
+      close_local: () => this.held.local?.socket.close(1000),
+      begin_ik: () => void this.handshake(attempt),
+      check_peer: () => void this.checkPeer(attempt),
+      deliver: () => this.deliver(attempt),
+      close_socket: () => {
+        this.held.carrier?.frames?.socket.close(1000)
+        this.held.local?.socket.close(1000)
+      },
+      end: (e) =>
+        this.delivery.end({
+          kind: e.why,
+          detail: this.state.failure?.detail ?? '',
+          retryAfter: this.state.failure?.retryAfter ?? null,
+        }),
+    }
+    ;(effects[effect.kind] as (e: ConnectionEffect) => void)(effect)
+  }
+
+  private async checkTrust(attempt: number): Promise<void> {
+    try {
+      const keys = await deviceKeys(this.crypto, this.target.scope)
+      const log = await syncLog(this.crypto, this.target.reach, this.target.scope)
+      const known = log.state?.devices.has(this.target.machine) ?? false
+      const ask = {
+        path: `/v1/connect/${this.target.machine}`,
+        purpose: { purpose: 'connect', device: this.target.machine } as const,
+        key: keys.signing,
+      }
+      const carrier = new AdmissionCarrier(this.crypto, this.target.reach, ask, (event) =>
+        this.tell({ kind: 'admission', attempt, event }),
+      )
+      this.held = { keys, log, carrier }
+      this.tell({
+        kind: 'trust_checked',
+        attempt,
+        failure: known ? null : { kind: 'trust', detail: 'the checked log holds no such machine' },
+        local: this.target.local !== null && worthTrying(this.target.machine),
+      })
+    } catch (error) {
+      this.tell({ kind: 'trust_checked', attempt, failure: failureOf(error), local: false })
+    }
+  }
+
+  /** This computer's own port opened for the attempt; the machine is told how it went. */
+  private openLocal(attempt: number): void {
+    const address = this.target.local
+    if (address === null) return this.tell({ kind: 'local_failed', attempt })
+    const local = openLocal(address, {
+      opened: () => this.tell({ kind: 'local_opened', attempt }),
+      failed: () => this.tell({ kind: 'local_failed', attempt }),
+    })
+    if (local) this.held = { ...this.held, local }
+  }
+
+  /** The socket the attempt runs on now. */
+  private frames(route: Route): Frames | undefined {
+    return route === 'local' ? this.held.local : (this.held.carrier?.frames ?? undefined)
+  }
+
+  private async handshake(attempt: number): Promise<void> {
+    const { route } = this.state
+    const { keys, log } = this.held
+    const frames = this.frames(route)
+    const machine = log?.state?.devices.get(this.target.machine)
+    if (!keys || !log || !frames || !machine)
+      return this.tell({ kind: 'handshake_failed', attempt, detail: 'no attempt held', route })
+    try {
+      const start = {
+        local: keys.agreement,
+        remote: machine.record.noise,
+        ephemeral: await this.crypto.agreementKey(),
+        prologue: ikPrologue(),
+      }
+      // Kept until answered: a handshake left for the relay sends it again there.
+      const initialize = this.waiting[0] ?? ''
+      const { first, awaiting } = await beginIk(this.crypto, start, opening(log.head, initialize))
+      frames.socket.send(concat(Uint8Array.of(IK_HEADER), first).slice())
+      const reply = await frames.next()
+      if (reply === null) {
+        const code = frames.closed() ?? 0
+        if (route === 'local' && code === KEY_MISMATCH) notHere(this.target.machine)
+        return this.tell({ kind: 'closed', attempt, code, route })
+      }
+      if (typeof reply === 'string')
+        return this.tell({ kind: 'handshake_failed', attempt, detail: 'a text answer', route })
+      const finished = await awaiting.finish(reply)
+      const machineHead = readAnswer(finished.payload)
+      if (!machineHead)
+        return this.tell({
+          kind: 'handshake_failed',
+          attempt,
+          detail: 'the answer carries no head',
+          route,
+        })
+      this.held = {
+        ...this.held,
+        awaiting,
+        machineHead,
+        ciphers: {
+          sealer: new Sealer(this.crypto, finished.send),
+          opener: new Opener(this.crypto, finished.receive),
+        },
+      }
+      this.waiting.shift()
+      this.tell({ kind: 'answered', attempt, route })
+    } catch (error) {
+      this.tell({ kind: 'handshake_failed', attempt, detail: String(error), route })
+    }
+  }
+
+  /** The machine's answer held to the log read again now, after the handshake: the page and
+   *  the machine both still in it with the keys the handshake used, and the machine's head not
+   *  another history at a place both hold (a conflict, kept). A removal that came while the
+   *  answer was on its way stops the attempt here, before anything is delivered. */
+  private async checkPeer(attempt: number): Promise<void> {
+    const { keys, machineHead } = this.held
+    const refuse = (kind: FailureKind, detail: string) =>
+      this.tell({ kind: 'peer_checked', attempt, failure: { kind, detail } })
+    if (!keys || !machineHead) return refuse('protocol', 'no answer held')
+    try {
+      const ours = await syncLog(this.crypto, this.target.reach, this.target.scope)
+      if (ours.standing(machineHead) === 'split') {
+        await markConflict(this.target.scope, 'split')
+        return refuse('trust', 'split')
+      }
+      const state = ours.state
+      if (!state || !holdsKeys(state, keys.signing.public, keys.agreement.public))
+        return refuse('trust', 'this page is no longer in the log')
+      const machine = state.devices.get(this.target.machine)
+      const used = this.held.log?.state?.devices.get(this.target.machine)
+      if (!machine || !used || !holdsKeys(state, machine.record.sign, used.record.noise))
+        return refuse('trust', 'the machine is no longer in the log')
+      this.tell({ kind: 'peer_checked', attempt, failure: null })
+    } catch (error) {
+      this.tell({ kind: 'peer_checked', attempt, failure: failureOf(error) })
+    }
+  }
+
+  private deliver(attempt: number): void {
+    this.flush()
+    void this.pump(attempt)
+  }
+
+  private flush(): void {
+    const { ciphers } = this.held
+    const frames = this.frames(this.state.route)
+    if (!ciphers || !frames) return
+    for (const text of this.waiting.splice(0)) {
+      this.sending = this.sending.then(async () =>
+        frames.socket.send((await ciphers.sealer.seal(utf8(text))).slice()),
+      )
+    }
+  }
+
+  private async pump(attempt: number): Promise<void> {
+    const { route } = this.state
+    const { ciphers } = this.held
+    const frames = this.frames(route)
+    if (!ciphers || !frames) return
+    for (let frame = await frames.next(); frame !== null; frame = await frames.next()) {
+      try {
+        if (typeof frame === 'string') throw new Error('a text frame on a stream')
+        this.delivery.message(UTF8.decode(await ciphers.opener.open(frame)))
+      } catch {
+        // A frame that does not open ends the stream: there is no resynchronisation.
+        frames.socket.close(4400, 'e2e_failed')
+        return this.tell({ kind: 'closed', attempt, code: 4400, route })
+      }
+    }
+    this.tell({ kind: 'closed', attempt, code: frames.closed() ?? 0, route })
+  }
+}

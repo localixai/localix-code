@@ -7,7 +7,16 @@
 import { useCallback, useSyncExternalStore } from 'react'
 
 import type { Doc, WorkDocs } from './docs.ts'
-import { closed, fronted, NO_DOCS, opened, reopened, sessionsOf, withTerminals } from './docs.ts'
+import {
+  closed,
+  fronted,
+  moved,
+  NO_DOCS,
+  opened,
+  reopened,
+  sessionsOf,
+  withTerminals,
+} from './docs.ts'
 
 export interface Keeping {
   readonly getItem: (key: string) => string | null
@@ -20,6 +29,13 @@ export interface DocsStore {
   readonly change: (session: string, how: (now: WorkDocs) => WorkDocs) => void
   /** `how` applied to every session's documents: a file renamed follows in each. */
   readonly changeEvery: (how: (now: WorkDocs) => WorkDocs) => void
+  /**
+   * A terminal opened outside the page's own list (an agent's) is awaited: a listing asked
+   * before it was opened does not close its tab; once a listing has shown it, it is like any other.
+   */
+  readonly expect: (terminal: string) => void
+  /** The session's terminal tabs a listing (`live`) no longer has closed, the awaited ones kept. */
+  readonly keepTerminals: (session: string, live: ReadonlySet<string>) => void
 }
 
 function readKept(keeping: Keeping, key: string): Readonly<Record<string, WorkDocs>> {
@@ -40,6 +56,7 @@ export function createDocsStore(
 ): DocsStore {
   let all = readKept(keeping, key)
   let warned = false
+  const awaited = new Set<string>()
   const listeners = new Set<() => void>()
   const store: DocsStore = {
     subscribe: (listener) => {
@@ -64,6 +81,11 @@ export function createDocsStore(
     changeEvery: (how) => {
       for (const session of Object.keys(all)) store.change(session, how)
     },
+    expect: (terminal) => void awaited.add(terminal),
+    keepTerminals: (session, live) => {
+      for (const id of live) awaited.delete(id)
+      store.change(session, (now) => withTerminals(now, new Set([...live, ...awaited])))
+    },
   }
   return store
 }
@@ -77,13 +99,18 @@ export function useWorkDocs(store: DocsStore, session: string) {
   )
   return {
     docs,
+    change,
     open: useCallback((doc: Doc) => change((now) => opened(now, doc)), [change]),
     close: useCallback((key: string) => change((now) => closed(now, key)), [change]),
     reopen: useCallback(() => change(reopened), [change]),
     show: useCallback((key: string) => change((now) => fronted(now, key)), [change]),
-    keepTerminals: useCallback(
-      (live: ReadonlySet<string>) => change((now) => withTerminals(now, live)),
+    move: useCallback(
+      (key: string, before: string | null) => change((now) => moved(now, key, before)),
       [change],
+    ),
+    keepTerminals: useCallback(
+      (live: ReadonlySet<string>) => store.keepTerminals(session, live),
+      [store, session],
     ),
   }
 }

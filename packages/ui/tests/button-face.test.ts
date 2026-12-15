@@ -11,14 +11,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 const ROOT = join(import.meta.dir, '..', '..', '..')
-const PLACES = [
-  'packages/ui/src',
-  'apps/vscode/page/src',
-  'apps/mobile/src',
-  'apps/chrome/src',
-  'apps/desktop/ui',
-  'apps/desktop/src/browser',
-]
+const PLACES = ['packages/ui/src', 'apps/vscode/page/src', 'apps/chrome/src']
 /** The dev page's stand-in editor themes write VS Code's own colours; nothing reads them. */
 const STAND_IN = 'apps/vscode/page/src/dev/themes.css'
 
@@ -68,9 +61,4 @@ test('no rule that draws a button is bold or filled with a hue', () => {
     }
   }
   expect(wrong).toEqual([])
-})
-
-test('the phone kit draws its buttons at the weight of the text around them', () => {
-  const kit = readFileSync(join(ROOT, 'apps/mobile/src/kit/shared/ui/button-variants.ts'), 'utf8')
-  expect(kit).not.toMatch(/font-(?:semibold|bold|extrabold|black)/)
 })

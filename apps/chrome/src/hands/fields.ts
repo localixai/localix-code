@@ -1,7 +1,7 @@
 /**
- * The `window` tool's fields a page in Chrome takes beyond those every host shares
- * (`contracts`' `window-tool.json`): the desktop app's words for each, less what Chrome's hands
- * cannot do (a script, a size, a page's dialogs answered for it).
+ * The `window` tool's fields a page in Chrome takes beyond those every host shares (`contracts`'
+ * `window-tool.json`), each with its words, less what Chrome's hands cannot do (a script, a size, a
+ * page's dialogs answered for it).
  */
 
 import { GROUP_COLORS } from './groups.ts'

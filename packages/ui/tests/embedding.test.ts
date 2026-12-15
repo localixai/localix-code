@@ -6,17 +6,23 @@
  */
 import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 const STYLES = join(import.meta.dir, '..', 'src', 'styles')
+/** The kit's sheets, which the chat's `index.css` takes first: they are embedded with it. */
+const KIT = dirname(Bun.resolveSync('@localix-code/ui-kit/styles.css', import.meta.dir))
+const TOKENS = join(KIT, 'tokens.css')
 
-/** The chat's own sheets, in the order `index.css` imports them. */
-function ownSheets(): string[] {
-  const index = readFileSync(join(STYLES, 'index.css'), 'utf8')
+/** The sheets an `index.css` in `dir` imports by a path of its own, in order. */
+function imported(dir: string): string[] {
+  const index = readFileSync(join(dir, 'index.css'), 'utf8')
   return [...index.matchAll(/@import '\.\/([\w-]+\.css)'/g)].flatMap((match) =>
-    match[1] ? [match[1]] : [],
+    match[1] ? [join(dir, match[1])] : [],
   )
 }
+
+/** The chat's own sheets and the kit's, as paths. */
+const ownSheets = (): string[] => [...imported(KIT), ...imported(STYLES)]
 
 /** A selector list split at its own commas, not at those inside `:is(...)` or `:where(...)`. */
 function topLevel(list: string): string[] {
@@ -50,11 +56,10 @@ const scoped = (selector: string) =>
   selector.startsWith(':where(.lx-app)') || /\.lx-[\w-]/.test(selector)
 
 test('the embedded stylesheet styles nothing outside the chat', () => {
-  const tokens = 'tokens.css'
   const loose = ownSheets()
-    .filter((sheet) => sheet !== tokens)
+    .filter((sheet) => sheet !== TOKENS)
     .flatMap((sheet) =>
-      selectors(readFileSync(join(STYLES, sheet), 'utf8'))
+      selectors(readFileSync(sheet, 'utf8'))
         .filter((selector) => !scoped(selector))
         .map((selector) => `${sheet}: ${selector}`),
     )
@@ -62,7 +67,7 @@ test('the embedded stylesheet styles nothing outside the chat', () => {
 })
 
 test('the tokens only define custom properties, which style nothing by themselves', () => {
-  const css = readFileSync(join(STYLES, 'tokens.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const css = readFileSync(TOKENS, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
   const declarations = [...css.matchAll(/\{([^{}]*)\}/g)].flatMap((block) =>
     (block[1] ?? '')
       .split(';')
@@ -73,6 +78,6 @@ test('the tokens only define custom properties, which style nothing by themselve
 })
 
 test('the page sheet is kept apart for a host that is the whole page', () => {
-  expect(ownSheets()).not.toContain('page.css')
+  expect(ownSheets()).not.toContain(join(STYLES, 'page.css'))
   expect(selectors(readFileSync(join(STYLES, 'page.css'), 'utf8'))).toContain('body')
 })

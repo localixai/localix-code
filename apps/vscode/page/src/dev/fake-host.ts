@@ -11,7 +11,7 @@ import { modelHandlers } from './fake-models.ts'
 import { pickHandlers } from './fake-pick.ts'
 import { sessionHandlers } from './fake-session.ts'
 import { turnHandlers } from './fake-turns.ts'
-import type { Beat } from './story-types.ts'
+import type { Beat } from '@localix-code/fixtures'
 
 export interface FakeHost {
   readonly handle: (intent: Intent) => void

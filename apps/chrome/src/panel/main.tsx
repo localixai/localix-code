@@ -23,7 +23,6 @@ import './tailwind.css'
 // oxlint-disable-next-line import/no-unassigned-import
 import './theme.css'
 // oxlint-disable-next-line import/no-unassigned-import
-import '../setup/setup.css'
 
 import type { Intent, ViewId } from '@localix-code/contracts'
 import { viewId } from '@localix-code/contracts'
@@ -78,6 +77,7 @@ async function chat(first: Opened): Promise<void> {
   })
   const post = store.receive
   let kept: Transport | null = first.transport
+  const served = agentTools(browserHands({ panelTab: tab, log: (text) => consoleLog.info(text) }))
   const client = createPageClient({
     post,
     connect: async () => {
@@ -96,7 +96,8 @@ async function chat(first: Opened): Promise<void> {
     readers: () => panelReaders(consoleLog),
     daemonActions: pageActions(),
     log: consoleLog,
-    mcp: agentTools(browserHands({ panelTab: tab, log: (text) => consoleLog.info(text) })),
+    // The panel is beside one chat at a time: every chat it serves is given the same hands.
+    mcp: { ...served, tools: () => served.tools },
   })
   intents.act = withOwnFolders({
     chats: first.hello.chats,

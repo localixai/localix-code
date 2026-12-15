@@ -21,6 +21,8 @@ export interface TipFacts {
   readonly commands: readonly CommandView[]
   /** Enter sends (Shift+Enter breaks a line), by the person's setting. */
   readonly enterSends: boolean
+  /** An agent is there to work: only then is a message said to wait its turn behind it. */
+  readonly agent: boolean
 }
 
 /** How many of the agent's commands may be tips: a long list would crowd the rest out. */
@@ -53,7 +55,8 @@ export function tipPool(facts: TipFacts): readonly Tip[] {
     .filter((command) => command.description.trim().length > 0)
     .slice(0, MOST_COMMANDS)
     .map(commandTip)
-  const chat = [...CHAT, ...(facts.enterSends ? [NEW_LINE] : [])]
+  const own = facts.agent ? CHAT : CHAT.filter((tip) => tip.id !== 'queue')
+  const chat = [...own, ...(facts.enterSends ? [NEW_LINE] : [])]
   // One of the chat's own, then one of the agent's, so neither waits behind the whole other.
   const longest = Math.max(chat.length, commands.length)
   return Array.from({ length: longest }, (_, at) => [chat[at], commands[at]]).flatMap((pair) =>

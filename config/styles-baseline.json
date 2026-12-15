@@ -1,0 +1,64 @@
+{
+  "raw-px": {
+    "apps/vscode/page/src/dev/themes.css": 1,
+    "packages/ui/src/styles/activity.css": 2,
+    "packages/ui/src/styles/agents.css": 18,
+    "packages/ui/src/styles/base.css": 3,
+    "packages/ui/src/styles/composer-context.css": 14,
+    "packages/ui/src/styles/composer.css": 16,
+    "packages/ui/src/styles/controls.css": 53,
+    "packages/ui/src/styles/daemon.css": 4,
+    "packages/ui/src/styles/dock.css": 22,
+    "packages/ui/src/styles/file-text.css": 1,
+    "packages/ui/src/styles/history.css": 26,
+    "packages/ui/src/styles/home.css": 2,
+    "packages/ui/src/styles/links.css": 10,
+    "packages/ui/src/styles/model-picker.css": 22,
+    "packages/ui/src/styles/motion.css": 2,
+    "packages/ui/src/styles/session.css": 6,
+    "packages/ui/src/styles/subagents.css": 11,
+    "packages/ui/src/styles/suggest.css": 19,
+    "packages/ui/src/styles/terminals.css": 4,
+    "packages/ui/src/styles/tools.css": 13,
+    "packages/ui/src/styles/usage.css": 15,
+    "packages/ui/src/styles/welcome.css": 2
+  },
+  "tw-colour": {
+    "packages/ui/src/controls/rail-button.tsx": 3,
+    "packages/ui/src/editor/file-editor.tsx": 4,
+    "packages/ui/src/files/change-rows.tsx": 4,
+    "packages/ui/src/files/file-text.tsx": 2,
+    "packages/ui/src/files/tree-row.tsx": 5,
+    "packages/ui/src/workspace/center.tsx": 2,
+    "packages/ui/src/workspace/crumbs.tsx": 1,
+    "packages/ui/src/workspace/doc-tab.tsx": 1,
+    "packages/ui/src/workspace/doc-view.tsx": 4,
+    "packages/ui/src/workspace/side-frame.tsx": 3
+  },
+  "tw-space": {
+    "packages/ui/src/editor/file-editor.tsx": 7,
+    "packages/ui/src/files/change-rows.tsx": 6,
+    "packages/ui/src/files/file-text.tsx": 6,
+    "packages/ui/src/files/file-tree.tsx": 1,
+    "packages/ui/src/files/tree-manage.tsx": 6,
+    "packages/ui/src/files/tree-row.tsx": 7,
+    "packages/ui/src/workspace/center.tsx": 4,
+    "packages/ui/src/workspace/crumbs.tsx": 2,
+    "packages/ui/src/workspace/doc-tab.tsx": 4,
+    "packages/ui/src/workspace/doc-view.tsx": 6
+  },
+  "width-media": {
+    "packages/ui/src/styles/links.css": 1
+  },
+  "z-index": {
+    "packages/ui/src/styles/composer-context.css": 2,
+    "packages/ui/src/styles/composer.css": 1,
+    "packages/ui/src/styles/controls.css": 5,
+    "packages/ui/src/styles/history.css": 2,
+    "packages/ui/src/styles/model-picker.css": 1,
+    "packages/ui/src/styles/session.css": 2,
+    "packages/ui/src/styles/subagents.css": 1,
+    "packages/ui/src/styles/suggest.css": 1,
+    "packages/ui/src/styles/terminals.css": 1
+  }
+}

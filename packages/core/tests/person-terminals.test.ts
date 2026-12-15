@@ -8,7 +8,7 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import { rowText } from '@localix-code/contracts'
+import { MAIN_PANE, rowText, shownIn } from '@localix-code/contracts'
 
 import { Driver } from './support/driver.ts'
 
@@ -102,11 +102,11 @@ describe('the person’s terminals on the daemon', () => {
       cols: 44,
       rows: 20,
     })
-    expect(driver.view.terminals.shown?.state).toEqual({ at: 'opening' })
+    expect(shownIn(driver.view.terminals, MAIN_PANE)?.state).toEqual({ at: 'opening' })
     driver.answer('_ai.localix/terminals/open', { terminalId: 'p-1' })
-    expect(driver.view.terminals.shown?.state).toEqual({ at: 'running', id: 'p-1' })
+    expect(shownIn(driver.view.terminals, MAIN_PANE)?.state).toEqual({ at: 'running', id: 'p-1' })
     driver.line(frame('p-1', 'ana@phone shop % '))
-    const shown = driver.view.terminals.shown
+    const shown = shownIn(driver.view.terminals, MAIN_PANE)
     expect(rowText(shown?.screen.lines[0] ?? [])).toBe('ana@phone shop %')
     expect([shown?.back, shown?.history, shown?.mouse]).toEqual([0, 30, true])
   })
@@ -122,11 +122,11 @@ describe('the person’s terminals on the daemon', () => {
       cols: 44,
       rows: 20,
     })
-    expect(driver.view.terminals.shown?.title).toBe('claude')
+    expect(shownIn(driver.view.terminals, MAIN_PANE)?.title).toBe('claude')
     driver.intent({ type: 'term.hide' })
     expect(driver.last('_ai.localix/terminals/detach')?.params).toEqual({ terminalId: 'mac-1' })
     expect(driver.count('_ai.localix/terminals/close')).toBe(0)
-    expect(driver.view.terminals.shown).toBeNull()
+    expect(shownIn(driver.view.terminals, MAIN_PANE)).toBeNull()
   })
 })
 
@@ -145,7 +145,7 @@ describe('the shown terminal', () => {
       by: -12,
     })
     driver.line(frame('mac-2', 'older', { total: 100, offset: 40, len: 20 }))
-    expect(driver.view.terminals.shown?.back).toBe(40)
+    expect(shownIn(driver.view.terminals, MAIN_PANE)?.back).toBe(40)
     driver.intent({ type: 'term.scroll', by: null })
     expect(driver.last('_ai.localix/terminals/scrollTo')?.params).toEqual({ terminalId: 'mac-2' })
   })
@@ -155,10 +155,10 @@ describe('the shown terminal', () => {
     driver.intent({ type: 'term.show', id: 'mac-2', cols: 44, rows: 20 })
     driver.line(note('_ai.localix/terminals/title', { terminalId: 'mac-2', title: 'vim notes' }))
     driver.line(note('_ai.localix/terminals/secret', { terminalId: 'mac-2', reading: true }))
-    expect(driver.view.terminals.shown?.title).toBe('vim notes')
-    expect(driver.view.terminals.shown?.secret).toBe(true)
+    expect(shownIn(driver.view.terminals, MAIN_PANE)?.title).toBe('vim notes')
+    expect(shownIn(driver.view.terminals, MAIN_PANE)?.secret).toBe(true)
     driver.line(note('_ai.localix/terminals/exited', { terminalId: 'mac-2', code: 2 }))
-    expect(driver.view.terminals.shown?.state).toEqual({
+    expect(shownIn(driver.view.terminals, MAIN_PANE)?.state).toEqual({
       at: 'ended',
       id: 'mac-2',
       end: { code: 2, signal: null },
@@ -170,15 +170,19 @@ describe('the shown terminal', () => {
     driver.intent({ type: 'term.show', id: 'mac-2', cols: 44, rows: 20 })
     driver.intent({ type: 'term.close', id: 'mac-2' })
     expect(driver.last('_ai.localix/terminals/close')?.params).toEqual({ terminalId: 'mac-2' })
-    expect(driver.view.terminals.shown).toBeNull()
-    expect(driver.count('_ai.localix/terminals/list')).toBe(1)
+    expect(shownIn(driver.view.terminals, MAIN_PANE)).toBeNull()
+    // Once as the connection was made, once more after the close.
+    expect(driver.count('_ai.localix/terminals/list')).toBe(2)
   })
 
   test('a terminal that cannot be viewed says why', () => {
     const driver = new Driver().ready()
     driver.intent({ type: 'term.show', id: 'gone', cols: 44, rows: 20 })
     driver.fail('_ai.localix/terminals/attach', -32602, 'no terminal gone')
-    expect(driver.view.terminals.shown?.state).toEqual({ at: 'failed', why: 'no terminal gone' })
+    expect(shownIn(driver.view.terminals, MAIN_PANE)?.state).toEqual({
+      at: 'failed',
+      why: 'no terminal gone',
+    })
   })
 })
 
@@ -206,7 +210,7 @@ describe('a find in the shown terminal', () => {
       found: { at: 2, total: 7 },
     })
     driver.line(found)
-    expect(driver.view.terminals.shown?.screen.found).toEqual({
+    expect(shownIn(driver.view.terminals, MAIN_PANE)?.screen.found).toEqual({
       marks: [
         { y: 0, from: 3, to: 5 },
         { y: 0, from: 14, to: 16 },
@@ -217,6 +221,27 @@ describe('a find in the shown terminal', () => {
     })
     driver.intent({ type: 'term.find', find: { type: 'close' } })
     driver.line(frame('mac-2', 'an err and an err'))
-    expect(driver.view.terminals.shown?.screen.found).toBeNull()
+    expect(shownIn(driver.view.terminals, MAIN_PANE)?.screen.found).toBeNull()
   })
+})
+
+/** Why a new shell failed, when localixd refused it for `reason`. */
+function refusedFor(reason: string): string | null {
+  const driver = new Driver().ready()
+  driver.intent({ type: 'term.new', cwd: '/Users/ana/shop', cols: 44, rows: 20 })
+  const data = { reason, capability: 'terminals.shell' }
+  driver.fail('_ai.localix/terminals/open', -32003, 'raw words of localixd', data)
+  const state = shownIn(driver.view.terminals, MAIN_PANE)?.state
+  return state?.at === 'failed' ? state.why : null
+}
+
+test('a shell the machine’s owner did not allow says why in a person’s words', () => {
+  expect(refusedFor('denied')).toBe('The machine’s owner said no to a terminal for this device.')
+  expect(refusedFor('nobody-to-ask')).toBe(
+    'A terminal needs a yes on the machine: open Localix Code there, then try again.',
+  )
+  expect(refusedFor('timeout')).toBe(
+    'Nobody on the machine answered in time. Open Localix Code there, then try again.',
+  )
+  expect(refusedFor('not-granted')).toBe('raw words of localixd')
 })

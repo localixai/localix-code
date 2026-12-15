@@ -4,22 +4,24 @@
  * keyboard up sizes the program again. A finger dragged up or down moves through the history, a
  * row per row's height; on a full-screen program's own screen, which keeps no history, it sends the
  * arrows, as a terminal does there. Two fingers pinched set the font's size, which the device keeps
- * as its own, since it is how this screen reads, not the terminal's.
+ * as its own (a setting of the preferences' owner, `lib/preferences.ts`, under 'lx-term-font'),
+ * since it is how this screen reads, not the terminal's.
  */
 import type { TerminalKey } from '@localix-code/contracts'
 import type { RefObject } from 'react'
+import { onResizeReleased, resizeHeld } from '../lib/held-resize.ts'
+import { keptSetting } from '../lib/preferences.ts'
 import { useEffect, useRef, useState } from 'react'
 
 import { pressed } from '../controls/terminal-keys.ts'
 
 /** The font's size in px: its least, its most and its first. */
-const FONT = { least: 9, most: 22, first: 13 } as const
+export const FONT = { least: 9, most: 22, first: 13 } as const
 /** A cell of the monospace font, by its size: as wide as 0.6 of it, as tall as its line. */
 const WIDE = 0.6
 const TALL = 1.3
 /** The most arrows one drag sends at once. */
 const MOST_ARROWS = 10
-const KEPT = 'lx-term-font'
 
 /** A count of cells as the daemon takes it: 1 to 1000. */
 const cellsOf = (cells: number) => Math.min(1000, Math.max(1, Math.floor(cells)))
@@ -29,10 +31,25 @@ export function fit(width: number, height: number, font: number): { cols: number
   return { cols: cellsOf(width / (font * WIDE)), rows: cellsOf(height / (font * TALL)) }
 }
 
+/** The terminals' font size this device keeps: one out of range or unreadable is the first. */
+const fontKept = keptSetting(
+  'lx-term-font',
+  (raw) => {
+    const kept = Number(raw)
+    return kept >= FONT.least && kept <= FONT.most ? kept : FONT.first
+  },
+  String,
+)
+
 /** The font size this device keeps for terminals. */
-export function keptFont(): number {
-  const kept = Number(globalThis.localStorage?.getItem(KEPT))
-  return kept >= FONT.least && kept <= FONT.most ? kept : FONT.first
+export const keptFont = (): number => fontKept.read()
+
+/** Calls `listener` whenever the kept font changes, here or in another window; answers the stop. */
+export const watchFont = (listener: () => void): (() => void) => fontKept.watch(listener)
+
+/** Keeps `size` as this device's terminal font, held to its range, and tells every terminal. */
+export function keepFont(size: number): void {
+  fontKept.write(Math.min(FONT.most, Math.max(FONT.least, Math.round(size))))
 }
 
 export interface PadOptions {
@@ -56,9 +73,15 @@ export function usePad({ place, resize, scroll, type, alternate }: PadOptions): 
   const latest = useRef({ resize, scroll, type, alternate, font })
   latest.current = { resize, scroll, type, alternate, font }
   useEffect(() => {
+    return watchFont(() => setFont(keptFont()))
+  }, [])
+  useEffect(() => {
     const element = place.current
     if (element === null) return undefined
     const measure = () => {
+      // While an edge is held the pane follows the pointer and the grid stays; its program is
+      // told the size once, as the edge is let go.
+      if (resizeHeld()) return
       const { width, height } = element.getBoundingClientRect()
       if (width === 0 || height === 0) return
       const { cols, rows } = fit(width, height, latest.current.font)
@@ -66,8 +89,12 @@ export function usePad({ place, resize, scroll, type, alternate }: PadOptions): 
     }
     const observer = new ResizeObserver(measure)
     observer.observe(element)
+    const stop = onResizeReleased(measure)
     measure()
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      stop()
+    }
   }, [place, font])
   useEffect(() => {
     const element = place.current
@@ -103,7 +130,8 @@ export function usePad({ place, resize, scroll, type, alternate }: PadOptions): 
       )
     }
     const end = () => {
-      if (pinch !== null) globalThis.localStorage?.setItem(KEPT, String(latest.current.font))
+      // The size a pinch left is kept, and every other terminal takes it.
+      if (pinch !== null) keepFont(latest.current.font)
       pinch = null
       drag = null
     }

@@ -4,6 +4,7 @@
  * a document, a command shows a side's view or the project's terminal, another project is the
  * host's to open. The palette itself is `palette/palette.tsx`.
  */
+import { NEW_WORK_SESSION } from './keys.ts'
 import type { SessionRow } from '@localix-code/contracts'
 import type { RefObject } from 'react'
 import { useMemo } from 'react'
@@ -45,7 +46,7 @@ function useCommands(props: WorkspacePaletteProps): readonly PaletteCommand[] {
     () => [
       {
         id: 'new-chat',
-        title: 'New Chat',
+        title: NEW_WORK_SESSION,
         icon: 'plus',
         run: () => store.host.navigate({ kind: 'home' }),
       },

@@ -1,9 +1,9 @@
 /**
- * The usage ring's press opens the usage panel over the screen (its hover keeps the card), and the
- * chat history holds the chats alone: plan usage is the usage panel's. A chat the host shows (its
+ * The usage ring's press opens Settings over the screen on Plan Usage (its hover keeps the card),
+ * and the chat history holds the chats alone: plan usage is Settings'. A chat the host shows (its
  * New Chat, a session a command opened) takes the place of a panel over the screen. Where the host
  * has its own places (the web's workspace), nothing is drawn over the screen: the chats go to its
- * side and the usage to its tab.
+ * side and the usage to its Settings tab.
  */
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { Window } from 'happy-dom'
@@ -89,10 +89,11 @@ const press = (element: { querySelector: (selector: string) => unknown }, select
 const dialog = (name: string) =>
   page.document.querySelector(`[role="dialog"][aria-label="${name}"]`)
 
-test('a press on the ring opens the usage panel', async () => {
+test('a press on the ring opens Settings on Plan Usage', async () => {
   const { element, root } = await drawn()
   await act(async () => press(element, '.lx-usage-button'))
-  expect(dialog('Usage')).not.toBeNull()
+  const settings = dialog('Settings')
+  expect(settings?.querySelector('.lx-prefs-title')?.textContent).toBe('Plan Usage')
   expect(dialog('Chat history')).toBeNull()
   await act(async () => root.unmount())
   element.remove()
@@ -129,9 +130,9 @@ test('where the host has its own places, the chats and the usage go there, nothi
   )
   await act(async () => press(element, '.chats'))
   await act(async () => press(element, '.lx-usage-button'))
-  expect(went).toEqual(['chats', 'usage'])
+  expect(went).toEqual(['chats', 'settings'])
   expect(dialog('Chat history')).toBeNull()
-  expect(dialog('Usage')).toBeNull()
+  expect(dialog('Settings')).toBeNull()
   await act(async () => root.unmount())
   element.remove()
 })

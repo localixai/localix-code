@@ -1,0 +1,105 @@
+/**
+ * The app's shell as a platform: each field there when the shell says it has the capability
+ * (`shell.ts`). The hand's touches through the window's bridge or the haptics plugin, links
+ * through the opener, Android's Back, the ground under the system's bars, the page laid out
+ * again on resume, the app's own updates by the shell's commands.
+ */
+import { consoleLog } from '@localix-code/runtime'
+import type { OnDisk, WaitingNotice } from '@localix-code/ui'
+import { eventFired } from '@localix-code/ui'
+import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
+import { openPath, openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
+
+import type { UpdatesShell } from '../app-updates.ts'
+import type { Platform } from './port.ts'
+import type { ShellCapability } from './shell.ts'
+import { watchBackKey } from './tauri-back.ts'
+import { thisMachineHome, thisMachineTransport } from './tauri-machine.ts'
+import { tauriComputerFiles } from './tauri-drops.ts'
+import { tauriKept } from './tauri-kept.ts'
+import { tauriKeeper } from './tauri-keeper.ts'
+import { followMenuBar } from './tauri-menu.ts'
+import { tauriReturns } from './tauri-returns.ts'
+import { phoneServersShell } from './tauri-servers.ts'
+import { watchResume } from './tauri-ground.ts'
+import { playTouch } from './tauri-haptics.ts'
+import { windowLight } from './window-bridge.ts'
+import { followTitle, openAppWindow } from './tauri-windows.ts'
+
+const warn = (text: string) => consoleLog.warn(text)
+
+/** The window's material under a light page or a dark one (`src-tauri`, macOS's `look`). */
+const lookWindow = (light: boolean): void =>
+  void invoke('look', { light }).catch((error: unknown) =>
+    warn(`the window's look: ${String(error)}`),
+  )
+
+/** What waits for the person, told to the shell for its notices and the Dock (macOS). */
+const tellNotices = (now: readonly WaitingNotice[]): void =>
+  void invoke('notices', { now }).catch((error: unknown) =>
+    warn(`what waits, told outside the window: ${String(error)}`),
+  )
+
+/** The notices' teller; a press on one of them leads to its event (`eventFired`). */
+function followNotices(): (now: readonly WaitingNotice[]) => void {
+  // The shell tells a notice's press to the window whose page listed it (`notices.rs`).
+  void getCurrentWebviewWindow()
+    .listen<string>('notice', ({ payload }) => eventFired(payload))
+    .catch((error: unknown) => warn(`a press on a notice: ${String(error)}`))
+  return tellNotices
+}
+
+/** This computer's files shown in the Finder and opened in their own app, through the opener. */
+const onDisk: OnDisk = {
+  reveal: (path) =>
+    void revealItemInDir(path).catch((error: unknown) => warn(`Show in Finder: ${String(error)}`)),
+  open: (path) =>
+    void openPath(path).catch((error: unknown) => warn(`Open in Default App: ${String(error)}`)),
+}
+
+/** The shell's own commands and events for the app's updates (macOS). */
+const shellCommands: UpdatesShell = {
+  invoke: (command, args) => invoke(command, args),
+  listen: async (event, heard) => listen(event, ({ payload }) => heard(payload)),
+}
+
+/** The platform the shell's `capabilities` make. */
+export function tauriPlatform(capabilities: ReadonlySet<ShellCapability>): Platform {
+  const has = (one: ShellCapability) => capabilities.has(one)
+  /** `value` where the shell has `one`, else null. */
+  const given = <T>(one: ShellCapability, value: T): T | null => (has(one) ? value : null)
+  return {
+    haptics: has('haptics') ? (touch) => playTouch(touch, has('window-feel'), warn) : null,
+    links: has('links')
+      ? {
+          open: (url) => openUrl(url),
+          copy: (text) => navigator.clipboard.writeText(text),
+          log: warn,
+        }
+      : null,
+    backKey: has('back-key') ? watchBackKey : null,
+    ground: has('ground') ? windowLight : null,
+    resume: watchResume,
+    look: has('window-look') ? lookWindow : null,
+    thisMachine: has('this-machine')
+      ? {
+          connect: () => thisMachineTransport(null),
+          home: thisMachineHome,
+          other: (device: string) => thisMachineTransport(device),
+        }
+      : null,
+    servers: has('servers') ? phoneServersShell : null,
+    keeper: has('keeper') ? tauriKeeper : null,
+    menuBar: has('menu-bar') ? (keeper) => followMenuBar(keeper, warn) : null,
+    computerFiles: given('computer-files', tauriComputerFiles),
+    returns: given('returns', tauriReturns),
+    kept: given('kept', tauriKept),
+    notices: has('notices') ? followNotices() : null,
+    onDisk: given('on-disk', onDisk),
+    updates: given('updates', shellCommands),
+    newWindow: has('windows') ? (carry) => openAppWindow(carry, warn) : null,
+    followTitle: has('windows') ? () => followTitle(warn) : null,
+  }
+}

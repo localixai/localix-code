@@ -8,6 +8,8 @@ import { describe, expect, test } from 'bun:test'
 import type { HostMessage, ViewId, WorkspaceAsk } from '@localix-code/contracts'
 
 import { standIn } from '../src/daemon-files.ts'
+import { hostAbilities } from '../src/intent-router.ts'
+import { pageIntents } from '../src/loopback/intents.ts'
 import { fullPath, linkHits } from '../src/loopback/links.ts'
 import { projectPath, workspaceAnswers, workspacePorts } from '../src/loopback/workspace-shows.ts'
 
@@ -163,5 +165,50 @@ describe('what the chat shows', () => {
       ['a.ts', 'modify', 1, 1],
       ['new.ts', 'add', 1, 0],
     ])
+  })
+})
+
+describe('what the chat shows of Git', () => {
+  test("the changes chip and the new chat's Review show Git", () => {
+    const { made, asked } = answers()
+    made['changes.show'](VIEW, { type: 'changes.show' })
+    made['changes.review'](VIEW, { type: 'changes.review' })
+    expect(asked).toEqual([{ kind: 'git' }, { kind: 'git' }])
+  })
+
+  test('the branch chip shows Git with its branch menu open', () => {
+    const { made, asked } = answers()
+    made['branch.pick'](VIEW, { type: 'branch.pick', at: { x: 0, y: 0 } })
+    expect(asked).toEqual([{ kind: 'branches' }])
+  })
+
+  test('a page with a workspace tells the chat it picks a branch, so the chip is drawn', () => {
+    // As the web's machine host makes its answers: the shared ones, its own and the workspace's.
+    const { request } = daemon({})
+    const page = pageIntents(
+      {
+        feed: () => undefined,
+        request,
+        folder: () => ROOT,
+        post: () => undefined,
+        copy: async () => undefined,
+        log: silent,
+        readers: {},
+        own: () => ({
+          ...workspaceAnswers({
+            request,
+            post: () => undefined,
+            root: ROOT,
+            ask: () => {},
+            log: silent,
+          }),
+        }),
+      },
+      VIEW,
+    )
+    const { intents } = hostAbilities({ answers: page, readers: { log: () => {} }, ports: {} })
+    expect(intents).toEqual(
+      expect.arrayContaining(['branch.pick', 'changes.show', 'changes.review']),
+    )
   })
 })

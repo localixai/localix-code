@@ -38,7 +38,6 @@ const manages = (tx: Tx): boolean => !tx.state.view.connection.denied.includes(M
 
 /** How a sign-in that ended reads, when localixd gave no words of its own. */
 const ENDED: Readonly<Record<string, string>> = {
-  expired: 'The sign-in took too long. Start it again.',
   denied: 'The sign-in was turned down.',
   failed: 'The sign-in did not go through.',
 }
@@ -46,7 +45,9 @@ const ENDED: Readonly<Record<string, string>> = {
 function endedSaid(ended: Obj | null): string | null {
   if (!ended) return null
   const why = str(ended, 'why') ?? ''
-  if (why === 'cancelled' || why === 'replaced') return null
+  // A sign-in that ends by itself (its time ran out, another took its place) is no problem to say:
+  // the row is Sign In again, quietly.
+  if (why === 'cancelled' || why === 'replaced' || why === 'expired') return null
   return str(ended, 'message') ?? ENDED[why] ?? 'The sign-in ended.'
 }
 
@@ -219,24 +220,18 @@ type Acts = {
 const ACTS: Acts = {
   'account.signin': (tx, intent) =>
     call(tx, '_ai.localix/auth/begin', { how: intent.how }, { kind: 'accountBegin' }),
-  'account.signin.cancel': (tx) => {
-    const attempt = tx.state.view.account.attempt
-    if (!attempt) return
-    show(tx, { state: 'signedOut', attempt: null })
-    call(
-      tx,
-      '_ai.localix/auth/cancel',
-      { attemptId: attempt.id },
-      { kind: 'accountAct', what: 'The sign-in could not be stopped' },
-    )
-  },
-  'account.signout': (tx) =>
+  // Shown signed out at once, as the press is made: the revocation at the account's server may
+  // take a while, and the row must not look as if nothing heard it. Refused, the sign-in is read
+  // again as localixd holds it (`ACCOUNT_ANSWERS.accountOut`).
+  'account.signout': (tx) => {
+    show(tx, { ...OUT, state: 'signedOut', attempt: null, problem: null })
     call(
       tx,
       '_ai.localix/auth/signOut',
       {},
-      { kind: 'accountAct', what: 'localixd could not sign out' },
-    ),
+      { kind: 'accountOut', what: 'localixd could not sign out' },
+    )
+  },
   'device.approve': (tx, intent) =>
     call(
       tx,
@@ -279,17 +274,28 @@ const quiet = () => undefined
 /** How localixd's answers to the account's calls are taken: spread into the core's answers. */
 export const ACCOUNT_ANSWERS: Pick<
   Answers,
-  'account' | 'accountBegin' | 'accountAct' | 'trust' | 'trustRequests'
+  'account' | 'accountBegin' | 'accountAct' | 'accountOut' | 'trust' | 'trustRequests'
 > = {
   account: {
     ok: (tx, _tag, result) => onAuth(tx, result),
-    fail: (tx, _tag, error) => log(tx, 'warn', `the account could not be read: ${error.message}`),
+    fail: (tx, _tag, error) => {
+      log(tx, 'warn', `the account could not be read: ${error.message}`)
+      // Read, if as nothing: the page offers Sign In rather than waiting on an answer that failed.
+      show(tx, {})
+    },
   },
   accountBegin: {
     ok: (tx, _tag, result) => onBegun(tx, result),
     fail: (tx, _tag, error) => onAccountFailed(tx, 'The sign-in could not start', null, error),
   },
   accountAct: { ok: quiet, fail: (tx, tag, error) => onAccountFailed(tx, tag.what, null, error) },
+  accountOut: {
+    ok: quiet,
+    fail: (tx, tag, error) => {
+      onAccountFailed(tx, tag.what, null, error)
+      call(tx, '_ai.localix/auth/status', {}, { kind: 'account' })
+    },
+  },
   trust: {
     ok: (tx, tag, result) => onTrustAct(tx, tag.rid, result),
     fail: (tx, tag, error) =>

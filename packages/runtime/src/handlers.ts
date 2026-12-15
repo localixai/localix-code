@@ -24,7 +24,6 @@ export interface EffectPorts {
     abandon(effect: Extract<Effect, { kind: 'abandon' }>): void
     tell(effect: Extract<Effect, { kind: 'tell' }>): void
     reply(effect: Extract<Effect, { kind: 'reply' }>): void
-    refuse(effect: Extract<Effect, { kind: 'refuse' }>): void
   }
   readonly post: (view: ViewId | null, message: HostMessage) => void
   /** A file's text, or null when it is gone or cannot be read: the core shows a change without it. */
@@ -34,6 +33,11 @@ export interface EffectPorts {
   readonly diff?: (path: string, title: string, before: string, after: string) => Promise<void>
   /** Shows a turn's changes together; a host without a diff view leaves it out. */
   readonly changes?: (title: string, files: readonly ChangedFile[]) => Promise<void>
+  /**
+   * Makes a folder the workspace's one, on the same connection (a task opened); a host whose
+   * folders are the editor's own leaves it out, and keeps them.
+   */
+  readonly folder?: (folder: string) => void
   /** Replaces a file's text while it reads `expected`; whether it did. */
   readonly write: (path: string, expected: string, text: string) => Promise<boolean>
   readonly notify: (
@@ -42,6 +46,8 @@ export interface EffectPorts {
     session: SessionId | null,
   ) => void
   readonly status: (status: StatusView) => void
+  /** A new chat made with this client's own tools under `key` is `chat`; a host serving none leaves it out. */
+  readonly served?: (key: string, chat: SessionId) => void
   readonly persist: (persisted: Persisted) => void
   readonly log: Log
 }
@@ -65,7 +71,6 @@ export function effectHandlers(ports: EffectPorts): EffectHandlers {
     abandon: (effect) => ports.link.abandon(effect),
     tell: (effect) => ports.link.tell(effect),
     reply: (effect) => ports.link.reply(effect),
-    refuse: (effect) => ports.link.refuse(effect),
     post: (effect) => ports.post(effect.view, effect.message),
     timer: (effect) => ports.timer(effect.at),
     read: (effect) =>
@@ -89,8 +94,13 @@ export function effectHandlers(ports: EffectPorts): EffectHandlers {
           return false
         })
         .then((ok) => ports.feed({ kind: 'written', request: effect.request, ok })),
+    folder: (effect) =>
+      ports.folder === undefined
+        ? ports.log.debug(`this host keeps its own folders, not ${effect.folder}`)
+        : ports.folder(effect.folder),
     notify: (effect) => ports.notify(effect.level, effect.text, effect.session),
     status: (effect) => ports.status(effect.status),
+    served: (effect) => ports.served?.(effect.key, effect.chat),
     persist: (effect) => ports.persist(effect.persisted),
     log: (effect) => logAt[effect.level](effect.text),
   }

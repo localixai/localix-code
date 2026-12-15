@@ -1,3 +1,0 @@
-# The shell's build, and the schemas Tauri writes on each build.
-/target/
-/gen/schemas

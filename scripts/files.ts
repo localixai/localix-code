@@ -18,15 +18,16 @@ export function repoFiles(): string[] {
 
 /**
  * A workspace's own folder: the shared packages (`packages/*`), the editor's apps
- * (`apps/vscode/*`), the phone's page (`apps/mobile`, its TypeScript; its Rust shell in
- * `src-tauri/` keeps Rust's checks) and the browser's extension (`apps/chrome`). The app's own TypeScript (`apps/desktop`: its pages, editor and plugin; `site/`)
- * is outside, under its own checks.
+ * (`apps/vscode/*`), the browser's extension (`apps/chrome`), the catalogue and the one product
+ * (`apps/web`: the page, in a browser and in its shell's builds for the Mac and the phone);
+ * `site/` is outside.
  */
-export const WORKSPACE = /^(?:packages\/[^/]+|apps\/vscode\/[^/]+|apps\/mobile|apps\/chrome)\//
+export const WORKSPACE =
+  /^(?:packages\/[^/]+|apps\/vscode\/[^/]+|apps\/chrome|apps\/web|apps\/catalog)\//
 
 /** A workspace's tests folder. */
 export const WORKSPACE_TESTS =
-  /^(?:packages\/[^/]+|apps\/vscode\/[^/]+|apps\/mobile|apps\/chrome)\/tests\//
+  /^(?:packages\/[^/]+|apps\/vscode\/[^/]+|apps\/chrome|apps\/web|apps\/catalog)\/tests\//
 
 /** Code a generator wrote from a description (`src/generated/`): read by the compiler, not by these checks. */
 const GENERATED = /\/src\/generated\//

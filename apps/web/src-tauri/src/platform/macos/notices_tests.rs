@@ -1,0 +1,73 @@
+//! What a change of the Event Center's list does outside the window: new things posted only while
+//! the person is in another app, and what no longer waits taken back.
+
+use std::collections::{HashMap, HashSet};
+
+use super::{Notice, all, change, owner};
+
+fn notice(key: &str) -> Notice {
+    Notice {
+        key: key.to_string(),
+        title: format!("{key} title"),
+        body: "Programs Say · Needs you".to_string(),
+    }
+}
+
+fn keys(keys: &[&str]) -> HashSet<String> {
+    keys.iter().map(|key| key.to_string()).collect()
+}
+
+#[test]
+fn a_new_thing_is_posted_only_while_the_person_is_in_another_app() {
+    let now = [notice("chat:a:ask")];
+    let away = change(&keys(&[]), &now, true);
+    assert_eq!(away.post, vec![&now[0]]);
+    let here = change(&keys(&[]), &now, false);
+    assert!(here.post.is_empty());
+}
+
+#[test]
+fn what_was_already_told_is_not_posted_again() {
+    let now = [notice("chat:a:ask"), notice("terminal:t1:said")];
+    let changed = change(&keys(&["chat:a:ask"]), &now, true);
+    assert_eq!(changed.post, vec![&now[1]]);
+    assert!(changed.take.is_empty());
+}
+
+#[test]
+fn what_no_longer_waits_is_taken_back_wherever_the_person_is() {
+    let now = [notice("terminal:t1:said")];
+    for away in [true, false] {
+        let changed = change(
+            &keys(&["chat:b:ask", "chat:a:ask", "terminal:t1:said"]),
+            &now,
+            away,
+        );
+        assert_eq!(
+            changed.take,
+            vec!["chat:a:ask".to_string(), "chat:b:ask".to_string()]
+        );
+    }
+}
+
+fn held(windows: &[(&str, &[&str])]) -> HashMap<String, HashSet<String>> {
+    windows
+        .iter()
+        .map(|(label, listed)| ((*label).to_string(), keys(listed)))
+        .collect()
+}
+
+#[test]
+fn a_press_goes_to_the_front_window_when_it_lists_the_notice_else_to_one_that_does() {
+    let windows = held(&[("main", &["a", "b"]), ("w2", &["b", "c"])]);
+    assert_eq!(owner(&windows, "b", Some("w2")).as_deref(), Some("w2"));
+    assert_eq!(owner(&windows, "a", Some("w2")).as_deref(), Some("main"));
+    assert_eq!(owner(&windows, "c", None).as_deref(), Some("w2"));
+    assert_eq!(owner(&windows, "z", Some("main")), None);
+}
+
+#[test]
+fn what_any_window_lists_is_counted_once() {
+    let windows = held(&[("main", &["a", "b"]), ("w2", &["b", "c"])]);
+    assert_eq!(all(&windows), keys(&["a", "b", "c"]));
+}

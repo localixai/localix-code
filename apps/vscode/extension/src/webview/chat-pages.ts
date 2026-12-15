@@ -124,7 +124,12 @@ export class ChatPages implements vscode.WebviewViewProvider {
       },
       { retainContextWhenHidden: true, ...this.options() },
     )
-    panel.iconPath = vscode.Uri.joinPath(this.extensionUri, 'media', 'icon.png')
+    // The lab's bird as localixd draws it: the light one on a dark theme, the dark one on a light.
+    const media = vscode.Uri.joinPath(this.extensionUri, 'media')
+    panel.iconPath = {
+      light: vscode.Uri.joinPath(media, 'logo-light.svg'),
+      dark: vscode.Uri.joinPath(media, 'logo.svg'),
+    }
     this.attach(id, panel.webview, panel, 'editor')
     this.track(id, panel)
     this.opening.set(id, route)

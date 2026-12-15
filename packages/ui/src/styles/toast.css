@@ -1,0 +1,131 @@
+/*
+ * The one toast (`toast/toaster.tsx`): a line at the bottom centre over the page, in the menus'
+ * one material (`.lx-popover`'s fill, backdrop and shadow; solid where less transparency is asked
+ * for, an outline under Increase Contrast). The layer takes the pointer only where the toast is.
+ * The sentence wraps and is never cut. A serious failure's glyph is the error's colour; every
+ * other glyph is quiet.
+ */
+.lx-toaster {
+  position: fixed;
+  inset-inline: var(--lx-space-4);
+  /* Clear of the window's status line, and of a phone's home indicator. */
+  bottom: max(calc(var(--lx-space-8) + var(--lx-space-5)), env(safe-area-inset-bottom));
+  z-index: var(--z-toast);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.lx-toast-swipe {
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.lx-toast {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--lx-space-3);
+  min-height: var(--lx-toast-least);
+  max-width: var(--lx-toast-widest);
+  padding: var(--lx-space-3) var(--lx-space-4) var(--lx-space-3) var(--lx-space-3);
+  border-radius: var(--lx-radius-4);
+  background: var(--lx-popover-bg);
+  color: var(--lx-popover-fg);
+  box-shadow: var(--lx-shadow-pop);
+  -webkit-backdrop-filter: var(--lx-popover-backdrop, none);
+  backdrop-filter: var(--lx-popover-backdrop, none);
+  font-size: var(--lx-text-base);
+  line-height: var(--lx-leading-row);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.lx-toast:has(.lx-toast-close) {
+  padding-inline-end: var(--lx-space-2);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .lx-toast {
+    background: var(--lx-popover-solid, var(--lx-popover-bg));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .lx-toast {
+    outline: 1px solid var(--lx-line);
+    outline-offset: -1px;
+  }
+}
+
+.lx-toast-glyph {
+  display: flex;
+  flex: none;
+  margin-top: var(--lx-space-0);
+  color: var(--lx-fg-soft);
+}
+
+.lx-toast[data-look='error'] .lx-toast-glyph {
+  color: var(--lx-error);
+}
+
+.lx-toast-text {
+  flex: 1;
+  min-width: 0;
+  align-self: center;
+}
+
+/* Close: an icon alone, quiet at rest; on a touch screen a 44px target around the same glyph. */
+.lx-toast-close {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--lx-space-7);
+  height: var(--lx-space-7);
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background: transparent;
+  color: var(--lx-fg-faint);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .lx-toast-close:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
+}
+
+.lx-toast-close:focus-visible {
+  outline: 1px solid var(--lx-focus);
+  outline-offset: -1px;
+}
+
+@media (pointer: coarse) {
+  .lx-toast-close {
+    width: var(--lx-touch-target);
+    height: var(--lx-touch-target);
+    margin-block: calc((var(--lx-toast-least) - var(--lx-touch-target)) / 2 - var(--lx-space-3));
+  }
+}
+
+/* A timed toast's time left: a hairline shrinking to its start, paused while the toast is held. */
+.lx-toast-line {
+  position: absolute;
+  inset-inline: var(--lx-space-3);
+  bottom: 0;
+  height: var(--lx-space-0);
+  border-radius: var(--lx-space-0);
+  background: color-mix(in srgb, var(--lx-fg-faint) 60%, transparent);
+  transform-origin: left;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-toast-line {
+    display: none;
+  }
+}

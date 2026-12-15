@@ -34,6 +34,7 @@ import { indentOf, languageOf, wraps } from '@localix-code/view/language'
 import { useEffect, useRef } from 'react'
 
 import { cn } from '../kit/cn.ts'
+import { pageDark, preferences, watchPreferences } from '../lib/preferences.ts'
 import type { GoTo } from './go-to.ts'
 import { shown, useGoTo } from './go-to.ts'
 import { linesOf, selected } from './selection.ts'
@@ -122,11 +123,13 @@ export function CodeEditor(props: CodeEditorProps) {
     const language = languageOf(name, first)
     const grammar = new Compartment()
     const scheme = new Compartment()
-    const dark = matchMedia(DARK)
+    // Dark as the page is: the person's Appearance, or the system's under System.
+    const system = matchMedia(DARK)
+    const dark = () => pageDark(preferences(), system.matches)
     const extensions = extensionsFor(
       name,
       indentOf(first, language),
-      { grammar, scheme, dark: dark.matches },
+      { grammar, scheme, dark: dark() },
       {
         save: () => latest.current.save(),
         type: (next) => latest.current.type(next),
@@ -140,11 +143,13 @@ export function CodeEditor(props: CodeEditorProps) {
       if (live) made.dispatch({ effects: grammar.reconfigure(extension) })
     })
     const follow = () =>
-      made.dispatch({ effects: scheme.reconfigure(EditorView.darkTheme.of(dark.matches)) })
-    dark.addEventListener('change', follow)
+      made.dispatch({ effects: scheme.reconfigure(EditorView.darkTheme.of(dark())) })
+    system.addEventListener('change', follow)
+    const unwatch = watchPreferences(follow)
     return () => {
       live = false
-      dark.removeEventListener('change', follow)
+      system.removeEventListener('change', follow)
+      unwatch()
       made.destroy()
       view.current = null
       // An editor that is gone selects nothing: the chat is told of the file alone, or of none.

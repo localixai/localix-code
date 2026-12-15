@@ -30,10 +30,94 @@ body {
   height: 100%;
 }
 
+/* The frame of a page whose whole view is the workspace (the app's window, the preview's, a
+   catalogue scene): the view's whole height, a row the workspace fills. Everything inside is the
+   workspace's own. */
+.lx-viewport {
+  height: 100dvh;
+  display: flex;
+}
+
 /* The theme says light or dark on the body; flowdown and form controls follow it. */
 :root {
   color-scheme: dark;
 }
 body.vscode-light {
   color-scheme: light;
+}
+/* The window's look follows the person's theme, light or dark (`lib/preferences.ts` narrows it). */
+:root[data-look='window'] {
+  color-scheme: light dark;
+}
+/* The person's Appearance (`lib/preferences.ts`, `data-appearance`) wins over the system's, in
+   every host. It is a rule of this sheet, never an inline style: the app's build stands in for
+   `light-dark` on an older web view with the system's media query, and follows a scheme a rule
+   sets, not one set from a script. */
+:root[data-appearance='light'] {
+  color-scheme: light;
+}
+:root[data-appearance='dark'] {
+  color-scheme: dark;
+}
+:root[data-appearance='system'] {
+  color-scheme: light dark;
+}
+
+/*
+ * The window's told states (docs/ui.md "What the pages are told"), for a host whose window has a
+ * material behind its page: `data-glass` says it has, and the page then lies clear over it with
+ * the neutral coat of the person's level (`data-level`: low, standard, high, off) drawn as its
+ * ground. It is solid as the level Off is, the coat at full strength, when the window is told
+ * `data-reduced` (Reduce Transparency), `data-contrast` (Increase Contrast) or `data-full` (full screen: no desktop behind it), and
+ * under Increase Contrast. Told nothing (a browser), the page is solid, as it always was. What
+ * floats over a clear page (a menu, a list) takes the window's tone over a blur of what is under
+ * it, never a grey of its own.
+ */
+html[data-glass] {
+  --lx-coat-now: var(--lx-coat-standard);
+}
+html[data-glass][data-level='low'] {
+  --lx-coat-now: var(--lx-coat-low);
+}
+html[data-glass][data-level='high'] {
+  --lx-coat-now: var(--lx-coat-high);
+}
+html[data-glass]:not([data-reduced], [data-contrast], [data-full], [data-level='off']) {
+  background: var(--lx-coat-now);
+  --lx-bg: transparent;
+  --lx-side-bg: transparent;
+  --lx-popover-bg: var(--lx-glass-tone);
+  --lx-suggest-bg: var(--lx-glass-tone);
+  --lx-popover-border: var(--lx-edge);
+  --lx-suggest-border: var(--lx-edge);
+  --lx-popover-backdrop: var(--lx-glass-blur);
+}
+/* The window's look in a browser, which has no window glass: what floats is frosted over the page
+   itself, unless the person asked for less transparency or more contrast. Only the window's look
+   has the frost's tone: an editor's or a side panel's page keeps its own solid ground for what
+   floats (VS Code's widget, Chrome's panel), or a menu there would show what is under it. */
+html[data-look='window']:not([data-glass]) {
+  --lx-popover-bg: var(--lx-frost-tone);
+  --lx-suggest-bg: var(--lx-frost-tone);
+  --lx-popover-backdrop: var(--lx-glass-blur);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  html[data-look='window']:not([data-glass]) {
+    --lx-popover-bg: var(--lx-popover-solid);
+    --lx-suggest-bg: var(--lx-popover-solid);
+    --lx-popover-backdrop: none;
+  }
+}
+html[data-glass]:is([data-reduced], [data-contrast], [data-full], [data-level='off']) {
+  background: var(--lx-ground);
+}
+@media (prefers-contrast: more) {
+  html[data-glass]:not([data-reduced], [data-contrast], [data-full], [data-level='off']) {
+    background: var(--lx-ground);
+    --lx-bg: var(--lx-ground);
+    --lx-side-bg: var(--lx-ground);
+    --lx-popover-bg: var(--lx-popover-solid);
+    --lx-suggest-bg: var(--lx-popover-solid);
+    --lx-popover-backdrop: none;
+  }
 }

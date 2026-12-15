@@ -6,20 +6,28 @@
  * opens or closes it; on a file it picks the file by its path in the project. An entry asked
  * to be shown (`reveal`) has its folders opened and its row scrolled into sight. Each folder read is
  * read again, quietly, when `changed` does. With `manage`, the person also makes, names and throws
- * away entries (`tree-manage.tsx`).
+ * away entries (`tree-manage.tsx`), drags entries, and drops into a folder what is dragged there
+ * (`tree-drop.tsx`): the project's own entries moved, files from the computer written.
  */
-import type { RefObject } from 'react'
+import type { KeyboardEvent, RefObject } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { useHold } from '../lib/use-hold.ts'
 import { changeMarks, NO_MARKS } from './git-states.ts'
 import type { ChangeMarks } from './git-states.ts'
 import type { GitFile } from './shapes.ts'
-import type { TreeHands, TreeManage } from './tree-manage.tsx'
-import { EntryMenu, TreeEditRow, TreeTools, useTreeHands } from './tree-manage.tsx'
-import { TREE_CLASS, TreeNoteRow, TreeRow } from './tree-row.tsx'
-import type { EntryRow, FolderState } from './tree-rows.ts'
+import type { TreeManage } from './tree-manage.tsx'
+import { TreeEditRow, TreeTools, useTreeHands } from './tree-manage.tsx'
+import { TREE_CLASS, TreeNoteRow } from './tree-row.tsx'
+import { treeFilter } from './tree-filter.ts'
+import type { EntryDrag } from './tree-entry.tsx'
+import { Entry } from './tree-entry.tsx'
+import { useTreeDrop } from './tree-drop.tsx'
+import { edgeScroll, useDropTarget } from '../drag/use-drag.ts'
+import type { EntryRow, FolderState, TreeRow as RowModel } from './tree-rows.ts'
 import { flattenTree, isEntryRow } from './tree-rows.ts'
+import type { PressKeys } from './tree-pick.ts'
+import { choosingOnly, draggedPaths, NO_PICK, pressed } from './tree-pick.ts'
+import type { Started } from '../drag/use-drag.ts'
 
 export interface FileTreeReaders {
   /** A folder of the project, by its path in it ('' for the project). */
@@ -29,6 +37,7 @@ export interface FileTreeReaders {
 }
 
 export interface FileTreeProps extends FileTreeReaders {
+  readonly project?: string
   /** A file pressed, by its path in the project. */
   readonly pick: (path: string) => void
   /** The file open beside the tree, by its path in the project. */
@@ -40,6 +49,12 @@ export interface FileTreeProps extends FileTreeReaders {
   /** An entry to show: its folders opened and its row scrolled to; a new object shows it again. */
   readonly reveal?: { readonly path: string } | null
   readonly className?: string
+  /** Typed to narrow the tree: the entries read so far whose name holds it (`tree-filter.ts`). */
+  readonly filter?: string
+  /** A folder pressed is chosen too (a folder picker): it opens and `chosen` marks it. */
+  readonly pickFolder?: (path: string) => void
+  /** What the tree is, for assistive tools; Files by default. */
+  readonly label?: string
 }
 
 type Folders = Readonly<Record<string, FolderState | undefined>>
@@ -88,63 +103,9 @@ function useTree(readers: FileTreeReaders, changed: unknown) {
     if (dir === '' || expanded.has(dir)) return
     toggle(dir)
   }
-  return { folders, expanded, marks, toggle, open, reread: (dir: string) => read(dir, true) }
-}
-
-/** Whether an event began in the row's own elements: the row's menu is drawn in the floating
- * layer, and React still carries its clicks and keys up through the row. */
-const own = (event: { currentTarget: Element; target: EventTarget }): boolean =>
-  event.target instanceof Node && event.currentTarget.contains(event.target)
-
-function Entry(props: {
-  readonly row: EntryRow
-  readonly press: () => void
-  readonly hands: TreeHands | null
-  readonly selected: boolean
-  readonly focused: boolean
-  readonly marks: ChangeMarks
-}) {
-  const { row, hands, marks } = props
-  const box = useRef<HTMLDivElement>(null)
-  // A right click or a long press opens the row's menu, as its "…" does.
-  const menu = () => box.current?.querySelector<HTMLButtonElement>('[data-entry-menu]')?.click()
-  const hold = useHold(menu)
-  return (
-    <div
-      ref={box}
-      className="group/entry relative"
-      onClick={(event) => (!own(event) || hold.held(event) ? undefined : props.press())}
-      onContextMenu={(event) => {
-        if (hands === null || !own(event)) return
-        event.preventDefault()
-        menu()
-      }}
-      onPointerDown={hold.onPointerDown}
-      onPointerMove={hold.onPointerMove}
-      onPointerUp={hold.onPointerUp}
-      onPointerCancel={hold.onPointerCancel}
-      onKeyDown={(event) => {
-        if (!own(event)) return
-        hands?.keys(event, row.path, row.folder)
-        if (event.defaultPrevented || (event.key !== 'Enter' && event.key !== ' ')) return
-        event.preventDefault()
-        props.press()
-      }}
-    >
-      <TreeRow
-        row={row}
-        selected={props.selected}
-        focused={props.focused}
-        change={marks.files.get(row.path)}
-        changedInside={marks.folders.has(row.path)}
-        trail={
-          hands === null ? undefined : (
-            <EntryMenu path={row.path} folder={row.folder} hands={hands} />
-          )
-        }
-      />
-    </div>
-  )
+  const names = (dir: string): ReadonlySet<string> =>
+    new Set((folders[dir]?.entries ?? []).map((entry) => entry.name))
+  return { folders, expanded, marks, toggle, open, names, reread: (dir: string) => read(dir, true) }
 }
 
 /** The folders above `path` opened, and its row scrolled into sight once it is drawn. */
@@ -170,27 +131,146 @@ function useReveal(
   return box
 }
 
+/** The folder a drag is over, cleared whenever a drag ends anywhere. */
+function useDropHover(): [string | null, (dir: string | null) => void] {
+  const [hovered, setHovered] = useState<string | null>(null)
+  useEffect(() => {
+    const clear = () => setHovered(null)
+    window.addEventListener('dragend', clear)
+    window.addEventListener('drop', clear)
+    return () => {
+      window.removeEventListener('dragend', clear)
+      window.removeEventListener('drop', clear)
+    }
+  }, [])
+  return [hovered, setHovered]
+}
+
+const within = (path: string, dir: string): boolean =>
+  dir === '' || path === dir || path.startsWith(`${dir}/`)
+
+/** The line over the tree: what a drop did, with Undo, or why it did not. */
+function DropNote(props: { readonly text: string; readonly undo?: (() => void) | undefined }) {
+  return (
+    <p role="status" className="lx-tree-note">
+      <span className="truncate" title={props.text}>
+        {props.text}
+      </span>
+      {props.undo ? (
+        <button type="button" className="lx-tree-note-undo" onClick={props.undo}>
+          Undo
+        </button>
+      ) : null}
+    </p>
+  )
+}
+
+/**
+ * The entries chosen in the tree (`tree-pick.ts`): a press with ⌘ or ⇧ only changes the choice,
+ * a plain one also opens what it pressed; and what a drag of a row carries.
+ */
+function useTreePick(rows: readonly RowModel[], root: string) {
+  const [pick, setPick] = useState(NO_PICK)
+  const shown = rows.filter(isEntryRow)
+  const press = (row: EntryRow, keys: PressKeys, open: () => void) => {
+    setPick((now) =>
+      pressed(
+        now,
+        row.path,
+        keys,
+        shown.map((one) => one.path),
+      ),
+    )
+    if (!choosingOnly(keys)) open()
+  }
+  const take = (path: string): Started => {
+    const paths = draggedPaths(pick, path)
+    const taken = shown.filter((one) => paths.includes(one.path))
+    return {
+      payload: { entries: taken.map((one) => ({ root, path: one.path, folder: one.folder })) },
+      names: taken.map((one) => one.entry.name),
+      folder: taken.length === 1 && taken[0]?.folder === true,
+    }
+  }
+  const many = pick.chosen.size > 1
+  return { press, take, chosen: (path: string) => many && pick.chosen.has(path) }
+}
+
+/** An entry's part in a drag: what it carries, its folder's rule, and whether it is marked. */
+function entryDrag(
+  row: { readonly path: string; readonly folder: boolean },
+  hovered: string | null,
+  hands: Pick<EntryDrag, 'rule' | 'hover' | 'take'>,
+): EntryDrag {
+  const inFolder = hovered !== null && hovered !== ''
+  return {
+    ...hands,
+    target: inFolder && row.folder && row.path === hovered,
+    inside: inFolder && row.path !== hovered && within(row.path, hovered),
+  }
+}
+
+/** What a plain press on a row does: a file opens; a folder opens or closes, and is chosen where
+ *  the tree chooses folders. */
+const opener =
+  (
+    row: EntryRow,
+    toggle: (dir: string) => void,
+    open: (path: string) => void,
+    pickFolder: ((path: string) => void) | undefined,
+  ) =>
+  () => {
+    if (!row.folder) return open(row.path)
+    toggle(row.path)
+    pickFolder?.(row.path)
+  }
+
 export function FileTree(props: FileTreeProps) {
-  const { pick, chosen = null, changed, className } = props
+  const { pick: open, chosen = null, changed, className } = props
   const tree = useTree(props, changed)
   const { folders, expanded, marks, toggle } = tree
-  const hands = useTreeHands(props.manage, { open: tree.open, reread: tree.reread, pick })
-  const rows = flattenTree({ folders, expanded, edit: hands?.edit ?? null, filter: null })
+  const hands = useTreeHands(props.manage, { open: tree.open, reread: tree.reread, pick: open })
+  const drop = useTreeDrop(props.manage, { names: tree.names, reread: tree.reread })
+  const [hovered, hover] = useDropHover()
+  const filter = treeFilter(folders, props.filter ?? '')
+  const rows = flattenTree({ folders, expanded, edit: hands?.edit ?? null, filter })
   const box = useReveal(props.reveal, tree.open, rows.length)
   const first = rows.find(isEntryRow)?.key
+  const root = props.manage?.files.root ?? ''
+  const pick = useTreePick(rows, root)
+  const rule = (dir: string) =>
+    drop?.rule(dir, () => tree.open(dir)) ?? { takes: () => null, drop: () => undefined }
+  const whole = useDropTarget(rule(''))
+  const keys = (event: KeyboardEvent) => {
+    const undo = drop?.undo ?? null
+    if (event.key !== 'z' || !(event.metaKey || event.ctrlKey) || event.shiftKey) return
+    if (undo === null) return
+    event.preventDefault()
+    undo()
+  }
   return (
     <div className="flex flex-col">
-      {hands === null ? null : <TreeTools hands={hands} />}
-      {hands?.error ? (
-        <p role="alert" className="mx-2 truncate text-xs text-destructive" title={hands.error}>
-          {hands.error}
-        </p>
-      ) : null}
+      {hands === null ? null : <TreeTools hands={hands} project={props.project} />}
+      {drop?.line ? <DropNote text={drop.line.text} undo={drop.line.undo} /> : null}
       <div
         ref={box}
         role="tree"
-        aria-label="Files"
-        className={[TREE_CLASS, 'py-1', className].filter(Boolean).join(' ')}
+        aria-label={props.label ?? 'Files'}
+        className={[
+          TREE_CLASS,
+          'py-1',
+          whole.over !== null && hovered === '' && 'lx-drop-into',
+          className,
+        ]
+          .filter(Boolean)
+          .join(' ')}
+        {...whole.props}
+        onDragEnter={(event) => {
+          whole.props.onDragEnter(event)
+          if (event.defaultPrevented) hover('')
+        }}
+        onDragOverCapture={edgeScroll}
+        onKeyDown={keys}
       >
         {rows.map((row) => {
           if (isEntryRow(row)) {
@@ -198,11 +278,17 @@ export function FileTree(props: FileTreeProps) {
               <Entry
                 key={row.key}
                 row={row}
-                press={() => (row.folder ? toggle(row.path) : pick(row.path))}
+                press={(how) => pick.press(row, how, opener(row, toggle, open, props.pickFolder))}
                 hands={hands}
-                selected={!row.folder && row.path === chosen}
+                selected={
+                  pick.chosen(row.path) ||
+                  (row.path === chosen && (!row.folder || props.pickFolder !== undefined))
+                }
                 focused={row.key === first}
                 marks={marks}
+                drag={
+                  drop === null ? null : entryDrag(row, hovered, { rule, hover, take: pick.take })
+                }
               />
             )
           }
@@ -210,6 +296,7 @@ export function FileTree(props: FileTreeProps) {
           return hands === null ? null : <TreeEditRow key={row.key} row={row} hands={hands} />
         })}
       </div>
+      {drop?.dialog}
     </div>
   )
 }

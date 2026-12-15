@@ -1,10 +1,9 @@
 /**
  * What the workspace's chat sits beside, told to it as every host tells its own: the file in front
- * and the lines selected in it as the `editor` signal (as VS Code tells its focused editor and the
- * desktop its pane's file), and a terminal in front as the `sight` signal, named as its tab is
- * (`terminalNames`), as the desktop and VS Code tell their terminal. The composer reads both
- * (`useImplicit`) and offers what they name as the message's context, with nothing of the chat's
- * own. A front that is neither tells nothing.
+ * and the lines selected in it as the `editor` signal (as VS Code tells its focused editor), and a
+ * terminal in front as the `sight` signal, named as its tab is (`terminalNames`), as VS Code tells
+ * its terminal. The composer reads both (`useImplicit`) and offers what they name as the message's
+ * context, with nothing of the chat's own. A front that is neither tells nothing.
  */
 import type { ActiveEditor, ContextRef, TerminalEntry } from '@localix-code/contracts'
 import { terminalNames } from '@localix-code/view'

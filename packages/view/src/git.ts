@@ -1,8 +1,8 @@
 /**
  * A project's Git as every Git view draws it, pure: the state a host tells (what localixd's
- * `git/status` and `git/branches` answer, or the desktop's own host), the rows drawn from it
- * (groups, folders, files), what each row says to assistive tools, and what the commit and sync
- * buttons say and do now. The desktop's side and the shared ui's Git view both draw from it.
+ * `git/status` and `git/branches` answer), the rows drawn from it (groups, folders, files), what
+ * each row says to assistive tools, and what the commit and sync buttons say and do now. Every
+ * host's Git view draws from it.
  */
 export type Status = 'M' | 'A' | 'D' | 'R' | 'C' | 'T' | 'U' | '!'
 export type Entry = {
@@ -38,7 +38,7 @@ export type State = {
   repos?: Repo[]
   at?: string
 }
-/** One operation a Git view asks of its host, as the desktop's side names it. */
+/** One operation a Git view asks of its host, by what the person pressed. */
 export type GitOp =
   | { readonly op: 'stage' | 'unstage' | 'discard'; readonly paths: readonly string[] }
   | { readonly op: 'stage-all' | 'unstage-all' | 'discard-all' }

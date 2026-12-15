@@ -1,48 +1,146 @@
 /**
- * The workspace's foot: the branch and its changes on the left (a press opens the Git view); on
- * the right the session's terminal (a press shows it, or opens one in the project) and the Localix
- * Account (its menu, or Sign In), the one place the web keeps it.
+ * One status line spans the whole window, including the project sidebar. On its left, the cup (Buy
+ * Us a Coffee: the lab's tip page, the one place in the window that asks for support) and
+ * Settings, as docs/ui.md "The frame" has them; then the project's branch and its changes. On its
+ * right, localixd:
+ * where the host's app keeps it (`Slots.keeper`), the item docs/ui.md "The frame" draws (its
+ * version, "Installing localixd 0.5.0…" with the working ring while an install or an update
+ * runs, its dot orange while an update failed, each opening Settings); elsewhere its version as
+ * the connection said it, opening its panel. Then the project's sessions at work ("2 working") or
+ * waiting on the person ("1 waiting", its dot orange; these first), a press showing the first of
+ * them, and Terminal.
  */
-import type { LocalixAccountView } from '@localix-code/contracts'
-
-import { AccountButton } from '../home/account-foot.tsx'
+import { keeperItem } from '../home/keeper.ts'
+import { useKeeper } from '../home/use-keeper.ts'
 import { Icon } from '../icons/icon.tsx'
-import { cn } from '../kit/cn.ts'
-import { FOCUS, ROW } from '../kit/classes.ts'
+import { StatusGroups } from './window.tsx'
 import type { GitStatusView } from './readers.ts'
-
-const QUIET = cn(
-  ROW.base,
-  ROW.hover,
-  FOCUS,
-  'flex h-6 items-center gap-1.5 px-1.5 text-xs text-muted-foreground hover:text-foreground',
-)
-
-const changesText = (count: number): string => (count === 1 ? '1 change' : `${count} changes`)
+import type { EventLead, WorkItem } from './events.ts'
+import { workWords } from './events.ts'
 
 export function StatusBar(props: {
   readonly git: GitStatusView
   readonly showGit: () => void
-  readonly terminal: () => void
-  readonly account: LocalixAccountView
+  /** Shows the terminal; none with no project open (a terminal runs in the project's folder). */
+  readonly terminal: (() => void) | null
+  readonly daemon: { readonly version: string | null; readonly open: () => void }
+  readonly settings: () => void
+  /** Opens the lab's tip page outside the app. */
+  readonly support: () => void
+  /** The project's chats and terminals at work or waiting, and what brings the first in front. */
+  readonly work: { readonly item: WorkItem | null; readonly show: (lead: EventLead) => void } | null
 }) {
-  const { git, showGit, terminal } = props
-  const changes = git.files.length
+  const { git, showGit, daemon } = props
+  const count = git.files.length
+  const version = daemon.version ? `localixd ${daemon.version}` : 'localixd'
   return (
-    <footer className="flex h-8 shrink-0 items-center gap-1 border-t border-border px-2 text-xs">
-      {git.repository ? (
-        <button type="button" onClick={showGit} className={QUIET}>
-          <Icon name="branch" size={14} />
-          <span>{git.branch ?? 'detached'}</span>
-          {changes > 0 ? <span>· {changesText(changes)}</span> : null}
-        </button>
-      ) : null}
-      <div className="flex-1" />
-      <button type="button" onClick={terminal} className={QUIET}>
-        <Icon name="terminal" size={14} />
-        <span>Terminal</span>
-      </button>
-      <AccountButton account={props.account} />
+    <footer className="lx-work-foot" aria-label="Status">
+      <StatusGroups
+        start={
+          <>
+            <button
+              type="button"
+              aria-label="Buy Us a Coffee"
+              title="Buy Us a Coffee"
+              onClick={props.support}
+            >
+              <Icon name="coffee" />
+            </button>
+            <button type="button" aria-label="Settings" title="Settings" onClick={props.settings}>
+              <Icon name="gear" />
+            </button>
+            {git.repository && (
+              <>
+                <button type="button" className="lx-work-branch" onClick={showGit}>
+                  <Icon name="branch" />
+                  <span>{git.branch ?? 'detached'}</span>
+                </button>
+                {count > 0 && (
+                  <button type="button" className="lx-work-count" onClick={showGit}>
+                    <Icon name="diff" />
+                    {count === 1 ? '1 change' : `${count} changes`}
+                  </button>
+                )}
+              </>
+            )}
+          </>
+        }
+        end={
+          <>
+            <DaemonItem version={version} open={daemon.open} settings={props.settings} />
+            {props.work ? <WorkButton {...props.work} /> : null}
+            {props.terminal ? (
+              <button
+                type="button"
+                title="Show Terminal"
+                aria-label="Terminal"
+                onClick={props.terminal}
+              >
+                <Icon name="terminal" />
+                Terminal
+              </button>
+            ) : null}
+          </>
+        }
+      />
     </footer>
+  )
+}
+
+/** localixd's item: the keeper's where the host keeps localixd, else the connection's version. */
+function DaemonItem(props: {
+  readonly version: string
+  readonly open: () => void
+  readonly settings: () => void
+}) {
+  const kept = useKeeper()
+  if (kept === null)
+    return (
+      <button type="button" title={props.version} aria-label={props.version} onClick={props.open}>
+        <Icon name="server" />
+        <span>{props.version}</span>
+      </button>
+    )
+  const item = keeperItem(kept.told)
+  if (item === null) return null
+  return (
+    <button
+      type="button"
+      className="lx-keeper-item"
+      title={item.said}
+      aria-label={item.said}
+      data-tone={item.tone}
+      onClick={props.settings}
+    >
+      {item.tone === 'busy' ? (
+        <span className="lx-spinner" aria-hidden="true" />
+      ) : (
+        <Icon name="server" />
+      )}
+      <span>{item.words}</span>
+    </button>
+  )
+}
+
+/** The project's work: "1 waiting" before "2 working", the first of them a press away. */
+function WorkButton(props: {
+  readonly item: WorkItem | null
+  readonly show: (lead: EventLead) => void
+}) {
+  const { item } = props
+  if (item === null) return null
+  const { words, said } = workWords(item)
+  return (
+    <button
+      type="button"
+      className="lx-work-item"
+      data-waits={item.waiting > 0 || undefined}
+      title={said}
+      aria-label={said}
+      onClick={() => props.show(item.first)}
+    >
+      <span className="lx-work-dot" aria-hidden="true" />
+      <span>{words}</span>
+    </button>
   )
 }

@@ -46,6 +46,20 @@ afterEach(async () => {
   page.document.body.innerHTML = ''
 })
 
+/** A part's words as a person reads or hears them: what is hidden from assistive tools (a
+ *  rolling number's columns of digits) left out. */
+interface Part {
+  readonly textContent: string | null
+  cloneNode: (deep: boolean) => unknown
+  querySelectorAll: (selector: string) => ArrayLike<{ remove: () => void }>
+}
+function heard(node: Part | null | undefined): string {
+  if (!node) return ''
+  const copy = node.cloneNode(true) as Part
+  for (const hidden of Array.from(copy.querySelectorAll('[aria-hidden="true"]'))) hidden.remove()
+  return copy.textContent ?? ''
+}
+
 const idle = (): unknown =>
   new Proxy(() => undefined, { get: () => idle(), apply: () => undefined })
 
@@ -121,8 +135,8 @@ test('the ring with a context figure shows the context, and its card no plan', a
   expect(button?.textContent).toBe('')
   expect(button?.getAttribute('aria-label')).toBe('30% context used')
   const card = await openCard(element)
-  expect(card?.textContent).toContain('30% context used')
-  expect(card?.textContent).not.toContain('Weekly')
+  expect(heard(card)).toContain('30% context used')
+  expect(heard(card)).not.toContain('Weekly')
 })
 
 test('a plan window is its name, its share, a bar and when it resets', async () => {

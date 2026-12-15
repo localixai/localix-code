@@ -1,13 +1,13 @@
 /* The localixd panel (`home/daemon-panel.tsx`): localixd's state at the top, then groups of the
-   ui's settings rows (`.lx-setting`, in `controls.css`) each on a card of its own, a small head
-   over a card only where it names one; each detail a page inside the panel with Back. A row on a
-   card is taller than a bare one (a settings page is read, not scanned), its parts a hairline
-   apart; heads and notes line up with the rows' text. */
+   ui's settings rows (`.lx-setting`, in `controls.css`) as the kit's settings sections: no card,
+   no well, the page's one ground; a title over a hairline where a group names one, rows divided
+   by hairlines, groups well apart. Each detail is a page inside the panel with Back. Titles,
+   words and the rows' text share one left edge; a row's hover fill reaches a little past it. */
 .lx-dpanel,
 .lx-dpage {
   display: flex;
   flex-direction: column;
-  gap: var(--lx-space-5);
+  gap: var(--lx-space-8);
 }
 
 .lx-dpage {
@@ -20,9 +20,7 @@
   align-items: center;
   gap: var(--lx-space-3);
   /* Restart's glyph stands in the column of the rows' chevrons under it. */
-  padding: var(--lx-space-4) var(--lx-space-2) var(--lx-space-4) var(--lx-space-4);
-  border-radius: var(--lx-radius-3);
-  background: var(--lx-veil-1);
+  margin-right: calc(-1 * var(--lx-space-1));
 }
 
 .lx-dstatus-text {
@@ -49,54 +47,21 @@
   color: var(--lx-error);
 }
 
-.lx-dgroup {
-  display: flex;
-  flex-direction: column;
-  gap: var(--lx-space-1);
+/* A group's field, under its title: its own hairline round it, on the page's ground. */
+.lx-dfield {
+  padding-top: var(--lx-space-4);
 }
 
-.lx-dgroup-head {
-  margin: 0;
-  padding: 0 var(--lx-space-4);
-  color: var(--lx-fg-soft);
-  font-size: var(--lx-text-sm);
-  font-weight: 500;
-  line-height: 16px;
+.lx-dfield > textarea.lx-input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: var(--lx-radius-2);
 }
 
-/* A group's words under its card or field: what it does, soft and small. */
-.lx-dgroup-note {
-  margin: 0;
-  padding: 0 var(--lx-space-4);
-  color: var(--lx-fg-faint);
-  font-size: var(--lx-text-sm);
-  line-height: 16px;
-}
-
-.lx-dgroup-list {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  border-radius: var(--lx-radius-3);
-  background: var(--lx-veil-1);
-  list-style: none;
-}
-
-.lx-dgroup-list > li + li {
-  border-top: 1px solid var(--lx-line-soft);
-}
-
-/* A row on a card: the card's corners are its, its hover fills the card's width. */
-.lx-dgroup-list .lx-setting {
-  min-height: 36px;
-  padding: var(--lx-space-2) var(--lx-space-2) var(--lx-space-2) var(--lx-space-4);
-  border-radius: 0;
-}
-
-/* A fact's value may be long (a path): it keeps more of the line than a setting's. */
-.lx-dfact {
+/* A fact's value may be long (a path): it keeps more of the line than a setting's (written on the
+   value it changes, so it wins by that, not by the order the sheets load in). */
+.lx-setting-value.lx-dfact {
   max-width: 70%;
 }
 
@@ -107,9 +72,13 @@
   opacity: 0;
 }
 
-.lx-dstar:hover > .lx-icon-button,
 .lx-dstar:focus-within > .lx-icon-button {
   opacity: 1;
+}
+@media (hover: hover) {
+  .lx-dstar:hover > .lx-icon-button {
+    opacity: 1;
+  }
 }
 
 @media (hover: none) {
@@ -133,17 +102,18 @@
 
 .lx-dpage-said {
   margin: 0;
-  padding: 0 var(--lx-space-4);
+  padding: 0;
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
 }
 
-/* The daemon's log: its lines, the newest last, each its time, its event and its fields. */
+/* The daemon's log: its lines, the newest last, each its time, its event and its fields, on the
+   page's one left edge with its title (the panel's rule above). */
 .lx-daemon-lines {
   flex: 1;
   min-height: 0;
   margin: 0;
-  padding: 0 var(--lx-space-2);
+  padding: 0;
   overflow: auto;
   list-style: none;
   font-family: var(--lx-mono);
@@ -162,26 +132,16 @@
   color: var(--lx-fg-soft);
 }
 
+/* The time is a column of its own, as wide as `21:43:35`: a line localixd gave no time keeps it
+   empty, so every line's event starts in one place. */
+.lx-daemon-line-at {
+  flex: none;
+  min-width: 8ch;
+}
+
 .lx-daemon-line[data-level='warn'] .lx-daemon-line-event,
 .lx-daemon-line[data-level='error'] .lx-daemon-line-event {
   color: var(--lx-warning);
-}
-
-/* A group's field is drawn as the cards around it are, a hairline round it, its text lined up
-   with the rows' text; typed in, the field's own focus ring. */
-.lx-dgroup > textarea.lx-input {
-  padding-inline: var(--lx-space-4);
-  border-color: var(--lx-line-soft);
-  border-radius: var(--lx-radius-3);
-  background: var(--lx-veil-1);
-}
-
-.lx-dgroup > textarea.lx-input:hover {
-  border-color: var(--lx-composer-border-hover);
-}
-
-.lx-dgroup > textarea.lx-input:focus-visible {
-  border-color: var(--lx-focus);
 }
 
 /* A page's own buttons under its groups (the account's Sign Out), at its right edge. */

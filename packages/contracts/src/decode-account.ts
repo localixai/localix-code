@@ -13,7 +13,6 @@ export const ACCOUNT_INTENTS: {
     type: literal('account.signin'),
     how: oneOf(['browser', 'code'] as const),
   }),
-  'account.signin.cancel': fields({ type: literal('account.signin.cancel') }),
   'account.signout': fields({ type: literal('account.signout') }),
   'device.approve': fields({ type: literal('device.approve'), rid: string, code: string }),
   'device.deny': fields({ type: literal('device.deny'), rid: string }),

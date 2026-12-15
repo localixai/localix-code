@@ -18,6 +18,7 @@ const CODICONS: { readonly [N in IconName]: string } = {
   back: 'arrow-left',
   check: 'check',
   'chevron-down': 'chevron-down',
+  'chevron-left': 'chevron-left',
   'chevron-right': 'chevron-right',
   copy: 'copy',
   cross: 'close',
@@ -41,6 +42,7 @@ const CODICONS: { readonly [N in IconName]: string } = {
   slash: 'symbol-keyword',
   sparkle: 'sparkle',
   split: 'split-horizontal',
+  fill: 'screen-full',
   stop: 'debug-stop',
   symbol: 'symbol-misc',
   terminal: 'terminal',
@@ -53,6 +55,9 @@ const CODICONS: { readonly [N in IconName]: string } = {
   link: 'link',
   open: 'link-external',
   compact: 'fold',
+  sidebar: 'layout-sidebar-left',
+  chat: 'comment-discussion',
+  bell: 'bell',
   gear: 'settings-gear',
   doc: 'note',
   eye: 'eye',
@@ -74,6 +79,10 @@ const CODICONS: { readonly [N in IconName]: string } = {
   branch: 'git-branch',
   pulse: 'pulse',
   server: 'server',
+  phone: 'device-mobile',
+  computer: 'device-desktop',
+  coffee: 'coffee',
+  board: 'project',
 }
 
 export interface IconProps {

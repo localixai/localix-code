@@ -5,6 +5,7 @@
 import { expect, test } from 'bun:test'
 
 import type { TerminalEntry } from '@localix-code/contracts'
+import { UNTOLD } from '@localix-code/contracts'
 
 import { terminalName } from '../src/terminals/terminal-name.ts'
 
@@ -18,6 +19,7 @@ const entry = (program: string | null, title: string | null = null): TerminalEnt
   end: null,
   cols: 80,
   rows: 24,
+  told: UNTOLD,
 })
 
 test('a waiting shell is called by its folder, not the title it set', () => {

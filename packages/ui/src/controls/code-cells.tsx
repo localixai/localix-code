@@ -18,7 +18,7 @@ export function CodeCells(props: {
   const cells = Array.from({ length }, (_, at) => value[at] ?? '')
   const half = length % 2 === 0 ? length / 2 : -1
   return (
-    <span className="lx-code" data-disabled={props.disabled === true}>
+    <span className="lx-code-cells" data-disabled={props.disabled === true}>
       <input
         ref={props.inputRef}
         className="lx-code-field"
@@ -41,6 +41,26 @@ export function CodeCells(props: {
           data-next={at === value.length ? true : undefined}
           aria-hidden="true"
         >
+          {/* Keyed by the digit, so one typed (or changed) settles in afresh (`lx-digit-in`). */}
+          {digit === '' ? null : (
+            <span key={digit} className="lx-code-digit">
+              {digit}
+            </span>
+          )}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+/** A code shown in the same cells, to be read and typed elsewhere: no field, no caret. */
+export function CodeShown(props: { readonly code: string; readonly label: string }) {
+  const half = props.code.length % 2 === 0 ? props.code.length / 2 : -1
+  return (
+    <span className="lx-code-cells" role="img" aria-label={`${props.label}: ${props.code}`}>
+      {props.code.split('').map((digit, at) => (
+        // The cells are fixed places, never reordered: their place is their key.
+        <span key={at} className="lx-code-cell" data-gap={at === half ? true : undefined}>
           {digit}
         </span>
       ))}

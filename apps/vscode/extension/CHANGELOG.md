@@ -5,6 +5,13 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+- Settings in the chat's title bar: a gear opens the one Settings on its list. More holds
+  Machines… and Agents… (each opening Settings on its section), then Show Logs and the daemon's
+  settings file. Menus and the model's settings stand on the editor widget's own ground again.
+- The lab's bird as localixd draws it: a chat's editor tab shows the light bird on a dark theme
+  and the dark one on a light theme, with no square behind it, and the extension's icon is
+  localixd's logo. Settings' head says the whole way ("Settings › Machines › This Machine") with
+  one Back, the section's own second Back gone.
 - The project's files and Git come from localixd, as in the app: the text an agent's edit is
   shown against and an undo's write (which names the version it replaces, so a file changed
   meanwhile is never written over), a link in the chat, a picked or dropped image, the `@`

@@ -22,8 +22,9 @@ import type {
 import type { SignInTerminal, TerminalFrame } from './terminal.ts'
 import type { ShownTerminal, TerminalEntry } from './terminals.ts'
 import type { Item } from './transcript.ts'
-import type { LogView, MachineView } from './machine.ts'
+import type { DevicesView, LogView, MachineView, SystemView } from './machine.ts'
 import type { LocalixAccountView } from './localix-account.ts'
+import type { TaskView, TasksStatus, TasksView } from './tasks.ts'
 
 export const OP_NAMES = [
   'snapshot',
@@ -47,6 +48,10 @@ export const OP_NAMES = [
   'terminals.list',
   'terminal.shown',
   'host',
+  'tasks',
+  'task',
+  'task.remove',
+  'tasks.status',
 ] as const
 export type OpName = (typeof OP_NAMES)[number]
 
@@ -92,8 +97,17 @@ export type ViewOp =
   | { readonly op: 'projects'; readonly projects: readonly ProjectRow[] }
   /** What localixd says of itself, as it answered (null: not yet, or no longer linked). */
   | { readonly op: 'machine'; readonly machine: MachineView | null }
+  /** What the machine says of its system (null: not yet, or no longer linked). */
+  | { readonly op: 'system'; readonly system: SystemView | null }
+  /** The machine's devices, whole, as a screen read them. */
+  | { readonly op: 'devices'; readonly devices: DevicesView }
   /** The Localix Account and its devices, as localixd holds them. */
   | { readonly op: 'account'; readonly account: LocalixAccountView }
+  /** The tasks whole: after a reset, or when a project stops being followed (`tasks.ts`). */
+  | { readonly op: 'tasks'; readonly tasks: TasksView }
+  | { readonly op: 'task'; readonly task: TaskView }
+  | { readonly op: 'task.remove'; readonly id: string }
+  | { readonly op: 'tasks.status'; readonly status: TasksStatus }
   /** Its own log as the screen follows it, whole. */
   | { readonly op: 'log'; readonly log: LogView }
   | { readonly op: 'draft'; readonly draft: DraftView }
@@ -105,4 +119,4 @@ export type ViewOp =
   /** The daemon's terminals as last listed. */
   | { readonly op: 'terminals.list'; readonly list: readonly TerminalEntry[] }
   /** The terminal shown in place of the chat, or none. */
-  | { readonly op: 'terminal.shown'; readonly shown: ShownTerminal | null }
+  | { readonly op: 'terminal.shown'; readonly pane: string; readonly shown: ShownTerminal | null }

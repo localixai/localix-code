@@ -105,10 +105,19 @@ export function workspaceOf(request: Request, root: string, project?: ProjectWat
     root,
     git,
     files: { root, ...filesOf(request, root) },
-    watch: (listener: (change: ProjectChange) => void): (() => void) =>
-      project?.onChanged((note) => {
-        if (note.root === root) listener(note)
-      }) ?? (() => undefined),
+    // A connection made is a change of anything: a read made before it found nothing to read.
+    watch: (listener: (change: ProjectChange) => void): (() => void) => {
+      if (project === undefined) return () => undefined
+      const stops = [
+        project.onChanged((note) => {
+          if (note.root === root) listener(note)
+        }),
+        project.onReached(() => listener({ dirs: null, git: true })),
+      ]
+      return () => {
+        for (const stop of stops) stop()
+      }
+    },
     list: (dir: string): Promise<FolderState> =>
       request('_ai.localix/files/list', { root, path: dir }).then(folderOf),
     status: (): Promise<GitStatus> =>

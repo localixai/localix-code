@@ -1,0 +1,27 @@
+# The one update channel of Localix Code's app (TERM-120), shared by every system's strategy: the
+# signed manifest with an entry per platform's app, its OpenSSH Ed25519 signature, versions, the
+# state the page reads, and the key and address each build trusts by its channel (`build.rs`).
+# Pure: no network, no Tauri. The phone plugin (`plugins/phone`) and the shell (`src/platform`)
+# both take it; neither keeps a copy.
+[package]
+name = "localix-code-update"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+description = "Localix Code's one update channel: the signed manifest, its signature and its trust"
+license = "MIT"
+publish = false
+
+[features]
+# What other crates' tests sign manifests with: never in a build of the app.
+signing = []
+
+[dependencies]
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.154"
+sha2 = "=0.11.3"
+ed25519-dalek = { version = "=2.1.1", default-features = false, features = ["std"] }
+base64 = "=0.22.1"
+
+[lints]
+workspace = true

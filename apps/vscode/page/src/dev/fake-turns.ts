@@ -6,8 +6,8 @@ import type { Intent, SessionId } from '@localix-code/contracts'
 import { itemId } from '@localix-code/contracts'
 
 import type { FakeContext, Handlers } from './fake-context.ts'
-import { promptPartsOf } from './fake-parts.ts'
-import { iid, text } from './fixtures.ts'
+import { promptPartsOf } from '@localix-code/fixtures'
+import { iid, text } from '@localix-code/fixtures'
 
 const REPLY =
   'Sure. Here is what I would do: read the module, make the smallest change that fixes it, and run the tests to be sure nothing else moved.'

@@ -13,6 +13,7 @@ import { DropZone } from '../composer/drop-zone.tsx'
 import { SkeletonBar } from '../controls/skeleton.tsx'
 import { useHost } from '../host.tsx'
 import { BUSY, limitsFor } from '../lib/session-facts.ts'
+import { useKeyboardSwipe } from '../lib/keyboard-swipe.ts'
 import { Dock } from '../dock/dock.tsx'
 import type { SessionScope } from './session-context.tsx'
 import { SessionScopeProvider } from './session-context.tsx'
@@ -67,6 +68,8 @@ export function SessionScreen({
 }) {
   const host = useHost()
   const slot = useComposerSlot()
+  // A swipe down over the chat puts the on-screen keyboard away.
+  useKeyboardSwipe()
   const session = useSteady(state.open[id])
   useOpenOnce(id, session !== undefined)
   const asked = useMemo(() => {

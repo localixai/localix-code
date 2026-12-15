@@ -102,14 +102,14 @@ export function TerminalList({ list, open, start }: TerminalListProps) {
                 <Icon name="plus" />
               </span>
               <span className="lx-row-body">
-                <span className="lx-row-title">New terminal</span>
+                <span className="lx-row-title">New Terminal</span>
               </span>
             </button>
           </li>
         </ul>
       ) : null}
       {list === null ? <p className="lx-quiet lx-list-note">Asking for the terminals…</p> : null}
-      {list?.length === 0 ? <p className="lx-quiet lx-list-note">No terminals yet.</p> : null}
+      {list?.length === 0 ? <p className="lx-quiet lx-list-note">No Terminals</p> : null}
       {list && list.length > 0 ? (
         <ul className="lx-session-rows">
           {ordered(list).map((entry) => (

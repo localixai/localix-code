@@ -1,0 +1,194 @@
+/*
+ * Settings, one look for every Localix surface (PLT-017): no card and no well under anything. A
+ * section is its title over a hairline, then rows divided by hairlines, standing on the page's own ground. A row is a label with its hint on the
+ * left and its control on the right (under it when the column is narrow). The page around them
+ * is the host's: the Platform's shell (its bar, rail and rounded page), the app's settings.
+ */
+
+/* A section: its title over a hairline, then its rows divided by hairlines. */
+.lx-settings-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.lx-settings-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--lx-space-2) var(--lx-space-5);
+  padding-bottom: var(--lx-space-4);
+  border-bottom: 1px solid var(--lx-line);
+}
+
+.lx-settings-section-title {
+  margin: 0;
+  font-size: var(--lx-text-xl);
+  font-weight: 600;
+  line-height: var(--lx-leading-title);
+}
+
+.lx-settings-section-line {
+  margin: var(--lx-space-1) 0 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-md);
+  line-height: var(--lx-leading-hint);
+  text-wrap: pretty;
+}
+
+.lx-settings-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--lx-space-3);
+}
+
+.lx-settings-rows {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+}
+
+.lx-settings-rows > * + * {
+  border-top: 1px solid var(--lx-line);
+}
+
+/* A section with no title after another starts at a hairline, never as a loose row; the first
+   of a page stands under the page's own title. */
+.lx-settings-section ~ .lx-settings-section > .lx-settings-rows:first-child {
+  border-top: 1px solid var(--lx-line);
+}
+
+/* A row: a label with its hint, and its control; or a thing held, with its mark and actions. */
+.lx-settings-row,
+.lx-settings-item-row,
+.lx-settings-notice {
+  box-sizing: border-box;
+  min-height: var(--lx-settings-row);
+  padding: var(--lx-space-4) 0;
+}
+
+.lx-settings-row {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--lx-space-3);
+}
+
+.lx-settings-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-1);
+  min-width: 0;
+}
+
+.lx-settings-row-label {
+  margin: 0;
+  color: var(--lx-fg);
+  font-size: var(--lx-text-lg);
+  font-weight: 500;
+  line-height: var(--lx-leading-row);
+}
+
+.lx-settings-row-hint,
+.lx-settings-item-detail {
+  margin: 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-md);
+  line-height: var(--lx-leading-hint);
+  text-wrap: pretty;
+}
+
+.lx-settings-row-control {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--lx-space-2);
+  min-width: 0;
+}
+
+/* A small control stays beside its label at every width. */
+.lx-settings-row[data-inline='true'] {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lx-space-5);
+}
+
+.lx-settings-row[data-inline='true'] .lx-settings-row-control {
+  flex-shrink: 0;
+  align-items: flex-end;
+}
+
+@container (min-width: 34rem) {
+  .lx-settings-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--lx-space-8);
+  }
+
+  .lx-settings-row-control {
+    flex-shrink: 0;
+    align-items: flex-end;
+    max-width: min(26rem, 60%);
+  }
+}
+
+.lx-settings-item-row {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-4);
+}
+
+.lx-settings-mark {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--lx-settings-mark);
+  height: var(--lx-settings-mark);
+  border-radius: var(--lx-radius-4);
+  background: color-mix(in srgb, var(--lx-fg) 6%, transparent);
+  color: var(--lx-fg);
+}
+
+.lx-settings-mark > svg {
+  width: var(--lx-glyph-lg);
+  height: var(--lx-glyph-lg);
+}
+
+.lx-settings-item-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--lx-space-1);
+  min-width: 0;
+}
+
+.lx-settings-item-title {
+  overflow: hidden;
+  color: var(--lx-fg);
+  font-size: var(--lx-text-lg);
+  line-height: var(--lx-leading-row);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-settings-item-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-settings-item-row[data-muted='true'] .lx-settings-mark,
+.lx-settings-item-row[data-muted='true'] .lx-settings-item-title {
+  color: var(--lx-fg-soft);
+}
+
+.lx-settings-notice {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  color: var(--lx-error);
+  font-size: var(--lx-text-md);
+}

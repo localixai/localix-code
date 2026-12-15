@@ -21,12 +21,17 @@ function Line({ line }: { readonly line: DiffLine }) {
   )
 }
 
-export function DiffHunks({ file }: { readonly file: DiffFile }) {
+/**
+ * A file's hunks. In the chat they keep to a short scrolling box of their own; a document of its
+ * own (`whole`, a diff's tab or sheet) shows them at full length, scrolled by the document.
+ */
+export function DiffHunks(props: { readonly file: DiffFile; readonly whole?: boolean }) {
+  const { file } = props
   const [all, setAll] = useState(false)
   let budget = all ? Number.POSITIVE_INFINITY : SHOWN_LINES
   const total = file.hunks.reduce((sum, hunk) => sum + hunk.lines.length, 0)
   return (
-    <div className="lx-diff-hunks">
+    <div className="lx-diff-hunks" data-whole={props.whole ? '' : undefined}>
       {file.hunks.map((hunk, index) => {
         if (budget <= 0) return null
         const lines = hunk.lines.slice(0, budget)

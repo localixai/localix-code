@@ -21,6 +21,7 @@ import type {
 } from '@localix-code/contracts'
 
 import type { CallError, DaemonAsk, DaemonCall, DaemonNote, DaemonTell } from './link.ts'
+import type { Ended } from './recovery.ts'
 
 /** What the host keeps between runs (VS Code's workspace state), written on `persist`. */
 export interface Persisted {
@@ -49,6 +50,8 @@ export const EVENT_KINDS = [
   'newest',
   'due',
   'retry',
+  'network',
+  'token',
   'intent',
   'view.opened',
   'view.closed',
@@ -82,12 +85,16 @@ export type HostEvent =
   | { readonly kind: 'withdrawn'; readonly ask: RpcId }
   /** A notification from the daemon. */
   | { readonly kind: 'notified'; readonly note: DaemonNote }
-  /** It ended; `stderr` is its last lines, for the problem shown. */
+  /**
+   * It ended; `stderr` is its last lines, for the problem shown. A connection to a machine
+   * through the relay also says why (`ended`), which decides what follows (`recovery.ts`).
+   */
   | {
       readonly kind: 'exited'
       readonly code: number | null
       readonly signal: string | null
       readonly stderr: string
+      readonly ended?: Ended
     }
   /** No `localixd` could be found to start. */
   | { readonly kind: 'missing'; readonly searched: readonly string[] }
@@ -109,6 +116,10 @@ export type HostEvent =
   | { readonly kind: 'due' }
   /** The person asked to try the daemon again. */
   | { readonly kind: 'retry' }
+  /** The host's network went away or came back (the browser's `offline` and `online`). */
+  | { readonly kind: 'network'; readonly online: boolean }
+  /** A fresh token for the account is there: a connection that waited for one is made again. */
+  | { readonly kind: 'token' }
   /**
    * A page's intent, parsed, with a prompt's refs turned into content. The host handles the
    * editor's own intents (`mentions`, `links`, `attach`, `context.pick`, `file.*`, `code.*`,
@@ -143,13 +154,13 @@ export const EFFECT_KINDS = [
   'call',
   'tell',
   'reply',
-  'refuse',
   'post',
   'timer',
   'read',
   'write',
   'diff',
   'changes',
+  'folder',
   'notify',
   'status',
   'persist',
@@ -202,8 +213,6 @@ export type Effect =
   | ({ readonly kind: 'tell' } & DaemonTell)
   /** Answer the daemon's question `ask` with this result. */
   | { readonly kind: 'reply'; readonly ask: RpcId; readonly result: unknown }
-  /** Answer the daemon's question `ask` with this error. */
-  | { readonly kind: 'refuse'; readonly ask: RpcId; readonly error: CallError }
   /** Post to one page, or to every page when `view` is null. */
   | { readonly kind: 'post'; readonly view: ViewId | null; readonly message: HostMessage }
   /** Send `due` at this moment (ms since the epoch); a later `timer` replaces it, null clears. */
@@ -246,7 +255,17 @@ export type Effect =
       readonly text: string
       readonly session: SessionId | null
     }
+  /**
+   * Make `folder` the workspace's one folder, on the same connection (a task opened: TERM-118
+   * E6.3); a host whose folders are the editor's own leaves it out.
+   */
+  | { readonly kind: 'folder'; readonly folder: string }
   | { readonly kind: 'status'; readonly status: StatusView }
+  /**
+   * A new chat whose tools of this client's own were declared under `key` (`mcpServers`) is
+   * `chat`: a call the daemon relays under that key is this chat's agent's.
+   */
+  | { readonly kind: 'served'; readonly key: string; readonly chat: SessionId }
   | { readonly kind: 'persist'; readonly persisted: Persisted }
   | { readonly kind: 'log'; readonly level: LogLevel; readonly text: string }
 

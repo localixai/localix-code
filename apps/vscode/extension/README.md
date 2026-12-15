@@ -111,8 +111,8 @@ editor, the terminal and other clients share the same sessions.
   composer and the commit message's diff are read through the daemon; the extension reads no
   file and runs no git of its own. A path outside the workspace and the chats' folders is
   neither read nor written, and the editor says so.
-- The focused editor and its selection are offered as context (Manage localixd, Chat: Offer
-  What’s Open as Context).
+- The focused editor and its selection are offered as context (Settings, General: Offer What’s
+  Open as Context).
 - Add to the chat from the editor (selection, file), the explorer (files and folders), a tab,
   the terminal, the Source Control title and the Problems view. The light bulb offers
   **Fix with Localix** on problems and **Ask Localix about This** on a selection.
@@ -122,12 +122,13 @@ editor, the terminal and other clients share the same sessions.
 - The sparkle in the Source Control title writes the commit message from the staged changes
   (every change when none is staged), in the repository's style. It runs in the agent's Plan
   mode, runs no tool and commits nothing; the chat it took is deleted after. Your own rules
-  (Conventional Commits, a language, a ticket from the branch) go in Manage localixd, under
-  Chat, for every client; a repository's `.vscode/settings.json` can set
+  (Conventional Commits, a language, a ticket from the branch) go in Settings, under General,
+  for every client; a repository's `.vscode/settings.json` can set
   `localix.commitMessage.instructions` for the team, and that one wins in it.
-- **Manage localixd** (the chat's title menu) shows the daemon every client speaks to: its
-  version and state with Restart, Logs and Settings, its agents, the models starred in any
-  client, the chat's settings and the plans' usage. Starred models, recent models and the chat's
+- **Settings** (the gear in the chat's title bar) holds the account, the machines with the
+  daemon every client speaks to (its version and state with Restart, Logs and its settings
+  file), its agents, the plans' usage and the chat's own settings; the title bar's More opens it
+  straight on Machines… or Agents…. Starred models, recent models and the chat's
   settings are kept by localixd, so they are the same in every client of it: VS Code, the app,
   Chrome and the phone.
 - The agent works this window through the `window` tool the app's agents have: it lists the

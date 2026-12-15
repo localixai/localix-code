@@ -1,0 +1,155 @@
+/**
+ * The page's device and its copy of the trust log, per account (TERM-118, the plan's 3.2): one
+ * scope is the issuer, the account (`sub`), the relay's address and the client; the origin is the
+ * browser's own wall. Per scope: the device's two key pairs, their private halves not
+ * extractable (`devices`); the log's signed entries as they came, by `seq` (`entries`); the
+ * verified head with a revision (`heads`). Nothing secret beside the keys is kept: no token, no
+ * ticket, no code. Every check happens before a transaction: a transaction only compares the
+ * revision it expects and writes, so two tabs never both win and nothing half-written is read.
+ */
+import type { AgreementKey, Crypto, SigningKey } from '../crypto/port.ts'
+import type { Head } from '../trust/log.ts'
+import { StorageError, openDatabase, result, within } from './idb.ts'
+
+/** Whose device and log: `[issuer, subject, relay, client]`. */
+export type Scope = readonly [string, string, string, string]
+
+export interface DeviceKeys {
+  readonly signing: SigningKey
+  readonly agreement: AgreementKey
+  /** Which keys these are: a head written under other keys is not theirs. */
+  readonly generation: number
+}
+
+/** The verified head as kept: `revision` counts every commit, so a stale writer is seen. */
+export interface KeptHead extends Head {
+  readonly revision: number
+  readonly generation: number
+  /** Why the log stopped, kept until a person settles it. */
+  readonly conflict: string | null
+}
+
+/** What one scope holds, read in one snapshot. */
+export interface Snapshot {
+  readonly keys: DeviceKeys
+  readonly head: KeptHead
+  /** Each entry's bytes as the relay served them, from `seq` 1. */
+  readonly entries: readonly Uint8Array[]
+}
+
+const MAX_ENTRIES = 4096
+const EMPTY = { log: null, seq: 0n, head: '0'.repeat(64), conflict: null }
+
+const entryRange = (scope: Scope) => IDBKeyRange.bound([...scope, 1], [...scope, MAX_ENTRIES])
+
+/**
+ * The scope's keys: those kept, or fresh ones. The keys are made before the transaction (WebCrypto
+ * is not IndexedDB, and a transaction ends when it waits on anything else); inside it the scope is
+ * read again, so of two tabs the first to write wins and the other takes its keys.
+ */
+export async function deviceKeys(crypto: Crypto, scope: Scope): Promise<DeviceKeys> {
+  const database = await openDatabase()
+  try {
+    const kept = await within(database, ['devices'], 'readonly', (step) =>
+      result(step.objectStore('devices').get([...scope]) as IDBRequest<DeviceKeys | undefined>),
+    )
+    if (kept) return kept
+    const fresh: DeviceKeys = {
+      signing: await crypto.signingKey(),
+      agreement: await crypto.agreementKey(),
+      generation: 1,
+    }
+    return await within(database, ['devices', 'heads'], 'readwrite', async (step) => {
+      const devices = step.objectStore('devices')
+      const won = (await result(devices.get([...scope]))) as DeviceKeys | undefined
+      if (won) return won
+      devices.put(fresh, [...scope])
+      step
+        .objectStore('heads')
+        .put({ ...EMPTY, revision: 0, generation: fresh.generation }, [...scope])
+      return fresh
+    })
+  } finally {
+    database.close()
+  }
+}
+
+/** The scope's keys, head and entries in one read, or null when the scope has no keys yet. */
+export async function snapshot(scope: Scope): Promise<Snapshot | null> {
+  const database = await openDatabase()
+  try {
+    return await within(database, ['devices', 'entries', 'heads'], 'readonly', async (step) => {
+      const keys = (await result(step.objectStore('devices').get([...scope]))) as
+        | DeviceKeys
+        | undefined
+      const head = (await result(step.objectStore('heads').get([...scope]))) as KeptHead | undefined
+      const entries = (await result(
+        step.objectStore('entries').getAll(entryRange(scope)),
+      )) as Uint8Array[]
+      if (!keys && !head && entries.length === 0) return null
+      if (!keys || !head) throw new StorageError('the keys or the head of a scope are missing')
+      return { keys, head, entries }
+    })
+  } finally {
+    database.close()
+  }
+}
+
+/** What a verified sync adds: its new entries' bytes in order after the kept head, and the new
+ *  head. `expected` is the revision the sync started from. */
+export interface Commit {
+  readonly expected: number
+  readonly generation: number
+  readonly entries: readonly Uint8Array[]
+  readonly head: Head
+}
+
+/**
+ * The commit written, or `stale` when another tab wrote first: the caller reads again and checks
+ * the newer head, and never calls its own lost race a fork. One transaction over the entries and
+ * the head; the keys are not touched.
+ */
+export async function commit(scope: Scope, change: Commit): Promise<'committed' | 'stale'> {
+  const database = await openDatabase()
+  try {
+    return await within(database, ['entries', 'heads'], 'readwrite', async (step) => {
+      const heads = step.objectStore('heads')
+      const kept = (await result(heads.get([...scope]))) as KeptHead | undefined
+      if (!kept || kept.revision !== change.expected || kept.generation !== change.generation)
+        return 'stale'
+      const first = Number(kept.seq) + 1
+      if (Number(change.head.seq) !== first - 1 + change.entries.length) {
+        throw new StorageError('the new entries do not end at the new head')
+      }
+      const entries = step.objectStore('entries')
+      change.entries.forEach((bytes, at) => entries.put(bytes, [...scope, first + at]))
+      heads.put(
+        {
+          ...change.head,
+          revision: kept.revision + 1,
+          generation: kept.generation,
+          conflict: null,
+        },
+        [...scope],
+      )
+      return 'committed'
+    })
+  } finally {
+    database.close()
+  }
+}
+
+/** The log stopped for `reason` (a fork, a shorter history, another log): kept on the head so
+ *  no tab connects again until a person settles it. */
+export async function markConflict(scope: Scope, reason: string): Promise<void> {
+  const database = await openDatabase()
+  try {
+    await within(database, ['heads'], 'readwrite', async (step) => {
+      const heads = step.objectStore('heads')
+      const kept = (await result(heads.get([...scope]))) as KeptHead | undefined
+      if (kept) heads.put({ ...kept, revision: kept.revision + 1, conflict: reason }, [...scope])
+    })
+  } finally {
+    database.close()
+  }
+}

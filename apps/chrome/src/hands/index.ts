@@ -1,10 +1,10 @@
 /**
  * Localix Code for Chrome's hands: the agent in the side panel's chat drives browser tabs through
- * the shared `window` tool, kind `browser`, in the language and by the algorithm of the desktop
- * app's page tabs: the same probe in the page, the outline with refs, the same fields and short
- * steps, changes told against the last whole read, the same words. Chrome differs where it must:
- * the probe lives in the tab's isolated world (no debugger, no bar), no script of the agent's
- * runs in a page, and a page keeps the size of its window.
+ * the shared `window` tool, kind `browser`, in the language every host's pages speak: the probe in
+ * the page, the outline with refs, the tool's fields and short steps, changes told against the last
+ * whole read. Chrome differs where it must: the probe lives in the tab's isolated world (no
+ * debugger, no bar), no script of the agent's runs in a page, and a page keeps the size of its
+ * window.
  */
 import type { WindowAnswer, WindowHost } from '@localix-code/runtime'
 

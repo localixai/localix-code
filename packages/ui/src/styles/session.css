@@ -186,10 +186,14 @@
   transition: opacity var(--lx-duration-micro) var(--lx-ease-soft);
 }
 
-.lx-agent:hover .lx-agent-actions,
 .lx-agent:focus-within .lx-agent-actions,
 .lx-row[data-last] .lx-agent-actions {
   opacity: 1;
+}
+@media (hover: hover) {
+  .lx-agent:hover .lx-agent-actions {
+    opacity: 1;
+  }
 }
 
 .lx-thought .lx-fold-line {
@@ -300,6 +304,8 @@
   border: 0;
   border-radius: var(--lx-radius-round);
   background: var(--lx-popover-bg);
+  -webkit-backdrop-filter: var(--lx-popover-backdrop, none);
+  backdrop-filter: var(--lx-popover-backdrop, none);
   color: var(--lx-fg);
   font-size: var(--lx-text-sm);
   box-shadow: var(--lx-shadow-pop);

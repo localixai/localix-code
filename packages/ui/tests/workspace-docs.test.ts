@@ -81,7 +81,10 @@ test('a terminal that is gone closes its tab; the files stay', () => {
 
 test('what was kept reads back, anything else is left out', () => {
   const kept = {
-    a: { docs: [file, { kind: 'board' }, { kind: 'file', path: '' }, shell], front: docKey(shell) },
+    a: {
+      docs: [file, { kind: 'canvas' }, { kind: 'file', path: '' }, shell],
+      front: docKey(shell),
+    },
     b: { docs: [file], front: 'f:not-open' },
     c: 'not documents',
   }
@@ -108,13 +111,8 @@ test('an entry renamed takes its documents along, and those of the files under a
   ])
 })
 
-test('a page is a document of its own, open once, kept and read back; an unknown page is not', () => {
-  const usage: Doc = { kind: 'page', page: 'usage' }
-  const twice = opened(opened(opened(NO_DOCS, usage), file), usage)
-  expect(twice.docs).toEqual([usage, file])
-  expect(pathOf(usage)).toBeNull()
-  const kept = JSON.parse(JSON.stringify({ s1: twice }))
-  expect(sessionsOf(kept)['s1']?.docs).toEqual([usage, file])
-  const odd = { s1: { docs: [{ kind: 'page', page: 'settings' }, file], front: null } }
-  expect(sessionsOf(odd)['s1']?.docs).toEqual([file])
+test('a Settings tab kept from before Settings was the window’s own screen is not read back', () => {
+  // Settings stands over the window now (`settings-screen.tsx`): no document is a page.
+  const kept = { s1: { docs: [{ kind: 'page', page: 'usage' }, file], front: null } }
+  expect(sessionsOf(kept)['s1']?.docs).toEqual([file])
 })

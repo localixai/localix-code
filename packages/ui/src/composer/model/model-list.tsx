@@ -47,6 +47,9 @@ function ModelRowView({ entry, suffix, index, list }: RowProps) {
   const starred = list.favourites.includes(entry.value)
   const off = !entry.tab.available
   const starts = list.starts?.(entry) === true
+  // Where it comes from and that it starts a new chat are one line at the row's end, so every
+  // row's ends at one edge (two each pushed to the end would share the room between them).
+  const where = [suffix, starts ? 'New chat' : null].filter(Boolean).join(' · ')
   // The row is no item of its own to assistive tools: it holds the option and, beside it, the
   // star, since what an option holds is read as its words and never offered as a control.
   return (
@@ -71,8 +74,7 @@ function ModelRowView({ entry, suffix, index, list }: RowProps) {
         {entry.description && !suffix ? (
           <span className="lx-model-desc">{entry.description}</span>
         ) : null}
-        {suffix ? <span className="lx-model-suffix">{suffix}</span> : null}
-        {starts ? <span className="lx-model-suffix">New chat</span> : null}
+        {where ? <span className="lx-model-suffix">{where}</span> : null}
       </div>
       {list.star ? (
         <button

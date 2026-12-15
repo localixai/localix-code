@@ -1,0 +1,168 @@
+/*
+ * Dragging and dropping (`src/drag`): the chip a drag carries, the place a drag is over (a quiet
+ * fill and a hairline, the folder's rows inside outlined), and a tab's spot in the row. Tokens
+ * only; reduced motion keeps the marks and drops the glide.
+ */
+.lx-drag-chip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  transform: translateX(-200%);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lx-space-1);
+  max-width: 16rem;
+  padding: var(--lx-space-1) var(--lx-space-2);
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-popover-bg);
+  -webkit-backdrop-filter: var(--lx-popover-backdrop, none);
+  backdrop-filter: var(--lx-popover-backdrop, none);
+  box-shadow: var(--lx-shadow-pop);
+  color: var(--lx-fg);
+  font-size: var(--lx-text-xs);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* The chip a finger carries (`touch-drag.ts`): above every layer, moved by its transform alone. */
+.lx-drag-chip[data-finger] {
+  z-index: var(--lx-z-tooltip);
+  will-change: transform;
+}
+
+.lx-drag-chip svg {
+  width: var(--lx-space-4);
+  height: var(--lx-space-4);
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+  color: var(--lx-fg-soft);
+}
+
+.lx-drag-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lx-drag-chip-more {
+  color: var(--lx-fg-faint);
+}
+
+/* The place a drag would land in: a soft fill, never a ring (the ring is the keyboard's). */
+.lx-drop-into > [data-tree-row],
+.files-tree.lx-drop-into {
+  background: var(--lx-veil-2);
+  transition: background var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+.files-tree.lx-drop-into {
+  border-radius: var(--lx-radius-2);
+}
+
+/* The rows of the open folder it would land in: a fainter fill, one block with the folder's. */
+.lx-drop-inside > [data-tree-row] {
+  background: var(--lx-veil-1);
+}
+
+/* A tab's spot in the row while another is dragged over it: an insertion bar. */
+.lx-drop-before::before {
+  content: '';
+  position: absolute;
+  top: var(--lx-space-1);
+  bottom: var(--lx-space-1);
+  left: calc(-1 * var(--lx-space-0));
+  width: var(--lx-space-0);
+  border-radius: var(--lx-radius-1);
+  background: var(--lx-fg-soft);
+}
+
+/* A terminal a drag would type into: a veil over its screen. */
+.lx-drop-terminal::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--lx-veil-1);
+  pointer-events: none;
+}
+
+/*
+ * A row a finger holds (`use-hold.ts`): it lifts a little from the list, its drag or its actions
+ * one move away (that it is never the system's text to select is the ground's, `base.css`).
+ */
+:where(.lx-app, .lx-ground) [data-held] {
+  transform: scale(0.98);
+  transition: transform var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+/* Its fill is the row's own shape: a tree's entry fills its row, a chat's row and a change itself. */
+.lx-session-button[data-held],
+:where(.lx-app, .lx-ground) .gr[data-held],
+:where(.lx-app, .lx-ground) [data-held] > [data-tree-row] {
+  background: var(--lx-veil-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-drop-into > [data-tree-row],
+  .files-tree.lx-drop-into {
+    transition: none;
+  }
+
+  :where(.lx-app, .lx-ground) [data-held] {
+    transform: none;
+    transition: none;
+  }
+}
+
+/* The line over the tree: what a drop did, with Undo, or why it did not. */
+.lx-tree-note {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  margin: 0 var(--lx-space-2);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-xs);
+}
+
+.lx-tree-note-undo {
+  flex: none;
+  padding: 0 var(--lx-space-1);
+  border: 0;
+  border-radius: var(--lx-radius-1);
+  background: none;
+  color: var(--lx-fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .lx-tree-note-undo:hover {
+    background: var(--lx-veil-2);
+  }
+}
+
+.lx-tree-note-undo:focus-visible {
+  outline: 1px solid var(--lx-focus);
+}
+
+/* A tab carried over a pane (`workspace/pane-drop.tsx`): the half it would take, on the side
+   whose edge the pointer is nearest, in the veil a terminal shows under a carried path. */
+.lx-drop-half {
+  position: absolute;
+  inset: 0;
+  background: var(--lx-veil-1);
+  pointer-events: none;
+}
+.lx-drop-half[data-side='left'] {
+  right: 50%;
+}
+.lx-drop-half[data-side='right'] {
+  left: 50%;
+}
+.lx-drop-half[data-side='up'] {
+  bottom: 50%;
+}
+.lx-drop-half[data-side='down'] {
+  top: 50%;
+}

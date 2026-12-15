@@ -1,0 +1,4 @@
+/* The catalogue's Tailwind: the ui's base, and its own files as a source of class names. */
+@import '@localix-code/ui/tailwind.css';
+
+@source './';

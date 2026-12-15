@@ -82,6 +82,10 @@
   --z-modal: 1000;
   --z-popover: 1500;
   --z-toast: 9999;
+  /* The one toast (`toast.css`): its widest, its least height, and a finger's target. */
+  --lx-toast-widest: 448px;
+  --lx-toast-least: 40px;
+  --lx-touch-target: 44px;
   --z-max: 99999;
   /* Shadows and glass, in the chat's shadow colour and ink, at Remote's dark strengths. */
   --shadow-xs: 0 1px 2px color-mix(in srgb, var(--lx-shadow-color) 25%, transparent);

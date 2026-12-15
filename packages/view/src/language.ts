@@ -1,8 +1,7 @@
 /**
- * The language a file is written in, as an editor colours it, told as the desktop's editor tells
- * it (`apps/desktop/src/editor/language.rs`): from the file's name, and where the name says
- * nothing from the program its first line names (`#!/bin/sh`). Also which files wrap their long
- * lines, and which are drawn as a document to read.
+ * The language a file is written in, as an editor colours it: from the file's name, and where the
+ * name says nothing from the program its first line names (`#!/bin/sh`). Also which files wrap
+ * their long lines, and which are drawn as a document to read.
  */
 
 /** Languages by the end of a file's name, in lower case. */

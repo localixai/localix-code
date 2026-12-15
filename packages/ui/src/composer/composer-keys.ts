@@ -30,6 +30,12 @@ export interface KeyDeps {
   readonly stop: () => void
 }
 
+/**
+ * Whether Enter sends: the person's setting, but never on a touch screen's keyboard, whose
+ * Return is the only way to break a line; there the round button sends.
+ */
+export const entersSend = (setting: boolean, touch: boolean): boolean => setting && !touch
+
 function sendKey(event: KeyboardEvent, enterSends: boolean): boolean {
   if (event.key !== 'Enter' || event.nativeEvent.isComposing) return false
   const modified = event.metaKey || event.ctrlKey

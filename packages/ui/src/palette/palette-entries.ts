@@ -2,10 +2,10 @@
  * What the palette finds, from what the workspace knows: the project's chats, its files (asked of
  * localixd as the person types), the commands, the other projects. Each entry carries what it does
  * when picked. The rules of matching and of the list are the one search's (`@localix-code/view/
- * search`), the desktop's window search's own.
+ * search`), shared by every client's finder.
  */
 import type { Found, Section } from '@localix-code/view/search'
-import { laidOut, rank } from '@localix-code/view/search'
+import { counted, laidOut, rank } from '@localix-code/view/search'
 
 import type { IconName } from '../lib/icon-names.ts'
 
@@ -148,4 +148,14 @@ export function paletteSections(
       ? idle(all, scope)
       : laidOut(paletteFound(all, files, query), scope, PALETTE_SCOPES)
   return laid.filter((section) => section.entries.length > 0)
+}
+
+/** How many entries answer `query` in each scope and in all; null while nothing is typed. */
+export function paletteCounts(
+  all: readonly PaletteEntry[],
+  files: readonly PaletteEntry[],
+  query: string,
+): Record<PaletteScope | 'All', number> | null {
+  if (query.trim() === '') return null
+  return counted(paletteFound(all, files, query), PALETTE_SCOPES)
 }

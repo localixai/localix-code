@@ -4,11 +4,5 @@
   "semi": false,
   "singleQuote": true,
   "trailingComma": "all",
-  "ignorePatterns": [
-    "bun.lock",
-    "**/node_modules/**",
-    "**/src/generated/**",
-    "**/dist/**",
-    "apps/desktop/**/*.html"
-  ]
+  "ignorePatterns": ["bun.lock", "**/node_modules/**", "**/src/generated/**", "**/dist/**"]
 }

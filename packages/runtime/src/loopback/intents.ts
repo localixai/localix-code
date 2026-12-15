@@ -71,12 +71,23 @@ export function pageIntents(deps: PageIntentDeps, view: ViewId): HostIntents {
   }
   const shared: HostIntents = {
     ready: () => deps.feed({ kind: 'view.opened', view, route: null }),
-    mentions: (_view, intent) =>
-      void mentionLevel(deps.request, deps.folder(), intent.text, intent.scope)
+    mentions: (_view, intent) => {
+      const folder = deps.folder()
+      // No folder chosen: nothing to attach from yet.
+      if (folder === null)
+        return post({
+          type: 'mentions',
+          query: intent.query,
+          results: [],
+          crumbs: [],
+          partial: false,
+        })
+      void mentionLevel(deps.request, folder, intent.text, intent.scope)
         .then(({ results, crumbs }) =>
           post({ type: 'mentions', query: intent.query, results, crumbs, partial: false }),
         )
-        .catch(logFailure(log, 'listing what to attach')),
+        .catch(logFailure(log, 'listing what to attach'))
+    },
     links: (_view, intent) =>
       post({
         type: 'links',

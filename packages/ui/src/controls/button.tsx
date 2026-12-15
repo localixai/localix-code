@@ -13,6 +13,9 @@ import { forwardRef } from 'react'
 
 import { Icon } from '../icons/icon.tsx'
 import type { IconName } from '../lib/icon-names.ts'
+import { RollingWords } from '../motion/rolling-words.tsx'
+import type { Countdown } from './countdown-ring.tsx'
+import { CountdownRing } from './countdown-ring.tsx'
 
 const BUTTON_LOOKS = ['ink', 'quiet', 'danger'] as const
 export type ButtonLook = (typeof BUTTON_LOOKS)[number]
@@ -28,6 +31,8 @@ type Native = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'>
 export interface ButtonProps extends Native {
   readonly look?: ButtonLook
   readonly icon?: IconName | undefined
+  /** A glyph after the words, for a button that leads on: `chevron-right` to a page. */
+  readonly trail?: IconName | undefined
   /** A key hint drawn at the end: `1`, `↵`. */
   readonly hint?: string | undefined
   /** The full width of its column, 44px tall: a screen's one action at its foot. */
@@ -36,17 +41,32 @@ export interface ButtonProps extends Native {
   readonly small?: boolean | undefined
   /** Sends the form it is in; every other button is `type="button"`, so none sends one by chance. */
   readonly submit?: boolean | undefined
+  /** Presses itself after `seconds`, a draining ring at its end (a flow's Continue). */
+  readonly countdown?: Countdown | undefined
   readonly children: ReactNode
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { look = 'quiet', icon, hint, block, small, submit, children, className, ...rest },
+  {
+    look = 'quiet',
+    icon,
+    trail,
+    hint,
+    block,
+    small,
+    submit,
+    countdown,
+    children,
+    className,
+    ...rest
+  },
   ref,
 ) {
   const classes = [
     LOOK_CLASS[look],
     block ? 'lx-button-block' : null,
     small ? 'lx-button-small' : null,
+    countdown ? 'lx-button-counting' : null,
     className,
   ]
     .filter(Boolean)
@@ -54,8 +74,13 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   return (
     <button ref={ref} type={submit ? 'submit' : 'button'} className={classes} {...rest}>
       {icon ? <Icon name={icon} /> : null}
-      <span className="lx-button-label">{children}</span>
+      <span className="lx-button-label">
+        {/* Words that change (Add → Adding…) roll into place; anything else stands as given. */}
+        {typeof children === 'string' ? <RollingWords>{children}</RollingWords> : children}
+      </span>
+      {trail ? <Icon name={trail} /> : null}
       {hint ? <Key hint={hint} /> : null}
+      {countdown ? <CountdownRing {...countdown} /> : null}
     </button>
   )
 })

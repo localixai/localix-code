@@ -68,7 +68,11 @@ function useOwnTip(session: SessionView, enterSends: boolean): Alert | null {
   const [shown, setShown] = useState<Shown | null>(null)
   const at = moment(session)
   if (shown?.at !== at) {
-    const pool = tipPool({ commands: session.commands, enterSends })
+    const pool = tipPool({
+      commands: session.commands,
+      enterSends,
+      agent: session.harness !== null,
+    })
     setShown({ at, tip: pickTip(pool, seen.current, shown?.tip?.id ?? null) })
   }
   const tip = shown?.at === at ? shown.tip : null

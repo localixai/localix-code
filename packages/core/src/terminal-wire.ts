@@ -117,6 +117,7 @@ const INPUTS: Inputs = {
       code: key.code,
       ...(key.text === null ? {} : { text: key.text }),
       ...(held.length === 0 ? {} : { mods: Object.fromEntries(held) }),
+      ...(key.optionMeta ? { optionMeta: true } : {}),
     }
   },
 }

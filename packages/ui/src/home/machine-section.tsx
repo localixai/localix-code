@@ -2,14 +2,13 @@
  * localixd itself on its panel: at the top, its name and version, its state and uptime, and one
  * action, Restart (the daemon restarts itself, `daemon.restart`, where it can; else the host's own
  * restart, if it has one). What it says of itself (its folder, program, who updates it, where it
- * listens, its store, its link to Remote) waits one step away, on the About page.
+ * listens, its store, its link to Remote) is `factsOf`'s, read on About This Machine.
  */
 import type { MachineView, Phase, ViewState } from '@localix-code/contracts'
 
 import { useDaemonActions } from '../abilities.tsx'
 import { IconButton } from '../controls/button.tsx'
 import { useHost } from '../host.tsx'
-import { FactRow, Group, Page } from './daemon-rows.tsx'
 
 /** How each phase reads under the daemon's name. */
 const PHASE_WORDS: { readonly [P in Phase]: string } = {
@@ -94,17 +93,5 @@ export function Status({ state }: { readonly state: ViewState }) {
         <IconButton icon="retry" size="sm" label="Restart localixd" onClick={restart} />
       ) : null}
     </div>
-  )
-}
-
-export function AboutPage(props: { readonly machine: MachineView; readonly back: () => void }) {
-  return (
-    <Page title="About localixd" back={props.back}>
-      <Group>
-        {factsOf(props.machine).map(([name, value]) => (
-          <FactRow key={name} name={name} value={value} />
-        ))}
-      </Group>
-    </Page>
   )
 }

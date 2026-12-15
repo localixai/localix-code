@@ -3,9 +3,9 @@
  * the warning tone from 75 % and the error tone from 90 %, with no figure beside it (an empty ring
  * when the agent gives no context size, or nothing is used yet). Pointed at or focused, a card
  * shows this chat: `69% context used` over `176K / 256K tokens`, the last turn and this chat's
- * totals, and `Compact now` when the agent offers that command. Pressed, it opens the usage
- * panel, every agent's plan windows; drawn alone (no panels), a press keeps the card open. A press opens the usage panel, every harness's plan usage over the screen; drawn alone
- * (no panels), a press keeps the card open instead. Escape or a press outside closes the card.
+ * totals, and `Compact Now` when the agent offers that command. Pressed, it opens the usage
+ * panel, every agent's plan windows; drawn alone (no panels), a press keeps the card open.
+ * Escape or a press outside closes the card.
  */
 import type { UsageView } from '@localix-code/contracts'
 import { motion, useReducedMotion } from 'motion/react'

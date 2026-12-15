@@ -1,0 +1,44 @@
+/**
+ * The tab row's ways out of its window: torn out (`tear-out.ts`), the document of the tab (the
+ * pane in use of a split) goes to a new window with its work session and this window closes it;
+ * carried into another open window (`tab-carry.ts`), that window takes it and this one closes it on
+ * its word. So one tab is in one window at a time. None where the host opens no other window.
+ */
+import { useEffect, useRef } from 'react'
+
+import type { Work } from './front.ts'
+import { docKey } from './docs.ts'
+import { followTaken } from './tab-carry.ts'
+import type { Carry } from './tear-out.ts'
+
+function tearWay(
+  work: Work,
+  session: string,
+  newWindow: ((carry: Carry | null) => void) | undefined,
+): ((key: string) => void) | undefined {
+  if (newWindow === undefined) return undefined
+  return (key) => {
+    const doc = work.docs.docs.find((each) => docKey(each) === key)
+    if (doc === undefined) return
+    newWindow({ doc, session })
+    work.close(key)
+  }
+}
+
+/** The row's ways to other windows: torn out, and the session a dragged tab carries; none where
+ *  the host opens no other window. */
+export function windowWays(
+  work: Work,
+  session: string,
+  newWindow: ((carry: Carry | null) => void) | undefined,
+): { readonly tearOut?: (key: string) => void; readonly session?: string } {
+  const tearOut = tearWay(work, session, newWindow)
+  return tearOut === undefined ? {} : { tearOut, session }
+}
+
+/** Closes each tab of this window another window took, while the page has other windows. */
+export function useTakenAway(work: Work, windows: boolean): void {
+  const close = useRef(work.close)
+  close.current = work.close
+  useEffect(() => (windows ? followTaken((key) => close.current(key)) : undefined), [windows])
+}

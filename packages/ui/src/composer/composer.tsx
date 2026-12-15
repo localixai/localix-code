@@ -32,6 +32,8 @@ import { Toolbar } from './toolbar.tsx'
 import { useComposer } from './use-composer.ts'
 import type { Implicit } from './use-implicit.ts'
 import { offerCaret } from '../lib/caret.ts'
+import { useCoarse } from '../lib/screen.ts'
+import { entersSend } from './composer-keys.ts'
 
 export interface ComposerProps {
   readonly session: SessionView
@@ -87,8 +89,9 @@ export function Composer(props: ComposerProps) {
   const host = useHost()
   const prefix = useId()
   const [modelOpen, setModelOpen] = useState(false)
+  const touch = useCoarse()
   const c = useComposer(session, {
-    enterSends: settings.enterSends,
+    enterSends: entersSend(settings.enterSends, touch),
     implicitContext: settings.implicitContext,
     openModel: () => setModelOpen(true),
   })
@@ -134,7 +137,12 @@ export function Composer(props: ComposerProps) {
         />
       ) : null}
       <Chips implicit={c.implicit} parts={c.draft.parts} detach={c.detach} post={host.post} />
-      <ComposerField c={c} commands={session.commands} activeId={activeId} />
+      <ComposerField
+        c={c}
+        commands={session.commands}
+        activeId={activeId}
+        underWay={session.items.length > 0}
+      />
       <Toolbar
         session={session}
         harnesses={harnesses}

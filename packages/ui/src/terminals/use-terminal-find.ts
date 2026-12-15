@@ -8,13 +8,15 @@ import type { Intent, TerminalFindStep } from '@localix-code/contracts'
 import type { KeyboardEvent, RefObject } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { onMac } from '../lib/keycaps.ts'
+import { onMac } from '../workspace/key-table.ts'
+import { useFinder } from '../lib/finders.ts'
 import { findKeyOf } from './find-keys.ts'
 
 export function useTerminalFind(
   post: (intent: Intent) => void,
   id: string | null,
   terminal: RefObject<HTMLTextAreaElement | null>,
+  place: RefObject<HTMLElement | null>,
 ) {
   const field = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(false)
@@ -32,6 +34,11 @@ export function useTerminalFind(
     terminal.current?.focus()
   }
   const toggle = () => (open ? close() : setOpen(true))
+  // The window's Find, Find Next and Find Previous, while the keys are in this terminal.
+  useFinder(place, {
+    open: () => (open ? field.current?.select() : setOpen(true)),
+    step: (back) => (open ? step({ type: back ? 'previous' : 'next' }) : undefined),
+  })
   const onKeyDownCapture = (event: KeyboardEvent) => {
     const asked = findKeyOf(event, onMac())
     if (asked === null) return

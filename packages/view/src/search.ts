@@ -1,9 +1,9 @@
 /**
- * The one search's rules, for every client's finder (the desktop's window search, the web's
- * palette): how well a text answers what was typed and which of its letters did, the entries that
- * answer best first, and the list in sections by scope. Every word typed must be found; a word
- * found whole beats one found as scattered letters, at the start of the text or of a word beats
- * inside one, and an earlier place beats a later one. The ranges are what a row marks.
+ * The one search's rules, for every client's finder (the web's palette): how well a text answers
+ * what was typed and which of its letters did, the entries that answer best first, and the list in
+ * sections by scope. Every word typed must be found; a word found whole beats one found as
+ * scattered letters, at the start of the text or of a word beats inside one, and an earlier place
+ * beats a later one. The ranges are what a row marks.
  */
 
 export type Range = readonly [number, number]

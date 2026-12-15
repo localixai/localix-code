@@ -1,7 +1,8 @@
 #!/bin/bash
 # Localix Code for VS Code in a twin, a macOS virtual machine: this tree's extension and localixd
-# in a real VS Code on the app's demo project (apps/desktop/e2e), the chat's agent the stand-in
-# that plays a written turn, so the editor can be looked at and driven without touching your Mac.
+# in a real VS Code on the run's demo project (e2e/project.json, written out here), the chat's
+# agent the stand-in that plays a written turn (e2e/agent), so the editor can be looked at and
+# driven without touching your Mac.
 #   apps/vscode/extension/scripts/e2e-twin.sh
 # It builds the .vsix and localixd unless `E2E_VSIX` and `E2E_LOCALIXD` name them, puts them in the
 # twin with your VS Code (`E2E_VSCODE`, /Applications/Visual Studio Code.app unless set), makes
@@ -51,8 +52,20 @@ if ! twin sh "$name" -- 'test -d "/Applications/Visual Studio Code.app"' >/dev/n
 fi
 twin put "$name" "$vsix" "$guest/localix-code.vsix" >/dev/null
 twin put "$name" "$daemon" "$guest/localixd" >/dev/null
-twin put "$name" apps/desktop/e2e/project "$guest/project" >/dev/null
-twin put "$name" apps/desktop/e2e/agent "$guest/agent" >/dev/null
+# The demo project is kept as data (each file's path and text); it is written out here first.
+e2e=apps/vscode/extension/e2e
+project=target/e2e/project
+rm -rf "$project"
+python3 -I - "$e2e/project.json" "$project" <<'PY'
+import json, os, sys
+source, out = sys.argv[1:3]
+for path, text in json.load(open(source))['files'].items():
+    file = os.path.join(out, path)
+    os.makedirs(os.path.dirname(file), exist_ok=True)
+    open(file, 'w').write(text)
+PY
+twin put "$name" "$project" "$guest/project" >/dev/null
+twin put "$name" "$e2e/agent" "$guest/agent" >/dev/null
 twin put "$name" assets/phone-dark.png "$guest/shot.png" >/dev/null
 twin put "$name" apps/vscode/extension/scripts/e2e-guest.sh "$guest/e2e-guest.sh" >/dev/null
 twin sh "$name" --timeout 300000 -- "bash $guest/e2e-guest.sh $guest" >/dev/null

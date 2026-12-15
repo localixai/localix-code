@@ -68,8 +68,10 @@
   color: var(--lx-warning);
 }
 
-.lx-subagent-stop:hover {
-  color: var(--lx-error);
+@media (hover: hover) {
+  .lx-subagent-stop:hover {
+    color: var(--lx-error);
+  }
 }
 
 /* ─── The layer of one subagent's steps ─── */

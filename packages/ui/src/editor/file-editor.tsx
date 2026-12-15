@@ -1,25 +1,27 @@
 /**
- * A file open in the workspace to read and edit: its draft (`drafts.ts`) in the code editor, a
- * bar over it with the language and Save (⌘S does the same; a phone has no ⌘), and under the bar
- * the one question the disk asks: it changed under typed text (Reload, Keep Mine), the file went
- * (Save), a save failed (Try Again). A Markdown file opens drawn, its text a press away. The file
- * is read again each time the project tells a change (`changed`).
+ * A file open in the workspace to read and edit: its draft (`drafts.ts`) in the code editor, the
+ * whole height its own, and over it only the one question the disk asks: it changed under typed
+ * text (Reload, Keep Mine), the file went (Save), a save failed (Try Again). ⌘S saves, the tab's
+ * dot says what is not saved, and where there are no keys the file's actions say Save
+ * (`file-actions.tsx`). A Markdown file opens drawn, its text a turn away (⇧⌘V, or the turn
+ * button); so does a picture written as text (an svg, drawn as an image), whose text Open as Text
+ * asks for (`file-view.ts`). The file is read again each time the project tells a change.
  */
-import type { Draft, Notice, NoticeAction } from '@localix-code/view/draft'
-import { dirty } from '@localix-code/view/draft'
-import { languageName, languageOf } from '@localix-code/view/language'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import type { Notice, NoticeAction } from '@localix-code/view/draft'
+import { useEffect, useSyncExternalStore } from 'react'
 
 import { Button } from '../controls/button.tsx'
 import { SkeletonRows } from '../controls/skeleton.tsx'
 import type { FilesPort } from '../files/files-port.ts'
-import type { FileView } from '../files/file-text.tsx'
-import { FileText, FileViewToggle, isMarkdown } from '../files/file-text.tsx'
+import { FileText } from '../files/file-text.tsx'
+import { hasTextWay } from '../files/media.ts'
+import { MediaView } from '../files/media-view.tsx'
 import { onMac, pressedIs } from '../workspace/keys.ts'
 import { CodeEditor } from './code-editor.tsx'
-import { useGoTo } from './go-to.ts'
+import { textShown, useGoTo, useTextAsked } from './go-to.ts'
 import type { DraftEntry, Drafts } from './drafts.ts'
 import { draftOf, draftsOf } from './drafts.ts'
+import { isDrawn, showAs, turn, TURN_KEYS, useFileView } from './file-view.ts'
 
 const ACTION_WORDS: Readonly<Record<NoticeAction, string>> = {
   reload: 'Reload',
@@ -33,30 +35,6 @@ function useFileDraft(files: FilesPort, path: string): DraftEntry | undefined {
   const drafts = draftsOf(files)
   const all = useSyncExternalStore(drafts.subscribe, drafts.all)
   return all.get(path)
-}
-
-/** The bar over the file: its language, Preview and Code for Markdown, and Save. */
-function FileBar(props: {
-  readonly draft: Draft | null
-  readonly name: string
-  readonly view: FileView | null
-  readonly pick: (view: FileView) => void
-  readonly save: () => void
-}) {
-  const { draft, view } = props
-  const typed = draft !== null && dirty(draft)
-  const sending = draft !== null && draft.sending !== null
-  return (
-    <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border pr-1.5 pl-3">
-      <span className="min-w-0 flex-1 truncate text-2xs text-text-faint">
-        {draft === null ? null : languageName(languageOf(props.name, draft.text))}
-      </span>
-      {view === null ? null : <FileViewToggle view={view} pick={props.pick} />}
-      <Button look="quiet" small hint="⌘S" disabled={!typed || sending} onClick={props.save}>
-        {sending ? 'Saving…' : 'Save'}
-      </Button>
-    </div>
-  )
 }
 
 /** The one question the disk asks of the draft, with its answers. */
@@ -86,8 +64,13 @@ function FileBody(props: {
   readonly path: string
   readonly preview: boolean
   readonly drafts: Drafts
+  readonly files: FilesPort
+  readonly changed: unknown
 }) {
   const { entry, path, drafts } = props
+  if (props.preview && hasTextWay(path)) {
+    return <MediaView files={props.files} path={path} changed={props.changed} />
+  }
   if (entry === undefined || 'loading' in entry) {
     return (
       <div className="px-3 py-3">
@@ -123,33 +106,28 @@ export function FileEditor(props: {
   const { files, path, changed } = props
   const drafts = draftsOf(files)
   const entry = useFileDraft(files, path)
-  const [view, setView] = useState<FileView>('preview')
+  const view = useFileView(path)
   const asked = useGoTo(path)
-  useEffect(() => setView('preview'), [path])
-  // Lines asked of a Markdown file are shown in its text, where they can be selected.
+  const text = useTextAsked(path)
+  // Lines asked of a drawn file are shown in its text, where they can be selected; Open as Text
+  // asks for the text alone.
   useEffect(() => {
-    if (asked !== null) setView('code')
-  }, [asked])
+    if (asked !== null || text) showAs(path, 'code')
+    if (text) textShown(path)
+  }, [asked, text, path])
   useEffect(() => void drafts.open(path), [drafts, path, changed])
-  const markdown = isMarkdown(path)
+  const drawn = isDrawn(path)
   const draft = draftOf(entry)
   return (
     <div
       className="absolute inset-0 flex flex-col"
       onKeyDownCapture={(event) => {
-        // ⇧⌘V turns a Markdown file between drawn and its text, as on the desktop.
-        if (!markdown || !pressedIs('cmd+shift+v', event, onMac())) return
+        // ⇧⌘V turns a drawn file (Markdown, an svg) between drawn and its text.
+        if (!drawn || !pressedIs(TURN_KEYS, event, onMac())) return
         event.preventDefault()
-        setView(view === 'preview' ? 'code' : 'preview')
+        turn(path)
       }}
     >
-      <FileBar
-        draft={draft}
-        name={path.split('/').at(-1) ?? path}
-        view={markdown && draft !== null ? view : null}
-        pick={setView}
-        save={() => void drafts.save(path)}
-      />
       {draft?.notice ? (
         <NoticeRow notice={draft.notice} answer={(action) => void drafts.answer(path, action)} />
       ) : null}
@@ -157,8 +135,10 @@ export function FileEditor(props: {
         <FileBody
           entry={entry}
           path={path}
-          preview={markdown && view === 'preview'}
+          preview={drawn && view === 'preview'}
           drafts={drafts}
+          files={files}
+          changed={changed}
         />
       </div>
     </div>

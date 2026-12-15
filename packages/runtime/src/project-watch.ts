@@ -27,6 +27,13 @@ export class ProjectWatch {
     )
   }
 
+  /** Hears each connection made: what was read before it (or before a drop) is read again. */
+  onReached(listener: () => void): () => void {
+    const stop = this.notes.onConnected(listener)
+    this.stops.push(stop)
+    return stop
+  }
+
   /** Hears every change localixd reports in the folders; returns how to stop. */
   onChanged(listener: (note: FilesChangedNotification) => void): () => void {
     const stop = this.notes.onFilesChanged(listener)

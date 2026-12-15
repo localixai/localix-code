@@ -1,0 +1,223 @@
+/**
+ * The Web's account session: the sign-in finished (the code exchanged at `/oauth/token`, then
+ * the relay's token asked by a refresh naming the relay as `resource`), the token refreshed
+ * before it ends by one timer for that moment, and sign-out.
+ *
+ * Where the tokens live, and why:
+ * - The access token (the relay's, short-lived) is held in memory only: it is what every request
+ *   and ticket carries, and nothing outlives the page with it.
+ * - The refresh token is kept in `sessionStorage`, so a reload of the tab stays signed in, and a
+ *   closed tab forgets it. Never `localStorage` or IndexedDB: a long-lived secret in a store every
+ *   later script of the origin can read for good is more than a page needs. One tab, one session:
+ *   tabs never share a refresh token, so the issuer's rotation (a spent one comes back revoked)
+ *   never sees two tabs race.
+ * - The sign-in under way (`state` and the PKCE verifier) is in `sessionStorage` from the
+ *   redirect out until the answer comes back, then forgotten.
+ * A refresh the issuer refuses ends the session (`signedOut`); one that cannot reach it leaves
+ * the token as it is and tries again at its end, or when the page calls `refresh` (network back).
+ */
+import type { Scope } from '@localix-code/transport-relay'
+
+import type { AccountConfig, Fetch, Way } from './account-config.ts'
+import type { Profile } from './profile.ts'
+import { askProfile, keptOf } from './profile.ts'
+import type { Entropy, Pending } from './sign-in.ts'
+import { readReturn, startSignIn } from './sign-in.ts'
+import type { TokenAnswer } from './tokens.ts'
+import { claimsOf, readTokenAnswer, refreshAt } from './tokens.ts'
+
+/** The tab's own store: `sessionStorage` in a page; in the phone app, the app's private files
+ *  kept by its shell, since the system ends its process when it likes (`phone/kept.ts`). */
+export type TabStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+
+export interface SessionDeps extends Entropy {
+  readonly config: AccountConfig
+  readonly fetch: Fetch
+  readonly store: TabStore
+  readonly now: () => number
+  /** Runs `run` once at `at` (ms on `now`'s clock); returns how to call it off. */
+  readonly at: (at: number, run: () => void) => () => void
+  /** The token changed: hosts waiting for one connect again. */
+  readonly refreshed: () => void
+  /** The session ended: refused by the issuer, or signed out. */
+  readonly signedOut: () => void
+}
+
+const PENDING = 'localix.web.signin'
+const REFRESH = 'localix.web.refresh'
+const PROFILE = 'localix.web.profile'
+
+/** Why a sign-in or a resumed session did not come about. */
+export class SignInError extends Error {
+  constructor(readonly reason: string) {
+    super(`sign-in failed: ${reason}`)
+  }
+}
+
+function keptPending(store: TabStore): Pending | null {
+  try {
+    const kept = JSON.parse(store.getItem(PENDING) ?? 'null') as Partial<Pending> | null
+    const fine = [kept?.state, kept?.verifier, kept?.redirect].every((v) => typeof v === 'string')
+    return fine && kept ? (kept as Pending) : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Where to send the person to sign in, by `way` when given: what comes back is
+ * `AccountSession.returned`'s.
+ */
+export async function signIn(deps: SessionDeps, origin: string, way?: Way): Promise<string> {
+  const { pending, address } = await startSignIn(deps.config, origin, deps, way)
+  deps.store.setItem(PENDING, JSON.stringify(pending))
+  return address
+}
+
+/**
+ * Whether a sign-in this tab started waits for its answer: an answer that comes when none waits
+ * (an app opened again by the address of an answer already read) is no new sign-in.
+ */
+export const signInUnderWay = (deps: SessionDeps): boolean => keptPending(deps.store) !== null
+
+/** Forgets what this tab kept of a session it no longer holds (a sign-out before one resumed). */
+export function forgetSession(deps: SessionDeps): void {
+  deps.store.removeItem(REFRESH)
+  deps.store.removeItem(PENDING)
+  deps.store.removeItem(PROFILE)
+}
+
+/** Who this tab's session is for, as UserInfo said at its sign-in; null when nothing is kept. */
+export const keptProfile = (deps: SessionDeps): Profile | null =>
+  deps.store.getItem(REFRESH) === null ? null : keptOf(deps.store.getItem(PROFILE))
+
+export class AccountSession {
+  private access = ''
+  private cancel: () => void = () => undefined
+  private constructor(
+    private readonly deps: SessionDeps,
+    readonly scope: Scope,
+  ) {}
+
+  /**
+   * The session the page's address `href` brings back from the issuer, or the one this tab kept,
+   * or null when there is neither (or the issuer's answer cannot be read). A forged or refused
+   * answer is a `SignInError`.
+   */
+  static async returned(deps: SessionDeps, href: string): Promise<AccountSession | null> {
+    const pending = keptPending(deps.store)
+    const back = readReturn(href, pending)
+    deps.store.removeItem(PENDING)
+    if (back === null) return AccountSession.resumed(deps)
+    if ('refused' in back) throw new SignInError(back.refused)
+    // `readReturn` gives a code only for the pending sign-in.
+    const { redirect, verifier } = pending as Pending
+    const exchanged = await post(deps, {
+      grant_type: 'authorization_code',
+      code: back.code,
+      redirect_uri: redirect,
+      client_id: deps.config.clientId,
+      code_verifier: verifier,
+    })
+    const refresh = exchanged && 'tokens' in exchanged ? exchanged.tokens.refresh : null
+    if (refresh === null)
+      throw new SignInError(exchanged && 'refused' in exchanged ? exchanged.refused : 'unreadable')
+    deps.store.setItem(REFRESH, refresh)
+    // The exchanged token is the issuer's own: the one UserInfo takes. Not answered, the session
+    // stands without a name.
+    const access = exchanged && 'tokens' in exchanged ? exchanged.tokens.access : ''
+    const profile = await askProfile(deps.fetch, deps.config.issuer, access)
+    if (profile === null) deps.store.removeItem(PROFILE)
+    else deps.store.setItem(PROFILE, JSON.stringify(profile))
+    const session = await AccountSession.resumed(deps)
+    if (session === null) throw new SignInError('the relay token was refused')
+    return session
+  }
+
+  /** The session the tab kept, its relay token asked anew; null when none is kept. */
+  static async resumed(deps: SessionDeps): Promise<AccountSession | null> {
+    const answer = await relayToken(deps)
+    if (answer === null) return null
+    if ('refused' in answer) {
+      deps.store.removeItem(REFRESH)
+      return null
+    }
+    const claims = claimsOf(answer.tokens.access)
+    if (claims === null) return null
+    const { issuer, relay, clientId } = deps.config
+    const session = new AccountSession(deps, [issuer, claims.sub, relay, clientId])
+    session.took(answer.tokens.access, answer.tokens.expiresIn)
+    return session
+  }
+
+  /** The relay's access token as it is now. */
+  token(): string {
+    return this.access
+  }
+
+  /** Asks a new token now; refused, the session ends. */
+  async refresh(): Promise<void> {
+    // An issuer out of reach is an answer of its own: tried again later, the session kept.
+    const answer = await relayToken(this.deps).catch((): TokenAnswer => null)
+    if (answer === null) return this.retryAtEnd()
+    if ('refused' in answer) return this.ended()
+    this.took(answer.tokens.access, answer.tokens.expiresIn)
+    this.deps.refreshed()
+  }
+
+  /** Signs out of this tab: the refresh token revoked at the issuer, both tokens forgotten. */
+  async signOut(): Promise<void> {
+    const kept = this.deps.store.getItem(REFRESH)
+    this.ended()
+    if (kept === null) return
+    const body = new URLSearchParams({ token: kept, client_id: this.deps.config.clientId })
+    // A revocation that fails leaves a token no page holds any more; nothing more to do.
+    await this.deps
+      .fetch(`${this.deps.config.issuer}/oauth/revoke`, { method: 'POST', body })
+      .catch(() => undefined)
+  }
+
+  private took(access: string, expiresIn: number): void {
+    this.access = access
+    this.cancel()
+    this.cancel = this.deps.at(refreshAt(this.deps.now(), expiresIn), () => void this.refresh())
+  }
+
+  private retryAtEnd(): void {
+    const end = (claimsOf(this.access)?.exp ?? 0) * 1000
+    this.cancel()
+    this.cancel = this.deps.at(Math.max(end, this.deps.now()), () => void this.refresh())
+  }
+
+  private ended(): void {
+    this.cancel()
+    this.access = ''
+    this.deps.store.removeItem(REFRESH)
+    this.deps.store.removeItem(PROFILE)
+    this.deps.signedOut()
+  }
+}
+
+/** A refresh naming the relay, with the kept refresh token; none kept is a refusal. */
+async function relayToken(deps: SessionDeps): Promise<TokenAnswer> {
+  const kept = deps.store.getItem(REFRESH)
+  if (kept === null) return { refused: 'signed_out' }
+  const answer = await post(deps, {
+    grant_type: 'refresh_token',
+    refresh_token: kept,
+    client_id: deps.config.clientId,
+    resource: deps.config.relay,
+  })
+  // The issuer rotates the refresh token: the new one replaces the spent one at once.
+  const rotated = answer && 'tokens' in answer ? answer.tokens.refresh : null
+  if (rotated !== null) deps.store.setItem(REFRESH, rotated)
+  return answer
+}
+
+async function post(deps: SessionDeps, form: Record<string, string>): Promise<TokenAnswer> {
+  const answer = await deps.fetch(`${deps.config.issuer}/oauth/token`, {
+    method: 'POST',
+    body: new URLSearchParams(form),
+  })
+  return readTokenAnswer(answer.status, await answer.text())
+}

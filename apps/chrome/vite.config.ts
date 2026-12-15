@@ -29,11 +29,11 @@ const manifest = (): Plugin => ({
   },
 })
 
-/** The desktop app's page probe: one copy, built from its own source for Chrome's tabs. */
-const PROBE = resolve(here, '../desktop/src/browser/probe/probe.ts')
+/** The page probe (`src/hands/probe`), built from its source into one script for Chrome's tabs. */
+const PROBE = resolve(here, 'src/hands/probe/probe.ts')
 
 /** Builds the probe as one script that runs as it is injected (`src/hands/probe-link.ts`): a
- *  window nobody sees is never one here, and the limit of a script's run is the desktop's. */
+ *  window nobody sees is never one here, and a script's run is held to 20 seconds. */
 const probe = (): Plugin => ({
   name: 'localix-chrome-probe',
   async generateBundle() {

@@ -1,0 +1,7 @@
+/*
+ * The kit's sheets in order: the tokens first (a host puts its own theme over them in a sheet that
+ * follows), then each primitive's own sheet. Plain CSS, outside any cascade layer, naming only
+ * `--lx-*` tokens, so it reads the same in a page with Tailwind and in one without.
+ */
+@import './tokens.css';
+@import './settings.css';

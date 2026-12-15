@@ -234,6 +234,13 @@
   line-height: 18px;
 }
 
+/* A diff that is a document of its own (a tab, the phone's sheet): its whole length, scrolled by
+   the document, never a short box inside it. */
+.lx-diff-hunks[data-whole] {
+  max-height: none;
+  overflow: visible;
+}
+
 .lx-diff-header {
   padding: 0 var(--lx-space-3);
   color: var(--lx-fg-faint);

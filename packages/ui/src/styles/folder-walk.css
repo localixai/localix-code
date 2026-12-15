@@ -1,0 +1,115 @@
+/* One walk. The anchored panel sizes to its contents and the sheet fills its safe area. */
+.lx-walk-anchor,
+.lx-walk-head,
+.lx-walk-foot {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+}
+.lx-walk-anchor,
+.lx-walk-steps {
+  flex: 1;
+}
+.lx-popover.lx-walk-popup {
+  width: var(--lx-column-lg);
+  max-width: calc(100vw - 2 * var(--lx-space-3));
+  padding: var(--lx-space-3);
+}
+.lx-walk-caption,
+.lx-walk-note {
+  padding: var(--lx-space-2);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+}
+.lx-walk {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  text-align: left;
+  --lx-walk-touch: calc(var(--lx-space-8) + var(--lx-space-4));
+}
+.lx-walk-head {
+  padding-bottom: var(--lx-space-1);
+  border-bottom: 1px solid var(--lx-line);
+}
+.lx-walk-step {
+  flex: none;
+  min-height: var(--lx-control-md);
+  padding: 0 var(--lx-space-2);
+  border: 0;
+  border-radius: var(--lx-radius-1);
+  background: none;
+  color: var(--lx-fg-soft);
+  font: inherit;
+  font-size: var(--lx-text-md);
+}
+.lx-walk-step:nth-child(n + 3)::before {
+  content: '/';
+  color: var(--lx-fg-faint);
+  margin-right: var(--lx-space-2);
+}
+.lx-walk-step[aria-current] {
+  color: var(--lx-fg);
+  font-weight: 500;
+}
+/* The row scrolls sideways, so it clips what stands outside a step: the keyboard's ring is drawn
+   inside the step, whole, never cut to two bars at its sides. */
+.lx-walk-step:focus-visible {
+  outline: 2px solid var(--lx-focus);
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .lx-walk-step:hover,
+  .lx-walk-list > .lx-setting:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
+}
+.lx-walk-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: min(42dvh, var(--lx-column-lg));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-block: var(--lx-space-1);
+}
+.lx-walk-list > .lx-setting {
+  min-height: var(--lx-space-8);
+  flex: none;
+  padding: 0 var(--lx-space-2);
+  font-size: var(--lx-text-base);
+}
+.lx-walk-list .lx-setting-name,
+.lx-walk-foot .lx-button-label {
+  min-width: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.lx-walk-foot {
+  justify-content: flex-end;
+  border-top: 1px solid var(--lx-line);
+  padding-top: var(--lx-space-3);
+}
+.lx-walk-foot .lx-button {
+  max-width: 100%;
+}
+.lx-walk[data-sheet] {
+  padding: var(--lx-space-4);
+}
+.lx-walk[data-sheet] .lx-walk-list {
+  flex: 1;
+  max-height: none;
+}
+.lx-walk[data-sheet] :is(.lx-walk-step, .lx-icon-button, .lx-setting) {
+  min-height: var(--lx-walk-touch);
+  min-width: var(--lx-walk-touch);
+}
+@media (pointer: coarse) {
+  .lx-walk :is(.lx-walk-step, .lx-setting, .lx-button) {
+    min-width: var(--lx-walk-touch);
+    min-height: var(--lx-walk-touch);
+  }
+}

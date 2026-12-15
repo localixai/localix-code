@@ -4,11 +4,13 @@
  * every device connected to the same localixd. The daemon stores any JSON under a key; what each
  * key holds is said here, by its decoder, and a value that does not decode reads as the key's
  * default. A key's first part says whose it is: `chat`, `models`, `git` are every client's; a
- * product's own settings take its name (`desktop.…`) and are shared by each copy of that product.
+ * product's own settings take a name of their own (`desktop.…` for Localix Code) and are shared by
+ * each copy of that product.
  */
 import { array, boolean, string } from './decode.ts'
 import type { Decoder } from './decode.ts'
-import type { PageFlags, SettingsView } from './state.ts'
+import type { CommandNotice, PageFlags, SettingsView } from './state.ts'
+import { COMMAND_NOTICES } from './state.ts'
 
 /** A setting by its place in the view. */
 export type SettingField = keyof SettingsView
@@ -52,12 +54,27 @@ const recent: Decoder<readonly string[]> = (input) => {
   return list === null ? null : list.slice(0, MAX_RECENT_MODELS)
 }
 
+const notice: Decoder<CommandNotice> = (input) =>
+  COMMAND_NOTICES.find((choice) => choice === input) ?? null
+
+/** The least a command runs, in milliseconds, for its end to be told; null: never told. */
+export const NOTICE_AFTER_MS: { readonly [N in CommandNotice]: number | null } = {
+  '10s': 10_000,
+  '30s': 30_000,
+  '1m': 60_000,
+  '5m': 300_000,
+  off: null,
+}
+
 export const PREFS: { readonly [F in SettingField]: Pref<F> } = {
   enterSends: { key: 'chat.enter-sends', fallback: true, read: boolean },
   showThoughts: { key: 'chat.show-thoughts', fallback: false, read: boolean },
   implicitContext: { key: 'chat.implicit-context', fallback: true, read: boolean },
   recentModels: { key: 'models.recent', fallback: [], read: recent },
   commitInstructions: { key: 'git.commit-instructions', fallback: '', read: string },
+  // Named `desktop.` from where it began; one setting for every copy of Localix Code on this
+  // localixd, so the key stays.
+  commandNotice: { key: 'desktop.command-notice', fallback: '30s', read: notice },
 }
 
 export const SETTING_FIELDS = Object.keys(PREFS) as readonly SettingField[]
@@ -79,6 +96,7 @@ export function settingsOf(prefs: Readonly<Record<string, unknown>>): SettingsVi
     implicitContext: fieldOf('implicitContext', prefs),
     recentModels: fieldOf('recentModels', prefs),
     commitInstructions: fieldOf('commitInstructions', prefs),
+    commandNotice: fieldOf('commandNotice', prefs),
   }
 }
 

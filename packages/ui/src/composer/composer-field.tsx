@@ -12,7 +12,18 @@ import { imageParts } from './read-input.ts'
 import { SlashMirror } from './slash-mirror.tsx'
 import type { useComposer } from './use-composer.ts'
 
-const PLACEHOLDER = 'Ask anything. @ for context, / for commands'
+/** What the field says it takes, by where the chat is: one table for every host. */
+const PLACEHOLDERS = {
+  new: 'Ask anything — / for commands, @ for files',
+  reply: 'Reply…',
+  queue: 'Type to queue…',
+} as const
+
+/** The field's placeholder: a new chat's, one under way's, or while the agent works. */
+export function placeholderOf(at: { readonly busy: boolean; readonly underWay: boolean }): string {
+  if (at.busy) return PLACEHOLDERS.queue
+  return at.underWay ? PLACEHOLDERS.reply : PLACEHOLDERS.new
+}
 
 const hasImage = (data: DataTransfer): boolean =>
   [...data.files].some((file) => file.type.startsWith('image/'))
@@ -21,9 +32,11 @@ export interface ComposerFieldProps {
   readonly c: ReturnType<typeof useComposer>
   readonly commands: readonly CommandView[]
   readonly activeId: string | undefined
+  /** The chat has a conversation already: the field asks for a reply. */
+  readonly underWay: boolean
 }
 
-export function ComposerField({ c, commands, activeId }: ComposerFieldProps) {
+export function ComposerField({ c, commands, activeId, underWay }: ComposerFieldProps) {
   const text = c.draft.text
   const painted = slashToken(text, commands) !== null
   const paste = (event: ClipboardEvent) => {
@@ -40,7 +53,7 @@ export function ComposerField({ c, commands, activeId }: ComposerFieldProps) {
         data-painted={painted ? '' : undefined}
         rows={1}
         value={text}
-        placeholder={c.busy ? 'Queue a follow-up…' : PLACEHOLDER}
+        placeholder={placeholderOf({ busy: c.busy, underWay })}
         aria-label="Message"
         aria-autocomplete="list"
         aria-expanded={c.suggest.open !== null}

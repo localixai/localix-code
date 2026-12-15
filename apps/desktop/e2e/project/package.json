@@ -1,5 +1,0 @@
-{
-  "name": "acme-shop",
-  "private": true,
-  "scripts": { "test": "bun test" }
-}

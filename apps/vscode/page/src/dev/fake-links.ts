@@ -7,7 +7,7 @@
 import type { Intent, LinkHit, Lines } from '@localix-code/contracts'
 
 import type { FakeContext, Handlers } from './fake-context.ts'
-import { CWD } from './fixtures.ts'
+import { CWD } from '@localix-code/fixtures'
 
 const SUFFIX = /(?:#L(\d+)(?:C\d+)?(?:-L?(\d+))?|:(\d+)(?::\d+)?(?:-(\d+))?)$/
 

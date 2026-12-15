@@ -1,0 +1,57 @@
+/**
+ * This device joining the account's log, over the window that opened before it (TERM-122): the
+ * host's `GateView` while it joins (`enrol`, and `stopped` should it not go) drawn as the
+ * product's join dialog (`@localix-code/ui`'s `JoinAsk`); every other place draws nothing. Hide
+ * puts the dialog away until there is something new to say: the code coming, or another stop.
+ */
+import type { JoinStage } from '@localix-code/ui'
+import { JoinAsk } from '@localix-code/ui'
+import { useState } from 'react'
+
+import type { AccountGate, GateView } from '../host/account-gate.ts'
+
+type Of<A extends GateView['at']> = Extract<GateView, { at: A }>
+
+/** Each place the gate stands, as what the dialog says; null where there is nothing to say. */
+const STAGES: {
+  readonly [A in GateView['at']]: (
+    view: Of<A>,
+    gate: AccountGate,
+    on: readonly string[],
+  ) => JoinStage | null
+} = {
+  sign_in: () => null,
+  working: () => null,
+  enrol: (view) => ({ kind: 'asking', code: view.code, on: view.on }),
+  stopped: (view, gate, on) => ({
+    kind: 'stopped',
+    why: view.why,
+    on,
+    again: () => void gate.retry(),
+  }),
+  open: () => null,
+}
+
+/** What makes a stage new to the person: its kind with its code or its reason. */
+const keyOf = (stage: JoinStage): string => JSON.stringify({ ...stage, again: null, on: null })
+
+export function JoinStep(props: {
+  readonly view: GateView
+  readonly gate: AccountGate
+  /** The account's machines by name, where this device is let in. */
+  readonly on: readonly string[]
+  /** What this device is, in words: `this browser`, `this phone`. */
+  readonly self: string
+}) {
+  const [hidden, setHidden] = useState<string | null>(null)
+  const stageOf = STAGES[props.view.at] as (
+    view: GateView,
+    gate: AccountGate,
+    on: readonly string[],
+  ) => JoinStage | null
+  const stage = stageOf(props.view, props.gate, props.on)
+  if (stage === null) return null
+  const key = keyOf(stage)
+  if (key === hidden) return null
+  return <JoinAsk stage={stage} self={props.self} hide={() => setHidden(key)} />
+}
