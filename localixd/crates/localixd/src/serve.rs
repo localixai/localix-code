@@ -110,10 +110,16 @@ async fn daemon(
     let log = logger(mode, env, &home);
     match mode {
         Mode::Acp => {
-            if let Some(daemon) =
-                crate::autostart::reach(&home, &socket, crate::autostart::LOCAL_URL, env, log).await
-            {
-                return bridge(daemon).await.map(|()| Ending::Done);
+            let url = crate::autostart::LOCAL_URL;
+            if let Some(daemon) = crate::autostart::reach(&home, &socket, url, env, log).await {
+                let reach = crate::bridge::opening::Reach {
+                    home: &home,
+                    socket: &socket,
+                    url,
+                    env,
+                    log,
+                };
+                return bridge(daemon, reach).await.map(|()| Ending::Done);
             }
         }
         Mode::Native => {
@@ -328,10 +334,15 @@ async fn shut_down_on_signal(mailbox: Mailbox) {
     }
 }
 
-/// Carries this process's stdio to the `serve` reached (`crate::bridge`).
-async fn bridge(daemon: Lines) -> Result<(), RunError> {
-    let stdio = localixd_transport::stdio(CLIENT_MESSAGE_BYTES);
-    crate::bridge::carry(stdio, daemon)
+/// Carries this process's stdio to the `serve` reached (`crate::bridge`), one older than this
+/// build replaced at the first exchange (`crate::bridge::opening`).
+async fn bridge(daemon: Lines, reach: crate::bridge::opening::Reach<'_>) -> Result<(), RunError> {
+    let (to_stdout, mut from_stdin) = localixd_transport::stdio(CLIENT_MESSAGE_BYTES);
+    from_stdin = Box::pin(futures::StreamExt::fuse(from_stdin));
+    let (daemon, opened) = crate::bridge::opening::open(&mut from_stdin, daemon, reach)
+        .await
+        .map_err(RunError::Bridge)?;
+    crate::bridge::carry((to_stdout, from_stdin), daemon, opened)
         .await
         .map_err(RunError::Bridge)
 }

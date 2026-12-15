@@ -6,6 +6,11 @@
 //! when its turn ends): `serve` goes on with the turn for whoever watches (D6). The bridge ends its
 //! side with a WebSocket close and waits, within a bound (S6), for `serve`'s answer to it, so a
 //! client leaving reads as a normal close there and only a connection really cut is a failure.
+//! The first exchange is the client's `initialize`, whose answer is held until the `serve` that
+//! gave it is judged; an older one is replaced first (`opening`).
+
+pub mod judged;
+pub mod opening;
 
 use std::borrow::Cow;
 use std::collections::BTreeSet;
@@ -90,15 +95,17 @@ impl Owed {
 }
 
 /// Carries `stdio` to `serve` and back until `serve` ends, or the client's input has ended and
-/// every request carried but a turn has its answer.
+/// every request carried but a turn has its answer; `opened` is what the first exchange carried
+/// (`opening::open`), its lines from `serve` written to the client first.
 ///
 /// # Errors
 /// A side that cannot be read or written.
 pub async fn carry(
     stdio: (LineSink, LineStream),
     (mut to_daemon, mut from_daemon): (LineSink, LineStream),
+    opened: opening::Opened,
 ) -> std::io::Result<()> {
-    let ended = relay(stdio, (&mut to_daemon, &mut from_daemon)).await;
+    let ended = relay(stdio, (&mut to_daemon, &mut from_daemon), opened).await;
     match ended {
         // The client is done: `serve` is told so by a close, and its answer waited for.
         Ok(Ended::Client) => {
@@ -130,8 +137,16 @@ enum Ended {
 async fn relay(
     (mut to_stdout, mut from_stdin): (LineSink, LineStream),
     (to_daemon, from_daemon): (&mut LineSink, &mut LineStream),
+    opened: opening::Opened,
 ) -> std::io::Result<Ended> {
     let mut owed = Owed::default();
+    for line in &opened.sent {
+        owed.up(line);
+    }
+    for line in opened.received {
+        owed.down(&line);
+        to_stdout.send(line).await?;
+    }
     let mut input_ended = false;
     loop {
         if input_ended && owed.calls.is_empty() {

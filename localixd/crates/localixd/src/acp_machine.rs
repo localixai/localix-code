@@ -56,7 +56,10 @@ async fn carried(device: &MachineId, env: &BTreeMap<String, String>) -> Result<(
         return Err("no localixd serve could be reached or started".to_owned());
     };
     let stdio = localixd_transport::stdio(CLIENT_MESSAGE_BYTES);
-    crate::bridge::carry(stdio, daemon)
+    // Not judged by its `initialize` (`crate::bridge::opening`): the answer is the other
+    // machine's daemon, not this folder's `serve`.
+    let opened = crate::bridge::opening::Opened::default();
+    crate::bridge::carry(stdio, daemon, opened)
         .await
         .map_err(|error| error.to_string())
 }

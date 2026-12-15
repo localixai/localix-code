@@ -81,7 +81,8 @@ Each adapter drives the CLI you already installed and signed in to (`claude`, `c
 command `localixd` and the arguments `["acp"]`. The first one starts the daemon (`localixd serve`)
 in the background, and every editor window and script after it shares that one: the same
 sessions, the same agent processes, and a turn that goes on when the window that started it
-closes. Each agent is asked once, before any chat, what it offers (its models, modes and
+closes. A daemon left running from an older install is replaced by the first newer `acp` that
+reaches it. Each agent is asked once, before any chat, what it offers (its models, modes and
 commands), so a client's model menu lists every agent's models from the start. A chat enters the
 session list at its first message. A chat left empty stays out of history. A reconnecting
 client can ask `_ai.localix/sessions/since` for the latest visible change per session since
