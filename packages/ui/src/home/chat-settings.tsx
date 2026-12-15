@@ -25,7 +25,7 @@ const SWITCHES: ReadonlyArray<readonly [Switch, string, string]> = [
   [
     'implicitContext',
     'Offer what’s open as context',
-    'The file in front, and what is selected in it, goes with a message unless you take it off.',
+    'The file or web page in front, and what is selected in it, goes with a message unless you take it off.',
   ],
 ]
 

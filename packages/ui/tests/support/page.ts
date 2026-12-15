@@ -20,6 +20,7 @@ export function openPage(): Window {
     Node: page.Node,
     ResizeObserver: page.ResizeObserver,
     MutationObserver: page.MutationObserver,
+    getComputedStyle: page.getComputedStyle.bind(page),
     IS_REACT_ACT_ENVIRONMENT: true,
   })
   return page
