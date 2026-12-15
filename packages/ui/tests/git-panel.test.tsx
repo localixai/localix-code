@@ -8,6 +8,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { Window } from 'happy-dom'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
+import type { Root } from 'react-dom/client'
 import { MotionGlobalConfig } from 'motion/react'
 
 import type { Entry, Failure, GitOp, State } from '@localix-code/view/git'
@@ -34,7 +35,18 @@ beforeAll(() => {
     IS_REACT_ACT_ENVIRONMENT: true,
   })
 })
+/** Every root this file draws, unmounted before its page closes: a panel left mounted follows the
+ *  shared stores (the Git list's mode) into the files after this one, which write them. */
+const roots: Root[] = []
+const mount = (node: HTMLElement): Root => {
+  const root = createRoot(node)
+  roots.push(root)
+  return root
+}
 afterAll(async () => {
+  await act(async () => {
+    for (const root of roots) root.unmount()
+  })
   await page.happyDOM.close()
 })
 
@@ -87,7 +99,7 @@ function port(states: State[], failures: (Failure | null)[] = []) {
 async function draw(git: GitPort, opened: string[] = [], tick = 0) {
   const node = document.createElement('div')
   document.body.append(node)
-  const root = createRoot(node)
+  const root = mount(node)
   const render = async (at: number) =>
     act(async () => {
       root.render(<GitPanel git={git} tick={at} openDiff={(path) => opened.push(path)} />)
@@ -147,7 +159,7 @@ test('the commit button commits what the message says; off with nothing to commi
   const node = document.createElement('div')
   document.body.append(node)
   await act(async () => {
-    createRoot(node).render(
+    mount(node).render(
       <CommitBox
         state={STATE}
         message="Add a"
@@ -288,9 +300,7 @@ test("a change's row drags as the project's file only where the project's folder
   const node = document.createElement('div')
   document.body.append(node)
   await act(async () =>
-    createRoot(node).render(
-      <GitPanel git={git} root="/work/app" tick={0} openDiff={() => undefined} />,
-    ),
+    mount(node).render(<GitPanel git={git} root="/work/app" tick={0} openDiff={() => undefined} />),
   )
   expect(node.querySelector('.gr-file')?.getAttribute('draggable')).toBe('true')
 })

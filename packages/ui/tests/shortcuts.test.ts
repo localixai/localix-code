@@ -9,7 +9,7 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { keyFound } from '../src/home/key-search.ts'
 import { recordHint } from '../src/home/key-recorder.ts'
 import type { Pressed, WorkspaceKey } from '../src/workspace/key-table.ts'
-import { sameChord, WORKSPACE_KEYS } from '../src/workspace/key-table.ts'
+import { onMac, sameChord, WORKSPACE_KEYS } from '../src/workspace/key-table.ts'
 import { keyCaps, keyOf, keyWords } from '../src/workspace/keys.ts'
 import {
   bindings,
@@ -84,7 +84,8 @@ describe('the person’s chord over the table’s', () => {
     bindKey('search', 'cmd+shift+o')
     expect(keyOf(press('KeyO', { metaKey: true, shiftKey: true }), true)).toEqual({ id: 'search' })
     expect(keyOf(press('KeyP', { metaKey: true }), true)).toBeNull()
-    expect(keyWords('search')).toBe('⇧⌘O')
+    // Said in the words of the system the test runs on: a Mac's glyphs, elsewhere Ctrl's.
+    expect(keyWords('search')).toBe(onMac() ? '⇧⌘O' : 'Ctrl+Shift+O')
   })
 
   test('a removed shortcut matches nothing, and a reset brings the table’s back', () => {

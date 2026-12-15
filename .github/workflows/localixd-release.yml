@@ -122,7 +122,10 @@ jobs:
   # The whole gate, run beside the builds: publishing waits for it.
   gate:
     name: localixd check
-    runs-on: [self-hosted, docker]
+    # GitHub's runner: a release's tag comes with main's push, whose localixd-ci runs the same
+    # suite on the lab's Docker host at the same time, and there the link's tests, which start many
+    # daemons at once, found no room for one more process (`fork`: EAGAIN).
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     defaults:
       run:
@@ -511,7 +514,9 @@ jobs:
           cp dist/install.sh "$mirror/install.sh"
           echo "MIRROR=$mirror" >> "$GITHUB_ENV"
           home="$(mktemp -d)"
-          env -i HOME="$home" PATH=/usr/bin:/bin LOCALIXD_RELEASE_URL="file://$mirror/localixd" sh "$mirror/install.sh"
+          # LOCALIXD_NO_LOGIN: install.sh would sign the machine in to the live Localix ID and wait
+          # for someone to type the code; the test installs and stops there.
+          env -i HOME="$home" PATH=/usr/bin:/bin LOCALIXD_RELEASE_URL="file://$mirror/localixd" LOCALIXD_NO_LOGIN=1 sh "$mirror/install.sh"
           [ "$(env -i HOME="$home" PATH=/usr/bin:/bin "$home/.local/bin/localixd" --version)" = "$VERSION" ]
           env -i HOME="$home" PATH=/usr/bin:/bin "$home/.local/bin/localixd" harnesses
       # Alpine: the executable is static and needs nothing of the system. The lab's runner is a
@@ -539,7 +544,7 @@ jobs:
                 [ "$(uname -m)" = "$MACHINE" ]
                 apk add -q curl openssh-keygen
                 adduser -D person
-                su person -c "LOCALIXD_RELEASE_URL=file:///mirror/localixd sh /mirror/install.sh"
+                su person -c "LOCALIXD_RELEASE_URL=file:///mirror/localixd LOCALIXD_NO_LOGIN=1 sh /mirror/install.sh"
                 [ "$(su person -c "/home/person/.local/bin/localixd --version")" = "$VERSION" ]
                 su person -c "/home/person/.local/bin/localixd harnesses"
               '
