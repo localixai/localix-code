@@ -37,6 +37,8 @@
 - A page in the window keeps what the person selected on it when they click into the composer,
   drawn as an inactive selection as the system's browser draws it, so the message's page chip
   carries it; before, the page dropped its selection as soon as it lost the keyboard.
+- Settings › Machines › This Mac names a localixd of the person's own in `~/.local/bin` "Your own
+  copy" before its path, no longer saying the folder twice.
 - When the localixd answering is an older one that was kept because it runs work (localixd 0.9.0
   tells this as `ai.localix/outdated`), the Event Center says the newer one is ready, with a
   row to localixd's panel, where Restart localixd starts it. The row never restarts it itself,

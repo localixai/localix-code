@@ -39,7 +39,7 @@ impl Origin {
         match self {
             Self::Named => "from LOCALIX_CODE_LOCALIXD",
             Self::Path => "from your PATH",
-            Self::LocalBin => "from ~/.local/bin",
+            Self::LocalBin => "your own copy",
             Self::Kept => "kept up to date by Localix Code",
         }
     }
