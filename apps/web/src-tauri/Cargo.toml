@@ -4,7 +4,7 @@
 # window's bridge, the phone's own servers) is the phone plugin (`plugins/phone`).
 [package]
 name = "localix-code"
-version = "0.10.0"
+version = "0.11.0"
 edition = "2024"
 rust-version = "1.92"
 description = "Localix Code: your coding agents through localixd, on the Mac and the phone"

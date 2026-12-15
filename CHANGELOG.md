@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.11.0
+
 - The Mac: what you type reaches the chat, a terminal or a page as you typed it. macOS's smart
   quotes, dashes, text replacements and autocorrection no longer change it (a message `grep "a"`
   was sent as `grep “a”`, and JSON did not parse). Only this app's web views are changed, for its
