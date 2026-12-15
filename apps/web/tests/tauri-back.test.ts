@@ -2,9 +2,25 @@
  * Android's Back, one press: what is open over the page shuts first, else the page steps back,
  * else the app goes behind the others.
  */
-import { describe, expect, test } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 
 import { onBack, onTold, toldOf } from '../src/host/platform/tauri-back.ts'
+
+// A moment of the gesture also makes the open layer follow it, which reads the document: here
+// one with no layer open, so only the press is seen. The global is put back at the file's end,
+// since the files run around this one keep pages of their own there.
+const kept = Object.getOwnPropertyDescriptor(globalThis, 'document')
+beforeAll(() => {
+  Object.defineProperty(globalThis, 'document', {
+    value: { querySelectorAll: () => [], querySelector: () => null },
+    configurable: true,
+    writable: true,
+  })
+})
+afterAll(() => {
+  if (kept) Object.defineProperty(globalThis, 'document', kept)
+  else Reflect.deleteProperty(globalThis, 'document')
+})
 
 /** What one press does, by whether something was open and the page has history. */
 const press = (closes: boolean, canGoBack: boolean) => {
