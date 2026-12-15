@@ -1,10 +1,11 @@
 /**
  * The person's Chrome in a chat's `window` tool, beside the window's own pages: offered (its
  * `browser` field and words in the schema) only while Chrome is offered; `open` with
- * `browser: "chrome"` and every action on a `c:` key forwarded to Chrome with the chat and the
- * extension's own keys, its answer said back in the window's keys; the listing shows that chat's
- * Chrome tabs after its own; a call for Chrome while it is not offered, or not reachable, is
- * refused with the reason and never done in another browser.
+ * `browser: "chrome"` and every action on a `c:` key forwarded to Chrome with the chat, its keys
+ * as they are, since Chrome keys a chat's tabs `c:w1` itself; its answer reaches the agent as
+ * Chrome said it, a page's text and addresses untouched; the listing shows that chat's Chrome tabs
+ * after its own; a call for Chrome while it is not offered, or not reachable, is refused with the
+ * reason and never done in another browser.
  */
 import { describe, expect, test } from 'bun:test'
 
@@ -12,6 +13,11 @@ import type { ChromeBrowser, WindowDocs, WindowHands } from '../src/index.ts'
 import { daemonWindow, standIn } from '../src/index.ts'
 
 type Input = Readonly<Record<string, unknown>>
+
+/** What Chrome says of a page it opened: its keys are already the window's, and the page's own
+ *  words and address name things that only look like keys. */
+const PAGE =
+  'c:w1 (browser): Opened https://www.w3.org/.\n\n- heading "w2 is a word"\n- link "w3" [e2]'
 
 const DOCS: WindowDocs = {
   tabs: () => [],
@@ -50,15 +56,18 @@ function rig(chromeOn = true, reachable = true) {
       if (!reachable) throw new Error('Chrome is not connected.')
       heard.push(`chrome ${chat} ${name} ${JSON.stringify(input)}`)
       if (input['action'] === 'list')
-        return { text: 'Open:\nw1 (browser): Docs (docs.test), yours\nVersion 3.', isError: false }
+        return {
+          text: 'Open:\nc:w1 (browser): W3C (www.w3.org), yours\nVersion 3.',
+          isError: false,
+        }
       if (input['action'] === 'screenshot')
         return {
-          text: 'w1: Screenshot',
+          text: 'c:w1: Screenshot',
           isError: false,
           images: [{ data: 'AA', mimeType: 'image/jpeg' }],
         }
-      if (input['tab'] === 'w9') return { text: 'there is no browser tab `w9`', isError: true }
-      return { text: 'w1 (browser): Opened https://docs.test.', isError: false }
+      if (input['tab'] === 'c:w9') return { text: 'there is no browser tab `c:w9`', isError: true }
+      return { text: PAGE, isError: false }
     },
   }
   const tools = daemonWindow({
@@ -85,11 +94,13 @@ describe("the person's Chrome in a chat's window", () => {
     expect(schema()).not.toContain('Chrome')
   })
 
-  test("open in Chrome goes there with the chat's scope, said in the window's keys", async () => {
+  test("open in Chrome goes there with the chat's scope; its answer reaches the agent unchanged", async () => {
     const { heard, call } = rig()
-    const out = await call({ action: 'open', browser: 'chrome', url: 'docs.test' })
-    expect(out).toEqual({ text: 'c:w1 (browser): Opened https://docs.test.', isError: false })
-    expect(heard).toEqual(['chrome chat-1 window {"action":"open","url":"docs.test"}'])
+    const out = await call({ action: 'open', browser: 'chrome', url: 'www.w3.org' })
+    expect(out).toEqual({ text: PAGE, isError: false })
+    expect(out.text).toContain('https://www.w3.org/')
+    expect(out.text).toContain('w2 is a word')
+    expect(heard).toEqual(['chrome chat-1 window {"action":"open","url":"www.w3.org"}'])
   })
 
   test('every action on a `c:` key is Chrome’s; the pages keep theirs', async () => {
@@ -105,12 +116,12 @@ describe("the person's Chrome in a chat's window", () => {
     const shot = await call({ action: 'screenshot', tab: 'c:w1' })
     expect(shot.images).toEqual([{ data: 'AA', mimeType: 'image/jpeg' }])
     expect(heard).toEqual([
-      'chrome chat-1 window {"action":"interact","tab":"w1","click":"e2"}',
-      'chrome chat-1 window {"action":"close","tabs":["w1","w2"]}',
-      'chrome chat-1 window {"action":"steps","steps":[{"action":"interact","tab":"w1","read":true},"wait Saved"]}',
+      'chrome chat-1 window {"action":"interact","tab":"c:w1","click":"e2"}',
+      'chrome chat-1 window {"action":"close","tabs":["c:w1","c:w2"]}',
+      'chrome chat-1 window {"action":"steps","steps":[{"action":"interact","tab":"c:w1","read":true},"wait Saved"]}',
       'pages interact {"action":"interact","tab":"p:a","click":"e2"}',
       'pages open {"action":"open","url":"shop.test"}',
-      'chrome chat-1 window {"action":"screenshot","tab":"w1"}',
+      'chrome chat-1 window {"action":"screenshot","tab":"c:w1"}',
     ])
   })
 
@@ -122,7 +133,7 @@ describe("the person's Chrome in a chat's window", () => {
   test("the listing shows the chat's Chrome tabs after its pages", async () => {
     const { text } = await rig().call({ action: 'list' })
     expect(text).toContain('p:a (browser, internal) [shown]: Shop — shop.test')
-    expect(text).toContain('Chrome:\nc:w1 (browser): Docs (docs.test), yours')
+    expect(text).toContain('Chrome:\nc:w1 (browser): W3C (www.w3.org), yours')
     expect(text).not.toContain('Version 3.')
     expect(text.indexOf('p:a')).toBeLessThan(text.indexOf('c:w1'))
   })

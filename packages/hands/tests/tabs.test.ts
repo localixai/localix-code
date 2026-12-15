@@ -1,9 +1,13 @@
 /**
  * The agent's tabs over a fake of Chrome's: beside a chat, `w1` is the person's tab and a tab of
  * the agent's own opens beside it, side by side; with no chat beside (another client's agent),
- * every tab is the agent's own, in the window's group. Only the agent's own are ever closed.
+ * every tab is the agent's own, in the window's group. Only the agent's own are ever closed. A
+ * chat of Localix Code calls with its scope, and its tabs are keyed under the window's prefix
+ * (`c:w1`) here, where they are made; a call with none keys them `w1`.
  */
 import { describe, expect, test } from 'bun:test'
+
+import { CHROME_TAB_PREFIX } from '@localix-code/runtime'
 
 import type { Place, TabsChrome } from '../src/tabs.ts'
 import { HandTabs } from '../src/tabs.ts'
@@ -82,5 +86,26 @@ describe('HandTabs', () => {
     expect(tabs.list().map((tab) => tab.key)).toEqual(['w1', 'w2'])
     expect(tabs.list()[0]?.detail).toContain('the tab this chat is beside')
     expect(tabs.list()[1]?.detail).toContain('yours, side by side with w1')
+  })
+
+  test("a chat's scoped tabs are keyed under the window's prefix where they are made", async () => {
+    const { chrome, removed } = fake()
+    const tabs = new HandTabs(null, chrome, CHROME_TAB_PREFIX)
+    expect((await tabs.forOpen(undefined, false)).tab.key).toBe('c:w1')
+    expect((await tabs.forOpen(undefined, false)).tab.key).toBe('c:w2')
+    expect(tabs.list().map((tab) => tab.key)).toEqual(['c:w1', 'c:w2'])
+    expect(tabs.get('c:w1')).toEqual({ key: 'c:w1', id: 101 })
+    expect(await failure(Promise.resolve().then(() => tabs.get('w1')))).toBe(
+      'there is no browser tab `w1`: the tabs are c:w1, c:w2',
+    )
+    expect(await tabs.close(['c:w2'])).toEqual(['c:w2'])
+    expect(removed).toEqual([102])
+  })
+
+  test('beside a chat with a prefix, the words name the keyed tab', async () => {
+    const { chrome } = fake()
+    const tabs = new HandTabs(7, chrome, CHROME_TAB_PREFIX)
+    await tabs.forOpen(undefined, true)
+    expect(tabs.list()[1]?.detail).toContain('yours, side by side with c:w1')
   })
 })

@@ -6,6 +6,8 @@
  */
 import { describe, expect, test } from 'bun:test'
 
+import { CHROME_TAB_PREFIX } from '@localix-code/runtime'
+
 import { BROWSER_FIELDS } from '../src/fields.ts'
 import { description, guide } from '../src/guide.ts'
 import { INTERACT_FIELDS } from '../src/interact.ts'
@@ -22,6 +24,27 @@ describe('the guide', () => {
     expect(description('beside')).toContain('`w1` is the tab this chat is beside')
     expect(description('own')).not.toContain('`w1` is the tab')
     expect(description('own')).toContain('in tabs you open')
+  })
+
+  test("a scoped chat's guide names its tabs as they are keyed, an unscoped one as `w1`", () => {
+    const scoped = [
+      description('own', CHROME_TAB_PREFIX),
+      guide('window', 'own', CHROME_TAB_PREFIX),
+      guide('commands', 'own', CHROME_TAB_PREFIX),
+    ]
+    for (const said of scoped) {
+      expect(said).toContain('c:w1')
+      expect(said).not.toMatch(/(^|[^:])\bw\d\b/)
+    }
+    expect(guide('window', 'own', CHROME_TAB_PREFIX)).toContain('"tabs": ["c:w1", "c:w2"]')
+    expect(guide('commands', 'own', CHROME_TAB_PREFIX)).toContain('`wait c:w3\nready`')
+    expect(description('beside', CHROME_TAB_PREFIX)).toContain(
+      '`c:w1` is the tab this chat is beside',
+    )
+    for (const said of [description('own'), guide('window', 'own'), guide('commands', 'own')]) {
+      expect(said).toContain('w1')
+      expect(said).not.toContain('c:w')
+    }
   })
 
   test('offers nothing Chrome cannot do', () => {

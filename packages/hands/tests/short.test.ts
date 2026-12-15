@@ -88,6 +88,23 @@ describe('stepOf', () => {
   })
 })
 
+describe('a step under a prefix', () => {
+  test('takes a tab keyed with it first, and a bare key too, to be refused by name', () => {
+    expect(stepOf('wait c:w3 ready', 'c:')).toEqual({
+      action: 'interact',
+      tab: 'c:w3',
+      wait_for: 'ready',
+    })
+    expect(stepOf('click c:w1 e6', 'c:')).toEqual({ action: 'interact', tab: 'c:w1', click: 'e6' })
+    expect(stepOf('click w1 e6', 'c:')).toEqual({ action: 'interact', tab: 'w1', click: 'e6' })
+    expect(stepOf('wait c:w3', 'c:')).toEqual({ action: 'interact', wait_for: 'c:w3' })
+  })
+
+  test('with none, a prefixed word is no tab', () => {
+    expect(stepOf('click c:w1 e6')).toEqual({ action: 'interact', click: ['c:w1', 'e6'] })
+  })
+})
+
 describe('commandsGuide', () => {
   test('lists every verb from the one table', () => {
     const guide = commandsGuide()

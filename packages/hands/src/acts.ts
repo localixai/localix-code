@@ -12,6 +12,8 @@ import type { Where } from './guide.ts'
 import { guide } from './guide.ts'
 import type { Done, Interacted, PagePort, Picture } from './interact.ts'
 import { runInteract, unread } from './interact.ts'
+import type { KeyPrefix } from './keys.ts'
+import { tabKey } from './keys.ts'
 import type { Step } from './steps.ts'
 import { planSteps, runSteps, STEP_ACTIONS } from './steps.ts'
 import type { Made } from './tabs.ts'
@@ -31,13 +33,17 @@ interface TabsPort<T extends KeyedTab> {
   readonly get: (key: unknown) => T
   readonly forOpen: (key: unknown, beside: boolean) => Promise<{ tab: T; made: Made }>
   readonly close: (keys: readonly string[]) => Promise<string[]>
+  /** What Chrome's tab keys start with (`keys.ts`), which every answer and the guide say; none
+   *  where the tabs are not Chrome's `w` keys (the window's own pages). */
+  readonly prefix?: KeyPrefix
 }
 
-/** What `open` adds when it made a tab. */
-const MADE: Readonly<Record<Exclude<Made, null>, string>> = {
-  split: ' It is side by side with w1, so the person sees both.',
-  behind: ' It is a tab behind w1 (this Chrome has no split view): the person sees w1.',
-  own: ' It is a tab of yours, in your own window, in the tab group Localix.',
+/** What `open` adds when it made a tab, the chat's tab named by its key `beside`. */
+const MADE: Readonly<Record<Exclude<Made, null>, (beside: string) => string>> = {
+  split: (beside) => ` It is side by side with ${beside}, so the person sees both.`,
+  behind: (beside) =>
+    ` It is a tab behind ${beside} (this Chrome has no split view): the person sees ${beside}.`,
+  own: () => ' It is a tab of yours, in your own window, in the tab group Localix.',
 }
 
 /** A picture of a tab, or of an element in it, and its size in pixels. */
@@ -79,13 +85,17 @@ export class HandActs<T extends KeyedTab> {
 
   constructor(private readonly ports: HandsPorts<T>) {}
 
+  private get prefix(): KeyPrefix {
+    return this.ports.tabs.prefix ?? ''
+  }
+
   readonly doers: Readonly<Record<HandAction, (input: Input) => Promise<Done>>> = {
     open: (input) => this.open(input),
     interact: (input) => this.interact(input),
     screenshot: (input) => this.screenshot(input),
     close: (input) => this.close(input),
     guide: async (input) => ({
-      report: guide(input['topic'], this.ports.where),
+      report: guide(input['topic'], this.ports.where, this.prefix),
       state: null,
       missed: false,
     }),
@@ -103,7 +113,7 @@ export class HandActs<T extends KeyedTab> {
       (ready
         ? `Opened ${url}.`
         : `Opening ${url} did not finish cleanly (the page is still loading).`) +
-      (made === null ? '' : MADE[made])
+      (made === null ? '' : MADE[made](tabKey(this.prefix, 1)))
     const report = [opened, read.report].filter((part) => part !== '').join('\n\n')
     return { report: `${tab.key} (browser): ${report}`, state: read.state, missed: false }
   }
@@ -169,7 +179,7 @@ export class HandActs<T extends KeyedTab> {
   /** The call's steps, run in order; what the caller read of its pages is theirs again before
    *  each step, since a step's own reads are not the caller's. */
   private async steps(input: Input): Promise<Done> {
-    const steps = planSteps(input['steps'])
+    const steps = planSteps(input['steps'], this.prefix)
     const caller = this.copy()
     const done = await runSteps(
       steps,

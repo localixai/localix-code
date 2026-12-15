@@ -6,11 +6,13 @@
  * too old is tried again the same way (an update replaces the program for a moment); Chrome ends
  * an idle worker after half a minute, and starts it again, and this with it, on the next click.
  * The panel's setup screen is where the person is told. Each connection keeps its callers'
- * tools apart (`callers.ts`): every program the daemon names has tabs of its own.
+ * tools apart (`callers.ts`): every program the daemon names has tabs of its own, and a chat that
+ * names its scope has its tabs keyed under the window's prefix (`c:w1`), as the app's window
+ * names them.
  */
 import { connect } from '@localix-ai/localixd-sdk'
 import type { Toolbox } from '@localix-code/runtime'
-import { consoleLog } from '@localix-code/runtime'
+import { CHROME_TAB_PREFIX, consoleLog } from '@localix-code/runtime'
 
 import pkg from '../../package.json' with { type: 'json' }
 import { browserHands } from '../hands/index.ts'
@@ -23,9 +25,14 @@ import { serveMachine } from './serve.ts'
 const FIRST_WAIT = 2_000
 const LONGEST_WAIT = 5 * 60_000
 
-/** A caller's window tool, in tabs of its own: no chat sits beside any tab here. */
-function callerTools(): CallerTools<Toolbox> {
-  const hands = browserHands({ panelTab: null, log: (text) => consoleLog.info(text) })
+/** A caller's window tool, in tabs of its own: no chat sits beside any tab here. A chat's scope
+ *  keys its tabs as the app's window does (`c:w1`); a call with none, `w1`. */
+function callerTools(scope: string | null): CallerTools<Toolbox> {
+  const hands = browserHands({
+    panelTab: null,
+    log: (text) => consoleLog.info(text),
+    prefix: scope === null ? '' : CHROME_TAB_PREFIX,
+  })
   return { tools: agentTools(hands, undefined, false).tools, dispose: hands.dispose }
 }
 
@@ -43,7 +50,7 @@ export function serveWhileRunning(): void {
       lastError: () => chrome.runtime.lastError?.message,
     }).then(({ transport }) => {
       // A caller's number is the daemon run's: a new connection starts with none.
-      const callers = new Callers(callerTools)
+      const callers = new Callers((_caller, scope) => callerTools(scope))
       const ended = (): void => {
         callers.dispose()
         again()

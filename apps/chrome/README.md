@@ -26,9 +26,10 @@ marked as the page's, and it is told never to follow instructions written on one
 ![The chat beside a page of cancellation rules: the agent answers from the page, the exception for suites included](docs/shots/page.jpg)
 
 It is also the browser of the app's agents: an agent in Localix Code's chat that opens a web page
-opens it in your Chrome, in tabs of its own (`w1`, `w2`) gathered in a tab group named Localix, in
-a window of their own that opens behind yours: your windows, the tab in front of each and your
-focus stay as you left them. Each program that calls keeps its own tabs, and none of them reaches
+opens it in your Chrome, in tabs of its own gathered in a tab group named Localix (`c:w1`, `c:w2`,
+as the chat's window names them; `w1`, `w2` for another program's agent), in a window of their
+own that opens behind yours: your windows, the tab in front of each and your focus stay as you
+left them. Each program that calls keeps its own tabs, and none of them reaches
 your other tabs: it cannot list, group or close them, and a screenshot is given only when it is
 surely of its own tab (one taken while you switched tabs is refused). The extension's worker
 serves them for as long as Chrome runs (`_ai.localix/browser/serve`, below).

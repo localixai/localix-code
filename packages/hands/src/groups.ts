@@ -2,11 +2,14 @@
  * The person's tabs of the chat's window, as the agent sees and sorts them when asked: `tabs`
  * lists them by Chrome's id with their groups, `group` makes a group of some, adds to one or
  * changes its title, colour and fold, `ungroup` takes tabs out. Only titles and addresses are
- * seen; nothing is read or done inside a tab but `w1`. Everything a call names is checked before
+ * seen; nothing is read or done inside a tab but the chat's (`w1`, keyed as its tabs are:
+ * `keys.ts`). Everything a call names is checked before
  * the first change, so a call that is refused changes nothing, and a group holding the tab the
  * person is on is never collapsed, since Chrome would move them off it. `close` with their ids
  * closes tabs of the person's they asked to close, never the one the chat is beside.
  */
+import type { KeyPrefix } from './keys.ts'
+import { tabKey } from './keys.ts'
 import { clipped } from './reading.ts'
 
 /** Chrome's group colours, in the order a new group with none asked takes the first one free. */
@@ -137,6 +140,8 @@ export class WindowGroups {
   constructor(
     private readonly port: WindowTabsPort,
     private readonly beside: number | null,
+    /** What the chat's tabs' keys start with, the one beside it named so. */
+    private readonly prefix: KeyPrefix = '',
   ) {}
 
   /** The window's tabs in their order, each group's under its name. */
@@ -231,7 +236,7 @@ export class WindowGroups {
   private line(tab: TabInfo): string {
     const marks = [
       tab.pinned ? 'pinned' : '',
-      tab.id === this.beside ? 'w1: beside this chat' : '',
+      tab.id === this.beside ? `${tabKey(this.prefix, 1)}: beside this chat` : '',
       tab.active ? 'in front' : '',
     ].filter((mark) => mark !== '')
     const page = `${tab.id} ${clipped(tab.title, 80)} (${shortUrl(tab.url)})`

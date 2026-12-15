@@ -4,6 +4,8 @@
  * topic, so the short form and the action never drift apart. A verb Chrome cannot do (a script, a
  * size, a terminal) is not in it, nor `list`, the tool's own call.
  */
+import type { KeyPrefix } from './keys.ts'
+import { isTabWord, tabKey } from './keys.ts'
 import { distance, words } from './short-words.ts'
 
 export { words }
@@ -145,9 +147,6 @@ const VERBS: Readonly<Record<string, Verb>> = {
   },
 }
 
-/** `w1`: a tab's key, never a ref (`e12`). */
-const isTab = (word: string): boolean => /^[a-df-z]\d+$/.test(word)
-
 /** The words and flags of `rest`, and where the words after `--` begin. */
 function split(row: Verb, rest: readonly string[], usage: (why: string) => Error) {
   const flags = new Map<string, string | null>()
@@ -168,20 +167,21 @@ function split(row: Verb, rest: readonly string[], usage: (why: string) => Error
   return { flags, kept, literal }
 }
 
-/** `rest`, the words after the verb, read by its row: flags by name, the tab first. */
-function read(name: string, row: Verb, rest: readonly string[]): Given {
+/** `rest`, the words after the verb, read by its row: flags by name, the tab (under `prefix`) first. */
+function read(name: string, row: Verb, rest: readonly string[], prefix: KeyPrefix): Given {
   const usage = (why: string) => new Error(`${name}: ${why}: ${row.synopsis}`)
   const { flags, kept, literal } = split(row, rest, usage)
-  const first = kept[0] !== undefined && isTab(kept[0])
-  if (row.tab === 'must' && !first) throw usage('needs a tab: `w1`')
+  const first = kept[0] !== undefined && isTabWord(kept[0], prefix)
+  if (row.tab === 'must' && !first) throw usage(`needs a tab: \`${tabKey(prefix, 1)}\``)
   const maybe = row.tab === 'maybe' && first && literal > 0 && kept.length > row.needs
   const tab = row.tab === 'must' || maybe ? (kept.shift() ?? null) : null
   if (kept.length < row.needs) throw usage('needs more')
   return { tab, words: kept, flags, usage }
 }
 
-/** One step written as a string, as its action; an `Error` that says how it is written. */
-export function stepOf(line: string): Action {
+/** One step written as a string, as its action, its tab a key under `prefix`; an `Error` that
+ *  says how it is written. */
+export function stepOf(line: string, prefix: KeyPrefix = ''): Action {
   const [name, ...rest] = words(line)
   if (name === undefined) throw new Error('a step is empty')
   const row = VERBS[name]
@@ -194,14 +194,17 @@ export function stepOf(line: string): Action {
     const guess = near === undefined ? '' : `, did you mean \`${near.one}\`?`
     throw new Error(`no command \`${name}\`${guess} The commands: ${names.join(', ')}`)
   }
-  return row.build(read(name, row, rest))
+  return row.build(read(name, row, rest, prefix))
 }
 
 const LEAD = `Short steps: each a \`window\` action in a few words, given as a string in \`steps\`.
 \`{"action": "steps", "steps": ["<step>", …]}\`, each step one of these, or an action's object:`
 
-const RULES = `TAB (\`w1\`) comes first, and only when what the step needs still follows it: \`wait w3
-ready\` waits in w3 for "ready", \`wait w3\` waits for "w3". With none, a step works in the page
+/** How a step finds its tab and runs, its keys under `prefix`. */
+const rules = (prefix: KeyPrefix): string => {
+  const [first, third] = [tabKey(prefix, 1), tabKey(prefix, 3)]
+  return `TAB (\`${first}\`) comes first, and only when what the step needs still follows it: \`wait ${third}
+ready\` waits in ${third} for "ready", \`wait ${third}\` waits for "${third}". With none, a step works in the page
 the step before used, else the one you used last; each answer starts with its tab's id.
 REF is a ref of the outline (\`e12\`) or a control's exact name (\`click "Create account"\`), so a
 page you have not read is worked in one call. A step splits into words as a shell does, with no
@@ -217,9 +220,11 @@ The steps run in order in one call, each checked before the first runs. The firs
 misses (a ref gone, a name no control has, text that never showed) stops the rest, and the call
 is an error. The answer is a line a step and, once, the last step's tab: a page's changes told
 against what you last read whole. At most 16 steps, a \`shot\` only last.`
+}
 
-/** The guide's topic of the short commands: the table, then how steps find their tab and run. */
-export function commandsGuide(): string {
+/** The guide's topic of the short commands: the table, then how steps find their tab (a key under
+ *  `prefix`) and run. */
+export function commandsGuide(prefix: KeyPrefix = ''): string {
   const listed = Object.values(VERBS).map((one) => `- \`${one.synopsis}\`: ${one.says}.`)
-  return `${LEAD}\n${listed.join('\n')}\n\n${RULES}`
+  return `${LEAD}\n${listed.join('\n')}\n\n${rules(prefix)}`
 }
