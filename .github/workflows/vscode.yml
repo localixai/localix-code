@@ -63,7 +63,10 @@ jobs:
     # expected, actual and diff pictures and the trace are kept. Then the link's cryptography and
     # store (packages/transport-relay) in Chromium, Firefox and WebKit (`bun run test:link`, the
     # page's end-to-end tests in apps/web), in the same image.
-    runs-on: [self-hosted, docker]
+    # GitHub's runner: a container job needs the runner's own Node (its externals) on the machine
+    # the container runs on, and the lab's Docker runners, themselves containers, have it only
+    # inside them (checkout fails on /__e/node24). The repository is public, so this costs nothing.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     container:
       # mcr.microsoft.com/playwright:v1.66.0-noble, the version `apps/catalog` and `apps/web` pin.

@@ -34,8 +34,10 @@ concurrency:
   cancel-in-progress: true
 jobs:
   relay:
-    # A pull request from a fork runs on GitHub's runner, never the lab's own.
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || fromJSON('["self-hosted", "docker"]') }}
+    # GitHub's runner: a container job needs the runner's own Node (its externals) on the machine
+    # the container runs on, and the lab's Docker runners, themselves containers, have it only
+    # inside them (checkout fails on /__e/node24). The repository is public, so this costs nothing.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     container:
       # mcr.microsoft.com/playwright:v1.66.0-noble, the version `apps/web` pins.
