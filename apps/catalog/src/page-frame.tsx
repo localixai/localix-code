@@ -2,11 +2,11 @@
  * A web page as a document, alone (`?page=<state>`, TERM-136): the ui's own `WebDoc` over the whole
  * frame, given a stand-in for the platform's pages that lays a drawn site where the native view
  * would lie (`place`), so the bar, its rows and the page's place are seen as the Mac shows them.
- * Each state is reached as a person reaches it, by pressing the bar's controls and typing; `browser`
- * is the tab where the platform shows no pages.
+ * Each state is reached as a person reaches it, by pressing the bar's controls and typing; `working`
+ * is a page an agent acts in; `browser` is the tab where the platform shows no pages.
  */
 import type { FindAsk, Found, PagePlace, PageState, WebPages } from '@localix-code/ui'
-import { HostProvider, WebPagesContext, createPageStore } from '@localix-code/ui'
+import { HostProvider, WebPagesContext, createPageStore, pageWorkBegins } from '@localix-code/ui'
 import { WebDoc } from '@localix-code/ui/catalog'
 import { createRoot } from 'react-dom/client'
 
@@ -35,6 +35,8 @@ interface PageFrame {
   readonly typed?: string
   readonly enter?: boolean
   readonly picks?: boolean
+  /** An agent acts in the page: the bar offers Stop the Agent. */
+  readonly working?: boolean
 }
 
 const STATES: Readonly<Record<string, PageFrame>> = {
@@ -58,6 +60,7 @@ const STATES: Readonly<Record<string, PageFrame>> = {
   },
   'address-wrong': { state: loaded, press: ['Address'], typed: 'acme settings', enter: true },
   'long-address': { state: { ...loaded, url: LONG } },
+  working: { state: loaded, working: true },
   browser: { state: null },
 }
 
@@ -163,6 +166,8 @@ export function drawPage(root: HTMLElement, name: string): void {
   const frame = STATES[name] ?? { state: loaded }
   const store = createPageStore({ post: () => undefined, saved: null, save: () => undefined })
   const pages = frame.state === null ? null : standIn({ ...frame, state: frame.state })
+  // The frame's page stays worked in for as long as it is shown.
+  if (frame.working === true) pageWorkBegins('p1')
   createRoot(root).render(
     <HostProvider value={store.host}>
       <WebPagesContext.Provider value={pages}>

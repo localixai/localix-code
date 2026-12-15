@@ -1,13 +1,16 @@
 /**
  * Which pages an agent works in, as a page's tab reads it (TERM-136): marked while any of its
  * calls run, unmarked when the last ends (an end said twice counts once), and a stop the person
- * gives reaches the host's way to end the agent's calls there.
+ * gives reaches the host's way to end the agent's calls there. While it works the page's tab
+ * shows the working mark in place of its glyph, and the page's bar a Stop the Agent button.
  */
 import { afterAll, expect, test } from 'bun:test'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { pageWorkBegins, setPageWorkStop, stopPageWork, usePageWorking } from '../src/index.ts'
+import { WebBar } from '../src/web/web-bar.tsx'
+import { TabGlyph } from '../src/workspace/doc-tab.tsx'
 import { openPage } from './support/page.ts'
 
 const page = openPage()
@@ -45,4 +48,62 @@ test("the person's stop reaches the host", () => {
   setPageWorkStop(null)
   stopPageWork('p3')
   expect(stopped).toEqual(['p2'])
+})
+
+const STATE = {
+  url: 'https://shop.test/',
+  title: 'Shop',
+  loading: false,
+  back: false,
+  forward: false,
+  failed: null,
+  epoch: 'e1',
+}
+
+function Bar() {
+  return (
+    <WebBar
+      state={STATE}
+      go={() => undefined}
+      size={null}
+      sized={() => undefined}
+      finding={false}
+      find={() => undefined}
+      commenting={false}
+      comment={() => undefined}
+      page="p4"
+    />
+  )
+}
+
+test('while an agent works in a page, its tab shows it and its bar can stop it', async () => {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  const doc = { kind: 'page', id: 'p4', url: STATE.url } as const
+  await act(async () =>
+    root.render(
+      <>
+        <TabGlyph doc={doc} />
+        <Bar />
+      </>,
+    ),
+  )
+  const stopButton = () => host.querySelector('[aria-label="Stop the Agent"]')
+  const working = () => host.querySelector('[role="img"][aria-label="Agent working"]')
+  expect(stopButton()).toBeNull()
+  expect(working()).toBeNull()
+  const ends = pageWorkBegins('p4')
+  await act(async () => undefined)
+  expect(working()).not.toBeNull()
+  const stopped: string[] = []
+  setPageWorkStop((id) => void stopped.push(id))
+  await act(async () => (stopButton() as HTMLButtonElement).click())
+  expect(stopped).toEqual(['p4'])
+  setPageWorkStop(null)
+  ends()
+  await act(async () => undefined)
+  expect(stopButton()).toBeNull()
+  expect(working()).toBeNull()
+  await act(async () => root.unmount())
 })

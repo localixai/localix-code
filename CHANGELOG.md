@@ -12,6 +12,9 @@
   agent's runs in a page: only the probe's named calls, in Localix's own world of the page. With
   Agent access off no page is reached, and a page's handle in a message names its tools only
   while it is on. A message's page chip now carries the text the person selected on that page.
+  While the agent acts in a page, its tab shows the working mark in place of its glyph and the
+  page's bar ends with Stop the Agent, which ends what the agent waits on there and tells it the
+  person stopped it.
 - When the localixd answering is an older one that was kept because it runs work (localixd 0.9.0
   tells this as `ai.localix/outdated`), the Event Center says the newer one is ready, with a
   row to localixd's panel, where Restart localixd starts it. The row never restarts it itself,

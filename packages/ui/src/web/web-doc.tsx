@@ -145,6 +145,7 @@ function LivePage(props: { readonly pages: WebPages; readonly id: string; readon
         find={() => (find.open ? find.close() : find.show())}
         commenting={comment.picking || comment.picked !== null}
         comment={comment.start}
+        page={id}
       />
       {find.open ? (
         <TerminalFind
