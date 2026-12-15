@@ -1,0 +1,19 @@
+# gitleaks findings that are not secrets, reviewed one by one (2026-12-15). CI scans the whole
+# history and pushed history is not rewritten, so they are kept here by fingerprint:
+# - key-table.ts: key chords (cmd+shift+enter, ctrl+shift+cmd+up/down);
+# - git-repos.test.ts, repositories.rs: folder names in a test's list (api/vendor/lib);
+# - localixd/docs/link.md: public keys in the docs' examples (an Ed25519 proof, a pairing link).
+9d98f519e2ae2a75869a9f1176aac4b688978a1a:packages/runtime/tests/git-repos.test.ts:generic-api-key:54
+9d98f519e2ae2a75869a9f1176aac4b688978a1a:packages/ui/src/workspace/key-table.ts:generic-api-key:54
+9d98f519e2ae2a75869a9f1176aac4b688978a1a:packages/ui/src/workspace/key-table.ts:generic-api-key:71
+9d98f519e2ae2a75869a9f1176aac4b688978a1a:packages/ui/src/workspace/key-table.ts:generic-api-key:76
+02411dc206c6d3952898f0f4a5f821663e98b532:packages/ui/src/workspace/key-table.ts:generic-api-key:54
+02411dc206c6d3952898f0f4a5f821663e98b532:packages/ui/src/workspace/key-table.ts:generic-api-key:71
+02411dc206c6d3952898f0f4a5f821663e98b532:packages/ui/src/workspace/key-table.ts:generic-api-key:76
+b8dd20b7d4d4dee416a6d6174b67202d11682bed:packages/runtime/tests/git-repos.test.ts:generic-api-key:54
+9d98f519e2ae2a75869a9f1176aac4b688978a1a:localixd/crates/localixd/src/git/repositories.rs:generic-api-key:140
+9d98f519e2ae2a75869a9f1176aac4b688978a1a:localixd/docs/link.md:generic-api-key:106
+9d98f519e2ae2a75869a9f1176aac4b688978a1a:localixd/docs/link.md:generic-api-key:418
+6766335bf7765ec46a264ea882a44ee578fd3086:localixd/docs/link.md:generic-api-key:418
+582265a41685de36c2a580d4bd069f4b186f3828:localixd/docs/link.md:generic-api-key:96
+da89e7ce55359c4324fa93a11e8403c9da7d1e36:localixd/crates/localixd/src/git/repositories.rs:generic-api-key:124
