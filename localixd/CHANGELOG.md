@@ -6,9 +6,6 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
-- An agent added by a command not found on the machine is told by the name the person gave it,
-  in plain words: "<command> is not found on this machine, so <name> cannot start until it is
-  installed" (it named the agent's id and said it "reads missing").
 ### Added
 - Each listed session says where it came from (`ai.localix/origin` on every `session/list` entry
   and the session of `_ai.localix/sessions/changed`): `made`, a client made it through this
@@ -34,6 +31,9 @@ Every change a person who runs localixd would notice. The format is
   (`docs/protocol.md`, "`_ai.localix/browser/serve` and `browser/call`").
 
 ### Fixed
+- An agent added by a command not found on the machine is told by the name the person gave it,
+  in plain words: "<command> is not found on this machine, so <name> cannot start until it is
+  installed" (it named the agent's id and said it "reads missing").
 - A `session/resume` that names no `acp` server (a client reading a chat's transcript) no longer
   leaves the chat's own tools out when its harness opens the session for it: the harness is
   given the chat's `acp` servers as they were last given, and the client that declared them keeps
