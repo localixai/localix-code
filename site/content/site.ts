@@ -18,13 +18,6 @@ const site: SiteConfig = {
   // The app's builds: the landing offers the one for the reader's system, macOS's otherwise.
   downloads: [
     { os: 'macos', label: 'Download for macOS', href: `${RELEASE}/Localix-Code-macos.dmg`, note: 'Apple Silicon, macOS 13 or later', also: 'Also for macOS' },
-    {
-      os: 'linux',
-      label: 'Download for Linux',
-      href: `${RELEASE}/localix-code-x86_64-unknown-linux-gnu.tar.gz`,
-      note: 'x86_64, with WebKitGTK 4.1',
-      also: 'Also for Linux',
-    },
   ],
   image: {
     path: '/og.jpg',
@@ -54,7 +47,7 @@ const site: SiteConfig = {
   jsonLd: {
     '@type': 'SoftwareApplication',
     applicationCategory: 'DeveloperApplication',
-    operatingSystem: 'macOS, Linux',
+    operatingSystem: 'macOS',
     license: 'https://opensource.org/licenses/MIT',
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
   },
