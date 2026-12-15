@@ -8,6 +8,7 @@
  * opens its address outside.
  */
 import type { TerminalFindStep } from '@localix-code/contracts'
+import type { CSSProperties } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
 import { LinkButton } from '../controls/button.tsx'
@@ -21,7 +22,7 @@ import { usePagePlace } from './page-place.ts'
 import type { Going } from './web-bar.tsx'
 import { WebBar } from './web-bar.tsx'
 import { useWebPages } from './web-context.ts'
-import type { FindAsk, Found, PageState, WebPages } from './web-pages.ts'
+import type { FindAsk, Found, PageSize, PageState, WebPages } from './web-pages.ts'
 
 const opening = (url: string): PageState => ({
   url,
@@ -161,7 +162,7 @@ function LivePage(props: { readonly pages: WebPages; readonly id: string; readon
           <div
             ref={frame}
             className="lx-web-frame"
-            style={size === null ? undefined : { width: size.width, height: size.height }}
+            style={size === null ? undefined : sizedStyle(size)}
           />
         ) : (
           <p className="lx-web-said">{state.failed}</p>
@@ -170,6 +171,14 @@ function LivePage(props: { readonly pages: WebPages; readonly id: string; readon
     </div>
   )
 }
+
+/** A page at a size of its own: its width and its proportions, for the frame to keep
+ *  (`web-page.css`). */
+const sizedStyle = (size: PageSize): CSSProperties =>
+  ({
+    '--lx-page-w': `${size.width}px`,
+    '--lx-page-ratio': `${size.width} / ${size.height}`,
+  }) as CSSProperties
 
 /** Page `id`, last at `url`. */
 export function WebDoc(props: { readonly id: string; readonly url: string }) {
