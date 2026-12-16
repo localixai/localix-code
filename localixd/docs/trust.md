@@ -19,7 +19,7 @@ A and N               <--- the enrolment's frames on /v1/link --> relay passes t
 localixd devices                         # the log: its devices, the requests waiting, its fingerprint
 localixd devices trust [--json]          # the same, or as JSON (`_ai.localix/trust/state`)
 localixd devices requests [--json]       # the devices asking to join, each with its code once shown
-localixd devices approve <code> [--rid <rid>]   # let one in by the six digits it shows
+localixd devices approve <code> [--rid <rid>] [--profile <name> | --no-role]   # let one in by its six digits: role work here, another, or none
 localixd devices deny <rid|name>         # refuse a request
 localixd devices remove <id>             # take a device out: every machine closes its connections
 localixd devices rename <id> <name>

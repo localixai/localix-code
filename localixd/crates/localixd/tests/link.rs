@@ -37,6 +37,8 @@ mod local;
 mod machines;
 #[path = "link/members.rs"]
 mod members;
+#[path = "link/own.rs"]
+mod own;
 #[path = "link/pairing.rs"]
 mod pairing;
 #[path = "link/remote.rs"]
@@ -146,6 +148,7 @@ cases!(
     declined::link_trust_a_busy_device_leaves_the_request_to_another,
     removed::link_trust_removed_with_a_role_is_cut_by_the_machine,
     granted::link_trust_a_role_given_with_the_approval_holds_before_its_answer,
+    own::link_trust_the_machine_does_not_list_itself,
     local::link_local_paired_browser_opens_on_the_port,
     local::link_local_stranger_is_an_unknown_key,
     local::link_local_revoked_then_opened_at_once,

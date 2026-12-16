@@ -36,14 +36,16 @@ pub enum TrustCommand {
         /// As JSON.
         json: bool,
     },
-    /// `devices approve <code> [--rid <rid>] [--profile <name>]`.
+    /// `devices approve <code> [--rid <rid>] [--profile <name> | --no-role]`.
     Approve {
         /// The code the other device shows.
         code: String,
         /// The request, when more than one waits.
         rid: Option<String>,
-        /// The role the device that joins gets on this machine; none without it.
+        /// The role the device that joins gets on this machine; [`JOINED_ROLE`] without it.
         profile: Option<String>,
+        /// It gets no role here (`--no-role`).
+        no_role: bool,
     },
     /// `devices deny <rid|name>`.
     Deny {
@@ -96,6 +98,20 @@ fn role(profile: &str) -> Result<Box<RoleGrant>, String> {
     }))
 }
 
+/// The role a device approved on this machine gets when the command names none: what the page's
+/// dialog offers too, so a person who types the code the page shows lets it work.
+const JOINED_ROLE: &str = "work";
+
+/// The role an approval asks: the one named, none for `--no-role`, else [`JOINED_ROLE`].
+fn role_asked(profile: Option<&str>, no_role: bool) -> Result<Option<&str>, String> {
+    match (profile, no_role) {
+        (Some(_), true) => Err("--profile and --no-role ask for two things: give one".to_owned()),
+        (Some(profile), false) => Ok(Some(profile)),
+        (None, true) => Ok(None),
+        (None, false) => Ok(Some(JOINED_ROLE)),
+    }
+}
+
 /// What an approval says: the device joined, and its role here or how to give it one.
 fn approved(joined: &serde_json::Value, profile: Option<&str>) -> String {
     let device = joined["device"].as_str().unwrap_or("the device");
@@ -122,11 +138,17 @@ pub(super) async fn run(home: &Path, command: TrustCommand) -> Result<(), String
             }
         }
         TrustCommand::Requests { json } => requests(&mut way, json).await?,
-        TrustCommand::Approve { code, rid, profile } => {
+        TrustCommand::Approve {
+            code,
+            rid,
+            profile,
+            no_role,
+        } => {
             let rid = rid.as_deref().map(request_id).transpose()?;
-            let grant = profile.as_deref().map(role).transpose()?;
+            let profile = role_asked(profile.as_deref(), no_role)?;
+            let grant = profile.map(role).transpose()?;
             let joined = trust(&mut way, TrustAsk::Approve { code, rid, grant }).await?;
-            say(&approved(&joined, profile.as_deref()));
+            say(&approved(&joined, profile));
         }
         TrustCommand::Deny { which } => {
             let rid = which_request(&mut way, &which).await?;
@@ -299,6 +321,14 @@ fn seconds(text: &str) -> Result<u64, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_approval_gives_work_unless_it_names_a_role_or_none() {
+        assert_eq!(role_asked(None, false), Ok(Some("work")));
+        assert_eq!(role_asked(Some("owner"), false), Ok(Some("owner")));
+        assert_eq!(role_asked(None, true), Ok(None));
+        assert!(role_asked(Some("owner"), true).is_err());
+    }
 
     #[test]
     fn a_time_to_live_is_seconds_minutes_or_hours() {

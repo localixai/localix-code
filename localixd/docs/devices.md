@@ -101,7 +101,7 @@ in starts the log; every other joins it once:
 ```sh
 localixd login                             # on the new machine: it asks to join and shows a code
 localixd devices requests                  # on a machine of the log: the request and its state
-localixd devices approve 482913            # the code the new machine shows
+localixd devices approve 482913            # the code it shows: it gets the role work here
 localixd machines                          # either machine: the account's machines online
 localixd acp --machine <device>            # ACP to one, end to end encrypted
 ```
@@ -112,10 +112,13 @@ A machine with no screen joins with a key made on a machine of the log instead, 
 every machine at once: its connections close, and the relay cuts its own.
 
 What a machine of the log may do on this one is this machine's word, in `access.toml`: nothing
-until this machine gives it a role. It connects, and every call that needs a capability is
+until this machine gives it a role. A machine never lists its own device of the log: it never
+connects to itself, and `local` stands for the person at it. It connects, and every call that needs a capability is
 refused `no-role`, so a client says it is not allowed here yet. A role is the device's line in
-the file, written by the person, by a client that manages devices when it approves the device
-(`_ai.localix/trust/approve`'s `grant`) or later (`_ai.localix/devices/set`), or here:
+the file, written by the person, by `localixd devices approve <code>` (`work` unless it names
+another with `--profile <name>`, or none with `--no-role`), by a client that manages devices when
+it approves the device (`_ai.localix/trust/approve`'s `grant`, none when it names none) or later
+(`_ai.localix/devices/set`), or here:
 
 ```sh
 localixd devices set 34750f98bd59fcfc946da45aaabe933b --profile work --folders ~/code

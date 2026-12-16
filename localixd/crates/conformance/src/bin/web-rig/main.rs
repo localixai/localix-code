@@ -227,7 +227,10 @@ impl Rig {
             Some(given) => given.as_str(),
         };
         let mut args = vec!["devices", "approve", code];
-        args.extend(role.iter().flat_map(|role| ["--profile", role]));
+        match role {
+            Some(role) => args.extend(["--profile", role]),
+            None => args.push("--no-role"),
+        }
         self.command(&args)
     }
 

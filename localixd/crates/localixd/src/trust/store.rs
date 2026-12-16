@@ -180,7 +180,9 @@ pub fn removed(home: &Path) -> Result<Vec<DeviceId>, String> {
         .collect())
 }
 
-/// The devices of the log kept here, as access reads them; none without a log.
+/// The devices of the log kept here that may connect to this machine, as access reads them:
+/// every one but this machine's own, which never connects to itself (`local` stands for the
+/// person at it); none without a log.
 ///
 /// # Errors
 /// The file does not read.
@@ -188,7 +190,9 @@ pub fn devices(home: &Path) -> Result<Vec<AccountDevice>, String> {
     let Some(file) = read_file(home)? else {
         return Ok(Vec::new());
     };
+    let own = (crate::identity::read_device(home).ok().flatten()).map(|key| key.id());
     (file.devices.into_iter())
+        .filter(|each| own.as_ref() != Some(&each.device))
         .map(|each| {
             let noise = decode_url(&each.noise).map_err(|error| error.to_string())?;
             Ok(AccountDevice {

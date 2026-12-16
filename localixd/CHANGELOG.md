@@ -41,6 +41,10 @@ Every change a person who runs localixd would notice. The format is
   by the daemon, where it was refused `-32601`.
 
 ### Changed
+- `localixd devices approve <code>` gives the device that joins the role `work` on this machine
+  when it names none, as the page's own dialog offers: a person who types the code the page shows
+  lets it work. `--profile <name>` gives another, and `--no-role` none, which is what the bare
+  command did. `_ai.localix/trust/approve` is as it was: a client names the grant or none.
 - Enrolments follow the relay's kept requests. A machine asking to join says the identical
   request again once its link is back, and ends it only by `cancel user` (its person, or a
   sign-out), since a socket that goes no longer cancels it; it reads the relay's `held` (where
@@ -66,6 +70,10 @@ Every change a person who runs localixd would notice. The format is
   roles.
 
 ### Fixed
+- A machine no longer lists its own device of the account among its devices
+  (`_ai.localix/devices/list`, `localixd devices list`), where it showed with no role, "Not allowed
+  yet": it never connects to itself, and `local` stands for the person at it. It gets no grant
+  either.
 - A revoke through `_ai.localix/devices/revoke` no longer closes the connections of the
   account's other devices. The grants it told the core held only the devices `access.toml`
   lists, so every device of the account's trust log the file does not list lost its connections

@@ -205,7 +205,11 @@ pub(super) const DEVICES: Spec = Spec {
                 valued(
                     "--profile <name>",
                     "--profile",
-                    "its role on this machine (work, owner, …); none without it",
+                    "its role on this machine (owner, viewer, …); work without it",
+                ),
+                flag(
+                    "--no-role",
+                    "no role on this machine: it is let in, and may do nothing",
                 ),
             ],
             |given| {
@@ -213,6 +217,7 @@ pub(super) const DEVICES: Spec = Spec {
                     code: given.must(0),
                     rid: given.value("--rid"),
                     profile: given.value("--profile"),
+                    no_role: given.flag("--no-role"),
                 })
             },
         ),
