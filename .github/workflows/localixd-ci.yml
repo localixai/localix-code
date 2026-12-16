@@ -51,13 +51,14 @@ jobs:
         # file's header says why). A job's own `if` cannot read the matrix, so the list is chosen.
         include: >-
           ${{ fromJSON(github.event_name != 'workflow_dispatch'
-          && '[{"name":"linux static","id":"static","os":"ubuntu-latest","only":"shell,fmt,clippy,layers,deny,notices,install,sdk,version"},{"name":"linux test","id":"test","os":"ubuntu-latest","only":"test"}]'
-          || '[{"name":"linux static","id":"static","os":"ubuntu-latest","only":"shell,fmt,clippy,layers,deny,notices,install,sdk,version"},{"name":"linux test","id":"test","os":"ubuntu-latest","only":"test"},{"name":"linux benches","id":"benches","os":"ubuntu-latest","only":"benches"},{"name":"macos","id":"macos","os":"macos-latest","only":"clippy,test,install"}]') }}
+          && '[{"name":"linux static","id":"static","os":"ubuntu-latest","only":"shell,fmt,clippy,layers,deny,notices,install,sdk,version","home":"/home/runner"},{"name":"linux test","id":"test","os":"ubuntu-latest","only":"test","home":"/home/runner"}]'
+          || '[{"name":"linux static","id":"static","os":"ubuntu-latest","only":"shell,fmt,clippy,layers,deny,notices,install,sdk,version","home":"/home/runner"},{"name":"linux test","id":"test","os":"ubuntu-latest","only":"test","home":"/home/runner"},{"name":"linux benches","id":"benches","os":"ubuntu-latest","only":"benches","home":"/home/runner"},{"name":"macos","id":"macos","os":"macos-latest","only":"clippy,test,install","home":"/Users/runner"}]') }}
     runs-on: ${{ (matrix.os == 'ubuntu-latest' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted", "docker"]') || matrix.os }}
     timeout-minutes: 45
     defaults:
       run:
-        working-directory: localixd
+        # A second working tree of the commit, at one path on every runner (the step below).
+        working-directory: ${{ matrix.home }}/src/localix-code/localixd
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,6 +66,17 @@ jobs:
           # The release tags, for scripts/version-check (the version rises with the contract):
           # the whole history where that check runs, the one commit elsewhere.
           fetch-depth: ${{ contains(matrix.only, 'version') && '0' || '1' }}
+      # Each runner of the lab works under a folder of its own name (/work/<host>-N), and both
+      # caches go by absolute paths. GitHub keeps one entry of a cache key for each set of paths,
+      # so five runners kept five copies of the same 700 MB and pushed one another out of the
+      # repository's 10 GB: a job whose copy was gone built everything anew, 19 minutes for 10.
+      # And the compiler's cache counts a crate of the workspace built at another path as another
+      # crate. Built at one path on every machine, a key has one entry and a crate one answer.
+      - name: One path on every runner
+        working-directory: ${{ github.workspace }}
+        env:
+          TREE: ${{ matrix.home }}/src/localix-code
+        run: git worktree add --detach "$TREE" HEAD
       # The Linux jobs of the list run by hand are scripts/check's whole list, no more and no
       # less: read from this file and from the script, so neither can drift from the other unseen.
       - name: The Linux jobs are the whole gate
@@ -89,7 +101,7 @@ jobs:
       # and one key would hold whichever job ended last.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: localixd
+          workspaces: ${{ matrix.home }}/src/localix-code/localixd
           key: localixd-${{ matrix.id }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # Zig for libghostty-vt (crates/vt, AGENTS.md P5): Linux has no prebuilt library, so
