@@ -67,6 +67,9 @@ export interface DialogProps {
   /** The picture a story dialog opens with (`ProductPicture`, live); none, the dialog asks. */
   readonly picture?: ReactNode
   readonly onYes: (text?: string) => void
+  /** Cancel's own act where it is more than putting the dialog away (Deny): Escape, the close
+   *  and a press outside stay `onClose`. None: Cancel closes. */
+  readonly onNo?: () => void
   readonly onClose: () => void
 }
 
@@ -226,7 +229,7 @@ function Acts(props: {
   readonly cancel: RefObject<HTMLButtonElement | null>
   readonly act: RefObject<HTMLButtonElement | null>
 }) {
-  const { solo, no, yes, onClose } = props.dialog
+  const { solo, no, yes, onClose, onNo } = props.dialog
   return (
     <div className="lx-dialog-acts" data-solo={solo ? '' : undefined}>
       {solo ? null : (
@@ -234,7 +237,7 @@ function Acts(props: {
           ref={props.cancel}
           type="button"
           className="lx-button lx-button-quiet"
-          onClick={onClose}
+          onClick={onNo ?? onClose}
         >
           {no ?? 'Cancel'}
         </button>

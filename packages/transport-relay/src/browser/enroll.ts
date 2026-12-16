@@ -24,6 +24,9 @@ export interface EnrollAsk {
   readonly reach: Reach
   readonly scope: Scope
   readonly name: string
+  /** The request is going out: this device is not in the log yet, and a device of the account is
+   *  asked now. Not called for a device the log already holds. */
+  readonly asking?: () => void
   /** The code to show the person, to type on the machine. */
   readonly show: (code: number) => void
   /** The person gave up: the request is cancelled at whatever step it stands. */
@@ -148,6 +151,7 @@ async function enrollAlone(crypto: Crypto, ask: EnrollAsk): Promise<Enrolled> {
   let log = await syncLog(crypto, ask.reach, ask.scope)
   if (!log.state) throw new Conflict('shorter')
   if (holds(log, signing.public, agreement.public)) return 'joined'
+  ask.asking?.()
   const frames = await admitted(crypto, ask.reach, {
     path: '/v1/enroll',
     purpose: { purpose: 'enroll' },

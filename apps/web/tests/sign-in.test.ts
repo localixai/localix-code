@@ -70,7 +70,7 @@ test('a way names the upstream; none leaves the choice to the issuer', async () 
   const plain = new URL((await startSignIn(LOCAL_STACK, 'http://127.0.0.1:5312', entropy)).address)
   expect(plain.searchParams.has('provider')).toBe(false)
   for (const way of LOCAL_STACK.ways) {
-    const { address } = await startSignIn(LOCAL_STACK, 'http://127.0.0.1:5312', entropy, way)
+    const { address } = await startSignIn(LOCAL_STACK, 'http://127.0.0.1:5312', entropy, { way })
     expect(new URL(address).searchParams.get('provider')).toBe(way)
   }
   expect(LOCAL_STACK.ways).toEqual(['github', 'google'])

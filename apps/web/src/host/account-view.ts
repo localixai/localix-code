@@ -55,10 +55,14 @@ const VIEWS: {
     if (now.profile !== null) return signedIn(now, now.profile)
     return now.asked ? { ...NO_ACCOUNT, state: 'signingIn' } : NO_ACCOUNT
   },
+  checking: (_view, now) => signedIn(now, now.profile),
   enrol: (view, now) => ({
     ...signedIn(now, now.profile),
     joining: { code: view.code === null ? null : spaced(view.code) },
   }),
+  // Not let in: the person is signed in, and why this device is not in is the account's
+  // problem to show.
+  refused: (view, now) => ({ ...signedIn(now, now.profile), problem: view.why }),
   // The account not answering, or a step that did not go: said quietly, the person kept.
   stopped: (view, now) =>
     now.profile === null

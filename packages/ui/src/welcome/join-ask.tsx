@@ -31,6 +31,8 @@ export type JoinStage =
       readonly why: string
       readonly on: readonly string[]
       readonly again: () => void
+      /** Asking again starts this device's kept copy of the account's devices over first. */
+      readonly over?: true
     }
 
 /** Title case for a title: `this browser` is `This Browser`. */
@@ -82,9 +84,9 @@ function Stopped(props: FaceProps<'stopped'>) {
       open
       tone="neutral"
       icon="shield"
-      title={`Ask ${either(stage.on)} Again?`}
+      title={stage.over ? 'Start Over on This Device?' : `Ask ${either(stage.on)} Again?`}
       detail={stage.why}
-      yes="Ask Again"
+      yes={stage.over ? 'Start Over' : 'Ask Again'}
       no="Not Now"
       onYes={stage.again}
       onClose={props.hide}

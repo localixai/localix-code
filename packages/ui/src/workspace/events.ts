@@ -68,7 +68,7 @@ const accountEvents = (account: LocalixAccountView, phase: Phase): WindowEvent[]
     kind: 'waiting',
     title: `${request.name} wants to join`,
     detail: 'Localix Account',
-    lead: daemon,
+    lead: { to: 'joins' },
   }))
   if (account.problem !== null)
     events.push({

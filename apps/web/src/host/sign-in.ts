@@ -41,13 +41,15 @@ export const pageAddress = (href: string): string => new URL('.', href).href.rep
  * A new sign-in: what to keep, and the authorization request's address. The verifier is 32
  * random bytes (43 characters, RFC 7636 4.1); the challenge its SHA-256. A `way` names the
  * upstream (`provider`), so a person signed out goes straight to it; none shows the issuer's
- * own choice.
+ * own choice. `quiet` asks the issuer to answer without showing anything (`prompt=none`, OpenID
+ * Connect Core 3.1.2.1): a code when the browser is signed in to the account, else
+ * `login_required`, the page back at once either way.
  */
 export async function startSignIn(
   config: AccountConfig,
   origin: string,
   entropy: Entropy,
-  way?: Way,
+  how: { readonly way?: Way | undefined; readonly quiet?: boolean } = {},
 ): Promise<{ readonly pending: Pending; readonly address: string }> {
   const verifier = base64url(entropy.random(32))
   const state = base64url(entropy.random(16))
@@ -66,7 +68,8 @@ export async function startSignIn(
     code_challenge_method: 'S256',
   }
   for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value)
-  if (way !== undefined) url.searchParams.set('provider', way)
+  if (how.way !== undefined) url.searchParams.set('provider', how.way)
+  if (how.quiet === true) url.searchParams.set('prompt', 'none')
   return { pending: { state, verifier, redirect }, address: url.toString() }
 }
 

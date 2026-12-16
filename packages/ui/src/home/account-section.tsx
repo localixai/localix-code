@@ -16,14 +16,17 @@ import { Dialog } from '../controls/dialog.tsx'
 import { useHost } from '../host.tsx'
 import { usePhoneWindow } from '../lib/screen.ts'
 import { FactRow, Group, Row } from './daemon-rows.tsx'
-import { useJoinsHeld } from './join-hold.ts'
+import { putJoinAway, useJoinsAway, useJoinsHeld } from './join-hold.ts'
 import { beginSignIn, useSignInPage } from './sign-in-page.ts'
 
 /**
  * A new device asking to join, as the ui's one dialog: allow it with the six digits it shows, or
- * deny it. Until the new device shows its code there is nothing to type, and the dialog waits.
+ * deny it by Deny alone. Escape, the close and a press outside only put the question away
+ * (`away`): the request stays waiting, its row in the Event Center shows the question again, and
+ * a person who closed a dialog by habit has refused nothing. Until the new device shows its code
+ * there is nothing to type, and the dialog waits.
  */
-function JoinAsk(props: { readonly request: JoinRequestView }) {
+function JoinAsk(props: { readonly request: JoinRequestView; readonly away: () => void }) {
   const host = useHost()
   const { rid, name, ready } = props.request
   return (
@@ -42,19 +45,25 @@ function JoinAsk(props: { readonly request: JoinRequestView }) {
       {...(ready ? { field: { label: `Code on ${name}`, value: '', code: 6 } } : {})}
       busy={!ready}
       onYes={(code) => (code ? host.post({ type: 'device.approve', rid, code }) : undefined)}
-      onClose={() => host.post({ type: 'device.deny', rid })}
+      onNo={() => host.post({ type: 'device.deny', rid })}
+      onClose={props.away}
     />
   )
 }
+
+/** A request as one question: it is another once its code is there to type. */
+const keyOf = (request: JoinRequestView) => `${request.rid}-${String(request.ready)}`
 
 /** The first request waiting, asked over the screen; the next one after it is answered. A flow
  *  that lets the new device in itself (Add Another Computer) holds them meanwhile. */
 export function JoinAsks(props: { readonly account: LocalixAccountView }) {
   const held = useJoinsHeld()
-  const request = held ? undefined : props.account.requests[0]
-  // A request that becomes ready is asked afresh: its field appears and takes the keys.
+  const away = useJoinsAway()
+  // A request that becomes ready is asked afresh (its field appears and takes the keys), one put
+  // away before its code came included.
+  const request = held ? undefined : props.account.requests.find((each) => !away.has(keyOf(each)))
   return request ? (
-    <JoinAsk key={`${request.rid}-${String(request.ready)}`} request={request} />
+    <JoinAsk key={keyOf(request)} request={request} away={() => putJoinAway(keyOf(request))} />
   ) : null
 }
 

@@ -3,20 +3,12 @@
  * machine said of itself (`ViewState.system`, `machine`, `connection`, `projects`) and the way the
  * host reaches it. What the machine did not say is left out, never guessed.
  */
-import type { Phase, ViewState } from '@localix-code/contracts'
+import type { ViewState } from '@localix-code/contracts'
 
 import { sizeOf, spanOf } from '../home/machine-section.tsx'
+import { machineSaid } from '../home/machine-words.ts'
 import type { MachineEntry } from './machine-list.ts'
-import { WAY_WORDS } from './machine-list.ts'
-
-/** How each phase of the link reads. */
-const PHASE_SAID: { readonly [P in Phase]: string } = {
-  starting: 'Connecting…',
-  ready: 'Connected',
-  missing: 'localixd is not installed',
-  failed: 'Not reached',
-  stopped: 'Stopped',
-}
+import { FAR_WAYS, WAY_WORDS } from './machine-list.ts'
 
 /** The system as a person names it: its own name for its release, else the kernel's family. */
 const SYSTEM_NAMES: Readonly<Record<string, string>> = {
@@ -49,7 +41,7 @@ export function machineFacts(
   const started = machine ? Date.parse(machine.startedAt) : Number.NaN
   const up = Number.isNaN(started) ? '' : `, up ${spanOf((now - started) / 1000)}`
   const facts: Array<readonly [string, string]> = [
-    ['Connection', `${PHASE_SAID[connection.phase]} · ${WAY_WORDS[entry.way]}`],
+    ['Connection', `${machineSaid(state, FAR_WAYS[entry.way]).link} · ${WAY_WORDS[entry.way]}`],
     [
       'System',
       system

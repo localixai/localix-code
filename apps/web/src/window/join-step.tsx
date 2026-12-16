@@ -1,6 +1,6 @@
 /**
  * This device joining the account's log, over the window that opened before it (TERM-122): the
- * host's `GateView` while it joins (`enrol`, and `stopped` should it not go) drawn as the
+ * host's `GateView` while it joins (`enrol`, and `refused` should it not go) drawn as the
  * product's join dialog (`@localix-code/ui`'s `JoinAsk`); every other place draws nothing. Hide
  * puts the dialog away until there is something new to say: the code coming, or another stop.
  */
@@ -22,13 +22,17 @@ const STAGES: {
 } = {
   sign_in: () => null,
   working: () => null,
+  checking: () => null,
   enrol: (view) => ({ kind: 'asking', code: view.code, on: view.on }),
-  stopped: (view, gate, on) => ({
+  refused: (view, gate, on) => ({
     kind: 'stopped',
     why: view.why,
     on,
     again: () => void gate.retry(),
+    ...(view.over === true ? { over: true as const } : {}),
   }),
+  // Out of reach with the window open: the account's own line says so; nothing is asked here.
+  stopped: () => null,
   open: () => null,
 }
 

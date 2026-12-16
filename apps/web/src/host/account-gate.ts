@@ -31,9 +31,16 @@ export type GateView =
    *  person's own browser and the page stayed (an app); back with no answer, the ways in show
    *  again by themselves. */
   | { readonly at: 'working'; readonly away?: true }
-  /** The account's devices are asked to let this one in: the machines' names, where Localix
-   *  Code asks it, and the code to show once one of them took the request. */
+  /** The window is open; whether the account's log holds this device is being read. Nothing is
+   *  asked of the person yet: a device the log holds goes straight to `open`. */
+  | { readonly at: 'checking' }
+  /** The account's devices are asked to let this one in (a request went out): the machines'
+   *  names, where Localix Code asks it, and the code to show once one of them took the request. */
   | { readonly at: 'enrol'; readonly code: number | null; readonly on: readonly string[] }
+  /** This device was not let in: why, for a person, and Ask Again. `over`: its kept copy of the
+   *  account's devices no longer agrees with the account's, and asking again starts that copy
+   *  over first. */
+  | { readonly at: 'refused'; readonly why: string; readonly over?: true }
   /** A step did not go: why, for a person; Try Again and Sign Out are both open. `resumes`: out
    *  of reach, it goes again by itself as the page is woken (`wake`). */
   | { readonly at: 'stopped'; readonly why: string; readonly resumes?: true }
@@ -61,13 +68,34 @@ export interface GateDeps {
   readonly enroll: (ask: {
     readonly reach: { readonly relay: string; readonly token: string }
     readonly scope: Scope
+    /** The request goes out now: the log does not hold this device. */
+    readonly asking: () => void
     readonly show: (code: number) => void
   }) => Promise<Enrolled>
+  /** Whether an enrolment's failure is this device's kept log disagreeing with the account's
+   *  (a conflict kept until a person settles it), and how that copy is started over. None: every
+   *  failure is the relay out of reach. */
+  readonly kept?: {
+    readonly conflicts: (error: unknown) => boolean
+    readonly startOver: (scope: Scope) => Promise<void>
+  }
   /** The names of the machines the account's log holds, read when none is on; none, not read. */
   readonly offline?: (relay: string, token: string, scope: Scope) => Promise<readonly string[]>
   /** Whether the account service answers, asked before the page leaves for it, so a sign-in that
    *  could not go stops here in words rather than on a browser's error page; none, not asked. */
   readonly probe?: () => Promise<boolean>
+  /**
+   * A sign-in with nothing shown, for a tab that holds no session in a browser that has signed in
+   * before (`may`): the issuer answers at once, a code while the browser is signed in to the
+   * account, so a new tab or window is in without a press. Tried once a tab (`tried`); `known`
+   * keeps whether this browser signed in (set as the gate opens, cleared by Sign Out, so a person
+   * who signed out is not signed in again behind their back). None: only a press signs in.
+   */
+  readonly silent?: {
+    readonly may: () => boolean
+    readonly tried: () => void
+    readonly known: (is: boolean) => void
+  }
   /** Calls `again` on the page's events that may bring the account back in reach (the network
    *  back, the page shown again); returns how to stop. None: only Try Again goes again. */
   readonly wake?: (again: () => void) => () => void
@@ -79,6 +107,14 @@ const REFUSED: Readonly<Record<string, string>> = {
   [FORGED]: 'That sign-in was not started on this page. Try again.',
 }
 const REFUSED_ELSE = 'Signing in did not work. Try again.'
+/** The issuer's answers to a sign-in with nothing shown that only mean a press is needed (OpenID
+ *  Connect Core 3.1.2.6): the ways in show, with nothing said. */
+const NEEDS_A_PRESS: ReadonlySet<string> = new Set([
+  'login_required',
+  'interaction_required',
+  'consent_required',
+  'account_selection_required',
+])
 
 /** Why this browser was not let in, by how the enrolment ended. */
 const NOT_IN: { readonly [R in Exclude<Enrolled, 'joined'>]: string } = {
@@ -87,11 +123,16 @@ const NOT_IN: { readonly [R in Exclude<Enrolled, 'joined'>]: string } = {
   commitment: "This device's request did not hold together. Try again.",
   timeout: 'No device let this one in in time. Try again.',
   accepted: 'Another device took this request. Try again.',
-  limited: 'Too many requests to join for now. Wait a while, then try again.',
+  limited: 'Too many requests to join in a short time. Wait ten minutes, then ask again.',
   user: 'The request was cancelled.',
   not_in_log: 'It was approved, but the account does not hold this device yet. Try again.',
-  closed: 'The connection to the relay closed. Try again.',
+  closed: 'The connection closed before a device answered. Ask again.',
 }
+/** The enrolment could not run at all: the relay did not answer it. */
+const NO_RELAY = 'The relay could not be reached to ask. Check the connection, then ask again.'
+/** This device's kept copy of the account's devices and the account's own no longer agree. */
+const CONFLICT =
+  'This device remembers a list of your account’s devices that no longer matches the account. Start over to read the list again and ask to join.'
 
 const UNREACHABLE = 'Your Localix Account can’t be reached right now.'
 /** A session the account no longer holds: its refresh refused, or a fresh token refused too. */
@@ -141,13 +182,17 @@ export class AccountGate {
     this.show({ at: 'working' })
     const { probe } = this.deps
     if (probe && !(await probe().catch(() => false))) return this.outOfReach()
-    this.deps.go(await signIn(this.deps.session, this.deps.origin, way))
+    this.deps.go(await signIn(this.deps.session, this.deps.origin, { way }))
     this.show({ at: 'working', away: true })
     this.listen()
   }
 
-  /** Tries the way in again from where it stopped. */
-  retry(): Promise<void> {
+  /** Tries the way in again from where it stopped; a device whose kept log disagrees with the
+   *  account's starts that copy over first. */
+  async retry(): Promise<void> {
+    const { kept } = this.deps
+    if (this.shown.at === 'refused' && this.shown.over === true && kept && this.session)
+      await kept.startOver(this.session.scope).catch(() => undefined)
     return this.open()
   }
 
@@ -155,15 +200,21 @@ export class AccountGate {
   async signOut(): Promise<void> {
     const session = this.session
     this.session = null
+    this.deps.silent?.known(false)
     if (session) await session.signOut()
     else forgetSession(this.deps.session)
     this.signedOut()
   }
 
-  /** The session ended by itself (refused at a refresh): back to the ways in, `why` said. */
+  /** The session is over: back to the ways in, `why` said. */
   signedOut(why: string | null = null): void {
     this.session = null
     this.show({ at: 'sign_in', ways: this.deps.session.config.ways, refused: why })
+  }
+
+  /** The session ended by itself: said so when the issuer ended it (`refused`). */
+  sessionEnded(refused: boolean): void {
+    this.signedOut(refused ? ENDED : null)
   }
 
   /** One pass of the way in: open when every step goes, else stopped or signed out. */
@@ -182,18 +233,25 @@ export class AccountGate {
       const offline = await off.catch((): readonly string[] => [])
       return this.opens({ session, machines, offline })
     }
-    // The window is the person's from here; joining the account goes on behind it.
+    // The window is the person's from here; joining the account goes on behind it. Nothing is
+    // asked of them until the log is read and a request really goes out.
     this.opened({ session, machines, offline: [] })
+    this.show({ at: 'checking' })
     const on = machines.map((machine) => machine.name)
-    this.show({ at: 'enrol', code: null, on })
-    const joined = await this.deps
-      .enroll({
+    let joined: Enrolled
+    try {
+      joined = await this.deps.enroll({
         reach: { relay, token: session.token() },
         scope: session.scope,
+        asking: () => this.show({ at: 'enrol', code: null, on }),
         show: (code) => this.show({ at: 'enrol', code, on }),
       })
-      .catch((): Enrolled => 'closed')
-    if (joined !== 'joined') return this.show({ at: 'stopped', why: NOT_IN[joined] })
+    } catch (error) {
+      return this.deps.kept?.conflicts(error)
+        ? this.show({ at: 'refused', why: CONFLICT, over: true })
+        : this.show({ at: 'refused', why: NO_RELAY })
+    }
+    if (joined !== 'joined') return this.show({ at: 'refused', why: NOT_IN[joined] })
     this.opens({ session, machines, offline: [] })
   }
 
@@ -208,7 +266,9 @@ export class AccountGate {
     if (first !== 'refused') return first
     await session.refresh()
     if (session.token() === '') return 'ended'
-    return ask().catch((error: unknown) => (refusedToken(error) ? 'ended' : null))
+    // A fresh token the relay still refuses says nothing of the session (the relay's own keys or
+    // clock): out of reach, tried again, never a sign-out a new sign-in would only repeat.
+    return ask().catch(() => null)
   }
 
   /** Stopped out of reach: Try Again, or the page's next wake, goes again. */
@@ -240,6 +300,7 @@ export class AccountGate {
   }
 
   private opens(opened: Opened): void {
+    this.deps.silent?.known(true)
     this.show({ at: 'open' })
     this.opened(opened)
     this.inLog(opened)
@@ -256,11 +317,26 @@ export class AccountGate {
         this.outOfReach()
         return null
       }
-      this.show({ at: 'sign_in', ways, refused: REFUSED[error.reason] ?? REFUSED_ELSE })
+      const quiet = NEEDS_A_PRESS.has(error.reason)
+      const refused = quiet ? null : (REFUSED[error.reason] ?? REFUSED_ELSE)
+      this.show({ at: 'sign_in', ways, refused })
       return null
     }
-    if (this.session === null) this.show({ at: 'sign_in', ways, refused: null })
-    return this.session
+    if (this.session !== null) return this.session
+    if (await this.signsInQuietly()) return null
+    this.show({ at: 'sign_in', ways, refused: null })
+    return null
+  }
+
+  /** Leaves for the issuer with nothing to show, where this browser may (`silent`) and the
+   *  account service answers; false when it stays, the ways in to be shown. */
+  private async signsInQuietly(): Promise<boolean> {
+    const { silent, probe } = this.deps
+    if (!silent?.may()) return false
+    silent.tried()
+    if (probe && !(await probe().catch(() => false))) return false
+    this.deps.go(await signIn(this.deps.session, this.deps.origin, { quiet: true }))
+    return true
   }
 
   private show(view: GateView): void {

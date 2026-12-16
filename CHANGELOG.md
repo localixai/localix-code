@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+- Signing in on the Web holds: only the account service saying the sign-in is gone ends it (a
+  busy or unreachable service, or any other error, keeps it and is tried again after a wait that
+  grows from 5 seconds to 5 minutes, never in a tight loop); one refresh runs at a time; a
+  sign-in that did end says so on the ways in. A new tab or window of a browser that signed in
+  before is in by itself, with no press, while the browser is signed in to the account; a browser
+  that signed out is never signed in again behind the person's back.
+- "Allow This Browser" shows only when a request to join really went out: a browser the account
+  already holds is checked quietly and asked nothing. A browser not let in is told why in its own
+  words (the relay not reached, too many requests in ten minutes, the codes not matching, no
+  device answering in time), no longer "the connection closed" for all of them; one whose kept
+  list of the account's devices no longer matches the account's can start over. A relay that
+  refuses a fresh token is "out of reach", not a sign-out.
+- A device asking to join is refused by Deny alone: Escape, the dialog's close and a press
+  outside put the question away, the request stays waiting, and its row in the Event Center
+  shows the question again.
+- A machine's state reads the same on its page and in About This Machine: a machine reached from
+  afar is "Connecting…" (never "Starting…", which is a localixd of this computer coming up),
+  "Waiting for approval" while this device is not let in yet, "Not allowed yet" with the reason
+  when it was refused, "Offline" when it is away. The glyph beside it is named for what it does
+  (Restart localixd, or Try Again) and is not shown where nothing a person presses would help.
+- Add Another Computer opens on a window with a machine in use: it went blank ("the ui was
+  mounted without a host").
+
 ## 0.12.0
 
 - New Terminal opens the shell it asked for on every size, however late the machine answers: on a

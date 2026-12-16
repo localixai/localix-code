@@ -4,6 +4,7 @@
  * that does not go stops with a sentence and waits for Try Again or Sign Out, or for the page to
  * be woken (the network back, the page shown again) where it was out of reach; a token the relay
  * refuses is asked anew, and a session the account no longer holds goes back to the ways in.
+ * Joining and the quiet sign-in are `account-gate-join.test.ts`'s.
  */
 import { expect, test } from 'bun:test'
 
@@ -11,49 +12,8 @@ import type { Enrolled } from '@localix-code/transport-relay'
 
 import type { AccountMachine } from '../src/host/account-machines.ts'
 import { MachinesError } from '../src/host/account-machines.ts'
-import type { GateDeps, GateView } from '../src/host/account-gate.ts'
 import { AccountGate } from '../src/host/account-gate.ts'
-import { fakeIssuer, issuerDeps, memoryStore } from './support/issuer.ts'
-
-const ORIGIN = 'http://127.0.0.1:5312'
-const UNREACHABLE = 'Your Localix Account can’t be reached right now.'
-const DESK: AccountMachine = {
-  device: 'a'.repeat(32),
-  name: 'desk',
-  hostname: 'd',
-  version: '1',
-  since: 1,
-}
-
-function setUp(machines: () => Promise<readonly AccountMachine[]>, joined: Enrolled = 'joined') {
-  const issuer = fakeIssuer()
-  const clock = { now: 0, due: null }
-  const session = issuerDeps(issuer, memoryStore(), clock, [])
-  const seen: GateView[] = []
-  const went: string[] = []
-  let href = `${ORIGIN}/`
-  const deps: GateDeps = {
-    session,
-    origin: ORIGIN,
-    href: () => href,
-    go: (address) => went.push(address),
-    machines: () => machines(),
-    enroll: ({ show }) => {
-      show(482_913)
-      return Promise.resolve(joined)
-    },
-  }
-  const gate = new AccountGate(deps)
-  gate.subscribe((view) => seen.push(view))
-  const back = () => {
-    const state = new URL(went.at(-1) ?? '').searchParams.get('state') ?? ''
-    href = `${ORIGIN}/?code=c1&state=${state}`
-  }
-  const forge = () => {
-    href = `${ORIGIN}/?code=c1&state=not-this-one`
-  }
-  return { gate, seen, went, back, forge, deps, issuer }
-}
+import { DESK, setUp, UNREACHABLE } from './support/gate.ts'
 
 test('signed out shows the ways; a way leaves for the issuer with its provider', async () => {
   const s = setUp(() => Promise.resolve([DESK]))
@@ -92,7 +52,15 @@ test('back from the issuer: machines, the code as it comes, then open', async ()
   s.back()
   await s.gate.open()
   const ats = s.seen.map((v) => (v.at === 'enrol' ? `enrol:${String(v.code)}` : v.at))
-  expect(ats).toEqual(['working', 'working', 'working', 'enrol:null', 'enrol:482913', 'open'])
+  expect(ats).toEqual([
+    'working',
+    'working',
+    'working',
+    'checking',
+    'enrol:null',
+    'enrol:482913',
+    'open',
+  ])
   const opened = await s.gate.ready
   expect(opened.machines).toEqual([DESK])
   expect(opened.session.scope[1]).toBe('person-1')
@@ -182,7 +150,7 @@ test('an enrolment that ends says how, and Sign Out goes back to the ways', asyn
   s.back()
   await s.gate.open()
   expect(s.gate.view()).toEqual({
-    at: 'stopped',
+    at: 'refused',
     why: 'The codes did not match. Try again and check the code on both.',
   })
   await s.gate.signOut()

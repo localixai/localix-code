@@ -15,6 +15,7 @@ import { useHost } from '../host.tsx'
 import { MachineAbout, systemSaid } from '../machines/machine-about.tsx'
 import { MachineDevices } from '../machines/machine-devices.tsx'
 import type { MachineEntry } from '../machines/machine-list.ts'
+import { FAR_WAYS } from '../machines/machine-list.ts'
 import { useSlots } from '../slots.tsx'
 import { DaemonLog } from './daemon-log.tsx'
 import { Group, Page, Row } from './daemon-rows.tsx'
@@ -84,9 +85,10 @@ function MainRows(props: {
       : offered.includes('logs')
         ? () => host.post({ type: 'daemon', action: 'logs' })
         : null
+  const status = <Status state={state} far={FAR_WAYS[entry.way]} />
   return (
     <>
-      {props.status ? props.status(<Status state={state} />) : <Status state={state} />}
+      {props.status ? props.status(status) : status}
       {props.own}
       <Group>
         {devices ? (

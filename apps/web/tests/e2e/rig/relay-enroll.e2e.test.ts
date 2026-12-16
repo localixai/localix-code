@@ -4,7 +4,8 @@
  * request as a person viewing it does, the code the page shows is typed with `devices approve`,
  * and the page checks the log itself. Around it: a reload keeps the membership; a wrong code, a
  * denial and the person giving up end it with nothing in the log; a lost `done` still ends in
- * the log; two tabs ask once; a relay that rolls the log back is a conflict that stays.
+ * the log; two tabs ask once; a relay that rolls the log back is a conflict that stays until a
+ * person starts the page's copy over.
  */
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
@@ -16,6 +17,7 @@ import {
   kept,
   shownCode,
   startEnrolment,
+  startOver,
 } from '../../support/enrolment.ts'
 import type { RelayRig } from '../../support/relay-rig.ts'
 import { startRig } from '../../support/relay-rig.ts'
@@ -129,6 +131,13 @@ test('a relay that rolls the log back is a conflict that stays when it tells the
   await rig.ask({ lie: 'none' })
   await startEnrolment(page, rig)
   expect((await ended(page)).failed).toContain('conflict')
+  expect(await kept(page, rig)).toMatchObject({ seq: 2 })
+  // A person starts the page's copy over: the log is read from its first entry again, and the
+  // page, whose keys the true log holds, is a member with nothing asked.
+  await startOver(page, rig)
+  expect(await kept(page, rig)).toMatchObject({ seq: 0, entries: 0 })
+  await startEnrolment(page, rig)
+  expect(await ended(page)).toMatchObject({ ended: 'joined', failed: null })
   expect(await kept(page, rig)).toMatchObject({ seq: 2 })
 })
 

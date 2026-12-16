@@ -10,10 +10,10 @@
  * asked (`asked`): Sign In, or an answer coming back.
  */
 import type { LocalixAccountView } from '@localix-code/contracts'
-import { enroll, webCrypto } from '@localix-code/transport-relay'
+import { Conflict, enroll, forgetLog, webCrypto } from '@localix-code/transport-relay'
 
 import type { AccountConfig } from './account-config.ts'
-import type { Opened } from './account-gate.ts'
+import type { GateDeps, Opened } from './account-gate.ts'
 import { AccountGate } from './account-gate.ts'
 import { accountMachines } from './account-machines.ts'
 import { accountViewOf } from './account-view.ts'
@@ -45,6 +45,8 @@ export interface PageAccountDeps {
   readonly direct: boolean
   /** Whether the account service answers, asked before leaving for it; none, not asked. */
   readonly probe?: () => Promise<boolean>
+  /** A sign-in with nothing shown for a tab with no session (`GateDeps.silent`); none, never. */
+  readonly silent?: GateDeps['silent']
 }
 
 export interface PageAccount {
@@ -75,7 +77,7 @@ export function pageAccount(deps: PageAccountDeps): PageAccount {
   let answer = globalThis.location.href
   const session = pageSessionDeps(
     deps.config,
-    { refreshed: deps.refreshed, signedOut: () => gate.signedOut() },
+    { refreshed: deps.refreshed, signedOut: (refused) => gate.sessionEnded(refused) },
     deps.store,
   )
   const gate: AccountGate = new AccountGate({
@@ -85,8 +87,10 @@ export function pageAccount(deps: PageAccountDeps): PageAccount {
     go: deps.go,
     machines: (relay, token) => accountMachines(relay, token),
     enroll: (ask) => enroll(webCrypto, { ...ask, name: deps.name }),
+    kept: { conflicts: (error) => error instanceof Conflict, startOver: forgetLog },
     offline: (relay, token, scope) => logMachines({ relay, token }, scope),
     ...(deps.probe ? { probe: deps.probe } : {}),
+    ...(deps.silent ? { silent: deps.silent } : {}),
     // Out of reach, the gate goes again as the page may reach the account again.
     wake: (again) => followWake(globalThis.window, again),
   })
@@ -122,7 +126,7 @@ export function pageAccount(deps: PageAccountDeps): PageAccount {
       }),
     ask: () => {
       const at = gate.view().at
-      if (at === 'stopped') void gate.retry()
+      if (at === 'stopped' || at === 'refused') void gate.retry()
       // A browser leaves for the issuer at once; should it not answer, the step says so.
       if (deps.direct && at === 'sign_in') void gate.start()
       asked = true

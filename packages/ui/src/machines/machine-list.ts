@@ -16,6 +16,15 @@ import { ago } from '../home/app-updates.ts'
 const MACHINE_WAYS = ['this', 'phone', 'local', 'direct', 'relay'] as const
 export type MachineWay = (typeof MACHINE_WAYS)[number]
 
+/** The ways that reach a machine from afar; the rest are a localixd of this device. */
+export const FAR_WAYS: { readonly [W in MachineWay]: boolean } = {
+  this: false,
+  phone: false,
+  local: false,
+  direct: true,
+  relay: true,
+}
+
 /** A machine of the list, as the crumbs' machine step lists it too (`CrumbServer`). */
 export interface MachineEntry {
   readonly id: string

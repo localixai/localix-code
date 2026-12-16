@@ -24,7 +24,9 @@ const STAGES: {
   // the ways in again when the page is back with no answer.
   working: (view) => (view.away ? { kind: 'waiting', away: true } : { kind: 'waiting' }),
   // Joining the account goes on over the window (`join-step.tsx`); until it is made, a wait.
+  checking: () => ({ kind: 'waiting' }),
   enrol: () => ({ kind: 'waiting' }),
+  refused: () => ({ kind: 'waiting' }),
   stopped: (view, gate) => ({
     kind: 'stopped',
     why: view.why,

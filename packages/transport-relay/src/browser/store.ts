@@ -153,3 +153,30 @@ export async function markConflict(scope: Scope, reason: string): Promise<void> 
     database.close()
   }
 }
+
+/**
+ * Forgets the scope's copy of the log (its entries, its head and any conflict kept on it) and
+ * keeps its keys: the next sync reads the relay's log from its first entry, as a browser new to
+ * the account does. A person's own act, when the kept copy and the account's log no longer agree
+ * (the account's devices were reset); the device is a member again only if the log read anew
+ * holds its keys, else it asks to join and a device of the account lets it in by the code.
+ */
+export async function forgetLog(scope: Scope): Promise<void> {
+  const database = await openDatabase()
+  try {
+    await within(database, ['devices', 'entries', 'heads'], 'readwrite', async (step) => {
+      const keys = (await result(step.objectStore('devices').get([...scope]))) as
+        | DeviceKeys
+        | undefined
+      if (!keys) return
+      step.objectStore('entries').delete(entryRange(scope))
+      const heads = step.objectStore('heads')
+      const kept = (await result(heads.get([...scope]))) as KeptHead | undefined
+      heads.put({ ...EMPTY, revision: (kept?.revision ?? 0) + 1, generation: keys.generation }, [
+        ...scope,
+      ])
+    })
+  } finally {
+    database.close()
+  }
+}

@@ -10,7 +10,7 @@ import { connect } from '@localix-ai/localixd-sdk'
 
 import { BrowserDevice } from '../../src/browser/device.ts'
 import { enroll } from '../../src/browser/enroll.ts'
-import { commit, deviceKeys, snapshot } from '../../src/browser/store.ts'
+import { commit, deviceKeys, forgetLog, snapshot } from '../../src/browser/store.ts'
 import type { Scope } from '../../src/browser/store.ts'
 import { webCrypto } from '../../src/browser/webcrypto.ts'
 import { hex } from '../../src/protocol/bytes.ts'
@@ -112,6 +112,9 @@ function relayEnroll(rig: Rig): void {
   )
 }
 
+/** The page starts its copy of the rig's account's log over, as a person may after a conflict. */
+const relayStartOver = (rig: Rig): Promise<void> => forgetLog(rigScope(rig))
+
 /** The page's kept device for the rig's account: its key ids and the log it holds. */
 async function relayKept(rig: Rig) {
   const read = await snapshot(rigScope(rig))
@@ -194,6 +197,7 @@ Object.assign(globalThis, {
   relayStanding,
   relayEnroll,
   relayKept,
+  relayStartOver,
   relayVectors: async () => {
     const { results, facts } = await runVectors(webCrypto)
     const ik = await runIkVectors(webCrypto)
