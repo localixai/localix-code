@@ -147,6 +147,7 @@ export function TerminalScreen({
   type,
   font,
   fill = false,
+  tabMoves = false,
 }: {
   readonly screen: Screen
   readonly label: string
@@ -156,6 +157,9 @@ export function TerminalScreen({
   readonly font?: number | undefined
   /** Drawn edge to edge over the place it fills, with no frame of its own: a terminal shown. */
   readonly fill?: boolean
+  /** Tab is the page's here: it moves the focus on, so the keyboard is never held by a screen
+   *  that stands among a page's controls; the program's Tab is a key beside it. */
+  readonly tabMoves?: boolean
 }) {
   const lines: ReactNode[] = screen.lines.map((row, y) => (
     // The rows are the screen's, in place: a row's index is what it is.
@@ -165,6 +169,7 @@ export function TerminalScreen({
     </span>
   ))
   const onKeyDown = (event: KeyboardEvent) => {
+    if (tabMoves && event.key === 'Tab') return
     const key = type ? keyOf(event) : null
     if (key === null || type === null) return
     event.preventDefault()

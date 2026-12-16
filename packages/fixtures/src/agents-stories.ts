@@ -4,70 +4,13 @@
  * installed with the daemon's step running, an agent added by its command, and a change that
  * failed.
  */
-import type {
-  AgentsView,
-  LocalixAccountView,
-  MachineView,
-  RegistryAgentView,
-} from '@localix-code/contracts'
+import type { AgentsView, LocalixAccountView, MachineView } from '@localix-code/contracts'
 import { harnessId, NO_ACCOUNT } from '@localix-code/contracts'
 
-import { listState, must } from './fixtures.ts'
+import { agentsStory } from './agents-base.ts'
+import { must } from './fixtures.ts'
+import { SIGN_IN_STORIES } from './sign-in-stories.ts'
 import type { Story } from './story-types.ts'
-
-const REGISTRY: readonly RegistryAgentView[] = [
-  {
-    id: must(harnessId('kimi')),
-    name: 'Kimi CLI',
-    version: '0.9.2',
-    description: 'A coding agent in the terminal.',
-    icon: null,
-    install: 'a build for this machine, SHA-256 checked',
-    unavailable: null,
-    added: false,
-  },
-  {
-    id: must(harnessId('goose')),
-    name: 'Goose',
-    version: '1.14.0',
-    description: 'An open agent that runs tools on your machine.',
-    icon: null,
-    install: 'npm package, SHA-512 checked, run with node',
-    unavailable: null,
-    added: false,
-  },
-  {
-    id: must(harnessId('fast-agent')),
-    name: 'fast-agent',
-    version: '0.3.4',
-    description: 'Agents and workflows from a few lines of Python.',
-    icon: null,
-    install: null,
-    unavailable: 'only a Python package (uvx): its dependencies are not pinned by a hash',
-    added: false,
-  },
-]
-
-/** The agents panel open over the list, with the registry's agents read and these changes. */
-export function agentsStory(now: number, agents: Partial<AgentsView>): Story {
-  const state = listState(now)
-  return {
-    state: {
-      ...state,
-      agents: {
-        ...state.agents,
-        catalog: 'ready',
-        available: REGISTRY,
-        signedIn: { [must(harnessId('claude'))]: 'unauthenticated' },
-        accounts: {},
-        ...agents,
-      },
-    },
-    route: { kind: 'home' },
-    beats: [],
-    screen: 'agents',
-  }
-}
 
 /** Accounts as the harnesses said them: a plan and an email, and one that says only its plan. */
 export const ACCOUNTS: Partial<AgentsView> = {
@@ -140,6 +83,7 @@ function withAccount(now: number, account: LocalixAccountView): Story {
 }
 
 export const AGENTS_STORIES: Readonly<Record<string, (now: number) => Story>> = {
+  ...SIGN_IN_STORIES,
   'account-request': (now) =>
     withAccount(now, {
       ...ACCOUNT,

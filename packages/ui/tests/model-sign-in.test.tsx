@@ -192,6 +192,7 @@ function program(rows: string[], state: SignInRunState): SignInTerminal {
       cols: 46,
       rows: rows.length,
       lines: rows.map(row),
+      wrapped: rows.map(() => false),
       cursor: { x: 2, y: 1, shape: 'block', blinking: false },
       colors: null,
       alternate: false,
@@ -258,14 +259,24 @@ test('a key pressed on the focused screen goes into the program', () => {
 })
 
 test('a program that ended signed in is checked, with no keys left to press', () => {
-  const ended: SignInRunState = { at: 'ended', terminal: 't-1', end: { code: 0, signal: null } }
+  const ended: SignInRunState = {
+    at: 'ended',
+    terminal: 't-1',
+    end: { code: 0, signal: null },
+    agent: 'asked',
+  }
   const { text, root } = shownWith(program(['Signed in.'], ended))
   expect(text()).toContain('Checking the sign-in')
   expect(root.querySelector('[aria-label="Down"]')).toBeNull()
 })
 
 test('a program that stopped short says so above the ways, its lines under Details', () => {
-  const ended: SignInRunState = { at: 'ended', terminal: 't-1', end: { code: 1, signal: null } }
+  const ended: SignInRunState = {
+    at: 'ended',
+    terminal: 't-1',
+    end: { code: 1, signal: null },
+    agent: 'none',
+  }
   const { text, root } = shownWith(program(['error: no browser', '', ''], ended))
   expect(root.querySelector('[role="alert"]')?.textContent).toContain('stopped before it finished')
   expect(text()).toContain('Details')

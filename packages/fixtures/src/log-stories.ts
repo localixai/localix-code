@@ -6,7 +6,8 @@
  */
 import type { LogLineView, LogView } from '@localix-code/contracts'
 
-import { ACCOUNTS, agentsStory, machineAt } from './agents-stories.ts'
+import { agentsStory } from './agents-base.ts'
+import { ACCOUNTS, machineAt } from './agents-stories.ts'
 import type { Story } from './story-types.ts'
 
 /** The machine's page with `log` open on it. */

@@ -26,6 +26,15 @@
 - Letting a new device in asks what it may do on the machine, under its code: View, Work (what
   the question opens on) or Manage, each with a line of what it means; shown where the machine
   gives a role with the approval.
+- Signing an agent in by its own program is a step, not a terminal to decipher: where the
+  program asks to open a page, the panel says where to continue ("Continue on github.com"),
+  shows the code to type there with its copy, and opens the page by a button (the address read
+  whole across the rows it wrapped over); the program's screen is one step away. A page that
+  comes back to the machine itself says so where the machine is reached from afar. A program
+  that names no page (a menu) is answered on its screen as before, and Tab there moves the focus
+  on instead of holding the keyboard. A program that ended is no longer "checked" forever: an
+  agent that cannot say who is signed in, or still says it is signed out, is told plainly, with
+  Try Again.
 - A reload no longer flashes or jumps at its start: the first frame is the window's own ground
   in the person's Appearance (not a white page while the script is read); the chats' placeholders
   stand under the new session's row, where the chats come, and are one line tall where the rows

@@ -15,6 +15,7 @@ const screen = (over: Partial<TerminalScreen>): TerminalScreen => ({
   cols: 10,
   rows: 2,
   lines: [[], []],
+  wrapped: [false, false],
   cursor: null,
   colors: null,
   alternate: false,

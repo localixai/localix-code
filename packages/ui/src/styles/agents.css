@@ -317,6 +317,16 @@
   line-height: 18px;
 }
 
+/* What a way of signing in needs that the person may not expect (it ends on the machine
+   itself): the text's own colour, quieter than an error, so it is read and not feared. */
+.lx-signin-note {
+  margin: 0;
+  color: var(--lx-fg);
+  font-size: var(--lx-text-sm);
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
 .lx-signin-lead {
   margin: 0;
   color: var(--lx-fg-soft);

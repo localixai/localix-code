@@ -122,6 +122,14 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
     'agents-own-added',
     'agents-failed',
   ],
+  'Agent sign-in': [
+    'agents-signin-page',
+    'agents-signin-code',
+    'agents-signin-menu',
+    'agents-signin-checking',
+    'agents-signin-silent',
+    'agents-signin-out',
+  ],
 }
 
 /** How a frame shows its state once drawn (`frame.tsx`): the controls it presses in turn, each by
@@ -159,6 +167,12 @@ const SHOWN: Readonly<Record<string, Shown>> = {
   'chats-account-initial': { label: 'Chats, account without a picture' },
   'chats-signed-out': { label: 'Chats, signed out' },
   'chats-signing-in': { label: 'Chats, signing in' },
+  'agents-signin-page': { label: 'A page to open, back to the machine' },
+  'agents-signin-code': { label: 'A device code' },
+  'agents-signin-menu': { label: 'A program that asks on its screen' },
+  'agents-signin-checking': { label: 'Ended, the agent is asked' },
+  'agents-signin-silent': { label: 'Ended, the agent cannot say' },
+  'agents-signin-out': { label: 'Ended, still signed out' },
   'daemon-log': { label: 'Daemon, its log', press: ['Log'] },
   'daemon-log-long': { label: 'Daemon, a long log over midnight', press: ['Log'] },
   'daemon-log-reading': { label: 'Daemon, its log being read', press: ['Log'] },

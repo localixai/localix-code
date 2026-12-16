@@ -1,22 +1,30 @@
 /**
  * An agent's sign-in program the daemon runs on a terminal of its own (a terminal way), drawn in
- * the sign-in (`agent-sign-in.tsx`) the same on every host: the program's screen as the daemon
- * keeps it, which takes the keyboard when focused; the keys a phone's keyboard lacks (arrows,
- * Escape, Tab, Enter); a field for text (a search, a key, the code a page gave); and Cancel,
- * which closes it. Once it ends signed in, the agent is asked how it stands (the core does), and
- * the ui moves on as the agent says.
+ * the sign-in (`agent-sign-in.tsx`) the same on every host. What the program asks is read from
+ * its screen (`sign-in-read.ts`). A page to open is a step, not a terminal: where to continue,
+ * the code to type there, the button that opens it, and the program itself one step away (Show
+ * the Program) for the rare one that asks more. A program that names no page (a menu, a prompt)
+ * is answered on its screen: it takes the keyboard when focused, with the keys a phone's keyboard
+ * lacks (arrows, Escape, Tab, Enter) and a field for text. Cancel closes it. Once it ends well
+ * the agent is asked how it stands (the core does); an agent that cannot say, or still says it
+ * is signed out, is told plainly rather than checked forever.
  */
-import type { FormEvent } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
-import type { HarnessId, SignInTerminal, TerminalKey } from '@localix-code/contracts'
-import { rowText } from '@localix-code/contracts'
+import type { HarnessId, SignInAsked, SignInTerminal, TerminalKey } from '@localix-code/contracts'
+import { rowText, screenLines } from '@localix-code/contracts'
 
 import { Button } from '../controls/button.tsx'
+import { CopyCommand } from '../controls/copy-command.tsx'
 import { Fold } from '../controls/fold.tsx'
 import { pressed } from '../controls/terminal-keys.ts'
 import { TerminalScreen } from '../controls/terminal-screen.tsx'
 import { useHost } from '../host.tsx'
+import { FAR_WAYS } from '../machines/machine-list.ts'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
+import { useSlots } from '../slots.tsx'
+import type { SignInPage, SignInRead } from './sign-in-read.ts'
+import { readSignIn } from './sign-in-read.ts'
 
 /** The keys a phone's keyboard lacks, by their place on a keyboard. */
 const KEYS = [
@@ -81,28 +89,31 @@ export function RunDetails({ lines }: { readonly lines: readonly string[] }) {
   )
 }
 
-/** The program under way, or ended signed in while the agent is asked. */
-export function SignInRunning({ run }: { readonly run: SignInTerminal }) {
-  const host = useHost()
+/** The program's own screen with what answering it by hand needs: the keys and the field. */
+function Program(props: {
+  readonly run: SignInTerminal
+  /** It takes the keyboard as it starts, as a terminal opened for it would. */
+  readonly focused: boolean
+}) {
+  const { run } = props
   const type = useType(run.id)
   const running = run.state.at === 'running'
   const opened = useRef(false)
   const screen = useRef<HTMLDivElement>(null)
-  // The program takes the keyboard as it starts, as a terminal opened for it would.
   useEffect(() => {
-    if (!running || opened.current) return
+    if (!running || !props.focused || opened.current) return
     opened.current = true
     screen.current?.querySelector<HTMLElement>('.lx-signin-screen')?.focus()
-  }, [running])
+  }, [running, props.focused])
   return (
-    <div className="lx-agents-ask">
-      <p className="lx-agents-ask-say">
-        {run.state.at === 'opening' ? <ShimmerText>Starting the sign-in…</ShimmerText> : null}
-        {running ? 'Answer the program below: the arrows move, Enter picks.' : null}
-        {run.state.at === 'ended' ? <ShimmerText>Checking the sign-in…</ShimmerText> : null}
-      </p>
+    <>
       <div ref={screen}>
-        <TerminalScreen screen={run.screen} label="Sign-in program" type={running ? type : null} />
+        <TerminalScreen
+          screen={run.screen}
+          label="Sign-in program"
+          type={running ? type : null}
+          tabMoves
+        />
       </div>
       {running ? (
         <div className="lx-signin-keys" role="group" aria-label="Keys">
@@ -119,10 +130,135 @@ export function SignInRunning({ run }: { readonly run: SignInTerminal }) {
         </div>
       ) : null}
       {running ? <TypeField type={type} /> : null}
+    </>
+  )
+}
+
+/** The machine in use when it is reached from afar, by its name; null for one of this device. */
+function useFarMachine(): string | null {
+  const machines = useSlots().machines
+  const entry = machines?.list.find((each) => each.id === machines.current)
+  return entry && FAR_WAYS[entry.way] ? entry.name : null
+}
+
+/** A page that comes back to the machine's own loopback ends only in a browser there. */
+function LoopbackNote({ page }: { readonly page: SignInPage }) {
+  const machine = useFarMachine()
+  if (!page.loopback || machine === null) return null
+  return (
+    <p className="lx-signin-note" role="note">
+      This way finishes on {machine} itself: open the page in a browser on that machine.
+    </p>
+  )
+}
+
+/** The step a program's page is: where to continue, its code, and the program one step away. */
+function PageStep(props: { readonly run: SignInTerminal; readonly read: SignInRead }) {
+  const { page, code } = props.read
+  if (page === null) return null
+  return (
+    <>
+      <p className="lx-agents-ask-say">
+        {code === null ? `Continue on ${page.site}.` : `Enter this code on ${page.site}.`}
+      </p>
+      {code === null ? null : <CopyCommand command={code} label="Copy the code" />}
+      <LoopbackNote page={page} />
+      <p className="lx-agents-ask-say">
+        <ShimmerText>Waiting for you to finish there…</ShimmerText>
+      </p>
+      <Fold summary="Show the Program" className="lx-signin-details">
+        <Program run={props.run} focused={false} />
+      </Fold>
+    </>
+  )
+}
+
+/** What an ended program's place says, by what the agent was asked (S5, LS-TYPE-3). */
+const ENDED: { readonly [A in SignInAsked]: ReactNode } = {
+  none: null,
+  asked: <ShimmerText>Checking the sign-in…</ShimmerText>,
+  said: 'The program finished, but the agent still says it is signed out.',
+  silent: 'The sign-in finished. This agent can’t say who is signed in.',
+}
+
+/** Whether the ended program's place still waits, and so only Cancel stands under it. */
+const WAITS: { readonly [A in SignInAsked]: boolean } = {
+  none: false,
+  asked: true,
+  said: false,
+  silent: false,
+}
+
+/** The program ended well: the agent is asked, or what came of it once it is not. */
+function Ended({ run, agent }: { readonly run: SignInTerminal; readonly agent: SignInAsked }) {
+  const host = useHost()
+  const away = () => host.post({ type: 'agent.signin.cancel', id: run.id })
+  return (
+    <div className="lx-agents-ask">
+      <p className="lx-agents-ask-say" role={WAITS[agent] ? undefined : 'status'}>
+        {ENDED[agent]}
+      </p>
+      <RunDetails lines={screenText(run)} />
+      <div className="lx-agents-ask-actions">
+        {WAITS[agent] ? (
+          <Button look="quiet" onClick={away}>
+            Cancel
+          </Button>
+        ) : (
+          <>
+            <Button
+              look="quiet"
+              onClick={() => host.post({ type: 'agent.signin', id: run.id, method: run.method })}
+            >
+              Try Again
+            </Button>
+            <Button look="ink" onClick={away}>
+              Done
+            </Button>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** The program under way, or ended well while the agent is asked. */
+export function SignInRunning({ run }: { readonly run: SignInTerminal }) {
+  const host = useHost()
+  if (run.state.at === 'ended') return <Ended run={run} agent={run.state.agent} />
+  const running = run.state.at === 'running'
+  const read = running ? readSignIn(screenLines(run.screen)) : { page: null, code: null }
+  return (
+    <div className="lx-agents-ask">
+      {read.page === null ? (
+        <>
+          <p className="lx-agents-ask-say">
+            {running ? (
+              'Answer the program below: the arrows move, Enter picks.'
+            ) : (
+              <ShimmerText>Starting the sign-in…</ShimmerText>
+            )}
+          </p>
+          <Program run={run} focused />
+        </>
+      ) : (
+        <PageStep run={run} read={read} />
+      )}
       <div className="lx-agents-ask-actions">
         <Button look="quiet" onClick={() => host.post({ type: 'agent.signin.cancel', id: run.id })}>
           Cancel
         </Button>
+        {read.page === null ? null : (
+          <a
+            className="lx-button lx-button-ink"
+            href={read.page.url}
+            target="_blank"
+            rel="noreferrer"
+            data-lx-asked=""
+          >
+            <span className="lx-button-label">Open Sign-In Page</span>
+          </a>
+        )}
       </div>
     </div>
   )

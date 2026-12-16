@@ -19,7 +19,7 @@ import {
   onSignInChanged,
 } from './agents.ts'
 import { onSessionUpdate } from './fold.ts'
-import { onTerminalFailed, onTerminalOpened } from './sign-in-terminal.ts'
+import { onSignInChecked, onTerminalFailed, onTerminalOpened } from './sign-in-terminal.ts'
 import {
   onAnyTerminalExited,
   onAnyTerminalFrame,
@@ -153,9 +153,14 @@ const ANSWERS: Answers = {
     fail: (tx, tag, error) => onAgentFailed(tx, tag.id, tag.action, error),
   },
   signedIn: {
-    ok: (tx, tag, result) => onSignedIn(tx, tag.id, result),
-    fail: (tx, tag, error) =>
-      log(tx, 'debug', `${tag.id}'s sign-in is not known: ${error.message}`),
+    ok: (tx, tag, result) => {
+      onSignedIn(tx, tag.id, result)
+      onSignInChecked(tx, tag.id, 'said')
+    },
+    fail: (tx, tag, error) => {
+      log(tx, 'debug', `${tag.id}'s sign-in is not known: ${error.message}`)
+      onSignInChecked(tx, tag.id, 'silent')
+    },
   },
   terminal: {
     ok: (tx, tag, result) => {
