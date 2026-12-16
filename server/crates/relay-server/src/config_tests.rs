@@ -166,6 +166,26 @@ fn pages_name_their_own_client_and_the_origins_served() {
 }
 
 #[test]
+fn the_app_s_own_page_is_a_page_origin() {
+    let with = |origins: &str| {
+        parsed(&format!(
+            "{MINIMAL}\n[[pages]]\nclient = \"localix-web\"\norigins = [{origins}]"
+        ))
+    };
+    // `https://tauri.localhost` on Android, `tauri://localhost` on macOS.
+    let app = with("\"https://tauri.localhost\", \"tauri://localhost\"").unwrap();
+    assert_eq!(app.pages[0].origins.len(), 2);
+    // That one origin alone: no path, no other host, never a private-use scheme.
+    for bad in [
+        "\"tauri://localhost/\"",
+        "\"tauri://example.com\"",
+        "\"ai.localix.code:\"",
+    ] {
+        assert!(with(bad).unwrap_err().starts_with("pages"), "{bad}");
+    }
+}
+
+#[test]
 fn each_pages_client_names_its_own_origins_once() {
     let two = |second: &str| {
         let first = "[[pages]]\nclient = \"code-web\"\norigins = [\"https://code.localix.ai\"]";

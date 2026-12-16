@@ -244,7 +244,10 @@ its own Ed25519 key, but it never holds a link: it reaches a machine and enrolls
 The relay serves pages only with `[[pages]]` in its configuration: one table per pages' client
 (none of `clients`), each with the origins served for that client alone. The Web's page comes
 through Localix Code's session service (`code-web`, `https://code.localix.ai`); the installed
-app signs in itself and presents its own token (`localix-web`, `https://tauri.localhost`).
+app signs in itself and presents its own token (`localix-web`; its own page's origin is
+`https://tauri.localhost` on Android and `tauri://localhost` on macOS, where a WebView has no
+`https` origin: no site in a browser can have that one, so serving it lets in nothing a program
+could not ask with no `Origin` at all).
 
 - **Its token** is the issuer's for a pages' client, with the relay's address as `aud`. The Web's
   page never holds it: Localix Code's session service does ([SESSION.md](SESSION.md)), and asks
@@ -462,11 +465,11 @@ acquire_timeout = 5                     # optional, postgres only
 
 [[pages]]                               # optional, one per pages' client: without any no page is served
 client = "code-web"                     # the session service's client, never one of `clients`
-origins = ["https://code.localix.ai"]    # https://host[:port], or http on a loopback host; each origin under one client
+origins = ["https://code.localix.ai"]    # https://host[:port], http on a loopback host, or tauri://localhost; each origin under one client
 
 [[pages]]
 client = "localix-web"                  # the installed app's own sign-in
-origins = ["https://tauri.localhost"]
+origins = ["https://tauri.localhost", "tauri://localhost"]
 
 [limits]                                # optional; the defaults
 streams_per_device = 32

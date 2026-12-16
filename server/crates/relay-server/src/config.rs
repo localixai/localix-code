@@ -42,9 +42,15 @@ pub(crate) struct Config {
 pub(crate) struct PagesConfig {
     /// The pages' client id (`code-web`, `localix-web`), never one of `clients`.
     pub(crate) client: String,
-    /// The origins served, each `https://host[:port]`, or `http` on a loopback host.
+    /// The origins served, each `https://host[:port]`, `http` on a loopback host, or the app's
+    /// own page's ([`APP_PAGE`]).
     pub(crate) origins: Vec<String>,
 }
+
+/// The origin of the app's own page where the system serves a web view under a scheme of its own
+/// and gives it no `https` origin (macOS). No site in a browser can have it, so serving it lets
+/// in nothing a program could not ask with no `Origin` at all.
+const APP_PAGE: &str = "tauri://localhost";
 
 /// Whether no item of `items` comes twice.
 fn distinct<'a>(items: impl Iterator<Item = &'a str>) -> bool {
@@ -55,7 +61,8 @@ fn distinct<'a>(items: impl Iterator<Item = &'a str>) -> bool {
 impl PagesConfig {
     /// Whether the section can work: a client of its own and at least one origin, each one.
     fn holds(&self, clients: &[String]) -> bool {
-        let origin = |o: &String| Address::parse(o).is_some_and(|a| a.path().is_empty());
+        let origin =
+            |o: &String| o == APP_PAGE || Address::parse(o).is_some_and(|a| a.path().is_empty());
         !self.client.is_empty()
             && !clients.contains(&self.client)
             && !self.origins.is_empty()
@@ -253,7 +260,7 @@ impl Config {
             (!self.clients.is_empty(), "clients: at least one client id"),
             (
                 self.pages.iter().all(|p| p.holds(&self.clients)),
-                "pages: a client not in clients, and origins https://host[:port] or http on a loopback host",
+                "pages: a client not in clients, and origins https://host[:port], http on a loopback host or tauri://localhost",
             ),
             (
                 distinct(self.pages.iter().map(|p| p.client.as_str()))
