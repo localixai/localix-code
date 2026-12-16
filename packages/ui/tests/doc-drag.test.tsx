@@ -16,6 +16,7 @@ import { TerminalDrop, useTabDrag } from '../src/workspace/doc-drag.tsx'
 import type { Doc, WorkDocs } from '../src/workspace/docs.ts'
 import { docKey, moved, opened } from '../src/workspace/docs.ts'
 import { carriedText, followTaken, PAGE, takenElsewhere } from '../src/workspace/tab-carry.ts'
+import { until } from './support/until.ts'
 
 const page = new Window()
 
@@ -107,7 +108,7 @@ test('a tab of another window opens before the tab it is dropped on; that window
     drop(onto, { tab: { key: 'f:src/x.ts', label: 'x.ts', path: 'src/x.ts', from: 'w2', carry } }),
   )
   expect(docs.now.docs.map(docKey)).toEqual(['f:a', 'f:src/x.ts', 'f:b', 'f:c'])
-  await act(async () => new Promise((done) => setTimeout(done, 20)))
+  await until(() => heard.length > 0, 'the other window hearing its tab was taken')
   expect(heard).toEqual([{ from: 'w2', key: 'f:src/x.ts' }])
   // Its own tab, carried and dropped back in its own row, only moves.
   const own = { key: 'f:c', label: 'c', path: 'c', from: PAGE, carry: carriedText(file('c'), 's') }
@@ -127,8 +128,10 @@ test('a window closes the tab another window says it took, and only its own', as
   say({ from: PAGE, key: 'f:a' })
   say({ from: 'someone-else', key: 'f:b' })
   say({ nonsense: true })
-  await new Promise((done) => setTimeout(done, 20))
-  expect(closed).toEqual(['f:a'])
+  // A last message this window takes, so everything before it was heard by then.
+  say({ from: PAGE, key: 'f:last' })
+  await until(() => closed.includes('f:last'), 'the last message')
+  expect(closed).toEqual(['f:a', 'f:last'])
   stop()
   other.close()
 })
