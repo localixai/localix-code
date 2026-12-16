@@ -14,6 +14,7 @@
   opens nothing, and Settings' Localix Account offers the machine's Sign In.
 - In a narrow window the bar's last step gives way first, its name ending in an ellipsis: the
   steps ran under the search, and the machine's name under the window's buttons.
+- The phone's own server installs localixd 0.10.0 (pinned with its digest and size; it was 0.9.0).
 - In the phone's drawer the "Other Sessions" line starts on the same edge as the day names and
   the chats above it, in the day names' type; it stood 10px further left in smaller letters.
 - A server of the phone reads the same state in the drawer and on its page in Settings: its page
