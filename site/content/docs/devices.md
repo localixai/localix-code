@@ -4,9 +4,9 @@ Your projects stay on the machine that runs them, and your other devices connect
 
 ## What works today
 
-A device on the same computer as localixd connects to it directly. The Mac app uses its own localixd, VS Code and Chrome start the one on their computer, and a browser pairs with this computer's localixd by a code ([Web](web.md)). None of this needs an account.
+A device on the same computer as localixd connects to it directly. The Mac app uses its own localixd, and VS Code and Chrome start the one on their computer. None of these needs an account.
 
-Reaching a machine from a different device goes through your Localix Account and the relay. The relay is built and tested, but the hosted one is not running yet, and the Mac and Android apps do not offer an account sign-in in this release. The steps below describe how the connection works so you know what to expect when it opens.
+Reaching a machine from a different device goes through your Localix Account and the relay at code.localix.ai. The Web at https://code.localix.ai signs in to your account first and reaches the account's machines, its own computer's included ([Web](web.md)). The Mac app reaches the account's other machines through its own localixd once that localixd is signed in. The Android app does not offer an account sign-in in this release, so a phone works only with the server it runs itself.
 
 ## Sign in
 
@@ -16,18 +16,28 @@ Your Localix Account is the one sign-in of every Localix product, at id.localix.
 localixd login
 ```
 
-A browser signs in from Sign In in the side, a card in a new chat, or a row of Machines. Its session belongs to that browser tab.
+In the Mac app, Settings › Localix Account signs in its localixd. A browser opens https://code.localix.ai on the ways to sign in, Continue with GitHub or Continue with Google, and the window comes after. Localix Code's session service keeps the sign-in in a cookie of code.localix.ai, so every tab of that browser shares it and a reload keeps it. Sign Out in Settings › Localix Account ends it.
 
 ## Approve a device
 
-The first machine to sign in starts the account's trust log, the signed list of devices that may reach each other. Every later device asks to join and shows a six-digit code. You approve it on a device that is already in the log:
+The first machine to sign in starts the account's trust log, the signed list of devices that may reach each other. Every later device asks to join and shows a six-digit code: a browser in a dialog over its window, Allow This Browser, and a machine in its terminal. You approve it on a device that is already in the log.
+
+A Localix Code window open on a machine of the account asks you in a dialog that names the new device, Add … to Your Account? Type the code the new device shows and choose what it may do on that machine:
+
+- View: read chats, files and usage without making changes.
+- Work: chat with agents, approve their actions, edit files and make Git changes.
+- Manage: everything in Work, plus devices, agent sign-ins, the machine's account and updates.
+
+Without a window, approve it in a terminal on a machine of the log:
 
 ```sh
-localixd devices requests          # the requests waiting, each with its code
-localixd devices approve 482913    # the code the new device shows
+localixd devices requests                    # the requests waiting, each with its code
+localixd devices approve 482913              # the code the new device shows; it gets Work here
+localixd devices approve 482913 --profile viewer   # View instead; owner is Manage
+localixd devices approve 482913 --no-role    # in the account, with nothing allowed on this machine
 ```
 
-A browser asks in a dialog over its window, Allow This Browser, with the code to check. A machine with no screen joins with an enrolment key made on a machine of the log (`localixd devices enroll-key --label vps`, then `localixd login --enroll-key lxe_…` on the new one).
+A machine with no screen joins with an enrolment key made on a machine of the log (`localixd devices enroll-key --label vps`, then `localixd login --enroll-key lxe_…` on the new one).
 
 Add Machine… in the machine menu of the crumbs, or in Machines (⌃⌘M), shows the line to run on the new computer and follows it as it asks, joins and comes online.
 

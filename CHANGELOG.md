@@ -2,6 +2,11 @@
 
 ## 0.13.0
 
+- The Mac and Android apps do not sign in to an account of their own in this release. The Mac's
+  localixd signs in from Settings' Localix Account and other devices reach the Mac through it; the
+  phone's app runs its own server. The lines below that speak of the app's own sign-in hold in a
+  build for the local stand (`LOCALIX_ACCOUNT=local`): the account service and the relay do not yet
+  serve the Mac page's origin.
 - A page of Settings with several groups (General: Chat, Work, Starred Models, Commit Messages)
   holds them 32px apart again, as every other page does; each group's title stood right under the
   last row of the one before.

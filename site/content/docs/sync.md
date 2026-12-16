@@ -42,4 +42,4 @@ The relay carries end-to-end encrypted traffic between your devices and your mac
 
 ## What needs an account
 
-Working on the machine you sit at needs no account. Reaching a machine from another device needs a Localix Account and the relay. The hosted relay is not running yet ([Connect another device](devices.md#what-works-today)).
+Working on the machine you sit at, in the Mac app, VS Code or Chrome, needs no account. The Web at code.localix.ai signs in to a Localix Account first. Reaching a machine from another device needs the account and the relay at code.localix.ai ([Connect another device](devices.md#what-works-today)).

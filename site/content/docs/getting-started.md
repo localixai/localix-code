@@ -14,9 +14,9 @@ A machine is a computer or a phone where localixd runs, your projects live and a
 | [VS Code](vscode.md) | localixd on the same machine, which the extension installs. |
 | [Chrome](chrome.md) | localixd on the same computer. |
 | [Android](phone.md) | A 64-bit ARM phone. Agents run in a Linux system on the phone itself. |
-| [Web](web.md) | A browser on a computer that runs localixd, paired with it by a code. |
+| [Web](web.md) | A browser and a Localix Account, with a machine of the account that runs localixd. |
 
-Each place starts on the machine it sits on. Reaching another machine goes through a Localix Account and the relay, which [Connect another device](devices.md) describes.
+Each place but the Web starts on the machine it sits on. Reaching another machine goes through a Localix Account and the relay, which [Connect another device](devices.md) describes.
 
 ## Install on a Mac
 

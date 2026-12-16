@@ -5,7 +5,7 @@ import type { SiteConfig } from '@/shared/config';
 const GITHUB = 'https://github.com/localixai/localix-code';
 const RELEASE = `${GITHUB}/releases/latest/download`;
 const DESCRIPTION =
-  'Your coding agents on your machines: a work session per task, the chat beside its terminals, files and changes. Mac, web, Android, VS Code and Chrome. Free, MIT.';
+  'Your coding agents on your machines: run Claude Code, Codex or any ACP agent on your own computer, from the Mac, a browser, Android, VS Code or Chrome. Free, MIT.';
 
 const site: SiteConfig = {
   name: 'Localix Code',
@@ -23,7 +23,7 @@ const site: SiteConfig = {
     path: '/og.jpg',
     width: 2400,
     height: 1260,
-    alt: 'Localix Code, the native workspace for many coding agents at once: the app’s window on a project, with Claude Code in a terminal and the page it works on beside it',
+    alt: 'Localix Code, your coding agents on your machines: the app’s window on a shop’s project, the files on the left, the agent’s edit in the centre and its chat on the right',
   },
   bar: {
     links: [

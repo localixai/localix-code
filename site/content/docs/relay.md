@@ -1,6 +1,6 @@
 # How the relay works
 
-The relay joins your devices to your machines when they are not on the same computer. It passes encrypted frames between them and keeps your account's trust log. The hosted relay is not running yet.
+The relay joins your devices to your machines when they are not on the same computer. It passes encrypted frames between them and keeps your account's trust log. The hosted relay runs at code.localix.ai.
 
 ## The connection
 
@@ -33,7 +33,7 @@ It cannot read a message or learn a device's private key, and a frame it changes
 
 ## When the relay is not needed
 
-A page on the same computer as localixd connects to it on the loopback port, with the same handshake and no relay. The Mac app, VS Code and Chrome reach their own computer's localixd directly.
+A browser on the same computer as localixd, signed in and approved, connects to it on the loopback port with the same handshake, and no frame passes through the relay. The Mac app, VS Code and Chrome reach their own computer's localixd directly.
 
 ## Running your own relay
 

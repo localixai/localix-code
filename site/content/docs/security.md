@@ -4,7 +4,7 @@ Which devices may reach your machines, what each may do there, and what leaves a
 
 ## Device trust
 
-The devices of your Localix Account trust each other through its trust log, a list of devices and their keys that the devices sign and the relay only stores. A new device joins only when you approve it on one already in the log, by the six-digit code it shows. `localixd devices` shows the log. A browser paired with this computer by a code is a device of this localixd alone.
+The devices of your Localix Account trust each other through its trust log, a list of devices and their keys that the devices sign and the relay only stores. A new device joins only when you approve it on one already in the log, by the six-digit code it shows. `localixd devices` shows the log. A browser is a device of the log too, approved by its code like any other.
 
 ## Access grants
 

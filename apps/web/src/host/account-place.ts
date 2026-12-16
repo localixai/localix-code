@@ -3,8 +3,12 @@
  * `app/vite.config.ts`), in one place for every host. `local` is the platform run on this
  * computer (localix-platform `scripts/local up`; a phone reaches its `localhost:8787` by `adb
  * reverse`), whose page client takes the browser's local origins and the app's scheme as
- * redirects. With none, a browser signs in to Localix ID (id.localix.ai), and the
- * phone app offers no account: the production platform has no client for the app yet.
+ * redirects. With none (a release), a browser signs in to Localix ID (id.localix.ai) through
+ * Localix Code's session service, and the app (the Mac's, the phone's) offers no account of its
+ * own: the Mac's page has the origin `tauri://localhost`, which neither the account service nor
+ * the relay serves a page from (each takes `https` origins, and `http` on a loopback host), so
+ * its sign-in would be refused there. The Mac reaches the account through its own localixd,
+ * which signs in itself (Settings' Localix Account).
  */
 import type { AccountConfig } from './account-config.ts'
 import { LOCAL_STACK, PLATFORM } from './account-config.ts'

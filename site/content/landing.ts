@@ -26,37 +26,10 @@ const shot = (name: keyof typeof SHOTS): Media => ({ kind: 'image', src: `/shots
 
 const CARDS: Card[] = [
   {
-    tag: 'Sessions',
-    title: 'One work session per task, as many as you run',
-    text: 'Each session is a chat with an agent beside the terminals, files and web pages it opens, and what it opens stays in it. Claude Code, Codex or any ACP agent talks in the chat; any command-line agent runs in a terminal as its maker ships it. Switch sessions and projects in a keystroke: each comes back as you left it.',
-    links: [{ href: `${DOCS}/terminals`, label: 'Terminals and sessions' }],
-    media: shot('chat'),
-  },
-  {
-    tag: 'Board',
-    title: 'Work handed out card by card',
-    text: 'The project’s kanban, kept by localixd, so every window and device sees the same one. Hand a card to an agent and it starts in a chat beside the board; what it hands in comes back to Review, and only you accept.',
-    links: [{ href: `${DOCS}/board`, label: 'The board' }],
-    media: shot('board'),
-  },
-  {
-    tag: 'Projects',
-    title: 'A project is a folder, and it opens as you left it',
-    text: 'Its sessions, tabs, history and board are its own, even after a restart. The tree and the branch’s changes are live as an agent works, and a file or its diff opens in a tab beside the chat.',
-    links: [
-      { href: `${DOCS}/projects`, label: 'Projects' },
-      { href: `${DOCS}/files`, label: 'Files and the editor' },
-    ],
-    media: shot('git'),
-  },
-  {
-    tag: 'Native',
+    tag: 'Yours',
     title: 'Your machine, no model inside',
-    text: 'A small app on the system’s own WebView, no Electron, and localixd, the program on your machine that runs the agents you already use. Your projects, terminals and the agents’ credentials stay on that machine.',
-    links: [
-      { href: `${DOCS}/security`, label: 'Security' },
-      { href: `${DOCS}/sync`, label: 'How devices sync' },
-    ],
+    text: 'Agents run where your code is. Your projects, terminals and the agents’ sign-ins stay on that machine: the app calls no model itself and keeps no copy of your code.',
+    links: [{ href: `${DOCS}/security`, label: 'Security' }],
     media: terminal(
       [
         {
@@ -71,12 +44,39 @@ const CARDS: Card[] = [
       'What the app is made of: about 5 megabytes, no model inside, localixd on your own user’s socket and the loopback, MIT-licensed',
     ),
   },
+  {
+    tag: 'Agents',
+    title: 'The agents you already use',
+    text: 'Claude Code, Codex or any ACP agent talks in the chat, on the plan you already pay for. Any other command-line agent runs in a terminal as its maker ships it.',
+    links: [{ href: `${DOCS}/agents`, label: 'Connecting agents' }],
+    media: shot('chat'),
+  },
+  {
+    tag: 'Sessions',
+    title: 'One work session per task',
+    text: 'Each task gets its own chat beside its terminals, files and changes. Run several at once, or hand them out as cards of the project’s board; each comes back as you left it.',
+    links: [
+      { href: `${DOCS}/terminals`, label: 'Terminals and sessions' },
+      { href: `${DOCS}/board`, label: 'The board' },
+    ],
+    media: shot('board'),
+  },
+  {
+    tag: 'Devices',
+    title: 'Start on the Mac, look in from any browser',
+    text: 'Open code.localix.ai on another computer or your phone: the agent keeps working where it runs, and the device you open catches up. A new device joins by a code you approve, and what passes between your devices is end-to-end encrypted.',
+    links: [
+      { href: `${DOCS}/devices`, label: 'Connect another device' },
+      { href: `${DOCS}/sync`, label: 'How devices sync' },
+    ],
+    media: shot('phone'),
+  },
 ];
 
 const landing: LandingContent = {
   hero: {
     title: { rest: 'Your coding agents on your machines' },
-    lede: 'Give each task a work session, with the agent’s chat beside its terminals, files and changes. On the Mac, in a browser, on Android, in VS Code and in Chrome.',
+    lede: 'Run Claude Code, Codex or any ACP agent on your own computer, and work with them from the Mac, a browser, Android, VS Code or Chrome. Your code stays on your machine.',
     under: 'Free and open source, MIT',
     links: [{ label: 'Get started', href: `${DOCS}/getting-started` }],
     picture: {
@@ -97,8 +97,8 @@ const landing: LandingContent = {
     ],
   },
   loop: {
-    title: 'Give each task its own work session',
-    aside: 'Four things the window does',
+    title: 'Why Localix Code',
+    aside: 'Four reasons',
     cards: CARDS,
   },
   docs: { title: 'Documentation' },
@@ -112,6 +112,7 @@ const landing: LandingContent = {
     ],
     links: [
       { label: 'Get started', href: `${DOCS}/getting-started` },
+      { label: 'Open in a browser', href: 'https://code.localix.ai' },
       { label: 'Source on GitHub', href: GITHUB },
     ],
   },

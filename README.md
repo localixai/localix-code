@@ -12,8 +12,8 @@
 </p>
 
 <p align="center">
-  Give each task a work session, with the agent's chat beside its terminals, files and changes.<br>
-  On the Mac, in a browser, on Android, in VS Code and in Chrome.
+  Run Claude Code, Codex or any ACP agent on your own computer, and work with them from the Mac,<br>
+  a browser, Android, VS Code or Chrome. Your code stays on your machine.
 </p>
 
 <p align="center">
@@ -36,56 +36,70 @@
   <sub>A work session on the Mac: the project's files, the agent's edit and its chat</sub>
 </p>
 
+## Why Localix Code
+
+| Why | What you get |
+| --- | --- |
+| **Your machines** | Agents run where your code is. Your projects, terminals and the agents' sign-ins stay on that machine: Localix Code has no model of its own and keeps no copy of your code. |
+| **The agents you already use** | Claude Code, Codex or any ACP agent, on the plan you already pay for. Nothing new to subscribe to. |
+| **A session per task** | Each task gets its own chat beside its terminals, files and changes. Run several at once; their questions and finished work collect under one bell. |
+| **Every device** | Start on the Mac, look in from any browser, your phone's too. A new device joins by a code you approve, and what passes between your devices is end-to-end encrypted. |
+| **Free and open** | MIT-licensed, from a small lab without investors. |
+
+## Start
+
+1. [Download Localix Code for Mac](https://localix.ai/code) and open it. It sets up
+   [localixd](localixd/README.md), the small program that runs your agents on this machine.
+2. Pick an agent you already use in the chat's model picker.
+3. Open a folder (⌘O) and give the agent a task:
+
+   > Add a SAVE10 promo code to the cart. Show me the changes and run the tests.
+
+While it works, give the next task its own session (⌥⌘N) and switch between them with ⌘1–9.
+[Getting started](https://localix.ai/code/docs/getting-started) walks through it, and
+[Mac](https://localix.ai/code/docs/mac) has the install from a terminal and from source.
+
 ## Where you can work
 
-| Place | What it is for | |
+| Place | What it is for | Get it |
 | --- | --- | --- |
-| Mac | Agents, terminals, files, Git and web pages in one window; agents work in its pages, and in your Chrome when you allow it | [Download](https://localix.ai/code) |
-| Web | The same window in a browser, at code.localix.ai | [Open](https://code.localix.ai) |
-| Android | Agents running on the phone itself, or a chat on another machine | [Android](https://localix.ai/code/docs/phone) |
+| Mac | Agents, terminals, files, Git and web pages in one window | [Download](https://localix.ai/code) |
+| Web | The same window in a browser, on a machine of your account | [Open](https://code.localix.ai) |
+| Android | Agents running on the phone itself, in Ubuntu inside the app | [Android](https://localix.ai/code/docs/phone) |
 | VS Code | An agent beside your code, your selection and a failed test | [VS Code](https://localix.ai/code/docs/vscode) |
 | Chrome | Ask about the page you are on, and let an agent work in it | [Chrome](https://localix.ai/code/docs/chrome) |
 
-Each of them talks to [localixd](localixd/README.md), a small daemon on the machine that runs
-your agents. Your projects stay on that machine, and every device that opens it sees the same
-sessions, terminals and board.
+To continue on another device, sign the Mac in to your Localix Account (Settings › Localix
+Account), then open [code.localix.ai](https://code.localix.ai) on the other device, sign in with
+GitHub or Google and approve it with the six-digit code it shows. The agent keeps working where
+it runs, and the device you open catches up with what it missed.
 
-## Start a work session
+## How it works
 
-Open a folder (⌘O) and start a chat (⇧⌘K) with an agent you already use: Claude Code, Codex or
-any ACP agent. Then give it a task:
+```mermaid
+flowchart LR
+  devices["Mac, browser, Android,<br>VS Code, Chrome"]
+  daemon["localixd<br>on your machine"]
+  agents["Claude Code, Codex,<br>any ACP agent"]
+  work["Your projects,<br>terminals and Git"]
+  devices <-- "end-to-end encrypted" --> daemon
+  daemon --> agents
+  daemon --> work
+```
 
-> Add a SAVE10 promo code to the cart. Show me the changes and run the tests.
-
-While it works, give the next task its own session (⌥⌘N) and switch between them with ⌘1–9.
-Questions from your agents and work waiting for review collect under the bell (⇧⌘E).
-[Getting started](https://localix.ai/code/docs/getting-started) walks through it.
-
-## Continue on another device
-
-Sign in with your Localix Account, approve the new device on one you already trust, and choose
-the machine. The agent keeps working where it runs, and the device you open catches up with what
-it missed. The hosted relay that joins devices on different networks is not running yet;
-[How devices sync](https://localix.ai/code/docs/sync) says what works today.
-
-## Run agents on your phone
-
-Localix Code for Android sets up Ubuntu inside the app, with localixd, the agents you pick and a
-terminal, without root. Your agents then run on the phone itself. Web pages open inside the app as
-they do on the Mac, with Find, Comment on an Element and a page size of their own; the agent's
-hands in those pages are on the Mac only for now.
-[Your Android as a server](https://localix.ai/code/docs/android-server) covers setup, storage and
-repair.
+Every place talks to localixd on the machine that runs your agents. Devices on other networks
+reach it through a relay that passes only encrypted frames it cannot read.
+[Security](https://localix.ai/code/docs/security) says what each part can see.
 
 ## Documentation
 
-[Getting started](https://localix.ai/code/docs/getting-started) ·
-[How devices sync](https://localix.ai/code/docs/sync) ·
-[Connecting agents](https://localix.ai/code/docs/agents) ·
-[Your Android as a server](https://localix.ai/code/docs/android-server)<br>
-[Security](https://localix.ai/code/docs/security) ·
-[Configuration](https://localix.ai/code/docs/configuration) ·
-[All documentation](https://localix.ai/code/docs/getting-started)
+| Page | What it covers |
+| --- | --- |
+| [Getting started](https://localix.ai/code/docs/getting-started) | The first session, from install to a finished task |
+| [Connecting agents](https://localix.ai/code/docs/agents) | The agents you can pick, and adding one by its command |
+| [How devices sync](https://localix.ai/code/docs/sync) | What stays on the machine and what a device sees |
+| [Your Android as a server](https://localix.ai/code/docs/android-server) | Agents on the phone itself: setup, storage and repair |
+| [Security](https://localix.ai/code/docs/security) | What the app, localixd and the relay can reach |
 
 ## Support
 
