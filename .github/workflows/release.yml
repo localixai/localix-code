@@ -82,6 +82,8 @@ jobs:
         run: echo "version=$(apps/web/scripts/check-version.sh)" >> "$GITHUB_OUTPUT"
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
+          # A job that publishes restores no cache another run wrote.
+          no-cache: true
           bun-version-file: package.json
       - name: Rust toolchain
         working-directory: apps/web/src-tauri

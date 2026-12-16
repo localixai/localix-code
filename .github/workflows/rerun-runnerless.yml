@@ -10,7 +10,9 @@
 name: rerun-runnerless
 
 on:
-  workflow_run:
+  # LS-CI: the one way to hear that another workflow's run ended; nothing of that run's ref is
+  # checked out or executed here, the job only reads its jobs through the API and asks a re-run.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
     workflows: [CI, localixd-ci, localixd-release, Release, vscode, vscode-release]
     types: [completed]
 
