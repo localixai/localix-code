@@ -40,10 +40,12 @@ async function startDaemon(port: number): Promise<Daemon> {
     stdio: 'ignore',
   })
   const run = (...args: string[]) => execFileSync(program, args, { env, encoding: 'utf8' })
-  // `devices add` reaches the running serve; it fails until the socket is up.
+  // `devices add` reaches the running serve and fails until its socket is up; `devices list`
+  // reads access.toml alone and answers before that, so the wait is for a code itself (one
+  // nobody types).
   for (let tries = 0; ; tries += 1) {
     try {
-      run('devices', 'list')
+      run('devices', 'add', '--profile', 'owner')
       break
     } catch (error) {
       if (tries > 100) throw error
