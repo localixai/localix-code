@@ -1329,6 +1329,15 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   min-height: calc(2 * 1.45em);
 }
 
+/* How long a code shown is still good for, under it: quiet, its digits of one width so the line
+   does not shift as they count. */
+.lx-join-time {
+  margin: 0;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
 /* The dialog's one option (`option`): a row the card's width, words left and switch right, as a
    settings row has it; the whole row is the switch. */
 .lx-dialog-option {

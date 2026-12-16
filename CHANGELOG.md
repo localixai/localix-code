@@ -39,6 +39,9 @@
   picture or the initials, the name, the address), where this device stands in the account ("In
   your account", "Waiting for approval" with where to allow it and its code, "Not allowed" with
   why and Ask Again), the account's own page, and Sign Out.
+- The dialog that lets this device in can say how long its code is still good for, and where the
+  account limits asking, Ask Again waits and says for how long. Both show once the host knows
+  the times.
 - A reload no longer flashes or jumps at its start: the first frame is the window's own ground
   in the person's Appearance (not a white page while the script is read); the chats' placeholders
   stand under the new session's row, where the chats come, and are one line tall where the rows

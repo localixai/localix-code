@@ -80,3 +80,59 @@ test('stopped: why, and Ask Again or Not Now', async () => {
   act(() => button(card, 'Not Now').click())
   expect(done).toEqual(['again', 'hide'])
 })
+
+test('a code says how long it is good for, where the host knows', async () => {
+  const card = await draw({
+    kind: 'asking',
+    code: 48_213,
+    on: ['desk'],
+    until: Date.now() + 47_500,
+  })
+  expect(card.querySelector('.lx-join-time')?.textContent).toMatch(
+    /^The code is good for 0:4[78]\.$/u,
+  )
+})
+
+test('a host that does not know the code’s time says nothing of it', async () => {
+  const card = await draw({ kind: 'asking', code: 48_213, on: ['desk'] })
+  expect(card.querySelector('.lx-join-time')).toBeNull()
+})
+
+test('a code whose time ran out says so instead of counting below zero', async () => {
+  const card = await draw({ kind: 'asking', code: 48_213, on: ['desk'], until: Date.now() - 2000 })
+  expect(card.querySelector('.lx-join-time')?.textContent).toBe('The code’s time ran out.')
+})
+
+test('asking again waits where the account limits it, and says for how long', async () => {
+  let asked = 0
+  const stage: JoinStage = {
+    kind: 'stopped',
+    why: 'Too many requests from your account.',
+    on: ['desk'],
+    again: () => (asked += 1),
+    retryAt: Date.now() + 7 * 60_000 - 500,
+  }
+  const card = await draw(stage)
+  expect(card.querySelector('.lx-dialog-detail')?.textContent).toBe(
+    'Too many requests from your account. You can ask again in 7 min.',
+  )
+  expect(button(card, 'Ask Again').disabled).toBe(true)
+  await act(async () => button(card, 'Ask Again').click())
+  expect(asked).toBe(0)
+})
+
+test('once the wait is over, asking again is offered as ever', async () => {
+  let asked = 0
+  const card = await draw({
+    kind: 'stopped',
+    why: 'Too many requests from your account.',
+    on: ['desk'],
+    again: () => (asked += 1),
+    retryAt: Date.now() - 1000,
+  })
+  expect(card.querySelector('.lx-dialog-detail')?.textContent).toBe(
+    'Too many requests from your account.',
+  )
+  await act(async () => button(card, 'Ask Again').click())
+  expect(asked).toBe(1)
+})

@@ -36,6 +36,7 @@ const DIALOGS = [
   ['?dialog=add-watch&heard=online', 'Add Another Computer, online', 'Flows'],
   ['?gate=join', 'Allow This Browser', 'Stories'],
   ['?gate=join-code', 'Allow This Browser, its code', 'Stories'],
+  ['?gate=join-code-timed', 'Allow This Browser, its code and its time', 'Stories'],
   ['?dialog=shell-off', 'Terminals Are Off', 'Stories'],
   ['?dialog=remove', 'Remove', 'Questions'],
   ['?dialog=link', 'A link asks where it opens', 'Questions'],
@@ -44,6 +45,7 @@ const DIALOGS = [
   ['?dialog=allow', 'Allow by a code', 'Questions'],
   ['?dialog=access', 'A device asks for a terminal', 'Questions'],
   ['?gate=join-stopped', 'Ask Again', 'Questions'],
+  ['?gate=join-limited', 'Ask Again, after a wait', 'Questions'],
 ] as const
 
 /** The phone's first server set up, each state alone (`phone-story.tsx`). */

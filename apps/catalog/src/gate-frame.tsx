@@ -31,6 +31,19 @@ const STAGES: Readonly<Record<string, GateStage>> = {
 const JOINS: Readonly<Record<string, JoinStage>> = {
   join: { kind: 'asking', code: null, on: ['okak’s MacBook Pro'] },
   'join-code': { kind: 'asking', code: 48_213, on: ['okak’s MacBook Pro'] },
+  'join-code-timed': {
+    kind: 'asking',
+    code: 48_213,
+    on: ['okak’s MacBook Pro'],
+    until: Date.now() + 47_000,
+  },
+  'join-limited': {
+    kind: 'stopped',
+    why: 'Your account asked too many times.',
+    on: ['okak’s MacBook Pro'],
+    again: none,
+    retryAt: Date.now() + 7 * 60_000,
+  },
   'join-stopped': {
     kind: 'stopped',
     why: 'The codes did not match. Try again and check the code on both.',
