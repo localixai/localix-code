@@ -171,8 +171,8 @@
 
 .lx-row-time {
   flex: none;
-  color: var(--lx-fg-faint);
-  font-size: var(--lx-text-xs);
+  color: var(--lx-type-meta-ink, var(--lx-fg-faint));
+  font-size: var(--lx-type-meta, var(--lx-text-xs));
   font-variant-numeric: tabular-nums;
 }
 
@@ -181,8 +181,8 @@
   align-items: center;
   gap: var(--lx-space-2);
   min-width: 0;
-  color: var(--lx-fg-faint);
-  font-size: var(--lx-text-xs);
+  color: var(--lx-type-second-ink, var(--lx-fg-faint));
+  font-size: var(--lx-type-second, var(--lx-text-xs));
 }
 
 .lx-row-harness {

@@ -8,21 +8,30 @@ import type { CommandView } from '@localix-code/contracts'
 import type { ClipboardEvent } from 'react'
 
 import { slashToken } from '../lib/composer-text.ts'
+import { usePhoneWindow } from '../lib/screen.ts'
 import { imageParts } from './read-input.ts'
 import { SlashMirror } from './slash-mirror.tsx'
 import type { useComposer } from './use-composer.ts'
 
-/** What the field says it takes, by where the chat is: one table for every host. */
+/** What the field says it takes, by where the chat is: one table for every host. A phone's new
+ *  chat says only what to do, as a phone's chat apps do: its @ and / are in the + menu. */
 const PLACEHOLDERS = {
   new: 'Ask anything — / for commands, @ for files',
+  short: 'Ask anything',
   reply: 'Reply…',
   queue: 'Type to queue…',
 } as const
 
-/** The field's placeholder: a new chat's, one under way's, or while the agent works. */
-export function placeholderOf(at: { readonly busy: boolean; readonly underWay: boolean }): string {
+/** The field's placeholder: a new chat's (`short` on a phone), one under way's, or while the agent
+ *  works. */
+export function placeholderOf(at: {
+  readonly busy: boolean
+  readonly underWay: boolean
+  readonly short?: boolean
+}): string {
   if (at.busy) return PLACEHOLDERS.queue
-  return at.underWay ? PLACEHOLDERS.reply : PLACEHOLDERS.new
+  if (at.underWay) return PLACEHOLDERS.reply
+  return at.short === true ? PLACEHOLDERS.short : PLACEHOLDERS.new
 }
 
 const hasImage = (data: DataTransfer): boolean =>
@@ -37,6 +46,7 @@ export interface ComposerFieldProps {
 }
 
 export function ComposerField({ c, commands, activeId, underWay }: ComposerFieldProps) {
+  const phone = usePhoneWindow()
   const text = c.draft.text
   const painted = slashToken(text, commands) !== null
   const paste = (event: ClipboardEvent) => {
@@ -53,7 +63,7 @@ export function ComposerField({ c, commands, activeId, underWay }: ComposerField
         data-painted={painted ? '' : undefined}
         rows={1}
         value={text}
-        placeholder={placeholderOf({ busy: c.busy, underWay })}
+        placeholder={placeholderOf({ busy: c.busy, underWay, short: phone })}
         aria-label="Message"
         aria-autocomplete="list"
         aria-expanded={c.suggest.open !== null}

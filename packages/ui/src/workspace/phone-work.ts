@@ -17,6 +17,7 @@ import type { Doc } from './docs.ts'
 import { byKind, docKey, frontOf } from './docs.ts'
 import type { Front, Work } from './front.ts'
 import { usePhoneBack } from './phone-back.ts'
+import { backPlaces, usePlacesOver } from './places-over.ts'
 import { leavesOf } from './pane-tree.ts'
 import { popSide } from './side-stack.tsx'
 import { frontSplit, paneStepped } from './splits.ts'
@@ -102,6 +103,7 @@ export function usePhoneWork(at: {
 }): PhonePage | null {
   const { phone, drawer, front } = at
   const sectionOver = useSectionOver()
+  const placesOver = usePlacesOver()
   const doc = phone ? pageDoc(at.work.docs, front.chatFront) : null
   // The sheet stands over the drawer it was opened from, so Back shuts the sheet first and leaves
   // the drawer as it was (on Git, where the person was).
@@ -112,6 +114,8 @@ export function usePhoneWork(at: {
     { open: at.layer, close: popSide },
     { open: at.layer && sectionOver, close: () => putSectionOver(false) },
     { open: drawer.open, close: () => drawer.set(false) },
+    // A page of places over the drawer's pages: Back shows the one before it, then the drawer.
+    { open: drawer.open && placesOver, close: backPlaces },
     { open: doc !== null, close: back },
   ])
   if (doc === null) return null
@@ -160,7 +164,7 @@ export function phoneTitleOf(at: {
   readonly route: Route
   readonly folder: string
   readonly machine: string | undefined
-}): { readonly title: string; readonly place: string } {
+}): { readonly title: string; readonly place: string; readonly fresh: boolean } {
   // A chat not sent yet is "New chat": the phone has one chat on its screen, not a work session.
   const chosen = chatOf(at.route)
   const title =
@@ -168,5 +172,5 @@ export function phoneTitleOf(at: {
   const project = at.folder.split('/').filter(Boolean).at(-1) ?? at.folder
   // No project (a phone with no machine yet): the machine's name alone.
   const place = [project, at.machine].filter(Boolean).join(' · ')
-  return { title, place }
+  return { title, place, fresh: chosen === null }
 }

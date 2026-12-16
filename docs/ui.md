@@ -259,12 +259,60 @@ define colours of its own beyond its `--lx-ground`.
   together.
 - A long address or path truncates in the middle, and its whole text is in a tooltip.
 
+### A phone's type: one role, one look
+
+In a phone's window (the window's look under 40rem) every text is one of these roles, and a role
+is drawn the same on every screen, sheet and menu: the system's own face (SF on Apple, Roboto on
+Android), never a face of the page's. Each role is a token (`--lx-type-<role>`, its weight
+`--lx-type-<role>-weight`) that only the phone's block of the token sheet sets; a sheet takes
+`var(--lx-type-row, <its desktop size>)`, so the desktop keeps the table above to the pixel.
+
+| Role    | Size / weight | Ink  | What it is                                                        |
+| ------- | ------------- | ---- | ----------------------------------------------------------------- |
+| Place   | 17 / 600      | fg   | the top line's name: the chat, Settings, a section, a machine     |
+| Project | 20 / 600      | fg   | the drawer's project over its machine                             |
+| Section | 14 / 600      | soft | a group's name: Settings' groups, a list's day, Git's Changes     |
+| Row     | 16 / 400      | fg   | a row's name: a chat, a file, a setting, a menu's row, a model    |
+| Second  | 14 / 400      | soft | under or after a row's name: its hint, value, agent, path; a lead |
+| Meta    | 12 / 400      | soft | a time, a count, a change's letter (in its colour), a badge       |
+| Tab     | 16 / 500      | fg   | the drawer's tabs (soft when not chosen)                          |
+| Field   | 16 / 400      | fg   | what is typed: the composer, a search, a text field               |
+
+- **No fill, card or well under a row or a group**: rows stand on the page's ground, divided by
+  hairlines; a sheet is the page's ground too. A control's own shape (a switch, a field, Send)
+  is the only drawn surface.
+- **A value is never larger or heavier than its row's name**, and a hint is a line or two: what
+  takes more is said once in the section's lead.
+- **A row is its words.** A mark every row of a list would carry (an agent's, a terminal's, a
+  command's glyph in a sheet's menu) is left out; a state (at work, waiting) and a chosen row's
+  check stand at the row's end. The drawer's top is one line, the project over its machine; it
+  leads up the hierarchy one page at a time, each page a list of one kind: the machine's projects
+  (the top line the machine's name over its state, leading to the machine's own page; + opens a
+  folder), then, by its ‹, the account's machines (this device's first; + adds one, the only
+  Add Machine of a phone's window). Back goes to the page before. A list of thousands is cut to
+  its first 30 with a field to find the rest. All that is done to a machine stands on its one
+  page (Settings' Machines): its state, Start or Stop, its facts, then its acts, what removes it
+  last and in the error tone. The line's end holds the shown tab's own acts instead of a band
+  over the tab's list.
+- **A row's actions slide out from its end** (`SwipeRow`, scroll-snap): one row open at a time, a
+  press outside or Escape shuts it, a long press opens it too, and its buttons are real ones in
+  the row's order; the swipe never acts by itself. An action is a quiet glyph on the page's
+  ground (what removes in the error tone), never a filled block.
+- **A question on a phone is a sheet** from the screen's foot on the page's ground (the dialog's
+  `data-phone`): its title the Place role, its sentence the Second, the act over Cancel, each a
+  thumb's full width.
+- A new kind of text is a row of this table first, never a size in a sheet. `phone-type.e2e.ts`
+  walks the phone's screens and fails on a size outside the table or a class drawn two ways.
+
 ## Size and shape
 
 - **Under a finger** (a coarse pointer, wherever the ui is drawn: the window, a sheet over it, a
   chat alone) every target reaches 44 × 44 pt: a row or a field grows to 44 (a question's
   answers, a new chat's rows), and a small control keeps its look while its press reaches 44 round
-  its middle by an invisible edge (an icon button, a chip, a crumb, a dialog's close).
+  its middle by an invisible edge (an icon button, a chip, a crumb, a dialog's close). In a
+  phone's window (the window's look under 40rem) the composer's foot is drawn at a finger's size
+  instead: its buttons and chips 44 tall, their glyphs 18, Send a round 40 pt button; a menu's
+  rows in its sheet are 52.
 - **Hit targets** are at least 20 × 20 pt, and 28 × 28 by default. Adjacent buttons in a bar touch:
   their hit regions are contiguous, so a hover never flickers in a gap.
 - **Control heights** follow macOS 26: small 20, regular 24, large 28 pt. The bar's buttons
@@ -302,12 +350,15 @@ define colours of its own beyond its `--lx-ground`.
   press opens the model's menu), then the usage ring and Send at the trailing end. The row
   never wraps and nothing reaches under Send: each chip is measured in each of its forms in a
   hidden copy of the row, and when room runs out the tags go first (the rightmost first), then
-  the model drops its reasoning word, then the mode shows its glyph alone; past that, the
+  the model drops its reasoning word, then the mode shows its glyph alone (in a phone's window it
+  is its glyph alone from the start, its name in the sheet it opens); past that, the
   model's name is cut at its end, its mark kept. No other label is cut. The field starts two lines tall and grows to `min(200px, 35vh)`,
   then scrolls; in a short window it grows less, leaving room to read the conversation. Its
-  placeholder says what it takes: "Ask anything — / for commands, @ for files" in a new chat,
-  "Reply…" in one under way, "Type to queue…" while the agent works.
-- **Send** is the composer's one accent (`.btn.go`, a 28 pt square). Empty and idle it is off;
+  placeholder says what it takes: "Ask anything — / for commands, @ for files" in a new chat
+  ("Ask anything" in a phone's window, its + offering the two), "Reply…" in one under way, "Type
+  to queue…" while the agent works. A phone's window says no tip of its own over the composer.
+- **Send** is the composer's one accent (`.btn.go`, a 28 pt square; in a phone's window a 40 pt
+  circle). Empty and idle it is off;
   with words it sends (Return); while the agent works and the field is empty it is Stop
   (Escape, said in its tooltip), and with words it queues them (Return). Queued messages wait
   in a strip over the composer, one line each with Edit and Remove, the first with Send Now
@@ -766,7 +817,9 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   that fills the composer gives it the keys. ↑ and ↓ move between them and
   Return presses one. While the draft holds words or chips they step back to half strength
   and leave the Tab order. It sits in the middle of the reading column, and goes with the
-  first message.
+  first message. In a phone's window the mark stands alone in the middle of the screen: the
+  composer's + (Mention, a command) and the drawer (its Chats, its Git) offer what the rows would,
+  and the short screen is the conversation's.
 
 ## Motion
 
@@ -812,8 +865,8 @@ wait.
     lands past its size, its check draws, a ring of short strokes and dots bursts once in the same
     colour and is gone; under it what was done and the one button that goes on, which presses
     itself when the ring at its end runs out (the animation's end is the event, no timer).
-  Under Reduce Motion everything stands drawn and nothing presses itself. No blur, sheen, pulsing
-  ring, floating or second colour.
+    Under Reduce Motion everything stands drawn and nothing presses itself. No blur, sheen, pulsing
+    ring, floating or second colour.
 - **A dialog's mark draws once, as it arrives**: its ring closes, its badge lands, and for news
   the version rolls to the new one. It is the one ornament the window has; it never delays
   the buttons, and under Reduce Motion it stands drawn.

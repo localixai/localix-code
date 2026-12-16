@@ -208,6 +208,13 @@
 }
 
 /* One key in a rounded box, as the editor draws keybindings. */
+/* A finger has no keys: the start rows say what they do, not what to press. */
+@media (pointer: coarse) {
+  .lx-start-keys {
+    display: none;
+  }
+}
+
 .lx-keycap {
   display: inline-grid;
   place-items: center;

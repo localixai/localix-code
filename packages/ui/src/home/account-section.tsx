@@ -14,7 +14,8 @@ import type { ReactNode } from 'react'
 import { Button } from '../controls/button.tsx'
 import { Dialog } from '../controls/dialog.tsx'
 import { useHost } from '../host.tsx'
-import { FactRow, Group } from './daemon-rows.tsx'
+import { usePhoneWindow } from '../lib/screen.ts'
+import { FactRow, Group, Row } from './daemon-rows.tsx'
 import { useJoinsHeld } from './join-hold.ts'
 import { beginSignIn, useSignInPage } from './sign-in-page.ts'
 
@@ -117,10 +118,14 @@ const joinSaid = (code: string | null | undefined) =>
     : 'This machine asked to join your account. A device of the account will show its code.'
 
 /** Signed in: who, the machine joining where it is, the account's own page (its name, password
- *  and devices are kept there) and Sign Out, each a row with its words and its button. */
+ *  and devices are kept there) and Sign Out, each a row with its words and its button; under a
+ *  finger the row itself is the button (Sign Out in the error tone), so nothing is said twice. */
 function SignedIn(props: { readonly account: LocalixAccountView }) {
   const host = useHost()
+  const phone = usePhoneWindow()
   const { account } = props
+  const issuer = account.issuer
+  const signOut = () => host.post({ type: 'account.signout' })
   const shownName = account.name !== null && account.name !== account.email ? account.name : null
   return (
     <Group>
@@ -137,7 +142,22 @@ function SignedIn(props: { readonly account: LocalixAccountView }) {
           {null}
         </SettingsRow>
       ) : null}
-      {account.issuer ? (
+      {phone && issuer ? (
+        <Row
+          name="Manage Account"
+          detail="Your name, password and devices, on the account’s own page."
+          open={() => window.open(issuer, '_blank', 'noopener,noreferrer')}
+        />
+      ) : null}
+      {phone ? (
+        <Row
+          name="Sign Out"
+          detail="Your other devices stop reaching this machine. What is on it stays."
+          danger
+          open={signOut}
+        />
+      ) : null}
+      {!phone && account.issuer ? (
         <SettingsRow
           inline
           label="Manage account"
@@ -153,15 +173,17 @@ function SignedIn(props: { readonly account: LocalixAccountView }) {
           </a>
         </SettingsRow>
       ) : null}
-      <SettingsRow
-        inline
-        label="Sign out"
-        hint="Your other devices stop reaching this machine. What is on it stays."
-      >
-        <Button look="quiet" onClick={() => host.post({ type: 'account.signout' })}>
-          Sign Out
-        </Button>
-      </SettingsRow>
+      {phone ? null : (
+        <SettingsRow
+          inline
+          label="Sign out"
+          hint="Your other devices stop reaching this machine. What is on it stays."
+        >
+          <Button look="quiet" onClick={signOut}>
+            Sign Out
+          </Button>
+        </SettingsRow>
+      )}
     </Group>
   )
 }

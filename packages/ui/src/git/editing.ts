@@ -5,7 +5,6 @@
 import { useSyncExternalStore } from 'react'
 
 import { keptSetting } from '../lib/preferences.ts'
-import { touchFirst } from '../lib/caret.ts'
 
 class Draft {
   text = ''
@@ -32,11 +31,11 @@ function draftOf(project: object, folder: string) {
 }
 
 /** Whether the changes show as a flat list, not a tree: the device's, in every window. Never
- *  chosen, a list where the pointer is a finger (each file one row with its folder under its
- *  name, no row per folder), a tree under a mouse. */
+ *  chosen, a tree on every device, drawn as the Files tree is; the list (each file one row with
+ *  its folder under its name) is the branch row's ⋯ away. */
 export const gitListMode = keptSetting(
   'localix.git.list',
-  (raw) => (raw === null ? touchFirst() : raw === '1'),
+  (raw) => raw === '1',
   (list) => (list ? '1' : '0'),
 )
 

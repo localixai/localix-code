@@ -43,7 +43,7 @@ test('an agent that cannot report says so beside one that has not said yet', () 
     plan('codex', { state: 'unavailable', reason: 'not-supported' }),
   ])
   expect(html).toContain('after its next reply')
-  expect(html).toContain('Codex doesn&#x27;t report plan usage')
+  expect(html).toContain('Codex doesn’t report plan usage')
 })
 
 const account = (label: string, email: string | null = null): AccountView => ({
@@ -70,12 +70,12 @@ test('each agent is named with the plan its account says, and its email under it
     />,
   )
   expect(html).toContain('Claude Max · a@example.com')
-  expect(html).toContain('Codex (ChatGPT Plus) doesn&#x27;t report plan usage')
+  expect(html).toContain('Codex (ChatGPT Plus) doesn’t report plan usage')
 })
 
 test('with no agent reporting, the panel is one quiet line in the middle, as an empty place', () => {
   const html = drawn([plan('claude', { state: 'unavailable', reason: 'not-supported' })])
   expect(html).toContain('lx-panel-empty')
   expect(html).not.toContain('lx-quota-note')
-  expect(html).toContain('Claude Code doesn&#x27;t report plan usage')
+  expect(html).toContain('Claude Code doesn’t report plan usage')
 })

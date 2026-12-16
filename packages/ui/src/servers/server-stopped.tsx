@@ -1,7 +1,8 @@
 /**
- * A cover over the chat while its server is one of this phone's and stands stopped or failed: the
- * core, which only knows it cannot reach localixd, would say it is starting it. The cover says
- * what is so, why when it failed, and offers Start, which starts it in place. Once the server runs
+ * What stands where a new chat would while its server is one of this phone's and stands stopped
+ * or failed (the window around it stays whole): the core, which only knows it cannot reach
+ * localixd, would say it is starting it. The cover says what is so, why when it failed (else
+ * what comes back when it runs), and offers Start, which starts it in place. Once the server runs
  * again (from here, its sheet or by itself) a chat that gave up on it is asked to connect again,
  * as its Retry would.
  */
@@ -44,7 +45,9 @@ export function StoppedCover(props: {
   return (
     <div className="lx-server-stopped" role="status">
       <p className="lx-server-stopped-title">{cover.title}</p>
-      {cover.why ? <p className="lx-server-stopped-why">{cover.why}</p> : null}
+      <p className="lx-server-stopped-why">
+        {cover.why ?? 'Its chats, files and terminals come back when it runs.'}
+      </p>
       <Button look="ink" disabled={starting} onClick={start}>
         Start
       </Button>

@@ -69,6 +69,8 @@ function MainRows(props: {
   readonly state: ViewState
   readonly entry: MachineEntry
   readonly own: ReactNode
+  readonly end: ReactNode
+  readonly status: ((running: ReactNode) => ReactNode) | undefined
   readonly show: (sub: Sub) => void
 }) {
   const { state, entry, show } = props
@@ -84,7 +86,7 @@ function MainRows(props: {
         : null
   return (
     <>
-      <Status state={state} />
+      {props.status ? props.status(<Status state={state} />) : <Status state={state} />}
       {props.own}
       <Group>
         {devices ? (
@@ -107,6 +109,7 @@ function MainRows(props: {
           />
         ) : null}
       </Group>
+      {props.end}
     </>
   )
 }
@@ -117,6 +120,11 @@ export function DaemonPanel(props: {
   readonly head?: { readonly title: string; readonly back: () => void }
   /** The host's own rows for this machine (its update, its server's sheet, Forget). */
   readonly own?: ReactNode
+  /** The host's own rows after the machine's pages: what is done to it, what removes it last. */
+  readonly end?: ReactNode
+  /** Draws the page's first line in place of localixd's own state, given that state to show
+   *  while the machine runs. */
+  readonly status?: (running: ReactNode) => ReactNode
 }) {
   const { state } = props
   const host = useHost()
@@ -137,7 +145,16 @@ export function DaemonPanel(props: {
       </StepScope>
     )
   }
-  const rows = <MainRows state={state} entry={entry} own={props.own ?? null} show={show} />
+  const rows = (
+    <MainRows
+      state={state}
+      entry={entry}
+      own={props.own ?? null}
+      end={props.end ?? null}
+      status={props.status}
+      show={show}
+    />
+  )
   return props.head ? (
     <Page title={props.head.title} back={props.head.back}>
       {rows}

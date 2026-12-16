@@ -31,6 +31,9 @@ type Native = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'>
 export interface ButtonProps extends Native {
   readonly look?: ButtonLook
   readonly icon?: IconName | undefined
+  /** A mark of its own in the glyph's place, where no line glyph names the thing (a sign-in
+   *  way's GitHub or Google). */
+  readonly mark?: ReactNode
   /** A glyph after the words, for a button that leads on: `chevron-right` to a page. */
   readonly trail?: IconName | undefined
   /** A key hint drawn at the end: `1`, `↵`. */
@@ -50,6 +53,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   {
     look = 'quiet',
     icon,
+    mark,
     trail,
     hint,
     block,
@@ -73,7 +77,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     .join(' ')
   return (
     <button ref={ref} type={submit ? 'submit' : 'button'} className={classes} {...rest}>
-      {icon ? <Icon name={icon} /> : null}
+      {icon ? <Icon name={icon} /> : (mark ?? null)}
       <span className="lx-button-label">
         {/* Words that change (Add → Adding…) roll into place; anything else stands as given. */}
         {typeof children === 'string' ? <RollingWords>{children}</RollingWords> : children}

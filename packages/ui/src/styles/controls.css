@@ -39,8 +39,15 @@
   font-size: var(--lx-text-base);
 }
 
-/* On a touch screen the foot's action is a little taller, past the 44px floor a thumb needs. */
+/* On a touch screen the foot's action is a little taller, past the 44px floor a thumb needs, and
+   every other button a phone's own 40, its words at the second line's size. */
 @media (pointer: coarse) {
+  .lx-button:not(.lx-button-block) {
+    height: calc(var(--lx-space-8) + var(--lx-space-3));
+    padding-inline: var(--lx-space-5);
+    font-size: var(--lx-type-second, var(--lx-text-sm));
+  }
+
   .lx-button-block {
     height: 48px;
   }
@@ -508,8 +515,21 @@
   display: inline-grid;
   place-items: center;
   flex: none;
-  width: 14px;
+  width: var(--lx-list-lead);
   color: var(--lx-fg-soft);
+}
+
+/* In a list where some rows lead with a glyph, a row without one keeps the glyph's place, so every
+   name starts on one line. */
+.lx-list:has(.lx-list-lead) .lx-list-entry:not(:has(> .lx-list-lead))::before {
+  flex: none;
+  width: var(--lx-list-lead);
+  content: '';
+}
+
+/* The check's column stays first, before the kept place. */
+.lx-list:has(.lx-list-lead) .lx-list-entry > .lx-list-mark {
+  order: -1;
 }
 
 .lx-list-entry[data-danger] .lx-list-lead {
@@ -535,7 +555,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--lx-fg-faint);
+  color: var(--lx-type-second-ink, var(--lx-fg-faint));
   font-size: var(--lx-text-sm);
 }
 
@@ -1408,11 +1428,16 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   height: min(80vh, 680px);
   max-height: calc(100% - var(--lx-space-6));
   overflow: hidden;
-  border-radius: var(--lx-radius-4) var(--lx-radius-4) 0 0;
-  background: var(--lx-popover-bg);
-  -webkit-backdrop-filter: var(--lx-popover-backdrop, none);
-  backdrop-filter: var(--lx-popover-backdrop, none);
-  box-shadow: var(--lx-shadow-pop);
+  /* A phone's sheet sets its own ground, corners and no frost (`--lx-sheet-*`, the token sheet's);
+     elsewhere it floats as a menu does. */
+  border-radius: var(--lx-sheet-radius, var(--lx-radius-4))
+    var(--lx-sheet-radius, var(--lx-radius-4)) 0 0;
+  background: var(--lx-sheet-bg, var(--lx-popover-bg));
+  -webkit-backdrop-filter: var(--lx-sheet-backdrop, var(--lx-popover-backdrop, none));
+  backdrop-filter: var(--lx-sheet-backdrop, var(--lx-popover-backdrop, none));
+  box-shadow:
+    0 -1px 0 var(--lx-sheet-edge, transparent),
+    var(--lx-shadow-pop);
   color: var(--lx-popover-fg);
   animation: lx-drawer-rise var(--lx-duration-section) var(--lx-ease-emphasized) both;
 }
@@ -1484,6 +1509,8 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 .lx-drawer-veil[data-touch] {
   position: fixed;
   z-index: var(--lx-z-dialog);
+  /* A tap on the veil shuts the sheet with no flash of the system's tap colour. */
+  -webkit-tap-highlight-color: transparent;
 }
 
 .lx-drawer[data-vaul-drawer] {
@@ -1829,6 +1856,10 @@ html.lx-resizing * {
   .lx-stepper > button:hover:not(:disabled) {
     background: var(--lx-veil-2);
   }
+}
+
+.lx-stepper > button:active:not(:disabled) {
+  background: var(--lx-veil-3);
 }
 
 .lx-stepper > button:disabled {

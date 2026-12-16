@@ -1,20 +1,20 @@
 /**
  * The account gate, the one way into a host that signs in first (TERM-122: the Web, the Mac app,
- * the phone), drawn as every first screen is (`FirstLook`: the product's picture, moving where
- * motion is allowed, its name and one sentence, then cards), one goal a step. Sign in: a card per
- * way. Signed in, the window opens: this device joining the account is asked over it
- * (`join-ask.tsx`), never a step here. Waiting: the sentence alone, or, while the person's
- * browser has the sign-in (an app's way, RFC 8252), where to finish it and a quiet Cancel back to
- * the ways in: a browser that was shut or a refusal there never answers. Stopped: why, with Try
- * Again, and, where the host goes again by itself, a quiet line saying when. No Skip: nothing
- * goes on without the account, and Sign Out is the quiet way back.
+ * the phone), drawn as every first screen is (`FirstLook`: the lab's mark, the product's name and
+ * one sentence, then its actions), one goal a step. Sign in: a button per way the host offers,
+ * the first the screen's one primary in ink, the others quiet under it. Signed in, the window
+ * opens: this device joining the account is asked over it (`join-ask.tsx`), never a step here.
+ * Waiting: the sentence alone, or, while the person's browser has the sign-in (an app's way, RFC
+ * 8252), where to finish it and a quiet Cancel back to the ways in: a browser that was shut or a
+ * refusal there never answers. Stopped: why, with Try Again, and, where the host goes again by
+ * itself, a quiet line saying when. No Skip: nothing goes on without the account, and Sign Out is
+ * the quiet way back.
  */
 import type { FC } from 'react'
 import { useEffect, useRef } from 'react'
 
 import { Button } from '../controls/button.tsx'
 import { FirstLook } from '../first-run/first-screen.tsx'
-import { Way } from '../first-run/where-choice.tsx'
 
 /** The ways a host may offer to sign in, in the order they are drawn. */
 const SIGN_IN_WAYS = ['github', 'google'] as const
@@ -49,7 +49,7 @@ const WAY_MARKS: { readonly [W in SignInWay]: { readonly box: string; readonly d
 function WayMark({ way }: { readonly way: SignInWay }) {
   const mark = WAY_MARKS[way]
   return (
-    <svg className="lx-where-way-mark" viewBox={mark.box} aria-hidden="true" focusable="false">
+    <svg className="lx-gate-mark" viewBox={mark.box} aria-hidden="true" focusable="false">
       <path d={mark.d} fill="currentColor" />
     </svg>
   )
@@ -97,18 +97,21 @@ export const either = (names: readonly string[]): string =>
 
 function SignInStep({ stage }: { readonly stage: Of<'sign-in'> }) {
   const ways = SIGN_IN_WAYS.filter((way) => stage.signIn.ways.includes(way))
+  // One button a way, the first the screen's primary in ink and the rest quiet under it: what an
+  // account gives is the screen's one sentence, never repeated under each way.
   return (
     <FirstLook lead="Sign in to start">
-      <div className="lx-where-ways">
-        {ways.map((way) => (
-          <Way
+      <div className="lx-gate-ways">
+        {ways.map((way, index) => (
+          <Button
             key={way}
-            icon="person"
+            look={index === 0 ? 'ink' : 'quiet'}
+            block
             mark={<WayMark way={way} />}
-            title={`Continue with ${WAY_NAMES[way]}`}
-            about="One account for your agents and chats, everywhere."
-            choose={() => stage.signIn.start(way)}
-          />
+            onClick={() => stage.signIn.start(way)}
+          >
+            {`Continue with ${WAY_NAMES[way]}`}
+          </Button>
         ))}
       </div>
       {stage.refused === null ? null : (

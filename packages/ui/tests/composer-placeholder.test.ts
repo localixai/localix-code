@@ -1,6 +1,7 @@
 /**
- * The composer's placeholder says what the field takes, from one table: a new chat's invitation,
- * a reply in a chat under way, and a queued message while the agent works.
+ * The composer's placeholder says what the field takes, from one table: a new chat's invitation
+ * (on a phone without its keys), a reply in a chat under way, and a queued message while the
+ * agent works.
  */
 import { describe, expect, test } from 'bun:test'
 
@@ -11,6 +12,11 @@ describe('the placeholder', () => {
     expect(placeholderOf({ busy: false, underWay: false })).toBe(
       'Ask anything — / for commands, @ for files',
     )
+  })
+
+  test('a phone’s new chat only asks, its keys being in the + menu', () => {
+    expect(placeholderOf({ busy: false, underWay: false, short: true })).toBe('Ask anything')
+    expect(placeholderOf({ busy: false, underWay: true, short: true })).toBe('Reply…')
   })
 
   test('a chat under way asks for a reply', () => {

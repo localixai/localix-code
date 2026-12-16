@@ -2,8 +2,8 @@
  * The window of one machine of the phone app's list (`src/host/phone/machines.ts`), as the Web
  * shows a machine (the crumbs, the workspace, the chat): built once for the machine the address
  * names, reached by its kind (`phone-reach.ts`). The machine's menu lists every machine of the
- * kinds as one and adds one; a server of this phone adds its own (its sheet, the cover while it
- * stands stopped, the agents it may still take).
+ * kinds as one and adds one; a server of this phone adds its own (its sheet, the cover where a
+ * new chat would be while it stands stopped, the agents it may still take).
  */
 import type { Scope } from '@localix-code/transport-relay'
 import { feelTouch, PhoneAgentsOffer, statusOf, StoppedCover } from '@localix-code/ui'
@@ -19,7 +19,7 @@ import { AGENT_MARKS } from '../src/host/phone/marks.ts'
 import { MachineApp } from '../src/window/machine-app.tsx'
 import type { Reaches } from './phone-reach.ts'
 import { reachOf } from './phone-reach.ts'
-import { useSheets } from './phone-sheets.tsx'
+import { ownParts, useSheets } from './phone-sheets.tsx'
 
 const none = () => () => undefined
 const nothing = () => null
@@ -74,6 +74,7 @@ function machinesOf(
   list: readonly ListedMachine[],
   parts: Parts,
   sheets: { readonly add: () => void; readonly manage: (id: string) => void },
+  own: (id: string) => ReturnType<typeof ownParts>,
 ): MachinesSlot {
   return {
     list: list.map((each) => ({ ...each, way: WAYS[each.kind] })),
@@ -83,6 +84,10 @@ function machinesOf(
     manage: (id) => {
       const found = list.find((each) => each.id === id)
       return found?.kind === 'phone' ? () => sheets.manage(found.own) : null
+    },
+    own: (id) => {
+      const found = list.find((each) => each.id === id)
+      return found?.kind === 'phone' ? own(found.own) : null
     },
     self: 'This phone',
   }
@@ -132,10 +137,12 @@ export function Machine(props: {
         request: chat.request,
         openProject: location.openProject,
         ...(manage === null ? {} : { manageServer: manage }),
-        ...(stopped ? { body: cover } : {}),
+        // Stopped, the window stays whole (its drawer, Settings, the other machines): the cover
+        // stands where a new chat would, as a machine that does not answer shows.
+        ...(stopped ? { noDaemon: cover } : {}),
         over: sheets.sheets,
         app: props.app,
-        machines: machinesOf(list, parts, sheets),
+        machines: machinesOf(list, parts, sheets, (id) => ownParts(reaches, id, sheets.keys)),
         agentWindow: true,
         ...(machine.kind === 'phone'
           ? {

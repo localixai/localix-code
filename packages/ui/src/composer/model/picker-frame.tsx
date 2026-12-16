@@ -2,8 +2,8 @@
  * Where a composer's picker is drawn: in the host's own frame when it gives one (`Slots.panel`,
  * the phone's sheet from the bottom with its swipes), else in the ui's drawer from the bottom
  * (`drawer`: the model picker, which needs room; where the chat is a pane of a bigger window, the
- * web's, it rises over the composer instead, as wide as it), else in a popover over its chip (the
- * model's settings). On a phone both open in the same sheet.
+ * web's, it rises over the composer instead, as wide as it, unless a finger is the pointer), else
+ * in a popover over its chip (the model's settings). Under a finger both open in the same sheet.
  */
 import type { ReactNode, RefObject } from 'react'
 import { useLayoutEffect, useState } from 'react'
@@ -11,6 +11,7 @@ import { useLayoutEffect, useState } from 'react'
 import type { PanelPlace } from '../../controls/popover.tsx'
 import { Drawer } from '../../controls/drawer.tsx'
 import { Popover } from '../../controls/popover.tsx'
+import { useCoarse } from '../../lib/screen.ts'
 import { useSlots } from '../../slots.tsx'
 
 /** The most a picker over the composer stands, and what it leaves free above it. */
@@ -57,7 +58,9 @@ export function PickerFrame(props: {
 }) {
   const slots = useSlots()
   const frame = slots.panel
-  const over = props.drawer === true && slots.pickerOverComposer === true
+  // Under a finger the picker is the ui's one bottom sheet, as every menu there is.
+  const finger = useCoarse()
+  const over = props.drawer === true && slots.pickerOverComposer === true && !finger
   const overPlace = useOverComposer(props.open, over, props.anchor)
   if (frame)
     return frame({ open: props.open, title: props.title, close: props.close, body: props.children })

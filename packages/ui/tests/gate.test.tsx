@@ -51,8 +51,12 @@ test('signing in offers each way the host has, and says why the last one stopped
     refused: 'The sign-in was cancelled.',
   })
   expect(host.querySelector('h1')?.textContent).toBe('Localix Code')
-  expect(host.querySelector('.lx-pic')).not.toBeNull()
+  expect(host.querySelector('.lx-first-top > .lx-empty-mark')).not.toBeNull()
   expect(lead(host)).toBe('Sign in to start')
+  // Each way says itself once, a button with its name: no sentence repeated under each.
+  expect(
+    [...host.querySelectorAll('.lx-gate-ways > button')].map((way) => way.textContent),
+  ).toEqual(['Continue with GitHub', 'Continue with Google'])
   pressed(host, 'Continue with Google')
   expect(started).toEqual(['google'])
   expect(host.querySelector('[role="status"]')?.textContent).toBe('The sign-in was cancelled.')

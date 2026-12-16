@@ -2,18 +2,22 @@
  * The workspace on a phone (`.lx-window[data-phone]`, a window under 40rem): one top line, the
  * chat on the whole screen, the side a drawer from the left, a document a bottom sheet over it
  * (`workspace/phone-sheet.tsx`). And a finger's sizes wherever the pointer is coarse: 44px
- * targets, 16px fields (a smaller one makes the phone zoom in), menus as bottom sheets.
+ * targets, 16px fields (a smaller one makes the phone zoom in), menus as bottom sheets. The
+ * phone's type scale and its true black are the token sheet's (`--lx-text-*`, `--lx-sheet-*`).
  */
 
 /* A finger's target, and the phone's top line under the notch; the drawer too, which a phone's
    app puts outside its page, and the bottom sheet (`.lx-ground`, in the page's body). */
 :where(.lx-app, .lx-window, .lx-nav-glass, .lx-ground) {
   --lx-touch: calc(var(--lx-space-8) + var(--lx-space-4));
-  --lx-line-band: calc(var(--lx-space-8) + var(--lx-space-5));
+  --lx-line-band: calc(var(--lx-space-8) + var(--lx-space-7));
+  --lx-line-target: calc(var(--lx-space-8) + var(--lx-space-5));
 }
 
-/* The top line: 48px under the screen's notch, the drawer's button, the chat's name and place,
-   ⋯. Its buttons are a finger's 44px squares, quiet as the window bar's. */
+/* The top line: 56px under the screen's notch on the page's own ground, no edge under it, as a
+   phone's own bars are: the drawer's button, the chat's name over "project · machine", New Chat
+   and the bell at the end. Its buttons are glyphs alone in 48px squares, the name starting 56px
+   in. */
 .lx-title-line {
   display: flex;
   flex: none;
@@ -21,8 +25,7 @@
   gap: var(--lx-space-1);
   height: calc(var(--lx-line-band) + env(safe-area-inset-top));
   padding: env(safe-area-inset-top) var(--lx-space-1) 0;
-  border-bottom: 1px solid var(--lx-line);
-  color: var(--lx-fg-soft);
+  color: var(--lx-fg);
 }
 
 .lx-line-button {
@@ -30,11 +33,11 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: var(--lx-touch);
-  height: var(--lx-touch);
+  width: var(--lx-line-target);
+  height: var(--lx-line-target);
   padding: 0;
   border: 0;
-  border-radius: var(--lx-radius-2);
+  border-radius: var(--lx-radius-round);
   background: transparent;
   color: inherit;
 }
@@ -67,7 +70,7 @@
   flex-direction: column;
   justify-content: center;
   min-width: 0;
-  line-height: 1.25;
+  padding-inline-end: var(--lx-space-2);
 }
 
 .lx-line-name,
@@ -77,13 +80,20 @@
   text-overflow: ellipsis;
 }
 
-.lx-line-name {
+/* A name of words alone is one block, so one too long ends in an ellipsis; one with a mark
+   beside its words is a row of them. */
+.lx-line-name:has(> span) {
   display: flex;
   align-items: center;
   gap: var(--lx-space-2);
+}
+
+.lx-line-name {
+  display: block;
   color: var(--lx-fg);
-  font-size: var(--lx-text-base);
+  font-size: var(--lx-text-lg);
   font-weight: 600;
+  line-height: calc(var(--lx-text-lg) + var(--lx-space-1));
 }
 
 .lx-line-name > span {
@@ -92,8 +102,9 @@
 }
 
 .lx-line-place {
-  color: var(--lx-fg-faint);
-  font-size: var(--lx-text-xs);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: calc(var(--lx-text-sm) + var(--lx-space-2));
 }
 
 /* A diff sheet's place among the changed files, between its ‹ and ›. */
@@ -109,10 +120,46 @@
 }
 
 /* One thing at a time: no tab rows (the page's name is in the top line), no chat corner (its New
-   Chat is the line's ⋯, its history the drawer's Sessions). The foot keeps clear of the home bar. */
+   Chat is the line's pencil, its history the drawer's Chats). The foot keeps clear of the home
+   bar. */
 .lx-window[data-phone] .lx-work-tabs,
 .lx-window[data-phone] .lx-corner {
   display: none;
+}
+
+/* A new chat on a phone is the lab's mark alone in the middle: the drawer, the composer's @ and /
+   already offer what the start rows would. */
+.lx-window[data-phone] .lx-empty-draft .lx-start {
+  display: none;
+}
+
+/* The composer on a phone, as the phone's app drew it: its foot's controls a finger's 44px, their
+   glyphs 18 (`--lx-glyph`; a chooser's chevron 12, Send's arrow its own), the chips' words the
+   small text and Send a round 40px button (the token sheet's `--lx-chip-*`, `--lx-send-*`). */
+.lx-window[data-phone] .lx-composer-foot {
+  --lx-glyph: calc(var(--lx-space-5) + var(--lx-space-0));
+  gap: var(--lx-space-1);
+  padding: 0 var(--lx-space-2) var(--lx-space-2);
+}
+
+.lx-window[data-phone] .lx-composer-foot :is(.lx-foot-icon, .lx-usage-button) {
+  justify-content: center;
+  min-width: var(--lx-touch);
+  height: var(--lx-touch);
+}
+
+.lx-window[data-phone] .lx-composer-foot .lx-foot-chip {
+  gap: var(--lx-space-2);
+  height: var(--lx-touch);
+  padding: 0 var(--lx-space-3);
+}
+
+.lx-window[data-phone] .lx-composer-foot .lx-chooser-chevron {
+  --lx-glyph: var(--lx-space-4);
+}
+
+.lx-window[data-phone] .lx-composer-foot .lx-send .lx-icon {
+  --lx-glyph: initial;
 }
 
 /* A notice over the composer says all of itself on a phone: its words wrap, never scroll away. */
@@ -141,6 +188,15 @@
   backdrop-filter: none;
 }
 
+/* Its head names the document at the title's size in a row of 52px, Close a 48px square. */
+.lx-phone-sheet .lx-sheet-head {
+  min-height: calc(var(--lx-space-8) + var(--lx-space-6));
+}
+
+.lx-phone-sheet .lx-sheet-name {
+  font-size: var(--lx-text-lg);
+}
+
 /* A document in the phone's sheet (`workspace/phone-sheet.tsx`): the room under the sheet's head,
    which the document fills and scrolls in as it does in a pane; clear of the home bar. */
 .lx-phone-sheet-body {
@@ -150,8 +206,19 @@
   margin-bottom: env(safe-area-inset-bottom);
 }
 
-/* A menu under a finger, in the ui's one bottom sheet (`Drawer`): rows of 44px, clear of the
-   home bar. */
+/* A terminal in the sheet starts its text on the head's line, not at the screen's edge. */
+.lx-phone-sheet-body .lx-tty-body {
+  margin-inline: var(--lx-space-4);
+}
+
+/* A menu under a finger, in the ui's one bottom sheet (`Drawer`): the grip 12px clear above and
+   under it, rows of 52px with the label at the body's size and a glyph 12px before it, clear of
+   the home bar. No row is lit before a key moves (`data-keyed`): a finger's press lights the row
+   it is on, and a chosen row says so by its check. */
+.lx-drawer[data-vaul-drawer] .lx-drawer-grip {
+  margin: var(--lx-space-4) auto;
+}
+
 .lx-drawer .lx-menu-panel {
   max-height: 70dvh;
   padding: 0 var(--lx-space-2) calc(var(--lx-space-2) + env(safe-area-inset-bottom));
@@ -162,6 +229,56 @@
   font-size: var(--lx-text-base);
 }
 
+.lx-drawer[data-vaul-drawer] .lx-menu-panel {
+  padding-inline: var(--lx-space-1);
+}
+
+.lx-drawer[data-vaul-drawer] .lx-list-entry {
+  gap: var(--lx-space-4);
+  min-height: calc(var(--lx-space-8) + var(--lx-space-5) + var(--lx-space-1));
+  padding-inline: var(--lx-space-5);
+  border-radius: var(--lx-radius-4);
+  font-size: var(--lx-text-md);
+}
+
+/* A row in the sheet is its words, as a phone's own lists are: a command's glyph is left out (its
+   words say it), an agent's own mark stays, and the chosen row's check stands at the row's end.
+   A group's name and a hairline start where the words start. */
+.lx-drawer[data-vaul-drawer] .lx-list-lead:has(> .lx-icon) {
+  display: none;
+}
+
+.lx-drawer[data-vaul-drawer]
+  .lx-list:not(:has(.lx-list-lead > :not(.lx-icon)))
+  .lx-list-entry::before {
+  content: none;
+}
+
+.lx-drawer[data-vaul-drawer] .lx-list .lx-list-entry > .lx-list-mark {
+  order: 1;
+  width: var(--lx-text-md);
+  margin-inline-start: auto;
+}
+
+.lx-drawer[data-vaul-drawer] .lx-list-heading {
+  padding: var(--lx-space-5) var(--lx-space-5) var(--lx-space-2);
+  color: var(--lx-type-section-ink, var(--lx-fg-soft));
+  font-size: var(--lx-type-section, var(--lx-text-sm));
+  font-weight: var(--lx-type-section-weight, 600);
+}
+
+.lx-drawer[data-vaul-drawer] .lx-list-divider {
+  margin-inline: var(--lx-space-5);
+}
+
+.lx-drawer[data-vaul-drawer] .lx-menu-panel:not([data-keyed]) .lx-list-entry[data-active] {
+  background: transparent;
+}
+
+.lx-drawer[data-vaul-drawer] .lx-list-entry:active {
+  background: var(--lx-veil-3);
+}
+
 .lx-drawer .lx-menu-filter {
   height: var(--lx-touch);
 }
@@ -169,6 +286,184 @@
 /* A menu's head in the sheet takes the sheet's width, as its rows do. */
 .lx-drawer .lx-menu-panel:has(> .lx-menu-head) {
   width: auto;
+}
+
+/* Settings on a phone, as a phone's own settings are, flat on the page's ground with no card and
+   no fill: the sections' list is rows 56px tall, the name at the body's size with no glyph and a
+   chevron at the end, a hairline between rows; a section's page under the top
+   line, which names it, so the page keeps only its line, its groups' names over their rows and
+   each row's name 16 over its hint or its value 14. */
+.lx-window[data-phone] .lx-settings-nav {
+  gap: var(--lx-space-7);
+  padding: var(--lx-space-3) var(--lx-space-5) var(--lx-space-8);
+}
+
+.lx-window[data-phone] .lx-settings-group-name {
+  padding: 0 0 var(--lx-space-1);
+  color: var(--lx-type-section-ink);
+  font-size: var(--lx-type-section);
+  font-weight: var(--lx-type-section-weight);
+}
+
+.lx-window[data-phone] .lx-settings-place {
+  gap: var(--lx-space-4);
+  min-height: calc(var(--lx-space-8) + var(--lx-space-7));
+  padding: 0;
+  border-radius: 0;
+  color: var(--lx-fg);
+  font-size: var(--lx-text-md);
+}
+
+.lx-window[data-phone] .lx-settings-place + .lx-settings-place::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--lx-line);
+}
+
+.lx-window[data-phone] .lx-settings-place:active {
+  opacity: 0.55;
+}
+
+.lx-window[data-phone] .lx-settings-place > .lx-settings-go {
+  color: var(--lx-fg-faint);
+}
+
+.lx-window[data-phone] .lx-settings-place > span:not(.lx-icon, .lx-settings-here) {
+  flex: 1;
+  min-width: 0;
+}
+
+.lx-window[data-phone] .lx-settings .lx-settings-place[aria-current='page'] {
+  color: var(--lx-fg);
+}
+
+/* Groups 28 apart as seen (a row's own 16 under its words, then 12), none within a group; the
+   section's lead line 20 over the first. */
+.lx-window[data-phone] .lx-settings-page {
+  gap: var(--lx-space-4);
+  padding: var(--lx-space-3) var(--lx-space-5) var(--lx-space-8);
+}
+
+.lx-window[data-phone] .lx-settings-page > .lx-prefs-head {
+  padding-bottom: var(--lx-space-3);
+}
+
+.lx-window[data-phone] .lx-prefs-head:not([data-path]) > .lx-prefs-title,
+.lx-window[data-phone] .lx-prefs-head[data-path] {
+  display: none;
+}
+
+.lx-window[data-phone] .lx-prefs-lead {
+  font-size: var(--lx-text-sm);
+}
+
+/* A group's name sits close over its first row, whose own 16 parts them; its line the row's. */
+.lx-window[data-phone] .lx-settings-section-head {
+  padding-bottom: 0;
+}
+
+.lx-window[data-phone] .lx-settings-section-title {
+  line-height: var(--lx-leading-row);
+}
+
+/* A section's search (the agents' registry) takes the column's whole width, as a field does. */
+.lx-window[data-phone] .lx-settings-actions,
+.lx-window[data-phone] .lx-settings-actions > .lx-search {
+  width: 100%;
+}
+
+/* A switch off is a phone's own: a white knob on the grey track in the light, never a dark knob
+   that reads as the switch on. */
+.lx-window[data-phone] .lx-switch:not([data-on]) .lx-switch-knob {
+  background: light-dark(var(--lx-raised), var(--lx-fg));
+}
+
+/* A machine's state is its words (In use, Online, Offline at the row's end), as a phone's own
+   lists say it: no coloured dot; a machine offline steps back, its name in the soft ink. */
+.lx-window[data-phone] .lx-settings-rows > .lx-setting > .lx-strip-dot {
+  display: none;
+}
+
+.lx-window[data-phone]
+  .lx-settings-rows
+  > .lx-setting:has(> .lx-strip-dot:not([data-phase]))
+  > .lx-setting-name {
+  color: var(--lx-fg-soft);
+}
+
+/* Every row a finger presses says so while pressed: a settings row, the agents' fold, a tab. */
+.lx-window[data-phone] .lx-settings-rows > button.lx-setting:active,
+.lx-window[data-phone] .lx-agents-more:active,
+.lx-window[data-phone] .lx-nav-tab:active {
+  opacity: 0.55;
+}
+
+/* The agents' fold is a row a finger reaches, 44 high, as a phone's rows are: its words on the
+   edge in the row's role, its chevron at the row's end. */
+.lx-window[data-phone] .lx-agents-more {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  width: 100%;
+  min-height: var(--lx-touch);
+  color: var(--lx-fg);
+  font-size: var(--lx-type-row);
+  font-weight: var(--lx-type-row-weight);
+}
+
+.lx-window[data-phone] .lx-agents-more > .lx-icon {
+  color: var(--lx-fg-faint);
+}
+
+/* In the drawer a chat's day is its group's name: a row says no time of its own. */
+.lx-window[data-phone] .lx-nav-glass .lx-row-time {
+  display: none;
+}
+
+/* A choice's row: the system's picker laid over it unseen, so a touch anywhere opens it. */
+.lx-window[data-phone] .lx-settings-row:has(.lx-select[data-over]) {
+  position: relative;
+}
+
+.lx-window[data-phone] .lx-settings-row:has(.lx-select[data-over]:active) {
+  opacity: 0.55;
+}
+
+@media (pointer: fine) {
+  .lx-window[data-phone] .lx-settings-row:has(.lx-select[data-over]:focus-visible) {
+    outline: 2px solid var(--lx-focus);
+    outline-offset: var(--lx-space-1);
+  }
+}
+
+/* The value at the row's end, in the second role, with a small chevron saying it opens. */
+.lx-window[data-phone] .lx-settings-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  color: var(--lx-type-second-ink);
+  font-size: var(--lx-type-second);
+  white-space: nowrap;
+}
+
+.lx-window[data-phone] .lx-settings-choice > .lx-icon {
+  color: var(--lx-fg-faint);
+}
+
+.lx-window[data-phone] .lx-select[data-over] {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  opacity: 0;
+}
+
+.lx-window[data-phone] :is(.lx-settings-row, .lx-settings-item-row) {
+  min-height: calc(var(--lx-space-8) + var(--lx-space-7));
+  padding-block: var(--lx-space-5);
 }
 
 @media (pointer: coarse) {
@@ -183,28 +478,73 @@
       visibility 0s linear var(--lx-duration-item);
   }
 
-  .lx-app :is(input, textarea, select) {
-    font-size: max(var(--lx-text-xl), 1em);
+  :where(.lx-app, .lx-ground) :is(input, textarea, select) {
+    font-size: max(var(--lx-field-text-touch), 1em);
+  }
+
+  /* A framed field grows with its words, to a finger's 44px, so the 16px text never touches its
+     frame: a search is round, as the model sheet's is and a phone's own search bars are; a field
+     typed into keeps the field's corner. One rule for every field of the ui, wherever the pointer
+     is coarse (a phone, a tablet, a Fold opened). */
+  :is(.lx-search, .lx-work-search, .lx-window-search) {
+    height: var(--lx-touch);
+    gap: var(--lx-space-3);
+    padding-inline: var(--lx-space-5);
+    border-radius: var(--lx-radius-round);
+  }
+
+  :is(.lx-input, .lx-title-field, .lx-palette-field) {
+    height: var(--lx-touch);
+    padding-inline: var(--lx-space-4);
+    border-radius: var(--lx-radius-3);
   }
 
   /* Rows and fields a finger presses are 44px tall, wherever the pointer is coarse (the window,
      a sheet over it, a chat drawn alone); a question's answers too (dock.css). */
-  :is(.lx-start-row, .lx-acct, .lx-composer-input) {
+  :is(.lx-start-row, .lx-acct, .lx-composer .lx-composer-input) {
     min-height: var(--lx-touch);
   }
 
   /* A chip or a small button keeps its look; its press reaches 44px round it, as an icon
      button's and a push button's do (controls.css). */
-  :is(.lx-git-chip, .lx-foot-icon, .lx-foot-chip, .lx-usage-button, .lx-send) {
+  :is(
+    .lx-git-chip,
+    .lx-foot-icon,
+    .lx-foot-chip,
+    .lx-usage-button,
+    .lx-send,
+    .lx-model-side-row,
+    .lx-model-provider
+  ) {
     position: relative;
   }
 
-  :is(.lx-git-chip, .lx-foot-icon, .lx-foot-chip, .lx-usage-button, .lx-send)::before {
+  :is(
+    .lx-git-chip,
+    .lx-foot-icon,
+    .lx-foot-chip,
+    .lx-usage-button,
+    .lx-send,
+    .lx-model-side-row,
+    .lx-model-provider
+  )::before {
     content: '';
     position: absolute;
     inset: 50% auto auto 50%;
     width: max(100%, var(--lx-touch));
     height: max(100%, var(--lx-touch));
     transform: translate(-50%, -50%);
+  }
+
+  /* The chips over the composer reach up, never into the field under them. */
+  .lx-git-chip::before {
+    inset: auto auto 0 50%;
+    transform: translateX(-50%);
+  }
+
+  /* A focus ring a phone's keyboard shows is 2px, clear of what it rings. */
+  :where(.lx-app, .lx-ground) :focus-visible {
+    outline-width: 2px;
+    outline-offset: 2px;
   }
 }

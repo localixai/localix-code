@@ -658,7 +658,8 @@ html[data-ligatures='off'] :is(.lx-signin-term, .lx-pref-sample, pre, code) {
 
 .lx-settings-rows > .lx-setting > .lx-setting-name,
 .lx-settings-rows > .lx-setting .lx-setting-line {
-  font-weight: 500;
+  font-size: var(--lx-type-row, inherit);
+  font-weight: var(--lx-type-row-weight, 500);
   white-space: normal;
 }
 
@@ -667,7 +668,7 @@ html[data-ligatures='off'] :is(.lx-signin-term, .lx-pref-sample, pre, code) {
 }
 
 .lx-settings-rows > .lx-setting .lx-setting-detail {
-  font-size: var(--lx-text-md);
+  font-size: var(--lx-type-second, var(--lx-text-md));
   font-weight: 400;
   line-height: var(--lx-leading-hint);
   white-space: normal;
@@ -675,7 +676,7 @@ html[data-ligatures='off'] :is(.lx-signin-term, .lx-pref-sample, pre, code) {
 }
 
 .lx-settings-rows > .lx-setting > .lx-setting-value {
-  font-size: var(--lx-text-md);
+  font-size: var(--lx-type-second, var(--lx-text-md));
 }
 
 /* The veil comes first, so what the row holds, placed, is drawn over it. */
@@ -704,6 +705,90 @@ html[data-ligatures='off'] :is(.lx-signin-term, .lx-pref-sample, pre, code) {
 /* An empty section is one quiet line where its rows would start, not a note in the page's middle. */
 .lx-settings-page .lx-quiet.lx-panel-empty {
   margin: 0;
-  font-size: var(--lx-text-md);
+  color: var(--lx-type-second-ink, inherit);
+  font-size: var(--lx-type-second, var(--lx-text-md));
   text-align: start;
+}
+
+/* A settings row on a phone, as a phone's own settings are (docs/ui.md, "A phone's type"): its
+   name and its control on one line, the name on the left in the row's role cut by an ellipsis,
+   the value, the switch or the chevron on the right at the line's middle; what the row does is a
+   footnote under that line across the row's whole width, in the second role. One grid for the
+   kit's rows (`SettingsRow` with a small control, `SettingsItemRow`) and the ui's own
+   (`daemon-rows.tsx`): the text's box steps aside (`display: contents`) so its two lines are the
+   grid's (an item with its mark keeps its own line). A row whose control is wide (the colour mode's pictures, a sign-in's buttons) keeps it
+   under its words. The desktop's rows are not touched. */
+.lx-window[data-phone] .lx-settings-row[data-inline='true'],
+.lx-window[data-phone] .lx-settings-item-row:not(:has(> .lx-settings-mark)),
+.lx-window[data-phone] .lx-settings-rows > .lx-setting[data-two] {
+  display: grid;
+  grid-template-rows: var(--lx-leading-row) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-content: center;
+  align-items: center;
+  gap: 0;
+  padding-block: var(--lx-space-5);
+}
+
+.lx-window[data-phone] .lx-settings-row[data-inline='true'] > .lx-settings-row-text,
+.lx-window[data-phone]
+  .lx-settings-item-row:not(:has(> .lx-settings-mark))
+  > .lx-settings-item-text,
+.lx-window[data-phone] .lx-settings-rows > .lx-setting[data-two] > .lx-setting-stack {
+  display: contents;
+}
+
+/* The name: the line's first cell, one line. */
+.lx-window[data-phone]
+  :is(.lx-settings-row-label, .lx-settings-item-title, .lx-settings-rows .lx-setting-line) {
+  grid-row: 1;
+  grid-column: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* What it does: under the line, the row's whole width, a little apart from the name. */
+.lx-window[data-phone]
+  :is(
+    .lx-settings-row[data-inline='true'] .lx-settings-row-hint,
+    .lx-settings-item-row .lx-settings-item-detail,
+    .lx-settings-rows > .lx-setting[data-two] .lx-setting-detail
+  ) {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  margin-top: var(--lx-space-1);
+  white-space: normal;
+}
+
+/* The control, the value, the switch and the chevron: on the line, after the name, in order. */
+.lx-window[data-phone]
+  :is(
+    .lx-settings-row[data-inline='true'] > .lx-settings-row-control,
+    .lx-settings-item-row > .lx-settings-actions,
+    .lx-settings-rows > .lx-setting[data-two] > :not(.lx-setting-stack, .lx-strip-dot)
+  ) {
+  grid-row: 1;
+  margin-inline-start: var(--lx-space-4);
+}
+
+/* A control taller than the name's line (a switch, a 44px button, the stepper) stands at the
+   line's middle and reaches into the row's padding, so the footnote keeps its 4px under the name
+   whatever the control. */
+.lx-window[data-phone] .lx-settings-row[data-inline='true'] > .lx-settings-row-control,
+.lx-window[data-phone] .lx-settings-item-row > .lx-settings-actions {
+  height: var(--lx-leading-row);
+  justify-content: center;
+}
+
+/* A value takes at most half the line (the rows' container), its own words cut by an ellipsis,
+   so the name keeps the other half. */
+.lx-window[data-phone] .lx-settings-rows > .lx-setting[data-two] > .lx-setting-value {
+  max-width: 50cqi;
+}
+
+/* A section's parts one under another inside its page (a machine's state over its rows) stand
+   as the page's own groups do on a phone, not 32 apart. */
+.lx-window[data-phone] .lx-settings-page :is(.lx-prefs, .lx-dpage) {
+  gap: var(--lx-space-4);
 }

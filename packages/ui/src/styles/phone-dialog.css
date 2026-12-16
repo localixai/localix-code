@@ -1,0 +1,82 @@
+/*
+ * The ui's one dialog (`controls/dialog.tsx`) in a phone's window: a sheet from the screen's foot
+ * on the page's own ground, as a phone asks before something that cannot be undone, never a grey
+ * card in the middle (owner, 2026-12-16). Its question in the place's role, its sentence in the
+ * second role, no glyph, no Close where Cancel is, no hairlines; the act and Cancel a finger's
+ * full width, the act on top (red when it cannot be undone), Cancel under it, in reach of the
+ * thumb. The desktop's dialog is left as it is: every rule here is under the phone's window.
+ */
+.lx-dialog[data-phone] {
+  place-items: end stretch;
+  padding: 0;
+}
+
+.lx-dialog[data-phone] .lx-dialog-card {
+  width: 100%;
+  max-height: 92dvh;
+  padding-bottom: env(safe-area-inset-bottom);
+  border: 0;
+  border-radius: var(--lx-sheet-radius) var(--lx-sheet-radius) 0 0;
+  background: var(--lx-sheet-bg);
+  box-shadow: 0 -1px 0 var(--lx-sheet-edge);
+  animation: lx-dialog-rise var(--lx-duration-section) var(--lx-ease-emphasized) both;
+}
+
+.lx-dialog[data-phone] .lx-dialog-head {
+  padding: var(--lx-space-6) var(--lx-space-5) var(--lx-space-2);
+}
+
+.lx-dialog[data-phone] .lx-dialog-mark,
+.lx-dialog[data-phone] .lx-dialog-card:has(.lx-dialog-acts:not([data-solo])) .lx-dialog-x {
+  display: none;
+}
+
+.lx-dialog[data-phone] .lx-dialog-title {
+  font-size: var(--lx-type-place);
+  font-weight: var(--lx-type-place-weight);
+}
+
+.lx-dialog[data-phone] .lx-dialog-body {
+  padding: var(--lx-space-2) var(--lx-space-5) var(--lx-space-4);
+  border-block: 0;
+}
+
+.lx-dialog[data-phone] .lx-dialog-detail {
+  color: var(--lx-type-second-ink);
+  font-size: var(--lx-type-second);
+}
+
+.lx-dialog[data-phone] .lx-dialog-acts {
+  flex-direction: column-reverse;
+  gap: var(--lx-space-2);
+  padding: var(--lx-space-3) var(--lx-space-5) var(--lx-space-5);
+}
+
+.lx-dialog[data-phone] .lx-dialog-acts > .lx-button {
+  flex: none;
+  width: 100%;
+  min-height: calc(var(--lx-touch) + var(--lx-space-1));
+  border-radius: var(--lx-radius-4);
+  font-size: var(--lx-type-row);
+  font-weight: 500;
+}
+
+/* The act that removes is said by its ink, not by a block of colour: the error tone inside a
+   hairline, as a phone's own sheets ask. */
+.lx-dialog[data-phone] .lx-dialog-card[data-tone='danger'] .lx-dialog-yes {
+  border: 1px solid var(--lx-line-strong);
+  background: transparent;
+  color: var(--lx-error);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-dialog[data-phone] .lx-dialog-card {
+    animation: none;
+  }
+}
+
+@keyframes lx-dialog-rise {
+  from {
+    transform: translateY(100%);
+  }
+}

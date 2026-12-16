@@ -31,8 +31,9 @@
 }
 
 .lx-dstatus-name {
-  font-size: var(--lx-text-lg);
-  font-weight: 600;
+  /* A phone's page is named by its top line: the state is a row's words there. */
+  font-size: var(--lx-type-row, var(--lx-text-lg));
+  font-weight: var(--lx-type-row-weight, 600);
   line-height: 20px;
 }
 

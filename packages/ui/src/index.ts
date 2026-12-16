@@ -72,7 +72,7 @@ export * from './files/index.ts'
 export * from './workspace/index.ts'
 export * from './git/index.ts'
 export type { CrumbServer, CrumbsProps, CrumbWork } from './workspace/crumbs.tsx'
-export { Crumbs, machineShown } from './workspace/crumbs.tsx'
+export { Crumbs } from './workspace/crumbs.tsx'
 // The machines a window can reach, as a host gives them to the machines screen.
 export type { MachineEntry, MachineWay, MachinesSlot } from './machines/machine-list.ts'
 export { AddMachine } from './machines/add-machine.tsx'

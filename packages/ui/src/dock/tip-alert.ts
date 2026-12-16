@@ -1,10 +1,10 @@
 /**
  * The tip over the composer, the quietest thing said there and only when nothing else is
- * (`alerts.ts` puts it last). A new one is picked when a chat opens and when the person sends a
- * message, the least seen first (`lib/tips.ts`); a tip with words to try types them into the
- * composer for the person to finish, and × hides tips while this chat screen is open. What the
- * host offers (`tips` it says) comes before the chat's own, while it stands: its action opens its
- * page, and × hides that one alone.
+ * (`alerts.ts` puts it last); in a phone's window only the host's. A new one is picked when a
+ * chat opens and when the person sends a message, the least seen first (`lib/tips.ts`); a tip
+ * with words to try types them into the composer for the person to finish, and × hides tips while
+ * this chat screen is open. What the host offers (`tips` it says) comes before the chat's own,
+ * while it stands: its action opens its page, and × hides that one alone.
  */
 import type { HostTip, Item, SessionView } from '@localix-code/contracts'
 import { useEffect, useRef, useState } from 'react'
@@ -13,7 +13,7 @@ import { listenTo } from '../composer/signals.ts'
 import { useHost } from '../host.tsx'
 import type { Tip } from '../lib/tips.ts'
 import { pickTip, tipPool } from '../lib/tips.ts'
-import { COARSE_QUERY, matches } from '../lib/screen.ts'
+import { COARSE_QUERY, matches, usePhoneWindow } from '../lib/screen.ts'
 import type { Alert } from './alert.ts'
 
 interface Shown {
@@ -42,7 +42,10 @@ function useHostTips(): readonly HostTip[] {
 export function useTipAlert(session: SessionView, enterSends: boolean): Alert | null {
   const offered = useHostAlert()
   const own = useOwnTip(session, enterSends)
-  return offered ?? own
+  // A phone's composer says nothing over itself unasked: its screen is the chat's, as a phone's
+  // chat apps keep theirs. What the host offers (an action of its own) still says itself.
+  const phone = usePhoneWindow()
+  return offered ?? (phone ? null : own)
 }
 
 /** The first of the host's tips the person did not hide. */

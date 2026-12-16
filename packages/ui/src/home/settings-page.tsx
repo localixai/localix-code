@@ -11,7 +11,7 @@
 import type { ViewState } from '@localix-code/contracts'
 import { SettingsSection } from '@localix-code/ui-kit'
 import { motion } from 'motion/react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { Icon } from '../icons/icon.tsx'
@@ -28,6 +28,7 @@ import {
   askSettings,
   PLACE_WORDS,
   putSectionOver,
+  putSectionPath,
   SETTINGS_PLACES,
   useSectionOver,
   useSettingsAt,
@@ -63,14 +64,16 @@ function AboutPlace() {
 const BODIES: {
   readonly [P in SettingsPlace]: (props: {
     readonly state: ViewState
-    /** Machines: whether it opens on the machine in use; `n` remakes it at each ask. */
+    /** Machines: whether it opens on the machine in use, or on `machine`; `n` remakes it at
+     *  each ask. */
     readonly here: boolean
+    readonly machine: string | null
     readonly n: number
   }) => ReactNode
 } = {
   account: ({ state }) => <AccountPlace state={state} />,
-  machines: ({ state, here, n }) => (
-    <MachinesPage key={n} state={state} start={here ? 'here' : 'list'} />
+  machines: ({ state, here, machine, n }) => (
+    <MachinesPage key={n} state={state} start={machine ?? (here ? 'here' : 'list')} />
   ),
   agents: ({ state }) => <AgentsPanel state={state} />,
   usage: ({ state }) => <Usage state={state} />,
@@ -151,8 +154,11 @@ function Nav(props: {
                 {place === props.at ? (
                   <ChosenMark group="lx-settings-here" className="lx-settings-here" />
                 ) : null}
-                <Icon name={PLACE_WORDS[place].icon} />
+                {/* A phone's rows are a phone's own settings list: the name alone, no glyph per
+                    row, and a chevron saying each leads on to a page of its own. */}
+                {phone ? null : <Icon name={PLACE_WORDS[place].icon} />}
                 <span>{PLACE_WORDS[place].label}</span>
+                {phone ? <Icon name="chevron-right" size={16} className="lx-settings-go" /> : null}
               </button>
             ))}
           </div>
@@ -180,12 +186,18 @@ export function SettingsSectionPage(props: {
   readonly state: ViewState
   readonly back?: ReactNode
 }) {
-  const { place: at, here, n } = useSettingsAt()
+  const { place: at, here, machine, n } = useSettingsAt()
   const words = PLACE_WORDS[at]
   // Where no panel frames it, the section's own head says the way down its pages.
   const outer = usePanelHead()
   const [path, setPath] = useState<readonly PanelHead[]>([])
-  const body = BODIES[at]({ state: props.state, here, n })
+  // The way down is the store's too, for a phone's top line to name the page shown.
+  const claim = useCallback<ClaimHead>((next) => {
+    setPath(next)
+    putSectionPath(next)
+  }, [])
+  useEffect(() => () => putSectionPath([]), [])
+  const body = BODIES[at]({ state: props.state, here, machine, n })
   return (
     <motion.section
       key={at}
@@ -198,7 +210,7 @@ export function SettingsSectionPage(props: {
       {props.back ?? null}
       <SectionHead title={words.label} lead={words.lead} path={outer === null ? path : []} />
       {outer === null ? (
-        <PanelHeadContext.Provider value={setPath}>{body}</PanelHeadContext.Provider>
+        <PanelHeadContext.Provider value={claim}>{body}</PanelHeadContext.Provider>
       ) : (
         body
       )}

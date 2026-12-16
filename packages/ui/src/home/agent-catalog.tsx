@@ -74,12 +74,16 @@ function Catalog({
   agents,
   harnesses,
   frame,
+  query,
 }: {
   readonly agents: AgentsView
   readonly harnesses: readonly HarnessView[]
   readonly frame: Frame
+  /** The words of a field outside it (the model picker's one search); else it has its own. */
+  readonly query?: string | undefined
 }) {
-  const [filter, setFilter] = useState('')
+  const [own, setFilter] = useState('')
+  const filter = query ?? own
   const shown = useMemo(() => {
     const words = filter.trim().toLowerCase()
     return agents.available.filter(
@@ -101,18 +105,20 @@ function Catalog({
     )
   }
   return frame(
-    <label className="lx-search">
-      <Icon name="search" />
-      <input
-        type="search"
-        value={filter}
-        placeholder="Search the registry"
-        aria-label="Search the registry"
-        spellCheck={false}
-        onChange={(event) => setFilter(event.target.value)}
-        onKeyDown={(event) => (event.key === 'Escape' && filter ? setFilter('') : undefined)}
-      />
-    </label>,
+    query !== undefined ? null : (
+      <label className="lx-search">
+        <Icon name="search" />
+        <input
+          type="search"
+          value={filter}
+          placeholder="Search the registry"
+          aria-label="Search the registry"
+          spellCheck={false}
+          onChange={(event) => setFilter(event.target.value)}
+          onKeyDown={(event) => (event.key === 'Escape' && filter ? setFilter('') : undefined)}
+        />
+      </label>
+    ),
     shown.length === 0 ? (
       <p className="lx-quiet lx-panel-empty">
         {filter ? 'No agent matches.' : 'Every agent of the registry is added.'}
@@ -158,14 +164,15 @@ interface Props {
   readonly harnesses: readonly HarnessView[]
 }
 
-/** The model picker's Add tab: the catalog under a quiet heading, as the pane's other parts. */
-export function AgentCatalog({ agents, harnesses }: Props) {
+/** The model picker's Add tab: the catalog under a quiet heading, as the pane's other parts,
+ *  found by the picker's own field (`query`), so the sheet has one search. */
+export function AgentCatalog({ agents, harnesses, query }: Props & { readonly query?: string }) {
   const offer = useSlots().agentsOffer
   return (
     <>
       {offer ?? null}
       <h2 className="lx-agents-head">Add from the ACP Registry</h2>
-      <Catalog agents={agents} harnesses={harnesses} frame={FLAT} />
+      <Catalog agents={agents} harnesses={harnesses} frame={FLAT} query={query} />
       <ByCommand agents={agents} harnesses={harnesses} />
     </>
   )

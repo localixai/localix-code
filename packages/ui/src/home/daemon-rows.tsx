@@ -54,12 +54,15 @@ export function Row(props: {
   readonly value?: string
   readonly detail?: string
   readonly lead?: ReactNode
+  /** It removes or ends something: its name in the error tone, alone, with no chevron. */
+  readonly danger?: boolean
   readonly open: () => void
 }) {
   return (
     <button
       type="button"
       className="lx-setting"
+      data-danger={props.danger ? '' : undefined}
       data-two={props.detail === undefined ? undefined : true}
       onClick={props.open}
     >
@@ -70,7 +73,7 @@ export function Row(props: {
           {props.value}
         </span>
       ) : null}
-      <Icon name="chevron-right" className="lx-setting-chevron" />
+      {props.danger ? null : <Icon name="chevron-right" className="lx-setting-chevron" />}
     </button>
   )
 }

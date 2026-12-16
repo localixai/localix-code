@@ -131,8 +131,8 @@ test('a turn shows only the token kinds the agent gave', () => {
 
 test('harnesses that report nothing fold into one line', () => {
   expect(silentText([])).toBe('')
-  expect(silentText(['Codex'])).toBe("Codex doesn't report plan usage")
+  expect(silentText(['Codex'])).toBe('Codex doesn’t report plan usage')
   expect(silentText(['Codex', 'Gemini CLI', 'OpenCode'])).toBe(
-    "Codex, Gemini CLI and OpenCode don't report plan usage",
+    'Codex, Gemini CLI and OpenCode don’t report plan usage',
   )
 })

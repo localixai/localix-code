@@ -24,7 +24,6 @@ import {
   AddMachine,
   Crumbs,
   FolderPicker,
-  machineShown,
   usePageSnapshot,
   WebPagesContext,
   Workspace,
@@ -224,7 +223,7 @@ export function MachineApp({ parts }: { readonly parts: MachineAppParts }) {
             openProject={openProject}
             openFolder={openFolder}
             {...(closed ? {} : { closeProject: parts.closeProject })}
-            {...(machineShown(parts.list) || folder === '' ? { machine: machine.name } : {})}
+            machine={machine.name}
             {...ownParts(parts, addServer)}
           />
         </WebPagesContext.Provider>

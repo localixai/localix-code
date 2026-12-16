@@ -159,10 +159,10 @@ export function unsaidText(names: readonly string[]): string {
   return `${listed(names)} ${one ? 'shows its' : 'show their'} plan usage after ${one ? 'its' : 'their'} next reply`
 }
 
-/** Those that report none, in one line: `Codex, Gemini CLI and OpenCode don't report plan usage`. */
+/** Those that report none, in one line: `Codex, Gemini CLI and OpenCode don’t report plan usage`. */
 export function silentText(names: readonly string[]): string {
   if (names.length === 0) return ''
-  return `${listed(names)} ${names.length === 1 ? "doesn't" : "don't"} report plan usage`
+  return `${listed(names)} ${names.length === 1 ? 'doesn’t' : 'don’t'} report plan usage`
 }
 
 /** The fullest window of a harness; null when it reports none. */

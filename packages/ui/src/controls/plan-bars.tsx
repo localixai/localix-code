@@ -73,7 +73,7 @@ export function PlanBars({
             {name}
           </span>
         ) : null}
-        <span className="lx-quota-note">This agent doesn't report plan usage</span>
+        <span className="lx-quota-note">This agent doesn’t report plan usage</span>
       </div>
     )
   }

@@ -53,7 +53,7 @@ export function FinishedCommands({ value }: { readonly value: CommandNotice }) {
   return (
     <Choice
       title="Finished commands"
-      note="A command typed in a terminal you were not looking at says so when it ends, if it ran this long."
+      note="A terminal out of sight says when a command ends, if it ran this long."
       value={value}
       initial={DEFAULT_SETTINGS.commandNotice}
       choices={NOTICE_WORDS}

@@ -30,8 +30,9 @@ import { useTabNames } from './tab-names.ts'
 /** The pane a document in the sheet is drawn in, apart from the centre's own. */
 const SHEET_PANE = 'phone-sheet'
 
-/** A document's heights, as shares of the screen: tall, then the whole of it. */
-const DOC_STOPS: readonly number[] = [0.88, 1]
+/** A document's heights, as shares of the screen: all but a sliver over it, so its corners show it
+ *  is a sheet and a swipe down shuts it; then the whole of it. */
+const DOC_STOPS: readonly number[] = [0.98, 1]
 /** A page of the app's: half the screen, then the whole of it, as the phone's panels. */
 const PAGE_STOPS: readonly number[] = [0.55, 1]
 

@@ -107,7 +107,8 @@ The window is a calm tool, not a web page. Every control earns its place by bein
   case. A menu that the button opens says so with `aria-haspopup`.
 - **An empty place is one quiet line** of what would be there, no glyph, frame, picture or
   motion; only the window with no tab offers its first commands with their keys, and a new chat
-  offers what to start with under the lab's mark ([docs/ui.md](docs/ui.md), Words).
+  offers what to start with under the lab's mark (in a phone's window the mark alone)
+  ([docs/ui.md](docs/ui.md), Words).
 - **One look per kind of control**: a new button is the ui's `Button` in one of its looks (quiet,
   ink, danger) or an `IconButton`, never a variant of its own.
 

@@ -19,6 +19,7 @@ import { useKeeper } from '../home/use-keeper.ts'
 import { useSlots } from '../slots.tsx'
 import { MachineDetail } from './machine-detail.tsx'
 import { MachineIndex } from './machine-index.tsx'
+import type { MachineRow } from './machine-rows.ts'
 import { machineRows } from './machine-rows.ts'
 import type { MachineEntry, MachinesSlot } from './machine-list.ts'
 
@@ -34,7 +35,8 @@ function OwnRows(props: { readonly entry: MachineEntry; readonly slot: MachinesS
   const { entry, slot } = props
   const kept = useKeeper()
   const forget = slot.forget
-  const manage = slot.manage?.(entry.id) ?? null
+  // A machine the host draws its own parts for has no sheet's row beside them.
+  const manage = slot.own?.(entry.id) ? null : (slot.manage?.(entry.id) ?? null)
   if (!(kept !== null && entry.way === 'this') && !manage && !forget) return null
   return (
     <SettingsSection>
@@ -53,19 +55,51 @@ function OwnRows(props: { readonly entry: MachineEntry; readonly slot: MachinesS
   )
 }
 
+/** Where the page opens, as it is asked: the list, or a machine's own page. */
+const startOf = (start: string | undefined, current: string): Shown =>
+  start === undefined || start === 'list'
+    ? { at: 'list' }
+    : { at: 'machine', id: start === 'here' ? current : start }
+
+/** The machine in use's own page, with the host's parts for it: what starts or stops it under
+ *  its state, what else is done to it after its pages. */
+function InUse(props: {
+  readonly state: ViewState
+  readonly slot: MachinesSlot
+  readonly row: MachineRow
+  readonly back: () => void
+}) {
+  const { slot, row } = props
+  const entry = row.entry ?? slot.list[0]
+  const own = entry ? (slot.own?.(entry.id) ?? null) : null
+  return (
+    <DaemonPanel
+      state={props.state}
+      head={{ title: row.name, back: props.back }}
+      own={
+        <>
+          {own?.top ?? null}
+          {entry ? <OwnRows entry={entry} slot={slot} /> : null}
+        </>
+      }
+      end={own?.end ?? null}
+      {...(own?.status ? { status: own.status } : {})}
+    />
+  )
+}
+
 /** What the page shows: the list, or a machine's own page by its id. */
 type Shown = { readonly at: 'list' } | { readonly at: 'machine'; readonly id: string }
 
 export function MachinesPage(props: {
   readonly state: ViewState
-  /** Where it opens: the list, or the machine in use's own page (localixd in the foot). */
-  readonly start?: 'list' | 'here'
+  /** Where it opens: the list, the machine in use's own page (localixd in the foot), or the page
+   *  of the machine with this id. */
+  readonly start?: string
 }) {
   const { state } = props
   const slot = useSlots().machines ?? aloneOf(state)
-  const [shown, show] = useState<Shown>(
-    props.start === 'here' ? { at: 'machine', id: slot.current } : { at: 'list' },
-  )
+  const [shown, show] = useState<Shown>(() => startOf(props.start, slot.current))
   const list = () => show({ at: 'list' })
   const rows = machineRows(slot.list, state.account.devices, slot.current, Date.now())
   const row = shown.at === 'machine' ? rows.find((each) => each.id === shown.id) : undefined
@@ -88,14 +122,9 @@ export function MachinesPage(props: {
       </div>
     )
   }
-  const entry = row.entry ?? slot.list[0]
   return (
     <div className="lx-prefs">
-      <DaemonPanel
-        state={state}
-        head={{ title: row.name, back: list }}
-        own={entry ? <OwnRows entry={entry} slot={slot} /> : null}
-      />
+      <InUse state={state} slot={slot} row={row} back={list} />
     </div>
   )
 }

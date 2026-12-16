@@ -144,7 +144,7 @@ function TreeRow({
     >
       <span className="ch">{!isFile(row) && <Glyph name="down" />}</span>
       {icon && <span className="fi">{icon}</span>}
-      <span className={icon ? 'gr-name' : 'gr-name gr-title'} data-gone={gone ? '' : undefined}>
+      <span className={icon ? 'gr-name' : 'gr-title gr-name'} data-gone={gone ? '' : undefined}>
         {label}
       </span>
       {dir && (
@@ -240,6 +240,7 @@ export function ChangeTree(props: TreeProps) {
     <>
       <div
         className="git-tree"
+        data-list={list || undefined}
         role="tree"
         aria-label="Changes"
         aria-multiselectable={false}

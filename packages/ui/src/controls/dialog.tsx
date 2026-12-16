@@ -21,6 +21,7 @@ import { Icon } from '../icons/icon.tsx'
 import { CodeCells } from './code-cells.tsx'
 import { SwitchMark } from './switch.tsx'
 import type { IconName } from '../lib/icon-names.ts'
+import { usePhoneWindow } from '../lib/screen.ts'
 import { useSlots } from '../slots.tsx'
 
 /**
@@ -290,8 +291,14 @@ function Card(props: DialogProps) {
     </>
   )
   const story = props.picture !== undefined
+  // In a phone's window the dialog is a sheet from the screen's foot (`phone-dialog.css`).
+  const phone = usePhoneWindow()
   return (
-    <div className="lx-dialog lx-ground" onPointerDown={(event) => event.stopPropagation()}>
+    <div
+      className="lx-dialog lx-ground"
+      data-phone={phone || undefined}
+      onPointerDown={(event) => event.stopPropagation()}
+    >
       <form
         ref={form}
         className="lx-dialog-card"

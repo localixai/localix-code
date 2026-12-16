@@ -19,3 +19,17 @@
 .lx-gate:focus {
   outline: none;
 }
+
+/* The ways in: a button each, one over the other at the column's width, each its own mark before
+   its words in the words' colour. */
+.lx-gate-ways {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-3);
+}
+
+.lx-gate-mark {
+  flex: none;
+  width: var(--lx-space-5);
+  height: var(--lx-space-5);
+}

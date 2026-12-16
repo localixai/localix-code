@@ -130,21 +130,47 @@ test('a phone has one line, a drawer and sheets over it', async ({ page }) => {
   await expect(page.locator('.lx-nav-rows')).toBeVisible()
   await page.goBack()
   await expect(page.locator('.lx-nav-rows')).toBeHidden()
-  // ⋯ is a bottom sheet of 44px rows; Settings rises at half the screen, Back returns to the chat.
-  await button('More').click()
+  // The line has no menu of its own: on a new chat no New Chat either, only the drawer's button.
+  await expect(button('More')).toHaveCount(0)
+  // (The Event Center's bell joins it only while there are events, another test's ended shells.)
+  await expect(
+    page.locator('.lx-title-line').getByRole('button', { name: /^(?!Events$)/ }),
+  ).toHaveCount(1)
+  // A menu is a bottom sheet to the screen's foot, its rows a finger's size (the composer's +).
+  await button('Add to the message').click()
   const sheet = page.locator('.lx-drawer[data-vaul-drawer]')
   await expect(sheet).toBeVisible()
   const foot = await sheet.boundingBox()
   expect(Math.round((foot?.y ?? 0) + (foot?.height ?? 0))).toBe(844)
   expect(await page.evaluate(SMALL)).toEqual([])
-  await page.getByRole('menuitem', { name: 'Settings' }).click()
-  await expect(docSheet(page)).toHaveAccessibleName('Settings')
-  await page.waitForTimeout(400)
-  const half = await docSheet(page).boundingBox()
-  expect(Math.round(half?.height ?? 0)).toBe(Math.round(844 * 0.55))
-  await page.goBack()
-  await expect(docSheet(page)).toBeHidden()
+  // A tap above it shuts it.
+  await page.mouse.click(195, 200)
+  await expect(sheet).toBeHidden()
+  // The drawer's Settings takes the screen under the line's Back, which returns to the chat.
+  await button('Show the sidebar').click()
+  await page.locator('.lx-nav-capsule').getByRole('button', { name: 'Settings' }).click()
+  await expect(page.locator('.lx-title-line .lx-line-name')).toHaveText('Settings')
+  expect(await page.evaluate(SMALL)).toEqual([])
+  await button('Back').click()
   await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible()
+})
+
+test('a drawer tab pressed is chosen at once, and the pages come to it past those between', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible({ timeout: 20000 })
+  await page.getByRole('button', { name: 'Show the sidebar', exact: true }).click()
+  const tab = (name: string) => page.getByRole('tab', { name, exact: true })
+  await tab('Terminals').click()
+  await expect(tab('Terminals')).toHaveAttribute('aria-selected', 'true')
+  // The slide passed Files and Git: it came to rest on Terminals, not on a page between.
+  await page.waitForTimeout(800)
+  await expect(tab('Terminals')).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('tabpanel', { name: 'Terminals' })).not.toHaveAttribute('inert')
+  await tab('Chats').click()
+  await page.waitForTimeout(800)
+  await expect(tab('Chats')).toHaveAttribute('aria-selected', 'true')
 })
 
 test('Git on a finger: a row’s sheet, its discard asked first, a diff’s steps', async ({
@@ -159,9 +185,11 @@ test('Git on a finger: a row’s sheet, its discard asked first, a diff’s step
   await expect(page.getByRole('tab', { name: 'Git' })).toHaveAttribute('aria-selected', 'true')
   // The pages' row settles on Git before a row in it is pressed.
   await page.waitForTimeout(600)
-  // No hover-only buttons: ⋯ on the row opens its sheet, Discard apart and asked first.
+  // No hover-only buttons. A finger holds the row (`phone-hold.e2e.test.ts`, Chromium's touch);
+  // here, in WebKit too, its ⋯ kept out of sight for assistive tools is activated as a reader
+  // does: the sheet opens, Discard apart and asked first.
   await expect(page.locator('.gr-acts')).toHaveCount(0)
-  await button('Actions for login.ts').click()
+  await button('Actions for login.ts').dispatchEvent('click')
   await expect(page.locator('.lx-drawer[data-vaul-drawer] [role=menuitem]')).toHaveText([
     'Open File',
     'Stage Changes',
@@ -177,31 +205,30 @@ test('Git on a finger: a row’s sheet, its discard asked first, a diff’s step
   await button('Next Change').click()
   await expect(docSheet(page).locator('.lx-sheet-name')).toContainText('session.ts')
   await expect(docSheet(page).locator('.lx-line-count')).toHaveText('3 of 4')
-  // A tap above the sheet shuts it; Git is under it as it was.
-  await page.mouse.click(195, 40)
+  // A tap on the sliver above the sheet shuts it; Git is under it as it was.
+  await page.mouse.click(195, 6)
   await expect(docSheet(page)).toBeHidden()
   await expect(page.getByRole('tab', { name: 'Git' })).toHaveAttribute('aria-selected', 'true')
 })
 
-test('Machines in the phone’s sheet: the list, the machine’s facts, and no pairing code', async ({
+test('Machines on a phone’s screen: the list, the machine’s facts, and no pairing code', async ({
   page,
 }) => {
   test.setTimeout(60_000)
   await page.goto('/')
   await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible({ timeout: 20000 })
   await page.getByRole('button', { name: 'Show the sidebar', exact: true }).click()
-  await page
-    .locator('.lx-nav-drawer')
-    .getByRole('button', { name: /^Test machine/ })
-    .click()
-  await page.getByRole('menuitem', { name: 'Machines…' }).click()
-  const sheet = docSheet(page)
-  await expect(sheet.getByRole('heading', { name: 'Machines', level: 1 })).toBeVisible()
-  // The list, the one in use marked; its facts as it says them; its devices.
-  await expect(sheet.getByText('In use · Through the relay')).toBeVisible()
-  await expect(sheet.getByText('Connected · Through the relay')).toBeVisible()
-  await expect(sheet.getByText('This browser', { exact: false }).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('button', { name: /^Machines/ }).click()
+  // The page takes the screen under the top line, which names it and leads Back.
+  await expect(page.locator('.lx-title-line .lx-line-name')).toHaveText('Machines')
+  const list = page.getByRole('region', { name: 'Machines' })
+  // The list, the one in use marked, each row a finger's size.
+  await expect(list.getByRole('button', { name: /^Test machine/ })).toBeVisible()
   expect(await page.evaluate(SMALL)).toEqual([])
   // A new device joins through the account: no code is made here.
-  await expect(sheet.getByRole('button', { name: 'Pair a Device', exact: true })).toHaveCount(0)
+  await expect(list.getByRole('button', { name: 'Pair a Device', exact: true })).toHaveCount(0)
+  // The machine's own page says how it stands.
+  await list.getByRole('button', { name: /^Test machine/ }).click()
+  await expect(page.getByText('Running', { exact: true })).toBeVisible()
 })

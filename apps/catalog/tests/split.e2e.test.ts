@@ -12,9 +12,17 @@ const box = async (page: Page, selector: string) => {
   return found
 }
 
-/** Where the side goes above: 40rem of the page's root text. */
-const narrowest = (page: Page) =>
-  page.evaluate(() => 40 * Number.parseFloat(getComputedStyle(document.documentElement).fontSize))
+/** Where the side goes above: 40rem of the page's root text. Under 40rem of the browser's own 16px
+ *  a phone's scale raises the root text (`tokens.css`), so the side is above there whatever the
+ *  wide page's 40rem is: the edge is never under 640. */
+const PHONE_EDGE = 640
+const narrowest = async (page: Page) =>
+  Math.max(
+    PHONE_EDGE,
+    await page.evaluate(
+      () => 40 * Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
+    ),
+  )
 
 test('beside where there is room, above where there is not', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })

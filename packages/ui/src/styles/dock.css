@@ -504,7 +504,8 @@
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
   font-variant-numeric: tabular-nums;
-  line-height: 15px;
+  /* The chips' line, the host's (`--lx-chip-line`: the window's 15, a phone's 22 for its 14). */
+  line-height: var(--lx-chip-line, 15px);
   white-space: nowrap;
   transition:
     box-shadow var(--lx-duration-micro) var(--lx-ease-standard),

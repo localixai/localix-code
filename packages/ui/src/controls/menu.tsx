@@ -73,6 +73,8 @@ function MenuPanel({ props, choose, shut }: PanelProps) {
   const [query, setQuery] = useState('')
   const shown = useMemo(() => filterEntries(entries, query), [entries, query])
   const [active, setActive] = useState(() => firstActive(entries))
+  // The row the keys are on shows once a key moves; under a finger nothing is lit before then.
+  const [keyed, setKeyed] = useState(false)
   const panel = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLInputElement>(null)
   const prefix = useId()
@@ -87,6 +89,7 @@ function MenuPanel({ props, choose, shut }: PanelProps) {
   }
   const keys = { count: shown.length, active, setActive, pick: pickAt, close: shut }
   const onKeyDown = (event: KeyboardEvent) => {
+    setKeyed(true)
     if (listKey(event, keys)) event.preventDefault()
   }
   const activeId = shown.length > 0 ? entryId(prefix, active) : undefined
@@ -95,6 +98,7 @@ function MenuPanel({ props, choose, shut }: PanelProps) {
       ref={panel}
       tabIndex={-1}
       className="lx-menu-panel"
+      data-keyed={keyed || undefined}
       aria-activedescendant={filtering ? undefined : activeId}
       onKeyDown={filtering ? undefined : onKeyDown}
     >

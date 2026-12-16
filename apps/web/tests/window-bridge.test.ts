@@ -4,7 +4,7 @@
  */
 import { afterEach, expect, test } from 'bun:test'
 
-import { edgesOf, windowFeel, windowTakeBack } from '../src/host/platform/window-bridge.ts'
+import { edgesOf, hexOf, windowFeel, windowTakeBack } from '../src/host/platform/window-bridge.ts'
 
 const held = globalThis as unknown as { LocalixWindow?: unknown }
 
@@ -48,4 +48,12 @@ test('Back is taken through the bridge itself, and only where it has the call', 
   held.LocalixWindow = bridge
   expect(windowTakeBack()).toBe(true)
   expect(taken).toBe(1)
+})
+
+test('the page’s ground reaches the window as #rrggbb; a see-through one does not', () => {
+  expect(hexOf('rgb(0, 0, 0)')).toBe('#000000')
+  expect(hexOf('rgb(247, 247, 247)')).toBe('#f7f7f7')
+  expect(hexOf('rgba(7, 7, 7, 1)')).toBe('#070707')
+  expect(hexOf('rgba(0, 0, 0, 0)')).toBeNull()
+  expect(hexOf('oklch(0.1 0 0)')).toBeNull()
 })

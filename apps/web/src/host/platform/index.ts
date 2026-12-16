@@ -31,7 +31,7 @@ export function startPlatform(platform: Platform): { readonly cues: (store: Page
   if (haptics !== null) setTouchPlayer(haptics)
   if (links !== null) watchLinks(links)
   backKey?.()
-  if (ground !== null) followGround(ground)
+  if (ground !== null) followGround(ground, true)
   if (look !== null) followGround(look)
   resume?.()
   platform.menuBar?.(keeper)

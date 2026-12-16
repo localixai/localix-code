@@ -4,6 +4,8 @@
  * link came); the machine in use says the rest itself (`ViewState.system`, `machine`, `devices`).
  * A host lists them in its own order, this computer (or this phone's own server) first.
  */
+import type { ReactNode } from 'react'
+
 import { ago } from '../home/app-updates.ts'
 
 /**
@@ -27,6 +29,14 @@ export interface MachineEntry {
   readonly seen?: number
 }
 
+/** A host's own parts of a machine's page. `status` draws the page's first line from what
+ *  localixd says while it runs (`running`), for a host that knows the machine's state better. */
+interface OwnParts {
+  readonly status?: (running: ReactNode) => ReactNode
+  readonly top: ReactNode
+  readonly end: ReactNode
+}
+
 /** What a host gives the machines screen: its list and what it can do with them. */
 export interface MachinesSlot {
   readonly list: readonly MachineEntry[]
@@ -45,6 +55,10 @@ export interface MachinesSlot {
   /** The way to a machine's own sheet (a phone's server: stop, remove, its keys), or null for a
    *  machine that has none. */
   readonly manage?: (id: string) => (() => void) | null
+  /** What the host itself does to a machine it runs (a phone's own server), as the parts of that
+   *  machine's page: `top` under its state (start or stop), `end` after its pages (rename,
+   *  repair, remove last). Null for a machine the host runs none of. Takes `manage`'s place. */
+  readonly own?: (id: string) => OwnParts | null
   /** What this device is called on the devices list ("This browser", "This Mac"). */
   readonly self?: string
   /**

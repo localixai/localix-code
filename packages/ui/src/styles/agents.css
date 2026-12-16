@@ -527,7 +527,8 @@
 }
 
 .lx-settings-rows .lx-agents-name {
-  font-weight: 500;
+  font-size: var(--lx-type-row, inherit);
+  font-weight: var(--lx-type-row-weight, 500);
 }
 
 .lx-settings-rows .lx-agents-version {

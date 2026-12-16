@@ -1,12 +1,12 @@
 /*
  * The phone's drawer, one for every host that shows it (the workspace on a phone, the phone's
  * app): the page's own ground across the whole screen, opaque, so nothing of the chat under it
- * shows through. At its top the large rows of where the person is (the machine, the project),
- * under them the tabs and the pages (`drawer/drawer-pages.tsx`), at its foot, floating, New Chat
- * and the capsule (`drawer/drawer-parts.tsx`).
+ * shows through. At its top where the person is, as a switcher (the machine a small line over the
+ * project as its title), under it the tabs and the pages (`drawer/drawer-pages.tsx`), at its foot,
+ * floating, New Chat and the capsule (`drawer/drawer-parts.tsx`).
  *
- * One grid holds every part of it: a left edge 24px in, where the large rows' marks, the tabs,
- * the day and each chat's mark start, and the words after a mark 60px in.
+ * One grid holds every part of it: a left edge 24px in, where the switcher's words, the tabs, the
+ * day and each chat's mark start, and a row's words after a mark 60px in.
  */
 .lx-nav-glass {
   --lx-nav-edge: var(--lx-space-7);
@@ -70,6 +70,40 @@
   min-width: 0;
 }
 
+/* The top line: the switch takes the room, the shown page's acts stand at its end, on the
+   title's line, each a finger's 44px. */
+.lx-nav-head {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+}
+
+.lx-nav-head > .lx-nav-places {
+  flex: 1;
+}
+
+.lx-nav-acts {
+  display: flex;
+  flex: none;
+  padding-right: var(--lx-nav-inset);
+}
+
+.lx-nav-acts .lx-icon-button {
+  --lx-glyph: var(--lx-space-6);
+  display: grid;
+  place-items: center;
+  width: var(--lx-touch);
+  height: var(--lx-touch);
+  transition: opacity var(--lx-duration-item) var(--lx-ease-soft);
+}
+
+/* Pressed and open, it dims as the switch beside it does: no box on the line. */
+.lx-nav-acts .lx-icon-button:is(:active, [aria-expanded='true']):not(:disabled) {
+  background: transparent;
+  opacity: 0.55;
+  transform: none;
+}
+
 .lx-nav-places > picture {
   display: none;
 }
@@ -84,59 +118,283 @@
   display: flex;
 }
 
-/* Where the person is: the machine, then the project, each a large row: its mark on the edge,
-   its name and under it what it is where the pages' words start. A press veils the row and
-   opens its menu as a sheet. */
+/* Where the person is, as one switch: the project the drawer's title with one chevron beside it,
+   the machine it is on a soft line under it, the whole block one target on the drawer's left
+   edge; a press dims it and opens one sheet of projects and machines. With no project the machine
+   is the title alone. No glyph and no path: the chevron says it opens, and the sheet tells two
+   projects of one name apart. */
 .lx-nav-rows {
   display: flex;
   flex: none;
   flex-direction: column;
-  padding-inline: var(--lx-nav-inset);
+  padding: 0 var(--lx-nav-inset);
 }
 
 .lx-nav-place {
-  display: grid;
-  grid-template-columns: calc(var(--lx-nav-words) - var(--lx-nav-edge)) minmax(0, 1fr);
-  grid-template-rows: auto auto;
-  align-items: center;
-  min-height: calc(var(--lx-touch) + var(--lx-space-4));
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--lx-space-0);
+  min-width: 0;
+  min-height: var(--lx-touch);
   padding: var(--lx-space-2) var(--lx-space-3);
   border: 0;
-  border-radius: var(--lx-radius-4);
+  border-radius: var(--lx-radius-3);
   background: transparent;
   color: var(--lx-fg);
   text-align: left;
-  transition: background-color var(--lx-duration-item) var(--lx-ease-soft);
+  transition: opacity var(--lx-duration-item) var(--lx-ease-soft);
 }
 
+.lx-nav-place-line {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  max-width: 100%;
+  font-size: var(--lx-type-project, calc(var(--lx-text-xl) + var(--lx-space-0)));
+  font-weight: var(--lx-type-project-weight, 600);
+  line-height: calc(var(--lx-text-xl) + var(--lx-space-3));
+}
+
+.lx-nav-place-under {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--lx-type-second-ink, var(--lx-fg-soft));
+  font-size: var(--lx-type-second, var(--lx-text-sm));
+  line-height: calc(var(--lx-text-sm) + var(--lx-space-2));
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Pressed, and while its sheet is open, its words dim, as a phone's own title buttons do: no box
+   is drawn around words that stand alone. */
 .lx-nav-place:active,
 .lx-nav-place[aria-expanded='true'] {
-  background: var(--lx-veil-2);
-}
-
-.lx-nav-place-mark {
-  display: grid;
-  grid-row: 1 / span 2;
-  place-items: center start;
-  color: var(--lx-fg-soft);
+  opacity: 0.55;
 }
 
 .lx-nav-place-name {
+  min-width: 0;
   overflow: hidden;
-  font-size: var(--lx-text-display);
-  font-weight: 600;
-  line-height: 1.25;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.lx-nav-place-detail {
-  overflow: hidden;
+.lx-nav-place-chevron {
+  flex: none;
   color: var(--lx-fg-faint);
-  font-size: var(--lx-text-lg);
-  line-height: 1.3;
+}
+
+/* The two pages of places over the drawer's pages (`places-page.tsx` a machine's projects,
+   `machines-over.tsx` the account's machines): the drawer's ground, arriving from the right as a
+   page pushed on. The top line holds ‹ (one step up), the page's name (a machine's with its state
+   under it, leading to its own page) and the one + of what the page lists. Each row is 52px, its
+   words on the drawer's 24px edge, a hairline between rows of a group; a press dims it, one out
+   of reach is faint. What is under the page keeps its place and is out of reach. */
+.lx-nav-body[data-over] > :not(.lx-nav-head) {
+  visibility: hidden;
+}
+
+.lx-places-page {
+  position: absolute;
+  inset: 0;
+  z-index: var(--lx-z-sticky);
+  display: flex;
+  flex-direction: column;
+  background: var(--lx-bg);
+  animation: lx-places-arrive var(--lx-duration-item) var(--lx-ease-soft);
+}
+
+@keyframes lx-places-arrive {
+  from {
+    opacity: 0;
+    transform: translateX(var(--lx-space-7));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-places-page {
+    animation: none;
+  }
+}
+
+.lx-places-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-1);
+  min-height: calc(var(--lx-touch) + var(--lx-space-4));
+  padding: var(--lx-space-3) var(--lx-space-3) 0;
+}
+
+.lx-places-head .lx-icon-button {
+  --lx-glyph: var(--lx-space-6);
+  display: grid;
+  place-items: center;
+  width: var(--lx-touch);
+  height: var(--lx-touch);
+  background: transparent;
+  color: var(--lx-fg);
+}
+
+.lx-places-head .lx-icon-button:is(:active, [aria-expanded='true']) {
+  background: transparent;
+  opacity: 0.55;
+  transform: none;
+}
+
+.lx-places-title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--lx-fg);
+  text-align: left;
+}
+
+button.lx-places-title:active {
+  opacity: 0.55;
+}
+
+.lx-places-title-line {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-width: 0;
+}
+
+.lx-places-title-name {
+  overflow: hidden;
+  font-size: var(--lx-type-place, var(--lx-text-lg));
+  font-weight: var(--lx-type-place-weight, 600);
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.lx-places-body > .lx-search {
+  flex: none;
+  margin: 0 var(--lx-nav-edge);
+}
+
+.lx-places-row[data-faint] .lx-places-name {
+  color: var(--lx-fg-soft);
+}
+
+/* The body runs to the screen's edges, so a row's actions slide out from the very edge; what is
+   in each row starts on the drawer's 24px edge. */
+.lx-places-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--lx-space-7);
+  min-height: 0;
+  padding: var(--lx-space-5) 0 calc(var(--lx-space-8) + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.lx-places-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.lx-places-group-name {
+  margin: 0;
+  padding: 0 var(--lx-nav-edge) var(--lx-space-2);
+  color: var(--lx-type-section-ink, var(--lx-fg-soft));
+  font-size: var(--lx-type-section, var(--lx-text-sm));
+  font-weight: var(--lx-type-section-weight, 600);
+}
+
+.lx-places-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.lx-places-rows > .lx-search {
+  margin: 0 var(--lx-nav-edge) var(--lx-space-3);
+}
+
+.lx-places-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-4);
+  width: 100%;
+  min-height: calc(var(--lx-space-8) + var(--lx-space-6));
+  padding: var(--lx-space-3) var(--lx-nav-edge);
+  border: 0;
+  background: var(--lx-bg);
+  color: var(--lx-fg);
+  text-align: left;
+  transition: opacity var(--lx-duration-item) var(--lx-ease-soft);
+}
+
+/* A hairline between rows of a group, from the words' edge, as a phone's lists draw it. */
+.lx-places-rows > :is(.lx-places-row, .lx-swipe) + :is(.lx-places-row, .lx-swipe) {
+  position: relative;
+}
+
+.lx-places-rows > :is(.lx-places-row, .lx-swipe) + :is(.lx-places-row, .lx-swipe)::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: var(--lx-nav-edge);
+  z-index: var(--lx-z-sticky);
+  height: 1px;
+  background: var(--lx-line);
+  content: '';
+  pointer-events: none;
+}
+
+.lx-places-row:active {
+  opacity: 0.55;
+}
+
+.lx-places-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--lx-space-0);
+  min-width: 0;
+}
+
+.lx-places-name,
+.lx-places-detail {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.lx-places-name {
+  font-size: var(--lx-type-row, var(--lx-text-md));
+  font-weight: var(--lx-type-row-weight, 400);
+}
+
+.lx-places-detail {
+  color: var(--lx-type-second-ink, var(--lx-fg-soft));
+  font-size: var(--lx-type-second, var(--lx-text-sm));
+}
+
+.lx-places-end {
+  flex: none;
+  color: var(--lx-fg-soft);
+}
+
+.lx-places-row[aria-current] .lx-places-end {
+  color: var(--lx-fg);
+}
+
+.lx-places-none {
+  margin: 0;
+  padding: var(--lx-space-4) var(--lx-nav-edge);
+  color: var(--lx-type-second-ink, var(--lx-fg-soft));
+  font-size: var(--lx-type-second, var(--lx-text-sm));
 }
 
 /* The pages' words on the left edge, the shown one in the text's colour, the others faint; one
@@ -151,16 +409,29 @@
   box-shadow: inset 0 -1px 0 var(--lx-line-soft);
 }
 
+/* A tab is as wide as its word, so the words stand 20px apart and the line under one is its
+   width; a finger's reach takes the gap's half on each side. */
 .lx-nav-tab {
-  min-width: var(--lx-touch);
-  height: var(--lx-touch);
+  position: relative;
+  height: calc(var(--lx-space-8) + var(--lx-space-5));
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--lx-fg-faint);
-  font-size: var(--lx-text-lg);
+  /* The others in the soft ink, read at a glance (the faint one falls under 4.5:1). */
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-md);
   font-weight: 500;
   transition: color var(--lx-duration-item) var(--lx-ease-soft);
+}
+
+.lx-nav-tab::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: max(calc(100% + var(--lx-space-6)), var(--lx-touch));
+  height: 100%;
+  transform: translateX(-50%);
 }
 
 .lx-nav-tab[aria-selected='true'] {
@@ -211,7 +482,7 @@
 }
 
 /* The lists on the grid: the scope line, the day and each row's mark on the left edge, the
-   row's words where the large rows' words are. */
+   row's words 60px in. */
 .lx-nav-glass .lx-sessions {
   margin: 0;
   padding: 0;
@@ -227,8 +498,22 @@
   margin: var(--lx-space-1) 0 var(--lx-space-2);
 }
 
+/* A day's name at the small text over its chats, each chat a row of 60px: its name at the body's
+   size over its agent, its time at the end. */
+.lx-nav-glass .lx-group-label {
+  margin-bottom: var(--lx-space-2);
+  color: var(--lx-type-section-ink, var(--lx-fg-soft));
+  font-size: var(--lx-type-section, var(--lx-text-sm));
+  font-weight: var(--lx-type-section-weight, 500);
+}
+
+.lx-nav-glass .lx-session-group {
+  margin-top: var(--lx-space-5);
+}
+
 .lx-nav-glass .lx-session-button {
-  min-height: var(--lx-touch);
+  align-items: center;
+  min-height: calc(var(--lx-space-8) + var(--lx-space-7) + var(--lx-space-1));
   column-gap: calc(var(--lx-nav-words) - var(--lx-nav-edge) - var(--lx-space-6));
   padding-inline: var(--lx-nav-inset);
   border-radius: var(--lx-radius-4);
@@ -239,11 +524,38 @@
   width: var(--lx-space-6);
 }
 
+/* A row's two lines stand apart as a settings row's do. */
+.lx-window[data-phone] .lx-nav-glass .lx-row-body {
+  gap: var(--lx-space-0);
+}
+
+/* On a phone a row in the drawer is its words on the edge, as a phone's own lists are: a mark
+   that every row has (the agent's, a terminal's) says nothing, and its name is the row's second
+   line. Only a state is drawn, at the row's end: one at work, or one waiting on the person. */
+.lx-window[data-phone] .lx-nav-glass .lx-row-lead {
+  order: 1;
+  width: auto;
+}
+
+.lx-window[data-phone] .lx-nav-glass .lx-row-lead:not(:has(.lx-spinner), .lx-row-waiting) {
+  display: none;
+}
+
 /* The files on the same grid: the band's name on the edge and its ⋯ on the right edge, each
    row's first glyph on the edge. */
 .lx-nav-glass .lx-files-band {
   height: var(--lx-touch);
   padding-inline: var(--lx-nav-inset);
+}
+
+/* The band's folder, or branch, names the list under it: a section's name. */
+.lx-nav-glass :is(.lx-files-band strong, .lx-git > .side-band .lx-menu) {
+  color: var(--lx-type-section-ink, inherit);
+  font-size: var(--lx-type-section, inherit);
+}
+
+.lx-nav-glass .lx-git > .side-band .lx-menu {
+  font-weight: var(--lx-type-section-weight, 500);
 }
 
 .lx-nav-glass .lx-files-band button {
@@ -261,6 +573,16 @@
 /* A row's change mark in the column of the band's ⋯. */
 .lx-nav-glass .files-tree [role='treeitem'] {
   padding-right: calc(var(--lx-nav-inset) + var(--lx-space-3));
+}
+
+/* Under a finger no row keeps a fill (the file shown, a folder touched last): a row is lit only
+   while it is pressed. */
+.lx-window[data-phone] .lx-nav-glass .files-tree [role='treeitem'] {
+  background: transparent;
+}
+
+.lx-window[data-phone] .lx-nav-glass .files-tree [role='treeitem']:active {
+  background: var(--lx-veil-2);
 }
 
 /* Git on the same grid: the branch row and the message between the two edges; the changes' rows a
@@ -289,18 +611,22 @@
   gap: var(--lx-space-3);
 }
 
-/* The message as calm as the composer: one field a finger's height that grows with its lines,
-   Commit inside it at its end (`commit-box.tsx`), held to the last line. */
+/* The message a field a finger's height, framed by a hairline with no fill, that grows with its
+   lines; Commit under it in words, the drawer's width and a thumb's height (`commit-box.tsx`). */
 .lx-nav-glass .git-field.field {
-  gap: var(--lx-space-3);
-  align-items: flex-end;
+  align-items: center;
   min-height: var(--lx-touch);
-  padding: var(--lx-space-1) var(--lx-space-1) var(--lx-space-1) var(--lx-space-4);
-  border-radius: var(--lx-radius-4);
+  padding: var(--lx-space-2) var(--lx-space-4);
+  border: 1px solid var(--lx-line);
+  border-radius: var(--lx-radius-3);
+  background: transparent;
 }
 
-.lx-nav-glass .git-field textarea {
-  align-self: center;
+.lx-nav-glass .git-commit.btn {
+  height: var(--lx-touch);
+  border-radius: var(--lx-radius-3);
+  font-size: var(--lx-type-row, var(--lx-text-md));
+  font-weight: 500;
 }
 
 .lx-nav-glass .git-tree {
@@ -343,7 +669,12 @@
   padding-block: var(--lx-space-2);
   padding-left: calc(var(--lx-space-3) + var(--lx-space-0));
 }
-.lx-nav-glass .gr-file:has(.gr-dir) > .ch {
+/* In the list a file at the project's root stands where the others do: no chevron's place, no
+   level's step. */
+.lx-nav-glass .git-tree[data-list] .gr-file {
+  padding-left: calc(var(--lx-space-3) + var(--lx-space-0));
+}
+.lx-nav-glass .git-tree[data-list] .gr-file > .ch {
   display: none;
 }
 .lx-nav-glass .gr-file:has(.gr-dir) > .fi {
@@ -354,7 +685,7 @@
 }
 .lx-nav-glass .gr-file:has(.gr-dir) > .gr-dir {
   grid-area: dir;
-  font-size: var(--lx-text-xs);
+  font-size: var(--lx-type-second, var(--lx-text-xs));
 }
 .lx-nav-glass .gr-file:has(.gr-dir) > .gr-end {
   grid-area: end;
@@ -362,6 +693,14 @@
 }
 .lx-nav-glass .gr-file:has(.gr-dir) > .gr-letter {
   grid-area: letter;
+}
+
+/* A file's change letter on a phone reads as Git's: the meta role in the page's face, its colour
+   saying the change. */
+.lx-window[data-phone] .lx-nav-glass .lx-tree-letter {
+  font-family: inherit;
+  font-size: var(--lx-type-meta);
+  font-weight: var(--lx-type-meta-weight);
 }
 
 /* The foot floats over the pages: the primary action at the left, the capsule at the right, or
@@ -462,7 +801,7 @@
   min-width: 0;
   padding: 0 var(--lx-space-5);
   color: var(--lx-fg-soft);
-  font-size: var(--lx-text-lg);
+  font-size: var(--lx-text-md);
 }
 
 /* Its words at the field's size, or larger where a finger's field must be (a smaller one makes

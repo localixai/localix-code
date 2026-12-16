@@ -31,6 +31,7 @@ import type { SendButtonProps } from './send-button.tsx'
 import { UsageRing } from './usage-ring.tsx'
 import { useToolbarFit } from './use-toolbar-fit.ts'
 import { newPromptKey } from '../lib/prompt-key.ts'
+import { usePhoneWindow } from '../lib/screen.ts'
 
 /** What the toolbar knows of a new chat beyond its options. */
 export interface DraftSlot {
@@ -132,6 +133,9 @@ export function Toolbar(props: ToolbarProps) {
   const form = (index: number): Form => fit.forms[index] ?? 'full'
   const modelAt = Number(items.mode)
   const [tuning, setTuning] = useState(false)
+  // A phone's mode is its glyph alone, its name in the sheet it opens: the row's room is the
+  // model's, as the phone's app had it.
+  const phone = usePhoneWindow()
   return (
     <div className="lx-composer-foot">
       <AddMenu mention={props.mention} command={props.command} />
@@ -143,7 +147,12 @@ export function Toolbar(props: ToolbarProps) {
           </span>
         ) : null}
         {plan.mode ? (
-          <ModeChip session={session.id} face={plan.mode} form={form(0)} restore={restore} />
+          <ModeChip
+            session={session.id}
+            face={plan.mode}
+            form={phone ? 'icon' : form(0)}
+            restore={restore}
+          />
         ) : null}
         {plan.model ? (
           <ModelChip

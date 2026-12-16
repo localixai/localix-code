@@ -46,3 +46,16 @@
     padding: 0 var(--tab-small);
   }
 }
+
+/* Under a finger the tabs are a finger tall, and a fill that tall is a heavy block: the chosen
+   one is said by its ink and weight alone, the others soft, as the phone drawer's tabs are. */
+@media (pointer: coarse) {
+  .lx-side-switch .btn {
+    color: var(--lx-fg-soft);
+  }
+  .lx-side-switch .btn[aria-selected='true'] {
+    background: transparent;
+    color: var(--lx-fg);
+    font-weight: 500;
+  }
+}

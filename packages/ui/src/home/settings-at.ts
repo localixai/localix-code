@@ -6,12 +6,15 @@
  * it was; an ask carries a number, so asking for the same section again still brings it forward
  * (the machine in use's page, from localixd in the foot), and a pick in the list is an ask too.
  * Narrow (a phone), a section's page stands over the list; whether it does lives here too, so the
- * phone's Back takes it off before Settings itself (`phone-work.ts`).
+ * phone's Back takes it off before Settings itself (`phone-work.ts`). So does the way down the
+ * section's own pages (a machine, its Log), which a phone's top line names in place of the
+ * section's head, its Back one step up.
  */
 import { useSyncExternalStore } from 'react'
 
 import type { IconName } from '../lib/icon-names.ts'
 import type { AppPage } from '../slots.tsx'
+import type { PanelHead } from './panel-head.tsx'
 
 export const SETTINGS_PLACES = [
   'account',
@@ -113,22 +116,28 @@ const PLACE_FOR: { readonly [P in AppPage]: SettingsPlace | null } = {
   daemon: 'machines',
 }
 
-/** The section Settings shows, whether Machines opens on the machine in use, and the ask's number. */
+/** The section Settings shows, whether Machines opens on the machine in use or on another by its
+ *  id, and the ask's number. */
 export interface SettingsAt {
   readonly place: SettingsPlace
   readonly here: boolean
+  /** Machines: the machine whose page it opens on; null for the list (or `here`). */
+  readonly machine: string | null
   readonly n: number
 }
 
-let at: SettingsAt = { place: 'general', here: false, n: 0 }
+let at: SettingsAt = { place: 'general', here: false, machine: null, n: 0 }
 // Narrow, whether the section's page stands over the list: each ask puts it there, Back and the
 // page's ‹ take it off, and Settings opened with no section asked for opens on its list.
 let over = false
+// The way down the shown section's pages; [] at the section itself.
+const NO_PATH: readonly PanelHead[] = []
+let path = NO_PATH
 const listeners = new Set<() => void>()
 
 /** Shows `place` in Settings (`here`: the machine in use's page, where the place is Machines). */
 export function askSettings(place: SettingsPlace, here = false): void {
-  at = { ...at, place, here, n: at.n + 1 }
+  at = { ...at, place, here, machine: null, n: at.n + 1 }
   over = true
   tell()
 }
@@ -137,6 +146,20 @@ export function askSettings(place: SettingsPlace, here = false): void {
 export function putSectionOver(next: boolean): void {
   if (over === next) return
   over = next
+  tell()
+}
+
+/** Puts the way down the section's pages, as its head claims it; [] as the section shows itself. */
+export function putSectionPath(next: readonly PanelHead[]): void {
+  if (path === next) return
+  path = next.length === 0 ? NO_PATH : next
+  tell()
+}
+
+/** Shows a machine's own page in Settings' Machines, by its id. */
+export function askMachine(id: string): void {
+  at = { place: 'machines', here: false, machine: id, n: at.n + 1 }
+  over = true
   tell()
 }
 
@@ -171,5 +194,14 @@ export function useSectionOver(): boolean {
     subscribe,
     () => over,
     () => false,
+  )
+}
+
+/** The way down the shown section's pages, for a top line that names the page shown. */
+export function useSectionPath(): readonly PanelHead[] {
+  return useSyncExternalStore(
+    subscribe,
+    () => path,
+    () => NO_PATH,
   )
 }

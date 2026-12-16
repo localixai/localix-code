@@ -20,8 +20,17 @@
   --lx-text-md: 13px;
   --lx-text-lg: 14px;
   --lx-text-xl: 16px;
+  /* A field typed in under a finger: a phone's browser zooms the page in on a smaller one. */
+  --lx-field-text-touch: 16px;
   /* A first-run screen's title, its one line in large type (a host may set its own). */
   --lx-text-display: 22px;
+  /* A first screen's words (`phone-first.css`): a step over the editor's, body 15, a way's name
+     16, its line 13, a note 14 at the default text size. */
+  --lx-first-body: calc((var(--lx-text-lg) + var(--lx-text-xl)) / 2);
+  --lx-first-large: var(--lx-text-xl);
+  --lx-first-small: var(--lx-text-md);
+  --lx-first-note: var(--lx-text-lg);
+  --lx-first-title: calc(var(--lx-text-display) + var(--lx-space-1));
   --lx-leading: 1.55;
 
   /* Ground and ink. */
@@ -171,6 +180,8 @@
   --lx-radius-2: 6px;
   --lx-radius-3: 8px;
   --lx-radius-4: 12px;
+  /* A list row's leading glyph's place. */
+  --lx-list-lead: 14px;
   --lx-radius-round: 999px;
 
   /* Settings (PLT-017): a row of text and its control, and a held thing's mark and its glyph. */
@@ -505,6 +516,66 @@
   }
 }
 
+/* A phone (the window's look under 40rem, as `usePhone` reads it; an editor's or a side panel's
+   page, narrow as it may be, keeps the editor's scale): text read at a phone's distance, its
+   body 16 as the phone's systems set theirs (Android's body 16sp, iOS's 17pt), a title 17, a
+   heading 20, a first screen's 28, code 14; and in the dark a true black ground, which an OLED
+   screen draws as no light, so the system's bars and the page are one. */
+@media (max-width: 39.99rem) {
+  :root[data-look='window'],
+  :root[data-look='window'][data-place='editor'] {
+    --lx-text-base: 16px;
+    --lx-text-xs: 12px;
+    --lx-text-sm: 14px;
+    --lx-text-md: 16px;
+    --lx-text-lg: 17px;
+    --lx-text-xl: 20px;
+    --lx-text-display: 28px;
+    --lx-editor-text: 14px;
+    /* A first screen's words, from the same scale: body 16, a way's name 17, its line 14. */
+    --lx-first-body: var(--lx-text-md);
+    --lx-first-large: var(--lx-text-lg);
+    --lx-first-small: var(--lx-text-sm);
+    --lx-first-note: var(--lx-text-md);
+    --lx-first-title: calc(var(--lx-text-xl) + var(--lx-space-1));
+    /* The composer's chips at the small text, and Send a round 40px button, as the phone's app
+       drew them. */
+    --lx-chip-text: var(--lx-text-sm);
+    --lx-chip-line: calc(var(--lx-text-sm) + var(--lx-space-3));
+    --lx-menu-text: var(--lx-text-md);
+    /* The phone's text roles (docs/ui.md, "A phone's type"): each drawn the same on every
+       screen; a sheet falls back to its desktop size where no role is set. */
+    --lx-type-place: var(--lx-text-lg);
+    --lx-type-place-weight: 600;
+    --lx-type-project: var(--lx-text-xl);
+    --lx-type-project-weight: 600;
+    --lx-type-section: var(--lx-text-sm);
+    --lx-type-section-weight: 600;
+    --lx-type-section-ink: var(--lx-fg-soft);
+    --lx-type-row: var(--lx-text-md);
+    --lx-type-row-weight: 400;
+    --lx-type-second: var(--lx-text-sm);
+    --lx-type-second-ink: var(--lx-fg-soft);
+    --lx-type-meta: var(--lx-text-xs);
+    --lx-type-meta-weight: 400;
+    --lx-type-meta-ink: var(--lx-fg-soft);
+    --lx-settings-head-rule: none;
+    --lx-menu-line: calc(var(--lx-text-md) + var(--lx-space-1));
+    --lx-send-size: calc(var(--lx-space-8) + var(--lx-space-3));
+    --lx-send-radius: var(--lx-radius-round);
+    /* A sheet under a finger is the page's own ground, opaque, its top corners 16; the page
+       under it dims by a black veil, never a grey one. */
+    --lx-sheet-bg: var(--lx-bg);
+    /* Dark, a black sheet over the dimmed black page has no edge of its own: a hairline along
+       its top draws one; light, the dimmed page is edge enough. */
+    --lx-sheet-edge: light-dark(transparent, var(--lx-line));
+    --lx-sheet-backdrop: none;
+    --lx-sheet-radius: calc(var(--lx-radius-4) + var(--lx-space-1));
+    --lx-scrim: light-dark(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.4));
+    --lx-ground: light-dark(#f7f7f7, #000000);
+  }
+}
+
 /* The interface's text a step smaller or larger (Settings' Text size, on a phone): every size of
    the scale moves with it, so all that is drawn from the tokens follows. */
 :root[data-text='small'] {
@@ -523,4 +594,25 @@
   --lx-text-md: 15px;
   --lx-text-lg: 16px;
   --lx-text-xl: 18px;
+}
+
+/* On a phone the same steps from the phone's own scale. */
+@media (max-width: 39.99rem) {
+  :root[data-look='window'][data-text='small'] {
+    --lx-text-base: 15px;
+    --lx-text-xs: 11px;
+    --lx-text-sm: 13px;
+    --lx-text-md: 15px;
+    --lx-text-lg: 16px;
+    --lx-text-xl: 18px;
+  }
+
+  :root[data-look='window'][data-text='large'] {
+    --lx-text-base: 18px;
+    --lx-text-xs: 13px;
+    --lx-text-sm: 16px;
+    --lx-text-md: 18px;
+    --lx-text-lg: 19px;
+    --lx-text-xl: 22px;
+  }
 }

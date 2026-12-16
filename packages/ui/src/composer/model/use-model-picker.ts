@@ -107,7 +107,8 @@ export function useModelPicker(input: ModelPickerInput) {
   }
   const acts: { readonly [A in Act]: (next: PickerFocus) => void } = {
     pick: (next) => {
-      const entry = rows.models[next.row]
+      // On Add Agent the field searches the registry: Return picks no model behind it.
+      const entry = tab === ADD ? undefined : rows.models[next.row]
       if (entry) pick(entry)
     },
     close,

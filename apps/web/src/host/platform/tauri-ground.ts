@@ -16,12 +16,14 @@ export function isLight(appearance: string | undefined, systemLight: boolean): b
   return systemLight
 }
 
-/** Tells `tell` the page's ground now and at each change of either scheme. */
-export function followGround(tell: (light: boolean) => void): void {
+/** Tells `tell` the page's ground now and at each change of either scheme, and, `sized`, of the
+ *  window's size too (a phone's ground is not a wider window's: a Fold opened or shut). */
+export function followGround(tell: (light: boolean) => void, sized = false): void {
   const media = matchMedia('(prefers-color-scheme: light)')
   const root = document.documentElement
   const say = () => tell(isLight(root.dataset['appearance'], media.matches))
   media.addEventListener('change', say)
+  if (sized) addEventListener('resize', say)
   new MutationObserver(say).observe(root, {
     attributes: true,
     attributeFilter: ['data-appearance'],

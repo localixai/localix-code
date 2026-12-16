@@ -7,7 +7,7 @@
  */
 import type { AccountDeviceView } from '@localix-code/contracts'
 
-import { entrySaid } from './machine-list.ts'
+import { entrySaid, WAY_WORDS } from './machine-list.ts'
 import type { MachineEntry } from './machine-list.ts'
 
 /** Devices that run no localixd of their own: the account's, not machines. */
@@ -31,6 +31,20 @@ const STATUS_WORDS: { readonly [S in MachineStatus]: string } = {
   here: 'In use',
   online: 'Online',
   offline: 'Offline',
+}
+
+/** Whether a machine of each status can be opened now. */
+export const REACHED: { readonly [S in MachineStatus]: boolean } = {
+  here: true,
+  online: true,
+  offline: false,
+}
+
+/** Whether a status is the machine in use's. */
+export const IN_USE: { readonly [S in MachineStatus]: boolean } = {
+  here: true,
+  online: false,
+  offline: false,
 }
 
 export function machineRows(
@@ -74,4 +88,26 @@ export function matching(rows: readonly MachineRow[], query: string): readonly M
   const words = fold(query).split(/\s+/).filter(Boolean)
   if (words.length === 0) return rows
   return rows.filter((row) => words.every((word) => fold(row.name).includes(word)))
+}
+
+/** A machine this device runs itself: this computer's localixd, a server of this phone. */
+export const isOwn = (row: MachineRow): boolean =>
+  row.entry !== undefined && row.entry.way !== 'relay' && row.entry.way !== 'direct'
+
+/**
+ * A machine's one line under its name on a phone's list, in words: its state first (a phone's
+ * own server says its own: Running, Stopped, Installing 40%), then for a machine reached from
+ * afar the way to it and its localixd.
+ */
+export function rowLine(row: MachineRow): string {
+  const entry = row.entry
+  if (entry === undefined) return STATUS_WORDS.offline
+  if (entry.way === 'phone') return entry.detail || STATUS_WORDS.online
+  return [
+    STATUS_WORDS.online,
+    WAY_WORDS[entry.way],
+    entry.version === undefined ? null : `localixd ${entry.version}`,
+  ]
+    .filter((part) => part !== null)
+    .join(' · ')
 }

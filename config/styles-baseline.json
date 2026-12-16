@@ -6,7 +6,7 @@
     "packages/ui/src/styles/base.css": 3,
     "packages/ui/src/styles/composer-context.css": 14,
     "packages/ui/src/styles/composer.css": 16,
-    "packages/ui/src/styles/controls.css": 53,
+    "packages/ui/src/styles/controls.css": 52,
     "packages/ui/src/styles/daemon.css": 4,
     "packages/ui/src/styles/dock.css": 22,
     "packages/ui/src/styles/file-text.css": 1,

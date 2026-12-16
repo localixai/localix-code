@@ -1,0 +1,177 @@
+/**
+ * A machine's projects, the phone drawer's page of where the person works (`places-over.ts`):
+ * the top line names the machine in use with its state under it and leads to that machine's own
+ * page; its ‹ goes one step up, to the account's machines (`machines-over.tsx`); its + opens a
+ * folder of the machine as a project. Under it only projects, each its name over its folder, the
+ * open one checked. A project's row slides out Pin and Remove (`SwipeRow`; a long press too):
+ * Remove takes it off the list and leaves its folder where it is. Thousands of projects: the
+ * first `PLACES_SHOWN` with the count of the rest, and a field that finds any by name or folder
+ * once the machine has more than a few. A project picked, or opened by Open Folder…, takes the
+ * page off.
+ */
+import type { ProjectRow, ViewState } from '@localix-code/contracts'
+import type { ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
+
+import { SwipeRow } from '../controls/swipe-row.tsx'
+import { showToast } from '../toast/store.ts'
+import type { CrumbsProps, CrumbWork } from './crumbs-props.ts'
+import { MachinesOver, useMachineDetails, useMachineRows } from './machines-over.tsx'
+import type { PlaceProject } from './place-entries.tsx'
+import { projectRows } from './place-entries.tsx'
+import { IN_USE, rowLine } from '../machines/machine-rows.ts'
+import type { PlacesAt } from './places-over.ts'
+import { putPlacesOver, showPlaces, usePlacesAt } from './places-over.ts'
+import {
+  escapeBack,
+  PlaceRow,
+  PlacesFind,
+  PlacesGroup,
+  PlacesHead,
+  PlacesMore,
+  placesFound,
+} from './places-parts.tsx'
+import { usePageSnapshot } from './snapshot.ts'
+
+/** From this many projects the page has its field. */
+const FIELD_FROM = 7
+
+const leave = () => putPlacesOver(false)
+
+/** The open one first, then the machine's own order: the pinned, then the last opened. */
+function openFirst(folder: string, rows: readonly PlaceProject[]): readonly PlaceProject[] {
+  const open = rows.find((row) => row.path === folder)
+  return open === undefined ? rows : [open, ...rows.filter((row) => row !== open)]
+}
+
+/** A project's row, with Pin (or Unpin) and, for one not open, Remove from the list. */
+function ProjectRowOf(props: {
+  readonly work: CrumbWork
+  readonly row: PlaceProject
+  readonly kept: ProjectRow | undefined
+}) {
+  const { work, row, kept } = props
+  const open = row.path === work.folder
+  const pinned = kept?.pinned === true
+  const post = work.store.host.post
+  const acts = [
+    {
+      label: pinned ? 'Unpin' : 'Pin',
+      icon: pinned ? ('pinned' as const) : ('pin' as const),
+      run: () => post({ type: 'project.pin', path: row.path, pinned: !pinned }),
+    },
+    ...(open
+      ? []
+      : [
+          {
+            label: 'Remove from Projects',
+            icon: 'trash' as const,
+            danger: true,
+            run: () => {
+              post({ type: 'project.forget', path: row.path })
+              showToast(`${row.name} removed from Projects; its folder stays`)
+            },
+          },
+        ]),
+  ]
+  return (
+    <SwipeRow label={row.name} acts={acts}>
+      <PlaceRow
+        label={row.name}
+        detail={row.path}
+        current={open}
+        run={() => {
+          if (!open) work.openProject(row.path)
+          leave()
+        }}
+      />
+    </SwipeRow>
+  )
+}
+
+/** The machine's projects, the open one first and checked. */
+function Projects(props: {
+  readonly work: CrumbWork
+  readonly projects: readonly ProjectRow[]
+  readonly query: string
+}) {
+  const { work, projects, query } = props
+  const all = openFirst(work.folder, projectRows(work.folder, projects))
+  const found = placesFound(all, query, (row) => `${row.name} ${row.path}`)
+  // A project opened from elsewhere on the page (Open Folder…) is where the person goes.
+  const first = useRef(work.folder)
+  useEffect(() => {
+    if (work.folder !== first.current) leave()
+  }, [work.folder])
+  if (found.total === 0)
+    return <p className="lx-places-none">{query ? 'No project matches.' : 'No projects yet.'}</p>
+  return (
+    <>
+      {found.rows.map((row) => (
+        <ProjectRowOf
+          key={row.path}
+          work={work}
+          row={row}
+          kept={projects.find((each) => each.path === row.path)}
+        />
+      ))}
+      <PlacesMore shown={found.rows.length} total={found.total} />
+    </>
+  )
+}
+
+/** The page of the machine in use: its name and state on the top line, its projects under it. */
+function Page(props: CrumbsProps & { readonly view: ViewState | null }) {
+  const { work, view } = props
+  const rows = useMachineRows(props, view)
+  const details = useMachineDetails(props)
+  const [query, setQuery] = useState('')
+  const machine = rows.find((row) => IN_USE[row.status])
+  const projects = view?.projects ?? []
+  const openFolder = work?.openFolder
+  return (
+    <div className="lx-places-page" onKeyDown={escapeBack}>
+      <PlacesHead
+        back={{ label: 'Machines', run: () => showPlaces('machines') }}
+        title={machine?.name ?? 'No machine'}
+        under={machine ? rowLine(machine) : 'Add one to open its projects'}
+        open={machine ? () => details(machine, true) : undefined}
+        add={openFolder ? { label: 'Open Folder', run: openFolder } : undefined}
+      />
+      <div className="lx-places-body">
+        {work === null ? null : (
+          <PlacesGroup name="Projects">
+            {projects.length >= FIELD_FROM ? (
+              <PlacesFind label="Find a project" query={query} set={setQuery} />
+            ) : null}
+            <Projects work={work} projects={projects} query={query} />
+          </PlacesGroup>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function WithView(props: CrumbsProps & { readonly work: CrumbWork }) {
+  const { view } = usePageSnapshot(props.work.store)
+  return <Page {...props} view={view} />
+}
+
+function ProjectsOver(props: CrumbsProps) {
+  return props.work === null ? (
+    <Page {...props} view={null} />
+  ) : (
+    <WithView {...props} work={props.work} />
+  )
+}
+
+/** The page of places shown over the drawer's pages. */
+const PAGES: { readonly [P in PlacesAt]: (props: CrumbsProps) => ReactNode } = {
+  projects: ProjectsOver,
+  machines: MachinesOver,
+}
+
+export function PlacesPage(props: CrumbsProps) {
+  const Shown = PAGES[usePlacesAt() ?? 'projects']
+  return <Shown {...props} />
+}

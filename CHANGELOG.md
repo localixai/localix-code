@@ -2,13 +2,59 @@
 
 ## Unreleased
 
+- New Terminal opens the shell it asked for on every size, however late the machine answers: on a
+  phone over the relay it showed nothing (or the terminal opened before), since the request read
+  its answer from the main pane. Each request now opens its shell in a pane of its own and opens
+  it as a file opens; a second press while one opens is a second shell, and a shell that does not
+  start is said.
+- The phone, in the app and in a browser, laid out again from a phone's own conventions: text at
+  a phone's size (body 16, titles 17 and 20) and a true black ground in the dark; the top line
+  with no edge and no ⋯ (New Chat's pencil and, with events, a bell at its end), the machine named
+  beside the project; the drawer's top one line, the project as its title over the machine it is
+  on, that opens that machine's projects in the drawer (the top line the machine's name with its state
+  under it, leading to the machine's own page; under it only projects, each its name over its
+  folder, the open one checked, a row slid left offering Pin and Remove as quiet glyphs, Remove
+  taking it off the list and leaving its folder; the line's + Open Folder; its ‹ one step up to
+  Machines: the machines this device runs first, then the others, each its name over its state
+  in words, one out of reach faint, a row slid left offering Details and Remove, the line's + the
+  one Add Machine; the first 30 of a list shown with the count of the rest, and a field that
+  finds any of thousands), and at the line's end the shown tab's own acts (Files' New File and New Folder)
+  instead of a band over its list; a row in the drawer its words alone (no agent's or terminal's
+  mark per row, no time beside its day), a state at its end; its tabs Chats, Files, Git and Terminals, a tab pressed chosen at once (it
+  no longer stops on a page it passes); no board on a phone; a new chat the lab's mark alone
+  with a short "Ask anything", the mode its glyph and Send a round button, no tip over it; menus
+  and sheets on the page's ground over a black veil, their rows 52 points, none lit before a key;
+  Settings flat rows of 56 points with chevrons and no glyph per row, a section titled by the top
+  line, a page inside it (a machine) by its own name with Back one step up, a choice a row with
+  its value and a chevron at its end that opens the system's picker; a menu in a sheet its rows'
+  words, the chosen one's check at the row's end; every word one of eight text roles,
+  drawn alike on every screen (docs/ui.md), in the system's own face with no fill under a row;
+  the model picker a sheet under a finger, as tall as what it holds; a document's sheet nearly
+  the whole screen. Settings' hints say what a setting does in a line or two. The sign-in and first screens show the lab's mark, the sign-in's
+  ways as buttons without a sentence repeated under each, and the places as rows with no fill.
+  A menu fixed at its button slides inside the window when it would cross its edge.
+- On a phone a question before something that cannot be undone (Remove, Sign Out) rises as a
+  sheet on the page's ground, the act and Cancel a thumb's full width, never a grey card; a
+  stopped machine of the phone leaves the window whole (its drawer, Settings, the other
+  machines) and says so where a new chat would, with Start; under the system's bars the window
+  is the page's own colour, so no grey strip shows at the screen's foot; a framed field under a
+  finger is 44 tall; the model sheet has one search, the registry's on Add Agent. A list row may
+  slide its actions out from its end (one open at a time, a long press too, its buttons reached
+  by the keyboard). A server of the phone is run from its own page in Settings' Machines: its
+  state, Start or Stop under it, its devices, facts and log, then Rename, Repair and Keys, and
+  Remove last in red; Settings' Machines lists machines as the drawer does, and the account's
+  page there has Manage Account and Sign Out as rows. A dark sheet has a hairline along its top.
+- Under a finger on a wide window (a tablet, an unfolded phone) the side's tabs are no filled
+  blocks (the chosen one by its ink), and the start rows show no keys to press. A document's tab
+  reads at the size of the chat's tab beside it. A long name in a phone's top line ends in an
+  ellipsis.
 - On a phone, in the app and in a browser: the top line opens the drawer with ☰ (always, even
-  with no project) and names a chat not sent yet "New chat"; the drawer is opaque, with the machine
-  and the project as large rows and New Chat in words at its foot; a file's sheet lies on the
-  page's ground, its line numbers and its text one colour; Settings has Back in the top line and
-  no Back to App or search under it; Board is offered only with a project open. A Settings
-  section names itself in the top line, its Back leading to the list; under a finger no tip tells
-  of dropping a file or of Shift+Enter; the new chat on screen is no row of its own in the drawer.
+  with no project) and names a chat not sent yet "New chat"; the drawer is opaque, New Chat in
+  words at its foot; a file's sheet lies on the page's ground, its line numbers and its text one
+  colour; Settings has Back in the top line and no Back to App or search under it; Board is
+  offered only with a project open. A Settings section names itself in the top line, its Back
+  leading to the list; under a finger no tip tells of dropping a file or of Shift+Enter; the new
+  chat on screen is no row of its own in the drawer.
 - Localix Code's site and docs are at localix.ai/code; code.localix.ai is Localix Code itself in a
   browser, its relay at code.localix.ai/relay. Settings' Website, the first run's download and the
   links to the docs and the Chrome extension's pages follow; the old addresses redirect.

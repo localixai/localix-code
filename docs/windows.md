@@ -190,6 +190,25 @@ On a phone the workspace is one thing at a time (`phone-work.ts`): the chat fill
 document rises over it in the ui's one bottom sheet (`phone-sheet.tsx`), and the side is a drawer
 from the left (`phone-drawer.tsx`).
 
+- **The top line** (`title-line.tsx`) is 56 points on the page's own ground with no edge: ☰, the
+  chat's name over "project · machine", and at its end New Chat's pencil (none on a new chat) and,
+  while the Event Center holds anything, its bell. It has no menu: the chats' search, the
+  terminals and Settings are the drawer's; the board is a wide window's; a file is found in its Files or by the
+  composer's @. The palette's search over everything is a keyboard's, not offered on a phone. Settings and its sections take the screen under it, the
+  line naming each with Back.
+- **The drawer** opens on where the person is, as a switcher: the machine a small line over the
+  project, the project its title, each with a chevron and its menu a sheet; no glyph, no path.
+  Then Chats, Files, Git and Terminals, a tab pressed chosen at once while the pages slide; at the
+  foot New Chat and a capsule of Search, Settings and the account.
+- **A new chat** is the lab's mark alone and the composer under it: "Ask anything", the mode its
+  glyph alone, the model, Send a round 40-point button; no tip over it.
+- **Sheets** (a menu, a document) lie on the page's ground with 16-point corners over a black
+  veil; a menu's rows are 52 points and none is lit until a key moves. A document's sheet takes
+  all of the screen but a sliver.
+- **The scale** is the token sheet's (`tokens.css`, the window's look under 40rem): body 16, a
+  title 17, a heading 20, code 14, the dark ground true black. An editor's or a side panel's page
+  keeps the editor's scale, however narrow.
+
 ## Several windows
 
 New Window (⌘N) opens the page again in another window, and a tab is in one window at a time

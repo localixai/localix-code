@@ -192,23 +192,29 @@ function useFixedPlace(at: {
   return place
 }
 
-/** How far the open panel must slide sideways to stay inside the page. */
-function useInside(open: boolean, placed: boolean) {
+/** How far the open panel must slide sideways to stay inside the page: measured again once a fixed
+ *  panel stands where its anchor puts it (`standing`), with the slide already applied taken off. */
+function useInside(open: boolean, placed: boolean, standing: FixedPlace | null) {
   const panel = useRef<HTMLDivElement>(null)
   const [shift, setShift] = useState(0)
+  const applied = useRef(0)
   useLayoutEffect(() => {
     const node = panel.current
     if (!open || !node || placed) {
+      applied.current = 0
       setShift(0)
       return
     }
-    const box = node.getBoundingClientRect()
+    const drawn = node.getBoundingClientRect()
+    const box = { left: drawn.left - applied.current, right: drawn.right - applied.current }
     // The app's own box: the page in the editor, a narrower frame on the dev page.
     const page = node.closest('.lx-app')?.getBoundingClientRect()
     const left = (page?.left ?? 0) + EDGE
     const right = box.right - ((page?.right ?? document.documentElement.clientWidth) - EDGE)
-    setShift(right > 0 ? -right : box.left < left ? left - box.left : 0)
-  }, [open, placed])
+    const next = right > 0 ? -right : box.left < left ? left - box.left : 0
+    applied.current = next
+    setShift(next)
+  }, [open, placed, standing])
   return { panel, shift }
 }
 
@@ -241,9 +247,9 @@ function usePanelPlace(props: PopoverProps, side: Side, align: 'start' | 'end') 
   const { open, anchor } = props
   const place = props.place ?? null
   const least = props.over ?? null
-  const { panel, shift } = useInside(open, place !== null || least !== null)
   const fixed = props.fixed === true && least === null
   const standing = useFixedPlace({ open, fixed, anchor, side, align })
+  const { panel, shift } = useInside(open, place !== null || least !== null, standing)
   const over = useOverPlace(open, least, anchor)
   const style = styleOf({ over, place, standing, shift })
   return {
