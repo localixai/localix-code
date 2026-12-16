@@ -145,9 +145,12 @@ ever written there (S7).
 
 ## Who may do what
 
-`_ai.localix/auth/status` is free to every device. Starting, cancelling and signing out need
-`account.manage`, and so does listing the account's other machines
-([protocol.md](protocol.md#_ailocalixmachineslist)), which only the `owner`
+`_ai.localix/auth/status` is free to every device: each reads where the sign-in stands and as
+whom. The `attempt` of a sign-in that waits, its address and its code, reaches only a device
+allowed `account.manage`, in the answer and in `_ai.localix/auth/changed` alike: whoever opens
+them first signs the machine in, so any other device reads `signingIn` with no `attempt`.
+Starting, cancelling and signing out need `account.manage`, and so does listing the account's
+other machines ([protocol.md](protocol.md#_ailocalixmachineslist)), which only the `owner`
 profile allows: `full` does not, since signing the machine into another account changes whose
 machine it is
 ([protocol.md](protocol.md#devices-and-grants)).

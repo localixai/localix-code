@@ -1315,8 +1315,11 @@ manages devices sees every row; any other sees its own alone. Free.
 ### `_ai.localix/devices/revoke`
 
 Revokes a device as `localixd devices revoke` does: its tokens or key and its grant go, and its
-live connections close (a link stream with `4403 revoked`). `local` cannot be revoked, nor the
-last device of the `owner` profile. Needs `devices.manage`.
+live connections close (a link stream with `4403 revoked`). A device of the account's trust log
+stays revoked on this machine: its row reads `"profile":"revoked"` and it gets nothing until the
+machine's owner gives it a profile again ([devices.md](devices.md#commands)). `local` cannot be
+revoked, nor the last device of the `owner` profile, nor a device that is not a row of
+`devices/list`. Needs `devices.manage`.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":44,"method":"_ai.localix/devices/revoke","params":{"device":"web-3fa2c9d1"}}
@@ -1332,7 +1335,10 @@ The machine's sign-in to a Localix Account, which the daemon alone holds
 the issuer gave) or `needsLogin` (with `account` and `reason`, `refreshRefused` or
 `issuerChanged`); `ended` is the last attempt that ended without a sign-in and why (`cancelled`,
 `replaced`, `expired`, `denied`, `failed`), until another begins; `problem` is what the person
-should know is wrong (the account could not be kept on disk, or its profile read). Free.
+should know is wrong (the account could not be kept on disk, or its profile read). Free; the
+`attempt` (its `url` and `userCode`) is answered and told only to a device allowed
+`account.manage`, since whoever opens it signs the machine in: any other device reads
+`signingIn` with no `attempt`.
 
 `begin` starts an attempt, `how` being `browser` (on this machine, through a loopback port) or
 `code` (a code typed at `url` on any device), and answers what the person opens. A second `begin`

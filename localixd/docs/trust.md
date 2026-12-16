@@ -153,7 +153,9 @@ the same log.
 What a device of the log may do on a machine is that machine's word: the profile
 `[defaults] account_profile` in `access.toml` names, `owner` when it names none, and a shell
 (`terminals.shell`, in no profile) asked of the machine's owner, unless the file lists the device
-on its own ([devices.md](devices.md#another-machine-of-yours)). The app on the machine asks the
+on its own ([devices.md](devices.md#another-machine-of-yours)); `localixd devices revoke` lists it
+`revoked`, and it gets nothing there until the owner allows it again
+([devices.md](devices.md#commands)). The app on the machine asks the
 person; "always" writes the device's line, so it is asked once.
 
 ## Vectors

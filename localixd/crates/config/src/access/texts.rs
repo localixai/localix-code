@@ -17,6 +17,27 @@ checked_text!(
     })
 );
 
+impl AccessProfile {
+    /// The word a device's line holds once the machine's owner revoked it: `profile = "revoked"`.
+    /// It is no profile: it grants nothing, so the device is refused as one the file does not
+    /// list, and nothing else the file says of it counts until a profile is given again. A
+    /// device of the account's trust log needs the line to stay out: unlisted, it would get what
+    /// the account's devices get (`AccessConfig::account_entry`).
+    pub const REVOKED: &'static str = "revoked";
+
+    /// A revoked device's profile.
+    #[must_use]
+    pub fn revoked() -> Self {
+        Self(Self::REVOKED.to_owned())
+    }
+
+    /// Whether this is the word of a revoked device rather than a profile.
+    #[must_use]
+    pub fn is_revoked(&self) -> bool {
+        self.0 == Self::REVOKED
+    }
+}
+
 checked_text!(
     /// A folder the scoped capabilities count in: absolute, or under the home with `~/`; 1 to
     /// 4096 characters.

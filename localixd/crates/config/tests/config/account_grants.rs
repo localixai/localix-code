@@ -47,3 +47,24 @@ fn an_account_device_is_the_owner_unless_the_file_says_otherwise() {
     assert_eq!(account("[defaults]\naccount_profile = \"nobody\"\n"), None);
     assert!(BuiltIn::named("owner").is_some());
 }
+
+/// "a device of the account the machine's owner revoked gets nothing, whatever the file defines
+/// under that word" (S1)
+#[test]
+fn a_revoked_device_of_the_account_gets_nothing() {
+    const MAC: &str = "34750f98bd59fcfc946da45aaabe933b";
+    let account = |text: &str| {
+        AccessConfig::parse(text).unwrap().account_grant(
+            &id(MAC),
+            "studio",
+            &day("2026-11-22"),
+            POSIX,
+        )
+    };
+    let revoked = format!("[devices.{MAC}]\nprofile = \"revoked\"\nallow = [\"sessions.read\"]\n");
+    assert_eq!(account(&revoked), None);
+    let defined = format!("[profiles.revoked]\nextends = \"owner\"\n\n{revoked}");
+    assert_eq!(account(&defined), None, "the word is never a profile");
+    let defaults = "[defaults]\naccount_profile = \"revoked\"\n";
+    assert_eq!(account(defaults), None);
+}

@@ -120,7 +120,8 @@ localixd acp --machine <device>
   in, so the machine needs no open port for it.
 - **Access per device.** Each device has a grant of its own: the folders and agents it may see,
   what it may do and what it must ask for. A grant is read on every call, and a revoked device
-  loses its connections at once, with nothing that waited for them still sent. A client that
+  loses its connections at once, with nothing that waited for them still sent; a device of your
+  account revoked on a machine stays out of it until you allow it there again. A client that
   stops reading is closed once it falls a bounded way behind, so it neither holds the others nor
   grows the daemon's memory.
 - **Terminals that follow you.** An agent's own interactive program, its terminal sign-in, or
@@ -185,7 +186,8 @@ The daemon also holds the machine's sign-in to a Localix Account, so no client k
 own: `localixd login` signs in from a browser here, `localixd login --code` with a code typed on
 any device, `localixd account` says as whom, and `localixd logout` signs out. A client does the
 same through `_ai.localix/auth/status`, `begin`, `cancel` and `signOut`, and every client hears
-`auth/changed` ([account](docs/account.md)).
+`auth/changed`; the address and code of a sign-in under way reach only a device allowed to manage
+the account ([account](docs/account.md)).
 
 ### A client in TypeScript
 

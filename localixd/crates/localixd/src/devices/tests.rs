@@ -262,3 +262,6 @@ fn a_device_of_the_account_is_ruled_from_what_it_may_do_and_an_unknown_one_is_re
     let unknown = rule_device(home.path(), &"a".repeat(32), RuleList::Allow, &shell);
     assert!(matches!(unknown, Err(DevicesError::Refused(_))));
 }
+
+#[path = "tests/revoked.rs"]
+mod revoked;

@@ -6,6 +6,30 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Fixed
+- A revoke through `_ai.localix/devices/revoke` no longer closes the connections of the
+  account's other devices. The grants it told the core held only the devices `access.toml`
+  lists, so every device of the account's trust log the file does not list lost its connections
+  with the revoked one; it now tells what the watch tells, the account's devices included.
+
+### Security
+- A device of the account revoked on a machine stays revoked. `localixd devices revoke` and
+  `_ai.localix/devices/revoke` took its line out of `access.toml`, and a device of the trust log
+  the file does not list gets the account's devices' profile (`owner` unless
+  `[defaults] account_profile` says another), so its next connection had its rights back; one
+  the file did not list could not be revoked at all. Its line now stays, `profile = "revoked"`
+  with its name: it gets no grant, its key is refused as revoked, and `devices list` shows it
+  `revoked`, until the machine's owner gives it a profile again (`devices set <id> --profile`, or
+  `devices allow`, from what the account's devices get unlisted); an ask of it answered "always"
+  after the revoke does not. `revoked` is no profile: no invite, `devices set` or
+  `[profiles.revoked]` grants it (`docs/devices.md`).
+- The address and code of a sign-in under way reach only a device allowed `account.manage`.
+  `_ai.localix/auth/status` is free and `_ai.localix/auth/changed` goes to every client, and both
+  carried the waiting attempt's `url` and `userCode`, with which any connected device could
+  finish the sign-in first and sign the machine in to an account of its choosing. Any other
+  device now reads `signingIn` with no `attempt`; who is signed in, the state and the rest are
+  told as before (`docs/account.md`).
+
 ## [0.9.0] - 2026-12-15
 
 ### Added

@@ -252,10 +252,13 @@ pub const EXTENSION_ACCESS: &[(&str, MethodAccess)] = &[
         needs(DevicesManage, Target::Nothing),
     ),
     // Where the machine's sign-in to the person's account stands is every device's to read (a
-    // client shows it); starting one, ending one and signing out are the owner's (S1).
+    // client shows it); starting one, ending one and signing out are the owner's (S1), and so is
+    // a waiting attempt's address and code: the core leaves them out for any other device.
     (
         "_ai.localix/auth/status",
-        MethodAccess::Free("where the sign-in stands; no token or code is in it"),
+        MethodAccess::Free(
+            "where the sign-in stands; no token, and a waiting attempt only to account.manage",
+        ),
     ),
     (
         "_ai.localix/auth/begin",

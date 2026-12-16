@@ -12,6 +12,7 @@ use localixd_contracts::ids::{DeviceId, HarnessId};
 use localixd_contracts::time::Date;
 use sha2::{Digest as _, Sha256};
 
+use super::lift::{OnRevoked, lifted};
 use super::{
     DevicesError, check_profile, hex, now, read_access, read_devices, read_text, write,
     write_devices,
@@ -233,17 +234,29 @@ pub fn add_device(home: &Path, name: &str, changes: &Changes) -> Result<Added, D
 /// Changes one device's entry. One unlisted starts from what it may do unlisted, so a change
 /// lists it without taking that away: `local`, the owner's profile and a shell
 /// (`DeviceGrant::local`); a device of the account's trust log, the account's devices' profile
-/// (`AccessConfig::account_entry`), named as the log names it.
+/// (`AccessConfig::account_entry`), named as the log names it. A revoked one lifted starts from
+/// the same, keeping its own lines ([`lifted`]).
 pub(super) fn change_device(
     home: &Path,
     id: &str,
+    on_revoked: OnRevoked,
     change: impl FnOnce(&mut Device) -> Result<(), DevicesError>,
 ) -> Result<(), DevicesError> {
     let unknown =
         || DevicesError::Refused(format!("no device {id}; localixd devices list shows them"));
     let device = DeviceId::try_from(id.to_owned()).map_err(|_unlike| unknown())?;
     change_access(home, |config| {
+        let account = || {
+            crate::trust::devices(home)
+                .unwrap_or_default()
+                .into_iter()
+                .find(|each| each.device == device)
+                .and_then(|each| config.account_entry(&each.name))
+        };
         let mut entry = match config.devices.get(&device) {
+            Some(entry) if entry.profile.is_revoked() && on_revoked == OnRevoked::Lifted => {
+                lifted(entry, account())
+            }
             Some(entry) => entry.clone(),
             None if device == DeviceId::local() => Device {
                 name: None,
@@ -256,27 +269,37 @@ pub(super) fn change_device(
                 harnesses: None,
                 expires: None,
             },
-            None => crate::trust::devices(home)
-                .unwrap_or_default()
-                .into_iter()
-                .find(|each| each.device == device)
-                .and_then(|each| config.account_entry(&each.name))
-                .ok_or_else(unknown)?,
+            None => account().ok_or_else(unknown)?,
         };
         change(&mut entry)?;
-        check_profile(config, entry.profile.as_str())?;
+        match (entry.profile.is_revoked(), on_revoked) {
+            (false, _) => check_profile(config, entry.profile.as_str())?,
+            (true, OnRevoked::Stays) => {}
+            (true, OnRevoked::Lifted) => {
+                return Err(DevicesError::Refused(format!(
+                    "revoked is no profile: localixd devices revoke {id} revokes a device, \
+                     devices set {id} --profile <name> gives it one"
+                )));
+            }
+        }
         config.devices.insert(device, entry);
         Ok(())
     })
 }
 
-/// `devices set`: a device's name, profile, folders, harnesses or expiry.
+/// `devices set`: a device's name, profile, folders, harnesses or expiry. A profile given to a
+/// revoked device lets it in again.
 ///
 /// # Errors
 /// [`DevicesError::Refused`] for a device neither listed nor `local`, a profile nobody knows or a
 /// value `access.toml` does not take; the files' errors.
 pub fn set_device(home: &Path, id: &str, changes: &Changes) -> Result<(), DevicesError> {
-    change_device(home, id, |entry| apply(entry, changes))
+    let on_revoked = if changes.profile.is_some() {
+        OnRevoked::Lifted
+    } else {
+        OnRevoked::Stays
+    };
+    change_device(home, id, on_revoked, |entry| apply(entry, changes))
 }
 
 #[cfg(test)]

@@ -70,6 +70,26 @@ when it answers, else through the relay by the code's nameplate
 The last device of the `owner` profile but `local` cannot be revoked from a browser, so no
 browser locks the others out.
 
+A paired browser or program revoked loses its key or token and its line: it pairs again with a new
+invite. A device of your account (below) holds neither here, and unlisted it would get what the
+account's devices get, so its line stays with the word `revoked` in place of a profile, its name
+kept and nothing else:
+
+```toml access
+[devices.34750f98bd59fcfc946da45aaabe933b]
+name = "desk"
+profile = "revoked"
+```
+
+It then gets nothing on this machine, its connections refused as a revoked device's, whatever
+`[defaults] account_profile` says, and `devices list` shows it `revoked`. `revoked` is no profile:
+nothing grants it, not even a `[profiles.revoked]` of the file, and no invite or `devices set`
+names it. The device comes back only by the machine's owner: `localixd devices set <id> --profile
+<name>`, or `localixd devices allow <id> <capability>`, which starts from what the account's
+devices get unlisted. A name, folders, `ask` or `deny` changed meanwhile keep it revoked, and what
+they narrowed stays narrowed once it is allowed again; so does an ask of it answered "always"
+after the revoke, which the person did not mean as letting it back in.
+
 ## Another machine of yours
 
 A machine signed in to your Localix Account links to the relay while `serve` runs

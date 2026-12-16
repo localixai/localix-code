@@ -8,6 +8,7 @@ mod change;
 mod edit;
 mod hex;
 mod keeper;
+mod lift;
 mod list;
 mod rule;
 #[cfg(test)]
@@ -35,7 +36,7 @@ pub(crate) use edit::base64url;
 pub use edit::{Added, add_device, set_device};
 pub use keeper::{DevicesKeeper, DevicesLink};
 pub use list::{DeviceLine, device_lines, list_devices};
-pub use rule::{capability_name, rule_device};
+pub use rule::{allow_asked, capability_name, rule_device};
 pub use view::{AccessView, KeyRefusal, read_view};
 
 pub(crate) use hex::{decode32 as decode_key, encode as encode_hex};
@@ -140,24 +141,26 @@ fn write_devices(home: &Path, file: &DevicesFile) -> Result<(), DevicesError> {
     write(home, DEVICES_FILE, &text)
 }
 
-/// The profiles `access.toml` can grant: the built-in ones in their order, then the person's.
+/// The profiles `access.toml` can grant: the built-in ones in their order, then the person's
+/// (a revoked device's word is none, even where the file defines it).
 fn profile_names(config: &AccessConfig) -> Vec<String> {
     let mut names: Vec<String> = BuiltIn::ALL
         .iter()
         .map(|each| each.name().to_owned())
         .collect();
     for name in config.profiles.keys() {
-        if BuiltIn::named(name.as_str()).is_none() {
+        if BuiltIn::named(name.as_str()).is_none() && !name.is_revoked() {
             names.push(name.as_str().to_owned());
         }
     }
     names
 }
 
-/// Whether `access.toml` can grant `profile`: a built-in one or one it defines.
+/// Whether `access.toml` can grant `profile`: a built-in one or one it defines, never a revoked
+/// device's word (`localixd devices revoke` writes it, nothing grants it).
 #[must_use]
 pub fn has_profile(config: &AccessConfig, profile: &str) -> bool {
-    BuiltIn::named(profile).is_some() || config.profiles.keys().any(|name| name.as_str() == profile)
+    profile_names(config).iter().any(|name| name == profile)
 }
 
 /// Refuses a profile `access.toml` cannot grant.

@@ -60,6 +60,20 @@ impl AccessView {
         holds.then(|| grant.clone())
     }
 
+    /// Every device's grant as the core is told it when access changed: [`AccessView::grants`],
+    /// less `local` when it is not let in and `serve` closes its listeners' connections (stdio's
+    /// `local`, `acp --embedded`, stays, every call refused). The one reading the watch and a
+    /// revoke both tell, so neither leaves out a device the other keeps: a device of the account's
+    /// trust log is in it, which `AccessFile::grants` alone does not hold.
+    #[must_use]
+    pub fn told(self, serve: bool) -> Vec<DeviceGrant> {
+        let mut grants = self.grants;
+        if serve && !self.local_admitted {
+            grants.retain(|grant| grant.device != DeviceId::local());
+        }
+        grants
+    }
+
     /// The grant of the device a static Noise key is: a device of the account's trust log, or a
     /// paired browser.
     ///
@@ -94,8 +108,9 @@ pub fn read_view(home: &Path, env: &BTreeMap<String, String>) -> Result<AccessVi
         grants.retain(|grant| grant.device != each.device);
         if let Some(grant) = access.account_grant(&each.device, &each.name) {
             grants.push(grant);
-            account.insert(each.noise, each.device);
         }
+        // Its key names it even with no grant, so a revoked device is refused as revoked.
+        account.insert(each.noise, each.device);
     }
     let path = home.join(DEVICES_FILE);
     let file = match std::fs::read_to_string(&path) {

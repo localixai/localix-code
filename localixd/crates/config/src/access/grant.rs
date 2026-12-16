@@ -78,8 +78,12 @@ impl std::fmt::Debug for Reals<'_> {
 
 impl AccessConfig {
     /// A profile's rules: a built-in one, or the person's, which may start from a built-in one;
-    /// none for a name neither knows, or one that extends a profile that is not built in.
+    /// none for a name neither knows, one that extends a profile that is not built in, or a
+    /// revoked device's word, whatever profile of that name the file defines.
     fn profile_rules(&self, name: &AccessProfile) -> Option<Rules<'_>> {
+        if name.is_revoked() {
+            return None;
+        }
         if let Some(own) = self.profiles.get(name) {
             let base = match &own.extends {
                 Some(base) => Some(BuiltIn::named(base.as_str())?),
@@ -104,9 +108,9 @@ impl AccessConfig {
         })
     }
 
-    /// What `device` may do now. None for a device not listed, expired before `today`, or naming
-    /// a profile nobody knows: such a credential gets nothing. `reals` gives a folder's real
-    /// path.
+    /// What `device` may do now. None for a device not listed, revoked, expired before `today`,
+    /// or naming a profile nobody knows: such a credential gets nothing. `reals` gives a folder's
+    /// real path.
     #[must_use]
     pub fn grant_for(
         &self,
@@ -179,8 +183,9 @@ impl AccessConfig {
     }
 
     /// The grant of a device of the account's trust log, named `name` there: what the file says
-    /// of it when it lists it (which may be nothing), else the profile `[defaults]
-    /// account_profile` names, `owner` when it names none (`docs/trust.md`, "On each machine").
+    /// of it when it lists it (which may be nothing: a revoked one gets none), else the profile
+    /// `[defaults] account_profile` names, `owner` when it names none (`docs/trust.md`, "On each
+    /// machine").
     #[must_use]
     pub fn account_grant(
         &self,
