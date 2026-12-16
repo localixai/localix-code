@@ -59,8 +59,8 @@ acceptance cases on both stores), CI (`.github/workflows/server-ci.yml`) and hoo
 live in Code's own Postgres database, `code` (roles `code_owner` for `relay-server migrate`,
 `code_app` at run time). Work inside it by its guide. localixd's link tests and the browser's rig
 (`bun run test:relay`) run against its crates in process, by path from `localixd/Cargo.toml`, so
-a change to the relay runs the daemon's CI and the browser's too; nothing in the product imports
-it. Its image and the Web's (`apps/web/Dockerfile`) are released to GHCR by a `server-v<version>`
+a change to the relay runs the daemon's CI too, and the rig is run by hand after one
+(CONTRIBUTING.md, "Releasing"); nothing in the product imports it. Its image and the Web's (`apps/web/Dockerfile`) are released to GHCR by a `server-v<version>`
 tag (`.github/workflows/server-release.yml`), for code.localix.ai; the workspace's local stand
 (`lab-local`) runs the relay at `http://localhost:8787/relay`, built from this tree. Beside the
 relay, `server/` holds Localix Code's session service (`session-server`, a second context of the

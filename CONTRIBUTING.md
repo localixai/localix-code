@@ -91,10 +91,20 @@ is the tag `talk-codebase`.
 
 ## Releasing
 
-Before any tag, on a Mac: `bun run check`, `bun run test:layout` and `bun run test:link`, with
-their results written where the release is recorded. The layout check and the link's browsers need
-the Mac's own font and WebKit, and a hosted Mac may wait hours for a runner, so they are run by the
-person releasing and are no gate of CI (`vscode.yml` runs them only by hand).
+A push to `main` runs the fast gates alone, so that CI answers in minutes: `bun run check`
+(`vscode.yml`), the daemon's static part and its tests on Linux (`localixd-ci.yml`), the server's
+`scripts/check` (`server-ci.yml`). The heavy runs are a person's own, before a change is called
+done and before any tag, with their results written where the release is recorded:
+
+| Run | Where | What it is |
+| --- | --- | --- |
+| `bun run test:layout`, `bun run test:link` | a Mac | every frame of the catalogue held to the geometry rules, and the link in three browsers: they need the Mac's own font and WebKit |
+| `bun run test:relay` | a Mac, or `gh workflow run relay.yml` | a real page at a real daemon behind the relay, in three browsers |
+| `localixd/scripts/check` | a Mac | the daemon's whole gate with its benches, on the system whose file watch and process table differ from Linux's (`gh workflow run localixd-ci.yml` runs both systems) |
+| `server/scripts/check --all` | a machine with Docker | the acceptance cases against both servers on both stores; the server's release runs them again before it builds |
+
+A hosted Mac may wait hours for a runner, so no gate of CI waits for one: a Mac runner is for the
+releases, which build and sign on it.
 
 The app releases on a tag `v<version>` by `.github/workflows/release.yml` (its header says why
 each step is there), for macOS on Apple silicon; Linux and the phone have no release yet
@@ -136,7 +146,8 @@ is there), for linux/amd64, the platform's servers. The version is `server/Cargo
 and `vscode.yml` passed there, `git tag server-v<version> && git push origin server-v<version>`.
 
 1. `gate`: the tag is on `main`, names that version, and `server-ci.yml` and `vscode.yml` passed
-   on the tree as tagged (`scripts/ci-passed.sh`).
+   on the tree as tagged (`scripts/ci-passed.sh`); then `acceptance`, the server's acceptance
+   cases on both stores, which no push runs.
 2. `images`, on the lab's `docker` runners, the three side by side:
    `ghcr.io/localixai/localix-code-relay` from `server/Dockerfile`,
    `ghcr.io/localixai/localix-code-session` from `server/session.Dockerfile`, and

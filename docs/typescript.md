@@ -100,16 +100,17 @@ host that does not read it.
 - `bun run check:static`: every gate and the types, seconds; the pre-push hook runs it.
 - `bun run check`: `check:static`, then the tests: before a change is called done, and CI.
 - `bun run test:layout`: the shared ui's layout in a browser (`apps/catalog`, Playwright);
-  `LAYOUT_CHROME=1` runs it on the installed Chrome instead of Playwright's own. CI runs it as a
-  job of its own in Playwright's pinned image; `bun run check` needs no browser.
+  `LAYOUT_CHROME=1` runs it on the installed Chrome instead of Playwright's own. It is run on a
+  Mac, whose font is the product's, by the person making the change (CI runs it only when
+  `vscode.yml` is started by hand); `bun run check` needs no browser.
 - The page's end-to-end tests are `apps/web`'s (`tests/e2e`, its `playwright.config.ts`), each
   run by a script of its own; `bun test` leaves every `*.e2e.test.ts` to Playwright (`bunfig.toml`).
 - `bun run test:link`: the link's cryptography and store (`packages/transport-relay`) in
-  Chromium, Firefox and WebKit, on an empty page of its own origin; CI runs it after the layout,
-  in the same image.
+  Chromium, Firefox and WebKit, on an empty page of its own origin; run with the layout, on a
+  Mac.
 - `bun run test:relay`: a real page at a real daemon behind the relay (`server/`'s, in the rig; `apps/web/tests/e2e/rig`,
   TERM-118): cargo builds `localixd` and its `web-rig` first, so it needs Rust; the link's run
-  leaves these tests out.
+  leaves these tests out. No push runs it: by hand here, or `gh workflow run relay.yml`.
 - `bun run test:preview` and `bun run --cwd apps/web test:app`: the preview with its test
   machines (`tests/e2e/preview`), and the app's own page with no machine to reach
   (`tests/e2e/app`); `bun run --cwd apps/web audit:web` is the Web's design audit.

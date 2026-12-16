@@ -122,5 +122,7 @@ build provenance attestation, once the tag is on main and `server-ci.yml` passed
 (the repository's CONTRIBUTING.md, "Releasing"). A version is published once; a fix is the next.
 
 The toolchain is `rust-toolchain.toml`'s, the daemon's. CI (`server-ci.yml` in the repository's
-`.github/workflows/`) runs `scripts/check --all` on every push and pull request that touches
-`server/`.
+`.github/workflows/`) runs `scripts/check` on every push that touches `server/`, and
+`scripts/check --all` for a pull request and when started by hand; the release runs the acceptance
+cases before it builds (`server-release.yml`). Run `scripts/check --all` yourself before a change
+to a store or to what the docs promise is called done.

@@ -1,22 +1,15 @@
-# CI of the browser's link to a machine (TERM-118 E5.6): `bun run test:relay`, a real browser in
-# each engine (Chromium, Firefox, WebKit) against a real localixd behind the relay (server/'s
-# crates, in the rig's process) and a test issuer (`localixd/crates/conformance/src/bin/web-rig`):
-# enrolment, the encrypted stream, work through the relay, revocation, reconnection. Its own
-# workflow, so a change to the daemon or the relay runs it as a change to the page does. Actions are pinned by commit and the token reads only
-# (LS-SEC-6); the browsers come from Playwright's image pinned by digest, as the layout job's.
+# The browser's link to a machine (TERM-118 E5.6): `bun run test:relay`, a real browser in each
+# engine (Chromium, Firefox, WebKit) against a real localixd behind the relay (server/'s crates, in
+# the rig's process) and a test issuer (`localixd/crates/conformance/src/bin/web-rig`): enrolment,
+# the encrypted stream, work through the relay, revocation, reconnection. A heavy run, which builds
+# the daemon and starts three browsers: no push waits for it. It is a person's own run before a
+# change to the link is called done and before a tag (`bun run test:relay`, CONTRIBUTING.md,
+# "Releasing"), and runs here when started by hand (`gh workflow run relay.yml`) and for a pull
+# request, whose author has no other way to it. Actions are pinned by commit and the token reads
+# only (LS-SEC-6); the browsers come from Playwright's image pinned by digest.
 name: relay
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'packages/**'
-      - 'apps/web/**'
-      - 'localixd/**'
-      - 'server/**'
-      - 'package.json'
-      - 'bun.lock'
-      - 'tsconfig.json'
-      - '.github/workflows/relay.yml'
+  workflow_dispatch:
   pull_request:
     paths:
       - 'packages/**'

@@ -1,11 +1,13 @@
-# The server's gate (server/AGENTS.md "Commands"): the relay of Localix Code (server/, a Cargo
-# workspace of its own). CI calls the one entry point, `scripts/check --all`, and nothing of its
-# own (LS-GATE-4): format, lints, the layer and migration rules, every test (the relay over real
-# WebSockets among them), the pure crates' wasm build, cargo-deny, and the acceptance cases
-# against the built relay-server on both stores (Postgres in Docker). Actions are pinned by commit
-# and the token reads only (LS-SEC-6). Only a change to server/ or to this workflow starts it;
-# localixd builds the relay's crates too, so its own CI and the browser's (relay.yml) watch
-# server/ as well.
+# The server's gate (server/AGENTS.md "Commands"): the relay and the session service of Localix
+# Code (server/, a Cargo workspace of its own). CI calls the one entry point, `scripts/check`, and
+# nothing of its own (LS-GATE-4). A push to main runs it as a person does by default: format, lints,
+# the layer and migration rules, every test (the relay over real WebSockets among them), the pure
+# crates' wasm build and cargo-deny. The acceptance cases (`--all`: both servers built and held to
+# their docs on both stores, Postgres in Docker; three of the run's four minutes) are a heavy run
+# no push waits for: a pull request and a run by hand add them, and the release makes them before
+# it builds anything (server-release.yml calls this workflow for them alone). Actions are pinned
+# by commit and the token reads only (LS-SEC-6). Only a change to server/ or to this workflow
+# starts it.
 name: server-ci
 
 on:
@@ -17,6 +19,13 @@ on:
       - '.github/workflows/server-ci.yml'
   pull_request:
     paths: ['server/**', '.github/workflows/server-ci.yml']
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      only:
+        description: The checks to run alone, as `scripts/check --only` names them
+        type: string
+        default: ''
 
 concurrency:
   group: server-ci-${{ github.ref }}
@@ -61,4 +70,17 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - run: scripts/check --all
+      # A release names its checks; a push runs the gate without the acceptance cases; a pull
+      # request and a run by hand run everything (the file's header says why).
+      - name: scripts/check
+        env:
+          ONLY: ${{ inputs.only }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ -n "$ONLY" ]; then
+            scripts/check --only "$ONLY"
+          elif [ "$EVENT" = push ]; then
+            scripts/check
+          else
+            scripts/check --all
+          fi
