@@ -213,6 +213,8 @@
   --lx-control-sm: 22px;
   --lx-control-md: 26px;
   --lx-control-lg: 30px;
+  /* Everything a person types or picks in (a field, a search, a choice, a stepper): one height. */
+  --lx-field-height: 28px;
 
   /* Motion: the lab's durations and eases (the same as Localix Remote's). */
   --lx-duration-fast: 100ms;

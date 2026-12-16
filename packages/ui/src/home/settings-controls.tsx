@@ -9,13 +9,15 @@ import { SettingsRow } from '@localix-code/ui-kit'
 import { useId, useSyncExternalStore } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
+import type { Choices } from '../controls/fields.tsx'
+import { PickField, Stepper } from '../controls/fields.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { usePhoneWindow } from '../lib/screen.ts'
 import type { Preferences } from '../lib/preferences.ts'
 import { setPreference, THEMES } from '../lib/preferences.ts'
 import { FONT, keepFont, keptFont, watchFont } from '../terminals/terminal-pad.ts'
 
-export type Choices = readonly (readonly [string, string])[]
+export type { Choices }
 
 const THEME_WORDS = { system: 'System', light: 'Light', dark: 'Dark' } as const
 
@@ -57,19 +59,7 @@ export function Choice(props: {
   const phone = usePhoneWindow()
   const wordsOf = (key: string) => props.choices.find(([at]) => at === key)?.[1] ?? ''
   const select = (
-    <select
-      id={id}
-      className="lx-select"
-      data-over={phone || undefined}
-      value={props.value}
-      onChange={(event) => props.set(event.target.value)}
-    >
-      {props.choices.map(([key, words]) => (
-        <option key={key} value={key}>
-          {words}
-        </option>
-      ))}
-    </select>
+    <PickField id={id} value={props.value} choices={props.choices} set={props.set} over={phone} />
   )
   // A phone's row says its value at its end with a chevron, as a phone's own settings do, its
   // hint under its name; the picker, laid over the whole row unseen, opens at a touch anywhere on
@@ -164,25 +154,14 @@ export function FontSize() {
           to={`${FONT.first} px`}
           reset={() => keepFont(FONT.first)}
         />
-        <span className="lx-stepper" role="group" aria-label="Terminal font size">
-          <button
-            type="button"
-            aria-label="Smaller"
-            disabled={size <= FONT.least}
-            onClick={() => keepFont(size - 1)}
-          >
-            <Icon name="minus" size={12} />
-          </button>
-          <span aria-live="polite">{size} px</span>
-          <button
-            type="button"
-            aria-label="Larger"
-            disabled={size >= FONT.most}
-            onClick={() => keepFont(size + 1)}
-          >
-            <Icon name="plus" size={12} />
-          </button>
-        </span>
+        <Stepper
+          label="Terminal font size"
+          value={size}
+          says={`${size} px`}
+          least={FONT.least}
+          most={FONT.most}
+          set={keepFont}
+        />
       </span>
     </SettingsRow>
   )

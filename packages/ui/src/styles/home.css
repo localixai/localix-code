@@ -41,35 +41,17 @@
   flex-basis: 100%;
 }
 
-.lx-starting {
-  margin: 0;
-}
-
 .lx-sessions {
   margin-top: var(--lx-space-5);
 }
 
+/* A search: the field's frame (`controls.css`) with its glyph before the words. */
 .lx-search {
   display: flex;
   align-items: center;
   gap: var(--lx-space-2);
-  height: var(--lx-control-lg);
   padding: 0 var(--lx-space-3);
-  border: 1px solid var(--lx-composer-border);
-  border-radius: var(--lx-radius-2);
-  background: var(--lx-composer-bg);
   color: var(--lx-fg-faint);
-  transition: border-color var(--lx-duration-fast) var(--lx-ease-soft);
-}
-
-@media (hover: hover) {
-  .lx-search:hover {
-    border-color: var(--lx-composer-border-hover);
-  }
-}
-
-.lx-search:focus-within {
-  border-color: var(--lx-focus);
 }
 
 .lx-search input {

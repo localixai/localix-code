@@ -2,7 +2,7 @@
  * One ring by Send for all usage: pointed at, it shows this chat (never a plan window: the two
  * used to read the same "74%"); pressed, it opens the usage panel with every agent's plan. It
  * draws no figure beside itself, and it is there in a chat with nothing used yet, as the way to
- * the plan. A plan window is one quiet row: its name and share, a thin bar, when it resets.
+ * the plan (its page of Settings is held by `plan-usage.test.tsx`).
  */
 import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test'
 import { Window } from 'happy-dom'
@@ -10,10 +10,9 @@ import { act } from 'react'
 import type { Root } from 'react-dom/client'
 import { createRoot } from 'react-dom/client'
 
-import type { PlanUsage, UsageView } from '@localix-code/contracts'
+import type { UsageView } from '@localix-code/contracts'
 
 import { UsageRing } from '../src/composer/usage-ring.tsx'
-import { PlanBars } from '../src/controls/plan-bars.tsx'
 import { HostProvider } from '../src/host.tsx'
 import type { UiHost } from '../src/host.tsx'
 
@@ -62,17 +61,6 @@ function heard(node: Part | null | undefined): string {
 
 const idle = (): unknown =>
   new Proxy(() => undefined, { get: () => idle(), apply: () => undefined })
-
-const NOW = Date.UTC(2026, 11, 4, 12)
-const weekly: PlanUsage = {
-  harness: 'claude' as PlanUsage['harness'],
-  state: 'ok',
-  reason: null,
-  windows: [
-    { id: 'weekly', label: 'Weekly', percent: 74, resetsAt: NOW + 81 * 3_600_000, seenAt: NOW },
-  ],
-  checkedAt: NOW,
-}
 
 async function render(node: React.ReactNode) {
   const element = page.document.createElement('div')
@@ -137,14 +125,4 @@ test('the ring with a context figure shows the context, and its card no plan', a
   const card = await openCard(element)
   expect(heard(card)).toContain('30% context used')
   expect(heard(card)).not.toContain('Weekly')
-})
-
-test('a plan window is its name, its share, a bar and when it resets', async () => {
-  const element = await render(<PlanBars usage={weekly} now={NOW} />)
-  const text = element.textContent ?? ''
-  expect(text).toContain('Weekly')
-  expect(text).toContain('74%')
-  expect(text).toContain('Resets in 3d 9h')
-  expect(text).not.toContain('remaining')
-  expect(element.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('74')
 })

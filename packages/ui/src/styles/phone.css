@@ -423,11 +423,7 @@
   display: none;
 }
 
-/* A choice's row: the system's picker laid over it unseen, so a touch anywhere opens it. */
-.lx-window[data-phone] .lx-settings-row:has(.lx-select[data-over]) {
-  position: relative;
-}
-
+/* A choice's row, its picker laid over it unseen (`controls.css`): pressed, the row dims. */
 .lx-window[data-phone] .lx-settings-row:has(.lx-select[data-over]:active) {
   opacity: 0.55;
 }
@@ -451,14 +447,6 @@
 
 .lx-window[data-phone] .lx-settings-choice > .lx-icon {
   color: var(--lx-fg-faint);
-}
-
-.lx-window[data-phone] .lx-select[data-over] {
-  position: absolute;
-  inset: 0;
-  width: auto;
-  height: auto;
-  opacity: 0;
 }
 
 .lx-window[data-phone] :is(.lx-settings-row, .lx-settings-item-row) {

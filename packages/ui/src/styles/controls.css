@@ -621,25 +621,43 @@
 }
 
 /* Fields: framed as the composer is, on their panel with no fill, the edge darker pointed at. */
-.lx-input {
-  width: 100%;
-  height: var(--lx-control-lg);
-  padding: 0 var(--lx-space-3);
+/* The field's frame, one for everything a person types or picks in: a field, a search
+   (`home.css`), a choice and a stepper (below). One height, one hairline, one corner; pointed
+   at, the line firms; in focus it is the focus's colour, doubled inside. Each kind adds only what
+   is its own (a search's glyph, a choice's chevron, a stepper's two buttons). */
+.lx-input,
+.lx-search,
+.lx-select,
+.lx-stepper {
+  height: var(--lx-field-height);
   border: 1px solid var(--lx-composer-border);
   border-radius: var(--lx-radius-2);
-  background: var(--lx-composer-bg);
+  background-color: var(--lx-composer-bg);
+  transition: border-color var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+@media (hover: hover) {
+  :is(.lx-input, .lx-search, .lx-select, .lx-stepper):hover {
+    border-color: var(--lx-composer-border-hover);
+  }
+}
+
+:is(.lx-input, .lx-select):focus-visible,
+.lx-search:focus-within {
+  outline: 1px solid var(--lx-focus);
+  outline-offset: -1px;
+  border-color: var(--lx-focus);
+}
+
+.lx-input {
+  width: 100%;
+  padding: 0 var(--lx-space-3);
   color: var(--lx-field-fg);
 }
 
 /* Its hint in the fields' own ink, as every other field's (the browser's grey read under AA). */
 .lx-input::placeholder {
   color: var(--lx-field-placeholder);
-}
-
-@media (hover: hover) {
-  .lx-input:hover {
-    border-color: var(--lx-composer-border-hover);
-  }
 }
 
 /* The field for more than a line (a setting's text): as tall as its rows, its text inset on every
@@ -651,12 +669,6 @@ textarea.lx-input {
   padding: var(--lx-space-2) var(--lx-space-3);
   line-height: 18px;
   resize: vertical;
-}
-
-.lx-input:focus-visible {
-  outline: 1px solid var(--lx-focus);
-  outline-offset: -1px;
-  border-color: var(--lx-focus);
 }
 
 /* A field framing its own input and buttons (a find row's): the frame shows the focus, as a field
@@ -1830,40 +1842,49 @@ html.lx-resizing * {
 .lx-select {
   flex: none;
   width: 12.25rem;
-  height: var(--lx-control-sm);
   padding: 0 var(--lx-space-7) 0 var(--lx-space-3);
-  border: 0;
-  border-radius: var(--lx-radius-2);
-  background-color: transparent;
+  /* Its chevron, the kit's line glyph drawn as two strokes meeting, in the soft ink. */
   background-image:
-    linear-gradient(45deg, transparent 50%, currentColor 50%),
-    linear-gradient(135deg, currentColor 50%, transparent 50%);
+    linear-gradient(
+      45deg,
+      transparent calc(50% - 0.7px),
+      var(--lx-fg-soft) calc(50% - 0.7px) calc(50% + 0.7px),
+      transparent calc(50% + 0.7px)
+    ),
+    linear-gradient(
+      135deg,
+      transparent calc(50% - 0.7px),
+      var(--lx-fg-soft) calc(50% - 0.7px) calc(50% + 0.7px),
+      transparent calc(50% + 0.7px)
+    );
+  /* The first stroke falls to the right, the second rises: side by side they meet at the foot. */
   background-position:
-    calc(100% - 13px) 52%,
-    calc(100% - 9px) 52%;
+    calc(100% - 14px) 55%,
+    calc(100% - 9px) 55%;
   background-repeat: no-repeat;
-  background-size: 4px 4px;
-  box-shadow: inset 0 0 0 1px var(--lx-line-strong);
+  background-size: 5px 5px;
   color: inherit;
   font: inherit;
   font-size: var(--lx-text-md);
   appearance: none;
-  transition: box-shadow var(--lx-duration-fast) var(--lx-ease-soft);
-}
-
-@media (hover: hover) {
-  .lx-select:hover {
-    box-shadow: inset 0 0 0 1px var(--lx-fg-faint);
-  }
 }
 
 .lx-select:active {
   background-color: var(--lx-veil-1);
 }
 
-.lx-select:focus-visible {
-  outline: 2px solid var(--lx-focus);
-  outline-offset: 1px;
+/* A choice laid over its row unseen (a phone's row says the value itself, `Choice`): a touch
+   anywhere on the row opens the system's picker. It fills the row, which is its box. */
+.lx-select[data-over] {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  opacity: 0;
+}
+
+.lx-settings-row:has(.lx-select[data-over]) {
+  position: relative;
 }
 
 /* A number stepped by one: − and + either side of it, in one frame. */
@@ -1872,16 +1893,14 @@ html.lx-resizing * {
   flex: none;
   align-items: center;
   gap: var(--lx-space-0);
-  height: var(--lx-control-sm);
-  border-radius: var(--lx-radius-2);
-  box-shadow: inset 0 0 0 1px var(--lx-line-strong);
+  padding: 0 var(--lx-space-0);
 }
 
 .lx-stepper > button {
   display: grid;
   place-items: center;
   width: var(--lx-space-7);
-  height: calc(var(--lx-control-sm) - var(--lx-space-1));
+  height: calc(var(--lx-field-height) - var(--lx-space-2));
   border: 0;
   border-radius: var(--lx-radius-1);
   background: none;
