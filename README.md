@@ -41,7 +41,7 @@
 | Why | What you get |
 | --- | --- |
 | **Your machines** | Agents run where your code is. Your projects, terminals and the agents' sign-ins stay on that machine: Localix Code has no model of its own and keeps no copy of your code. |
-| **The agents you already use** | Claude Code, Codex or any ACP agent, on the plan you already pay for. Nothing new to subscribe to. |
+| **The agents you already use** | Claude Code, Codex or any ACP agent, on the plan you already pay for. |
 | **A session per task** | Each task gets its own chat beside its terminals, files and changes. Run several at once; their questions and finished work collect under one bell. |
 | **Every device** | Start on the Mac, look in from a browser or your phone. A new device joins by a code you approve, and what passes between your devices is end-to-end encrypted. |
 | **Free and open** | MIT-licensed, from a small lab without investors. |
@@ -55,7 +55,7 @@
 
    > Add a SAVE10 promo code to the cart. Show me the changes and run the tests.
 
-While it works, give the next task its own session (⌥⌘N) and switch between them with ⌘1–9.
+While it works, give the next task its own session (⌥⌘N) and switch between them with ⌘1 to ⌘9.
 [Getting started](https://localix.ai/code/docs/getting-started) walks through it, and
 [Mac](https://localix.ai/code/docs/mac) has the install from a terminal and from source.
 
