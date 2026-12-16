@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.12.1
 
 - Signing in on the Web holds: only the account service saying the sign-in is gone ends it (a
   busy or unreachable service, or any other error, keeps it and is tried again after a wait that
