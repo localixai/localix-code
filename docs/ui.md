@@ -306,6 +306,28 @@ Android), never a face of the page's. Each role is a token (`--lx-type-<role>`, 
 
 ## Size and shape
 
+### Primitives' sizes
+
+One kind of control has one size wherever it is drawn. The sizes as the product draws them
+(measured in the preview at 1440 wide with a pointer, and at 390 wide under a finger), each from
+the tokens, never a number in a sheet:
+
+| Control | With a pointer | Under a finger (phone) |
+| --- | --- | --- |
+| Line glyph (`Icon`) | 16, stroke 1.4, round ends; 12 for a chevron or a close in a chip | the same glyph; 20 to 24 on the top lines |
+| Icon button | 24 or 26 square, radius 6, no fill at rest | 44 or 48 square, no fill; pressed, it dims |
+| Push button (`Button`) | 24 tall, 12/400, radius 6 | 44 tall, 14/500; a screen's one act a full-width 48 |
+| Send | 28 square | a round 40 |
+| Switch | 28 × 16 | 46 × 28 |
+| Field (search, input) | 24 to 28 tall, 13 | 44 tall, 16 (no zoom on focus) |
+| Tab of the side or the drawer | 24 tall, 12; the chosen one a veil | 48 tall, 16/500; the chosen one by its ink and a line under it, never a filled block |
+| Row of a list | 36 (a session), 32 (a settings place), 24 (a tree, a menu) | 52 to 60; a settings row 56 and taller with its hint |
+| Chip (branch, changes, a file) | 22 tall, 12, radius 6 | 22 tall, 14, its press reaching 44 |
+| Check, chevron at a row's end | 16 in the faint ink | 16; the check of the one in use in the text's ink |
+
+A glyph is never circled or boxed to make it a button, a row carries no glyph of its kind, and
+weight goes no further than 500 on a control and 600 on a title.
+
 - **Under a finger** (a coarse pointer, wherever the ui is drawn: the window, a sheet over it, a
   chat alone) every target reaches 44 × 44 pt: a row or a field grows to 44 (a question's
   answers, a new chat's rows), and a small control keeps its look while its press reaches 44 round
