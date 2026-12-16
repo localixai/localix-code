@@ -21,7 +21,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { APP_ACCOUNT } from '../src/host/account-place.ts'
-import { appAccount } from '../src/host/app-account.ts'
+import { appAccount, MAC_PAGE } from '../src/host/app-account.ts'
 import type { PageAccount } from '../src/host/page-account.ts'
 import { browseOf, currentPlatform, startPlatform } from '../src/host/platform/index.ts'
 import { SignInFirst } from './account-steps.tsx'
@@ -29,9 +29,6 @@ import { NoMachine, noneParts } from './no-machine.tsx'
 import { browserWindow } from './this-computer.tsx'
 import { phoneWindow } from './phone.tsx'
 import { thisComputerWindow } from './this-computer-window.tsx'
-
-/** What the Mac app's page is called in the account's log. */
-const MAC_PAGE = 'Localix Code on a Mac'
 
 const element = (): HTMLElement => {
   const found = document.getElementById('root')
@@ -63,8 +60,7 @@ function macAccount(on: typeof platform): PageAccount | null {
     store: localStorage,
     refreshed: () => undefined,
     warn: (text) => consoleLog.warn(text),
-    name: MAC_PAGE,
-    platform: 'macos',
+    ...MAC_PAGE,
   })
 }
 

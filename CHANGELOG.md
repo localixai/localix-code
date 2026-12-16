@@ -19,8 +19,12 @@
   the repositories it touched, once for the status bar, the tree and the Git view together.
   Before, every change asked every repository three times (in a project of twenty-one, about
   fifty calls for one saved file and a hundred messages a second while a build ran).
-- The app on a phone or a Mac asks to join its account as what it is: the machine that lets it
-  in reads "Localix Code on a phone (android)", not "(browser)".
+- The app on a phone asks to join its account as what it is: the machine that lets it in reads
+  "Localix Code on a phone (android)", not "(browser)". The Mac app's page stays a page in the
+  account's log, so Machines does not list "Localix Code on a Mac" as a machine nobody can reach.
+- The Mac app's Machines list catches up as this Mac joins its account: the list was asked only
+  when the window linked to its localixd, so a machine let in a moment later showed the account's
+  other machines as offline until the app was opened again.
 - A new chat's composer keeps its place while localixd starts: the foot of the chat stood empty
   for a moment between the window's first frame and the composer.
 - A device in Safari, or in the app on a Mac, can join its account: the engine there stores a

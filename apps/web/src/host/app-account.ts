@@ -21,6 +21,17 @@ import { tokenWay } from './token-account.ts'
 /** The app's own scheme: where the issuer sends the person back, `ai.localix.code:/`. */
 export const APP_SCHEME = 'ai.localix.code:'
 
+/**
+ * The Mac app's own page in the account's log: its name, and `browser`, the word the log tells a
+ * page from a machine with. The log's record has no other mark, and a Mac's localixd is `macos`:
+ * a page recorded as `macos` would stand among the account's machines as one nobody can reach. A
+ * phone's page says `android`, which no machine is.
+ */
+export const MAC_PAGE: { readonly name: string; readonly platform: DevicePlatform } = {
+  name: 'Localix Code on a Mac',
+  platform: 'browser',
+}
+
 /** What the app gives the account: the browser and the addresses the app is opened by. */
 export interface AppAccountDeps {
   readonly config: AccountConfig

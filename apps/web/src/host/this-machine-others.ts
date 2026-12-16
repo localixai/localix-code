@@ -2,10 +2,13 @@
  * The account's other machines as the app's own localixd (`this-machine`, This Mac's now) lists them (`_ai.localix/machines/list`,
  * read with the account's token by the daemon; reached through its socket at
  * `/acp?machine=<device>`, end to end encrypted). The list is asked each time a window on This
- * Mac links, never on a timer, and kept in the app's storage, so a window opened on another
+ * Mac links, and again as the machine's own place in the account changes (it signs in, asks to
+ * join, is let in: `askAtLinks`), never on a timer, and kept in the app's storage, so a window opened on another
  * machine (which may not list them) shows the same list; a machine signed out or refused keeps
  * none. Every window shares one live list: an answer in one reaches the menus of all.
  */
+import type { PageStore } from '@localix-code/ui'
+
 import { isDevice } from './account-machines.ts'
 import type { Listed } from './machine-list.ts'
 import { entryOf } from './machine-list.ts'
@@ -64,3 +67,29 @@ export function keepOthers(storage: Storage, answer: unknown): boolean {
 
 const iso = (other: Other): string | null =>
   Number.isNaN(other.since) ? null : new Date(other.since).toISOString()
+
+/** What of the machine's account decides which machines it can list: its sign-in and its place
+ *  in the account's log. */
+function standing(store: PageStore): string {
+  const { account } = store.snapshot().view
+  return `${account.state} ${account.standing} ${account.joining === null ? '' : 'joining'}`
+}
+
+/**
+ * Asks (`ask`) each time the window links to its machine, and again while linked each time the
+ * machine's place in its account changes: a machine that signed in or was let in after the window
+ * linked lists machines it could not a moment before, and a list asked only at the link stayed as
+ * it was until the app was opened again.
+ */
+export function askAtLinks(store: PageStore, ask: () => void): void {
+  let linked = false
+  let stood = ''
+  store.subscribe(() => {
+    const ready = store.snapshot().view.connection.phase === 'ready'
+    const stands = ready ? standing(store) : ''
+    if (ready === linked && stands === stood) return
+    linked = ready
+    stood = stands
+    if (ready) ask()
+  })
+}
