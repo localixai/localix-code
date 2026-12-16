@@ -6,10 +6,12 @@
 
 mod change;
 mod edit;
+mod grants;
 mod hex;
 mod keeper;
 mod lift;
 mod list;
+mod roles;
 mod rule;
 #[cfg(test)]
 #[allow(
@@ -32,10 +34,11 @@ use localixd_contracts::time::Timestamp;
 use localixd_fs::builds::{Unpacked, replace_private};
 
 pub use change::{add_browser, revoke_device};
-pub(crate) use edit::base64url;
 pub use edit::{Added, add_device, set_device};
+pub(crate) use hex::base64url;
 pub use keeper::{DevicesKeeper, DevicesLink};
 pub use list::{DeviceLine, device_lines, list_devices};
+pub use roles::{ROLES_MIGRATED, grant_joined, migrate_at_start, migrate_roles, set_role};
 pub use rule::{allow_asked, capability_name, rule_device};
 pub use view::{AccessView, KeyRefusal, read_view};
 

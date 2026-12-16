@@ -80,6 +80,7 @@ impl Call {
             Self::Approve(approve) => TrustAsk::Approve {
                 code: approve.code,
                 rid: approve.rid,
+                grant: approve.grant.map(Box::new),
             },
             Self::Deny(deny) => TrustAsk::Deny(deny.rid),
             Self::Remove(remove) => TrustAsk::Remove(remove.device),

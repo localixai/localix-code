@@ -9,19 +9,23 @@ use localixd_contracts::access::{Capability, Decision};
 use localixd_contracts::acp::Error;
 use localixd_contracts::ext::Bare;
 use localixd_contracts::ext::devices::{
-    DevicesInviteParams, DevicesInviteResult, DevicesListResult, DevicesRevokeParams,
-    INVITE_PROFILE, OWNER_PROFILE,
+    DevicesInviteParams, DevicesInviteResult, DevicesRevokeParams, INVITE_PROFILE,
 };
+use localixd_contracts::ext::roles::DevicesSetParams;
 use localixd_contracts::ids::DeviceId;
 use serde_json::{Value, json};
 
 use super::Access;
+
+mod rows;
+
 use crate::access::touches::{Touched, Touches};
 use crate::io::{DevicesAnswer, DevicesAsk};
 use crate::machine::{self, Caller};
 use crate::route::{Family, Parsed, params};
 use crate::world::Dest;
 use crate::{Effect, Level, Log, World};
+use rows::{revocable, seen_by};
 
 /// A client's request of devices.
 #[derive(Debug, PartialEq)]
@@ -32,6 +36,8 @@ pub enum Call {
     List,
     /// `_ai.localix/devices/revoke`.
     Revoke(DevicesRevokeParams),
+    /// `_ai.localix/devices/set`.
+    Set(Box<DevicesSetParams>),
 }
 
 impl Family for Call {
@@ -42,6 +48,9 @@ impl Family for Call {
             }
             "_ai.localix/devices/list" => Parsed::Mine(params::<Bare>(given).map(|_| Self::List)),
             "_ai.localix/devices/revoke" => Parsed::Mine(params(given).map(Self::Revoke)),
+            "_ai.localix/devices/set" => {
+                Parsed::Mine(params(given).map(|set| Self::Set(Box::new(set))))
+            }
             _ => Parsed::Other(given),
         }
     }
@@ -51,6 +60,7 @@ impl Family for Call {
             Self::Invite(_) => "_ai.localix/devices/invite",
             Self::List => "_ai.localix/devices/list",
             Self::Revoke(_) => "_ai.localix/devices/revoke",
+            Self::Set(_) => "_ai.localix/devices/set",
         }
     }
 }
@@ -60,7 +70,7 @@ impl Family for Call {
 impl Touches for Call {
     fn touches(&self) -> Touched<'_> {
         match self {
-            Self::Invite(_) | Self::List | Self::Revoke(_) => Touched::NOTHING,
+            Self::Invite(_) | Self::List | Self::Revoke(_) | Self::Set(_) => Touched::NOTHING,
         }
     }
 }
@@ -100,6 +110,15 @@ pub enum Waiting {
         /// The device that revoked it.
         by: DeviceId,
     },
+    /// A device's grant changed (`_ai.localix/devices/set`).
+    Set {
+        /// The caller.
+        from: Caller,
+        /// The device changed.
+        device: DeviceId,
+        /// The device that changed it.
+        by: DeviceId,
+    },
     /// A manager's "always" kept (`kept.rs`): no caller waits on it.
     Kept {
         /// The device asked about.
@@ -116,14 +135,20 @@ impl Waiting {
             Self::Invited { from, .. }
             | Self::Listed { from }
             | Self::Checked { from, .. }
-            | Self::Revoked { from, .. } => Some(*from),
+            | Self::Revoked { from, .. }
+            | Self::Set { from, .. } => Some(*from),
             Self::Kept { .. } => None,
         }
     }
 }
 
+/// Why the last device but `local` that manages devices is not revoked or changed out of it from
+/// a client: no browser locks every other one out of managing the machine.
+pub(crate) const LAST_MANAGER: &str =
+    "the last device that manages devices stays: let another manage them first";
+
 /// `-32602` in the SDK's words (`Invalid params: …`).
-fn invalid(why: &str) -> Error {
+pub(super) fn invalid(why: &str) -> Error {
     Error::new(-32602, format!("Invalid params: {why}")).data(json!({}))
 }
 
@@ -140,7 +165,7 @@ pub(super) fn ask(world: &mut World, call: DevicesAsk, waiting: Waiting) {
 }
 
 /// Whether a connection's grant manages devices now, unasked.
-fn manages(world: &World, conn: crate::ConnId) -> bool {
+pub(super) fn manages(world: &World, conn: crate::ConnId) -> bool {
     world
         .peers()
         .get(conn)
@@ -180,6 +205,19 @@ impl Access {
                 };
                 ask(world, DevicesAsk::List, waiting);
             }
+            Call::Set(set) if set.device == DeviceId::local() => {
+                let error = invalid("local is this machine: narrow it with localixd devices on it");
+                world.answer(from.conn, from.req, Err(error));
+            }
+            Call::Set(params) => {
+                let device = params.device.clone();
+                let waiting = Waiting::Set {
+                    from,
+                    device,
+                    by: by.clone(),
+                };
+                ask(world, DevicesAsk::Set { params, by }, waiting);
+            }
         }
     }
 
@@ -216,6 +254,14 @@ impl Access {
                     Err(error) => Err(error),
                 }
             }
+            (Waiting::Set { device, by, .. }, DevicesAnswer::Set) => {
+                world.log(
+                    Log::new(Level::Info, "access.set")
+                        .with("device", &device)
+                        .with("by", &by),
+                );
+                Ok(json!({}))
+            }
             (Waiting::Revoked { device, by, .. }, DevicesAnswer::Revoked) => {
                 world.log(
                     Log::new(Level::Info, "access.revoked")
@@ -229,11 +275,13 @@ impl Access {
                 | Waiting::Listed { .. }
                 | Waiting::Checked { .. }
                 | Waiting::Revoked { .. }
+                | Waiting::Set { .. }
                 | Waiting::Kept { .. },
                 DevicesAnswer::Invited(_)
                 | DevicesAnswer::Listed(_)
                 | DevicesAnswer::Revoked
-                | DevicesAnswer::Allowed,
+                | DevicesAnswer::Allowed
+                | DevicesAnswer::Set,
             ) => Err(internal("the devices' keeper answered another call")),
         };
         world.answer(from.conn, from.req, result);
@@ -248,40 +296,4 @@ impl Access {
             world.answer(from.conn, from.req, Err(error));
         }
     }
-}
-
-/// The list as `from` may see it: every row to a device that manages devices, else its own.
-fn seen_by(world: &World, from: Caller, mut list: DevicesListResult) -> DevicesListResult {
-    if manages(world, from.conn) {
-        return list;
-    }
-    let own = world
-        .peers()
-        .get(from.conn)
-        .map(|peer| peer.grant().device.clone());
-    list.devices.retain(|row| Some(&row.id) == own.as_ref());
-    list
-}
-
-/// Whether `device` may be revoked by a browser: listed, not `local`, and not the last `owner`
-/// but `local`.
-fn revocable(list: &DevicesListResult, device: &DeviceId) -> Result<(), Error> {
-    let Some(row) = list.devices.iter().find(|row| &row.id == device) else {
-        return Err(invalid(&format!("no device {device}")));
-    };
-    let local = DeviceId::local();
-    if device == &local {
-        return Err(invalid("local is this machine: it cannot be revoked"));
-    }
-    let owners = list
-        .devices
-        .iter()
-        .filter(|one| one.id != local && one.profile.as_str() == OWNER_PROFILE)
-        .count();
-    if row.profile.as_str() == OWNER_PROFILE && owners <= 1 {
-        return Err(invalid(
-            "the last owner stays: make another device an owner",
-        ));
-    }
-    Ok(())
 }

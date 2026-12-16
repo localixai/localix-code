@@ -267,7 +267,13 @@ impl Terminals {
         let terminal = self.open.get(at).ok_or_else(|| missing(id))?;
         if !terminal.reachable(world, conn) {
             let capability = terminal.need.capability;
-            return Err(refusal(RefusalReason::NotGranted, Some(capability)));
+            let roleless = (world.peers().get(conn)).is_some_and(|peer| peer.grant().has_no_role());
+            let reason = if roleless {
+                RefusalReason::NoRole
+            } else {
+                RefusalReason::NotGranted
+            };
+            return Err(refusal(reason, Some(capability)));
         }
         Ok(at)
     }

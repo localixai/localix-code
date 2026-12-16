@@ -15,10 +15,19 @@ use crate::devices::{
 };
 use crate::devices_command::{Changes, RuleList};
 
-const MAC: &str = "4c769ca19f77fc7b0d96762d31be401f";
+pub(super) const MAC: &str = "4c769ca19f77fc7b0d96762d31be401f";
+
+/// A home whose trust log holds one device of the account, `MAC`, by the Noise key `KEY`, and
+/// whose `access.toml` gives the account's devices `owner` unless they are listed.
+pub(super) fn account_home() -> (TempDir, DeviceId) {
+    let (home, mac) = bare_account_home();
+    let defaults = "[defaults]\naccount_profile = \"owner\"\n";
+    std::fs::write(home.path().join(ACCESS_FILE), defaults).unwrap();
+    (home, mac)
+}
 
 /// A home whose trust log holds one device of the account, `MAC`, by the Noise key `KEY`.
-fn account_home() -> (TempDir, DeviceId) {
+pub(super) fn bare_account_home() -> (TempDir, DeviceId) {
     let home = TempDir::new().unwrap();
     let trust = home.path().join(crate::trust::TRUST_FOLDER);
     std::fs::create_dir_all(&trust).unwrap();
@@ -32,7 +41,7 @@ fn account_home() -> (TempDir, DeviceId) {
 }
 
 /// What the device may do on the machine now, as a new connection's handshake reads it.
-fn granted(home: &Path, capability: Capability) -> Option<Decision> {
+pub(super) fn granted(home: &Path, capability: Capability) -> Option<Decision> {
     let view = read_view(home, &env()).unwrap();
     let grant = view.device_of(&KEY).ok()?;
     Some(grant.decisions.of(capability))
@@ -72,12 +81,16 @@ fn an_unlisted_device_of_the_account_revoked_is_listed_revoked() {
     let lines = device_lines(home.path()).unwrap();
     let line = lines.iter().find(|line| line.id == mac).unwrap();
     assert_eq!(
-        (line.name.as_str(), line.profile.as_str()),
+        (line.name.as_str(), line.profile.as_deref().unwrap_or("")),
         ("Chrome on Mac", "revoked")
     );
     let list = list_devices(home.path()).unwrap();
     let row = list.devices.iter().find(|row| row.id == mac).unwrap();
-    assert_eq!(row.profile.as_str(), "revoked");
+    let profile = row
+        .profile
+        .as_ref()
+        .map(localixd_contracts::wire::NonEmpty::as_str);
+    assert_eq!(profile, Some("revoked"));
     let offered: Vec<&str> = (list.profiles.iter())
         .map(localixd_contracts::wire::NonEmpty::as_str)
         .collect();

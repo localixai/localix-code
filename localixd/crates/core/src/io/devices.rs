@@ -5,6 +5,7 @@
 
 use localixd_contracts::access::Capability;
 use localixd_contracts::ext::devices::{DevicesInviteParams, DevicesListResult};
+use localixd_contracts::ext::roles::DevicesSetParams;
 use localixd_contracts::ids::DeviceId;
 use localixd_contracts::time::Timestamp;
 
@@ -39,6 +40,16 @@ pub enum DevicesAsk {
         /// What it may now do unasked.
         capability: Capability,
     },
+    /// Changes one device's grant (`_ai.localix/devices/set`), made by `by`. The keeper refuses
+    /// a profile `access.toml` cannot grant, the last device but `local` that manages devices
+    /// changed out of it, and `by` changing itself out of it without `self`; it reads the grants
+    /// again and tells the core ([`Input::Grants`](crate::Input::Grants)) before it answers.
+    Set {
+        /// The change.
+        params: Box<DevicesSetParams>,
+        /// The device that made it.
+        by: DeviceId,
+    },
 }
 
 /// The keeper's answer to a [`DevicesAsk`].
@@ -52,6 +63,8 @@ pub enum DevicesAnswer {
     Revoked,
     /// The capability is on the device's allow list.
     Allowed,
+    /// The device's grant is changed.
+    Set,
     /// The caller's mistake (a profile `access.toml` does not know): `-32602` with these words.
     Refused(String),
     /// The keeper cannot do it (none runs, a file did not read or write): `-32603` with these

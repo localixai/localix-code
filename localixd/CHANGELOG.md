@@ -6,6 +6,40 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Added
+- Roles given from a client. `_ai.localix/trust/approve` takes `grant` (`profile`, `folders`,
+  `harnesses`): the new device's role on this machine, written in the same act once it is in the
+  log; the answer names the `device` that joined and, when the role could not be written,
+  `grantError` (it joined all the same, with no role). `_ai.localix/devices/set` changes one
+  device's `profile`, `shell` (`ask`, `allow`, `deny`), `folders`, `harnesses` and `name`; it never
+  changes `local`, never leaves no device but `local` that manages devices, and changes the
+  caller's own device out of managing devices only with `self: true`. A change holds on the
+  device's open connections at once: a call it may no longer make is refused, a terminal it may
+  no longer reach stops showing to it.
+- The built-in profile `work`: sessions (read, prompt, approve, cancel, start, configure), the
+  folder picker, files (read, write), git and usage, and nothing that administers the machine,
+  signs an agent in, runs a local program or opens a shell unasked.
+- `_ai.localix/devices/list` lists every device of the account's trust log, one with no role
+  here with `profile: null`, and each row's `shell`, `folders`, `harnesses`, `manages` and `here`
+  (the caller's own). `_ai.localix/devices/changed` tells the connections that manage devices
+  that the list changed. `initialize` says `devices: { roles: true }` in `ai.localix/daemon` to a
+  client of protocol 6.
+- `localixd devices list` and `devices show` know the account's devices the file does not list.
+
+### Changed
+- A device of the account's trust log has no role on a machine until the machine gives it one:
+  `[defaults] account_profile` unset now means none, where it meant `owner`. Such a device
+  connects, its grant says `noRole: true`, and every call that needs a capability is refused
+  `-32003` with the new reason `no-role`. The first start of this version keeps the owner's grant
+  for each device of the log `access.log` saw connect, writing its line once
+  (`access.roles-migrated` marks it done).
+- The person's shell (`terminals.shell`) is asked of a manager for every device with a role unless
+  its lines allow or deny it; before, a listed device got no shell unless it was allowed.
+- The last device a client may not revoke or change out of managing devices is the last one but
+  `local` allowed `devices.manage`, where it was the last of the `owner` profile.
+- Protocol 6 (`devices/list` rows may have `profile: null`); a client of 5 is still served, and is
+  not sent a row with no role. Version 0.10.0.
+
 ### Fixed
 - A revoke through `_ai.localix/devices/revoke` no longer closes the connections of the
   account's other devices. The grants it told the core held only the devices `access.toml`

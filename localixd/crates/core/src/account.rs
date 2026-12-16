@@ -131,6 +131,7 @@ impl Account {
                 world.answer_with(from.conn, from.req, &*requests);
             }
             AccountAnswer::EnrollKey(key) => world.answer_with(from.conn, from.req, &*key),
+            AccountAnswer::Approved(joined) => world.answer_with(from.conn, from.req, &*joined),
             AccountAnswer::Refused(words) => {
                 world.answer(from.conn, from.req, error(-32600, "Invalid request", words));
             }

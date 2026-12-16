@@ -1,16 +1,18 @@
-//! Devices: a one-time invite for one more browser.
+//! Devices: a one-time invite for one more browser, and this machine's devices as a manager
+//! reads them (`_ai.localix/devices/list`); a device's role is given by `roles`.
 
 use serde::{Deserialize, Serialize};
 
-use crate::ids::{DeviceId, ProfileName};
+use crate::access::Decision;
+use crate::ids::{DeviceId, HarnessId, ProfileName};
 use crate::time::{Date, Timestamp};
-use crate::wire::{Meta, NonEmpty, chars_within, present, text};
+use crate::wire::{Meta, NonEmpty, Open, True, chars_within, nullable, present, text};
 
 /// How long an invite may be taken after it is given, in milliseconds: the code's whole life.
 pub const INVITE_MS: u64 = 10 * 60_000;
 /// The profile an invited browser gets when the inviter names none.
 pub const INVITE_PROFILE: &str = "chat";
-/// The profile whose last device may not be revoked by another device.
+/// The built-in profile that may do everything but a person's shell and using the computer.
 pub const OWNER_PROFILE: &str = "owner";
 
 /// `count` bytes as lower-case hex.
@@ -100,7 +102,8 @@ text!(
 );
 
 /// One device of this machine as `_ai.localix/devices/list` answers it, what `localixd devices
-/// list` shows: no token, no key, only what a person compares and decides by.
+/// list` shows: no token, no key, only what a person compares and decides by. Every device of
+/// the account's trust log is a row, one this machine gave no role with `profile: null`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
 #[serde(rename_all = "camelCase")]
@@ -109,8 +112,41 @@ pub struct DeviceRow {
     pub id: DeviceId,
     /// What it is called.
     pub name: RowName,
-    /// Its profile.
-    pub profile: NonEmpty,
+    /// Its profile (`revoked` for one its owner revoked here); `null` for a device of the
+    /// account this machine gave no role, which may do nothing here yet.
+    #[serde(deserialize_with = "nullable")]
+    pub profile: Option<NonEmpty>,
+    /// What it gets when it asks for the person's shell (`terminals.shell`): asked of a manager
+    /// each time, allowed, or refused.
+    pub shell: Open<Decision>,
+    /// The folders its role counts in; absent: every folder.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub folders: Option<Vec<String>>,
+    /// The harnesses its role counts for; absent: every harness.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub harnesses: Option<Vec<HarnessId>>,
+    /// It may manage devices here (`devices.manage` allowed).
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub manages: Option<True>,
+    /// It is the caller's own device.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub here: Option<True>,
     /// A browser's key fingerprint, as that browser shows it; none for a program.
     #[serde(
         default,
@@ -156,7 +192,8 @@ pub struct DevicesListResult {
     pub meta: Option<Meta>,
 }
 
-/// `_ai.localix/devices/revoke`'s params: never `local`, nor the last device of [`OWNER_PROFILE`].
+/// `_ai.localix/devices/revoke`'s params: never `local`, nor the last device but `local` that
+/// manages devices.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
 pub struct DevicesRevokeParams {

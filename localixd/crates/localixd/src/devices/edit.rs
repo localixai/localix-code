@@ -42,32 +42,12 @@ fn refused(error: &impl std::fmt::Display) -> DevicesError {
     DevicesError::Refused(error.to_string())
 }
 
-/// URL-safe base64 without padding (RFC 4648 section 5), as `Buffer.toString('base64url')`.
-pub(crate) fn base64url(bytes: &[u8]) -> String {
-    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-    let symbol = |index: u32| char::from(ALPHABET[(index & 63) as usize]);
-    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
-    for chunk in bytes.chunks(3) {
-        let [a, b, c] = [0, 1, 2].map(|at| u32::from(chunk.get(at).copied().unwrap_or(0)));
-        let joined = (a << 16) | (b << 8) | c;
-        out.push(symbol(joined >> 18));
-        out.push(symbol(joined >> 12));
-        if chunk.len() > 1 {
-            out.push(symbol(joined >> 6));
-        }
-        if chunk.len() > 2 {
-            out.push(symbol(joined));
-        }
-    }
-    out
-}
-
 /// A paired device's token: `lxd_` (a prefix secret scanners find in a leaked paste) and 32
 /// random bytes.
 fn new_token() -> Result<String, DevicesError> {
     let mut bytes = [0_u8; 32];
     localixd_e2e::random(&mut bytes).map_err(|error| refused(&error))?;
-    Ok(format!("lxd_{}", base64url(&bytes)))
+    Ok(format!("lxd_{}", hex::base64url(&bytes)))
 }
 
 /// A device id from its name: lowercase words joined by dashes, at most 56 characters, made
@@ -151,7 +131,7 @@ fn apply(entry: &mut Device, changes: &Changes) -> Result<(), DevicesError> {
 }
 
 /// `access.toml` after `change`, which may refuse, written back with its comments kept.
-fn change_access(
+pub(super) fn change_access(
     home: &Path,
     change: impl FnOnce(&mut AccessConfig) -> Result<(), DevicesError>,
 ) -> Result<(), DevicesError> {
@@ -246,13 +226,28 @@ pub(super) fn change_device(
         || DevicesError::Refused(format!("no device {id}; localixd devices list shows them"));
     let device = DeviceId::try_from(id.to_owned()).map_err(|_unlike| unknown())?;
     change_access(home, |config| {
+        let in_log = (crate::trust::devices(home).unwrap_or_default().into_iter())
+            .find(|each| each.device == device);
         let account = || {
-            crate::trust::devices(home)
-                .unwrap_or_default()
-                .into_iter()
-                .find(|each| each.device == device)
+            in_log
+                .as_ref()
                 .and_then(|each| config.account_entry(&each.name))
         };
+        // A device of the account with no role here starts with none: only a profile gives it
+        // one, and nothing else is written for it (B7).
+        let roleless = || {
+            in_log.as_ref().map(|each| Device {
+                name: DeviceName::try_from(each.name.clone()).ok(),
+                profile: AccessProfile::revoked(),
+                allow: None,
+                ask: None,
+                deny: None,
+                folders: None,
+                harnesses: None,
+                expires: None,
+            })
+        };
+        let listed = config.devices.contains_key(&device);
         let mut entry = match config.devices.get(&device) {
             Some(entry) if entry.profile.is_revoked() && on_revoked == OnRevoked::Lifted => {
                 lifted(entry, account())
@@ -269,11 +264,17 @@ pub(super) fn change_device(
                 harnesses: None,
                 expires: None,
             },
-            None => account().ok_or_else(unknown)?,
+            None => account().or_else(roleless).ok_or_else(unknown)?,
         };
         change(&mut entry)?;
         match (entry.profile.is_revoked(), on_revoked) {
             (false, _) => check_profile(config, entry.profile.as_str())?,
+            (true, _) if !listed => {
+                return Err(DevicesError::Refused(format!(
+                    "{id} has no role here: give it one first, localixd devices set {id} \
+                     --profile <name>"
+                )));
+            }
             (true, OnRevoked::Stays) => {}
             (true, OnRevoked::Lifted) => {
                 return Err(DevicesError::Refused(format!(
@@ -311,12 +312,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn base64url_is_rfc_4648s_without_padding() {
-        assert_eq!(base64url(b""), "");
-        assert_eq!(base64url(b"f"), "Zg");
-        assert_eq!(base64url(b"fo"), "Zm8");
-        assert_eq!(base64url(b"foo"), "Zm9v");
-        assert_eq!(base64url(&[0xfb, 0xff]), "-_8");
+    fn a_token_is_lxd_and_32_bytes_in_base64url() {
         assert_eq!(new_token().unwrap().len(), 4 + 43);
     }
 

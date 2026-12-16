@@ -7780,6 +7780,13 @@ export type AccessChangedNotification = {
   [key: string]: unknown;
 };
 
+export type DevicesChangedNotification = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
 export type DaemonLogNotification = {
   /** The lines, oldest first. */
   entries: LogEntry[];
@@ -7792,7 +7799,7 @@ export type AccessRefusal = {
   /** A capability a client does not know is shown as it came. */
   capability?: "sessions.read" | "sessions.prompt" | "sessions.approve" | "sessions.cancel" | "sessions.start" | "sessions.configure" | "sessions.delete" | "fs.browse" | "files.read" | "files.write" | "git.write" | "usage.read" | "agents.login" | "mcp.local" | "terminals.shell" | "computer.use" | "computer.locked" | "daemon.update" | "devices.manage" | "account.manage" | string;
   /** A reason a client does not know is shown as it came. */
-  reason: "not-granted" | "denied" | "timeout" | "nobody-to-ask" | "revoked" | string;
+  reason: "not-granted" | "denied" | "timeout" | "nobody-to-ask" | "revoked" | "no-role" | string;
   [key: string]: unknown;
 };
 
@@ -7827,6 +7834,11 @@ export type DaemonMeta = {
   browser?: true;
   /** This machine's device id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters. With a project's or a task's id it names that project or task across the person's machines, the same to a client on the machine and one through the relay. Absent while the machine has no device key. */
   machine?: string;
+  /** What the daemon takes of devices beyond protocol 5, said to a client that speaks 6 or later: `roles`, a device of the account is given a role from a client (`_ai.localix/trust/approve`'s `grant`, `_ai.localix/devices/set`) and listed with none. */
+  devices?: {
+    roles: true;
+    [key: string]: unknown;
+  };
   [key: string]: unknown;
 };
 
@@ -7861,6 +7873,8 @@ export type DeviceGrant = {
   };
   folders?: string[];
   harnesses?: string[];
+  /** The device has no role on this machine yet (a device of the account's trust log the machine gave none): every decision is `deny`, and a call that needs a capability is refused `no-role`. */
+  noRole?: true;
   [key: string]: unknown;
 };
 
@@ -7894,7 +7908,18 @@ export type DevicesListResult = {
   devices: {
     id: string;
     name: string;
-    profile: string;
+    /** The device's profile (`revoked` for one its owner revoked here); `null` for a device of the account this machine gave no role, which may do nothing here yet. */
+    profile: string | null;
+    /** What it gets when it asks for the person's shell (`terminals.shell`): asked of a manager each time, allowed or refused. A value a client does not know is read as `deny`. */
+    shell: Decision;
+    /** The folders its role counts in; absent: every folder. */
+    folders?: string[];
+    /** The harnesses its role counts for; absent: every harness. */
+    harnesses?: string[];
+    /** It may manage devices here (`devices.manage` allowed). */
+    manages?: true;
+    /** It is the caller's own device. */
+    here?: true;
     fingerprint?: string;
     created?: string;
     lastSeen?: string;
@@ -7917,6 +7942,32 @@ export type DevicesRevokeParams = {
 };
 
 export type DevicesRevokeResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type DevicesSetParams = {
+  device: string;
+  /** Its profile: gives a device with no role, or a revoked one, its role. */
+  profile?: string;
+  /** Whether its asks for the person's shell are asked, allowed or refused. */
+  shell?: "allow" | "ask" | "deny";
+  /** The folders its role counts in. */
+  folders?: string[];
+  /** The harnesses its role counts for. */
+  harnesses?: string[];
+  name?: string;
+  /** The caller knows it changes its own device out of `devices.manage`. */
+  self?: true;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type DevicesSetResult = {
   _meta?: {
     [key: string]: unknown;
   };
@@ -10581,13 +10632,32 @@ export type TrustApproveParams = {
   code: string;
   /** An enrolment request: 16 random bytes the new device drew, as 22 base64url characters. */
   rid?: string;
+  /** The new device's role on this machine, written in the same act once it is in the log; without it the device joins with no role here. */
+  grant?: {
+    /** A profile `access.toml` can grant: a built-in one (`work`, `owner`, …) or the person's. */
+    profile: string;
+    /** The folders it counts in; absent: every folder. */
+    folders?: string[];
+    /** The harnesses it counts for; absent: every harness. */
+    harnesses?: string[];
+    [key: string]: unknown;
+  };
   _meta?: {
     [key: string]: unknown;
   };
   [key: string]: unknown;
 };
 
-export type TrustApproveResult = TrustState;
+export type TrustApproveResult = {
+  /** The device that joined. */
+  device?: string;
+  /** Why the role asked for it here was not written: it joined all the same, with no role here. */
+  grantError?: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
 
 export type TrustDenyParams = {
   /** An enrolment request: 16 random bytes the new device drew, as 22 base64url characters. */

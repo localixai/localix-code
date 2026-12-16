@@ -120,8 +120,9 @@ localixd acp --machine <device>
   in, so the machine needs no open port for it.
 - **Access per device.** Each device has a grant of its own: the folders and agents it may see,
   what it may do and what it must ask for. A grant is read on every call, and a revoked device
-  loses its connections at once, with nothing that waited for them still sent; a device of your
-  account revoked on a machine stays out of it until you allow it there again. A client that
+  loses its connections at once, with nothing that waited for them still sent. A device of your
+  account gets nothing on a machine until that machine gives it a role, at approval or later,
+  from any client that manages devices; one revoked there stays out until you allow it again. A client that
   stops reading is closed once it falls a bounded way behind, so it neither holds the others nor
   grows the daemon's memory.
 - **Terminals that follow you.** An agent's own interactive program, its terminal sign-in, or

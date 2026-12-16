@@ -713,11 +713,16 @@ read from `access.toml` on every call (S1 in `AGENTS.md`). A grant decides each 
 
 The built-in profiles: `owner` allows everything but `terminals.shell`, `computer.use` and
 `computer.locked`; `full` everything but `devices.manage`, `account.manage`, `terminals.shell`,
-`computer.use` and `computer.locked`; `chat` allows `sessions.read`,
+`computer.use` and `computer.locked`; `work`, a day's work in the device's folders, allows
+`sessions.read`, `sessions.prompt`, `sessions.approve`, `sessions.cancel`, `sessions.start`,
+`sessions.configure`, `fs.browse`, `files.read`, `files.write`, `git.write` and `usage.read`, and
+nothing that administers the machine, signs an agent in or runs a local program; `chat` allows `sessions.read`,
 `sessions.prompt`, `sessions.approve`, `sessions.cancel`, `sessions.start`, `files.read` and
 `usage.read`; `approver` allows `sessions.read`, `sessions.approve` and `sessions.cancel`; `viewer`
 allows `sessions.read`, `files.read` and `usage.read`. No profile allows `terminals.shell`: a shell
-does anything the person can, so a device gets it only where `access.toml` allows it by name. The
+does anything the person can, so a device with a role asks a manager for it each time unless
+`access.toml` allows or denies it by name (an "always" answer, or `_ai.localix/devices/set`'s
+`shell`, writes it there). The
 one exception is `local` while the file does not list it: it may do everything, a shell too, since
 only the person's own programs reach the daemon's socket (0600) and they already run as them; but
 not use the computer, which no built-in grant allows (a program on the socket is not the person at
@@ -768,6 +773,15 @@ A call refused for want of a capability is `-32003`, its `data` the capability a
 | `timeout`       | nobody answered the ask in time (60 s unless `access.toml` says)    |
 | `nobody-to-ask` | the grant says ask, and no device that manages devices is connected |
 | `revoked`       | the device was revoked while the call waited                        |
+| `no-role`       | a device of the account this machine has given no role yet          |
+
+A device of the account's trust log that `access.toml` does not list has no role on the machine
+unless `[defaults] account_profile` gives the account's devices one: it connects, `initialize`
+answers with its grant every capability `deny` and `noRole: true`, and every call that needs a
+capability is refused `no-role`, so a client says it is not allowed on this machine yet. A manager
+gives it a role at approval (`_ai.localix/trust/approve`'s `grant`) or later
+(`_ai.localix/devices/set`); the device's connections hear `_ai.localix/access/changed` and work
+from then on.
 
 A device revoked or narrowed out loses its connections at once; a link stream closes with
 `4403 revoked`. What the daemon had for such a connection and had not yet handed its transport is
@@ -1304,12 +1318,17 @@ Needs `devices.manage`.
 
 ### `_ai.localix/devices/list`
 
-This machine's devices and the profiles an invite may name (built-in ones first). A device that
-manages devices sees every row; any other sees its own alone. Free.
+This machine's devices and the profiles an invite may name (built-in ones first): `local`, those
+`access.toml` lists, then every device of the account's trust log it does not. Each row has its
+`profile` (`null` for a device of the account with no role here, `revoked` for one its owner
+revoked here), its `shell` (`ask`, `allow` or `deny`), the `folders` and `harnesses` its role
+counts in (absent: every one), `manages` when it may manage devices, and `here` on the caller's
+own. A client of protocol 5 is not sent a row with no role. A device that manages devices sees
+every row; any other sees its own alone. Free.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":43,"method":"_ai.localix/devices/list","params":{}}
-{"jsonrpc":"2.0","id":43,"result":{"devices":[{"id":"local","name":"This machine","profile":"owner"},{"id":"web-3fa2c9d1","name":"Phone","profile":"chat","fingerprint":"4CYE-TXT4-4F3T-FY8J","created":"2026-11-28T09:14:03Z","lastSeen":"2026-11-29T11:59:40Z"}],"profiles":["owner","full","chat","approver","viewer","reviewer"]}}
+{"jsonrpc":"2.0","id":43,"result":{"devices":[{"id":"local","name":"This machine","profile":"owner","shell":"allow","manages":true,"here":true},{"id":"web-3fa2c9d1","name":"Phone","profile":"chat","shell":"ask","fingerprint":"4CYE-TXT4-4F3T-FY8J","created":"2026-11-28T09:14:03Z","lastSeen":"2026-11-29T11:59:40Z"},{"id":"4c769ca19f77fc7b0d96762d31be401f","name":"Chrome on Mac","profile":null,"shell":"deny"}],"profiles":["owner","full","work","chat","approver","viewer","reviewer"]}}
 ```
 
 ### `_ai.localix/devices/revoke`
@@ -1318,13 +1337,42 @@ Revokes a device as `localixd devices revoke` does: its tokens or key and its gr
 live connections close (a link stream with `4403 revoked`). A device of the account's trust log
 stays revoked on this machine: its row reads `"profile":"revoked"` and it gets nothing until the
 machine's owner gives it a profile again ([devices.md](devices.md#commands)). `local` cannot be
-revoked, nor the last device of the `owner` profile, nor a device that is not a row of
+revoked, nor the last device but `local` that manages devices, nor a device that is not a row of
 `devices/list`. Needs `devices.manage`.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":44,"method":"_ai.localix/devices/revoke","params":{"device":"web-3fa2c9d1"}}
 {"jsonrpc":"2.0","id":44,"result":{}}
 ```
+
+### `_ai.localix/devices/set`
+
+Changes one device's grant on this machine, as `localixd devices set` does on it: its `profile`
+(which gives a device of the account with no role, or a revoked one, its role), its `shell`
+(`ask`, `allow` or `deny`), its `folders` (absolute, or under `~`), its `harnesses` and its
+`name`; what is absent stays. A device with no role takes a `profile` before anything else. The
+change holds on the device's open connections before the answer: a call it may no longer make
+is refused, a terminal it may no longer reach stops showing to it, and its connections hear
+`_ai.localix/access/changed`. Refused `-32602`: `local` (its own machine changes it); a profile
+`access.toml` cannot grant; the last device but `local` that manages devices changed out of it;
+the caller's own device changed out of managing devices without `self: true`. Needs
+`devices.manage`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":45,"method":"_ai.localix/devices/set","params":{"device":"4c769ca19f77fc7b0d96762d31be401f","profile":"work","shell":"ask","folders":["~/code"]}}
+{"jsonrpc":"2.0","id":45,"result":{}}
+```
+
+Every change to this machine's devices or their grants (a file edited, a pairing, a revoke, a
+role given) is told to the connections that manage devices as `_ai.localix/devices/changed`, so a
+list on screen reads `devices/list` again:
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","method":"_ai.localix/devices/changed","params":{}}
+```
+
+A daemon that takes roles this way says so in `initialize` to a client of protocol 6 or later:
+`ai.localix/daemon` holds `"devices":{"roles":true}`.
 
 ### `_ai.localix/auth/status`, `auth/begin`, `auth/cancel`, `auth/signOut`
 
@@ -1390,8 +1438,12 @@ state, the same every `_ai.localix/trust/changed` carries ([below](#notification
   where the log stands; `devices` and the `enrollKeys` not used yet list what it holds.
 - `requests`: the devices asking to join, each with its `rid`, `device`, `name`, `platform` and
   `ready`, whether its code can be typed yet. `approve` takes the six digits the new device shows
-  (`rid` when more than one is ready), adds it, and answers once the relay took the entry; a code
-  that matches no request is `-32600`. `deny` ends one by its `rid`.
+  (`rid` when more than one is ready), adds it, and answers the `device` that joined once the
+  relay took the entry; a code that matches no request is `-32600`. With `grant` (a `profile`,
+  and `folders` and `harnesses` to narrow it), the new device's role on this machine is written
+  in the same act; without it the device joins with no role here. A role that could not be
+  written is said in `grantError`: the device joined all the same, with no role here. `deny`
+  ends one by its `rid`.
 - `remove` and `rename` name a device of the log; `remove` names an enrolment key not used too.
 - `enrollKey` writes a key a machine with no screen joins with once, `label` what it is for,
   `ttlSeconds` how long it may be used (an hour unless said, a day at most), and answers the key,
@@ -1404,6 +1456,8 @@ state, the same every `_ai.localix/trust/changed` carries ([below](#notification
 {"jsonrpc":"2.0","id":49,"result":{"standing":"member","device":"34750f98bd59fcfc946da45aaabe933b","logId":"0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a","seq":2,"head":"8e1af80c9c01ed93f6649ff46b44ba37094ed4929c1595d241ade9b8d98d6c70","fingerprint":"4CYE-TXT4-4F3T-FY8J","devices":[{"device":"34750f98bd59fcfc946da45aaabe933b","name":"mac","platform":"macos","added":1,"this":true},{"device":"9c1d3f6a0e2b48d7a5c4b3e2f1a0d9c8","name":"vps","platform":"linux","added":2,"this":false}],"enrollKeys":[]}}
 {"jsonrpc":"2.0","id":50,"method":"_ai.localix/trust/requests","params":{}}
 {"jsonrpc":"2.0","id":50,"result":{"requests":[{"rid":"CwsLCwsLCwsLCwsLCwsLCw","device":"6d2b8e4f1a3c5d7e9f0a1b2c3d4e5f60","name":"box","platform":"linux","ready":true}]}}
+{"jsonrpc":"2.0","id":53,"method":"_ai.localix/trust/approve","params":{"code":"482913","rid":"CwsLCwsLCwsLCwsLCwsLCw","grant":{"profile":"work","folders":["~/code"]}}}
+{"jsonrpc":"2.0","id":53,"result":{"device":"6d2b8e4f1a3c5d7e9f0a1b2c3d4e5f60"}}
 {"jsonrpc":"2.0","id":51,"method":"_ai.localix/trust/deny","params":{"rid":"CwsLCwsLCwsLCwsLCwsLCw"}}
 {"jsonrpc":"2.0","id":51,"result":{}}
 {"jsonrpc":"2.0","id":52,"method":"_ai.localix/trust/enrollKey","params":{"label":"ci","ttlSeconds":3600}}

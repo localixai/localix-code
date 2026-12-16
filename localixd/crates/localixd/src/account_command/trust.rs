@@ -97,7 +97,8 @@ pub(super) async fn run(home: &Path, command: TrustCommand) -> Result<(), String
         TrustCommand::Requests { json } => requests(&mut way, json).await?,
         TrustCommand::Approve { code, rid } => {
             let rid = rid.as_deref().map(request_id).transpose()?;
-            trust(&mut way, TrustAsk::Approve { code, rid }).await?;
+            let grant = None;
+            trust(&mut way, TrustAsk::Approve { code, rid, grant }).await?;
             say("Approved: the device is in the account's trust log.");
         }
         TrustCommand::Deny { which } => {

@@ -184,6 +184,31 @@ pub struct TrustApproveParams {
     #[serde(default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rid: Option<RequestId>,
+    /// The new device's role on this machine, written in the same act once it is in the log;
+    /// without it the device joins with no role here.
+    #[serde(default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub grant: Option<crate::ext::roles::RoleGrant>,
+    /// ACP's extension space.
+    #[serde(rename = "_meta", default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub meta: Option<Meta>,
+}
+
+/// `_ai.localix/trust/approve`'s result: the device that joined, and why the role asked for it
+/// here was not kept when it was not (it joined all the same, with no role here).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+#[serde(rename_all = "camelCase")]
+pub struct TrustApproveResult {
+    /// The device that joined.
+    #[serde(default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub device: Option<MachineId>,
+    /// Why the role asked for it here was not written.
+    #[serde(default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub grant_error: Option<String>,
     /// ACP's extension space.
     #[serde(rename = "_meta", default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -351,6 +376,7 @@ crate::wire::objects!(
     TrustRequest,
     TrustRequestsResult,
     TrustApproveParams,
+    TrustApproveResult,
     TrustDenyParams,
     TrustRemoveParams,
     TrustRenameParams,

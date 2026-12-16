@@ -25,7 +25,7 @@ pub use turn::{TurnConfidence, TurnEnded, TurnMeta, TurnSource, TurnState, TurnS
 /// read every one of them open, so a client of 4 is told to update rather than refusing a newer
 /// daemon's answer. A raise keeps [`OLDEST_CLIENT_PROTOCOL`] where it was for at least one
 /// release, and the daemon's version rises with it (`scripts/version-check`).
-pub const LOCALIX_PROTOCOL: u32 = 5;
+pub const LOCALIX_PROTOCOL: u32 = 6;
 
 /// The oldest protocol whose clients this daemon still serves: a connection whose client says a
 /// number from here to [`LOCALIX_PROTOCOL`] is spoken to in that number ([`spoken`]), so a newer
@@ -232,6 +232,22 @@ pub struct DaemonMeta {
         skip_serializing_if = "Option::is_none"
     )]
     pub machine: Option<crate::ext::machines::MachineId>,
+    /// What the daemon takes of devices beyond protocol 5: absent for a client that speaks 5.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub devices: Option<DaemonDevices>,
+}
+
+/// `devices` of [`DaemonMeta`]: the daemon gives a device of the account a role from a client
+/// (`_ai.localix/trust/approve`'s `grant`, `_ai.localix/devices/set`), and lists one with none.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+pub struct DaemonDevices {
+    /// Always `true`.
+    pub roles: True,
 }
 
 /// `ai.localix/harness` on a session and each `session/list` entry: the harness it runs in.
@@ -394,6 +410,7 @@ pub type StateMeta = Meta;
 
 crate::wire::objects!(
     DaemonMeta,
+    DaemonDevices,
     HarnessMeta,
     HarnessPick,
     ProviderMeta,

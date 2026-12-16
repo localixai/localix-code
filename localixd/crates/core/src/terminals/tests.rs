@@ -14,6 +14,7 @@ mod home;
 mod input;
 mod lossless;
 mod reads;
+mod regrant;
 mod rig;
 mod said;
 mod settle_steps;

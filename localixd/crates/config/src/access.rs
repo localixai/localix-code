@@ -36,7 +36,7 @@ pub struct AccessDefaults {
     )]
     pub pairing_profile: Option<AccessProfile>,
     /// The profile every device of the account's trust log gets on this machine unless it is
-    /// listed on its own (`docs/trust.md`); `owner` when not said.
+    /// listed on its own (`docs/trust.md`); when not said, such a device has no role here.
     #[serde(
         default,
         deserialize_with = "present",

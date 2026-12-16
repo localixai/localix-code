@@ -20,7 +20,7 @@ import { readMeta } from './meta.js'
  * serves this client (its `OLDEST_CLIENT_PROTOCOL` and up), so a newer daemon is spoken to as one
  * of this number.
  */
-export const LOCALIX_PROTOCOL = 5
+export const LOCALIX_PROTOCOL = 6
 
 /**
  * The oldest number of a daemon this SDK works with: a daemon answering from here to

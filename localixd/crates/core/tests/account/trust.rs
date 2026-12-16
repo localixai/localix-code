@@ -102,6 +102,19 @@ fn calls() -> Vec<(&'static str, serde_json::Value, TrustAsk)> {
             TrustAsk::Approve {
                 code: "482913".to_owned(),
                 rid: Some(rid()),
+                grant: None,
+            },
+        ),
+        (
+            "_ai.localix/trust/approve",
+            json!({ "code": "482913", "grant": { "profile": "work", "folders": ["/code"] } }),
+            TrustAsk::Approve {
+                code: "482913".to_owned(),
+                rid: None,
+                grant: Some(Box::new(
+                    serde_json::from_value(json!({ "profile": "work", "folders": ["/code"] }))
+                        .unwrap(),
+                )),
             },
         ),
         (
@@ -188,6 +201,7 @@ fn the_owners_calls_are_the_keepers_asks() {
             AccountAnswer::Requests(requests) => serde_json::to_value(requests).unwrap(),
             AccountAnswer::EnrollKey(key) => serde_json::to_value(key).unwrap(),
             AccountAnswer::Done => json!({}),
+            AccountAnswer::Approved(joined) => serde_json::to_value(joined).unwrap(),
             other @ (AccountAnswer::Status(_)
             | AccountAnswer::Begun(_)
             | AccountAnswer::Cancelled

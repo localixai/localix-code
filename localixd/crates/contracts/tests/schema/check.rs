@@ -63,6 +63,7 @@ const REFINED: &[(&str, &str, &str)] = &[
     ),
     ("GitCommitParams", "/message", "trimmed before its length"),
     ("DevicesInviteParams", "/name", "trimmed before its length"),
+    ("DevicesSetParams", "/name", "trimmed before its length"),
     ("SessionRenameParams", "/title", "trimmed before its length"),
     ("DeviceGrant", "/device", "a device id typed as any string"),
     (

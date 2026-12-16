@@ -53,6 +53,8 @@ macro_rules! notifications {
 notifications! {
     /// This connection's device was granted something else: the whole new grant.
     AccessChangedNote = "_ai.localix/access/changed": AccessChanged;
+    /// This machine's devices or their grants changed: to the connections that manage devices.
+    DevicesChangedNote = "_ai.localix/devices/changed": crate::ext::roles::DevicesChanged;
     /// Lines the daemon wrote to its log, to a connection that follows it.
     DaemonLogNote = "_ai.localix/daemon/log": DaemonLog;
     /// Folders under a watched root changed.

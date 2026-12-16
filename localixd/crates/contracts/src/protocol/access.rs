@@ -118,6 +118,10 @@ pub const EXTENSION_ACCESS: &[(&str, MethodAccess)] = &[
         "_ai.localix/devices/revoke",
         needs(DevicesManage, Target::Nothing),
     ),
+    (
+        "_ai.localix/devices/set",
+        needs(DevicesManage, Target::Nothing),
+    ),
     // A harness source's need; a sign-in's is `agents.login`, a shell's `terminals.shell`.
     (
         "_ai.localix/terminals/open",
@@ -256,9 +260,7 @@ pub const EXTENSION_ACCESS: &[(&str, MethodAccess)] = &[
     // a waiting attempt's address and code: the core leaves them out for any other device.
     (
         "_ai.localix/auth/status",
-        MethodAccess::Free(
-            "where the sign-in stands; no token, and a waiting attempt only to account.manage",
-        ),
+        MethodAccess::Free("where the sign-in stands; its waiting attempt to account.manage"),
     ),
     (
         "_ai.localix/auth/begin",

@@ -93,6 +93,7 @@ impl AccessFile {
                 decisions: Decisions::all(Decision::Deny),
                 folders: None,
                 harnesses: None,
+                no_role: None,
                 paths: paths(),
             })
     }
@@ -121,6 +122,7 @@ impl AccessFile {
                 decisions: Decisions::all(Decision::Deny),
                 folders: None,
                 harnesses: None,
+                no_role: None,
                 paths: paths(),
             })
     }
@@ -140,7 +142,7 @@ impl AccessFile {
 
 /// Today in UTC, as `access.toml`'s `expires` is compared with; none for a clock the format
 /// cannot say (past the year 9999), when no device is let in.
-fn today() -> Option<Date> {
+pub(crate) fn today() -> Option<Date> {
     let millis = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| {
@@ -173,7 +175,7 @@ impl AccessFile {
     }
 
     /// What a device of the account's trust log, named `name` there, may do today (`docs/trust.md`):
-    /// its own listing when the file has one, else `[defaults] account_profile`, `owner` unsaid.
+    /// its own listing when the file has one, else `[defaults] account_profile`, else no role.
     #[must_use]
     pub fn account_grant(&self, device: &DeviceId, name: &str) -> Option<DeviceGrant> {
         let day = today()?;

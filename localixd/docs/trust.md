@@ -150,10 +150,11 @@ device of the log, and a `remove` closes that device's sessions at once. The fin
 (16 Crockford characters of the SHA-256 of its id and head) is the same on every device that holds
 the same log.
 
-What a device of the log may do on a machine is that machine's word: the profile
-`[defaults] account_profile` in `access.toml` names, `owner` when it names none, and a shell
-(`terminals.shell`, in no profile) asked of the machine's owner, unless the file lists the device
-on its own ([devices.md](devices.md#another-machine-of-yours)); `localixd devices revoke` lists it
+What a device of the log may do on a machine is that machine's word: nothing until the machine
+gives it a role, by its line in `access.toml` (written at approval with `grant`, by
+`_ai.localix/devices/set` or `localixd devices set`) or by `[defaults] account_profile` for every
+device of the log; with a role, a shell (`terminals.shell`, in no profile) is asked of the
+machine's owner unless its line says otherwise ([devices.md](devices.md#another-machine-of-yours)); `localixd devices revoke` lists it
 `revoked`, and it gets nothing there until the owner allows it again
 ([devices.md](devices.md#commands)). The app on the machine asks the
 person; "always" writes the device's line, so it is asked once.

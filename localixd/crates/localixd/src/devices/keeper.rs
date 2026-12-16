@@ -14,7 +14,7 @@ use localixd_core::{DevicesAnswer, DevicesAsk, Input, Level, Log};
 use tokio::sync::oneshot;
 use tokio::task::JoinSet;
 
-use super::{allow_asked, capability_name, list_devices, read_view, revoke_device};
+use super::{allow_asked, capability_name, list_devices, read_view, revoke_device, set_role};
 use crate::adapters::Mailbox;
 use crate::boot::BootError;
 use crate::invites::{InviteAsk, InviteDesk};
@@ -79,9 +79,13 @@ async fn keep(
     call: DevicesAsk,
 ) {
     let answer = match (keeper, call) {
-        (None, DevicesAsk::List | DevicesAsk::Revoke { .. } | DevicesAsk::Allow { .. }) => {
-            unavailable(NO_DEVICES)
-        }
+        (
+            None,
+            DevicesAsk::List
+            | DevicesAsk::Revoke { .. }
+            | DevicesAsk::Allow { .. }
+            | DevicesAsk::Set { .. },
+        ) => unavailable(NO_DEVICES),
         (None, DevicesAsk::Invite { .. }) => unavailable(NO_INVITES),
         (Some(keeper), DevicesAsk::List) => {
             let home = keeper.home;
@@ -93,6 +97,13 @@ async fn keep(
         }
         (Some(keeper), DevicesAsk::Revoke { device, .. }) => {
             revoke(&mailbox, keeper, log, device).await
+        }
+        (Some(keeper), DevicesAsk::Set { params, by }) => {
+            let change = move |home: &std::path::Path| set_role(home, &params, &by);
+            match regranted(&mailbox, keeper, log, change).await {
+                Ok(()) => DevicesAnswer::Set,
+                Err(answer) => answer,
+            }
         }
         (Some(keeper), DevicesAsk::Allow { device, capability }) => {
             let home = keeper.home;
@@ -138,6 +149,35 @@ async fn revoke(
         }
         Ok(Err(error)) => unavailable(&error.to_string()),
         Err(error) => unavailable(&error.to_string()),
+    }
+}
+
+/// Makes `change` to the files, then mails every device's grant as the watch reads it before the
+/// answer, so the change holds on every open connection first (B7). A refusal is the caller's.
+async fn regranted(
+    mailbox: &Mailbox,
+    keeper: DevicesKeeper,
+    log: Logger,
+    change: impl FnOnce(&std::path::Path) -> Result<(), super::DevicesError> + Send + 'static,
+) -> Result<(), DevicesAnswer> {
+    let DevicesKeeper { home, env, .. } = keeper;
+    let done = tokio::task::spawn_blocking(move || {
+        change(&home)?;
+        Ok::<_, super::DevicesError>(read_view(&home, &env).map(|view| view.told(true)))
+    })
+    .await;
+    match done {
+        Ok(Ok(Ok(grants))) => {
+            drop(mailbox.send(Mail::Input(Input::Grants(grants))).await);
+            Ok(())
+        }
+        Ok(Ok(Err(error))) => {
+            log.write(&Log::new(Level::Warn, "access.unreadable").with("error", error));
+            Ok(())
+        }
+        Ok(Err(super::DevicesError::Refused(why))) => Err(DevicesAnswer::Refused(why)),
+        Ok(Err(error)) => Err(unavailable(&error.to_string())),
+        Err(error) => Err(unavailable(&error.to_string())),
     }
 }
 
