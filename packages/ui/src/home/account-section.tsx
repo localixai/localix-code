@@ -28,38 +28,39 @@ import { putJoinAway, useJoinsAway, useJoinsHeld } from './join-hold.ts'
 import { beginSignIn, useSignInPage } from './sign-in-page.ts'
 
 /**
- * A new device asking to join, as the ui's one dialog: allow it with the six digits it shows, or
- * deny it by Deny alone. Where the machine gives a new device its role with the approval
- * (`roles`), the dialog asks what the device may do on it, under the code. Escape, the close and a press outside only put the question away
+ * A new device asking to join, as the ui's one dialog: add it with the six digits it shows, or
+ * deny it by Deny alone. Under the code the dialog asks what the device may do on the machine
+ * it is let in from (its role there; on the account's other machines it has none until one of
+ * them gives it). Escape, the close and a press outside only put the question away
  * (`away`): the request stays waiting, its row in the Event Center shows the question again, and
  * a person who closed a dialog by habit has refused nothing. Until the new device shows its code
  * there is nothing to type, and the dialog waits.
  */
 function JoinAsk(props: {
   readonly request: JoinRequestView
-  /** The machine's name, where it gives the new device a role; null where it gives none. */
-  readonly machine: string | null
+  /** The machine the device is let in from, by its name. */
+  readonly machine: string
   readonly away: () => void
 }) {
   const host = useHost()
   const { rid, name, ready } = props.request
   const [role, pick] = useState<DeviceRole>('work')
-  const given = ready && props.machine !== null
+
   return (
     <Dialog
       open
       tone="neutral"
       icon="shield"
-      title={`Allow ${name}?`}
+      title={`Add ${name} to Your Account?`}
       detail={
         ready
-          ? `Type the code shown on ${name}. Allow only a device you are setting up yourself.`
+          ? `Type the code shown on ${name}. Add only a device you are setting up yourself.`
           : `Waiting for ${name} to show its code…`
       }
-      yes="Allow"
+      yes="Add"
       no="Deny"
       {...(ready ? { field: { label: `Code on ${name}`, value: '', code: 6 } } : {})}
-      {...(given
+      {...(ready
         ? {
             body: (
               <ChoiceField label={`On ${props.machine}`} choices={ROLES} value={role} pick={pick} />
@@ -67,11 +68,7 @@ function JoinAsk(props: {
           }
         : {})}
       busy={!ready}
-      onYes={(code) =>
-        code
-          ? host.post({ type: 'device.approve', rid, code, role: given ? role : null })
-          : undefined
-      }
+      onYes={(code) => (code ? host.post({ type: 'device.approve', rid, code, role }) : undefined)}
       onNo={() => host.post({ type: 'device.deny', rid })}
       onClose={props.away}
     />
@@ -97,7 +94,7 @@ export function JoinAsks(props: {
     <JoinAsk
       key={keyOf(request)}
       request={request}
-      machine={props.account.roles ? props.machine : null}
+      machine={props.machine}
       away={() => putJoinAway(keyOf(request))}
     />
   ) : null
@@ -190,24 +187,20 @@ function SignedIn(props: { readonly account: LocalixAccountView }) {
       {phone && issuer ? (
         <Row
           name="Manage Account"
-          detail="Your name, password and devices, on the account’s own page."
+          detail="Manage your profile and sign-in methods."
           open={() => window.open(issuer, '_blank', 'noopener,noreferrer')}
         />
       ) : null}
       {phone ? (
         <Row
-          name="Sign Out"
+          name="Sign This Machine Out"
           detail="Your other devices stop reaching this machine. What is on it stays."
           danger
           open={signOut}
         />
       ) : null}
       {!phone && account.issuer ? (
-        <SettingsRow
-          inline
-          label="Manage account"
-          hint="Your name, password and devices, on the account’s own page."
-        >
+        <SettingsRow inline label="Manage account" hint="Manage your profile and sign-in methods.">
           <a
             className="lx-button lx-button-quiet"
             href={account.issuer}
@@ -225,7 +218,7 @@ function SignedIn(props: { readonly account: LocalixAccountView }) {
           hint="Your other devices stop reaching this machine. What is on it stays."
         >
           <Button look="quiet" onClick={signOut}>
-            Sign Out
+            Sign This Machine Out
           </Button>
         </SettingsRow>
       )}

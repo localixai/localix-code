@@ -2,28 +2,28 @@
  * The words for what a device may do on a machine: the three roles a person gives (localixd's
  * profiles `viewer`, `work` and `owner`), each with the sentence that says what it means, and a
  * terminal's three rules. One table, so the dialog that lets a device in and the machine's
- * devices page say the same. And a device as that page shows it (`AccessDevice`), with what a
- * person does to one (`DeviceAct`).
+ * devices page say the same. And what a person does to a device there (`DeviceAct`).
  */
-import type { DeviceRole } from '@localix-code/contracts'
+import type { DeviceRole, DeviceRow, ShellRule } from '@localix-code/contracts'
 import { DEVICE_ROLES } from '@localix-code/contracts'
 
 import type { Choice } from '../controls/choice-field.tsx'
 import { ago } from '../home/app-updates.ts'
 
 /** The roles as a choice. Work is what a new device is offered: enough to work from another
- *  device, and nothing that runs the machine. */
+ *  device, and nothing that runs the machine; Manage is chosen knowingly, for the device a
+ *  person signs agents in, lets devices in and updates the machine from. */
 export const ROLES: readonly Choice<DeviceRole>[] = [
-  { value: 'viewer', label: 'View', said: 'See chats, files and usage. Change nothing.' },
+  { value: 'viewer', label: 'View', said: 'Read chats, files and usage without making changes.' },
   {
     value: 'work',
     label: 'Work',
-    said: 'Chat with agents, change files and git. A terminal asks you first.',
+    said: 'Chat with agents, approve their actions, edit files and make Git changes.',
   },
   {
     value: 'owner',
     label: 'Manage',
-    said: 'Everything in Work, and this machine’s devices, account and updates.',
+    said: 'Everything in Work, plus devices, agent sign-ins, this machine’s account and updates.',
   },
 ]
 
@@ -31,11 +31,14 @@ export const ROLES: readonly Choice<DeviceRole>[] = [
 export const isRole = (profile: string | null): profile is DeviceRole =>
   (DEVICE_ROLES as readonly string[]).includes(profile ?? '')
 
-/** What a terminal does for a device: asks the machine's owner, opens, or never opens. */
-export type ShellRule = 'ask' | 'allow' | 'deny'
-
+/** A terminal's rules as a choice. A terminal runs any command as the person, whatever the
+ *  device's role, so it is asked of a device that manages the machine unless set otherwise. */
 export const SHELLS: readonly Choice<ShellRule>[] = [
-  { value: 'ask', label: 'Ask', said: 'Each terminal asks you on this machine first.' },
+  {
+    value: 'ask',
+    label: 'Ask',
+    said: 'Each terminal needs a yes from a device that manages this machine.',
+  },
   {
     value: 'allow',
     label: 'Always',
@@ -54,28 +57,19 @@ export function roleSaid(profile: string | null): string {
   return ROLES.find((role) => role.value === profile)?.label ?? OTHER[profile] ?? profile
 }
 
-/** One device as the machine's page shows it. */
-export interface AccessDevice {
-  readonly id: string
-  readonly name: string
-  /** The machine's own device: the person at it, who may do everything and is never changed. */
-  readonly local: boolean
-  /** The device this page is drawn on. */
-  readonly here: boolean
-  /** Its profile on this machine: a role, `revoked`, a profile of the person's own file, or null
-   *  for a device of the account this machine gave nothing yet. */
-  readonly role: string | null
-  readonly shell: ShellRule
-  /** When it was let in and last came (ISO), where the machine said. */
-  readonly added: string | null
-  readonly seen: string | null
-  /** Its key's fingerprint; null for the machine's own. */
-  readonly fingerprint: string | null
-}
+/** The machine's own device: the person at it, who may do everything and is never changed. */
+const OWN_DEVICE = 'local'
+export const isOwn = (device: DeviceRow): boolean => device.id === OWN_DEVICE
 
 /** What the person did to a device, for the caller to send. */
 export type DeviceAct =
-  | { readonly type: 'role'; readonly device: string; readonly role: DeviceRole }
+  | {
+      readonly type: 'role'
+      readonly device: string
+      readonly role: DeviceRole
+      /** The device changed is the one the page is drawn on, and the person was asked. */
+      readonly self: boolean
+    }
   | { readonly type: 'shell'; readonly device: string; readonly rule: ShellRule }
   | { readonly type: 'remove'; readonly device: string }
 

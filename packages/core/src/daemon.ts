@@ -55,6 +55,7 @@ interface DaemonInfo {
   readonly harnesses: readonly HarnessView[]
   readonly denied: readonly string[]
   readonly asked: readonly string[]
+  readonly noRole?: true
   readonly device: string | null
 }
 
@@ -92,6 +93,10 @@ export const deniedOf = (access: Obj | null): string[] => decidedAs(access, 'den
  *  is theirs. */
 export const askedOf = (access: Obj | null): string[] => decidedAs(access, 'ask')
 
+/** Whether a grant is that of a device the machine gave no role (`noRole`): said only when so. */
+export const roleless = (access: Obj | null): { readonly noRole?: true } =>
+  bool(access, 'noRole') === true ? { noRole: true } : {}
+
 /** What `ai.localix/daemon` of the `initialize` answer says, as the view shows it. */
 export function daemonInfo(daemon: DaemonMeta): DaemonInfo {
   return {
@@ -100,6 +105,7 @@ export function daemonInfo(daemon: DaemonMeta): DaemonInfo {
     harnesses: harnessViews(daemon.harnesses),
     denied: deniedOf(daemon.access ?? null),
     asked: askedOf(daemon.access ?? null),
+    ...roleless(daemon.access ?? null),
     device: str(daemon.access ?? null, 'device'),
   }
 }

@@ -4,99 +4,76 @@
  * (a role given, a terminal's rule, a device removed). `?control=devices` opens on the list;
  * `&at=<device>` on one device's page, for the geometry checks.
  */
-import type { AccessDevice, DeviceAct } from '@localix-code/ui/catalog'
+import type { DeviceAct, DeviceRow } from '@localix-code/ui/catalog'
 import { DeviceAccess } from '@localix-code/ui/catalog'
 import { useState } from 'react'
 
 const HOUR = 3_600_000
 
-const listed = (now: number): readonly AccessDevice[] => {
+/** A device as the machine lists it: a working one never seen, but for `more`. */
+const row = (id: string, name: string, more: Partial<DeviceRow>): DeviceRow => ({
+  id,
+  name,
+  profile: 'work',
+  shell: 'ask',
+  here: false,
+  manages: false,
+  created: null,
+  lastSeen: null,
+  fingerprint: null,
+  ...more,
+})
+
+const listed = (now: number): readonly DeviceRow[] => {
   const at = (hours: number) => new Date(now - hours * HOUR).toISOString()
   return [
-    {
-      id: 'local',
-      name: 'okak’s MacBook Pro',
-      local: true,
-      here: false,
-      role: 'owner',
+    row('local', 'okak’s MacBook Pro', { profile: 'owner', shell: 'allow', manages: true }),
+    row('chrome', 'Chrome on a Mac', {
+      profile: 'owner',
       shell: 'allow',
-      added: null,
-      seen: null,
-      fingerprint: null,
-    },
-    {
-      id: 'chrome',
-      name: 'Chrome on a Mac',
-      local: false,
       here: true,
-      role: 'owner',
-      shell: 'allow',
-      added: at(24 * 21),
-      seen: at(0),
+      manages: true,
+      created: at(24 * 21),
+      lastSeen: at(0),
       fingerprint: '4F2A-91C3-07BE-D58E',
-    },
-    {
-      id: 'iphone',
-      name: 'Ana’s iPhone',
-      local: false,
-      here: false,
-      role: 'work',
-      shell: 'ask',
-      added: at(24 * 9),
-      seen: at(2),
+    }),
+    row('iphone', 'Ana’s iPhone', {
+      created: at(24 * 9),
+      lastSeen: at(2),
       fingerprint: 'B81D-22F0-6A4C-93E7',
-    },
-    {
-      id: 'pixel',
-      name: 'Pixel 9',
-      local: false,
-      here: false,
-      role: null,
-      shell: 'ask',
-      added: null,
-      seen: null,
-      fingerprint: '77C0-1E5A-D9B2-4406',
-    },
-    {
-      id: 'display',
-      name: 'Wall Display in the Meeting Room on the Second Floor',
-      local: false,
-      here: false,
-      role: 'viewer',
+    }),
+    row('pixel', 'Pixel 9', { profile: null, fingerprint: '77C0-1E5A-D9B2-4406' }),
+    row('display', 'Wall Display in the Meeting Room on the Second Floor', {
+      profile: 'viewer',
       shell: 'deny',
-      added: at(24 * 60),
-      seen: at(24 * 3),
+      created: at(24 * 60),
+      lastSeen: at(24 * 3),
       fingerprint: '0A9E-5C31-F7D4-28BB',
-    },
-    {
-      id: 'old',
-      name: 'Old Laptop',
-      local: false,
-      here: false,
-      role: 'revoked',
-      shell: 'ask',
-      added: at(24 * 200),
-      seen: at(24 * 90),
+    }),
+    row('old', 'Old Laptop', {
+      profile: 'revoked',
+      created: at(24 * 200),
+      lastSeen: at(24 * 90),
       fingerprint: 'E3F1-60A7-1B9D-C254',
-    },
+    }),
   ]
 }
 
 /** A device after each act, as the machine would answer it (S5). */
 const AFTER: {
   readonly [T in DeviceAct['type']]: (
-    device: AccessDevice,
+    device: DeviceRow,
     act: Extract<DeviceAct, { type: T }>,
-  ) => AccessDevice
+  ) => DeviceRow
 } = {
-  role: (device, act) => ({ ...device, role: act.role }),
+  role: (device, act) => ({ ...device, profile: act.role, manages: act.role === 'owner' }),
   shell: (device, act) => ({ ...device, shell: act.rule }),
-  remove: (device) => ({ ...device, role: 'revoked' }),
+  remove: (device) => ({ ...device, profile: 'revoked', manages: false }),
 }
 
 /** The list after an act. */
-function after(devices: readonly AccessDevice[], act: DeviceAct): readonly AccessDevice[] {
-  const change = AFTER[act.type] as (device: AccessDevice, act: DeviceAct) => AccessDevice
+function after(devices: readonly DeviceRow[], act: DeviceAct): readonly DeviceRow[] {
+  const change = AFTER[act.type] as (device: DeviceRow, act: DeviceAct) => DeviceRow
   return devices.map((device) => (device.id === act.device ? change(device, act) : device))
 }
 

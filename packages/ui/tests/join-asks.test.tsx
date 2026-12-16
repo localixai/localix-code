@@ -1,9 +1,8 @@
 /**
  * A device asking to join, asked over the screen: Deny refuses it, while Escape or the dialog's
  * close only puts the question away (nothing is sent, the request stays waiting) until the
- * Event Center's row shows it again; a request that becomes ready asks afresh. Where the machine
- * gives a new device its role with the approval, the dialog asks what it may do here: Work unless
- * the person chooses less or more.
+ * Event Center's row shows it again; a request that becomes ready asks afresh. Under its code the
+ * dialog asks what the device may do on this machine: Work unless the person chooses less or more.
  */
 import type { Intent, LocalixAccountView } from '@localix-code/contracts'
 import { NO_ACCOUNT } from '@localix-code/contracts'
@@ -24,10 +23,9 @@ Object.assign(globalThis, {
 })
 afterAll(() => page.happyDOM.close())
 
-const account = (ready: boolean, roles = false): LocalixAccountView => ({
+const account = (ready: boolean): LocalixAccountView => ({
   ...NO_ACCOUNT,
   state: 'signedIn',
-  roles,
   requests: [{ rid: 'r1', name: 'Chrome on a Mac', platform: 'browser', ready }],
 })
 
@@ -62,13 +60,13 @@ const button = (name: string) =>
 test('the dialog’s close puts the question away and refuses nothing', async () => {
   const flow = await render()
   await flow.draw(account(false))
-  expect(text()).toContain('Allow Chrome on a Mac?')
+  expect(text()).toContain('Add Chrome on a Mac to Your Account?')
   await act(async () => button('Close')?.click())
-  expect(text()).not.toContain('Allow Chrome on a Mac?')
+  expect(text()).not.toContain('Add Chrome on a Mac to Your Account?')
   expect(flow.posted).toEqual([])
   // The Event Center's row for it shows the question again.
   await act(async () => reviewJoins())
-  expect(text()).toContain('Allow Chrome on a Mac?')
+  expect(text()).toContain('Add Chrome on a Mac to Your Account?')
   await flow.end()
 })
 
@@ -76,7 +74,7 @@ test('a request put away asks afresh once its code is there to type', async () =
   const flow = await render()
   await flow.draw(account(false))
   await act(async () => button('Close')?.click())
-  expect(text()).not.toContain('Allow Chrome on a Mac?')
+  expect(text()).not.toContain('Add Chrome on a Mac to Your Account?')
   await flow.draw(account(true))
   expect(text()).toContain('Type the code shown on Chrome on a Mac.')
   await flow.end()
@@ -97,35 +95,25 @@ const typeCode = () =>
     typeInto(page.document.querySelector('input') as unknown as HTMLInputElement, '048213'),
   )
 
-test('a machine that gives no role with the approval asks for the code alone', async () => {
-  const flow = await render()
-  await flow.draw(account(true))
-  expect(chosen()).toBeNull()
-  await typeCode()
-  await act(async () => button('Allow')?.click())
-  expect(flow.posted).toEqual([{ type: 'device.approve', rid: 'r1', code: '048213', role: null }])
-  await flow.end()
-})
-
 test('the new device is given what it may do on this machine: Work unless chosen otherwise', async () => {
   const flow = await render()
-  await flow.draw(account(true, true))
+  await flow.draw(account(true))
   expect(text()).toContain('On okak’s MacBook Pro')
   expect(chosen()).toBe('Work')
-  expect(text()).toContain('A terminal asks you first.')
+  expect(text()).toContain('approve their actions, edit files and make Git changes.')
   await typeCode()
-  await act(async () => button('Allow')?.click())
+  await act(async () => button('Add')?.click())
   expect(flow.posted).toEqual([{ type: 'device.approve', rid: 'r1', code: '048213', role: 'work' }])
   await flow.end()
 })
 
 test('the role the person chooses goes with the approval', async () => {
   const flow = await render()
-  await flow.draw(account(true, true))
+  await flow.draw(account(true))
   await act(async () => button('Manage')?.click())
-  expect(text()).toContain('this machine’s devices, account and updates')
+  expect(text()).toContain('plus devices, agent sign-ins, this machine’s account and updates.')
   await typeCode()
-  await act(async () => button('Allow')?.click())
+  await act(async () => button('Add')?.click())
   expect(flow.posted).toEqual([
     { type: 'device.approve', rid: 'r1', code: '048213', role: 'owner' },
   ])
@@ -134,7 +122,7 @@ test('the role the person chooses goes with the approval', async () => {
 
 test('until the new device shows its code there is no role to choose yet', async () => {
   const flow = await render()
-  await flow.draw(account(false, true))
+  await flow.draw(account(false))
   expect(chosen()).toBeNull()
   await flow.end()
 })

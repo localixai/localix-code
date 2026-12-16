@@ -6,14 +6,15 @@
  * the usage, the chat's settings and the account each have their own section of Settings, never
  * a second copy here. Everything shown is localixd's word, read by the core.
  */
-import type { ViewState } from '@localix-code/contracts'
+import type { Intent, ViewState } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 
 import { useDaemonActions } from '../abilities.tsx'
 import { useHost } from '../host.tsx'
 import { MachineAbout, systemSaid } from '../machines/machine-about.tsx'
-import { MachineDevices } from '../machines/machine-devices.tsx'
+import { DeviceAccess } from '../machines/device-access.tsx'
+import type { DeviceAct } from '../machines/device-roles.ts'
 import type { MachineEntry } from '../machines/machine-list.ts'
 import { FAR_WAYS } from '../machines/machine-list.ts'
 import { useSlots } from '../slots.tsx'
@@ -54,15 +55,40 @@ interface SubOf {
 const SUBS: { readonly [S in Sub]: (of: SubOf) => ReactNode } = {
   log: ({ state, back }) => <DaemonLog state={state} back={back} />,
   about: ({ state, entry, back }) => <MachineAbout state={state} entry={entry} back={back} />,
-  devices: ({ state, self, back }) => (
+  devices: ({ state, entry, self, back }) => (
     <Page title="Devices" back={back}>
-      <MachineDevices
-        devices={state.devices}
-        self={{ id: state.connection.device ?? null, said: self }}
-        bare
-      />
+      <Devices state={state} machine={entry.name} self={self} />
     </Page>
   ),
+}
+
+/** What the person did to a device, as the intent the core sends the machine. */
+const ACTS: {
+  readonly [T in DeviceAct['type']]: (act: Extract<DeviceAct, { type: T }>) => Intent
+} = {
+  role: (act) => ({ type: 'devices.role', device: act.device, role: act.role, self: act.self }),
+  shell: (act) => ({ type: 'devices.shell', device: act.device, rule: act.rule }),
+  remove: (act) => ({ type: 'devices.revoke', device: act.device }),
+}
+
+/** The machine's devices (the panel reads them as it opens), each act sent to the machine. */
+function Devices(props: {
+  readonly state: ViewState
+  readonly machine: string
+  readonly self: string
+}) {
+  const host = useHost()
+  const { devices } = props.state
+  return (
+    <DeviceAccess
+      machine={props.machine}
+      self={props.self}
+      read={devices.read}
+      devices={devices.devices}
+      now={Date.now()}
+      act={(act) => host.post((ACTS[act.type] as (act: DeviceAct) => Intent)(act))}
+    />
+  )
 }
 
 /** The main page's rows: localixd's state, the host's own rows, and the machine's pages. */

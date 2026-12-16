@@ -32,9 +32,14 @@
   as the person chooses: Once (what the question opens on), For Now (while the device stays
   connected), or Always, each
   with a line saying what it means. Before, every Allow was for good.
-- Letting a new device in asks what it may do on the machine, under its code: View, Work (what
-  the question opens on) or Manage, each with a line of what it means; shown where the machine
-  gives a role with the approval.
+- A device has a role on each machine, given by the machine: View, Work or Manage. Letting a
+  new device in ("Add Ana’s iPhone to Your Account?") asks its role on the machine it is let in
+  from, under its code, Work unless the person chooses otherwise. A machine's Devices page lists
+  every device of the account with its role in words (one the machine gave nothing says "Not
+  allowed yet"); a device's own page gives its role and its terminal's rule (Ask, Always, Never),
+  each with a line of what it means, and removes it after asking. A device with no role on a
+  machine sees that machine as "Not allowed yet", with where a role is given. Needs localixd
+  0.10.0.
 - Signing an agent in by its own program is a step, not a terminal to decipher: where the
   program asks to open a page, the panel says where to continue ("Continue on github.com"),
   shows the code to type there with its copy, and opens the page by a button (the address read

@@ -6,13 +6,13 @@
  * remove itself, and is asked before it gives up managing the machine: nothing here would give
  * that back.
  */
-import type { DeviceRole } from '@localix-code/contracts'
+import type { DeviceRole, DeviceRow } from '@localix-code/contracts'
 import { useState } from 'react'
 
 import { ChoiceField } from '../controls/choice-field.tsx'
 import { Dialog } from '../controls/dialog.tsx'
 import { FactRow, Group, Page, Row } from '../home/daemon-rows.tsx'
-import type { AccessDevice, DeviceAct } from './device-roles.ts'
+import type { DeviceAct } from './device-roles.ts'
 import { agoOf, isRole, ROLES, SHELLS } from './device-roles.ts'
 
 /** What the page asks before it acts: removing the device, or this device lowering itself. */
@@ -20,6 +20,9 @@ type Asked = { readonly kind: 'remove' } | { readonly kind: 'lower'; readonly ro
 
 /** The profiles a terminal's rule is not offered for: nothing there opens one. */
 const NO_SHELL: readonly (string | null)[] = [null, 'viewer', 'revoked']
+
+/** The profiles of a device that is not in: there is nothing to remove it from. */
+const NOT_IN: readonly (string | null)[] = [null, 'revoked']
 
 /** What is said under the roles while none is chosen. */
 const NONE_SAID: Readonly<Record<string, string>> = {
@@ -32,11 +35,11 @@ function noneSaid(role: string | null): string {
 }
 
 /** The device's facts, each a row; what the machine did not say is left out. */
-function Facts(props: { readonly device: AccessDevice; readonly now: number }) {
+function Facts(props: { readonly device: DeviceRow; readonly now: number }) {
   const { device, now } = props
   const facts: readonly (readonly [string, string | null])[] = [
-    ['Allowed', agoOf(device.added, now)],
-    ['Last seen', agoOf(device.seen, now)],
+    ['Allowed', agoOf(device.created, now)],
+    ['Last seen', agoOf(device.lastSeen, now)],
     ['Key', device.fingerprint],
   ]
   return (
@@ -75,7 +78,7 @@ const ANSWERS: {
   readonly [K in Asked['kind']]: (asked: Extract<Asked, { kind: K }>, device: string) => DeviceAct
 } = {
   remove: (_asked, device) => ({ type: 'remove', device }),
-  lower: (asked, device) => ({ type: 'role', device, role: asked.role }),
+  lower: (asked, device) => ({ type: 'role', device, role: asked.role, self: true }),
 }
 
 const answerOf = (asked: Asked, device: string): DeviceAct =>
@@ -83,7 +86,7 @@ const answerOf = (asked: Asked, device: string): DeviceAct =>
 
 function Ask(props: {
   readonly asked: Asked
-  readonly device: AccessDevice
+  readonly device: DeviceRow
   readonly machine: string
   readonly yes: () => void
   readonly close: () => void
@@ -104,7 +107,7 @@ function Ask(props: {
 }
 
 export function DevicePage(props: {
-  readonly device: AccessDevice
+  readonly device: DeviceRow
   readonly machine: string
   readonly now: number
   readonly act: (act: DeviceAct) => void
@@ -114,9 +117,9 @@ export function DevicePage(props: {
   const [asked, ask] = useState<Asked | null>(null)
   const self = device.here
   const pick = (role: DeviceRole) => {
-    if (role === device.role) return
-    if (self && device.role === 'owner') ask({ kind: 'lower', role })
-    else act({ type: 'role', device: device.id, role })
+    if (role === device.profile) return
+    if (self && device.manages) ask({ kind: 'lower', role })
+    else act({ type: 'role', device: device.id, role, self: false })
   }
   const answer = () => {
     if (asked) act(answerOf(asked, device.id))
@@ -127,11 +130,11 @@ export function DevicePage(props: {
       <ChoiceField
         label={`On ${machine}`}
         choices={ROLES}
-        value={isRole(device.role) ? device.role : null}
-        none={noneSaid(device.role)}
+        value={isRole(device.profile) ? device.profile : null}
+        none={noneSaid(device.profile)}
         pick={pick}
       />
-      {NO_SHELL.includes(device.role) ? null : (
+      {NO_SHELL.includes(device.profile) ? null : (
         <ChoiceField
           label="Terminal"
           choices={SHELLS}
@@ -140,7 +143,7 @@ export function DevicePage(props: {
         />
       )}
       <Facts device={device} now={props.now} />
-      {self || device.role === 'revoked' || device.role === null ? null : (
+      {self || NOT_IN.includes(device.profile) ? null : (
         <Group>
           <Row name="Remove from This Machine" danger open={() => ask({ kind: 'remove' })} />
         </Group>

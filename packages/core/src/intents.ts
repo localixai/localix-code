@@ -54,7 +54,7 @@ import { onForgetIntent, onPinIntent } from './projects.ts'
 import { onAccountIntent } from './localix-account.ts'
 import { onTaskIntent } from './tasks/index.ts'
 import { onLogIntent, onRestartIntent } from './machine.ts'
-import { askDevices, onRevokeIntent } from './devices.ts'
+import { askDevices, onRevokeIntent, onRoleIntent, onShellIntent } from './devices.ts'
 import { onFlagIntent, onSettingIntent } from './prefs.ts'
 import { onChangeUndo } from './undo.ts'
 import { paneOf } from './terminal-panes.ts'
@@ -144,6 +144,8 @@ const INTENTS: Intents = {
   'daemon.log': (tx, _view, intent) => onLogIntent(tx, intent),
   'devices.read': (tx) => askDevices(tx),
   'devices.revoke': (tx, _view, intent) => onRevokeIntent(tx, intent.device),
+  'devices.role': (tx, _view, intent) => onRoleIntent(tx, intent),
+  'devices.shell': (tx, _view, intent) => onShellIntent(tx, intent),
   'devices.answer': (tx, _view, intent) => onAccessAnswer(tx, intent),
   'account.signin': (tx, _view, intent) => onAccountIntent(tx, intent),
   'account.signout': (tx, _view, intent) => onAccountIntent(tx, intent),

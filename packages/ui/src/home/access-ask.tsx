@@ -85,7 +85,7 @@ function AccessAsk(props: {
       detail={[
         `${ask.device} asks to ${wants.title.toLowerCase()}${where} on ${machine}.`,
         wants.said,
-        'Allow it only for a device of your own.',
+        'Allow only if you just asked for this on that device.',
       ]
         .filter(Boolean)
         .join(' ')}

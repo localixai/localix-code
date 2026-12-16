@@ -152,6 +152,8 @@ export function intentHandlers(
     'daemon.log': toCore,
     'devices.read': toCore,
     'devices.revoke': toCore,
+    'devices.role': toCore,
+    'devices.shell': toCore,
     'devices.answer': toCore,
     'account.signin': toCore,
     'account.signout': toCore,

@@ -29,7 +29,7 @@ import { evidence, pageSeen, within } from './decode-page.ts'
 import { TASK_INTENTS } from './decode-tasks.ts'
 import { TERMINAL_INTENTS, terminalKey } from './decode-terminal.ts'
 import type { FieldValue } from './session.ts'
-import { ACCESS_ANSWERS } from './machine.ts'
+import { ACCESS_ANSWERS, DEVICE_ROLES, SHELL_RULES } from './machine.ts'
 import { asCommand } from './own-agent.ts'
 import { SETTING_FIELDS, isFlagName } from './prefs.ts'
 import type { Route } from './state.ts'
@@ -232,6 +232,17 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
   'daemon.log': fields({ type: literal('daemon.log'), on: boolean }),
   'devices.read': fields({ type: literal('devices.read') }),
   'devices.revoke': fields({ type: literal('devices.revoke'), device: string }),
+  'devices.role': fields({
+    type: literal('devices.role'),
+    device: string,
+    role: oneOf(DEVICE_ROLES),
+    self: boolean,
+  }),
+  'devices.shell': fields({
+    type: literal('devices.shell'),
+    device: string,
+    rule: oneOf(SHELL_RULES),
+  }),
   'devices.answer': fields({
     type: literal('devices.answer'),
     ask: string,

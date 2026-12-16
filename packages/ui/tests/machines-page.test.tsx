@@ -1,7 +1,8 @@
 /**
  * The machines screen as a person uses it: every machine the host lists, the one in use marked
  * and the others a press away; the machine in use as it says itself; its devices read as the
- * screen opens, Revoke asked first, and a code made for a new device shown to be read; and what
+ * screen opens, each with its role and a page of its own (its role, its terminal, Remove asked
+ * first); and what
  * the grant denies this device left out.
  */
 import { afterAll, expect, test } from 'bun:test'
@@ -43,6 +44,9 @@ const READY = {
         id: 'local',
         name: 'This machine',
         profile: 'owner',
+        shell: 'allow',
+        here: false,
+        manages: true,
         fingerprint: null,
         created: null,
         lastSeen: null,
@@ -50,7 +54,10 @@ const READY = {
       {
         id: 'web-3fa2c9d1',
         name: 'Phone',
-        profile: 'full',
+        profile: 'work',
+        shell: 'ask',
+        here: false,
+        manages: false,
         fingerprint: '4CYE-TXT4-4F3T-FY8J',
         created: '2026-12-01T09:00:00Z',
         lastSeen: null,
@@ -131,12 +138,14 @@ test('the machine in use opens its whole page: its system one step away, its dev
     (element.querySelector('[aria-label="Back"]') as unknown as HTMLElement | null)?.click(),
   )
   openRow(element, 'Devices')
-  // The machine's own device cannot be revoked: one Revoke, the phone's.
-  const revokes = buttons(element, 'Revoke')
-  expect(revokes).toHaveLength(1)
-  act(() => revokes[0]?.click())
+  // The machine's own device only says what it is; the phone's row says its role and opens.
+  expect(element.textContent).toContain('The person at this machine')
+  openRow(element, 'Phone')
+  const remove = buttons(element, 'Remove from This Machine')
+  expect(remove).toHaveLength(1)
+  act(() => remove[0]?.click())
   expect(posted.some((intent) => intent.type === 'devices.revoke')).toBe(false)
-  const yes = buttons(page.document.body, 'Revoke').at(-1)
+  const yes = buttons(page.document.body, 'Remove').at(-1)
   act(() => yes?.click())
   expect(posted).toContainEqual({ type: 'devices.revoke', device: 'web-3fa2c9d1' })
   done()
@@ -148,29 +157,20 @@ test('no code is made here for a new device: it joins through the account', () =
   done()
 })
 
-test('two devices of one name differ by their ids; this device is said so, not revoked', () => {
-  const twice = {
-    ...READY,
-    devices: {
-      asks: [],
-      read: true,
-      devices: ['web-aaaa0000', 'web-bbbb1111'].map((id) => ({
-        id,
-        name: 'Localix Code',
-        profile: 'owner',
-        fingerprint: null,
-        created: null,
-        lastSeen: null,
-      })),
-    },
-  }
-  const { element, done } = draw(twice, { ...SLOT([]), self: 'This browser' })
+test('a role given on a device’s page is asked of the machine', () => {
+  const { element, posted, done } = draw(READY, SLOT([]))
   openRow(element, 'This Mac')
   openRow(element, 'Devices')
-  const text = element.textContent ?? ''
-  expect(text).toContain('This browser · owner')
-  expect(text).toContain('web-bbbb1111 · owner')
-  expect(buttons(element, 'Revoke')).toHaveLength(1)
+  openRow(element, 'Phone')
+  act(() => buttons(element, 'View')[0]?.click())
+  expect(posted).toContainEqual({
+    type: 'devices.role',
+    device: 'web-3fa2c9d1',
+    role: 'viewer',
+    self: false,
+  })
+  act(() => buttons(element, 'Always')[0]?.click())
+  expect(posted).toContainEqual({ type: 'devices.shell', device: 'web-3fa2c9d1', rule: 'allow' })
   done()
 })
 

@@ -10,7 +10,9 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { DeviceAccess } from '../src/machines/device-access.tsx'
-import type { AccessDevice, DeviceAct } from '../src/machines/device-roles.ts'
+import type { DeviceRow } from '@localix-code/contracts'
+
+import type { DeviceAct } from '../src/machines/device-roles.ts'
 import { confirm } from './support/dialog.ts'
 import { openPage } from './support/page.ts'
 
@@ -24,29 +26,34 @@ afterAll(() => page.happyDOM.close())
 
 const NOW = Date.parse('2026-12-16T12:00:00Z')
 
-const device = (id: string, name: string, more: Partial<AccessDevice> = {}): AccessDevice => ({
+const device = (id: string, name: string, more: Partial<DeviceRow> = {}): DeviceRow => ({
   id,
   name,
-  local: false,
-  here: false,
-  role: 'work',
+  profile: 'work',
   shell: 'ask',
-  added: '2026-12-01T09:00:00Z',
-  seen: '2026-12-16T10:00:00Z',
+  here: false,
+  manages: false,
+  created: '2026-12-01T09:00:00Z',
+  lastSeen: '2026-12-16T10:00:00Z',
   fingerprint: '4F2A-91C3',
   ...more,
 })
 
-const DEVICES: readonly AccessDevice[] = [
-  device('local', 'okak’s MacBook Pro', { local: true, role: 'owner', fingerprint: null }),
-  device('chrome', 'Chrome on a Mac', { here: true, role: 'owner', shell: 'allow' }),
+const DEVICES: readonly DeviceRow[] = [
+  device('local', 'okak’s MacBook Pro', { profile: 'owner', manages: true, fingerprint: null }),
+  device('chrome', 'Chrome on a Mac', {
+    here: true,
+    profile: 'owner',
+    manages: true,
+    shell: 'allow',
+  }),
   device('iphone', 'Ana’s iPhone'),
-  device('pixel', 'Pixel 9', { role: null, seen: null }),
-  device('old', 'Old Laptop', { role: 'revoked' }),
-  device('ci', 'Build Server', { role: 'reviewer' }),
+  device('pixel', 'Pixel 9', { profile: null, lastSeen: null }),
+  device('old', 'Old Laptop', { profile: 'revoked' }),
+  device('ci', 'Build Server', { profile: 'reviewer' }),
 ]
 
-async function draw(devices: readonly AccessDevice[] = DEVICES) {
+async function draw(devices: readonly DeviceRow[] = DEVICES) {
   page.document.body.innerHTML = ''
   const node = page.document.createElement('div')
   page.document.body.append(node)
@@ -115,7 +122,7 @@ test('a device’s page gives its role, with a line of what the role means', asy
   await open('Ana’s iPhone')
   expect(chosen('On okak’s MacBook Pro')).toBe('Work')
   await press('View')
-  expect(shown.acts).toEqual([{ type: 'role', device: 'iphone', role: 'viewer' }])
+  expect(shown.acts).toEqual([{ type: 'role', device: 'iphone', role: 'viewer', self: false }])
   await shown.end()
 })
 
@@ -125,7 +132,7 @@ test('a device not let in yet has no role chosen, and choosing one lets it in', 
   expect(chosen('On okak’s MacBook Pro')).toBeNull()
   expect(text()).toContain('Not allowed on this machine yet.')
   await press('Work')
-  expect(shown.acts).toEqual([{ type: 'role', device: 'pixel', role: 'work' }])
+  expect(shown.acts).toEqual([{ type: 'role', device: 'pixel', role: 'work', self: false }])
   await shown.end()
 })
 
@@ -136,7 +143,7 @@ test('the terminal’s rule is chosen beside the role, but not for a device that
   await press('Always')
   expect(shown.acts).toEqual([{ type: 'shell', device: 'iphone', rule: 'allow' }])
   await shown.end()
-  const viewer = await draw([device('tv', 'Wall Display', { role: 'viewer' })])
+  const viewer = await draw([device('tv', 'Wall Display', { profile: 'viewer' })])
   await open('Wall Display')
   expect(page.document.querySelector('[role="radiogroup"][aria-label="Terminal"]')).toBeNull()
   await viewer.end()
@@ -161,7 +168,7 @@ test('this device is asked before it gives up managing the machine, and cannot r
   expect(shown.acts).toEqual([])
   expect(text()).toContain('Stop Managing okak’s MacBook Pro from This Device?')
   await act(async () => confirm('Stop Managing'))
-  expect(shown.acts).toEqual([{ type: 'role', device: 'chrome', role: 'work' }])
+  expect(shown.acts).toEqual([{ type: 'role', device: 'chrome', role: 'work', self: true }])
   await shown.end()
 })
 
@@ -184,4 +191,15 @@ test('until the machine’s list is read, the page says it is reading', async ()
   )
   expect(text()).toContain('Reading the devices…')
   await act(async () => root.unmount())
+})
+
+test('two devices of one name are told apart by the start of their ids', async () => {
+  const shown = await draw([
+    device('web-aaaa0000', 'Localix Code', { here: true }),
+    device('web-bbbb1111', 'Localix Code'),
+  ])
+  const rows = [...page.document.querySelectorAll('.lx-setting')].map((each) => each.textContent)
+  expect(rows[0]).toContain('This browser')
+  expect(rows[1]).toContain('web-bbbb')
+  await shown.end()
 })

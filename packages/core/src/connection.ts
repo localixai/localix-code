@@ -128,6 +128,7 @@ export function onConnected(tx: Tx, event: Extract<HostEvent, { kind: 'connected
     harnesses: info.harnesses,
     denied: info.denied,
     asked: info.asked,
+    ...(info.noRole === true ? { noRole: true as const } : {}),
     ...(info.device === null ? {} : { device: info.device }),
   } as const
   setGreeted(tx, change, outdated)

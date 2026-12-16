@@ -136,6 +136,40 @@ describe('signing out', () => {
   })
 })
 
+describe('a role given with the approval', () => {
+  test('the role goes with the approval as the new device’s grant on this machine', () => {
+    const driver = signedIn()
+    driver.intent({ type: 'device.approve', rid: REQUEST.rid, code: '482913', role: 'work' })
+    expect(driver.last('_ai.localix/trust/approve')?.params).toEqual({
+      rid: REQUEST.rid,
+      code: '482913',
+      grant: { profile: 'work' },
+    })
+  })
+
+  test('an approval’s answer is not read as the log: the account’s devices stay', () => {
+    const driver = signedIn()
+    const before = account(driver).devices
+    expect(before.length).toBeGreaterThan(0)
+    driver.intent({ type: 'device.approve', rid: REQUEST.rid, code: '482913', role: 'work' })
+    driver.answer('_ai.localix/trust/approve', { device: REQUEST.device })
+    expect(account(driver).devices).toEqual(before)
+    expect(account(driver).standing).toBe('member')
+  })
+
+  test('a device let in whose role was not kept is said, not passed over', () => {
+    const driver = signedIn()
+    driver.intent({ type: 'device.approve', rid: REQUEST.rid, code: '482913', role: 'work' })
+    const effects = driver.answer('_ai.localix/trust/approve', {
+      device: REQUEST.device,
+      grantError: 'access.toml could not be written',
+    })
+    expect(effects.some((one) => 'text' in one && one.text.includes('its role was not kept'))).toBe(
+      true,
+    )
+  })
+})
+
 describe("the account's devices", () => {
   test('a new device asks, is read again for its code, and is approved with the digits', () => {
     const driver = signedIn()

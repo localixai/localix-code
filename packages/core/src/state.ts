@@ -60,6 +60,7 @@ export type Tag =
   | { readonly kind: 'system' }
   | { readonly kind: 'devices' }
   | { readonly kind: 'revoke' }
+  | { readonly kind: 'deviceSet' }
   /** The Localix Account and its devices (`localix-account.ts`): the sign-in asked (`account`) or
    *  begun (`accountBegin`); an act answered by the devices as they are now (`trust`), or by
    *  nothing to show (`accountAct`), or the sign-out, shown at once and read again if refused

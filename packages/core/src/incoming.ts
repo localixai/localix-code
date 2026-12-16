@@ -63,7 +63,7 @@ import {
 import type { Answers } from './answers.ts'
 import { ACCOUNT_ANSWERS, onAuthChanged, onRequest, onTrust } from './localix-account.ts'
 import { TASK_ANSWERS, TASK_NOTES } from './tasks/index.ts'
-import { DEVICE_ANSWERS } from './devices.ts'
+import { DEVICE_ANSWERS, onDevicesChanged } from './devices.ts'
 import {
   onLogFailed,
   onLogged,
@@ -279,6 +279,7 @@ const NOTIFICATIONS: Notes = {
   '_ai.localix/harnesses/preparing': onPreparing,
   'auth/status_update': onSignInChanged,
   '_ai.localix/access/changed': onAccess,
+  '_ai.localix/devices/changed': (tx) => onDevicesChanged(tx),
   '_ai.localix/session/gap': onGap,
   '_ai.localix/terminals/frame': onAnyTerminalFrame,
   '_ai.localix/terminals/exited': onAnyTerminalExited,

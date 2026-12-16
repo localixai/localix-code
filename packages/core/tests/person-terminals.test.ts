@@ -247,6 +247,23 @@ test('a shell the machine’s owner did not allow says why in a person’s words
   expect(refusedFor('not-granted')).toBe('raw words of localixd')
 })
 
+/** The machine telling this device its grant, with what `access` adds to it. */
+const told = (access: Record<string, unknown>) => ({
+  jsonrpc: '2.0',
+  method: '_ai.localix/access/changed',
+  params: { access: { device: 'web-1', name: 'Chrome', decisions: GRANT, ...access } },
+})
+
+describe('a device the machine gave no role', () => {
+  test('is marked so while it has none, and no longer once a role is given', () => {
+    const driver = new Driver().ready()
+    driver.line(told({ noRole: true }))
+    expect(driver.view.connection.noRole).toBe(true)
+    driver.line(told({}))
+    expect(driver.view.connection.noRole).toBeUndefined()
+  })
+})
+
 describe('a shell left to the machine’s owner', () => {
   test('a shell the machine’s owner is asked for says so while it waits', () => {
     const driver = new Driver().ready()

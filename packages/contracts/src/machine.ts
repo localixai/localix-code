@@ -73,12 +73,25 @@ export interface SystemView {
 export const DEVICE_ROLES = ['viewer', 'work', 'owner'] as const
 export type DeviceRole = (typeof DEVICE_ROLES)[number]
 
-/** One device the machine lets in, as `_ai.localix/devices/list` lists it. */
+/** What a terminal does for a device: asks a device that manages the machine, opens, or never
+ *  opens. A word localixd says that is not here reads as `deny`, the least. */
+export const SHELL_RULES = ['ask', 'allow', 'deny'] as const
+export type ShellRule = (typeof SHELL_RULES)[number]
+
+/** One device of the machine, as `_ai.localix/devices/list` lists it: every one it lets in and
+ *  every device of the account, whether or not it gave it a role. */
 export interface DeviceRow {
   readonly id: string
   readonly name: string
-  /** The profile its grant extends (`owner`, `full`, `chat`…). */
-  readonly profile: string
+  /** The profile its grant extends (`owner`, `work`, `viewer`, the person's own…), `revoked`
+   *  for one taken out here, or null for a device of the account this machine gave no role. */
+  readonly profile: string | null
+  /** What it gets when it asks for the person's shell. */
+  readonly shell: ShellRule
+  /** It is the device this connection is. */
+  readonly here: boolean
+  /** It may manage the machine's devices. */
+  readonly manages: boolean
   /** Its key's fingerprint, for a device paired by a key; null for the machine's own. */
   readonly fingerprint: string | null
   /** When it was paired and last came (ISO), when the machine said. */
@@ -110,7 +123,13 @@ export interface DevicesView {
 
 export const NO_DEVICES: DevicesView = { read: false, devices: [], asks: [] }
 
-export const DEVICE_INTENT_NAMES = ['devices.read', 'devices.revoke', 'devices.answer'] as const
+export const DEVICE_INTENT_NAMES = [
+  'devices.read',
+  'devices.revoke',
+  'devices.answer',
+  'devices.role',
+  'devices.shell',
+] as const
 
 /** The person's answer to a device's ask: this one time, while the asking device stays connected,
  *  for good (localixd keeps it), or no. */
@@ -122,5 +141,15 @@ export type DeviceIntent =
   | { readonly type: 'devices.read' }
   /** A device of the machine loses its access (`_ai.localix/devices/revoke`). */
   | { readonly type: 'devices.revoke'; readonly device: string }
+  /** A device is given its role on the machine (`_ai.localix/devices/set`); `self` when the
+   *  person knows this device changes itself out of managing the machine. */
+  | {
+      readonly type: 'devices.role'
+      readonly device: string
+      readonly role: DeviceRole
+      readonly self: boolean
+    }
+  /** A terminal's rule for a device (`_ai.localix/devices/set`). */
+  | { readonly type: 'devices.shell'; readonly device: string; readonly rule: ShellRule }
   /** The person's answer to a device's ask (`AccessAnswer`). */
   | { readonly type: 'devices.answer'; readonly ask: string; readonly answer: AccessAnswer }

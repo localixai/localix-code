@@ -72,7 +72,6 @@ const ACCOUNT: LocalixAccountView = {
     { id: 'b2'.repeat(16), name: 'build-box', platform: 'linux', here: false },
   ],
   requests: [],
-  roles: true,
   joining: null,
   problem: null,
 }

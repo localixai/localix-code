@@ -220,6 +220,8 @@ export interface ConnectionView {
   /** What the machine's owner is asked for each time this device wants it (`terminals.shell` for
    *  a device of the account, until they allow it for good); absent: nothing. */
   readonly asked?: readonly string[]
+  /** The machine gave this device no role: it is connected and may do nothing here yet. */
+  readonly noRole?: true
   /** This device's id at the machine (`access.device`: `local`, `web-…`), once it said. */
   readonly device?: string
   /**

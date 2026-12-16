@@ -70,9 +70,6 @@ export interface LocalixAccountView {
   readonly fingerprint: string | null
   readonly devices: readonly AccountDeviceView[]
   readonly requests: readonly JoinRequestView[]
-  /** Whether this machine gives a new device its role with the approval (`device.approve`'s
-   *  `role`); a localixd that does not lets it in with what its own file says. */
-  readonly roles: boolean
   /** This machine's own request while it waits, and its code once a device of the log shows it. */
   readonly joining: { readonly code: string | null } | null
   /** What went wrong, in localixd's words (a sign-in ended, a conflict, a split, a log not read). */
@@ -92,7 +89,6 @@ export const NO_ACCOUNT: LocalixAccountView = {
   fingerprint: null,
   devices: [],
   requests: [],
-  roles: false,
   joining: null,
   problem: null,
 }
@@ -114,7 +110,7 @@ export type AccountIntent =
   | { readonly type: 'account.signin'; readonly how: 'browser' | 'code' }
   | { readonly type: 'account.signout' }
   /** Let a new device into the account with the code it shows, giving it `role` on this machine
-   *  (null where the machine takes none, `LocalixAccountView.roles`), or turn it away
+   *  (null: it joins with none here, and the machine is asked for one later), or turn it away
    *  (`_ai.localix/trust/approve`, `trust/deny`). */
   | {
       readonly type: 'device.approve'

@@ -3,7 +3,8 @@
  * page, About This Machine): one word and one line under it, from the connection's phase, the
  * way to the machine and where this device's joining of the account stands. A machine reached
  * from afar is "Connecting…", never "Starting…" (that is a localixd of this computer coming up);
- * a device not yet let in waits for approval, and one refused says why.
+ * a device not yet let in waits for approval, and one refused says why. A machine that answers
+ * and gave this device no role says so, and where a role is given.
  */
 import type { AccountState, Phase, ViewState } from '@localix-code/contracts'
 
@@ -54,11 +55,18 @@ const IN: { readonly [S in AccountState]: boolean } = {
   needsLogin: false,
 }
 
+const NO_ROLE = 'Not allowed yet'
+const NO_ROLE_SAID = 'A device that manages this machine gives this one its role, in its Devices.'
+
 export function machineSaid(state: ViewState, far: boolean): MachineSaid {
   const { phase } = state.connection
   const { account } = state
   const words = (far ? FAR : NEAR)[phase]
   const plain = { name: words, said: null, link: LINK[phase] ?? words, waits: false }
+  // The machine answers and gave this device no role: it is reached, and nothing is offered
+  // here until a device that manages it gives one.
+  if (UP[phase] && state.connection.noRole === true)
+    return { name: NO_ROLE, said: NO_ROLE_SAID, link: NO_ROLE, waits: true }
   if (!far || UP[phase]) return plain
   // A machine talks only to the devices its account's log holds: until this one is let in, the
   // link is not coming, and saying "Connecting…" would have a person wait for nothing.
