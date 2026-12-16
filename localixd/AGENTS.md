@@ -170,7 +170,10 @@ every session ended), against `perf-release-profile`'s `abort`.
 | `scripts/fuzz [SECONDS]` | every fuzz target in turn (nightly) |
 
 The toolchain is `rust-toolchain.toml`'s. CI (`localixd-ci.yml` in the repository's `.github/workflows/`) runs `scripts/check` on
-Linux and macOS with cargo-deny 0.22.2, cargo-about 0.9.3, shellcheck 0.11.0 and cargo-nextest 0.9.150. A release is a
+Linux at a push, all but the benches, with cargo-deny 0.22.2, cargo-about 0.9.3, shellcheck 0.11.0 and
+cargo-nextest 0.9.150; run by hand (`gh workflow run localixd-ci.yml`) it adds the benches and
+macOS, which are otherwise a person's own run before a push and before a tag (`scripts/check` on a
+Mac), and the release's gate runs the whole of it again. A release is a
 tag `localixd-v<version>` matching `Cargo.toml`'s version (`localixd-release.yml`,
 `docs/development.md`, "Release"); `install.sh`'s `RELEASE_KEY` is the public half of the
 `LOCALIXD_RELEASE_KEY` secret, and the release refuses to sign with any other.

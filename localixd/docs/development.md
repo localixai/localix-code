@@ -80,9 +80,11 @@ scripts/check --only install,deny
 The daemon is the folder `localixd/` of the localix-code repository, and its workflows are in
 that repository's root `.github/workflows/` (GitHub reads them nowhere else), named
 `localixd-*.yml`; each runs its steps in `localixd/` and starts only for a change under it.
-CI (`localixd-ci.yml`) runs `scripts/check` on Linux and macOS with the pinned toolchain,
-cargo-deny 0.22.2, cargo-about 0.9.3, shellcheck 0.11.0 and bun, and scans the history of
-`localixd/` for secrets. Here, `scripts/notices` takes cargo-about 0.9.3 from PATH, else
+CI (`localixd-ci.yml`) runs `scripts/check` on Linux at every push, all but the benches, with the
+pinned toolchain, cargo-deny 0.22.2, cargo-about 0.9.3, shellcheck 0.11.0 and bun, and scans the
+history of `localixd/` for secrets. The benches and macOS (what differs there: the file watch,
+the process table) run when the workflow is started by hand (`gh workflow run localixd-ci.yml`):
+run `scripts/check` on a Mac before a push that touches them and before a tag. Here, `scripts/notices` takes cargo-about 0.9.3 from PATH, else
 installs it once into `target/tools`; `scripts/check` takes cargo-deny, shellcheck and bun from
 PATH. The SDK is a member of the repository's Bun workspace: `scripts/check` installs its
 packages at the repository's root when `sdk/node_modules` is missing.
