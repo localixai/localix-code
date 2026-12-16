@@ -167,6 +167,7 @@ export class AccountSession {
    *  says it is gone. An issuer that does not say (out of reach, busy) is `OutOfReach`: the
    *  token stays kept for the next try. */
   static async resumed(deps: SessionDeps): Promise<AccountSession | null> {
+    await namedAgain(deps)
     const answer = await relayToken(deps)
     if (gone(answer)) {
       deps.store.removeItem(REFRESH)
@@ -231,6 +232,26 @@ export class AccountSession {
     this.deps.store.removeItem(PROFILE)
     this.deps.signedOut(refused)
   }
+}
+
+/**
+ * Asks who is signed in again where the tab holds a session and no name for it (UserInfo did not
+ * answer at the sign-in): a refresh for the issuer's own token, the one UserInfo takes, then the
+ * profile kept. Quiet: whatever does not go leaves the session as it was, for the relay's refresh
+ * after it to judge.
+ */
+async function namedAgain(deps: SessionDeps): Promise<void> {
+  const kept = deps.store.getItem(REFRESH)
+  if (kept === null || keptOf(deps.store.getItem(PROFILE)) !== null) return
+  const answer = await post(deps, {
+    grant_type: 'refresh_token',
+    refresh_token: kept,
+    client_id: deps.config.clientId,
+  }).catch((): TokenAnswer => null)
+  if (answer === null || 'refused' in answer) return
+  if (answer.tokens.refresh !== null) deps.store.setItem(REFRESH, answer.tokens.refresh)
+  const profile = await askProfile(deps.fetch, deps.config.issuer, answer.tokens.access)
+  if (profile !== null) deps.store.setItem(PROFILE, JSON.stringify(profile))
 }
 
 /** The refresh under way for each store: a second ask joins it rather than spend the same

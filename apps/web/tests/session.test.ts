@@ -199,3 +199,19 @@ test('a reload with the issuer busy is out of reach, the token kept; gone, it is
   expect(await AccountSession.returned(s.deps, `${ORIGIN}/`)).toBeNull()
   expect(s.store.items.has('localix.web.refresh')).toBe(false)
 })
+
+test('a session with no name kept asks who signed in again at the next load', async () => {
+  const s = setUp()
+  // UserInfo refused at the sign-in: the session stands without a name.
+  s.issuer.profile = null
+  await signedIn(s)
+  expect(keptProfile(s.deps)).toBeNull()
+  s.issuer.profile = { sub: 'person-1', name: 'Ana Lima' }
+  const before = s.issuer.userinfo.length
+  await AccountSession.returned(s.deps, `${ORIGIN}/`)
+  expect(s.issuer.userinfo.length).toBe(before + 1)
+  expect(keptProfile(s.deps)?.name).toBe('Ana Lima')
+  // Named, it is not asked again at each load.
+  await AccountSession.returned(s.deps, `${ORIGIN}/`)
+  expect(s.issuer.userinfo.length).toBe(before + 1)
+})

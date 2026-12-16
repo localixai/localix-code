@@ -7,6 +7,9 @@
   hours whatever the server said, and a person went on running the release before. A browser is
   remembered as signed in from its sign-in on, not only once a machine let it in, so its next tab
   signs in by itself.
+- The Web names who is signed in: a session with no name kept (the account service did not
+  answer at the sign-in) asks again at the next load, and a person with no picture is drawn as
+  their initials, two letters as the account's own page draws them.
 
 ## 0.12.1
 

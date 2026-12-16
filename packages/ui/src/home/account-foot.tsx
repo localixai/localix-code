@@ -28,14 +28,24 @@ export function shownName(account: LocalixAccountView): string | null {
   return said?.trim() ?? null
 }
 
-/** The picture localixd keeps, else the name's first letter on a quiet disc. */
+/** Up to two letters of a name: its first word's and its last word's, as the account's own page
+ *  draws a person with no picture ("Ana Lima" is AL, "ana" is A). */
+export function initialsOf(name: string): string {
+  const words = name.trim().split(/\s+/u).filter(Boolean)
+  const letters = [words[0], words.length > 1 ? words.at(-1) : undefined]
+    .map((word) => (word ? Array.from(word)[0] : undefined))
+    .filter((letter): letter is string => letter !== undefined)
+  return letters.join('').toLocaleUpperCase()
+}
+
+/** The person's picture, else their initials on a quiet disc. */
 function Avatar(props: { readonly account: LocalixAccountView; readonly name: string }) {
   const { picture } = props.account
   return picture ? (
     <img className="lx-acct-pic" src={picture} alt="" />
   ) : (
     <span className="lx-acct-pic lx-acct-initial" aria-hidden="true">
-      {props.name.charAt(0).toUpperCase()}
+      {initialsOf(props.name)}
     </span>
   )
 }
