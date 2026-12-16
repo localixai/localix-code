@@ -21,9 +21,9 @@ It works in VS Code 1.96 and later and in editors built on it (Cursor, Windsurf,
 
 ## Install
 
-- **VS Code:** [Localix Code on the Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=localix.code),
-  or `ext install localix.code` in Quick Open (Ctrl+P, Cmd+P on macOS).
-- **Cursor, Windsurf, VSCodium:** [Localix Code on Open VSX](https://open-vsx.org/extension/localix/code),
+- **VS Code:** [Localix Code on the Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=localix.localix-code),
+  or `ext install localix.localix-code` in Quick Open (Ctrl+P, Cmd+P on macOS).
+- **Cursor, Windsurf, VSCodium:** [Localix Code on Open VSX](https://open-vsx.org/extension/localix/localix-code),
   or search for Localix Code in the Extensions view.
 - **A `.vsix`:** take `code-<version>.vsix` from the newest `vscode-v` release on
   [GitHub](https://github.com/localixai/localix-code/releases?q=vscode-v&expanded=true), then

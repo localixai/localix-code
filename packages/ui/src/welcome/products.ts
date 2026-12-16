@@ -33,7 +33,7 @@ const FACES: { readonly [P in Product]: ProductFace } = {
   vscode: {
     name: 'Localix Code for VS Code',
     place: 'VS Code',
-    url: 'https://marketplace.visualstudio.com/items?itemName=localix.code',
+    url: 'https://marketplace.visualstudio.com/items?itemName=localix.localix-code',
   },
   chrome: {
     name: 'Localix Code for Chrome',

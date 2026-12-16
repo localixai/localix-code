@@ -194,7 +194,7 @@ describe('is-listed.sh', () => {
   test('openvsx: passes when the registry has the version', () => {
     const result = run('is-listed.sh', ['openvsx', '0.6.0'])
     expect(result.code).toBe(0)
-    expect(result.log).toContain('https://open-vsx.org/api/localix/code/0.6.0')
+    expect(result.log).toContain('https://open-vsx.org/api/localix/localix-code/0.6.0')
   })
 
   test('openvsx: fails when it does not', () => {

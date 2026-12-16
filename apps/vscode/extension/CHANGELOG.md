@@ -5,6 +5,15 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-16
+
+### Changed
+
+- The extension's identifier in the marketplaces is `localix.localix-code` (`ext install
+  localix.localix-code`): the Marketplace holds the bare name `code`, so `localix.code` could
+  never be published. A copy installed from a `.vsix` under the old identifier is a different
+  extension to the editor: uninstall it once.
+
 ## [0.10.0] - 2026-12-16
 
 - A device has a role on each machine: View, Work or Manage. A machine's Devices page lists every

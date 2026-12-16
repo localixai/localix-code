@@ -84,7 +84,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           mkdir release
-          cp "apps/vscode/extension/code-$VERSION.vsix" release/
+          cp "apps/vscode/extension/localix-code-$VERSION.vsix" release/
           awk -v v="$VERSION" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' \
             apps/vscode/extension/CHANGELOG.md > release/notes.md
           test -s release/notes.md || { echo "no CHANGELOG section for $VERSION"; exit 1; }
@@ -145,7 +145,7 @@ jobs:
       - name: publish the file that was built
         env:
           VERSION: ${{ needs.build.outputs.version }}
-        run: bun run --cwd apps/vscode/extension publish:marketplace "$GITHUB_WORKSPACE/release/code-$VERSION.vsix"
+        run: bun run --cwd apps/vscode/extension publish:marketplace "$GITHUB_WORKSPACE/release/localix-code-$VERSION.vsix"
       - name: the Marketplace lists it
         env:
           VERSION: ${{ needs.build.outputs.version }}
@@ -180,7 +180,7 @@ jobs:
       - name: publish the file that was built
         env:
           VERSION: ${{ needs.build.outputs.version }}
-        run: bun run --cwd apps/vscode/extension publish:openvsx "$GITHUB_WORKSPACE/release/code-$VERSION.vsix"
+        run: bun run --cwd apps/vscode/extension publish:openvsx "$GITHUB_WORKSPACE/release/localix-code-$VERSION.vsix"
       - name: Open VSX lists it
         env:
           VERSION: ${{ needs.build.outputs.version }}
@@ -207,7 +207,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.build.outputs.version }}
         run: |
-          file="code-$VERSION.vsix"
+          file="localix-code-$VERSION.vsix"
           title="Localix Code for VS Code $VERSION"
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release edit "$GITHUB_REF_NAME" --title "$title" --notes-file release/notes.md --latest=false

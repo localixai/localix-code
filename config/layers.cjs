@@ -145,9 +145,9 @@ module.exports = {
     uses: [`${SCOPE}contracts`, `${SCOPE}view`, `${SCOPE}ui`],
     npm: [],
   },
-  // The extension's manifest is its marketplace identity (`localix.code`), so its name is `code`,
-  // unscoped.
-  code: {
+  // The extension's manifest is its marketplace identity (`localix.localix-code`), so its name is
+  // `localix-code`, unscoped.
+  'localix-code': {
     dir: 'apps/vscode/extension',
     layer: 3,
     uses: [`${SCOPE}contracts`, `${SCOPE}view`, `${SCOPE}core`, `${SCOPE}runtime`],

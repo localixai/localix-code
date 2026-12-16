@@ -9,6 +9,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 interface Manifest {
+  readonly name: string
+  readonly publisher: string
   readonly displayName: string
   readonly description: string
   readonly icon: string
@@ -108,10 +110,17 @@ describe('the README', () => {
     expect(firstScreen).toContain('macOS and Linux')
   })
 
+  test('its identifier in the marketplaces is localix.localix-code', () => {
+    // The Marketplace holds the bare name `code`: no extension may take it.
+    expect(`${manifest.publisher}.${manifest.name}`).toBe('localix.localix-code')
+  })
+
   test('it installs from the marketplaces, with the .vsix as the way around them', () => {
-    expect(readme).toContain('https://marketplace.visualstudio.com/items?itemName=localix.code')
-    expect(readme).toContain('https://open-vsx.org/extension/localix/code')
-    expect(readme).toContain('ext install localix.code')
+    expect(readme).toContain(
+      'https://marketplace.visualstudio.com/items?itemName=localix.localix-code',
+    )
+    expect(readme).toContain('https://open-vsx.org/extension/localix/localix-code')
+    expect(readme).toContain('ext install localix.localix-code')
     expect(readme).not.toMatch(/until it is in the marketplaces/i)
     expect(readme).not.toMatch(/code-\d+\.\d+\.\d+\.vsix/)
   })
