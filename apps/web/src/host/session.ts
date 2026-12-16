@@ -1,7 +1,9 @@
 /**
- * The Web's account session: the sign-in finished (the code exchanged at `/oauth/token`, then
- * the relay's token asked by a refresh naming the relay as `resource`), the token refreshed
- * before it ends by one timer for that moment, and sign-out.
+ * The account session of a page that holds its own tokens (the app on the Mac and the phone,
+ * `token-account.ts`; the Web in a browser holds none, `service-account.ts`): the sign-in
+ * finished (the code exchanged at `/oauth/token`, then the relay's token asked by a refresh naming
+ * the relay as `resource`), the token refreshed before it ends by one timer for that moment, and
+ * sign-out.
  *
  * Where the tokens live, and why:
  * - The access token (the relay's, short-lived) is held in memory only: it is what every request
@@ -23,6 +25,7 @@
 import type { Scope } from '@localix-code/transport-relay'
 
 import type { AccountConfig, Fetch, Way } from './account-config.ts'
+import { SignInError } from './account-port.ts'
 import type { Profile } from './profile.ts'
 import { askProfile, keptOf } from './profile.ts'
 import type { Entropy, Pending } from './sign-in.ts'
@@ -69,13 +72,6 @@ const RETRY_MOST_MS = 5 * 60_000
 const PENDING = 'localix.web.signin'
 const REFRESH = 'localix.web.refresh'
 const PROFILE = 'localix.web.profile'
-
-/** Why a sign-in or a resumed session did not come about. */
-export class SignInError extends Error {
-  constructor(readonly reason: string) {
-    super(`sign-in failed: ${reason}`)
-  }
-}
 
 function keptPending(store: TabStore): Pending | null {
   try {

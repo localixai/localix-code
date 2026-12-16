@@ -97,6 +97,16 @@ host has. Nothing in a shared package asks which host it runs in; there is no `i
 A native part (VS Code's diff view) draws the same state through an interface the shared stack
 defines. It never carries its own copy of the logic behind it.
 
+**The page's account.** The page's way in (`apps/web/src/host/account-gate.ts`) is written
+against one port, `account-port.ts`: a signed-in session (its scope, how the relay is reached, the
+account's machines, a socket held open, sign-out) and the way in around it (start a sign-in, read
+an answer, the profile, forget). Two ways give it. The page in a browser holds no token: it asks
+Localix Code's session service under its own origin and folder (`service-account.ts`,
+`server/docs/SESSION.md`), and reaches the relay through the service's asks (`sessionAsks` of
+`transport-relay`, `Reach` with `account`); the shell's page (the Mac, the phone) signs in itself
+as a program and holds its own tokens (`token-account.ts` over `session.ts`, `Reach` with
+`token`). Nothing past the port asks which one it has.
+
 ## Layout
 
 One composition for every width: no phone and desktop twins of a screen or a component. The

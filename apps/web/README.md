@@ -85,15 +85,26 @@ only from the app's native library folder. A release build speaks plain HTTP and
 
 The browser's window never waits for the account: it opens on this computer (paired by its code)
 or with no machine, and the page's own account (`src/host/web-account.ts`, on the one owner every
-host shares, `src/host/page-account.ts`) is read beside it, its session the tab's
-(`sessionStorage`). Sign In is in the side, a card in the new chat with no machine (Sign in to
-Localix Account), and a row of Machines. It leaves the tab for the account service, whose own page
-offers GitHub and Google, once a look at its discovery document says it answers (else the step
-says so, with Try Again); the answer comes back to the page's origin, which goes back to the
-address it left from. Who signed in is asked of UserInfo once, with the token the code was
-exchanged for, and kept for the tab: the side names the person, Manage Account… opens the
-account's page, Sign Out revokes the session. The window shows the page's account, not the
-machine's (`src/host/account-view.ts`), its join requests kept.
+host shares, `src/host/page-account.ts`) is read beside it. The page holds no token: it signs in
+through Localix Code's session service (`src/host/service-account.ts`, the server's
+`docs/SESSION.md`), which answers under the page's own origin and folder (`/auth`, `/code/auth`
+on the local stand: `serviceBase` in `src/host/account-config.ts`, from the page's base) and holds
+the account's tokens behind one cookie. At each load the page asks who is signed in
+(`GET /auth/session`: the account, the relay's address, the profile). Sign In is in the side, a
+card in the new chat with no machine (Sign in to Localix Account), and a row of Machines: it leaves
+the tab for `/auth/signin` with the page's own path to come back to, once a look says the service
+answers (else the step says so, with Try Again); a sign-in that failed comes back as `?signin=`,
+read once and taken out of the address. The side names the person, Manage Account… opens the
+account's page, Sign Out is the service's (`POST /auth/signout`). Any ask the service answers
+`401` ends the session in the page, said so; one out of reach keeps it. The machines, the trust
+log and each socket's ticket are asked of the service, the device's proof signed over the digest
+the ticket came with; while a socket to a machine is open, its deadline is moved once a minute
+before it (`/auth/keep`, one due moment, never a period). Nothing of the session is kept in the
+browser's storage but whether it signed in before, for the sign-in with nothing shown. The window
+shows the page's account, not the machine's (`src/host/account-view.ts`), its join requests kept.
+The app on the Mac and the phone signs in itself instead and holds its own tokens
+(`src/host/app-account.ts`, `src/host/session.ts`); the gate is written against one port both
+ways give (`src/host/account-port.ts`).
 
 Once the way in opens (this browser in the account's trust log, its code approved on a machine:
 `localixd devices approve`), the account's machines join the crumbs' menu and Machines
@@ -102,7 +113,9 @@ through the relay, this computer's own port tried first. This computer stays fir
 computer as a machine of the account is found by its key in the trust log and left out. Signed in
 from a window with no machine, the account's first machine opens. `LOCALIX_ACCOUNT=local` builds
 for the platform on this computer (http://localhost:8787, whose `localix-web` client admits
-http://127.0.0.1:5311); any other build for id.localix.ai (`src/host/account-place.ts`).
+http://127.0.0.1:5311, the app's account); any other build for id.localix.ai
+(`src/host/account-place.ts`). The Web's own account is wherever the page is served: its session
+service is beside it.
 
 ## The ways to a machine (Android)
 

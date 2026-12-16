@@ -1,9 +1,11 @@
 /**
- * Where the Web's account lives, in one place: the account service that signs the person in
- * (the issuer), the relay that reaches the account's machines, and the Web's own client there
+ * Where the account lives, in one place: the account service that signs the person in (the
+ * issuer), the relay that reaches the account's machines, and the app's own client there
  * (`localix-web`, a page client: public, PKCE, answered cross-origin from its redirect URIs'
- * origins; localix-platform `docs/CONTRACT.md` sections 1 and 11). The relay is the access
- * token's audience (`resource`), so a token the page holds is the relay's alone.
+ * origins; localix-platform `docs/CONTRACT.md` sections 1 and 11), for the app, which holds its
+ * own tokens: the relay is the access token's audience (`resource`), so a token it holds is the
+ * relay's alone. The Web in a browser holds none: it asks Localix Code's session service, under
+ * its own origin (`serviceBase`; the server's `docs/SESSION.md`).
  */
 
 /** The upstreams a person may sign in with at the issuer, in the order they are offered. */
@@ -42,3 +44,12 @@ export const PLATFORM: AccountConfig = {
 
 /** A request as the account's code makes one: `fetch`, narrowed to what it uses. */
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>
+
+/**
+ * Where Localix Code's session service answers for a page served from `page` (its origin and
+ * folder, as `pageAddress` gives it from the page's base): `/auth` under the folder the page is
+ * served from, so `/auth` at code.localix.ai and `/code/auth` on the local stand, which serves
+ * the page under `/code/` and passes that path to the service whole.
+ */
+export const serviceBase = (page: string): string =>
+  `${new URL(page).pathname.replace(/\/+$/, '')}/auth`

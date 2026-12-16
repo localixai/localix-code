@@ -95,10 +95,10 @@ function webOpen(given: Rig & { readonly to?: string }): boolean {
   const host: PageClient = machines.host(scopeOf(given), machine, () =>
     machineHost({
       connect: relayConnect({
-        relay: given.relay,
+        // The rig's page holds the bearer itself, as the app does.
+        reach: () => ({ relay: given.relay, token: rig?.token ?? '' }),
         scope: scopeOf(given),
         machine,
-        token: () => rig?.token ?? '',
         local: null,
       }),
       post,

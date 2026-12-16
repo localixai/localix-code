@@ -47,6 +47,7 @@ export { syncLog } from './browser/log-sync.ts'
 export { RelayError } from './browser/relay.ts'
 export type { AccountAsks, Given, Reach } from './browser/relay.ts'
 export { sessionAsks } from './browser/session-asks.ts'
+export type { SessionAsks } from './browser/session-asks.ts'
 export { START, stepDevice } from './core/device.ts'
 export type {
   Checked,

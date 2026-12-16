@@ -9,10 +9,13 @@
  * storage), so a session outlives the app's process.
  */
 import type { AccountConfig } from './account-config.ts'
+import { accountMachines } from './account-machines.ts'
 import type { PageAccount } from './page-account.ts'
 import { pageAccount } from './page-account.ts'
+import { pageSessionDeps } from './page-session.ts'
 import type { TabStore } from './session.ts'
 import { carriesAnswer } from './sign-in.ts'
+import { tokenWay } from './token-account.ts'
 
 /** The app's own scheme: where the issuer sends the person back, `ai.localix.code:/`. */
 export const APP_SCHEME = 'ai.localix.code:'
@@ -42,7 +45,11 @@ export const isReturn = (url: string): boolean =>
 export function appAccount(deps: AppAccountDeps): PageAccount {
   const account: PageAccount = pageAccount({
     config: deps.config,
-    origin: APP_SCHEME,
+    // The app holds its own tokens: the session of `session.ts`, kept in the host's store.
+    way: (hooks) =>
+      tokenWay(pageSessionDeps(deps.config, hooks, deps.store), APP_SCHEME, (relay, token) =>
+        accountMachines(relay, token),
+      ),
     go: (address) =>
       void deps.browse(address).catch((error: unknown) => {
         deps.warn(`opening the sign-in: ${String(error)}`)
@@ -50,7 +57,6 @@ export function appAccount(deps: AppAccountDeps): PageAccount {
       }),
     returns: deps.returns,
     isReturn,
-    store: deps.store,
     refreshed: deps.refreshed,
     name: deps.name,
     direct: false,

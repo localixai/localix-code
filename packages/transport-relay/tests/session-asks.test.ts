@@ -99,3 +99,69 @@ test('an answer past its bound is not read', async () => {
   const error = await asks.log(0n).catch((thrown: unknown) => thrown)
   expect(error).toBeInstanceOf(RelayError)
 })
+
+test('the machines are read by a GET, passed as the relay gave them', async () => {
+  const list = '[{"device":"' + 'ab'.repeat(16) + '","name":"desk"}]'
+  const { asked, asks } = service(() => new Response(list, { status: 200 }))
+  expect(await asks.machines()).toBe(list)
+  expect(asked[0]?.url).toBe('/code/auth/machines')
+  expect(asked[0]?.init.method ?? 'GET').toBe('GET')
+  const refused = service(() => json({ error: 'relay' }, 502))
+  const error = await refused.asks.machines().catch((thrown: unknown) => thrown)
+  expect((error as RelayError).status).toBe(502)
+})
+
+test('keep names the page’s device in a POST of its own and answers the new deadline', async () => {
+  const { asked, asks } = service(() => json({ deadline: 1_800_000_600 }))
+  expect(await asks.keep('cd'.repeat(16))).toBe(1_800_000_600)
+  const [one] = asked
+  expect(one?.url).toBe('/code/auth/keep')
+  expect(one?.init.method).toBe('POST')
+  expect(new Headers(one?.init.headers).get('x-localix-code')).toBe('1')
+  expect(one?.init.body).toBe(JSON.stringify({ device: 'cd'.repeat(16) }))
+  for (const body of [{}, { deadline: 'soon' }, { deadline: -1 }, { deadline: 1.5 }, []]) {
+    const bad = service(() => json(body))
+    expect(await bad.asks.keep('cd'.repeat(16)).catch((e: unknown) => e)).toBeInstanceOf(RelayError)
+  }
+  const ended = service(() => json({ error: 'signed_out' }, 401))
+  const error = await ended.asks.keep('cd'.repeat(16)).catch((thrown: unknown) => thrown)
+  expect((error as RelayError).status).toBe(401)
+})
+
+test('each ticket’s deadline is told, so the page knows when to keep its sockets', async () => {
+  const told: number[] = []
+  const reply = (() =>
+    Promise.resolve(
+      json({
+        ticket: TICKET,
+        tokenDigest: base64url(DIGEST),
+        expiresIn: 30,
+        deadline: 1_800_000_000,
+      }),
+    )) as unknown as typeof fetch
+  const asks = sessionAsks({ fetch: reply, base: '/auth', told: (at) => told.push(at) })
+  await asks.ticket({ purpose: 'enroll' })
+  expect(told).toEqual([1_800_000_000])
+})
+
+test('a ticket answer without its deadline is no ticket', async () => {
+  const { asks } = service(() =>
+    json({ ticket: TICKET, tokenDigest: base64url(DIGEST), expiresIn: 30 }),
+  )
+  expect(await asks.ticket({ purpose: 'enroll' }).catch((e: unknown) => e)).toBeInstanceOf(
+    RelayError,
+  )
+})
+
+test('who is signed in is a GET read as text; sign-out is a POST of the page’s own', async () => {
+  const { asked, asks } = service((one) =>
+    one.url.endsWith('/signout') ? new Response(null, { status: 204 }) : json({ signedIn: false }),
+  )
+  expect(await asks.session()).toBe('{"signedIn":false}')
+  await asks.signOut()
+  expect(asked.map((one) => one.url)).toEqual(['/code/auth/session', '/code/auth/signout'])
+  expect(asked[1]?.init.method).toBe('POST')
+  expect(new Headers(asked[1]?.init.headers).get('x-localix-code')).toBe('1')
+  const refused = service(() => json({ error: 'cross_site' }, 403))
+  expect(await refused.asks.signOut().catch((e: unknown) => e)).toBeInstanceOf(RelayError)
+})

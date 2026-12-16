@@ -13,7 +13,6 @@ import { useState } from 'react'
 import type { Opened } from '../src/host/account-gate.ts'
 import { WEB_ACCOUNT } from '../src/host/account-place.ts'
 import { followNetwork } from '../src/host/lifecycle.ts'
-import { accountMachines } from '../src/host/account-machines.ts'
 import { accountList, readAgain } from '../src/host/machine-list.ts'
 import { Machines } from '../src/host/machines.ts'
 import type { PageAccount } from '../src/host/page-account.ts'
@@ -35,11 +34,11 @@ const deviceName = (): string => `Localix Code at ${location.host}`
  *  sooner it would refuse this one for good. */
 const reachOf = (account: PageAccount, opened: Opened, local: string) => (id: string) => {
   const connect = relayConnect({
-    relay: account.config.relay,
+    reach: opened.session.reach,
     scope: opened.session.scope,
     machine: id,
-    token: () => opened.session.token(),
     local,
+    opened: opened.session.opened,
   })
   return () => account.gate.joined.then(connect)
 }
@@ -74,18 +73,19 @@ async function openedWindow(
     const parts = noneParts(account)
     return <NoMachineYet parts={parts} offline={opened.offline} />
   }
-  const reach = {
-    relay: account.config.relay,
-    token: opened.session.token(),
-    scope: opened.session.scope,
-  }
+  const { session } = opened
+  const reach = { reach: session.reach(), scope: session.scope }
   const here = await findHere(reach, local, opened.machines)
-  // Read again when a computer joins the account (Add Another Computer hears it), with the
-  // session's token then: the list the relay has of the account's machines online.
+  // Read again when a computer joins the account (Add Another Computer hears it), as the session
+  // asks then: the list the relay has of the account's machines online.
   const listed = (found: Parameters<typeof accountList>[0]) =>
     accountList(found, here, 'This Computer')
   const others = readAgain(listed(opened.machines), () =>
-    accountMachines(account.config.relay, opened.session.token()).then(listed),
+    session.machines().then((found) => {
+      // The session is gone: the gate says so; the list stays as it was.
+      if (found === 'ended') throw new Error('the session ended')
+      return listed(found)
+    }),
   )
   const web: WebSide = {
     account,

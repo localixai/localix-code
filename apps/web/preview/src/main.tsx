@@ -160,10 +160,9 @@ async function start(): Promise<void> {
   const built = machineWindow({
     at: { id: machine.id, name: machine.name, folder, kept, closed },
     connect: relayConnect({
-      relay: ready.relay,
+      reach: ((token) => () => ({ relay: ready.relay, token: token() }))(freshToken(ready.token)),
       scope,
       machine: machine.id,
-      token: freshToken(ready.token),
       local: ready.local,
     }),
     signOut: () => {

@@ -1,11 +1,10 @@
 /**
- * The Localix Account a page signs in to itself, for every host (TERM-120): the Web's way in
- * (`AccountGate`, the session, PKCE as the page client `localix-web`), with the host's own edges
- * given in: where the issuer sends the person back (the page's origin in a browser, the app's
- * scheme on a phone), how the page leaves for it (the tab itself, or the phone's browser), the
- * addresses an answer comes back by, and where the session is kept (the tab's `sessionStorage`,
- * or the phone shell's files). The gate's first pass runs as the page starts and never holds the
- * window: the window shows at once, the account's place in it said by `view` as the pass goes.
+ * The Localix Account of a page, for every host (TERM-120): the way in (`AccountGate`) over the
+ * host's way to the account (`account-port.ts`: the Web's session service, or the app's own
+ * tokens, PKCE by its scheme), with the host's own edges given in: how the page leaves to sign in
+ * (the tab itself, or the person's browser) and the addresses an answer comes back by. The gate's
+ * first pass runs as the page starts and never holds the window: the window shows at once, the
+ * account's place in it said by `view` as the pass goes.
  * The gate's own steps (the ways, the code to approve, what stopped it) show only once the person
  * asked (`asked`): Sign In, or an answer coming back.
  */
@@ -15,27 +14,21 @@ import { Conflict, enroll, forgetLog, webCrypto } from '@localix-code/transport-
 import type { AccountConfig } from './account-config.ts'
 import type { GateDeps, Opened } from './account-gate.ts'
 import { AccountGate } from './account-gate.ts'
-import { accountMachines } from './account-machines.ts'
+import type { AccountWay, WayHooks } from './account-port.ts'
 import { accountViewOf } from './account-view.ts'
 import { followWake } from './lifecycle.ts'
 import { logMachines } from './log-machines.ts'
-import { pageSessionDeps } from './page-session.ts'
-import type { TabStore } from './session.ts'
-import { keptProfile, signInUnderWay } from './session.ts'
 
 export interface PageAccountDeps {
   readonly config: AccountConfig
-  /** Where the issuer sends the person back: the page's address (its origin and folder), or the
-   *  app's own scheme. */
-  readonly origin: string
-  /** Leaves for the issuer's `address`; a failure to leave is the host's to say. */
+  /** The host's way to the account, told of the session's fresh tokens and its end. */
+  readonly way: (hooks: WayHooks) => AccountWay
+  /** Leaves to sign in at `address`; a failure to leave is the host's to say. */
   readonly go: (address: string) => void
   /** Hears each address the page is opened by (its own now; on a phone, each later one too). */
   readonly returns: (heard: (url: string) => void) => void
   /** Whether an address the page was opened by is the issuer's answer to a sign-in. */
   readonly isReturn: (url: string) => boolean
-  /** Where the session's refresh token and a sign-in under way are kept. */
-  readonly store: TabStore
   /** A fresh token: the account's machines connect again. */
   readonly refreshed: () => void
   /** What this device is called in the account's trust log. */
@@ -75,20 +68,17 @@ export function pageAccount(deps: PageAccountDeps): PageAccount {
   let opened: Opened | null = null
   // The issuer's answer while the gate reads it; the page's own address carries none.
   let answer = globalThis.location.href
-  const session = pageSessionDeps(
-    deps.config,
-    { refreshed: deps.refreshed, signedOut: (refused) => gate.sessionEnded(refused) },
-    deps.store,
-  )
+  const way = deps.way({
+    refreshed: deps.refreshed,
+    signedOut: (refused) => gate.sessionEnded(refused),
+  })
   const gate: AccountGate = new AccountGate({
-    session,
-    origin: deps.origin,
+    account: way,
     href: () => answer,
     go: deps.go,
-    machines: (relay, token) => accountMachines(relay, token),
     enroll: (ask) => enroll(webCrypto, { ...ask, name: deps.name }),
     kept: { conflicts: (error) => error instanceof Conflict, startOver: forgetLog },
-    offline: (relay, token, scope) => logMachines({ relay, token }, scope),
+    offline: logMachines,
     ...(deps.probe ? { probe: deps.probe } : {}),
     ...(deps.silent ? { silent: deps.silent } : {}),
     // Out of reach, the gate goes again as the page may reach the account again.
@@ -103,7 +93,7 @@ export function pageAccount(deps: PageAccountDeps): PageAccount {
   let answered = false
   deps.returns((url) => {
     // An address already read (Android keeps the one the app was last opened by) is nothing new.
-    if (!deps.isReturn(url) || !signInUnderWay(session)) return
+    if (!deps.isReturn(url) || !way.underWay()) return
     answered = true
     answer = url
     asked = true
@@ -120,7 +110,7 @@ export function pageAccount(deps: PageAccountDeps): PageAccount {
     view: () =>
       accountViewOf({
         view: gate.view(),
-        profile: keptProfile(session),
+        profile: way.profile(),
         asked,
         issuer: deps.config.issuer,
       }),

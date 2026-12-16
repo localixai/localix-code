@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- The Web in a browser holds no token: it signs in through Localix Code's session service, under
+  its own origin and folder (`/auth`, `/code/auth` on the local stand). The page asks who is signed
+  in at each load, leaves for `/auth/signin` to sign in and comes back to the path it left, reads a
+  failed sign-in once from `?signin=`, and asks the service for its machines, the trust log and each
+  socket's ticket, signing its proof over the digest that came with the ticket. While a socket to
+  a machine is open its deadline is moved a minute before it ends (`/auth/keep`). Any ask answered
+  `401` ends the session in the page; Sign Out ends it at the service. No refresh token is kept in
+  the tab any more, and nothing of the session but whether this browser signed in before. A browser
+  that signed in before signs in again once, as a new client: its device joins the account again.
+  The app on the Mac and the phone still signs in itself and holds its own tokens.
 - A request to join an account survives a reload and a relay restart: the relay keeps each
   request in its store (`relay.enrollments`), answers `held` with where it stands and how long it
   has left, and a device that comes back with the same request is told the step it missed or how

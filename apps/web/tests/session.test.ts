@@ -12,9 +12,9 @@ import {
   keptProfile,
   OutOfReach,
   signIn,
-  SignInError,
   signInUnderWay,
 } from '../src/host/session.ts'
+import { SignInError } from '../src/host/account-port.ts'
 import { fakeIssuer, issuerDeps, memoryStore } from './support/issuer.ts'
 
 const ORIGIN = 'http://127.0.0.1:5312'
