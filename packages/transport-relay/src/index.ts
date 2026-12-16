@@ -45,7 +45,8 @@ export { enroll } from './browser/enroll.ts'
 export type { EnrollAsk } from './browser/enroll.ts'
 export { syncLog } from './browser/log-sync.ts'
 export { RelayError } from './browser/relay.ts'
-export type { Reach } from './browser/relay.ts'
+export type { AccountAsks, Given, Reach } from './browser/relay.ts'
+export { sessionAsks } from './browser/session-asks.ts'
 export { START, stepDevice } from './core/device.ts'
 export type {
   Checked,

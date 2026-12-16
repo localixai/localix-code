@@ -1,7 +1,8 @@
 /**
  * The admission machine's effects carried out (`core/admission.ts`; localixd `docs/link.md`,
- * "A browser"): a ticket asked with the bearer, the socket opened with it and the subprotocol,
- * the challenge signed by the device key over the relay's address and the SHA-256 of that bearer,
+ * "A browser"): a ticket asked (with the bearer, or of the account's asks), the socket opened
+ * with it and the subprotocol, the challenge signed by the device key over the relay's address
+ * and the SHA-256 of the token the ticket was asked with (the digest that came with the ticket),
  * the proof sent. Each result goes back as an event of its attempt; this file decides nothing.
  */
 import type {
@@ -14,7 +15,6 @@ import { IDLE, dueOf, step } from '../core/admission.ts'
 import type { Crypto, SigningKey } from '../crypto/port.ts'
 import type { Purpose } from '../protocol/admission.ts'
 import { SUBPROTOCOL, proofFrame, relayAddress, socketAddress } from '../protocol/admission.ts'
-import { utf8 } from '../protocol/bytes.ts'
 import { proofMessage } from '../protocol/identity.ts'
 import { Inbox } from './inbox.ts'
 import type { Frames, Reach } from './relay.ts'
@@ -30,6 +30,8 @@ export interface AdmissionAsk {
 /** The effects of one admission, carried out; its socket once opened. */
 export class AdmissionCarrier {
   frames: Frames | null = null
+  /** The digest that came with each attempt's ticket: what its proof is signed over. */
+  private readonly digests = new Map<number, Uint8Array>()
 
   constructor(
     private readonly crypto: Crypto,
@@ -53,8 +55,9 @@ export class AdmissionCarrier {
 
   private async askTicket(attempt: number, purpose: Purpose): Promise<void> {
     try {
-      const given = await ticket(this.reach, purpose)
-      this.tell({ kind: 'ticket', attempt, ticket: given.ticket })
+      const given = await ticket(this.crypto, this.reach, purpose)
+      this.digests.set(attempt, given.tokenHash)
+      this.tell({ kind: 'ticket', attempt, ticket: given.ticket.ticket })
     } catch (error) {
       const refused = error instanceof RelayError ? error : null
       this.tell({
@@ -82,7 +85,9 @@ export class AdmissionCarrier {
   }
 
   private async prove(attempt: number, challenge: Uint8Array): Promise<void> {
-    const tokenHash = await this.crypto.sha256(utf8(this.reach.token))
+    const tokenHash = this.digests.get(attempt)
+    // A challenge with no ticket before it is not this attempt's: nothing is signed.
+    if (tokenHash === undefined) return
     const message = proofMessage(relayAddress(this.reach.relay), challenge, tokenHash)
     const signature = await this.crypto.sign(this.ask.key, message)
     this.tell({ kind: 'signed', attempt, proof: proofFrame(this.ask.key.public, signature) })

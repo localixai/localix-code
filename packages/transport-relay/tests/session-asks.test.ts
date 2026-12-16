@@ -1,0 +1,101 @@
+/**
+ * What a page asks of its relay through Localix Code's session service (`server/docs/SESSION.md`,
+ * "What the page asks"): the trust log and a ticket, same-origin, the cookie carried and never a
+ * token; a POST marked as the page's own; the proof's digest taken from the answer; and every
+ * refusal read as its code alone, bounded, with nothing of a body said.
+ */
+import { expect, test } from 'bun:test'
+
+import { RelayError } from '../src/browser/relay.ts'
+import { sessionAsks } from '../src/browser/session-asks.ts'
+import { base64url } from '../src/protocol/bytes.ts'
+
+const TICKET = base64url(new Uint8Array(32).fill(7))
+const DIGEST = new Uint8Array(32).fill(9)
+
+interface Asked {
+  readonly url: string
+  readonly init: RequestInit
+}
+
+/** A session service answering each request by `answer`, keeping what it was asked. */
+function service(answer: (asked: Asked) => Response) {
+  const asked: Asked[] = []
+  const reply = async (url: string | URL | Request, init: RequestInit = {}): Promise<Response> => {
+    const one = {
+      url: typeof url === 'string' ? url : url instanceof URL ? url.href : url.url,
+      init,
+    }
+    asked.push(one)
+    return answer(one)
+  }
+  return { asked, asks: sessionAsks({ fetch: reply as typeof fetch, base: '/code/auth' }) }
+}
+
+const json = (body: unknown, status = 200): Response =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+
+test('a ticket is asked as the page’s own POST, and brings the digest the proof is signed over', async () => {
+  const { asked, asks } = service(() =>
+    json({
+      ticket: TICKET,
+      tokenDigest: base64url(DIGEST),
+      expiresIn: 30,
+      deadline: 1_800_000_000,
+    }),
+  )
+  const given = await asks.ticket({ purpose: 'connect', device: 'ab'.repeat(16) })
+  expect(given.ticket).toEqual({ ticket: TICKET, expiresIn: 30 })
+  expect([...given.tokenHash]).toEqual([...DIGEST])
+  const [one] = asked
+  expect(one?.url).toBe('/code/auth/ticket')
+  expect(one?.init.method).toBe('POST')
+  expect(one?.init.credentials).toBe('same-origin')
+  const headers = new Headers(one?.init.headers)
+  expect(headers.get('x-localix-code')).toBe('1')
+  expect(headers.get('authorization')).toBeNull()
+  expect(one?.init.body).toBe(JSON.stringify({ purpose: 'connect', device: 'ab'.repeat(16) }))
+})
+
+test('the log is read by a GET that carries the cookie and no mark of a change', async () => {
+  const { asked, asks } = service(() => new Response('{"entries":[]}', { status: 200 }))
+  expect(await asks.log(12n)).toBe('{"entries":[]}')
+  const [one] = asked
+  expect(one?.url).toBe('/code/auth/log?after=12')
+  expect(one?.init.method ?? 'GET').toBe('GET')
+  expect(one?.init.credentials).toBe('same-origin')
+  expect(new Headers(one?.init.headers).get('x-localix-code')).toBeNull()
+})
+
+test('a refusal is its status and its code alone: nothing of a body is said', async () => {
+  const signedOut = service(() => json({ error: 'signed_out', secret: 'tok_abc' }, 401))
+  const refused = await signedOut.asks.log(0n).catch((error: unknown) => error)
+  expect(refused).toBeInstanceOf(RelayError)
+  expect((refused as RelayError).status).toBe(401)
+  expect((refused as RelayError).message).toContain('signed_out')
+  expect((refused as RelayError).message).not.toContain('tok_abc')
+  const untrusted = service(() => json({ error: 'untrusted' }, 403))
+  const not = await untrusted.asks.ticket({ purpose: 'enroll' }).catch((error: unknown) => error)
+  expect((not as RelayError).status).toBe(403)
+})
+
+test('an answer that is not a ticket with a digest is refused, whatever its status says', async () => {
+  const cases: readonly unknown[] = [
+    { ticket: TICKET, expiresIn: 30 },
+    { ticket: TICKET, tokenDigest: 'short', expiresIn: 30 },
+    { ticket: 'not-a-ticket', tokenDigest: base64url(DIGEST), expiresIn: 30 },
+    { ticket: TICKET, tokenDigest: base64url(DIGEST) },
+    'a string',
+  ]
+  for (const body of cases) {
+    const { asks } = service(() => json(body))
+    const error = await asks.ticket({ purpose: 'enroll' }).catch((thrown: unknown) => thrown)
+    expect(error).toBeInstanceOf(RelayError)
+  }
+})
+
+test('an answer past its bound is not read', async () => {
+  const { asks } = service(() => new Response('x'.repeat(5 * 1024 * 1024), { status: 200 }))
+  const error = await asks.log(0n).catch((thrown: unknown) => thrown)
+  expect(error).toBeInstanceOf(RelayError)
+})
