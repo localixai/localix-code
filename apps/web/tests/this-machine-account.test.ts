@@ -1,7 +1,8 @@
 /**
  * This Mac's localixd and the account the app signed in to: signed out, its sign-in is begun once
- * in the person's browser; signed in to the same account, nothing; to another, the window is told
- * whose, and nothing is switched; before the daemon says anything, nothing happens.
+ * in the person's browser, in the run the person signed the app in and in no later one; signed in
+ * to the same account, nothing; to another, the window is told whose, and nothing is switched;
+ * before the daemon says anything, nothing happens.
  */
 import { expect, test } from 'bun:test'
 
@@ -74,6 +75,7 @@ test('the sign-in it begins opens its page in the browser, once: localixd opens 
   followDaemonAccount({
     store: daemon.store,
     page: () => PAGE,
+    asked: () => true,
     act: (intent) => acts.push(intent),
     other: () => undefined,
     open: (url) => pages.push(url),
@@ -91,6 +93,7 @@ test('a sign-in it did not begin opens nothing; Switch begins one and opens its 
   const follower = followDaemonAccount({
     store: daemon.store,
     page: () => PAGE,
+    asked: () => false,
     act: (intent) => acts.push(intent),
     other: () => undefined,
     open: (url) => pages.push(url),
@@ -105,4 +108,29 @@ test('a sign-in it did not begin opens nothing; Switch begins one and opens its 
     attempt: { ...ATTEMPT, id: 'a2', url: 'https://x/2' },
   })
   expect(pages).toEqual(['https://x/2'])
+})
+
+test('an app opened already signed in begins nothing and opens no page: the browser is the person\u2019s', () => {
+  const daemon = daemonStore({ ...NO_ACCOUNT, state: 'signedOut' })
+  const acts: Intent[] = []
+  const pages: string[] = []
+  let asked = false
+  followDaemonAccount({
+    store: daemon.store,
+    page: () => PAGE,
+    asked: () => asked,
+    act: (intent) => acts.push(intent),
+    other: () => undefined,
+    open: (url) => pages.push(url),
+  })
+  // A sign-in another client of the machine began opens nothing here either.
+  daemon.set({ ...NO_ACCOUNT, state: 'signingIn', attempt: ATTEMPT })
+  daemon.set({ ...NO_ACCOUNT, state: 'needsLogin' })
+  expect(acts).toEqual([])
+  expect(pages).toEqual([])
+  // The person signs the app in again in this run: the machine follows, once.
+  asked = true
+  daemon.set({ ...NO_ACCOUNT, state: 'signedOut' })
+  daemon.set({ ...NO_ACCOUNT, state: 'signedOut' })
+  expect(acts).toEqual([{ type: 'account.signin', how: 'browser' }])
 })

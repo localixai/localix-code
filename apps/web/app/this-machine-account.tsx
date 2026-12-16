@@ -18,7 +18,8 @@ export interface OtherAccount {
   readonly subscribe: (heard: () => void) => () => void
 }
 
-/** Follows the daemon's account for the window: its sign-in begun when signed out, and the other
+/** Follows the daemon's account for the window: its sign-in begun when signed out as the person signs
+ *  the app in, and the other
  *  account it is signed in to, for the dialog. */
 export function daemonFollower(follow: Omit<DaemonFollow, 'other'>): OtherAccount {
   const heard = new Set<() => void>()

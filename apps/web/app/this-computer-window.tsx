@@ -119,8 +119,8 @@ function platformParts(platform: Platform, here: boolean, app: AppSettings | nul
 const probesOf = (platform: Platform) =>
   platform.pageProbes === null ? {} : { probes: platform.pageProbes }
 
-/** The Mac's localixd follows the app's account (signed in once, another one said, not
- *  switched). Its page joins the account as every device does, by a person typing its code.
+/** The Mac's localixd follows the app's account (signed in once, in the run the person signed
+ *  the app in; another one said, not switched). Its page joins the account as every device does, by a person typing its code.
  *  Returns the window's ask to switch, where the app has an account. */
 function followSigned(
   signed: PageAccount | undefined,
@@ -133,7 +133,7 @@ function followSigned(
   // The daemon's sign-in opens its page in the person's browser, where the account is open.
   const open = (url: string) =>
     void browse(url).catch((error: unknown) => consoleLog.warn(`${url}: ${String(error)}`))
-  const elsewhere = daemonFollower({ store, page: email, act, open })
+  const elsewhere = daemonFollower({ store, page: email, asked: signed.asked, act, open })
   return <OtherAccountAsk other={elsewhere} page={email() ?? ''} />
 }
 

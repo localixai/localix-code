@@ -5,6 +5,9 @@
 - A page of Settings with several groups (General: Chat, Work, Starred Models, Commit Messages)
   holds them 32px apart again, as every other page does; each group's title stood right under the
   last row of the one before.
+- The Mac app brings the browser to the front only as the person signs in: with its own localixd
+  signed out it opened the sign-in page at every launch, unasked. Opened already signed in, it
+  opens nothing, and Settings' Localix Account offers the machine's Sign In.
 - In a narrow window the bar's last step gives way first, its name ending in an ellipsis: the
   steps ran under the search, and the machine's name under the window's buttons.
 
