@@ -123,7 +123,7 @@ A claim about behaviour or speed is shown by a check, never assumed.
 | C3  | LS-DOC-3, LS-RS-3 | Every source file opens with `//!` saying what it is and why; every public item is documented; comments say what a thing is and why. | rustc `missing_docs`, `unreachable_pub`; **review** for headers |
 | C4  | LS-REPO-2 | A function at most 80 lines; small enough to read whole. | clippy `too_many_lines` (`clippy.toml`); **review** for complexity |
 | C5  | LS-DOC-5, LS-GATE-9 | Conventional Commits; a behaviour change updates `README.md` and adds an entry under `[Unreleased]` in `CHANGELOG.md` (Keep a Changelog). | **review** |
-| C6  | LS-GATE-1, LS-GATE-3, LS-GATE-4, LS-GATE-8 | One entry point, `scripts/check`, for hand, hooks and CI; the hooks (the repository's `lefthook.yml`, on what is staged or pushed under `localixd/`) and CI call it and nothing of their own. Never `--no-verify`. | `../.github/workflows/localixd-ci.yml`, `../lefthook.yml` |
+| C6  | LS-GATE-1, LS-GATE-3, LS-GATE-4, LS-GATE-8 | One entry point, `scripts/check`, for hand and hooks; the hooks (the repository's `lefthook.yml`, on what is staged or pushed under `localixd/`) call it and nothing of their own, and a person runs the whole of it before a tag. CI checks nothing: it releases. Never `--no-verify`. | `../lefthook.yml` |
 | C7  | LS-SEC-2, LS-SEC-6 | No secret in a commit; workflows pin actions by commit and read only unless a job needs more; a secret's value is never printed. | CI `secrets` (gitleaks); actionlint, **review** |
 
 Tests sit as Rust has them: unit tests in a `#[cfg(test)] mod tests` at the end of their module,
@@ -169,15 +169,13 @@ every session ended), against `perf-release-profile`'s `abort`.
 | `scripts/release-notes <version>` | prints the version's `CHANGELOG.md` section: the release's check and its GitHub release notes (C5) |
 | `scripts/fuzz [SECONDS]` | every fuzz target in turn (nightly) |
 
-The toolchain is `rust-toolchain.toml`'s. CI (`localixd-ci.yml` in the repository's `.github/workflows/`) runs `scripts/check` on
-Linux at a push, all but the benches, with cargo-deny 0.22.2, cargo-about 0.9.3, shellcheck 0.11.0 and
-cargo-nextest 0.9.150; run by hand (`gh workflow run localixd-ci.yml`) it adds the benches and
-macOS, which are otherwise a person's own run before a push and before a tag (`scripts/check` on a
-Mac), and the release's gate runs the whole of it again. A release is a
+The toolchain is `rust-toolchain.toml`'s. No workflow runs the checks (2026-12-16): `scripts/check` is a
+person's own run before a change is called done and before a tag, with cargo-deny 0.22.2,
+cargo-about 0.9.3, shellcheck 0.11.0 and cargo-nextest 0.9.150 (the versions it names), and the
+release builds, signs and publishes what the tag names without running it. A release is a
 tag `localixd-v<version>` matching `Cargo.toml`'s version (`localixd-release.yml`,
 `docs/development.md`, "Release"); `install.sh`'s `RELEASE_KEY` is the public half of the
 `LOCALIXD_RELEASE_KEY` secret, and the release refuses to sign with any other.
 
-CI and the release's gate install bun pinned by commit (C7), so `scripts/check` runs `sdk` there
-too. A release publishes the SDK at its version from `sdk/` (`localixd-npm.yml`, after the daemon's npm
+A release publishes the SDK at its version from `sdk/` (`localixd-npm.yml`, after the daemon's npm
 packages, with provenance); a ref whose `sdk/package.json` has another version publishes none.

@@ -16,7 +16,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/localixai/localix-code/actions/workflows/localixd-ci.yml"><img src="https://github.com/localixai/localix-code/actions/workflows/localixd-ci.yml/badge.svg?branch=main" alt="CI status"></a>
   <a href="https://www.npmjs.com/package/localixd"><img src="https://img.shields.io/npm/v/localixd?color=black&label=npm" alt="npm version"></a>
   <a href="https://www.npmjs.com/package/localixd"><img src="https://img.shields.io/npm/v/localixd?color=black&label=release" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-black" alt="MIT License"></a>

@@ -1,5 +1,5 @@
 #!/bin/sh
-# localixd's gate, one entry point for hand, hooks and CI (AGENTS.md "Checks", LS-GATE-1):
+# localixd's gate, one entry point for hand and hooks (AGENTS.md "Checks", LS-GATE-1):
 #
 #   scripts/check            everything: shellcheck, fmt, clippy, tests (the conformance suite
 #                            too), every bench once (its fixture, not its budget), deny, notices,
@@ -11,7 +11,7 @@
 #                            cargo or rustc runs on the machine; then any of the above
 #
 # Tests run under cargo-nextest (.config/nextest.toml). The few that wait out a real deadline of a
-# minute (`slow` below) run where CI is set and with LOCALIXD_CHECK_SLOW=1; on a laptop they are
+# minute (`slow` below) run with LOCALIXD_CHECK_SLOW=1 (and where CI is set); on a laptop they are
 # named and left out, as their rule is held on a simulated clock too.
 #
 # It runs the checks in a fixed order and stops at the first failure with its output.
@@ -22,8 +22,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
 all="shell fmt clippy layers test benches deny notices install sdk version"
-# The cargo-deny and cargo-nextest CI installs (.github/workflows/localixd-ci.yml at the
-# repository's root).
+# The cargo-deny and cargo-nextest this gate is written for.
 deny_version=0.22.2
 nextest_version=0.9.150
 # Tests that wait a real minute: the link's silence (60 s, docs/link.md "Liveness") over a real
@@ -82,7 +81,7 @@ fi
 
 for check in $checks; do
   case $check in
-    # install.sh and every script here (localixd-ci.yml installs shellcheck; here it is PATH's).
+    # install.sh and every script here (shellcheck is PATH's).
     shell)
       command -v shellcheck >/dev/null 2>&1 ||
         { echo "check: shell needs shellcheck on PATH" >&2; exit 1; }
@@ -105,18 +104,18 @@ for check in $checks; do
       if [ -n "${CI:-}" ] || [ "${LOCALIXD_CHECK_SLOW:-}" = 1 ]; then
         run test cargo nextest run --workspace --locked
       else
-        echo "check: leaving out the tests that wait a real minute ($slow); CI runs them"
+        echo "check: leaving out the tests that wait a real minute ($slow); LOCALIXD_CHECK_SLOW=1 runs them"
         run test cargo nextest run --workspace --locked -E "not $slow"
       fi
       ;;
     # Every bench run once, timing nothing (V7): a fixture that no longer holds fails here, not
     # first under `cargo bench`, which alone holds the budgets.
     benches) run benches cargo test --workspace --benches --locked ;;
-    # cargo-deny is PATH's; CI pins it (localixd-ci.yml), and another version may judge otherwise.
+    # cargo-deny is PATH's, and another version than the gate's may judge otherwise.
     deny)
       have=$(cargo deny --version 2>/dev/null || true)
       [ "$have" = "cargo-deny $deny_version" ] ||
-        echo "check: CI runs cargo-deny $deny_version; this is ${have:-no cargo-deny}" >&2
+        echo "check: the gate is written for cargo-deny $deny_version; this is ${have:-no cargo-deny}" >&2
       run deny cargo deny --locked check
       ;;
     # THIRD_PARTY_NOTICES.txt is what Cargo.lock gives (scripts/notices, cargo-about).
