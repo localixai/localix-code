@@ -121,7 +121,7 @@ async function start(): Promise<void> {
   window.addEventListener('online', () => void opened.session.refresh())
   const found = opened.machines
   const list = found.map((m) => ({ id: m.device, name: m.name, root: '', detail: m.hostname }))
-  const { machine, folder, kept, closed, chat, openProject, select } = machineLocation(list)
+  const { machine, folder, kept, closed, route, openProject, select } = machineLocation(list)
   followNetwork(window, machines)
   const signOut = () =>
     machines
@@ -129,7 +129,8 @@ async function start(): Promise<void> {
       .then(() => gate.signOut())
       .then(() => location.reload())
   const built = machineWindow({
-    at: { id: machine.id, name: machine.name, folder, kept, closed, chat },
+    at: { id: machine.id, name: machine.name, folder, kept, closed },
+    route,
     // A machine talks only to the devices its log holds: each connection waits for this one.
     connect: () =>
       gate.joined.then(

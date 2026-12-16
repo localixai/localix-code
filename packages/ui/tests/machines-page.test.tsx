@@ -5,7 +5,7 @@
  * first); and what
  * the grant denies this device left out.
  */
-import { afterAll, expect, test } from 'bun:test'
+import { afterAll, afterEach, expect, test } from 'bun:test'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
@@ -18,6 +18,7 @@ import type { MachinesSlot } from '../src/machines/machine-list.ts'
 import { MachinesPage } from '../src/machines/machines-page.tsx'
 import { ServerState } from '../src/servers/server-own.tsx'
 import { SlotsProvider } from '../src/slots.tsx'
+import { stopRoute } from '../src/workspace/window-router.ts'
 import { openPage } from './support/page.ts'
 
 const page = openPage()
@@ -66,6 +67,9 @@ const READY = {
     ],
   },
 } satisfies ViewState
+
+// The page shown is the window's place: each case starts from none, on the list.
+afterEach(() => stopRoute())
 
 function draw(state: ViewState, slot: MachinesSlot) {
   const posted: Intent[] = []

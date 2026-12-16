@@ -12,14 +12,12 @@
 import { chatName } from './window-title.ts'
 import type { Route, ViewState } from '@localix-code/contracts'
 
-import { putSectionOver, useSectionOver } from '../home/settings-at.ts'
 import type { Doc } from './docs.ts'
 import { byKind, docKey, frontOf } from './docs.ts'
 import type { Front, Work } from './front.ts'
 import { usePhoneBack } from './phone-back.ts'
 import { backPlaces, usePlacesOver } from './places-over.ts'
 import { leavesOf } from './pane-tree.ts'
-import { popSide } from './side-stack.tsx'
 import { frontSplit, paneStepped } from './splits.ts'
 import { chatOf } from './route.ts'
 
@@ -102,17 +100,14 @@ export function usePhoneWork(at: {
   readonly layer: boolean
 }): PhonePage | null {
   const { phone, drawer, front } = at
-  const sectionOver = useSectionOver()
   const placesOver = usePlacesOver()
   const doc = phone ? pageDoc(at.work.docs, front.chatFront) : null
   // The sheet stands over the drawer it was opened from, so Back shuts the sheet first and leaves
   // the drawer as it was (on Git, where the person was).
   const back = front.toChat
-  // The app's page is under the drawer and the sheet: Back takes it off last, as Escape does,
-  // its section's page (over its list) the step before.
+  // The app's page (Settings, its section) is a step of the window's route, under these: Back
+  // takes the drawer and the sheet off first, then goes where the entry before names.
   usePhoneBack(phone, [
-    { open: at.layer, close: popSide },
-    { open: at.layer && sectionOver, close: () => putSectionOver(false) },
     { open: drawer.open, close: () => drawer.set(false) },
     // A page of places over the drawer's pages: Back shows the one before it, then the drawer.
     { open: drawer.open && placesOver, close: backPlaces },

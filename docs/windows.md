@@ -235,6 +235,49 @@ Opening a window is the host's: a browser's new window, or on the Mac a window o
 step down and right of the window in front. The first window opens 1280 × 820 points and is never
 made smaller than 360 × 480 (`tauri.macos.conf.json`).
 
+## Addresses
+
+What a window shows is one route (`WindowRoute`, `packages/contracts/src/window-route.ts`: one
+type, one reader `readRoute`, one writer `writeRoute`), carried by the page's address in its
+fragment, the same in a browser and in the app's web view:
+
+```text
+#/machines/<machine>/projects/<project>/chats/<chat>/settings/<section>/<machine | this>
+```
+
+Each part is optional, in that order: `#/machines/m1` is a machine at its last project,
+`#/machines/m1/projects/p2/chats/s9` a chat in front, `…/settings` Settings on its list,
+`…/settings/agents` a section, `…/settings/machines/m7` a machine's page in Machines and
+`…/settings/machines/this` the page of the machine in use. A project is named by the opaque key
+the browser minted for it, never its folder, so no path of the person's is in an address; a key
+another browser minted is dropped and the machine opens at its start (`machine-location.ts`).
+The query keeps only what configures the window, not a place: its name (`?window=`), a tab
+carried in (`?carry=`), the loopback port (`?localixd=`).
+
+- **The address is the place.** At start the route is read from it; every move writes it
+  (`packages/ui` `workspace/window-router.ts`): a step a person goes Back from (Settings opened,
+  a machine's page in Machines, and narrow its list to a section) is an entry of its own, a
+  change in place (another chat, another section beside the panes) is written over the entry.
+  Back and Forward put the window where the entry names. Settings (`settings-at.ts`,
+  `side-stack.tsx`) and Machines' pages read the route, nothing of the place kept beside it.
+- **Another machine or project** in an entry is another window: the page loads it anew.
+- **Going up** from a step (Settings' ‹, Escape) is the tab's own Back where this load of the page
+  made the step; one from before a reload is written over instead, so Back never leaves the page
+  by an entry it did not make. The phone's own layers (the drawer, a document's sheet) are steps
+  of `phone-back.ts`, which counts only the entries this load made.
+- **Outside input.** The fragment is read strictly: at most 640 characters, the known parts in
+  their order, each id of letters, digits, `_` and `-`. Anything else is no place: the window
+  opens where it would with none and the address is written anew. A section that does not exist
+  is Settings' list; a chat the machine's whole list no longer holds gives way to a new chat,
+  quietly, the address corrected.
+- **No place named** (the app opened afresh, a new tab on the bare address): the window opens on
+  the chat it showed last (`kept-place.ts`), Settings shut. An address in the old form
+  (`?machine=…&project=…&chat=…`) is read once and written in the new one.
+- **Hosts.** The Web in a browser and in its shell (the Mac's windows, Android) start the route
+  from the page's address (`apps/web/src/host/window-route.ts`). The extensions' pages (VS Code,
+  Chrome) have no address of their own and do not draw the window: their Settings goes through
+  the same route held in memory.
+
 ## Agents
 
 Each chat's agent is served the `window` tool of the window beside it

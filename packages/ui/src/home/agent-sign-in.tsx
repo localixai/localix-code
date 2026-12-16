@@ -17,7 +17,7 @@ import { useHost } from '../host.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { SignInAsk } from './sign-in-ask.tsx'
-import { RunDetails, SignInRunning, screenText } from './sign-in-run.tsx'
+import { RunDetails, SignInRunning, screenText, useFarMachine } from './sign-in-run.tsx'
 import type { SignInStage } from './sign-in-stage.ts'
 import { signInStage } from './sign-in-stage.ts'
 import { SearchField } from '../controls/fields.tsx'
@@ -142,6 +142,18 @@ function Ways({
   )
 }
 
+/**
+ * Where a page the agent opened itself would be: the machine it runs on, named when that is not
+ * this device (a phone reaching a Mac sees nothing open on its own screen).
+ */
+function StartingHint() {
+  const machine = useFarMachine()
+  const where = machine === null ? '' : ` on ${machine}`
+  return (
+    <span className="lx-signin-hint">{`If a page opened${where}, finish there and come back.`}</span>
+  )
+}
+
 /** A line of what goes on, and Cancel beside the stage's own action. */
 function Under({
   id,
@@ -180,7 +192,7 @@ const UNDER_WAY: Draw = {
       say={
         <>
           <ShimmerText>Signing in…</ShimmerText>
-          <span className="lx-signin-hint">If a page opened, finish there and come back.</span>
+          <StartingHint />
         </>
       }
     />

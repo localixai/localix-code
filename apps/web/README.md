@@ -397,6 +397,12 @@ sent, with its note, block, result and history (`runtime` `mentions/board-level.
 
 ## Windows
 
+A window's place is its address, in the fragment: `#/machines/<id>/projects/<key>/chats/<id>`
+and Settings after it (`/settings/agents`, `/settings/machines/<id>`), so a reload, a copied
+link, Back and Forward come back to it (`src/host/machine-location.ts`, `src/host/window-route.ts`;
+the grammar in docs/windows.md, Addresses). An address in the old form (`?machine=…&project=…`)
+is read once and written anew.
+
 New Window (⌘N, Tabs › New Window) opens another window; a tab dragged out of the row and let
 go outside the window, where nothing takes it, opens in a window of its own with its work
 session, and leaves the window it came from. Each window keeps its own tabs and panes (its name in

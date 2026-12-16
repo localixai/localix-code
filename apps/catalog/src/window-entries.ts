@@ -23,4 +23,7 @@ export const WINDOWS: readonly (readonly [Address, readonly string[], string])[]
   ['no-project&story=agents-accounts', AGENT_MENU, 'Agents, an agent’s menu'],
   ['no-project&story=agents-accounts', [...AGENT_MENU, 'Switch Account'], 'Agents, Switch Account'],
   ['no-project&story=agents-work', ['Settings', 'Agents'], 'Agents, a device with the role Work'],
+  ['no-project&story=agents-signin-refused', ['Settings', 'Agents'], 'Agents, a sign-in refused'],
+  ['no-project&story=agents-signin-unsaid', ['Settings', 'Agents'], 'Agents, the agent cannot say'],
+  ['no-project&story=agents-signin-unknown', ['Settings', 'Agents'], 'Agents, ways not told yet'],
 ]

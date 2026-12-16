@@ -214,7 +214,7 @@ test('what is being done is said; what failed is the page’s toast, not a line 
 
   const failed = await drawn(
     stateWith({
-      failed: { id: id('other-agent'), message: 'its build could not be fetched' },
+      failed: { id: id('other-agent'), action: 'add', message: 'its build could not be fetched' },
       notes: ['Restart the chat to use it.'],
     }),
     posted,

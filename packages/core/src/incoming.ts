@@ -15,12 +15,11 @@ import {
   onCatalogFailed,
   onCatalogResult,
   onPreparing,
-  onSignedIn,
   onSignIn,
-  onSignInChanged,
 } from './agents.ts'
+import { AGENT_WORD_ANSWERS, onSignInChanged } from './agent-word.ts'
 import { onSessionUpdate } from './fold.ts'
-import { onSignInChecked, onTerminalFailed, onTerminalOpened } from './sign-in-terminal.ts'
+import { onTerminalFailed, onTerminalOpened } from './sign-in-terminal.ts'
 import {
   onAnyTerminalExited,
   onAnyTerminalFrame,
@@ -138,6 +137,7 @@ const ANSWERS: Answers = {
   },
   follow: { ok: () => undefined, fail: (tx, _tag, error) => onLogFailed(tx, error) },
   ...ACCOUNT_ANSWERS,
+  ...AGENT_WORD_ANSWERS,
   ...DEVICE_ANSWERS,
   ...TASK_ANSWERS,
 
@@ -151,21 +151,11 @@ const ANSWERS: Answers = {
   },
   agent: {
     ok: (tx, tag, result) => {
-      onAgentResult(tx, tag.id, tag.action, result)
+      onAgentResult(tx, tag, result)
       // A switch of account signs in once its sign-out is answered, from that answer.
       if (tag.signInBy !== undefined) onSignIn(tx, tag.id, tag.signInBy)
     },
     fail: (tx, tag, error) => onAgentFailed(tx, tag.id, tag.action, error),
-  },
-  signedIn: {
-    ok: (tx, tag, result) => {
-      onSignedIn(tx, tag.id, result)
-      onSignInChecked(tx, tag.id, 'said')
-    },
-    fail: (tx, tag, error) => {
-      log(tx, 'debug', `${tag.id}'s sign-in is not known: ${error.message}`)
-      onSignInChecked(tx, tag.id, 'silent')
-    },
   },
   terminal: {
     ok: (tx, tag, result) => {

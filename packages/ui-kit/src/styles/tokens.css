@@ -192,6 +192,8 @@
   --lx-leading-title: 22px;
   --lx-settings-mark: 40px;
   --lx-glyph-lg: 20px;
+  /* An agent's mark in its row (`HarnessIcon` at 18). */
+  --lx-agent-mark: 18px;
 
   /* The least widths of a grid's columns (\`Grid\`, \`column\`). */
   --lx-column-sm: 160px;

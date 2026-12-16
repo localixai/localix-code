@@ -15,7 +15,7 @@ import { describe } from './errors.ts'
 import { dropLaunches } from './launch.ts'
 import type { CallError } from './link.ts'
 import { requestList } from './list.ts'
-import { askEverySignIn } from './sign-in.ts'
+import { askAgentsAnew } from './agent-word.ts'
 import { askFavourites } from './favourites.ts'
 import { askAccount } from './localix-account.ts'
 import { askMachine } from './machine.ts'
@@ -135,7 +135,8 @@ export function onConnected(tx: Tx, event: Extract<HostEvent, { kind: 'connected
   setGreeted(tx, change, outdated)
   log(tx, 'info', `localixd ${info.version} (protocol ${info.protocol}) is ready`)
   requestList(tx)
-  askEverySignIn(tx)
+  // Asked anew each time: a daemon that restarted has started no agent and told no ways.
+  askAgentsAnew(tx)
   if (!info.denied.includes('usage.read')) {
     call(tx, '_ai.localix/usage/list', {}, { kind: 'usage' })
     call(tx, '_ai.localix/usage/watch', {}, { kind: 'watch' })

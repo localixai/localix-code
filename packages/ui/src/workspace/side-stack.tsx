@@ -15,6 +15,8 @@ import { useEffect, useRef, useSyncExternalStore } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
 import { askSettingsFor } from '../home/settings-at.ts'
+import { chatOf } from './route.ts'
+import { followRoute, goUp, routeHeld, routeNow } from './window-router.ts'
 import { SettingsNav, SettingsPage, SettingsSectionPage } from '../home/settings-page.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { MOTION } from '../motion/transitions.ts'
@@ -26,7 +28,9 @@ import { SideHead } from './window.tsx'
 const SIDE_LAYERS = ['settings'] as const
 export type SideLayer = (typeof SIDE_LAYERS)[number]
 
-let stack: readonly SideLayer[] = []
+/** The layer on top, as the window's route says: Settings where it names Settings. */
+const topOf = (): SideLayer | null => (routeNow().settings === null ? null : 'settings')
+let shownLayer = topOf()
 /** The stack's last change: a layer put on, or taken off (the side's own views then come back in
  *  from the left, as a page of a stack does). */
 let moved: 'on' | 'off' | null = null
@@ -38,22 +42,25 @@ function tell(): void {
   for (const listener of listeners) listener()
 }
 
-/** Puts `layer` on top of the side; one already in the stack comes to the top. */
+followRoute(() => {
+  const next = topOf()
+  if (next === shownLayer) return
+  moved = next === null ? 'off' : 'on'
+  shownLayer = next
+  tell()
+})
+
+/** Puts `layer` on top of the side, where its own way in leaves it; one on top makes room again. */
 export function pushSide(layer: SideLayer): void {
   asks += 1
-  if (stack.at(-1) !== layer) {
-    stack = [...stack.filter((each) => each !== layer), layer]
-    moved = 'on'
-  }
+  if (shownLayer !== layer) askSettingsFor('settings')
   tell()
 }
 
 /** Takes the top layer off: the one under it, or the side's own views, show again. */
 export function popSide(): void {
-  if (stack.length === 0) return
-  stack = stack.slice(0, -1)
-  moved = 'off'
-  tell()
+  const now = routeNow()
+  if (now.settings !== null) goUp({ ...now, settings: null })
 }
 
 const subscribe = (listener: () => void) => {
@@ -65,7 +72,7 @@ const subscribe = (listener: () => void) => {
 export function useSideTop(): SideLayer | null {
   return useSyncExternalStore(
     subscribe,
-    () => stack.at(-1) ?? null,
+    () => shownLayer,
     () => null,
   )
 }
@@ -89,8 +96,9 @@ export const SIDE_IN = {
 
 /** Settings as the side's layer, on the section a way in (`page`) leads to. */
 export function openSettings(page: AppPage): void {
+  asks += 1
   askSettingsFor(page)
-  pushSide('settings')
+  tell()
 }
 
 /** What a layer draws: its title (Back's word), its list in the side, its page in the main place. */
@@ -150,7 +158,9 @@ function useLeaving(
   const { route } = usePageSnapshot(store)
   const was = useRef(route)
   useEffect(() => {
-    if (was.current !== route && top !== null) popSide()
+    // A chat the address itself named (Back, Forward) comes with the place it stands in.
+    const named = routeHeld() && chatOf(route) === routeNow().chat
+    if (was.current !== route && top !== null && !named) popSide()
     was.current = route
   }, [route, top])
   useEffect(() => {

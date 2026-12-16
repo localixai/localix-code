@@ -80,6 +80,7 @@ describe('stopping a sign-in', () => {
     driver.fail('auth/login', -32000, 'The browser did not come back in time')
     expect(driver.view.agents.failed).toEqual({
       id: CLI,
+      action: 'signin',
       message: 'The browser did not come back in time',
     })
   })

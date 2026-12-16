@@ -59,7 +59,10 @@ describe('the pane beside the rail', () => {
     expect(pane(CLI, agents({ signedIn: { [CLI]: 'unauthenticated' } }), 1)).toBe('signin')
     expect(pane(CLI, agents({ busy: { [CLI]: 'signin' } }))).toBe('signin')
     expect(
-      pane(CLI, agents({ failed: { id: CLI, message: 'The browser did not come back' } })),
+      pane(
+        CLI,
+        agents({ failed: { id: CLI, action: 'signin', message: 'The browser did not come back' } }),
+      ),
     ).toBe('signin')
   })
 
@@ -151,11 +154,15 @@ describe('the sign-in’s stage', () => {
 
   test('its ways, with why the last one failed, or nothing said', () => {
     expect(signInStage(agents(), CLI)).toEqual({ at: 'ways', why: null })
-    expect(signInStage(agents({ failed: { id: CLI, message: 'Timed out' } }), CLI)).toEqual({
+    expect(
+      signInStage(agents({ failed: { id: CLI, action: 'signin', message: 'Timed out' } }), CLI),
+    ).toEqual({
       at: 'ways',
       why: 'Timed out',
     })
-    expect(signInStage(agents({ failed: { id: CODEX, message: 'x' } }), CLI)).toEqual({
+    expect(
+      signInStage(agents({ failed: { id: CODEX, action: 'signin', message: 'x' } }), CLI),
+    ).toEqual({
       at: 'ways',
       why: null,
     })

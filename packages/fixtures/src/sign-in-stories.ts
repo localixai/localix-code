@@ -4,7 +4,12 @@
  * menu), wrapped over the terminal's width as the daemon tells them, and the ends are the three
  * the agent's answer makes (asked, cannot say, still signed out).
  */
-import type { SignInRunState, SignInTerminal, TerminalRow } from '@localix-code/contracts'
+import type {
+  AgentsView,
+  SignInRunState,
+  SignInTerminal,
+  TerminalRow,
+} from '@localix-code/contracts'
 import { harnessId, SIGN_IN_COLS } from '@localix-code/contracts'
 
 import { agentsStory } from './agents-base.ts'
@@ -91,6 +96,42 @@ function signingIn(now: number, terminal: SignInTerminal): Story {
   }
 }
 
+const AGY = must(harnessId('antigravity'))
+const CLAUDE = must(harnessId('claude'))
+
+/** An agent that signs in by ways it does itself, as Google Antigravity lists them. */
+const ANTIGRAVITY = {
+  id: AGY,
+  name: 'Google Antigravity',
+  state: 'ready',
+  icon: null,
+  source: 'installed',
+  removable: true,
+  signIn: [
+    { id: 'oauth-personal', name: 'Log in with Google', description: null, kind: 'agent' },
+    {
+      id: 'gemini-api-key',
+      name: 'Gemini API key',
+      description: 'Set GEMINI_API_KEY where the agent runs, then sign in again',
+      kind: 'agent',
+    },
+  ],
+} as const
+
+/** The agents panel with Google Antigravity beside the others, its sign-in at `agents`. */
+function antigravity(now: number, agents: Partial<AgentsView>, ways = true): Story {
+  const story = agentsStory(now, agents)
+  const connection = story.state.connection
+  const harness = ways ? ANTIGRAVITY : { ...ANTIGRAVITY, signIn: [] }
+  return {
+    ...story,
+    state: {
+      ...story.state,
+      connection: { ...connection, harnesses: [...connection.harnesses, harness] },
+    },
+  }
+}
+
 export const SIGN_IN_STORIES: Readonly<Record<string, (now: number) => Story>> = {
   'agents-signin-page': (now) => signingIn(now, program(LOOPBACK, RUNNING)),
   'agents-signin-code': (now) => signingIn(now, program(DEVICE, RUNNING)),
@@ -98,4 +139,19 @@ export const SIGN_IN_STORIES: Readonly<Record<string, (now: number) => Story>> =
   'agents-signin-checking': (now) => signingIn(now, program(DONE, ended('asked'))),
   'agents-signin-silent': (now) => signingIn(now, program(DONE, ended('silent'))),
   'agents-signin-out': (now) => signingIn(now, program(DONE, ended('said'))),
+  'agents-signin-refused': (now) =>
+    antigravity(now, {
+      failed: { id: AGY, action: 'signin', message: 'GEMINI_API_KEY is not set on this machine.' },
+    }),
+  'agents-signin-unsaid': (now) =>
+    antigravity(now, {
+      cannotSay: [AGY],
+      signInEnded: { id: AGY, method: 'gemini-api-key', agent: 'silent' },
+    }),
+  'agents-signin-unknown': (now) =>
+    antigravity(
+      now,
+      { cannotSay: [AGY], signedIn: { [CLAUDE]: 'unauthenticated', [AGY]: 'unknown' } },
+      false,
+    ),
 }

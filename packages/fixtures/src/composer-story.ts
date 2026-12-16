@@ -158,7 +158,9 @@ export const COMPOSER_STORIES: Readonly<Record<string, (now: number) => Story>> 
       waiting: { id: LLX, url: 'https://openrouter.ai/auth?callback_url=http://127.0.0.1:53121' },
     }),
   'picker-failed': (now) =>
-    signInStory(now, { failed: { id: LLX, message: 'The browser did not come back in time' } }),
+    signInStory(now, {
+      failed: { id: LLX, action: 'signin', message: 'The browser did not come back in time' },
+    }),
   'composer-chips': (now) => composerStory(now, CHIPS),
   'draft-loading': (now) => ({
     state: {

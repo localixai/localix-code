@@ -51,14 +51,15 @@ export function machineParts(
   hub: { readonly machines: Machines; readonly scope: Scope | null },
 ) {
   const location = machineLocation(list)
-  const { machine, folder, kept, closed, chat } = location
+  const { machine, folder, kept, closed } = location
   // A server of this phone whose localixd is too old takes a newer one from the app, then the
   // chat connects again.
   const retry = () => built.host.act({ type: 'daemon', action: 'retry' })
   const install = () =>
     void updateLocalixd(reaches.servers, machine.own, retry).catch(() => undefined)
   const built = machineWindow({
-    at: { id: machine.id, name: machine.name, folder, kept, closed, chat },
+    at: { id: machine.id, name: machine.name, folder, kept, closed },
+    route: location.route,
     connect: reachOf(machine, reaches),
     ...(machine.kind === 'phone' ? { actions: { install } } : {}),
     signOut: () =>

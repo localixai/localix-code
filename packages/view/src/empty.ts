@@ -48,6 +48,8 @@ export const EMPTY_STATE: ViewState = {
     failed: null,
     signedIn: {},
     accounts: {},
+    cannotSay: [],
+    signInEnded: null,
     asking: null,
     waiting: null,
     terminal: null,

@@ -28,6 +28,7 @@ import {
   onSignInCancel,
   onSignOut,
 } from './agents.ts'
+import { onAgentCheck } from './agent-word.ts'
 import { onAnswer } from './asks.ts'
 import { onSubagentStop } from './child-sessions.ts'
 import { onRetry } from './ended.ts'
@@ -109,6 +110,7 @@ const INTENTS: Intents = {
   'agent.add': (tx, _view, intent) => onAgentAdd(tx, intent.id, intent.force),
   'agent.define': (tx, _view, intent) => onAgentDefine(tx, intent.id, intent.name, intent.argv),
   'agent.remove': (tx, _view, intent) => onAgentRemove(tx, intent.id),
+  'agent.check': (tx, _view, intent) => onAgentCheck(tx, intent.id),
   'agent.signin': (tx, _view, intent) => onSignIn(tx, intent.id, intent.method),
   'agent.signin.keys': (tx, _view, intent) => signInKeys(tx, intent.id, intent.keys),
   'agent.signin.cancel': (tx, _view, intent) => onSignInCancel(tx, intent.id),

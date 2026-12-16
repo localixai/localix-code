@@ -30,7 +30,11 @@ describe('switching an agent’s account', () => {
     driver.fail('auth/logout', -32000, 'not allowed')
     expect(driver.count('auth/login')).toBe(0)
     expect(driver.view.agents.busy[CLAUDE]).toBeUndefined()
-    expect(driver.view.agents.failed).toEqual({ id: CLAUDE, message: 'not allowed' })
+    expect(driver.view.agents.failed).toEqual({
+      id: CLAUDE,
+      action: 'signout',
+      message: 'not allowed',
+    })
   })
 
   test('a plain sign-out begins nothing after it', () => {

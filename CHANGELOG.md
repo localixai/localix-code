@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The window's address names where it stands: the machine, the project, the chat and Settings
+  with its section and machine page (`#/machines/…/projects/…/chats/…/settings/agents`). A
+  reload, a copied link, Back and Forward come back to it, in a phone's browser as on a desktop;
+  before, a reload threw you to a new chat, and on a phone out of Settings. An address in the old
+  form (`?machine=…&project=…`) still opens and is written in the new one; a link to a deleted
+  chat opens a new chat, with no error.
 - An agent's "⋯" menu on Settings › Agents offers only what this device may do on the machine:
   Remove… where it may add and remove agents, Sign In, Sign Out… and Switch Account… where it may
   sign agents in. A device that may do neither has no menu, and one line says the role it needs
@@ -11,6 +17,16 @@
 - A device let into your account may do everything on the machine that let it in, a terminal
   included: the dialog asks for its code alone. Limit this device… under it chooses its role
   (View, Work, Manage) and its terminal (Ask, Always, Never), as its page in Devices does later.
+- Settings › Agents keeps each agent's Sign In after a reload and after localixd restarts: the page
+  asks localixd for the agents' ways to sign in as it connects, as the page opens and on Check
+  Again, and asks every agent anew how it stands. Before, a page that came after the agent had
+  started, or a localixd that restarted, left rows with no Sign In and no word.
+- An agent's row is never left with nothing to do: a sign-in the agent refused says why under it;
+  an agent that cannot say whether it is signed in says "Sign-in not known"; one whose ways
+  are not known yet offers Check Again; one that answered its sign-in and said nothing after says
+  so, with the way's own hint, Try Again and Done; one not installed names the program to install
+  and the line that installs it. While an agent signs in from another device, the hint names the
+  machine where its page may have opened.
 
 ## 0.13.0
 

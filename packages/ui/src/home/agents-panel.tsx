@@ -35,7 +35,7 @@ import type { MenuAsk } from '../controls/menu.tsx'
 import type { AgentRights } from './harness-acts.tsx'
 import { HarnessActs, rightsOf } from './harness-acts.tsx'
 import { HarnessSignIn } from './harness-sign-in.tsx'
-import { SignInUnderWay } from './agent-sign-in.tsx'
+import { HarnessUnder } from './harness-under.tsx'
 
 const SIGNED_WORDS: Readonly<Record<SignInState, string | null>> = {
   authenticated: 'Signed in',
@@ -43,6 +43,9 @@ const SIGNED_WORDS: Readonly<Record<SignInState, string | null>> = {
   not_required: null,
   unknown: null,
 }
+
+/** Said of an agent that answers no `auth/status`: whether it is signed in is not known. */
+const CANNOT_SAY = 'Sign-in not known'
 
 /** A harness's state as a person reads it (the daemon's word otherwise, a word it may add);
  *  null, nothing worth saying beside its name. */
@@ -78,7 +81,13 @@ export function harnessSaid(harness: HarnessView, agents: AgentsView): string {
   const account = accounts.find((each) => each.active) ?? accounts[0]
   // Signed in with a known account, its plan and email say more than "Signed in".
   const sign = account ? [account.label, account.email].filter(Boolean).join(' · ') : null
-  return [stateWords(harness.state), sign ?? SIGNED_WORDS[signed]].filter(Boolean).join(' · ')
+  // A sign-in the agent just refused leaves it signed out, whatever it can say of itself.
+  const refused = agents.failed?.id === harness.id && agents.failed.action === 'signin'
+  const unknown = signed === 'unknown' ? (refused ? SIGNED_WORDS.unauthenticated : null) : null
+  const unsaid = signed === 'unknown' && agents.cannotSay.includes(harness.id) ? CANNOT_SAY : null
+  return [stateWords(harness.state), sign ?? SIGNED_WORDS[signed] ?? unknown ?? unsaid]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 /** Said where this device may use the agents but neither add nor sign them in. */
@@ -124,7 +133,7 @@ function HarnessRow(props: {
         <HarnessSignIn harness={harness} agents={agents} login={may.login} openAsk={ways.ask} />
         <HarnessActs harness={harness} agents={agents} may={may} chooseWay={ways.choose} />
       </span>
-      <SignInUnderWay harness={harness} />
+      <HarnessUnder harness={harness} />
     </li>
   )
 }
@@ -163,8 +172,10 @@ export function AgentsPanel({ state }: { readonly state: ViewState }) {
   const { harnesses } = state.connection
   const adding = installing(agents, harnesses)
   const may = rightsOf(state.connection.denied)
-  // An install or a removal that failed is said as the page's toast, once.
-  useSaidOnce(agents.failed?.message ?? null)
+  // An install or a removal that failed is said as the page's toast, once; a sign-in the agent
+  // refused is said under its row (`harness-under.tsx`).
+  const failed = agents.failed
+  useSaidOnce(failed && failed.action !== 'signin' ? failed.message : null)
   useEffect(() => {
     host.post({ type: 'agents.catalog' })
   }, [host])

@@ -1,12 +1,16 @@
 /**
- * Where a window of a machine stands, from its address and the page's storage: the machine and
- * project it last showed come back, under the keys the shipped page has always kept them by (a
- * person's open projects, tabs and layouts live under them), and choosing another machine or
- * project goes to an address that names it. A project carries its own key, no project carries
- * none, and a key this browser never minted is dropped, the window starting where the machine
- * starts. A browser cannot know the computer's home, so its start is no project.
+ * Where a window of a machine stands, from its address (the fragment's route, `#/machines/…`)
+ * and the page's storage: the machine and project it last showed come back, under the keys the
+ * shipped page has always kept them by (a person's open projects, tabs and layouts live under
+ * them), and choosing another machine or project goes to an address that names it. A project
+ * carries its own key, no project carries none, and a key this browser never minted is dropped,
+ * the window starting where the machine starts. A browser cannot know the computer's home, so its
+ * start is no project. An address in the old form (`?machine=…&project=…&chat=…`) is read once
+ * and written in the new one.
  */
 import { expect, test } from 'bun:test'
+
+import { readRoute } from '@localix-code/contracts'
 
 import type { Here } from '../src/host/machine-location.ts'
 import { machineLocation } from '../src/host/machine-location.ts'
@@ -41,7 +45,7 @@ test('a first window opens the first machine at its root, kept under the page’
   expect(where.folder).toBe('/home/ann')
   expect(page.storage.get('localix.preview.active.m1')).toBe('m1')
   expect(page.storage.get('localix.preview.project.m1')).toBe('/home/ann')
-  expect(page.shown()).toBe('https://code.test/?machine=m1&project=p1')
+  expect(page.shown()).toBe('https://code.test/#/machines/m1/projects/p1')
 })
 
 test('the machine and project kept come back; a machine with no root opens with none', () => {
@@ -54,69 +58,105 @@ test('the machine and project kept come back; a machine with no root opens with 
   expect(where.machine.id).toBe('m2')
   expect(where.closed).toBe(true)
   expect(where.folder).toBe('')
-  expect(page.shown()).toBe('https://code.test/?machine=m2')
+  expect(page.shown()).toBe('https://code.test/#/machines/m2')
 })
 
 test('the address names a project by the key this browser minted for it', () => {
   const kept = { 'localix.preview.project.m1.ref.k9': '/w/shop' }
-  const page = here('https://code.test/?machine=m1&project=k9', kept)
+  const page = here('https://code.test/#/machines/m1/projects/k9', kept)
   expect(machineLocation(MACHINES, page.at).folder).toBe('/w/shop')
 })
 
 test('choosing a machine or a project goes to an address that names it', () => {
   const picking = here('https://code.test/')
   machineLocation(MACHINES, picking.at).select('m2')
-  expect(picking.went).toEqual(['https://code.test/?machine=m2'])
+  expect(picking.went).toEqual(['https://code.test/#/machines/m2'])
   const opening = here('https://code.test/')
   machineLocation(MACHINES, opening.at).openProject('/w/two')
-  expect(opening.went).toEqual(['https://code.test/?machine=m1&project=p2'])
+  expect(opening.went).toEqual(['https://code.test/#/machines/m1/projects/p2'])
   expect(opening.storage.get('localix.preview.project.m1')).toBe('/w/two')
 })
 
-test('a chat chosen with no project open goes with its project, read once by the next window', () => {
-  const opening = here('https://code.test/')
+test('a chat chosen with no project open goes with its project, named in its address', () => {
+  const opening = here('https://code.test/#/machines/m1/settings/agents')
   machineLocation(MACHINES, opening.at).openProject('/w/shop', 's7')
-  expect(opening.went).toEqual(['https://code.test/?machine=m1&project=p2&chat=s7'])
+  expect(opening.went).toEqual(['https://code.test/#/machines/m1/projects/p2/chats/s7'])
+  // The window it opens reads the place, its chat in front, and a reload keeps it.
   const next = here(opening.went[0] ?? '', Object.fromEntries(opening.storage))
   const where = machineLocation(MACHINES, next.at)
   expect(where.folder).toBe('/w/shop')
-  expect(where.chat).toBe('s7')
-  // Read once: a reload of the window keeps the project, not the press.
-  expect(next.shown()).toBe('https://code.test/?machine=m1&project=p2')
-  expect(machineLocation(MACHINES, here('https://code.test/').at).chat).toBeNull()
+  expect(where.route).toMatchObject({ named: true, first: { chat: 's7', project: 'p2' } })
+  expect(next.shown()).toBe('https://code.test/#/machines/m1/projects/p2/chats/s7')
+})
+
+test('the place inside the window comes with it; another project or machine leaves it behind', () => {
+  const opening = here('https://code.test/#/machines/m1/chats/s7/settings/agents')
+  const location = machineLocation(MACHINES, opening.at)
+  expect(location.route.first.settings?.section).toBe('agents')
+  location.openProject('/w/two')
+  location.select('m2')
+  expect(opening.went).toEqual([
+    'https://code.test/#/machines/m1/projects/p2',
+    'https://code.test/#/machines/m2',
+  ])
+})
+
+test('an address in the old form opens where it named and is written in the new one', () => {
+  const kept = {
+    'localix.preview.project.m1.ref.k9': '/w/shop',
+    'localix.preview.project.m1.address./w/shop': 'k9',
+  }
+  const page = here('https://code.test/?window=w2&machine=m1&project=k9&chat=s7', kept)
+  const where = machineLocation(MACHINES, page.at)
+  expect(where.folder).toBe('/w/shop')
+  expect(where.route).toMatchObject({ named: true, first: { chat: 's7' } })
+  expect(page.shown()).toBe('https://code.test/?window=w2#/machines/m1/projects/k9/chats/s7')
+})
+
+test('a bare address names no place inside: the window opens on what it kept', () => {
+  expect(machineLocation(MACHINES, here('https://code.test/').at).route.named).toBe(false)
+  const refused = machineLocation(MACHINES, here('https://code.test/#/chats/<x>').at)
+  expect(refused.route.named).toBe(false)
 })
 
 /** The window opened at `address` on a machine whose home is `root` (empty: not known). */
 const open = (address: string, root: string, kept: Record<string, string> = {}) => {
   const page = here(`http://127.0.0.1:5311/${address}`, kept)
   const at = machineLocation([{ id: 'this-mac', root }], page.at)
-  return { ...at, page, address: new URL(page.shown()).searchParams }
+  const route = readRoute(new URL(page.shown()).hash)
+  return { ...at, page, address: { get: (key: 'machine' | 'project') => route?.[key] ?? null } }
 }
 
 test('no project open carries no project key in the address', () => {
-  const at = open('?machine=this-mac', '')
+  const at = open('#/machines/this-mac', '')
   expect(at.closed).toBe(true)
   expect(at.address.get('machine')).toBe('this-mac')
-  expect(at.address.has('project')).toBe(false)
+  expect(at.address.get('project')).toBeNull()
 })
 
 test("a key this browser never minted is dropped: the window opens at the machine's start", () => {
   const stranger = '529b2679-fea6-4415-95a6-d006f51a92ce'
-  const at = open(`?machine=this-mac&project=${stranger}`, '')
+  const at = open(`#/machines/this-mac/projects/${stranger}`, '')
   expect(at.closed).toBe(true)
-  expect(at.address.has('project')).toBe(false)
-  const home = open(`?machine=this-mac&project=${stranger}`, '/Users/me')
+  expect(at.address.get('project')).toBeNull()
+  const home = open(`#/machines/this-mac/projects/${stranger}`, '/Users/me')
   expect(home.folder).toBe('/Users/me')
   expect(home.address.get('project')).not.toBe(stranger)
 })
 
 test('a project open keeps its key, and the key opens it again', () => {
-  const first = open('?machine=this-mac', '/Users/me')
+  const first = open('#/machines/this-mac', '/Users/me')
   const key = first.address.get('project')
   expect(key).not.toBeNull()
   const kept = Object.fromEntries(first.page.storage)
   kept['localix.preview.project.this-mac'] = ''
-  const again = open(`?machine=this-mac&project=${key ?? ''}`, '', kept)
+  const again = open(`#/machines/this-mac/projects/${key ?? ''}`, '', kept)
   expect(again.folder).toBe('/Users/me')
   expect(again.closed).toBe(false)
+})
+
+test('an old address whose parts are not ids is no place, never read into one', () => {
+  const page = here('https://code.test/?machine=m1&project=x%2Fchats%2Fevil')
+  expect(machineLocation(MACHINES, page.at).route.named).toBe(false)
+  expect(page.shown()).toBe('https://code.test/#/machines/m1/projects/p1')
 })

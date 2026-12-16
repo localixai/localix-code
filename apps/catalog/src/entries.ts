@@ -133,6 +133,9 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
     'agents-signin-checking',
     'agents-signin-silent',
     'agents-signin-out',
+    'agents-signin-refused',
+    'agents-signin-unsaid',
+    'agents-signin-unknown',
   ],
 }
 
@@ -178,6 +181,9 @@ const SHOWN: Readonly<Record<string, Shown>> = {
   'agents-signin-checking': { label: 'Ended, the agent is asked' },
   'agents-signin-silent': { label: 'Ended, the agent cannot say' },
   'agents-signin-out': { label: 'Ended, still signed out' },
+  'agents-signin-refused': { label: 'The agent refused the sign-in' },
+  'agents-signin-unsaid': { label: 'Its own sign-in answered, the agent cannot say' },
+  'agents-signin-unknown': { label: 'Ways not told yet, cannot say' },
   'daemon-log': { label: 'Daemon, its log', press: ['Log'] },
   'daemon-log-long': { label: 'Daemon, a long log over midnight', press: ['Log'] },
   'daemon-log-reading': { label: 'Daemon, its log being read', press: ['Log'] },

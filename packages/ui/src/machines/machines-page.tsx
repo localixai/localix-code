@@ -5,15 +5,15 @@
  * Restart, its devices, About This Machine, the log),
  * with the host's own rows for it (its update, its server's sheet, Forget); another machine opens
  * its status with Open in This Window, Rename… and Remove from Account…. It is Settings' Machines
- * section, which titles it. What the machine's grant denies this device is left out. A host that gives no list (`Slots.machines`) shows the one machine it is on.
+ * section, which titles it; which of its pages shows is Settings' place in the window's route. What the machine's grant denies this device is left out. A host that gives no list (`Slots.machines`) shows the one machine it is on.
  */
 import type { ViewState } from '@localix-code/contracts'
 import { SettingsItemRow, SettingsSection } from '@localix-code/ui-kit'
-import { useState } from 'react'
 
 import { Button } from '../controls/button.tsx'
 import { DaemonPanel } from '../home/daemon-panel.tsx'
 import { Row } from '../home/daemon-rows.tsx'
+import { askMachine, leaveMachinePage, useSettingsAt } from '../home/settings-at.ts'
 import { KeeperRows } from '../home/settings-keeper.tsx'
 import { useKeeper } from '../home/use-keeper.ts'
 import { useSlots } from '../slots.tsx'
@@ -55,11 +55,9 @@ function OwnRows(props: { readonly entry: MachineEntry; readonly slot: MachinesS
   )
 }
 
-/** Where the page opens, as it is asked: the list, or a machine's own page. */
-const startOf = (start: string | undefined, current: string): Shown =>
-  start === undefined || start === 'list'
-    ? { at: 'list' }
-    : { at: 'machine', id: start === 'here' ? current : start }
+/** The page shown, as Settings' place names it: the list, or a machine's own page. */
+const startOf = (start: string, current: string): Shown =>
+  start === 'list' ? { at: 'list' } : { at: 'machine', id: start === 'here' ? current : start }
 
 /** The machine in use's own page, with the host's parts for it: what starts or stops it under
  *  its state, what else is done to it after its pages. */
@@ -91,22 +89,19 @@ function InUse(props: {
 /** What the page shows: the list, or a machine's own page by its id. */
 type Shown = { readonly at: 'list' } | { readonly at: 'machine'; readonly id: string }
 
-export function MachinesPage(props: {
-  readonly state: ViewState
-  /** Where it opens: the list, the machine in use's own page (localixd in the foot), or the page
-   *  of the machine with this id. */
-  readonly start?: string
-}) {
+export function MachinesPage(props: { readonly state: ViewState }) {
   const { state } = props
   const slot = useSlots().machines ?? aloneOf(state)
-  const [shown, show] = useState<Shown>(() => startOf(props.start, slot.current))
-  const list = () => show({ at: 'list' })
+  // Which page shows is the window's route (`home/settings-at.ts`): a reload or Back comes to it.
+  const at = useSettingsAt()
+  const shown = startOf(at.machine ?? (at.here ? 'here' : 'list'), slot.current)
+  const list = leaveMachinePage
   const rows = machineRows(slot.list, state.account.devices, slot.current, Date.now())
   const row = shown.at === 'machine' ? rows.find((each) => each.id === shown.id) : undefined
   if (row === undefined)
     return (
       <div className="lx-prefs">
-        <MachineIndex rows={rows} open={(id) => show({ at: 'machine', id })} add={slot.add} />
+        <MachineIndex rows={rows} open={askMachine} add={slot.add} />
       </div>
     )
   if (row.id !== slot.current) {

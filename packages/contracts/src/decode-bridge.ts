@@ -185,6 +185,7 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
     },
   }),
   'agent.remove': fields({ type: literal('agent.remove'), id: harness }),
+  'agent.check': fields({ type: literal('agent.check'), id: harness }),
   'agent.signin': fields({ type: literal('agent.signin'), id: harness, method: string }),
   'agent.signin.keys': fields({
     type: literal('agent.signin.keys'),

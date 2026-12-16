@@ -33,3 +33,13 @@ export { usePageSnapshot } from './snapshot.ts'
 export type { SideView } from './side.tsx'
 export { createWorkspaceAsks } from './asks.ts'
 export type { WorkspaceAsks } from './asks.ts'
+export {
+  followRoute,
+  goTo,
+  PAGE_ROUTE_PORT,
+  routeNow,
+  routeStart,
+  startRoute,
+  stopRoute,
+} from './window-router.ts'
+export type { RoutePort } from './window-router.ts'

@@ -135,7 +135,7 @@ function Program(props: {
 }
 
 /** The machine in use when it is reached from afar, by its name; null for one of this device. */
-function useFarMachine(): string | null {
+export function useFarMachine(): string | null {
   const machines = useSlots().machines
   const entry = machines?.list.find((each) => each.id === machines.current)
   return entry && FAR_WAYS[entry.way] ? entry.name : null

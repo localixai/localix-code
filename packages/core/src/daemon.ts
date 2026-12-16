@@ -59,6 +59,12 @@ interface DaemonInfo {
   readonly device: string | null
 }
 
+/** A field the daemon may leave out, kept only when it says it. */
+function said<K extends 'command' | 'install'>(entry: Obj, key: K): Partial<Record<K, string>> {
+  const value = str(entry, key)
+  return value === null ? {} : ({ [key]: value } as Partial<Record<K, string>>)
+}
+
 export function harnessViews(entries: readonly Obj[]): HarnessView[] {
   return entries.flatMap((entry) => {
     const id = harnessId(str(entry, 'id') ?? '')
@@ -72,6 +78,8 @@ export function harnessViews(entries: readonly Obj[]): HarnessView[] {
         source: sourceOf(entry),
         removable: removableOf(entry),
         signIn: signInOf(entry),
+        ...said(entry, 'command'),
+        ...said(entry, 'install'),
       },
     ]
   })

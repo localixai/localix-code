@@ -177,6 +177,10 @@ export const AGENTS_STORIES: Readonly<Record<string, (now: number) => Story>> = 
   },
   'agents-failed': (now) =>
     agentsStory(now, {
-      failed: { id: must(harnessId('kimi')), message: 'kimi: its build could not be fetched' },
+      failed: {
+        id: must(harnessId('kimi')),
+        action: 'add',
+        message: 'kimi: its build could not be fetched',
+      },
     }),
 }

@@ -83,12 +83,18 @@ export type Tag =
     }
   | { readonly kind: 'trustRequests' }
   | { readonly kind: 'catalog' }
-  /** A change on an agent; `signInBy`, the way a sign-out for a switch of account signs in by. */
+  /** Every harness's ways and the program it needs (`harnesses/list`). */
+  | { readonly kind: 'harnesses' }
+  /**
+   * A change on an agent; `signInBy`, the way a sign-out for a switch of account signs in by;
+   * `method`, the way a sign-in was asked by.
+   */
   | {
       readonly kind: 'agent'
       readonly id: HarnessId
       readonly action: AgentAction
       readonly signInBy?: string
+      readonly method?: string
     }
   | { readonly kind: 'signedIn'; readonly id: HarnessId }
   /** A call on the terminal an agent's sign-in program runs on. */

@@ -159,9 +159,10 @@ export async function thisComputerWindow(platform: Platform, side: ThisSide): Pr
   const named = side.named ?? MAC
   const [found, app] = await Promise.all([machine?.home() ?? null, shellSettings(platform)])
   const { own, others, list } = listed(side, named, found ?? '')
-  const { machine: shown, folder, kept, closed, chat, openProject, select } = machineLocation(list)
+  const { machine: shown, folder, kept, closed, route, openProject, select } = machineLocation(list)
   const built = machineWindow({
-    at: { id: shown.id, name: shown.name, folder, kept, closed, chat },
+    at: { id: shown.id, name: shown.name, folder, kept, closed },
+    route,
     connect: connectOf(machine, shown.id, web ?? null),
     signOut: () => undefined,
     ...pageDeps(web),

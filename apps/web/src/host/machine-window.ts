@@ -7,7 +7,8 @@
  * the network and its account's tokens (`machines.ts`); its first `ready`; and the readers the
  * workspace reads the machine by. A host differs only in what it passes here.
  */
-import type { Intent } from '@localix-code/contracts'
+import type { Intent, WindowRoute } from '@localix-code/contracts'
+import { NO_PLACE } from '@localix-code/contracts'
 import type { PageActions, PageClient } from '@localix-code/runtime'
 import { consoleLog, workspaceOf } from '@localix-code/runtime'
 import type { Scope } from '@localix-code/transport-relay'
@@ -15,12 +16,14 @@ import type {
   Carry,
   DocsStore,
   LayoutStore,
+  RoutePort,
   PageStore,
   WebPages,
   WorkspaceAsks,
 } from '@localix-code/ui'
 import {
   createDocsStore,
+  PAGE_ROUTE_PORT,
   createLayoutStore,
   createPageStore,
   createWorkspaceAsks,
@@ -40,8 +43,9 @@ import type { Transport } from './platform/port.ts'
 import type { PageReading } from './page-reader.ts'
 import type { PageProbes } from './platform/port.ts'
 import { machineHost } from './relay-host.ts'
-import { keepPlace } from './kept-place.ts'
+import { keepChat, keepPlace, keptChat } from './kept-place.ts'
 import { keyed, openCarried, routeOf } from './window-place.ts'
+import { memoryPort, openWindowRoute } from './window-route.ts'
 
 /** The version the page says it is to every machine: the app's, from its package.json. */
 export const APP_VERSION: string = version
@@ -55,8 +59,6 @@ interface WindowAt {
   readonly kept: string
   /** No project open: the workspace stands with no folder. */
   readonly closed: boolean
-  /** A chat carried in with the project, shown in front (`machine-location.ts`). */
-  readonly chat?: string | null
 }
 
 export interface MachineWindowDeps {
@@ -82,6 +84,13 @@ export interface MachineWindowDeps {
   readonly hub?: { readonly machines: Machines; readonly scope: Scope | null }
   /** Where the tabs and layout are kept: the page's storage, or a test's. */
   readonly storage?: Pick<Storage, 'getItem' | 'setItem'>
+  /** The place the page's address named as it opened (`machine-location.ts`), and the tab's
+   *  address the window's route is kept in: the page's own, else one in memory (a test). */
+  readonly route?: {
+    readonly first: WindowRoute
+    readonly named: boolean
+    readonly port?: RoutePort
+  }
   /** The probe in the device's pages, which the agents' hands act through (the Mac's own
    *  window's); the pages themselves are the device's (`device-pages.ts`). */
   readonly probes?: PageProbes
@@ -129,6 +138,15 @@ function keepWhere(
   })
 }
 
+/** Where the window's route starts: the place the address named, in the page's address; with
+ *  none given (a test), the machine alone, in memory. */
+function routeParts(deps: MachineWindowDeps) {
+  const { route } = deps
+  if (route === undefined)
+    return { first: { ...NO_PLACE, machine: deps.at.id }, named: false, port: memoryPort() }
+  return { first: route.first, named: route.named, port: route.port ?? PAGE_ROUTE_PORT }
+}
+
 export function machineWindow(deps: MachineWindowDeps): MachineWindow {
   const { at, hub } = deps
   const storage = deps.storage ?? localStorage
@@ -137,10 +155,14 @@ export function machineWindow(deps: MachineWindowDeps): MachineWindow {
   const pages = devicePages()
   // The store's intents reach the host once it is made, just below.
   const intents: { act: (intent: Intent) => void } = { act: () => undefined }
+  // The chat in front is kept for this window of this project, as its tabs are.
+  const chatKey = keyed(`${at.kept}.route.${at.folder}`, name)
+  // Read before the host is made: what it says on its start is kept over it.
+  const kept = keptChat(storage, chatKey)
   const store = createPageStore({
     post: (intent) => intents.act(intent),
     saved: null,
-    save: () => undefined,
+    save: (saved) => keepChat(storage, chatKey, saved.route),
   })
   const lens = deps.shown ? accountLens(deps.shown, (message) => store.receive(message)) : null
   followWindowTitle(store, at.closed ? null : at.folder, at.name)
@@ -182,8 +204,7 @@ export function machineWindow(deps: MachineWindowDeps): MachineWindow {
   lens?.tell()
   const layout = createLayoutStore(storage, keyed(`${at.kept}.layout.${at.folder}`, name))
   keepWhere(storage, at, layout)
-  const route = routeOf(carry, at.chat ?? null)
-  if (route !== null) store.host.navigate(route)
+  releases.push(openWindowRoute({ ...routeParts(deps), store, carried: routeOf(carry), kept }))
   return {
     store,
     asks,

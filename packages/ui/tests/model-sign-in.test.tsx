@@ -163,7 +163,7 @@ test('the wait for the browser says so, opens the page again, and is cancelled h
 test('a failed sign-in says why above its ways; a cancelled one says nothing', () => {
   const failed = picker({
     ...signedOut,
-    failed: { id: CLI, message: 'The browser did not come back in time' },
+    failed: { id: CLI, action: 'signin', message: 'The browser did not come back in time' },
   })
   expect(failed.text()).toContain('The browser did not come back in time')
   const cancelled = picker(signedOut)

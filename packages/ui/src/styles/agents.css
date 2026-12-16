@@ -128,6 +128,23 @@
   min-height: var(--lx-control-md);
 }
 
+/* A row with something under it (a sign-in's step, why it failed, what to install) keeps its mark
+   and its buttons on its name's line, so its words may wrap and the row below its name grow
+   without moving them: two such rows hold their parts in one place. */
+.lx-agents-row:has(> .lx-agents-ask) > .lx-harness-icon,
+.lx-agents-row:has(> .lx-agents-ask) > .lx-agents-text {
+  align-self: start;
+}
+
+.lx-agents-row:has(> .lx-agents-ask) > .lx-harness-icon {
+  margin-top: calc((var(--lx-agents-line) - var(--lx-agent-mark)) / 2);
+}
+
+.lx-agents-row:has(> .lx-agents-ask) > .lx-agents-actions {
+  align-self: start;
+  margin-top: calc((var(--lx-agents-line) - var(--lx-control-md)) / 2);
+}
+
 .lx-agents-actions > .lx-agents-menu {
   order: -1;
 }

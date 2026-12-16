@@ -30,6 +30,9 @@ function useMedia(query: string): boolean {
   )
 }
 
+/** Whether the workspace is laid out for a phone now, for what decides outside a component. */
+export const isPhone = (): boolean => matches(PHONE_QUERY)
+
 /** Whether the workspace is laid out for a phone. */
 export const usePhone = (): boolean => useMedia(PHONE_QUERY)
 

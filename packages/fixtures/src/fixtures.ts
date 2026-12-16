@@ -87,6 +87,8 @@ const HARNESSES: readonly HarnessView[] = [
     source: 'detected',
     removable: false,
     signIn: [],
+    command: 'gemini',
+    install: 'npm install -g @google/gemini-cli',
   },
 ]
 

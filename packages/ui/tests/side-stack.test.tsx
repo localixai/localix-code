@@ -9,7 +9,7 @@ import { afterAll, expect, test } from 'bun:test'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
-import { askSettings, useSectionOver } from '../src/home/settings-at.ts'
+import { askMachine, askSettings, useSectionOver } from '../src/home/settings-at.ts'
 import { HostProvider } from '../src/host.tsx'
 import { createPageStore } from '../src/page/store.ts'
 import { SlotsProvider } from '../src/slots.tsx'
@@ -21,10 +21,12 @@ import {
   pushSide,
   useSideTop,
 } from '../src/workspace/side-stack.tsx'
-import type { Front, Work } from '../src/workspace/front.ts'
-import { usePhoneWork } from '../src/workspace/phone-work.ts'
 import { useSideFold } from '../src/workspace/side-fold.ts'
+import { NO_PLACE } from '@localix-code/contracts'
+
+import { startRoute, stopRoute } from '../src/workspace/window-router.ts'
 import { openPage } from './support/page.ts'
+import { standInTab } from './support/route-port.ts'
 
 const page = openPage()
 afterAll(() => page.close())
@@ -128,53 +130,41 @@ test('on a phone a layer pushed shuts the drawer it was asked from', async () =>
 })
 
 test("on a phone the system's Back takes the section off, then the app's page, as Escape does", async () => {
+  // A phone's width, and a tab whose Back the window's route reads.
+  const media = globalThis.matchMedia
+  Object.assign(globalThis, { matchMedia: () => ({ matches: true }) })
+  const tab = standInTab()
+  startRoute(tab.port, NO_PLACE)
   let over = false
-  const sectionShown = () => over
   function Phone() {
     const top = useSideTop()
-    usePhoneWork({
-      phone: true,
-      drawer: { open: false, set: () => undefined },
-      front: { chatFront: true, toChat: () => undefined } as unknown as Front,
-      work: { docs: {} } as unknown as Work,
-      changed: [],
-      layer: top !== null,
-    })
     over = useSectionOver()
     return <p className="top">{top ?? 'chat'}</p>
   }
-  // The page's history and its events, which Back on a phone reads as the window's own.
-  const own = { history: globalThis.history, add: globalThis.addEventListener }
-  const remove = globalThis.removeEventListener
-  Object.assign(globalThis, {
-    history: page.history,
-    addEventListener: page.addEventListener.bind(page),
-    removeEventListener: page.removeEventListener.bind(page),
-  })
   const element = page.document.createElement('div')
   page.document.body.append(element)
   const root = createRoot(element as unknown as HTMLElement)
   await act(async () => root.render(<Phone />))
   await act(async () => openSettings('machines'))
   expect(element.querySelector('.top')?.textContent).toBe('settings')
-  // Machines… asked for its section: the section's page over the list is one step, Settings another.
-  expect(page.history.state).toEqual({ lxDepth: 2 })
-  expect(sectionShown()).toBe(true)
-  // The shell's Back: the entry behind the one shown is shown, then told.
-  const back = (to: number) =>
-    act(async () => {
-      page.history.replaceState(to === 0 ? null : { lxDepth: to }, '')
-      page.window.dispatchEvent(new page.PopStateEvent('popstate', { state: null }))
-    })
-  await back(1)
-  expect(sectionShown()).toBe(false)
+  // Machines… asked for its section: Settings' list is one step, the section's page another.
+  expect(tab.addresses()).toEqual(['', '#/settings', '#/settings/machines'])
+  expect(over).toBe(true)
+  await act(async () => tab.arrive(-1))
+  expect(over).toBe(false)
   expect(element.querySelector('.top')?.textContent).toBe('settings')
-  await back(0)
+  await act(async () => tab.arrive(-1))
   expect(element.querySelector('.top')?.textContent).toBe('chat')
   await act(async () => root.unmount())
-  Object.assign(globalThis, {
-    history: own.history,
-    addEventListener: own.add,
-    removeEventListener: remove,
-  })
+  stopRoute()
+  Object.assign(globalThis, { matchMedia: media })
+})
+
+test('a machine’s page in Machines is a step at any width: Back goes to Machines', () => {
+  const tab = standInTab()
+  startRoute(tab.port, NO_PLACE)
+  openSettings('machines')
+  askMachine('m7')
+  expect(tab.addresses()).toEqual(['', '#/settings/machines', '#/settings/machines/m7'])
+  stopRoute()
 })

@@ -1,6 +1,7 @@
 /**
  * The browser's Back on a phone: each layer the person opens over the chat (the drawer, a
- * document's page) is one step of the tab's history, so Back, the system's gesture and a page's
+ * document's page) is one step of the tab's history (Settings and its pages are the window's
+ * route's own steps, `window-router.ts`), so Back, the system's gesture and a page's
  * ‹ close the top one, and what shut by itself (a pick in the drawer) gives its step back. The
  * history holds only how deep the person is (`depth` in its state); the layers are the
  * workspace's. Nothing is pushed in the window's layout, whose layers are side by side.
@@ -17,10 +18,19 @@ export interface BackLayer {
   readonly close: () => void
 }
 
-/** How deep the history entry `state` says the person is; 0 for one that is not ours. */
+/** This load of the page, which the entries it makes carry: one from before a reload is not
+ *  this load's, and its depth names layers that are no longer open. */
+const LOAD = Math.random().toString(36).slice(2)
+
+/** What this load writes into an entry it makes `depth` layers deep. */
+export const depthMark = (depth: number) => ({ lxDepth: depth, lxDepthLoad: LOAD })
+
+/** How deep the history entry `state` says the person is; 0 for one this load did not make (an
+ *  entry from before a reload, the window's route's own, `window-router.ts`). */
 export function depthOf(state: unknown): number {
   if (typeof state !== 'object' || state === null) return 0
-  const depth = (state as Record<string, unknown>)['lxDepth']
+  const { lxDepth: depth, lxDepthLoad: load } = state as Record<string, unknown>
+  if (load !== LOAD) return 0
   return typeof depth === 'number' && Number.isInteger(depth) && depth > 0 ? depth : 0
 }
 
@@ -62,9 +72,12 @@ export function usePhoneBack(on: boolean, layers: readonly BackLayer[]): void {
   useEffect(() => {
     const history = globalThis.history
     if (history === undefined) return
+    // The entry stood on says how deep the person is, unless a step of the page's own is under
+    // way: another owner's entry (the route's) stands at none of these layers.
+    if (going.current === 0) depth.current = depthOf(history.state)
     if (wanted > depth.current) {
       for (let next = depth.current + 1; next <= wanted; next += 1)
-        history.pushState({ ...history.state, lxDepth: next }, '')
+        history.pushState({ ...history.state, ...depthMark(next) }, '')
       depth.current = wanted
     } else if (wanted < depth.current && depthOf(history.state) === depth.current) {
       going.current += 1
