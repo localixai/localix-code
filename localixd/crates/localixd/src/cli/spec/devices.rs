@@ -205,7 +205,7 @@ pub(super) const DEVICES: Spec = Spec {
                 valued(
                     "--profile <name>",
                     "--profile",
-                    "its role on this machine (owner, viewer, …); work without it",
+                    "its role on this machine (work, viewer, …); without it, everything and a terminal",
                 ),
                 flag(
                     "--no-role",

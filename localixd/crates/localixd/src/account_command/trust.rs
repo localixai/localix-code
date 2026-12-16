@@ -8,14 +8,13 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use localixd_contracts::ext::machines::MachineId;
-use localixd_contracts::ext::roles::RoleGrant;
 use localixd_contracts::ext::trust::{
     RequestId, TrustEnrollKeyResult, TrustRequestsResult, TrustStanding, TrustState,
 };
-use localixd_contracts::ids::ProfileName;
 use localixd_contracts::wire::Open;
 use localixd_core::{AccountAsk, TrustAsk};
 
+use super::approval::{allow_terminal, approved, role, role_asked, terminal_given};
 use super::way::Way;
 use super::{parse, say};
 
@@ -88,43 +87,6 @@ async fn trust(way: &mut Way, ask: TrustAsk) -> Result<serde_json::Value, String
     way.call(AccountAsk::Trust(ask)).await
 }
 
-/// The role `profile` names, as an approval gives it: every folder and harness.
-fn role(profile: &str) -> Result<Box<RoleGrant>, String> {
-    let profile = ProfileName::try_from(profile.to_owned()).map_err(|error| error.to_string())?;
-    Ok(Box::new(RoleGrant {
-        profile,
-        folders: None,
-        harnesses: None,
-    }))
-}
-
-/// The role a device approved on this machine gets when the command names none: what the page's
-/// dialog offers too, so a person who types the code the page shows lets it work.
-const JOINED_ROLE: &str = "work";
-
-/// The role an approval asks: the one named, none for `--no-role`, else [`JOINED_ROLE`].
-fn role_asked(profile: Option<&str>, no_role: bool) -> Result<Option<&str>, String> {
-    match (profile, no_role) {
-        (Some(_), true) => Err("--profile and --no-role ask for two things: give one".to_owned()),
-        (Some(profile), false) => Ok(Some(profile)),
-        (None, true) => Ok(None),
-        (None, false) => Ok(Some(JOINED_ROLE)),
-    }
-}
-
-/// What an approval says: the device joined, and its role here or how to give it one.
-fn approved(joined: &serde_json::Value, profile: Option<&str>) -> String {
-    let device = joined["device"].as_str().unwrap_or("the device");
-    let here = match (profile, joined["grantError"].as_str()) {
-        (Some(_), Some(why)) => format!("its role here was not kept: {why}"),
-        (Some(profile), None) => format!("it has the role {profile} here"),
-        (None, _) => {
-            format!("it has no role here yet: localixd devices set {device} --profile work")
-        }
-    };
-    format!("Approved: {device} is in the account's trust log; {here}.")
-}
-
 /// Runs a trust log's command.
 pub(super) async fn run(home: &Path, command: TrustCommand) -> Result<(), String> {
     let mut way = serve(home).await?;
@@ -145,10 +107,14 @@ pub(super) async fn run(home: &Path, command: TrustCommand) -> Result<(), String
             no_role,
         } => {
             let rid = rid.as_deref().map(request_id).transpose()?;
+            let with_terminal = terminal_given(profile.as_deref(), no_role);
             let profile = role_asked(profile.as_deref(), no_role)?;
             let grant = profile.map(role).transpose()?;
             let joined = trust(&mut way, TrustAsk::Approve { code, rid, grant }).await?;
-            say(&approved(&joined, profile));
+            let terminal = with_terminal
+                .then(|| allow_terminal(home, &joined))
+                .flatten();
+            say(&approved(&joined, profile, terminal));
         }
         TrustCommand::Deny { which } => {
             let rid = which_request(&mut way, &which).await?;
@@ -321,14 +287,6 @@ fn seconds(text: &str) -> Result<u64, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn an_approval_gives_work_unless_it_names_a_role_or_none() {
-        assert_eq!(role_asked(None, false), Ok(Some("work")));
-        assert_eq!(role_asked(Some("owner"), false), Ok(Some("owner")));
-        assert_eq!(role_asked(None, true), Ok(None));
-        assert!(role_asked(Some("owner"), true).is_err());
-    }
 
     #[test]
     fn a_time_to_live_is_seconds_minutes_or_hours() {

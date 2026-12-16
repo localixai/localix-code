@@ -6,6 +6,13 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Changed
+- `localixd devices approve <code>` lets the device do everything on this machine, a terminal
+  included (the role `owner`, and `terminals.shell` named on the device's own line), where it gave
+  `work`. Every device of an account is the person's own, let in by the code they read off it; a
+  narrower role is `--profile work` or `--profile viewer`, none is `--no-role`, and neither names
+  the terminal.
+
 ## [0.10.0] - 2026-12-16
 
 ### Added
