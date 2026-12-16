@@ -204,6 +204,10 @@ where
     match prove(&relay, &mut ws, admitted.clone()).await {
         Ok(proven) => {
             trail::proved(name, &proven.device);
+            let page = relay.gate.is_page_client(&admitted.client);
+            let grant = admitted.grant.as_deref().filter(|_| page);
+            let (account, device) = (&proven.account, &proven.device);
+            let _held = grant.map(|g| relay.fates.granted(account, device, (admitted.exp, g)));
             serve(Arc::clone(&relay), ws, Who { proven, admitted }).await;
         }
         Err(why) => {

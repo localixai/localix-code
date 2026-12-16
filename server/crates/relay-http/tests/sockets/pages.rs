@@ -170,7 +170,7 @@ async fn a_renewal_moves_a_page_s_deadline_and_none_lets_it_end_at_its_token_s_e
     lab.trust("a", &browser).await;
     // A token about to end: long enough for the setup below on a busy runner.
     let short = lab.token_with("a", |c| {
-        c.client_id = ClientId::new("localix-web");
+        c.client_id = ClientId::new("code-web");
         c.exp = Timestamp::from_secs(c.iat.secs() + 5);
     });
     let path = format!("/v1/connect/{}", machine.id());
@@ -220,7 +220,7 @@ async fn a_page_s_socket_never_renewed_ends_4401_expired() {
     let mut link = lab.link("a", &machine, "desk").await;
     lab.trust("a", &browser).await;
     let short = lab.token_with("a", |c| {
-        c.client_id = ClientId::new("localix-web");
+        c.client_id = ClientId::new("code-web");
         c.exp = Timestamp::from_secs(c.iat.secs() + 5);
     });
     let path = format!("/v1/connect/{}", machine.id());

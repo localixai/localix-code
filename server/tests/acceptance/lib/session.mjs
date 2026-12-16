@@ -70,12 +70,14 @@ async function sessionStore() {
 }
 
 // Starts the provider, the relay and session-server with `timing` (its optional table); `issuer`
-// overrides the issuer's address (one that does not answer). Resolves to the environment.
-export async function startSession({ timing = {}, issuer = null } = {}) {
-  const secret = randomBytes(24).toString('hex')
-  const op = await startOidc({ client: CLIENT, secret })
-  const relay = await startRelay()
-  const [port, metricsPort] = [await freePort(), await freePort()]
+// overrides the issuer's address (one that does not answer). A case that runs the real relay
+// hands in the provider (`provided`: { op, secret }), the relay's address (`relayBase`) and the
+// port the service listens on, so the relay can serve its origin. Resolves to the environment.
+export async function startSession({ timing = {}, issuer = null, provided = null, relayBase = null, port: chosen = null } = {}) {
+  const secret = provided?.secret ?? randomBytes(24).toString('hex')
+  const op = provided?.op ?? (await startOidc({ client: CLIENT, secret }))
+  const relay = relayBase ? { base: relayBase, seen: [], answers: {}, close: async () => undefined } : await startRelay()
+  const [port, metricsPort] = [chosen ?? (await freePort()), await freePort()]
   const origin = `http://localhost:${port}`
   const dir = mkdtempSync(join(tmpdir(), 'session-test-'))
   const store = await sessionStore()

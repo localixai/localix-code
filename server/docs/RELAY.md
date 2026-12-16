@@ -86,14 +86,17 @@ by it.
 `head` the log's tip. An account with no log answers `{"seq":0,"entries":[]}`. An `after` that is
 not a number is `400 {"error":"malformed"}`.
 
-`POST /v1/log` with `{"entry":"<base64url>"}` (no other field, at most 4 KiB) answers:
+`POST /v1/log` with `{"entry":"<base64url>"}`, or `{"entry","rid"}` for the add that finishes an
+enrollment ("Enrollment"; `rid` 16 bytes as base64url), no other field, at most 4 KiB, answers:
 
 - `201 {"seq":N,"head":"<hex>"}`: taken, the new tip. Every link of the account is sent the tip.
 - `400 {"error":"<reason>"}`: refused, `reason` one of `too_long`, `malformed`,
   `trailing_bytes`, `unknown_kind`, `bad_text`, `other_log`, `not_next`, `log_full`,
   `no_genesis`, `genesis_exists`, `unknown_signer`, `bad_signature`, `bad_pop`, `id_taken`,
   `key_consumed`, `unknown_target`, `last_device`, `too_many_devices`, `too_many_keys`, or
-  `expired`: an add signed by an enrollment key whose `expires_at` the relay's clock has reached.
+  `expired`: an add signed by an enrollment key whose `expires_at` the relay's clock has reached,
+  or `enrollment`: the `rid` names no live request this device accepted and N revealed, or the
+  entry does not add N.
 - `409 {"seq":N,"head":"<hex>"}`: the entry was built on a tip that is no longer the log's; the
   body is the tip it missed. Of two entries racing for one place, one is `201` and the other `409`.
 - `503` while the store cannot be reached; `401` for a token as above.
@@ -155,36 +158,51 @@ byte strings base64url without padding:
 | Step | From → to | Body |
 | --- | --- | --- |
 | `req` | N → every trusted link | `rid` (16 bytes), `signPub`, `noisePub`, `name`, `platform`, `commit`; the relay adds `from`, N's device id |
-| `held` | relay → N | `rid`, `stage`, `leftMs`: the request is kept, where it stands, how long it still lives |
+| `held` | relay → N | `rid`, `stage`, `leftMs`: the request is kept, where it stands (`waiting`, `accepted`, `revealed`), and the milliseconds to the deadline that now applies to it |
 | `acc` | A → N | `rid`, `signer` (A's device id), `eph`, `sig` |
 | `rev` | N → A | `rid`, `eph`, `pop`, `entryPop` |
 | `done` | A → N | `rid`, `seq` (where A posted N's add) |
-| `cancel` | either → the other side | `rid`, `reason`, and with `limited` a `retryAfterMs` |
+| `cancel` | either → the other side | `rid`, `reason`, and with `limited` a `retryAfterMs` (milliseconds until a request is taken again) |
 
 A `req` must name the key N proved, and only a pending device sends one; only a trusted device
 sends `acc` (as itself) and `done`; only N sends `rev`. A step that breaks these, does not read,
 or names a `rid` it has no part in, is dropped.
 
 **A request is kept, not carried by a socket.** The relay writes each request to its store
-(`[store]`: `relay.enrollments` in Postgres) before it answers `held`, with the account, the
-`rid`, N's device id, the `req` as it came, its stage (`waiting`, `accepted`, `revealed`), the
-one device that accepted and its `acc`, N's `rev`, and its two deadlines. A socket is only how
-its steps travel:
+(`[store]`: `relay.enrollments` in Postgres) before it answers `held` and before any trusted
+device hears of it, with the account, the `rid`, N's device id, the `req` as the relay passes it,
+its stage (`waiting`, `accepted`, `revealed`), the one device that accepted and its `acc`, N's
+`rev`, its two deadlines as moments of the wall clock, how it ended, and a revision every write
+compares and moves, so two relays (or two requests of one) never both change one request. A
+socket is only how its steps travel:
 
 - N's socket going (a reload, a closed tab, the network) cancels nothing. N comes back with the
-  same `req` (the same `rid` and the same bytes) on a new socket and is answered `held` with the
-  stage it left at, then the step it missed (`acc`, or the outcome). A `req` with a kept `rid` and
-  other bytes, another device or another account is dropped. A second socket of N for one `rid`
-  takes its place; the older one closing does not touch the request.
+  same `req` (the same `rid` and the same fields) on a new socket and is answered `held` with the
+  stage it left at, then the step it missed: the `acc` when the request is `accepted` or
+  `revealed`, or the outcome when it ended (`done`, or `cancel` with its reason). A `req` with a
+  kept `rid` and other fields, from another device or of another account, is dropped (a page's
+  socket closes `4400 enroll`). A second socket of N for one `rid` takes its place; the older one
+  closing does not touch the request.
 - The relay restarting loses nothing: the stage and the deadlines are the store's, and a deadline
   is a moment, never a span started again.
 - A trusted device that links, or that the log has just added, is sent the requests still
-  `waiting` (never its own), and A, linking again, the step it missed of a request it accepted.
+  `waiting` (never its own, nor one it declined), and A, linking again, N's `rev` of a request it
+  accepted that N revealed. A request that comes while a device links may reach it twice, by that
+  replay and by its own broadcast: a device answers a request by its `rid`, once.
 
 The first `acc` takes the request, decided in the store (of two racing, one is taken): the other
 trusted links are sent `cancel accepted`, and so is a later `acc`; an `acc` for a `rid` unknown
 or ended is answered `cancel timeout`. After its `rev` N is bound to that one A and that one
 exchange: no other `acc` and no other `eph` is ever passed for the `rid`.
+
+**The add and the outcome are one write.** A adds N with `POST /v1/log` naming the request,
+`{"entry":"…","rid":"<base64url>"}`: the relay takes the entry only when it adds N's device, A is
+the device that accepted, N revealed and the request is still live, and writes the entry and the
+request's end (`done` at the entry's `seq`) in one transaction, checked against the request's
+revision; N is then sent `done`. A request that changed meanwhile (N cancelled, it timed out) is
+`400 {"error":"enrollment"}` and nothing is written; an entry the log refuses ends the request
+`trust_conflict` on both sides. A `done` step A sends after is not passed again. An A that posts
+without the `rid` (a device before this contract) has its `done` passed once the log holds N.
 
 A request ends once, and how it ended is kept for `enroll_outcome` (10 minutes) so an N that
 comes back late is told rather than left waiting:
@@ -194,44 +212,60 @@ comes back late is told rather than left waiting:
 | `done` (the step) | A | A posted N's add; the relay holds the entry in the log before it passes `done` |
 | `denied`, `mismatch`, `commitment` | A | a person said no; the code typed was not the one shown; N's key did not match its commitment |
 | `user` | N | N's person gave up (a `cancel` N sent, never a socket that went) |
+| `busy` | A | this device is in another enrollment now; told to N only when no other trusted device holds a link that has not declined |
 | `timeout` | relay | not accepted within `enroll_request` (5 minutes) of the `req`, or no `rev` within `enroll_reveal` (60 s) of the `acc` |
 | `accepted` | relay | told to a trusted device that was not the first |
 | `approver_gone` | relay, A | the A that accepted can no longer finish (it was removed from the log, or it says it lost the exchange) |
-| `unavailable` | A | this device cannot take requests now (it is not signed in, its log does not agree); told to N only when no other trusted device holds a link |
+| `unavailable` | A | this device cannot take requests now (it is not signed in, its log does not agree); told to N only when no other trusted device holds a link that has not declined |
+| `trust_conflict` | relay | the add A posted for the request was refused by the log's rules |
 | `limited` | relay | the bounds below; `retryAfterMs` says when a request will be taken again |
 
-**Bounds**, kept in the store and judged when a request comes: a `rid` lives `enroll_request`; an
-account makes at most `enroll_requests` (10) *new* requests in `enroll_window` (10 minutes) and
-one device at most `enroll_requests_per_device` (5), a request resumed counting once;
-`enroll_refusals` (3) refusals (`denied`, `mismatch`, `commitment`) in the window block the
-account's new requests for `enroll_block` (1 hour). `user`, `timeout`, `limited` and a socket
-that went count as nothing. A request past the bounds is answered `cancel limited`.
+A `busy` or `unavailable` from a trusted device before any accept declines the request for that
+device alone: it is not sent the request again, and the request ends with that reason only when
+every trusted device holding a link has declined. Any other `cancel` from a trusted device before
+an accept (`denied`, `mismatch`, `commitment`) ends the request; after the accept only A's ends
+it. N's `cancel` ends it whatever its stage. Every end is kept for `enroll_outcome` and the store
+forgets the request after that; nothing sweeps it.
+
+**Bounds**, kept in the store (`relay.enroll_bounds`) and judged when a request comes: a `rid`
+lives `enroll_request`; an account makes at most `enroll_requests` (10) *new* requests in
+`enroll_window` (10 minutes) and one device at most `enroll_requests_per_device` (5), a request
+resumed counting nothing; `enroll_refusals` (3) refusals (`denied`, `mismatch`, `commitment`) in
+the window block the account's new requests for `enroll_block` (1 hour), each refusal counted
+once, when it ends its request. `user`, `timeout`, `limited`, the reasons a device declines with
+and a socket that went count as nothing. A request past the bounds is answered `cancel limited`
+with `retryAfterMs`, and is not kept.
 
 ## Pages
 
 A page (a browser) is a device of the account like a machine (`browser` in its trust log), with
 its own Ed25519 key, but it never holds a link: it reaches a machine and enrolls, nothing more.
-The relay serves pages only with `[pages]` in its configuration: the pages' client
-(`code-web`, never one of `clients`) and the origins served.
+The relay serves pages only with `[[pages]]` in its configuration: one table per pages' client
+(none of `clients`), each with the origins served for that client alone. The Web's page comes
+through Localix Code's session service (`code-web`, `https://code.localix.ai`); the installed
+app signs in itself and presents its own token (`localix-web`, `https://tauri.localhost`).
 
-- **Its token** is the issuer's for the pages' client, with the relay's address as `aud`. The
+- **Its token** is the issuer's for a pages' client, with the relay's address as `aud`. The Web's
   page never holds it: Localix Code's session service does ([SESSION.md](SESSION.md)), and asks
-  the relay for the page. The token is taken for `GET /v1/machines`, `GET /v1/log`,
+  the relay for the page; the app holds its own. The token is taken for `GET /v1/machines`, `GET /v1/log`,
   `POST /v1/ticket` and `POST /v1/renew`, and nothing else: `/v1/link` and `/v1/stream/*` answer
   `401`, `POST /v1/log` `403` (a page's entry is written by the device that approves it). A
   device's token at `POST /v1/ticket` or `/v1/renew` is `401`.
 - **Its origin.** A request that carries `Origin` is answered only when the relay serves that
-  origin: a plain request, a preflight or an upgrade from another is `403`. An answer to a served
+  origin: a plain request, a preflight or an upgrade from another is `403`. An origin is served
+  for the client it is listed under alone: a page's token from an origin listed under another
+  pages' client is `403` on every endpoint, its ticket included. An answer to a served
   one names it in `Access-Control-Allow-Origin` (never `*`) with `Vary: origin`; a preflight
   (`OPTIONS`) is `204` with `Access-Control-Allow-Methods: GET, POST`,
   `Access-Control-Allow-Headers: authorization, content-type` and a max age of 600 s. A request
   with no `Origin` (a daemon's) passes as before.
 - **A ticket.** A browser's WebSocket cannot carry `Authorization`, so a page's socket carries a
-  ticket in its address. `POST /v1/ticket` with the pages' bearer, naming a served origin in
-  `Origin` (the page's own, which the session service passes on; none is `403`), asks `{"purpose":"connect","device":"<id>"}` or `{"purpose":"enroll"}` (anything else,
+  ticket in its address. `POST /v1/ticket` with a pages' bearer, naming an origin served for its
+  client in `Origin` (the page's own, which the session service passes on; none is `403`), asks `{"purpose":"connect","device":"<id>"}` or `{"purpose":"enroll"}` (anything else,
   or over 1 KiB, `400`) and is answered `200 {"ticket":"<base64url of 32 bytes>","expires_in":30}`.
   A machine the account's log does not hold is `403`. The relay keeps only the ticket's SHA-256,
-  with the account, the SHA-256 of the bearer, the purpose, the machine and the origin that asked;
+  with the account, the SHA-256 of the bearer, its client and `gid`, the purpose, the machine and
+  the origin that asked, so a ticket of one client never opens a socket as another's;
   it lives 30 s or to the bearer's `exp`, whichever is first; at most 4096 are held (past that,
   `503` until some are used or expire). Tickets are never logged.
 - **A page's socket**, `/v1/connect/<device>?ticket=…` or `/v1/enroll?ticket=…`, offers the
@@ -244,10 +278,12 @@ The relay serves pages only with `[pages]` in its configuration: the pages' clie
 - **`/v1/enroll`** carries the page's own enrollment and nothing else: the page sends `req`, then
   `rev` once a device accepted, or `cancel`; the relay sends it `acc`, `done` or `cancel`, passed
   as for a pending link. A step that is not the page's, not for its own request, or out of turn, a
-  second request, a binary frame or anything else closes the socket `4400 enroll`. A `rev` not
+  second request, a binary frame or anything else closes the socket `4400 enroll`. The page's
+  `req` is answered `held` (and, resumed, the step it missed) as in "Enrollment". A `rev` not
   sent within `enroll_reveal` (60 s) of the `acc`, or an enrollment not done within
-  `enroll_request` (5 minutes), is told `cancel timeout` on both sides; a `done` or a `cancel`
-  closes the socket `1000`. A page's socket that goes with its request in flight (a reload, a
+  `enroll_request` (5 minutes), is told `cancel timeout` on both sides, those moments being the
+  request's own, never restarted by a new socket; a `done` or a `cancel` closes the socket
+  `1000`. A page's socket that goes with its request in flight (a reload, a
   closed tab) cancels nothing: the request is kept ("Enrollment"), and the page takes it up again
   on a new socket with the same `req`.
 - **A page's deadline.** A page's socket ends at the `exp` of the token its ticket was issued
@@ -256,6 +292,25 @@ The relay serves pages only with `[pages]` in its configuration: the pages' clie
   device opened by a ticket to this token's `exp` and answers `200 {"exp":N}`; a device with no
   such socket is `200` too, with nothing moved. The session service asks it for a page a minute
   before the deadline; a stream to a machine thus lives as long as the person stays signed in.
+- **Its grant.** The issuer names the sign-in a token was issued under in its `gid` claim (the
+  grant's id, Localix ID's `docs/CONTRACT.md` section 5). A ticket keeps the `gid` of the bearer
+  it was issued for, and a page's socket opened by it is held to that grant: `POST /v1/renew`
+  with a token of another grant for a device whose sockets were opened under one is
+  `403 {"error":"grant"}` and moves nothing. A token without `gid` binds nothing.
+
+### A bound token (planned, not served yet)
+
+The app (client `code-app`, a public `program` client) will present DPoP-bound tokens (RFC 9449):
+an access token carrying `cnf.jkt`, the SHA-256 thumbprint of the app's own P-256 key, and with
+each request a `DPoP` header, a JWT signed by that key (`typ: dpop+jwt`, `alg: ES256`, the public
+key in `jwk`) with `htm` the request's method, `htu` the endpoint's address without query,
+`iat` within 60 s of the relay's clock, a `jti` not seen in the last 5 minutes, and `ath` the
+base64url SHA-256 of the access token. The relay will take a `code-app` token only with a proof
+that holds, on the HTTP endpoints and on every upgrade (the proof on the upgrade's request), and
+`401` with `WWW-Authenticate: DPoP error="invalid_dpop_proof"` otherwise; a link's `auth`
+renewal will carry `{"auth":"<token>","dpop":"<proof>"}` with `htm` `GET` and `htu` the link's
+address. Until the relay serves it, `code-app` is not on `clients`, and its tokens are refused as
+any client's not listed.
 
 ## Guests
 
@@ -389,7 +444,8 @@ their link, with no id.
 ## Configuration
 
 `relay-server --config <file.toml>` serves; `relay-server migrate` brings the Postgres store to
-head with `RELAY_SERVER_DATABASE_OWNER_URL` and stops. Unknown keys are refused; times are seconds.
+head with `RELAY_SERVER_DATABASE_OWNER_URL` and stops. Unknown keys are refused, and so is a
+pages' client named twice or an origin listed under two; times are seconds.
 
 ```toml
 issuer = "https://id.localix.ai"         # whose access tokens are taken
@@ -403,9 +459,13 @@ kind = "postgres"                       # or "memory", gone when the process exi
 max_connections = 10                    # optional, postgres only
 acquire_timeout = 5                     # optional, postgres only
 
-[pages]                                 # optional: without it no page is served
-client = "code-web"                     # the pages' client id (the session service's), never one of `clients`
-origins = ["https://code.localix.ai"]    # https://host[:port], or http on a loopback host
+[[pages]]                               # optional, one per pages' client: without any no page is served
+client = "code-web"                     # the session service's client, never one of `clients`
+origins = ["https://code.localix.ai"]    # https://host[:port], or http on a loopback host; each origin under one client
+
+[[pages]]
+client = "localix-web"                  # the installed app's own sign-in
+origins = ["https://tauri.localhost"]
 
 [limits]                                # optional; the defaults
 streams_per_device = 32
@@ -445,7 +505,8 @@ process; every write is a compare-and-swap on the log's place, so two writers ne
 The issuer gives `localixd` the relay as a resource (its client `localixd` lists the relay's
 address among its `resources`), and the daemon gets the relay's token by a refresh naming it
 (RFC 8707 `resource`). The pages' client (`code-web`, Localix Code's session service) is given the
-same resource, and the service gets the token for the relay the same way; no page holds one.
+same resource, and the service gets the token for the relay the same way; the Web's page holds
+none. The app's client (`localix-web`) is given it too, for the app's own sign-in.
 
 ## Vectors
 

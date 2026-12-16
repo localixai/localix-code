@@ -91,6 +91,7 @@ impl TokenReader for Fakes {
             client_id: (*client).into(),
             sub: sub.into(),
             exp: exp.parse().unwrap_or(0),
+            gid: None,
         })
     }
 }
@@ -107,7 +108,7 @@ fn gate(kids: Option<Vec<&'static str>>) -> (Gate, Arc<Fakes>) {
         issuer: "https://account".into(),
         address: Address::parse(ORIGIN).unwrap(),
         clients: vec![ClientId::new("localixd")],
-        pages: Some(ClientId::new("localix-web")),
+        pages: vec![ClientId::new("localix-web")],
     };
     let config = GateConfig {
         policy,

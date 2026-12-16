@@ -11,7 +11,7 @@ fn policy() -> Policy {
         issuer: String::from("https://account.example"),
         address: Address::parse("https://relay.example").unwrap(),
         clients: vec![ClientId::new("localixd")],
-        pages: Some(ClientId::new("localix-web")),
+        pages: vec![ClientId::new("code-web"), ClientId::new("localix-web")],
     }
 }
 
@@ -22,6 +22,7 @@ fn claims() -> TokenClaims {
         client_id: String::from("localixd"),
         sub: String::from("ada"),
         exp: 1000,
+        gid: None,
     }
 }
 
@@ -151,7 +152,7 @@ fn a_pages_token_is_taken_only_as_a_pages_and_a_devices_only_as_a_devices() {
     let late = Timestamp::from_secs(2000);
     assert_eq!(policy.admit_page(&page, late), Err(Refusal::Expired));
     let no_pages = Policy {
-        pages: None,
+        pages: vec![],
         ..policy
     };
     assert_eq!(no_pages.admit_page(&page, now), Err(Refusal::OtherClient));

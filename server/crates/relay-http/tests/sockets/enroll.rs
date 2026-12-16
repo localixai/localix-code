@@ -1,8 +1,9 @@
 //! Enrollment over real sockets: a pending device's `req` passed to every trusted link with its
 //! `from`, the first `acc` passed back and the others told `cancel accepted`, `rev` and `done`
 //! between the two; a `req` naming another key dropped; an account's fourth request in the
-//! window, and any after three refusals, answered `cancel limited`; an `acc` for a request past
-//! its time answered `cancel timeout`.
+//! window, and any after three refusals, answered `cancel limited` with when to ask again; an
+//! `acc` for a request past its time answered `cancel timeout`. Every kept request is answered
+//! `held` first.
 
 use super::harness::{Client, Device, Lab, next_frame, next_text, settings};
 use super::trust::{idle, pending_link, tip};
@@ -63,6 +64,11 @@ async fn an_enrollment_passes_between_the_new_device_and_the_first_to_accept() {
     let lab = Lab::start().await;
     let (mut one, mut two, mut new_link, new) = three(&lab).await;
     say(&mut new_link, req(1, &new)).await;
+    let held = step(&mut new_link, "held").await;
+    assert_eq!(
+        (&held["stage"], held["leftMs"].as_u64().unwrap() > 290_000),
+        (&json!("waiting"), true)
+    );
     for link in [&mut one, &mut two] {
         assert_eq!(step(link, "req").await["from"], new.id());
     }
@@ -95,22 +101,26 @@ async fn a_request_naming_another_key_is_dropped_and_the_fourth_is_limited() {
     }
     for rid in 2..=4 {
         assert_eq!(step(&mut one, "req").await["rid"], b64(&[rid; 16]));
+        assert_eq!(step(&mut new_link, "held").await["rid"], b64(&[rid; 16]));
     }
     let limited = step(&mut new_link, "cancel").await;
     assert_eq!(
-        limited,
-        json!({ "rid": b64(&[5; 16]), "reason": "limited" })
+        (&limited["rid"], &limited["reason"]),
+        (&json!(b64(&[5; 16])), &json!("limited"))
     );
+    assert!(limited["retryAfterMs"].as_u64().unwrap() > 590_000);
 }
 
 #[tokio::test]
 async fn three_refusals_block_the_account_s_requests() {
     let mut rules = settings();
     rules.enroll.requests_most = 10;
+    rules.enroll.requests_per_device_most = 10;
     let lab = Lab::with(rules, Span::from_secs(1)).await;
     let (mut one, _two, mut new_link, new) = three(&lab).await;
     for (rid, reason) in [(1, "mismatch"), (2, "denied"), (3, "commitment")] {
         say(&mut new_link, req(rid, &new)).await;
+        assert_eq!(step(&mut new_link, "held").await["stage"], "waiting");
         assert_eq!(step(&mut one, "req").await["rid"], b64(&[rid; 16]));
         say(&mut one, cancel(rid, reason)).await;
         assert_eq!(step(&mut new_link, "cancel").await["reason"], reason);

@@ -2,7 +2,8 @@
 //! ticket was issued for, and a page holds no link to renew on, so Localix Code's session service
 //! asks for the page with the pages' bearer: `{"device":"<id>"}` moves the deadline of every
 //! socket that device opened to this token's `exp`, answered `{"exp"}`. A device with no socket
-//! open is answered alike, with nothing moved; a device's own token is `401`.
+//! open is answered alike, with nothing moved; a device's own token is `401`. A token of a grant
+//! (`gid`) other than the one the device's sockets were opened under is `403 {"error":"grant"}`.
 
 use crate::log::json;
 use crate::relay::Relay;
@@ -27,8 +28,11 @@ pub(crate) async fn renew(relay: Arc<Relay>, req: Request<Body>) -> Response<Bod
     let Some(device) = read_renew_ask(&body) else {
         return status(StatusCode::BAD_REQUEST);
     };
-    relay
-        .fates
-        .renewed(&admitted.account, &device, admitted.exp);
-    json(StatusCode::OK, renew_json(admitted.exp))
+    let renewal = (admitted.exp, admitted.grant.as_deref());
+    match relay.fates.renewed(&admitted.account, &device, renewal) {
+        Ok(_open) => json(StatusCode::OK, renew_json(admitted.exp)),
+        Err(crate::fate::OtherGrant) => {
+            json(StatusCode::FORBIDDEN, relay_wire::log_error_json("grant"))
+        }
+    }
 }

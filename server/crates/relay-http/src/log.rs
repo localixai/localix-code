@@ -3,7 +3,8 @@
 //! entry taken by the log's rules (`201 {"seq","head"}`), refused (`400 {"error"}`), or stale
 //! (`409 {"seq","head"}`, the tip it missed). `503` while the store cannot be reached. Every link
 //! of the account is told the new tip. A page may read the log; it writes nothing (`403`): its
-//! entry is written by the device that approves it.
+//! entry is written by the device that approves it. An entry naming a request (`rid`) is the add
+//! that finishes it (`log_settle.rs`).
 
 use crate::relay::Relay;
 use crate::trust;
@@ -42,13 +43,16 @@ pub(crate) async fn append(relay: Arc<Relay>, req: Request<Body>) -> Response<Bo
     let Ok(body) = to_bytes(req.into_body(), LOG_BODY_MOST).await else {
         return json(StatusCode::BAD_REQUEST, log_error_json("malformed"));
     };
-    let Some(entry) = read_entry_body(&body) else {
+    let Some((entry, rid)) = read_entry_body(&body) else {
         return json(StatusCode::BAD_REQUEST, log_error_json("malformed"));
     };
     let account = admitted.account;
+    if let Some(rid) = rid {
+        return crate::log_settle::append(&relay, &account, &entry, &rid).await;
+    }
     match relay.trust.append(&account, &entry).await {
         Ok(taken) => {
-            trust::taken(&relay, &account, &taken);
+            trust::taken(&relay, &account, &taken).await;
             let tip = log_tip_json(taken.state.seq(), taken.state.head());
             json(StatusCode::CREATED, tip)
         }
@@ -59,6 +63,7 @@ pub(crate) async fn append(relay: Arc<Relay>, req: Request<Body>) -> Response<Bo
             json(StatusCode::BAD_REQUEST, log_error_json(refusal.label()))
         }
         Err(NotTaken::Expired) => json(StatusCode::BAD_REQUEST, log_error_json("expired")),
+        Err(NotTaken::Enrollment) => json(StatusCode::BAD_REQUEST, log_error_json("enrollment")),
         Err(NotTaken::Down) => status(StatusCode::SERVICE_UNAVAILABLE),
     }
 }

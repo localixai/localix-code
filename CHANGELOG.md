@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- A request to join an account survives a reload and a relay restart: the relay keeps each
+  request in its store (`relay.enrollments`), answers `held` with where it stands and how long it
+  has left, and a device that comes back with the same request is told the step it missed or how
+  it ended. The first accept wins in the store, the accepting device's add and the request's end
+  are written together (`POST /v1/log` naming the `rid`), and a request now ends with a reason a
+  device can act on (`approver_gone`, `unavailable`, `busy`, `trust_conflict`, `limited` with
+  `retryAfterMs`); one device that cannot answer no longer ends a request another can. Each
+  device may ask five times in ten minutes. The relay serves pages of more than one client, each
+  from its own origins (`[[pages]]`), and holds a page's sockets to the sign-in (`gid`) their
+  ticket came from.
 - Localix Code has a session service of its own, `session-server` in `server/`
   (`server/docs/SESSION.md`): it signs a browser in to Localix ID as the confidential client
   `code-web`, keeps the account's tokens itself (the refresh token sealed, the cookie only as its

@@ -108,6 +108,8 @@ pub struct TokenClaims {
     pub sub: String,
     /// `exp`, seconds since the epoch.
     pub exp: u64,
+    /// `gid`: the grant (the sign-in) the token was issued under, when the issuer names one.
+    pub gid: Option<String>,
 }
 
 /// Why a connection is not admitted. All but `KeysUnavailable` are a 401.
@@ -157,9 +159,10 @@ pub struct Policy {
     pub address: Address,
     /// The clients whose tokens are taken.
     pub clients: Vec<ClientId>,
-    /// The client of the pages (`localix-web`), whose tokens are taken only for a page's few
-    /// requests (docs/RELAY.md, "Pages"); none when the relay serves no page.
-    pub pages: Option<ClientId>,
+    /// The clients of the pages (`code-web`, the session service's; `localix-web`, the app's),
+    /// whose tokens are taken only for a page's few requests (docs/RELAY.md, "Pages"); none when
+    /// the relay serves no page.
+    pub pages: Vec<ClientId>,
 }
 
 impl Policy {
@@ -177,10 +180,7 @@ impl Policy {
     /// # Errors
     /// The first `Refusal` the claims earn; a device's token is `OtherClient`.
     pub fn admit_page(&self, claims: &TokenClaims, now: Timestamp) -> Result<Sub, Refusal> {
-        let page = self
-            .pages
-            .as_ref()
-            .is_some_and(|c| c.as_str() == claims.client_id);
+        let page = self.pages.iter().any(|c| c.as_str() == claims.client_id);
         self.judge(claims, now, page)
     }
 

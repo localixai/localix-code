@@ -1,7 +1,10 @@
 //! Unit and property tests of the link's frames: each step read whole and written as read, every
 //! wrong field refused, and any text read without a panic (the frames' fuzz).
 
-use super::{ENROLL_MOST, LinkFrame, Request, Step, cancel_frame, enroll_frame, read_link_frame};
+use super::{
+    ENROLL_MOST, LinkFrame, Request, Step, cancel_frame, enroll_frame, held_frame, limited_frame,
+    read_link_frame,
+};
 use proptest::prelude::*;
 use relay_domain::{CancelReason, DeviceId, LogField, LogText};
 use serde_json::{Value, json};
@@ -128,4 +131,18 @@ proptest! {
         let frame = json!({ "enroll": { kind: fields } });
         let _ = read_link_frame(&frame.to_string());
     }
+}
+
+#[test]
+fn held_and_limited_say_where_a_request_stands_and_when_to_ask_again() {
+    assert_eq!(
+        held_frame(&[11; 16], relay_domain::Stage::Accepted, 59_000),
+        r#"{"enroll":{"held":{"leftMs":59000,"rid":"CwsLCwsLCwsLCwsLCwsLCw","stage":"accepted"}}}"#
+    );
+    assert_eq!(
+        limited_frame(&[11; 16], 570_000),
+        r#"{"enroll":{"cancel":{"reason":"limited","retryAfterMs":570000,"rid":"CwsLCwsLCwsLCwsLCwsLCw"}}}"#
+    );
+    let gone = cancel_frame(&[11; 16], CancelReason::ApproverGone);
+    assert!(gone.contains(r#""reason":"approver_gone""#));
 }

@@ -14,7 +14,7 @@ mod ports;
 mod presence;
 mod trust;
 
-pub use enrolling::Enrolling;
+pub use enrolling::{Asked, Changed, Enrolling};
 pub use gate::{Admitted, Gate, GateConfig, GatePorts};
 pub use pages::{NoTicket, Pages};
 pub use ports::{

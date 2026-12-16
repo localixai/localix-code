@@ -1,4 +1,4 @@
-//! A page as the cases drive one (docs/RELAY.md, "Pages"): its token (client `localix-web`), its
+//! A page as the cases drive one (docs/RELAY.md, "Pages"): its token (client `code-web`), its
 //! plain requests with an `Origin`, a ticket asked for a purpose, and a socket opened with the
 //! ticket in its address and proven over the page's token.
 
@@ -30,7 +30,7 @@ impl Answer {
 impl Lab {
     /// A page's access token for `sub`.
     pub(crate) fn page_token(&self, sub: &str) -> String {
-        self.token_with(sub, |c| c.client_id = ClientId::new("localix-web"))
+        self.token_with(sub, |c| c.client_id = ClientId::new("code-web"))
     }
 
     /// `method path` with `token` and `origin` when given, and `body`.

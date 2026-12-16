@@ -7,7 +7,7 @@
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use relay_domain::{CancelReason, DeviceId, LogField, LogText, Rid};
+use relay_domain::{CancelReason, DeviceId, LogField, LogText, Rid, Stage};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -265,6 +265,30 @@ pub fn enroll_frame(step: &Step, from: &DeviceId) -> String {
         Step::Cancel { rid, reason } => return cancel_frame(rid, *reason),
     };
     json!({ "enroll": { name: body } }).to_string()
+}
+
+/// `{"enroll":{"held":{"rid","stage","leftMs"}}}`: the request is kept, where it stands, and the
+/// milliseconds to its deadline.
+#[must_use]
+pub fn held_frame(rid: &Rid, stage: Stage, left_ms: u64) -> String {
+    json!({ "enroll": { "held": { "rid": b64(rid), "stage": stage.label(), "leftMs": left_ms } } })
+        .to_string()
+}
+
+/// The stage label and the milliseconds left of a `held` frame the relay wrote.
+#[must_use]
+pub fn read_held(frame: &str) -> Option<(String, u64)> {
+    let value: Value = serde_json::from_str(frame).ok()?;
+    let held = value.get("enroll")?.get("held")?;
+    let stage = held.get("stage")?.as_str()?.to_owned();
+    Some((stage, held.get("leftMs")?.as_u64()?))
+}
+
+/// `{"enroll":{"cancel":{"rid","reason":"limited","retryAfterMs"}}}`.
+#[must_use]
+pub fn limited_frame(rid: &Rid, retry_after_ms: u64) -> String {
+    let cancel = json!({ "rid": b64(rid), "reason": "limited", "retryAfterMs": retry_after_ms });
+    json!({ "enroll": { "cancel": cancel } }).to_string()
 }
 
 /// `{"enroll":{"cancel":{"rid","reason"}}}`.

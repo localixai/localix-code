@@ -1,257 +1,167 @@
-//! Unit tests of enrollment: the steps' order and who hears each, the first accept winning, a
-//! request's life, the account's request limit and the block after refusals; and the enrollment
-//! code's recorded vectors, which the relay never computes.
+//! Unit tests of a kept enrollment: each step's change of the record, the first accept winning,
+//! the deadlines as moments that a resume never restarts, declines that end a request only when
+//! every online device declined, and the enrollment code's recorded vectors, which the relay never
+//! computes.
 
-use super::{Acceptance, Asked, CancelReason, EnrollRules, Enrollments, Target};
+use super::{CancelReason, Ending, EnrollRules, Enrollment, Stage, StepRefused};
 use crate::trust::tests::{hex, noise, public, sign_with};
-use crate::{DeviceId, Moment, Span};
+use crate::{DeviceId, Span, Timestamp};
 use alloc::string::String;
 use alloc::vec::Vec;
 use sha2::{Digest as _, Sha256};
 
-const RULES: EnrollRules = EnrollRules {
+pub(crate) const RULES: EnrollRules = EnrollRules {
     request_ttl: Span::from_secs(300),
     window: Span::from_secs(600),
     block: Span::from_secs(3600),
     requests_most: 3,
+    requests_per_device_most: 2,
     refusals_most: 3,
     reveal: Span::from_secs(60),
+    outcome: Span::from_secs(600),
 };
 
-fn device(n: u8) -> DeviceId {
+pub(crate) fn device(n: u8) -> DeviceId {
     DeviceId::of_id(&[n; 16])
 }
 
-fn at(secs: u64) -> Moment {
-    Moment::from_millis(secs * 1000)
+pub(crate) const fn at(secs: u64) -> Timestamp {
+    Timestamp::from_secs(secs)
 }
 
-const N: u8 = 9;
-const A: u8 = 1;
-const B: u8 = 2;
-
-fn asked(rid: u8) -> Enrollments<u8> {
-    let mut e = Enrollments::default();
-    assert_eq!(
-        e.request(&RULES, ([rid; 16], device(N)), rid, at(0)),
-        Asked::Forward
-    );
-    e
+fn asked() -> Enrollment {
+    Enrollment::new(&RULES, ([7; 16], device(9)), String::from("req"), at(1000))
 }
 
 #[test]
-fn a_device_is_not_given_its_own_request_to_answer() {
-    let mut e = asked(1);
-    assert_eq!(e.waiting(&RULES, &device(A), at(1)), [1]);
-    assert_eq!(e.waiting(&RULES, &device(N), at(1)).len(), 0);
+fn a_request_keeps_its_frame_and_its_moments() {
+    let e = asked();
+    assert_eq!((e.stage, e.revision, e.ending), (Stage::Waiting, 1, None));
+    assert_eq!(e.expires, at(1300));
+    assert_eq!(e.kept_until, at(1900));
+    assert_eq!(e.deadline(), at(1300));
 }
 
 #[test]
-fn a_whole_enrollment_reaches_the_right_side_at_each_step() {
-    let mut e = asked(1);
-    let rid = [1; 16];
-    assert_eq!(e.waiting(&RULES, &device(A), at(1)), [1]);
+fn the_first_accept_wins_and_a_later_one_is_told_accepted() {
+    let mut e = asked();
     assert_eq!(
-        e.reveal(&RULES, &rid, &device(N), at(1)),
-        None,
-        "nobody accepted yet"
+        e.accept(&RULES, (&device(1), String::from("acc")), at(1010)),
+        Ok(())
     );
-    assert_eq!(
-        e.accept(&RULES, &rid, &device(A), at(2)),
-        Acceptance::First(device(N))
-    );
-    assert_eq!(e.waiting(&RULES, &device(A), at(2)).len(), 0);
-    assert_eq!(
-        e.accept(&RULES, &rid, &device(B), at(3)),
-        Acceptance::Refused(CancelReason::Accepted)
-    );
-    assert_eq!(
-        e.reveal(&RULES, &rid, &device(B), at(4)),
-        None,
-        "only N reveals"
-    );
-    assert_eq!(e.reveal(&RULES, &rid, &device(N), at(4)), Some(device(A)));
-    the_accepter_ends_it(&mut e);
-}
-
-/// The steps after the reveal: only the accepter is done, once.
-fn the_accepter_ends_it(e: &mut Enrollments<u8>) {
-    let rid = [1; 16];
-    assert_eq!(
-        e.done(&RULES, &rid, &device(B), at(5)),
-        None,
-        "only the accepter is done"
-    );
-    assert_eq!(e.done(&RULES, &rid, &device(A), at(5)), Some(device(N)));
-    assert_eq!(
-        e.done(&RULES, &rid, &device(A), at(5)),
-        None,
-        "the request ended"
-    );
-    assert!(!e.is_idle(), "the request still counts toward the limit");
-    let again = e.request(&RULES, ([2; 16], device(N)), 2, at(700));
-    assert_eq!(again, Asked::Forward);
+    assert_eq!(e.accepter(), Some(&device(1)));
+    assert_eq!(e.reveal_by, Some(at(1070)));
+    let later = e.accept(&RULES, (&device(2), String::from("acc2")), at(1011));
+    assert_eq!(later, Err(StepRefused::Answered(CancelReason::Accepted)));
+    let own = e.accept(&RULES, (&device(9), String::from("x")), at(1011));
+    assert_eq!(own, Err(StepRefused::Dropped));
 }
 
 #[test]
-fn a_duplicate_request_is_dropped_and_a_late_step_times_out() {
-    let mut e = asked(1);
-    assert_eq!(
-        e.request(&RULES, ([1; 16], device(N)), 1, at(1)),
-        Asked::Duplicate
-    );
-    assert_eq!(
-        e.accept(&RULES, &[1; 16], &device(A), at(300)),
-        Acceptance::Refused(CancelReason::Timeout)
-    );
-    assert_eq!(e.waiting(&RULES, &device(A), at(300)).len(), 0);
+fn the_reveal_is_due_sixty_seconds_after_the_accept_and_never_restarts() {
+    let mut e = asked();
+    e.accept(&RULES, (&device(1), String::from("acc")), at(1010))
+        .unwrap();
+    assert!(!e.lapse(&RULES, at(1069)));
+    assert!(e.lapse(&RULES, at(1070)));
+    assert_eq!(e.ending, Some(Ending::Cancelled(CancelReason::Timeout)));
+    assert_eq!(e.kept_until, at(1670));
+    let ended = e.accept(&RULES, (&device(2), String::from("acc")), at(1071));
+    assert_eq!(ended, Err(StepRefused::Answered(CancelReason::Timeout)));
 }
 
 #[test]
-fn a_cancel_goes_to_the_other_side() {
-    let mut e = asked(1);
-    let rid = [1; 16];
-    let by_n = e.cancel(&RULES, (&rid, &device(N)), CancelReason::User, at(1));
-    assert_eq!(by_n, [Target::Trusted(None)]);
-    let mut e = asked(1);
-    let denied = e.cancel(&RULES, (&rid, &device(A)), CancelReason::Denied, at(1));
-    assert_eq!(
-        denied,
-        [Target::Device(device(N)), Target::Trusted(Some(device(A)))]
-    );
-    let mut e = asked(1);
-    e.accept(&RULES, &rid, &device(A), at(1));
-    let by_other = e.cancel(&RULES, (&rid, &device(B)), CancelReason::Denied, at(2));
-    assert!(
-        by_other.is_empty(),
-        "a device that did not accept is no side"
-    );
-    let mismatch = e.cancel(&RULES, (&rid, &device(A)), CancelReason::Mismatch, at(2));
-    assert_eq!(mismatch, [Target::Device(device(N))]);
-    let mut e = asked(1);
-    e.accept(&RULES, &rid, &device(A), at(1));
-    assert_eq!(
-        e.cancel(&RULES, (&rid, &device(N)), CancelReason::User, at(2)),
-        [Target::Device(device(A))]
-    );
-    assert_eq!(
-        e.cancel(&RULES, (&rid, &device(N)), CancelReason::User, at(2))
-            .len(),
-        0
-    );
+fn the_request_ends_five_minutes_after_it_came_and_the_reveal_never_outlives_it() {
+    let mut e = asked();
+    e.accept(&RULES, (&device(1), String::from("acc")), at(1290))
+        .unwrap();
+    assert_eq!(e.deadline(), at(1300));
+    let mut waiting = asked();
+    assert!(waiting.lapse(&RULES, at(1300)));
 }
 
 #[test]
-fn three_requests_in_ten_minutes_then_limited() {
-    let mut e: Enrollments<u8> = Enrollments::default();
-    for n in 0..3u8 {
-        assert_eq!(
-            e.request(&RULES, ([n; 16], device(N)), n, at(u64::from(n))),
-            Asked::Forward
-        );
-    }
+fn only_n_reveals_and_only_the_accepter_finishes_after_it() {
+    let mut e = asked();
     assert_eq!(
-        e.request(&RULES, ([7; 16], device(N)), 7, at(10)),
-        Asked::Limited
+        e.reveal(&device(9), String::from("rev")),
+        Err(StepRefused::Dropped)
     );
+    e.accept(&RULES, (&device(1), String::from("acc")), at(1010))
+        .unwrap();
     assert_eq!(
-        e.request(&RULES, ([7; 16], device(N)), 7, at(599)),
-        Asked::Limited
+        e.reveal(&device(2), String::from("rev")),
+        Err(StepRefused::Dropped)
     );
-    assert_eq!(
-        e.request(&RULES, ([7; 16], device(N)), 7, at(600)),
-        Asked::Forward
-    );
+    assert!(!e.finishable_by(&device(1)));
+    assert_eq!(e.reveal(&device(9), String::from("rev")), Ok(()));
+    assert!(e.finishable_by(&device(1)));
+    assert!(!e.finishable_by(&device(2)));
 }
 
 #[test]
-fn three_refusals_in_ten_minutes_block_requests_for_an_hour() {
-    let mut e: Enrollments<u8> = Enrollments::default();
-    let refusals = [
-        CancelReason::Denied,
-        CancelReason::Mismatch,
-        CancelReason::Commitment,
-    ];
-    for (n, reason) in (0u8..).zip(refusals) {
-        let t = at(u64::from(n));
-        assert_eq!(
-            e.request(&RULES, ([n; 16], device(N)), n, t),
-            Asked::Forward
-        );
-        e.cancel(&RULES, (&[n; 16], &device(A)), reason, t);
-    }
+fn a_decline_ends_the_request_only_when_every_online_device_declined() {
+    let mut e = asked();
+    let online = [device(1), device(2), device(9)];
+    e.cancel(
+        &RULES,
+        (&device(1), CancelReason::Unavailable),
+        &online,
+        at(1001),
+    )
+    .unwrap();
     assert_eq!(
-        e.request(&RULES, ([30; 16], device(N)), 0, at(601)),
-        Asked::Limited
+        (e.ending, e.declined.clone()),
+        (None, Vec::from([device(1)]))
     );
-    assert_eq!(
-        e.request(&RULES, ([30; 16], device(N)), 0, at(3601)),
-        Asked::Limited
-    );
-    assert_eq!(
-        e.request(&RULES, ([30; 16], device(N)), 0, at(3602)),
-        Asked::Forward
-    );
+    e.cancel(&RULES, (&device(2), CancelReason::Busy), &online, at(1002))
+        .unwrap();
+    assert_eq!(e.ending, Some(Ending::Cancelled(CancelReason::Busy)));
 }
 
 #[test]
-fn only_a_trusted_sides_refusal_counts() {
-    let mut e: Enrollments<u8> = Enrollments::default();
-    for n in 0..3u8 {
-        assert_eq!(
-            e.request(&RULES, ([n; 16], device(N)), n, at(u64::from(n))),
-            Asked::Forward
-        );
-        e.cancel(
+fn a_refusal_before_the_accept_ends_it_and_after_only_the_accepters_does() {
+    let mut e = asked();
+    e.cancel(&RULES, (&device(2), CancelReason::Denied), &[], at(1001))
+        .unwrap();
+    assert_eq!(e.ending, Some(Ending::Cancelled(CancelReason::Denied)));
+    let mut taken = asked();
+    taken
+        .accept(&RULES, (&device(1), String::from("acc")), at(1010))
+        .unwrap();
+    let other = taken.cancel(&RULES, (&device(2), CancelReason::Denied), &[], at(1011));
+    assert_eq!(other, Err(StepRefused::Dropped));
+    taken
+        .cancel(
             &RULES,
-            (&[n; 16], &device(N)),
-            CancelReason::Denied,
-            at(u64::from(n)),
-        );
-    }
+            (&device(1), CancelReason::ApproverGone),
+            &[],
+            at(1012),
+        )
+        .unwrap();
     assert_eq!(
-        e.request(&RULES, ([9; 16], device(N)), 9, at(601)),
-        Asked::Forward
+        taken.ending,
+        Some(Ending::Cancelled(CancelReason::ApproverGone))
     );
+    let again = taken.cancel(&RULES, (&device(9), CancelReason::User), &[], at(1013));
+    assert_eq!(again, Err(StepRefused::Dropped));
 }
 
 #[test]
-fn refusals_spread_past_the_window_do_not_block() {
-    let mut e: Enrollments<u8> = Enrollments::default();
-    for n in 0..3u8 {
-        let t = at(u64::from(n) * 601);
-        assert_eq!(
-            e.request(&RULES, ([n; 16], device(N)), n, t),
-            Asked::Forward
-        );
-        e.cancel(&RULES, (&[n; 16], &device(A)), CancelReason::Denied, t);
-    }
-    assert_eq!(
-        e.request(&RULES, ([9; 16], device(N)), 9, at(1300)),
-        Asked::Forward
-    );
-    let mut idle: Enrollments<u8> = Enrollments::default();
-    idle.request(&RULES, ([1; 16], device(N)), 1, at(0));
-    idle.cancel(&RULES, (&[1; 16], &device(N)), CancelReason::Timeout, at(0));
-    let _ = idle.waiting(&RULES, &device(A), at(601));
-    assert!(idle.is_idle());
+fn n_cancels_whatever_the_stage() {
+    let mut e = asked();
+    e.accept(&RULES, (&device(1), String::from("acc")), at(1010))
+        .unwrap();
+    e.reveal(&device(9), String::from("rev")).unwrap();
+    e.cancel(&RULES, (&device(9), CancelReason::User), &[], at(1020))
+        .unwrap();
+    assert_eq!(e.ending, Some(Ending::Cancelled(CancelReason::User)));
 }
 
 #[test]
 fn every_reason_reads_back() {
     let labels: Vec<&str> = CancelReason::ALL.iter().map(|r| r.label()).collect();
-    assert_eq!(
-        labels,
-        [
-            "denied",
-            "mismatch",
-            "commitment",
-            "timeout",
-            "accepted",
-            "limited",
-            "user"
-        ]
-    );
+    assert!(labels.contains(&"approver_gone") && labels.contains(&"trust_conflict"));
     for reason in CancelReason::ALL {
         assert_eq!(CancelReason::parse(reason.label()), Some(reason));
     }

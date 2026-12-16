@@ -26,22 +26,30 @@ pub(crate) struct Config {
     pub(crate) clients: Vec<String>,
     /// Where the accounts' trust logs live.
     pub(crate) store: StoreConfig,
-    /// The pages served, if any (docs/RELAY.md, "Pages").
-    pub(crate) pages: Option<PagesConfig>,
+    /// The pages served, one table per pages' client, none when no page is served
+    /// (docs/RELAY.md, "Pages").
+    #[serde(default)]
+    pub(crate) pages: Vec<PagesConfig>,
     #[serde(default)]
     pub(crate) limits: Limits,
     #[serde(default)]
     pub(crate) timing: Timing,
 }
 
-/// `[pages]`: the pages' client and the origins of the pages served.
+/// One `[[pages]]`: a pages' client and the origins served for it alone.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct PagesConfig {
-    /// The pages' client id (`localix-web`), never one of `clients`.
+    /// The pages' client id (`code-web`, `localix-web`), never one of `clients`.
     pub(crate) client: String,
     /// The origins served, each `https://host[:port]`, or `http` on a loopback host.
     pub(crate) origins: Vec<String>,
+}
+
+/// Whether no item of `items` comes twice.
+fn distinct<'a>(items: impl Iterator<Item = &'a str>) -> bool {
+    let mut seen = std::collections::BTreeSet::new();
+    items.into_iter().all(|item| seen.insert(item))
 }
 
 impl PagesConfig {
@@ -86,6 +94,8 @@ pub(crate) struct Limits {
     pub(crate) connections: usize,
     /// Enrollment requests an account may make in `timing.enroll_window`.
     pub(crate) enroll_requests: usize,
+    /// Enrollment requests one device may make in `timing.enroll_window`.
+    pub(crate) enroll_requests_per_device: usize,
     /// Refusals in `timing.enroll_window` that block an account's requests.
     pub(crate) enroll_refusals: usize,
 }
@@ -100,6 +110,7 @@ impl Default for Limits {
             max_frame_bytes: 32 * 1024 * 1024,
             connections: 10_000,
             enroll_requests: 10,
+            enroll_requests_per_device: 5,
             enroll_refusals: 3,
         }
     }
@@ -127,6 +138,8 @@ pub(crate) struct Timing {
     pub(crate) enroll_block: u64,
     /// How long a page has to reveal its key after a device accepted its request.
     pub(crate) enroll_reveal: u64,
+    /// How long an ended enrollment's outcome is kept for a device that comes back.
+    pub(crate) enroll_outcome: u64,
 }
 
 impl Default for Timing {
@@ -144,6 +157,7 @@ impl Default for Timing {
             enroll_window: 600,
             enroll_block: 3600,
             enroll_reveal: 60,
+            enroll_outcome: 600,
         }
     }
 }
@@ -238,8 +252,17 @@ impl Config {
             ),
             (!self.clients.is_empty(), "clients: at least one client id"),
             (
-                self.pages.as_ref().is_none_or(|p| p.holds(&self.clients)),
+                self.pages.iter().all(|p| p.holds(&self.clients)),
                 "pages: a client not in clients, and origins https://host[:port] or http on a loopback host",
+            ),
+            (
+                distinct(self.pages.iter().map(|p| p.client.as_str()))
+                    && distinct(
+                        self.pages
+                            .iter()
+                            .flat_map(|p| p.origins.iter().map(String::as_str)),
+                    ),
+                "pages: each client once, and each origin under one client only",
             ),
             (
                 l.streams_per_device > 0 && l.machines_per_account > 0,
@@ -262,15 +285,16 @@ impl Config {
                 "timing: proof, hello and pairing above zero",
             ),
             (
-                l.enroll_requests > 0 && l.enroll_refusals > 0,
-                "limits: enrollment requests and refusals above zero",
+                l.enroll_requests > 0 && l.enroll_requests_per_device > 0 && l.enroll_refusals > 0,
+                "limits: enrollment requests, per device, and refusals above zero",
             ),
             (
                 t.enroll_request > 0
                     && t.enroll_window > 0
                     && t.enroll_block > 0
-                    && t.enroll_reveal > 0,
-                "timing: enrollment request, window, block and reveal above zero",
+                    && t.enroll_reveal > 0
+                    && t.enroll_outcome > 0,
+                "timing: enrollment request, window, block, reveal and outcome above zero",
             ),
         ];
         rules

@@ -7,7 +7,7 @@
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use relay_domain::LogState;
+use relay_domain::{LogState, Rid};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -76,16 +76,22 @@ pub fn auth_ok_frame(exp: u64) -> String {
 #[serde(deny_unknown_fields)]
 struct EntryBody {
     entry: String,
+    rid: Option<String>,
 }
 
-/// The entry's bytes of a `POST /v1/log` body, when it is `{"entry":"<base64url>"}`.
+/// The entry's bytes of a `POST /v1/log` body, `{"entry":"<base64url>"}`, and the request it
+/// finishes when it names one (`"rid"`, 16 bytes as base64url).
 #[must_use]
-pub fn read_entry_body(body: &[u8]) -> Option<Vec<u8>> {
+pub fn read_entry_body(body: &[u8]) -> Option<(Vec<u8>, Option<Rid>)> {
     if body.len() > LOG_BODY_MOST {
         return None;
     }
     let body: EntryBody = serde_json::from_slice(body).ok()?;
-    URL_SAFE_NO_PAD.decode(body.entry).ok()
+    let rid = match body.rid {
+        Some(rid) => Some(URL_SAFE_NO_PAD.decode(rid).ok()?.try_into().ok()?),
+        None => None,
+    };
+    Some((URL_SAFE_NO_PAD.decode(body.entry).ok()?, rid))
 }
 
 #[cfg(test)]

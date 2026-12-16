@@ -23,7 +23,11 @@ pub(crate) fn relay(
         issuer: config.issuer.clone(),
         address,
         clients,
-        pages: config.pages.as_ref().map(|p| ClientId::new(&p.client)),
+        pages: config
+            .pages
+            .iter()
+            .map(|p| ClientId::new(&p.client))
+            .collect(),
     };
     let t = &config.timing;
     let gate_config = GateConfig {
@@ -65,15 +69,18 @@ pub(crate) fn relay(
             window: Span::from_secs(t.enroll_window),
             block: Span::from_secs(t.enroll_block),
             requests_most: l.enroll_requests,
+            requests_per_device_most: l.enroll_requests_per_device,
             refusals_most: l.enroll_refusals,
             reveal: Span::from_secs(t.enroll_reveal),
+            outcome: Span::from_secs(t.enroll_outcome),
         },
     };
     let pages = Pages::new(
         config
             .pages
-            .as_ref()
-            .map_or_else(Vec::new, |p| p.origins.clone()),
+            .iter()
+            .flat_map(|p| p.origins.iter().map(|o| (p.client.clone(), o.clone())))
+            .collect(),
         Arc::clone(&ticks) as _,
         Arc::new(OsEntropy),
         Arc::new(Ed25519Sha256),

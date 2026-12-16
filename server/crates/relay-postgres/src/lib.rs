@@ -4,6 +4,7 @@
 //! pool, and the `TrustStore`. Every failure of the
 //! database is `StoreDown`, with its cause in the log; every call is bounded in time.
 
+mod enroll;
 mod row;
 mod schema;
 mod trust;

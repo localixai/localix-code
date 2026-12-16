@@ -14,7 +14,8 @@ mod pairing;
 mod ticket;
 
 pub use enroll::{
-    AUTH_MOST, ENROLL_MOST, LinkFrame, Request, Step, cancel_frame, enroll_frame, read_link_frame,
+    AUTH_MOST, ENROLL_MOST, LinkFrame, Request, Step, cancel_frame, enroll_frame, held_frame,
+    limited_frame, read_held, read_link_frame,
 };
 pub use frames::{
     HELLO_MOST, challenge_frame, open_frame, read_hello, read_proof, restarting_frame,

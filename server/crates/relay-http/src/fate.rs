@@ -2,7 +2,8 @@
 //! often the trust log removed it, and the `exp` of its link's latest token. Each socket watches
 //! its device's fate in its own task: a removal ends it `4410`; its deadline, the link's `exp`
 //! while the device holds a link and its own token's `exp` otherwise, ends it `4401 expired`; a
-//! page's device, which holds no link, has its sockets' deadline moved by `POST /v1/renew`.
+//! page's device, which holds no link, has its sockets' deadline moved by `POST /v1/renew`, only
+//! by a token of the grant (`gid`) its sockets were opened under.
 //! A deadline is one timer per socket on the moment it names, never a sweep (LS-EVT-1). A
 //! device's entry goes when its last socket does.
 
@@ -23,7 +24,19 @@ struct Fate {
     link: Option<(ConnId, u64)>,
     /// The `exp` a renewal moved the device's link-less sockets to (a page's).
     renewed: Option<u64>,
+    /// The grant a page's sockets of the device were opened under, as its fingerprint.
+    grant: Option<u64>,
 }
+
+/// The fingerprint of a grant's name: equal names, equal fingerprints, in this process.
+fn fingerprint(grant: &str) -> u64 {
+    use std::hash::{BuildHasher as _, BuildHasherDefault, DefaultHasher};
+    BuildHasherDefault::<DefaultHasher>::default().hash_one(grant)
+}
+
+/// A renewal by a token of a grant other than the device's sockets'.
+#[derive(Debug)]
+pub(crate) struct OtherGrant;
 
 impl Fate {
     /// When a socket admitted by a token ending at `own_exp` ends: with the link's latest token
@@ -68,16 +81,42 @@ impl Fates {
         }
     }
 
-    /// A renewal for `device` by a token expiring at `exp`: its sockets that hold no link end
-    /// then. Whether any socket of it is open now.
-    pub(crate) fn renewed(&self, account: &Sub, device: &DeviceId, exp: u64) -> bool {
-        match self.all().get(&(account.clone(), device.clone())) {
-            Some(sender) => {
-                sender.send_modify(|fate| fate.renewed = Some(exp));
-                true
-            }
-            None => false,
+    /// A renewal for `device` by a token of `grant` expiring at `exp`: its sockets that hold no
+    /// link end then. Whether any socket of it is open now.
+    ///
+    /// # Errors
+    /// `OtherGrant` when its sockets were opened under another grant: nothing moves.
+    pub(crate) fn renewed(
+        &self,
+        account: &Sub,
+        device: &DeviceId,
+        (exp, grant): (u64, Option<&str>),
+    ) -> Result<bool, OtherGrant> {
+        let all = self.all();
+        let Some(sender) = all.get(&(account.clone(), device.clone())) else {
+            return Ok(false);
+        };
+        let held = sender.borrow().grant;
+        if held.is_some() && held != grant.map(fingerprint) {
+            return Err(OtherGrant);
         }
+        sender.send_modify(|fate| fate.renewed = Some(exp));
+        Ok(true)
+    }
+
+    /// A page's socket of `device` opened under `grant`, admitted by a token expiring at
+    /// `own_exp`: a watch held while it lives, and the grant its renewals must be of.
+    pub(crate) fn granted(
+        &self,
+        account: &Sub,
+        device: &DeviceId,
+        (own_exp, grant): (u64, &str),
+    ) -> Watch {
+        let watch = self.watch(account, device, own_exp);
+        if let Some(sender) = self.all().get(&watch.key) {
+            sender.send_modify(|fate| fate.grant = Some(fingerprint(grant)));
+        }
+        watch
     }
 
     /// `conn` is `device`'s link now, with a token expiring at `exp`.

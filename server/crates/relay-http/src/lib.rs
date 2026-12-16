@@ -8,10 +8,12 @@
 
 mod admit;
 mod enroll;
+mod enroll_tell;
 mod fate;
 mod guest;
 mod link;
 mod log;
+mod log_settle;
 mod metrics;
 mod origin;
 mod page_enroll;

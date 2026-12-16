@@ -67,8 +67,10 @@ pub(crate) fn settings() -> Settings {
             window: Span::from_secs(600),
             block: Span::from_secs(3600),
             requests_most: 3,
+            requests_per_device_most: 3,
             refusals_most: 3,
             reveal: Span::from_secs(60),
+            outcome: Span::from_secs(600),
         },
     }
 }
@@ -105,7 +107,7 @@ impl Lab {
             issuer: ISSUER.into(),
             address: Address::parse(&origin).unwrap(),
             clients: vec![ClientId::new("localixd")],
-            pages: Some(ClientId::new("localix-web")),
+            pages: vec![ClientId::new("code-web")],
         };
         let ticks = Arc::new(MonotonicTicks::new());
         let ports = GatePorts {
@@ -125,7 +127,10 @@ impl Lab {
             ports,
         );
         let pages = Pages::new(
-            vec![PAGE.into(), OTHER_PAGE.into()],
+            vec![
+                ("code-web".into(), PAGE.into()),
+                ("code-web".into(), OTHER_PAGE.into()),
+            ],
             Arc::clone(&ticks) as _,
             Arc::new(OsEntropy),
             Arc::new(Ed25519Sha256),

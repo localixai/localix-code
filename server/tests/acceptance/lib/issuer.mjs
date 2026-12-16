@@ -10,7 +10,9 @@ import { generateKeyPairSync, randomBytes, sign } from 'node:crypto'
 
 // The client ids the relay takes: the daemon's, and the pages'.
 export const DAEMON = 'localixd'
-export const WEB = 'localix-web'
+export const WEB = 'code-web'
+// The installed app's client, which signs in itself and presents its own token.
+export const APP = 'localix-web'
 
 const b64url = (bytes) => Buffer.from(bytes).toString('base64url')
 const part = (value) => b64url(JSON.stringify(value))

@@ -134,6 +134,8 @@ export async function startOidc({ client, secret }) {
   })
   op.issuer = base.issuer
   op.close = base.close
+  // Signs `claims` as the issuer: a token any client of it would hold (a daemon's, for a case).
+  op.mint = base.mint
   // A back-channel logout token (Back-Channel Logout 1.0 2.4) for `claims` (`sid` and/or `sub`).
   op.logoutToken = (claims) =>
     base.mint(

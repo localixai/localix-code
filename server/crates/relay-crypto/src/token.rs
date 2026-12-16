@@ -99,6 +99,7 @@ fn claims(c: &Map<String, Value>) -> Option<TokenClaims> {
         client_id: text("client_id")?,
         sub: text("sub")?,
         exp: c.get("exp").and_then(Value::as_u64)?,
+        gid: c.get("gid").and_then(Value::as_str).map(str::to_owned),
     })
 }
 

@@ -86,8 +86,10 @@ export async function postLog(env, token, bytes, { body } = {}) {
 }
 
 // Posts `bytes`, which must be taken, and moves `book`'s tip.
-export async function take(env, token, book, bytes) {
-  const r = await postLog(env, token, bytes)
+// `rid`, when given, names the request the entry finishes (docs/RELAY.md, "Enrollment").
+export async function take(env, token, book, bytes, { rid } = {}) {
+  const body = rid ? JSON.stringify({ entry: Buffer.from(bytes).toString('base64url'), rid }) : undefined
+  const r = await postLog(env, token, bytes, { body })
   if (r.status !== 201) throw new Error(`POST /v1/log answered ${r.status} ${JSON.stringify(r.json)}`)
   book.took(bytes)
   if (r.json.seq !== book.seq || r.json.head !== book.head.toString('hex')) throw new Error(`the tip ${JSON.stringify(r.json)} is not the book's`)

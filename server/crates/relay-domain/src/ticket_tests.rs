@@ -11,6 +11,8 @@ fn bearer() -> Bearer {
         account: Sub::new("ada"),
         token_digest: [7; 32],
         exp: 1000,
+        grant: Some(String::from("g1")),
+        client: String::from("code-web"),
     }
 }
 
