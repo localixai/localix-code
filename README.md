@@ -43,14 +43,14 @@
 | **Your machines** | Agents run where your code is. Your projects, terminals and the agents' sign-ins stay on that machine: Localix Code has no model of its own and keeps no copy of your code. |
 | **The agents you already use** | Claude Code, Codex or any ACP agent, on the plan you already pay for. Nothing new to subscribe to. |
 | **A session per task** | Each task gets its own chat beside its terminals, files and changes. Run several at once; their questions and finished work collect under one bell. |
-| **Every device** | Start on the Mac, look in from any browser, your phone's too. A new device joins by a code you approve, and what passes between your devices is end-to-end encrypted. |
+| **Every device** | Start on the Mac, look in from a browser or your phone. A new device joins by a code you approve, and what passes between your devices is end-to-end encrypted. |
 | **Free and open** | MIT-licensed, from a small lab without investors. |
 
 ## Start
 
 1. [Download Localix Code for Mac](https://localix.ai/code) and open it. It sets up
    [localixd](localixd/README.md), the small program that runs your agents on this machine.
-2. Pick an agent you already use in the chat's model picker.
+2. Sign in with GitHub or Google, and pick an agent you already use in the chat's model picker.
 3. Open a folder (⌘O) and give the agent a task:
 
    > Add a SAVE10 promo code to the cart. Show me the changes and run the tests.
@@ -65,14 +65,13 @@ While it works, give the next task its own session (⌥⌘N) and switch between 
 | --- | --- | --- |
 | Mac | Agents, terminals, files, Git and web pages in one window | [Download](https://localix.ai/code) |
 | Web | The same window in a browser, on a machine of your account | [Open](https://code.localix.ai) |
-| Android | Agents running on the phone itself, in Ubuntu inside the app | [Android](https://localix.ai/code/docs/phone) |
+| Android | Agents running on the phone itself, or a chat on another machine | [Android](https://localix.ai/code/docs/phone) |
 | VS Code | An agent beside your code, your selection and a failed test | [VS Code](https://localix.ai/code/docs/vscode) |
 | Chrome | Ask about the page you are on, and let an agent work in it | [Chrome](https://localix.ai/code/docs/chrome) |
 
-To continue on another device, sign the Mac in to your Localix Account (Settings › Localix
-Account), then open [code.localix.ai](https://code.localix.ai) on the other device, sign in with
-GitHub or Google and approve it with the six-digit code it shows. The agent keeps working where
-it runs, and the device you open catches up with what it missed.
+To continue on another device, sign in there with the same Localix Account, approve it with the
+six-digit code it shows, and choose the machine. The agent keeps working where it runs, and the
+device you open catches up with what it missed.
 
 ## How it works
 

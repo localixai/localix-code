@@ -4,9 +4,9 @@ Your projects stay on the machine that runs them, and your other devices connect
 
 ## What works today
 
-A device on the same computer as localixd connects to it directly. The Mac app uses its own localixd, and VS Code and Chrome start the one on their computer. None of these needs an account.
+A device on the same computer as localixd connects to it directly. The Mac app uses its own localixd, and VS Code and Chrome start the one on their computer. VS Code and Chrome need no account.
 
-Reaching a machine from a different device goes through your Localix Account and the relay at code.localix.ai. The Web at https://code.localix.ai signs in to your account first and reaches the account's machines, its own computer's included ([Web](web.md)). The Mac app reaches the account's other machines through its own localixd once that localixd is signed in. The Android app does not offer an account sign-in in this release, so a phone works only with the server it runs itself.
+Reaching a machine from a different device goes through your Localix Account and the relay at code.localix.ai. The Web at https://code.localix.ai, the Mac app and the Android app sign in to your account first. The Web reaches the account's machines, its own computer's included ([Web](web.md)). The Mac app opens this Mac's localixd, signs it in to the same account, and reaches the account's other machines through it. The Android app reaches the account's machines through the relay, beside any server the phone runs itself.
 
 ## Sign in
 
@@ -16,7 +16,7 @@ Your Localix Account is the one sign-in of every Localix product, at id.localix.
 localixd login
 ```
 
-In the Mac app, Settings › Localix Account signs in its localixd. A browser opens https://code.localix.ai on the ways to sign in, Continue with GitHub or Continue with Google, and the window comes after. Localix Code's session service keeps the sign-in in a cookie of code.localix.ai, so every tab of that browser shares it and a reload keeps it. Sign Out in Settings › Localix Account ends it.
+The Mac app and the Android app open on the ways to sign in, Continue with GitHub or Continue with Google, and finish in your browser; the Mac's localixd then signs in to the same account by itself, and Settings › Localix Account shows where it stands. A browser opens https://code.localix.ai on the ways to sign in, Continue with GitHub or Continue with Google, and the window comes after. Localix Code's session service keeps the sign-in in a cookie of code.localix.ai, so every tab of that browser shares it and a reload keeps it. Sign Out in Settings › Localix Account ends it.
 
 ## Approve a device
 

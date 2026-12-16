@@ -2,11 +2,10 @@
 
 ## 0.13.0
 
-- The Mac and Android apps do not sign in to an account of their own in this release. The Mac's
-  localixd signs in from Settings' Localix Account and other devices reach the Mac through it; the
-  phone's app runs its own server. The lines below that speak of the app's own sign-in hold in a
-  build for the local stand (`LOCALIX_ACCOUNT=local`): the account service and the relay do not yet
-  serve the Mac page's origin.
+- The Mac and Android apps sign in to your Localix Account first, with GitHub or Google, as the
+  Web does: the first frame offers the ways in, and the window opens once you are signed in. The
+  account service (Localix ID 0.4.0) and the relay (0.2.0) answer the app's own page, whose origin
+  on macOS is `tauri://localhost`. The Mac's localixd follows the app into the same account.
 - A page of Settings with several groups (General: Chat, Work, Starred Models, Commit Messages)
   holds them 32px apart again, as every other page does; each group's title stood right under the
   last row of the one before.
@@ -93,6 +92,9 @@
   the tab any more, and nothing of the session but whether this browser signed in before. A browser
   that signed in before signs in again once, as a new client: its device joins the account again.
   The app on the Mac and the phone still signs in itself and holds its own tokens.
+- The relay serves the Mac app's own page: `tauri://localhost` may be named among a pages'
+  client's origins, beside `https://host[:port]` and `http` on a loopback host. No site in a
+  browser can have that origin.
 - The relay gives a person the whole five minutes to type a new device's code: it ended the
   request a minute after the other device accepted it. An approval that comes too late ends the
   request as timed out and tells the new device, which no longer goes on showing its code.

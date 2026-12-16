@@ -63,8 +63,8 @@ const CARDS: Card[] = [
   },
   {
     tag: 'Devices',
-    title: 'Start on the Mac, look in from any browser',
-    text: 'Open code.localix.ai on another computer or your phone: the agent keeps working where it runs, and the device you open catches up. A new device joins by a code you approve, and what passes between your devices is end-to-end encrypted.',
+    title: 'Start on the Mac, look in from your phone',
+    text: 'Sign in on another device and choose the machine: the agent keeps working where it runs, and the device you open catches up. A new device joins by a code you approve, and what passes between your devices is end-to-end encrypted.',
     links: [
       { href: `${DOCS}/devices`, label: 'Connect another device' },
       { href: `${DOCS}/sync`, label: 'How devices sync' },
@@ -107,7 +107,7 @@ const landing: LandingContent = {
     aside: 'Free · MIT license',
     steps: [
       { title: 'Install', text: `The download, or [one line in a terminal](${DOCS}/mac). The app sets up localixd for you.` },
-      { title: 'Connect an agent', text: `Pick an agent you already use in the chat’s model picker, or add any ACP agent by its command ([Connecting agents](${DOCS}/agents)).` },
+      { title: 'Sign in and pick an agent', text: `Sign in with GitHub or Google, then pick an agent you already use in the chat’s model picker, or add any ACP agent by its command ([Connecting agents](${DOCS}/agents)).` },
       { title: 'Start a work session', text: 'Open a folder (⌘O) and give the agent a task. Give the next task its own session (⌥⌘N).' },
     ],
     links: [

@@ -10,13 +10,13 @@ A machine is a computer or a phone where localixd runs, your projects live and a
 
 | Place | What it needs today |
 | --- | --- |
-| [Mac](mac.md) | An Apple silicon Mac. The app finds or installs localixd itself. |
+| [Mac](mac.md) | An Apple silicon Mac and a Localix Account. The app finds or installs localixd itself. |
 | [VS Code](vscode.md) | localixd on the same machine, which the extension installs. |
 | [Chrome](chrome.md) | localixd on the same computer. |
-| [Android](phone.md) | A 64-bit ARM phone. Agents run in a Linux system on the phone itself. |
+| [Android](phone.md) | A 64-bit ARM phone and a Localix Account. Agents run in a Linux system on the phone itself, or on a machine of the account. |
 | [Web](web.md) | A browser and a Localix Account, with a machine of the account that runs localixd. |
 
-Each place but the Web starts on the machine it sits on. Reaching another machine goes through a Localix Account and the relay, which [Connect another device](devices.md) describes.
+The Mac app, the Android app and the Web sign in to your Localix Account first, with GitHub or Google. Each place but the Web then starts on the machine it sits on. Reaching another machine goes through the account and the relay, which [Connect another device](devices.md) describes.
 
 ## Install on a Mac
 
