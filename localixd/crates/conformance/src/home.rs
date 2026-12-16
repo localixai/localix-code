@@ -36,6 +36,42 @@ pub fn owner_only(path: &Path, _mode: u32) -> std::io::Result<()> {
     std::fs::metadata(path).map(drop)
 }
 
+/// `path` with `end` added to its name: the folder beside the daemon's own.
+fn beside(path: &Path, end: &str) -> PathBuf {
+    let mut name = path.as_os_str().to_owned();
+    name.push(end);
+    PathBuf::from(name)
+}
+
+/// Three folders of this run's own under `temp`, each made new: the daemon's, the one sessions
+/// work in and the one first on its PATH. A name another run left behind is passed over, never
+/// taken: a process's number comes round again, and a run that was killed leaves its folders,
+/// so a folder taken as it stood handed a new daemon an old one's keys and files (one case in
+/// some fifty then answered with a machine's id where its trace has none).
+///
+/// # Panics
+/// When the system's temporary folder cannot be written: the run cannot start.
+fn fresh(temp: &Path) -> (PathBuf, PathBuf, PathBuf) {
+    loop {
+        let made = MADE.fetch_add(1, Ordering::Relaxed);
+        let name = format!("localixd-conformance-{}-{made}", std::process::id());
+        let path = temp.join(name);
+        let (work, bin) = (beside(&path, "-work"), beside(&path, "-bin"));
+        if path.exists() || work.exists() || bin.exists() {
+            continue;
+        }
+        match std::fs::create_dir(&path) {
+            Ok(()) => {}
+            // Another thread or process took the name between the look and the making.
+            Err(taken) if taken.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("{}: {error}", path.display()),
+        }
+        std::fs::create_dir(&work).unwrap();
+        std::fs::create_dir(&bin).unwrap();
+        return (path, work, bin);
+    }
+}
+
 /// What every run's `daemon.toml` says besides a case's own tables.
 const SETTLED: &str = "[harnesses]\nlearn = false\n";
 
@@ -56,16 +92,11 @@ impl Home {
     /// When the system's temporary folder cannot be written: the run cannot start.
     #[must_use]
     pub fn new() -> Self {
-        let made = MADE.fetch_add(1, Ordering::Relaxed);
         // The system's temporary folder by its real path (on macOS `/var` is a link to
         // `/private/var`): the daemon answers a folder by its real path (S2), so a client that
         // names it otherwise would put two spellings of one folder in the trace.
         let temp = Native::real(&std::env::temp_dir()).unwrap();
-        let path = temp.join(format!(
-            "localixd-conformance-{}-{made}",
-            std::process::id()
-        ));
-        std::fs::create_dir_all(&path).unwrap();
+        let (path, work, bin) = fresh(&temp);
         owner_only(&path, 0o700).unwrap();
         let fake = serde_json::Value::from(crate::fake_agent().display().to_string());
         let harnesses = format!(
@@ -76,14 +107,6 @@ impl Home {
         std::fs::write(path.join("daemon.toml"), SETTLED).unwrap();
         let registry = r#"{"url":"https://r.example/registry.json","fetchedAt":"2026-11-28T00:00:00.000Z","entries":[],"icons":{}}"#;
         std::fs::write(path.join("registry.cache.json"), registry).unwrap();
-        let mut work = path.clone().into_os_string();
-        work.push("-work");
-        let work = PathBuf::from(work);
-        std::fs::create_dir_all(&work).unwrap();
-        let mut bin = path.clone().into_os_string();
-        bin.push("-bin");
-        let bin = PathBuf::from(bin);
-        std::fs::create_dir_all(&bin).unwrap();
         Self { path, work, bin }
     }
 
@@ -131,6 +154,47 @@ impl Drop for Home {
             if let Err(error) = std::fs::remove_dir_all(folder) {
                 eprintln!("conformance: {} left behind: {error}", folder.display());
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Home, MADE, beside};
+    use localixd_os::{Native, Places as _};
+    use std::sync::atomic::Ordering;
+
+    #[test]
+    fn a_folder_another_run_left_is_never_taken() {
+        let temp = Native::real(&std::env::temp_dir()).unwrap();
+        // The next names this process would take, as a run killed under the same number left
+        // them: the daemon's folder with a key in it, or only one of the folders beside it.
+        let next = MADE.load(Ordering::Relaxed);
+        let mut left = Vec::new();
+        for made in next..next + 64 {
+            let name = format!("localixd-conformance-{}-{made}", std::process::id());
+            let path = temp.join(name);
+            let stale = if made % 2 == 0 {
+                path
+            } else {
+                beside(&path, "-work")
+            };
+            if std::fs::create_dir(&stale).is_ok() {
+                std::fs::write(stale.join("device.key"), "another run's").unwrap();
+                left.push(stale);
+            }
+        }
+        let home = Home::new();
+        assert!(!home.path().join("device.key").exists());
+        assert!(!home.work().join("device.key").exists());
+        assert!(std::fs::read_dir(home.work()).unwrap().next().is_none());
+        assert!(
+            !left
+                .iter()
+                .any(|stale| stale == home.path() || stale == home.work())
+        );
+        for stale in left {
+            std::fs::remove_dir_all(stale).unwrap();
         }
     }
 }
