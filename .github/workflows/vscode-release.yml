@@ -110,7 +110,11 @@ jobs:
   # run's `release` artifact; then a re-run of this job finds it published and only checks it.
   marketplace:
     needs: [build, daemon]
-    runs-on: localix
+    # GitHub's runner, as the Marketplace's own guide runs it: from the lab's runner the token
+    # was refused (401, "could not be exchanged for the specified publisher") with the policy in
+    # place and every id matching, and a job that holds a publishing identity is better on a
+    # machine nothing else has used. Not yet proven to be the cause: the next release shows.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: publish
     permissions:
@@ -126,7 +130,6 @@ jobs:
           # A job that publishes restores no cache another run wrote.
           no-cache: true
           bun-version-file: package.json
-      - run: echo "BUN_INSTALL_CACHE_DIR=/cache/bun" >> "$GITHUB_ENV"
       # The pinned vsce from the lockfile; no install script runs beside a publishing token.
       - run: bun install --frozen-lockfile --ignore-scripts
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -146,7 +149,8 @@ jobs:
   openvsx:
     needs: [build, daemon]
     if: ${{ vars.OPENVSX_ENABLED == 'true' }}
-    runs-on: localix
+    # GitHub's runner, as the Marketplace's job beside it.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: publish
     permissions:
@@ -162,7 +166,6 @@ jobs:
           # A job that publishes restores no cache another run wrote.
           no-cache: true
           bun-version-file: package.json
-      - run: echo "BUN_INSTALL_CACHE_DIR=/cache/bun" >> "$GITHUB_ENV"
       - run: bun install --frozen-lockfile --ignore-scripts
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
