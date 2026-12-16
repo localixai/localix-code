@@ -1,0 +1,216 @@
+# The session contract, `localix-code-session/1`
+
+`session-server` signs a person's browser in to Localix Code. It is Localix Code's, in this
+repository's `server/`, a context of its own beside the relay ([RELAY.md](RELAY.md)): the two
+share no crate but the workspace's adapters' pins, and each is deployed alone. It is an OpenID
+Connect client of Localix ID (`code-web`, a `web_server`: confidential, with a secret) and holds
+the account's tokens itself. The page at code.localix.ai never sees a token: its browser holds
+one cookie, and asks this service for the four things a page needs of an account: who is signed
+in, the account's machines, the account's trust log, and a ticket for one socket at the relay.
+
+Why a service and not tokens in the page: a client of Localix Code reaches a person's own
+machines, so a stolen refresh token is worth those machines. Here a script injected into the page
+can still act while the page is open (ask for a ticket), but it cannot carry the sign-in away,
+and the sign-in ends everywhere when the account says so (the issuer's back-channel).
+
+What stays the page's own, and never comes here: its device keys (Ed25519 and X25519, kept
+unextractable in the browser), the check of every trust-log entry, the proof it signs for the
+relay, and the encrypted channel to a machine. This service is no proxy of the relay: it passes
+the three reads below and nothing else, and it never sees what a stream carries.
+
+This file states the wire exactly; `tests/acceptance/session/` holds the service to it over HTTP
+against a stand-in issuer and relay.
+
+## Address
+
+The service answers under the page's own origin, at the path `/auth`: `https://code.localix.ai/auth/…`,
+or `http://localhost:8787/code/auth/…` on the local stand, where the proxy in front passes the
+path whole. Its **origin** is the page's (`https://code.localix.ai`); every answer is for that
+origin alone and none carries a CORS header. A path outside the table is `404`.
+
+| Endpoint | Who | What |
+| --- | --- | --- |
+| `GET /auth/signin` | the browser, by navigation | starts a sign-in at the issuer |
+| `GET /auth/callback` | the browser, sent back by the issuer | ends it: the session's cookie |
+| `GET /auth/session` | the page | who is signed in, or that nobody is |
+| `GET /auth/machines` | the page | the account's machines on their link (the relay's list) |
+| `GET /auth/log?after=<seq>` | the page | a page of the account's trust log (the relay's bytes) |
+| `POST /auth/ticket` | the page | a ticket for one socket at the relay, and what its proof signs |
+| `POST /auth/keep` | the page | moves the deadline of the page's sockets at the relay |
+| `POST /auth/signout` | the page | ends the session here and its grant at the issuer |
+| `POST /auth/backchannel` | the issuer | the account's session ended: end ours |
+| `GET /auth/ready` | the orchestrator | `200` `ready` while the store answers, `503` while not |
+
+## Cookies
+
+Two, both `__Host-` prefixed with `Path=/`, `Secure`, `HttpOnly`, `SameSite=Lax` and no `Domain`:
+
+- `__Host-localix_code_flow`: a sign-in under way, 32 random bytes as base64url, `Max-Age=600`.
+- `__Host-localix_code`: the session, 32 random bytes as base64url, `Max-Age` the seconds left to
+  the session's end. The store keeps only its SHA-256.
+
+A cookie is cleared with `Max-Age=0`. An unknown, malformed or ended value is no session, and the
+answer clears it. The service reads no other cookie and sets none.
+
+## Signing in
+
+`GET /auth/signin` takes `provider` (`github` or `google`; absent: the issuer offers its ways),
+`quiet` (`1`: the issuer answers with nothing shown, `prompt=none`) and `return` (where the page
+was: a path of this origin starting with `/` and not `//`, at most 2048 bytes; anything else is
+`/`). It keeps a flow for 10 minutes (state and nonce of 16 random bytes each, a PKCE verifier of
+32, the return path, whether it was quiet), sets the flow's cookie, and answers `303` to the
+issuer's authorization endpoint with `response_type=code`, `client_id`, the exact `redirect_uri`
+(`<origin>/auth/callback`), `scope=openid email profile`, `state`, `nonce`,
+`code_challenge` (S256), and `provider` or `prompt=none` where asked. While the issuer's
+discovery has not been read, `503`.
+
+`GET /auth/callback` ends the flow the cookie names, whatever comes of it: the flow is taken out
+and its cookie cleared at once, so an answer is read once.
+
+- No flow cookie, an unknown or expired flow, or a `state` that is not the flow's: `303` to `/`
+  with `?signin=forged`. Nothing is exchanged.
+- The issuer's `error`: `303` to the return path with `?signin=<error>` (`access_denied`,
+  `login_required`, `interaction_required`, …: the issuer's own code when it is `a-z_`, 1 to 64
+  characters, else `error`). A quiet flow's `login_required` is how a page learns that a press is
+  needed.
+- A `code`: exchanged at the issuer's token endpoint as the client (`client_secret_basic`, the
+  flow's verifier). The answer must hold an ID token that verifies: RS256 by a key of the issuer's
+  JWKS, `iss` the issuer, `aud` this client, `nonce` the flow's, `exp` not passed, a `sub`, a
+  `sid`. Then UserInfo is asked once with the access token, and its `sub` must be the ID token's.
+  Any of these failing: `303` to the return path with `?signin=failed`, nothing kept. All holding:
+  a session is made (below), its cookie set, and the answer is `303` to the return path.
+
+A browser that already holds a live session and signs in again gets a new session; the old one
+ends as by `signout`.
+
+## A session
+
+A session is: its cookie's digest, the account (`iss`, `sub`), the issuer's session it was signed
+into (`sid`), the refresh token **sealed** (AES-256-GCM under the service's key, the session's id
+as associated data), the profile as UserInfo last said it, when it began, and when it was last
+used. It ends at the first of: `signout`; the issuer's back-channel for its `sid` or its account;
+a refresh the issuer refuses as gone (`invalid_grant`); `idle` (30 days) without a request; `max`
+(90 days) after it began. Ended sessions are deleted when met; there is no sweep.
+
+**The relay's token.** The page needs it only as its digest, and the service needs it to call
+the relay. It is asked by a refresh naming the relay as `resource`, when a request needs one and
+the one held (in memory, never stored) ends within 60 seconds: on use, never by a timer. One
+refresh runs at a time for a session, in this process and across processes: the store's row is
+locked for the exchange and the rotated refresh token is written before the lock goes, so a
+second request waits and takes the fresh token. A refresh that does not answer (the issuer out of
+reach, an answer that is not a token and not `invalid_grant`) leaves the session as it was and
+answers the request `503`; the client is confidential, so the issuer lets a spent refresh token
+be tried again within its retry window, which covers an answer lost on the way.
+
+## What the page asks
+
+Every request below is the page's own: `GET`s need the session cookie; `POST`s also need
+`Sec-Fetch-Site: same-origin` (or, where a browser sends none, an `Origin` equal to the page's)
+and the header `X-Localix-Code: 1`, which no cross-site form or script can add. A `POST` without
+them is `403 {"error":"cross_site"}` and changes nothing. Every answer is JSON with
+`Cache-Control: no-store`. No session answers `401 {"error":"signed_out"}` (and clears the
+cookie); the issuer or the relay out of reach answers `503 {"error":"unavailable"}`.
+
+- `GET /auth/session` is `200` always:
+  `{"signedIn":false}`, or
+  `{"signedIn":true,"account":{"issuer":"…","sub":"…"},"relay":"<the relay's address>",
+  "client":"code-web","profile":{"name","email","login","picture"}}` with each profile field a
+  string or `null` (`email` only a verified one; `picture` only an `https://` address). The
+  profile is asked of UserInfo again when the one kept is older than a day, on this request; a
+  UserInfo that does not answer leaves the one kept.
+- `GET /auth/machines` is the relay's `GET /v1/machines` for the account, its body passed as it
+  came (`200`), or the relay's refusal as `502 {"error":"relay"}`.
+- `GET /auth/log?after=<seq>` is the relay's `GET /v1/log`, its body passed as it came. The page
+  checks every entry itself; this service vouches for none.
+- `POST /auth/ticket` with `{"purpose":"connect","device":"<32 hex>"}` or `{"purpose":"enroll"}`
+  (anything else, or over 1 KiB, `400 {"error":"malformed"}`) asks the relay's `POST /v1/ticket`
+  with the account's token and the page's origin, and answers
+  `200 {"ticket":"<base64url>","tokenDigest":"<base64url, SHA-256 of the token>",
+  "expiresIn":30,"deadline":<unix seconds, the token's exp>}`. The page signs the relay's proof
+  over `tokenDigest`, as the relay's contract has it; the token itself never leaves the service.
+  The relay's `403` (a machine the log does not hold) is `403 {"error":"untrusted"}`.
+- `POST /auth/keep` with `{"device":"<32 hex, the page's own device id>"}` asks a fresh token if
+  the one held ends within 5 minutes, then the relay's `POST /v1/renew` for that device, and
+  answers `200 {"deadline":<unix seconds>}`: the page's sockets at the relay now end then. A page
+  with a socket open asks it once, a minute before the deadline it was last told (one due moment,
+  never a period).
+- `POST /auth/signout` ends the session: its refresh token revoked at the issuer (RFC 7009; a
+  revocation that does not answer is not waited for twice), the row deleted, the cookie cleared.
+  `204`, also when there was no session.
+
+## The issuer's back-channel
+
+`POST /auth/backchannel`, form-encoded `logout_token=<JWT>` (OpenID Connect Back-Channel Logout
+1.0), from the issuer. The token must verify as the issuer's (RS256, a published `kid`), with
+`iss` the issuer, `aud` this client, `iat` within 2 minutes, the `events` member naming
+`http://schemas.openid.net/event/backchannel-logout`, no `nonce`, a `jti` not seen in the last 2
+minutes, and a `sid` or a `sub`. Then every session of that `sid` (else of that account) ends.
+`200` when taken (also when no session matched), `400` otherwise; never a redirect or a cookie.
+
+## What the service keeps, sees and logs
+
+It keeps, in `[store]`: sessions (the cookie's digest, the account, the `sid`, the sealed refresh
+token, the profile, the two moments) and flows (the cookie's digest, state, nonce, verifier,
+return path, quiet, the moment), each deleted when ended or met expired. In memory: the issuer's
+discovery and keys, each session's relay token, the back-channel's seen `jti`s. It sees the
+account's profile and machines' names and the trust log's public entries; never a device's
+private key, a code, or what a stream carries. Logs carry the first 8 characters of an id and a
+refusal's reason, never a cookie, a token, a ticket, a `code`, a `state` or an email.
+`/metrics` (on `metrics_bind` only) counts requests by endpoint and outcome, with no id.
+
+## Configuration
+
+`session-server --config <file.toml>` serves; `session-server migrate` brings the Postgres store
+to head with `SESSION_SERVER_DATABASE_OWNER_URL` and stops. Unknown keys are refused; times are
+seconds. The client's secret and the sealing key are never in the file: `SESSION_SERVER_CLIENT_SECRET`
+and `SESSION_SERVER_SEAL_KEY` (32 bytes as base64url) are read from the environment, and the
+service refuses to start without either.
+
+```toml
+issuer = "https://id.localix.ai"          # the account service
+client = "code-web"                       # this service's client there (a web_server)
+origin = "https://code.localix.ai"        # the page's origin: cookies, redirects, the same-origin check
+path = "/auth"                            # where the service answers under it
+relay = "https://code.localix.ai/relay"   # the relay: the resource of the token, and where it is called
+bind = "0.0.0.0:8081"
+metrics_bind = "127.0.0.1:9465"           # loopback only
+
+[store]
+kind = "postgres"                         # or "memory", gone when the process exits
+max_connections = 10
+acquire_timeout = 5
+
+[timing]                                  # optional; the defaults
+flow = 600
+idle = 2592000
+max = 7776000
+profile = 86400
+keys_refetch = 30
+upstream = 10                             # the longest a call to the issuer or the relay waits
+```
+
+With `kind = "postgres"` the service reads `SESSION_SERVER_DATABASE_URL`, the runtime role
+`code_session` of Localix Code's database `code` (schema `session`: DML only); serving never
+migrates.
+
+## What the relay and the issuer are asked to hold
+
+- The issuer registers `code-web` as a `web_server` with the redirect URI `<origin>/auth/callback`,
+  the back-channel URI `<origin>/auth/backchannel`, the relay's address among its `resources`,
+  and the name "Localix Code".
+- The relay takes `code-web` as its pages' client: the tokens this service presents for
+  `/v1/machines`, `/v1/log`, `/v1/ticket` and `/v1/renew` are that client's, and a ticket is
+  issued for the origin the service names (the page's), which the page's socket then comes from
+  ([RELAY.md](RELAY.md), "Pages").
+
+## Choices this contract makes
+
+- The page's place is kept in `return`, never in `state`: `state` is random and says nothing.
+- A failed sign-in says why in the query (`?signin=`), which the page reads once and takes out of
+  its address; nothing else of the answer reaches the page's address.
+- `GET /auth/session` is `200` when nobody is signed in: a page asks it at every load, and a
+  signed-out person is no error.
+- The service passes the relay's bodies unread: the machines' list and the log's pages are the
+  relay's contract, not this one's.
+- No request extends the issuer's own session: a person is signed in to Localix Code for as long
+  as the issuer's session lives, and the back-channel ends it when that goes.
