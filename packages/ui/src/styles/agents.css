@@ -53,6 +53,12 @@
   grid-column: 1 / -1;
 }
 
+/* A sign-in under way stands in the words' column: its lines share the name's left edge. */
+.lx-agents-row > .lx-agents-ask {
+  grid-column: 2 / -1;
+  margin-left: 0;
+}
+
 .lx-agents-row > .lx-harness-icon {
   color: var(--lx-fg-soft);
 }
