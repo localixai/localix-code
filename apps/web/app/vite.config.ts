@@ -7,6 +7,7 @@
 import tailwind from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vite'
@@ -43,6 +44,26 @@ const pageStamp = (): Plugin => ({
   },
 })
 
+/**
+ * The built page served by `vite preview` (the lab's local stand) says what the release's server
+ * says of what the page may load and run: the Content-Security-Policy of `nginx.conf`, read from
+ * that file so it has one owner, `$host` being the host asked. A page the policy would break is
+ * seen broken on the stand, before a release.
+ */
+const releasePolicy = (): Plugin => ({
+  name: 'localix-release-policy',
+  configurePreviewServer(server) {
+    const nginx = readFileSync(resolve(here, '../nginx.conf'), 'utf8')
+    const policy = /Content-Security-Policy "([^"]+)"/.exec(nginx)?.[1]
+    if (policy === undefined) throw new Error('nginx.conf names no Content-Security-Policy')
+    server.middlewares.use((request, response, next) => {
+      const host = request.headers.host ?? 'localhost'
+      response.setHeader('Content-Security-Policy', policy.replaceAll('$host', host))
+      next()
+    })
+  },
+})
+
 export default defineConfig({
   root: here,
   publicDir: resolve(here, '../preview/public'),
@@ -51,6 +72,7 @@ export default defineConfig({
     react(),
     tailwind(),
     probeBuild({ target: 'safari16' }),
+    releasePolicy(),
     ...(process.env['LOCALIX_PAGE_STAMP'] === '1' ? [pageStamp()] : []),
   ],
   // Asset URLs relative to the page, as the app's own origin serves them.
