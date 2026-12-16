@@ -5,6 +5,7 @@
  */
 import { afterAll, afterEach, expect, test } from 'bun:test'
 import { act } from 'react'
+import type { Root } from 'react-dom/client'
 import { createRoot } from 'react-dom/client'
 
 import { TerminalSection } from '../src/home/settings-look.tsx'
@@ -19,7 +20,9 @@ afterAll(async () => {
 async function drawn(): Promise<string> {
   const host = document.createElement('div')
   document.body.append(host)
-  await act(async () => createRoot(host).render(<TerminalSection />))
+  const root = createRoot(host)
+  roots.push(root)
+  await act(async () => root.render(<TerminalSection />))
   return host.textContent ?? ''
 }
 
@@ -34,8 +37,15 @@ function pointer(coarse: boolean): void {
   })
 }
 
-afterEach(() => {
-  Reflect.deleteProperty(globalThis, 'matchMedia')
+/** The page's own media, put back after each case: the other files' tests read it too. */
+const real = globalThis.matchMedia
+/** What a case drew, taken down after it: a root left up is flushed by the next file's `act`. */
+const roots: Root[] = []
+afterEach(async () => {
+  await act(async () => {
+    for (const root of roots.splice(0)) root.unmount()
+  })
+  Object.assign(globalThis, { matchMedia: real })
 })
 
 test('with a keyboard, Option as Meta and Ligatures', async () => {

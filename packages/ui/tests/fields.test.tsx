@@ -4,14 +4,22 @@
  * anything around it hears the key; a choice, the system's own pop-up in the field's frame; and a
  * stepper, a number moved by one between its least and most.
  */
-import { afterAll, expect, test } from 'bun:test'
+import { afterAll, afterEach, expect, test } from 'bun:test'
 import { act } from 'react'
+import type { Root } from 'react-dom/client'
 import { createRoot } from 'react-dom/client'
 
 import { PickField, SearchField, Stepper } from '../src/controls/fields.tsx'
 import { openPage } from './support/page.ts'
 
 const page = openPage()
+/** What a case drew, taken down after it: a root left up is flushed by the next file's `act`. */
+const roots: Root[] = []
+afterEach(async () => {
+  await act(async () => {
+    for (const root of roots.splice(0)) root.unmount()
+  })
+})
 afterAll(async () => {
   await page.happyDOM.close()
 })
@@ -19,7 +27,9 @@ afterAll(async () => {
 async function draw(node: React.ReactNode): Promise<HTMLElement> {
   const host = document.createElement('div')
   document.body.append(host)
-  await act(async () => createRoot(host).render(node))
+  const root = createRoot(host)
+  roots.push(root)
+  await act(async () => root.render(node))
   return host
 }
 

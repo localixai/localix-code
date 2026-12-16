@@ -4,8 +4,9 @@
  * place and the foot never stands empty between the window's skeleton and the chat
  * (`docs/ui.md`, Waiting: structure first).
  */
-import { afterAll, expect, test } from 'bun:test'
+import { afterAll, afterEach, expect, test } from 'bun:test'
 import { act } from 'react'
+import type { Root } from 'react-dom/client'
 import { createRoot } from 'react-dom/client'
 import type { ViewState } from '@localix-code/contracts'
 import { EMPTY_STATE } from '@localix-code/view'
@@ -18,6 +19,15 @@ import { openPage } from './support/page.ts'
 
 const page = openPage()
 afterAll(() => page.close())
+
+/** What a case drew, taken down after it: a root left up is flushed by the next file's `act`,
+ *  in a page that is gone by then. */
+const roots: Root[] = []
+afterEach(async () => {
+  await act(async () => {
+    for (const root of roots.splice(0)) root.unmount()
+  })
+})
 
 /** A host that answers every call with nothing. */
 function quiet(): UiHost {
@@ -36,8 +46,10 @@ function quiet(): UiHost {
 async function drawn(state: ViewState): Promise<HTMLElement> {
   const node = document.createElement('div')
   document.body.append(node)
+  const root = createRoot(node)
+  roots.push(root)
   await act(async () =>
-    createRoot(node).render(
+    root.render(
       <HostProvider value={quiet()}>
         <SlotsProvider value={{}}>
           <DraftScreen state={state} />

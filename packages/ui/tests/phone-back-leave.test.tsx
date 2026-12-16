@@ -4,15 +4,26 @@
  * stops any load begun before it. So what leaves the page waits for that step (`afterBack`):
  * it runs once the history has settled, and at once where there is no step to give back.
  */
-import { afterAll, expect, test } from 'bun:test'
+import { afterAll, afterEach, expect, test } from 'bun:test'
 import { act, useState } from 'react'
+import type { Root } from 'react-dom/client'
 import { createRoot } from 'react-dom/client'
 
 import { afterBack, usePhoneBack } from '../src/workspace/phone-back.ts'
 import { openPage } from './support/page.ts'
 
 const page = openPage()
+/** The history the tests found, put back at the end: the other files' tests read it too. */
+const real = globalThis.history
+/** What a case drew, taken down after it: a root left up is flushed by the next file's `act`. */
+const roots: Root[] = []
+afterEach(async () => {
+  await act(async () => {
+    for (const root of roots.splice(0)) root.unmount()
+  })
+})
 afterAll(async () => {
+  Object.assign(globalThis, { history: real })
   await page.happyDOM.close()
 })
 
@@ -53,7 +64,9 @@ test('what leaves the page from a layer runs only once the layer’s step back h
   const { asked, arrive } = standIn()
   const host = document.createElement('div')
   document.body.append(host)
-  await act(async () => createRoot(host).render(<Drawer />))
+  const root = createRoot(host)
+  roots.push(root)
+  await act(async () => root.render(<Drawer />))
   expect(asked).toEqual(['push'])
   const left: string[] = []
   act(() => {
