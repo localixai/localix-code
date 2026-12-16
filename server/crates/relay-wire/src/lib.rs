@@ -27,4 +27,6 @@ pub use log::{
 };
 pub use machines::machines_json;
 pub use pairing::{PAIRING_MOST, Pairing, read_pairing};
-pub use ticket::{TICKET_ASK_MOST, read_ticket, read_ticket_ask, ticket_json};
+pub use ticket::{
+    TICKET_ASK_MOST, read_renew_ask, read_ticket, read_ticket_ask, renew_json, ticket_json,
+};

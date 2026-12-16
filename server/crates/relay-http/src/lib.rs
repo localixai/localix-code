@@ -17,6 +17,7 @@ mod origin;
 mod page_enroll;
 mod pump;
 mod relay;
+mod renew;
 mod routes;
 mod serve;
 mod socket;

@@ -1,7 +1,8 @@
 //! A device's fate, shared by all its sockets (docs/RELAY.md, "Token renewal", "Trust log"): how
 //! often the trust log removed it, and the `exp` of its link's latest token. Each socket watches
 //! its device's fate in its own task: a removal ends it `4410`; its deadline, the link's `exp`
-//! while the device holds a link and its own token's `exp` otherwise, ends it `4401 expired`.
+//! while the device holds a link and its own token's `exp` otherwise, ends it `4401 expired`; a
+//! page's device, which holds no link, has its sockets' deadline moved by `POST /v1/renew`.
 //! A deadline is one timer per socket on the moment it names, never a sweep (LS-EVT-1). A
 //! device's entry goes when its last socket does.
 
@@ -20,6 +21,19 @@ struct Fate {
     removals: u64,
     /// The device's link and the `exp` of its latest token.
     link: Option<(ConnId, u64)>,
+    /// The `exp` a renewal moved the device's link-less sockets to (a page's).
+    renewed: Option<u64>,
+}
+
+impl Fate {
+    /// When a socket admitted by a token ending at `own_exp` ends: with the link's latest token
+    /// while the device holds one, else at the later of its own token's end and a renewal's.
+    fn deadline(self, own_exp: u64) -> u64 {
+        self.link.map_or_else(
+            || self.renewed.map_or(own_exp, |exp| exp.max(own_exp)),
+            |(_, exp)| exp,
+        )
+    }
 }
 
 type Key = (Sub, DeviceId);
@@ -51,6 +65,18 @@ impl Fates {
     pub(crate) fn remove(&self, account: &Sub, device: &DeviceId) {
         if let Some(sender) = self.all().get(&(account.clone(), device.clone())) {
             sender.send_modify(|fate| fate.removals = fate.removals.wrapping_add(1));
+        }
+    }
+
+    /// A renewal for `device` by a token expiring at `exp`: its sockets that hold no link end
+    /// then. Whether any socket of it is open now.
+    pub(crate) fn renewed(&self, account: &Sub, device: &DeviceId, exp: u64) -> bool {
+        match self.all().get(&(account.clone(), device.clone())) {
+            Some(sender) => {
+                sender.send_modify(|fate| fate.renewed = Some(exp));
+                true
+            }
+            None => false,
         }
     }
 
@@ -101,7 +127,7 @@ impl Watch {
             if fate.removals != self.removals {
                 return Close::Removed;
             }
-            let exp = fate.link.map_or(self.own_exp, |(_, exp)| exp);
+            let exp = fate.deadline(self.own_exp);
             let deadline = moment_of(relay, exp);
             tokio::select! {
                 changed = self.rx.changed() => {

@@ -70,7 +70,9 @@ impl Lab {
             .page_call(("POST", "/v1/ticket"), Some(token), Some(origin), purpose)
             .await;
         assert_eq!(answer.status, 200, "{}", answer.head);
-        assert_eq!(answer.body["expires_in"], 30);
+        // Thirty seconds, or less for a bearer that ends sooner.
+        let lives = answer.body["expires_in"].as_u64().unwrap();
+        assert!((1..=30).contains(&lives), "{lives}");
         answer.body["ticket"].as_str().unwrap().to_owned()
     }
 

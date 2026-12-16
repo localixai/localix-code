@@ -4,9 +4,12 @@
 //! opens one socket, `401` when unknown or used, `403` for another purpose or origin; and a page
 //! of the log reaching a machine through it.
 
+use super::frames::closed;
 use super::harness::{Device, Lab, OTHER_PAGE, PAGE, next_binary, next_text};
 use super::page::{ENROLL, connect_to};
+use super::trust::idle;
 use futures_util::SinkExt as _;
+use relay_domain::{ClientId, Timestamp};
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::http::StatusCode;
 
@@ -146,4 +149,84 @@ async fn a_page_of_the_log_reaches_a_machine_through_a_ticket() {
     assert_eq!(next_binary(&mut stream).await, vec![1, 2, 3]);
     stream.send(Message::binary(vec![4])).await.unwrap();
     assert_eq!(next_binary(&mut client).await, vec![4]);
+}
+
+/// The machine's end of the stream its link was just asked to open.
+async fn dialled(
+    lab: &Lab,
+    link: &mut super::harness::Client,
+    machine: &Device,
+) -> super::harness::Client {
+    let open: serde_json::Value = serde_json::from_str(&next_text(link).await).unwrap();
+    let id = open["open"].as_str().unwrap();
+    lab.proven(&format!("/v1/stream/{id}"), "a", machine).await
+}
+
+#[tokio::test]
+async fn a_renewal_moves_a_page_s_deadline_and_none_lets_it_end_at_its_token_s_exp() {
+    let lab = Lab::start().await;
+    let (machine, browser) = (Device::new(1), Device::new(2));
+    let mut link = lab.link("a", &machine, "desk").await;
+    lab.trust("a", &browser).await;
+    // A token about to end: long enough for the setup below on a busy runner.
+    let short = lab.token_with("a", |c| {
+        c.client_id = ClientId::new("localix-web");
+        c.exp = Timestamp::from_secs(c.iat.secs() + 5);
+    });
+    let path = format!("/v1/connect/{}", machine.id());
+    let mut kept = lab
+        .page_socket((&path, &connect_to(&machine)), &short, &browser, PAGE)
+        .await;
+    let mut stream = dialled(&lab, &mut link, &machine).await;
+    // The pages' bearer renews for the page's device: its socket ends with the new token.
+    let renewed = lab
+        .page_call(
+            ("POST", "/v1/renew"),
+            Some(&lab.page_token("a")),
+            None,
+            &format!(r#"{{"device":"{}"}}"#, browser.id()),
+        )
+        .await;
+    assert_eq!(renewed.status, 200, "{}", renewed.head);
+    assert!(renewed.body["exp"].as_u64().unwrap() > 0);
+    idle(&mut kept, 6500).await;
+    kept.send(Message::binary(vec![7])).await.unwrap();
+    assert_eq!(next_binary(&mut stream).await, vec![7]);
+    // A device's own token renews nothing, and a body that names no device is refused.
+    let device = lab
+        .page_call(
+            ("POST", "/v1/renew"),
+            Some(&lab.token("a")),
+            None,
+            &format!(r#"{{"device":"{}"}}"#, browser.id()),
+        )
+        .await;
+    assert_eq!(device.status, 401);
+    let malformed = lab
+        .page_call(
+            ("POST", "/v1/renew"),
+            Some(&lab.page_token("a")),
+            None,
+            "{}",
+        )
+        .await;
+    assert_eq!(malformed.status, 400);
+}
+
+#[tokio::test]
+async fn a_page_s_socket_never_renewed_ends_4401_expired() {
+    let lab = Lab::start().await;
+    let (machine, browser) = (Device::new(1), Device::new(2));
+    let mut link = lab.link("a", &machine, "desk").await;
+    lab.trust("a", &browser).await;
+    let short = lab.token_with("a", |c| {
+        c.client_id = ClientId::new("localix-web");
+        c.exp = Timestamp::from_secs(c.iat.secs() + 5);
+    });
+    let path = format!("/v1/connect/{}", machine.id());
+    let mut left = lab
+        .page_socket((&path, &connect_to(&machine)), &short, &browser, PAGE)
+        .await;
+    let _stream = dialled(&lab, &mut link, &machine).await;
+    assert_eq!(closed(&mut left).await, (4401, "expired".into()));
 }

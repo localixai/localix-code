@@ -3,7 +3,8 @@
 // POST /v1/ticket alone; an origin the relay does not serve is 403 for a plain request, a
 // preflight and an upgrade, and a served one is named in the answer, never `*`; a ticket opens one
 // socket (401 unknown or used, 403 for another purpose or origin), proven over the page's token;
-// a page enrols through its own socket and then reaches a machine of its account.
+// a page enrols through its own socket and then reaches a machine of its account; the pages'
+// bearer renews a page's deadline (POST /v1/renew), a device's token never.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { LIMIT, useRelay, device, link, nextJson, assertClosed, proofMessage, PAGE, OTHER_PAGE, SUBPROTOCOL } from '../lib/relay.mjs'
@@ -149,4 +150,19 @@ test('relay pages: a step not the page\'s own closes its socket 4400 enroll', LI
   const ws = await pageSocket(e, '/v1/enroll', ENROLL, page, n.dev)
   ws.sendText(JSON.stringify({ enroll: { done: { rid: Buffer.alloc(16).toString('base64url'), seq: 2 } } }))
   await assertClosed(ws, 4400, 'enroll')
+})
+
+test('relay pages: the pages\' bearer renews a page\'s deadline; a device\'s token and a body naming no device do not', LIMIT, async () => {
+  const e = await env()
+  const user = person()
+  const page = await e.pageToken(user)
+  const browser = device()
+  const body = JSON.stringify({ device: browser.id })
+  const renewed = await call(e, 'POST', '/v1/renew', { token: page, body })
+  assert.equal(renewed.status, 200, `the renewal answered ${renewed.status}`)
+  assert.ok(Number.isInteger(renewed.json.exp) && renewed.json.exp > Date.now() / 1000, 'exp is the token\'s end')
+  const { access } = await e.token(user)
+  assert.equal((await call(e, 'POST', '/v1/renew', { token: access, body })).status, 401)
+  assert.equal((await call(e, 'POST', '/v1/renew', { token: page, body: '{}' })).status, 400)
+  assert.equal((await call(e, 'POST', '/v1/renew', { body })).status, 401)
 })
