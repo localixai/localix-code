@@ -96,7 +96,7 @@ test('a code pairs once, and the page then opens the daemon on its key alone', a
   const code = daemon.code()
   expect(await pair(page, code)).toBe('paired')
   expect(await kept(page)).toBe(true)
-  expect(await connected(page)).toEqual({ protocol: 5, sessions: true, projects: true })
+  expect(await connected(page)).toEqual({ protocol: 6, sessions: true, projects: true })
   expect(viaLocal()).toBeGreaterThan(0)
   expect(await pair(page, code)).toBe('no_invite')
 })

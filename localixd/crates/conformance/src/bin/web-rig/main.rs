@@ -15,8 +15,9 @@
 //! command a line on stdin and answers each with one line on stdout:
 //!
 //! - the machine's trust: `{"requests":{}}` (waits until the machine lists one request ready, as
-//!   a person running `devices requests` sees it), `{"approve":"<code>"}`, `{"deny":"<id>"}`,
-//!   `{"remove":"<device id>"}`;
+//!   a person running `devices requests` sees it), `{"approve":"<code>"}` (the new device given
+//!   the role `owner` here in the same act; `"role":"<profile>"` another, `"role":null` none),
+//!   `{"deny":"<id>"}`, `{"remove":"<device id>"}`;
 //! - `{"logged":{}}`: every line the machine's `serve` logged so far; `{"accessLog":{}}`, its
 //!   `access.log` (each device that connected, and which way);
 //! - the relay: `{"log":{}}` (the log's length), `{"token":{}}` (a fresh token;
@@ -218,6 +219,18 @@ impl First for Rig {
 }
 
 impl Rig {
+    /// `devices approve <code>`, the new device given `role` on this machine: `owner` when the
+    /// command names none, as a person approving their own browser does; none for `null`.
+    fn approve(&self, code: &str, role: Option<&Value>) -> Result<Value, Failure> {
+        let role = match role {
+            None => Some("owner"),
+            Some(given) => given.as_str(),
+        };
+        let mut args = vec!["devices", "approve", code];
+        args.extend(role.iter().flat_map(|role| ["--profile", role]));
+        self.command(&args)
+    }
+
     /// The machine's `access.toml` as the person edits it by hand: read (`null`), or written whole
     /// (a string), which the daemon's watch of it takes as any edit.
     fn access(&self, arg: &Value) -> Result<Value, Failure> {
@@ -252,7 +265,7 @@ impl Rig {
         let text = arg.as_str().unwrap_or_default();
         let said = match name.as_str() {
             "requests" => json!({ "requests": self.requests()? }),
-            "approve" => json!({ "approve": self.command(&["devices", "approve", text])? }),
+            "approve" => json!({ "approve": self.approve(text, asked.get("role"))? }),
             "deny" => json!({ "deny": self.command(&["devices", "deny", text])? }),
             "remove" => json!({ "remove": self.command(&["devices", "remove", text])? }),
             "log" => json!({ "log": self.relay.log_seq(&self.account) }),

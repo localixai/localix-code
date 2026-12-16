@@ -1,8 +1,10 @@
 //! The rig's second machine, started only when a test asks for it (`{"addMachine":{}}`), so the
 //! tests that need one do not make every other pay for it. It is another folder and `serve` at
 //! the same issuer and relay, joined to the account as a person joins one: it signs in, asks, and
-//! its code is approved on the first machine. Then a command of the daemon's can be run in it
-//! (`{"second":["devices","remove","<id>"]}`), as it is in the first.
+//! its code is approved on the first machine. Every device of the account has the role `owner`
+//! there (`[defaults] account_profile`), so the page the first machine let in reaches it too, as
+//! a person who gave their browser its role on each machine. Then a command of the daemon's can
+//! be run in it (`{"second":["devices","remove","<id>"]}`), as it is in the first.
 
 use localixd_conformance::issuer::Served;
 use localixd_conformance::serve::{self, Login, Serve};
@@ -39,6 +41,9 @@ impl Second {
         first: &impl First,
     ) -> Result<(Self, String), Failure> {
         let home = Home::new();
+        let access = "[defaults]\naccount_profile = \"owner\"\n";
+        std::fs::write(home.path().join("access.toml"), access)
+            .map_err(|error| Failure(format!("access.toml: {error}")))?;
         serve::write_relay(&home, issuer.url(), relay)?;
         let started = Serve::start(daemon, &home)?;
         let mut login = Login::start(daemon, &home, issuer, (&[], &[]))?;
