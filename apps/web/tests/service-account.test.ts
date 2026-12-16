@@ -183,3 +183,24 @@ test('nothing of a session, a ticket or its digest is kept or said by the page',
   for (const store of stored) expect([...store.items.keys()]).toEqual([])
   for (const spy of said) expect(spy).not.toHaveBeenCalled()
 })
+
+/** Who is signed in, with the relay at `relay`. */
+const relayAt = (relay: string) =>
+  readSession(signedIn(null).replace('https://code.localix.ai/relay', relay))
+
+test('a relay over plain http is taken on this computer alone', () => {
+  for (const relay of [
+    'http://localhost:8787/relay',
+    'http://127.0.0.1:8787/relay',
+    'http://[::1]:8787/relay',
+    'https://relay.example/relay',
+  ])
+    expect(relayAt(relay)).toMatchObject({ relay })
+  for (const relay of [
+    'http://relay.example/relay',
+    'http://localhost.example/relay',
+    'http://10.0.0.2/relay',
+    'ws://localhost/relay',
+  ])
+    expect(relayAt(relay)).toBeNull()
+})

@@ -156,3 +156,19 @@ test('a refusal says its code alone, as the relay’s do', async () => {
   expect(error).toBeInstanceOf(RelayError)
   expect((error as RelayError).message).toBe('relay 403: untrusted')
 })
+
+test('a sign-out the service does not answer leaves the session, and says so', async () => {
+  const s = await signedIn(() => Promise.resolve([DESK]))
+  await s.gate.open()
+  service(s).next.set('/signout', [{ status: 503, body: { error: 'unavailable' } }])
+  await s.gate.signOut()
+  expect(s.gate.view()).toEqual({
+    at: 'stopped',
+    why: 'You are still signed in: signing out did not go through. Try again.',
+  })
+  expect(service(s).signedIn).toBe(true)
+  expect(s.deps.account.profile()).not.toBeNull()
+  await s.gate.signOut()
+  expect(s.gate.view()).toEqual({ at: 'sign_in', ways: ['github'], refused: null })
+  expect(service(s).signedIn).toBe(false)
+})

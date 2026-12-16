@@ -19,7 +19,6 @@ import type { AppSettings, PageStore } from '@localix-code/ui'
 import type { Scope } from '@localix-code/transport-relay'
 import type { ReactNode } from 'react'
 
-import { followOwnApproval, MAC_PAGE } from '../src/host/this-machine-approve.ts'
 import { machineLocation } from '../src/host/machine-location.ts'
 import { machineWindow } from '../src/host/machine-window.ts'
 import type { Machines } from '../src/host/machines.ts'
@@ -121,7 +120,7 @@ const probesOf = (platform: Platform) =>
   platform.pageProbes === null ? {} : { probes: platform.pageProbes }
 
 /** The Mac's localixd follows the app's account (signed in once, another one said, not
- *  switched), and its page joins the account by that localixd's approval, shown to no one.
+ *  switched). Its page joins the account as every device does, by a person typing its code.
  *  Returns the window's ask to switch, where the app has an account. */
 function followSigned(
   signed: PageAccount | undefined,
@@ -135,7 +134,6 @@ function followSigned(
   const open = (url: string) =>
     void browse(url).catch((error: unknown) => consoleLog.warn(`${url}: ${String(error)}`))
   const elsewhere = daemonFollower({ store, page: email, act, open })
-  followOwnApproval(store, signed.gate, MAC_PAGE, act)
   return <OtherAccountAsk other={elsewhere} page={email() ?? ''} />
 }
 

@@ -111,12 +111,18 @@ const textOf = (value: unknown): string | null =>
 const fieldOf = (value: unknown): string | null | undefined =>
   value === null ? null : typeof value === 'string' ? value : undefined
 
-/** An address the relay may be at: `https://`, or `http://` (a stand on this computer). */
+/** The hosts plain `http://` is taken for: this computer's own, as the relay's configuration
+ *  has it. */
+const LOOPBACK: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]'])
+
+/** An address the relay may be at: `https://`, or `http://` on a loopback host alone (a stand
+ *  on this computer). */
 function relayOf(value: unknown): string | null {
   const text = textOf(value)
   if (text === null || !URL.canParse(text)) return null
-  const { protocol } = new URL(text)
-  return protocol === 'https:' || protocol === 'http:' ? text : null
+  const { protocol, hostname } = new URL(text)
+  const fine = protocol === 'https:' || (protocol === 'http:' && LOOPBACK.has(hostname))
+  return fine ? text : null
 }
 
 function profileOf(value: unknown): Profile | null {

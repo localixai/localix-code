@@ -95,7 +95,9 @@ card in the new chat with no machine (Sign in to Localix Account), and a row of 
 the tab for `/auth/signin` with the page's own path to come back to, once a look says the service
 answers (else the step says so, with Try Again); a sign-in that failed comes back as `?signin=`,
 read once and taken out of the address. The side names the person, Manage Account… opens the
-account's page, Sign Out is the service's (`POST /auth/signout`). Any ask the service answers
+account's page, Sign Out is the service's (`POST /auth/signout`), and only its answer signs the
+page out: one that does not come leaves it signed in, said so, and a page signed out is not
+signed in again with nothing shown at its next load. Any ask the service answers
 `401` ends the session in the page, said so; one out of reach keeps it. The machines, the trust
 log and each socket's ticket are asked of the service, the device's proof signed over the digest
 the ticket came with; while a socket to a machine is open, its deadline is moved once a minute
@@ -107,7 +109,9 @@ The app on the Mac and the phone signs in itself instead and holds its own token
 ways give (`src/host/account-port.ts`).
 
 Once the way in opens (this browser in the account's trust log, its code approved on a machine:
-`localixd devices approve`), the account's machines join the crumbs' menu and Machines
+`localixd devices approve`; the request is kept beside the device's keys while it is under way, so
+a reload asks again with the same request and its code stays the same; the app on the Mac is let
+in the same way, by its code), the account's machines join the crumbs' menu and Machines
 (`src/host/machine-list.ts`), kept for the tab so a reload names them at once, and are reached
 through the relay, this computer's own port tried first. This computer stays first; the same
 computer as a machine of the account is found by its key in the trust log and left out. Signed in

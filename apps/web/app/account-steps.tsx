@@ -5,9 +5,9 @@
  * (the session and the account's machines) and stays, never a gate again. Signed in, nothing else
  * holds it: this device joining the account's log goes on over the window, the code to check in
  * the join's dialog (`join-step.tsx`). A host whose window reaches its own machine with no relay
- * (the Mac, over its daemon's socket) is made as soon as the person is signed in (`signedIn`), and
- * its joining is approved by that machine with nothing shown (`this-machine-approve.ts`). Signing
- * out brings the ways in back.
+ * (the Mac, over its daemon's socket) is made as soon as the person is signed in (`signedIn`); its
+ * joining is let in, as every device's is, by a person typing its code. Signing out brings the
+ * ways in back.
  */
 import { AccountGate as GateScreen } from '@localix-code/ui'
 import type { ReactNode } from 'react'
@@ -51,21 +51,18 @@ export function SignInFirst(props: {
       (error: unknown) => setMade({ failed: String(error) }),
     )
   }, [due, early, open, opened])
-  // Once made, the window stays until the person signs out; this device joins over it, where the
-  // host does not approve that itself.
+  // Once made, the window stays until the person signs out; this device joins over it.
   const shown = made !== null && view.at !== 'sign_in'
   if (shown && 'window' in made)
     return (
       <>
         {made.window}
-        {early ? null : (
-          <JoinStep
-            view={view}
-            gate={account.gate}
-            on={opened?.machines.map((machine) => machine.name) ?? []}
-            self={props.self}
-          />
-        )}
+        <JoinStep
+          view={view}
+          gate={account.gate}
+          on={opened?.machines.map((machine) => machine.name) ?? []}
+          self={props.self}
+        />
       </>
     )
   return (

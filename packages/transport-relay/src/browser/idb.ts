@@ -6,11 +6,12 @@
  */
 
 const DATABASE = 'localix-link'
-const VERSION = 3
+const VERSION = 4
 
-/** The page's stores: the device's keys, the log's signed entries, the verified head, and the
- *  machines this page paired with by a code (`paired.ts`). */
-const STORES = ['devices', 'entries', 'heads', 'paired'] as const
+/** The page's stores: the device's keys, the log's signed entries, the verified head, the
+ *  machines this page paired with by a code (`paired.ts`), and the page's request to join its
+ *  account while one is under way (`requests.ts`). */
+const STORES = ['devices', 'entries', 'heads', 'paired', 'requests'] as const
 export type StoreName = (typeof STORES)[number]
 
 export class StorageError extends Error {

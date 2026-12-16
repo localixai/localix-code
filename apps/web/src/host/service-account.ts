@@ -103,9 +103,13 @@ class ServiceSession {
       machines: () => this.machines(),
       refresh: () => Promise.resolve(),
       opened: () => this.keeper.opened(),
+      // Asked first: only the service's answer ends the session here. One that does not come
+      // leaves it as it was, and the caller says so; its 401 is a session gone already.
       signOut: async () => {
+        await asks.signOut().catch((error: unknown) => {
+          if (!signedOut(error)) throw error
+        })
         this.end(false)
-        await asks.signOut()
       },
     }
   }

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- A browser's request to join an account survives a reload and a dropped socket: its id, its
+  one-time key (a handle that cannot be read out) and the device that took it are kept beside the
+  device's keys, the device written before the browser reveals anything, and the browser asks
+  again with the same request, told where it stands and how long its code holds. Closing a tab
+  cancels nothing; signing out gives the request up. A request that ends says why in plain words
+  (a device gone, none able to take it, all busy, the account's list refusing it, the time run
+  out, a no, too many requests with the moment a new one is taken). The Mac app no longer lets
+  its own page in by its name: every device is let in by a person typing its code.
+- Signing out of the Web waits for the session service's answer: one that does not come leaves
+  the browser signed in and says so, and a browser signed out is not signed in again by itself at
+  its next load. The relay's address is taken over plain `http://` only on this computer.
 - The Web in a browser holds no token: it signs in through Localix Code's session service, under
   its own origin and folder (`/auth`, `/code/auth` on the local stand). The page asks who is signed
   in at each load, leaves for `/auth/signin` to sign in and comes back to the path it left, reads a

@@ -2,7 +2,9 @@
  * The page's device and log store in each engine (packages/transport-relay `browser/store.ts`,
  * TERM-118 3.2): two tabs that make keys at once end with the same keys; another account has
  * its own; the keys survive a reload, sign and agree, and never read out; of two commits from one
- * revision only one is written, the other told it is stale; a commit that fails leaves nothing.
+ * revision only one is written, the other told it is stale; a commit that fails leaves nothing;
+ * a request to join is kept whole with its key unextractable, and read as none once deleted or
+ * past its deadline.
  */
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
@@ -14,8 +16,8 @@ type Seen = { seq: number; revision: number; entries: number } | null
 /** One of the store's calls on `page`, by name: what it gave back. */
 function call(
   page: Page,
-  method: 'keys' | 'grow' | 'seen',
-  args: readonly (string | number)[],
+  method: 'keys' | 'grow' | 'seen' | 'request',
+  args: readonly (string | number | Record<string, unknown>)[],
 ): Promise<unknown> {
   return page.evaluate(
     ([name, given]) => {
@@ -76,4 +78,27 @@ test('of two commits from one revision one is written; a failed commit leaves no
   const broken = await grow(page, 'acct-c', [1, 2, 9])
   expect(broken).toContain('storage_error')
   expect(await seen(page, 'acct-c')).toEqual(after)
+})
+
+test('a request to join is kept whole, its key a handle never read out; gone once ended', async ({
+  page,
+}) => {
+  await withRelay(page)
+  const at = 1_000_000
+  const kept = (await call(page, 'request', ['acct-q', { until: at + 1, now: at }])) as Record<
+    string,
+    unknown
+  > | null
+  expect(kept).toEqual({
+    rid: '000102030405060708090a0b0c0d0e0f',
+    signer: 'ab'.repeat(16),
+    same: true,
+    agrees: true,
+    extractable: false,
+    readable: false,
+  })
+  expect(await call(page, 'request', ['acct-q', { until: at, now: at }])).toBeNull()
+  expect(
+    await call(page, 'request', ['acct-q', { until: at + 1, now: at, forget: true }]),
+  ).toBeNull()
 })

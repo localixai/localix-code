@@ -35,11 +35,22 @@ export type GateView =
   | { readonly at: 'checking' }
   /** The account's devices are asked to let this one in (a request went out): the machines'
    *  names, where Localix Code asks it, and the code to show once one of them took the request. */
-  | { readonly at: 'enrol'; readonly code: number | null; readonly on: readonly string[] }
+  | {
+      readonly at: 'enrol'
+      readonly code: number | null
+      readonly on: readonly string[]
+      /** The moment (epoch ms) the request, and so the code, is good until, once told. */
+      readonly until?: number
+    }
   /** This device was not let in: why, for a person, and Ask Again. `over`: its kept copy of the
    *  account's devices no longer agrees with the account's, and asking again starts that copy
-   *  over first. */
-  | { readonly at: 'refused'; readonly why: string; readonly over?: true }
+   *  over first. `retryAt`: the account takes a new request only from then (epoch ms). */
+  | {
+      readonly at: 'refused'
+      readonly why: string
+      readonly over?: true
+      readonly retryAt?: number
+    }
   /** A step did not go: why, for a person; Try Again and Sign Out are both open. `resumes`: out
    *  of reach, it goes again by itself as the page is woken (`wake`). */
   | { readonly at: 'stopped'; readonly why: string; readonly resumes?: true }
@@ -68,6 +79,12 @@ export interface GateDeps {
     /** The request goes out now: the log does not hold this device. */
     readonly asking: () => void
     readonly show: (code: number) => void
+    /** The moment (epoch ms) the request is good until, each time it is told. */
+    readonly until: (at: number) => void
+    /** Ended `limited`: the moment (epoch ms) a request is taken again. */
+    readonly retryAt: (at: number) => void
+    /** The person gave up (signed out): the request is cancelled. */
+    readonly signal: AbortSignal
   }) => Promise<Enrolled>
   /** Whether an enrolment's failure is this device's kept log disagreeing with the account's
    *  (a conflict kept until a person settles it), and how that copy is started over. None: every
@@ -120,8 +137,15 @@ const NOT_IN: { readonly [R in Exclude<Enrolled, 'joined'>]: string } = {
   commitment: "This device's request did not hold together. Try again.",
   timeout: 'No device let this one in in time. Try again.',
   accepted: 'Another device took this request. Try again.',
-  limited: 'Too many requests to join in a short time. Wait ten minutes, then ask again.',
+  limited: 'Too many requests to join in a short time. Ask again once the wait is over.',
   user: 'The request was cancelled.',
+  busy: 'Your devices are busy letting another device in. Ask again in a moment.',
+  approver_gone:
+    'The device that took this request can no longer let this one in. Ask again, and check the code on another device.',
+  unavailable:
+    'None of your devices can take a request right now. Make sure one is on and signed in, then ask again.',
+  trust_conflict:
+    'Your account could not add this device to its list. Ask again; if it happens again, check the devices on one of your machines.',
   not_in_log: 'It was approved, but the account does not hold this device yet. Try again.',
   closed: 'The connection closed before a device answered. Ask again.',
 }
@@ -132,6 +156,8 @@ const CONFLICT =
   'This device remembers a list of your account’s devices that no longer matches the account. Start over to read the list again and ask to join.'
 
 const UNREACHABLE = 'Your Localix Account can’t be reached right now.'
+/** A sign-out that did not reach the account: still signed in. */
+const NOT_SIGNED_OUT = 'You are still signed in: signing out did not go through. Try again.'
 /** A session the account no longer holds: its refresh refused, or a fresh token refused too. */
 const ENDED = 'Your sign-in has ended. Sign in again.'
 
@@ -139,6 +165,8 @@ export class AccountGate {
   private shown: GateView = { at: 'working' }
   private readonly listeners = new Set<(view: GateView) => void>()
   private session: SignedIn | null = null
+  /** Gives up the request to join under way, if one is. */
+  private giveUp: AbortController | null = null
   private opened: (opened: Opened) => void = () => undefined
   private inLog: (opened: Opened) => void = () => undefined
   /** Stops listening for the page's wake; set while stopped out of reach. */
@@ -189,13 +217,23 @@ export class AccountGate {
     return this.open()
   }
 
-  /** Signs out of this tab: back to the ways in. */
+  /**
+   * Signs out of this tab: the request to join under way given up, the session ended where it is
+   * held, then the ways in. A sign-out that did not go leaves the session as it was and says so
+   * (`stopped`): signed in still, the person tries again.
+   */
   async signOut(): Promise<void> {
     const session = this.session
+    if (session) {
+      const out = await session.signOut().then(
+        () => true,
+        () => false,
+      )
+      if (!out) return this.show({ at: 'stopped', why: NOT_SIGNED_OUT })
+    } else this.deps.account.forget()
+    this.giveUp?.abort()
     this.session = null
     this.deps.silent?.known(false)
-    if (session) await session.signOut()
-    else this.deps.account.forget()
     this.signedOut()
   }
 
@@ -232,23 +270,47 @@ export class AccountGate {
     this.opened({ session, machines, offline: [] })
     this.show({ at: 'checking' })
     const on = machines.map((machine) => machine.name)
-    let joined: Enrolled
+    const ended = await this.joins(session, on)
+    if (ended === 'joined') this.opens({ session, machines, offline: [] })
+    // The session ended meanwhile (an ask answered that it is gone): the ways in show already.
+    else if (ended !== null && this.session === session) this.show(ended)
+  }
+
+  /** This device asks to join the account's log, its view told as the request goes: joined, or
+   *  why not; null when the person gave up by signing out. */
+  private async joins(
+    session: SignedIn,
+    on: readonly string[],
+  ): Promise<'joined' | GateView | null> {
+    const giveUp = new AbortController()
+    this.giveUp = giveUp
+    let asked: { code: number | null; until?: number } = { code: null }
+    let retryAt: number | undefined
+    const asking = () => this.show({ at: 'enrol', on, ...asked })
     try {
-      joined = await this.deps.enroll({
+      const joined = await this.deps.enroll({
         reach: session.reach(),
         scope: session.scope,
-        asking: () => this.show({ at: 'enrol', code: null, on }),
-        show: (code) => this.show({ at: 'enrol', code, on }),
+        asking,
+        show: (code) => ((asked = { ...asked, code }), asking()),
+        until: (until) => {
+          asked = { ...asked, until }
+          if (this.shown.at === 'enrol') asking()
+        },
+        retryAt: (at) => (retryAt = at),
+        signal: giveUp.signal,
       })
+      if (giveUp.signal.aborted) return null
+      if (joined === 'joined') return joined
+      const wait = joined === 'limited' && retryAt !== undefined ? { retryAt } : {}
+      return { at: 'refused', why: NOT_IN[joined], ...wait }
     } catch (error) {
-      // The session ended meanwhile (an ask answered that it is gone): the ways in show already.
-      if (this.session !== session) return
       return this.deps.kept?.conflicts(error)
-        ? this.show({ at: 'refused', why: CONFLICT, over: true })
-        : this.show({ at: 'refused', why: NO_RELAY })
+        ? { at: 'refused', why: CONFLICT, over: true }
+        : { at: 'refused', why: NO_RELAY }
+    } finally {
+      if (this.giveUp === giveUp) this.giveUp = null
     }
-    if (joined !== 'joined') return this.show({ at: 'refused', why: NOT_IN[joined] })
-    this.opens({ session, machines, offline: [] })
   }
 
   /** Stopped out of reach: Try Again, or the page's next wake, goes again. */
