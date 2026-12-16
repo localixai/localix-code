@@ -81,7 +81,7 @@ describe('usage text', () => {
     })
     expect(markdown).toContain('**Claude Code**  \n5-hour ▕████░░░░░░▏ 42% · Resets in 2h 9m')
     expect(markdown).toContain('*5-hour ▕█████████░▏ 90% · Resets in 2h 9m*')
-    expect(markdown).toContain('*As of 1m ago, a window has reset since.*')
+    expect(markdown).toContain('*Last said 1m ago. An agent says its usage as it works')
     expect(markdown).toContain('*Gemini doesn’t report plan usage*')
     expect(markdown).not.toContain('**Gemini**')
     expect(markdown).toContain('*Checked 1m ago* · Click to open the chat')

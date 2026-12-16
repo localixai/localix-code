@@ -10,6 +10,11 @@
 - The Web names who is signed in: a session with no name kept (the account service did not
   answer at the sign-in) asks again at the next load, and a person with no picture is drawn as
   their initials, two letters as the account's own page draws them.
+- Plan usage is honest about its age: a window whose own reset has passed shows no figure (what it
+  held before says nothing of now: "Reset 3d ago; it was at 88% before"), is never drawn in the
+  warning tone and earns no warning over the composer; "Resets now" is said only at the moment
+  itself; stale figures say when they were last said and that the agent's next reply brings
+  today's.
 
 ## 0.12.1
 

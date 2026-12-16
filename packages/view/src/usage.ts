@@ -40,9 +40,19 @@ function span(ms: number): string {
   return minutes % 60 > 0 ? `${hours}h ${minutes % 60}m` : `${hours}h`
 }
 
-/** When a window resets, from now: `Resets in 3h 54m`, `Resets now`; empty when not said. */
+/**
+ * Whether a window's figure is from before its own reset: its end has passed and nothing was said
+ * since, so what it holds now is not known (a harness says its usage as it works). Such a figure is
+ * never drawn as the window's level, and never earns a warning.
+ */
+export const lapsed = (limit: PlanWindow, now: number): boolean =>
+  limit.resetsAt !== null && limit.resetsAt <= now - MINUTE
+
+/** When a window resets, from now: `Resets in 3h 54m`, `Resets now`; once that moment passed,
+ *  `Reset 4d 9h ago`; empty when not said. */
 export function resetText(resetsAt: number | null, now: number): string {
   if (resetsAt === null) return ''
+  if (resetsAt <= now - MINUTE) return `Reset ${span(now - resetsAt)} ago`
   const left = span(resetsAt - now)
   return left === 'now' ? 'Resets now' : `Resets in ${left}`
 }
@@ -65,11 +75,12 @@ export function updatedText(usage: PlanUsage, now: number): string {
   return at === null ? '' : `Updated ${agoText(at, now)}`
 }
 
-/** Why stale figures are dim: `As of 12m ago, a window has reset since`. */
+/** Why stale figures are dim, and what brings new ones: `Last said 12m ago. An agent says its
+ *  usage as it works: its next reply brings today’s.` */
 export function staleText(usage: PlanUsage, now: number): string {
   const at = saidAt(usage)
-  const age = at === null ? 'As of earlier' : `As of ${agoText(at, now)}`
-  return `${age}, a window has reset since`
+  const age = at === null ? 'Last said earlier' : `Last said ${agoText(at, now)}`
+  return `${age}. An agent says its usage as it works: its next reply brings today’s.`
 }
 
 export const LEVELS = ['normal', 'warning', 'error'] as const
@@ -121,9 +132,11 @@ export function shortLabel(limit: PlanWindow): string {
 /** A window's card title: `5-hour limit`. */
 export const windowTitle = (limit: PlanWindow): string => `${limit.label} limit`
 
-/** The chip's words: `42% 5h · 17% wk`. */
-export function chipText(usage: PlanUsage): string {
-  return usage.windows.map((w) => `${Math.round(w.percent)}% ${shortLabel(w)}`).join(' · ')
+/** The chip's words: `42% 5h · 17% wk`; a window past its reset says no figure (`— wk`). */
+export function chipText(usage: PlanUsage, now?: number): string {
+  const figure = (w: PlanWindow) =>
+    now !== undefined && lapsed(w, now) ? '—' : `${Math.round(w.percent)}%`
+  return usage.windows.map((w) => `${figure(w)} ${shortLabel(w)}`).join(' · ')
 }
 
 /** What a turn's tokens say in one line: `Cache hit 86% · 2.3K input · 1.4K output · 14K cached`. */
@@ -165,20 +178,25 @@ export function silentText(names: readonly string[]): string {
   return `${listed(names)} ${names.length === 1 ? 'doesn’t' : 'don’t'} report plan usage`
 }
 
-/** The fullest window of a harness; null when it reports none. */
-export function worstWindow(usage: PlanUsage | null): PlanWindow | null {
+/** The fullest window of a harness whose figure still holds at `now` (one past its own reset
+ *  says nothing of now); null when it reports none. */
+export function worstWindow(usage: PlanUsage | null, now?: number): PlanWindow | null {
   if (!usage || !REPORTS[usage.state]) return null
   let worst: PlanWindow | null = null
-  for (const limit of usage.windows) if (!worst || limit.percent > worst.percent) worst = limit
+  for (const limit of usage.windows) {
+    if (now !== undefined && lapsed(limit, now)) continue
+    if (!worst || limit.percent > worst.percent) worst = limit
+  }
   return worst
 }
 
 /** From this share a window earns the line over the composer. */
 const WARN_FROM = 80
 
-/** The window that earns a warning over the composer, ok or stale; null when none does. */
-export function warningWindow(usage: PlanUsage | null): PlanWindow | null {
-  const worst = worstWindow(usage)
+/** The window that earns a warning over the composer, ok or stale but not past its own reset;
+ *  null when none does. */
+export function warningWindow(usage: PlanUsage | null, now?: number): PlanWindow | null {
+  const worst = worstWindow(usage, now)
   return worst && worst.percent >= WARN_FROM ? worst : null
 }
 

@@ -2,7 +2,8 @@
  * One harness's plan usage as localixd reports it, each window (five hours, a week) one quiet row:
  * its title and the share used, a thin bar in the ink's tone until 80 %, the warning tone from
  * there and the error tone from 95 %, and under it when it resets. Under the
- * cards, when the figures were said; stale figures (a window reset since) are dimmed and say so.
+ * cards, when the figures were said; stale figures (a window reset since) are dimmed and say so,
+ * and a window past its own reset shows no figure at all: what it held before says nothing of now.
  * A harness that reports none says so in one dim line. `compact` draws one line instead: the
  * harness and `42% 5h · 17% wk`, for narrow places.
  */
@@ -10,6 +11,7 @@ import type { PlanUsage, PlanWindow } from '@localix-code/contracts'
 
 import {
   chipText,
+  lapsed,
   level,
   REPORTS,
   resetText,
@@ -30,7 +32,30 @@ export interface PlanBarsProps {
   readonly whose?: string | null
 }
 
+/** A window past its own reset: its title, no figure (the old one says nothing of now), an empty
+ *  bar, and when it reset with what it held before. */
+function LapsedCard({ window, now }: { readonly window: PlanWindow; readonly now: number }) {
+  const before = Math.round(Math.min(100, Math.max(0, window.percent)))
+  return (
+    <section className="lx-quota-card" data-level="normal" data-lapsed="">
+      <p className="lx-quota-head">
+        <span className="lx-quota-title">{windowTitle(window)}</span>
+        <span className="lx-quota-used" aria-label="Not known since its reset">
+          —
+        </span>
+      </p>
+      <span className="lx-quota-bar" aria-hidden="true">
+        <span className="lx-quota-fill" style={{ transform: 'scaleX(0)' }} />
+      </span>
+      <p className="lx-quota-foot">
+        {resetText(window.resetsAt, now)}; it was at {before}% before
+      </p>
+    </section>
+  )
+}
+
 function WindowCard({ window, now }: { readonly window: PlanWindow; readonly now: number }) {
+  if (lapsed(window, now)) return <LapsedCard window={window} now={now} />
   const used = Math.round(Math.min(100, Math.max(0, window.percent)))
   const title = windowTitle(window)
   const resets = resetText(window.resetsAt, now)
@@ -85,7 +110,7 @@ export function PlanBars({
             {name}
           </span>
         ) : null}
-        <span className="lx-quota-chip">{chipText(usage)}</span>
+        <span className="lx-quota-chip">{chipText(usage, now)}</span>
       </div>
     )
   }

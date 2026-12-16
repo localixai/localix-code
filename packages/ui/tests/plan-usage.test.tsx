@@ -79,3 +79,26 @@ test('with no agent reporting, the panel is one quiet line in the middle, as an 
   expect(html).not.toContain('lx-quota-note')
   expect(html).toContain('Claude Code doesn’t report plan usage')
 })
+
+test('a window past its own reset shows no figure: what it held before says nothing of now', () => {
+  const day = 24 * 60 * 60_000
+  const html = drawn([
+    plan('claude', {
+      state: 'stale',
+      windows: [
+        {
+          id: 'weekly',
+          label: 'Weekly',
+          percent: 88,
+          resetsAt: Date.now() - 3 * day,
+          seenAt: Date.now() - 4 * day,
+        },
+      ],
+    }),
+  ])
+  expect(html).not.toContain('88%</')
+  expect(html).not.toContain('Resets now')
+  expect(html).toContain('Reset 3d ago; it was at 88% before')
+  expect(html).toContain('data-level="normal"')
+  expect(html).toContain('Last said 4d ago.')
+})
