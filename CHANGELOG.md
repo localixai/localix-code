@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.13.0
 
 - Plan Usage reads as the rest of Settings: each agent is a group named for it, with the plan
   and account it says and when its figures were said under the name; each limit is a row, its

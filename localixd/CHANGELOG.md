@@ -6,6 +6,8 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-16
+
 ### Added
 - Roles given from a client. `_ai.localix/trust/approve` takes `grant` (`profile`, `folders`,
   `harnesses`): the new device's role on this machine, written in the same act once it is in the
