@@ -104,7 +104,7 @@ export async function phoneWindow(deps: PhoneDeps): Promise<ReactNode> {
   const machines = new Machines()
   followNetwork(window, machines)
   const account =
-    APP_ACCOUNT === null || deps.returns === null
+    deps.returns === null
       ? null
       : appAccount({
           config: APP_ACCOUNT,

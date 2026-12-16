@@ -150,11 +150,10 @@ Which account a build signs in to is chosen when the page is built (`LOCALIX_ACC
 `src/host/account-place.ts`): `local` is the platform run on this computer
 (localix-platform `scripts/local up`, the phone reaching its `localhost:8787` by `adb reverse`),
 built with `--config src-tauri/tauri.local-account.conf.json`, which lets the page reach it. With
-none the app offers no account of its own. The platform's page client already takes
-`ai.localix.code:/` and `https://tauri.localhost/` (the phone's page), but the Mac's page has the
-origin `tauri://localhost`, which neither the account service nor the relay serves a page from, so
-the app's account stays off in a release until it signs in as a program of its own (its requests
-made by the shell, with no page origin).
+none (a release) every host signs in to id.localix.ai. The platform's page client takes
+`ai.localix.code:/` as a return address and answers the app's own page: `https://tauri.localhost`
+on Android and `tauri://localhost` on macOS, where a web view has no `https` origin; the account
+service and the relay each serve that origin by name.
 
 ## The app's updates and Settings
 
