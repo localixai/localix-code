@@ -23,6 +23,44 @@
     />
     <meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" />
+    <meta name="color-scheme" content="light dark" />
+    <!-- The ground of the first frame, while the page's script and sheet are read: the window's
+         own colour by the system's scheme, or the person's chosen Appearance (first-paint.js), on
+         a phone's width the phone's. Drawn on the empty root alone, so the app's own ground (and
+         a glass window's none) takes over the moment it mounts. The colours are tokens.css's. -->
+    <style>
+      #root:empty {
+        position: fixed;
+        inset: 0;
+        background: #fafafa;
+      }
+      @media (prefers-color-scheme: dark) {
+        #root:empty {
+          background: #0b0b0b;
+        }
+      }
+      html[data-appearance='light'] #root:empty {
+        background: #fafafa;
+      }
+      html[data-appearance='dark'] #root:empty {
+        background: #0b0b0b;
+      }
+      @media (max-width: 39.99rem) {
+        #root:empty,
+        html[data-appearance='light'] #root:empty {
+          background: #f7f7f7;
+        }
+        html[data-appearance='dark'] #root:empty {
+          background: #000000;
+        }
+      }
+      @media (prefers-color-scheme: dark) and (max-width: 39.99rem) {
+        html:not([data-appearance='light']) #root:empty {
+          background: #000000;
+        }
+      }
+    </style>
+    <script src="./first-paint.js"></script>
     <link rel="icon" type="image/png" href="./favicon.png" />
     <link rel="apple-touch-icon" href="./favicon.png" />
   </head>

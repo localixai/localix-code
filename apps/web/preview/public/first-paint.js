@@ -1,0 +1,13 @@
+/**
+ * The page's first frame in the person's own Appearance, before the app's script is read: a
+ * person who chose Dark or Light (Settings, kept as `lx-preferences`) has it on the page's root
+ * at once, so the ground drawn while the page loads (index.html) is theirs, never a flash of the
+ * system's. A plain script by its own file: the shell's content policy takes no inline one.
+ */
+try {
+  const kept = JSON.parse(localStorage.getItem('lx-preferences') ?? 'null')
+  const theme = kept === null ? null : kept.theme
+  if (theme === 'dark' || theme === 'light') document.documentElement.dataset.appearance = theme
+} catch {
+  // A store that cannot be read: the system's scheme stands.
+}

@@ -19,6 +19,10 @@
   machine…"), not "Starting the shell…" for a minute. On the machine the question is refused by
   Deny alone: Escape and the close put it away, and it waits in the Event Center ("Chrome asks
   for a terminal"), whose row shows it again.
+- A reload no longer flashes or jumps at its start: the first frame is the window's own ground
+  in the person's Appearance (not a white page while the script is read); the chats' placeholders
+  stand under the new session's row, where the chats come, and are one line tall where the rows
+  are, so the list does not move as it fills.
 
 ## 0.12.1
 

@@ -15,15 +15,23 @@ export function SkeletonBar({
   return <span className="lx-skeleton" style={style} aria-hidden="true" />
 }
 
-/** A list of rows' worth of bars: a title and a quieter second line each. */
-export function SkeletonRows({ count = 5 }: { readonly count?: number }) {
+/** A list of rows' worth of bars: a title and, where the rows it stands for have two lines, a
+ *  quieter second line each. One line stands at the height of the row it waits for, so the list
+ *  does not move as the rows come. */
+export function SkeletonRows({
+  count = 5,
+  lines = 2,
+}: {
+  readonly count?: number
+  readonly lines?: 1 | 2
+}) {
   const widths = ['72%', '54%', '64%', '46%', '58%', '68%']
   return (
-    <div className="lx-skeleton-rows" aria-hidden="true">
+    <div className="lx-skeleton-rows" data-lines={lines} aria-hidden="true">
       {Array.from({ length: count }, (_, index) => (
         <div className="lx-skeleton-row" key={index} style={{ animationDelay: `${index * 80}ms` }}>
           <SkeletonBar width={widths[index % widths.length] ?? '60%'} height={11} />
-          <SkeletonBar width="34%" height={8} />
+          {lines === 2 ? <SkeletonBar width="34%" height={8} /> : null}
         </div>
       ))}
     </div>

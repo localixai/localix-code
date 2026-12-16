@@ -273,8 +273,12 @@ export function SessionList(props: SessionListProps) {
       {showsScope(scope.scoped, rows.length, props.held) ? (
         <Scope all={scope.all} hidden={scope.hidden} toggle={() => scope.setScope(!scope.all)} />
       ) : null}
-      {loading ? <SkeletonRows count={6} /> : null}
       {draft ? <DraftRow draft={draft} /> : null}
+      {
+        // Under the new chat's row, where the chats come: the row keeps its place as they do. In
+        // a workspace a row is one line, so its placeholders are one bar each.
+        loading ? <SkeletonRows count={6} lines={work ? 1 : 2} /> : null
+      }
       <SessionGroups {...shared} groups={groups} />
       {own.length > limit ? (
         <button

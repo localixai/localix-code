@@ -261,6 +261,18 @@
   gap: var(--lx-space-2);
 }
 
+/* One-line rows (a workspace's sessions): each placeholder as tall as the row it waits for, its
+   bar on the row's middle, so nothing moves when the rows come. */
+.lx-skeleton-rows[data-lines='1'] {
+  gap: 0;
+  margin-top: 0;
+}
+
+.lx-skeleton-rows[data-lines='1'] > .lx-skeleton-row {
+  justify-content: center;
+  height: calc(var(--lx-space-8) + var(--lx-space-1));
+}
+
 /* The daemon missing, failed or stopped: one calm column in the middle. */
 .lx-connection {
   display: flex;
