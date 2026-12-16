@@ -30,3 +30,22 @@ export function firstFrame(view: GateView, facts: FrameFacts): FirstFrame {
   if (view.away === true) return 'gate'
   return facts.expected && !facts.waysShown ? 'skeleton' : 'ways'
 }
+
+/** The places of the pass at which the person is signed in. */
+const SIGNED_IN: { readonly [At in GateView['at']]: boolean } = {
+  sign_in: false,
+  working: false,
+  stopped: false,
+  checking: true,
+  enrol: true,
+  refused: true,
+  open: true,
+}
+
+/**
+ * Whether the person is signed in at `view`, whatever this device's own joining says: a host
+ * whose window reaches its machine with no relay (the Mac) makes its window from here on. A
+ * device still read, asking or refused is signed in all the same: nothing but the sign-in holds
+ * the window.
+ */
+export const signedIn = (view: GateView): boolean => SIGNED_IN[view.at]

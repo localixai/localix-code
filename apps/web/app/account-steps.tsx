@@ -18,15 +18,12 @@ import type { GateView, Opened } from '../src/host/account-gate.ts'
 import type { WindowPlace } from '../src/host/kept-place.ts'
 import { keptPlace } from '../src/host/kept-place.ts'
 import type { PageAccount } from '../src/host/page-account.ts'
-import { firstFrame } from '../src/window/first-frame.ts'
+import { firstFrame, signedIn } from '../src/window/first-frame.ts'
 import { GateStep } from '../src/window/gate-step.tsx'
 import { JoinStep } from '../src/window/join-step.tsx'
 
 /** The window made, or why it could not be. */
 type Made = { readonly window: ReactNode } | { readonly failed: string }
-
-/** Whether the person is signed in at `view`: the device's own joining may still go on. */
-const signedIn = (view: GateView): boolean => view.at === 'open' || view.at === 'enrol'
 
 /** The ways in, as the gate says them, or as the account offers them while it is asked. */
 const waysOf = (view: GateView, account: PageAccount): GateView =>

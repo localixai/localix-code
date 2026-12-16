@@ -2,14 +2,16 @@
  * The page's request to join its account, kept beside its device's keys while it is under way
  * (the relay's `docs/RELAY.md`, "Enrollment": a request is kept, not carried by a socket), so a
  * reload or a dropped socket asks again with the identical `req`: its id, the name it went out
- * under, the requester's ephemeral X25519 key (its private half an unextractable handle, stored as
- * the browser stores a `CryptoKey`), and, once an approver took it, that `acc`, written before the
+ * under, the requester's ephemeral X25519 key (in its kept form, `kept-key.ts`: its private half
+ * wrapped, never in the clear), and, once an approver took it, that `acc`, written before the
  * page reveals anything. It is deleted when the request ends and read as none once its deadline
  * passed; a request kept for other device keys (`generation`) is none too. One per scope.
  */
 import type { AgreementKey } from '../crypto/port.ts'
 import type { Accepted } from '../trust/newcomer.ts'
 import { openDatabase, result, within } from './idb.ts'
+import type { KeptAgreement } from './kept-key.ts'
+import { keptOf, takenAgreement } from './kept-key.ts'
 import type { Scope } from './store.ts'
 
 export interface KeptRequest {
@@ -36,6 +38,9 @@ export interface Requests {
 export const live = (kept: KeptRequest, generation: number, now: number): boolean =>
   kept.generation === generation && kept.until > now
 
+/** A request as the store holds it: its key in the kept form. */
+type StoredRequest = Omit<KeptRequest, 'ephemeral'> & { readonly ephemeral: KeptAgreement }
+
 async function inStore<T>(
   mode: IDBTransactionMode,
   work: (requests: IDBObjectStore) => Promise<T>,
@@ -50,18 +55,22 @@ async function inStore<T>(
 
 export const keptRequests: Requests = {
   read: async (scope, generation, now) => {
-    const kept = await inStore('readonly', (requests) =>
-      result(requests.get([...scope]) as IDBRequest<KeptRequest | undefined>),
+    const stored = await inStore('readonly', (requests) =>
+      result(requests.get([...scope]) as IDBRequest<StoredRequest | undefined>),
     )
-    if (kept === undefined) return null
+    if (stored === undefined) return null
+    // The key is taken back outside the transaction, which ends when it waits on anything else.
+    const kept = { ...stored, ephemeral: await takenAgreement(stored.ephemeral) }
     if (live(kept, generation, now)) return kept
     await keptRequests.forget(scope)
     return null
   },
-  write: (scope, request) =>
-    inStore('readwrite', async (requests) => {
-      await result(requests.put(request, [...scope]))
-    }),
+  write: (scope, request) => {
+    const stored: StoredRequest = { ...request, ephemeral: keptOf(request.ephemeral) }
+    return inStore('readwrite', async (requests) => {
+      await result(requests.put(stored, [...scope]))
+    })
+  },
   forget: (scope) =>
     inStore('readwrite', async (requests) => {
       await result(requests.delete([...scope]))

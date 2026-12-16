@@ -2,6 +2,23 @@
 
 ## 0.13.0
 
+- A device in Safari, or in the app on a Mac, can join its account: the engine there stores a
+  device's X25519 key and reads it back as nothing, so joining failed with a reason that was not
+  the true one. The key is kept wrapped under a key every engine keeps, never in the clear, and
+  never the engine's own X25519 handle. Keys kept the old way are dropped at the first start:
+  every device joins its account again once, by its code.
+- The Mac app's window opens as soon as the person is signed in, whatever its own joining says:
+  a joining refused before its code showed left the window on its waiting frame for good.
+- On a phone, picking another machine in the drawer opens it: the pick did nothing. Settings'
+  Terminal does not offer "Option key as Meta" where there is no keyboard's Option key.
+- The phone app starts on one ground: the window, the splash and the page's first frame are the
+  same colour (it went grey, then nearly black, then black).
+- The Mac window is glass from its first frame: while the page is read, its empty frame lies
+  clear over the material in the coat of the person's transparency level, as the window will;
+  before, it was drawn solid black for that moment, between the bare glass and the window.
+- In the Mac's app menu, Settings… and Quit Localix Code carry the system's symbols (a gear, a
+  closed window) beside About, Hide and Show All, and line up with them; they stood bare at the
+  menu's edge.
 - Plan Usage reads as the rest of Settings: each agent is a group named for it, with the plan
   and account it says and when its figures were said under the name; each limit is a row, its
   name over when it resets, then its share and a short meter at the row's end. Before, bars as

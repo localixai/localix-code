@@ -2,7 +2,9 @@
  * The page's device and its copy of the trust log, per account (TERM-118, the plan's 3.2): one
  * scope is the issuer, the account (`sub`), the relay's address and the client; the origin is the
  * browser's own wall. Per scope: the device's two key pairs, their private halves not
- * extractable (`devices`); the log's signed entries as they came, by `seq` (`entries`); the
+ * extractable (`devices`: the signing key as the engine's handle, the agreement key in its kept
+ * form, `kept-key.ts`, as one engine reads an X25519 handle back as nothing); the log's signed
+ * entries as they came, by `seq` (`entries`); the
  * verified head with a revision (`heads`). Nothing secret beside the keys is kept: no token, no
  * ticket, no code. Every check happens before a transaction: a transaction only compares the
  * revision it expects and writes, so two tabs never both win and nothing half-written is read.
@@ -10,6 +12,8 @@
 import type { AgreementKey, Crypto, SigningKey } from '../crypto/port.ts'
 import type { Head } from '../trust/log.ts'
 import { StorageError, openDatabase, result, within } from './idb.ts'
+import type { KeptAgreement } from './kept-key.ts'
+import { keptOf, takenAgreement } from './kept-key.ts'
 
 /** Whose device and log: `[issuer, subject, relay, client]`. */
 export type Scope = readonly [string, string, string, string]
@@ -20,6 +24,21 @@ export interface DeviceKeys {
   /** Which keys these are: a head written under other keys is not theirs. */
   readonly generation: number
 }
+
+/** The device's keys as the store holds them: the agreement key in its kept form. */
+interface StoredKeys {
+  readonly signing: SigningKey
+  readonly agreement: KeptAgreement
+  readonly generation: number
+}
+
+/** The keys as the page uses them, from what the store holds (outside any transaction: the
+ *  engine's cryptography is not IndexedDB's, and a transaction ends when it waits on it). */
+const taken = async (stored: StoredKeys): Promise<DeviceKeys> => ({
+  signing: stored.signing,
+  agreement: await takenAgreement(stored.agreement),
+  generation: stored.generation,
+})
 
 /** The verified head as kept: `revision` counts every commit, so a stale writer is seen. */
 export interface KeptHead extends Head {
@@ -51,17 +70,17 @@ export async function deviceKeys(crypto: Crypto, scope: Scope): Promise<DeviceKe
   const database = await openDatabase()
   try {
     const kept = await within(database, ['devices'], 'readonly', (step) =>
-      result(step.objectStore('devices').get([...scope]) as IDBRequest<DeviceKeys | undefined>),
+      result(step.objectStore('devices').get([...scope]) as IDBRequest<StoredKeys | undefined>),
     )
-    if (kept) return kept
-    const fresh: DeviceKeys = {
+    if (kept) return await taken(kept)
+    const fresh: StoredKeys = {
       signing: await crypto.signingKey(),
-      agreement: await crypto.agreementKey(),
+      agreement: keptOf(await crypto.agreementKey()),
       generation: 1,
     }
-    return await within(database, ['devices', 'heads'], 'readwrite', async (step) => {
+    const stored = await within(database, ['devices', 'heads'], 'readwrite', async (step) => {
       const devices = step.objectStore('devices')
-      const won = (await result(devices.get([...scope]))) as DeviceKeys | undefined
+      const won = (await result(devices.get([...scope]))) as StoredKeys | undefined
       if (won) return won
       devices.put(fresh, [...scope])
       step
@@ -69,6 +88,7 @@ export async function deviceKeys(crypto: Crypto, scope: Scope): Promise<DeviceKe
         .put({ ...EMPTY, revision: 0, generation: fresh.generation }, [...scope])
       return fresh
     })
+    return await taken(stored)
   } finally {
     database.close()
   }
@@ -78,18 +98,26 @@ export async function deviceKeys(crypto: Crypto, scope: Scope): Promise<DeviceKe
 export async function snapshot(scope: Scope): Promise<Snapshot | null> {
   const database = await openDatabase()
   try {
-    return await within(database, ['devices', 'entries', 'heads'], 'readonly', async (step) => {
-      const keys = (await result(step.objectStore('devices').get([...scope]))) as
-        | DeviceKeys
-        | undefined
-      const head = (await result(step.objectStore('heads').get([...scope]))) as KeptHead | undefined
-      const entries = (await result(
-        step.objectStore('entries').getAll(entryRange(scope)),
-      )) as Uint8Array[]
-      if (!keys && !head && entries.length === 0) return null
-      if (!keys || !head) throw new StorageError('the keys or the head of a scope are missing')
-      return { keys, head, entries }
-    })
+    const read = await within(
+      database,
+      ['devices', 'entries', 'heads'],
+      'readonly',
+      async (step) => {
+        const keys = (await result(step.objectStore('devices').get([...scope]))) as
+          | StoredKeys
+          | undefined
+        const head = (await result(step.objectStore('heads').get([...scope]))) as
+          | KeptHead
+          | undefined
+        const entries = (await result(
+          step.objectStore('entries').getAll(entryRange(scope)),
+        )) as Uint8Array[]
+        if (!keys && !head && entries.length === 0) return null
+        if (!keys || !head) throw new StorageError('the keys or the head of a scope are missing')
+        return { keys, head, entries }
+      },
+    )
+    return read === null ? null : { ...read, keys: await taken(read.keys) }
   } finally {
     database.close()
   }
@@ -166,7 +194,7 @@ export async function forgetLog(scope: Scope): Promise<void> {
   try {
     await within(database, ['devices', 'entries', 'heads'], 'readwrite', async (step) => {
       const keys = (await result(step.objectStore('devices').get([...scope]))) as
-        | DeviceKeys
+        | StoredKeys
         | undefined
       if (!keys) return
       step.objectStore('entries').delete(entryRange(scope))
