@@ -13,7 +13,7 @@ use serde::Deserialize;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Emitter, Wry};
 
-use super::presence;
+use super::{menu_symbols, presence};
 
 /// The group whose shortcuts are the app's own menu's.
 const APP: &str = "Localix Code";
@@ -258,7 +258,21 @@ pub(super) fn own_groups(groups: &[Group]) -> impl Iterator<Item = &Group> {
 fn set_bar(app: &AppHandle, groups: &[Group]) -> tauri::Result<()> {
     let (made, window) = bar(app, groups)?;
     app.set_menu(made)?;
-    window.set_as_windows_menu_for_nsapp()
+    window.set_as_windows_menu_for_nsapp()?;
+    // The page's own items of the app menu take the system's symbols (`menu_symbols.rs`).
+    let titled = symbolled(groups.iter().find(|group| group.title == APP));
+    app.run_on_main_thread(move || menu_symbols::apply(&titled))
+}
+
+/// The app group's items that take a system symbol, by the titles the menu shows them with.
+pub(super) fn symbolled(group: Option<&Group>) -> Vec<(String, &'static str)> {
+    group
+        .map(|group| group.items.as_slice())
+        .unwrap_or_default()
+        .iter()
+        .flat_map(entries)
+        .filter_map(|entry| menu_symbols::symbol(&entry.id).map(|symbol| (entry.title, symbol)))
+        .collect()
 }
 
 /// The whole bar for `groups`, and its Window menu.
