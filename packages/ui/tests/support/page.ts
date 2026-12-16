@@ -19,6 +19,7 @@ export function openPage(): Window {
     Element: page.Element,
     Node: page.Node,
     ResizeObserver: page.ResizeObserver,
+    IntersectionObserver: page.IntersectionObserver,
     MutationObserver: page.MutationObserver,
     getComputedStyle: page.getComputedStyle.bind(page),
     IS_REACT_ACT_ENVIRONMENT: true,

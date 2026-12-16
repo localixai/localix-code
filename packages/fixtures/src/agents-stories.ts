@@ -9,6 +9,7 @@ import { harnessId, NO_ACCOUNT } from '@localix-code/contracts'
 
 import { agentsStory } from './agents-base.ts'
 import { must } from './fixtures.ts'
+import { REGISTRY_STORIES } from './registry-stories.ts'
 import { SIGN_IN_STORIES } from './sign-in-stories.ts'
 import type { Story } from './story-types.ts'
 
@@ -99,6 +100,7 @@ function withAccount(now: number, account: LocalixAccountView): Story {
 
 export const AGENTS_STORIES: Readonly<Record<string, (now: number) => Story>> = {
   ...SIGN_IN_STORIES,
+  ...REGISTRY_STORIES,
   'account-request': (now) =>
     withAccount(now, {
       ...ACCOUNT,

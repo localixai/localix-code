@@ -145,6 +145,12 @@
   margin-top: calc((var(--lx-agents-line) - var(--lx-control-md)) / 2);
 }
 
+/* The registry on Settings › Agents, with a pointer: a region of a greatest height that scrolls
+   inside the page, its search over it and Add by command under it in reach. */
+.lx-agents-registry.lx-scroll-down {
+  max-height: min(60vh, 32rem);
+}
+
 .lx-agents-actions > .lx-agents-menu {
   order: -1;
 }
@@ -539,18 +545,21 @@
    a row's weight and the words in a hint's size.
    A search over the rows stands beside the section's title. Elsewhere (the model picker's Add
    tab) they stay the compact list above. */
-.lx-settings-rows > .lx-agents-list {
+.lx-settings-rows > .lx-agents-list,
+.lx-settings-rows > .lx-agents-registry > .lx-agents-list {
   gap: 0;
 }
 
-.lx-settings-rows > .lx-agents-list > li {
+.lx-settings-rows > .lx-agents-list > li,
+.lx-settings-rows > .lx-agents-registry > .lx-agents-list > li {
   box-sizing: border-box;
   min-height: calc(var(--lx-leading-row) + var(--lx-leading-hint) + 2 * var(--lx-space-3));
   padding: var(--lx-space-3) 0;
   align-content: center;
 }
 
-.lx-settings-rows > .lx-agents-list > li + li {
+.lx-settings-rows > .lx-agents-list > li + li,
+.lx-settings-rows > .lx-agents-registry > .lx-agents-list > li + li {
   border-top: 1px solid var(--lx-line);
 }
 

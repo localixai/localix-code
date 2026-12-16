@@ -1644,6 +1644,38 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   );
 }
 
+/* A column that scrolls down inside the greatest height its owner gives it: no bar of its own,
+   so its rows keep the column's edges, and an edge with more past it faded as a sideways row's
+   is (`useEdges(…, 'y')` sets the two marks). */
+.lx-scroll-down {
+  --lx-fade: 24px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+}
+
+.lx-scroll-down::-webkit-scrollbar {
+  display: none;
+}
+
+.lx-scroll-down[data-fade-start] {
+  mask-image: linear-gradient(to bottom, transparent, black var(--lx-fade));
+}
+
+.lx-scroll-down[data-fade-end] {
+  mask-image: linear-gradient(to top, transparent, black var(--lx-fade));
+}
+
+.lx-scroll-down[data-fade-start][data-fade-end] {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    black var(--lx-fade),
+    black calc(100% - var(--lx-fade)),
+    transparent
+  );
+}
+
 /* ─── A path down into something (`controls/crumb-path.tsx`) ─── */
 /* Back, then "localixd › Agents": the steps above are quiet buttons, where the person stands is
    the text's colour. In a layer's head it reads at the size of the title it stands for. A host of

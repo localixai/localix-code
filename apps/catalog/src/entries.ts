@@ -125,6 +125,7 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
     'agents-installing',
     'agents-own-added',
     'agents-failed',
+    'agents-registry-long',
   ],
   'Agent sign-in': [
     'agents-signin-page',
@@ -181,6 +182,7 @@ const SHOWN: Readonly<Record<string, Shown>> = {
   'agents-signin-checking': { label: 'Ended, the agent is asked' },
   'agents-signin-silent': { label: 'Ended, the agent cannot say' },
   'agents-signin-out': { label: 'Ended, still signed out' },
+  'agents-registry-long': { label: 'Agents, the whole registry' },
   'agents-signin-refused': { label: 'The agent refused the sign-in' },
   'agents-signin-unsaid': { label: 'Its own sign-in answered, the agent cannot say' },
   'agents-signin-unknown': { label: 'Ways not told yet, cannot say' },

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add from the ACP Registry on Settings › Agents holds every agent of the registry, drawn a part
+  at a time as you reach its end. With a mouse it scrolls inside a region of its own, its search
+  above and Add by command below in reach; on a phone the page's own scroll carries it. Agents that
+  cannot be installed on this machine come after the rest and say why in plain words.
+
 - The window's address names where it stands: the machine, the project, the chat and Settings
   with its section and machine page (`#/machines/…/projects/…/chats/…/settings/agents`). A
   reload, a copied link, Back and Forward come back to it, in a phone's browser as on a desktop;

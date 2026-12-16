@@ -2,51 +2,22 @@
  * Adding an agent: the host's own way first (`Slots.agentsOffer`, the phone's agents installed on
  * its own server), then the ACP registry's agents, searched and each added by its button, and,
  * folded at the end, a form that adds one by its command. The registry offers none already on the
- * machine, by its id or its name (one found on PATH has an id of its own). Shown in the agents
+ * machine, by its id or its name (one found on PATH has an id of its own); its list is
+ * `registry-list.tsx`. Shown in the agents
  * panel and in the model picker's Add tab; whoever shows it asks for the registry (`agents.catalog`).
  */
 import type { AgentsView, HarnessView, RegistryAgentView } from '@localix-code/contracts'
-import { busyWith, installRunning } from '@localix-code/contracts'
+import { busyWith } from '@localix-code/contracts'
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 
-import { Button } from '../controls/button.tsx'
-import { HarnessIcon } from '../controls/harness-icon.tsx'
-import { useHost } from '../host.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { useSlots } from '../slots.tsx'
 import { Group } from './daemon-rows.tsx'
 import { OwnAgent } from './own-agent.tsx'
+import { RegistryList } from './registry-list.tsx'
 import { SearchField } from '../controls/fields.tsx'
-
-function RegistryRow({ agent, agents }: { agent: RegistryAgentView; agents: AgentsView }) {
-  const host = useHost()
-  return (
-    <li className="lx-agents-row">
-      <HarnessIcon svg={agent.icon} name={agent.name} size={18} />
-      <span className="lx-agents-text">
-        <span className="lx-agents-name">
-          {agent.name}
-          <span className="lx-agents-version">{agent.version}</span>
-        </span>
-        {agent.description ? <span className="lx-agents-about">{agent.description}</span> : null}
-        <span className="lx-agents-how">{agent.unavailable ?? agent.install}</span>
-      </span>
-      <span className="lx-agents-actions">
-        {agent.unavailable ? null : (
-          <Button
-            aria-label={`Add ${agent.name}`}
-            disabled={installRunning(agents) !== null}
-            onClick={() => host.post({ type: 'agent.add', id: agent.id, force: false })}
-          >
-            Add
-          </Button>
-        )}
-      </span>
-    </li>
-  )
-}
 
 /** Whether a registry agent is on the machine already: added, being added, or there by id or name. */
 function onMachine(
@@ -75,11 +46,14 @@ function Catalog({
   agents,
   harnesses,
   frame,
+  bounded,
   query,
 }: {
   readonly agents: AgentsView
   readonly harnesses: readonly HarnessView[]
   readonly frame: Frame
+  /** A region of its own of a greatest height (Settings); else the place around it scrolls. */
+  readonly bounded: boolean
   /** The words of a field outside it (the model picker's one search); else it has its own. */
   readonly query?: string | undefined
 }) {
@@ -114,11 +88,7 @@ function Catalog({
         {filter ? 'No agent matches.' : 'Every agent of the registry is added.'}
       </p>
     ) : (
-      <ul className="lx-agents-list">
-        {shown.map((agent) => (
-          <RegistryRow key={agent.id} agent={agent} agents={agents} />
-        ))}
-      </ul>
+      <RegistryList shown={shown} agents={agents} bounded={bounded} filter={filter} />
     ),
   )
 }
@@ -162,7 +132,7 @@ export function AgentCatalog({ agents, harnesses, query }: Props & { readonly qu
     <>
       {offer ?? null}
       <h2 className="lx-agents-head">Add from the ACP Registry</h2>
-      <Catalog agents={agents} harnesses={harnesses} frame={FLAT} query={query} />
+      <Catalog agents={agents} harnesses={harnesses} frame={FLAT} bounded={false} query={query} />
       <ByCommand agents={agents} harnesses={harnesses} />
     </>
   )
@@ -180,7 +150,7 @@ export function RegistryGroup({ agents, harnesses }: Props) {
   return (
     <>
       {offer ?? null}
-      <Catalog agents={agents} harnesses={harnesses} frame={frame} />
+      <Catalog agents={agents} harnesses={harnesses} frame={frame} bounded />
     </>
   )
 }
