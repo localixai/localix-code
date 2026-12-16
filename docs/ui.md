@@ -771,7 +771,14 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
     for what it needs typed: each field under its name, in the window's one text field
     (`.field`). The default button waits for what is required, the keys going to the first
     field left empty; Return in a field is the default button;
-  - a tab's page asks through the same dialog and never draws one of its own.
+  - a tab's page asks through the same dialog and never draws one of its own;
+  - a question whose yes comes in a few kinds (for how long a device may open a terminal, what
+    a new device may do on a machine) asks it under the sentence in a choice field
+    (`controls/choice-field.tsx`): what is chosen in the quiet small text, the choices in one
+    row the card's width (the segmented control), and the chosen one's sentence under it, its
+    place two lines tall so the buttons never move. It opens on the choice that gives the least
+    a person is likely to want, so a Return by habit gives no more; a choice's name is one or
+    two words that fit a third of a phone's dialog (For Now, not While Connected).
 - **A dialog that announces or guides is a story** (the same dialog with its `picture`): one of the
   product's own line pictures in motion (`ProductPicture` live: its frame draws in, its rows rise
   and write), then its title and one sentence centred under it, what it needs (a code, a line to
@@ -842,6 +849,24 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   first message. In a phone's window the mark stands alone in the middle of the screen: the
   composer's + (Mention, a command) and the drawer (its Chats, its Git) offer what the rows would,
   and the short screen is the conversation's.
+
+### Devices, roles and sign-ins, in the same words everywhere
+
+- **A device's role on a machine** is one of three, said the same in the dialog that lets it in
+  and on the machine's devices page (`machines/device-roles.ts`): **View** (see, change
+  nothing), **Work** (chat, files and git; a terminal asks first), **Manage** (the machine
+  itself too). A device the machine gave nothing says **Not allowed yet**; one taken out,
+  **Removed**; a profile of the person's own file is said as the file names it.
+- **A terminal's rule** for a device is **Ask**, **Always** or **Never**; the ask itself is
+  answered **Once**, **For Now** (while the device stays connected) or **Always**.
+- **Where a device stands in the account**: **In your account**, **Waiting for approval**,
+  **Not allowed** (with why, and Ask Again). An account that does not answer says so and says
+  nothing of the device.
+- **An agent's sign-in** is a step, never a terminal to read: where to continue ("Continue on
+  github.com."), the code to type there on a line with its copy, the page opened by a button
+  (Open Sign-In Page), the program itself one step away (Show the Program). Only a program that
+  names no page is answered on its own screen. Once it ended, the place says what came of it:
+  checking, cannot say who is signed in, or still signed out, with Try Again.
 
 ## Motion
 
