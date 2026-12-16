@@ -6,6 +6,7 @@
 //! when they are fresh, and never a stale binary.
 
 use std::collections::BTreeMap;
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
@@ -45,8 +46,28 @@ fn binary(name: &str) -> &'static Path {
         .unwrap_or_else(|| panic!("cargo built no {name}"))
 }
 
-/// Builds the test kit's binaries and gives each one's path, as cargo reports it.
-fn build() -> BTreeMap<String, PathBuf> {
+/// Whether `name` is a variable by which the cargo that runs a test names that test's package.
+fn names_the_package(name: &OsStr) -> bool {
+    name.to_str().is_some_and(|name| {
+        name.starts_with("CARGO_PKG_")
+            || [
+                "CARGO_MANIFEST_DIR",
+                "CARGO_MANIFEST_PATH",
+                "CARGO_CRATE_NAME",
+                "CARGO_BIN_NAME",
+                "CARGO_PRIMARY_PACKAGE",
+            ]
+            .contains(&name)
+    })
+}
+
+/// The build of the test kit's binaries, as a person asks it by hand (`scripts/check` does, before
+/// the tests). A test process holds its own package's names in the environment
+/// (`CARGO_MANIFEST_DIR`, `CARGO_PKG_*`), and a build script that watches one of them (a
+/// dependency's does) sees it changed: that crate and everything built on it, the terminal
+/// library from its source among them, would be built again by the first test and again by the
+/// next plain build, minutes each time. So those names are not handed on.
+fn asked() -> Command {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| env!("CARGO").into());
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Cargo.toml");
     let mut command = Command::new(cargo);
@@ -66,7 +87,17 @@ fn build() -> BTreeMap<String, PathBuf> {
     if !cfg!(debug_assertions) {
         command.arg("--release");
     }
-    let output = command.output().unwrap();
+    for (name, _) in std::env::vars_os() {
+        if names_the_package(&name) {
+            command.env_remove(name);
+        }
+    }
+    command
+}
+
+/// Builds the test kit's binaries and gives each one's path, as cargo reports it.
+fn build() -> BTreeMap<String, PathBuf> {
+    let output = asked().output().unwrap();
     assert!(
         output.status.success(),
         "cargo build -p localixd-testkit --bins failed"
@@ -81,4 +112,38 @@ fn build() -> BTreeMap<String, PathBuf> {
             Some((name, path))
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{asked, names_the_package};
+    use std::ffi::OsString;
+
+    #[test]
+    fn the_build_is_asked_without_the_names_of_the_test_s_own_package() {
+        // Cargo runs this test, so the names are here to hand on.
+        assert!(std::env::var_os("CARGO_MANIFEST_DIR").is_some());
+        assert!(std::env::var_os("CARGO_PKG_NAME").is_some());
+        let command = asked();
+        let dropped: Vec<OsString> = command
+            .get_envs()
+            .filter(|(_, value)| value.is_none())
+            .map(|(name, _)| name.to_owned())
+            .collect();
+        for name in [
+            "CARGO_MANIFEST_DIR",
+            "CARGO_PKG_NAME",
+            "CARGO_PKG_VERSION_MAJOR",
+        ] {
+            assert!(
+                dropped.iter().any(|each| each == name),
+                "{name} reaches the build"
+            );
+        }
+        // What says how to build is handed on as it is.
+        assert!(dropped.iter().all(|name| names_the_package(name)));
+        assert!(!names_the_package("CARGO_TARGET_DIR".as_ref()));
+        assert!(!names_the_package("CARGO_HOME".as_ref()));
+        assert!(!names_the_package("CARGO_PROFILE_DEV_DEBUG".as_ref()));
+    }
 }
