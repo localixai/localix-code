@@ -196,6 +196,8 @@
   min-height: 0;
   overflow-y: auto;
   padding: var(--lx-space-8);
+  /* Where the page's one column starts (below): a part takes it as its own start. */
+  --lx-settings-start: max(0%, calc((100% - 55rem) / 3));
 }
 
 /* A section is one column of a reading width, 55rem, with a third of the room left over before it
@@ -205,7 +207,12 @@
 .lx-settings-page > :not(.lx-settings-back) {
   width: 100%;
   max-width: 55rem;
-  margin-inline-start: max(0%, calc((100% - 55rem) / 3));
+  margin-inline-start: var(--lx-settings-start);
+}
+
+/* Inside a part the start is taken already: nothing nested in it steps in again. */
+.lx-settings-page > * > * {
+  --lx-settings-start: 0%;
 }
 
 /* A hint keeps a line short enough to read, however wide its row. */
@@ -702,9 +709,14 @@ html[data-ligatures='off'] :is(.lx-signin-term, .lx-pref-sample, pre, code) {
   }
 }
 
-/* An empty section is one quiet line where its rows would start, not a note in the page's middle. */
+/* An empty section is one quiet line where its rows would start, not a note in the page's middle.
+   It starts where the column does (`--lx-settings-start`: the column's start for a part of the
+   page, nothing inside one), said here again since the plain empty line's own rule centres it
+   and would win over the column's by coming later: a whole `margin: 0` here put the line left of
+   the page's title in a wide window. */
 .lx-settings-page .lx-quiet.lx-panel-empty {
-  margin: 0;
+  margin-block: 0;
+  margin-inline: var(--lx-settings-start) 0;
   color: var(--lx-type-second-ink, inherit);
   font-size: var(--lx-type-second, var(--lx-text-md));
   text-align: start;
