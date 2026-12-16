@@ -17,6 +17,7 @@
 pub mod agents;
 mod daemon;
 pub mod ending;
+mod frames;
 pub mod golden;
 mod home;
 pub mod issuer;

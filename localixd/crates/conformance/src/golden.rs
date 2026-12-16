@@ -2,7 +2,8 @@
 //! were recorded from the Bun daemon, the reference until the cutover, and are rewritten only
 //! for an intended change of the contract: `LOCALIXD_CONFORMANCE_RECORD=1` writes the run's trace
 //! instead of comparing it, in the change that says why. A run that differs is fixed in the
-//! daemon or the fake agent, never by recording.
+//! daemon or the fake agent, never by recording. One thing is not the contract and is not
+//! compared: into how many frames a terminal's output was cut (`frames.rs`).
 
 use crate::{Failure, Outcome};
 use std::path::{Path, PathBuf};
@@ -38,14 +39,20 @@ pub fn check(root: &Path, case: &str, lines: &str) -> Outcome {
             file.display()
         )));
     };
-    for (at, (want, got)) in recorded.lines().zip(lines.lines()).enumerate() {
+    // A terminal's frames are compared as the screen each stretch of them leaves
+    // (`frames::folded`): how many notifications carried it is the machine's speed.
+    let (recorded, lines) = (
+        crate::frames::folded(&recorded),
+        crate::frames::folded(lines),
+    );
+    for (at, (want, got)) in recorded.iter().zip(&lines).enumerate() {
         if want != got {
             return Err(Failure(format!(
                 "{case}: message {at} differs\n  recorded: {want}\n  this run: {got}"
             )));
         }
     }
-    let (want, got) = (recorded.lines().count(), lines.lines().count());
+    let (want, got) = (recorded.len(), lines.len());
     if want == got {
         Ok(())
     } else {
