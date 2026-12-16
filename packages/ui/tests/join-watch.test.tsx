@@ -52,7 +52,7 @@ async function render() {
           <AddMachine
             open
             close={() => undefined}
-            account={account}
+            heard={{ account, post: ui.post }}
             enrollKey={() => Promise.resolve('lxe_key')}
             machines={{
               list,
@@ -117,4 +117,31 @@ test('joined, the machines read once; online, it ends naming it and Open opens i
   await act(async () => button('Open Studio')?.click())
   expect(flow.picked).toEqual([MAC.id])
   await act(async () => flow.root.unmount())
+})
+
+test('the flow stands with no host around it: its answers go by what it is given', async () => {
+  // Over the window the flow is outside the workspace's scope (the Web's window places it
+  // there), so nothing in it may ask a host of the tree: it once threw and left the page blank.
+  page.document.body.innerHTML = ''
+  const host = page.document.createElement('div')
+  page.document.body.append(host)
+  const posted: Intent[] = []
+  const alone = createRoot(host as unknown as HTMLElement)
+  await act(async () =>
+    alone.render(
+      <AddMachine
+        open
+        close={() => undefined}
+        heard={{ account: ACCOUNT, post: (intent) => posted.push(intent) }}
+        enrollKey={() => Promise.resolve('lxe_key')}
+        machines={{
+          list: [{ id: HERE.id, name: HERE.name, detail: '', way: 'this' }],
+          current: HERE.id,
+          pick: () => undefined,
+        }}
+      />,
+    ),
+  )
+  expect(page.document.body.textContent).toContain('Add Another Computer')
+  await act(async () => alone.unmount())
 })

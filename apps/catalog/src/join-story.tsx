@@ -49,7 +49,7 @@ export function JoinStory(props: { readonly keyless: boolean }) {
         key={run}
         open
         close={fixed === null ? again : () => undefined}
-        account={JOIN_ACCOUNTS[heard]}
+        heard={{ account: JOIN_ACCOUNTS[heard], post: host.post }}
         {...(props.keyless ? {} : { enrollKey: () => Promise.resolve('lxe_7Qm2Xb4kPz') })}
         machines={{
           list: JOIN_LISTS[heard],

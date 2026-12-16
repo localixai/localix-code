@@ -137,7 +137,7 @@ function AddHere(props: {
       open={props.open}
       close={props.close}
       enrollKey={enrollKey}
-      account={account}
+      heard={{ account, post: store.host.post }}
       {...(machines ? { machines } : {})}
     />
   )
