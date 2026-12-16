@@ -5,7 +5,7 @@
  * or a chat the window is told to show take the layer off and nothing of it is left. On a phone a
  * layer pushed shuts the drawer, since the layer's page is under it.
  */
-import { afterAll, expect, test } from 'bun:test'
+import { afterAll, afterEach, expect, test } from 'bun:test'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
@@ -30,6 +30,18 @@ import { standInTab } from './support/route-port.ts'
 
 const page = openPage()
 afterAll(() => page.close())
+// A test that failed half way leaves neither its width nor its place to the tests after it.
+const realMedia = globalThis.matchMedia
+/** A phone's width, as the page's media answers it to a reader that also follows its changes. */
+const PHONE_MEDIA = {
+  matches: true,
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
+}
+afterEach(() => {
+  stopRoute()
+  Object.assign(globalThis, { matchMedia: realMedia })
+})
 // The page's store tells its readers on the next frame.
 Object.assign(globalThis, { requestAnimationFrame: (run: () => void) => setTimeout(run, 0) })
 
@@ -131,8 +143,7 @@ test('on a phone a layer pushed shuts the drawer it was asked from', async () =>
 
 test("on a phone the system's Back takes the section off, then the app's page, as Escape does", async () => {
   // A phone's width, and a tab whose Back the window's route reads.
-  const media = globalThis.matchMedia
-  Object.assign(globalThis, { matchMedia: () => ({ matches: true }) })
+  Object.assign(globalThis, { matchMedia: () => PHONE_MEDIA })
   const tab = standInTab()
   startRoute(tab.port, NO_PLACE)
   let over = false
@@ -156,8 +167,6 @@ test("on a phone the system's Back takes the section off, then the app's page, a
   await act(async () => tab.arrive(-1))
   expect(element.querySelector('.top')?.textContent).toBe('chat')
   await act(async () => root.unmount())
-  stopRoute()
-  Object.assign(globalThis, { matchMedia: media })
 })
 
 test('a machine’s page in Machines is a step at any width: Back goes to Machines', () => {
@@ -166,5 +175,4 @@ test('a machine’s page in Machines is a step at any width: Back goes to Machin
   openSettings('machines')
   askMachine('m7')
   expect(tab.addresses()).toEqual(['', '#/settings/machines', '#/settings/machines/m7'])
-  stopRoute()
 })

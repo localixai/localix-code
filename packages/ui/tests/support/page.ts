@@ -6,8 +6,16 @@
  */
 import { Window } from 'happy-dom'
 
-/** A new page, made the globals React and the test draw into; the file closes it at its end. */
+import { stopRoute } from '../../src/workspace/window-router.ts'
+
+/**
+ * A new page, made the globals React and the test draw into; the file closes it at its end. The
+ * window's place is the module's own, shared by every file of one run: a file starts at no place,
+ * whatever the file before it left open (Settings on a section, a machine's page), in whichever
+ * order the system lists the files.
+ */
 export function openPage(): Window {
+  stopRoute()
   const page = new Window()
   Object.assign(globalThis, {
     window: page,
