@@ -40,6 +40,7 @@ import type { FirstPrompt } from './use-first-prompt.ts'
 import { useFirstPrompt } from './use-first-prompt.ts'
 import type { Alert } from '../dock/alert.ts'
 import { NEW_CHAT_DRAFT, blankDraft } from '../workspace/new-work.ts'
+import { ComposerWaiting } from '../workspace/window-skeleton.tsx'
 
 /** The draft's own id: it keeps the unsent text across a reload, and is never sent. */
 const DRAFT = sessionId(NEW_CHAT_DRAFT)
@@ -202,6 +203,12 @@ function useDraftView(
   )
 }
 
+/** The composer's place while localixd starts, where a chat may be started: drawn as the
+ *  window's first frame drew it, so the foot never stands empty before the composer comes. */
+function WaitingFoot(props: { readonly starting: boolean; readonly allowed: boolean }) {
+  return props.starting && props.allowed ? <ComposerWaiting /> : null
+}
+
 export function DraftScreen({ state }: { readonly state: ViewState }) {
   const host = useHost()
   const [folder, setFolder] = useState<string | null>(null)
@@ -241,7 +248,9 @@ export function DraftScreen({ state }: { readonly state: ViewState }) {
             folder={folderSlot}
           />
         </HostProvider>
-      ) : null}
+      ) : (
+        <WaitingFoot starting={starting} allowed={allowed} />
+      )}
     </DropZone>
   )
 }

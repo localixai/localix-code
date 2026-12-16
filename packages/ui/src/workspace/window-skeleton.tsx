@@ -74,6 +74,17 @@ function Side({ width }: { readonly width: number }) {
   )
 }
 
+/** The composer's place while it waits, in the dock's own column: the window's first frame
+ *  draws it, and so does a new chat while its machine's localixd starts, so the composer that
+ *  follows takes the very place. */
+export function ComposerWaiting() {
+  return (
+    <div className="lx-skeleton-composer">
+      <SkeletonBar width="100%" height={78} />
+    </div>
+  )
+}
+
 /** The chat's column: its tab, then its composer at the foot, where a chat stands; a window
  *  kept with no project holds no chat, its middle left for the choice of one. */
 function Chat({ phone, project }: { readonly phone: boolean; readonly project: boolean }) {
@@ -84,11 +95,7 @@ function Chat({ phone, project }: { readonly phone: boolean; readonly project: b
           <SkeletonBar width="7.5rem" height={10} />
         </div>
       )}
-      {project ? (
-        <div className="lx-skeleton-composer">
-          <SkeletonBar width="100%" height={78} />
-        </div>
-      ) : null}
+      {project ? <ComposerWaiting /> : null}
     </div>
   )
 }

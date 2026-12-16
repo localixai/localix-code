@@ -26,8 +26,11 @@
    read as a rule under the row). */
 .lx-quota-bar {
   display: block;
-  flex: 0 1 8rem;
+  /* Its own width wherever its row lays it out: a phone's row is a grid whose column takes the
+     meter's own size, and a basis alone left it a stub there. */
+  flex: 0 1 auto;
   align-self: center;
+  width: 8rem;
   min-width: 3rem;
   height: 4px;
   overflow: hidden;
