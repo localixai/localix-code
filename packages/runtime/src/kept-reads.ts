@@ -29,6 +29,7 @@ const READS = new Set([
   '_ai.localix/git/diff',
   '_ai.localix/git/branches',
   '_ai.localix/git/log',
+  '_ai.localix/git/show',
   '_ai.localix/files/list',
   '_ai.localix/files/read',
   '_ai.localix/files/search',

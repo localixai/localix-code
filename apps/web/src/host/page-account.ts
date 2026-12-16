@@ -9,6 +9,7 @@
  * asked (`asked`): Sign In, or an answer coming back.
  */
 import type { LocalixAccountView } from '@localix-code/contracts'
+import type { DevicePlatform } from '@localix-code/transport-relay'
 import { Conflict, enroll, forgetLog, webCrypto } from '@localix-code/transport-relay'
 
 import type { AccountConfig } from './account-config.ts'
@@ -33,6 +34,8 @@ export interface PageAccountDeps {
   readonly refreshed: () => void
   /** What this device is called in the account's trust log. */
   readonly name: string
+  /** What it is there: an app says its system; none, a page in a browser. */
+  readonly platform?: DevicePlatform
   /** Sign In leaves for the issuer at once, its own page offering the ways (a browser); else
    *  the gate's steps show the ways first (the phone app). */
   readonly direct: boolean
@@ -84,7 +87,12 @@ export function pageAccount(deps: PageAccountDeps): PageAccount {
     account: way,
     href: () => answer,
     go: deps.go,
-    enroll: (ask) => enroll(webCrypto, { ...ask, name: deps.name }),
+    enroll: (ask) =>
+      enroll(webCrypto, {
+        ...ask,
+        name: deps.name,
+        ...(deps.platform === undefined ? {} : { platform: deps.platform }),
+      }),
     kept: { conflicts: (error) => error instanceof Conflict, startOver: forgetLog },
     offline: logMachines,
     ...(deps.probe ? { probe: deps.probe } : {}),

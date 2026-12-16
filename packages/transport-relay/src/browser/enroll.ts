@@ -26,10 +26,16 @@ import { keptRequests } from './requests.ts'
 import type { DeviceKeys, Scope } from './store.ts'
 import { deviceKeys } from './store.ts'
 
+/** What a device is, as the account's log records it (the relay's `PLATFORMS`). */
+export type DevicePlatform = 'macos' | 'linux' | 'windows' | 'ios' | 'android' | 'browser'
+
 export interface EnrollAsk {
   readonly reach: Reach
   readonly scope: Scope
   readonly name: string
+  /** What the device is; a page in a browser where its host says nothing. An app says its
+   *  system, so the machine that lets it in reads "(android)", not "(browser)". */
+  readonly platform?: DevicePlatform
   /** The request is going out: this device is not in the log yet, and a device of the account is
    *  asked now. Not called for a device the log already holds. */
   readonly asking?: () => void
@@ -254,7 +260,7 @@ async function asked(crypto: Crypto, ask: EnrollAsk, at: Asking): Promise<Enroll
     key: keys.signing,
     noise: keys.agreement.public,
     name: kept.name,
-    platform: 'browser',
+    platform: ask.platform ?? 'browser',
   }
   const [newcomer, first] = await Newcomer.start(crypto, {
     now: performance.now(),

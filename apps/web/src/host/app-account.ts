@@ -8,6 +8,7 @@
  * keeps the app's secrets (the phone shell's private files, `phone/kept.ts`; the Mac app's own
  * storage), so a session outlives the app's process.
  */
+import type { DevicePlatform } from '@localix-code/transport-relay'
 import type { AccountConfig } from './account-config.ts'
 import { accountMachines } from './account-machines.ts'
 import type { PageAccount } from './page-account.ts'
@@ -36,6 +37,8 @@ export interface AppAccountDeps {
   readonly warn: (text: string) => void
   /** What this device is called in the account's log. */
   readonly name: string
+  /** The system the app runs on, as the account's log records a device. */
+  readonly platform: DevicePlatform
 }
 
 /** Whether an address the app was opened by is the issuer's answer to a sign-in. */
@@ -59,6 +62,7 @@ export function appAccount(deps: AppAccountDeps): PageAccount {
     isReturn,
     refreshed: deps.refreshed,
     name: deps.name,
+    platform: deps.platform,
     direct: false,
   })
   return account

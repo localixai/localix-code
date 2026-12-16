@@ -117,6 +117,7 @@ export async function phoneWindow(deps: PhoneDeps): Promise<ReactNode> {
           },
           warn,
           name: 'Localix Code on a phone',
+          platform: 'android',
         })
   /** The account's scope once it opened: the one its machines are held under. */
   const scope = () => account?.opened()?.session.scope ?? null

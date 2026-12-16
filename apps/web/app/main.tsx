@@ -64,6 +64,7 @@ function macAccount(on: typeof platform): PageAccount | null {
     refreshed: () => undefined,
     warn: (text) => consoleLog.warn(text),
     name: MAC_PAGE,
+    platform: 'macos',
   })
 }
 

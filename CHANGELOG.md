@@ -2,6 +2,14 @@
 
 ## 0.13.0
 
+- A project of many repositories costs little while its files change: a change asks again only
+  the repositories it touched, once for the status bar, the tree and the Git view together.
+  Before, every change asked every repository three times (in a project of twenty-one, about
+  fifty calls for one saved file and a hundred messages a second while a build ran).
+- The app on a phone or a Mac asks to join its account as what it is: the machine that lets it
+  in reads "Localix Code on a phone (android)", not "(browser)".
+- A new chat's composer keeps its place while localixd starts: the foot of the chat stood empty
+  for a moment between the window's first frame and the composer.
 - A device in Safari, or in the app on a Mac, can join its account: the engine there stores a
   device's X25519 key and reads it back as nothing, so joining failed with a reason that was not
   the true one. The key is kept wrapped under a key every engine keeps, never in the clear, and

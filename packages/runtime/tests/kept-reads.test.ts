@@ -107,7 +107,7 @@ describe('what is never kept', () => {
     const late = kept.request(STATUS, at('api'))
     expect(asked).toHaveLength(2)
     release({ fresh: true })
-    expect(await late).toEqual({ fresh: true })
+    expect((await late) as unknown).toEqual({ fresh: true })
   })
 
   test('what the page changes itself is asked anew, and a failed read is not kept', async () => {
@@ -115,14 +115,11 @@ describe('what is never kept', () => {
     const kept = keptReads(request, ROOT)
     kept.watched(true)
     await kept.request(STATUS, at('api'))
-    await kept.request(
-      '_ai.localix/git/stage' as never,
-      { root: `${ROOT}/api`, paths: ['a'] } as never,
-    )
+    await kept.request('_ai.localix/git/stage', { root: `${ROOT}/api`, paths: ['a'] })
     await kept.request(STATUS, at('api'))
     expect(asked).toEqual(['git/status /api', 'git/stage /api', 'git/status /api'])
     const failing = keptReads(
-      standIn(() => Promise.reject(new Error('gone'))),
+      standIn(async () => Promise.reject(new Error('gone'))),
       ROOT,
     )
     failing.watched(true)
