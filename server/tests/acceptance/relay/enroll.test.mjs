@@ -2,7 +2,7 @@
 // link with its `from`; the first `acc` goes to it and the other trusted links are told `cancel
 // accepted`; `rev` reaches the accepter, both ends compute the same code, the accepter adds the
 // device and `done` reaches it. A reveal that breaks its commitment and codes that differ end in
-// `cancel`; a request must name the key its link proved; the fourth request of an account in ten
+// `cancel`; a request must name the key its link proved; the eleventh request of an account in ten
 // minutes, and any after three refusals, is `cancel limited` until the block ends; an `acc` past
 // the request's time is `cancel timeout`.
 import { test } from 'node:test'
@@ -81,17 +81,17 @@ test('relay enrollment: a reveal that breaks its commitment, and codes that diff
   }
 })
 
-test('relay enrollment: a request naming another key is dropped, and the fourth in ten minutes is limited', LIMIT, async () => {
+test('relay enrollment: a request naming another key is dropped, and the eleventh in ten minutes is limited', LIMIT, async () => {
   const s = await setUp()
   s.nLink.sendText(newDevice(device()).req)
   const asked = []
-  for (let i = 0; i < 4; i += 1) {
+  for (let i = 0; i < 11; i += 1) {
     const n = newDevice(s.n.dev)
     asked.push(JSON.parse(n.req).enroll.req.rid)
     s.nLink.sendText(n.req)
   }
-  for (const rid of asked.slice(0, 3)) assert.equal((await step(s.aLink, 'req')).rid, rid)
-  assert.deepEqual(await step(s.nLink, 'cancel'), { rid: asked[3], reason: 'limited' })
+  for (const rid of asked.slice(0, 10)) assert.equal((await step(s.aLink, 'req')).rid, rid)
+  assert.deepEqual(await step(s.nLink, 'cancel'), { rid: asked[10], reason: 'limited' })
 })
 
 test('relay enrollment: three refusals block the account until the block ends, and a late accept is timeout', LIMIT, async () => {
