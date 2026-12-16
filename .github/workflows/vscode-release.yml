@@ -45,7 +45,6 @@ jobs:
       version: ${{ steps.version.outputs.version }}
     permissions:
       contents: read
-      actions: read
       # The build provenance attestation: a token to sign it with, and where it is kept.
       id-token: write
       attestations: write
@@ -64,14 +63,6 @@ jobs:
       # On our runner Bun's package cache is a folder on the CI server's disk, kept between jobs.
       - run: echo "BUN_INSTALL_CACHE_DIR=/cache/bun" >> "$GITHUB_ENV"
       - run: bun install --frozen-lockfile
-      # The gate: vscode.yml passed (waited for while it still runs) on the last commit up to the
-      # tag that changed one of its paths, read from vscode.yml itself: a tag on a commit that
-      # changed only the app's Rust takes the workspace's CI from the commit before it.
-      - name: CI passed on the workspace as tagged
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: scripts/ci-passed.sh vscode.yml "$GITHUB_SHA"
       - name: the tag names the extension's version
         id: version
         run: |

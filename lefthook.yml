@@ -41,12 +41,12 @@ pre-commit:
 
 pre-push:
   jobs:
-    # What CI's secrets jobs scan (vscode.yml, localixd-ci.yml), on the commits no remote has
-    # yet: a finding is met before the push, not on main. A machine without gitleaks leaves the
-    # scan to CI and says so.
+    # The secrets scan, on the commits no remote has yet: a finding is met before the push, not on
+    # main. No workflow scans after it, so a machine without gitleaks says so and the push is the
+    # person's to hold until it has one.
     - name: secrets
       run: |
-        command -v gitleaks >/dev/null || { echo "gitleaks is not installed: CI scans alone"; exit 0; }
+        command -v gitleaks >/dev/null || { echo "gitleaks is not installed: nothing scans this push for secrets"; exit 0; }
         gitleaks git --redact --no-banner --log-opts="--branches --not --remotes -- packages apps/vscode" . &&
           gitleaks git --redact --no-banner --config localixd/.gitleaks.toml --log-opts="--branches --not --remotes -- localixd" .
     - name: check-static

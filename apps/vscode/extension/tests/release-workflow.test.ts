@@ -99,12 +99,11 @@ describe('the run', () => {
 })
 
 describe('build', () => {
-  test('holds the gate before it packages, and does not wait for the daemon', () => {
-    // The gate is scripts/ci-passed.sh, shared with the app's release: vscode.yml passed.
-    const gate = index('build', 'scripts/ci-passed.sh vscode.yml')
+  test('checks the tag before it packages, and waits neither for a check nor for the daemon', () => {
+    const tag = index('build', 'vscode-v$version')
     const pack = index('build', 'bun run package')
-    expect(gate).toBeGreaterThanOrEqual(0)
-    expect(pack).toBeGreaterThan(gate)
+    expect(tag).toBeGreaterThanOrEqual(0)
+    expect(pack).toBeGreaterThan(tag)
     expect(index('build', 'daemon-released.sh')).toBe(-1)
   })
 
@@ -112,7 +111,6 @@ describe('build', () => {
     expect(job('build').environment).toBeUndefined()
     expect(job('build').permissions).toEqual({
       contents: 'read',
-      actions: 'read',
       'id-token': 'write',
       attestations: 'write',
     })
@@ -213,7 +211,7 @@ describe('release', () => {
 describe('the app’s release.yml', () => {
   test('its gate does not wait for the daemon, so the Mac build starts beside it', () => {
     expect(index('gate', 'daemon-released.sh', app)).toBe(-1)
-    expect(index('gate', 'scripts/ci-passed.sh ci.yml', app)).toBeGreaterThanOrEqual(0)
+    expect(index('gate', 'check-version.sh', app)).toBeGreaterThanOrEqual(0)
     expect(needs('macos', app)).toEqual(['gate'])
   })
 

@@ -13,9 +13,9 @@ rule ids a change touches.
 
 ```sh
 bun install                              # the workspace and its git hooks, at the root
-bun run check                            # every gate, the types and every test: what CI (vscode.yml) runs
+bun run check                            # every gate, the types and every test: before a change is called done
 bun run check:static                     # the gates and the types, in seconds (the pre-push hook)
-bun run test:layout                      # the catalogue's every frame held to the geometry rules, on a Mac (not in CI)
+bun run test:layout                      # the catalogue's every frame held to the geometry rules, on a Mac
 bun run test:link                        # the link's cryptography and store in three browsers, on a Mac (not in CI)
 bun test <file>                          # one test file
 bun run --cwd apps/web preview           # the page with its test machines, http://127.0.0.1:5310
@@ -48,7 +48,7 @@ name its CHANGELOG section after it, then `git tag vscode-v<version> && git push
 vscode-v<version>`. Releases take even minor versions (0.6.0, 0.8.0); the first public one is
 0.6.0. The `vscode-release` workflow (its header says why each step is there):
 
-1. `build`: checks that the tag is on main and that `vscode.yml` passed on it, then builds the
+1. `build`: checks that the tag is on main and names the extension's version, then builds the
    `.vsix` once, attests it and keeps it as the run's `release` artifact.
 2. `daemon`, beside the build: waits up to 90 minutes, asking every 30 seconds, until the localixd
    the extension is built for (the version of `localixd/sdk`) is on dl.localix.ai, with `latest`
@@ -91,20 +91,22 @@ is the tag `talk-codebase`.
 
 ## Releasing
 
-A push to `main` runs the fast gates alone, so that CI answers in minutes: `bun run check`
-(`vscode.yml`), the daemon's static part and its tests on Linux (`localixd-ci.yml`), the server's
-`scripts/check` (`server-ci.yml`). The heavy runs are a person's own, before a change is called
-done and before any tag, with their results written where the release is recorded:
+CI releases and nothing else (2026-12-16): a tag builds, signs and publishes, and a push to `main`
+deploys the site. No workflow checks a push or a pull request, and no release waits for a check or
+runs one. The checks are run on the machine the change is made on: the git hooks at a commit and
+at a push (`lefthook.yml`: format, lints, the gates, the secrets scan, each product's fast
+checks), and the whole of them by the person releasing, before a change is called done and before
+any tag, with their results written where the release is recorded:
 
-| Run | Where | What it is |
-| --- | --- | --- |
-| `bun run test:layout`, `bun run test:link` | a Mac | every frame of the catalogue held to the geometry rules, and the link in three browsers: they need the Mac's own font and WebKit |
-| `bun run test:relay` | a Mac, or `gh workflow run relay.yml` | a real page at a real daemon behind the relay, in three browsers |
-| `localixd/scripts/check` | a Mac | the daemon's whole gate with its benches, on the system whose file watch and process table differ from Linux's (`gh workflow run localixd-ci.yml` runs both systems) |
-| `server/scripts/check --all` | a machine with Docker | the acceptance cases against both servers on both stores; the server's release runs them again before it builds |
+| Run | What it is |
+| --- | --- |
+| `bun run check` | every gate, the types and every test of the workspace |
+| `bun run test:layout`, `bun run test:link` | every frame of the catalogue held to the geometry rules, and the link in three browsers, on a Mac (its own font and WebKit) |
+| `bun run test:relay` | a real page at a real daemon behind the relay, in three browsers |
+| `localixd/scripts/check` | the daemon's whole gate: its tests and benches |
+| `server/scripts/check --all` | the server's gate with the acceptance cases against both servers on both stores (Docker) |
 
-A hosted Mac may wait hours for a runner, so no gate of CI waits for one: a Mac runner is for the
-releases, which build and sign on it.
+Run what the change touches; before a tag, what the release ships.
 
 The app releases on a tag `v<version>` by `.github/workflows/release.yml` (its header says why
 each step is there), for macOS on Apple silicon; Linux and the phone have no release yet
@@ -112,13 +114,12 @@ each step is there), for macOS on Apple silicon; Linux and the phone have no rel
 the same in `apps/web/src-tauri/Cargo.toml` and its `Cargo.lock`; it must be above every earlier
 `v*` tag, the former macOS app's included (0.9.0 was its last), since the release becomes the
 repository's Latest, which `install.sh` and the site download. Set the version, rename
-`## Unreleased` in `CHANGELOG.md` to `## <version>`, squash it into `main`, and once CI passed
-there, `git tag v<version> && git push origin v<version>`. `apps/web/scripts/check-version.sh
+`## Unreleased` in `CHANGELOG.md` to `## <version>`, squash it into `main`, and once the checks
+above passed on that tree, `git tag v<version> && git push origin v<version>`. `apps/web/scripts/check-version.sh
 v<version>` says beforehand what the gate will say of the version.
 
-1. `gate`: the tag is on `main`, names that version, and `ci.yml` and `vscode.yml` passed on the
-   tree as tagged (`scripts/ci-passed.sh`, the extension's gate too). The daemon is not part of
-   the gate, so the Mac build starts at once.
+1. `gate`: the tag is on `main` and names that version. The daemon is not part of the gate, so
+   the Mac build starts at once.
 2. `macos`, on GitHub's Mac in the `release` environment (its Apple secrets): `bun run tauri build
    --bundles app,dmg` in `apps/web`, the app signed with the Developer ID, notarized and stapled
    by Tauri, the disk image signed, notarized and stapled after it, then both checked as
@@ -142,12 +143,10 @@ The relay and the session service (`server/`) and the Web (`apps/web` served by 
 together as images on a
 tag `server-v<version>` by `.github/workflows/server-release.yml` (its header says why each step
 is there), for linux/amd64, the platform's servers. The version is `server/Cargo.toml`'s
-`[workspace.package]` version, every image's. Set it, squash into `main`, and once `server-ci.yml`
-and `vscode.yml` passed there, `git tag server-v<version> && git push origin server-v<version>`.
+`[workspace.package]` version, every image's. Set it, squash into `main`, and once the checks
+above passed on that tree, `git tag server-v<version> && git push origin server-v<version>`.
 
-1. `gate`: the tag is on `main`, names that version, and `server-ci.yml` and `vscode.yml` passed
-   on the tree as tagged (`scripts/ci-passed.sh`); then `acceptance`, the server's acceptance
-   cases on both stores, which no push runs.
+1. `gate`: the tag is on `main` and names that version.
 2. `images`, on the lab's `docker` runners, the three side by side:
    `ghcr.io/localixai/localix-code-relay` from `server/Dockerfile`,
    `ghcr.io/localixai/localix-code-session` from `server/session.Dockerfile`, and

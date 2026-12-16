@@ -16,8 +16,8 @@
 #
 # The version is apps/web/package.json's, the shell's Cargo.toml's the same
 # (apps/web/scripts/check-version.sh). Nothing is built before the gate: the tag names that version
-# and is above every earlier `v*`, it is on main, and CI (ci.yml) and the workspace's CI
-# (vscode.yml) passed on the tree as tagged (scripts/ci-passed.sh). The localixd the app needs is
+# and is above every earlier `v*`, and it is on main. No check runs here: the checks are the
+# person's own before the tag (CONTRIBUTING.md, "Releasing"). The localixd the app needs is
 # not part of the gate, so the long Mac build runs beside a daemon tagged at the same moment: the
 # job that publishes waits for that daemon first (daemon-released.sh --wait), and a disk image is
 # never released ahead of its daemon. The Rust is the shell's rust-toolchain.toml's, Bun the root
@@ -48,7 +48,6 @@ jobs:
     runs-on: localix
     timeout-minutes: 30
     permissions:
-      actions: read
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -59,13 +58,6 @@ jobs:
         run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
       - name: The tag names the app's version
         run: apps/web/scripts/check-version.sh "$GITHUB_REF_NAME"
-      - name: CI passed on the tree as tagged
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          scripts/ci-passed.sh ci.yml "$GITHUB_SHA"
-          scripts/ci-passed.sh vscode.yml "$GITHUB_SHA"
 
   macos:
     needs: gate

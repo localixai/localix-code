@@ -55,12 +55,12 @@ account's trust log, and admits by the account service's access tokens. Its wire
 `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml` at the daemon's toolchain, `target/`), with its
 own guide ([server/AGENTS.md](server/AGENTS.md): the layers domain → application → wire → http →
 server, rules R and the migrations' M), checks (`server/scripts/check`, `--all` adding the
-acceptance cases on both stores), CI (`.github/workflows/server-ci.yml`) and hooks. Its trust logs
+acceptance cases on both stores) and hooks. Its trust logs
 live in Code's own Postgres database, `code` (roles `code_owner` for `relay-server migrate`,
 `code_app` at run time). Work inside it by its guide. localixd's link tests and the browser's rig
 (`bun run test:relay`) run against its crates in process, by path from `localixd/Cargo.toml`, so
-a change to the relay runs the daemon's CI too, and the rig is run by hand after one
-(CONTRIBUTING.md, "Releasing"); nothing in the product imports it. Its image and the Web's (`apps/web/Dockerfile`) are released to GHCR by a `server-v<version>`
+a change to the relay is followed by the daemon's tests and the rig (CONTRIBUTING.md,
+"Releasing": the checks are run by hand, CI only releases); nothing in the product imports it. Its image and the Web's (`apps/web/Dockerfile`) are released to GHCR by a `server-v<version>`
 tag (`.github/workflows/server-release.yml`), for code.localix.ai; the workspace's local stand
 (`lab-local`) runs the relay at `http://localhost:8787/relay`, built from this tree. Beside the
 relay, `server/` holds Localix Code's session service (`session-server`, a second context of the
