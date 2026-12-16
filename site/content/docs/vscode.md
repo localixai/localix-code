@@ -4,7 +4,9 @@ The work session's chat beside your code, in VS Code 1.96 or later and in editor
 
 ## Install
 
-Take `code-<version>.vsix` from the newest `vscode-v` release on [GitHub](https://github.com/localixai/localix-code/releases?q=vscode-v&expanded=true), then run Extensions: Install from VSIX… from the command palette, or `code --install-extension` with the file. An extension installed from a `.vsix` does not update itself.
+- **VS Code:** [Localix Code on the Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=localix.localix-code), or run `ext install localix.localix-code` in Quick Open (Ctrl+P, Cmd+P on macOS).
+- **Cursor, Windsurf, VSCodium:** [Localix Code on Open VSX](https://open-vsx.org/extension/localix/localix-code), or search for Localix Code in the Extensions view.
+- **A `.vsix` file:** take `localix-code-<version>.vsix` from the newest `vscode-v` release on [GitHub](https://github.com/localixai/localix-code/releases?q=vscode-v&expanded=true), then run Extensions: Install from VSIX… from the command palette, or `code --install-extension` with the file. An extension installed from a `.vsix` does not update itself, so install it from a marketplace when you can.
 
 In a remote window (SSH, WSL, a container) the extension and localixd run on the remote machine, where the folder is.
 
