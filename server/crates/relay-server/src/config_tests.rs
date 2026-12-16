@@ -43,7 +43,7 @@ fn a_minimal_file_takes_the_enrollment_defaults_and_its_store() {
     assert_eq!(config.store.kind, StoreKind::Memory);
     assert_eq!(
         (config.limits.enroll_requests, config.limits.enroll_refusals),
-        (3, 3)
+        (10, 3)
     );
     let t = &config.timing;
     assert_eq!(

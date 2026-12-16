@@ -166,7 +166,8 @@ unknown or past its time is answered `cancel timeout`. A trusted device that lin
 has just added, is sent the requests still waiting (never its own).
 
 Limits, per account, judged when a request comes: a `rid` lives `enroll_request` (5 minutes); at
-most `enroll_requests` (3) requests in `enroll_window` (10 minutes); `enroll_refusals` (3)
+most `enroll_requests` (10) requests in `enroll_window` (10 minutes: a page asks anew at each
+load until it is let in, so the bound leaves room for a person's reloads and tries); `enroll_refusals` (3)
 refusals (`denied`, `mismatch`, `commitment` from a trusted device) in the window block the
 account's requests for `enroll_block` (1 hour). A request past these is answered `cancel limited`.
 
@@ -368,7 +369,7 @@ bytes_per_second = 8388608
 burst_bytes = 33554432
 max_frame_bytes = 33554432
 connections = 10000
-enroll_requests = 3
+enroll_requests = 10
 enroll_refusals = 3
 
 [timing]                                # optional; the defaults

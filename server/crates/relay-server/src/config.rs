@@ -99,7 +99,7 @@ impl Default for Limits {
             burst_bytes: 32 * MIB,
             max_frame_bytes: 32 * 1024 * 1024,
             connections: 10_000,
-            enroll_requests: 3,
+            enroll_requests: 10,
             enroll_refusals: 3,
         }
     }
