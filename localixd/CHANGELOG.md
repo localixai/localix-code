@@ -84,6 +84,12 @@ Every change a person who runs localixd would notice. The format is
   `grant`) answers once the role holds on every connection. The grants were read when the log
   grew, before the role was written, and again only when the file watch saw `access.toml`: a
   work cursor taken between the two was lost (`work/since` answered `reset`).
+- A machine asking to join its account no longer goes on showing a code that can never work.
+  When the relay forgot its request and took it again as a new one, the machine kept the old
+  code; it now ends the request as timed out, and `localixd devices join` asks again with a new
+  code. The relay also gives the person the whole five minutes to type the code (it ended the
+  request a minute after the other device accepted it) and tells the machine when an approval
+  comes too late.
 
 ### Security
 - A device removed from the account's trust log is let in nowhere, whatever line

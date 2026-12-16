@@ -119,7 +119,8 @@ it came on: a socket that goes cancels nothing.
    `add_device` naming the request, `POST /v1/log` with `{"entry","rid"}`, which the relay takes
    with the request's end in one write, and sends `{"enroll":{"done":{"rid","seq"}}}`. Another:
    `cancel mismatch`. `localixd devices deny`: `cancel denied`. A request no longer live when A
-   posts (N cancelled, it timed out) is `400 {"error":"enrollment"}` and nothing is written; an
+   posts (N cancelled, it timed out) is `400 {"error":"enrollment"}` and nothing is written, and
+   one that timed out is ended `timeout` then on both sides, so N stops showing its code; an
    add the log refuses ends the request `trust_conflict` on both sides, which A then says nothing
    of; an add A could not post at all gives the request up, `cancel approver_gone`.
 6. N waits for the entry that holds its own keys.
@@ -142,7 +143,10 @@ N's request lives on the relay, not its socket. After its link comes back N says
 answers `{"enroll":{"held":{"rid","stage","leftMs"}}}`, where it stands (`waiting`, `accepted`,
 `revealed`) and the milliseconds to the deadline that now applies, and then the step N missed
 (`acc`, or the end). N ends its own deadline a few seconds after that one, so the relay's
-`timeout` comes first. Only N's person, or a sign-out, ends N's request from its side:
+`timeout` comes first. A relay that forgot the request (its outcome kept no longer) takes the
+identical `req` as a new one and answers `held` `waiting`; N, already showing a code, knows by
+that the accept its code came from is gone, and ends it `cancel timeout`, to be asked again by
+its person (`localixd devices join`), with a new code. Only N's person, or a sign-out, ends N's request from its side:
 `cancel user`. The whole takes at most five minutes, each
 side keeping its own clock. A step taken without a person has 60 seconds besides: N's `rev` after
 A's `acc`, and the entry after `done`; a person looking at the requests or typing the code has

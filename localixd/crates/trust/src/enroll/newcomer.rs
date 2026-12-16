@@ -4,7 +4,8 @@
 //! keeps the request, not the socket it came on: after the link comes back the newcomer asks again
 //! with the identical request ([`Newcomer::resume`]), and the relay says where it stands (`held`,
 //! whose deadline becomes the newcomer's own, a grace after it so the relay's end comes first)
-//! and the step it missed. Only its person, or its deadline, ends it from this side.
+//! and the step it missed; a request the relay holds unaccepted while a code is shown was lost
+//! there and ends. Only its person, its deadline, or that, ends it from this side.
 
 use std::time::Duration;
 
@@ -14,7 +15,7 @@ use localixd_e2e::{KeyPair, PublicKey};
 
 use super::{Deadlines, Out};
 use crate::bytes::Text;
-use crate::frames::{Frame, Reason, Request};
+use crate::frames::{Frame, HeldStage, Reason, Request};
 use crate::ids::LogId;
 use crate::record::{DeviceRecord, pop_message as record_pop};
 use crate::sas::{Code, Rid, Transcript, acc_message, commit, pop_message};
@@ -129,6 +130,16 @@ impl Newcomer {
                 self.stage = Stage::Ended;
                 vec![Out::Ended(*reason)]
             }
+            // Showing a code while the relay holds the request unaccepted: the relay forgot it
+            // and took the request said again as a new one, so the accept the code came from is
+            // gone and no person can type it right. It ends here, and the relay's copy with it.
+            (
+                Stage::Showing,
+                Frame::Held {
+                    stage: HeldStage::Waiting,
+                    ..
+                },
+            ) => self.end(Reason::Timeout),
             (Stage::Asked | Stage::Showing, Frame::Held { left_ms, .. }) => {
                 let left = Duration::from_millis(*left_ms).saturating_add(GRACE);
                 self.deadlines.whole = now.after(left);
