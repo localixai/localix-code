@@ -8,10 +8,10 @@
 import { useState } from 'react'
 
 import { Group, Row } from '../home/daemon-rows.tsx'
-import { Icon } from '../icons/icon.tsx'
 import { usePhoneWindow } from '../lib/screen.ts'
 import type { MachineRow } from './machine-rows.ts'
 import { isOwn, matching, rowLine } from './machine-rows.ts'
+import { SearchField } from '../controls/fields.tsx'
 
 /** From how many machines the list offers its search. */
 const SEARCH_FROM = 7
@@ -56,18 +56,7 @@ export function MachineIndex(props: {
   return (
     <>
       {props.rows.length >= SEARCH_FROM ? (
-        <label className="lx-search">
-          <Icon name="search" />
-          <input
-            type="search"
-            value={query}
-            placeholder="Search machines"
-            aria-label="Search machines"
-            spellCheck={false}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => (event.key === 'Escape' && query ? setQuery('') : undefined)}
-          />
-        </label>
+        <SearchField query={query} set={setQuery} label="Search machines" />
       ) : null}
       <Group>
         {shown.length === 0 ? (

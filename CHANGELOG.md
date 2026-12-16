@@ -2,6 +2,37 @@
 
 ## Unreleased
 
+- Plan Usage reads as the rest of Settings: each agent is a group named for it, with the plan
+  and account it says and when its figures were said under the name; each limit is a row, its
+  name over when it resets, then its share and a short meter at the row's end. Before, bars as
+  wide as the page read as rules, the notes were tiny, and one agent's block ran into the next.
+  An empty section's one line ("No agent reports plan usage.") starts with the page's column: in
+  a wide window it stood left of the page's title.
+- A field, a search, a choice and a stepper are one family: one height, one hairline, one corner
+  and one focus, where they were two heights with two kinds of edge, and a choice ends in the
+  ui's chevron, not a filled triangle. Escape in any search clears what was typed before
+  anything around it hears the key.
+- The page opens on the window, never on a sentence that waits: a browser or app that signed in
+  before (or a tab back from signing in) draws the window's frame at once, its bar naming the
+  machine and project it last showed and its side at the width it had, each part that waits drawn
+  as a skeleton until the window takes its place; one that never signed in shows the ways in at
+  once. The "One moment…" step is gone. Every place that waits draws its rows where they will
+  stand: the choice of a project while its machine is reached, Plan Usage, Agents, the Localix
+  Account and a machine's devices while they are read, a file, a diff, a folder, the board, Git,
+  the model picker, a new chat starting and the account at the side's foot. A page of Settings no
+  longer says "No agent reports plan usage." while the machine is still being reached.
+- A window with no project open holds its side, as every window does: the machine's recent
+  projects and every project's chats, each under its project's name; Show Sidebar and Hide
+  Sidebar in the bar's menu and ⌃⌘S fold it into its rail. A chat chosen there, from the side,
+  Chat History or the palette, opens its project with that chat in front.
+- Signing in opens on a screen that says what the product is ("Your coding agents on your
+  machines") and offers its ways as equal rows, Continue with GitHub and Continue with Google,
+  where the first was a filled button and the second read as a link; under them one line says
+  what signing in shares: nothing is posted and no repository is read.
+- A chat opened on a device that may only watch it shows its turn waiting while it waits on a
+  question: the question goes only to a device that may answer it, so the chat takes the wait from
+  the session's row, as the list does. Before, it showed the turn running once its history was
+  read, and kept it so until the turn ended.
 - A browser's request to join an account survives a reload and a dropped socket: its id, its
   one-time key (a handle that cannot be read out) and the device that took it are kept beside the
   device's keys, the device written before the browser reveals anything, and the browser asks

@@ -26,7 +26,7 @@ import type { Draft, UiHost } from '../host.tsx'
 import { HostProvider, useHost } from '../host.tsx'
 import { draftCommands } from '../lib/draft-commands.ts'
 import { denies, limitsFor } from '../lib/session-facts.ts'
-import { ShimmerText } from '../motion/shimmer-text.tsx'
+import { StartListWaiting } from '../controls/start-list.tsx'
 import { folderName } from '../lib/paths.ts'
 import { useKeyboardSwipe } from '../lib/keyboard-swipe.ts'
 import { useDraftFolder } from './use-draft-folder.ts'
@@ -110,11 +110,13 @@ function Starting() {
       </div>
     )
   }
+  // The new chat stands as it will, its mark over its rows' places, while localixd starts.
   return (
-    <div className="lx-draft-body lx-draft-waiting" aria-busy="true">
-      <p className="lx-quiet lx-starting" role="status">
-        <ShimmerText>Starting localixd</ShimmerText>
-      </p>
+    <div className="lx-draft-body" aria-busy="true" aria-label="Starting localixd">
+      <div className="lx-empty-draft">
+        <span className="lx-empty-mark" aria-hidden="true" />
+        <StartListWaiting count={4} />
+      </div>
     </div>
   )
 }

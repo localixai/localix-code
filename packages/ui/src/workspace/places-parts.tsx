@@ -10,6 +10,7 @@ import type { KeyboardEvent, ReactNode } from 'react'
 import { IconButton } from '../controls/button.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { backPlaces } from './places-over.ts'
+import { SearchField } from '../controls/fields.tsx'
 
 /** Escape on a page of places: one step back, as the phone's Back. */
 export function escapeBack(event: KeyboardEvent): void {
@@ -103,22 +104,12 @@ export function PlacesFind(props: {
   readonly set: (query: string) => void
 }) {
   return (
-    <label className="lx-search lx-places-find">
-      <Icon name="search" />
-      <input
-        type="search"
-        value={props.query}
-        placeholder={props.label}
-        aria-label={props.label}
-        spellCheck={false}
-        onChange={(event) => props.set(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key !== 'Escape' || props.query === '') return
-          event.stopPropagation()
-          props.set('')
-        }}
-      />
-    </label>
+    <SearchField
+      query={props.query}
+      set={props.set}
+      label={props.label}
+      className="lx-places-find"
+    />
   )
 }
 

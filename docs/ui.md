@@ -319,7 +319,7 @@ the tokens, never a number in a sheet:
 | Push button (`Button`) | 24 tall, 12/400, radius 6 | 44 tall, 14/500; a screen's one act a full-width 48 |
 | Send | 28 square | a round 40 |
 | Switch | 28 × 16 | 46 × 28 |
-| Field (search, input) | 24 to 28 tall, 13 | 44 tall, 16 (no zoom on focus) |
+| Field (text, search, choice, stepper) | 28 tall, 13, one frame for all four: a hairline, radius 6, the line firmer when pointed at, the focus's colour in focus; a choice ends in the kit's chevron | 44 tall, 16 (no zoom on focus) |
 | Tab of the side or the drawer | 24 tall, 12; the chosen one a veil | 48 tall, 16/500; the chosen one by its ink and a line under it, never a filled block |
 | Row of a list | 36 (a session), 32 (a settings place), 24 (a tree, a menu) | 52 to 60; a settings row 56 and taller with its hint |
 | Chip (branch, changes, a file) | 22 tall, 12, radius 6 | 22 tall, 14, its press reaching 44 |
@@ -823,6 +823,14 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   History", "No Matching Tabs" (title case, as a menu's disabled item). An empty board column
   says what its cards are ("Cards ready for an agent"). No glyph tile, dashed frame,
   illustration, logo or motion, and nothing to press: "+" and the menus open what can be.
+- **The ways to sign in are equal rows** (the account gate, `welcome/gate.tsx`): under the lab's
+  mark, the product's name and the product's own sentence ("Your coding agents on your
+  machines"), each way is a row of the first screens' kind, its mark, "Continue with GitHub", a
+  chevron, a line between two; none is filled and none is the primary, since to a person they
+  are one choice. What signing in shares is said once under them, in the account service's own
+  words ("We never post anything or read your repositories."), never as a sentence under each
+  way and never as a card (owner 2026-12-16, of three drawings; before, the first way was a
+  filled button and the second read as a link).
 - **The board inside a work session filters to it with one icon button** in its bar, beside the
   new-card field: `.btn.plain.ico` with the filter glyph (three lines, shortening), named "This
   Session Only" for assistive tools, its tooltip saying what a press does ("Cards of Work
@@ -867,6 +875,29 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   (Open Sign-In Page), the program itself one step away (Show the Program). Only a program that
   names no page is answered on its own screen. Once it ended, the place says what came of it:
   checking, cannot say who is signed in, or still signed out, with Try Again.
+
+## Waiting: structure first
+
+What waits is drawn at its final geometry first, and its content comes after, in place.
+
+- **A part that waits stands where it will be**, its rows, lines, cards and pictures drawn as the
+  kit's skeleton (`controls/skeleton.tsx`: `SkeletonBar`, `SkeletonRows`; a list of starts'
+  `StartListWaiting`; a section of Settings' `SettingsWaiting`; the chat's `OpeningLog`; the
+  window's `WindowSkeleton`). Its content takes the skeleton's box: a short opacity fade on the
+  motion tokens (`lx-arrive`, `useArrives`), no travel, no scale, nothing moving; under Reduce
+  Motion at once.
+- **A skeleton waits one entrance before it shows** (`--lx-t-in`, `lx-waiting`), so a thing that
+  comes within a frame or two never flashes one; content here at the first paint is drawn at once.
+- **No sentence and no spinner where a list, a page or a pane will stand.** A sentence stays only
+  where the person must act (finish a sign-in in their browser, let a device in) or where the
+  thing truly failed. An answer is never said early: "No agent yet." is the machine's answer, not
+  its wait.
+- **The page's first frame is the window**, not a gate that waits (`apps/web` `first-frame.ts`):
+  a device that signed in before draws the window's skeleton until the window takes its place,
+  one that never did draws the ways in at once.
+- **What may stay a shimmer**: words that more is coming into a list that already shows (Loading
+  More Chats), and a flow's own status line the person watches (an agent's sign-in, an install's
+  step), where a skeleton row would say less.
 
 ## Motion
 

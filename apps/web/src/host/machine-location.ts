@@ -4,12 +4,15 @@
  * first time it opens. No project open (a browser that cannot know the machine's home) carries
  * none, and a key this browser never minted (an address from another browser, or a kept one
  * forgotten) is dropped, the window starting where the machine starts. Choosing another machine
- * or project goes to an address that names it.
+ * or project goes to an address that names it; a chat chosen with no project open goes with its
+ * project's address (`chat`), read once by the window it opens.
  */
 
 /** The prefix every place is kept under. It names the page's first builds, a preview: a person's
  *  open projects, tabs and layouts live under it, so it stays as it was. */
 const KEPT = 'localix.preview'
+/** The address's part that carries a chat into the project's window it was chosen for. */
+const CHAT = 'chat'
 
 /** What the window's place is read from and written to: the page's own, or a test's. */
 export interface Here {
@@ -43,6 +46,9 @@ export function machineLocation<T extends Machine>(
   const { storage } = here
   const active = `${KEPT}.active.${first.id}`
   const url = new URL(here.href)
+  // A chat chosen in a window with no project, carried here with its project: read once.
+  const chat = url.searchParams.get(CHAT)
+  url.searchParams.delete(CHAT)
   const target = url.searchParams.get('machine') ?? storage.getItem(active)
   const machine = machines.find((item) => item.id === target) ?? first
   const kept = `${KEPT}.project.${machine.id}`
@@ -72,9 +78,12 @@ export function machineLocation<T extends Machine>(
     url.searchParams.delete('project')
     here.go(url)
   }
-  function openProject(path: string) {
+  /** Opens the project at `path`, the chat `chosen` in front of it where given. */
+  function openProject(path: string, chosen?: string) {
     remember(path)
+    if (chosen !== undefined) url.searchParams.set(CHAT, chosen)
     here.go(url)
   }
-  return { machine, kept, closed: last === '', folder: last || machine.root, select, openProject }
+  const closed = last === ''
+  return { machine, kept, closed, folder: last || machine.root, chat, select, openProject }
 }

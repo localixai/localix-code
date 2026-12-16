@@ -11,6 +11,7 @@ import { STORY_NAMES, TERMINAL_STATE_NAMES } from '@localix-code/fixtures'
 import { CONTROLS } from './control-frame.tsx'
 import { FOUNDATIONS } from './foundation-frame.tsx'
 import { PAGE_STATES } from './page-frame.tsx'
+import type { WindowState } from './window-frame.tsx'
 
 /** How a frame is laid out: specimens down a page, one window, or a screen at several widths. */
 type Fit = 'page' | 'window' | 'widths'
@@ -48,6 +49,19 @@ const DIALOGS = [
   ['?gate=join-limited', 'Ask Again, after a wait', 'Questions'],
 ] as const
 
+/** The window's own frames (`window-frame.tsx`): its state, what is pressed in it, in words.
+ *  Settings' pages while the machine is reached show their rows waiting. */
+const WINDOWS: readonly (readonly [WindowState, readonly string[], string])[] = [
+  ['skeleton', [], 'First frame, nothing kept'],
+  ['skeleton-kept', [], 'First frame, where it last stood'],
+  ['no-project', [], 'No project open'],
+  ['no-project-connecting', [], 'No project open, connecting'],
+  ['no-project-folded', [], 'No project open, side put away'],
+  ['no-project-connecting', ['Settings', 'Plan Usage'], 'Plan Usage, connecting'],
+  ['no-project-connecting', ['Settings', 'Agents'], 'Agents, connecting'],
+  ['no-project-connecting', ['Settings', 'Localix Account'], 'Localix Account, connecting'],
+]
+
 /** The phone's first server set up, each state alone (`phone-story.tsx`). */
 const PHONE_SETUP = [
   ['0', 'Installing, the first step'],
@@ -58,7 +72,7 @@ const PHONE_SETUP = [
 
 const SIGN_IN = [
   ['sign-in', 'Sign in'],
-  ['waiting', 'Waiting'],
+  ['waiting', 'Finishing in the browser'],
   ['stopped', 'Stopped'],
   ['offline', 'No machine yet'],
 ] as const
@@ -302,6 +316,13 @@ export const ENTRIES: readonly Entry[] = [
     label: said(state),
     group: 'Web page',
     src: `?page=${state}`,
+    fit: 'window' as const,
+  })),
+  ...WINDOWS.map(([state, press, label]) => ({
+    id: `window:${label}`,
+    label,
+    group: 'Window',
+    src: `?window=${state}${press.map((each) => `&press=${encodeURIComponent(each)}`).join('')}`,
     fit: 'window' as const,
   })),
   ...screens(),

@@ -5,11 +5,13 @@
  */
 import { expect, test } from 'bun:test'
 
-import type { Intent } from '@localix-code/contracts'
 import type { PageClient } from '@localix-code/runtime'
 import type { Scope } from '@localix-code/transport-relay'
 
+import type { Intent } from '@localix-code/contracts'
+
 import manifest from '../package.json' with { type: 'json' }
+import { keptPlace } from '../src/host/kept-place.ts'
 import { APP_VERSION, machineWindow } from '../src/host/machine-window.ts'
 import type { MachineWindowDeps } from '../src/host/machine-window.ts'
 import { Machines } from '../src/host/machines.ts'
@@ -61,6 +63,20 @@ test('tabs and layout are kept under the window’s own keys, the first window�
   machineWindow(deps({ storage: first.keeping }))
   expect(first.read).toContain('k.docs./w/shop')
   expect(first.read).toContain('k.layout./w/shop')
+})
+
+test('the window keeps where it stands for the next start’s first frame, and a chat carried in', () => {
+  const kept = storage()
+  kept.keeping.setItem('k.layout./w/shop', JSON.stringify({ side: 340 }))
+  const window = machineWindow(deps({ storage: kept.keeping }))
+  expect(keptPlace(kept.keeping)).toEqual({ machine: 'Shop', project: 'shop', side: 340 })
+  expect(window.store.snapshot().route).toEqual({ kind: 'home' })
+  const none = storage()
+  const at = { id: 'm1', name: 'Shop', folder: '/w', kept: 'k', closed: true, chat: 's7' }
+  const opened = machineWindow(deps({ storage: none.keeping, at }))
+  expect(keptPlace(none.keeping)).toEqual({ machine: 'Shop', project: null })
+  const { route } = opened.store.snapshot()
+  expect(route.kind === 'session' && String(route.session)).toBe('s7')
 })
 
 test('the page’s own account acts go to its account, never to the machine', () => {

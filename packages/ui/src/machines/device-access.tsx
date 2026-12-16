@@ -10,6 +10,7 @@ import type { DeviceRow } from '@localix-code/contracts'
 import { SettingsItemRow } from '@localix-code/ui-kit'
 import { useState } from 'react'
 
+import { SkeletonBar } from '../controls/skeleton.tsx'
 import { FactRow, Group, Row } from '../home/daemon-rows.tsx'
 import { DevicePage } from './device-page.tsx'
 import type { DeviceAct } from './device-roles.ts'
@@ -62,7 +63,16 @@ export function DeviceAccess(props: {
     )
   return (
     <Group note="What may reach this machine, and what each may do here.">
-      {props.read ? null : <SettingsItemRow title="Reading the devices…" muted />}
+      {/* Until the list is read, its rows' places wait as skeletons: no sentence, no empty list. */}
+      {props.read
+        ? null
+        : [0, 1].map((index) => (
+            <SettingsItemRow
+              key={index}
+              title={<SkeletonBar width={index === 0 ? '40%' : '28%'} height={11} />}
+              detail={<SkeletonBar width="56%" height={8} />}
+            />
+          ))}
       {props.devices.map((device) =>
         isOwn(device) ? (
           <FactRow

@@ -172,7 +172,7 @@ test('this device is asked before it gives up managing the machine, and cannot r
   await shown.end()
 })
 
-test('until the machine’s list is read, the page says it is reading', async () => {
+test('until the machine’s list is read, its rows wait at their places as skeletons', async () => {
   page.document.body.innerHTML = ''
   const node = page.document.createElement('div')
   page.document.body.append(node)
@@ -189,7 +189,9 @@ test('until the machine’s list is read, the page says it is reading', async ()
       />,
     ),
   )
-  expect(text()).toContain('Reading the devices…')
+  // No sentence while the list is read: its rows' places, as skeletons.
+  expect(text()).not.toContain('Reading')
+  expect(document.querySelectorAll('.lx-settings-item-row .lx-skeleton').length).toBeGreaterThan(0)
   await act(async () => root.unmount())
 })
 

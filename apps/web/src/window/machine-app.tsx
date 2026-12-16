@@ -54,7 +54,7 @@ export interface MachineAppParts {
   readonly closed: boolean
   readonly closeProject: () => void
   readonly request: Request
-  readonly openProject: (path: string) => void
+  readonly openProject: (path: string, chat?: string) => void
   /** Opens the machine in use's own sheet; none where the machine has none. */
   readonly manageServer?: () => void
   /** Adds a machine whatever the list holds (a phone's own server); else as the account adds. */

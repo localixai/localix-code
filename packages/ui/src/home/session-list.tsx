@@ -24,6 +24,7 @@ import { openedHere, useOpenedHere } from './sessions-here.ts'
 import type { SessionManage } from './session-manage.tsx'
 import type { WorkSessions } from './session-work.tsx'
 import { WorkBand } from './session-work.tsx'
+import { SearchField } from '../controls/fields.tsx'
 
 /** The page preference that shows chats of every folder. */
 const ALL_FOLDERS = 'sessions.all-folders'
@@ -64,21 +65,7 @@ function Search(props: {
   readonly field: RefObject<HTMLInputElement | null> | undefined
 }) {
   const { query, setQuery } = props
-  return (
-    <label className="lx-search">
-      <Icon name="search" />
-      <input
-        ref={props.field}
-        type="search"
-        value={query}
-        placeholder="Search chats"
-        aria-label="Search chats"
-        spellCheck={false}
-        onChange={(event) => setQuery(event.target.value)}
-        onKeyDown={(event) => (event.key === 'Escape' && query ? setQuery('') : undefined)}
-      />
-    </label>
-  )
+  return <SearchField query={query} set={setQuery} label="Search chats" field={props.field} />
 }
 
 function Scope(props: {

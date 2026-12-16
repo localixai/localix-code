@@ -1,24 +1,26 @@
 /**
  * A window with no project: the one thing to do is to choose one, on every host. Every session
- * runs in a project (its agent works in its folder), so before one is open there is no session
- * list, no terminal and no composer; the window shows only this (TERM-124). Under the lab's mark:
+ * runs in a project (its agent works in its folder), so before one is open there is no terminal
+ * and no composer; the side lists every project's chats, and the middle is this (TERM-124). Under the lab's mark:
  * the machine it is on, Open Folder… with its keys where the host opens folders, and the
  * machine's recent projects, pinned first, each with its folder and when it was last opened,
  * opened with one press. A search field stands over them once there are more than a few. With no
  * machine in use there is nothing to open a folder on: it says so and offers the machines (and
- * adding one, where the host can); while the machine is reached it says that, and waits.
+ * adding one, where the host can); while the machine is reached the chooser stands as it will,
+ * its recent rows waiting as skeletons (`docs/ui.md`, Waiting: structure first).
  */
 import type { ProjectRow } from '@localix-code/contracts'
 import { useState } from 'react'
 
 import { useCan } from '../abilities.tsx'
-import { StartList } from '../controls/start-list.tsx'
+import { StartList, StartListWaiting } from '../controls/start-list.tsx'
 import type { Start } from '../controls/start-list.tsx'
 import { useHost } from '../host.tsx'
-import { Codicon, Icon } from '../icons/icon.tsx'
+import { Codicon } from '../icons/icon.tsx'
 import { useSlots } from '../slots.tsx'
 import { keyWords } from '../workspace/keys.ts'
 import { ago } from './app-updates.ts'
+import { SearchField } from '../controls/fields.tsx'
 
 /** From how many projects the list offers its search. */
 const SEARCH_FROM = 7
@@ -48,17 +50,8 @@ function matching(projects: readonly ProjectRow[], query: string): readonly Proj
 export type Reach = 'ready' | 'starting' | 'none'
 
 /** The chooser's middle while there is no machine to open a project on. */
-function NoMachine(props: {
-  readonly reach: 'starting' | 'none'
-  readonly machine: string | null
-}) {
+function NoMachine() {
   const { places, machines } = useSlots()
-  if (props.reach === 'starting')
-    return (
-      <p className="lx-quiet lx-project-chooser-none" aria-busy="true">
-        {props.machine ? `Connecting to ${props.machine}…` : 'Connecting…'}
-      </p>
-    )
   const starts: Start[] = [
     ...(places
       ? [
@@ -84,6 +77,45 @@ function NoMachine(props: {
   )
 }
 
+/** The chooser's head: the lab's mark, what to do, and the machine it is on where named. */
+function Head({ machine }: { readonly machine?: string | null | undefined }) {
+  return (
+    <header className="lx-project-chooser-head">
+      <span className="lx-empty-mark" aria-hidden="true" />
+      <h1 className="lx-project-chooser-title">Open a Project</h1>
+      {machine ? <p className="lx-project-chooser-said">On {machine}</p> : null}
+    </header>
+  )
+}
+
+/** The machine's recent projects, each opened with one press, a search over many. */
+function Recent(props: { readonly projects: readonly ProjectRow[]; readonly home: string | null }) {
+  const { openProject } = useSlots()
+  const [query, setQuery] = useState('')
+  const now = Date.now()
+  const projects: Start[] = matching(props.projects, query).map((project) => ({
+    id: project.path,
+    label: project.name,
+    detail: shortPath(project.path, props.home),
+    aside: ago(project.openedAt, now),
+    glyph: glyph('folder'),
+    run: () => openProject?.(project.path),
+  }))
+  return (
+    <section className="lx-project-chooser-recent" aria-label="Recent projects">
+      <h2 className="lx-project-chooser-label">Recent</h2>
+      {props.projects.length >= SEARCH_FROM ? (
+        <SearchField query={query} set={setQuery} label="Search projects" />
+      ) : null}
+      {projects.length > 0 ? (
+        <StartList label="Open a project" starts={projects} />
+      ) : (
+        <p className="lx-quiet lx-project-chooser-none">No project matches.</p>
+      )}
+    </section>
+  )
+}
+
 export function NoFolder(props: {
   readonly projects: readonly ProjectRow[]
   /** How the window stands with its machine; in use where not said. */
@@ -96,18 +128,6 @@ export function NoFolder(props: {
   const host = useHost()
   const opens = useCan('folder.open')
   const { openProject } = useSlots()
-  const [query, setQuery] = useState('')
-  const now = Date.now()
-  const home = props.home ?? null
-  const listed = openProject ? matching(props.projects, query) : []
-  const projects: Start[] = listed.map((project) => ({
-    id: project.path,
-    label: project.name,
-    detail: shortPath(project.path, home),
-    aside: ago(project.openedAt, now),
-    glyph: glyph('folder'),
-    run: () => openProject?.(project.path),
-  }))
   const open: Start = {
     id: 'open-folder',
     label: 'Open Folder…',
@@ -117,47 +137,26 @@ export function NoFolder(props: {
   }
   const recent = openProject !== undefined && props.projects.length > 0
   const reach = props.reach ?? 'ready'
-  if (reach !== 'ready')
+  if (reach === 'none')
     return (
       <div className="lx-project-chooser">
-        <header className="lx-project-chooser-head">
-          <span className="lx-empty-mark" aria-hidden="true" />
-          <h1 className="lx-project-chooser-title">Open a Project</h1>
-        </header>
-        <NoMachine reach={reach} machine={props.machine ?? null} />
+        <Head />
+        <NoMachine />
       </div>
     )
+  const waiting = reach === 'starting'
   return (
-    <div className="lx-project-chooser">
-      <header className="lx-project-chooser-head">
-        <span className="lx-empty-mark" aria-hidden="true" />
-        <h1 className="lx-project-chooser-title">Open a Project</h1>
-        {props.machine ? <p className="lx-project-chooser-said">On {props.machine}</p> : null}
-      </header>
+    <div className="lx-project-chooser" aria-busy={waiting || undefined}>
+      <Head machine={props.machine} />
       {opens ? <StartList label="Open a folder" starts={[open]} /> : null}
-      {recent ? (
+      {waiting ? (
+        // The machine's recent projects on their way: their rows' places, never a sentence.
         <section className="lx-project-chooser-recent" aria-label="Recent projects">
           <h2 className="lx-project-chooser-label">Recent</h2>
-          {props.projects.length >= SEARCH_FROM ? (
-            <label className="lx-search">
-              <Icon name="search" />
-              <input
-                type="search"
-                value={query}
-                placeholder="Search projects"
-                aria-label="Search projects"
-                spellCheck={false}
-                onChange={(event) => setQuery(event.target.value)}
-                onKeyDown={(event) => (event.key === 'Escape' && query ? setQuery('') : undefined)}
-              />
-            </label>
-          ) : null}
-          {projects.length > 0 ? (
-            <StartList label="Open a project" starts={projects} />
-          ) : (
-            <p className="lx-quiet lx-project-chooser-none">No project matches.</p>
-          )}
+          <StartListWaiting count={3} two />
         </section>
+      ) : recent ? (
+        <Recent projects={props.projects} home={props.home ?? null} />
       ) : (
         <p className="lx-quiet lx-project-chooser-none">The projects you open show here.</p>
       )}

@@ -20,6 +20,7 @@ import { SignInAsk } from './sign-in-ask.tsx'
 import { RunDetails, SignInRunning, screenText } from './sign-in-run.tsx'
 import type { SignInStage } from './sign-in-stage.ts'
 import { signInStage } from './sign-in-stage.ts'
+import { SearchField } from '../controls/fields.tsx'
 
 /** Past this many ways a filter stands above them. */
 const MANY = 6
@@ -101,17 +102,12 @@ function Ways({
       ) : null}
       <RunDetails lines={lines} />
       {ways.length > MANY ? (
-        <label className="lx-search lx-signin-filter">
-          <Icon name="search" />
-          <input
-            type="search"
-            value={filter}
-            placeholder="Find a way to sign in"
-            aria-label="Find a way to sign in"
-            spellCheck={false}
-            onChange={(event) => setFilter(event.target.value)}
-          />
-        </label>
+        <SearchField
+          query={filter}
+          set={setFilter}
+          label="Find a way to sign in"
+          className="lx-signin-filter"
+        />
       ) : null}
       {ways.length === 0 ? (
         <p className="lx-signin-lead">{`${harness.name} names no way to sign in here.`}</p>

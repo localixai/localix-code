@@ -8,7 +8,6 @@ import { SettingsSection } from '@localix-code/ui-kit'
 import { Fragment, useState } from 'react'
 
 import { Button } from '../controls/button.tsx'
-import { Icon } from '../icons/icon.tsx'
 import type { WorkspaceKey } from '../workspace/key-table.ts'
 import { onMac, WORKSPACE_KEYS } from '../workspace/key-table.ts'
 import { keyLabel } from '../workspace/keys.ts'
@@ -17,6 +16,7 @@ import { clashes, resetKeys, useShortcuts } from '../workspace/shortcuts.ts'
 import { useRecorder } from './key-recorder.ts'
 import { keyFound } from './key-search.ts'
 import { KeyAsk, KeyRow } from './settings-key-row.tsx'
+import { SearchField } from '../controls/fields.tsx'
 
 function Search(props: {
   readonly query: string
@@ -26,19 +26,12 @@ function Search(props: {
   const { query, set } = props
   return (
     <div className="lx-pref-keys-find">
-      <label className="lx-search">
-        <Icon name="search" />
-        <input
-          type="search"
-          value={query}
-          placeholder="Search by name or keys, such as “cmd d”"
-          aria-label="Search Shortcuts"
-          spellCheck={false}
-          autoComplete="off"
-          onChange={(event) => set(event.target.value)}
-          onKeyDown={(event) => (event.key === 'Escape' && query ? set('') : undefined)}
-        />
-      </label>
+      <SearchField
+        query={query}
+        set={set}
+        label="Search Shortcuts"
+        hint="Search by name or keys, such as “cmd d”"
+      />
       <p className="lx-pref-keys-hint">
         Press a shortcut’s keys to record new ones: Esc cancels, {props.mac ? '⌫' : 'Backspace'}{' '}
         removes it.

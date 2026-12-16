@@ -1,16 +1,14 @@
 /**
- * A new chat's first prompt while it starts, in the middle of the chat as every empty and waiting
- * place is said: one quiet line. Why one did not start is said over the composer, with its Retry
- * (`dock/alerts.ts`).
+ * A new chat's first prompt while it starts: the chat's log at its places, as the kit's skeleton
+ * (`session/opening-log.tsx`), the chat taking its place as it comes; never a sentence in the
+ * middle. Why one did not start is said over the composer, with its Retry (`dock/alerts.ts`).
  */
-import { ShimmerText } from '../motion/shimmer-text.tsx'
+import { OpeningLog } from '../session/opening-log.tsx'
 
 export function LaunchState() {
   return (
-    <div className="lx-draft-body lx-draft-waiting" aria-busy="true">
-      <p className="lx-quiet lx-starting" role="status">
-        <ShimmerText>Starting the chat…</ShimmerText>
-      </p>
+    <div className="lx-draft-body" aria-busy="true" aria-label="Starting the chat">
+      <OpeningLog />
     </div>
   )
 }

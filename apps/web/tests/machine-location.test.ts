@@ -73,6 +73,19 @@ test('choosing a machine or a project goes to an address that names it', () => {
   expect(opening.storage.get('localix.preview.project.m1')).toBe('/w/two')
 })
 
+test('a chat chosen with no project open goes with its project, read once by the next window', () => {
+  const opening = here('https://code.test/')
+  machineLocation(MACHINES, opening.at).openProject('/w/shop', 's7')
+  expect(opening.went).toEqual(['https://code.test/?machine=m1&project=p2&chat=s7'])
+  const next = here(opening.went[0] ?? '', Object.fromEntries(opening.storage))
+  const where = machineLocation(MACHINES, next.at)
+  expect(where.folder).toBe('/w/shop')
+  expect(where.chat).toBe('s7')
+  // Read once: a reload of the window keeps the project, not the press.
+  expect(next.shown()).toBe('https://code.test/?machine=m1&project=p2')
+  expect(machineLocation(MACHINES, here('https://code.test/').at).chat).toBeNull()
+})
+
 /** The window opened at `address` on a machine whose home is `root` (empty: not known). */
 const open = (address: string, root: string, kept: Record<string, string> = {}) => {
   const page = here(`http://127.0.0.1:5311/${address}`, kept)

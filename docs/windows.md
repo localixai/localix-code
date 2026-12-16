@@ -84,6 +84,9 @@ the host opens folders.
 
 The side (`side.tsx`) shows three views of the project the crumbs name: **Sessions** (its chats),
 **Files** (its tree) and **Git** (its changes, each opening its diff), with New Chat beside them.
+Every window holds it, a project open or not: with none, Sessions alone, the machine's recent
+projects over every project's chats, each under its project's name, and a chat chosen there opens
+its project with the chat in front (`chat-project.ts`); it folds into its rail as any side does.
 The chosen view is the page's to keep (`layout-store.ts`). A session is renamed in its row by a
 double click on it (`home/session-row.tsx`); its second line says what waits on the person, else
 its agent and whether it is at work. **Search Sessions** (⇧⌘A) puts the keys in the sessions'
@@ -105,6 +108,11 @@ the workspace when that is less (`panes.ts`). Put away (its button, ⌃⌘S, or 
 its least), it slides out to the left while the panes glide into its place (`side-frame.tsx`),
 at once under Reduce Motion; shut, a narrow rail stands where it was (`shut-side.tsx`), with a
 tile for the chat and for each open tab, and its edge pulled brings the side back.
+
+Before the account and the machine have answered, the window's first frame is its own frame at
+its final geometry (`window-skeleton.tsx`): the bar naming the machine and project it last showed
+(kept as the window is made, `kept-place.ts`), the side at the width it had, the panes and the
+foot, each part that waits drawn as a skeleton (docs/ui.md, Waiting: structure first).
 
 ## The keyboard on panes
 

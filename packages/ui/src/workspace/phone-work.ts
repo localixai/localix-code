@@ -153,11 +153,6 @@ function diffStepsOf(doc: Doc, changed: readonly string[], front: Front, work: W
   }
 }
 
-/** Whether the window holds its side: a project open, a layer of it (Settings), or a phone,
- *  whose drawer holds where the person is and Settings even with no project open. */
-export const holdsSide = (project: boolean, layered: boolean, phone: boolean): boolean =>
-  project || layered || phone
-
 /** What the phone's top line says: the chat's name over "project · machine". */
 export function phoneTitleOf(at: {
   readonly view: Pick<ViewState, 'sessions'>

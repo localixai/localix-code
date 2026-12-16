@@ -40,6 +40,7 @@ import type { Transport } from './platform/port.ts'
 import type { PageReading } from './page-reader.ts'
 import type { PageProbes } from './platform/port.ts'
 import { machineHost } from './relay-host.ts'
+import { keepPlace } from './kept-place.ts'
 import { keyed, openCarried, routeOf } from './window-place.ts'
 
 /** The version the page says it is to every machine: the app's, from its package.json. */
@@ -54,6 +55,8 @@ interface WindowAt {
   readonly kept: string
   /** No project open: the workspace stands with no folder. */
   readonly closed: boolean
+  /** A chat carried in with the project, shown in front (`machine-location.ts`). */
+  readonly chat?: string | null
 }
 
 export interface MachineWindowDeps {
@@ -109,6 +112,21 @@ const pageReading = (probes: PageProbes): PageReading => ({
   log: (text) => consoleLog.debug(text),
 })
 
+/** Where the window stands, kept for the next start's first frame before the account answers:
+ *  its machine, its project's name, and the side's width the person set. */
+function keepWhere(
+  storage: MachineWindowDeps['storage'] & object,
+  at: WindowAt,
+  layout: LayoutStore,
+) {
+  const side = layout.get().side
+  keepPlace(storage, {
+    machine: at.name,
+    project: at.closed ? null : (at.folder.split(/[\\/]/).findLast(Boolean) ?? at.folder),
+    ...(side === undefined ? {} : { side }),
+  })
+}
+
 export function machineWindow(deps: MachineWindowDeps): MachineWindow {
   const { at, hub } = deps
   const storage = deps.storage ?? localStorage
@@ -159,13 +177,15 @@ export function machineWindow(deps: MachineWindowDeps): MachineWindow {
   intents.act = actOf(deps.acts, host.act)
   host.act({ type: 'ready' })
   lens?.tell()
-  const route = routeOf(carry)
+  const layout = createLayoutStore(storage, keyed(`${at.kept}.layout.${at.folder}`, name))
+  keepWhere(storage, at, layout)
+  const route = routeOf(carry, at.chat ?? null)
   if (route !== null) store.host.navigate(route)
   return {
     store,
     asks,
     docs,
-    layout: createLayoutStore(storage, keyed(`${at.kept}.layout.${at.folder}`, name)),
+    layout,
     host,
     readers: workspaceOf(host.request, at.folder, host.project),
     act: intents.act,

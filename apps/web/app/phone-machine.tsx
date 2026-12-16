@@ -49,9 +49,9 @@ export function machineParts(
   hub: { readonly machines: Machines; readonly scope: Scope | null },
 ) {
   const location = machineLocation(list)
-  const { machine, folder, kept, closed } = location
+  const { machine, folder, kept, closed, chat } = location
   const built = machineWindow({
-    at: { id: machine.id, name: machine.name, folder, kept, closed },
+    at: { id: machine.id, name: machine.name, folder, kept, closed, chat },
     connect: reachOf(machine, reaches),
     signOut: () =>
       void reaches.account?.gate.signOut().then(() => globalThis.location.assign('./')),

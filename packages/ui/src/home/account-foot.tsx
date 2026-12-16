@@ -16,6 +16,7 @@ import { NO_ACCOUNT } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
 
 import { Menu } from '../controls/menu.tsx'
+import { SkeletonBar } from '../controls/skeleton.tsx'
 import type { ListEntry } from '../controls/option-list.tsx'
 import { useHost } from '../host.tsx'
 import { Icon } from '../icons/icon.tsx'
@@ -186,11 +187,15 @@ const ROWS: Readonly<
 /** Whether localixd has said anything of the account: before, it is the view's `NO_ACCOUNT`. */
 export const accountRead = (account: LocalixAccountView): boolean => account !== NO_ACCOUNT
 
-/** The row while the account is read: its place and size kept, nothing said yet. */
+/** The row while the account is read: its place and size kept, its picture and name waiting
+ *  as the kit's skeleton (the picture alone at a rail's foot), nothing said yet. */
 function Reading({ size }: { readonly size: AcctSize }) {
   return (
     <div className="lx-acct" data-size={size} aria-busy="true" aria-label="Account">
-      <span className="lx-acct-glyph" />
+      <span className="lx-acct-glyph">
+        <SkeletonBar width="100%" height={24} round />
+      </span>
+      {size === 'rail' ? null : <SkeletonBar width="45%" height={10} />}
     </div>
   )
 }

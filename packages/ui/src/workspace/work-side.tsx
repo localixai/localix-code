@@ -21,6 +21,8 @@ import type { WorkspaceReaders } from './readers.ts'
 import type { ReactNode } from 'react'
 import type { OnDisk } from './tree-ways.ts'
 import { treeWays } from './tree-ways.ts'
+import type { OpenProject } from './chat-project.ts'
+import { useChatBringsProject } from './chat-project.ts'
 
 /** What of the workspace's own props the side draws from. */
 interface SideParts {
@@ -30,7 +32,7 @@ interface SideParts {
   readonly docs: DocsStore
   readonly lead?: ReactNode
   readonly ownAccount?: boolean
-  readonly openProject?: ((path: string) => void) | undefined
+  readonly openProject?: OpenProject | undefined
   readonly onDisk?: OnDisk | undefined
 }
 
@@ -75,6 +77,8 @@ export interface WorkSideProps {
 export function WorkSide(props: WorkSideProps) {
   const { frame, parts, front } = props
   const { store, readers, folder } = parts
+  // The side stands in every window: a chat chosen with no project open brings its project.
+  useChatBringsProject(store, folder, parts.openProject)
   const inFront = frontOf(props.work.docs)
   const shared: Omit<SideProps, 'fold' | 'sessionSearch'> = {
     store,

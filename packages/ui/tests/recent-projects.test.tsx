@@ -1,7 +1,8 @@
 /**
  * A window with no project open (a browser, which cannot know the computer's home) is never blank:
  * its side lists the machine's recent projects as localixd orders them, pinned first, each opened
- * with one press; with none listed, nothing stands in their place.
+ * with one press; while they are read their rows' places wait as skeletons, and with none
+ * listed, nothing stands in their place.
  */
 import { afterAll, expect, test } from 'bun:test'
 import { act } from 'react'
@@ -17,9 +18,12 @@ import { openPage } from './support/page.ts'
 const page = openPage()
 afterAll(() => page.happyDOM.close())
 
-/** A store whose view lists `projects` and never changes. */
-const storeOf = (projects: readonly ProjectRow[]): PageStore => {
-  const shot = { view: { ...EMPTY_STATE, projects } }
+/** A store whose view lists `projects` and never changes: its machine answered and its lists
+ *  read, unless `reading`. */
+const storeOf = (projects: readonly ProjectRow[], reading = false): PageStore => {
+  const connection = { ...EMPTY_STATE.connection, phase: reading ? 'starting' : 'ready' }
+  const listing = reading ? 'loading' : 'complete'
+  const shot = { view: { ...EMPTY_STATE, connection, listing, projects } }
   return { subscribe: () => () => undefined, snapshot: () => shot } as unknown as PageStore
 }
 
@@ -50,5 +54,14 @@ test('with no project listed, nothing stands in their place', async () => {
   const root = createRoot(document.body)
   await act(async () => root.render(<RecentProjects store={storeOf([])} open={() => undefined} />))
   expect(document.body.textContent).toBe('')
+  await act(async () => root.unmount())
+})
+
+test('while the machine’s lists are read, the group’s rows wait at their places', async () => {
+  const root = createRoot(document.body)
+  await act(async () =>
+    root.render(<RecentProjects store={storeOf([], true)} open={() => undefined} />),
+  )
+  expect(document.body.querySelector('[aria-busy="true"] .lx-skeleton-rows')).not.toBeNull()
   await act(async () => root.unmount())
 })

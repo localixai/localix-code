@@ -12,7 +12,7 @@ import type { HarnessView, SessionView, SettingsView } from '@localix-code/contr
 
 import { useAgents } from '../agents-context.tsx'
 import { useHost } from '../host.tsx'
-import { ShimmerText } from '../motion/shimmer-text.tsx'
+import { SkeletonBar } from '../controls/skeleton.tsx'
 import { AddMenu } from './add-menu.tsx'
 import type { FolderSlot } from './folder-button.tsx'
 import { FolderButton } from './folder-button.tsx'
@@ -142,8 +142,14 @@ export function Toolbar(props: ToolbarProps) {
       {folder ? <FolderButton name={folder.name} choose={folder.choose} /> : null}
       <div ref={fit.room} className="lx-pickers">
         {loading ? (
-          <span className="lx-foot-chip lx-foot-placeholder" role="status">
-            <ShimmerText>Loading models</ShimmerText>
+          // The pickers' place while the models are read: a chip's skeleton, named for
+          // assistive tools, so the chips take its place with nothing moving.
+          <span
+            className="lx-foot-chip lx-foot-placeholder"
+            role="status"
+            aria-label="Loading models"
+          >
+            <SkeletonBar width="5.5rem" height={10} />
           </span>
         ) : null}
         {plan.mode ? (

@@ -40,11 +40,17 @@ export interface PageAccountDeps {
   readonly probe?: () => Promise<boolean>
   /** A sign-in with nothing shown for a tab with no session (`GateDeps.silent`); none, never. */
   readonly silent?: GateDeps['silent']
+  /** Whether this device is most likely signed in as the page starts (it signed in before, or is
+   *  back from leaving to sign in); none, whether the way in keeps a session. */
+  readonly expected?: () => boolean
 }
 
 export interface PageAccount {
   readonly gate: AccountGate
   readonly config: AccountConfig
+  /** Whether this device was most likely signed in as the page started: its first frame is the
+   *  window's skeleton, not the ways in (`window/first-frame.ts`). */
+  readonly expected: boolean
   /** Whether the person asked for the account in this run (the gate's steps are shown). */
   readonly asked: () => boolean
   /** The session and the account's machines, once the gate opened; null before. */
@@ -72,6 +78,8 @@ export function pageAccount(deps: PageAccountDeps): PageAccount {
     refreshed: deps.refreshed,
     signedOut: (refused) => gate.sessionEnded(refused),
   })
+  // Read before the first pass: a sign-in kept, under way, or the host's own word.
+  const expected = deps.expected?.() ?? (way.profile() !== null || way.underWay())
   const gate: AccountGate = new AccountGate({
     account: way,
     href: () => answer,
@@ -105,6 +113,7 @@ export function pageAccount(deps: PageAccountDeps): PageAccount {
   return {
     gate,
     config: deps.config,
+    expected,
     asked: () => asked,
     opened: () => opened,
     view: () =>

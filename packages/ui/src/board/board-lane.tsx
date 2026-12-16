@@ -11,6 +11,7 @@ import type { DragEvent, RefObject } from 'react'
 import { Fragment, useRef, useState } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
+import { SkeletonBar } from '../controls/skeleton.tsx'
 import { Menu } from '../controls/menu.tsx'
 import type { DragPayload } from '../drag/payload.ts'
 import { dragUnderWay } from '../drag/payload.ts'
@@ -97,6 +98,22 @@ export interface LaneProps {
   readonly acts: BoardActs
   readonly open: CardOpen
   readonly selected: string | null
+  /** The folder's tasks are still being read: an empty column is not said empty yet. */
+  readonly waiting?: boolean
+}
+
+/** A column's cards while the folder's tasks are read: two cards' places, as skeletons. */
+function CardsWaiting() {
+  return (
+    <>
+      {['72%', '54%'].map((width) => (
+        <div key={width} className="lx-board-card lx-waiting" data-waiting="" aria-hidden="true">
+          <SkeletonBar width={width} height={11} />
+          <SkeletonBar width="38%" height={8} />
+        </div>
+      ))}
+    </>
+  )
 }
 
 /**
@@ -180,7 +197,8 @@ export function BoardLane(props: LaneProps) {
           </Fragment>
         ))}
         {over && before === null ? slot : null}
-        {cards.length === 0 && !over ? (
+        {cards.length === 0 && !over && props.waiting === true ? <CardsWaiting /> : null}
+        {cards.length === 0 && !over && props.waiting !== true ? (
           <p className="lx-board-empty">
             {known === null ? 'Cards of a newer localixd' : COLUMN_EMPTY[known]}
           </p>

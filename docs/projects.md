@@ -49,7 +49,9 @@ project ─┬─ work session        a chat and its documents: files, diffs, te
   by keeps its size, so nothing it holds is told a new one (`split-view.tsx`).
 - **Close Project** (⌃⌘W) leaves the window with no project open, on the choice of a project
   (`project-choice.tsx`: the machine's recent projects and its folders); the project's sessions,
-  documents and board stay as kept.
+  documents and board stay as kept. The side stays: the recent projects over every project's
+  chats, each under its project's name. A chat chosen there, from Chat History or from the
+  palette opens its project with that chat in front (`chat-project.ts`, the address's `chat`).
 
 ## Restore
 

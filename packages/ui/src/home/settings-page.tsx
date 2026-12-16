@@ -40,7 +40,10 @@ import { GeneralSection } from './settings-general.tsx'
 import { KeysSection } from './settings-keys.tsx'
 import { AppearanceSection, TerminalSection } from './settings-look.tsx'
 import { Usage } from './usage-page.tsx'
+import { SectionBody, sectionWaits } from './settings-waiting.tsx'
+import { useReached } from './use-reached.ts'
 import { ChosenMark } from '../motion/chosen-mark.tsx'
+import { SearchField } from '../controls/fields.tsx'
 
 /** The Localix Account: the window's own where the host signs in itself, else localixd's. */
 function AccountPlace({ state }: { readonly state: ViewState }) {
@@ -123,18 +126,7 @@ function Nav(props: {
         </button>
       ) : null}
       {phone ? null : (
-        <label className="lx-search">
-          <Icon name="search" />
-          <input
-            type="search"
-            value={query}
-            placeholder="Search"
-            aria-label="Search settings"
-            spellCheck={false}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => (event.key === 'Escape' && query ? setQuery('') : undefined)}
-          />
-        </label>
+        <SearchField query={query} set={setQuery} label="Search settings" hint="Search" />
       )}
       {groups.map(({ group, places }) =>
         places.length === 0 ? null : (
@@ -194,7 +186,13 @@ export function SettingsSectionPage(props: {
     putSectionPath(next)
   }, [])
   useEffect(() => () => putSectionPath([]), [])
-  const body = BODIES[at]({ state: props.state, here, machine, n })
+  const reached = useReached(props.state.connection.phase)
+  // Rows still on their way wait at their places, never an empty page or an answer said early.
+  const body = (
+    <SectionBody key={at} waits={sectionWaits(at, props.state, reached)}>
+      {BODIES[at]({ state: props.state, here, machine, n })}
+    </SectionBody>
+  )
   return (
     <motion.section
       key={at}

@@ -1,8 +1,9 @@
 /**
  * The account gate as a person sees it and presses it, each step the first screen's look (the
- * product's picture, its name, one sentence, cards): a card per way to sign in, with why the last
- * one did not finish; and a stop that says why, with Try Again and Sign Out each doing what it
- * says. This device joining the account is the window's dialog (`join-ask.test.tsx`).
+ * lab's mark, the product's name, one sentence, its actions): the ways to sign in as equal rows
+ * with what signing in shares said once under them, and why the last one did not finish; and a
+ * stop that says why, with Try Again and Sign Out each doing what it says. This device joining
+ * the account is the window's dialog (`join-ask.test.tsx`).
  */
 import { afterAll, expect, test } from 'bun:test'
 import { act } from 'react'
@@ -30,7 +31,7 @@ const lead = (host: HTMLElement) => host.querySelector('.lx-first-lead')?.textCo
 const pressed = (host: HTMLElement, name: string): void => {
   const button = [...host.querySelectorAll('button')].find(
     (each) =>
-      each.textContent === name || each.querySelector('.lx-where-way-title')?.textContent === name,
+      each.textContent === name || each.querySelector('.lx-first-row-label')?.textContent === name,
   )
   if (!button) throw new Error(`no ${name} in ${host.textContent}`)
   act(() => button.click())
@@ -52,11 +53,21 @@ test('signing in offers each way the host has, and says why the last one stopped
   })
   expect(host.querySelector('h1')?.textContent).toBe('Localix Code')
   expect(host.querySelector('.lx-first-top > .lx-empty-mark')).not.toBeNull()
-  expect(lead(host)).toBe('Sign in to start')
-  // Each way says itself once, a button with its name: no sentence repeated under each.
-  expect(
-    [...host.querySelectorAll('.lx-gate-ways > button')].map((way) => way.textContent),
-  ).toEqual(['Continue with GitHub', 'Continue with Google'])
+  // The sentence says what the product is; the rows say what to do.
+  expect(lead(host)).toBe('Your coding agents on your machines')
+  // The ways are equal, as they are to a person: rows of one kind, none the primary, and no
+  // sentence repeated under each.
+  const ways = [...host.querySelectorAll('.lx-gate-ways > button')]
+  expect(ways.map((way) => way.querySelector('.lx-first-row-label')?.textContent)).toEqual([
+    'Continue with GitHub',
+    'Continue with Google',
+  ])
+  expect(new Set(ways.map((way) => way.className)).size).toBe(1)
+  expect(ways.every((way) => way.querySelector('.lx-first-row-detail') === null)).toBe(true)
+  // What signing in shares is said once, in the account service's own words.
+  expect(host.querySelector('.lx-gate-promise')?.textContent).toBe(
+    'We never post anything or read your repositories.',
+  )
   pressed(host, 'Continue with Google')
   expect(started).toEqual(['google'])
   expect(host.querySelector('[role="status"]')?.textContent).toBe('The sign-in was cancelled.')
@@ -101,12 +112,6 @@ test('a stop the host goes on from by itself says when, beside Try Again', async
     signOut: () => undefined,
   })
   expect(quiet.textContent).not.toContain('by itself')
-})
-
-test('while the account answers, one quiet sentence and nothing to press', async () => {
-  const host = await draw({ kind: 'waiting' })
-  expect(lead(host)).toBe('One moment…')
-  expect(host.querySelectorAll('button')).toHaveLength(0)
 })
 
 test('while the browser has the sign-in, where to finish it and nothing to press', async () => {

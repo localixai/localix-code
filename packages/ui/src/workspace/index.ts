@@ -1,5 +1,7 @@
 /** A project's workspace for a page: the side, the work session's documents, the chat beside. */
 export { Workspace } from './workspace.tsx'
+export { WindowSkeleton } from './window-skeleton.tsx'
+export type { KeptPlace } from './window-skeleton.tsx'
 export { FolderWalk } from './folder-walk.tsx'
 export { FolderPicker } from './folder-picker.tsx'
 export type { FolderWalkProps, WalkFolder } from './folder-walk.tsx'

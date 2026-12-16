@@ -1,7 +1,6 @@
 /**
- * A new chat's first prompt while it starts is said in the middle of the chat, as every empty and
- * waiting place is ("Starting localixd" too); why one did not start is said over the composer
- * (`alerts.test.tsx`).
+ * A new chat's first prompt while it starts: the chat's log at its places as skeletons, never a
+ * sentence in the middle; why one did not start is said over the composer (`alerts.test.tsx`).
  */
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { Window } from 'happy-dom'
@@ -26,14 +25,15 @@ afterAll(async () => {
   await page.happyDOM.close()
 })
 
-test('while the first prompt waits, the chat says it is starting in its middle', async () => {
+test('while the first prompt waits, the chat’s log stands as skeletons where it will be', async () => {
   const root = page.document.createElement('div')
   page.document.body.append(root)
   await act(async () => {
     createRoot(root as unknown as Element).render(<LaunchState />)
   })
   const body = root.querySelector('.lx-draft-body')
-  expect(body?.classList.contains('lx-draft-waiting')).toBe(true)
   expect(body?.getAttribute('aria-busy')).toBe('true')
-  expect(body?.querySelector('[role="status"]')?.textContent).toBe('Starting the chat…')
+  expect(body?.getAttribute('aria-label')).toBe('Starting the chat')
+  expect(body?.textContent).toBe('')
+  expect(body?.querySelectorAll('.lx-log-skeleton .lx-skeleton').length).toBe(4)
 })

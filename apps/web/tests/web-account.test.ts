@@ -98,3 +98,19 @@ test('a sign-out the service does not answer keeps the session and the flag', as
   expect(page.localStorage.getItem(KNOWN)).toBe('1')
   expect(service.signedIn).toBe(true)
 })
+
+test('the page expects to be signed in where it signed in before, or is back from signing in', async () => {
+  // Never signed in here: the ways in are its first frame.
+  expect(webAccount(CONFIG, () => undefined, 'a').expected).toBe(false)
+  page.localStorage.setItem(KNOWN, '1')
+  expect(webAccount(CONFIG, () => undefined, 'b').expected).toBe(true)
+  page.localStorage.clear()
+  page.sessionStorage.clear()
+  // A tab that left to sign in is back: the window's skeleton, not the ways in again. The flag is
+  // the tab's, read once as the page starts.
+  const leaving = await load()
+  await leaving.gate.start('github')
+  expect(went.length).toBeGreaterThan(0)
+  expect(webAccount(CONFIG, () => undefined, 'c').expected).toBe(true)
+  expect(webAccount(CONFIG, () => undefined, 'd').expected).toBe(false)
+})

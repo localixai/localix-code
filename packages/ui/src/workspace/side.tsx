@@ -195,8 +195,10 @@ export function Side(props: SideProps) {
         {view === 'files' ? pages.files : null}
         {view === 'git' ? pages.git : null}
       </div>
-      {/* Once a machine answered, or the host said the account itself (a window with no machine). */}
-      {props.account && (reached || accountRead(snapshot.account)) ? (
+      {/* Once a machine answered, or the host said the account itself (a window with no machine);
+          while the machine is being reached, its skeleton at the row's size. */}
+      {props.account &&
+      (reached || accountRead(snapshot.account) || snapshot.connection.phase === 'starting') ? (
         <AccountFoot account={snapshot.account} />
       ) : null}
     </motion.aside>

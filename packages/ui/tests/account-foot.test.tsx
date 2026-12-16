@@ -138,12 +138,14 @@ test('the menu says whose it is, and Sign Out signs out', async () => {
   await done()
 })
 
-test('before localixd says anything of the account the row waits: no Sign In, no words', async () => {
+test('before localixd says anything of the account the row waits at its size: its picture and name as skeletons, no words', async () => {
   const { element, button, done } = await drawn(NO_ACCOUNT)
   expect(button).toBeNull()
   const row = element.querySelector('.lx-acct')
   expect(row?.getAttribute('aria-busy')).toBe('true')
   expect(row?.textContent).toBe('')
+  expect(row?.querySelector('.lx-acct-glyph > .lx-skeleton[data-round]')).not.toBeNull()
+  expect(row?.querySelectorAll(':scope > .lx-skeleton')).toHaveLength(1)
   await done()
 })
 

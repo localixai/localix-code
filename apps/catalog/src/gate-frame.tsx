@@ -17,7 +17,7 @@ const STAGES: Readonly<Record<string, GateStage>> = {
     signIn: { ways: ['github', 'google'], start: none },
     refused: null,
   },
-  waiting: { kind: 'waiting' },
+  waiting: { kind: 'waiting', away: true },
   stopped: {
     kind: 'stopped',
     why: 'Your Localix Account can’t be reached right now.',

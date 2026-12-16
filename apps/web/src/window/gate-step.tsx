@@ -2,7 +2,7 @@
  * The page's way in to its Localix Account, on every host (`account-steps.tsx` of the app, the
  * account preview): the host's `GateView` drawn by the product's gate
  * (`@localix-code/ui`'s `AccountGate`), each place it stands mapped to a step, and what a person
- * does there handed to the host's gate.
+ * does there handed to the host's gate. A place that only waits draws no step.
  */
 import type { GateStage } from '@localix-code/ui'
 import { AccountGate as GateScreen } from '@localix-code/ui'
@@ -21,12 +21,13 @@ const STAGES: {
     refused: view.refused,
   }),
   // Waiting for the person's own browser, the page still here: it goes on by itself, or shows
-  // the ways in again when the page is back with no answer.
-  working: (view) => (view.away ? { kind: 'waiting', away: true } : { kind: 'waiting' }),
-  // Joining the account goes on over the window (`join-step.tsx`); until it is made, a wait.
-  checking: () => ({ kind: 'waiting' }),
-  enrol: () => ({ kind: 'waiting' }),
-  refused: () => ({ kind: 'waiting' }),
+  // the ways in again when the page is back with no answer. Any other wait is the window's
+  // skeleton or the ways in, the host's to draw (`first-frame.ts`), never a step here.
+  working: (view) => (view.away ? { kind: 'waiting', away: true } : null),
+  // Joining the account goes on over the window (`join-step.tsx`).
+  checking: () => null,
+  enrol: () => null,
+  refused: () => null,
   stopped: (view, gate) => ({
     kind: 'stopped',
     why: view.why,

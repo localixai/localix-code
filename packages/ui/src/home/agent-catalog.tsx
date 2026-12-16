@@ -18,6 +18,7 @@ import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { useSlots } from '../slots.tsx'
 import { Group } from './daemon-rows.tsx'
 import { OwnAgent } from './own-agent.tsx'
+import { SearchField } from '../controls/fields.tsx'
 
 function RegistryRow({ agent, agents }: { agent: RegistryAgentView; agents: AgentsView }) {
   const host = useHost()
@@ -106,18 +107,7 @@ function Catalog({
   }
   return frame(
     query !== undefined ? null : (
-      <label className="lx-search">
-        <Icon name="search" />
-        <input
-          type="search"
-          value={filter}
-          placeholder="Search the registry"
-          aria-label="Search the registry"
-          spellCheck={false}
-          onChange={(event) => setFilter(event.target.value)}
-          onKeyDown={(event) => (event.key === 'Escape' && filter ? setFilter('') : undefined)}
-        />
-      </label>
+      <SearchField query={filter} set={setFilter} label="Search the registry" />
     ),
     shown.length === 0 ? (
       <p className="lx-quiet lx-panel-empty">

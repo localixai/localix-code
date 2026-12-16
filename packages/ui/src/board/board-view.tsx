@@ -152,6 +152,7 @@ export function BoardDoc(props: { readonly store: PageStore }) {
             acts={acts}
             open={open}
             selected={opened.task?.id ?? null}
+            waiting={read === 'loading'}
           />
         ))}
       </div>

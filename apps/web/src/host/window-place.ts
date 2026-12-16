@@ -29,9 +29,13 @@ export const carriedOf = (search: string): Carry | null =>
 export const carryPart = (carry: Carry | null): string =>
   carry === null ? '' : `carry=${encodeURIComponent(JSON.stringify(carry))}`
 
-/** The route a carried tab opens in: its work session's chat, or the new chat's. */
-export function routeOf(carry: Carry | null): Route | null {
-  if (carry === null) return null
+/** The route a carried tab opens in: its work session's chat, or the new chat's; with no tab,
+ *  the chat carried with its project (`machine-location.ts`), if one is. */
+export function routeOf(carry: Carry | null, chosen: string | null = null): Route | null {
+  if (carry === null) {
+    const chat = chosen === null ? null : sessionId(chosen)
+    return chat === null ? null : { kind: 'session', session: chat }
+  }
   const chat = carry.session === 'new' ? null : sessionId(carry.session)
   return chat === null ? { kind: 'home' } : { kind: 'session', session: chat }
 }

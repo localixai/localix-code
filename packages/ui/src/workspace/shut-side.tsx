@@ -19,6 +19,8 @@ export function ShutSide(props: {
   readonly docs: WorkDocs
   readonly front: Front
   readonly chatTitle: string
+  /** A project is open: only then does the window hold a chat to show. */
+  readonly project: boolean
   /** Pulls the side out by the rail's edge: the pointer's place across and the rail's width. */
   readonly pull: (at: number, from: number) => void
   /** The account's picture at the foot, unless the host shows it in a place of its own. */
@@ -37,7 +39,7 @@ export function ShutSide(props: {
         <Icon name="sidebar" size={16} />
       </button>
       <div className="lx-shut-tabs">
-        {front.chatOpen ? (
+        {props.project && front.chatOpen ? (
           <button
             type="button"
             className="lx-shut-tile"
