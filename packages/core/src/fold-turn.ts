@@ -1,10 +1,10 @@
 /**
- * A turn's life: `running`, `requires_action` (a question waits: `waiting`), `idle` with its stop
- * reason, and the work it keeps running after it (`work.ts`), kept when it goes idle. When a turn
- * ends, streaming items are finished, open questions withdrawn, the cursor kept for the next
- * start, and the next queued prompt sent, unless the person cancelled the turn (other than to
- * send a queued prompt now): then the queue is held until they resume it (S22: only their cancel
- * ends a turn).
+ * A turn's life: `running`, `requires_action` (a question waits: `waiting`, or the session's row
+ * says one waits that this device is not sent), `idle` with its stop reason, and the work it keeps
+ * running after it (`work.ts`), kept when it goes idle. When a turn ends, streaming items are
+ * finished, open questions withdrawn, the cursor kept for the next start, and the next queued
+ * prompt sent, unless the person cancelled the turn (other than to send a queued prompt now): then
+ * the queue is held until they resume it (S22: only their cancel ends a turn).
  */
 import type { KnownStateUpdate } from '@localix-ai/localixd-sdk'
 import { isKnownStateUpdate } from '@localix-ai/localixd-sdk'
@@ -96,12 +96,32 @@ function idle(tx: Tx, ctx: Ctx, update: Obj): void {
   if (queued) meta(tx, ctx.session, { queueHeld: true })
 }
 
+/**
+ * Whether the session's row says its turn waits. A question goes only to a device that may answer
+ * it and the agent says only that its turn runs, so a device that may only watch learns of the
+ * wait from the daemon's word on the row (`ai.localix/turn`) alone.
+ */
+const rowWaits = (tx: Tx, session: SessionId): boolean =>
+  tx.state.view.sessions.some((row) => row.id === session && row.turn === 'waiting')
+
+/**
+ * The daemon's word on the row for an open chat whose turn is under way: running, or waiting on
+ * a question. A row never ends a turn or starts one (the chat's own stream does, with all that
+ * goes with it), and a question this device holds keeps the turn waiting.
+ */
+export function rowTurn(tx: Tx, session: SessionId, said: TurnState): void {
+  const now = tx.state.view.open[session]
+  if (!now || !UNDER_WAY[now.turn.state] || !UNDER_WAY[said]) return
+  const state: TurnState = now.asks.length > 0 ? 'waiting' : said
+  if (state !== now.turn.state) meta(tx, session, { turn: { ...now.turn, state } })
+}
+
 const STATES: {
   readonly [K in KnownStateUpdate['state']]: (tx: Tx, ctx: Ctx, update: Obj) => void
 } = {
   running: (tx, ctx) => {
-    const waiting = (tx.state.view.open[ctx.session]?.asks.length ?? 0) > 0
-    turn(tx, ctx, waiting ? 'waiting' : 'running', null)
+    const asked = (tx.state.view.open[ctx.session]?.asks.length ?? 0) > 0
+    turn(tx, ctx, asked || rowWaits(tx, ctx.session) ? 'waiting' : 'running', null)
   },
   requires_action: (tx, ctx) => turn(tx, ctx, 'waiting', null),
   idle,
