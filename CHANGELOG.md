@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.12.0
 
 - New Terminal opens the shell it asked for on every size, however late the machine answers: on a
   phone over the relay it showed nothing (or the terminal opened before), since the request read
