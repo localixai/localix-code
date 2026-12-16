@@ -2539,14 +2539,14 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "relay-application"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "relay-domain",
 ]
 
 [[package]]
 name = "relay-crypto"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "base64",
  "ed25519-dalek",
@@ -2560,11 +2560,11 @@ dependencies = [
 
 [[package]]
 name = "relay-domain"
-version = "0.1.1"
+version = "0.1.2"
 
 [[package]]
 name = "relay-http"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "axum",
  "futures-util",
@@ -2580,7 +2580,7 @@ dependencies = [
 
 [[package]]
 name = "relay-memory"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "relay-application",
  "relay-domain",
@@ -2588,7 +2588,7 @@ dependencies = [
 
 [[package]]
 name = "relay-testkit"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "base64",
  "relay-application",
@@ -2600,7 +2600,7 @@ dependencies = [
 
 [[package]]
 name = "relay-wire"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "base64",
  "relay-domain",
