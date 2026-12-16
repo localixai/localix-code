@@ -62,7 +62,11 @@ const VIEWS: {
   }),
   // Not let in: the person is signed in, and why this device is not in is the account's
   // problem to show.
-  refused: (view, now) => ({ ...signedIn(now, now.profile), problem: view.why }),
+  refused: (view, now) => ({
+    ...signedIn(now, now.profile),
+    standing: 'outside',
+    problem: view.why,
+  }),
   // The account not answering, or a step that did not go: said quietly, the person kept.
   stopped: (view, now) =>
     now.profile === null

@@ -9,7 +9,6 @@
  * (`SettingsPage`), narrow, the list is a page and a section opens over it with Back.
  */
 import type { ViewState } from '@localix-code/contracts'
-import { SettingsSection } from '@localix-code/ui-kit'
 import { motion } from 'motion/react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -19,7 +18,7 @@ import { useNarrower } from '../lib/use-narrower.ts'
 import { useCoarse, usePhone } from '../lib/screen.ts'
 import { MOTION } from '../motion/transitions.ts'
 import { MachinesPage } from '../machines/machines-page.tsx'
-import { OwnAccountRow } from '../machines/own-account.tsx'
+import { OwnAccount } from '../machines/own-account.tsx'
 import { useSlots } from '../slots.tsx'
 import { AccountBody } from './account-section.tsx'
 import { AgentsPanel } from './agents-panel.tsx'
@@ -47,9 +46,7 @@ import { ChosenMark } from '../motion/chosen-mark.tsx'
 function AccountPlace({ state }: { readonly state: ViewState }) {
   const { machines } = useSlots()
   return machines?.account === true ? (
-    <SettingsSection>
-      <OwnAccountRow account={state.account} />
-    </SettingsSection>
+    <OwnAccount account={state.account} />
   ) : (
     <AccountBody account={state.account} />
   )

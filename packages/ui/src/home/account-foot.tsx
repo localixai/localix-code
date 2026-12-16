@@ -39,7 +39,7 @@ export function initialsOf(name: string): string {
 }
 
 /** The person's picture, else their initials on a quiet disc. */
-function Avatar(props: { readonly account: LocalixAccountView; readonly name: string }) {
+export function Avatar(props: { readonly account: LocalixAccountView; readonly name: string }) {
   const { picture } = props.account
   return picture ? (
     <img className="lx-acct-pic" src={picture} alt="" />

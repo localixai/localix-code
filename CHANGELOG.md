@@ -35,6 +35,10 @@
   on instead of holding the keyboard. A program that ended is no longer "checked" forever: an
   agent that cannot say who is signed in, or still says it is signed out, is told plainly, with
   Try Again.
+- Settings' Localix Account on the Web is a page, not one row: who is signed in at the top (the
+  picture or the initials, the name, the address), where this device stands in the account ("In
+  your account", "Waiting for approval" with where to allow it and its code, "Not allowed" with
+  why and Ask Again), the account's own page, and Sign Out.
 - A reload no longer flashes or jumps at its start: the first frame is the window's own ground
   in the person's Appearance (not a white page while the script is read); the chats' placeholders
   stand under the new session's row, where the chats come, and are one line tall where the rows
