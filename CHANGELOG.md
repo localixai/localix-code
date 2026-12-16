@@ -14,6 +14,16 @@
   opens nothing, and Settings' Localix Account offers the machine's Sign In.
 - In a narrow window the bar's last step gives way first, its name ending in an ellipsis: the
   steps ran under the search, and the machine's name under the window's buttons.
+- In the phone's drawer the "Other Sessions" line starts on the same edge as the day names and
+  the chats above it, in the day names' type; it stood 10px further left in smaller letters.
+- A server of the phone reads the same state in the drawer and on its page in Settings: its page
+  showed the chat's link ("Stopped", "Not running") while the list said Running. It now says the
+  server's own state, with the link's trouble on the line under it.
+- A server of the phone whose localixd is older than the app needs offers Install where the app
+  has a newer localixd for it, and connects again once it runs; where the app has none, it says
+  so instead of offering a Retry that cannot help.
+- About in Settings names the app's version once: the update's row says it, and the plain
+  "Version" row stays only where the app takes no updates.
 
 - A project of many repositories costs little while its files change: a change asks again only
   the repositories it touched, once for the status bar, the tree and the Git view together.

@@ -109,9 +109,10 @@ export type HostEvent =
     }
   /**
    * The host looked for a newer localixd for one that speaks an older protocol, and the latest
-   * release is no newer: installing it would bring the same one back.
+   * release is no newer: installing it would bring the same one back. `said` is the host's own
+   * way on where the general advice does not hold (a phone's server takes localixd from the app).
    */
-  | { readonly kind: 'newest' }
+  | { readonly kind: 'newest'; readonly said?: string }
   /** The moment the last `timer` effect named has come. */
   | { readonly kind: 'due' }
   /** The person asked to try the daemon again. */

@@ -94,8 +94,9 @@ export interface PageClient {
   readonly project: ProjectWatch
   /** Another folder chosen (or none), on the same connection: watched, read and started in. */
   readonly setFolder: (folder: string | null) => void
-  /** What the host hears of its own network and account: the core decides what follows. */
-  readonly hostEvent: (event: Extract<HostEvent, { kind: 'network' | 'token' }>) => void
+  /** What the host hears of its own network and account, and that it has no newer localixd for
+   *  one that is too old: the core decides what follows. */
+  readonly hostEvent: (event: Extract<HostEvent, { kind: 'network' | 'token' | 'newest' }>) => void
 }
 
 /** The core's one timer: armed for a moment (ms on `clock`), or put away with null. */

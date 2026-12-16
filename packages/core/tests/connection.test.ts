@@ -274,6 +274,20 @@ describe('an older daemon with no newer release', () => {
     })
   })
 
+  // A host whose localixd comes with the app (a phone's server) says what is to be done in its
+  // own words: the general advice to install one by hand does not hold there.
+  test('a host that says its own way on has its words in place of the advice', () => {
+    const driver = new Driver()
+    driver.event({ kind: 'spawned' })
+    driver.answer('initialize', initResult(3))
+    driver.event({ kind: 'newest', said: 'The app brings a newer one with its next update.' })
+    expect(driver.view.connection.problem).toEqual({
+      title: 'localixd 0.1.0 is older than this client needs',
+      detail: 'The app brings a newer one with its next update.',
+      actions: ['logs'],
+    })
+  })
+
   test('the latest release told while localixd is ready changes nothing', () => {
     const driver = new Driver()
     driver.event({ kind: 'spawned' })

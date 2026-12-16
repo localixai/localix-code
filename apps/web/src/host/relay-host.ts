@@ -16,7 +16,7 @@
  */
 import type { HostMessage, ViewId, WorkspaceAsk } from '@localix-code/contracts'
 import { viewId } from '@localix-code/contracts'
-import type { Log, PageClient } from '@localix-code/runtime'
+import type { Log, PageActions, PageClient } from '@localix-code/runtime'
 import type { ChromeParts, DaemonWindowParts, WindowDocs } from '@localix-code/runtime'
 import {
   attachAnswers,
@@ -130,6 +130,9 @@ export interface MachineHostDeps {
   readonly missed?: () => void
   /** Opens the window's folder browser (a new chat's Open Folder… with no project open). */
   readonly openFolder?: () => void
+  /** The problem's actions this host does beyond Retry (a phone's Install brings its server a
+   *  newer localixd); none, Retry alone. */
+  readonly actions?: PageActions
   /**
    * The window served to the agent of each chat as its own `window` tool (`agent-window.ts`):
    * that chat's tabs, terminals on the machine; none where the host serves none.
@@ -208,6 +211,7 @@ export function machineHost(deps: MachineHostDeps): PageClient {
           post: deps.post,
           copy: deps.copy,
           log,
+          ...(deps.actions ? { actions: deps.actions } : {}),
           // The client's one set of readers: a chip the composer offers is one the message reads.
           readers: parts.readers,
           own: () => ({
@@ -250,7 +254,7 @@ export function machineHost(deps: MachineHostDeps): PageClient {
               : {}),
           })
         : { log: (text) => log.debug(text) },
-    daemonActions: pageActions(),
+    daemonActions: pageActions(deps.actions),
     log,
     ...(served === undefined
       ? {}

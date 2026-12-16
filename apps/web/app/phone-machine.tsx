@@ -3,12 +3,13 @@
  * shows a machine (the crumbs, the workspace, the chat): built once for the machine the address
  * names, reached by its kind (`phone-reach.ts`). The machine's menu lists every machine of the
  * kinds as one and adds one; a server of this phone adds its own (its sheet, the cover where a
- * new chat would be while it stands stopped, the agents it may still take).
+ * new chat would be while it stands stopped, the agents it may still take, and Install where its
+ * localixd is older than the page needs: `too-old.ts`).
  */
 import type { Scope } from '@localix-code/transport-relay'
 import { feelTouch, PhoneAgentsOffer, statusOf, StoppedCover } from '@localix-code/ui'
 import type { AppSettings, MachinesSlot, MachineWay } from '@localix-code/ui'
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 
 import { machineLocation } from '../src/host/machine-location.ts'
 import { machineWindow } from '../src/host/machine-window.ts'
@@ -16,6 +17,7 @@ import type { Machines } from '../src/host/machines.ts'
 import type { ListedMachine, MachineKind } from '../src/host/phone/machines.ts'
 import { listMachines } from '../src/host/phone/machines.ts'
 import { AGENT_MARKS } from '../src/host/phone/marks.ts'
+import { NO_NEWER, tooOldWay, updateLocalixd } from '../src/host/phone/too-old.ts'
 import { MachineApp } from '../src/window/machine-app.tsx'
 import type { Reaches } from './phone-reach.ts'
 import { reachOf } from './phone-reach.ts'
@@ -50,9 +52,15 @@ export function machineParts(
 ) {
   const location = machineLocation(list)
   const { machine, folder, kept, closed, chat } = location
+  // A server of this phone whose localixd is too old takes a newer one from the app, then the
+  // chat connects again.
+  const retry = () => built.host.act({ type: 'daemon', action: 'retry' })
+  const install = () =>
+    void updateLocalixd(reaches.servers, machine.own, retry).catch(() => undefined)
   const built = machineWindow({
     at: { id: machine.id, name: machine.name, folder, kept, closed, chat },
     connect: reachOf(machine, reaches),
+    ...(machine.kind === 'phone' ? { actions: { install } } : {}),
     signOut: () =>
       void reaches.account?.gate.signOut().then(() => globalThis.location.assign('./')),
     // The page signs in itself: its account's acts never sign the machine out.
@@ -109,6 +117,12 @@ export function Machine(props: {
   const sheets = useSheets(reaches, server !== undefined && !server.installed ? server.id : null)
   const shown = list.find((each) => each.id === machine.id) ?? machine
   const stopped = server?.phase === 'stopped' || server?.phase === 'failed'
+  // A too-old localixd the app has no newer one for: the problem says so, and offers no Install.
+  const failed = view.connection.phase === 'failed' ? view.connection.problem : null
+  const way = tooOldWay(server, failed)
+  useEffect(() => {
+    if (way === 'none-newer') chat.hostEvent({ kind: 'newest', said: NO_NEWER })
+  }, [way, chat])
   const manage = machine.kind === 'phone' ? () => sheets.manage(machine.own) : null
   const cover = (
     <StoppedCover

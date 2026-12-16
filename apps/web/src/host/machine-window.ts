@@ -8,7 +8,7 @@
  * workspace reads the machine by. A host differs only in what it passes here.
  */
 import type { Intent } from '@localix-code/contracts'
-import type { PageClient } from '@localix-code/runtime'
+import type { PageActions, PageClient } from '@localix-code/runtime'
 import { consoleLog, workspaceOf } from '@localix-code/runtime'
 import type { Scope } from '@localix-code/transport-relay'
 import type {
@@ -75,6 +75,8 @@ export interface MachineWindowDeps {
   readonly walk?: true
   /** A file was not attached: a phone plays the error's touch. */
   readonly missed?: () => void
+  /** The problem's actions the host does beyond Retry (`MachineHostDeps.actions`). */
+  readonly actions?: PageActions
   /** The page's machines the host joins, so it hears the network and, under `scope`, the
    *  account's fresh tokens; none for a machine no network stands between (the Mac's own). */
   readonly hub?: { readonly machines: Machines; readonly scope: Scope | null }
@@ -168,6 +170,7 @@ export function machineWindow(deps: MachineWindowDeps): MachineWindow {
       signOut: deps.signOut,
       ...(deps.walk ? { openFolder: () => walk.open() } : {}),
       ...(deps.missed ? { missed: deps.missed } : {}),
+      ...(deps.actions ? { actions: deps.actions } : {}),
       window: served(),
       ...(pages ? { pages: { live: pages, docs } } : {}),
       ...(deps.probes ? { pageReading: pageReading(deps.probes) } : {}),

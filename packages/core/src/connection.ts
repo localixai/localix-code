@@ -77,15 +77,16 @@ const NO_NEWER_RELEASE =
 
 /**
  * The host found no release newer than the daemon that is too old: the problem keeps its title,
- * says why, and offers the logs alone, since an install would bring the same daemon back. Told
- * with no problem shown (the daemon is ready), it changes nothing.
+ * says why (in the host's own words where it gives them), and offers the logs alone, since an
+ * install would bring the same daemon back. Told with no problem shown (the daemon is ready), it
+ * changes nothing.
  */
-export function onNewest(tx: Tx): void {
+export function onNewest(tx: Tx, said: string = NO_NEWER_RELEASE): void {
   const { problem } = tx.state.view.connection
   if (problem === null) return
   log(tx, 'info', 'the latest localixd release is no newer than the one that is too old')
   setConnection(tx, {
-    problem: { title: problem.title, detail: NO_NEWER_RELEASE, actions: ['logs'] },
+    problem: { title: problem.title, detail: said, actions: ['logs'] },
   })
 }
 
