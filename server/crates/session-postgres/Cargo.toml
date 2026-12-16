@@ -1,0 +1,27 @@
+# The session service's flows and sessions in Postgres (database `code`, schema `session`,
+# AGENTS.md "Migrations"; docs/SESSION.md "Configuration"): the migrations and their table, the
+# store, and a session's lease as a locked row. Layer: infrastructure.
+[package]
+name = "session-postgres"
+description = "The session service's flows and sessions in Postgres: migrations, the store, leases by row lock."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+session-domain.workspace = true
+session-application.workspace = true
+# The migration runner, the schema check and the pool, shared with the relay's store.
+shared-postgres.workspace = true
+# The queries and the embedded migrations.
+sqlx.workspace = true
+# Every call bounded in time (`timeout`), on the runtime sqlx runs on.
+tokio = { workspace = true, features = ["time"] }
+# A failure's cause, in the log, since a store's answer carries none.
+tracing.workspace = true

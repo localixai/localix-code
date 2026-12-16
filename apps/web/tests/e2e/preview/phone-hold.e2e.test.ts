@@ -189,8 +189,8 @@ const select = (locator: Locator) => locator.evaluate((node) => getComputedStyle
 test('what a finger presses is no text to select; a change’s code still is', async ({ page }) => {
   test.setTimeout(60_000)
   await chat(page)
-  const welcome = page.getByRole('button', { name: 'Commands', exact: true })
-  expect(await select(welcome)).toBe('none')
+  const add = page.getByRole('button', { name: 'Add to the message', exact: true })
+  expect(await select(add)).toBe('none')
   // An empty place under a finger selects nothing, not even the nearest words.
   expect(await select(page.locator('.lx-draft-body'))).toBe('none')
   // A notice's words are read and may be copied.

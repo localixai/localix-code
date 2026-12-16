@@ -48,6 +48,8 @@ export type EventLead =
   | { readonly to: 'chat'; readonly id: SessionId }
   | { readonly to: 'terminal'; readonly id: string }
   | { readonly to: 'daemon' }
+  /** The devices asking to join the account: their question shown again. */
+  | { readonly to: 'joins' }
   | { readonly to: 'settings' }
   | { readonly to: 'restart' }
 

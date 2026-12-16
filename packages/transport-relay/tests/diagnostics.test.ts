@@ -41,6 +41,9 @@ test("a refusal keeps the error's code from the body, as the relay's contract gi
   expect(error.message).toContain('bad_signature')
 })
 
+/** A digest for a ticket that is never given: the refusals come first. */
+const HASHES = { sha256: async () => new Uint8Array(32) }
+
 test('a body that echoes the token or a ticket is not repeated anywhere', async () => {
   const echoes = [
     `invalid token Bearer ${TOKEN}`,
@@ -51,7 +54,9 @@ test('a body that echoes the token or a ticket is not repeated anywhere', async 
   for (const body of echoes) {
     answering(401, body)
     const asked = await refusal(() => logPage(reach, 0n))
-    const taken = await refusal(() => ticket(reach, { purpose: 'connect', machine: 'm' } as never))
+    const taken = await refusal(() =>
+      ticket(HASHES, reach, { purpose: 'connect', machine: 'm' } as never),
+    )
     for (const error of [asked, taken]) {
       expect(error.message).not.toContain(TOKEN)
       expect(error.message).not.toContain(TICKET)

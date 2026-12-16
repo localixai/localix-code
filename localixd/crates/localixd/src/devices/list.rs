@@ -1,19 +1,23 @@
 //! Every device of this machine: `local` first (this machine's user), then those `access.toml`
-//! lists, each with its browser key's fingerprint, when it first paired and when `access.log` last
-//! saw it connect (`lastSeen`, as far as the log still goes back).
+//! lists, then the account's trust log's that it does not (each with the account's default
+//! profile, or none: no role here), each with its browser key's fingerprint, when it first paired
+//! and when `access.log` last saw it connect (`lastSeen`, as far as the log still goes back); and
+//! over the protocol its shell, folders, harnesses and whether it manages devices.
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
 use localixd_config::access::{AccessConfig, Device};
 use localixd_config::json::DevicesFile;
+use localixd_contracts::access::{Capability, Decision};
 use localixd_contracts::ext::devices::{DeviceRow, DevicesListResult, RowName};
 use localixd_contracts::ids::DeviceId;
 use localixd_contracts::time::{Date, Timestamp};
-use localixd_contracts::wire::NonEmpty;
+use localixd_contracts::wire::{NonEmpty, Open, True};
 use serde::Serialize;
 
-use super::{DevicesError, hex, profile_names, read_access, read_devices};
+use super::{DevicesError, grants, hex, profile_names, read_access, read_devices};
+use crate::trust::AccountDevice;
 
 /// One device as `localixd devices list` shows it: its row, and how many tokens it holds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -23,8 +27,8 @@ pub struct DeviceLine {
     pub id: DeviceId,
     /// What it is called.
     pub name: String,
-    /// Its profile.
-    pub profile: String,
+    /// Its profile; none for a device of the account this machine gave no role.
+    pub profile: Option<String>,
     /// The last day it may connect.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expires: Option<Date>,
@@ -66,25 +70,33 @@ struct Dates {
     seen: BTreeMap<String, Timestamp>,
 }
 
-fn line(id: &DeviceId, entry: Option<&Device>, file: &DevicesFile, dates: &Dates) -> DeviceLine {
+/// One device as the files say it: its id, its line (one the account's default gives when the
+/// file does not list it), and its name in the account's trust log.
+struct Found<'a> {
+    id: DeviceId,
+    entry: Option<Device>,
+    account: Option<&'a str>,
+}
+
+fn line(found: &Found<'_>, file: &DevicesFile, dates: &Dates) -> DeviceLine {
+    let (id, entry) = (&found.id, found.entry.as_ref());
     let local = *id == DeviceId::local();
     let name = entry.and_then(|entry| entry.name.as_ref()).map_or_else(
-        || {
-            if local {
-                "This machine".to_owned()
-            } else {
-                id.to_string()
-            }
+        || match found.account {
+            Some(name) => name.to_owned(),
+            None if local => "This machine".to_owned(),
+            None => id.to_string(),
         },
         |name| name.as_str().to_owned(),
     );
     DeviceLine {
         id: id.clone(),
         name,
-        profile: entry.map_or_else(
-            || "owner".to_owned(),
-            |entry| entry.profile.as_str().to_owned(),
-        ),
+        profile: match entry {
+            Some(entry) => Some(entry.profile.as_str().to_owned()),
+            None if local => Some("owner".to_owned()),
+            None => None,
+        },
         expires: entry.and_then(|entry| entry.expires.clone()),
         tokens: file
             .tokens
@@ -101,18 +113,46 @@ fn line(id: &DeviceId, entry: Option<&Device>, file: &DevicesFile, dates: &Dates
     }
 }
 
-fn lines_of(home: &Path, config: &AccessConfig, file: &DevicesFile) -> Vec<DeviceLine> {
+/// Every device: `local`, those the file lists, then the account's it does not.
+fn found<'a>(config: &AccessConfig, account: &'a [AccountDevice]) -> Vec<Found<'a>> {
+    let local = DeviceId::local();
+    let name_of = |id: &DeviceId| {
+        (account.iter())
+            .find(|each| &each.device == id)
+            .map(|each| each.name.as_str())
+    };
+    let mut found = Vec::with_capacity(config.devices.len() + account.len() + 1);
+    found.push(Found {
+        id: local.clone(),
+        entry: config.devices.get(&local).cloned(),
+        account: None,
+    });
+    for (id, entry) in config.devices.iter().filter(|(id, _)| **id != local) {
+        found.push(Found {
+            id: id.clone(),
+            entry: Some(entry.clone()),
+            account: name_of(id),
+        });
+    }
+    for each in account
+        .iter()
+        .filter(|each| !config.devices.contains_key(&each.device))
+    {
+        found.push(Found {
+            id: each.device.clone(),
+            entry: config.account_entry(&each.name),
+            account: Some(each.name.as_str()),
+        });
+    }
+    found
+}
+
+fn lines_of(home: &Path, found: &[Found<'_>], file: &DevicesFile) -> Vec<DeviceLine> {
     let dates = Dates {
         created: first_paired(file),
         seen: crate::access_log::last_seen(home),
     };
-    let local = DeviceId::local();
-    let mut lines = Vec::with_capacity(config.devices.len() + 1);
-    lines.push(line(&local, config.devices.get(&local), file, &dates));
-    for (id, entry) in config.devices.iter().filter(|(id, _)| **id != local) {
-        lines.push(line(id, Some(entry), file, &dates));
-    }
-    lines
+    found.iter().map(|each| line(each, file, &dates)).collect()
 }
 
 /// Every device: `local` first, then those `access.toml` lists, in its order of ids.
@@ -122,12 +162,14 @@ fn lines_of(home: &Path, config: &AccessConfig, file: &DevicesFile) -> Vec<Devic
 pub fn device_lines(home: &Path) -> Result<Vec<DeviceLine>, DevicesError> {
     let (_, config) = read_access(home)?;
     let file = read_devices(home)?;
-    Ok(lines_of(home, &config, &file))
+    let account = crate::trust::devices(home).unwrap_or_default();
+    Ok(lines_of(home, &found(&config, &account), &file))
 }
 
 /// The devices as `_ai.localix/devices/list` answers them, with the profiles an invite may
 /// name: what `localixd devices list` shows, less the token count, a browser's key as
-/// `fingerprint`.
+/// `fingerprint`, with each device's shell, folders and harnesses as the file writes them and
+/// whether it manages devices (B6).
 ///
 /// # Errors
 /// [`DevicesError`] when either file does not read, or a row's name or profile is not one the
@@ -135,12 +177,31 @@ pub fn device_lines(home: &Path) -> Result<Vec<DeviceLine>, DevicesError> {
 pub fn list_devices(home: &Path) -> Result<DevicesListResult, DevicesError> {
     let (_, config) = read_access(home)?;
     let file = read_devices(home)?;
-    let mut devices = Vec::with_capacity(config.devices.len() + 1);
-    for line in lines_of(home, &config, &file) {
+    let account = crate::trust::devices(home).unwrap_or_default();
+    let found = found(&config, &account);
+    let mut devices = Vec::with_capacity(found.len());
+    for (line, each) in lines_of(home, &found, &file).into_iter().zip(&found) {
+        let grant = grants::by_file(&config, &each.id, each.account);
+        let shell = grant.as_ref().map_or(Decision::Deny, |grant| {
+            grant.decisions.of(Capability::TerminalsShell)
+        });
+        let entry = each.entry.as_ref();
         devices.push(DeviceRow {
             id: line.id,
             name: RowName::try_from(line.name)?,
-            profile: NonEmpty::try_from(line.profile)?,
+            profile: line.profile.map(NonEmpty::try_from).transpose()?,
+            shell: Open::Known(shell),
+            folders: entry
+                .and_then(|entry| entry.folders.as_ref())
+                .map(|folders| {
+                    folders
+                        .iter()
+                        .map(|folder| folder.as_str().to_owned())
+                        .collect()
+                }),
+            harnesses: entry.and_then(|entry| entry.harnesses.clone()),
+            manages: grants::manages(grant.as_ref()).then_some(True),
+            here: None,
             fingerprint: line.key,
             created: line.created,
             last_seen: line.last_seen,

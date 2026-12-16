@@ -1,12 +1,9 @@
 /** The Git view's message field and its one push button under it, both the side's whole width
-(the field grows with what is written). On a phone
-the button stands inside the field at its end, round as the composer's Send and lit only when
-there is a message and something to commit, its words its name and tooltip: a full-width slab
-would outweigh the drawer it sits in. What is committed needs no choice (the staged changes, else
-the tracked ones); amending is the branch row's ⋯. */
+(the field grows with what is written): Commit in words, lit only when there is a message and
+something to commit, on a phone as everywhere, as a phone's own Git apps put it. What is
+committed needs no choice (the staged changes, else the tracked ones); amending is the branch
+row's ⋯. */
 import { useLayoutEffect, useRef } from 'react'
-import { Icon } from '../icons/icon.tsx'
-import { usePhone } from '../lib/screen.ts'
 import { chordWords } from '../workspace/keys.ts'
 import { commitButton, type State, type GitOp } from '@localix-code/view/git'
 
@@ -44,23 +41,20 @@ export function CommitBox({
   const button = commitButton(state, message, busy)
   // ⌘↩ (Ctrl+Enter off a Mac) commits; a touch screen is offered no chord.
   const commitWords = chordWords('cmd+enter')
-  const inside = usePhone()
   const push = (
     <button
       type="button"
-      className={inside ? 'lx-send git-commit-send' : `btn git-commit${button.off ? '' : ' go'}`}
-      data-live={(inside && !button.off) || undefined}
+      className={`btn git-commit${button.off ? '' : ' go'}`}
       disabled={button.off}
-      title={inside ? (button.why ?? button.label) : button.why}
-      aria-label={inside ? button.label : undefined}
+      title={button.why}
       aria-busy={busy === 'commit' || undefined}
       onClick={() => commit(false)}
     >
-      {inside ? <Icon name="check" size={14} /> : <span>{button.label}</span>}
+      <span>{button.label}</span>
     </button>
   )
   return (
-    <div className="git-compose" data-inside={inside || undefined}>
+    <div className="git-compose">
       <label className="field git-field">
         <textarea
           ref={field}
@@ -82,9 +76,8 @@ export function CommitBox({
           }}
           onInput={(event) => write(event.currentTarget.value)}
         />
-        {inside ? push : null}
       </label>
-      {inside ? null : push}
+      {push}
     </div>
   )
 }

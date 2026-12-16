@@ -60,6 +60,24 @@
   animation: lx-breathe 1.6s var(--lx-ease-standard) infinite alternate;
 }
 
+/* A list's skeleton waits one entrance before it shows, so a thing that comes within a frame or
+   two never flashes one; then it fades in where the rows will stand. */
+.lx-skeleton-rows,
+.lx-waiting {
+  animation: lx-fade var(--lx-t-fade) var(--lx-ease-standard) var(--lx-t-in) both;
+}
+
+/* What takes a skeleton's place arrives in its box: a short fade, nothing moving
+   (`useArrives`). Under Reduce Motion it is there at once. */
+.lx-arrive {
+  animation: lx-fade var(--lx-t-fade) var(--lx-ease-standard) both;
+}
+
+/* A picture's place: a circle. */
+.lx-skeleton[data-round] {
+  border-radius: var(--lx-radius-round);
+}
+
 @keyframes lx-breathe {
   from {
     opacity: 0.55;
@@ -207,7 +225,10 @@
   .lx-spinner {
     animation: none;
   }
-  .lx-skeleton {
+  .lx-skeleton,
+  .lx-skeleton-rows,
+  .lx-waiting,
+  .lx-arrive {
     animation: none;
   }
   .lx-collapse,

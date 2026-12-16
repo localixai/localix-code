@@ -208,6 +208,13 @@
 }
 
 /* One key in a rounded box, as the editor draws keybindings. */
+/* A finger has no keys: the start rows say what they do, not what to press. */
+@media (pointer: coarse) {
+  .lx-start-keys {
+    display: none;
+  }
+}
+
 .lx-keycap {
   display: inline-grid;
   place-items: center;
@@ -458,6 +465,51 @@ img.lx-file-icon {
   height: 24px;
   border-radius: var(--lx-radius-round);
   object-fit: cover;
+}
+
+/* Who is signed in, at the top of the account's page (`OwnAccount`): the picture at the size of
+   two lines of text, the name in the row's own type over the address in the soft small text. */
+.lx-profile {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-4);
+  min-width: 0;
+}
+
+.lx-profile .lx-acct-pic {
+  width: var(--lx-control-lg);
+  height: var(--lx-control-lg);
+  font-size: var(--lx-text-md);
+}
+
+.lx-profile-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lx-profile-name,
+.lx-profile-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-profile-name {
+  font-size: var(--lx-type-row, var(--lx-text-lg));
+  font-weight: var(--lx-type-row-weight, 500);
+}
+
+.lx-profile-email {
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-md);
+}
+
+/* Where this device stands in the account, at its row's end: said whole, never cut. */
+.lx-profile-standing {
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-md);
+  white-space: nowrap;
 }
 
 .lx-acct-initial {

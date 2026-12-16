@@ -1,6 +1,7 @@
 //! This machine's devices through the whole core, listed, revoked and invited: the gate asks
 //! `devices.manage` of an invite and a revoke, a manager sees every row and any other device its
-//! own, a revoke is refused for an unknown device, `local` and the last owner, and a daemon with
+//! own (marked `here`), a revoke is refused for an unknown device, `local` and the last device but
+//! `local` that manages devices, and a daemon with
 //! no keeper says so. Each test's doc says the behaviour it holds.
 
 #![allow(
@@ -12,6 +13,8 @@
 
 #[path = "devices/rig.rs"]
 mod rig;
+#[path = "devices/roles.rs"]
+mod roles;
 
 use localixd_contracts::access::ACCESS_REFUSED;
 use rig::{Daemon, UNTIL, chat, owner, row};
@@ -29,7 +32,9 @@ fn a_manager_sees_every_device_and_the_profiles() {
     let listed = daemon
         .call(conn, "_ai.localix/devices/list", json!({}))
         .unwrap();
-    assert_eq!(listed, serde_json::to_value(rig::list()).unwrap());
+    let mut expected = serde_json::to_value(rig::list()).unwrap();
+    expected["devices"][0]["here"] = json!(true);
+    assert_eq!(listed, expected);
 }
 
 /// "any other device sees its own row alone"
@@ -40,9 +45,10 @@ fn any_other_device_sees_its_own_row() {
     let listed = daemon
         .call(conn, "_ai.localix/devices/list", json!({}))
         .unwrap();
-    let own = serde_json::to_value(vec![row("phone", "Phone", "chat")]).unwrap();
+    let mut own = serde_json::to_value(vec![row("phone", "Phone", "chat")]).unwrap();
+    own[0]["here"] = json!(true);
     assert_eq!(listed["devices"], own);
-    assert_eq!(listed["profiles"].as_array().unwrap().len(), 5);
+    assert_eq!(listed["profiles"].as_array().unwrap().len(), 6);
 }
 
 /// "a daemon not run by serve keeps no devices: the daemon's error"
@@ -98,7 +104,8 @@ fn a_device_that_does_not_manage_devices_may_not_revoke() {
     assert!(daemon.keeper_untouched());
 }
 
-/// "the last owner, local and an unknown device stay: the caller's error"
+/// "the last device but local that manages devices, local and an unknown device stay: the
+/// caller's error"
 #[test]
 fn the_last_owner_local_and_an_unknown_device_stay() {
     let mut daemon = Daemon::new(true);
@@ -106,7 +113,7 @@ fn the_last_owner_local_and_an_unknown_device_stay() {
     let said = [
         (
             "web-0a1b2c3d",
-            "the last owner stays: make another device an owner",
+            "the last device that manages devices stays: let another manage them first",
         ),
         ("local", "local is this machine: it cannot be revoked"),
         ("nobody", "no device nobody"),
@@ -122,7 +129,7 @@ fn the_last_owner_local_and_an_unknown_device_stay() {
     assert!(daemon.keeper_untouched());
 }
 
-/// "an owner goes while another owner stays"
+/// "a manager goes while another manager stays"
 #[test]
 fn an_owner_goes_while_another_stays() {
     let mut daemon = Daemon::new(true);

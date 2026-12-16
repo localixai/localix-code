@@ -15,10 +15,10 @@ listed() {
     marketplace)
       curl -fsS --max-time 30 -X POST 'https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery' \
         -H 'Accept: application/json;api-version=7.1-preview.1' -H 'Content-Type: application/json' \
-        -d '{"filters":[{"criteria":[{"filterType":7,"value":"localix.code"}]}],"flags":1}' |
+        -d '{"filters":[{"criteria":[{"filterType":7,"value":"localix.localix-code"}]}],"flags":1}' |
         jq -e --arg v "$version" '[.results[0].extensions[0].versions[]?.version] | index($v) != null' >/dev/null
       ;;
-    openvsx) curl -fsS --max-time 30 -o /dev/null "https://open-vsx.org/api/localix/code/$version" ;;
+    openvsx) curl -fsS --max-time 30 -o /dev/null "https://open-vsx.org/api/localix/localix-code/$version" ;;
   esac
 }
 
@@ -26,11 +26,11 @@ case "$where" in marketplace | openvsx) ;; *) echo "unknown marketplace: $where"
 
 for ((attempt = 1; attempt <= tries; attempt += 1)); do
   if listed; then
-    echo "localix.code $version is listed on $where"
+    echo "localix.localix-code $version is listed on $where"
     exit 0
   fi
-  echo "localix.code $version is not on $where yet ($attempt/$tries)"
+  echo "localix.localix-code $version is not on $where yet ($attempt/$tries)"
   [ "$attempt" -lt "$tries" ] && sleep "$pause"
 done
-echo "localix.code $version is not listed on $where" >&2
+echo "localix.localix-code $version is not listed on $where" >&2
 exit 1

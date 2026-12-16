@@ -7,13 +7,15 @@
 //! it reports ([`Input::AccountChanged`]) is told to every client that said `initialize` and
 //! speaks the extension. The gate has already asked `account.manage` of a begin, a cancel and a
 //! sign-out (their rows), and `devices.manage` of every trust call; any device may read where
-//! the sign-in stands. A client that leaves
-//! ends no attempt: the person may finish it in the browser all the same.
+//! the sign-in stands, but the address and the code of an attempt that waits reach only a device
+//! allowed `account.manage` (`seen_by`): whoever opens them signs the machine in. A client that
+//! leaves ends no attempt: the person may finish it in the browser all the same.
 //!
 //! [`Effect::Account`]: crate::Effect::Account
 //! [`Input::Account`]: crate::Input::Account
 //! [`Input::AccountChanged`]: crate::Input::AccountChanged
 
+use localixd_contracts::access::{Capability, Decision};
 use localixd_contracts::acp::Error;
 use localixd_contracts::ext::Bare;
 use localixd_contracts::ext::account::{AuthBeginParams, AuthCancelParams, AuthSnapshot};
@@ -106,7 +108,10 @@ impl Account {
             Err(Error::new(code, format!("{why}: {words}")).data(json!({ "reason": words })))
         };
         match answer {
-            AccountAnswer::Status(snapshot) => world.answer_with(from.conn, from.req, &*snapshot),
+            AccountAnswer::Status(snapshot) => {
+                let seen = seen_by(world, from.conn, *snapshot);
+                world.answer_with(from.conn, from.req, &seen);
+            }
             AccountAnswer::Begun(begun) => world.answer_with(from.conn, from.req, &*begun),
             AccountAnswer::Cancelled | AccountAnswer::Done => {
                 world.answer_with(from.conn, from.req, &Bare::default());
@@ -126,6 +131,7 @@ impl Account {
                 world.answer_with(from.conn, from.req, &*requests);
             }
             AccountAnswer::EnrollKey(key) => world.answer_with(from.conn, from.req, &*key),
+            AccountAnswer::Approved(joined) => world.answer_with(from.conn, from.req, &*joined),
             AccountAnswer::Refused(words) => {
                 world.answer(from.conn, from.req, error(-32600, "Invalid request", words));
             }
@@ -138,16 +144,21 @@ impl Account {
         }
     }
 
-    /// The keeper's report of where the sign-in stands, told to every client.
+    /// The keeper's report of where the sign-in stands, told to every client; a device that may
+    /// not manage the account hears it without the attempt that waits.
     pub(crate) fn changed(world: &mut World, snapshot: &AuthSnapshot) {
-        let Ok(params) = world.serialized(snapshot) else {
+        let Ok(whole) = world.serialized(snapshot) else {
             return;
         };
-        let hearers: Vec<ConnId> = (world.peers().iter())
+        let Ok(state) = world.serialized(&without_attempt(snapshot.clone())) else {
+            return;
+        };
+        let hearers: Vec<(ConnId, bool)> = (world.peers().iter())
             .filter(|(_, peer)| peer.initialized())
-            .map(|(conn, _)| conn)
+            .map(|(conn, _)| (conn, manages(world, conn)))
             .collect();
-        for conn in hearers {
+        for (conn, manager) in hearers {
+            let params = if manager { &whole } else { &state };
             world.notify(conn, AuthChangedNote::NAME, params.clone());
         }
     }
@@ -162,6 +173,31 @@ impl Account {
     /// The trust keeper's report of a step of an enrolment, told to the same clients.
     pub(crate) fn trust_request(world: &mut World, note: &TrustRequestNote) {
         trust::request(world, note);
+    }
+}
+
+/// Whether the device of `conn` may manage the account (start, end or cancel a sign-in).
+fn manages(world: &World, conn: ConnId) -> bool {
+    (world.peers().get(conn))
+        .is_some_and(|peer| peer.grant().decisions.of(Capability::AccountManage) == Decision::Allow)
+}
+
+/// `snapshot` as `conn` may read it: whole for a device that manages the account; for any
+/// other, where the sign-in stands and as whom, without the attempt that waits. Its address and
+/// device code sign this machine in for whoever opens them first (S1).
+fn seen_by(world: &World, conn: ConnId, snapshot: AuthSnapshot) -> AuthSnapshot {
+    if manages(world, conn) {
+        snapshot
+    } else {
+        without_attempt(snapshot)
+    }
+}
+
+/// `snapshot` with no attempt: `signingIn` says one waits, nothing says where.
+fn without_attempt(snapshot: AuthSnapshot) -> AuthSnapshot {
+    AuthSnapshot {
+        attempt: None,
+        ..snapshot
     }
 }
 

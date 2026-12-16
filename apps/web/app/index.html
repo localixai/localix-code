@@ -11,8 +11,98 @@
       name="description"
       content="Your own coding agents in the browser, on your own machine."
     />
+    <meta
+      name="theme-color"
+      content="#000000"
+      media="(prefers-color-scheme: dark) and (max-width: 39.99rem)"
+    />
+    <meta
+      name="theme-color"
+      content="#f7f7f7"
+      media="(prefers-color-scheme: light) and (max-width: 39.99rem)"
+    />
     <meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" />
+    <meta name="color-scheme" content="light dark" />
+    <!-- The ground of the first frame, while the page's script and sheet are read: the window's
+         own colour by the system's scheme, or the person's chosen Appearance (first-paint.js), on
+         a phone's width the phone's, in a glass window the coat (below). Drawn on the empty root
+         alone, so the app's own ground takes over the moment it mounts. The colours are
+         tokens.css's. -->
+    <style>
+      #root:empty {
+        position: fixed;
+        inset: 0;
+        background: #fafafa;
+      }
+      @media (prefers-color-scheme: dark) {
+        #root:empty {
+          background: #0b0b0b;
+        }
+      }
+      html[data-appearance='light'] #root:empty {
+        background: #fafafa;
+      }
+      html[data-appearance='dark'] #root:empty {
+        background: #0b0b0b;
+      }
+      @media (max-width: 39.99rem) {
+        #root:empty,
+        html[data-appearance='light'] #root:empty {
+          background: #f7f7f7;
+        }
+        html[data-appearance='dark'] #root:empty {
+          background: #000000;
+        }
+      }
+      @media (prefers-color-scheme: dark) and (max-width: 39.99rem) {
+        html:not([data-appearance='light']) #root:empty {
+          background: #000000;
+        }
+      }
+      /* A glass window (the Mac's shell says `data-glass` before the page draws): the empty root
+         lies clear over the material in the coat of the person's level (first-paint.js), as the
+         page's ground will (page.css), so the window is never solid between the material and the
+         app. Solid as above where the window is: less transparency, contrast, full screen, Off. */
+      html[data-glass] {
+        --first-coat-light: rgb(247 247 247 / 0.6);
+        --first-coat-dark: rgb(7 7 7 / 0.7);
+      }
+      html[data-glass][data-level='low'] {
+        --first-coat-light: rgb(247 247 247 / 0.8);
+        --first-coat-dark: rgb(7 7 7 / 0.85);
+      }
+      html[data-glass][data-level='high'] {
+        --first-coat-light: rgb(247 247 247 / 0.3);
+        --first-coat-dark: rgb(7 7 7 / 0.4);
+      }
+      html[data-glass]:not([data-reduced], [data-contrast], [data-full], [data-level='off'])
+        #root:empty {
+        background: var(--first-coat-light);
+      }
+      html[data-glass][data-appearance='dark']:not(
+          [data-reduced],
+          [data-contrast],
+          [data-full],
+          [data-level='off']
+        )
+        #root:empty {
+        background: var(--first-coat-dark);
+      }
+      @media (prefers-color-scheme: dark) {
+        html[data-glass]:not(
+            [data-reduced],
+            [data-contrast],
+            [data-full],
+            [data-level='off'],
+            [data-appearance='light']
+          )
+          #root:empty {
+          background: var(--first-coat-dark);
+        }
+      }
+    </style>
+    <script src="./first-paint.js"></script>
     <link rel="icon" type="image/png" href="./favicon.png" />
     <link rel="apple-touch-icon" href="./favicon.png" />
   </head>

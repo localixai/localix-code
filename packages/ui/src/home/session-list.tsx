@@ -24,6 +24,7 @@ import { openedHere, useOpenedHere } from './sessions-here.ts'
 import type { SessionManage } from './session-manage.tsx'
 import type { WorkSessions } from './session-work.tsx'
 import { WorkBand } from './session-work.tsx'
+import { SearchField } from '../controls/fields.tsx'
 
 /** The page preference that shows chats of every folder. */
 const ALL_FOLDERS = 'sessions.all-folders'
@@ -64,21 +65,7 @@ function Search(props: {
   readonly field: RefObject<HTMLInputElement | null> | undefined
 }) {
   const { query, setQuery } = props
-  return (
-    <label className="lx-search">
-      <Icon name="search" />
-      <input
-        ref={props.field}
-        type="search"
-        value={query}
-        placeholder="Search chats"
-        aria-label="Search chats"
-        spellCheck={false}
-        onChange={(event) => setQuery(event.target.value)}
-        onKeyDown={(event) => (event.key === 'Escape' && query ? setQuery('') : undefined)}
-      />
-    </label>
-  )
+  return <SearchField query={query} set={setQuery} label="Search chats" field={props.field} />
 }
 
 function Scope(props: {
@@ -129,23 +116,25 @@ interface NotesProps {
   readonly partial: boolean
   readonly start: (() => void) | null
   readonly showAll: () => void
-  /** The list is a project's (held to it, or a workspace side's): the product's words. */
-  readonly held: boolean
+  /** Whose words the list says: a phone drawer's chats (held to its project), a workspace side's
+   *  work sessions, or the chats' history. */
+  readonly words: 'held' | 'work' | 'all'
 }
 
 /**
- * The one quiet line of an empty list, by the list's kind: a project's list (held to it, or drawn
- * as a workspace side's) says the product's words, title case; the chats' history its own.
+ * The one quiet line of an empty list, by the list's kind: a project's list says the product's
+ * words, title case (a phone drawer's tab is its Chats, a workspace side's its work sessions); the
+ * chats' history its own.
  */
 const EMPTY_WORDS = {
-  held: { none: 'No Work Sessions', missed: () => 'No Matching Work Sessions' },
+  held: { none: 'No Chats', missed: () => 'No Matching Chats' },
   work: { none: 'No Work Sessions', missed: () => 'No Matching Work Sessions' },
   all: { none: 'No chats yet.', missed: (query: string) => `No chats match “${query}”.` },
 } as const
 
 /** What the list says under its rows: nothing found, nothing yet, more on its way. */
-function ListNotes({ query, empty, partial, start, showAll, held }: NotesProps) {
-  const words = EMPTY_WORDS[held ? 'held' : 'all']
+function ListNotes({ query, empty, partial, start, showAll, words: kind }: NotesProps) {
+  const words = EMPTY_WORDS[kind]
   return (
     <>
       {query ? (
@@ -199,6 +188,10 @@ function useQuery(given: string | undefined) {
 /** The switch to every folder: only where the list is scoped and not held to its project. */
 const showsScope = (scoped: boolean, count: number, held: boolean | undefined): boolean =>
   scoped && count > 0 && held !== true
+
+/** Whose words the list says: a workspace side's, a project's held list, or the history's. */
+const wordsOf = (work: boolean, held: boolean | undefined): 'held' | 'work' | 'all' =>
+  work ? 'work' : held === true ? 'held' : 'all'
 
 /** Which empty line the list says: held to its project, of every folder, or of this one. */
 const emptyKind = (held: boolean | undefined, all: boolean): 'held' | 'all' | 'workspace' =>
@@ -267,8 +260,12 @@ export function SessionList(props: SessionListProps) {
       {showsScope(scope.scoped, rows.length, props.held) ? (
         <Scope all={scope.all} hidden={scope.hidden} toggle={() => scope.setScope(!scope.all)} />
       ) : null}
-      {loading ? <SkeletonRows count={6} /> : null}
       {draft ? <DraftRow draft={draft} /> : null}
+      {
+        // Under the new chat's row, where the chats come: the row keeps its place as they do. In
+        // a workspace a row is one line, so its placeholders are one bar each.
+        loading ? <SkeletonRows count={6} lines={work ? 1 : 2} /> : null
+      }
       <SessionGroups {...shared} groups={groups} />
       {own.length > limit ? (
         <button
@@ -286,7 +283,7 @@ export function SessionList(props: SessionListProps) {
         partial={listing === 'partial'}
         start={start}
         showAll={() => scope.setScope(true)}
-        held={props.held === true || work !== undefined}
+        words={wordsOf(work !== undefined, props.held)}
       />
     </section>
   )

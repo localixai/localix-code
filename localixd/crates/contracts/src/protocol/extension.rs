@@ -159,7 +159,11 @@ const OWN: &[(&str, Support)] = &[
     ),
     (
         "_ai.localix/devices/revoke",
-        done("as `localixd devices revoke`; never `local` or the last owner"),
+        done("as `localixd devices revoke`; never `local` or the last manager"),
+    ),
+    (
+        "_ai.localix/devices/set",
+        done("one device's role, shell, folders and name in `access.toml`; never `local`"),
     ),
     (
         "_ai.localix/models/favorites",

@@ -12,6 +12,8 @@
 @import './web-controls.css';
 @import './window.css';
 @import './phone.css';
+@import './phone-dialog.css';
+@import './swipe-row.css';
 @import './drawer.css';
 @import './crumbs.css';
 @import './shut-side.css';

@@ -7780,6 +7780,13 @@ export type AccessChangedNotification = {
   [key: string]: unknown;
 };
 
+export type DevicesChangedNotification = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
 export type DaemonLogNotification = {
   /** The lines, oldest first. */
   entries: LogEntry[];
@@ -7792,7 +7799,7 @@ export type AccessRefusal = {
   /** A capability a client does not know is shown as it came. */
   capability?: "sessions.read" | "sessions.prompt" | "sessions.approve" | "sessions.cancel" | "sessions.start" | "sessions.configure" | "sessions.delete" | "fs.browse" | "files.read" | "files.write" | "git.write" | "usage.read" | "agents.login" | "mcp.local" | "terminals.shell" | "computer.use" | "computer.locked" | "daemon.update" | "devices.manage" | "account.manage" | string;
   /** A reason a client does not know is shown as it came. */
-  reason: "not-granted" | "denied" | "timeout" | "nobody-to-ask" | "revoked" | string;
+  reason: "not-granted" | "denied" | "timeout" | "nobody-to-ask" | "revoked" | "no-role" | string;
   [key: string]: unknown;
 };
 
@@ -7827,6 +7834,11 @@ export type DaemonMeta = {
   browser?: true;
   /** This machine's device id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters. With a project's or a task's id it names that project or task across the person's machines, the same to a client on the machine and one through the relay. Absent while the machine has no device key. */
   machine?: string;
+  /** What the daemon takes of devices beyond protocol 5, said to a client that speaks 6 or later: `roles`, a device of the account is given a role from a client (`_ai.localix/trust/approve`'s `grant`, `_ai.localix/devices/set`) and listed with none. */
+  devices?: {
+    roles: true;
+    [key: string]: unknown;
+  };
   [key: string]: unknown;
 };
 
@@ -7861,6 +7873,8 @@ export type DeviceGrant = {
   };
   folders?: string[];
   harnesses?: string[];
+  /** The device has no role on this machine yet (a device of the account's trust log the machine gave none): every decision is `deny`, and a call that needs a capability is refused `no-role`. */
+  noRole?: true;
   [key: string]: unknown;
 };
 
@@ -7894,7 +7908,18 @@ export type DevicesListResult = {
   devices: {
     id: string;
     name: string;
-    profile: string;
+    /** The device's profile (`revoked` for one its owner revoked here); `null` for a device of the account this machine gave no role, which may do nothing here yet. */
+    profile: string | null;
+    /** What it gets when it asks for the person's shell (`terminals.shell`): asked of a manager each time, allowed or refused. A value a client does not know is read as `deny`. */
+    shell: Decision;
+    /** The folders its role counts in; absent: every folder. */
+    folders?: string[];
+    /** The harnesses its role counts for; absent: every harness. */
+    harnesses?: string[];
+    /** It may manage devices here (`devices.manage` allowed). */
+    manages?: true;
+    /** It is the caller's own device. */
+    here?: true;
     fingerprint?: string;
     created?: string;
     lastSeen?: string;
@@ -7917,6 +7942,32 @@ export type DevicesRevokeParams = {
 };
 
 export type DevicesRevokeResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type DevicesSetParams = {
+  device: string;
+  /** Its profile: gives a device with no role, or a revoked one, its role. */
+  profile?: string;
+  /** Whether its asks for the person's shell are asked, allowed or refused. */
+  shell?: "allow" | "ask" | "deny";
+  /** The folders its role counts in; `null`: every folder again. */
+  folders?: string[] | null;
+  /** The harnesses its role counts for; `null`: every harness again. */
+  harnesses?: string[] | null;
+  name?: string;
+  /** The caller knows it changes its own device out of `devices.manage`. */
+  self?: true;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type DevicesSetResult = {
   _meta?: {
     [key: string]: unknown;
   };
@@ -8709,7 +8760,7 @@ export type HarnessPick = {
 };
 
 /**
- * One way a harness signs in, as its initialize advertised it. An agent method is signed in with auth/login and this id, naming the harness in _meta["ai.localix/harness"]; a terminal method is run by opening _ai.localix/terminals/open with source { "kind": "signIn", "harnessId", "methodId" } (agents.login), and a zero exit status is a sign-in made.
+ * One way a harness signs in, as its initialize advertised it. An agent method is signed in with auth/login and this id, naming the harness in _meta["ai.localix/harness"]; a terminal method is run by opening _ai.localix/terminals/open with source { "kind": "signIn", "harnessId", "methodId" } (agents.login), and a zero exit status is a sign-in made. A terminal method may say how it signs in (flow) and the flows a client may ask for in its place (flows), as the harness's definition declares them.
  */
 export type HarnessAuthMethod = {
   id: string;
@@ -8717,6 +8768,10 @@ export type HarnessAuthMethod = {
   description?: string;
   /** A kind a client does not know is read as `other`. */
   kind: "agent" | "terminal" | "other" | string;
+  /** How a terminal method run as the harness gave it signs in, where the harness's definition says. A flow a client does not know is read as one it cannot carry out. */
+  flow?: "browser" | "device" | "paste" | "key" | string;
+  /** The flows a client may ask a terminal method to sign in by (_ai.localix/terminals/open's flow), flow among them when said; absent, none is declared. */
+  flows?: ("browser" | "device" | "paste" | "key" | string)[];
   [key: string]: unknown;
 };
 
@@ -9495,6 +9550,8 @@ export type TerminalsOpenParams = {
   restore?: string;
   /** A shell's whole environment in place of the daemon's base set (the calling agent's, for a terminal an agent opens), the terminal's own variables over it; a variable named twice is its last. At most 1024 variables of 1 MiB in all, only with the shell source: -32602 otherwise. */
   env?: TerminalEnvVar[];
+  /** The way a sign-in method's program signs in: one of the method's flows. Absent, the daemon chooses: device, else paste, else the method as it is for a client on another device (over the relay link, or any device not local), browser else the method as it is for the local device. Only with the signIn source, and only a flow the method declares: -32602 otherwise. */
+  flow?: "browser" | "device" | "paste" | "key";
   _meta?: {
     [key: string]: unknown;
   };
@@ -9503,6 +9560,8 @@ export type TerminalsOpenParams = {
 
 export type TerminalsOpenResult = {
   terminalId: string;
+  /** The way the sign-in's program signs in, where its method declares one: a client shows the step that flow takes. */
+  flow?: "browser" | "device" | "paste" | "key" | string;
   _meta?: {
     [key: string]: unknown;
   };
@@ -10529,6 +10588,8 @@ export type TrustState = {
   /** Its enrolment keys not used yet. */
   enrollKeys: TrustEnrollKey[];
   joining?: TrustJoining;
+  /** After this machine's request to join ended `limited`: when the relay takes a request again (its `retryAfterMs` from when it said so); absent once that moment passed or another request began. */
+  joinRetryAt?: string;
   /** What went wrong, in words, when there is more to say (a conflict, a split, a log the relay did not give). Shown as it comes. */
   problem?: string;
   _meta?: {
@@ -10581,13 +10642,32 @@ export type TrustApproveParams = {
   code: string;
   /** An enrolment request: 16 random bytes the new device drew, as 22 base64url characters. */
   rid?: string;
+  /** The new device's role on this machine, written in the same act once it is in the log; without it the device joins with no role here. */
+  grant?: {
+    /** A profile `access.toml` can grant: a built-in one (`work`, `owner`, …) or the person's. */
+    profile: string;
+    /** The folders it counts in; absent: every folder. */
+    folders?: string[];
+    /** The harnesses it counts for; absent: every harness. */
+    harnesses?: string[];
+    [key: string]: unknown;
+  };
   _meta?: {
     [key: string]: unknown;
   };
   [key: string]: unknown;
 };
 
-export type TrustApproveResult = TrustState;
+export type TrustApproveResult = {
+  /** The device that joined. */
+  device?: string;
+  /** Why the role asked for it here was not written: it joined all the same, with no role here. */
+  grantError?: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
 
 export type TrustDenyParams = {
   /** An enrolment request: 16 random bytes the new device drew, as 22 base64url characters. */
@@ -10686,8 +10766,8 @@ export type TrustRequestNotification = {
   platform: string;
   /** The six digits the new device shows, `482 913`, once both sides have them (the joining side only). */
   code?: string;
-  /** How it ended, once it has: `added`, `denied`, `mismatch` (the code typed was not the one shown), `commitment` (the new device's revealed key or proof did not hold), `timeout`, `accepted` (another device answered first), `limited` (too many at once), `user` (cancelled). An end a client does not know is shown as ended. */
-  ended?: "added" | "denied" | "mismatch" | "commitment" | "timeout" | "accepted" | "limited" | "user" | string;
+  /** How it ended, once it has: `added`, `denied`, `mismatch` (the code typed was not the one shown), `commitment` (the new device's revealed key or proof did not hold), `timeout`, `accepted` (another device answered first), `limited` (too many at once; this machine's own request says when one is taken again in `trust/state`'s `joinRetryAt`), `user` (cancelled), `busy` and `unavailable` (every device of the log declined it: in another enrolment, or unable to take requests now), `approverGone` (the device that accepted can no longer finish), `trustConflict` (the log refused the add). An end a client does not know is shown as ended. */
+  ended?: "added" | "denied" | "mismatch" | "commitment" | "timeout" | "accepted" | "limited" | "user" | "busy" | "unavailable" | "approverGone" | "trustConflict" | string;
   _meta?: {
     [key: string]: unknown;
   };

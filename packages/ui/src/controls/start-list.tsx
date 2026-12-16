@@ -2,8 +2,11 @@
  * A short column of things to start, as the app's empty places offer them: a new chat's (with
  * its glyphs and keycaps) and the empty window's (its words and the chord after them, as the
  * app's window says it). Each row is a button; ↑ and ↓ move between them, Enter presses one.
+ * While the rows are on their way, their places wait as skeletons (`StartListWaiting`).
  */
 import type { KeyboardEvent, ReactNode } from 'react'
+
+import { SkeletonBar } from './skeleton.tsx'
 
 export interface Start {
   readonly id: string
@@ -83,6 +86,28 @@ export function StartList(props: {
             {start.keys && start.keys.length > 0 ? <Keycaps keys={start.keys} /> : null}
             {start.chord ? <span className="lx-start-chord">{start.chord}</span> : null}
           </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** The rows while they are on their way: each row's own box (its glyph, its words and, where the
+ *  rows have one, a second line) drawn as the kit's skeleton, so the rows take their places with
+ *  nothing moving. Hidden from assistive tools: the place around says what waits. */
+export function StartListWaiting(props: { readonly count: number; readonly two?: boolean }) {
+  const widths = ['38%', '52%', '30%', '46%']
+  return (
+    <ul className="lx-start lx-waiting" data-waiting="" aria-hidden="true">
+      {Array.from({ length: props.count }, (_, index) => (
+        <li key={index}>
+          <div className="lx-start-row" data-two={props.two ? '' : undefined}>
+            <SkeletonBar width="16px" height={16} />
+            <span className="lx-start-label lx-start-stack">
+              <SkeletonBar width={widths[index % widths.length] ?? '40%'} height={10} />
+              {props.two ? <SkeletonBar width="62%" height={8} /> : null}
+            </span>
+          </div>
         </li>
       ))}
     </ul>

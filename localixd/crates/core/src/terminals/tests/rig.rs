@@ -124,6 +124,7 @@ impl Rig {
             decisions: Decisions::all(Decision::Deny),
             folders: None,
             harnesses: None,
+            no_role: None,
             paths: localixd_contracts::access::PathFlavor::Posix,
         };
         for (conn, grant) in [

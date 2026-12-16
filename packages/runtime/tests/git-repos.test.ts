@@ -106,3 +106,44 @@ describe('a project of several repositories', () => {
     ])
   })
 })
+
+/** A project's watch a test fires by hand. */
+function watch() {
+  const heard: ((note: { root: string; dirs: string[] | null; git: boolean }) => void)[] = []
+  const project = {
+    onChanged: (listener: (typeof heard)[number]) => {
+      heard.push(listener)
+      return () => undefined
+    },
+    onReached: () => () => undefined,
+  }
+  const fire = (dirs: string[] | null, git = false) => {
+    for (const listener of heard) listener({ root: ROOT, dirs, git })
+  }
+  return { project: project as never, fire }
+}
+
+describe('a watched project of several repositories, at a change', () => {
+  test('one saved file asks its own repositories once, not every repository three times', async () => {
+    const repos = ['', 'api', 'web', 'docs', 'ops']
+    const { request, asked } = daemon(repos, { api: ['a.ts'] })
+    const { project, fire } = watch()
+    const workspace = workspaceOf(request, ROOT, project)
+    const stop = workspace.watch(() => undefined)
+    // What the window's readers ask at a change: the status bar, the tree's marks, the Git view.
+    const readers = () =>
+      Promise.all([workspace.status(), workspace.changes(), workspace.git.read(1)])
+    await readers()
+    asked.length = 0
+    fire(['api/src'])
+    await readers()
+    const statuses = asked.filter(([method]) => method === '_ai.localix/git/status')
+    // The repository the file is in and the project's own, each once for the plain status (the
+    // Git view asks its own, with counts, of the one it shows).
+    const plain = statuses.filter(([, params]) => params['counts'] !== true)
+    const roots = plain.map(([, params]) => String(params['root']))
+    expect(roots.toSorted((a, b) => a.localeCompare(b))).toEqual([ROOT, `${ROOT}/api`])
+    expect(asked.filter(([method]) => method === '_ai.localix/git/repositories')).toEqual([])
+    stop()
+  })
+})

@@ -2,7 +2,9 @@
 //! device's, read anew (S1), and leaves each session the new grant no longer covers; one whose
 //! device is not let in any more is closed.
 
-use localixd_contracts::access::DeviceGrant;
+use localixd_contracts::access::{Capability, Decision, DeviceGrant};
+use localixd_contracts::ext::notifications::{DevicesChangedNote, Notify};
+use localixd_contracts::ext::roles::DevicesChanged;
 use localixd_contracts::ids::DeviceId;
 
 use super::Core;
@@ -34,6 +36,22 @@ impl Core {
             self.world.out.push(Effect::CloseClient(conn));
             self.client(conn, ClientEvent::Closed);
         }
+        // The managers read the list again (`_ai.localix/devices/changed`, B8).
+        let managers: Vec<ConnId> = (self.world.peers().iter())
+            .filter(|(_, peer)| {
+                peer.speaks_extension()
+                    && peer.grant().decisions.of(Capability::DevicesManage) == Decision::Allow
+            })
+            .map(|(conn, _)| conn)
+            .collect();
+        if let Ok(params) = self.world.serialized(&DevicesChanged::default()) {
+            for conn in managers {
+                self.world
+                    .notify(conn, DevicesChangedNote::NAME, params.clone());
+            }
+        }
+        // A shell its opener's device is refused now closes.
+        self.terminals.regranted(&mut self.world, grants);
         // A permit whose device may no longer hold it ends (LXD-043).
         let held =
             (self.computer.permit_session().cloned()).and_then(|id| self.sessions.place(&id));

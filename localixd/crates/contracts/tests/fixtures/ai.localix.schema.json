@@ -222,12 +222,17 @@
       "_ai.localix/devices/list": {
         "request": "#/$defs/DevicesListParams",
         "result": "#/$defs/DevicesListResult",
-        "description": "This machine's devices (id, name, profile, a browser's fingerprint, when paired and last seen) and the profiles an invite may name. A device that manages devices sees every one; any other sees itself alone."
+        "description": "This machine's devices (id, name, profile, shell, folders and harnesses, whether it manages devices, a browser's fingerprint, when paired and last seen; the caller's own row marked `here`) and the profiles an invite may name. Every device of the account's trust log is a row, one with no role here with `profile: null`. A device that manages devices sees every one; any other sees itself alone."
       },
       "_ai.localix/devices/revoke": {
         "request": "#/$defs/DevicesRevokeParams",
         "result": "#/$defs/DevicesRevokeResult",
-        "description": "Revokes a device: its tokens or key and its grant go, and its live connections close (a link stream with 4403 `revoked`), as `localixd devices revoke` does. `local` cannot go, nor the last device of the `owner` profile."
+        "description": "Revokes a device: its tokens or key and its grant go, and its live connections close (a link stream with 4403 `revoked`), as `localixd devices revoke` does. `local` cannot go, nor the last device but `local` that manages devices; a device of the account stays revoked here until a manager gives it a profile again."
+      },
+      "_ai.localix/devices/set": {
+        "request": "#/$defs/DevicesSetParams",
+        "result": "#/$defs/DevicesSetResult",
+        "description": "Changes one device's grant on this machine, as `localixd devices set` does: its profile (a device of the account with no role, or a revoked one, gets one), whether its asks for the person's shell are asked, allowed or refused, its folders, harnesses and name; what is absent stays. Takes effect on its open connections at once. -32602 for `local`, a profile `access.toml` cannot grant, the last device but `local` that manages devices changed out of it, or the caller's own device changed out of it without `self`. Needs devices.manage."
       },
       "_ai.localix/terminals/open": {
         "request": "#/$defs/TerminalsOpenParams",
@@ -462,7 +467,7 @@
       "_ai.localix/auth/status": {
         "request": "#/$defs/AuthStatusParams",
         "result": "#/$defs/AuthStatusResult",
-        "description": "Where the sign-in to the person's Localix Account stands on this machine: `state` (`signedOut`, `signingIn`, `signedIn`, `needsLogin`), the `account` signed in as or to sign in again, the `attempt` that waits for the person, why a login is needed (`reason`), the last attempt that ended without a sign-in (`ended`), and a `problem` the person should see (the account not kept on disk). The daemon is the one holder of the sign-in; no token or code it exchanges is ever in it. Any device may read it."
+        "description": "Where the sign-in to the person's Localix Account stands on this machine: `state` (`signedOut`, `signingIn`, `signedIn`, `needsLogin`), the `account` signed in as or to sign in again, the `attempt` that waits for the person (only to a device allowed account.manage: whoever opens its address signs the machine in), why a login is needed (`reason`), the last attempt that ended without a sign-in (`ended`), and a `problem` the person should see (the account not kept on disk). The daemon is the one holder of the sign-in; no token or code it exchanges is ever in it. Any device may read where it stands."
       },
       "_ai.localix/auth/begin": {
         "request": "#/$defs/AuthBeginParams",
@@ -497,7 +502,7 @@
       "_ai.localix/trust/approve": {
         "request": "#/$defs/TrustApproveParams",
         "result": "#/$defs/TrustApproveResult",
-        "description": "Adds the device whose code a person typed: this device signs its entry into the log and the relay serves it to every device; answered with the log after it. Without `rid` the code is matched among every request ready, and a code that matches none ends them all (`mismatch`). -32600 for a code that matches no request, a request not ready or gone, or a machine not in the log; -32602 for a code that is not six digits. Needs devices.manage (the owner profile)."
+        "description": "Adds the device whose code a person typed: this device signs its entry into the log and the relay serves it to every device; answered with the device that joined. With `grant`, the device's role on this machine is written in the same act; when that write fails the device joined all the same, with no role here, and `grantError` says why. Without `rid` the code is matched among every request ready, and a code that matches none ends them all (`mismatch`). -32600 for a code that matches no request, a request not ready or gone, or a machine not in the log; -32602 for a code that is not six digits. Needs devices.manage (the owner profile)."
       },
       "_ai.localix/trust/deny": {
         "request": "#/$defs/TrustDenyParams",
@@ -539,6 +544,10 @@
       "_ai.localix/access/changed": {
         "notification": "#/$defs/AccessChangedNotification",
         "description": "This connection's device was granted something else: the whole new grant, as `initialize` gave it. Only to that device's connections."
+      },
+      "_ai.localix/devices/changed": {
+        "notification": "#/$defs/DevicesChangedNotification",
+        "description": "This machine's devices or their grants changed: read `_ai.localix/devices/list` again. Only to the connections that manage devices."
       },
       "_ai.localix/daemon/log": {
         "notification": "#/$defs/DaemonLogNotification",
@@ -1112,6 +1121,20 @@
       "x-side": "client",
       "x-method": "_ai.localix/access/changed"
     },
+    "DevicesChangedNotification": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "client",
+      "x-method": "_ai.localix/devices/changed"
+    },
     "DaemonLogNotification": {
       "type": "object",
       "properties": {
@@ -1250,6 +1273,10 @@
               "const": "revoked"
             },
             {
+              "type": "string",
+              "const": "no-role"
+            },
+            {
               "title": "other",
               "type": "string",
               "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
@@ -1311,6 +1338,17 @@
           "description": "This machine's device id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters. With a project's or a task's id it names that project or task across the person's machines, the same to a client on the machine and one through the relay. Absent while the machine has no device key.",
           "type": "string",
           "pattern": "^[0-9a-f]{32}$"
+        },
+        "devices": {
+          "description": "What the daemon takes of devices beyond protocol 5, said to a client that speaks 6 or later: `roles`, a device of the account is given a role from a client (`_ai.localix/trust/approve`'s `grant`, `_ai.localix/devices/set`) and listed with none.",
+          "type": "object",
+          "properties": {
+            "roles": {
+              "type": "boolean",
+              "const": true
+            }
+          },
+          "required": ["roles"]
         }
       },
       "required": ["version", "protocol", "harnesses"]
@@ -1474,6 +1512,11 @@
             "type": "string",
             "pattern": "^[a-z][a-z0-9-]*$"
           }
+        },
+        "noRole": {
+          "description": "The device has no role on this machine yet (a device of the account's trust log the machine gave none): every decision is `deny`, and a call that needs a capability is refused `no-role`.",
+          "type": "boolean",
+          "const": true
         }
       },
       "required": ["device", "name", "decisions"]
@@ -1562,8 +1605,45 @@
                 "maxLength": 80
               },
               "profile": {
-                "type": "string",
-                "minLength": 1
+                "description": "The device's profile (`revoked` for one its owner revoked here); `null` for a device of the account this machine gave no role, which may do nothing here yet.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "shell": {
+                "description": "What it gets when it asks for the person's shell (`terminals.shell`): asked of a manager each time, allowed or refused. A value a client does not know is read as `deny`.",
+                "$ref": "#/$defs/Decision"
+              },
+              "folders": {
+                "description": "The folders its role counts in; absent: every folder.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "harnesses": {
+                "description": "The harnesses its role counts for; absent: every harness.",
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]*$"
+                }
+              },
+              "manages": {
+                "description": "It may manage devices here (`devices.manage` allowed).",
+                "type": "boolean",
+                "const": true
+              },
+              "here": {
+                "description": "It is the caller's own device.",
+                "type": "boolean",
+                "const": true
               },
               "fingerprint": {
                 "type": "string"
@@ -1584,7 +1664,7 @@
                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
               }
             },
-            "required": ["id", "name", "profile"]
+            "required": ["id", "name", "profile", "shell"]
           }
         },
         "profiles": {
@@ -1638,6 +1718,88 @@
       },
       "x-side": "agent",
       "x-method": "_ai.localix/devices/revoke"
+    },
+    "DevicesSetParams": {
+      "type": "object",
+      "properties": {
+        "device": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+        },
+        "profile": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+          "description": "Its profile: gives a device with no role, or a revoked one, its role."
+        },
+        "shell": {
+          "description": "Whether its asks for the person's shell are asked, allowed or refused.",
+          "type": "string",
+          "enum": ["allow", "ask", "deny"]
+        },
+        "folders": {
+          "description": "The folders its role counts in; `null`: every folder again.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "harnesses": {
+          "description": "The harnesses its role counts for; `null`: every harness again.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "self": {
+          "description": "The caller knows it changes its own device out of `devices.manage`.",
+          "type": "boolean",
+          "const": true
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["device"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/devices/set"
+    },
+    "DevicesSetResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/devices/set"
     },
     "FilesChangedNotification": {
       "type": "object",
@@ -3971,7 +4133,7 @@
       "required": ["id"]
     },
     "HarnessAuthMethod": {
-      "description": "One way a harness signs in, as its initialize advertised it. An agent method is signed in with auth/login and this id, naming the harness in _meta[\"ai.localix/harness\"]; a terminal method is run by opening _ai.localix/terminals/open with source { \"kind\": \"signIn\", \"harnessId\", \"methodId\" } (agents.login), and a zero exit status is a sign-in made.",
+      "description": "One way a harness signs in, as its initialize advertised it. An agent method is signed in with auth/login and this id, naming the harness in _meta[\"ai.localix/harness\"]; a terminal method is run by opening _ai.localix/terminals/open with source { \"kind\": \"signIn\", \"harnessId\", \"methodId\" } (agents.login), and a zero exit status is a sign-in made. A terminal method may say how it signs in (flow) and the flows a client may ask for in its place (flows), as the harness's definition declares them.",
       "type": "object",
       "properties": {
         "id": {
@@ -4005,6 +4167,70 @@
               "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
             }
           ]
+        },
+        "flow": {
+          "description": "How a terminal method run as the harness gave it signs in, where the harness's definition says. A flow a client does not know is read as one it cannot carry out.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "browser",
+              "description": "A browser page whose sign-in ends on the daemon's machine's loopback: only a browser on that machine finishes it."
+            },
+            {
+              "type": "string",
+              "const": "device",
+              "description": "A code the program shows, typed on a page on any device."
+            },
+            {
+              "type": "string",
+              "const": "paste",
+              "description": "A page on any device gives a code, pasted back into the program."
+            },
+            {
+              "type": "string",
+              "const": "key",
+              "description": "A credential typed into the program."
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "flows": {
+          "description": "The flows a client may ask a terminal method to sign in by (_ai.localix/terminals/open's flow), flow among them when said; absent, none is declared.",
+          "type": "array",
+          "items": {
+            "description": "One flow.",
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "browser",
+                "description": "A browser page whose sign-in ends on the daemon's machine's loopback: only a browser on that machine finishes it."
+              },
+              {
+                "type": "string",
+                "const": "device",
+                "description": "A code the program shows, typed on a page on any device."
+              },
+              {
+                "type": "string",
+                "const": "paste",
+                "description": "A page on any device gives a code, pasted back into the program."
+              },
+              {
+                "type": "string",
+                "const": "key",
+                "description": "A credential typed into the program."
+              },
+              {
+                "title": "other",
+                "type": "string",
+                "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+              }
+            ]
+          }
         }
       },
       "required": ["id", "name", "kind"]
@@ -4160,7 +4386,14 @@
           "type": "boolean"
         }
       },
-      "required": ["harness", "state", "windows", "checkedAt", "ageMs", "stale"]
+      "required": [
+        "harness",
+        "state",
+        "windows",
+        "checkedAt",
+        "ageMs",
+        "stale"
+      ]
     },
     "HistoryMeta": {
       "type": "object",
@@ -4273,7 +4506,16 @@
           "additionalProperties": {}
         }
       },
-      "required": ["os", "kernel", "arch", "name", "hostname", "cpus", "memory", "daemon"],
+      "required": [
+        "os",
+        "kernel",
+        "arch",
+        "name",
+        "hostname",
+        "cpus",
+        "memory",
+        "daemon"
+      ],
       "x-side": "agent",
       "x-method": "_ai.localix/machine/info"
     },
@@ -6045,7 +6287,16 @@
           "description": "How the program ended, on a full frame once it has (a viewer attached before hears _ai.localix/terminals/exited)."
         }
       },
-      "required": ["terminalId", "cols", "rows", "full", "lines", "styles", "alternate", "scroll"],
+      "required": [
+        "terminalId",
+        "cols",
+        "rows",
+        "full",
+        "lines",
+        "styles",
+        "alternate",
+        "scroll"
+      ],
       "x-side": "client",
       "x-method": "_ai.localix/terminals/frame"
     },
@@ -6212,6 +6463,11 @@
           },
           "description": "A shell's whole environment in place of the daemon's base set (the calling agent's, for a terminal an agent opens), the terminal's own variables over it; a variable named twice is its last. At most 1024 variables of 1 MiB in all, only with the shell source: -32602 otherwise."
         },
+        "flow": {
+          "description": "The way a sign-in method's program signs in: one of the method's flows. Absent, the daemon chooses: device, else paste, else the method as it is for a client on another device (over the relay link, or any device not local), browser else the method as it is for the local device. Only with the signIn source, and only a flow the method declares: -32602 otherwise.",
+          "type": "string",
+          "enum": ["browser", "device", "paste", "key"]
+        },
         "_meta": {
           "type": "object",
           "propertyNames": {
@@ -6229,6 +6485,36 @@
       "properties": {
         "terminalId": {
           "type": "string"
+        },
+        "flow": {
+          "description": "The way the sign-in's program signs in, where its method declares one: a client shows the step that flow takes.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "browser",
+              "description": "A browser page whose sign-in ends on the daemon's machine's loopback: only a browser on that machine finishes it."
+            },
+            {
+              "type": "string",
+              "const": "device",
+              "description": "A code the program shows, typed on a page on any device."
+            },
+            {
+              "type": "string",
+              "const": "paste",
+              "description": "A page on any device gives a code, pasted back into the program."
+            },
+            {
+              "type": "string",
+              "const": "key",
+              "description": "A credential typed into the program."
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
         },
         "_meta": {
           "type": "object",
@@ -7715,7 +8001,15 @@
           "additionalProperties": {}
         }
       },
-      "required": ["daemon", "protocol", "pid", "folder", "store", "program", "restartable"],
+      "required": [
+        "daemon",
+        "protocol",
+        "pid",
+        "folder",
+        "store",
+        "program",
+        "restartable"
+      ],
       "x-side": "agent",
       "x-method": "_ai.localix/daemon/info"
     },
@@ -8855,6 +9149,12 @@
         "joining": {
           "$ref": "#/$defs/TrustJoining"
         },
+        "joinRetryAt": {
+          "description": "After this machine's request to join ended `limited`: when the relay takes a request again (its `retryAfterMs` from when it said so); absent once that moment passed or another request began.",
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
         "problem": {
           "description": "What went wrong, in words, when there is more to say (a conflict, a split, a log the relay did not give). Shown as it comes.",
           "type": "string"
@@ -8964,6 +9264,33 @@
           "type": "string",
           "pattern": "^[A-Za-z0-9_-]{22}$"
         },
+        "grant": {
+          "description": "The new device's role on this machine, written in the same act once it is in the log; without it the device joins with no role here.",
+          "type": "object",
+          "properties": {
+            "profile": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+              "description": "A profile `access.toml` can grant: a built-in one (`work`, `owner`, …) or the person's."
+            },
+            "folders": {
+              "description": "The folders it counts in; absent: every folder.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "harnesses": {
+              "description": "The harnesses it counts for; absent: every harness.",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              }
+            }
+          },
+          "required": ["profile"]
+        },
         "_meta": {
           "type": "object",
           "propertyNames": {
@@ -8977,7 +9304,25 @@
       "x-method": "_ai.localix/trust/approve"
     },
     "TrustApproveResult": {
-      "$ref": "#/$defs/TrustState",
+      "type": "object",
+      "properties": {
+        "device": {
+          "description": "The device that joined.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "grantError": {
+          "description": "Why the role asked for it here was not written: it joined all the same, with no role here.",
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
       "x-side": "agent",
       "x-method": "_ai.localix/trust/approve"
     },
@@ -9210,7 +9555,7 @@
           "type": "string"
         },
         "ended": {
-          "description": "How it ended, once it has: `added`, `denied`, `mismatch` (the code typed was not the one shown), `commitment` (the new device's revealed key or proof did not hold), `timeout`, `accepted` (another device answered first), `limited` (too many at once), `user` (cancelled). An end a client does not know is shown as ended.",
+          "description": "How it ended, once it has: `added`, `denied`, `mismatch` (the code typed was not the one shown), `commitment` (the new device's revealed key or proof did not hold), `timeout`, `accepted` (another device answered first), `limited` (too many at once; this machine's own request says when one is taken again in `trust/state`'s `joinRetryAt`), `user` (cancelled), `busy` and `unavailable` (every device of the log declined it: in another enrolment, or unable to take requests now), `approverGone` (the device that accepted can no longer finish), `trustConflict` (the log refused the add). An end a client does not know is shown as ended.",
           "anyOf": [
             {
               "type": "string",
@@ -9243,6 +9588,22 @@
             {
               "type": "string",
               "const": "user"
+            },
+            {
+              "type": "string",
+              "const": "busy"
+            },
+            {
+              "type": "string",
+              "const": "unavailable"
+            },
+            {
+              "type": "string",
+              "const": "approverGone"
+            },
+            {
+              "type": "string",
+              "const": "trustConflict"
             },
             {
               "title": "other",

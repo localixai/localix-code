@@ -1,5 +1,5 @@
 //! No SQL of the service reads the database's clock (AGENTS.md, Migrations, "Time"): the
-//! migration files, and the string literals and `.sql` files of `crates/relay-postgres/src`.
+//! migration files, and the string literals and `.sql` files of each Postgres adapter's `src`.
 
 use std::path::{Path, PathBuf};
 
@@ -20,8 +20,6 @@ const CLOCK: &[&str] = &[
 ];
 /// Literals Postgres reads as the current time.
 const CLOCK_LITERALS: &[&str] = &["now", "today", "tomorrow", "yesterday"];
-/// The adapter's sources.
-const SOURCES: &str = "crates/relay-postgres/src";
 
 /// What in a piece of SQL reads the clock.
 fn clock_reads(sql: &str) -> Vec<String> {
@@ -133,11 +131,11 @@ fn files_under(dir: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// The SQL of the adapter's sources: (file, SQL) for every string literal and `.sql` file.
-fn adapter_sql() -> Vec<(String, String)> {
+/// The SQL of `adapter`'s sources: (file, SQL) for every string literal and `.sql` file.
+fn adapter_sql(adapter: &str) -> Vec<(String, String)> {
     let base = root();
     let mut out = Vec::new();
-    for p in files_under(&base.join(SOURCES)) {
+    for p in files_under(&base.join(adapter).join("src")) {
         let file = p.strip_prefix(&base).unwrap_or(&p).display().to_string();
         let text = std::fs::read_to_string(&p).unwrap_or_default();
         if Path::new(&file).extension().is_some_and(|x| x == "sql") {
@@ -151,8 +149,8 @@ fn adapter_sql() -> Vec<(String, String)> {
     out
 }
 
-/// Every place a migration or the adapter reads the database's clock.
-pub(crate) fn database_time(files: &[Migration]) -> Vec<String> {
+/// Every place a migration of `adapter` or its sources read the database's clock.
+pub(crate) fn database_time(adapter: &str, files: &[Migration]) -> Vec<String> {
     let mut wrong: Vec<String> = files
         .iter()
         .flat_map(|m| {
@@ -163,7 +161,7 @@ pub(crate) fn database_time(files: &[Migration]) -> Vec<String> {
                 .collect::<Vec<_>>()
         })
         .collect();
-    for (file, sql) in adapter_sql() {
+    for (file, sql) in adapter_sql(adapter) {
         wrong.extend(
             clock_reads(&sql)
                 .into_iter()

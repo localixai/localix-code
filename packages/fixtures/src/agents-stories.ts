@@ -1,73 +1,17 @@
 /**
  * The agents panel's scenes, and the localixd panel's (the daemon, its agents, the starred models):
  * open over the list with the registry's agents read, an agent being
- * installed with the daemon's step running, an agent added by its command, and a change that
- * failed.
+ * installed with the daemon's step running, an agent added by its command, a change that
+ * failed, and the panel on a device that may use the agents but not add or sign them in.
  */
-import type {
-  AgentsView,
-  LocalixAccountView,
-  MachineView,
-  RegistryAgentView,
-} from '@localix-code/contracts'
+import type { AgentsView, LocalixAccountView, MachineView } from '@localix-code/contracts'
 import { harnessId, NO_ACCOUNT } from '@localix-code/contracts'
 
-import { listState, must } from './fixtures.ts'
+import { agentsStory } from './agents-base.ts'
+import { must } from './fixtures.ts'
+import { REGISTRY_STORIES } from './registry-stories.ts'
+import { SIGN_IN_STORIES } from './sign-in-stories.ts'
 import type { Story } from './story-types.ts'
-
-const REGISTRY: readonly RegistryAgentView[] = [
-  {
-    id: must(harnessId('kimi')),
-    name: 'Kimi CLI',
-    version: '0.9.2',
-    description: 'A coding agent in the terminal.',
-    icon: null,
-    install: 'a build for this machine, SHA-256 checked',
-    unavailable: null,
-    added: false,
-  },
-  {
-    id: must(harnessId('goose')),
-    name: 'Goose',
-    version: '1.14.0',
-    description: 'An open agent that runs tools on your machine.',
-    icon: null,
-    install: 'npm package, SHA-512 checked, run with node',
-    unavailable: null,
-    added: false,
-  },
-  {
-    id: must(harnessId('fast-agent')),
-    name: 'fast-agent',
-    version: '0.3.4',
-    description: 'Agents and workflows from a few lines of Python.',
-    icon: null,
-    install: null,
-    unavailable: 'only a Python package (uvx): its dependencies are not pinned by a hash',
-    added: false,
-  },
-]
-
-/** The agents panel open over the list, with the registry's agents read and these changes. */
-export function agentsStory(now: number, agents: Partial<AgentsView>): Story {
-  const state = listState(now)
-  return {
-    state: {
-      ...state,
-      agents: {
-        ...state.agents,
-        catalog: 'ready',
-        available: REGISTRY,
-        signedIn: { [must(harnessId('claude'))]: 'unauthenticated' },
-        accounts: {},
-        ...agents,
-      },
-    },
-    route: { kind: 'home' },
-    beats: [],
-    screen: 'agents',
-  }
-}
 
 /** Accounts as the harnesses said them: a plan and an email, and one that says only its plan. */
 export const ACCOUNTS: Partial<AgentsView> = {
@@ -89,6 +33,22 @@ export const ACCOUNTS: Partial<AgentsView> = {
       { label: 'ChatGPT Plus', active: true, email: null, name: null, organization: null },
     ],
   },
+}
+
+/** What a device let in with the role Work may not do on the machine: its grant's denials. */
+const WORK_DENIED: readonly string[] = [
+  'agents.login',
+  'daemon.update',
+  'devices.manage',
+  'account.manage',
+]
+
+/** The agents panel on a device with the role Work: it may use the agents, not add or sign them
+ *  in, and the machine tells it no agent's sign-in. */
+function workStory(now: number): Story {
+  const story = agentsStory(now, { signedIn: {} })
+  const connection = { ...story.state.connection, denied: WORK_DENIED }
+  return { ...story, state: { ...story.state, connection } }
 }
 
 /** What a running localixd says of itself, started three hours before `now`. */
@@ -139,6 +99,8 @@ function withAccount(now: number, account: LocalixAccountView): Story {
 }
 
 export const AGENTS_STORIES: Readonly<Record<string, (now: number) => Story>> = {
+  ...SIGN_IN_STORIES,
+  ...REGISTRY_STORIES,
   'account-request': (now) =>
     withAccount(now, {
       ...ACCOUNT,
@@ -179,6 +141,7 @@ export const AGENTS_STORIES: Readonly<Record<string, (now: number) => Story>> = 
   },
   agents: (now) => agentsStory(now, {}),
   'agents-accounts': (now) => agentsStory(now, ACCOUNTS),
+  'agents-work': workStory,
   'agents-installing': (now) =>
     agentsStory(now, {
       busy: { [must(harnessId('kimi'))]: 'add' },
@@ -216,6 +179,10 @@ export const AGENTS_STORIES: Readonly<Record<string, (now: number) => Story>> = 
   },
   'agents-failed': (now) =>
     agentsStory(now, {
-      failed: { id: must(harnessId('kimi')), message: 'kimi: its build could not be fetched' },
+      failed: {
+        id: must(harnessId('kimi')),
+        action: 'add',
+        message: 'kimi: its build could not be fetched',
+      },
     }),
 }

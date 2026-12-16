@@ -3,8 +3,9 @@
 //! rebuilt from the store, and an enrollment key judged by the wall clock.
 
 use super::{NotTaken, PAGE_MOST, TrustLog};
-use crate::ports::{Appended, Place, TrustStore};
-use crate::{Clock, StoreCall, StoreDown, ready};
+use crate::ports::tests::{Store, now_of};
+use crate::ports::{Place, TrustStore};
+use crate::{Clock, StoreDown};
 use ed25519_dalek::{Signer as _, SigningKey, VerifyingKey};
 use relay_domain::{
     Body, Change, Crypto, DeviceEntry, EnrollKey, Entry, KeyId, LogField, LogRefusal, LogText,
@@ -12,18 +13,7 @@ use relay_domain::{
 };
 use relay_domain::{Sub, Timestamp};
 use sha2::{Digest as _, Sha256};
-use std::collections::BTreeMap;
-use std::future::Future;
-use std::pin::pin;
-use std::sync::{Arc, Mutex};
-use std::task::{Context, Poll, Waker};
-
-fn now_of<F: Future>(future: F) -> F::Output {
-    match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
-        Poll::Ready(out) => out,
-        Poll::Pending => panic!("the fakes answer at once"),
-    }
-}
+use std::sync::Arc;
 
 struct Real;
 
@@ -42,50 +32,6 @@ struct Wall(u64);
 impl Clock for Wall {
     fn now(&self) -> Timestamp {
         Timestamp::from_secs(self.0)
-    }
-}
-
-/// An account's entries and their hashes.
-type Log = Vec<(Vec<u8>, [u8; 32])>;
-
-/// Entries by account, written only at the next `seq` after the entry they follow.
-#[derive(Default)]
-struct Store {
-    logs: Mutex<BTreeMap<Sub, Log>>,
-    down: Mutex<bool>,
-}
-
-impl TrustStore for Store {
-    fn entries(&self, account: &Sub, after: u64, most: usize) -> StoreCall<'_, Vec<Vec<u8>>> {
-        if *self.down.lock().unwrap() {
-            return Box::pin(async { Err(StoreDown) });
-        }
-        let logs = self.logs.lock().unwrap();
-        let log = logs.get(account).map_or(&[][..], Vec::as_slice);
-        let after = usize::try_from(after).unwrap().min(log.len());
-        ready(
-            log[after..]
-                .iter()
-                .take(most)
-                .map(|(e, _)| e.clone())
-                .collect(),
-        )
-    }
-
-    fn append<'a>(
-        &'a self,
-        account: &'a Sub,
-        at: Place,
-        entry: &'a [u8],
-    ) -> StoreCall<'a, Appended> {
-        let mut logs = self.logs.lock().unwrap();
-        let log = logs.entry(account.clone()).or_default();
-        let tip = log.last().map_or([0; 32], |(_, hash)| *hash);
-        if usize::try_from(at.seq).unwrap() != log.len() + 1 || tip != at.prev {
-            return ready(Appended::Taken);
-        }
-        log.push((entry.to_vec(), at.hash));
-        ready(Appended::Written)
     }
 }
 

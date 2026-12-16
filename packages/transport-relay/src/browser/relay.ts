@@ -1,9 +1,12 @@
 /**
  * The page's side of the relay's HTTP and sockets (localixd `docs/link.md`, "A browser"): the
- * log's pages and a ticket asked with the bearer, and a socket's frames as they come (its
- * admission is `admit.ts`'s). Answers are bounded before they are read. The token is held only
- * by the caller, never kept.
+ * log's pages and a ticket, and a socket's frames as they come (its admission is `admit.ts`'s).
+ * What needs the account is asked in one of two ways (`Reach`): with a bearer the host holds
+ * itself (the app), or through the account's asks of a host that holds none (a page whose
+ * session service keeps the token, `session-asks.ts`). Answers are bounded before they are read.
+ * A token is held only by the caller, never kept.
  */
+import type { Crypto } from '../crypto/port.ts'
 import type { Purpose, Ticket } from '../protocol/admission.ts'
 import { readTicket, relayAddress } from '../protocol/admission.ts'
 import { utf8 } from '../protocol/bytes.ts'
@@ -22,12 +25,28 @@ export class RelayError extends Error {
   }
 }
 
-/** Where the page reaches its relay, and the bearer it does so with. */
-export interface Reach {
-  readonly relay: string
-  readonly token: string
+/** A ticket as it was given, with the SHA-256 of the token it was asked with: the device's
+ *  proof for the ticket's socket is signed over that digest. */
+export interface Given {
+  readonly ticket: Ticket
+  readonly tokenHash: Uint8Array
 }
 
+/** What a page asks of its relay that needs the account, where the page holds no token. */
+export interface AccountAsks {
+  /** `GET /v1/log?after=<after>`: the page's text. */
+  readonly log: (after: bigint) => Promise<string>
+  /** `POST /v1/ticket` for `purpose`. */
+  readonly ticket: (purpose: Purpose) => Promise<Given>
+}
+
+/** Where the page reaches its relay, and how it asks what needs the account: with the bearer
+ *  it holds, or through its account's asks. */
+export type Reach =
+  | { readonly relay: string; readonly token: string }
+  | { readonly relay: string; readonly account: AccountAsks }
+
+/** An answer's text, refused past the bound; for every answer a page reads. */
 async function bounded(answer: Response): Promise<string> {
   const length = Number(answer.headers.get('content-length') ?? 0)
   if (length > MAX_ANSWER_BYTES) throw new RelayError(answer.status, 'an answer past its bound')
@@ -57,10 +76,8 @@ function codeOf(body: string): string {
   return 'an answer the page does not read'
 }
 
-async function asked(reach: Reach, path: string, init: RequestInit = {}): Promise<string> {
-  const headers = new Headers(init.headers)
-  headers.set('authorization', `Bearer ${reach.token}`)
-  const answer = await fetch(`${relayAddress(reach.relay)}${path}`, { ...init, headers })
+/** An answer's text, or its refusal: the status, the error's code and the wait it asks. */
+export async function answered(answer: Response): Promise<string> {
   const text = await bounded(answer)
   if (!answer.ok) {
     const wait = Number(answer.headers.get('retry-after'))
@@ -73,12 +90,28 @@ async function asked(reach: Reach, path: string, init: RequestInit = {}): Promis
   return text
 }
 
+/** The relay asked with the bearer the host holds. */
+async function asked(
+  reach: { readonly relay: string; readonly token: string },
+  path: string,
+  init: RequestInit = {},
+): Promise<string> {
+  const headers = new Headers(init.headers)
+  headers.set('authorization', `Bearer ${reach.token}`)
+  return answered(await fetch(`${relayAddress(reach.relay)}${path}`, { ...init, headers }))
+}
+
 /** `GET /v1/log?after=<after>`: the page's text, for `readPage`. */
 export const logPage = (reach: Reach, after: bigint): Promise<string> =>
-  asked(reach, `/v1/log?after=${after}`)
+  'account' in reach ? reach.account.log(after) : asked(reach, `/v1/log?after=${after}`)
 
-/** `POST /v1/ticket` for `purpose`. */
-export async function ticket(reach: Reach, purpose: Purpose): Promise<Ticket> {
+/** `POST /v1/ticket` for `purpose`, with the digest its socket's proof is signed over. */
+export async function ticket(
+  crypto: Pick<Crypto, 'sha256'>,
+  reach: Reach,
+  purpose: Purpose,
+): Promise<Given> {
+  if ('account' in reach) return reach.account.ticket(purpose)
   const text = await asked(reach, '/v1/ticket', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -86,7 +119,7 @@ export async function ticket(reach: Reach, purpose: Purpose): Promise<Ticket> {
   })
   const read = readTicket(text)
   if (!read) throw new RelayError(200, 'not a ticket')
-  return read
+  return { ticket: read, tokenHash: await crypto.sha256(utf8(reach.token)) }
 }
 
 /** A socket's text frames as they come, and how it ended. */

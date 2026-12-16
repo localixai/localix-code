@@ -34,40 +34,26 @@ pub(crate) async fn admits(
     }
 }
 
-/// The links of `account` whose devices the log holds, but `except`'s.
-pub(crate) fn trusted_links(
-    relay: &Relay,
-    state: &LogState,
-    account: &Sub,
-    except: Option<&DeviceId>,
-) -> Vec<mpsc::Sender<LinkCmd>> {
-    let links = relay.presence.links_of(account).into_iter();
-    links
-        .filter(|(device, _)| state.trusts(device) && Some(device) != except)
-        .map(|(_, link)| link)
-        .collect()
-}
-
 /// Sends `frame` on `link`; a full queue drops it, as for every frame presence sends.
 pub(crate) fn tell(link: &mpsc::Sender<LinkCmd>, frame: String) {
     let _told = link.try_send(LinkCmd::Text(frame));
 }
 
-/// What follows an entry taken into `account`'s log.
-pub(crate) fn taken(relay: &Relay, account: &Sub, taken: &Taken) {
+/// What follows an entry taken into `account`'s log: the tip to every link; a removed device's
+/// sockets ended and what it accepted ended `approver_gone`; a device newly trusted sent the
+/// requests waiting for it.
+pub(crate) async fn taken(relay: &Relay, account: &Sub, taken: &Taken) {
     let frame = log_frame(taken.state.seq(), taken.state.head());
     for (_, link) in relay.presence.links_of(account) {
         tell(&link, frame.clone());
     }
     match &taken.change {
-        Change::RemovedDevice(id) => relay.fates.remove(account, &id.device()),
+        Change::RemovedDevice(id) => {
+            relay.fates.remove(account, &id.device());
+            crate::enroll_tell::approver_gone(relay, account, &id.device()).await;
+        }
         Change::Genesis(id) | Change::Added { device: id, .. } => {
-            let device = id.device();
-            if let Some(link) = relay.presence.link_of(&device) {
-                for request in relay.enrolling.waiting(account, &device) {
-                    tell(&link, request);
-                }
-            }
+            crate::enroll_tell::replay(relay, account, &id.device()).await;
         }
         Change::RemovedKey(_) | Change::Renamed(_) | Change::KeyAdded(_) => {}
     }

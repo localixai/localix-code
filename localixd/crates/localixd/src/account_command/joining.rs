@@ -175,6 +175,12 @@ fn ended(note: &TrustRequestNote) -> Result<(), String> {
         Some(Open::Known(TrustEnded::Limited)) => {
             "the account asked to join too often: wait a while"
         }
+        Some(Open::Known(TrustEnded::Busy)) => "every device of the account was busy with another",
+        Some(Open::Known(TrustEnded::Unavailable)) => "no device of the account could take it now",
+        Some(Open::Known(TrustEnded::ApproverGone)) => {
+            "the device that answered it could not finish"
+        }
+        Some(Open::Known(TrustEnded::TrustConflict)) => "the account's log refused the device",
         Some(Open::Known(TrustEnded::User) | Open::Unknown(_)) => "it was cancelled",
     };
     Err(format!(

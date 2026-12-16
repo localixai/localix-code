@@ -309,16 +309,4 @@ fn unknown_option(path: &[&'static Spec], flag: &str) -> Outcome {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn negative_numbers_are_read_as_commander_reads_them() {
-        for yes in ["-5", "-.5", "-1.25", "-1e3", "-2E-7", "-0"] {
-            assert!(negative_number(yes), "{yes}");
-        }
-        for no in ["-", "-.", "-e3", "-1e", "-1.", "-x", "--5", "-5a", "-1e+"] {
-            assert!(!negative_number(no), "{no}");
-        }
-    }
-}
+mod tests;

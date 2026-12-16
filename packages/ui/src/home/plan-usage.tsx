@@ -1,15 +1,15 @@
 /**
- * Plan usage, the usage panel's body: every harness whose plan localixd reads, its windows as
- * cards (one line of label and share per harness when the panel is narrow); then, each in one dim
- * line, those that have said no window yet (a harness tells its usage with its replies, so a
- * fresh localixd has none until the next one) and those that report none. Never blank: with no
- * window to draw, those lines are the panel's one quiet line in its middle, as an empty place.
+ * Plan usage, a page of Settings: every agent whose plan localixd reads as a group of rows
+ * (`plan-rows.tsx`), one drawing for every width; then, each in one soft line, those that have
+ * said no window yet (an agent tells its usage with its replies, so a fresh localixd has none
+ * until the next one) and those that report none. Never blank: with no window to draw, those
+ * lines are the page's one quiet line where its rows would start, as an empty place.
  */
 import type { AccountView, HarnessId, HarnessView, PlanUsage } from '@localix-code/contracts'
 
-import { PlanBars } from '../controls/plan-bars.tsx'
 import { reports, silentText, unsaid, unsaidText } from '@localix-code/view'
 import { useClock } from '../motion/use-clock.ts'
+import { PlanGroup } from './plan-rows.tsx'
 
 /** The account a harness uses now: the active one, else the first it said. */
 function accountOf(accounts: readonly AccountView[] | undefined): AccountView | null {
@@ -31,7 +31,7 @@ export function PlanUsageBlock(props: {
     const plan = account(usage)?.label
     return plan ? `${harnessName(usage)} (${plan})` : harnessName(usage)
   }
-  /** Under an agent's windows: its plan and whose account it is. */
+  /** Under an agent's name: its plan and whose account it is. */
   const whose = (usage: PlanUsage) => {
     const said = account(usage)
     return said ? [said.label, said.email].filter(Boolean).join(' · ') : null
@@ -49,19 +49,22 @@ export function PlanUsageBlock(props: {
     )
   }
   return (
-    <section className="lx-quota-usage" aria-label="Plan usage">
+    <>
       {shown.map((usage) => (
-        <div key={usage.harness} className="lx-quota-usage-item">
-          <div className="lx-quota-wide">
-            <PlanBars usage={usage} now={now} name={harnessName(usage)} whose={whose(usage)} />
-          </div>
-          <div className="lx-quota-narrow">
-            <PlanBars usage={usage} now={now} name={harnessName(usage)} compact />
-          </div>
-        </div>
+        <PlanGroup
+          key={usage.harness}
+          usage={usage}
+          now={now}
+          name={harnessName(usage)}
+          whose={whose(usage)}
+        />
       ))}
-      {waiting ? <p className="lx-quota-note">{waiting}</p> : null}
-      {silent ? <p className="lx-quota-note">{silent}</p> : null}
-    </section>
+      {waiting || silent ? (
+        <div className="lx-quota-others">
+          {waiting ? <p className="lx-quota-note">{waiting}</p> : null}
+          {silent ? <p className="lx-quota-note">{silent}</p> : null}
+        </div>
+      ) : null}
+    </>
   )
 }

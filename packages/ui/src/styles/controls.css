@@ -39,8 +39,15 @@
   font-size: var(--lx-text-base);
 }
 
-/* On a touch screen the foot's action is a little taller, past the 44px floor a thumb needs. */
+/* On a touch screen the foot's action is a little taller, past the 44px floor a thumb needs, and
+   every other button a phone's own 40, its words at the second line's size. */
 @media (pointer: coarse) {
+  .lx-button:not(.lx-button-block) {
+    height: calc(var(--lx-space-8) + var(--lx-space-3));
+    padding-inline: var(--lx-space-5);
+    font-size: var(--lx-type-second, var(--lx-text-sm));
+  }
+
   .lx-button-block {
     height: 48px;
   }
@@ -508,8 +515,21 @@
   display: inline-grid;
   place-items: center;
   flex: none;
-  width: 14px;
+  width: var(--lx-list-lead);
   color: var(--lx-fg-soft);
+}
+
+/* In a list where some rows lead with a glyph, a row without one keeps the glyph's place, so every
+   name starts on one line. */
+.lx-list:has(.lx-list-lead) .lx-list-entry:not(:has(> .lx-list-lead))::before {
+  flex: none;
+  width: var(--lx-list-lead);
+  content: '';
+}
+
+/* The check's column stays first, before the kept place. */
+.lx-list:has(.lx-list-lead) .lx-list-entry > .lx-list-mark {
+  order: -1;
 }
 
 .lx-list-entry[data-danger] .lx-list-lead {
@@ -535,7 +555,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--lx-fg-faint);
+  color: var(--lx-type-second-ink, var(--lx-fg-faint));
   font-size: var(--lx-text-sm);
 }
 
@@ -601,25 +621,43 @@
 }
 
 /* Fields: framed as the composer is, on their panel with no fill, the edge darker pointed at. */
-.lx-input {
-  width: 100%;
-  height: var(--lx-control-lg);
-  padding: 0 var(--lx-space-3);
+/* The field's frame, one for everything a person types or picks in: a field, a search
+   (`home.css`), a choice and a stepper (below). One height, one hairline, one corner; pointed
+   at, the line firms; in focus it is the focus's colour, doubled inside. Each kind adds only what
+   is its own (a search's glyph, a choice's chevron, a stepper's two buttons). */
+.lx-input,
+.lx-search,
+.lx-select,
+.lx-stepper {
+  height: var(--lx-field-height);
   border: 1px solid var(--lx-composer-border);
   border-radius: var(--lx-radius-2);
-  background: var(--lx-composer-bg);
+  background-color: var(--lx-composer-bg);
+  transition: border-color var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+@media (hover: hover) {
+  :is(.lx-input, .lx-search, .lx-select, .lx-stepper):hover {
+    border-color: var(--lx-composer-border-hover);
+  }
+}
+
+:is(.lx-input, .lx-select):focus-visible,
+.lx-search:focus-within {
+  outline: 1px solid var(--lx-focus);
+  outline-offset: -1px;
+  border-color: var(--lx-focus);
+}
+
+.lx-input {
+  width: 100%;
+  padding: 0 var(--lx-space-3);
   color: var(--lx-field-fg);
 }
 
 /* Its hint in the fields' own ink, as every other field's (the browser's grey read under AA). */
 .lx-input::placeholder {
   color: var(--lx-field-placeholder);
-}
-
-@media (hover: hover) {
-  .lx-input:hover {
-    border-color: var(--lx-composer-border-hover);
-  }
 }
 
 /* The field for more than a line (a setting's text): as tall as its rows, its text inset on every
@@ -631,12 +669,6 @@ textarea.lx-input {
   padding: var(--lx-space-2) var(--lx-space-3);
   line-height: 18px;
   resize: vertical;
-}
-
-.lx-input:focus-visible {
-  outline: 1px solid var(--lx-focus);
-  outline-offset: -1px;
-  border-color: var(--lx-focus);
 }
 
 /* A field framing its own input and buttons (a find row's): the frame shows the focus, as a field
@@ -1282,6 +1314,52 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   }
 }
 
+/* A choice with a sentence (`ChoiceField`): what is chosen in the quiet small text, the choices
+   in one row, and the chosen one's sentence under it. */
+.lx-pick-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-2);
+  min-width: 0;
+}
+
+.lx-pick-field-label {
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+}
+
+.lx-pick-field-said {
+  margin: 0;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-sm);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+/* Choices stacked (a device's role, then its terminal's rule): a group's space between them, and
+   under the line that opens them where they are folded. */
+.lx-pick-field + .lx-pick-field {
+  margin-top: var(--lx-space-4);
+}
+
+.lx-collapse-inner > .lx-pick-field:first-child {
+  margin-top: var(--lx-space-3);
+}
+
+/* In a dialog the sentence's place is two lines tall, so a longer one never moves the buttons. */
+.lx-dialog-body .lx-pick-field-said {
+  min-height: calc(2 * 1.45em);
+}
+
+/* How long a code shown is still good for, under it: quiet, its digits of one width so the line
+   does not shift as they count. */
+.lx-join-time {
+  margin: 0;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
 /* The dialog's one option (`option`): a row the card's width, words left and switch right, as a
    settings row has it; the whole row is the switch. */
 .lx-dialog-option {
@@ -1408,11 +1486,16 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   height: min(80vh, 680px);
   max-height: calc(100% - var(--lx-space-6));
   overflow: hidden;
-  border-radius: var(--lx-radius-4) var(--lx-radius-4) 0 0;
-  background: var(--lx-popover-bg);
-  -webkit-backdrop-filter: var(--lx-popover-backdrop, none);
-  backdrop-filter: var(--lx-popover-backdrop, none);
-  box-shadow: var(--lx-shadow-pop);
+  /* A phone's sheet sets its own ground, corners and no frost (`--lx-sheet-*`, the token sheet's);
+     elsewhere it floats as a menu does. */
+  border-radius: var(--lx-sheet-radius, var(--lx-radius-4))
+    var(--lx-sheet-radius, var(--lx-radius-4)) 0 0;
+  background: var(--lx-sheet-bg, var(--lx-popover-bg));
+  -webkit-backdrop-filter: var(--lx-sheet-backdrop, var(--lx-popover-backdrop, none));
+  backdrop-filter: var(--lx-sheet-backdrop, var(--lx-popover-backdrop, none));
+  box-shadow:
+    0 -1px 0 var(--lx-sheet-edge, transparent),
+    var(--lx-shadow-pop);
   color: var(--lx-popover-fg);
   animation: lx-drawer-rise var(--lx-duration-section) var(--lx-ease-emphasized) both;
 }
@@ -1484,6 +1567,8 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 .lx-drawer-veil[data-touch] {
   position: fixed;
   z-index: var(--lx-z-dialog);
+  /* A tap on the veil shuts the sheet with no flash of the system's tap colour. */
+  -webkit-tap-highlight-color: transparent;
 }
 
 .lx-drawer[data-vaul-drawer] {
@@ -1552,6 +1637,38 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 .lx-across[data-fade-start][data-fade-end] {
   mask-image: linear-gradient(
     to right,
+    transparent,
+    black var(--lx-fade),
+    black calc(100% - var(--lx-fade)),
+    transparent
+  );
+}
+
+/* A column that scrolls down inside the greatest height its owner gives it: no bar of its own,
+   so its rows keep the column's edges, and an edge with more past it faded as a sideways row's
+   is (`useEdges(…, 'y')` sets the two marks). */
+.lx-scroll-down {
+  --lx-fade: 24px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+}
+
+.lx-scroll-down::-webkit-scrollbar {
+  display: none;
+}
+
+.lx-scroll-down[data-fade-start] {
+  mask-image: linear-gradient(to bottom, transparent, black var(--lx-fade));
+}
+
+.lx-scroll-down[data-fade-end] {
+  mask-image: linear-gradient(to top, transparent, black var(--lx-fade));
+}
+
+.lx-scroll-down[data-fade-start][data-fade-end] {
+  mask-image: linear-gradient(
+    to bottom,
     transparent,
     black var(--lx-fade),
     black calc(100% - var(--lx-fade)),
@@ -1767,40 +1884,49 @@ html.lx-resizing * {
 .lx-select {
   flex: none;
   width: 12.25rem;
-  height: var(--lx-control-sm);
   padding: 0 var(--lx-space-7) 0 var(--lx-space-3);
-  border: 0;
-  border-radius: var(--lx-radius-2);
-  background-color: transparent;
+  /* Its chevron, the kit's line glyph drawn as two strokes meeting, in the soft ink. */
   background-image:
-    linear-gradient(45deg, transparent 50%, currentColor 50%),
-    linear-gradient(135deg, currentColor 50%, transparent 50%);
+    linear-gradient(
+      45deg,
+      transparent calc(50% - 0.7px),
+      var(--lx-fg-soft) calc(50% - 0.7px) calc(50% + 0.7px),
+      transparent calc(50% + 0.7px)
+    ),
+    linear-gradient(
+      135deg,
+      transparent calc(50% - 0.7px),
+      var(--lx-fg-soft) calc(50% - 0.7px) calc(50% + 0.7px),
+      transparent calc(50% + 0.7px)
+    );
+  /* The first stroke falls to the right, the second rises: side by side they meet at the foot. */
   background-position:
-    calc(100% - 13px) 52%,
-    calc(100% - 9px) 52%;
+    calc(100% - 14px) 55%,
+    calc(100% - 9px) 55%;
   background-repeat: no-repeat;
-  background-size: 4px 4px;
-  box-shadow: inset 0 0 0 1px var(--lx-line-strong);
+  background-size: 5px 5px;
   color: inherit;
   font: inherit;
   font-size: var(--lx-text-md);
   appearance: none;
-  transition: box-shadow var(--lx-duration-fast) var(--lx-ease-soft);
-}
-
-@media (hover: hover) {
-  .lx-select:hover {
-    box-shadow: inset 0 0 0 1px var(--lx-fg-faint);
-  }
 }
 
 .lx-select:active {
   background-color: var(--lx-veil-1);
 }
 
-.lx-select:focus-visible {
-  outline: 2px solid var(--lx-focus);
-  outline-offset: 1px;
+/* A choice laid over its row unseen (a phone's row says the value itself, `Choice`): a touch
+   anywhere on the row opens the system's picker. It fills the row, which is its box. */
+.lx-select[data-over] {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  opacity: 0;
+}
+
+.lx-settings-row:has(.lx-select[data-over]) {
+  position: relative;
 }
 
 /* A number stepped by one: − and + either side of it, in one frame. */
@@ -1809,16 +1935,14 @@ html.lx-resizing * {
   flex: none;
   align-items: center;
   gap: var(--lx-space-0);
-  height: var(--lx-control-sm);
-  border-radius: var(--lx-radius-2);
-  box-shadow: inset 0 0 0 1px var(--lx-line-strong);
+  padding: 0 var(--lx-space-0);
 }
 
 .lx-stepper > button {
   display: grid;
   place-items: center;
   width: var(--lx-space-7);
-  height: calc(var(--lx-control-sm) - var(--lx-space-1));
+  height: calc(var(--lx-field-height) - var(--lx-space-2));
   border: 0;
   border-radius: var(--lx-radius-1);
   background: none;
@@ -1829,6 +1953,10 @@ html.lx-resizing * {
   .lx-stepper > button:hover:not(:disabled) {
     background: var(--lx-veil-2);
   }
+}
+
+.lx-stepper > button:active:not(:disabled) {
+  background: var(--lx-veil-3);
 }
 
 .lx-stepper > button:disabled {

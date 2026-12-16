@@ -14,6 +14,7 @@ use localixd_contracts::ext::trust::{
 use localixd_contracts::wire::Open;
 use localixd_core::{AccountAsk, TrustAsk};
 
+use super::approval::{allow_terminal, approved, role, role_asked, terminal_given};
 use super::way::Way;
 use super::{parse, say};
 
@@ -34,12 +35,16 @@ pub enum TrustCommand {
         /// As JSON.
         json: bool,
     },
-    /// `devices approve <code> [--rid <rid>]`.
+    /// `devices approve <code> [--rid <rid>] [--profile <name> | --no-role]`.
     Approve {
         /// The code the other device shows.
         code: String,
         /// The request, when more than one waits.
         rid: Option<String>,
+        /// The role the device that joins gets on this machine; [`JOINED_ROLE`] without it.
+        profile: Option<String>,
+        /// It gets no role here (`--no-role`).
+        no_role: bool,
     },
     /// `devices deny <rid|name>`.
     Deny {
@@ -95,10 +100,21 @@ pub(super) async fn run(home: &Path, command: TrustCommand) -> Result<(), String
             }
         }
         TrustCommand::Requests { json } => requests(&mut way, json).await?,
-        TrustCommand::Approve { code, rid } => {
+        TrustCommand::Approve {
+            code,
+            rid,
+            profile,
+            no_role,
+        } => {
             let rid = rid.as_deref().map(request_id).transpose()?;
-            trust(&mut way, TrustAsk::Approve { code, rid }).await?;
-            say("Approved: the device is in the account's trust log.");
+            let with_terminal = terminal_given(profile.as_deref(), no_role);
+            let profile = role_asked(profile.as_deref(), no_role)?;
+            let grant = profile.map(role).transpose()?;
+            let joined = trust(&mut way, TrustAsk::Approve { code, rid, grant }).await?;
+            let terminal = with_terminal
+                .then(|| allow_terminal(home, &joined))
+                .flatten();
+            say(&approved(&joined, profile, terminal));
         }
         TrustCommand::Deny { which } => {
             let rid = which_request(&mut way, &which).await?;

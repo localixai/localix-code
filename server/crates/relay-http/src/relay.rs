@@ -107,7 +107,7 @@ pub struct Relay {
     pub(crate) gate: Gate,
     pub(crate) presence: Presence<Sockets>,
     pub(crate) trust: TrustLog,
-    pub(crate) enrolling: Enrolling<String>,
+    pub(crate) enrolling: Enrolling,
     pub(crate) pages: Pages,
     /// The enrolment sockets of pages, by device: where the steps for a page go.
     pub(crate) page_sockets: PageSockets,
@@ -130,7 +130,11 @@ impl Relay {
             Arc::clone(&ports.ticks),
             ports.entropy,
         );
-        let enrolling = Enrolling::new(settings.enroll, Arc::clone(&ports.ticks));
+        let enrolling = Enrolling::new(
+            settings.enroll,
+            ports.trust.store(),
+            Arc::clone(&ports.clock),
+        );
         Arc::new(Self {
             gate: ports.gate,
             presence,

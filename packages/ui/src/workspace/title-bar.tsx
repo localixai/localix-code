@@ -1,18 +1,27 @@
 /**
  * Commands in the window strip use the same palette, pages and sessions as the keys. On a phone
- * the strip is one line (`title-line.tsx`) and its buttons' commands are in its ⋯.
+ * the strip is one line (`title-line.tsx`): New Chat and the events' bell; the rest of the strip's
+ * commands are the drawer's (Search, the terminals, the board, Settings).
  */
 import type { ReactNode } from 'react'
 import { Icon } from '../icons/icon.tsx'
 import type { IconName } from '../lib/icon-names.ts'
 import { Menu } from '../controls/menu.tsx'
 import type { HostPlaces } from '../slots.tsx'
-import { PlacesProvider } from '../slots.tsx'
+import { PlacesProvider, useSlots } from '../slots.tsx'
 import type { PageStore } from '../page/store.ts'
 import type { Front, Terminals, Work } from './front.ts'
 import { keyWords, NEW_WORK_SESSION } from './keys.ts'
 import { WindowBar } from './window.tsx'
 import { TitleLine } from './title-line.tsx'
+import { popSide } from './side-stack.tsx'
+import {
+  PLACE_WORDS,
+  putSectionOver,
+  useSectionOver,
+  useSectionPath,
+  useSettingsAt,
+} from '../home/settings-at.ts'
 import { EventCenter, useLeadTo, useWindowEvents } from './event-center.tsx'
 import { HistoryMenu } from './history-menu.tsx'
 import { reopenedOf } from './tab-history.ts'
@@ -79,10 +88,12 @@ function SearchField({ find }: { readonly find: ReturnType<typeof useFind> }) {
   )
 }
 
-/** What the bar shows on a phone: the chat's name and its place. */
+/** What the bar shows on a phone: the chat's name and its place, and whether it is a new chat. */
 interface PhoneTitle {
   readonly title: string
   readonly place: string
+  /** A new chat is the screen: New Chat would lead where the person is. */
+  readonly fresh: boolean
 }
 
 interface TitleBarProps {
@@ -100,6 +111,25 @@ interface TitleBarProps {
   readonly phone: PhoneTitle | null
   /** A project is open: with none, nothing of a project's is offered (a chat, a terminal). */
   readonly project: boolean
+  /** The app's page on top of the work (Settings), by its title; null with none. */
+  readonly layer: string | null
+}
+
+/** Settings on a phone's top line: a page inside a section (a machine, its Log) by its name over
+ *  the section's, Back one step up; a section's name with Back to the list; else Settings with
+ *  Back to the work. The page under it then draws no Back and no way down of its own. */
+function useSettingsLine() {
+  const over = useSectionOver()
+  const { place } = useSettingsAt()
+  const deep = useSectionPath().at(-1)
+  const add = useSlots().machines?.add
+  if (over && deep !== undefined)
+    return { title: deep.title, place: PLACE_WORDS[place].label, back: deep.back }
+  // Machines adds one from its top line's +, as a phone's list of devices does.
+  const act = place === 'machines' && add ? { label: 'Add Machine', run: add } : undefined
+  return over
+    ? { title: PLACE_WORDS[place].label, place: '', back: () => putSectionOver(false), act }
+    : { title: 'Settings', place: '', back: popSide }
 }
 
 export function TitleBar(props: TitleBarProps) {
@@ -113,28 +143,21 @@ export function TitleBar(props: TitleBarProps) {
   const { view } = usePageSnapshot(store)
   const names = useTabNames(view.terminals.list)
   const lead = useLeadTo(store, front, places)
-  if (props.phone !== null)
+  const settingsLine = useSettingsLine()
+  if (props.phone !== null) {
+    const { fresh, ...title } = props.phone
+    const working = props.layer === null
     return (
       <TitleLine
-        {...props.phone}
-        drawer={props.project ? { open: props.visible, toggle: props.toggle } : null}
+        {...(working ? title : settingsLine)}
+        drawer={{ open: props.visible, toggle: props.toggle }}
         finder={find.finder}
         alert={bellSign(events) === 'dot'}
-        commands={[
-          ...(props.project
-            ? [
-                { label: NEW_WORK_SESSION, run: start },
-                { label: 'Terminal', run: terminal.show },
-              ]
-            : []),
-          { label: 'Search', run: () => find.set('All') },
-          { label: 'Board', run: () => front.open({ kind: 'board' }) },
-          { label: 'Machines', run: () => places.page('machines') },
-          { label: 'Settings', run: () => places.page('settings') },
-          ...events.map((event) => ({ label: event.title, run: () => lead(event.lead) })),
-        ]}
+        start={working && props.project && !fresh ? start : null}
+        events={events.map((event) => ({ label: event.title, run: () => lead(event.lead) }))}
       />
     )
+  }
   return (
     <WindowBar
       lead={<PlacesProvider value={places}>{props.lead}</PlacesProvider>}

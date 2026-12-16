@@ -11,7 +11,10 @@ import {
   CodeShown,
   HoldButton,
   Key,
+  PickField,
+  SearchField,
   SettingsSection,
+  Stepper,
   SwitchMark,
   SwitchRow,
 } from '@localix-code/ui/catalog'
@@ -191,6 +194,9 @@ export function SegmentedRows() {
 export function Fields() {
   const [name, setName] = useState('okak’s MacBook Pro')
   const [code, setCode] = useState('482')
+  const [query, setQuery] = useState('')
+  const [choice, setChoice] = useState('30s')
+  const [size, setSize] = useState(13)
   return (
     <Specimens>
       <Specimen name="The text field: empty, filled, off">
@@ -203,6 +209,34 @@ export function Fields() {
             onChange={(event) => setName(event.target.value)}
           />
           <input className="lx-input" value="localixd 0.8.0" aria-label="Off" disabled readOnly />
+        </div>
+      </Specimen>
+      <Specimen name="The family side by side: a field, a search, a choice, a stepper">
+        <div className="catalog-row">
+          <input className="lx-input catalog-field" defaultValue="A field" aria-label="A field" />
+          <SearchField query={query} set={setQuery} label="Search" className="catalog-field" />
+          <PickField
+            label="A choice"
+            value={choice}
+            choices={[
+              ['10s', 'After 10 Seconds'],
+              ['30s', 'After 30 Seconds'],
+            ]}
+            set={setChoice}
+          />
+          <Stepper
+            label="A size"
+            value={size}
+            says={`${size} px`}
+            least={9}
+            most={24}
+            set={setSize}
+          />
+        </div>
+      </Specimen>
+      <Specimen name="A field of several lines">
+        <div className="catalog-narrow">
+          <textarea className="lx-input" defaultValue={'A commit message\nover two lines'} />
         </div>
       </Specimen>
       <Specimen name="A code typed into cells (type here)">

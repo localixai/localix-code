@@ -11,7 +11,13 @@ import type { Request } from '@localix-code/runtime'
 import { consoleLog } from '@localix-code/runtime'
 import { useSyncExternalStore } from 'react'
 
-import { KEPT, keepOthers, keptOthers, otherEntry } from '../src/host/this-machine-others.ts'
+import {
+  askAtLinks,
+  KEPT,
+  keepOthers,
+  keptOthers,
+  otherEntry,
+} from '../src/host/this-machine-others.ts'
 import type { Listed, MachineSource } from '../src/host/machine-list.ts'
 import { NO_MACHINES } from '../src/host/machine-list.ts'
 import type { MachineAppParts } from '../src/window/machine-app.tsx'
@@ -23,8 +29,9 @@ export const THIS = 'this-mac'
 /** The account's other machines as last kept. */
 const othersNow = (): readonly Listed[] => keptOthers(localStorage).map(otherEntry)
 
-/** Asks this Mac's localixd for the account's machines each time the window links to it;
- *  returns the same ask, for a read on an event of its own (a computer just joined). */
+/** Asks this Mac's localixd for the account's machines each time the window links to it and
+ *  each time the machine's place in its account changes (`askAtLinks`); returns the same ask,
+ *  for a read on an event of its own (a computer just joined). */
 export function followOthers(store: PageStore, request: Request): () => Promise<void> {
   const ask = () =>
     request('_ai.localix/machines/list', {}).then(
@@ -37,13 +44,7 @@ export function followOthers(store: PageStore, request: Request): () => Promise<
         if (keepOthers(localStorage, null)) told()
       },
     )
-  let linked = false
-  store.subscribe(() => {
-    const ready = store.snapshot().view.connection.phase === 'ready'
-    if (ready === linked) return
-    linked = ready
-    if (ready) void ask()
-  })
+  askAtLinks(store, () => void ask())
   return ask
 }
 

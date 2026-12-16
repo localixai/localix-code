@@ -1,7 +1,8 @@
 //! A page's ticket on the wire (docs/RELAY.md, "Pages"): `POST /v1/ticket` asks one for a
 //! purpose, `{"purpose":"connect","device":"<id>"}` or `{"purpose":"enroll"}`, and is answered
 //! `{"ticket":"<base64url of 32 bytes>","expires_in":<seconds>}`; a socket carries the ticket in
-//! its address, `?ticket=…`, read back into its 32 bytes.
+//! its address, `?ticket=…`, read back into its 32 bytes. And `POST /v1/renew`, which names the
+//! page's own device, `{"device":"<id>"}`, and is answered `{"exp":<unix seconds>}`.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -30,6 +31,28 @@ pub fn read_ticket_ask(body: &[u8]) -> Option<Purpose> {
         ("connect", Some(device)) => DeviceId::parse(&device).map(Purpose::Connect),
         _ => None,
     }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Renew {
+    device: String,
+}
+
+/// The device a renewal names, when `body` reads as one.
+#[must_use]
+pub fn read_renew_ask(body: &[u8]) -> Option<DeviceId> {
+    if body.len() > TICKET_ASK_MOST {
+        return None;
+    }
+    let ask: Renew = serde_json::from_slice(body).ok()?;
+    DeviceId::parse(&ask.device)
+}
+
+/// The answer to a renewal: when the device's sockets now end.
+#[must_use]
+pub fn renew_json(exp: u64) -> String {
+    serde_json::json!({ "exp": exp }).to_string()
 }
 
 /// The answer to a ticket's request.

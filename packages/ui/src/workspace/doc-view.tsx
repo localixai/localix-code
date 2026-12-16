@@ -7,6 +7,7 @@
 import type { DiffFile } from '@localix-code/contracts'
 import { useEffect, useRef, useState } from 'react'
 
+import { SkeletonRows } from '../controls/skeleton.tsx'
 import { DiffHunks } from '../files/diff-hunks.tsx'
 import { compareOf } from './compares.ts'
 import type { WorkspaceReaders } from './readers.ts'
@@ -32,8 +33,7 @@ function useRead<T>(read: () => Promise<T>, key: string, when: unknown): T | nul
 /** A diff read: Git's, none (the file is as committed again), or a read that failed. */
 type DiffRead = { readonly diff: DiffFile | null } | { readonly failed: string }
 
-function diffNote(read: DiffRead | null): string | null {
-  if (read === null) return 'Loading…'
+function diffNote(read: DiffRead): string | null {
   if ('failed' in read) return `This change could not be read: ${read.failed}`
   if (read.diff === null || read.diff.hunks.length === 0) return 'No changes left in this file.'
   return null
@@ -54,9 +54,11 @@ export function DiffDoc(props: {
     path,
     props.changed,
   )
-  const note = diffNote(read)
+  // While Git is read, the text's lines wait as the editor's do.
+  const note = read === null ? null : diffNote(read)
   return (
     <div className="absolute inset-0 overflow-auto px-3 py-3">
+      {read === null ? <SkeletonRows count={8} /> : null}
       {note !== null ? <p className="text-sm text-text-faint">{note}</p> : null}
       {read !== null && 'diff' in read && read.diff !== null && note === null ? (
         <DiffHunks file={read.diff} whole />

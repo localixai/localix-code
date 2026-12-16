@@ -1,0 +1,21 @@
+# The session service's wire (docs/SESSION.md): the page's bodies read and its answers written, and
+# what the issuer and the relay answer read into types, with no I/O. Layer: protocol.
+[package]
+name = "session-wire"
+description = "The session service's wire: the page's bodies and answers, the issuer's and the relay's answers."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+session-domain.workspace = true
+# Every body is JSON.
+serde = { workspace = true, features = ["std"] }
+serde_json = { workspace = true, features = ["std"] }
+# A JWT's segments are base64url: an access token's `exp`, a verified token's claims.
+base64.workspace = true

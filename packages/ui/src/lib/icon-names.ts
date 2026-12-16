@@ -37,6 +37,8 @@ export const ICON_NAMES = [
   'think',
   'tool',
   'trash',
+  'pin',
+  'pinned',
   'warn',
   'info',
   'move',

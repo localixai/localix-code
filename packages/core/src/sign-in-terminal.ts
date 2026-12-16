@@ -140,11 +140,23 @@ export function onTerminalExited(tx: Tx, params: TerminalsExitedNotification): v
   const now = shown(tx)
   if (now === null || now.state.at !== 'running' || now.state.terminal !== params.terminalId) return
   const end = { code: params.code ?? null, signal: params.signal ?? null }
-  show(tx, { ...now, state: { at: 'ended', terminal: now.state.terminal, end } })
-  if (end.code === 0) {
+  const well = end.code === 0
+  const agent = well ? 'asked' : 'none'
+  show(tx, { ...now, state: { at: 'ended', terminal: now.state.terminal, end, agent } })
+  if (well) {
     const about = { _meta: { 'ai.localix/harness': { id: now.id } } }
     call(tx, 'auth/status', about, { kind: 'signedIn', id: now.id })
   }
+}
+
+/**
+ * The agent answered how it stands, or cannot say (`silent`): the ended program of `id` is no
+ * longer waiting on it, so its place says what came of the sign-in rather than checking forever.
+ */
+export function onSignInChecked(tx: Tx, id: HarnessId, agent: 'said' | 'silent'): void {
+  const now = shown(tx)
+  if (now?.id !== id || now.state.at !== 'ended' || now.state.agent !== 'asked') return
+  show(tx, { ...now, state: { ...now.state, agent } })
 }
 
 /** The daemon's process ended: its terminals with it. */

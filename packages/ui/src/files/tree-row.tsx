@@ -57,7 +57,12 @@ function ChangeMark({
     const look = gitStateLook(state)
     return (
       <span
-        className={cn(MARK_SLOT, 'font-mono text-3xs font-semibold', TYPE.number, look.tone)}
+        className={cn(
+          MARK_SLOT,
+          'lx-tree-letter font-mono text-3xs font-semibold',
+          TYPE.number,
+          look.tone,
+        )}
         title={state}
       >
         {look.letter}

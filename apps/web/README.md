@@ -17,6 +17,11 @@ the page never asks which system it is on.
 ## Build
 
 - The page: `bun run build:app`.
+- The Web's image (code.localix.ai in a browser): `docker build apps/web` from the repository's
+  root after `build:app`, nginx serving `dist-app/` on 8080 as an unprivileged user (`Dockerfile`,
+  `nginx.conf`): a path that is no file is the page, every response `no-cache` (the files have
+  fixed names), `/index.html` the readiness probe. Released to GHCR with the relay's by a
+  `server-v<version>` tag (CONTRIBUTING.md, "Releasing").
 - Android: `bun run tauri android build --debug --apk --target aarch64` (`JAVA_HOME` a JDK 21,
   `ANDROID_HOME` and `NDK_HOME` set). The shell's checks: `cargo fmt --check`,
   `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` in
@@ -80,24 +85,41 @@ only from the app's native library folder. A release build speaks plain HTTP and
 
 The browser's window never waits for the account: it opens on this computer (paired by its code)
 or with no machine, and the page's own account (`src/host/web-account.ts`, on the one owner every
-host shares, `src/host/page-account.ts`) is read beside it, its session the tab's
-(`sessionStorage`). Sign In is in the side, a card in the new chat with no machine (Sign in to
-Localix Account), and a row of Machines. It leaves the tab for the account service, whose own page
-offers GitHub and Google, once a look at its discovery document says it answers (else the step
-says so, with Try Again); the answer comes back to the page's origin, which goes back to the
-address it left from. Who signed in is asked of UserInfo once, with the token the code was
-exchanged for, and kept for the tab: the side names the person, Manage Account… opens the
-account's page, Sign Out revokes the session. The window shows the page's account, not the
-machine's (`src/host/account-view.ts`), its join requests kept.
+host shares, `src/host/page-account.ts`) is read beside it. The page holds no token: it signs in
+through Localix Code's session service (`src/host/service-account.ts`, the server's
+`docs/SESSION.md`), which answers under the page's own origin and folder (`/auth`, `/code/auth`
+on the local stand: `serviceBase` in `src/host/account-config.ts`, from the page's base) and holds
+the account's tokens behind one cookie. At each load the page asks who is signed in
+(`GET /auth/session`: the account, the relay's address, the profile). Sign In is in the side, a
+card in the new chat with no machine (Sign in to Localix Account), and a row of Machines: it leaves
+the tab for `/auth/signin` with the page's own path to come back to, once a look says the service
+answers (else the step says so, with Try Again); a sign-in that failed comes back as `?signin=`,
+read once and taken out of the address. The side names the person, Manage Account… opens the
+account's page, Sign Out is the service's (`POST /auth/signout`), and only its answer signs the
+page out: one that does not come leaves it signed in, said so, and a page signed out is not
+signed in again with nothing shown at its next load. Any ask the service answers
+`401` ends the session in the page, said so; one out of reach keeps it. The machines, the trust
+log and each socket's ticket are asked of the service, the device's proof signed over the digest
+the ticket came with; while a socket to a machine is open, its deadline is moved once a minute
+before it (`/auth/keep`, one due moment, never a period). Nothing of the session is kept in the
+browser's storage but whether it signed in before, for the sign-in with nothing shown. The window
+shows the page's account, not the machine's (`src/host/account-view.ts`), its join requests kept.
+The app on the Mac and the phone signs in itself instead and holds its own tokens
+(`src/host/app-account.ts`, `src/host/session.ts`); the gate is written against one port both
+ways give (`src/host/account-port.ts`).
 
 Once the way in opens (this browser in the account's trust log, its code approved on a machine:
-`localixd devices approve`), the account's machines join the crumbs' menu and Machines
+`localixd devices approve`; the request is kept beside the device's keys while it is under way, so
+a reload asks again with the same request and its code stays the same; the app on the Mac is let
+in the same way, by its code), the account's machines join the crumbs' menu and Machines
 (`src/host/machine-list.ts`), kept for the tab so a reload names them at once, and are reached
 through the relay, this computer's own port tried first. This computer stays first; the same
 computer as a machine of the account is found by its key in the trust log and left out. Signed in
 from a window with no machine, the account's first machine opens. `LOCALIX_ACCOUNT=local` builds
 for the platform on this computer (http://localhost:8787, whose `localix-web` client admits
-http://127.0.0.1:5311); any other build for id.localix.ai (`src/host/account-place.ts`).
+http://127.0.0.1:5311, the app's account); any other build for id.localix.ai
+(`src/host/account-place.ts`). The Web's own account is wherever the page is served: its session
+service is beside it.
 
 ## The ways to a machine (Android)
 
@@ -128,9 +150,10 @@ Which account a build signs in to is chosen when the page is built (`LOCALIX_ACC
 `src/host/account-place.ts`): `local` is the platform run on this computer
 (localix-platform `scripts/local up`, the phone reaching its `localhost:8787` by `adb reverse`),
 built with `--config src-tauri/tauri.local-account.conf.json`, which lets the page reach it. With
-none the app offers no account: the production platform has no client for the app yet. It would
-need one whose redirect URIs hold `ai.localix.code:/` and `https://tauri.localhost/`, and the
-relay's pages to admit `https://tauri.localhost`.
+none (a release) every host signs in to id.localix.ai. The platform's page client takes
+`ai.localix.code:/` as a return address and answers the app's own page: `https://tauri.localhost`
+on Android and `tauri://localhost` on macOS, where a web view has no `https` origin; the account
+service and the relay each serve that origin by name.
 
 ## The app's updates and Settings
 
@@ -373,6 +396,12 @@ orders them with their column and who holds them; a card's chip reads the task w
 sent, with its note, block, result and history (`runtime` `mentions/board-level.ts`).
 
 ## Windows
+
+A window's place is its address, in the fragment: `#/machines/<id>/projects/<key>/chats/<id>`
+and Settings after it (`/settings/agents`, `/settings/machines/<id>`), so a reload, a copied
+link, Back and Forward come back to it (`src/host/machine-location.ts`, `src/host/window-route.ts`;
+the grammar in docs/windows.md, Addresses). An address in the old form (`?machine=…&project=…`)
+is read once and written anew.
 
 New Window (⌘N, Tabs › New Window) opens another window; a tab dragged out of the row and let
 go outside the window, where nothing takes it, opens in a window of its own with its work

@@ -23,6 +23,7 @@ mod look;
 mod machine;
 mod menu;
 mod menu_off;
+mod menu_symbols;
 mod notices;
 mod pages;
 mod pick;

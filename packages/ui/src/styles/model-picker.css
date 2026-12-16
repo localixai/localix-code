@@ -605,6 +605,91 @@
   height: 32px;
 }
 
+/* Under a finger the picker is a sheet as the composer's menus are: as tall as what it holds, on
+   the sheet's ground, a round search field 44 high, the agents' and providers' chips 36, models
+   in rows of 52 at the body's size with no row lit before a touch (the check says which is
+   chosen), and each provider's name small and soft rather than shouted. */
+@media (pointer: coarse) {
+  .lx-drawer.lx-model-drawer {
+    height: auto;
+  }
+
+  .lx-model-drawer .lx-model-head {
+    padding: 0 var(--lx-space-5) var(--lx-space-3);
+    border-bottom: 0;
+  }
+
+  .lx-model-drawer .lx-model-search {
+    height: var(--lx-touch);
+    padding: 0 var(--lx-space-4);
+    border-radius: var(--lx-radius-round);
+    font-size: var(--lx-text-md);
+  }
+
+  .lx-model-drawer .lx-model-side,
+  .lx-model-drawer .lx-model-providers {
+    padding: var(--lx-space-1) var(--lx-space-5) var(--lx-space-2);
+    border-bottom: 0;
+  }
+
+  .lx-model-drawer :is(.lx-model-side-row, .lx-model-provider) {
+    height: calc(var(--lx-space-8) + var(--lx-space-1));
+    padding: 0 var(--lx-space-4);
+    border-radius: var(--lx-radius-round);
+    font-size: var(--lx-text-sm);
+  }
+
+  .lx-model-drawer .lx-model-list {
+    padding: var(--lx-space-1) var(--lx-space-2)
+      calc(var(--lx-space-6) + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* No pointer to show it: the star stays, a finger's size, so a touch never stars unseen. */
+  .lx-model-drawer .lx-model-star {
+    width: var(--lx-touch);
+    height: var(--lx-touch);
+    opacity: 1;
+  }
+
+  /* An agent's own pane (sign in, add) on the sheet's edges, its words where the search's are. */
+  .lx-model-drawer .lx-model-pane {
+    padding: var(--lx-space-3) var(--lx-space-5) var(--lx-space-6);
+  }
+
+  .lx-model-drawer .lx-model-row {
+    height: calc(var(--lx-space-8) + var(--lx-space-6));
+    padding-left: var(--lx-space-4);
+    border-radius: var(--lx-radius-4);
+  }
+
+  .lx-model-drawer .lx-model-row[data-active] {
+    background: transparent;
+  }
+
+  .lx-model-drawer .lx-model-row:active {
+    background: var(--lx-veil-3);
+  }
+
+  .lx-model-drawer .lx-model-name {
+    font-size: var(--lx-type-row, var(--lx-text-md));
+  }
+
+  .lx-model-drawer .lx-model-desc,
+  .lx-model-drawer .lx-model-suffix {
+    color: var(--lx-type-second-ink, var(--lx-fg-faint));
+    font-size: var(--lx-type-second, var(--lx-text-sm));
+  }
+
+  .lx-model-drawer .lx-model-group {
+    padding: var(--lx-space-4) var(--lx-space-4) var(--lx-space-2);
+    background: var(--lx-sheet-bg, var(--lx-popover-bg));
+    color: var(--lx-fg-soft);
+    font-size: var(--lx-text-sm);
+    letter-spacing: 0;
+    text-transform: none;
+  }
+}
+
 /* A narrow picker (the phone's sheet, a narrow editor): the agents become a strip of chips over
    the providers and the list, scrolled sideways as the providers' row is, its edges fading. */
 @container model-panel (max-width: 600px) {

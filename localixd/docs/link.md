@@ -363,7 +363,9 @@ second request, a binary frame or any other frame closes the socket `4400 enroll
 sent within a minute of the `acc`, or an enrolment not done within five (a person viewing the
 requests or typing the code has all of them), is told `cancel timeout` on both sides; a `done`
 or a `cancel` closes the socket `1000`. A page's socket that goes with its request in flight (a
-reload, a closed tab) is its `cancel user` to the other side.
+reload, a closed tab) cancels nothing: the relay keeps the request, and the page that comes back
+with the identical `req` on a new socket is sent `held` (where it stands and the milliseconds
+left) and then the step it missed. A page ends its request by saying so, `cancel user`.
 
 ## The same stream on this machine
 

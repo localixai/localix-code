@@ -98,7 +98,8 @@ function usePlanAlert(limits: readonly PlanUsage[]): Alert | null {
   const [hidden, setHidden] = useState<string | null>(null)
   const showUsage = useShowUsage()
   const plan = limits[0] ?? null
-  const window = warningWindow(plan)
+  // A window past its own reset warns of nothing: its figure is from before.
+  const window = warningWindow(plan, Date.now())
   if (!plan || !window) return null
   const figure = `${plan.harness}:${window.id}:${Math.round(window.percent)}`
   if (hidden === figure) return null

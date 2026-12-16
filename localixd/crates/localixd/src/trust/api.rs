@@ -4,9 +4,11 @@
 //! said here: a code that matches no request, a device that is not in the log, a key used.
 
 use localixd_contracts::ext::machines::MachineId;
+use localixd_contracts::ext::roles::RoleGrant;
 use localixd_contracts::ext::trust::{
-    RequestId, TrustEnrollKeyResult, TrustRequest, TrustRequestsResult,
+    RequestId, TrustApproveResult, TrustEnrollKeyResult, TrustRequest, TrustRequestsResult,
 };
+use localixd_contracts::ids::DeviceId;
 use localixd_contracts::time::Timestamp;
 use localixd_contracts::wire::base64::encode_url;
 use localixd_core::{AccountAnswer, TrustAsk};
@@ -33,8 +35,8 @@ impl Keeper {
         let answered = match call {
             TrustAsk::State => Ok(self.trust()),
             TrustAsk::Requests => Ok(self.requests().await),
-            TrustAsk::Approve { code, rid } => {
-                self.approve(&code, rid.as_ref().map(RequestId::as_str))
+            TrustAsk::Approve { code, rid, grant } => {
+                self.approve(&code, rid.as_ref().map(RequestId::as_str), grant)
                     .await
             }
             TrustAsk::Deny(rid) => self.deny(rid.as_str()).await,
@@ -94,6 +96,7 @@ impl Keeper {
         &mut self,
         typed: &str,
         rid: Option<&str>,
+        grant: Option<Box<RoleGrant>>,
     ) -> Result<AccountAnswer, AccountAnswer> {
         let code = Code::parse(typed)
             .ok_or_else(|| AccountAnswer::Unusable("a code is six digits".to_owned()))?;
@@ -115,21 +118,64 @@ impl Keeper {
                 .is_some_and(|approver| approver.matches(code))
         });
         let tried = matched.map_or(ready, |matched| vec![matched]);
-        let mut added = false;
+        let mut added = None;
         let mut failed = None;
         for each in tried {
             if let Some(approver) = self.approvers.get_mut(&each) {
+                let joined = machine_id(&requester(approver))
+                    .map(|id| (id, approver.request().name.as_str().to_owned()));
                 let out = approver.approve(code);
                 let outcome = self.carry_approver(each, out).await;
-                added |= outcome.added;
+                if outcome.added {
+                    added = added.or(joined);
+                }
                 failed = failed.or(outcome.failed);
             }
         }
         match (added, failed) {
-            (true, _) => Ok(AccountAnswer::Done),
-            (false, Some(why)) => Err(AccountAnswer::Failed(why)),
-            (false, None) => Err(refused("the code matches no request")),
+            (Some((device, name)), _) => Ok(self.joined(device, name, grant).await),
+            (None, Some(why)) => Err(AccountAnswer::Failed(why)),
+            (None, None) => Err(refused("the code matches no request")),
         }
+    }
+
+    /// The answer to an approval that added `device`, named `name`: its role on this machine
+    /// written, and every grant read again, before the answer when one was asked (B5, B7). A role that could not be written is said, the
+    /// device joined all the same, with no role here.
+    async fn joined(
+        &self,
+        device: MachineId,
+        name: String,
+        grant: Option<Box<RoleGrant>>,
+    ) -> AccountAnswer {
+        let grant_error = match grant {
+            None => None,
+            Some(grant) => {
+                let home = self.home.clone();
+                let id = DeviceId::try_from(device.as_str().to_owned());
+                let wrote = tokio::task::spawn_blocking(move || {
+                    let id = id.map_err(|error| error.to_string())?;
+                    crate::devices::grant_joined(&home, &id, &name, &grant)
+                        .map_err(|error| error.to_string())
+                })
+                .await;
+                match wrote {
+                    // The grants read again before the answer, so the role holds on every
+                    // connection first and nothing read after it is read under the old (B7).
+                    Ok(Ok(())) => {
+                        self.follow.regrant(&self.mailbox).await;
+                        None
+                    }
+                    Ok(Err(why)) => Some(why),
+                    Err(error) => Some(error.to_string()),
+                }
+            }
+        };
+        AccountAnswer::Approved(Box::new(TrustApproveResult {
+            device: Some(device),
+            grant_error,
+            meta: None,
+        }))
     }
 
     async fn deny(&mut self, rid: &str) -> Result<AccountAnswer, AccountAnswer> {

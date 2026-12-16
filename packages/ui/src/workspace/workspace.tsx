@@ -28,6 +28,7 @@ import type { DocsStore } from './docs-store.ts'
 import { useWorkDocs } from './docs-store.ts'
 import { frontOf } from './docs.ts'
 import { startsOf } from './empty-window.tsx'
+import type { OpenProject } from './chat-project.ts'
 import { useLeadTo } from './event-center.tsx'
 import { workOf } from './events.ts'
 import { useFront, useOver, useTerminals } from './front.ts'
@@ -82,8 +83,8 @@ export interface WorkspaceProps {
    * workspace button), shut here when the person picks in it, presses beside it or widens.
    */
   readonly over?: { readonly open: boolean; readonly set: (open: boolean) => void }
-  /** Opens another project of the same localixd; the palette lists projects only with it. */
-  readonly openProject?: (path: string) => void
+  /** Opens another project of localixd's, with a chat there where given (palette: projects). */
+  readonly openProject?: OpenProject
   /** What the chat asks of the workspace: a file, a folder, a terminal, Git, a turn's changes. */
   readonly asks?: WorkspaceAsks
   /** What leads the window's bar: the host's crumbs (its machine, the project, the chat). */
@@ -221,6 +222,7 @@ const titleOf = (data: ReturnType<typeof useWindow>, props: WorkspaceProps) => (
   visible: data.place !== 'hidden',
   phone: data.phone ? data.phoneTitle : null,
   project: data.folder !== '',
+  layer: data.top === null ? null : 'Settings',
 })
 
 /** What a tab's menu does beyond closing: a terminal in its place, the Finder, a split. */
@@ -277,9 +279,7 @@ const paletteOf = (data: ReturnType<typeof useWindow>, props: WorkspaceProps) =>
 export function Workspace(props: WorkspaceProps) {
   const data = useWindow(props)
   const { store, work, front, place, toggle } = data
-  // A project is required: with none open the window holds no side (no sessions, files or Git),
-  // only the choice of a project in its middle (`no-folder.tsx`); a layer of the side (Settings)
-  // shows the side all the same, its own list in it.
+  // The window always holds its side, a project open or not (docs/windows.md, The side).
   const project = props.folder !== ''
   return (
     <WindowScope store={store} docs={props.docs} slots={offerSlots(props)}>
@@ -289,38 +289,37 @@ export function Workspace(props: WorkspaceProps) {
           {props.rail?.(toggle, place !== 'hidden')}
           <div className="lx-window-page">
             <div ref={data.root} className="lx-work-row">
-              {project && place === 'hidden' && props.rail === undefined && !data.phone ? (
+              {place === 'hidden' && props.rail === undefined && !data.phone ? (
                 <ShutSide
                   open={toggle}
                   docs={work.docs}
                   front={front}
                   chatTitle={data.chatTitle}
+                  project={project}
                   pull={data.pull}
                   account={props.ownAccount === true || !data.reached ? null : data.view.account}
                 />
               ) : null}
-              {project || data.top !== null ? (
-                <WorkSide
-                  fold={toggle}
-                  frame={{
-                    place,
-                    width: data.laid.side,
-                    resize: data.sideResize,
-                    close: data.drawer.close,
-                    put: data.put,
-                  }}
-                  parts={props}
-                  side={{ view: data.side, set: data.setSide }}
-                  find={data.find}
-                  front={front}
-                  work={work}
-                  addIn={data.terminal.addIn}
-                  covered={data.laid.merged && front.chatFront}
-                  changed={data.changed}
-                  asked={data.asked}
-                  phone={data.phone ? data : null}
-                />
-              ) : null}
+              <WorkSide
+                fold={toggle}
+                frame={{
+                  place,
+                  width: data.laid.side,
+                  resize: data.sideResize,
+                  close: data.drawer.close,
+                  put: data.put,
+                }}
+                parts={props}
+                side={{ view: data.side, set: data.setSide }}
+                find={data.find}
+                front={front}
+                work={work}
+                addIn={data.terminal.addIn}
+                covered={data.laid.merged && front.chatFront}
+                changed={data.changed}
+                asked={data.asked}
+                phone={data.phone ? data : null}
+              />
 
               <Panes
                 adding={data.terminal.adding}

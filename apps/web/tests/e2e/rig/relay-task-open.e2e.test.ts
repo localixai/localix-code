@@ -96,6 +96,31 @@ async function scene(page: Page) {
 
 const epoch = async (page: Page) => (await seen(page)).taskStatus?.opened?.epoch ?? -1
 
+type InPage = {
+  webSeen: () => { taskStatus?: { opened?: { epoch: number } } } | null
+  webAct: (intent: unknown) => void
+  webRead: (task: string, link: unknown, epoch: number) => Promise<unknown>
+}
+
+/**
+ * A read of `task`'s file overtaken by `next` opened and read, all begun in one turn of the page
+ * before the machine answers either: which comes first is the test's, never the engine's speed.
+ */
+const overtake = (page: Page, task: string, next: string) =>
+  page.evaluate(
+    async ([one, other, file]) => {
+      const web = globalThis as unknown as InPage
+      const at = () => web.webSeen()?.taskStatus?.opened?.epoch ?? -1
+      const first = at()
+      const overtaken = web.webRead(one, file, first)
+      web.webAct({ type: 'task.open', task: other })
+      const then = at()
+      const later = web.webRead(other, file, then)
+      return { first, next: then, overtaken: await overtaken, read: await later }
+    },
+    [task, next, FILE] as const,
+  )
+
 test('a task opened: its chat goes on, its file and branch are read, its terminal attached', async ({
   page,
 }) => {
@@ -155,13 +180,10 @@ test('a read overtaken is stale; a file gone is missing; another branch out is s
   const { task, plain, terminal } = await scene(page)
   const { call, git } = onMachine(rig)
   await act(page, { type: 'task.open', task })
-  const first = await epoch(page)
-  const overtaken = read(page, task, FILE, first)
-  await act(page, { type: 'task.open', task: plain })
-  const next = await epoch(page)
+  const { first, next, overtaken, read: later } = await overtake(page, task, plain)
   expect(next).toBeGreaterThan(first)
-  expect(await read(page, plain, FILE, next)).toMatchObject({ at: 'read' })
-  expect(await overtaken).toEqual({ at: 'stale' })
+  expect(later).toMatchObject({ at: 'read' })
+  expect(overtaken).toEqual({ at: 'stale' })
 
   await act(page, { type: 'task.open', task })
   await git('stash', '-q')

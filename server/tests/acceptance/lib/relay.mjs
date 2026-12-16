@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createHash, createPrivateKey, createPublicKey, randomBytes, sign, verify } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
-import { DAEMON, WEB, freePort, person, startIssuer } from './issuer.mjs'
+import { APP, DAEMON, WEB, freePort, person, startIssuer } from './issuer.mjs'
 import { dialWs } from './ws.mjs'
 import { currentStore, postgresInfo, createDatabase, urlsOf } from './postgres.mjs'
 import { trust } from './trust.mjs'
@@ -90,7 +90,7 @@ export const RELAY_PATH = '/relay'
 
 // Starts relay-server for `issuer` at `port`; `limits` and `timing` are its optional tables.
 // `restart()` kills it and starts it again on the same configuration and store.
-async function startRelay({ issuer, port, limits = {}, timing = {}, pages = null }) {
+export async function startRelay({ issuer, port, limits = {}, timing = {}, pages = [] }) {
   const metricsPort = await freePort()
   const dir = mkdtempSync(join(tmpdir(), 'relay-test-'))
   // The relay's address carries a path, as it does beside the account service
@@ -98,7 +98,7 @@ async function startRelay({ issuer, port, limits = {}, timing = {}, pages = null
   const origin = `http://127.0.0.1:${port}${RELAY_PATH}`
   const store = await relayStore()
   const lines = [`issuer = ${tomlValue(issuer)}`, `url = ${tomlValue(origin)}`, `bind = ${tomlValue(`127.0.0.1:${port}`)}`, `metrics_bind = ${tomlValue(`127.0.0.1:${metricsPort}`)}`, `clients = ${tomlValue([DAEMON])}`, store.line]
-  if (pages !== null) lines.push('', '[pages]', `client = ${tomlValue(pages.client)}`, `origins = ${tomlValue(pages.origins)}`)
+  for (const p of pages) lines.push('', '[[pages]]', `client = ${tomlValue(p.client)}`, `origins = ${tomlValue(p.origins)}`)
   for (const [table, values] of [['limits', limits], ['timing', timing]]) {
     lines.push('', `[${table}]`)
     for (const [k, v] of Object.entries(values)) lines.push(`${k} = ${tomlValue(v)}`)
@@ -150,11 +150,13 @@ async function startRelay({ issuer, port, limits = {}, timing = {}, pages = null
 // The origins a relay of `useRelay({ pages: true })` serves pages of (docs/RELAY.md, "Pages").
 export const PAGE = 'https://page.example'
 export const OTHER_PAGE = 'https://other.page.example'
+// The installed app's origin, served for its own client (`localix-web`).
+export const APP_PAGE = 'https://tauri.localhost'
 
 // Returns `() => Promise<env>`; env = { relay, origin, token(user?), pageToken(user?) }. `limits`
 // and `timing` go to the relay's configuration; `ttl.access_token` is how long the issuer's access
 // tokens last (600 s unless told); with `pages` the relay serves PAGE and OTHER_PAGE for the
-// client `localix-web`.
+// client `code-web` (the session service's) and APP_PAGE for `localix-web` (the app's).
 export function useRelay({ limits, timing, ttl = {}, pages = false } = {}) {
   let started = null
   const parts = []
@@ -166,15 +168,15 @@ export function useRelay({ limits, timing, ttl = {}, pages = false } = {}) {
       const port = await freePort()
       const issued = await startIssuer()
       parts.push({ stop: issued.close })
-      const served = pages ? { client: WEB, origins: [PAGE, OTHER_PAGE] } : null
+      const served = pages ? [{ client: WEB, origins: [PAGE, OTHER_PAGE] }, { client: APP, origins: [APP_PAGE] }] : []
       const relay = await startRelay({ issuer: issued.issuer, port, limits, timing, pages: served })
       parts.push(relay)
       const lasts = ttl.access_token ?? 600
       const now = () => Math.floor(Date.now() / 1000)
       let n = 0
-      const mint = (sub, client, aud) => {
+      const mint = (sub, client, aud, extra = {}) => {
         n += 1
-        return issued.mint({ sub, aud, client_id: client, scope: 'openid', iat: now(), exp: now() + lasts, jti: `j-${n}` })
+        return issued.mint({ sub, aud, client_id: client, scope: 'openid', iat: now(), exp: now() + lasts, jti: `j-${n}`, ...extra })
       }
       // An access token for the relay as localixd gets one: the issuer's, its `aud` the relay.
       // `plain` is the same person's token for the issuer's own audience; `renew()` the next one.
@@ -182,9 +184,12 @@ export function useRelay({ limits, timing, ttl = {}, pages = false } = {}) {
         const renew = async () => mint(user.sub, DAEMON, relay.origin)
         return { access: await renew(), plain: mint(user.sub, DAEMON, issued.issuer), renew }
       }
-      // A page's token for the relay: the client `localix-web`.
-      const pageToken = async (user = person()) => mint(user.sub, WEB, relay.origin)
-      return { relay, origin: relay.origin, issuer: issued.issuer, token, pageToken }
+      // A page's token for the relay: the client `code-web`.
+      // `gid` names the sign-in the token was issued under, when given.
+      const pageToken = async (user = person(), { gid } = {}) => mint(user.sub, WEB, relay.origin, gid ? { gid } : {})
+      // The installed app's own token for the relay: the client `localix-web`.
+      const appToken = async (user = person()) => mint(user.sub, APP, relay.origin)
+      return { relay, origin: relay.origin, issuer: issued.issuer, token, pageToken, appToken }
     })()
     return started
   }

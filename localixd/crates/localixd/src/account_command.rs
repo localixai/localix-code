@@ -7,6 +7,7 @@
 //! holds the relay's token and the log. What each prints and its exit code are the command's
 //! contract: 0 done, 1 refused or failed (said on stderr).
 
+mod approval;
 mod joining;
 mod machines;
 pub mod trust;

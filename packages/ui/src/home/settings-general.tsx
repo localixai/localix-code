@@ -26,7 +26,7 @@ export function GeneralSection({ state }: { readonly state: ViewState }) {
         {agentWindow === true ? (
           <SwitchRow
             name="Agent access"
-            detail="The agent in a chat works the window: opens terminals, files and web pages beside the chat. Off, no agent reaches the window."
+            detail="Agents may open terminals, files and web pages beside the chat."
             on={prefs.agentAccess}
             toggle={() => setPreference('agentAccess', !prefs.agentAccess)}
           />
@@ -34,7 +34,7 @@ export function GeneralSection({ state }: { readonly state: ViewState }) {
         {agentWindow === true && prefs.agentAccess ? (
           <SwitchRow
             name="Chrome for agents"
-            detail="The agent may also work pages in your Chrome, in tabs of its own, through Localix Code for Chrome. Off, it uses the window’s own pages."
+            detail="Agents may also work tabs of their own in your Chrome."
             on={prefs.agentChrome}
             toggle={() => setPreference('agentChrome', !prefs.agentChrome)}
           />

@@ -15,7 +15,7 @@ repository works.
 ```sh
 cargo build --release -p localixd    # target/release/localixd; rustup installs the pinned toolchain
 bun install                          # at the repository root, once: its git hooks run scripts/check --fast
-scripts/check                        # every gate and the tests: what CI runs
+scripts/check                        # every gate and the tests: before a change is called done and before a tag
 ```
 
 `scripts/check` takes minutes. `scripts/check --fast` (shellcheck, fmt, clippy, the layer rules)

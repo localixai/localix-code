@@ -3,6 +3,43 @@
 version = 4
 
 [[package]]
+name = "aead"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1973cfbc1a2daf9cf550e74e1f088c28e7f7d8c1e1418fb6c9dc5184b7e84c99"
+dependencies = [
+ "crypto-common",
+ "inout",
+]
+
+[[package]]
+name = "aes"
+version = "0.9.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fc0fc36d7440d015b45468ba08a21e80e056ebbd014c611c6298bb7503e04bd1"
+dependencies = [
+ "cipher",
+ "cpubits",
+ "cpufeatures",
+ "zeroize",
+]
+
+[[package]]
+name = "aes-gcm"
+version = "0.11.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7f2b8006a0c83f52b62ba44a97b58bf76fe2f70a329e588f67f89691d93d498f"
+dependencies = [
+ "aead",
+ "aes",
+ "cipher",
+ "ctr",
+ "ctutils",
+ "ghash",
+ "zeroize",
+]
+
+[[package]]
 name = "allocator-api2"
 version = "0.2.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -173,6 +210,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "cipher"
+version = "0.5.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e8cf2a2c93cd704877c0858356ed03480ff301ee950b43f1cbe4573b088bfa6c"
+dependencies = [
+ "block-buffer",
+ "crypto-common",
+ "inout",
+]
+
+[[package]]
 name = "cmov"
 version = "0.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -267,6 +315,15 @@ checksum = "3633a51a39c69ebbaa4feaa694bd83d241e4093901c84a0963b19d9bb3f0cf8f"
 dependencies = [
  "crypto-bigint",
  "rand_core",
+]
+
+[[package]]
+name = "ctr"
+version = "0.10.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "baaca1c4b237092596f64d571e9db6ce4109c4ef9742e27590f1709594461f21"
+dependencies = [
+ "cipher",
 ]
 
 [[package]]
@@ -564,6 +621,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ghash"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2eecf2d5dc9b66b732b97707a0210906b1d30523eb773193ab777c0c84b3e8d5"
+dependencies = [
+ "polyval",
+ "zeroize",
+]
+
+[[package]]
 name = "hashbrown"
 version = "0.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -848,6 +915,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "inout"
+version = "0.2.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3a580c13f0ffc335ef42dd3f6b1a41b726051c5e1656d9a3aa6fddb3c5dfbbf9"
+dependencies = [
+ "hybrid-array",
+]
+
+[[package]]
 name = "ipnet"
 version = "2.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1077,6 +1153,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
+name = "polyval"
+version = "0.7.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f0fa31d631f2b2cb2a544d0aa321ce847a94764d701ca2becc411138b93d49cd"
+dependencies = [
+ "cpubits",
+ "cpufeatures",
+ "universal-hash",
+ "zeroize",
+]
+
+[[package]]
 name = "potential_utf"
 version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1233,7 +1321,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "relay-application"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ed25519-dalek",
  "relay-domain",
@@ -1242,7 +1330,7 @@ dependencies = [
 
 [[package]]
 name = "relay-crypto"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64 0.23.1",
  "ed25519-dalek",
@@ -1257,7 +1345,7 @@ dependencies = [
 
 [[package]]
 name = "relay-domain"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ed25519-dalek",
  "hkdf",
@@ -1268,7 +1356,7 @@ dependencies = [
 
 [[package]]
 name = "relay-http"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -1290,7 +1378,7 @@ dependencies = [
 
 [[package]]
 name = "relay-issuer"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "relay-application",
  "reqwest",
@@ -1300,7 +1388,7 @@ dependencies = [
 
 [[package]]
 name = "relay-memory"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "relay-application",
  "relay-domain",
@@ -1308,10 +1396,11 @@ dependencies = [
 
 [[package]]
 name = "relay-postgres"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "relay-application",
  "relay-domain",
+ "shared-postgres",
  "sqlx",
  "tokio",
  "tracing",
@@ -1319,7 +1408,7 @@ dependencies = [
 
 [[package]]
 name = "relay-server"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "axum",
  "relay-application",
@@ -1338,7 +1427,7 @@ dependencies = [
 
 [[package]]
 name = "relay-testkit"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64 0.23.1",
  "relay-application",
@@ -1350,7 +1439,7 @@ dependencies = [
 
 [[package]]
 name = "relay-wire"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64 0.23.1",
  "proptest",
@@ -1592,11 +1681,114 @@ dependencies = [
 
 [[package]]
 name = "server-rules"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde_json",
  "sha2",
  "toml",
+]
+
+[[package]]
+name = "session-application"
+version = "0.2.0"
+dependencies = [
+ "session-domain",
+]
+
+[[package]]
+name = "session-crypto"
+version = "0.2.0"
+dependencies = [
+ "aes-gcm",
+ "base64 0.23.1",
+ "getrandom 0.4.3",
+ "session-application",
+ "session-domain",
+ "sha2",
+]
+
+[[package]]
+name = "session-domain"
+version = "0.2.0"
+
+[[package]]
+name = "session-http"
+version = "0.2.0"
+dependencies = [
+ "axum",
+ "hyper",
+ "hyper-util",
+ "serde",
+ "session-application",
+ "session-domain",
+ "session-wire",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "session-memory"
+version = "0.2.0"
+dependencies = [
+ "session-application",
+ "session-domain",
+ "tokio",
+]
+
+[[package]]
+name = "session-postgres"
+version = "0.2.0"
+dependencies = [
+ "session-application",
+ "session-domain",
+ "shared-postgres",
+ "sqlx",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "session-server"
+version = "0.2.0"
+dependencies = [
+ "serde",
+ "session-application",
+ "session-crypto",
+ "session-domain",
+ "session-http",
+ "session-memory",
+ "session-postgres",
+ "session-upstream",
+ "tokio",
+ "toml",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "session-upstream"
+version = "0.2.0"
+dependencies = [
+ "base64 0.23.1",
+ "reqwest",
+ "rsa",
+ "serde",
+ "serde_json",
+ "session-application",
+ "session-domain",
+ "session-wire",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "session-wire"
+version = "0.2.0"
+dependencies = [
+ "base64 0.23.1",
+ "serde",
+ "serde_json",
+ "session-domain",
 ]
 
 [[package]]
@@ -1628,6 +1820,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f40ca3c46823713e0d4209592e8d6e826aa57e928f09752619fc696c499637f6"
 dependencies = [
  "lazy_static",
+]
+
+[[package]]
+name = "shared-postgres"
+version = "0.2.0"
+dependencies = [
+ "sqlx",
 ]
 
 [[package]]
@@ -2217,6 +2416,16 @@ name = "unicode-properties"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "993ad287eb20e8ba755312801cfe1413e0f25d604075863acaddca10b04c1833"
+
+[[package]]
+name = "universal-hash"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f4987bdc12753382e0bec4a65c50738ffaabc998b9cdd1f952fb5f39b0048a96"
+dependencies = [
+ "crypto-common",
+ "ctutils",
+]
 
 [[package]]
 name = "untrusted"

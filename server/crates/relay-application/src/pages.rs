@@ -1,4 +1,5 @@
-//! What the relay keeps for pages (docs/RELAY.md, "Pages"): the origins it serves, and the
+//! What the relay keeps for pages (docs/RELAY.md, "Pages"): the origins it serves, each for one
+//! pages' client, and the
 //! tickets a page opens its sockets with, behind one lock, judged at the relay's own clock. A
 //! ticket is 32 fresh random bytes; the relay keeps only their SHA-256, with the bearer's account,
 //! digest and end, what it opens and the origin that asked.
@@ -17,9 +18,9 @@ pub enum NoTicket {
     Full,
 }
 
-/// The pages' origins and tickets.
+/// The pages' origins, by client, and tickets.
 pub struct Pages {
-    origins: Vec<String>,
+    origins: Vec<(String, String)>,
     tickets: Mutex<Tickets>,
     ticks: Arc<dyn Ticks>,
     entropy: Arc<dyn Entropy>,
@@ -27,11 +28,11 @@ pub struct Pages {
 }
 
 impl Pages {
-    /// Serving pages of `origins` (none: no page is served), over the relay's clock, randomness
-    /// and digest.
+    /// Serving pages of `origins`, each a client and an origin served for it (none: no page is
+    /// served), over the relay's clock, randomness and digest.
     #[must_use]
     pub fn new(
-        origins: Vec<String>,
+        origins: Vec<(String, String)>,
         ticks: Arc<dyn Ticks>,
         entropy: Arc<dyn Entropy>,
         crypto: Arc<dyn Crypto>,
@@ -45,10 +46,16 @@ impl Pages {
         }
     }
 
-    /// Whether a page of `origin` is served: exactly one of the origins configured.
+    /// Whether a page of `origin` is served, for any client: exactly one of the origins configured.
     #[must_use]
     pub fn serves(&self, origin: &str) -> bool {
-        self.origins.iter().any(|o| o == origin)
+        self.origins.iter().any(|(_, o)| o == origin)
+    }
+
+    /// Whether `origin` is served for the pages' client `client`.
+    #[must_use]
+    pub fn serves_for(&self, client: &str, origin: &str) -> bool {
+        self.origins.iter().any(|(c, o)| c == client && o == origin)
     }
 
     /// A ticket for the page admitted as `admitted`, opening `purpose`, asked from `origin`, at
@@ -69,6 +76,8 @@ impl Pages {
             account: admitted.account.clone(),
             token_digest: admitted.token_digest,
             exp: admitted.exp,
+            grant: admitted.grant.clone(),
+            client: admitted.client.clone(),
         };
         let what = (bearer, purpose, origin.to_owned());
         let digest = self.crypto.sha256(&ticket);
@@ -80,7 +89,7 @@ impl Pages {
         }
     }
 
-    /// The page the ticket `ticket` was issued for, as a token of `client` admitted, when it opens
+    /// The page the ticket `ticket` was issued for, as its bearer was admitted, when it opens
     /// `purpose` from `origin`; the ticket is spent whatever comes of it.
     ///
     /// # Errors
@@ -90,7 +99,6 @@ impl Pages {
         ticket: &[u8; 32],
         purpose: &Purpose,
         origin: Option<&str>,
-        client: &str,
     ) -> Result<Admitted, TicketRefusal> {
         let digest = self.crypto.sha256(ticket);
         let now = self.ticks.now();
@@ -99,7 +107,8 @@ impl Pages {
             account: bearer.account,
             token_digest: bearer.token_digest,
             exp: bearer.exp,
-            client: client.to_owned(),
+            client: bearer.client,
+            grant: bearer.grant,
         })
     }
 

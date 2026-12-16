@@ -93,7 +93,7 @@ function missing(name: string): void {
 /** Presses each named control in turn, as a click would, points at one, as a pointer coming over
  *  it would, then types the story's keys. A control never drawn stops the frame short of
  *  `data-pressed`, so a test waiting for it fails rather than measuring the wrong state. */
-async function play(query: URLSearchParams, keys: readonly string[]): Promise<void> {
+export async function play(query: URLSearchParams, keys: readonly string[]): Promise<void> {
   for (const name of query.getAll('press')) {
     await drawn()
     const control = await appears(name)

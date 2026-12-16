@@ -2,18 +2,22 @@
  * The rows of the Settings page, each the shared settings row (`@localix-code/ui-kit`): the
  * colour mode as three small pictures of the window, a setting with a pop-up of its choices, the
  * terminals' size with − and + and a sample in the code font. A reset shows beside a setting once
- * it differs from the default.
+ * it differs from the default. In a phone's window a choice is a phone's own row: its name over
+ * the value it holds, the whole row opening the system's picker.
  */
 import { SettingsRow } from '@localix-code/ui-kit'
 import { useId, useSyncExternalStore } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
+import type { Choices } from '../controls/fields.tsx'
+import { PickField, Stepper } from '../controls/fields.tsx'
 import { Icon } from '../icons/icon.tsx'
+import { usePhoneWindow } from '../lib/screen.ts'
 import type { Preferences } from '../lib/preferences.ts'
 import { setPreference, THEMES } from '../lib/preferences.ts'
 import { FONT, keepFont, keptFont, watchFont } from '../terminals/terminal-pad.ts'
 
-export type Choices = readonly (readonly [string, string])[]
+export type { Choices }
 
 const THEME_WORDS = { system: 'System', light: 'Light', dark: 'Dark' } as const
 
@@ -52,28 +56,34 @@ export function Choice(props: {
   readonly set: (value: string) => void
 }) {
   const id = useId()
-  const initial = props.choices.find(([key]) => key === props.initial)?.[1] ?? ''
+  const phone = usePhoneWindow()
+  const wordsOf = (key: string) => props.choices.find(([at]) => at === key)?.[1] ?? ''
+  const select = (
+    <PickField id={id} value={props.value} choices={props.choices} set={props.set} over={phone} />
+  )
+  // A phone's row says its value at its end with a chevron, as a phone's own settings do, its
+  // hint under its name; the picker, laid over the whole row unseen, opens at a touch anywhere on
+  // it, and the system's own list is the way back to the default.
+  if (phone)
+    return (
+      <SettingsRow label={props.title} labelFor={id} hint={props.note} inline>
+        <span className="lx-settings-choice" aria-hidden="true">
+          {wordsOf(props.value)}
+          <Icon name="chevron-down" size={14} />
+        </span>
+        {select}
+      </SettingsRow>
+    )
   return (
     <SettingsRow label={props.title} labelFor={id} hint={props.note}>
       <span className="lx-pref-control">
         <Reset
           shown={props.value !== props.initial}
           title={props.title}
-          to={initial}
+          to={wordsOf(props.initial)}
           reset={() => props.set(props.initial)}
         />
-        <select
-          id={id}
-          className="lx-select"
-          value={props.value}
-          onChange={(event) => props.set(event.target.value)}
-        >
-          {props.choices.map(([key, words]) => (
-            <option key={key} value={key}>
-              {words}
-            </option>
-          ))}
-        </select>
+        {select}
       </span>
     </SettingsRow>
   )
@@ -144,25 +154,14 @@ export function FontSize() {
           to={`${FONT.first} px`}
           reset={() => keepFont(FONT.first)}
         />
-        <span className="lx-stepper" role="group" aria-label="Terminal font size">
-          <button
-            type="button"
-            aria-label="Smaller"
-            disabled={size <= FONT.least}
-            onClick={() => keepFont(size - 1)}
-          >
-            <Icon name="minus" size={12} />
-          </button>
-          <span aria-live="polite">{size} px</span>
-          <button
-            type="button"
-            aria-label="Larger"
-            disabled={size >= FONT.most}
-            onClick={() => keepFont(size + 1)}
-          >
-            <Icon name="plus" size={12} />
-          </button>
-        </span>
+        <Stepper
+          label="Terminal font size"
+          value={size}
+          says={`${size} px`}
+          least={FONT.least}
+          most={FONT.most}
+          set={keepFont}
+        />
       </span>
     </SettingsRow>
   )

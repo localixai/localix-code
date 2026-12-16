@@ -52,20 +52,41 @@ export function MachineDetail(props: {
         }}
         onClose={() => ask(null)}
       />
-      <Dialog
+      <RemoveMachine
+        row={row}
         open={asked === 'remove'}
-        tone="danger"
-        icon="trash"
-        title={`Remove ${row.name}?`}
-        detail="It leaves your account on every device at once. Adding it again takes its install line."
-        yes="Remove"
-        onYes={() => {
-          host.post({ type: 'device.remove', device: row.id })
+        close={() => ask(null)}
+        removed={() => {
           ask(null)
           props.back()
         }}
-        onClose={() => ask(null)}
       />
     </Page>
+  )
+}
+
+/** Asks before a machine leaves the account, in the ui's one dialog; it is removed through the
+ *  machine in use, whose localixd writes the account's trust log. */
+export function RemoveMachine(props: {
+  readonly row: MachineRow
+  readonly open: boolean
+  readonly close: () => void
+  readonly removed: () => void
+}) {
+  const host = useHost()
+  return (
+    <Dialog
+      open={props.open}
+      tone="danger"
+      icon="trash"
+      title={`Remove ${props.row.name}?`}
+      detail="It leaves your account on every device at once. Adding it again takes its install line."
+      yes="Remove"
+      onYes={() => {
+        host.post({ type: 'device.remove', device: props.row.id })
+        props.removed()
+      }}
+      onClose={props.close}
+    />
   )
 }

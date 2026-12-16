@@ -7,9 +7,9 @@ use crate::source::{
     version,
 };
 
-/// No down files, and nothing in the directory but `.sql` migrations.
-pub(crate) fn down_files() -> Vec<String> {
-    let list = entries().unwrap_or_else(|e| panic!("{e}"));
+/// No down files, and nothing in `adapter`'s directory but `.sql` migrations.
+pub(crate) fn down_files(adapter: &str) -> Vec<String> {
+    let list = entries(adapter).unwrap_or_else(|e| panic!("{e}"));
     list.iter()
         .filter_map(|(n, p)| {
             if n.ends_with(".down.sql") || n.ends_with(".up.sql") {

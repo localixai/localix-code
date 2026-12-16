@@ -78,8 +78,12 @@ impl std::fmt::Debug for Reals<'_> {
 
 impl AccessConfig {
     /// A profile's rules: a built-in one, or the person's, which may start from a built-in one;
-    /// none for a name neither knows, or one that extends a profile that is not built in.
+    /// none for a name neither knows, one that extends a profile that is not built in, or a
+    /// revoked device's word, whatever profile of that name the file defines.
     fn profile_rules(&self, name: &AccessProfile) -> Option<Rules<'_>> {
+        if name.is_revoked() {
+            return None;
+        }
         if let Some(own) = self.profiles.get(name) {
             let base = match &own.extends {
                 Some(base) => Some(BuiltIn::named(base.as_str())?),
@@ -104,9 +108,9 @@ impl AccessConfig {
         })
     }
 
-    /// What `device` may do now. None for a device not listed, expired before `today`, or naming
-    /// a profile nobody knows: such a credential gets nothing. `reals` gives a folder's real
-    /// path.
+    /// What `device` may do now. None for a device not listed, revoked, expired before `today`,
+    /// or naming a profile nobody knows: such a credential gets nothing. `reals` gives a folder's
+    /// real path.
     #[must_use]
     pub fn grant_for(
         &self,
@@ -118,7 +122,8 @@ impl AccessConfig {
     }
 
     /// What `entry` lets `device` do now: none once it expired before `today` or for a profile
-    /// nobody knows.
+    /// nobody knows. The person's shell, in no built-in profile, is asked of a manager unless the
+    /// profile's or the device's lines say allow or deny (A4).
     fn grant_of(
         &self,
         device: &DeviceId,
@@ -147,9 +152,12 @@ impl AccessConfig {
         for capability in Capability::ALL {
             let allowed = profile.base.is_some_and(|base| base.allows(capability))
                 || has(List::Allow, capability);
+            let unsaid = !has(List::Allow, capability) && !has(List::Deny, capability);
             let decision = if has(List::Deny, capability) {
                 Decision::Deny
-            } else if has(List::Ask, capability) {
+            } else if has(List::Ask, capability)
+                || (capability == Capability::TerminalsShell && unsaid)
+            {
                 Decision::Ask
             } else if allowed {
                 Decision::Allow
@@ -174,13 +182,15 @@ impl AccessConfig {
             decisions,
             folders: narrow_folders(reals.paths, real(profile.folders), real(own.folders)),
             harnesses: narrow_harnesses(profile.harnesses, own.harnesses),
+            no_role: None,
             paths: reals.paths,
         })
     }
 
     /// The grant of a device of the account's trust log, named `name` there: what the file says
-    /// of it when it lists it (which may be nothing), else the profile `[defaults]
-    /// account_profile` names, `owner` when it names none (`docs/trust.md`, "On each machine").
+    /// of it when it lists it (which may be nothing: a revoked one gets none), else the profile
+    /// `[defaults] account_profile` names, else no role: it connects and may do nothing that
+    /// needs a capability (`DeviceGrant::no_role`, `docs/trust.md`, "On each machine").
     #[must_use]
     pub fn account_grant(
         &self,
@@ -192,27 +202,28 @@ impl AccessConfig {
         if self.devices.contains_key(device) {
             return self.grant_for(device, today, reals);
         }
-        let entry = self.account_entry(name)?;
-        self.grant_of(device, &entry, today, reals)
+        match self.account_entry(name) {
+            Some(entry) => self.grant_of(device, &entry, today, reals),
+            None => Some(DeviceGrant {
+                paths: reals.paths,
+                ..DeviceGrant::no_role(device.clone(), name.to_owned())
+            }),
+        }
     }
 
     /// What a device of the account's trust log, named `name` there, may do while the file does
-    /// not list it: the profile `[defaults] account_profile` names, `owner` when it names none,
-    /// and a shell asked of the machine's owner (`terminals.shell` is never in a profile: a device
-    /// of the account asks for it, and "always" writes it here). A change to such a device
-    /// (`devices allow`) starts from it, so listing it takes nothing away.
+    /// not list it: the profile `[defaults] account_profile` names, its shell asked; none when it
+    /// names none, so such a device has no role here until the machine gives it one. A change
+    /// to such a device (`devices allow`) starts from it, so listing it takes nothing away.
     #[must_use]
     pub fn account_entry(&self, name: &str) -> Option<Device> {
-        let named = (self.defaults.as_ref()).and_then(|defaults| defaults.account_profile.clone());
-        let profile = match named {
-            Some(profile) => profile,
-            None => AccessProfile::try_from(BuiltIn::Owner.name().to_owned()).ok()?,
-        };
+        let profile =
+            (self.defaults.as_ref()).and_then(|defaults| defaults.account_profile.clone())?;
         Some(Device {
             name: DeviceName::try_from(name.to_owned()).ok(),
             profile,
             allow: None,
-            ask: Some(vec![Capability::TerminalsShell]),
+            ask: None,
             deny: None,
             folders: None,
             harnesses: None,

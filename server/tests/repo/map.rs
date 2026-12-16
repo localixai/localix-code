@@ -8,7 +8,8 @@ pub(crate) enum Layer {
     Core,
     /// Use cases and their ports as traits; no runtime, HTTP, SQL or crypto.
     Application,
-    /// The wire (the relay's frames, headers and bodies) read into types, with no I/O.
+    /// The wire (the relay's frames, headers and bodies; the session service's pages, issuer and
+    /// relay answers) read into types, with no I/O.
     Protocol,
     /// The adapters behind the ports.
     Infrastructure,
@@ -37,6 +38,13 @@ impl Layer {
 }
 
 const INNER: &[&str] = &["relay-domain", "relay-application", "relay-wire"];
+/// The relay's Postgres adapter also takes the neutral migration runner.
+const RELAY_POSTGRES: &[&str] = &[
+    "relay-domain",
+    "relay-application",
+    "relay-wire",
+    "shared-postgres",
+];
 const ALL: &[&str] = &[
     "relay-domain",
     "relay-application",
@@ -48,6 +56,25 @@ const ALL: &[&str] = &[
     "relay-http",
 ];
 
+const SESSION_INNER: &[&str] = &["session-domain", "session-application", "session-wire"];
+/// The session service's Postgres adapter also takes the neutral migration runner.
+const SESSION_POSTGRES: &[&str] = &[
+    "session-domain",
+    "session-application",
+    "session-wire",
+    "shared-postgres",
+];
+const SESSION_ALL: &[&str] = &[
+    "session-domain",
+    "session-application",
+    "session-wire",
+    "session-crypto",
+    "session-memory",
+    "session-postgres",
+    "session-upstream",
+    "session-http",
+];
+
 /// LS-ARCH-1, LS-ARCH-2: each workspace crate (package name = directory under `crates/`), its
 /// layer, and the workspace crates its normal and build dependencies may name.
 pub(crate) const CRATES: &[(&str, Layer, &[&str])] = &[
@@ -56,11 +83,27 @@ pub(crate) const CRATES: &[(&str, Layer, &[&str])] = &[
     ("relay-wire", Layer::Protocol, &["relay-domain"]),
     ("relay-crypto", Layer::Infrastructure, INNER),
     ("relay-memory", Layer::Infrastructure, INNER),
-    ("relay-postgres", Layer::Infrastructure, INNER),
+    ("relay-postgres", Layer::Infrastructure, RELAY_POSTGRES),
     ("relay-issuer", Layer::Infrastructure, INNER),
     ("relay-http", Layer::Interface, INNER),
     ("relay-server", Layer::Bootstrap, ALL),
     ("relay-testkit", Layer::Tests, INNER),
+    ("session-domain", Layer::Core, &[]),
+    (
+        "session-application",
+        Layer::Application,
+        &["session-domain"],
+    ),
+    ("session-wire", Layer::Protocol, &["session-domain"]),
+    ("session-crypto", Layer::Infrastructure, SESSION_INNER),
+    ("session-memory", Layer::Infrastructure, SESSION_INNER),
+    ("session-postgres", Layer::Infrastructure, SESSION_POSTGRES),
+    ("session-upstream", Layer::Infrastructure, SESSION_INNER),
+    ("session-http", Layer::Interface, SESSION_INNER),
+    ("session-server", Layer::Bootstrap, SESSION_ALL),
+    // A context's adapter's helper with no context of its own: the migration runner, the schema
+    // check and the pool both Postgres adapters share (no table, no SQL of a context).
+    ("shared-postgres", Layer::Infrastructure, &[]),
     ("server-rules", Layer::Rules, &[]),
 ];
 
@@ -82,9 +125,10 @@ pub(crate) fn dir_of(name: &str, layer: Layer) -> String {
     }
 }
 
-/// The bounded contexts: none names another's crates. The relay is the server's one context so
-/// far; Code's own server joins it as a second.
-pub(crate) const CONTEXTS: &[&str] = &["relay-"];
+/// The bounded contexts: none names another's crates. The relay, and the session service
+/// (docs/SESSION.md). A crate of no context (`shared-postgres`) holds no rule of either and may be
+/// named by an adapter of both.
+pub(crate) const CONTEXTS: &[&str] = &["relay-", "session-"];
 
 /// Crates a pure crate never reaches, directly or through any dependency: I/O, async runtimes,
 /// HTTP, databases, randomness, crypto.

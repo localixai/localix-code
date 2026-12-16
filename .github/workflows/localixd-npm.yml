@@ -7,17 +7,23 @@
 # on macOS and Linux. The daemon is the folder localixd/ of this repository: the steps that read
 # it run there.
 #
-# Called by localixd-release.yml after the GitHub release, on the files of its own run
-# (`from_run`). Run by hand, it reads a released version from https://dl.localix.ai, so a version
+# Called by localixd-release.yml twice, on the files of its own run, by `stage`: `pack` right
+# after the release is signed (only the `pack` job: the release's `release` artifact into the
+# run's `npm` artifact), and `publish` after the GitHub release (only the `publish` job: that same
+# `npm` artifact, never packed again). Between them the release's own `install` job runs
+# scripts/npm-smoke on each machine beside install.sh, so a release takes a Mac once for both; a
+# called run has no `smoke` job of its own.
+# Run by hand (no `stage`), it does all three: it reads a released version from
+# https://dl.localix.ai, packs, runs the smoke test on macOS and Linux and publishes, so a version
 # released before this workflow existed reaches npm too:
 #
 #   gh workflow run localixd-npm.yml --ref main -f version=0.1.0 -f publish=true
 #
 # With `publish` false it is a dry run: the packing and the smoke test run, the tarballs stay in
 # the run's `npm` artifact, nothing is published. Publishing is from main or the version's tag
-# (`localixd-v<version>`); a package npm has at that version already is left alone, so a run that
-# failed part way can run again. The token is the organisation secret NPM_TOKEN; only the
-# publishing job sees it.
+# (`localixd-v<version>`), which the `pack` job checks; a package npm has at that version already
+# is left alone, so a run that failed part way can run again. The token is the organisation secret
+# NPM_TOKEN; only the publishing job sees it.
 name: localixd-npm
 
 on:
@@ -27,12 +33,13 @@ on:
         type: string
         required: true
       publish:
+        description: 'Whether the calling run publishes: `pack` checks the ref may, `publish` does'
         type: boolean
         required: true
-      from_run:
-        description: "The calling run's `release` artifact, else dl.localix.ai"
-        type: boolean
-        default: false
+      stage:
+        description: '`pack` (the run''s `release` artifact into `npm`) or `publish` (that `npm`)'
+        type: string
+        required: true
     secrets:
       NPM_TOKEN:
         required: false
@@ -56,6 +63,7 @@ env:
 jobs:
   pack:
     name: localixd npm pack
+    if: inputs.stage != 'publish'
     # The lab's Docker runners, where scripts/lab-packages may install: npm-pack checks the
     # release's signature with ssh-keygen, which their image lacks.
     runs-on: [self-hosted, docker]
@@ -73,8 +81,13 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
           PUBLISH: ${{ inputs.publish }}
+          STAGE: ${{ inputs.stage }}
           REF: ${{ github.ref }}
         run: |
+          case "$STAGE" in
+            '' | pack) ;;
+            *) echo "no stage $STAGE: pack or publish" >&2; exit 1 ;;
+          esac
           case "$VERSION" in
             '' | *[!0-9.]* | .* | *. | *..*) echo "$VERSION is not a version" >&2; exit 1 ;;
           esac
@@ -88,13 +101,13 @@ jobs:
             esac
           fi
       - name: The release from this run
-        if: inputs.from_run
+        if: inputs.stage == 'pack'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release
           path: localixd/release
       - name: The release from dl.localix.ai
-        if: ${{ !inputs.from_run }}
+        if: ${{ !inputs.stage }}
         env:
           VERSION: ${{ inputs.version }}
         run: |
@@ -120,9 +133,11 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # Run by hand only: a release runs scripts/npm-smoke in its own `install` job.
   smoke:
     name: localixd npm install from tarballs on ${{ matrix.runner }}
     needs: pack
+    if: ${{ !inputs.stage }}
     strategy:
       matrix:
         runner: [macos-15, ubuntu-24.04]
@@ -148,11 +163,16 @@ jobs:
         run: scripts/npm-smoke "$VERSION" npm
 
   # Platform packages first and the launcher last, so `localixd` never names a version of one
-  # that is not there yet. Provenance links each package to the run that published it.
+  # that is not there yet. Provenance links each package to the run that published it. Run by
+  # hand, after its own `pack` and `smoke` passed; called with `publish`, `pack` and `smoke` of
+  # this workflow are skipped, and the release's `npm-pack` and `install` passed before its call.
   publish:
     name: localixd npm publish
     needs: [pack, smoke]
-    if: inputs.publish
+    if: >-
+      ${{ !cancelled() && inputs.publish &&
+      (inputs.stage == 'publish' ||
+       (!inputs.stage && needs.pack.result == 'success' && needs.smoke.result == 'success')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     concurrency:

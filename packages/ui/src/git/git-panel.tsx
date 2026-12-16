@@ -15,6 +15,7 @@ import { newer } from '@localix-code/view/git'
 
 import type { MenuAsk } from '../controls/menu.tsx'
 import { Menu } from '../controls/menu.tsx'
+import { SkeletonBar, SkeletonRows } from '../controls/skeleton.tsx'
 import { FileGlyph } from '../files/file-glyph.tsx'
 import { useSaidOnce } from '../toast/said-once.ts'
 import { showToast } from '../toast/store.ts'
@@ -128,13 +129,25 @@ const toastOf = (failure: Failure): string =>
     .filter(Boolean)
     .join('. ')
 
+/** The panel while Git is first read: its branch's band and its changes' rows, as skeletons. */
+function GitWaiting() {
+  return (
+    <div aria-busy="true" aria-label="Git">
+      <div className="side-band">
+        <SkeletonBar width="40%" height={10} />
+      </div>
+      <SkeletonRows count={4} lines={1} />
+    </div>
+  )
+}
+
 export function GitPanel(props: GitPanelProps) {
   const { git } = props
   const { state, busy, does, read } = useGit(git, props.tick)
   const { message, write, list, setList, committed } = useGitEditing(git, state?.at ?? '')
   // A status that could not be read is said once, not again at each read failing the same way.
   useSaidOnce(state?.error ? toastOf(state.error) : null)
-  if (state === null) return null
+  if (state === null) return <GitWaiting />
   const commit = (amend: boolean) => {
     const op = busy === null ? commitOf(state, message, amend) : null
     if (op === null) return

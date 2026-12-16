@@ -84,6 +84,9 @@ the host opens folders.
 
 The side (`side.tsx`) shows three views of the project the crumbs name: **Sessions** (its chats),
 **Files** (its tree) and **Git** (its changes, each opening its diff), with New Chat beside them.
+Every window holds it, a project open or not: with none, Sessions alone, the machine's recent
+projects over every project's chats, each under its project's name, and a chat chosen there opens
+its project with the chat in front (`chat-project.ts`); it folds into its rail as any side does.
 The chosen view is the page's to keep (`layout-store.ts`). A session is renamed in its row by a
 double click on it (`home/session-row.tsx`); its second line says what waits on the person, else
 its agent and whether it is at work. **Search Sessions** (⇧⌘A) puts the keys in the sessions'
@@ -105,6 +108,11 @@ the workspace when that is less (`panes.ts`). Put away (its button, ⌃⌘S, or 
 its least), it slides out to the left while the panes glide into its place (`side-frame.tsx`),
 at once under Reduce Motion; shut, a narrow rail stands where it was (`shut-side.tsx`), with a
 tile for the chat and for each open tab, and its edge pulled brings the side back.
+
+Before the account and the machine have answered, the window's first frame is its own frame at
+its final geometry (`window-skeleton.tsx`): the bar naming the machine and project it last showed
+(kept as the window is made, `kept-place.ts`), the side at the width it had, the panes and the
+foot, each part that waits drawn as a skeleton (docs/ui.md, Waiting: structure first).
 
 ## The keyboard on panes
 
@@ -190,6 +198,25 @@ On a phone the workspace is one thing at a time (`phone-work.ts`): the chat fill
 document rises over it in the ui's one bottom sheet (`phone-sheet.tsx`), and the side is a drawer
 from the left (`phone-drawer.tsx`).
 
+- **The top line** (`title-line.tsx`) is 56 points on the page's own ground with no edge: ☰, the
+  chat's name over "project · machine", and at its end New Chat's pencil (none on a new chat) and,
+  while the Event Center holds anything, its bell. It has no menu: the chats' search, the
+  terminals and Settings are the drawer's; the board is a wide window's; a file is found in its Files or by the
+  composer's @. The palette's search over everything is a keyboard's, not offered on a phone. Settings and its sections take the screen under it, the
+  line naming each with Back.
+- **The drawer** opens on where the person is, as a switcher: the machine a small line over the
+  project, the project its title, each with a chevron and its menu a sheet; no glyph, no path.
+  Then Chats, Files, Git and Terminals, a tab pressed chosen at once while the pages slide; at the
+  foot New Chat and a capsule of Search, Settings and the account.
+- **A new chat** is the lab's mark alone and the composer under it: "Ask anything", the mode its
+  glyph alone, the model, Send a round 40-point button; no tip over it.
+- **Sheets** (a menu, a document) lie on the page's ground with 16-point corners over a black
+  veil; a menu's rows are 52 points and none is lit until a key moves. A document's sheet takes
+  all of the screen but a sliver.
+- **The scale** is the token sheet's (`tokens.css`, the window's look under 40rem): body 16, a
+  title 17, a heading 20, code 14, the dark ground true black. An editor's or a side panel's page
+  keeps the editor's scale, however narrow.
+
 ## Several windows
 
 New Window (⌘N) opens the page again in another window, and a tab is in one window at a time
@@ -207,6 +234,49 @@ Opening a window is the host's: a browser's new window, or on the Mac a window o
 (`placement.rs`, `window.json` in the app's data) when enough of that is still on a screen, else a
 step down and right of the window in front. The first window opens 1280 × 820 points and is never
 made smaller than 360 × 480 (`tauri.macos.conf.json`).
+
+## Addresses
+
+What a window shows is one route (`WindowRoute`, `packages/contracts/src/window-route.ts`: one
+type, one reader `readRoute`, one writer `writeRoute`), carried by the page's address in its
+fragment, the same in a browser and in the app's web view:
+
+```text
+#/machines/<machine>/projects/<project>/chats/<chat>/settings/<section>/<machine | this>
+```
+
+Each part is optional, in that order: `#/machines/m1` is a machine at its last project,
+`#/machines/m1/projects/p2/chats/s9` a chat in front, `…/settings` Settings on its list,
+`…/settings/agents` a section, `…/settings/machines/m7` a machine's page in Machines and
+`…/settings/machines/this` the page of the machine in use. A project is named by the opaque key
+the browser minted for it, never its folder, so no path of the person's is in an address; a key
+another browser minted is dropped and the machine opens at its start (`machine-location.ts`).
+The query keeps only what configures the window, not a place: its name (`?window=`), a tab
+carried in (`?carry=`), the loopback port (`?localixd=`).
+
+- **The address is the place.** At start the route is read from it; every move writes it
+  (`packages/ui` `workspace/window-router.ts`): a step a person goes Back from (Settings opened,
+  a machine's page in Machines, and narrow its list to a section) is an entry of its own, a
+  change in place (another chat, another section beside the panes) is written over the entry.
+  Back and Forward put the window where the entry names. Settings (`settings-at.ts`,
+  `side-stack.tsx`) and Machines' pages read the route, nothing of the place kept beside it.
+- **Another machine or project** in an entry is another window: the page loads it anew.
+- **Going up** from a step (Settings' ‹, Escape) is the tab's own Back where this load of the page
+  made the step; one from before a reload is written over instead, so Back never leaves the page
+  by an entry it did not make. The phone's own layers (the drawer, a document's sheet) are steps
+  of `phone-back.ts`, which counts only the entries this load made.
+- **Outside input.** The fragment is read strictly: at most 640 characters, the known parts in
+  their order, each id of letters, digits, `_` and `-`. Anything else is no place: the window
+  opens where it would with none and the address is written anew. A section that does not exist
+  is Settings' list; a chat the machine's whole list no longer holds gives way to a new chat,
+  quietly, the address corrected.
+- **No place named** (the app opened afresh, a new tab on the bare address): the window opens on
+  the chat it showed last (`kept-place.ts`), Settings shut. An address in the old form
+  (`?machine=…&project=…&chat=…`) is read once and written in the new one.
+- **Hosts.** The Web in a browser and in its shell (the Mac's windows, Android) start the route
+  from the page's address (`apps/web/src/host/window-route.ts`). The extensions' pages (VS Code,
+  Chrome) have no address of their own and do not draw the window: their Settings goes through
+  the same route held in memory.
 
 ## Agents
 

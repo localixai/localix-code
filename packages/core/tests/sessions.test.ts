@@ -63,6 +63,7 @@ describe('session actions', () => {
         problems: { errors: 0, warnings: 0 },
         changes: 0,
         git: null,
+        gitKnown: true,
       },
     })
     driver.intent({
@@ -114,6 +115,7 @@ describe('a chat not listed yet', () => {
         problems: { errors: 0, warnings: 0 },
         changes: 0,
         git: null,
+        gitKnown: true,
       },
     })
     driver.event({ kind: 'view.opened', view: VIEW, route: { kind: 'session', session: SID } })
@@ -137,6 +139,7 @@ describe('a chat not listed yet', () => {
         problems: { errors: 0, warnings: 0 },
         changes: 0,
         git: null,
+        gitKnown: true,
       },
     })
     driver.event({ kind: 'view.opened', view: VIEW, route: { kind: 'session', session: SID } })
@@ -156,6 +159,7 @@ describe('session options', () => {
         problems: { errors: 0, warnings: 0 },
         changes: 0,
         git: null,
+        gitKnown: true,
       },
     })
     driver.intent({ type: 'session.new', harness: null, cwd: null, prompt: null, model: null })

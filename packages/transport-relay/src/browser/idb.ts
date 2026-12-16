@@ -6,11 +6,12 @@
  */
 
 const DATABASE = 'localix-link'
-const VERSION = 3
+const VERSION = 5
 
-/** The page's stores: the device's keys, the log's signed entries, the verified head, and the
- *  machines this page paired with by a code (`paired.ts`). */
-const STORES = ['devices', 'entries', 'heads', 'paired'] as const
+/** The page's stores: the device's keys, the log's signed entries, the verified head, the
+ *  machines this page paired with by a code (`paired.ts`), and the page's request to join its
+ *  account while one is under way (`requests.ts`). */
+const STORES = ['devices', 'entries', 'heads', 'paired', 'requests'] as const
 export type StoreName = (typeof STORES)[number]
 
 export class StorageError extends Error {
@@ -22,11 +23,17 @@ export class StorageError extends Error {
 const failure = (error: DOMException | null, what: string) =>
   new StorageError(`${what}: ${error?.message ?? 'unknown'}`)
 
-function upgrade(database: IDBDatabase): void {
-  // Version 1 kept one record for the whole origin and was never released: it goes whole.
-  // A copy: the list is live, and deleting from it while reading it would skip names.
+/** The first version whose keys are in the form every engine reads back (`kept-key.ts`). */
+const KEPT_KEYS = 5
+
+function upgrade(database: IDBDatabase, from: number): void {
+  // Before version 5 an X25519 key was kept as the engine's own handle, which one engine reads
+  // back as nothing: what those versions kept goes whole, and the device joins its account anew
+  // with keys every engine can keep. A name that is no store of ours goes too (version 1 kept one
+  // record for the whole origin). A copy: the list is live, and deleting while reading skips names.
   for (const name of Array.from(database.objectStoreNames)) {
-    if (!(STORES as readonly string[]).includes(name)) database.deleteObjectStore(name)
+    const ours = (STORES as readonly string[]).includes(name)
+    if (!ours || from < KEPT_KEYS) database.deleteObjectStore(name)
   }
   for (const name of STORES) {
     if (!database.objectStoreNames.contains(name)) database.createObjectStore(name)
@@ -40,7 +47,7 @@ export function openDatabase(): Promise<IDBDatabase> {
       return
     }
     const asked = indexedDB.open(DATABASE, VERSION)
-    asked.addEventListener('upgradeneeded', () => upgrade(asked.result))
+    asked.addEventListener('upgradeneeded', (event) => upgrade(asked.result, event.oldVersion))
     asked.addEventListener('blocked', () =>
       failed(new StorageError('another tab holds an older version open')),
     )

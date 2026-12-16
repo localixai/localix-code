@@ -6,6 +6,7 @@
  */
 import { reads } from '@localix-code/view/language'
 
+import { SkeletonRows } from '../controls/skeleton.tsx'
 import { fileCode } from '../lib/code-text.ts'
 import { CodeView } from '../session/tools/code-view.tsx'
 import { Markdown } from '../session/items/markdown.tsx'
@@ -27,7 +28,13 @@ export interface FileTextProps {
 }
 
 export function FileText({ path, shown, view = 'preview' }: FileTextProps) {
-  if (shown === null) return <p className="px-4 py-3 text-sm text-text-faint">Loading…</p>
+  // While the file is read, its lines wait as the editor's do.
+  if (shown === null)
+    return (
+      <div className="px-3 py-3">
+        <SkeletonRows count={8} />
+      </div>
+    )
   if ('note' in shown) return <p className="px-4 py-3 text-sm text-text-faint">{shown.note}</p>
   if (view === 'preview' && isMarkdown(path)) {
     return (

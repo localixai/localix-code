@@ -6,13 +6,15 @@
 import type { AgreementKey, Crypto, SigningKey } from '../crypto/port.ts'
 import { CryptoError } from '../crypto/port.ts'
 import { strictForm } from '../crypto/strict.ts'
+import { freshAgreement } from './kept-key.ts'
 
 const subtle = (): SubtleCrypto => globalThis.crypto.subtle
 const buffer = (bytes: Uint8Array): ArrayBuffer =>
   bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
 
-async function pair(algorithm: 'X25519' | 'Ed25519', usages: KeyUsage[]) {
-  const made = (await subtle().generateKey({ name: algorithm }, false, usages)) as CryptoKeyPair
+/** A fresh Ed25519 pair, its private half a handle that cannot be read out. */
+async function signingPair(): Promise<SigningKey> {
+  const made = await subtle().generateKey({ name: 'Ed25519' }, false, ['sign'])
   const raw = new Uint8Array(await subtle().exportKey('raw', made.publicKey))
   return { private: made.privateKey, public: raw }
 }
@@ -74,9 +76,10 @@ async function inflateRaw(data: Uint8Array, limit: number): Promise<Uint8Array> 
 }
 
 export const webCrypto: Crypto = {
-  agreementKey: () => pair('X25519', ['deriveBits']),
+  // Made so that a store can keep it (`kept-key.ts`): the handle handed on cannot be read out.
+  agreementKey: async () => (await freshAgreement()).key,
   agree,
-  signingKey: (): Promise<SigningKey> => pair('Ed25519', ['sign']),
+  signingKey: signingPair,
   sign: async (key, message) =>
     new Uint8Array(await subtle().sign('Ed25519', key.private, buffer(message))),
   verify: async (signer, message, signature) => {

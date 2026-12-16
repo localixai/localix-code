@@ -7,9 +7,10 @@
 import type { Listing, SessionOrigin, SessionRow, TurnState } from '@localix-code/contracts'
 import { harnessId, SESSION_ORIGINS, TURN_STATES } from '@localix-code/contracts'
 
-import { harnessViews, deniedOf } from './daemon.ts'
+import { askedOf, harnessViews, deniedOf, roleless } from './daemon.ts'
 import { closeLocal } from './open.ts'
 import { harnessesChanged } from './draft.ts'
+import { rowTurn } from './fold-turn.ts'
 import { resetTasks } from './tasks/index.ts'
 import type { Tx } from './tx.ts'
 import { call, emit, log, meta, setConn } from './tx.ts'
@@ -93,6 +94,7 @@ const upsert: Change = (tx, change) => {
   emit(tx, { op: 'row', row })
   if (tx.state.view.open[row.id]) {
     meta(tx, row.id, { title: row.title, harness: row.harness })
+    rowTurn(tx, row.id, row.turn)
   }
 }
 
@@ -163,7 +165,10 @@ export function onHarnesses(tx: Tx, params: unknown): void {
 
 /** The device's grant changed: what it may see of the tasks is read again (`tasks/sync.ts`). */
 export function onAccess(tx: Tx, params: unknown): void {
-  const denied = deniedOf(child(obj(params), 'access'))
-  emit(tx, { op: 'connection', connection: { ...tx.state.view.connection, denied } })
+  const access = child(obj(params), 'access')
+  const [denied, asked] = [deniedOf(access), askedOf(access)]
+  // The role given or taken is said anew each time: a device let in drops the mark.
+  const { noRole: _was, ...kept } = tx.state.view.connection
+  emit(tx, { op: 'connection', connection: { ...kept, denied, asked, ...roleless(access) } })
   resetTasks(tx)
 }

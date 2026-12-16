@@ -1,8 +1,9 @@
 /**
  * What the centre asks of localixd so the terminal shown is the one its front tab names: show
  * that one, hide the one shown when no tab wants a terminal, or nothing. A terminal still opening
- * is left alone: it was asked for here (New Terminal) and its tab comes as it runs; showing another
- * meanwhile would let it go, and the daemon's answer would then end it.
+ * in the main pane is left alone: its tab comes as it runs, and showing another meanwhile would let
+ * it go. New Terminal opens its shell in a pane of its own (`asked-terminals.ts`) and hands it to
+ * a tab once it runs, so it never waits on this pane.
  */
 
 export type TerminalAsk = 'show' | 'hide' | null

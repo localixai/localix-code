@@ -9,7 +9,7 @@ import {
   FactRow,
   Fold,
   OptionList,
-  PlanBars,
+  PlanGroup,
   ProgressBar,
   SettingsItemRow,
   SettingsNotice,
@@ -166,16 +166,18 @@ export function Limits() {
   const now = Date.now()
   return (
     <Specimens>
-      {planLimits(now).map((usage) => {
-        const name = AGENT_NAMES[usage.harness] ?? usage.harness
-        return (
-          <Specimen key={usage.harness} name={`Plan limits · ${name}`}>
-            <div className="catalog-narrow">
-              <PlanBars usage={usage} now={now} name={name} />
-            </div>
-          </Specimen>
-        )
-      })}
+      {planLimits(now)
+        .filter((usage) => usage.windows.length > 0)
+        .map((usage) => {
+          const name = AGENT_NAMES[usage.harness] ?? usage.harness
+          return (
+            <Specimen key={usage.harness} name={`Plan limits · ${name}`}>
+              <div className="catalog-narrow">
+                <PlanGroup usage={usage} now={now} name={name} />
+              </div>
+            </Specimen>
+          )
+        })}
     </Specimens>
   )
 }

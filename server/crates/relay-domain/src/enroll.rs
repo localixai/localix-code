@@ -1,21 +1,19 @@
-//! Enrollment of a new device (docs/RELAY.md, "Enrollment"): the relay passes a pending device's
-//! request to the account's trusted devices and the steps of the code comparison between the
-//! request's device (N) and the one trusted device that accepts it (A). The relay never sees the
-//! code; it keeps who may send what to whom, for how long, and how often an account may ask.
-//!
-//! A request lives `request_ttl` from when it came. An account may make `requests_most` requests
-//! in a `window`; `refusals_most` refusals (`denied`, `mismatch`, `commitment`, sent by a trusted
-//! device) in a `window` block its requests for `block`. Everything is judged on use: no timer.
-//! `P` is what the adapter forwards for a request, kept to replay to a device trusted later.
+//! Enrollment of a new device (docs/RELAY.md, "Enrollment"): one request as the relay keeps it,
+//! and the rules of its steps. A request is a record, not a socket: the new device (N) that asked,
+//! the `req` as the relay passes it, its stage, the one trusted device (A) that accepted and its
+//! `acc`, N's `rev`, two deadlines as moments of the wall clock, the trusted devices that declined
+//! it, how it ended, and a revision the store compares on every write. Each step is a change of
+//! the record judged at `now`; a deadline that has come ends it (`timeout`) before any step is
+//! judged, so no timer is needed to keep it honest. The relay never sees the code.
 
-use crate::{DeviceId, Moment, Span};
-use alloc::collections::BTreeMap;
+use crate::{DeviceId, Span, Timestamp};
+use alloc::string::String;
 use alloc::vec::Vec;
 
 /// A request's id: 16 random bytes the new device chose.
 pub type Rid = [u8; 16];
 
-/// Why an enrollment ended early.
+/// Why an enrollment ended without `done`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CancelReason {
     /// A person on a trusted device said no.
@@ -24,18 +22,26 @@ pub enum CancelReason {
     Mismatch,
     /// The new device's key did not match its commitment.
     Commitment,
-    /// A step came too late.
+    /// A deadline came.
     Timeout,
     /// Another trusted device accepted the request first.
     Accepted,
-    /// The account asked too often, or is blocked.
+    /// The account or the device asked too often, or is blocked.
     Limited,
     /// A person on either side stopped it.
     User,
+    /// The device that accepted can no longer finish.
+    ApproverGone,
+    /// A trusted device cannot take requests now.
+    Unavailable,
+    /// A trusted device is in another enrollment now.
+    Busy,
+    /// The add posted for the request was refused by the log.
+    TrustConflict,
 }
 
 impl CancelReason {
-    const ALL: [Self; 7] = [
+    const ALL: [Self; 11] = [
         Self::Denied,
         Self::Mismatch,
         Self::Commitment,
@@ -43,6 +49,10 @@ impl CancelReason {
         Self::Accepted,
         Self::Limited,
         Self::User,
+        Self::ApproverGone,
+        Self::Unavailable,
+        Self::Busy,
+        Self::TrustConflict,
     ];
 
     /// The reason as a frame names it.
@@ -56,6 +66,10 @@ impl CancelReason {
             Self::Accepted => "accepted",
             Self::Limited => "limited",
             Self::User => "user",
+            Self::ApproverGone => "approver_gone",
+            Self::Unavailable => "unavailable",
+            Self::Busy => "busy",
+            Self::TrustConflict => "trust_conflict",
         }
     }
 
@@ -66,15 +80,29 @@ impl CancelReason {
     }
 
     /// Whether it counts toward blocking the account's requests.
-    const fn is_refusal(self) -> bool {
+    #[must_use]
+    pub const fn is_refusal(self) -> bool {
         match self {
             Self::Denied | Self::Mismatch | Self::Commitment => true,
-            Self::Timeout | Self::Accepted | Self::Limited | Self::User => false,
+            Self::Timeout
+            | Self::Accepted
+            | Self::Limited
+            | Self::User
+            | Self::ApproverGone
+            | Self::Unavailable
+            | Self::Busy
+            | Self::TrustConflict => false,
         }
+    }
+
+    /// Whether a trusted device declines with it for itself alone, before any accept.
+    #[must_use]
+    pub const fn is_decline(self) -> bool {
+        matches!(self, Self::Unavailable | Self::Busy)
     }
 }
 
-/// The bounds of enrollment.
+/// The bounds of enrollment (docs/RELAY.md, "Configuration").
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EnrollRules {
     /// How long a request lives.
@@ -83,234 +111,236 @@ pub struct EnrollRules {
     pub window: Span,
     /// How long refusals block an account's requests.
     pub block: Span,
-    /// Requests an account may make in a window.
+    /// New requests an account may make in a window.
     pub requests_most: usize,
+    /// New requests one device may make in a window.
+    pub requests_per_device_most: usize,
     /// Refusals in a window that block the account.
     pub refusals_most: usize,
-    /// How long a page has to reveal its key after a device accepted its request (its one step
-    /// taken without a person; docs/RELAY.md, "Pages").
+    /// How long N has to reveal its key after a device accepted its request.
     pub reveal: Span,
+    /// How long an ended request's outcome is kept for an N that comes back.
+    pub outcome: Span,
 }
 
-/// Who a frame goes to.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Target {
-    /// One device's link.
-    Device(DeviceId),
-    /// Every trusted link of the account but this device's, if one is named.
-    Trusted(Option<DeviceId>),
+/// The moment `span` after `at`, a part of a second counted whole.
+#[must_use]
+pub const fn later(at: Timestamp, span: Span) -> Timestamp {
+    Timestamp::from_secs(at.secs().saturating_add(span.millis().div_ceil(1000)))
 }
 
-/// What came of a request.
+/// Where a request stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Asked {
-    /// Forward it to every trusted link.
-    Forward,
-    /// Answer `cancel limited` to the new device.
-    Limited,
-    /// A request by this id is open already: drop it.
-    Duplicate,
+pub enum Stage {
+    /// No trusted device accepted it yet.
+    Waiting,
+    /// One did (`acc`); N's `rev` is due.
+    Accepted,
+    /// N revealed its key to that one device.
+    Revealed,
 }
 
-/// What came of an accept.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Acceptance {
-    /// The first: forward it to the new device, and `cancel accepted` to the other trusted links.
-    First(DeviceId),
-    /// Another device accepted first, or the request is gone: answer the sender with a cancel.
-    Refused(CancelReason),
-}
-
-/// One open request.
-#[derive(Clone, Debug)]
-struct Open<P> {
-    from: DeviceId,
-    at: Moment,
-    accepter: Option<DeviceId>,
-    request: P,
-}
-
-/// One account's enrollments.
-#[derive(Clone, Debug)]
-pub struct Enrollments<P> {
-    open: BTreeMap<Rid, Open<P>>,
-    asked: Vec<Moment>,
-    refused: Vec<Moment>,
-    blocked_until: Option<Moment>,
-}
-
-impl<P> Default for Enrollments<P> {
-    fn default() -> Self {
-        Self {
-            open: BTreeMap::new(),
-            asked: Vec::new(),
-            refused: Vec::new(),
-            blocked_until: None,
+impl Stage {
+    /// The stage as `held` names it.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Waiting => "waiting",
+            Self::Accepted => "accepted",
+            Self::Revealed => "revealed",
         }
     }
 }
 
-impl<P: Clone> Enrollments<P> {
-    /// A pending device `from` asks to be enrolled at `now`.
-    pub fn request(
-        &mut self,
+/// How a request ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ending {
+    /// A added N at this `seq` of the log.
+    Done(u64),
+    /// It was cancelled, for this reason.
+    Cancelled(CancelReason),
+}
+
+/// A step the record does not take: dropped, or answered to its sender with a cancel.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StepRefused {
+    /// Not the sender's to send now: dropped.
+    Dropped,
+    /// Answered to the sender with `cancel` for this reason.
+    Answered(CancelReason),
+}
+
+/// One request, as the store keeps it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Enrollment {
+    /// Its id.
+    pub rid: Rid,
+    /// N, the device that asked.
+    pub from: DeviceId,
+    /// The `req` frame as the relay passes it (with `from`).
+    pub request: String,
+    /// Where it stands.
+    pub stage: Stage,
+    /// The device that accepted it, and its `acc` frame.
+    pub accepted: Option<(DeviceId, String)>,
+    /// N's `rev` frame.
+    pub revealed: Option<String>,
+    /// When the request ends unless done.
+    pub expires: Timestamp,
+    /// When N's `rev` is due, once accepted.
+    pub reveal_by: Option<Timestamp>,
+    /// The trusted devices that declined it (`busy`, `unavailable`).
+    pub declined: Vec<DeviceId>,
+    /// How it ended, if it did.
+    pub ending: Option<Ending>,
+    /// When the store may forget it.
+    pub kept_until: Timestamp,
+    /// The write it is at: 1 when made, one more each write.
+    pub revision: u64,
+}
+
+impl Enrollment {
+    /// The request `rid` N `from` made at `now` with the frame `request`.
+    #[must_use]
+    pub fn new(
         rules: &EnrollRules,
         (rid, from): (Rid, DeviceId),
-        request: P,
-        now: Moment,
-    ) -> Asked {
-        self.prune(rules, now);
-        if self.open.contains_key(&rid) {
-            return Asked::Duplicate;
-        }
-        let blocked = self
-            .blocked_until
-            .is_some_and(|until| !until.has_passed(now));
-        if blocked || self.asked.len() >= rules.requests_most {
-            return Asked::Limited;
-        }
-        self.asked.push(now);
-        let open = Open {
+        request: String,
+        now: Timestamp,
+    ) -> Self {
+        let expires = later(now, rules.request_ttl);
+        Self {
+            rid,
             from,
-            at: now,
-            accepter: None,
             request,
-        };
-        self.open.insert(rid, open);
-        Asked::Forward
+            stage: Stage::Waiting,
+            accepted: None,
+            revealed: None,
+            expires,
+            reveal_by: None,
+            declined: Vec::new(),
+            ending: None,
+            kept_until: later(expires, rules.outcome),
+            revision: 1,
+        }
     }
 
-    /// The trusted device `by` accepts the request `rid`.
+    /// The device that accepted it.
+    #[must_use]
+    pub fn accepter(&self) -> Option<&DeviceId> {
+        self.accepted.as_ref().map(|(device, _)| device)
+    }
+
+    /// The deadline that applies now: the reveal's while N's `rev` is due, else the request's.
+    /// Once N revealed, the person typing the code has the rest of the request's time.
+    #[must_use]
+    pub fn deadline(&self) -> Timestamp {
+        match (self.stage, self.reveal_by) {
+            (Stage::Accepted, Some(by)) => by.min(self.expires),
+            (Stage::Waiting | Stage::Accepted | Stage::Revealed, _) => self.expires,
+        }
+    }
+
+    /// Ends it `timeout` when its deadline has come at `now`; whether it ended now.
+    pub fn lapse(&mut self, rules: &EnrollRules, now: Timestamp) -> bool {
+        let late = self.ending.is_none() && self.deadline().has_passed(now);
+        if late {
+            self.end(rules, Ending::Cancelled(CancelReason::Timeout), now);
+        }
+        late
+    }
+
+    /// Ends it with `ending` at `now`; kept `outcome` after.
+    pub fn end(&mut self, rules: &EnrollRules, ending: Ending, now: Timestamp) {
+        self.ending = Some(ending);
+        self.kept_until = later(now, rules.outcome);
+    }
+
+    /// The trusted device `by` accepts with the frame `acc`.
+    ///
+    /// # Errors
+    /// `cancel timeout` for an ended request, `cancel accepted` for a taken one; N's own is dropped.
     pub fn accept(
         &mut self,
         rules: &EnrollRules,
-        rid: &Rid,
-        by: &DeviceId,
-        now: Moment,
-    ) -> Acceptance {
-        self.prune(rules, now);
-        let Some(open) = self.open.get_mut(rid) else {
-            return Acceptance::Refused(CancelReason::Timeout);
-        };
-        if open.accepter.is_some() {
-            return Acceptance::Refused(CancelReason::Accepted);
+        (by, acc): (&DeviceId, String),
+        now: Timestamp,
+    ) -> Result<(), StepRefused> {
+        if *by == self.from {
+            return Err(StepRefused::Dropped);
         }
-        open.accepter = Some(by.clone());
-        Acceptance::First(open.from.clone())
+        if self.ending.is_some() {
+            return Err(StepRefused::Answered(CancelReason::Timeout));
+        }
+        if self.stage != Stage::Waiting {
+            return Err(StepRefused::Answered(CancelReason::Accepted));
+        }
+        self.stage = Stage::Accepted;
+        self.accepted = Some((by.clone(), acc));
+        self.reveal_by = Some(later(now, rules.reveal).min(self.expires));
+        Ok(())
     }
 
-    /// The new device `from` reveals its key: to the accepter, when `from` asked and one accepted.
-    pub fn reveal(
-        &mut self,
-        rules: &EnrollRules,
-        rid: &Rid,
-        from: &DeviceId,
-        now: Moment,
-    ) -> Option<DeviceId> {
-        self.prune(rules, now);
-        let open = self.open.get(rid).filter(|open| open.from == *from)?;
-        open.accepter.clone()
+    /// N reveals its key with the frame `rev`.
+    ///
+    /// # Errors
+    /// Dropped unless N sends it, after an accept, before it ended.
+    pub fn reveal(&mut self, from: &DeviceId, rev: String) -> Result<(), StepRefused> {
+        if *from != self.from || self.ending.is_some() || self.stage != Stage::Accepted {
+            return Err(StepRefused::Dropped);
+        }
+        self.stage = Stage::Revealed;
+        self.revealed = Some(rev);
+        Ok(())
     }
 
-    /// The accepter `by` added the new device: to the new device, and the request ends.
-    pub fn done(
-        &mut self,
-        rules: &EnrollRules,
-        rid: &Rid,
-        by: &DeviceId,
-        now: Moment,
-    ) -> Option<DeviceId> {
-        self.prune(rules, now);
-        let open = self
-            .open
-            .get(rid)
-            .filter(|open| open.accepter.as_ref() == Some(by))?;
-        let to = open.from.clone();
-        self.open.remove(rid);
-        Some(to)
+    /// Whether `by` may finish it now: it accepted and N revealed, and it is live.
+    #[must_use]
+    pub fn finishable_by(&self, by: &DeviceId) -> bool {
+        self.ending.is_none() && self.stage == Stage::Revealed && self.accepter() == Some(by)
     }
 
-    /// `from` cancels `rid` for `reason`: who hears of it, and the request ends. The new device's
-    /// cancel goes to the accepter, or to every trusted link before one accepted; a trusted
-    /// device's goes to the new device (and the other trusted links before an accept), and counts
-    /// toward the block when it is a refusal.
+    /// `by` cancels it for `reason`, with `online` the trusted devices holding a link now.
+    ///
+    /// # Errors
+    /// Dropped when the sender has no part in it now, or it ended.
     pub fn cancel(
         &mut self,
         rules: &EnrollRules,
-        (rid, from): (&Rid, &DeviceId),
-        reason: CancelReason,
-        now: Moment,
-    ) -> Vec<Target> {
-        self.prune(rules, now);
-        let Some(open) = self.open.get(rid) else {
-            return Vec::new();
-        };
-        let (asker, accepter) = (open.from.clone(), open.accepter.clone());
-        let targets = if asker == *from {
-            Vec::from([accepter.map_or(Target::Trusted(None), Target::Device)])
-        } else if accepter.as_ref().is_none_or(|accepter| accepter == from) {
-            self.count_refusal(rules, reason, now);
-            let others = accepter
-                .is_none()
-                .then(|| Target::Trusted(Some(from.clone())));
-            [Some(Target::Device(asker)), others]
-                .into_iter()
-                .flatten()
-                .collect()
+        (by, reason): (&DeviceId, CancelReason),
+        online: &[DeviceId],
+        now: Timestamp,
+    ) -> Result<(), StepRefused> {
+        if self.ending.is_some() {
+            return Err(StepRefused::Dropped);
+        }
+        let ends = if *by == self.from || self.accepter() == Some(by) {
+            true
+        } else if self.stage != Stage::Waiting {
+            false
+        } else if reason.is_decline() {
+            if !self.declined.contains(by) {
+                self.declined.push(by.clone());
+            }
+            online
+                .iter()
+                .filter(|d| **d != self.from)
+                .all(|d| self.declined.contains(d))
         } else {
-            return Vec::new();
+            true
         };
-        self.open.remove(rid);
-        targets
-    }
-
-    /// The requests still open and not yet accepted, for the device `to`, trusted after they
-    /// came: its own requests are not its to answer.
-    pub fn waiting(&mut self, rules: &EnrollRules, to: &DeviceId, now: Moment) -> Vec<P> {
-        self.prune(rules, now);
-        let waiting = self
-            .open
-            .values()
-            .filter(|open| open.accepter.is_none() && open.from != *to);
-        waiting.map(|open| open.request.clone()).collect()
-    }
-
-    /// Whether nothing is left to remember, so the account's entry can go.
-    #[must_use]
-    pub fn is_idle(&self) -> bool {
-        self.open.is_empty()
-            && self.asked.is_empty()
-            && self.refused.is_empty()
-            && self.blocked_until.is_none()
-    }
-
-    fn count_refusal(&mut self, rules: &EnrollRules, reason: CancelReason, now: Moment) {
-        if !reason.is_refusal() {
-            return;
+        if !ends {
+            return if reason.is_decline() {
+                Ok(())
+            } else {
+                Err(StepRefused::Dropped)
+            };
         }
-        self.refused.push(now);
-        if self.refused.len() >= rules.refusals_most {
-            self.blocked_until = Some(now.after(rules.block));
-            self.refused.clear();
-        }
-    }
-
-    /// Forgets what is past at `now`.
-    fn prune(&mut self, rules: &EnrollRules, now: Moment) {
-        let within = |at: &Moment| !at.after(rules.window).has_passed(now);
-        self.asked.retain(within);
-        self.refused.retain(within);
-        self.open
-            .retain(|_rid, open| !open.at.after(rules.request_ttl).has_passed(now));
-        if self
-            .blocked_until
-            .is_some_and(|until| until.has_passed(now))
-        {
-            self.blocked_until = None;
-        }
+        self.end(rules, Ending::Cancelled(reason), now);
+        Ok(())
     }
 }
 
 #[cfg(test)]
 #[path = "enroll_tests.rs"]
-mod tests;
+pub(crate) mod tests;

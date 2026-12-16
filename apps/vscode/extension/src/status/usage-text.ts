@@ -57,7 +57,7 @@ function planBlock(plan: PlanUsage, names: Names, now: number): string {
     const line = windowLine(window, now)
     lines.push(dim ? `*${line}*` : line)
   }
-  if (dim) lines.push(`*${staleText(plan, now)}.*`)
+  if (dim) lines.push(`*${staleText(plan, now)}*`)
   return lines.join('  \n')
 }
 

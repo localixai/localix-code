@@ -70,6 +70,8 @@ pub(super) struct Terminal {
     /// What a device other than the opener needs to reach it.
     pub(super) need: Need,
     pub(super) opener: DeviceId,
+    /// The connection that opened it: a sign-in's terminal is its alone.
+    pub(super) opened_by: ConnId,
     pub(super) screen: Ghostty,
     /// The screen's one drawer: the engine keeps one set of changed rows.
     pub(super) view: <Ghostty as Engine>::View,
@@ -123,8 +125,14 @@ impl std::fmt::Debug for Terminal {
 
 impl Terminal {
     /// Whether the device of `conn` may reach it: the device that opened it, or one whose grant
-    /// allows what opening it needed, now (a grant is read anew each time, S1).
+    /// allows what opening it needed, now (a grant is read anew each time, S1). A sign-in's
+    /// terminal is reached by the connection that opened it alone: what it shows (a code, a
+    /// link that signs the harness in) is that person's, on that device, and no other device
+    /// lists, views, reads or types into it, whatever it may do.
     pub(super) fn reachable(&self, world: &World, conn: ConnId) -> bool {
+        if matches!(self.source, TerminalSource::SignIn { .. }) {
+            return conn == self.opened_by && world.peers().get(conn).is_some();
+        }
         world.peers().get(conn).is_some_and(|peer| {
             let grant = peer.grant();
             grant.device == self.opener || decision_for(grant, &self.need, false) == Decision::Allow

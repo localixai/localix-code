@@ -2,6 +2,7 @@
 //! each account's entries behind one mutex, so an append is one atomic step. Nothing survives the
 //! process; the tests and a relay tried on one computer keep their logs here.
 
+mod enroll;
 mod trust;
 
 pub use trust::MemoryTrust;

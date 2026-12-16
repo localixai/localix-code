@@ -11,7 +11,7 @@ import { LOG_LINES_KEPT, NO_LOG } from '@localix-code/contracts'
 import { refused } from './errors.ts'
 import type { CallError } from './link.ts'
 import type { Tx } from './tx.ts'
-import { call, emit } from './tx.ts'
+import { call, emit, log as note } from './tx.ts'
 import type { Obj } from './wire.ts'
 import { bool, child, list, num, obj, str } from './wire.ts'
 
@@ -82,7 +82,16 @@ export function onMachine(tx: Tx, payload: unknown): void {
   emit(tx, { op: 'machine', machine: machineOf(payload) })
 }
 
+/** The daemon's code for what this device's role does not let it do. */
+const NOT_ALLOWED = -32003
+
+/**
+ * The machine's own facts are for a device that manages it. One with another role is refused at
+ * every connection, as it should be: that is logged, never told to the person as a failure.
+ */
 export function onMachineFailed(tx: Tx, error: CallError): void {
+  if (error.code === NOT_ALLOWED)
+    return note(tx, 'info', 'localixd keeps its own facts for a device that manages it')
   refused(tx, 'localixd did not say what it is', null, error)
 }
 

@@ -15,10 +15,21 @@
   padding: var(--lx-space-3) var(--lx-space-5) var(--lx-space-8);
 }
 
-.lx-server-failed {
+.lx-server-power {
   display: flex;
   flex-direction: column;
   gap: var(--lx-space-3);
+}
+
+/* Start or Stop stands alone under the state, so it has an edge of its own: a hairline, no fill. */
+.lx-server-power .lx-button-quiet {
+  border: 1px solid var(--lx-line-strong);
+  color: var(--lx-fg);
+}
+
+/* A row that removes: its name in the error tone, nothing at its end. */
+.lx-setting[data-danger] .lx-setting-name {
+  color: var(--lx-error);
 }
 
 /* An install in one line: the step that runs with what it does now, the share at its end, the
@@ -140,14 +151,16 @@
 
 .lx-server-stopped-title {
   margin: 0;
-  font-size: var(--lx-text-md);
+  font-size: var(--lx-type-row, var(--lx-text-md));
   font-weight: 500;
 }
 
+/* What comes back when it runs, or why it stopped: the second role, a short column. */
 .lx-server-stopped-why {
-  margin: 0;
-  color: var(--lx-fg-soft);
-  font-size: var(--lx-text-sm);
+  max-width: 18rem;
+  margin: 0 0 var(--lx-space-3);
+  color: var(--lx-type-second-ink, var(--lx-fg-soft));
+  font-size: var(--lx-type-second, var(--lx-text-sm));
   overflow-wrap: anywhere;
 }
 

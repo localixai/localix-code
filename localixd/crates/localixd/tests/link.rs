@@ -19,8 +19,14 @@ mod alive;
 mod anywhere;
 #[path = "link/browser.rs"]
 mod browser;
+#[path = "link/declined.rs"]
+mod declined;
+#[path = "link/granted.rs"]
+mod granted;
 #[path = "link/identity.rs"]
 mod identity;
+#[path = "link/kept.rs"]
+mod kept;
 #[path = "link/lies.rs"]
 mod lies;
 #[path = "link/lifecycle.rs"]
@@ -31,12 +37,18 @@ mod local;
 mod machines;
 #[path = "link/members.rs"]
 mod members;
+#[path = "link/own.rs"]
+mod own;
 #[path = "link/pairing.rs"]
 mod pairing;
 #[path = "link/remote.rs"]
 mod remote;
+#[path = "link/removed.rs"]
+mod removed;
 #[path = "link/rig.rs"]
 mod rig;
+#[path = "link/sign_in.rs"]
+mod sign_in;
 #[path = "link/tamper.rs"]
 mod tamper;
 #[path = "link/trust.rs"]
@@ -124,11 +136,19 @@ cases!(
     lies::link_trust_split_is_found,
     work::link_work_kept_in_step_with_a_client_on_the_machine,
     remote::link_remote_answers_reads_a_diff_and_types_on_in_a_terminal,
+    sign_in::link_sign_in_by_a_code_from_another_device,
     identity::link_machine_named_alike_on_the_machine_and_through_the_relay,
     web::link_web_page_enrolls_and_reaches_the_machine,
     web::link_web_removed_between_ticket_and_proof,
     web::link_web_page_silent_after_acc_is_cancelled,
-    web::link_web_page_gone_cancels_its_request,
+    kept::link_web_page_gone_keeps_its_request,
+    kept::link_trust_a_full_machine_declines_as_busy,
+    kept::link_trust_limited_says_when_to_ask_again,
+    kept::link_trust_a_dropped_link_keeps_the_request,
+    declined::link_trust_a_busy_device_leaves_the_request_to_another,
+    removed::link_trust_removed_with_a_role_is_cut_by_the_machine,
+    granted::link_trust_a_role_given_with_the_approval_holds_before_its_answer,
+    own::link_trust_the_machine_does_not_list_itself,
     local::link_local_paired_browser_opens_on_the_port,
     local::link_local_stranger_is_an_unknown_key,
     local::link_local_revoked_then_opened_at_once,

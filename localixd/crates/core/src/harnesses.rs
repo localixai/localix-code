@@ -20,7 +20,7 @@ use serde_json::Value;
 
 use crate::HarnessConn;
 
-pub use sign_in::{SignInMethod, SignInRun};
+pub use sign_in::{Declared, FlowChange, SignInMethod, SignInRule, SignInRun, SignInVariant};
 
 mod end;
 mod idle;
@@ -92,6 +92,9 @@ pub struct Checked {
     /// opens in a terminal with its launch's environment (`terminals`); none, it is not opened
     /// in one.
     pub terminal: Option<Vec<String>>,
+    /// How its terminal sign-in methods sign in, and those it declares (its definition's
+    /// `signIn`, `sign_in.rs`).
+    pub sign_in: Vec<SignInRule>,
 }
 
 impl HarnessEntry {

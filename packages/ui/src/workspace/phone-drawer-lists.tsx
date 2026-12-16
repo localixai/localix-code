@@ -7,6 +7,7 @@ import type { PageStore } from '../page/store.ts'
 import { SessionList } from '../home/session-list.tsx'
 import { useSessionManage } from '../home/session-manage.tsx'
 import { TerminalList } from '../terminals/terminal-list.tsx'
+import type { DraftChat } from '../home/session-draft.tsx'
 import { draftChat } from './draft-chat.ts'
 import { useNewWork } from './new-work.ts'
 import { RecentProjects } from './recent-projects.tsx'
@@ -52,17 +53,24 @@ export function DrawerChats(props: {
         held
         query={props.query}
         manage={manage}
-        draft={draftChat(
-          { route, sessions: view.sessions, folder, holds: newWork?.holds === true },
-          () => {
-            close()
-            props.newSession()
-          },
+        draft={phoneDraft(
+          draftChat(
+            { route, sessions: view.sessions, folder, holds: newWork?.holds === true },
+            () => {
+              close()
+              props.newSession()
+            },
+          ),
         )}
       />
     </>
   )
 }
+
+/** The new chat on a phone: the screen itself while it is shown, so no row of its own then; a
+ *  row named New chat, as the top line names it, while it holds words under another chat. */
+const phoneDraft = (draft: DraftChat | null): DraftChat | null =>
+  draft === null || draft.shown ? null : { ...draft, name: 'New chat' }
 
 export function DrawerTerminals(props: {
   readonly store: PageStore

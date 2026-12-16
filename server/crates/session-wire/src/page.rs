@@ -1,0 +1,101 @@
+//! The page's side of the wire (docs/SESSION.md, "What the page asks"): a ticket's ask and a
+//! keep's ask read strictly (another shape, an unknown member or over 1 KiB is malformed), and the
+//! answers written: who is signed in, a ticket, a deadline, a refusal.
+
+use serde::Deserialize;
+use serde_json::json;
+use session_domain::{DeviceId, Profile, Purpose};
+
+/// The largest ask a page may send, in bytes.
+pub const MAX_ASK: usize = 1024;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TicketAsk {
+    purpose: String,
+    device: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct KeepAsk {
+    device: String,
+}
+
+/// `POST /auth/ticket`'s body: `{"purpose":"connect","device":"<32 hex>"}` or
+/// `{"purpose":"enroll"}`; none for anything else.
+#[must_use]
+pub fn read_ticket_ask(body: &[u8]) -> Option<Purpose> {
+    if body.len() > MAX_ASK {
+        return None;
+    }
+    let ask: TicketAsk = serde_json::from_slice(body).ok()?;
+    match (ask.purpose.as_str(), ask.device) {
+        ("connect", Some(device)) => DeviceId::parse(&device).map(Purpose::Connect),
+        ("enroll", None) => Some(Purpose::Enroll),
+        _ => None,
+    }
+}
+
+/// `POST /auth/keep`'s body: `{"device":"<32 hex>"}`; none for anything else.
+#[must_use]
+pub fn read_keep(body: &[u8]) -> Option<DeviceId> {
+    if body.len() > MAX_ASK {
+        return None;
+    }
+    let ask: KeepAsk = serde_json::from_slice(body).ok()?;
+    DeviceId::parse(&ask.device)
+}
+
+/// `GET /auth/session` signed in.
+#[must_use]
+pub fn session_body(
+    issuer: &str,
+    sub: &str,
+    relay: &str,
+    client: &str,
+    profile: &Profile,
+) -> Vec<u8> {
+    let body = json!({
+        "signedIn": true,
+        "account": { "issuer": issuer, "sub": sub },
+        "relay": relay,
+        "client": client,
+        "profile": {
+            "name": profile.name,
+            "email": profile.email,
+            "login": profile.login,
+            "picture": profile.picture,
+        },
+    });
+    body.to_string().into_bytes()
+}
+
+/// `GET /auth/session` with nobody signed in.
+#[must_use]
+pub fn signed_out_body() -> Vec<u8> {
+    br#"{"signedIn":false}"#.to_vec()
+}
+
+/// `POST /auth/ticket`'s answer.
+#[must_use]
+pub fn ticket_body(ticket: &str, token_digest: &str, expires_in: u64, deadline: u64) -> Vec<u8> {
+    let body = json!({ "ticket": ticket, "tokenDigest": token_digest, "expiresIn": expires_in, "deadline": deadline });
+    body.to_string().into_bytes()
+}
+
+/// `POST /auth/keep`'s answer.
+#[must_use]
+pub fn keep_body(deadline: u64) -> Vec<u8> {
+    json!({ "deadline": deadline }).to_string().into_bytes()
+}
+
+/// A refusal: `{"error":"<code>"}`.
+#[must_use]
+pub fn error_body(code: &str) -> Vec<u8> {
+    json!({ "error": code }).to_string().into_bytes()
+}
+
+#[cfg(test)]
+#[path = "page_tests.rs"]
+mod tests;

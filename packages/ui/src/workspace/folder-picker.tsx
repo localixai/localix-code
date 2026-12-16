@@ -12,9 +12,9 @@ import type { ReactNode } from 'react'
 import { Dialog } from '../controls/dialog.tsx'
 import { FileTree } from '../files/file-tree.tsx'
 import type { FolderState } from '../files/tree-rows.ts'
-import { Icon } from '../icons/icon.tsx'
 import { FolderSteps } from './folder-steps.tsx'
 import type { FolderWalkProps } from './folder-walk.tsx'
+import { SearchField } from '../controls/fields.tsx'
 
 /** A folder under `root`, by its path in the tree ('' for the root itself). */
 const under = (root: string, dir: string): string =>
@@ -25,25 +25,7 @@ const NO_CHANGES = () => Promise.resolve([])
 /** The search over the folders read so far; Escape clears it before it closes the dialog. */
 function FolderSearch(props: { readonly query: string; readonly set: (query: string) => void }) {
   const { query, set } = props
-  return (
-    <label className="lx-search">
-      <Icon name="search" />
-      <input
-        type="search"
-        value={query}
-        placeholder="Search folders"
-        aria-label="Search folders"
-        spellCheck={false}
-        onChange={(event) => set(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape' && query) {
-            event.stopPropagation()
-            set('')
-          }
-        }}
-      />
-    </label>
-  )
+  return <SearchField query={query} set={set} label="Search folders" />
 }
 
 function FolderDialog(props: FolderWalkProps & { readonly close: () => void; where: string }) {

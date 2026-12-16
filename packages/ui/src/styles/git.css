@@ -16,7 +16,11 @@
   --git-24: 24px;
   --git-28: 28px;
   --git-168: 168px;
-  font-size: var(--git-13);
+  /* Its words by the phone's text roles (docs/ui.md), its own sizes elsewhere. */
+  --git-text: var(--lx-type-row, var(--git-13));
+  --git-text-second: var(--lx-type-second, var(--git-12));
+  --git-text-meta: var(--lx-type-meta, var(--git-11));
+  font-size: var(--git-text);
   line-height: calc(1em + var(--git-leading));
   flex: 1;
   min-height: 0;
@@ -71,7 +75,7 @@ html[data-inactive] .lx-git .gr .fi {
 :where(.lx-git) .git-branch-doing {
   flex: none;
   color: var(--lx-fg-soft);
-  font-size: var(--git-11);
+  font-size: var(--lx-type-second, var(--git-11));
   line-height: calc(1em + var(--git-leading));
   font-weight: 400;
 }
@@ -81,7 +85,7 @@ html[data-inactive] .lx-git .gr .fi {
   height: var(--git-28);
   gap: var(--git-2);
   padding: 0 var(--git-6);
-  font-size: var(--git-12);
+  font-size: var(--git-text-second);
   line-height: calc(1em + var(--git-leading));
   font-variant-numeric: tabular-nums;
 }
@@ -126,7 +130,7 @@ html[data-inactive] .lx-git .gr .fi {
   background: none;
   color: inherit;
   font-family: inherit;
-  font-size: var(--git-13);
+  font-size: var(--git-text);
   line-height: calc(1em + var(--git-leading));
   overflow-y: auto;
   user-select: text;
@@ -167,7 +171,7 @@ html[data-inactive] .lx-git .gr .fi {
   box-sizing: border-box;
   border-radius: var(--lx-radius-2);
   color: var(--lx-fg);
-  font-size: var(--git-13);
+  font-size: var(--git-text);
   line-height: calc(1em + var(--git-leading));
   white-space: nowrap;
   cursor: default;
@@ -224,6 +228,8 @@ html[data-inactive] .lx-git .gr .fi {
   text-overflow: ellipsis;
 }
 :where(.lx-git) .gr-title {
+  color: var(--lx-type-section-ink, inherit);
+  font-size: var(--lx-type-section, inherit);
   font-weight: 600;
 }
 :where(.lx-git) .gr-name[data-gone] {
@@ -238,7 +244,7 @@ html[data-inactive] .lx-git .gr .fi {
   direction: rtl;
   text-align: left;
   color: var(--lx-fg-soft);
-  font-size: var(--git-11);
+  font-size: var(--git-text-meta);
   line-height: calc(1em + var(--git-leading));
 }
 :where(.lx-git) .gr-end {
@@ -248,7 +254,7 @@ html[data-inactive] .lx-git .gr .fi {
 }
 :where(.lx-git) .gr-count {
   color: var(--lx-fg-soft);
-  font-size: var(--git-11);
+  font-size: var(--git-text-meta);
   line-height: calc(1em + var(--git-leading));
   font-variant-numeric: tabular-nums;
 }
@@ -256,9 +262,10 @@ html[data-inactive] .lx-git .gr .fi {
   flex: none;
   width: var(--git-14);
   text-align: center;
-  font-size: var(--git-11);
+  font-size: var(--git-text-meta);
   line-height: calc(1em + var(--git-leading));
-  font-weight: 700;
+  /* A phone draws it in the meta role, its colour saying the change. */
+  font-weight: var(--lx-type-meta-weight, 700);
 }
 /* Pointed at or picked in the tree with the keyboard's focus, a row's counts give way to its
    icon buttons; at rest they are out of the way, and of the Tab order always. */

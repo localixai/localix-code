@@ -165,7 +165,24 @@ pub(crate) fn forget(home: &Path) -> Result<(), String> {
     }
 }
 
-/// The devices of the log kept here, as access reads them; none without a log.
+/// The devices the log kept here removed and did not add again, as access reads them: let in
+/// nowhere, whatever `access.toml` still says of them (S1); none without a log.
+///
+/// # Errors
+/// The file does not read.
+pub fn removed(home: &Path) -> Result<Vec<DeviceId>, String> {
+    let Some(kept) = read(home)? else {
+        return Ok(Vec::new());
+    };
+    Ok((kept.log.state().into_iter())
+        .flat_map(|state| state.removed().iter())
+        .filter_map(|id| DeviceId::try_from(id.to_string()).ok())
+        .collect())
+}
+
+/// The devices of the log kept here that may connect to this machine, as access reads them:
+/// every one but this machine's own, which never connects to itself (`local` stands for the
+/// person at it); none without a log.
 ///
 /// # Errors
 /// The file does not read.
@@ -173,7 +190,9 @@ pub fn devices(home: &Path) -> Result<Vec<AccountDevice>, String> {
     let Some(file) = read_file(home)? else {
         return Ok(Vec::new());
     };
+    let own = (crate::identity::read_device(home).ok().flatten()).map(|key| key.id());
     (file.devices.into_iter())
+        .filter(|each| own.as_ref() != Some(&each.device))
         .map(|each| {
             let noise = decode_url(&each.noise).map_err(|error| error.to_string())?;
             Ok(AccountDevice {

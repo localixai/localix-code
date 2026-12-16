@@ -75,6 +75,14 @@ impl Rig {
         Ok(format!("127.0.0.1:{port}"))
     }
 
+    /// The relay started again, before anything dialled it, taking at most `most` new
+    /// enrolment requests of the account in its window.
+    pub(crate) fn enrolment_requests(&mut self, most: usize) -> Outcome {
+        let options = Self::options(&self.issuer).enrolment_requests(most);
+        self.relay = Relay::start(&options)?;
+        Ok(())
+    }
+
     /// Starts `serve` in the rig's folder, set to sign in at the issuer and link to the relay,
     /// and to listen on the rig's port when a case asked for one.
     pub(crate) fn serve(&mut self) -> Outcome {

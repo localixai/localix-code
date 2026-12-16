@@ -26,6 +26,8 @@ use serde_json::{Value, json};
 
 #[path = "account/machines.rs"]
 mod machines;
+#[path = "account/pending.rs"]
+mod pending;
 #[path = "account/trust.rs"]
 mod trust;
 
@@ -38,6 +40,8 @@ enum Keeper {
     Runs,
     /// Already signed in: a begin is refused.
     SignedIn,
+    /// A sign-in by code waits for the person: the status holds its address and code.
+    Waits,
     /// As `acp --embedded`, which keeps no sign-in.
     None,
 }
@@ -139,6 +143,9 @@ impl Rig {
         match (self.keeper, call) {
             (Keeper::None, _) => {
                 AccountAnswer::Failed("this daemon keeps no sign-in: run localixd serve".into())
+            }
+            (Keeper::Waits, AccountAsk::Status) => {
+                AccountAnswer::Status(Box::new(pending::waiting()))
             }
             (_, AccountAsk::Status) => AccountAnswer::Status(Box::new(AuthSnapshot::signed_out())),
             (Keeper::SignedIn, AccountAsk::Begin(_)) => AccountAnswer::SignedIn,

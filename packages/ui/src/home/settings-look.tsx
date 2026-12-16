@@ -53,7 +53,7 @@ export function FinishedCommands({ value }: { readonly value: CommandNotice }) {
   return (
     <Choice
       title="Finished commands"
-      note="A command typed in a terminal you were not looking at says so when it ends, if it ran this long."
+      note="A terminal out of sight says when a command ends, if it ran this long."
       value={value}
       initial={DEFAULT_SETTINGS.commandNotice}
       choices={NOTICE_WORDS}
@@ -97,18 +97,23 @@ export function AppearanceSection() {
   )
 }
 
+/** How the terminals take the keys and draw code. Option as Meta is a keyboard's Option key's
+ *  setting: a screen under a finger has no such key, and is not offered it. */
 export function TerminalSection() {
   const prefs = usePreferences()
+  const touch = useCoarse()
   return (
     <SettingsSection>
-      <Choice
-        title="Option key as Meta"
-        note="Option and a key send Escape and the key, as shells and editors expect; an Option that is not Meta types its characters."
-        value={prefs.optionMeta}
-        initial={DEFAULTS.optionMeta}
-        choices={OPTION_METAS.map((each) => [each, OPTION_WORDS[each]] as const)}
-        set={(value) => setPreference('optionMeta', value as Preferences['optionMeta'])}
-      />
+      {touch ? null : (
+        <Choice
+          title="Option key as Meta"
+          note="Option and a key send Escape and the key, as shells and editors expect; an Option that is not Meta types its characters."
+          value={prefs.optionMeta}
+          initial={DEFAULTS.optionMeta}
+          choices={OPTION_METAS.map((each) => [each, OPTION_WORDS[each]] as const)}
+          set={(value) => setPreference('optionMeta', value as Preferences['optionMeta'])}
+        />
+      )}
       <SwitchRow
         name="Ligatures"
         detail="Letters the code font joins, such as -> and !=, drawn joined."

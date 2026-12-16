@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::ids::{DeviceId, HarnessId};
-use crate::wire::{Open, Variant, present};
+use crate::wire::{Open, True, Variant, present};
 
 mod ask;
 mod decisions;
@@ -192,6 +192,16 @@ pub struct DeviceGrant {
         skip_serializing_if = "Option::is_none"
     )]
     pub harnesses: Option<Vec<HarnessId>>,
+    /// The device has no role on this machine yet (a device of the account's trust log the
+    /// machine gave none): every decision is `deny`, and a call that needs a capability is
+    /// refused `no-role`, so a client says it is not allowed here yet rather than not granted.
+    #[serde(
+        rename = "noRole",
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub no_role: Option<True>,
     /// How the machine that made the grant writes its folders: the edge says it (R6); a grant
     /// read from the wire is a client's view and decides nothing.
     #[serde(skip)]
@@ -243,6 +253,7 @@ impl DeviceGrant {
             decisions,
             folders: Some(vec![folder]),
             harnesses: None,
+            no_role: None,
             paths: PathFlavor::default(),
         }
     }
@@ -260,8 +271,30 @@ impl DeviceGrant {
                 .with(Capability::ComputerLocked, Decision::Deny),
             folders: None,
             harnesses: None,
+            no_role: None,
             paths: PathFlavor::Posix,
         }
+    }
+
+    /// The grant of a device of the account's trust log this machine gave no role: it connects,
+    /// and may do nothing that needs a capability (every one `deny`, a call refused `no-role`).
+    #[must_use]
+    pub fn no_role(device: DeviceId, name: String) -> Self {
+        Self {
+            device,
+            name,
+            decisions: Decisions::all(Decision::Deny),
+            folders: None,
+            harnesses: None,
+            no_role: Some(True),
+            paths: PathFlavor::default(),
+        }
+    }
+
+    /// Whether the device has no role on this machine yet.
+    #[must_use]
+    pub const fn has_no_role(&self) -> bool {
+        self.no_role.is_some()
     }
 }
 
@@ -282,6 +315,8 @@ pub enum RefusalReason {
     NobodyToAsk,
     /// The device was revoked while the call waited.
     Revoked,
+    /// The device has no role on this machine yet: a manager gives it one.
+    NoRole,
 }
 
 impl Variant for RefusalReason {}

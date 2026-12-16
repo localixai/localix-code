@@ -7,18 +7,20 @@ import { describe, expect, test } from 'bun:test'
 import type { SessionRow } from '@localix-code/contracts'
 
 import { entersSend } from '../src/composer/composer-keys.ts'
-import { depthOf, shutBy } from '../src/workspace/phone-back.ts'
+import { depthMark, depthOf, shutBy } from '../src/workspace/phone-back.ts'
 import { pageDoc, phoneTitleOf, stepOf, treeOrder } from '../src/workspace/phone-work.ts'
 
 /** A chat's route, as the store keeps it. */
 const route = (session: string) => ({ kind: 'session', session }) as never
 
 describe('Back on a phone', () => {
-  test('only the history’s own steps are read as depth', () => {
-    expect(depthOf({ lxDepth: 2 })).toBe(2)
+  test('only the history’s own steps, made by this load of the page, are read as depth', () => {
+    expect(depthOf(depthMark(2))).toBe(2)
+    expect(depthOf({ lxDepth: 2 })).toBe(0)
+    expect(depthOf({ ...depthMark(2), lxDepthLoad: 'a load before a reload' })).toBe(0)
     expect(depthOf(null)).toBe(0)
-    expect(depthOf({ lxDepth: 'x' })).toBe(0)
-    expect(depthOf({ lxDepth: -1 })).toBe(0)
+    expect(depthOf({ ...depthMark(2), lxDepth: 'x' })).toBe(0)
+    expect(depthOf(depthMark(-1))).toBe(0)
   })
 
   test('Back shuts the sheet over the drawer first, and the drawer a step further', () => {
@@ -60,8 +62,9 @@ describe('the page over the chat', () => {
       title: 'Fix login',
       place: 'shop · Studio',
     })
+    // A chat not sent yet is a new chat on a phone, as its top line always said.
     expect(phoneTitleOf({ ...at, route: { kind: 'home' }, machine: undefined })).toMatchObject({
-      title: 'Work Session 2',
+      title: 'New chat',
       place: 'shop',
     })
   })

@@ -4,8 +4,16 @@
  * server's own sheet and its keys. A machine made opens at once, the page starting again on it.
  */
 import type { PhoneAgent } from '@localix-code/contracts'
-import type { OnThisPhone } from '@localix-code/ui'
-import { AddServer, ServerKeys, ServerSheet } from '@localix-code/ui'
+import type { OnThisPhone, StatusLine } from '@localix-code/ui'
+import {
+  AddServer,
+  ServerActs,
+  ServerKeys,
+  ServerPower,
+  ServerSheet,
+  ServerState,
+  useServer,
+} from '@localix-code/ui'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 
@@ -35,9 +43,50 @@ export const onThisPhone = (reaches: Reaches, setting: string | null): OnThisPho
   ready: (id) => openMachine(machineKey('phone', id)),
 })
 
+/** A server of this phone as the parts of its page in Settings' Machines (`MachinesSlot.own`):
+ *  start or stop under its state, and what else is done to it after its pages. */
+function OwnTop(props: { readonly reaches: Reaches; readonly id: string }) {
+  const server = useServer(props.reaches.servers, props.id)
+  return server ? <ServerPower servers={props.reaches.servers} server={server} /> : null
+}
+
+function OwnEnd(props: {
+  readonly reaches: Reaches
+  readonly id: string
+  readonly keys: (id: string) => void
+}) {
+  const server = useServer(props.reaches.servers, props.id)
+  return server ? (
+    <ServerActs
+      servers={props.reaches.servers}
+      server={server}
+      names={AGENT_NAMES}
+      keys={props.keys}
+      removed={() => location.assign(location.pathname)}
+    />
+  ) : null
+}
+
+function OwnState(props: {
+  readonly reaches: Reaches
+  readonly id: string
+  readonly running: StatusLine
+}) {
+  const server = useServer(props.reaches.servers, props.id)
+  return server ? <ServerState server={server} running={props.running} /> : <>{props.running()}</>
+}
+
+export const ownParts = (reaches: Reaches, id: string, keys: (id: string) => void) => ({
+  status: (running: StatusLine) => <OwnState reaches={reaches} id={id} running={running} />,
+  top: <OwnTop reaches={reaches} id={id} />,
+  end: <OwnEnd reaches={reaches} id={id} keys={keys} />,
+})
+
 export interface Sheets {
   readonly add: () => void
   readonly manage: (id: string) => void
+  /** Opens the keys of a server's agents. */
+  readonly keys: (id: string) => void
   readonly sheets: ReactNode
 }
 
@@ -76,5 +125,5 @@ export function useSheets(reaches: Reaches, first: string | null): Sheets {
       <ServerKeys servers={servers} id={keys} close={() => setKeys(null)} />
     </>
   )
-  return { add: () => setAdding(true), manage: setManage, sheets }
+  return { add: () => setAdding(true), manage: setManage, keys: setKeys, sheets }
 }

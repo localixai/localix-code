@@ -11,7 +11,7 @@ The Android app is not in Google Play yet. To try it, build it from [the reposit
 The first screen asks "Where should your agents run?"
 
 - On this phone sets up a Linux system inside the app and runs your agents there. [Your Android as a server](android-server.md) covers it.
-- On your computer is for a machine elsewhere. A phone reaches another machine through a Localix Account and the relay, and this release of the app offers no account yet ([Connect another device](devices.md#what-works-today)).
+- On your computer is for a machine elsewhere. A phone reaches another machine through your Localix Account and the relay: the app signs in first, and the machine lets the phone in by the six-digit code it shows ([Connect another device](devices.md#approve-a-device)).
 - Skip for Now opens the window with no machine. The first screen does not come back, and Machines (Add Machine…) has the same choices.
 
 Once the phone has a server, the app opens on it.

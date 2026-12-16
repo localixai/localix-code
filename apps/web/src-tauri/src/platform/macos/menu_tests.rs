@@ -1,7 +1,7 @@
 //! Tests of the menu bar's pure part: a chord of the page's table as the menu's accelerator, a
 //! row of places as one item per place, and which groups are menus of their own.
 
-use super::{Asked, Entry, Group, accelerator, entries, own_groups};
+use super::{Asked, Entry, Group, accelerator, entries, own_groups, symbolled};
 
 fn asked(id: &str, title: &str, keys: Option<&str>) -> Asked {
     Asked {
@@ -69,4 +69,24 @@ fn the_app_edit_and_window_groups_have_their_places_and_the_rest_are_menus() {
     ];
     let own: Vec<&str> = own_groups(&groups).map(|g| g.title.as_str()).collect();
     assert_eq!(own, ["Project", "Tabs"]);
+}
+
+#[test]
+fn the_app_menus_settings_and_quit_take_symbols_by_the_titles_they_show() {
+    let app = Group {
+        title: "Localix Code".into(),
+        items: vec![
+            asked("settings", "Settings…", Some("cmd+,")),
+            asked("quit", "Quit Localix Code", Some("cmd+q")),
+            asked("check-updates", "Check for Updates…", None),
+        ],
+    };
+    assert_eq!(
+        symbolled(Some(&app)),
+        vec![
+            ("Settings…".to_owned(), "gearshape"),
+            ("Quit Localix Code".to_owned(), "xmark.rectangle"),
+        ]
+    );
+    assert!(symbolled(None).is_empty());
 }

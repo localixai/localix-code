@@ -122,9 +122,9 @@ async function render(over: Partial<FirstScreenProps> = {}, bare = false) {
   return { made, set, opened, root }
 }
 
-test('the first screen: the picture, its sentence, the two places and Skip', async () => {
+test('the first screen: the lab’s mark, its sentence, the two places and Skip', async () => {
   await render()
-  expect(page.document.querySelector('.lx-pic-hero')).not.toBeNull()
+  expect(page.document.querySelector('.lx-first-top > .lx-empty-mark')).not.toBeNull()
   expect(text()).toContain('Localix Code')
   expect(text()).toContain('Where should your agents run?')
   expect(button('On this phoneEverything installs inside this app.')).toBeDefined()

@@ -108,13 +108,17 @@ fn edit(
         })
 }
 
-/// Removes a device: every token and browser key of it, then its entry; how many tokens and
-/// keys went. A running daemon closes its connections; a browser revoked so must pair again
-/// with a new invite. `local` cannot go.
+/// Revokes a device: every token and browser key of it goes, then its entry; how many tokens
+/// and keys went. A running daemon closes its connections; a browser revoked so must pair again
+/// with a new invite. A device of the account's trust log holds no token or key here, and
+/// unlisted it would get what the account's devices get, so its entry stays as a revoked one
+/// (`profile = "revoked"`, its name kept, nothing else): it gets nothing on this machine until
+/// its owner gives it a profile again (`devices set --profile`, `devices allow`, S1). `local`
+/// cannot go.
 ///
 /// # Errors
-/// [`DevicesError::Refused`] for `local` and a device neither file knows; the files' errors when
-/// they do not read or write.
+/// [`DevicesError::Refused`] for `local`, a device no file knows, and one with nothing paired
+/// while the trust log does not read; the files' errors when they do not read or write.
 pub fn revoke_device(home: &Path, id: &DeviceId) -> Result<usize, DevicesError> {
     if *id == DeviceId::local() {
         return Err(DevicesError::Refused(
@@ -129,16 +133,41 @@ pub fn revoke_device(home: &Path, id: &DeviceId) -> Result<usize, DevicesError> 
         .filter(|each| &each.device == id)
         .count();
     let keys = file.keys.values().filter(|each| &each.device == id).count();
-    let listed = config.devices.contains_key(id);
-    if tokens + keys == 0 && !listed {
+    let listed = config.devices.get(id);
+    let account = match crate::trust::devices(home) {
+        Ok(devices) => devices.into_iter().find(|each| &each.device == id),
+        Err(why) if tokens + keys == 0 => {
+            return Err(DevicesError::Refused(format!(
+                "the account's trust log does not read, so {id} cannot be kept out: {why}"
+            )));
+        }
+        Err(_unread) => None,
+    };
+    if tokens + keys == 0 && listed.is_none() && account.is_none() {
         return Err(DevicesError::Refused(format!("no device {id}")));
     }
+    let kept = account.map(|each| Device {
+        name: (listed.and_then(|entry| entry.name.clone()))
+            .or_else(|| DeviceName::try_from(each.name).ok()),
+        profile: AccessProfile::revoked(),
+        allow: None,
+        ask: None,
+        deny: None,
+        folders: None,
+        harnesses: None,
+        expires: None,
+    });
     file.tokens.retain(|_, each| &each.device != id);
     file.keys.retain(|_, each| &each.device != id);
     write_devices(home, &file)?;
-    if listed {
-        let edited = edit(home, &text, |config| {
-            config.devices.remove(id);
+    if listed.is_some() || kept.is_some() {
+        let edited = edit(home, &text, |config| match kept {
+            Some(entry) => {
+                config.devices.insert(id.clone(), entry);
+            }
+            None => {
+                config.devices.remove(id);
+            }
         })?;
         write(home, ACCESS_FILE, &edited)?;
     }

@@ -1,6 +1,7 @@
 package ai.localix.code.phone
 
 import android.app.Activity
+import android.content.res.Configuration
 import android.graphics.Color
 import android.view.View
 import android.webkit.JavascriptInterface
@@ -45,8 +46,9 @@ class KeepArgs {
  * content view is padded by all of them and by the keyboard, so the WebView is sized to the part
  * a person sees: the page is a plain full-height layout with no safe-area padding and no keyboard
  * handling of its own, and nothing pans or jumps when the keyboard comes up. The padding shows the
- * page's ground, black or white as the person's colour mode is: the page tells it through
- * `LocalixWindow.setLight`, and the bars' icons turn dark on the light ground.
+ * page's own ground, the very colour the page paints (`LocalixWindow.setGround`, kept once told),
+ * so no strip of a near colour shows at the screen's foot or top; `setLight` turns the bars'
+ * icons dark on a light ground.
  *
  * The strips at the screen's edges where the system's Back gesture starts (its gesture insets,
  * which follow the person's Back sensitivity and are none with the three buttons) are measured in
@@ -68,6 +70,8 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   private val back = (activity as? ComponentActivity)?.let { BackFollow(it) { web } }
   /** The edges' strips, as JSON in the page's pixels, as last measured; empty before the first. */
   @Volatile private var edges = ""
+  /** The page's own ground as it last told it; none before it does. */
+  @Volatile private var ground: Int? = null
 
   override fun load(webView: WebView) {
     web = webView
@@ -75,8 +79,13 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
       statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
       navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
     )
+    // Until the page tells its own, the phone's ground of the system's scheme: the window's theme
+    // paints the same behind the splash, so one colour stands from the splash to the first frame.
+    val night = (activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+      Configuration.UI_MODE_NIGHT_YES
+    val first = if (night) GROUND else LIGHT
     val content = activity.findViewById<View>(android.R.id.content)
-    content.setBackgroundColor(GROUND)
+    content.setBackgroundColor(first)
     ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
       val edges = insets.getInsets(
         WindowInsetsCompat.Type.systemBars() or
@@ -90,7 +99,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     ViewCompat.requestApplyInsets(content)
     // The web view's own ground until the page paints: the page's, so nothing grey flashes
     // between the splash and the first screen.
-    webView.setBackgroundColor(GROUND)
+    webView.setBackgroundColor(first)
     webView.addJavascriptInterface(Bridge(), "LocalixWindow")
   }
 
@@ -216,11 +225,25 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
       activity.runOnUiThread { activity.moveTaskToBack(true) }
     }
 
+    /** The page's own ground, `#rrggbb`, under the bars and behind the web view, so no strip of
+     *  a near colour shows at the screen's foot or top. */
+    @JavascriptInterface
+    fun setGround(hex: String) {
+      val colour = runCatching { Color.parseColor(hex) }.getOrNull() ?: return
+      ground = colour
+      activity.runOnUiThread {
+        activity.findViewById<View>(android.R.id.content).setBackgroundColor(colour)
+        web?.setBackgroundColor(colour)
+      }
+    }
+
     @JavascriptInterface
     fun setLight(light: Boolean) {
       activity.runOnUiThread {
+        // The page's own ground once it told it (`setGround`), so a scheme told again never
+        // paints the shell's near one over it.
         activity.findViewById<View>(android.R.id.content)
-          .setBackgroundColor(if (light) LIGHT else GROUND)
+          .setBackgroundColor(ground ?: if (light) LIGHT else GROUND)
         WindowCompat.getInsetsController(activity.window, activity.window.decorView).apply {
           isAppearanceLightStatusBars = light
           isAppearanceLightNavigationBars = light
@@ -230,9 +253,10 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   }
 
   private companion object {
-    /** The page's dark ground (`--lx-bg`, oklch 0.135), so the bars and the page read as one. */
-    const val GROUND = 0xFF080808.toInt()
-    /** The page's light ground (`--lx-bg`, oklch 0.98), when the person's colour mode is light. */
-    const val LIGHT = 0xFFF8F8F8.toInt()
+    /** The phone's dark ground (`--lx-ground` of the token sheet's phone block), so the bars,
+     *  the splash and the page read as one; the theme's `values-night` paints the same. */
+    const val GROUND = 0xFF000000.toInt()
+    /** The phone's light ground, when the person's colour mode is light (`values`). */
+    const val LIGHT = 0xFFF7F7F7.toInt()
   }
 }

@@ -6,18 +6,75 @@
  */
 import tailwind from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import type { Plugin } from 'vite'
 import { defineConfig } from 'vite'
 
 import { probeBuild } from '@localix-code/hands/build'
 
+import { stampedPage } from '../src/host/page-stamp.ts'
+
 const here = import.meta.dirname
+
+/** The page's files a release must reach at once. */
+const STAMPED = ['index.js', 'index.css']
+
+/**
+ * For the page served to browsers through a cache (the Web's image, `LOCALIX_PAGE_STAMP=1` in
+ * server-release.yml): the built page asks for its script and stylesheet by their digests
+ * (`page-stamp.ts`). The names stay fixed, so the shell's own page is built as ever.
+ */
+const pageStamp = (): Plugin => ({
+  name: 'localix-page-stamp',
+  apply: 'build',
+  enforce: 'post',
+  generateBundle(_options, bundle) {
+    const page = bundle['index.html']
+    if (page?.type !== 'asset') throw new Error('the build made no index.html to stamp')
+    const digests: Record<string, string> = {}
+    for (const name of STAMPED) {
+      const file = bundle[name]
+      if (file === undefined) throw new Error(`the build made no ${name} to stamp`)
+      const bytes = file.type === 'chunk' ? file.code : file.source
+      digests[name] = createHash('sha256').update(bytes).digest('hex').slice(0, 16)
+    }
+    page.source = stampedPage(String(page.source), digests)
+  },
+})
+
+/**
+ * The built page served by `vite preview` (the lab's local stand) says what the release's server
+ * says of what the page may load and run: the Content-Security-Policy of `nginx.conf`, read from
+ * that file so it has one owner, `$host` being the host asked. A page the policy would break is
+ * seen broken on the stand, before a release.
+ */
+const releasePolicy = (): Plugin => ({
+  name: 'localix-release-policy',
+  configurePreviewServer(server) {
+    const nginx = readFileSync(resolve(here, '../nginx.conf'), 'utf8')
+    const policy = /Content-Security-Policy "([^"]+)"/.exec(nginx)?.[1]
+    if (policy === undefined) throw new Error('nginx.conf names no Content-Security-Policy')
+    server.middlewares.use((request, response, next) => {
+      const host = request.headers.host ?? 'localhost'
+      response.setHeader('Content-Security-Policy', policy.replaceAll('$host', host))
+      next()
+    })
+  },
+})
 
 export default defineConfig({
   root: here,
   publicDir: resolve(here, '../preview/public'),
   // The agents' hands' probe, by the hands' own build: its text the shell puts into the Mac's pages.
-  plugins: [react(), tailwind(), probeBuild({ target: 'safari16' })],
+  plugins: [
+    react(),
+    tailwind(),
+    probeBuild({ target: 'safari16' }),
+    releasePolicy(),
+    ...(process.env['LOCALIX_PAGE_STAMP'] === '1' ? [pageStamp()] : []),
+  ],
   // Asset URLs relative to the page, as the app's own origin serves them.
   base: './',
   define: {

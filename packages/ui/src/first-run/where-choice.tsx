@@ -3,10 +3,8 @@
  * app, nothing to know beforehand), where the app can run them there, or on their computer (paired
  * by a code), or the machines of their Localix Account, signed in to. The one choice the first screen, a new chat
  * with no machine and the sheet that adds a machine all show, so they never say it differently:
- * large cards one over the other, each its glyph, what it is, and what it means in one sentence.
+ * rows one over the other, each its glyph, what it is, and what it means in one sentence.
  */
-import type { ReactNode } from 'react'
-
 import { Icon } from '../icons/icon.tsx'
 import { PRESS } from '../kit/classes.ts'
 import { cn } from '../kit/cn.ts'
@@ -21,12 +19,11 @@ export interface WhereChoiceProps {
   readonly computer: () => void
 }
 
-/** One way, as a large card: its glyph, what it is, and what it means in one sentence. Every
+/** One way, as a row: its glyph, what it is, and what it means in one sentence. Every
  *  first screen's choice is drawn with it (a new chat with no project: its projects too). */
 export function Way(props: {
-  /** Its glyph; or `mark`, a mark of its own drawn in the glyph's place (a sign-in way's). */
+  /** Its glyph. */
   readonly icon: IconName
-  readonly mark?: ReactNode
   readonly title: string
   readonly about: string
   /** What a press does; none, the card only says something (a machine that comes by itself). */
@@ -38,7 +35,7 @@ export function Way(props: {
   const face = (
     <>
       <span className="lx-where-way-icon" aria-hidden="true">
-        {props.mark ?? <Icon name={icon} size={18} />}
+        <Icon name={icon} size={24} />
       </span>
       <span className="lx-where-way-title">{title}</span>
       <span className="lx-where-way-about">{about}</span>

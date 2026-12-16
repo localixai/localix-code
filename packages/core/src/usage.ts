@@ -5,7 +5,7 @@
  * as the prompt's answer counts them (ACP `Usage`) and their sum over the turns seen here.
  * Harnesses are opaque data: nothing branches on one (S21).
  */
-import { askAccounts } from './agents.ts'
+import { askAccounts } from './agent-word.ts'
 import type {
   HarnessId,
   PlanUsage,

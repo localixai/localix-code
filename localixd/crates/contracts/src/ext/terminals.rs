@@ -9,9 +9,10 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::ext::sign_in::AuthFlow;
 use crate::ext::terminal_events::{TerminalForeground, TerminalStatus};
 use crate::ids::{HarnessId, TerminalId};
-use crate::wire::{Count, Meta, OpenKind, SafeInt, Signed, Tagged, True, Whole, present};
+use crate::wire::{Count, Meta, Open, OpenKind, SafeInt, Signed, Tagged, True, Whole, present};
 
 /// A terminal's width or height, in cells.
 pub type Cells = Whole<1, 1000>;
@@ -120,6 +121,14 @@ pub struct TerminalsOpenParams {
         skip_serializing_if = "Option::is_none"
     )]
     pub env: Option<Vec<TerminalEnvVar>>,
+    /// The way a sign-in method's program signs in, one of its `flows`; absent, the daemon
+    /// chooses by where the client is. Only for the `signIn` source.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub flow: Option<AuthFlow>,
     /// ACP's extension space.
     #[serde(rename = "_meta", default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -142,6 +151,13 @@ pub struct TerminalsOpenResult {
     /// The terminal.
     #[serde(rename = "terminalId")]
     pub terminal_id: TerminalId,
+    /// The way a sign-in's program signs in, where its method declares one.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub flow: Option<Open<AuthFlow>>,
     /// ACP's extension space.
     #[serde(rename = "_meta", default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]

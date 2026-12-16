@@ -11,6 +11,7 @@ import { STORY_NAMES, TERMINAL_STATE_NAMES } from '@localix-code/fixtures'
 import { CONTROLS } from './control-frame.tsx'
 import { FOUNDATIONS } from './foundation-frame.tsx'
 import { PAGE_STATES } from './page-frame.tsx'
+import { WINDOWS } from './window-entries.ts'
 
 /** How a frame is laid out: specimens down a page, one window, or a screen at several widths. */
 type Fit = 'page' | 'window' | 'widths'
@@ -36,6 +37,7 @@ const DIALOGS = [
   ['?dialog=add-watch&heard=online', 'Add Another Computer, online', 'Flows'],
   ['?gate=join', 'Allow This Browser', 'Stories'],
   ['?gate=join-code', 'Allow This Browser, its code', 'Stories'],
+  ['?gate=join-code-timed', 'Allow This Browser, its code and its time', 'Stories'],
   ['?dialog=shell-off', 'Terminals Are Off', 'Stories'],
   ['?dialog=remove', 'Remove', 'Questions'],
   ['?dialog=link', 'A link asks where it opens', 'Questions'],
@@ -44,6 +46,7 @@ const DIALOGS = [
   ['?dialog=allow', 'Allow by a code', 'Questions'],
   ['?dialog=access', 'A device asks for a terminal', 'Questions'],
   ['?gate=join-stopped', 'Ask Again', 'Questions'],
+  ['?gate=join-limited', 'Ask Again, after a wait', 'Questions'],
 ] as const
 
 /** The phone's first server set up, each state alone (`phone-story.tsx`). */
@@ -56,7 +59,7 @@ const PHONE_SETUP = [
 
 const SIGN_IN = [
   ['sign-in', 'Sign in'],
-  ['waiting', 'Waiting'],
+  ['waiting', 'Finishing in the browser'],
   ['stopped', 'Stopped'],
   ['offline', 'No machine yet'],
 ] as const
@@ -118,9 +121,22 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
     'failed',
     'agents',
     'agents-accounts',
+    'agents-work',
     'agents-installing',
     'agents-own-added',
     'agents-failed',
+    'agents-registry-long',
+  ],
+  'Agent sign-in': [
+    'agents-signin-page',
+    'agents-signin-code',
+    'agents-signin-menu',
+    'agents-signin-checking',
+    'agents-signin-silent',
+    'agents-signin-out',
+    'agents-signin-refused',
+    'agents-signin-unsaid',
+    'agents-signin-unknown',
   ],
 }
 
@@ -154,11 +170,22 @@ const SHOWN: Readonly<Record<string, Shown>> = {
   'account-signed-out': { label: 'Account, signed out', press: ACCOUNT },
   'account-signing-in': { label: 'Account, signing in', press: ACCOUNT },
   'account-request': { label: 'Account, a device asks' },
+  'agents-work': { label: 'Agents, a device with the role Work' },
   'account-request-waiting': { label: 'Account, a device about to ask' },
   'chats-account': { label: 'Chats, account' },
   'chats-account-initial': { label: 'Chats, account without a picture' },
   'chats-signed-out': { label: 'Chats, signed out' },
   'chats-signing-in': { label: 'Chats, signing in' },
+  'agents-signin-page': { label: 'A page to open, back to the machine' },
+  'agents-signin-code': { label: 'A device code' },
+  'agents-signin-menu': { label: 'A program that asks on its screen' },
+  'agents-signin-checking': { label: 'Ended, the agent is asked' },
+  'agents-signin-silent': { label: 'Ended, the agent cannot say' },
+  'agents-signin-out': { label: 'Ended, still signed out' },
+  'agents-registry-long': { label: 'Agents, the whole registry' },
+  'agents-signin-refused': { label: 'The agent refused the sign-in' },
+  'agents-signin-unsaid': { label: 'Its own sign-in answered, the agent cannot say' },
+  'agents-signin-unknown': { label: 'Ways not told yet, cannot say' },
   'daemon-log': { label: 'Daemon, its log', press: ['Log'] },
   'daemon-log-long': { label: 'Daemon, a long log over midnight', press: ['Log'] },
   'daemon-log-reading': { label: 'Daemon, its log being read', press: ['Log'] },
@@ -197,6 +224,12 @@ const OPENED: readonly (Shown & {
   },
   { story: 'composer', point: '17% context used', label: 'Context used', group: 'Opened' },
   { story: 'list', press: ['Usage'], label: 'Usage', group: 'Opened' },
+  {
+    story: 'account-request',
+    press: ['Limit this device'],
+    label: 'Account, a device asks, limited',
+    group: 'Account',
+  },
 ]
 
 /** A story's address with what its frame presses and points at. */
@@ -286,6 +319,13 @@ export const ENTRIES: readonly Entry[] = [
     label: said(state),
     group: 'Web page',
     src: `?page=${state}`,
+    fit: 'window' as const,
+  })),
+  ...WINDOWS.map(([state, press, label]) => ({
+    id: `window:${label}`,
+    label,
+    group: 'Window',
+    src: `?window=${state}${press.map((each) => `&press=${encodeURIComponent(each)}`).join('')}`,
     fit: 'window' as const,
   })),
   ...screens(),

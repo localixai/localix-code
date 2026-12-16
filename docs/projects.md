@@ -49,10 +49,15 @@ project ─┬─ work session        a chat and its documents: files, diffs, te
   by keeps its size, so nothing it holds is told a new one (`split-view.tsx`).
 - **Close Project** (⌃⌘W) leaves the window with no project open, on the choice of a project
   (`project-choice.tsx`: the machine's recent projects and its folders); the project's sessions,
-  documents and board stay as kept.
+  documents and board stay as kept. The side stays: the recent projects over every project's
+  chats, each under its project's name. A chat chosen there, from Chat History or from the
+  palette opens its project with that chat in front (`chat-project.ts`, the chat in its address).
 
 ## Restore
 
+- The place a window shows (its chat, Settings and its page) is its address (docs/windows.md,
+  Addresses): a reload, a link, Back and Forward come back to it, on a phone as on a desktop. A
+  window opened on a bare address opens on the chat it showed last (`kept-place.ts`).
 - A session's documents come back as it left them, from the page's store (`docs-store.ts`); a
   turn's changes are kept for the visit alone.
 - A terminal is localixd's and outlives the page: the session finds it in the daemon's list as

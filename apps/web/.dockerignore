@@ -1,0 +1,4 @@
+# The Web image (Dockerfile) takes the built page and its server configuration, nothing else.
+*
+!dist-app/
+!nginx.conf

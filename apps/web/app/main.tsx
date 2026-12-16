@@ -21,8 +21,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { APP_ACCOUNT } from '../src/host/account-place.ts'
-import { appAccount } from '../src/host/app-account.ts'
-import { MAC_PAGE } from '../src/host/this-machine-approve.ts'
+import { appAccount, MAC_PAGE } from '../src/host/app-account.ts'
 import type { PageAccount } from '../src/host/page-account.ts'
 import { browseOf, currentPlatform, startPlatform } from '../src/host/platform/index.ts'
 import { SignInFirst } from './account-steps.tsx'
@@ -48,11 +47,11 @@ const fallBack = (what: string) => (error: unknown) => {
   consoleLog.warn(`${what}: ${String(error)}`)
   show(<NoMachine parts={noneParts(null)} ways={<p className="lx-quiet">No Machines</p>} />)
 }
-/** The account the Mac app signs in to itself, by its own scheme; none where the build has none
- *  or the shell hears no address the app is opened by. */
+/** The account the Mac app signs in to itself, by its own scheme; none where the shell hears no
+ *  address the app is opened by. */
 function macAccount(on: typeof platform): PageAccount | null {
   const { returns } = on
-  if (APP_ACCOUNT === null || returns === null) return null
+  if (returns === null) return null
   return appAccount({
     config: APP_ACCOUNT,
     browse,
@@ -61,7 +60,7 @@ function macAccount(on: typeof platform): PageAccount | null {
     store: localStorage,
     refreshed: () => undefined,
     warn: (text) => consoleLog.warn(text),
-    name: MAC_PAGE,
+    ...MAC_PAGE,
   })
 }
 
@@ -71,7 +70,7 @@ const browse = browseOf(platform)
 // it runs them (with the account's and other machines); in a browser, this computer's localixd
 // on its loopback port, paired by a code (`this-computer.tsx`).
 if (platform.thisMachine !== null) {
-  // Signed in first where the build has an account for the app (TERM-122); then the Mac's window.
+  // Signed in first (TERM-122); then the Mac's window.
   const machine = platform.thisMachine
   const account = macAccount(platform)
   if (account === null)

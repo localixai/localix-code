@@ -6,9 +6,11 @@
  */
 import type { KeyboardEvent } from 'react'
 import { useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 import { IconButton } from '../controls/button.tsx'
 import { Menu } from '../controls/menu.tsx'
+import { useDrawerActs } from '../drawer/drawer-acts.ts'
 import { cn } from '../kit/cn.ts'
 import { ICON_BUTTON } from '../kit/classes.ts'
 import { Icon } from '../icons/icon.tsx'
@@ -238,39 +240,41 @@ export function TreeEditRow(props: { readonly row: EditRow; readonly hands: Tree
   )
 }
 
-/** The tree's own two acts, for the project's folder: a new file and a new folder in it. */
+/** The tree's own two acts, for the project's folder: a new file and a new folder in it. In the
+ *  phone's drawer they are a ⋯ at the end of its top line, which already names the project. */
 export function TreeTools(props: {
   readonly hands: TreeHands
   readonly project?: string | undefined
 }) {
   const { hands } = props
-  if (props.project)
+  const acts = useDrawerActs('files')
+  if (props.project) {
+    const menu = (
+      <Menu
+        label="Folder Actions"
+        side="bottom"
+        align="end"
+        fixed
+        entries={[
+          { id: 'new-file', label: 'New File' },
+          { id: 'new-folder', label: 'New Folder' },
+        ]}
+        pick={(entry) => hands.act(entry.id === 'new-file' ? 'new-file' : 'new-folder', '', true)}
+        trigger={(trigger) => (
+          <button type="button" className="lx-icon-button" {...trigger} aria-label="Folder Actions">
+            <Icon name="dots" />
+          </button>
+        )}
+      />
+    )
+    if (acts !== undefined) return acts ? createPortal(menu, acts) : null
     return (
       <div className="lx-files-band">
         <strong>{props.project}</strong>
-        <Menu
-          label="Folder Actions"
-          side="bottom"
-          align="end"
-          fixed
-          entries={[
-            { id: 'new-file', label: 'New File' },
-            { id: 'new-folder', label: 'New Folder' },
-          ]}
-          pick={(entry) => hands.act(entry.id === 'new-file' ? 'new-file' : 'new-folder', '', true)}
-          trigger={(trigger) => (
-            <button
-              type="button"
-              className="lx-icon-button"
-              {...trigger}
-              aria-label="Folder Actions"
-            >
-              <Icon name="dots" />
-            </button>
-          )}
-        />
+        {menu}
       </div>
     )
+  }
   return (
     <div className="flex items-center justify-end gap-0.5 px-1">
       <IconButton

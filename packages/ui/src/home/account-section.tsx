@@ -7,53 +7,139 @@
  * (the clients list none of their own). Every word of state is localixd's
  * (`LocalixAccountView`); every act is an intent the core sends it.
  */
-import type { AccountState, JoinRequestView, LocalixAccountView } from '@localix-code/contracts'
+import type {
+  AccountState,
+  DeviceRole,
+  JoinRequestView,
+  LocalixAccountView,
+  ShellRule,
+} from '@localix-code/contracts'
 import { SettingsNotice, SettingsRow } from '@localix-code/ui-kit'
 import type { ReactNode } from 'react'
+import { useState } from 'react'
 
 import { Button } from '../controls/button.tsx'
+import { ChoiceField } from '../controls/choice-field.tsx'
 import { Dialog } from '../controls/dialog.tsx'
+import { Fold } from '../controls/fold.tsx'
 import { useHost } from '../host.tsx'
-import { FactRow, Group } from './daemon-rows.tsx'
-import { useJoinsHeld } from './join-hold.ts'
+import { usePhoneWindow } from '../lib/screen.ts'
+import { ROLES, SHELLS } from '../machines/device-roles.ts'
+import { FactRow, Group, Row } from './daemon-rows.tsx'
+import { putJoinAway, useJoinsAway, useJoinsHeld } from './join-hold.ts'
 import { beginSignIn, useSignInPage } from './sign-in-page.ts'
 
+/** What a device let in may do until limited: everything, as the machine itself, terminal included. */
+const ALL = { role: 'owner', shell: 'allow' } as const
+
 /**
- * A new device asking to join, as the ui's one dialog: allow it with the six digits it shows, or
- * deny it. Until the new device shows its code there is nothing to type, and the dialog waits.
+ * What the device may do on the machine it is let in from: everything, said in one quiet line, or,
+ * under Limit this device…, its role (View, Work, Manage) and its terminal rule (Ask, Always,
+ * Never), Manage and Always until chosen otherwise. On the account's other machines it has no role
+ * until one of them gives it.
  */
-function JoinAsk(props: { readonly request: JoinRequestView }) {
+function JoinLimit(props: {
+  readonly machine: string
+  readonly role: DeviceRole
+  readonly shell: ShellRule
+  readonly pick: (change: { role?: DeviceRole; shell?: ShellRule }) => void
+}) {
+  return (
+    <>
+      <p className="lx-dialog-detail">{`It will be able to do everything on ${props.machine}, a terminal included.`}</p>
+      <Fold summary="Limit this device…">
+        <ChoiceField
+          label={`On ${props.machine}`}
+          choices={ROLES}
+          value={props.role}
+          pick={(role) => props.pick({ role })}
+        />
+        <ChoiceField
+          label="Terminal"
+          choices={SHELLS}
+          value={props.shell}
+          pick={(shell) => props.pick({ shell })}
+        />
+      </Fold>
+    </>
+  )
+}
+
+/**
+ * A new device asking to join, as the ui's one dialog: add it with the six digits it shows, or
+ * deny it by Deny alone. Under the code, what it may do there (`JoinLimit`): everything unless
+ * the person limits it. Escape, the close and a press outside only put the question away
+ * (`away`): the request stays waiting, its row in the Event Center shows the question again, and
+ * a person who closed a dialog by habit has refused nothing. Until the new device shows its code
+ * there is nothing to type, and the dialog waits.
+ */
+function JoinAsk(props: {
+  readonly request: JoinRequestView
+  /** The machine the device is let in from, by its name. */
+  readonly machine: string
+  readonly away: () => void
+}) {
   const host = useHost()
   const { rid, name, ready } = props.request
+  const [grant, setGrant] = useState<{ role: DeviceRole; shell: ShellRule }>(ALL)
+
   return (
     <Dialog
       open
       tone="neutral"
       icon="shield"
-      title={`Allow ${name}?`}
+      title={`Add ${name} to Your Account?`}
       detail={
         ready
-          ? `Type the code shown on ${name}. Allow only a device you are setting up yourself: it gets the same access as this one.`
+          ? `Type the code shown on ${name}. Add only a device you are setting up yourself.`
           : `Waiting for ${name} to show its code…`
       }
-      yes="Allow"
+      yes="Add"
       no="Deny"
       {...(ready ? { field: { label: `Code on ${name}`, value: '', code: 6 } } : {})}
+      {...(ready
+        ? {
+            body: (
+              <JoinLimit
+                machine={props.machine}
+                {...grant}
+                pick={(change) => setGrant({ ...grant, ...change })}
+              />
+            ),
+          }
+        : {})}
       busy={!ready}
-      onYes={(code) => (code ? host.post({ type: 'device.approve', rid, code }) : undefined)}
-      onClose={() => host.post({ type: 'device.deny', rid })}
+      onYes={(code) =>
+        code ? host.post({ type: 'device.approve', rid, code, ...grant }) : undefined
+      }
+      onNo={() => host.post({ type: 'device.deny', rid })}
+      onClose={props.away}
     />
   )
 }
 
+/** A request as one question: it is another once its code is there to type. */
+const keyOf = (request: JoinRequestView) => `${request.rid}-${String(request.ready)}`
+
 /** The first request waiting, asked over the screen; the next one after it is answered. A flow
  *  that lets the new device in itself (Add Another Computer) holds them meanwhile. */
-export function JoinAsks(props: { readonly account: LocalixAccountView }) {
+export function JoinAsks(props: {
+  readonly account: LocalixAccountView
+  /** The machine in use, by its name. */
+  readonly machine: string
+}) {
   const held = useJoinsHeld()
-  const request = held ? undefined : props.account.requests[0]
-  // A request that becomes ready is asked afresh: its field appears and takes the keys.
+  const away = useJoinsAway()
+  // A request that becomes ready is asked afresh (its field appears and takes the keys), one put
+  // away before its code came included.
+  const request = held ? undefined : props.account.requests.find((each) => !away.has(keyOf(each)))
   return request ? (
-    <JoinAsk key={`${request.rid}-${String(request.ready)}`} request={request} />
+    <JoinAsk
+      key={keyOf(request)}
+      request={request}
+      machine={props.machine}
+      away={() => putJoinAway(keyOf(request))}
+    />
   ) : null
 }
 
@@ -117,10 +203,14 @@ const joinSaid = (code: string | null | undefined) =>
     : 'This machine asked to join your account. A device of the account will show its code.'
 
 /** Signed in: who, the machine joining where it is, the account's own page (its name, password
- *  and devices are kept there) and Sign Out, each a row with its words and its button. */
+ *  and devices are kept there) and Sign Out, each a row with its words and its button; under a
+ *  finger the row itself is the button (Sign Out in the error tone), so nothing is said twice. */
 function SignedIn(props: { readonly account: LocalixAccountView }) {
   const host = useHost()
+  const phone = usePhoneWindow()
   const { account } = props
+  const issuer = account.issuer
+  const signOut = () => host.post({ type: 'account.signout' })
   const shownName = account.name !== null && account.name !== account.email ? account.name : null
   return (
     <Group>
@@ -137,12 +227,23 @@ function SignedIn(props: { readonly account: LocalixAccountView }) {
           {null}
         </SettingsRow>
       ) : null}
-      {account.issuer ? (
-        <SettingsRow
-          inline
-          label="Manage account"
-          hint="Your name, password and devices, on the account’s own page."
-        >
+      {phone && issuer ? (
+        <Row
+          name="Manage Account"
+          detail="Manage your profile and sign-in methods."
+          open={() => window.open(issuer, '_blank', 'noopener,noreferrer')}
+        />
+      ) : null}
+      {phone ? (
+        <Row
+          name="Sign This Machine Out"
+          detail="Your other devices stop reaching this machine. What is on it stays."
+          danger
+          open={signOut}
+        />
+      ) : null}
+      {!phone && account.issuer ? (
+        <SettingsRow inline label="Manage account" hint="Manage your profile and sign-in methods.">
           <a
             className="lx-button lx-button-quiet"
             href={account.issuer}
@@ -153,15 +254,17 @@ function SignedIn(props: { readonly account: LocalixAccountView }) {
           </a>
         </SettingsRow>
       ) : null}
-      <SettingsRow
-        inline
-        label="Sign out"
-        hint="Your other devices stop reaching this machine. What is on it stays."
-      >
-        <Button look="quiet" onClick={() => host.post({ type: 'account.signout' })}>
-          Sign Out
-        </Button>
-      </SettingsRow>
+      {phone ? null : (
+        <SettingsRow
+          inline
+          label="Sign out"
+          hint="Your other devices stop reaching this machine. What is on it stays."
+        >
+          <Button look="quiet" onClick={signOut}>
+            Sign This Machine Out
+          </Button>
+        </SettingsRow>
+      )}
     </Group>
   )
 }

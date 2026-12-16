@@ -2,7 +2,10 @@
  * The shape of `vscode-release.yml` (LS-SEC-6): what each job may do and what each publishes. One
  * `.vsix` is built, attested and uploaded once; the two marketplaces take that file with a token
  * the run itself obtains (OIDC) and skip a version they already hold, so a re-run finishes what is
- * left; the GitHub release is the last step; no stored token, no tool taken by `npx` at its latest.
+ * left; the GitHub release needs the build and the daemon, not the marketplaces; no stored token,
+ * no tool taken by `npx` at its latest. And where both release workflows (this and the app's
+ * `release.yml`) ask `daemon-released.sh` for their localixd: beside the build, with a bounded
+ * wait, before anything is published, so a tag can be pushed together with the daemon's.
  */
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
@@ -16,6 +19,7 @@ interface Step {
 interface Job {
   readonly needs?: string | readonly string[]
   readonly if?: string
+  readonly 'timeout-minutes'?: number
   readonly environment?: string
   readonly permissions?: Record<string, string>
   readonly steps: readonly Step[]
@@ -27,29 +31,49 @@ interface Workflow {
 }
 
 const extension = join(import.meta.dir, '..')
-const text = readFileSync(
-  join(extension, '..', '..', '..', '.github', 'workflows', 'vscode-release.yml'),
-  'utf8',
-)
+const workflows = join(extension, '..', '..', '..', '.github', 'workflows')
+const text = readFileSync(join(workflows, 'vscode-release.yml'), 'utf8')
 const workflow = Bun.YAML.parse(text) as Workflow
+const app = Bun.YAML.parse(readFileSync(join(workflows, 'release.yml'), 'utf8')) as Workflow
 const manifest = JSON.parse(readFileSync(join(extension, 'package.json'), 'utf8')) as {
   scripts: Record<string, string>
   devDependencies: Record<string, string>
 }
 
-function job(name: string): Job {
-  const found = workflow.jobs[name]
+function job(name: string, of: Workflow = workflow): Job {
+  const found = of.jobs[name]
   if (found === undefined) throw new Error(`no job ${name}`)
   return found
 }
 
-const needs = (name: string): readonly string[] => [job(name).needs ?? []].flat()
+const needs = (name: string, of: Workflow = workflow): readonly string[] =>
+  [job(name, of).needs ?? []].flat()
 const script = (name: string): string =>
   job(name)
     .steps.map((step) => step.run ?? '')
     .join('\n')
-const index = (name: string, needle: string): number =>
-  job(name).steps.findIndex((step) => (step.run ?? '').includes(needle))
+const index = (name: string, needle: string, of: Workflow = workflow): number =>
+  job(name, of).steps.findIndex((step) => (step.run ?? '').includes(needle))
+
+/** The minutes a job's daemon check waits: `daemon-released.sh --wait <minutes>`. */
+function daemonWait(name: string, of: Workflow): number {
+  const runs = job(name, of).steps.map((step) => step.run ?? '')
+  const call = runs.find((run) => run.includes('daemon-released.sh'))
+  const minutes = call?.match(/daemon-released\.sh --wait (\d+) localixd\/sdk\/package\.json/)?.[1]
+  if (minutes === undefined) throw new Error(`${name} has no daemon check with a wait`)
+  return Number(minutes)
+}
+
+/**
+ * A daemon tagged at the same moment is out in about 40 to 60 minutes; the wait covers that with
+ * room for a slow runner, and the job's own limit is longer than the wait.
+ */
+function waitsForTheDaemon(name: string, of: Workflow = workflow): void {
+  const minutes = daemonWait(name, of)
+  expect(minutes).toBeGreaterThanOrEqual(75)
+  expect(minutes).toBeLessThanOrEqual(120)
+  expect(job(name, of)['timeout-minutes']).toBeGreaterThan(minutes)
+}
 
 describe('the run', () => {
   test('starts on a vscode-v tag and reads nothing by default', () => {
@@ -57,8 +81,14 @@ describe('the run', () => {
     expect(workflow.permissions).toEqual({ contents: 'read' })
   })
 
-  test('is four jobs: build, one publish per marketplace, the release', () => {
-    expect(Object.keys(workflow.jobs)).toEqual(['build', 'marketplace', 'openvsx', 'release'])
+  test('is five jobs: build, the daemon, one publish per marketplace, the release', () => {
+    expect(Object.keys(workflow.jobs)).toEqual([
+      'build',
+      'daemon',
+      'marketplace',
+      'openvsx',
+      'release',
+    ])
   })
 
   test('every action is pinned by a full commit', () => {
@@ -69,21 +99,18 @@ describe('the run', () => {
 })
 
 describe('build', () => {
-  test('holds the gate, then the daemon check, before it packages', () => {
-    // The gate is scripts/ci-passed.sh, shared with the app's release: vscode.yml passed.
-    const gate = index('build', 'scripts/ci-passed.sh vscode.yml')
-    const daemon = index('build', 'daemon-released.sh')
+  test('checks the tag before it packages, and waits neither for a check nor for the daemon', () => {
+    const tag = index('build', 'vscode-v$version')
     const pack = index('build', 'bun run package')
-    expect(gate).toBeGreaterThanOrEqual(0)
-    expect(daemon).toBeGreaterThan(gate)
-    expect(pack).toBeGreaterThan(daemon)
+    expect(tag).toBeGreaterThanOrEqual(0)
+    expect(pack).toBeGreaterThan(tag)
+    expect(index('build', 'daemon-released.sh')).toBe(-1)
   })
 
   test('signs the file and writes nothing: no release, no environment', () => {
     expect(job('build').environment).toBeUndefined()
     expect(job('build').permissions).toEqual({
       contents: 'read',
-      actions: 'read',
       'id-token': 'write',
       attestations: 'write',
     })
@@ -99,6 +126,18 @@ describe('build', () => {
   })
 })
 
+describe('daemon', () => {
+  test('starts with the run, beside the build, and waits a bounded time for the daemon', () => {
+    expect(needs('daemon')).toEqual([])
+    waitsForTheDaemon('daemon')
+  })
+
+  test('only reads: no environment, no token beyond reading the tree', () => {
+    expect(job('daemon').environment).toBeUndefined()
+    expect(job('daemon').permissions).toEqual({ contents: 'read' })
+  })
+})
+
 describe('the marketplaces', () => {
   test.each([
     ['marketplace', 'publish:marketplace'],
@@ -106,7 +145,7 @@ describe('the marketplaces', () => {
   ])(
     '%s publishes the built file in the publish environment with an OIDC token alone',
     (name, command) => {
-      expect(needs(name)).toEqual(['build'])
+      expect(needs(name).toSorted()).toEqual(['build', 'daemon'])
       expect(job(name).environment).toBe('publish')
       expect(job(name).permissions).toEqual({ contents: 'read', 'id-token': 'write' })
       expect(script(name)).toContain(`bun run --cwd apps/vscode/extension ${command} `)
@@ -151,12 +190,9 @@ describe('the marketplaces', () => {
 })
 
 describe('release', () => {
-  test('is last, after the marketplaces, and runs when Open VSX is switched off', () => {
-    expect(needs('release').toSorted()).toEqual(['build', 'marketplace', 'openvsx'])
-    const when = job('release').if ?? ''
-    expect(when).toContain("needs.marketplace.result == 'success'")
-    expect(when).toContain("needs.openvsx.result == 'skipped'")
-    expect(when).toContain("needs.openvsx.result == 'success'")
+  test('needs the build and the daemon alone: a marketplace that refuses does not hold it', () => {
+    expect(needs('release').toSorted()).toEqual(['build', 'daemon'])
+    expect(job('release').if).toBeUndefined()
   })
 
   test('is the only writer, and never the latest release', () => {
@@ -169,5 +205,26 @@ describe('release', () => {
     expect(script('release')).toContain('gh release edit')
     expect(script('release')).toContain('gh release create')
     expect(script('release')).not.toContain('--clobber')
+  })
+})
+
+describe('the app’s release.yml', () => {
+  test('its gate does not wait for the daemon, so the Mac build starts beside it', () => {
+    expect(index('gate', 'daemon-released.sh', app)).toBe(-1)
+    expect(index('gate', 'check-version.sh', app)).toBeGreaterThanOrEqual(0)
+    expect(needs('macos', app)).toEqual(['gate'])
+  })
+
+  test('the job that publishes waits for the daemon before it attests, uploads or marks Latest', () => {
+    waitsForTheDaemon('release', app)
+    const steps = job('release', app).steps
+    const daemon = index('release', 'daemon-released.sh', app)
+    const first = steps.findIndex(
+      (step) =>
+        step.uses?.startsWith('actions/attest-build-provenance@') === true ||
+        (step.run ?? '').includes('gh release'),
+    )
+    expect(daemon).toBeGreaterThanOrEqual(0)
+    expect(first).toBeGreaterThan(daemon)
   })
 })

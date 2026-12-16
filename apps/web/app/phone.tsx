@@ -104,7 +104,7 @@ export async function phoneWindow(deps: PhoneDeps): Promise<ReactNode> {
   const machines = new Machines()
   followNetwork(window, machines)
   const account =
-    APP_ACCOUNT === null || deps.returns === null
+    deps.returns === null
       ? null
       : appAccount({
           config: APP_ACCOUNT,
@@ -117,6 +117,7 @@ export async function phoneWindow(deps: PhoneDeps): Promise<ReactNode> {
           },
           warn,
           name: 'Localix Code on a phone',
+          platform: 'android',
         })
   /** The account's scope once it opened: the one its machines are held under. */
   const scope = () => account?.opened()?.session.scope ?? null

@@ -83,22 +83,17 @@ fn place(
     }
 }
 
-/// The log's tip, then, to a trusted device, the requests waiting for one.
+/// The log's tip, then, to a trusted device, the requests waiting for it and N's `rev` of each
+/// request it accepted (`enroll_tell::replay`, through its link's queue once it is held).
 async fn greet(relay: &Relay, ws: &mut Ws, who: &Who) -> Result<(), Close> {
     let state = trust::state(relay, &who.proven.account).await?;
-    let mut frames = vec![log_frame(state.seq(), state.head())];
-    if state.trusts(&who.proven.device) {
-        frames.extend(
-            relay
-                .enrolling
-                .waiting(&who.proven.account, &who.proven.device),
-        );
-    }
     let write = Duration::from_millis(relay.settings.liveness.silence.millis());
-    for frame in frames {
-        if !send(ws, Message::text(frame), write).await {
-            return Err(Close::Normal);
-        }
+    let tip = Message::text(log_frame(state.seq(), state.head()));
+    if !send(ws, tip, write).await {
+        return Err(Close::Normal);
+    }
+    if state.trusts(&who.proven.device) {
+        crate::enroll_tell::replay(relay, &who.proven.account, &who.proven.device).await;
     }
     Ok(())
 }

@@ -111,6 +111,6 @@ export function issuerDeps(
     sha256: (data) =>
       crypto.subtle.digest('SHA-256', data as BufferSource).then((d) => new Uint8Array(d)),
     refreshed: () => heard.push('refreshed'),
-    signedOut: () => heard.push('signed out'),
+    signedOut: (refused) => heard.push(refused ? 'ended' : 'signed out'),
   }
 }

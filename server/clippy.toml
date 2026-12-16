@@ -17,7 +17,7 @@ max-struct-bools = 3
 # Libraries do no I/O and keep no shared state (LS-CORE-1, LS-CORE-3, LS-EVT-1). The app sets
 # one aside at the narrowest scope with `#[expect(clippy::disallowed_methods, reason = "...")]`.
 # Names docs write as prose, beside clippy's own.
-doc-valid-idents = ["OpenID", "WebSocket", "WebSockets", "JWKS", "PostgreSQL", ".."]
+doc-valid-idents = ["OpenID", "WebSocket", "WebSockets", "JWKS", "PostgreSQL", "UserInfo", ".."]
 
 disallowed-methods = [
     { path = "tokio::time::interval", reason = "no periodic timer: one deadline the rules name (LS-EVT-1)" },

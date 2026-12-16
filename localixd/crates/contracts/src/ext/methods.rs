@@ -63,8 +63,9 @@ use crate::ext::terminals::{
     TerminalsOpenParams, TerminalsOpenResult, TerminalsResizeParams, TerminalsScrollParams,
 };
 use crate::ext::trust::{
-    TrustApproveParams, TrustDenyParams, TrustEnrollKeyParams, TrustEnrollKeyResult,
-    TrustJoinParams, TrustRemoveParams, TrustRenameParams, TrustRequestsResult, TrustState,
+    TrustApproveParams, TrustApproveResult, TrustDenyParams, TrustEnrollKeyParams,
+    TrustEnrollKeyResult, TrustJoinParams, TrustRemoveParams, TrustRenameParams,
+    TrustRequestsResult, TrustState,
 };
 use crate::ext::usage::UsageListResult;
 use crate::ext::work::{
@@ -291,6 +292,8 @@ methods! {
     DevicesList = "_ai.localix/devices/list": Bare => DevicesListResult;
     /// Revokes a device: its tokens or key and its grant go, and its live connections close.
     DevicesRevoke = "_ai.localix/devices/revoke": DevicesRevokeParams => Bare;
+    /// Changes one device's grant on this machine: its role, its shell, its folders, its name.
+    DevicesSet = "_ai.localix/devices/set": crate::ext::roles::DevicesSetParams => Bare;
     /// Opens a terminal running what its source names, in a folder; the opener is attached.
     TerminalsOpen = "_ai.localix/terminals/open": TerminalsOpenParams => TerminalsOpenResult;
     /// Every open terminal this device may reach.
@@ -403,7 +406,7 @@ methods! {
     /// The requests to join waiting on this device; listing them shows them to a person.
     TrustRequests = "_ai.localix/trust/requests": Bare => TrustRequestsResult;
     /// Adds the device whose code a person typed.
-    TrustApprove = "_ai.localix/trust/approve": TrustApproveParams => TrustState;
+    TrustApprove = "_ai.localix/trust/approve": TrustApproveParams => TrustApproveResult;
     /// Refuses a request to join.
     TrustDeny = "_ai.localix/trust/deny": TrustDenyParams => Bare;
     /// Removes a device, or an enrolment key not used yet, from the log.

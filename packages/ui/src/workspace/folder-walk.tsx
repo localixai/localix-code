@@ -5,6 +5,7 @@
  */
 import { useEffect, useState } from 'react'
 import { Button, IconButton } from '../controls/button.tsx'
+import { SkeletonBar } from '../controls/skeleton.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { FolderSteps, type WalkFolder } from './folder-steps.tsx'
 
@@ -69,11 +70,26 @@ function Recent(props: {
   )
 }
 
+/** The folder's rows while it is read: each row's place, its glyph and name as skeletons. */
+function Reading() {
+  return (
+    <>
+      {['44%', '30%', '52%', '38%'].map((width) => (
+        <div key={width} className="lx-setting lx-waiting" aria-hidden="true">
+          <SkeletonBar width="16px" height={16} />
+          <SkeletonBar width={width} height={10} />
+        </div>
+      ))}
+    </>
+  )
+}
+
 function Contents({ listed, go }: { listed: Listed; go: (path: string) => void }) {
-  if (!listed || 'note' in listed || !listed.folders.length) {
+  if (!listed) return <Reading />
+  if ('note' in listed || !listed.folders.length) {
     return (
       <p role="status" className="lx-walk-note">
-        {!listed ? 'Reading…' : 'note' in listed ? listed.note : 'No folders inside.'}
+        {'note' in listed ? listed.note : 'No folders inside.'}
       </p>
     )
   }

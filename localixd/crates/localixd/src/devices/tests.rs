@@ -82,7 +82,7 @@ fn a_profile_access_does_not_know_is_refused() {
     let error = browser(home.path(), &KEY, "nope").unwrap_err();
     assert_eq!(
         error.to_string(),
-        "no profile nope; one of owner, full, chat, approver, viewer"
+        "no profile nope; one of owner, full, work, chat, approver, viewer"
     );
     assert_eq!(read(home.path(), DEVICES_FILE), "");
 }
@@ -168,7 +168,13 @@ fn the_list_is_local_first_then_the_files_devices() {
     assert_eq!(ids, ["local", "phone", web.as_str()]);
     let local = &list.devices[0];
     assert_eq!(
-        (local.name.as_str(), local.profile.as_str()),
+        (
+            local.name.as_str(),
+            local
+                .profile
+                .as_ref()
+                .map_or("", localixd_contracts::wire::NonEmpty::as_str)
+        ),
         ("This machine", "owner")
     );
     assert!(local.fingerprint.is_none() && local.created.is_none());
@@ -187,7 +193,10 @@ fn the_list_is_local_first_then_the_files_devices() {
         .iter()
         .map(localixd_contracts::wire::NonEmpty::as_str)
         .collect();
-    assert_eq!(profiles, ["owner", "full", "chat", "approver", "viewer"]);
+    assert_eq!(
+        profiles,
+        ["owner", "full", "work", "chat", "approver", "viewer"]
+    );
 }
 
 #[test]
@@ -237,8 +246,11 @@ fn a_device_of_the_account_is_ruled_from_what_it_may_do_and_an_unknown_one_is_re
         real: &|folder: &str| folder.to_owned(),
     };
     let device = DeviceId::try_from(id.to_owned()).unwrap();
-    // Unlisted, a device of the account asks for a shell: the machine's owner answers it.
-    let unlisted = AccessConfig::parse("").unwrap();
+    // Unlisted, with the account's devices given `owner`, it asks for a shell: the machine's
+    // owner answers it.
+    let defaults = "[defaults]\naccount_profile = \"owner\"\n";
+    std::fs::write(home.path().join(ACCESS_FILE), defaults).unwrap();
+    let unlisted = AccessConfig::parse(defaults).unwrap();
     let asked = unlisted
         .account_grant(&device, "Chrome on Mac", &today, reals)
         .unwrap();
@@ -262,3 +274,8 @@ fn a_device_of_the_account_is_ruled_from_what_it_may_do_and_an_unknown_one_is_re
     let unknown = rule_device(home.path(), &"a".repeat(32), RuleList::Allow, &shell);
     assert!(matches!(unknown, Err(DevicesError::Refused(_))));
 }
+
+#[path = "tests/revoked.rs"]
+mod revoked;
+#[path = "tests/roles.rs"]
+mod roles;

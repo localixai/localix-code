@@ -16,7 +16,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/localixai/localix-code/actions/workflows/localixd-ci.yml"><img src="https://github.com/localixai/localix-code/actions/workflows/localixd-ci.yml/badge.svg?branch=main" alt="CI status"></a>
   <a href="https://www.npmjs.com/package/localixd"><img src="https://img.shields.io/npm/v/localixd?color=black&label=npm" alt="npm version"></a>
   <a href="https://www.npmjs.com/package/localixd"><img src="https://img.shields.io/npm/v/localixd?color=black&label=release" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-black" alt="MIT License"></a>
@@ -68,8 +67,10 @@ localixd harness add claude-acp   # one of them
 A client can do the same, and sign a harness in, without a terminal: see the
 [protocol](docs/protocol.md#signing-a-harness-in). Sign-in is ACP's own, the same for
 every agent and every client: an agent that signs in in a terminal is opened in a terminal the
-daemon keeps, which any client can show and type into, and one with no browser of its own (on a server, in a container) asks the client
-for a link to open and a code to type; a client that gives up cancels the sign-in, and the
+daemon keeps, which the client that opened it alone can show and type into, by the way that
+suits where that client is (a browser on this machine, a code typed on a phone or another
+computer, as the agent's definition declares); one with no browser of its own (on a server, in a
+container) asks the client for a link to open and a code to type; a client that gives up cancels the sign-in, and the
 daemon cancels it at the agent. It can also add any ACP agent by
 its command, one the registry does not list, which the daemon writes into your
 `~/.localixd/harnesses.toml` with your comments kept, and take it away again.
@@ -120,7 +121,9 @@ localixd acp --machine <device>
   in, so the machine needs no open port for it.
 - **Access per device.** Each device has a grant of its own: the folders and agents it may see,
   what it may do and what it must ask for. A grant is read on every call, and a revoked device
-  loses its connections at once, with nothing that waited for them still sent. A client that
+  loses its connections at once, with nothing that waited for them still sent. A device of your
+  account gets nothing on a machine until that machine gives it a role, at approval or later,
+  from any client that manages devices; one revoked there stays out until you allow it again. A client that
   stops reading is closed once it falls a bounded way behind, so it neither holds the others nor
   grows the daemon's memory.
 - **Terminals that follow you.** An agent's own interactive program, its terminal sign-in, or
@@ -185,7 +188,8 @@ The daemon also holds the machine's sign-in to a Localix Account, so no client k
 own: `localixd login` signs in from a browser here, `localixd login --code` with a code typed on
 any device, `localixd account` says as whom, and `localixd logout` signs out. A client does the
 same through `_ai.localix/auth/status`, `begin`, `cancel` and `signOut`, and every client hears
-`auth/changed` ([account](docs/account.md)).
+`auth/changed`; the address and code of a sign-in under way reach only a device allowed to manage
+the account ([account](docs/account.md)).
 
 ### A client in TypeScript
 

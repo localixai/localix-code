@@ -490,6 +490,11 @@
   gap: var(--lx-space-1);
   min-width: 0;
 }
+/* The row's place kept before the folder's Git is read: a chip's height, nothing in it. */
+.lx-git-chips-held {
+  height: var(--lx-control-sm);
+}
+
 .lx-git-chip {
   display: inline-flex;
   flex: none;
@@ -504,7 +509,8 @@
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
   font-variant-numeric: tabular-nums;
-  line-height: 15px;
+  /* The chips' line, the host's (`--lx-chip-line`: the window's 15, a phone's 22 for its 14). */
+  line-height: var(--lx-chip-line, 15px);
   white-space: nowrap;
   transition:
     box-shadow var(--lx-duration-micro) var(--lx-ease-standard),

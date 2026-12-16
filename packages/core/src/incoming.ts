@@ -15,9 +15,9 @@ import {
   onCatalogFailed,
   onCatalogResult,
   onPreparing,
-  onSignedIn,
-  onSignInChanged,
+  onSignIn,
 } from './agents.ts'
+import { AGENT_WORD_ANSWERS, onSignInChanged } from './agent-word.ts'
 import { onSessionUpdate } from './fold.ts'
 import { onTerminalFailed, onTerminalOpened } from './sign-in-terminal.ts'
 import {
@@ -63,7 +63,7 @@ import {
 import type { Answers } from './answers.ts'
 import { ACCOUNT_ANSWERS, onAuthChanged, onRequest, onTrust } from './localix-account.ts'
 import { TASK_ANSWERS, TASK_NOTES } from './tasks/index.ts'
-import { DEVICE_ANSWERS } from './devices.ts'
+import { DEVICE_ANSWERS, onDevicesChanged } from './devices.ts'
 import {
   onLogFailed,
   onLogged,
@@ -137,6 +137,7 @@ const ANSWERS: Answers = {
   },
   follow: { ok: () => undefined, fail: (tx, _tag, error) => onLogFailed(tx, error) },
   ...ACCOUNT_ANSWERS,
+  ...AGENT_WORD_ANSWERS,
   ...DEVICE_ANSWERS,
   ...TASK_ANSWERS,
 
@@ -149,13 +150,12 @@ const ANSWERS: Answers = {
     fail: (tx, _tag, error) => onCatalogFailed(tx, error),
   },
   agent: {
-    ok: (tx, tag, result) => onAgentResult(tx, tag.id, tag.action, result),
+    ok: (tx, tag, result) => {
+      onAgentResult(tx, tag, result)
+      // A switch of account signs in once its sign-out is answered, from that answer.
+      if (tag.signInBy !== undefined) onSignIn(tx, tag.id, tag.signInBy)
+    },
     fail: (tx, tag, error) => onAgentFailed(tx, tag.id, tag.action, error),
-  },
-  signedIn: {
-    ok: (tx, tag, result) => onSignedIn(tx, tag.id, result),
-    fail: (tx, tag, error) =>
-      log(tx, 'debug', `${tag.id}'s sign-in is not known: ${error.message}`),
   },
   terminal: {
     ok: (tx, tag, result) => {
@@ -274,6 +274,7 @@ const NOTIFICATIONS: Notes = {
   '_ai.localix/harnesses/preparing': onPreparing,
   'auth/status_update': onSignInChanged,
   '_ai.localix/access/changed': onAccess,
+  '_ai.localix/devices/changed': (tx) => onDevicesChanged(tx),
   '_ai.localix/session/gap': onGap,
   '_ai.localix/terminals/frame': onAnyTerminalFrame,
   '_ai.localix/terminals/exited': onAnyTerminalExited,

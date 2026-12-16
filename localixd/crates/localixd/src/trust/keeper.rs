@@ -5,7 +5,7 @@
 //! to the core, and read again as access, so a device the log removed loses its connections at
 //! once. One timer, for the enrolments' next due moment (E5).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -14,14 +14,14 @@ use localixd_account::secrets::Secret;
 use localixd_contracts::ext::account::{AuthSnapshot, AuthState};
 use localixd_contracts::ext::machines::MachineId;
 use localixd_contracts::relay::RelayUrl;
-use localixd_contracts::time::Now;
+use localixd_contracts::time::{Now, Timestamp};
 use localixd_contracts::wire::Open;
 use localixd_core::{Input, Level, Log as Said};
 use localixd_e2e::KeyPair;
 use localixd_e2e::device::DeviceKey;
+use localixd_trust::KeyId;
 use localixd_trust::enroll::{Approver, Newcomer};
 use localixd_trust::sas::{Code, Rid};
-use localixd_trust::{Head, KeyId, Standing};
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
@@ -100,6 +100,10 @@ pub(super) struct Keeper {
     pub(super) unread: Option<String>,
     pub(super) joining: Option<Joining>,
     pub(super) approvers: BTreeMap<Rid, Approver>,
+    /// The requests of other devices answered here lately (`kept.rs`).
+    pub(super) answered: VecDeque<Rid>,
+    /// When the relay takes this machine's request again, after one ended `limited`.
+    pub(super) join_retry_at: Option<Timestamp>,
 }
 
 /// Starts the keeper on a task of its own.
@@ -149,6 +153,8 @@ pub fn start(setup: TrustSetup) -> JoinHandle<()> {
             unread: None,
             joining: None,
             approvers: BTreeMap::new(),
+            answered: VecDeque::new(),
+            join_retry_at: None,
         };
         keeper.run(mail, setup.account).await;
     })
@@ -213,10 +219,13 @@ impl Keeper {
     /// token taken.
     async fn relay_frame(&mut self, text: &str) {
         if let Some((seq, head)) = localixd_trust::relay::read_log_frame(text) {
-            self.linked = true;
+            let relinked = !std::mem::replace(&mut self.linked, true);
             let ours = self.kept.log.head();
             if ours.seq != seq || ours.head != head {
                 drop(self.sync().await);
+            }
+            if relinked {
+                self.resume().await;
             }
             self.join_on_its_own().await;
         } else if text.starts_with("{\"enroll\"") {
@@ -236,9 +245,8 @@ impl Keeper {
         self.subject.clone_from(&subject);
         self.asked_join = false;
         self.unread = None;
+        self.forsake().await;
         self.linked = false;
-        self.joining = None;
-        self.approvers.clear();
         let Some(subject) = subject else {
             self.publish().await;
             return;
@@ -251,27 +259,6 @@ impl Keeper {
             self.changed().await;
         }
         drop(self.sync().await);
-    }
-
-    /// Where this machine stands with a device of the account that says `head`: a log further on
-    /// is read first; one the relay will not serve, or not in this history, is a split.
-    async fn peer(&mut self, head: Head) -> Standing {
-        let mut standing = self.kept.log.standing(&head);
-        if standing == Standing::Behind && self.sync().await.is_ok() {
-            standing = self.kept.log.standing(&head);
-            if standing == Standing::Behind {
-                standing = Standing::Split;
-            }
-        }
-        if standing == Standing::Split {
-            let words = format!(
-                "another device of the account holds entry {} of the log as this machine does \
-                 not: the relay showed two logs",
-                head.seq
-            );
-            self.problem(ProblemKind::Split, words).await;
-        }
-        standing
     }
 
     /// Stops the log until the person starts it over, and says so.

@@ -459,13 +459,17 @@ export interface AgentRequests {
    */
   "_ai.localix/devices/invite": { params: T.DevicesInviteParams; result: T.DevicesInviteResult };
   /**
-   * This machine's devices (id, name, profile, a browser's fingerprint, when paired and last seen) and the profiles an invite may name. A device that manages devices sees every one; any other sees itself alone.
+   * This machine's devices (id, name, profile, shell, folders and harnesses, whether it manages devices, a browser's fingerprint, when paired and last seen; the caller's own row marked `here`) and the profiles an invite may name. Every device of the account's trust log is a row, one with no role here with `profile: null`. A device that manages devices sees every one; any other sees itself alone.
    */
   "_ai.localix/devices/list": { params?: T.DevicesListParams; result: T.DevicesListResult };
   /**
-   * Revokes a device: its tokens or key and its grant go, and its live connections close (a link stream with 4403 `revoked`), as `localixd devices revoke` does. `local` cannot go, nor the last device of the `owner` profile.
+   * Revokes a device: its tokens or key and its grant go, and its live connections close (a link stream with 4403 `revoked`), as `localixd devices revoke` does. `local` cannot go, nor the last device but `local` that manages devices; a device of the account stays revoked here until a manager gives it a profile again.
    */
   "_ai.localix/devices/revoke": { params: T.DevicesRevokeParams; result: T.DevicesRevokeResult };
+  /**
+   * Changes one device's grant on this machine, as `localixd devices set` does: its profile (a device of the account with no role, or a revoked one, gets one), whether its asks for the person's shell are asked, allowed or refused, its folders, harnesses and name; what is absent stays. Takes effect on its open connections at once. -32602 for `local`, a profile `access.toml` cannot grant, the last device but `local` that manages devices changed out of it, or the caller's own device changed out of it without `self`. Needs devices.manage.
+   */
+  "_ai.localix/devices/set": { params: T.DevicesSetParams; result: T.DevicesSetResult };
   /**
    * Opens a terminal: a program in a pseudo-terminal of its own on the daemon's machine, run from literal argv (never a shell, but the shell source) with the base environment, the harness definition's variables and the terminal's own (TERM=xterm-256color, COLORTERM=truecolor, CLICOLOR=1, TERM_PROGRAM, TERM_PROGRAM_VERSION; NO_COLOR, FORCE_COLOR and CLICOLOR_FORCE taken out; a LANG where the system gives none and the environment names no locale), in cwd (absolute, a folder that exists, not the daemon's own: -32602 otherwise); a sign-in method's program may name none and runs in its harness's home. What it needs is its source's: a harness without a terminal command, a sign-in method that is not a terminal one, or a harness that has not said its methods yet, is -32602 with the reason. A terminal sign-in method is run this way, source { "kind": "signIn", "harnessId", "methodId" }; a zero exit status is a sign-in made. A shell source with a command runs that command line as the system's plain shell runs one (sh -c), the terminal ending with it; env (shell only) is the program's whole environment in place of the base set; restore is the text of an earlier screen, shown faint before the program's first output. The daemon keeps the terminal's screen and its history; the opener is attached and sent a full _ai.localix/terminals/frame after the answer. At most 16 terminals are open at once.
    */
@@ -651,7 +655,7 @@ export interface AgentRequests {
    */
   "_ai.localix/browser/call": { params: T.BrowserCallParams; result: T.BrowserCallResult };
   /**
-   * Where the sign-in to the person's Localix Account stands on this machine: `state` (`signedOut`, `signingIn`, `signedIn`, `needsLogin`), the `account` signed in as or to sign in again, the `attempt` that waits for the person, why a login is needed (`reason`), the last attempt that ended without a sign-in (`ended`), and a `problem` the person should see (the account not kept on disk). The daemon is the one holder of the sign-in; no token or code it exchanges is ever in it. Any device may read it.
+   * Where the sign-in to the person's Localix Account stands on this machine: `state` (`signedOut`, `signingIn`, `signedIn`, `needsLogin`), the `account` signed in as or to sign in again, the `attempt` that waits for the person (only to a device allowed account.manage: whoever opens its address signs the machine in), why a login is needed (`reason`), the last attempt that ended without a sign-in (`ended`), and a `problem` the person should see (the account not kept on disk). The daemon is the one holder of the sign-in; no token or code it exchanges is ever in it. Any device may read where it stands.
    */
   "_ai.localix/auth/status": { params?: T.AuthStatusParams; result: T.AuthStatusResult };
   /**
@@ -679,7 +683,7 @@ export interface AgentRequests {
    */
   "_ai.localix/trust/requests": { params?: T.TrustRequestsParams; result: T.TrustRequestsResult };
   /**
-   * Adds the device whose code a person typed: this device signs its entry into the log and the relay serves it to every device; answered with the log after it. Without `rid` the code is matched among every request ready, and a code that matches none ends them all (`mismatch`). -32600 for a code that matches no request, a request not ready or gone, or a machine not in the log; -32602 for a code that is not six digits. Needs devices.manage (the owner profile).
+   * Adds the device whose code a person typed: this device signs its entry into the log and the relay serves it to every device; answered with the device that joined. With `grant`, the device's role on this machine is written in the same act; when that write fails the device joined all the same, with no role here, and `grantError` says why. Without `rid` the code is matched among every request ready, and a code that matches none ends them all (`mismatch`). -32600 for a code that matches no request, a request not ready or gone, or a machine not in the log; -32602 for a code that is not six digits. Needs devices.manage (the owner profile).
    */
   "_ai.localix/trust/approve": { params: T.TrustApproveParams; result: T.TrustApproveResult };
   /**
@@ -807,6 +811,10 @@ export interface ClientNotifications {
    * This connection's device was granted something else: the whole new grant, as `initialize` gave it. Only to that device's connections.
    */
   "_ai.localix/access/changed": T.AccessChangedNotification;
+  /**
+   * This machine's devices or their grants changed: read `_ai.localix/devices/list` again. Only to the connections that manage devices.
+   */
+  "_ai.localix/devices/changed": T.DevicesChangedNotification | undefined;
   /**
    * Lines the daemon wrote to its log, as they are written, to each connection that follows it (`_ai.localix/daemon/logs/follow`). Taken from the writer as it writes, never read back from the file; a line is never held back for a slow connection, so a burst may be told only by its count (`missed`).
    */

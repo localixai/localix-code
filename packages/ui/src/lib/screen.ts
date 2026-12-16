@@ -30,8 +30,21 @@ function useMedia(query: string): boolean {
   )
 }
 
+/** Whether the workspace is laid out for a phone now, for what decides outside a component. */
+export const isPhone = (): boolean => matches(PHONE_QUERY)
+
 /** Whether the workspace is laid out for a phone. */
 export const usePhone = (): boolean => useMedia(PHONE_QUERY)
+
+/** Whether the page has the window's look (`data-look='window'`), which only a host that is a
+ *  window of its own sets (the Web and its shells); set once, as the page starts. */
+const windowLook = (): boolean =>
+  typeof document !== 'undefined' && document.documentElement.dataset['look'] === 'window'
+
+/** Whether the page is a phone's window: the window's look under 40rem. An editor's or a side
+ *  panel's page (VS Code's, Chrome's), however narrow, keeps its chat as it is: what a phone's
+ *  chat leaves out (the field's keys, the mode's name, the tips) stays there. */
+export const usePhoneWindow = (): boolean => usePhone() && windowLook()
 
 /** Whether the main pointer is a finger. */
 export const useCoarse = (): boolean => useMedia(COARSE_QUERY)

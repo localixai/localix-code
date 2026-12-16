@@ -1,6 +1,7 @@
 /**
  * The machine on the machines screen: its system asked once it is ready and shown as it
- * answers; its devices read when the screen asks, and read again after one is revoked.
+ * answers; its devices read when the screen asks, and read again after one is revoked, given a
+ * role or a terminal's rule, or changed by another device while the screen shows them.
  */
 import { describe, expect, test } from 'bun:test'
 
@@ -25,11 +26,13 @@ const INFO = {
 
 const LIST = {
   devices: [
-    { id: 'local', name: 'This machine', profile: 'owner' },
+    { id: 'local', name: 'This machine', profile: 'owner', shell: 'allow', manages: true },
     {
       id: 'web-3fa2c9d1',
       name: 'Phone',
       profile: 'chat',
+      shell: 'ask',
+      here: true,
       fingerprint: '4CYE-TXT4-4F3T-FY8J',
       created: '2026-12-01T09:14:03Z',
       lastSeen: '2026-12-13T11:59:40Z',
@@ -80,6 +83,9 @@ describe('the machine on the machines screen', () => {
           id: 'local',
           name: 'This machine',
           profile: 'owner',
+          shell: 'allow',
+          here: false,
+          manages: true,
           fingerprint: null,
           created: null,
           lastSeen: null,
@@ -88,6 +94,9 @@ describe('the machine on the machines screen', () => {
           id: 'web-3fa2c9d1',
           name: 'Phone',
           profile: 'chat',
+          shell: 'ask',
+          here: true,
+          manages: false,
           fingerprint: '4CYE-TXT4-4F3T-FY8J',
           created: '2026-12-01T09:14:03Z',
           lastSeen: '2026-12-13T11:59:40Z',
@@ -105,5 +114,71 @@ describe('the machine on the machines screen', () => {
     driver.intent({ type: 'devices.revoke', device: 'local' })
     const effects = driver.fail('_ai.localix/devices/revoke', -32600, 'local cannot be revoked')
     expect(effects.some((one) => 'text' in one && one.text.includes('revoked'))).toBe(true)
+  })
+})
+
+describe('the machine’s devices and their roles', () => {
+  test('a device of the account the machine gave no role is listed with none', () => {
+    const driver = new Driver().ready()
+    driver.intent({ type: 'devices.read' })
+    driver.answer('_ai.localix/devices/list', {
+      devices: [{ id: 'a'.repeat(32), name: 'Pixel 9', profile: null, shell: 'ask' }],
+      profiles: [],
+    })
+    expect(devices(driver).devices[0]).toMatchObject({ profile: null, shell: 'ask' })
+  })
+
+  test('a shell rule the client does not know reads as the least: deny', () => {
+    const driver = new Driver().ready()
+    driver.intent({ type: 'devices.read' })
+    driver.answer('_ai.localix/devices/list', {
+      devices: [{ id: 'x', name: 'X', profile: 'work', shell: 'sometimes' }],
+      profiles: [],
+    })
+    expect(devices(driver).devices[0]?.shell).toBe('deny')
+  })
+
+  test('a role given is the profile set on the machine, and the list is read again', () => {
+    const driver = new Driver().ready()
+    driver.intent({ type: 'devices.role', device: 'web-3fa2c9d1', role: 'work', self: false })
+    expect(driver.last('_ai.localix/devices/set')?.params).toEqual({
+      device: 'web-3fa2c9d1',
+      profile: 'work',
+    })
+    driver.answer('_ai.localix/devices/set', {})
+    expect(driver.count('_ai.localix/devices/list')).toBe(1)
+  })
+
+  test('this device lowering itself says it knows; a refusal is said', () => {
+    const driver = new Driver().ready()
+    driver.intent({ type: 'devices.role', device: 'web-3fa2c9d1', role: 'viewer', self: true })
+    expect(driver.last('_ai.localix/devices/set')?.params).toEqual({
+      device: 'web-3fa2c9d1',
+      profile: 'viewer',
+      self: true,
+    })
+    const effects = driver.fail('_ai.localix/devices/set', -32600, 'the last device that manages')
+    expect(effects.some((one) => 'text' in one && one.text.includes('could not be changed'))).toBe(
+      true,
+    )
+  })
+
+  test('a terminal’s rule is set on the machine in its own words', () => {
+    const driver = new Driver().ready()
+    driver.intent({ type: 'devices.shell', device: 'web-3fa2c9d1', rule: 'allow' })
+    expect(driver.last('_ai.localix/devices/set')?.params).toEqual({
+      device: 'web-3fa2c9d1',
+      shell: 'allow',
+    })
+  })
+
+  test('devices changed by another are read again only while a screen shows them', () => {
+    const driver = new Driver().ready()
+    driver.line({ jsonrpc: '2.0', method: '_ai.localix/devices/changed', params: {} })
+    expect(driver.count('_ai.localix/devices/list')).toBe(0)
+    driver.intent({ type: 'devices.read' })
+    driver.answer('_ai.localix/devices/list', LIST)
+    driver.line({ jsonrpc: '2.0', method: '_ai.localix/devices/changed', params: {} })
+    expect(driver.count('_ai.localix/devices/list')).toBe(2)
   })
 })

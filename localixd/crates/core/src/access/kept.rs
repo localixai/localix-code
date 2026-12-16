@@ -31,9 +31,10 @@ pub(super) fn kept(world: &mut World, waiting: &Waiting, answer: &DevicesAnswer)
         DevicesAnswer::Refused(why) | DevicesAnswer::Unavailable(why) => {
             Log::new(Level::Warn, "access.keep_failed").with("error", why.as_str())
         }
-        DevicesAnswer::Invited(_) | DevicesAnswer::Listed(_) | DevicesAnswer::Revoked => {
-            Log::new(Level::Warn, "access.devices_unexpected")
-        }
+        DevicesAnswer::Invited(_)
+        | DevicesAnswer::Listed(_)
+        | DevicesAnswer::Revoked
+        | DevicesAnswer::Set => Log::new(Level::Warn, "access.devices_unexpected"),
     };
     world.log(
         log.with("device", device)

@@ -1,4 +1,4 @@
-//! A page as the cases drive one (docs/RELAY.md, "Pages"): its token (client `localix-web`), its
+//! A page as the cases drive one (docs/RELAY.md, "Pages"): its token (client `code-web`), its
 //! plain requests with an `Origin`, a ticket asked for a purpose, and a socket opened with the
 //! ticket in its address and proven over the page's token.
 
@@ -30,7 +30,7 @@ impl Answer {
 impl Lab {
     /// A page's access token for `sub`.
     pub(crate) fn page_token(&self, sub: &str) -> String {
-        self.token_with(sub, |c| c.client_id = ClientId::new("localix-web"))
+        self.token_with(sub, |c| c.client_id = ClientId::new("code-web"))
     }
 
     /// `method path` with `token` and `origin` when given, and `body`.
@@ -70,7 +70,9 @@ impl Lab {
             .page_call(("POST", "/v1/ticket"), Some(token), Some(origin), purpose)
             .await;
         assert_eq!(answer.status, 200, "{}", answer.head);
-        assert_eq!(answer.body["expires_in"], 30);
+        // Thirty seconds, or less for a bearer that ends sooner.
+        let lives = answer.body["expires_in"].as_u64().unwrap();
+        assert!((1..=30).contains(&lives), "{lives}");
         answer.body["ticket"].as_str().unwrap().to_owned()
     }
 

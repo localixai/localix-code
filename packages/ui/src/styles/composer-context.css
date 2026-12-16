@@ -150,7 +150,7 @@
   }
 }
 
-/* A new chat's options while the daemon is asked: a quiet word where the pickers will be. */
+/* A new chat's options while the daemon is asked: a chip's skeleton where the pickers will be. */
 .lx-foot-placeholder {
   color: var(--lx-fg-faint);
   cursor: default;

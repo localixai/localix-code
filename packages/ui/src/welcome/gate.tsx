@@ -1,20 +1,22 @@
 /**
  * The account gate, the one way into a host that signs in first (TERM-122: the Web, the Mac app,
- * the phone), drawn as every first screen is (`FirstLook`: the product's picture, moving where
- * motion is allowed, its name and one sentence, then cards), one goal a step. Sign in: a card per
- * way. Signed in, the window opens: this device joining the account is asked over it
- * (`join-ask.tsx`), never a step here. Waiting: the sentence alone, or, while the person's
- * browser has the sign-in (an app's way, RFC 8252), where to finish it and a quiet Cancel back to
- * the ways in: a browser that was shut or a refusal there never answers. Stopped: why, with Try
- * Again, and, where the host goes again by itself, a quiet line saying when. No Skip: nothing
- * goes on without the account, and Sign Out is the quiet way back.
+ * the phone), drawn as every first screen is (`FirstLook`: the lab's mark, the product's name and
+ * one sentence, then its actions), one goal a step. Sign in: a row per way the host offers, all
+ * of one kind (the ways are equal), with what signing in shares said once under them. Signed in, the window
+ * opens: this device joining the account is asked over it (`join-ask.tsx`), never a step here.
+ * Waiting, only while the person's browser has the sign-in (an app's way, RFC 8252): where to
+ * finish it; a wait with nothing to do is the host's window skeleton, never a step here. Stopped: why, with Try Again, and, where the host goes again by
+ * itself, a quiet line saying when. No Skip: nothing goes on without the account, and Sign Out is
+ * the quiet way back.
  */
 import type { FC } from 'react'
 import { useEffect, useRef } from 'react'
 
 import { Button } from '../controls/button.tsx'
 import { FirstLook } from '../first-run/first-screen.tsx'
-import { Way } from '../first-run/where-choice.tsx'
+import { Icon } from '../icons/icon.tsx'
+import { PRESS } from '../kit/classes.ts'
+import { cn } from '../kit/cn.ts'
 
 /** The ways a host may offer to sign in, in the order they are drawn. */
 const SIGN_IN_WAYS = ['github', 'google'] as const
@@ -49,7 +51,7 @@ const WAY_MARKS: { readonly [W in SignInWay]: { readonly box: string; readonly d
 function WayMark({ way }: { readonly way: SignInWay }) {
   const mark = WAY_MARKS[way]
   return (
-    <svg className="lx-where-way-mark" viewBox={mark.box} aria-hidden="true" focusable="false">
+    <svg className="lx-gate-mark" viewBox={mark.box} aria-hidden="true" focusable="false">
       <path d={mark.d} fill="currentColor" />
     </svg>
   )
@@ -63,10 +65,9 @@ export type GateStage =
       /** Why the last sign-in did not finish, in a sentence; none the first time. */
       readonly refused: string | null
     }
-  /** Signing in, or the account's machines asked: nothing to do but wait. `away`: the person's
-   *  browser has the sign-in; coming back without finishing it shows the ways in again by itself,
-   *  so there is nothing to cancel. */
-  | { readonly kind: 'waiting'; readonly away?: boolean | undefined }
+  /** The person's browser has the sign-in (an app's way): coming back without finishing it shows
+   *  the ways in again by itself, so there is nothing to cancel. */
+  | { readonly kind: 'waiting'; readonly away: true }
   | {
       readonly kind: 'stopped'
       /** What did not go and what to do, a sentence a person reads. */
@@ -97,20 +98,34 @@ export const either = (names: readonly string[]): string =>
 
 function SignInStep({ stage }: { readonly stage: Of<'sign-in'> }) {
   const ways = SIGN_IN_WAYS.filter((way) => stage.signIn.ways.includes(way))
+  // The ways are equal to a person, so they are drawn equal: rows of the first screens' own kind,
+  // one under another with a line between, none filled and none the primary. What signing in
+  // shares is said once under them, in the account service's own words, never under each way.
   return (
-    <FirstLook lead="Sign in to start">
-      <div className="lx-where-ways">
+    <FirstLook lead="Your coding agents on your machines">
+      <div className="lx-gate-ways">
         {ways.map((way) => (
-          <Way
+          <button
             key={way}
-            icon="person"
-            mark={<WayMark way={way} />}
-            title={`Continue with ${WAY_NAMES[way]}`}
-            about="One account for your agents and chats, everywhere."
-            choose={() => stage.signIn.start(way)}
-          />
+            type="button"
+            className={cn('lx-first-row', PRESS.row)}
+            onClick={() => stage.signIn.start(way)}
+          >
+            <span className="lx-first-row-mark">
+              <WayMark way={way} />
+            </span>
+            <span className="lx-first-row-text">
+              <span className="lx-first-row-label">{`Continue with ${WAY_NAMES[way]}`}</span>
+            </span>
+            <span className="lx-gate-go" aria-hidden="true">
+              <Icon name="chevron-right" size={16} />
+            </span>
+          </button>
         ))}
       </div>
+      <p className="lx-first-hint lx-gate-promise">
+        We never post anything or read your repositories.
+      </p>
       {stage.refused === null ? null : (
         <p className="lx-first-hint" role="status">
           {stage.refused}
@@ -136,14 +151,9 @@ function StoppedStep({ stage }: { readonly stage: Of<'stopped'> }) {
   )
 }
 
-function WaitingStep({ stage }: { readonly stage: Of<'waiting'> }) {
-  if (stage.away !== true) {
-    return (
-      <FirstLook lead="One moment…">
-        <span aria-busy="true" />
-      </FirstLook>
-    )
-  }
+/** The person's own browser has the sign-in: where to finish it. A wait with nothing to do is
+ *  never a step: the host draws its window's skeleton or the ways in instead. */
+function WaitingStep(_props: { readonly stage: Of<'waiting'> }) {
   return (
     <FirstLook lead="Finish signing in in your browser">
       <p className="lx-first-note lx-gate-next" aria-live="polite">

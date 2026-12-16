@@ -15,6 +15,7 @@ import { GitPanel } from '../src/git/git-panel.tsx'
 import type { AskedShows } from '../src/workspace/asks.ts'
 import { createWorkspaceAsks, useWorkspaceAsks } from '../src/workspace/asks.ts'
 import type { SideView } from '../src/workspace/side.tsx'
+import { until } from './support/until.ts'
 
 const page = new Window()
 
@@ -98,9 +99,12 @@ test("an ask to open the branch menu opens the Git view's, once", async () => {
   const { root } = await drawn(
     <GitPanel git={git} tick={0} openDiff={() => undefined} branchMenu={ask} />,
   )
-  await act(async () => new Promise((done) => setTimeout(done, 10)))
-  const branch = document.querySelector('button[aria-label="fix/login"]')
-  expect(branch?.getAttribute('aria-expanded')).toBe('true')
+  await until(
+    () =>
+      document.querySelector('button[aria-label="fix/login"]')?.getAttribute('aria-expanded') ===
+      'true',
+    'the branch menu',
+  )
   expect(menuWords()).toEqual(['fix/login', 'main', 'New Branch…'])
   expect(taken).toBe(1)
   await act(async () =>

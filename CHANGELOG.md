@@ -2,7 +2,315 @@
 
 ## Unreleased
 
-- The phone's own server installs localixd 0.9.0 (pinned with its digest and size; it was 0.8.0).
+- Add from the ACP Registry on Settings › Agents holds every agent of the registry, drawn a part
+  at a time as you reach its end. With a mouse it scrolls inside a region of its own, its search
+  above and Add by command below in reach; on a phone the page's own scroll carries it. Agents that
+  cannot be installed on this machine come after the rest and say why in plain words.
+
+- The window's address names where it stands: the machine, the project, the chat and Settings
+  with its section and machine page (`#/machines/…/projects/…/chats/…/settings/agents`). A
+  reload, a copied link, Back and Forward come back to it, in a phone's browser as on a desktop;
+  before, a reload threw you to a new chat, and on a phone out of Settings. An address in the old
+  form (`?machine=…&project=…`) still opens and is written in the new one; a link to a deleted
+  chat opens a new chat, with no error.
+- An agent's "⋯" menu on Settings › Agents offers only what this device may do on the machine:
+  Remove… where it may add and remove agents, Sign In, Sign Out… and Switch Account… where it may
+  sign agents in. A device that may do neither has no menu, and one line says the role it needs
+  and where that is given, in place of "This device may not add agents."
+- Switch Account… in an agent's menu, once it is signed in: asked first, it signs the agent out
+  and starts its sign-in again (its one way at once, its list where it has several). Its chats stay.
+- A device let into your account may do everything on the machine that let it in, a terminal
+  included: the dialog asks for its code alone. Limit this device… under it chooses its role
+  (View, Work, Manage) and its terminal (Ask, Always, Never), as its page in Devices does later.
+- Settings › Agents keeps each agent's Sign In after a reload and after localixd restarts: the page
+  asks localixd for the agents' ways to sign in as it connects, as the page opens and on Check
+  Again, and asks every agent anew how it stands. Before, a page that came after the agent had
+  started, or a localixd that restarted, left rows with no Sign In and no word.
+- An agent's row is never left with nothing to do: a sign-in the agent refused says why under it;
+  an agent that cannot say whether it is signed in says "Sign-in not known"; one whose ways
+  are not known yet offers Check Again; one that answered its sign-in and said nothing after says
+  so, with the way's own hint, Try Again and Done; one not installed names the program to install
+  and the line that installs it. While an agent signs in from another device, the hint names the
+  machine where its page may have opened.
+
+## 0.13.0
+
+- The Mac and Android apps sign in to your Localix Account first, with GitHub or Google, as the
+  Web does: the first frame offers the ways in, and the window opens once you are signed in. The
+  account service (Localix ID 0.4.0) and the relay (0.2.0) answer the app's own page, whose origin
+  on macOS is `tauri://localhost`. The Mac's localixd follows the app into the same account.
+- A page of Settings with several groups (General: Chat, Work, Starred Models, Commit Messages)
+  holds them 32px apart again, as every other page does; each group's title stood right under the
+  last row of the one before.
+- The Mac app brings the browser to the front only as the person signs in: with its own localixd
+  signed out it opened the sign-in page at every launch, unasked. Opened already signed in, it
+  opens nothing, and Settings' Localix Account offers the machine's Sign In.
+- In a narrow window the bar's last step gives way first, its name ending in an ellipsis: the
+  steps ran under the search, and the machine's name under the window's buttons.
+- The phone's own server installs localixd 0.10.0 (pinned with its digest and size; it was 0.9.0).
+- In the phone's drawer the "Other Sessions" line starts on the same edge as the day names and
+  the chats above it, in the day names' type; it stood 10px further left in smaller letters.
+- A server of the phone reads the same state in the drawer and on its page in Settings: its page
+  showed the chat's link ("Stopped", "Not running") while the list said Running. It now says the
+  server's own state, with the link's trouble on the line under it.
+- A server of the phone whose localixd is older than the app needs offers Install where the app
+  has a newer localixd for it, and connects again once it runs; where the app has none, it says
+  so instead of offering a Retry that cannot help.
+- About in Settings names the app's version once: the update's row says it, and the plain
+  "Version" row stays only where the app takes no updates.
+
+- A project of many repositories costs little while its files change: a change asks again only
+  the repositories it touched, once for the status bar, the tree and the Git view together.
+  Before, every change asked every repository three times (in a project of twenty-one, about
+  fifty calls for one saved file and a hundred messages a second while a build ran).
+- The app on a phone asks to join its account as what it is: the machine that lets it in reads
+  "Localix Code on a phone (android)", not "(browser)". The Mac app's page stays a page in the
+  account's log, so Machines does not list "Localix Code on a Mac" as a machine nobody can reach.
+- The Mac app's Machines list catches up as this Mac joins its account: the list was asked only
+  when the window linked to its localixd, so a machine let in a moment later showed the account's
+  other machines as offline until the app was opened again.
+- A new chat's composer keeps its place while localixd starts: the foot of the chat stood empty
+  for a moment between the window's first frame and the composer.
+- A device in Safari, or in the app on a Mac, can join its account: the engine there stores a
+  device's X25519 key and reads it back as nothing, so joining failed with a reason that was not
+  the true one. The key is kept wrapped under a key every engine keeps, never in the clear, and
+  never the engine's own X25519 handle. Keys kept the old way are dropped at the first start:
+  every device joins its account again once, by its code.
+- The Mac app's window opens as soon as the person is signed in, whatever its own joining says:
+  a joining refused before its code showed left the window on its waiting frame for good.
+- On a phone, picking another machine in the drawer opens it: the pick did nothing. Settings'
+  Terminal does not offer "Option key as Meta" where there is no keyboard's Option key.
+- The phone app starts on one ground: the window, the splash and the page's first frame are the
+  same colour (it went grey, then nearly black, then black).
+- The Mac window is glass from its first frame: while the page is read, its empty frame lies
+  clear over the material in the coat of the person's transparency level, as the window will;
+  before, it was drawn solid black for that moment, between the bare glass and the window.
+- In the Mac's app menu, Settings… and Quit Localix Code carry the system's symbols (a gear, a
+  closed window) beside About, Hide and Show All, and line up with them; they stood bare at the
+  menu's edge.
+- Plan Usage reads as the rest of Settings: each agent is a group named for it, with the plan
+  and account it says and when its figures were said under the name; each limit is a row, its
+  name over when it resets, then its share and a short meter at the row's end. Before, bars as
+  wide as the page read as rules, the notes were tiny, and one agent's block ran into the next.
+  An empty section's one line ("No agent reports plan usage.") starts with the page's column: in
+  a wide window it stood left of the page's title.
+- A field, a search, a choice and a stepper are one family: one height, one hairline, one corner
+  and one focus, where they were two heights with two kinds of edge, and a choice ends in the
+  ui's chevron, not a filled triangle. Escape in any search clears what was typed before
+  anything around it hears the key.
+- The page opens on the window, never on a sentence that waits: a browser or app that signed in
+  before (or a tab back from signing in) draws the window's frame at once, its bar naming the
+  machine and project it last showed and its side at the width it had, each part that waits drawn
+  as a skeleton until the window takes its place; one that never signed in shows the ways in at
+  once. The "One moment…" step is gone. Every place that waits draws its rows where they will
+  stand: the choice of a project while its machine is reached, Plan Usage, Agents, the Localix
+  Account and a machine's devices while they are read, a file, a diff, a folder, the board, Git,
+  the model picker, a new chat starting and the account at the side's foot. A page of Settings no
+  longer says "No agent reports plan usage." while the machine is still being reached.
+- A window with no project open holds its side, as every window does: the machine's recent
+  projects and every project's chats, each under its project's name; Show Sidebar and Hide
+  Sidebar in the bar's menu and ⌃⌘S fold it into its rail. A chat chosen there, from the side,
+  Chat History or the palette, opens its project with that chat in front.
+- Signing in opens on a screen that says what the product is ("Your coding agents on your
+  machines") and offers its ways as equal rows, Continue with GitHub and Continue with Google,
+  where the first was a filled button and the second read as a link; under them one line says
+  what signing in shares: nothing is posted and no repository is read.
+- A chat opened on a device that may only watch it shows its turn waiting while it waits on a
+  question: the question goes only to a device that may answer it, so the chat takes the wait from
+  the session's row, as the list does. Before, it showed the turn running once its history was
+  read, and kept it so until the turn ended.
+- A browser's request to join an account survives a reload and a dropped socket: its id, its
+  one-time key (a handle that cannot be read out) and the device that took it are kept beside the
+  device's keys, the device written before the browser reveals anything, and the browser asks
+  again with the same request, told where it stands and how long its code holds. Closing a tab
+  cancels nothing; signing out gives the request up. A request that ends says why in plain words
+  (a device gone, none able to take it, all busy, the account's list refusing it, the time run
+  out, a no, too many requests with the moment a new one is taken). The Mac app no longer lets
+  its own page in by its name: every device is let in by a person typing its code.
+- Signing out of the Web waits for the session service's answer: one that does not come leaves
+  the browser signed in and says so, and a browser signed out is not signed in again by itself at
+  its next load. The relay's address is taken over plain `http://` only on this computer.
+- The Web in a browser holds no token: it signs in through Localix Code's session service, under
+  its own origin and folder (`/auth`, `/code/auth` on the local stand). The page asks who is signed
+  in at each load, leaves for `/auth/signin` to sign in and comes back to the path it left, reads a
+  failed sign-in once from `?signin=`, and asks the service for its machines, the trust log and each
+  socket's ticket, signing its proof over the digest that came with the ticket. While a socket to
+  a machine is open its deadline is moved a minute before it ends (`/auth/keep`). Any ask answered
+  `401` ends the session in the page; Sign Out ends it at the service. No refresh token is kept in
+  the tab any more, and nothing of the session but whether this browser signed in before. A browser
+  that signed in before signs in again once, as a new client: its device joins the account again.
+  The app on the Mac and the phone still signs in itself and holds its own tokens.
+- The relay serves the Mac app's own page: `tauri://localhost` may be named among a pages'
+  client's origins, beside `https://host[:port]` and `http` on a loopback host. No site in a
+  browser can have that origin.
+- The relay gives a person the whole five minutes to type a new device's code: it ended the
+  request a minute after the other device accepted it. An approval that comes too late ends the
+  request as timed out and tells the new device, which no longer goes on showing its code.
+- A request to join an account survives a reload and a relay restart: the relay keeps each
+  request in its store (`relay.enrollments`), answers `held` with where it stands and how long it
+  has left, and a device that comes back with the same request is told the step it missed or how
+  it ended. The first accept wins in the store, the accepting device's add and the request's end
+  are written together (`POST /v1/log` naming the `rid`), and a request now ends with a reason a
+  device can act on (`approver_gone`, `unavailable`, `busy`, `trust_conflict`, `limited` with
+  `retryAfterMs`); one device that cannot answer no longer ends a request another can. Each
+  device may ask five times in ten minutes. The relay serves pages of more than one client, each
+  from its own origins (`[[pages]]`), and holds a page's sockets to the sign-in (`gid`) their
+  ticket came from.
+- Localix Code has a session service of its own, `session-server` in `server/`
+  (`server/docs/SESSION.md`): it signs a browser in to Localix ID as the confidential client
+  `code-web`, keeps the account's tokens itself (the refresh token sealed, the cookie only as its
+  digest) and answers the page's four asks under `/auth`: who is signed in, the machines, the
+  trust log and a ticket for one socket at the relay, with the deadline of the page's sockets
+  moved by `/auth/keep`. A session ends by sign-out (revoked at the issuer), by the issuer's
+  back-channel, or when the issuer refuses its refresh. Its image,
+  `ghcr.io/localixai/localix-code-session`, releases with the relay's and the Web's on a
+  `server-v<version>` tag. The page does not use it yet.
+- A release of the Web reaches a browser at its next load: the page asks for its script and its
+  stylesheet by their digests, since the edge in front kept a `.js` in the browser for four
+  hours whatever the server said, and a person went on running the release before. A browser is
+  remembered as signed in from its sign-in on, not only once a machine let it in, so its next tab
+  signs in by itself.
+- The Web names who is signed in: a session with no name kept (the account service did not
+  answer at the sign-in) asks again at the next load, and a person with no picture is drawn as
+  their initials, two letters as the account's own page draws them.
+- Plan usage is honest about its age: a window whose own reset has passed shows no figure (what it
+  held before says nothing of now: "Reset 3d ago; it was at 88% before"), is never drawn in the
+  warning tone and earns no warning over the composer; "Resets now" is said only at the moment
+  itself; stale figures say when they were last said and that the agent's next reply brings
+  today's.
+- A terminal the machine's owner must allow says so while it waits ("Waiting for a yes on the
+  machine…"), not "Starting the shell…" for a minute. On the machine the question is refused by
+  Deny alone: Escape and the close put it away, and it waits in the Event Center ("Chrome asks
+  for a terminal"), whose row shows it again.
+- A device's ask on the machine (a terminal for a browser of the account) is answered for as long
+  as the person chooses: Once (what the question opens on), For Now (while the device stays
+  connected), or Always, each
+  with a line saying what it means. Before, every Allow was for good.
+- A device has a role on each machine, given by the machine: View, Work or Manage. Letting a
+  new device in ("Add Ana’s iPhone to Your Account?") asks its role on the machine it is let in
+  from, under its code, Work unless the person chooses otherwise. A machine's Devices page lists
+  every device of the account with its role in words (one the machine gave nothing says "Not
+  allowed yet"); a device's own page gives its role and its terminal's rule (Ask, Always, Never),
+  each with a line of what it means, and removes it after asking. A device with no role on a
+  machine sees that machine as "Not allowed yet", with where a role is given. Needs localixd
+  0.10.0.
+- Signing an agent in by its own program is a step, not a terminal to decipher: where the
+  program asks to open a page, the panel says where to continue ("Continue on github.com"),
+  shows the code to type there with its copy, and opens the page by a button (the address read
+  whole across the rows it wrapped over); the program's screen is one step away. A page that
+  comes back to the machine itself says so where the machine is reached from afar. A program
+  that names no page (a menu) is answered on its screen as before, and Tab there moves the focus
+  on instead of holding the keyboard. A program that ended is no longer "checked" forever: an
+  agent that cannot say who is signed in, or still says it is signed out, is told plainly, with
+  Try Again.
+- Settings' Localix Account on the Web is a page, not one row: who is signed in at the top (the
+  picture or the initials, the name, the address), where this device stands in the account ("In
+  your account", "Waiting for approval" with where to allow it and its code, "Not allowed" with
+  why and Ask Again), the account's own page, and Sign Out.
+- The dialog that lets this device in can say how long its code is still good for, and where the
+  account limits asking, Ask Again waits and says for how long. Both show once the host knows
+  the times.
+- The composer no longer steps down as a reload goes on: where the branch and changes chips
+  stood over it for a folder, their place is kept from the first frame until the folder's Git is
+  read again.
+- The Web says what its page may load and run (Content-Security-Policy): scripts and styles from
+  its own origin alone, no inline script and no eval, requests to its own origin and to a localixd
+  of this computer, pictures over https, nothing framed or embedded. A script injected into the
+  page does not run.
+- A reload no longer flashes or jumps at its start: the first frame is the window's own ground
+  in the person's Appearance (not a white page while the script is read); the chats' placeholders
+  stand under the new session's row, where the chats come, and are one line tall where the rows
+  are, so the list does not move as it fills.
+
+## 0.12.1
+
+- Signing in on the Web holds: only the account service saying the sign-in is gone ends it (a
+  busy or unreachable service, or any other error, keeps it and is tried again after a wait that
+  grows from 5 seconds to 5 minutes, never in a tight loop); one refresh runs at a time; a
+  sign-in that did end says so on the ways in. A new tab or window of a browser that signed in
+  before is in by itself, with no press, while the browser is signed in to the account; a browser
+  that signed out is never signed in again behind the person's back.
+- "Allow This Browser" shows only when a request to join really went out: a browser the account
+  already holds is checked quietly and asked nothing. A browser not let in is told why in its own
+  words (the relay not reached, too many requests in ten minutes, the codes not matching, no
+  device answering in time), no longer "the connection closed" for all of them; one whose kept
+  list of the account's devices no longer matches the account's can start over. A relay that
+  refuses a fresh token is "out of reach", not a sign-out.
+- A device asking to join is refused by Deny alone: Escape, the dialog's close and a press
+  outside put the question away, the request stays waiting, and its row in the Event Center
+  shows the question again.
+- A machine's state reads the same on its page and in About This Machine: a machine reached from
+  afar is "Connecting…" (never "Starting…", which is a localixd of this computer coming up),
+  "Waiting for approval" while this device is not let in yet, "Not allowed yet" with the reason
+  when it was refused, "Offline" when it is away. The glyph beside it is named for what it does
+  (Restart localixd, or Try Again) and is not shown where nothing a person presses would help.
+- Add Another Computer opens on a window with a machine in use: it went blank ("the ui was
+  mounted without a host").
+
+## 0.12.0
+
+- New Terminal opens the shell it asked for on every size, however late the machine answers: on a
+  phone over the relay it showed nothing (or the terminal opened before), since the request read
+  its answer from the main pane. Each request now opens its shell in a pane of its own and opens
+  it as a file opens; a second press while one opens is a second shell, and a shell that does not
+  start is said.
+- The phone, in the app and in a browser, laid out again from a phone's own conventions: text at
+  a phone's size (body 16, titles 17 and 20) and a true black ground in the dark; the top line
+  with no edge and no ⋯ (New Chat's pencil and, with events, a bell at its end), the machine named
+  beside the project; the drawer's top one line, the project as its title over the machine it is
+  on, that opens that machine's projects in the drawer (the top line the machine's name with its state
+  under it, leading to the machine's own page; under it only projects, each its name over its
+  folder, the open one checked, a row slid left offering Pin and Remove as quiet glyphs, Remove
+  taking it off the list and leaving its folder; the line's + Open Folder; its ‹ one step up to
+  Machines: the machines this device runs first, then the others, each its name over its state
+  in words, one out of reach faint, a row slid left offering Details and Remove, the line's + the
+  one Add Machine; the first 30 of a list shown with the count of the rest, and a field that
+  finds any of thousands), and at the line's end the shown tab's own acts (Files' New File and New Folder)
+  instead of a band over its list; a row in the drawer its words alone (no agent's or terminal's
+  mark per row, no time beside its day), a state at its end; its tabs Chats, Files, Git and Terminals, a tab pressed chosen at once (it
+  no longer stops on a page it passes); no board on a phone; a new chat the lab's mark alone
+  with a short "Ask anything", the mode its glyph and Send a round button, no tip over it; menus
+  and sheets on the page's ground over a black veil, their rows 52 points, none lit before a key;
+  Settings flat rows of 56 points with chevrons and no glyph per row, a section titled by the top
+  line, a page inside it (a machine) by its own name with Back one step up, a choice a row with
+  its value and a chevron at its end that opens the system's picker; a menu in a sheet its rows'
+  words, the chosen one's check at the row's end; every word one of eight text roles,
+  drawn alike on every screen (docs/ui.md), in the system's own face with no fill under a row;
+  the model picker a sheet under a finger, as tall as what it holds; a document's sheet nearly
+  the whole screen. Settings' hints say what a setting does in a line or two. The sign-in and first screens show the lab's mark, the sign-in's
+  ways as buttons without a sentence repeated under each, and the places as rows with no fill.
+  A menu fixed at its button slides inside the window when it would cross its edge.
+- On a phone a question before something that cannot be undone (Remove, Sign Out) rises as a
+  sheet on the page's ground, the act and Cancel a thumb's full width, never a grey card; a
+  stopped machine of the phone leaves the window whole (its drawer, Settings, the other
+  machines) and says so where a new chat would, with Start; under the system's bars the window
+  is the page's own colour, so no grey strip shows at the screen's foot; a framed field under a
+  finger is 44 tall; the model sheet has one search, the registry's on Add Agent. A list row may
+  slide its actions out from its end (one open at a time, a long press too, its buttons reached
+  by the keyboard). A server of the phone is run from its own page in Settings' Machines: its
+  state, Start or Stop under it, its devices, facts and log, then Rename, Repair and Keys, and
+  Remove last in red; Settings' Machines lists machines as the drawer does, and the account's
+  page there has Manage Account and Sign Out as rows. A dark sheet has a hairline along its top.
+- Under a finger on a wide window (a tablet, an unfolded phone) the side's tabs are no filled
+  blocks (the chosen one by its ink), and the start rows show no keys to press. A document's tab
+  reads at the size of the chat's tab beside it. A long name in a phone's top line ends in an
+  ellipsis.
+- On a phone, in the app and in a browser: the top line opens the drawer with ☰ (always, even
+  with no project) and names a chat not sent yet "New chat"; the drawer is opaque, New Chat in
+  words at its foot; a file's sheet lies on the page's ground, its line numbers and its text one
+  colour; Settings has Back in the top line and no Back to App or search under it; Board is
+  offered only with a project open. A Settings section names itself in the top line, its Back
+  leading to the list; under a finger no tip tells of dropping a file or of Shift+Enter; the new
+  chat on screen is no row of its own in the drawer.
+- Localix Code's site and docs are at localix.ai/code; code.localix.ai is Localix Code itself in a
+  browser, its relay at code.localix.ai/relay. Settings' Website, the first run's download and the
+  links to the docs and the Chrome extension's pages follow; the old addresses redirect.
+
+## 0.11.1
+
+- The phone's own server installs localixd 0.9.0 (pinned with its digest and size; it was 0.8.0),
+  the daemon 0.11.0 is built for: 0.11.0's update manifest was refused for that, so the Mac
+  updates from 0.10.0 straight to this release.
 
 ## 0.11.0
 

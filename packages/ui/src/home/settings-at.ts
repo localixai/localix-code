@@ -2,28 +2,26 @@
  * The sections of the one Settings (TERM-121) and how a way into it asks for one. Every place
  * that opens something to set (the gear, ⋯'s Plan Usage, Agents and Machines, localixd in the
  * foot, the crumbs' Machines…) asks Settings for its section here and opens the one Settings tab;
- * none opens a tab of its own. The section shown lives here, so Settings opened again opens where
- * it was; an ask carries a number, so asking for the same section again still brings it forward
- * (the machine in use's page, from localixd in the foot), and a pick in the list is an ask too.
- * Narrow (a phone), a section's page stands over the list; whether it does lives here too, so the
- * phone's Back takes it off before Settings itself (`phone-work.ts`).
+ * none opens a tab of its own. Where Settings stands is the window's route (`window-router.ts`):
+ * its section, the machine page in Machines and, narrow (a phone), its list, each a step a person
+ * goes Back from, so a reload, a link, Back and Forward come to it. Settings opened again beside
+ * the panes opens on the section it showed last; an ask carries a number, so asking for the same
+ * section again still brings it forward (the machine in use's page, from localixd in the foot).
+ * The way down a section's own pages below that (a machine's Log), which a phone's top line names
+ * in place of the section's head, is claimed by the section's head here.
  */
+import type { SettingsRoute } from '@localix-code/contracts'
+import { SETTINGS_SECTIONS } from '@localix-code/contracts'
 import { useSyncExternalStore } from 'react'
+
+import { isPhone } from '../lib/screen.ts'
+import { followRoute, goTo, goUp, routeNow } from '../workspace/window-router.ts'
 
 import type { IconName } from '../lib/icon-names.ts'
 import type { AppPage } from '../slots.tsx'
+import type { PanelHead } from './panel-head.tsx'
 
-export const SETTINGS_PLACES = [
-  'account',
-  'machines',
-  'agents',
-  'usage',
-  'general',
-  'appearance',
-  'terminal',
-  'keyboard',
-  'about',
-] as const
+export const SETTINGS_PLACES = SETTINGS_SECTIONS
 export type SettingsPlace = (typeof SETTINGS_PLACES)[number]
 
 /** How a section reads in the list and over its page. */
@@ -113,42 +111,109 @@ const PLACE_FOR: { readonly [P in AppPage]: SettingsPlace | null } = {
   daemon: 'machines',
 }
 
-/** The section Settings shows, whether Machines opens on the machine in use, and the ask's number. */
+/** The section Settings shows, whether Machines opens on the machine in use or on another by its
+ *  id, and the ask's number. */
 export interface SettingsAt {
   readonly place: SettingsPlace
   readonly here: boolean
+  /** Machines: the machine whose page it opens on; null for the list (or `here`). */
+  readonly machine: string | null
   readonly n: number
 }
 
-let at: SettingsAt = { place: 'general', here: false, n: 0 }
-// Narrow, whether the section's page stands over the list: each ask puts it there, Back and the
-// page's ‹ take it off, and Settings opened with no section asked for opens on its list.
+/** The section shown last: where Settings opens again beside the panes (a default, no place). */
+let last: SettingsPlace = 'general'
+let n = 0
+let at: SettingsAt = { place: last, here: false, machine: null, n }
 let over = false
+// The way down the shown section's pages; [] at the section itself.
+const NO_PATH: readonly PanelHead[] = []
+let path = NO_PATH
 const listeners = new Set<() => void>()
-
-/** Shows `place` in Settings (`here`: the machine in use's page, where the place is Machines). */
-export function askSettings(place: SettingsPlace, here = false): void {
-  at = { ...at, place, here, n: at.n + 1 }
-  over = true
-  tell()
-}
-
-/** Puts the section's page over the list (narrow) or takes it off, back to the list. */
-export function putSectionOver(next: boolean): void {
-  if (over === next) return
-  over = next
-  tell()
-}
 
 function tell(): void {
   for (const listener of listeners) listener()
 }
 
-/** Asks Settings for what an older way in (`page`) leads to; Settings itself keeps its section. */
+/** Reads Settings' place from the route again, its readers told where it moved. */
+function follow(): void {
+  const shown = routeNow().settings
+  if (shown?.section) last = shown.section
+  const next = {
+    place: shown?.section ?? last,
+    here: shown?.here ?? false,
+    machine: shown?.machine ?? null,
+    n,
+  }
+  const nextOver = shown !== null && shown.section !== null
+  if (JSON.stringify(next) === JSON.stringify(at) && nextOver === over) return
+  at = next
+  over = nextOver
+  tell()
+}
+followRoute(follow)
+
+/** Settings at `target`: a step where Settings was shut, down from Machines to a machine's page,
+ *  or (narrow) down from its list to a section; else a change in place. */
+function openAt(target: SettingsRoute): void {
+  const now = routeNow()
+  const shown = now.settings
+  // A machine's page is a step down from Machines at any width; narrow, a section from the list.
+  const toPage = target.machine !== null || target.here
+  const deeper =
+    shown !== null &&
+    ((toPage && shown.machine === null && !shown.here) ||
+      (isPhone() && shown.section === null && target.section !== null))
+  // Narrow, a section asked for with Settings shut opens over its list, Back's step between.
+  const list = { section: null, machine: null, here: false }
+  if (shown === null && isPhone() && target.section !== null)
+    goTo({ ...now, settings: list }, 'step')
+  goTo({ ...routeNow(), settings: target }, shown === null || deeper ? 'step' : 'place')
+  n += 1
+  follow()
+}
+
+/** Shows `place` in Settings (`here`: the machine in use's page, where the place is Machines). */
+export function askSettings(place: SettingsPlace, here = false): void {
+  openAt({ section: place, machine: null, here: place === 'machines' && here })
+}
+
+/** Narrow, back from the section's page to Settings' list (`false`); `true` shows the section. */
+export function putSectionOver(next: boolean): void {
+  const now = routeNow()
+  const shown = now.settings
+  if (shown === null || next === (shown.section !== null)) return
+  if (next) return askSettings(last)
+  goUp({ ...now, settings: { section: null, machine: null, here: false } })
+}
+
+/** Back from a machine's page in Machines to its list. */
+export function leaveMachinePage(): void {
+  const now = routeNow()
+  const shown = now.settings
+  if (shown === null || (shown.machine === null && !shown.here)) return
+  goUp({ ...now, settings: { section: 'machines', machine: null, here: false } })
+}
+
+/** Puts the way down the section's pages, as its head claims it; [] as the section shows itself. */
+export function putSectionPath(next: readonly PanelHead[]): void {
+  if (path === next) return
+  path = next.length === 0 ? NO_PATH : next
+  tell()
+}
+
+/** Shows a machine's own page in Settings' Machines, by its id. */
+export function askMachine(id: string): void {
+  openAt({ section: 'machines', machine: id, here: false })
+}
+
+/** Asks Settings for what an older way in (`page`) leads to: Settings itself opens on its list
+ *  (narrow) or the section it showed last, or stays where it stands when open. */
 export function askSettingsFor(page: AppPage): void {
   const place = PLACE_FOR[page]
-  if (place !== null) askSettings(place, page === 'daemon')
-  else putSectionOver(false)
+  if (place !== null) return askSettings(place, page === 'daemon')
+  if (routeNow().settings !== null) return putSectionOver(false)
+  openAt({ section: isPhone() ? null : last, machine: null, here: false })
 }
 
 const subscribe = (listener: () => void) => {
@@ -171,5 +236,14 @@ export function useSectionOver(): boolean {
     subscribe,
     () => over,
     () => false,
+  )
+}
+
+/** The way down the shown section's pages, for a top line that names the page shown. */
+export function useSectionPath(): readonly PanelHead[] {
+  return useSyncExternalStore(
+    subscribe,
+    () => path,
+    () => NO_PATH,
   )
 }

@@ -12,14 +12,16 @@ import type {
   AccountState,
   JoinRequestView,
   LocalixAccountView,
+  ShellRule,
 } from '@localix-code/contracts'
 import { ACCOUNT_STATES, TRUST_STANDINGS } from '@localix-code/contracts'
 
+import { onShellIntent } from './devices.ts'
 import { refused } from './errors.ts'
 import type { Answers } from './answers.ts'
 import type { CallError } from './link.ts'
 import type { Tx } from './tx.ts'
-import { call, emit, log } from './tx.ts'
+import { call, effect, emit, log } from './tx.ts'
 import type { Obj } from './wire.ts'
 import { bool, child, list, obj, str } from './wire.ts'
 
@@ -188,8 +190,25 @@ export function onRequest(tx: Tx, payload: unknown): void {
 }
 
 /** An answer that said the account's devices as they are now, after an act. */
-function onTrustAct(tx: Tx, rid: string | null, payload: unknown): void {
-  show(tx, { ...trustOf(payload), ...(rid ? { requests: without(tx, rid) } : {}) })
+function onTrustAct(tx: Tx, rid: string | null, payload: unknown, shell?: ShellRule): void {
+  // An act's answer is the log's state only where it says the standing: an approval answers
+  // with the device let in, and the state follows by `trust/changed`; read as a state, it would
+  // empty the account's devices until then.
+  const state = str(obj(payload), 'standing') === null ? {} : trustOf(payload)
+  show(tx, { ...state, ...(rid ? { requests: without(tx, rid) } : {}) })
+  // A device let in whose role on this machine could not be written: it is in the account and
+  // may do nothing here yet, which the person must be told rather than find out.
+  const unkept = str(obj(payload), 'grantError')
+  if (unkept !== null) {
+    const text = `The device was let in, but its role was not kept: ${unkept}`
+    log(tx, 'warn', text)
+    effect(tx, { kind: 'notify', level: 'error', text, session: null })
+    return
+  }
+  // The terminal rule chosen with the approval, set on the device its answer names.
+  const device = str(obj(payload), 'device')
+  if (shell !== undefined && device !== null)
+    onShellIntent(tx, { type: 'devices.shell', device, rule: shell })
 }
 
 function onBegun(tx: Tx, payload: unknown): void {
@@ -236,8 +255,17 @@ const ACTS: Acts = {
     call(
       tx,
       '_ai.localix/trust/approve',
-      { rid: intent.rid, code: intent.code },
-      { kind: 'trust', what: 'The device was not let in', rid: intent.rid },
+      {
+        rid: intent.rid,
+        code: intent.code,
+        ...(intent.role === null ? {} : { grant: { profile: intent.role } }),
+      },
+      {
+        kind: 'trust',
+        what: 'The device was not let in',
+        rid: intent.rid,
+        ...(intent.shell === null ? {} : { shell: intent.shell }),
+      },
     ),
   'device.deny': (tx, intent) => {
     show(tx, { requests: without(tx, intent.rid) })
@@ -297,7 +325,7 @@ export const ACCOUNT_ANSWERS: Pick<
     },
   },
   trust: {
-    ok: (tx, tag, result) => onTrustAct(tx, tag.rid, result),
+    ok: (tx, tag, result) => onTrustAct(tx, tag.rid, result, tag.shell),
     fail: (tx, tag, error) =>
       tag.what === null
         ? log(tx, 'warn', `the account's devices could not be read: ${error.message}`)

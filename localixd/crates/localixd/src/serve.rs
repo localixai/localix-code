@@ -177,6 +177,7 @@ async fn serve(
     let (settings, plan) = decided(&home, log, serving)?;
     let mut probes = crate::probes::Probes::default();
     let started = boot::boot(&home, env, &mut probes).await?;
+    crate::devices::migrate_at_start(&home, log);
     let access = AccessFile::read(&home, env)?;
     let store = crate::store::open(&home.join("daemon.db"), log).map_err(BootError::from)?;
     let kept = (chosen(&store, log), assembly::terminal_limits(&settings));

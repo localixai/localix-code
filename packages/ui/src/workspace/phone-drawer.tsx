@@ -1,10 +1,12 @@
 /**
- * The workspace's side on a phone: the drawer as glass across the whole screen, as the phone's
- * app has it (`styles/drawer.css`). At its top, where the person is: its host's places as one
- * line of the window bar's own steps (the machine / the project, `crumbs-face.ts`), each opening
- * its menu as a sheet; under them the pages, swiped or tapped: Sessions, Files, Git and
- * Terminals; past the last page a swipe closes it. At its foot, floating, New Work
- * Session (its pencil alone) and a capsule of Search, Settings and the account's picture
+ * The workspace's side on a phone: the drawer across the whole screen, opaque, as the phone's
+ * app has it (`styles/drawer.css`). At its top, one line: where the person is, its host's places
+ * as one switch (the project as the drawer's title over its machine, `place-rows.tsx`) opening a
+ * sheet of projects and machines, and at the line's end the shown page's own acts
+ * (`drawer-acts.ts`); under them the pages, swiped or tapped: Chats, Files, Git and
+ * Terminals; past the last page a swipe closes it. At its foot, floating, New Chat (its pencil
+ * and its name, the drawer's one primary action) and a capsule of Search, Settings and the
+ * account's picture
  * (its menu a sheet, where the host has no place of its own for it); Search turns the foot into a field that narrows
  * the chats. A swipe to the right across the chat pulls it out under the finger, one to one, and
  * a swipe back pushes it away (`lib/drawer-pull.ts`); Back, Escape, going to a chat from it and
@@ -16,6 +18,7 @@
 import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
+import { DrawerActs } from '../drawer/drawer-acts.ts'
 import { DrawerFoot } from '../drawer/drawer-parts.tsx'
 import type { DrawerPage } from '../drawer/drawer-pages.tsx'
 import { DrawerPages } from '../drawer/drawer-pages.tsx'
@@ -25,7 +28,7 @@ import { usePageSnapshot } from './snapshot.ts'
 import { useDragAway } from '../drag/drag-away.ts'
 import { useDrawerPull } from '../lib/drawer-pull.ts'
 import { CrumbsInRows } from './crumbs-face.ts'
-import { NEW_WORK_SESSION } from './keys.ts'
+import { putPlacesOver, usePlacesOver } from './places-over.ts'
 import { DrawerChats, DrawerTerminals } from './phone-drawer-lists.tsx'
 import type { SideProps, SideView } from './side.tsx'
 import { SidePages, shownView, sideViews } from './side.tsx'
@@ -33,7 +36,7 @@ import { SidePages, shownView, sideViews } from './side.tsx'
 export interface PhoneDrawerProps extends Omit<SideProps, 'fold' | 'sessionSearch'> {
   readonly open: boolean
   readonly set: (open: boolean) => void
-  /** The host's places, drawn as the drawer's large rows. */
+  /** The host's places, drawn as the drawer's switcher. */
   readonly places: ReactNode
   readonly terminals: {
     readonly open: (id: string) => void
@@ -52,7 +55,7 @@ function pagesOf(
 ): readonly DrawerPage[] {
   const side = SidePages(props)
   return [
-    { id: 'sessions', label: 'Sessions', body: <DrawerChats {...props} close={close} query="" /> },
+    { id: 'sessions', label: 'Chats', body: <DrawerChats {...props} close={close} query="" /> },
     ...(offered.includes('files') ? [{ id: 'files', label: 'Files', body: side.files }] : []),
     ...(offered.includes('git') ? [{ id: 'git', label: 'Git', body: side.git }] : []),
     {
@@ -72,9 +75,26 @@ function useDrawerFocus(open: boolean) {
   return sheet
 }
 
+/** The top line: where the person is, and at its end the shown page's acts. */
+function DrawerHead(props: {
+  readonly places: ReactNode
+  readonly acts: (node: HTMLElement | null) => void
+}) {
+  return (
+    <div className="lx-nav-head">
+      <div className="lx-nav-places">
+        <CrumbsInRows.Provider value>{props.places}</CrumbsInRows.Provider>
+      </div>
+      <div ref={props.acts} className="lx-nav-acts" />
+    </div>
+  )
+}
+
 export function PhoneDrawer(props: PhoneDrawerProps) {
   const { open, set } = props
   const [query, setQuery] = useState<string | null>(null)
+  // The end of the top line, where the shown page puts its acts (`drawer-acts.ts`).
+  const [acts, setActs] = useState<HTMLElement | null>(null)
   const sheet = useDrawerFocus(open)
   const { account, projects } = usePageSnapshot(props.store).view
   const close = () => set(false)
@@ -87,8 +107,12 @@ export function PhoneDrawer(props: PhoneDrawerProps) {
   })
   // A row dragged to the right edge carries on into the chat under the drawer.
   useDragAway(open, close)
+  // The Projects page stands over the pages while it is open; the drawer shut takes it off.
+  const over = usePlacesOver()
   useEffect(() => {
-    if (!open) setQuery(null)
+    if (open) return
+    setQuery(null)
+    putPlacesOver(false)
   }, [open])
   const go = (then: () => void) => () => {
     close()
@@ -111,40 +135,40 @@ export function PhoneDrawer(props: PhoneDrawerProps) {
         if (event.key === 'Escape' && !event.defaultPrevented) close()
       }}
     >
-      <div className="lx-nav-body">
-        {query === null ? (
-          <>
-            <div className="lx-nav-places">
-              <CrumbsInRows.Provider value>{props.places}</CrumbsInRows.Provider>
+      <DrawerActs.Provider value={{ node: acts, page: over ? '' : (pages[chosen]?.id ?? '') }}>
+        <div className="lx-nav-body" data-over={over || undefined}>
+          {query === null ? (
+            <>
+              <DrawerHead places={props.places} acts={setActs} />
+              <DrawerPages
+                pages={pages}
+                chosen={chosen}
+                choose={(index) => {
+                  const view = offered.find((each) => each === pages[index]?.id)
+                  if (view !== undefined) props.setView(view)
+                }}
+              />
+            </>
+          ) : (
+            <div className="lx-nav-page">
+              <DrawerChats {...props} close={close} query={query} />
             </div>
-            <DrawerPages
-              pages={pages}
-              chosen={chosen}
-              choose={(index) => {
-                const view = offered.find((each) => each === pages[index]?.id)
-                if (view !== undefined) props.setView(view)
-              }}
-            />
-          </>
-        ) : (
-          <div className="lx-nav-page">
-            <DrawerChats {...props} close={close} query={query} />
-          </div>
-        )}
-        <DrawerFoot
-          query={query}
-          setQuery={setQuery}
-          start={{
-            label: NEW_WORK_SESSION,
-            glyph: <Icon name="edit" size={18} />,
-            run: go(props.newSession),
-          }}
-          glyphs={{ search: glyph('search'), stop: glyph('cross') }}
-          searchLabel="Search Sessions"
-          actions={[{ label: 'Settings', glyph: glyph('gear'), run: props.settings }]}
-          end={props.account ? <AccountButton account={account} place="rail" /> : null}
-        />
-      </div>
+          )}
+          <DrawerFoot
+            query={query}
+            setQuery={setQuery}
+            start={{
+              label: 'New Chat',
+              glyph: <Icon name="edit" size={18} />,
+              run: go(props.newSession),
+            }}
+            glyphs={{ search: glyph('search'), stop: glyph('cross') }}
+            searchLabel="Search Chats"
+            actions={[{ label: 'Settings', glyph: glyph('gear'), run: props.settings }]}
+            end={props.account ? <AccountButton account={account} place="rail" /> : null}
+          />
+        </div>
+      </DrawerActs.Provider>
     </div>
   )
 }

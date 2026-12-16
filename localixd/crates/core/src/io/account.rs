@@ -7,8 +7,9 @@ use localixd_contracts::ext::account::{
     AttemptId, AuthBeginResult, AuthHow, AuthSignOutResult, AuthSnapshot,
 };
 use localixd_contracts::ext::machines::{MachineId, MachinesListResult};
+use localixd_contracts::ext::roles::RoleGrant;
 use localixd_contracts::ext::trust::{
-    RequestId, TrustEnrollKeyResult, TrustRequestsResult, TrustState,
+    RequestId, TrustApproveResult, TrustEnrollKeyResult, TrustRequestsResult, TrustState,
 };
 
 /// One call to the keeper, answered by [`Input::Account`](crate::Input::Account).
@@ -41,6 +42,8 @@ pub enum TrustAsk {
         code: String,
         /// The request; `None` matches the code among every request ready.
         rid: Option<RequestId>,
+        /// The new device's role on this machine, written once it is in the log.
+        grant: Option<Box<RoleGrant>>,
     },
     /// `_ai.localix/trust/deny`.
     Deny(RequestId),
@@ -94,6 +97,9 @@ pub enum AccountAnswer {
     EnrollKey(Box<TrustEnrollKeyResult>),
     /// Done, with nothing to answer.
     Done,
+    /// A device joined the log (`_ai.localix/trust/approve`): which, and whether its role here
+    /// was kept.
+    Approved(Box<TrustApproveResult>),
     /// A machines or trust call that cannot be made as things stand (not signed in, the relay
     /// off, no such request, a code that matches none): `-32600` with these words.
     Refused(String),

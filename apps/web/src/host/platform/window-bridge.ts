@@ -9,6 +9,8 @@
 interface Bridge {
   readonly feel?: (touch: string) => void
   readonly setLight?: (light: boolean) => void
+  /** The page's ground as `#rrggbb`, painted under the system's bars so they read as the page. */
+  readonly setGround?: (hex: string) => void
   readonly toBack?: () => void
   readonly takeBack?: () => void
   /** The edges' strips as JSON (`{"left":24,"right":24}`, the page's pixels). */
@@ -30,7 +32,32 @@ export function windowFeel(touch: string): boolean {
   return true
 }
 
-export const windowLight = (light: boolean): void => bridge()?.setLight?.(light)
+/** An opaque `rgb()`/`rgba()` colour as `#rrggbb`; null for any other (a see-through one). */
+export function hexOf(colour: string): string | null {
+  const parts = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/.exec(colour.trim())
+  if (parts === null || (parts[4] !== undefined && Number(parts[4]) < 1)) return null
+  return `#${parts
+    .slice(1, 4)
+    .map((part) => Number(part).toString(16).padStart(2, '0'))
+    .join('')}`
+}
+
+// The ground last told, so a resize that keeps it tells the window nothing.
+let told = ''
+
+/**
+ * Tells the window whether the page is light (its bars' icons) and the page's own ground, read
+ * from the page (`body`), so the strip under the system's bars is the page's colour at every size
+ * and in either scheme, never a near one of the shell's.
+ */
+export function windowLight(light: boolean): void {
+  const window = bridge()
+  window?.setLight?.(light)
+  const hex = hexOf(getComputedStyle(document.body).backgroundColor)
+  if (hex === null || hex === told || window?.setGround === undefined) return
+  told = hex
+  window.setGround(hex)
+}
 
 export const windowToBack = (): void => bridge()?.toBack?.()
 

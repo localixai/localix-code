@@ -106,7 +106,13 @@ impl Pair {
             Reason::Mismatch => happened(|e| *e == Event::ApproveOther),
             Reason::Timeout => happened(|e| matches!(e, Event::Wait(_))),
             Reason::User => happened(|e| *e == Event::CancelNewcomer),
-            Reason::Commitment | Reason::Accepted | Reason::Limited => false,
+            Reason::Commitment
+            | Reason::Accepted
+            | Reason::Limited
+            | Reason::Busy
+            | Reason::Unavailable
+            | Reason::ApproverGone
+            | Reason::TrustConflict => false,
         }
     }
 

@@ -13,6 +13,7 @@ import {
   chipText,
   formatCost,
   formatTokens,
+  lapsed,
   level,
   resetText,
   ringLevel,
@@ -69,20 +70,22 @@ test('when a window resets, and how old figures are', () => {
   expect(resetText(NOW + 180 * MIN, NOW)).toBe('Resets in 3h')
   expect(resetText(NOW + (6 * 24 + 7) * 60 * MIN, NOW)).toBe('Resets in 6d 7h')
   expect(resetText(NOW + 3 * 24 * 60 * MIN, NOW)).toBe('Resets in 3d')
-  expect(resetText(NOW - MIN, NOW)).toBe('Resets now')
+  expect(resetText(NOW - MIN / 2, NOW)).toBe('Resets now')
+  // Past its moment, it reset: never `Resets now` for days.
+  expect(resetText(NOW - (4 * 24 + 9) * 60 * MIN, NOW)).toBe('Reset 4d 9h ago')
   expect(agoText(NOW - 10_000, NOW)).toBe('just now')
   expect(agoText(NOW - 12 * MIN, NOW)).toBe('12m ago')
 })
 
 test('stale figures say how old they are', () => {
   const stale = plan([win('5-hour', 50, { seenAt: NOW - 12 * MIN })], { state: 'stale' })
-  expect(staleText(stale, NOW)).toBe('As of 12m ago, a window has reset since')
+  expect(staleText(stale, NOW)).toBe(
+    'Last said 12m ago. An agent says its usage as it works: its next reply brings today’s.',
+  )
   expect(updatedText(stale, NOW)).toBe('Updated 12m ago')
   const checked = plan([win('w', 1)], { state: 'stale', checkedAt: NOW - 3 * 60 * MIN })
-  expect(staleText(checked, NOW)).toBe('As of 3h ago, a window has reset since')
-  expect(staleText(plan([], { state: 'stale' }), NOW)).toBe(
-    'As of earlier, a window has reset since',
-  )
+  expect(staleText(checked, NOW)).toContain('Last said 3h ago.')
+  expect(staleText(plan([], { state: 'stale' }), NOW)).toContain('Last said earlier.')
   expect(updatedText(plan([]), NOW)).toBe('')
 })
 
@@ -131,8 +134,24 @@ test('a turn shows only the token kinds the agent gave', () => {
 
 test('harnesses that report nothing fold into one line', () => {
   expect(silentText([])).toBe('')
-  expect(silentText(['Codex'])).toBe("Codex doesn't report plan usage")
+  expect(silentText(['Codex'])).toBe('Codex doesn’t report plan usage')
   expect(silentText(['Codex', 'Gemini CLI', 'OpenCode'])).toBe(
-    "Codex, Gemini CLI and OpenCode don't report plan usage",
+    'Codex, Gemini CLI and OpenCode don’t report plan usage',
   )
+})
+
+test('a window past its own reset says no figure and warns of nothing', () => {
+  const old = win('Weekly', 88, {
+    resetsAt: NOW - 3 * 24 * 60 * MIN,
+    seenAt: NOW - 4 * 24 * 60 * MIN,
+  })
+  const live = win('5-hour', 20, { resetsAt: NOW + 60 * MIN })
+  expect(lapsed(old, NOW)).toBe(true)
+  expect(lapsed(live, NOW)).toBe(false)
+  expect(lapsed(win('w', 50), NOW)).toBe(false)
+  const stale = plan([old, live], { state: 'stale' })
+  expect(worstWindow(stale, NOW)?.label).toBe('5-hour')
+  expect(warningWindow(stale, NOW)).toBeNull()
+  expect(warningWindow(plan([old], { state: 'stale' }), NOW)).toBeNull()
+  expect(chipText(stale, NOW)).toBe('— wk · 20% 5h')
 })

@@ -5,8 +5,9 @@
  * machine's own port on this computer first when the target names one (localixd `docs/link.md`,
  * "The same stream on this machine"): the same handshake decides whether the machine there is
  * the one meant, and the relay is used when it is not. Each attempt is a new transport, so a new
- * ticket and a new handshake; the token is read at each
- * attempt, so one refreshed meanwhile is the one used. What follows an end is the core's
+ * ticket and a new handshake; the account's reach is read at each attempt (a bearer refreshed
+ * meanwhile, or the session service's asks), and the account is told while each socket is open
+ * (`opened`). What follows an end is the core's
  * (`recovery.ts`): this file decides nothing about retries. No folder is chosen unless the host
  * shows a project as a workspace (`workspace`): the machine's projects come from the machine.
  * Files of the device the page runs on are attached through the machine's localixd
@@ -15,7 +16,7 @@
  */
 import type { HostMessage, ViewId, WorkspaceAsk } from '@localix-code/contracts'
 import { viewId } from '@localix-code/contracts'
-import type { Log, PageClient } from '@localix-code/runtime'
+import type { Log, PageActions, PageClient } from '@localix-code/runtime'
 import type { ChromeParts, DaemonWindowParts, WindowDocs } from '@localix-code/runtime'
 import {
   attachAnswers,
@@ -30,7 +31,7 @@ import {
   workspaceAnswers,
   workspacePorts,
 } from '@localix-code/runtime'
-import type { Crypto, Scope } from '@localix-code/transport-relay'
+import type { Crypto, Reach, Scope } from '@localix-code/transport-relay'
 import { relayTransport, webCrypto } from '@localix-code/transport-relay'
 import type { DocsStore, WebPages } from '@localix-code/ui'
 
@@ -44,33 +45,62 @@ type Transport = ReturnType<typeof relayTransport>
 /** The page's one view of a machine. */
 const VIEW = viewId('machine') as ViewId
 
-/** Which machine, through which relay, as which account's device; the token as it is now. */
+/** Which machine, as which account's device, and how its relay is reached as it is now. */
 export interface MachineTarget {
-  readonly relay: string
+  readonly reach: () => Reach
   readonly scope: Scope
   readonly machine: string
-  readonly token: () => string
   /** This computer's own port to try before the relay (`LOCAL_ADDRESS`), or none. */
   readonly local: string | null
+  /** Told that a socket opened, until the returned call (`SignedIn.opened`); none, not told. */
+  readonly opened?: () => () => void
+}
+
+/** `transport`, the account told while it is open: from its first message to its end. */
+function told(transport: Transport, opened: () => () => void): Transport {
+  let release: (() => void) | null = null
+  let used = false
+  const done = () => {
+    release?.()
+    release = null
+  }
+  return {
+    start: (listener) =>
+      transport.start({
+        ...listener,
+        end: (reason) => {
+          listener.end(reason)
+          done()
+        },
+      }),
+    send: (text) => {
+      if (!used) {
+        used = true
+        release = opened()
+      }
+      transport.send(text)
+    },
+    close: () => transport.close(),
+  }
 }
 
 /**
  * The way to a machine through the relay: each attempt a new transport, so a new ticket and a
- * new handshake, with the token as it is at that moment.
+ * new handshake, with the account's reach as it is at that moment.
  */
 export function relayConnect(
   target: MachineTarget,
   crypto: Crypto = webCrypto,
 ): () => Promise<Transport> {
-  return () =>
-    Promise.resolve(
-      relayTransport(crypto, {
-        reach: { relay: target.relay, token: target.token() },
-        scope: target.scope,
-        machine: target.machine,
-        local: target.local,
-      }),
-    )
+  return () => {
+    const transport = relayTransport(crypto, {
+      reach: target.reach(),
+      scope: target.scope,
+      machine: target.machine,
+      local: target.local,
+    })
+    return Promise.resolve(target.opened ? told(transport, target.opened) : transport)
+  }
 }
 
 export interface MachineHostDeps {
@@ -100,6 +130,9 @@ export interface MachineHostDeps {
   readonly missed?: () => void
   /** Opens the window's folder browser (a new chat's Open Folder… with no project open). */
   readonly openFolder?: () => void
+  /** The problem's actions this host does beyond Retry (a phone's Install brings its server a
+   *  newer localixd); none, Retry alone. */
+  readonly actions?: PageActions
   /**
    * The window served to the agent of each chat as its own `window` tool (`agent-window.ts`):
    * that chat's tabs, terminals on the machine; none where the host serves none.
@@ -178,6 +211,7 @@ export function machineHost(deps: MachineHostDeps): PageClient {
           post: deps.post,
           copy: deps.copy,
           log,
+          ...(deps.actions ? { actions: deps.actions } : {}),
           // The client's one set of readers: a chip the composer offers is one the message reads.
           readers: parts.readers,
           own: () => ({
@@ -220,7 +254,7 @@ export function machineHost(deps: MachineHostDeps): PageClient {
               : {}),
           })
         : { log: (text) => log.debug(text) },
-    daemonActions: pageActions(),
+    daemonActions: pageActions(deps.actions),
     log,
     ...(served === undefined
       ? {}

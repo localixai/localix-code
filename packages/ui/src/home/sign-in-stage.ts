@@ -37,5 +37,6 @@ export function signInStage(agents: AgentsView, id: HarnessId): SignInStage {
     return { at: 'starting' }
   }
   if (SIGNED[agents.signedIn[id] ?? 'unknown']) return { at: 'signed' }
-  return { at: 'ways', why: agents.failed?.id === id ? agents.failed.message : null }
+  const failed = agents.failed
+  return { at: 'ways', why: failed?.id === id && SIGNING[failed.action] ? failed.message : null }
 }

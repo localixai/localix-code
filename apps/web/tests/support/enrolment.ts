@@ -13,6 +13,7 @@ type Rigged = {
   relayEnrolment: Enrolment
   relayGiveUp: () => void
   relayKept: (ready: unknown) => Promise<Record<string, unknown> | null>
+  relayStartOver: (ready: unknown) => Promise<void>
 }
 
 export const enrolment = (page: Page) =>
@@ -26,6 +27,10 @@ export const giveUp = (page: Page) =>
 
 export const kept = (page: Page, rig: RelayRig) =>
   page.evaluate((ready) => (globalThis as unknown as Rigged).relayKept(ready), rig.ready)
+
+/** The page starts its kept copy of the account's log over, its keys kept. */
+export const startOver = (page: Page, rig: RelayRig) =>
+  page.evaluate((ready) => (globalThis as unknown as Rigged).relayStartOver(ready), rig.ready)
 
 /** The code once the page shows it. */
 export async function shownCode(page: Page): Promise<string> {

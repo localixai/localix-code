@@ -10,6 +10,7 @@ import type { Reach } from '../home/no-folder.tsx'
 import { NoFolder } from '../home/no-folder.tsx'
 import type { PageStore } from '../page/store.ts'
 import { useSlots } from '../slots.tsx'
+import { listsYet } from './recent-projects.tsx'
 import { usePageSnapshot } from './snapshot.ts'
 
 /** How each phase of the connection stands for opening a project. */
@@ -25,8 +26,11 @@ export function ProjectChoice({ store }: { readonly store: PageStore }) {
   const { view } = usePageSnapshot(store)
   const slot = useSlots().machines
   const entry = slot?.list.find((each) => each.id === slot.current)
-  const reach: Reach =
+  const now: Reach =
     slot !== undefined && entry === undefined ? 'none' : REACH[view.connection.phase]
+  // Answered, its projects not listed yet: the chooser's rows still wait, never "none yet".
+  const reach: Reach =
+    now === 'ready' && view.projects.length === 0 && listsYet(view) ? 'starting' : now
   return (
     <div className="lx-project-choice">
       <NoFolder

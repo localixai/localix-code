@@ -115,6 +115,12 @@ pub struct Change {
         deserialize_with = "present",
         skip_serializing_if = "Option::is_none"
     )]
+    pub sign_in: Option<Bounded<localixd_harness::sign_in::SignInRule, 1, 8>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub unguarded_modes: Option<Bounded<Mode, 0, 50>>,
     #[serde(
         default,
@@ -145,6 +151,7 @@ impl Change {
             subagents,
             turns,
             limits,
+            sign_in,
             unguarded_modes,
             sessions_at,
         } = self.clone();
@@ -165,6 +172,7 @@ impl Change {
             subagents: subagents.or_else(|| base.subagents.clone()),
             turns: turns.or_else(|| base.turns.clone()),
             limits: limits.or_else(|| base.limits.clone()),
+            sign_in: sign_in.or_else(|| base.sign_in.clone()),
             unguarded_modes: unguarded_modes.or_else(|| base.unguarded_modes.clone()),
             sessions_at: sessions_at.or_else(|| base.sessions_at.clone()),
         }

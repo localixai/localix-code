@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from 'react';
-import type { Build } from '@/shared/config';
+import { onSite, type Build } from '@/shared/config';
 import { Action } from '@/shared/ui';
 import { system } from './system';
 import './Download.css';
@@ -16,7 +16,7 @@ export function Download({ builds, bare = false, after, children }: { builds: Bu
   const main = builds.find((build) => build.os === os) ?? builds[0];
   if (!main) return null;
   const button = (
-    <Action href={main.href} filled>
+    <Action href={onSite(main.href)} filled>
       {main.label}
     </Action>
   );
@@ -33,7 +33,7 @@ export function Download({ builds, bare = false, after, children }: { builds: Bu
         {others.map((build) => (
           <span key={build.os}>
             {' · '}
-            <a href={build.href}>{build.also}</a>
+            <a href={onSite(build.href)}>{build.also}</a>
           </span>
         ))}
         {after && <span> · {after}</span>}

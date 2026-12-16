@@ -84,6 +84,8 @@ export interface TerminalScreen {
   readonly rows: number
   /** Every row of the screen, top first: `rows` of them. */
   readonly lines: readonly TerminalRow[]
+  /** For each row, whether its line goes on in the next row (it wrapped there). */
+  readonly wrapped: readonly boolean[]
   /** Null while the program hides it or it is out of view. */
   readonly cursor: TerminalCursor | null
   /** Null until the daemon says them: the page's own. */
@@ -103,7 +105,12 @@ export interface TerminalFrame {
   readonly cols: number
   readonly rows: number
   readonly full: boolean
-  readonly lines: readonly { readonly y: number; readonly spans: TerminalRow }[]
+  readonly lines: readonly {
+    readonly y: number
+    readonly spans: TerminalRow
+    /** The line goes on in the next row. */
+    readonly wrapped: boolean
+  }[]
   readonly cursor: TerminalCursor | null
   readonly alternate: boolean
   /** Null: unchanged since the previous frame. */
@@ -163,10 +170,23 @@ export interface TerminalEnd {
  * Where an agent's sign-in program stands: asked of the daemon, running on its terminal, ended
  * (its terminal kept, so its last screen shows), or refused before it started.
  */
+/**
+ * What the agent was asked once its program ended: nothing (the program did not end well), how it
+ * stands and no answer yet (`asked`), its answer came (`said`: the agents' own state says which),
+ * or it cannot say (`silent`: an agent with no status to ask), so nothing waits on it forever.
+ */
+export const SIGN_IN_ASKED = ['none', 'asked', 'said', 'silent'] as const
+export type SignInAsked = (typeof SIGN_IN_ASKED)[number]
+
 export type SignInRunState =
   | { readonly at: 'opening' }
   | { readonly at: 'running'; readonly terminal: string }
-  | { readonly at: 'ended'; readonly terminal: string; readonly end: TerminalEnd }
+  | {
+      readonly at: 'ended'
+      readonly terminal: string
+      readonly end: TerminalEnd
+      readonly agent: SignInAsked
+    }
   | { readonly at: 'failed'; readonly why: string }
 
 /**
@@ -191,6 +211,7 @@ export function blankScreen(cols: number, rows: number): TerminalScreen {
     cols,
     rows,
     lines: Array.from({ length: rows }, () => []),
+    wrapped: Array.from({ length: rows }, () => false),
     cursor: null,
     colors: null,
     alternate: false,
@@ -203,6 +224,32 @@ export function rowText(row: TerminalRow): string {
   let text = ''
   for (const span of row) text = `${text.padEnd(span.x)}${span.text}`
   return text.trimEnd()
+}
+
+/**
+ * The screen's lines as the program wrote them: a row that wrapped is one line with the rows it
+ * goes on in (a long address reads whole), without the blanks a line ends with, and without the
+ * empty lines after the last one that says anything.
+ */
+export function screenLines(screen: TerminalScreen): readonly string[] {
+  const lines: string[] = []
+  let open: string | null = null
+  screen.lines.forEach((row, y) => {
+    const goesOn = screen.wrapped[y] === true
+    // A wrapped row is full to its last column: its own blanks are part of the line.
+    let text = ''
+    for (const span of row) text = `${text.padEnd(span.x)}${span.text}`
+    const whole: string = (open ?? '') + (goesOn ? text : text.trimEnd())
+    if (goesOn) open = whole
+    else {
+      lines.push(whole)
+      open = null
+    }
+  })
+  if (open !== null) lines.push(open)
+  let end = lines.length
+  while (end > 0 && lines[end - 1] === '') end -= 1
+  return lines.slice(0, end)
 }
 
 /** What a page asks of an agent's sign-in program on the daemon's terminal. */

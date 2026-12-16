@@ -29,7 +29,8 @@ export const carriedOf = (search: string): Carry | null =>
 export const carryPart = (carry: Carry | null): string =>
   carry === null ? '' : `carry=${encodeURIComponent(JSON.stringify(carry))}`
 
-/** The route a carried tab opens in: its work session's chat, or the new chat's. */
+/** The route a carried tab opens in: its work session's chat, or the new chat's; none with no
+ *  tab (the window's address names its place, `machine-window.ts`). */
 export function routeOf(carry: Carry | null): Route | null {
   if (carry === null) return null
   const chat = carry.session === 'new' ? null : sessionId(carry.session)

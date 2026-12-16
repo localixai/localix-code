@@ -38,7 +38,7 @@ const ORIGIN: &str = "http://127.0.0.1:5310";
 fn pages() -> Pages {
     let fakes = Arc::new(Fakes(AtomicU8::new(1)));
     Pages::new(
-        vec![ORIGIN.into()],
+        vec![("code-web".into(), ORIGIN.into())],
         Arc::clone(&fakes) as _,
         Arc::clone(&fakes) as _,
         fakes as _,
@@ -50,7 +50,8 @@ fn page(exp: u64) -> Admitted {
         account: Sub::new("ada"),
         token_digest: [9; 32],
         exp,
-        client: "localix-web".into(),
+        client: "code-web".into(),
+        grant: Some("g1".into()),
     }
 }
 
@@ -70,13 +71,20 @@ fn a_ticket_is_redeemed_once_as_the_bearer_it_was_issued_for() {
         .issue(&page(2000), machine.clone(), ORIGIN, 1000)
         .unwrap();
     assert_eq!(lives, 30);
-    let redeemed = pages.redeem(&ticket, &machine, Some(ORIGIN), "localix-web");
+    let redeemed = pages.redeem(&ticket, &machine, Some(ORIGIN));
     assert_eq!(redeemed, Ok(page(2000)));
-    let again = pages.redeem(&ticket, &machine, Some(ORIGIN), "localix-web");
+    let again = pages.redeem(&ticket, &machine, Some(ORIGIN));
     assert_eq!(again, Err(TicketRefusal::Unknown));
     let (other, _) = pages.issue(&page(2000), machine, ORIGIN, 1000).unwrap();
-    let refused = pages.redeem(&other, &Purpose::Enroll, Some(ORIGIN), "localix-web");
+    let refused = pages.redeem(&other, &Purpose::Enroll, Some(ORIGIN));
     assert_eq!(refused, Err(TicketRefusal::Mismatch));
+}
+
+#[test]
+fn an_origin_is_served_only_for_the_client_it_is_listed_under() {
+    let pages = pages();
+    assert!(pages.serves(ORIGIN) && pages.serves_for("code-web", ORIGIN));
+    assert!(!pages.serves_for("localix-web", ORIGIN));
 }
 
 #[test]

@@ -42,9 +42,18 @@ fn the_answers_and_frames_carry_hex_heads() {
 
 #[test]
 fn an_entry_body_is_read_strictly() {
-    assert_eq!(read_entry_body(br#"{"entry":"AQID"}"#), Some(vec![1, 2, 3]));
+    assert_eq!(
+        read_entry_body(br#"{"entry":"AQID"}"#),
+        Some((vec![1, 2, 3], None))
+    );
+    let named = br#"{"entry":"AQID","rid":"CwsLCwsLCwsLCwsLCwsLCw"}"#;
+    assert_eq!(
+        read_entry_body(named),
+        Some((vec![1, 2, 3], Some([11; 16])))
+    );
     for bad in [
-        &br#"{"entry":"AQID=="}"#[..],
+        &br#"{"entry":"AQID","rid":"CwsL"}"#[..],
+        br#"{"entry":"AQID=="}"#,
         br#"{"entry":"AQID","more":1}"#,
         br#"{"entry":3}"#,
         br"[]",

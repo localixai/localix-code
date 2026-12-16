@@ -40,11 +40,11 @@ const KINDS: { readonly [K in ListedMachine['kind']]: Reach } = {
       throw new UnreachableError('This app has no Localix Account.')
     const { session } = opened
     return relayConnect({
-      relay: reaches.account.config.relay,
+      reach: session.reach,
       scope: session.scope,
       machine: machine.own,
-      token: () => session.token(),
       local: null,
+      opened: session.opened,
     })()
   },
 }

@@ -54,7 +54,15 @@ interface DaemonInfo {
   readonly protocol: number
   readonly harnesses: readonly HarnessView[]
   readonly denied: readonly string[]
+  readonly asked: readonly string[]
+  readonly noRole?: true
   readonly device: string | null
+}
+
+/** A field the daemon may leave out, kept only when it says it. */
+function said<K extends 'command' | 'install'>(entry: Obj, key: K): Partial<Record<K, string>> {
+  const value = str(entry, key)
+  return value === null ? {} : ({ [key]: value } as Partial<Record<K, string>>)
 }
 
 export function harnessViews(entries: readonly Obj[]): HarnessView[] {
@@ -70,19 +78,32 @@ export function harnessViews(entries: readonly Obj[]): HarnessView[] {
         source: sourceOf(entry),
         removable: removableOf(entry),
         signIn: signInOf(entry),
+        ...said(entry, 'command'),
+        ...said(entry, 'install'),
       },
     ]
   })
 }
 
-/** The capabilities a grant denies; the ui hides what they cover. */
-export function deniedOf(access: Obj | null): string[] {
+/** The capabilities a grant decides as `decision`. */
+function decidedAs(access: Obj | null, decision: string): string[] {
   const decisions = child(access, 'decisions')
   if (!decisions) return []
   return Object.entries(decisions)
-    .filter(([, decision]) => decision === 'deny')
+    .filter(([, decided]) => decided === decision)
     .map(([capability]) => capability)
 }
+
+/** The capabilities a grant denies; the ui hides what they cover. */
+export const deniedOf = (access: Obj | null): string[] => decidedAs(access, 'deny')
+
+/** The capabilities a grant leaves to the machine's owner, asked each time: the ui says the wait
+ *  is theirs. */
+export const askedOf = (access: Obj | null): string[] => decidedAs(access, 'ask')
+
+/** Whether a grant is that of a device the machine gave no role (`noRole`): said only when so. */
+export const roleless = (access: Obj | null): { readonly noRole?: true } =>
+  bool(access, 'noRole') === true ? { noRole: true } : {}
 
 /** What `ai.localix/daemon` of the `initialize` answer says, as the view shows it. */
 export function daemonInfo(daemon: DaemonMeta): DaemonInfo {
@@ -91,6 +112,8 @@ export function daemonInfo(daemon: DaemonMeta): DaemonInfo {
     protocol: daemon.protocol,
     harnesses: harnessViews(daemon.harnesses),
     denied: deniedOf(daemon.access ?? null),
+    asked: askedOf(daemon.access ?? null),
+    ...roleless(daemon.access ?? null),
     device: str(daemon.access ?? null, 'device'),
   }
 }

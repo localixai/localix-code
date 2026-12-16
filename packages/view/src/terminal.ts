@@ -12,13 +12,18 @@ export function applyFrame(screen: TerminalScreen, frame: TerminalFrame): Termin
   const base: readonly TerminalRow[] =
     frame.full || resized ? Array.from({ length: frame.rows }, () => []) : screen.lines
   const lines = [...base]
+  const wrapped =
+    frame.full || resized ? Array.from({ length: frame.rows }, () => false) : [...screen.wrapped]
   for (const line of frame.lines) {
-    if (line.y >= 0 && line.y < frame.rows) lines[line.y] = line.spans
+    if (line.y < 0 || line.y >= frame.rows) continue
+    lines[line.y] = line.spans
+    wrapped[line.y] = line.wrapped
   }
   return {
     cols: frame.cols,
     rows: frame.rows,
     lines,
+    wrapped,
     cursor: frame.cursor,
     colors: frame.colors ?? screen.colors,
     alternate: frame.alternate,

@@ -12,10 +12,12 @@
 //! status, its shell's steps) is told its viewers as notifications of their own (`said.rs`).
 //!
 //! Access (S1): `open` passes the gate by its source's need; a call on an open terminal is
-//! decided here, against the terminal's own need, for every device but the one that opened it.
-//! A connection going away only stops viewing (D6). Everything is bounded (S6): [`TERMINALS`]
+//! decided here, against the terminal's own need, for every device but the one that opened it;
+//! a harness's sign-in is reached by the connection that opened it alone, and ends with it
+//! (`alone.rs`). A connection going away otherwise only stops viewing (D6). Everything is bounded (S6): [`TERMINALS`]
 //! open at once, each screen's history by the engine, what one `input` carries by the contract.
 
+mod alone;
 mod call;
 mod calls;
 mod environment;
@@ -25,6 +27,7 @@ mod process;
 mod reached;
 mod reads;
 mod records;
+mod regrant;
 mod said;
 mod screen;
 mod settle;
@@ -267,7 +270,13 @@ impl Terminals {
         let terminal = self.open.get(at).ok_or_else(|| missing(id))?;
         if !terminal.reachable(world, conn) {
             let capability = terminal.need.capability;
-            return Err(refusal(RefusalReason::NotGranted, Some(capability)));
+            let roleless = (world.peers().get(conn)).is_some_and(|peer| peer.grant().has_no_role());
+            let reason = if roleless {
+                RefusalReason::NoRole
+            } else {
+                RefusalReason::NotGranted
+            };
+            return Err(refusal(reason, Some(capability)));
         }
         Ok(at)
     }
@@ -380,5 +389,6 @@ impl Machine for Terminals {
             terminal.unview(conn);
             terminal.unwait(world, conn);
         }
+        self.forsaken(world, conn);
     }
 }

@@ -43,6 +43,10 @@ pub(crate) use crate::rules::{
 pub(crate) use crate::sign_in::{
     sign_in_cancelled, sign_in_link_and_form_answered, sign_in_terminal_method_listed,
 };
+pub(crate) use crate::sign_in_flows::{
+    sign_in_code_pasted_here, sign_in_device_code_asked_for_here,
+    sign_in_flows_listed_and_the_browser_chosen_here,
+};
 pub(crate) use crate::tail::session_open_from_tail;
 pub(crate) use crate::terminal_agents::terminals_restored_settled_cleared;
 pub(crate) use crate::terminal_view::terminals_viewed_selected_found;

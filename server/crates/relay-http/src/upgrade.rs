@@ -132,8 +132,7 @@ fn redeem(relay: &Relay, req: &Request<Body>, purpose: &Purpose) -> Result<Admit
         .headers()
         .get(header::ORIGIN)
         .and_then(|v| v.to_str().ok());
-    let client = relay.gate.page_client().unwrap_or_default();
-    let redeemed = ticket.map(|t| relay.pages.redeem(&t, purpose, origin, client));
+    let redeemed = ticket.map(|t| relay.pages.redeem(&t, purpose, origin));
     match redeemed {
         Some(Ok(admitted)) => Ok(admitted),
         Some(Err(TicketRefusal::Mismatch)) => {
@@ -179,7 +178,14 @@ pub(crate) async fn admit_either(
     let refusal = match relay.gate.admit(token).await {
         Ok(admitted) => return Ok((admitted, false)),
         Err(Refusal::OtherClient) => match relay.gate.admit_page(token).await {
-            Ok(admitted) => return Ok((admitted, true)),
+            Ok(admitted) => {
+                let origin = headers.get(header::ORIGIN).and_then(|v| v.to_str().ok());
+                if origin.is_some_and(|o| !relay.pages.serves_for(&admitted.client, o)) {
+                    relay.metrics.refused("origin");
+                    return Err(Turned::Forbidden);
+                }
+                return Ok((admitted, true));
+            }
             Err(refusal) => refusal,
         },
         Err(refusal) => refusal,

@@ -8,6 +8,7 @@
  * front. Pure.
  */
 import type {
+  AccessAskView,
   LocalixAccountView,
   OutdatedView,
   Phase,
@@ -34,6 +35,8 @@ export interface EventSources {
   readonly sessions: readonly SessionRow[]
   readonly terminals: readonly TerminalEntry[] | null
   readonly account: LocalixAccountView
+  /** The devices asking this machine's owner for what their grant leaves to them. */
+  readonly asks: readonly AccessAskView[]
   readonly phase: Phase
   readonly keeper: KeeperTold | null
   readonly update: AppUpdateState | null
@@ -61,6 +64,25 @@ const chatEvents = (sessions: readonly SessionRow[]): WindowEvent[] =>
       lead: { to: 'chat', id: row.id },
     }))
 
+/** Each device's ask as a row: it waits for a yes on this machine, and its row shows the
+ *  question again (`joins`) whether it was put away or never seen. */
+const askEvents = (asks: readonly AccessAskView[]): WindowEvent[] =>
+  asks.map((ask) => ({
+    key: `ask:${ask.id}`,
+    kind: 'waiting',
+    title: `${ask.device} asks for ${ASKED_FOR[ask.capability] ?? ask.capability}`,
+    detail: 'Access',
+    lead: { to: 'joins' },
+  }))
+
+/** What an ask is for, in a row's few words. */
+const ASKED_FOR: Readonly<Record<string, string>> = {
+  'terminals.shell': 'a terminal',
+  'sessions.start': 'work sessions',
+  'files.write': 'changing files',
+  'git.write': 'changing Git',
+}
+
 const accountEvents = (account: LocalixAccountView, phase: Phase): WindowEvent[] => {
   const daemon = { to: 'daemon' } as const
   const events: WindowEvent[] = account.requests.map((request) => ({
@@ -68,7 +90,7 @@ const accountEvents = (account: LocalixAccountView, phase: Phase): WindowEvent[]
     kind: 'waiting',
     title: `${request.name} wants to join`,
     detail: 'Localix Account',
-    lead: daemon,
+    lead: { to: 'joins' },
   }))
   if (account.problem !== null)
     events.push({
@@ -151,6 +173,7 @@ export function eventsOf(sources: EventSources): readonly WindowEvent[] {
   return [
     ...chatEvents(sources.sessions),
     ...accountEvents(sources.account, sources.phase),
+    ...askEvents(sources.asks),
     ...terminalEvents(sources.terminals ?? []),
     ...keeperEvents(sources.keeper),
     ...outdatedEvents(sources.outdated),

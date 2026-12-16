@@ -143,13 +143,16 @@ fn trust_method(ask: &TrustAsk) -> (&'static str, Value) {
     match ask {
         TrustAsk::State => ("_ai.localix/trust/state", json!({})),
         TrustAsk::Requests => ("_ai.localix/trust/requests", json!({})),
-        TrustAsk::Approve { code, rid } => (
-            "_ai.localix/trust/approve",
-            match rid {
-                Some(rid) => json!({ "code": code, "rid": rid }),
-                None => json!({ "code": code }),
-            },
-        ),
+        TrustAsk::Approve { code, rid, grant } => {
+            let mut params = json!({ "code": code });
+            if let Some(rid) = rid {
+                params["rid"] = json!(rid);
+            }
+            if let Some(grant) = grant {
+                params["grant"] = serde_json::to_value(grant).unwrap_or_default();
+            }
+            ("_ai.localix/trust/approve", params)
+        }
         TrustAsk::Deny(rid) => ("_ai.localix/trust/deny", json!({ "rid": rid })),
         TrustAsk::Remove(device) => ("_ai.localix/trust/remove", json!({ "device": device })),
         TrustAsk::Rename { device, name } => (
@@ -188,6 +191,7 @@ fn answered(answer: AccountAnswer) -> Result<Value, String> {
         AccountAnswer::Trust(state) => value(serde_json::to_value(*state)),
         AccountAnswer::Requests(requests) => value(serde_json::to_value(*requests)),
         AccountAnswer::EnrollKey(key) => value(serde_json::to_value(*key)),
+        AccountAnswer::Approved(joined) => value(serde_json::to_value(*joined)),
         AccountAnswer::Refused(words)
         | AccountAnswer::Unusable(words)
         | AccountAnswer::Failed(words) => Err(words),

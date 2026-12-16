@@ -33,6 +33,10 @@ pub struct Bearer {
     pub token_digest: [u8; 32],
     /// Its `exp`.
     pub exp: u64,
+    /// Its `gid`: the sign-in it was issued under.
+    pub grant: Option<String>,
+    /// Its `client_id`: the pages' client it is of.
+    pub client: String,
 }
 
 /// Why a ticket opens nothing.

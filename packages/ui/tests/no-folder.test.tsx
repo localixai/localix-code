@@ -11,6 +11,7 @@ import { createRoot } from 'react-dom/client'
 import type { Intent, OptionalHostIntent, ProjectRow } from '@localix-code/contracts'
 
 import { AbilitiesProvider } from '../src/abilities.tsx'
+import type { Reach } from '../src/home/no-folder.tsx'
 import { NoFolder } from '../src/home/no-folder.tsx'
 import { HostProvider } from '../src/host.tsx'
 import type { UiHost } from '../src/host.tsx'
@@ -55,6 +56,7 @@ async function draw(
   can: readonly OptionalHostIntent[],
   posted: Intent[],
   opened?: string[],
+  reach: Reach = 'ready',
 ): Promise<HTMLElement> {
   const root = page.document.createElement('div')
   page.document.body.append(root)
@@ -65,7 +67,7 @@ async function draw(
       <HostProvider value={recording(posted)}>
         <AbilitiesProvider value={host}>
           <SlotsProvider value={slots}>
-            <NoFolder projects={PROJECTS} />
+            <NoFolder projects={reach === 'ready' ? PROJECTS : []} reach={reach} machine="Studio" />
           </SlotsProvider>
         </AbilitiesProvider>
       </HostProvider>,
@@ -112,4 +114,17 @@ test('a host that opens neither draws no button and says where projects will be'
   const root = await draw([], posted)
   expect(root.textContent).toContain('The projects you open show here.')
   expect(root.querySelector('button')).toBeNull()
+})
+
+test('while the machine is reached the chooser stands as it will: Open Folder…, its rows waiting', async () => {
+  const posted: Intent[] = []
+  const root = await draw(['folder.open'], posted, [], 'starting')
+  expect(root.querySelector('h1')?.textContent).toBe('Open a Project')
+  // No sentence that only waits: the rows' own places, as the kit's skeleton.
+  expect(root.textContent).not.toContain('Connecting')
+  expect(rows(root)).toEqual(['Open Folder…'])
+  expect(root.querySelectorAll('.lx-start[data-waiting] .lx-skeleton').length).toBeGreaterThan(0)
+  // Not reachable at all is an answer, said in words.
+  const none = await draw(['folder.open'], [], [], 'none')
+  expect(none.textContent).toContain('No machine is in use.')
 })

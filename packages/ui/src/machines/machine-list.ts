@@ -4,6 +4,8 @@
  * link came); the machine in use says the rest itself (`ViewState.system`, `machine`, `devices`).
  * A host lists them in its own order, this computer (or this phone's own server) first.
  */
+import type { ReactNode } from 'react'
+
 import { ago } from '../home/app-updates.ts'
 
 /**
@@ -13,6 +15,15 @@ import { ago } from '../home/app-updates.ts'
  */
 const MACHINE_WAYS = ['this', 'phone', 'local', 'direct', 'relay'] as const
 export type MachineWay = (typeof MACHINE_WAYS)[number]
+
+/** The ways that reach a machine from afar; the rest are a localixd of this device. */
+export const FAR_WAYS: { readonly [W in MachineWay]: boolean } = {
+  this: false,
+  phone: false,
+  local: false,
+  direct: true,
+  relay: true,
+}
 
 /** A machine of the list, as the crumbs' machine step lists it too (`CrumbServer`). */
 export interface MachineEntry {
@@ -25,6 +36,19 @@ export interface MachineEntry {
   readonly version?: string
   /** When its link came or it was last seen (ms since the epoch), where the host knows it. */
   readonly seen?: number
+}
+
+/** localixd's own line on a machine's page, under `word` where its host knows the machine's
+ *  state better than the link (a server of this phone says its shell's phase); with no word, the
+ *  link's own. */
+export type StatusLine = (word?: string) => ReactNode
+
+/** A host's own parts of a machine's page. `status` draws the page's first line, given
+ *  localixd's line to show under the host's own word while the machine runs. */
+interface OwnParts {
+  readonly status?: (link: StatusLine) => ReactNode
+  readonly top: ReactNode
+  readonly end: ReactNode
 }
 
 /** What a host gives the machines screen: its list and what it can do with them. */
@@ -45,6 +69,10 @@ export interface MachinesSlot {
   /** The way to a machine's own sheet (a phone's server: stop, remove, its keys), or null for a
    *  machine that has none. */
   readonly manage?: (id: string) => (() => void) | null
+  /** What the host itself does to a machine it runs (a phone's own server), as the parts of that
+   *  machine's page: `top` under its state (start or stop), `end` after its pages (rename,
+   *  repair, remove last). Null for a machine the host runs none of. Takes `manage`'s place. */
+  readonly own?: (id: string) => OwnParts | null
   /** What this device is called on the devices list ("This browser", "This Mac"). */
   readonly self?: string
   /**

@@ -15,7 +15,7 @@ use localixd_contracts::acp::{
     SessionDeleteCapabilities, SessionOptionsCapabilities,
 };
 use localixd_contracts::meta::{
-    DAEMON, DaemonMeta, ProtocolNumber, advertised, advertisement_of, spoken,
+    DAEMON, DaemonDevices, DaemonMeta, ProtocolNumber, advertised, advertisement_of, spoken,
 };
 use localixd_contracts::wire::True;
 use serde_json::Value;
@@ -68,11 +68,12 @@ impl Machine for Protocol {
     fn call(&mut self, world: &mut World, from: Caller, call: Call) {
         match call {
             Call::Initialize(request) => {
-                world.peers.initialized(from.conn, speaks(&request));
-                world.peers.taking(from.conn, takes(&request));
                 // The connection speaks the client's number while the daemon serves it, so a
                 // newer daemon answers an older client in its own terms (`meta::spoken`).
                 let protocol = spoken(advertised(request.capabilities.meta.as_ref()));
+                world.peers.initialized(from.conn, speaks(&request));
+                world.peers.speaking(from.conn, protocol);
+                world.peers.taking(from.conn, takes(&request));
                 let answer = initialize_response(world, from.conn, protocol, self.machine.clone())
                     .and_then(|response| world.serialized(&response))
                     .map(with_auth_methods);
@@ -150,6 +151,8 @@ fn initialize_response(
         // connected is learned by a call (`-32012`, `sessions/browser.rs`).
         browser: Some(True),
         machine,
+        // Roles are told a client that reads rows with no role (protocol 6 on, B9).
+        devices: (protocol >= 6).then_some(DaemonDevices { roles: True }),
     };
     let mut meta = serde_json::Map::new();
     meta.insert(DAEMON.to_owned(), world.serialized(&daemon)?);

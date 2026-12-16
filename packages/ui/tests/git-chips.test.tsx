@@ -2,6 +2,8 @@
  * The Git chips over the composer: the branch with what is to push and pull, the changes with
  * their lines, each drawn only where the host does what it opens, nothing where the workspace is
  * no repository; the branch asks the host's picker at its own place, the changes its Git view.
+ * Where the chips stood for a folder, their place is kept at the next load until its Git is read,
+ * so the composer under them does not move as they come.
  */
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { Window } from 'happy-dom'
@@ -26,6 +28,7 @@ beforeAll(() => {
     Element: page.Element,
     Node: page.Node,
     ResizeObserver: page.ResizeObserver,
+    localStorage: page.localStorage,
     MutationObserver: page.MutationObserver,
     IS_REACT_ACT_ENVIRONMENT: true,
   })
@@ -42,11 +45,17 @@ const GIT: GitView = {
   added: 120,
   removed: 34,
 }
-const space = (git: GitView | null, changes: number): WorkspaceView => ({
+const space = (
+  git: GitView | null,
+  changes: number,
+  more: Partial<WorkspaceView> = {},
+): WorkspaceView => ({
   folders: [{ name: 'shop', path: '/w/shop' }],
   problems: { errors: 0, warnings: 0 },
   changes,
   git,
+  gitKnown: true,
+  ...more,
 })
 
 function recording(posted: Intent[]): UiHost {
@@ -129,4 +138,32 @@ test('a narrow chat scrolls the chips sideways, the branch named whole', async (
   expect(row?.querySelector('.lx-git-chip-name')?.textContent).toBe(
     'feature/a-branch-named-at-length',
   )
+})
+
+test('a folder whose chips stood keeps their place until its Git is read again', async () => {
+  const can: readonly HostAbility[] = ['branch.pick', 'changes.show']
+  const unread = { gitKnown: false }
+  const fresh = { folders: [{ name: 'fresh', path: '/w/fresh' }] }
+  // Never seen with chips: nothing is kept for it.
+  const never = await draw(space(null, 0, { ...unread, ...fresh }), can)
+  expect(never.querySelector('.lx-git-chips')).toBeNull()
+  // Seen with them once.
+  await draw(space(GIT, 5, fresh), can)
+  const kept = (await draw(space(null, 0, { ...unread, ...fresh }), can)).querySelector(
+    '.lx-git-chips',
+  )
+  expect(kept?.getAttribute('aria-hidden')).toBe('true')
+  expect(kept?.querySelectorAll('button').length).toBe(0)
+  // Another folder keeps nothing of this one's.
+  const other = space(null, 0, { ...unread, folders: [{ name: 'docs', path: '/w/docs' }] })
+  expect((await draw(other, can)).querySelector('.lx-git-chips')).toBeNull()
+})
+
+test('read as no repository, the place is given up, now and at the next load', async () => {
+  const can: readonly HostAbility[] = ['branch.pick', 'changes.show']
+  await draw(space(GIT, 5), can)
+  expect((await draw(space(null, 0), can)).querySelector('.lx-git-chips')).toBeNull()
+  expect(
+    (await draw(space(null, 0, { gitKnown: false }), can)).querySelector('.lx-git-chips'),
+  ).toBeNull()
 })

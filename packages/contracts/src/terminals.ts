@@ -61,7 +61,9 @@ export const UNTOLD: TerminalTold = { command: null, bell: null, note: null }
  * comes), ended, or never reached.
  */
 export type ShownTerminalAt =
-  | { readonly at: 'opening' }
+  /** `asked`: this device's grant leaves a shell to the machine's owner, who is being asked on
+   *  the machine now; the wait is theirs, not the shell's. */
+  | { readonly at: 'opening'; readonly asked?: true }
   | { readonly at: 'running'; readonly id: string }
   | { readonly at: 'recovering'; readonly id: string }
   | { readonly at: 'ended'; readonly id: string; readonly end: TerminalEnd }

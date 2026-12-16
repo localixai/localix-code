@@ -1,8 +1,9 @@
 /*
- * Settings, one look for every Localix surface (PLT-017): no card and no well under anything. A
- * section is its title over a hairline, then rows divided by hairlines, standing on the page's own ground. A row is a label with its hint on the
- * left and its control on the right (under it when the column is narrow). The page around them
- * is the host's: the Platform's shell (its bar, rail and rounded page), the app's settings.
+ * Settings, one look for every Localix surface (PLT-017). A section is its title over a hairline,
+ * then rows divided by hairlines, standing on the page's own ground. A row is a label with its
+ * hint on the left and its control on the right (under it when the column is narrow). No card and no
+ * well under anything. A phone's window draws its words by its text roles (`--lx-type-*`, docs/ui.md) and drops
+ * the hairline under a section's title (`--lx-settings-head-rule`), as a phone's own settings are. The page around them is the host's.
  */
 
 /* A section: its title over a hairline, then its rows divided by hairlines. */
@@ -18,20 +19,21 @@
   justify-content: space-between;
   gap: var(--lx-space-2) var(--lx-space-5);
   padding-bottom: var(--lx-space-4);
-  border-bottom: 1px solid var(--lx-line);
+  border-bottom: var(--lx-settings-head-rule, 1px solid var(--lx-line));
 }
 
 .lx-settings-section-title {
   margin: 0;
-  font-size: var(--lx-text-xl);
-  font-weight: 600;
+  color: var(--lx-type-section-ink, inherit);
+  font-size: var(--lx-type-section, var(--lx-text-xl));
+  font-weight: var(--lx-type-section-weight, 600);
   line-height: var(--lx-leading-title);
 }
 
 .lx-settings-section-line {
   margin: var(--lx-space-1) 0 0;
   color: var(--lx-fg-soft);
-  font-size: var(--lx-text-md);
+  font-size: var(--lx-type-second, var(--lx-text-md));
   line-height: var(--lx-leading-hint);
   text-wrap: pretty;
 }
@@ -56,7 +58,7 @@
 /* A section with no title after another starts at a hairline, never as a loose row; the first
    of a page stands under the page's own title. */
 .lx-settings-section ~ .lx-settings-section > .lx-settings-rows:first-child {
-  border-top: 1px solid var(--lx-line);
+  border-top: var(--lx-settings-head-rule, 1px solid var(--lx-line));
 }
 
 /* A row: a label with its hint, and its control; or a thing held, with its mark and actions. */
@@ -85,8 +87,8 @@
 .lx-settings-row-label {
   margin: 0;
   color: var(--lx-fg);
-  font-size: var(--lx-text-lg);
-  font-weight: 500;
+  font-size: var(--lx-type-row, var(--lx-text-lg));
+  font-weight: var(--lx-type-row-weight, 500);
   line-height: var(--lx-leading-row);
 }
 
@@ -94,7 +96,7 @@
 .lx-settings-item-detail {
   margin: 0;
   color: var(--lx-fg-soft);
-  font-size: var(--lx-text-md);
+  font-size: var(--lx-type-second, var(--lx-text-md));
   line-height: var(--lx-leading-hint);
   text-wrap: pretty;
 }
@@ -168,7 +170,7 @@
 .lx-settings-item-title {
   overflow: hidden;
   color: var(--lx-fg);
-  font-size: var(--lx-text-lg);
+  font-size: var(--lx-type-row, var(--lx-text-lg));
   line-height: var(--lx-leading-row);
   text-overflow: ellipsis;
   white-space: nowrap;

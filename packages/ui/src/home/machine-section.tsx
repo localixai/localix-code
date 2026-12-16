@@ -4,20 +4,12 @@
  * restart, if it has one). What it says of itself (its folder, program, who updates it, where it
  * listens, its store, its link to Remote) is `factsOf`'s, read on About This Machine.
  */
-import type { MachineView, Phase, ViewState } from '@localix-code/contracts'
+import type { MachineView, ViewState } from '@localix-code/contracts'
 
 import { useDaemonActions } from '../abilities.tsx'
 import { IconButton } from '../controls/button.tsx'
 import { useHost } from '../host.tsx'
-
-/** How each phase reads under the daemon's name. */
-const PHASE_WORDS: { readonly [P in Phase]: string } = {
-  starting: 'Starting…',
-  ready: 'Running',
-  missing: 'Not installed',
-  failed: 'Not running',
-  stopped: 'Stopped',
-}
+import { machineSaid } from './machine-words.ts'
 
 /** A span of seconds as it reads: `40 s`, `12 min`, `3 h`, `2 d`. */
 export function spanOf(seconds: number): string {
@@ -61,14 +53,13 @@ export function factsOf(machine: MachineView): ReadonlyArray<readonly [string, s
   return facts.filter(([, value]) => value !== '' && value !== '0')
 }
 
-export function Status({ state }: { readonly state: ViewState }) {
-  const host = useHost()
-  const offered = useDaemonActions()
-  const { phase, daemon, problem } = state.connection
+/** localixd's version, and how long it is up while the link is ready. */
+function upLine(state: ViewState): string {
+  const { phase, daemon } = state.connection
   const { machine } = state
   const version = machine?.version ?? daemon?.version
   const started = machine ? Date.parse(machine.startedAt) : Number.NaN
-  const said = [
+  return [
     version ? `localixd ${version}` : 'localixd',
     phase === 'ready' && !Number.isNaN(started)
       ? `up ${spanOf((Date.now() - started) / 1000)}`
@@ -76,22 +67,43 @@ export function Status({ state }: { readonly state: ViewState }) {
   ]
     .filter(Boolean)
     .join(' · ')
-  const restart = machine?.restartable
-    ? () => host.post({ type: 'daemon.restart' })
-    : offered.includes('retry')
-      ? () => host.post({ type: 'daemon', action: 'retry' })
+}
+
+export function Status(props: {
+  readonly state: ViewState
+  /** The machine is reached from afar (the relay, its address), not a localixd of this computer. */
+  readonly far?: boolean
+  /** The machine's state as its host knows it, said in place of the link's (a server of this
+   *  phone runs or not by its shell's word); the link's own trouble is then the line under it. */
+  readonly word?: string
+}) {
+  const { state } = props
+  const host = useHost()
+  const offered = useDaemonActions()
+  const { phase, problem } = state.connection
+  const { machine } = state
+  const said = upLine(state)
+  const words = machineSaid(state, props.far === true)
+  // One glyph, named for what it does: localixd restarted where it can be, else the link tried
+  // again. Nothing while the machine waits on another device: no press here moves that.
+  const again = machine?.restartable
+    ? { label: 'Restart localixd', run: () => host.post({ type: 'daemon.restart' }) }
+    : offered.includes('retry') && !words.waits
+      ? { label: 'Try Again', run: () => host.post({ type: 'daemon', action: 'retry' }) }
       : null
   return (
     <div className="lx-dstatus">
       <span className="lx-dstatus-text">
-        <span className="lx-dstatus-name" role="status" data-phase={phase}>
-          {PHASE_WORDS[phase]}
+        <span
+          className="lx-dstatus-name"
+          role="status"
+          data-phase={props.word === undefined ? phase : undefined}
+        >
+          {props.word ?? words.name}
         </span>
-        <span className="lx-dstatus-said">{problem ? problem.title : said}</span>
+        <span className="lx-dstatus-said">{words.said ?? (problem ? problem.title : said)}</span>
       </span>
-      {restart ? (
-        <IconButton icon="retry" size="sm" label="Restart localixd" onClick={restart} />
-      ) : null}
+      {again ? <IconButton icon="retry" size="sm" label={again.label} onClick={again.run} /> : null}
     </div>
   )
 }

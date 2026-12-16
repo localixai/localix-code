@@ -53,8 +53,13 @@ function folderGitOf(status: GitStatusResult): FolderGit {
   }
 }
 
-/** The folder as the core's workspace: the one folder new chats start in (none: no folder). */
-export function workspaceOf(folder: string | null, git: FolderGit): WorkspaceView {
+/** The folder as the core's workspace: the one folder new chats start in (none: no folder).
+ *  `known` says its Git was read (no folder has none to read). */
+export function workspaceOf(
+  folder: string | null,
+  git: FolderGit,
+  known: boolean = folder === null,
+): WorkspaceView {
   return {
     folders:
       folder === null
@@ -63,6 +68,7 @@ export function workspaceOf(folder: string | null, git: FolderGit): WorkspaceVie
     problems: { errors: 0, warnings: 0 },
     changes: git.changes,
     git: git.git,
+    gitKnown: known,
   }
 }
 
@@ -82,10 +88,10 @@ function followFolderGit(deps: {
     if (folder === null) return
     deps.request('_ai.localix/git/status', { root: folder, counts: true }).then(
       (status) => {
-        if (deps.folder() === folder) deps.tell(workspaceOf(folder, folderGitOf(status)))
+        if (deps.folder() === folder) deps.tell(workspaceOf(folder, folderGitOf(status), true))
       },
       () => {
-        if (deps.folder() === folder) deps.tell(workspaceOf(folder, NO_FOLDER_GIT))
+        if (deps.folder() === folder) deps.tell(workspaceOf(folder, NO_FOLDER_GIT, true))
       },
     )
   }

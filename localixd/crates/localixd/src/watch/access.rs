@@ -48,14 +48,7 @@ impl AccessFollow {
         let read =
             tokio::task::spawn_blocking(move || crate::devices::read_view(&home, &env)).await;
         let said = match read {
-            Ok(Ok(view)) => {
-                let mut grants = view.grants.clone();
-                if self.serve && !view.local_admitted {
-                    let local = localixd_contracts::ids::DeviceId::local();
-                    grants.retain(|grant| grant.device != local);
-                }
-                return Some(grants);
-            }
+            Ok(Ok(view)) => return Some(view.told(self.serve)),
             Ok(Err(error)) => error.to_string(),
             Err(error) => error.to_string(),
         };

@@ -4,17 +4,35 @@
  * host's own picker (a switch, or a new branch), the changes its own Git view. A chip is drawn
  * only where the host does what it opens (`branch.pick`, `changes.show`), and the row only where
  * the workspace is a repository. Quiet buttons framed as the composer under them is, in the ui's
- * sideways row: a narrow chat scrolls them, never narrows them.
+ * sideways row: a narrow chat scrolls them, never narrows them. Where the chips stood for the
+ * folder at the last visit (`kept-chips.ts`), their row holds its place, empty, until the folder's
+ * Git is read, so the composer does not move as they come.
  */
 import type { WorkspaceView } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
-import { memo, useRef } from 'react'
+import { memo, useEffect, useRef } from 'react'
 
 import { useCan } from '../abilities.tsx'
 import { useHost } from '../host.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { gitChips } from '../lib/git-chips.ts'
+import { chipsStood, keepChips } from '../lib/kept-chips.ts'
 import { useEdges } from '../lib/use-edges.ts'
+
+/**
+ * Keeps, for the next load, whether this read of the folder's Git showed chips (`drawn`), and
+ * says whether their place is held now: the folder's Git is not read yet, and they stood for it
+ * at the last visit.
+ */
+function useKeptPlace(workspace: WorkspaceView, drawn: boolean): boolean {
+  const folder = workspace.folders[0]?.path ?? null
+  const known = workspace.gitKnown
+  // An unread folder changes nothing kept.
+  useEffect(() => {
+    if (folder !== null && known) keepChips(folder, drawn)
+  }, [folder, known, drawn])
+  return folder !== null && !known && chipsStood(folder)
+}
 
 export const GitChips = memo(function GitChips({
   workspace,
@@ -26,7 +44,10 @@ export const GitChips = memo(function GitChips({
   const shows = useCan('changes.show')
   const chips = gitChips(workspace.git, workspace.changes)
   const changes = shows ? (chips?.changes ?? null) : null
-  if (chips === null || (!picks && changes === null)) return null
+  const drawn = chips !== null && (picks || changes !== null)
+  const held = useKeptPlace(workspace, drawn)
+  if (chips === null || !drawn)
+    return held ? <div className="lx-git-chips lx-git-chips-held" aria-hidden="true" /> : null
   const { branch } = chips
   return (
     <GitRow>

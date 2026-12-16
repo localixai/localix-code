@@ -152,6 +152,8 @@ export function intentHandlers(
     'daemon.log': toCore,
     'devices.read': toCore,
     'devices.revoke': toCore,
+    'devices.role': toCore,
+    'devices.shell': toCore,
     'devices.answer': toCore,
     'account.signin': toCore,
     'account.signout': toCore,
@@ -177,8 +179,10 @@ export function intentHandlers(
     'agent.add': toCore,
     'agent.define': toCore,
     'agent.remove': toCore,
+    'agent.check': toCore,
     'agent.signin': toCore,
     'agent.signout': toCore,
+    'agent.switch': toCore,
     'draft.option': (view, intent) => {
       optionSet(null, intent.option, intent.value)
       toCore(view, intent)

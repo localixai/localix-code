@@ -10,15 +10,8 @@ import { keptText } from './codec.ts'
 
 const MAX_FRAME_BYTES = 4096
 
-export type Reason =
-  | 'denied'
-  | 'mismatch'
-  | 'commitment'
-  | 'timeout'
-  | 'accepted'
-  | 'limited'
-  | 'user'
-const REASONS: readonly Reason[] = [
+/** How a request ends (the relay's `docs/RELAY.md`, "Enrollment"). */
+const REASONS = [
   'denied',
   'mismatch',
   'commitment',
@@ -26,7 +19,16 @@ const REASONS: readonly Reason[] = [
   'accepted',
   'limited',
   'user',
-]
+  'busy',
+  'approver_gone',
+  'unavailable',
+  'trust_conflict',
+] as const
+export type Reason = (typeof REASONS)[number]
+
+/** Where a kept request stands, as the relay's `held` says it. */
+const HELD_STAGES = ['waiting', 'accepted', 'revealed'] as const
+export type HeldStage = (typeof HELD_STAGES)[number]
 
 export interface Request {
   readonly rid: Uint8Array
@@ -54,7 +56,20 @@ export type Frame =
       readonly entryPop: Uint8Array
     }
   | { readonly step: 'done'; readonly rid: Uint8Array; readonly seq: bigint }
-  | { readonly step: 'cancel'; readonly rid: Uint8Array; readonly reason: Reason }
+  | {
+      readonly step: 'held'
+      readonly rid: Uint8Array
+      readonly stage: HeldStage
+      /** Milliseconds to the deadline that now applies to the request. */
+      readonly leftMs: number
+    }
+  | {
+      readonly step: 'cancel'
+      readonly rid: Uint8Array
+      readonly reason: Reason
+      /** With `limited`: milliseconds until a request is taken again. */
+      readonly retryAfterMs?: number
+    }
 
 export function writeFrame(frame: Frame): string {
   const b = base64url
@@ -74,7 +89,13 @@ export function writeFrame(frame: Frame): string {
           ? { rid: b(frame.rid), eph: b(frame.eph), pop: b(frame.pop), entryPop: b(frame.entryPop) }
           : frame.step === 'done'
             ? { rid: b(frame.rid), seq: Number(frame.seq) }
-            : { rid: b(frame.rid), reason: frame.reason }
+            : frame.step === 'held'
+              ? { rid: b(frame.rid), stage: frame.stage, leftMs: frame.leftMs }
+              : {
+                  rid: b(frame.rid),
+                  reason: frame.reason,
+                  ...(frame.retryAfterMs === undefined ? {} : { retryAfterMs: frame.retryAfterMs }),
+                }
   return JSON.stringify({ enroll: { [frame.step]: body } })
 }
 
@@ -120,9 +141,17 @@ const STEPS: Record<Frame['step'], StepReader> = {
     const seq = wholeOf(body['seq'])
     return seq === null ? null : { step: 'done', rid, seq: BigInt(seq) }
   },
+  held: (rid, body) => {
+    const stage = HELD_STAGES.find((one) => one === body['stage'])
+    const leftMs = wholeOf(body['leftMs'])
+    return stage && leftMs !== null ? { step: 'held', rid, stage, leftMs } : null
+  },
   cancel: (rid, body) => {
     const reason = REASONS.find((one) => one === body['reason'])
-    return reason ? { step: 'cancel', rid, reason } : null
+    if (!reason) return null
+    const wait = body['retryAfterMs'] === undefined ? undefined : wholeOf(body['retryAfterMs'])
+    if (wait === null) return null
+    return { step: 'cancel', rid, reason, ...(wait === undefined ? {} : { retryAfterMs: wait }) }
   },
 }
 

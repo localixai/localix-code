@@ -136,6 +136,78 @@ describe('signing out', () => {
   })
 })
 
+describe('a role given with the approval', () => {
+  test('the role goes with the approval as the new device’s grant on this machine', () => {
+    const driver = signedIn()
+    driver.intent({
+      type: 'device.approve',
+      rid: REQUEST.rid,
+      code: '482913',
+      role: 'work',
+      shell: null,
+    })
+    expect(driver.last('_ai.localix/trust/approve')?.params).toEqual({
+      rid: REQUEST.rid,
+      code: '482913',
+      grant: { profile: 'work' },
+    })
+  })
+
+  test('an approval’s answer is not read as the log: the account’s devices stay', () => {
+    const driver = signedIn()
+    const before = account(driver).devices
+    expect(before.length).toBeGreaterThan(0)
+    driver.intent({
+      type: 'device.approve',
+      rid: REQUEST.rid,
+      code: '482913',
+      role: 'work',
+      shell: null,
+    })
+    driver.answer('_ai.localix/trust/approve', { device: REQUEST.device })
+    expect(account(driver).devices).toEqual(before)
+    expect(account(driver).standing).toBe('member')
+  })
+
+  test('a terminal rule given with the approval is set on the device its answer names', () => {
+    const driver = signedIn()
+    const approve = { type: 'device.approve', rid: REQUEST.rid, code: '482913' } as const
+    driver.intent({ ...approve, role: 'owner', shell: 'allow' })
+    expect(driver.count('_ai.localix/devices/set')).toBe(0)
+    driver.answer('_ai.localix/trust/approve', { device: REQUEST.device })
+    const set = driver.last('_ai.localix/devices/set')?.params
+    expect(set).toEqual({ device: REQUEST.device, shell: 'allow' })
+  })
+
+  test('no terminal rule is set when the role was not kept or none was given', () => {
+    const driver = signedIn()
+    const approve = { type: 'device.approve', rid: REQUEST.rid, code: '482913' } as const
+    driver.intent({ ...approve, role: 'owner', shell: 'deny' })
+    driver.answer('_ai.localix/trust/approve', { device: REQUEST.device, grantError: 'no' })
+    driver.intent({ ...approve, role: 'owner', shell: null })
+    driver.answer('_ai.localix/trust/approve', { device: REQUEST.device })
+    expect(driver.count('_ai.localix/devices/set')).toBe(0)
+  })
+
+  test('a device let in whose role was not kept is said, not passed over', () => {
+    const driver = signedIn()
+    driver.intent({
+      type: 'device.approve',
+      rid: REQUEST.rid,
+      code: '482913',
+      role: 'work',
+      shell: null,
+    })
+    const effects = driver.answer('_ai.localix/trust/approve', {
+      device: REQUEST.device,
+      grantError: 'access.toml could not be written',
+    })
+    expect(effects.some((one) => 'text' in one && one.text.includes('its role was not kept'))).toBe(
+      true,
+    )
+  })
+})
+
 describe("the account's devices", () => {
   test('a new device asks, is read again for its code, and is approved with the digits', () => {
     const driver = signedIn()
@@ -145,7 +217,13 @@ describe("the account's devices", () => {
     expect(account(driver).requests).toEqual([
       { rid: REQUEST.rid, name: 'iPhone', platform: 'ios', ready: true },
     ])
-    driver.intent({ type: 'device.approve', rid: REQUEST.rid, code: '482913' })
+    driver.intent({
+      type: 'device.approve',
+      rid: REQUEST.rid,
+      code: '482913',
+      role: null,
+      shell: null,
+    })
     expect(driver.last('_ai.localix/trust/approve')?.params).toEqual({
       rid: REQUEST.rid,
       code: '482913',
@@ -168,7 +246,13 @@ describe("the account's devices", () => {
     driver.answer('_ai.localix/trust/requests', { requests: [] })
     note(driver, '_ai.localix/trust/request', { ...REQUEST, side: 'approve' })
     driver.answer('_ai.localix/trust/requests', { requests: [{ ...REQUEST, ready: true }] })
-    driver.intent({ type: 'device.approve', rid: REQUEST.rid, code: '000000' })
+    driver.intent({
+      type: 'device.approve',
+      rid: REQUEST.rid,
+      code: '000000',
+      role: null,
+      shell: null,
+    })
     const effects = driver.fail('_ai.localix/trust/approve', -32602, 'The code does not match')
     expect(
       effects.some((effect) => 'text' in effect && effect.text.includes('does not match')),

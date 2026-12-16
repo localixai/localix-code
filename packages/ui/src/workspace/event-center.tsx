@@ -18,6 +18,7 @@ import { useKeeper } from '../home/use-keeper.ts'
 import type { PageStore } from '../page/store.ts'
 import type { HostPlaces } from '../slots.tsx'
 import { useSlots } from '../slots.tsx'
+import { reviewJoins } from '../home/join-hold.ts'
 import type { EventLead, WindowEvent } from './events.ts'
 import { bellSign, eventsOf, LOOKS } from './events.ts'
 import type { Front } from './front.ts'
@@ -45,6 +46,7 @@ export function useWindowEvents(store: PageStore): readonly WindowEvent[] {
     sessions: view.sessions,
     terminals: view.terminals.list,
     account: view.account,
+    asks: view.devices.asks,
     phase: view.connection.phase,
     keeper: kept?.told ?? null,
     update,
@@ -67,6 +69,7 @@ export function useLeadTo(store: PageStore, front: Front, places: HostPlaces) {
     },
     terminal: (lead) => front.open({ kind: 'terminal', id: lead.id }),
     daemon: () => places.page('daemon'),
+    joins: reviewJoins,
     settings: () => places.page('settings'),
     restart: () => void updates?.updateApp(),
   }

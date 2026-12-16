@@ -351,6 +351,11 @@ pub fn refusal(reason: RefusalReason, capability: Option<Capability>) -> Error {
             name.unwrap_or("that")
         ),
         RefusalReason::Revoked => "this device was revoked".to_owned(),
+        RefusalReason::NoRole => format!(
+            "this device has no role on this machine yet: a device that manages devices gives \
+             it one ({})",
+            name.unwrap_or("access")
+        ),
     };
     // The contract's `AccessRefusal`: why, and what when it has a name.
     let mut data = serde_json::Map::with_capacity(2);

@@ -1,5 +1,5 @@
 import { Download } from '@/features/download';
-import { LANDING, SITE } from '@/shared/config';
+import { LANDING, SITE, onSite } from '@/shared/config';
 import { rich } from '@/shared/lib/rich';
 import { Action, SectionHead } from '@/shared/ui';
 import './Closing.css';
@@ -27,7 +27,7 @@ export function Closing() {
       <p className="closing-links">
         {builds && <Download builds={builds} bare />}
         {links.map((link, at) => (
-          <Action key={link.href} href={link.href} filled={!builds && at === 0}>
+          <Action key={link.href} href={onSite(link.href)} filled={!builds && at === 0}>
             {link.label}
           </Action>
         ))}

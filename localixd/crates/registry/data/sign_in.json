@@ -1,0 +1,25 @@
+[
+  {
+    "harness": "github-copilot-cli",
+    "signIn": [
+      {
+        "method": "copilot-login",
+        "variants": [
+          { "flow": "device", "args": ["--device-code"] },
+          { "flow": "browser", "args": ["--web-flow"] }
+        ]
+      }
+    ]
+  },
+  {
+    "harness": "codex-acp",
+    "signIn": [
+      {
+        "method": "codex-login",
+        "name": "Log in with the Codex CLI",
+        "args": ["login"],
+        "variants": [{ "flow": "device", "args": ["--device-auth"] }]
+      }
+    ]
+  }
+]

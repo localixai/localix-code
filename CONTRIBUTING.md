@@ -13,8 +13,10 @@ rule ids a change touches.
 
 ```sh
 bun install                              # the workspace and its git hooks, at the root
-bun run check                            # every gate, the types and every test: what CI (vscode.yml) runs
+bun run check                            # every gate, the types and every test: before a change is called done
 bun run check:static                     # the gates and the types, in seconds (the pre-push hook)
+bun run test:layout                      # the catalogue's every frame held to the geometry rules, on a Mac
+bun run test:link                        # the link's cryptography and store in three browsers, on a Mac (not in CI)
 bun test <file>                          # one test file
 bun run --cwd apps/web preview           # the page with its test machines, http://127.0.0.1:5310
 (cd apps/web && bun run tauri build --bundles app)   # the Mac app (APPLE_SIGNING_IDENTITY to sign)
@@ -46,16 +48,20 @@ name its CHANGELOG section after it, then `git tag vscode-v<version> && git push
 vscode-v<version>`. Releases take even minor versions (0.6.0, 0.8.0); the first public one is
 0.6.0. The `vscode-release` workflow (its header says why each step is there):
 
-1. `build`: checks that the tag is on main, that `vscode.yml` passed on it, and that the localixd
-   the extension is built for (the version of `localixd/sdk`) is already on dl.localix.ai and npm,
-   so **the daemon's `localixd-v*` release comes first**; then builds the `.vsix` once, attests it
-   and keeps it as the run's `release` artifact.
-2. `marketplace` and `openvsx`, side by side in the `publish` environment: each publishes that
-   same file with a token the run obtains itself (Trusted Publishing, OIDC: `vsce publish --oidc`,
-   `ovsx publish --trusted-publishing`), skips a version already published, and then reads the
-   version back from the marketplace. No token is stored anywhere. `openvsx` runs only where the
-   repository variable `OPENVSX_ENABLED` is `true`.
-3. `release`: the GitHub release with the CHANGELOG section as notes, last, never Latest.
+1. `build`: checks that the tag is on main and names the extension's version, then builds the
+   `.vsix` once, attests it and keeps it as the run's `release` artifact.
+2. `daemon`, beside the build: waits up to 90 minutes, asking every 30 seconds, until the localixd
+   the extension is built for (the version of `localixd/sdk`) is on dl.localix.ai, with `latest`
+   not older, and on npm (`scripts/daemon-released.sh --wait 90`). **The daemon's release still
+   comes first**, but its tag need not be out before this one: nothing below runs until it is.
+3. `marketplace` and `openvsx`, after both, side by side in the `publish` environment: each
+   publishes that same file with a token the run obtains itself (Trusted Publishing, OIDC: `vsce
+   publish --oidc`, `ovsx publish --trusted-publishing`), skips a version already published, and
+   then reads the version back from the marketplace. No token is stored anywhere. `openvsx` runs
+   only where the repository variable `OPENVSX_ENABLED` is `true`.
+4. `release`, after the build and the daemon: the GitHub release with the CHANGELOG section as
+   notes, never Latest. It does not wait for the marketplaces: one that refuses stays a red job
+   of its own, re-run once it is fixed.
 
 After a failed run, `gh run rerun <id> --failed` finishes the rest without building again. There
 is no staged rollout and the last version cannot be deleted: a bad release is answered by the next
@@ -76,14 +82,31 @@ devDependencies of the extension, run from the lockfile.
 
 ## Branches
 
-Work is committed to `next` and pushed there to keep it; `main` takes it by a merge when the
-owner says so (2026-12-07), always squashed into one commit (`git merge --squash next`, owner
-2026-12-11), so `main` holds one commit per merge. `main` is then merged back into `next`, so the
-next squash starts from it. CI, the extension's checks and the site run on `main`, so a commit
-on `next` is checked by hand before its push (`bun run check`, `localixd/scripts/check`). The code this repository held before Localix Code moved in is the tag
-`talk-codebase`.
+Work is committed to `main` and pushed there (owner, 2026-12-15); CI, the extension's checks and
+the site run on every push, and a push that touches the site deploys it. A commit is checked by
+hand before its push all the same (`bun run check`, `localixd/scripts/check`), so CI confirms
+rather than finds. The branch `next`, which held the work from 2026-12-07 until `main` took it by
+a squashed merge, is no longer used. The code this repository held before Localix Code moved in
+is the tag `talk-codebase`.
 
 ## Releasing
+
+CI releases and nothing else (2026-12-16): a tag builds, signs and publishes, and a push to `main`
+deploys the site. No workflow checks a push or a pull request, and no release waits for a check or
+runs one. The checks are run on the machine the change is made on: the git hooks at a commit and
+at a push (`lefthook.yml`: format, lints, the gates, the secrets scan, each product's fast
+checks), and the whole of them by the person releasing, before a change is called done and before
+any tag, with their results written where the release is recorded:
+
+| Run | What it is |
+| --- | --- |
+| `bun run check` | every gate, the types and every test of the workspace |
+| `bun run test:layout`, `bun run test:link` | every frame of the catalogue held to the geometry rules, and the link in three browsers, on a Mac (its own font and WebKit) |
+| `bun run test:relay` | a real page at a real daemon behind the relay, in three browsers |
+| `localixd/scripts/check` | the daemon's whole gate: its tests and benches |
+| `server/scripts/check --all` | the server's gate with the acceptance cases against both servers on both stores (Docker) |
+
+Run what the change touches; before a tag, what the release ships.
 
 The app releases on a tag `v<version>` by `.github/workflows/release.yml` (its header says why
 each step is there), for macOS on Apple silicon; Linux and the phone have no release yet
@@ -91,22 +114,22 @@ each step is there), for macOS on Apple silicon; Linux and the phone have no rel
 the same in `apps/web/src-tauri/Cargo.toml` and its `Cargo.lock`; it must be above every earlier
 `v*` tag, the former macOS app's included (0.9.0 was its last), since the release becomes the
 repository's Latest, which `install.sh` and the site download. Set the version, rename
-`## Unreleased` in `CHANGELOG.md` to `## <version>`, squash it into `main`, and once CI passed
-there, `git tag v<version> && git push origin v<version>`. `apps/web/scripts/check-version.sh
+`## Unreleased` in `CHANGELOG.md` to `## <version>`, squash it into `main`, and once the checks
+above passed on that tree, `git tag v<version> && git push origin v<version>`. `apps/web/scripts/check-version.sh
 v<version>` says beforehand what the gate will say of the version.
 
-1. `gate`: the tag is on `main`, names that version, and `ci.yml` and `vscode.yml` passed on the
-   tree as tagged (`scripts/ci-passed.sh`, the extension's gate too); the localixd the app needs
-   (the version of `localixd/sdk`) is released, so **the daemon's `localixd-v*` release comes
-   first**.
+1. `gate`: the tag is on `main` and names that version. The daemon is not part of the gate, so
+   the Mac build starts at once.
 2. `macos`, on GitHub's Mac in the `release` environment (its Apple secrets): `bun run tauri build
    --bundles app,dmg` in `apps/web`, the app signed with the Developer ID, notarized and stapled
    by Tauri, the disk image signed, notarized and stapled after it, then both checked as
    Gatekeeper would. Run by hand (`gh workflow run release.yml --ref main`) it stops here, a dry
    run whose files stay on the run.
-3. `release`: `SHA256SUMS`, a build provenance attestation per file, and the GitHub release of
-   `Localix-Code-macos.dmg` and `Localix-Code-macos.zip` with the version's `CHANGELOG.md` section
-   as notes, marked Latest.
+3. `release`: first waits up to 90 minutes, asking every 30 seconds, until the localixd the app
+   needs (the version of `localixd/sdk`) is on dl.localix.ai and npm (`daemon-released.sh --wait
+   90`, the extension's check), so **the daemon is out before the app**; then `SHA256SUMS`, a
+   build provenance attestation per file, and the GitHub release of `Localix-Code-macos.dmg` and
+   `Localix-Code-macos.zip` with the version's `CHANGELOG.md` section as notes, marked Latest.
 4. `update`, on GitHub's Mac: the update manifest every app of 0.10.0 or later reads
    (`https://dl.localix.ai/localix-code/app/manifest.json`, `apps/web/scripts/update-manifest.mjs`),
    made from the released app with its zip beside it, signed with `LOCALIXD_RELEASE_KEY` (the key
@@ -114,8 +137,38 @@ v<version>` says beforehand what the gate will say of the version.
    key's public half is not `apps/web/src-tauri/update/src/trust.rs`'s, and uploaded last. An app
    before 0.10.0 takes the release from releases/latest, as it always did.
 
+### The server's images
+
+The relay and the session service (`server/`) and the Web (`apps/web` served by nginx) release
+together as images on a
+tag `server-v<version>` by `.github/workflows/server-release.yml` (its header says why each step
+is there), for linux/amd64, the platform's servers. The version is `server/Cargo.toml`'s
+`[workspace.package]` version, every image's. Set it, squash into `main`, and once the checks
+above passed on that tree, `git tag server-v<version> && git push origin server-v<version>`.
+
+1. `gate`: the tag is on `main` and names that version.
+2. `images`, on the lab's `docker` runners, the three side by side:
+   `ghcr.io/localixai/localix-code-relay` from `server/Dockerfile`,
+   `ghcr.io/localixai/localix-code-session` from `server/session.Dockerfile`, and
+   `ghcr.io/localixai/localix-code-web` from `apps/web/Dockerfile` after `bun install
+   --frozen-lockfile` and `bun run build:app` (no `LOCALIX_ACCOUNT`: Localix ID and the relay at
+   `https://code.localix.ai/relay`). Each is pushed as `:<version>` and `:<commit>` with a build
+   provenance attestation (`gh attestation verify oci://<image>:<version> -R
+   localixai/localix-code`), and the run's summary names each digest, which the deployment pins.
+
+A version already on GHCR is never pushed again: the run fails before it, and a fix is the next
+version. Run by hand (`gh workflow run server-release.yml --ref main`) it builds the images and
+pushes nothing. The deployment (the platform's cluster) takes a digest from the summary; nothing
+here reaches a server.
+
 The former macOS app's workflow is on the branch `archive/old-apps`. Localix Code for VS Code releases on its own tag
 (above).
+
+The daemon, the app and the extension can be tagged together: `git push origin
+localixd-v<daemon> v<app> vscode-v<extension>`. The app's Mac build and the extension's build run
+beside the daemon's release, and each publishes only once its daemon is on dl.localix.ai and npm;
+a daemon not out within the 90 minutes fails that release's publishing job with the reason, and
+`gh run rerun <id> --failed` takes it up again once the daemon is out.
 
 The workflows run on pushes, tags and by hand only, never on a pull request: the Linux jobs run on the
 project's self-hosted runners, which a fork's code must never reach.

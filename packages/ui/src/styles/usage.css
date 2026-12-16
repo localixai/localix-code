@@ -1,118 +1,45 @@
 /*
- * Usage: plan windows as quiet rows (ink, warning from 80 %, error from 95 %), the usage card the
- * ring opens, the warning over the composer near a limit, and plan usage atop the history.
+ * Usage: a plan window's share and meter in its settings row (ink, warning from 80 %, error from
+ * 95 %), the usage card the ring opens, and the warning over the composer near a limit.
  */
 
 /* ─── Plan windows ─── */
+/* An agent's plan as a group of Settings (`plan-rows.tsx`): the group and its rows are the kit's
+   and the ui's own; here only what a window's row adds, its share and its meter. */
 .lx-quota {
   display: flex;
   flex-direction: column;
-  gap: var(--lx-space-3);
 }
 
-/* A window whose figure is old (a window has reset since, as the words under it say): its words
-   step down to the faint ink and its bar fades, so it reads as past while every word keeps 4.5 to
-   1 (a fade of the whole card left them under 3). */
-.lx-quota[data-stale] :is(.lx-quota-card, .lx-quota-chip, .lx-quota-title, .lx-quota-used) {
-  color: var(--lx-fg-faint);
-}
-
-.lx-quota[data-stale] .lx-quota-bar {
-  opacity: 0.55;
-}
-
-/* An agent that tells no usage: its name in the quiet ink beside the note, never faded. */
-.lx-quota[data-none] {
-  flex-direction: row;
-  align-items: baseline;
-  gap: var(--lx-space-2);
-}
-
-.lx-quota[data-none] .lx-quota-name {
-  color: var(--lx-fg-soft);
-}
-
-.lx-quota-name {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* A window's share at its row's end, before its meter: figures of one width, so the meters of a
+   group start on one line whatever each holds. */
+.lx-quota-share {
+  flex: none;
+  align-self: center;
+  min-width: 4ch;
   color: var(--lx-fg);
-  font-size: var(--lx-text-sm);
-  font-weight: 500;
-}
-
-.lx-quota-note {
-  margin: 0;
-  color: var(--lx-fg-faint);
-  font-size: 10px;
-}
-
-/* An agent's name, and beside it the plan and account it says it uses. */
-.lx-quota-who {
-  display: flex;
-  align-items: baseline;
-  gap: var(--lx-space-2);
-  min-width: 0;
-  margin: 0;
-}
-
-.lx-quota-whose {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--lx-fg-soft);
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* One window: its title and share, a thin bar, when it resets; no frame of its own. */
-.lx-quota-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--lx-space-1);
   font-variant-numeric: tabular-nums;
+  text-align: end;
 }
 
-.lx-quota-head,
-.lx-quota-foot {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--lx-space-2);
-  margin: 0;
-}
-
-.lx-quota-head {
-  font-size: 11px;
-}
-
-.lx-quota-title {
-  color: var(--lx-fg-soft);
-}
-
-.lx-quota-used {
-  color: var(--lx-fg);
-  font-weight: 500;
-}
-
-.lx-quota-foot {
-  color: var(--lx-fg-faint);
-  font-size: 10px;
-}
-
+/* The meter: short, at the row's end, never the row's whole width (a bar as wide as the page
+   read as a rule under the row). */
 .lx-quota-bar {
   display: block;
-  height: 3px;
+  /* Its own width wherever its row lays it out: a phone's row is a grid whose column takes the
+     meter's own size, and a basis alone left it a stub there. */
+  flex: 0 1 auto;
+  align-self: center;
+  width: 8rem;
+  min-width: 3rem;
+  height: 4px;
   overflow: hidden;
   border-radius: 2px;
   background: var(--lx-veil-3);
 }
 
-/* A window's use fills from the bar's start in the soft fill (0.8 s); drawn first, it grows from
-   nothing to its share, so a page of limits reads as it arrives. Only its scale moves. */
+/* A window's use fills from the meter's start in the soft fill (0.8 s); drawn first, it grows
+   from nothing to its share, so a page of limits reads as it arrives. Only its scale moves. */
 .lx-quota-fill {
   display: block;
   height: 100%;
@@ -134,39 +61,45 @@
   }
 }
 
-[data-level='warning'] > .lx-quota-fill,
-.lx-quota-card[data-level='warning'] .lx-quota-fill {
+.lx-quota-row[data-level='warning'] .lx-quota-fill {
   background: var(--lx-warning);
 }
 
-[data-level='error'] > .lx-quota-fill,
-.lx-quota-card[data-level='error'] .lx-quota-fill {
+.lx-quota-row[data-level='error'] .lx-quota-fill {
   background: var(--lx-error);
 }
 
-.lx-quota-card[data-level='warning'] .lx-quota-used {
+.lx-quota-row[data-level='warning'] .lx-quota-share {
   color: var(--lx-warning);
 }
 
-.lx-quota-card[data-level='error'] .lx-quota-used {
+.lx-quota-row[data-level='error'] .lx-quota-share {
   color: var(--lx-error);
 }
 
-.lx-quota-chip {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--lx-fg-soft);
-  font-size: var(--lx-text-xs);
-  font-variant-numeric: tabular-nums;
+/* Figures that are old (a window has reset since, as the words under the agent's name say): the
+   row's words step down to the faint ink and its meter fades, so it reads as past while every
+   word keeps 4.5 to 1 (a fade of the whole row left them under 3). */
+.lx-quota[data-stale] :is(.lx-setting-line, .lx-quota-share) {
+  color: var(--lx-fg-faint);
 }
 
-.lx-quota[data-compact] {
-  flex-direction: row;
-  flex-wrap: nowrap;
-  align-items: baseline;
-  gap: var(--lx-space-1) var(--lx-space-3);
+.lx-quota[data-stale] .lx-quota-bar {
+  opacity: 0.55;
+}
+
+/* The agents with nothing to draw, under the groups: a soft line each, in the hint's size. */
+.lx-quota-others {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-1);
+}
+
+.lx-quota-note {
+  margin: 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-type-second, var(--lx-text-md));
+  line-height: var(--lx-leading-hint);
 }
 
 /* ─── The card the usage ring opens ─── */
@@ -324,92 +257,4 @@
 /* A tip is the quietest thing said there: no glyph, its words a step softer than the text. */
 .lx-quota-warning[data-level='tip'] {
   color: var(--lx-fg-soft);
-}
-
-/* ─── Plan usage, the usage panel's body ─── */
-.lx-quota-usage {
-  display: flex;
-  flex-direction: column;
-  gap: var(--lx-space-3);
-}
-
-.lx-quota-narrow {
-  display: none;
-}
-
-@container lx (max-width: 340px) {
-  .lx-quota-wide {
-    display: none;
-  }
-
-  .lx-quota-narrow {
-    display: block;
-  }
-}
-
-/* The usage as a page (a tab of the web's centre): each agent a heading over its windows set side
-   by side as tiles, the share in large figures, the notes at the text's size, one group below. */
-.lx-page-doc .lx-quota-usage {
-  gap: var(--lx-space-2);
-}
-
-.lx-page-doc .lx-quota-usage-item + .lx-quota-usage-item {
-  margin-top: var(--lx-space-7);
-}
-
-.lx-page-doc .lx-quota-usage-item + .lx-quota-note {
-  margin-top: var(--lx-space-6);
-}
-
-.lx-page-doc .lx-quota-wide .lx-quota {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-  gap: var(--lx-space-3);
-}
-
-.lx-page-doc .lx-quota-wide .lx-quota > :not(.lx-quota-card) {
-  grid-column: 1 / -1;
-}
-
-.lx-page-doc .lx-quota-who {
-  gap: var(--lx-space-3);
-  margin-bottom: var(--lx-space-1);
-}
-
-.lx-page-doc .lx-quota-wide .lx-quota-name {
-  font-size: var(--lx-text-xl);
-  font-weight: 600;
-}
-
-.lx-page-doc .lx-quota-whose,
-.lx-page-doc .lx-quota-note {
-  font-size: var(--lx-text-sm);
-}
-
-.lx-page-doc .lx-quota-card {
-  gap: var(--lx-space-2);
-  padding: var(--lx-space-4);
-  border-radius: var(--lx-radius-4);
-  background: var(--lx-veil-1);
-}
-
-.lx-page-doc .lx-quota-head {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--lx-space-1);
-  font-size: var(--lx-text-md);
-}
-
-.lx-page-doc .lx-quota-used {
-  font-size: var(--lx-text-display);
-  font-weight: 600;
-  line-height: 1.15;
-}
-
-.lx-page-doc .lx-quota-bar {
-  height: 4px;
-}
-
-.lx-page-doc .lx-quota-foot {
-  font-size: var(--lx-text-sm);
 }

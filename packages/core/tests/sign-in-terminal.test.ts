@@ -7,7 +7,7 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import { harnessId, rowText } from '@localix-code/contracts'
+import { harnessId, rowText, screenLines } from '@localix-code/contracts'
 
 import { Driver, must } from './support/driver.ts'
 
@@ -138,10 +138,43 @@ describe('an agent’s sign-in program put away or ended', () => {
       at: 'ended',
       terminal: 't-1',
       end: { code: 0, signal: null },
+      agent: 'asked',
     })
     expect(driver.last('auth/status')?.params).toEqual({
       _meta: { 'ai.localix/harness': { id: 'localix-cli' } },
     })
+  })
+
+  test('an agent that cannot say how it stands leaves the program ended, not checked forever', () => {
+    const driver = running()
+    driver.line(exited('t-1', 0))
+    driver.fail('auth/status', -32601, 'method not found')
+    expect(driver.view.agents.terminal?.state).toMatchObject({ at: 'ended', agent: 'silent' })
+  })
+
+  test('an agent that answers has said how it stands, signed in or not', () => {
+    const driver = running()
+    driver.line(exited('t-1', 0))
+    driver.answer('auth/status', { state: 'unauthenticated' })
+    expect(driver.view.agents.terminal?.state).toMatchObject({ at: 'ended', agent: 'said' })
+    expect(driver.view.agents.signedIn[CLI]).not.toBe('authenticated')
+  })
+
+  test('a row that goes on in the next is kept as wrapped, so a long address reads whole', () => {
+    const driver = running()
+    driver.line(
+      frame('t-1', true, [
+        { id: 1, y: 0, wrapped: true, spans: [{ x: 0, text: 'https://example.com/login?a=' }] },
+        { id: 2, y: 1, spans: [{ x: 0, text: 'b&c=d' }] },
+        { id: 3, y: 2, spans: [{ x: 0, text: 'Waiting…' }] },
+      ]),
+    )
+    const screen = driver.view.agents.terminal?.screen
+    expect(screen?.wrapped.slice(0, 3)).toEqual([true, false, false])
+    expect(screen ? screenLines(screen).slice(0, 2) : []).toEqual([
+      'https://example.com/login?a=b&c=d',
+      'Waiting…',
+    ])
   })
 
   test('ended otherwise, nobody is asked; one the daemon refused says why', () => {

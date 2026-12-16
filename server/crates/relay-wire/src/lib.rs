@@ -14,7 +14,8 @@ mod pairing;
 mod ticket;
 
 pub use enroll::{
-    AUTH_MOST, ENROLL_MOST, LinkFrame, Request, Step, cancel_frame, enroll_frame, read_link_frame,
+    AUTH_MOST, ENROLL_MOST, LinkFrame, Request, Step, cancel_frame, enroll_frame, held_frame,
+    limited_frame, read_held, read_link_frame,
 };
 pub use frames::{
     HELLO_MOST, challenge_frame, open_frame, read_hello, read_proof, restarting_frame,
@@ -27,4 +28,6 @@ pub use log::{
 };
 pub use machines::machines_json;
 pub use pairing::{PAIRING_MOST, Pairing, read_pairing};
-pub use ticket::{TICKET_ASK_MOST, read_ticket, read_ticket_ask, ticket_json};
+pub use ticket::{
+    TICKET_ASK_MOST, read_renew_ask, read_ticket, read_ticket_ask, renew_json, ticket_json,
+};

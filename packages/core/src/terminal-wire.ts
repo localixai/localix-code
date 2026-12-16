@@ -70,6 +70,7 @@ export function frameOf(frame: TerminalsFrameNotification): TerminalFrame {
     full: frame.full,
     lines: frame.lines.map((line) => ({
       y: line.y,
+      wrapped: line.wrapped === true,
       spans: line.spans.map((span) => ({
         x: span.x,
         text: span.text,

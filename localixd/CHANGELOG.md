@@ -6,6 +6,128 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Changed
+- `localixd devices approve <code>` lets the device do everything on this machine, a terminal
+  included (the role `owner`, and `terminals.shell` named on the device's own line), where it gave
+  `work`. Every device of an account is the person's own, let in by the code they read off it; a
+  narrower role is `--profile work` or `--profile viewer`, none is `--no-role`, and neither names
+  the terminal.
+
+## [0.10.0] - 2026-12-16
+
+### Added
+- Roles given from a client. `_ai.localix/trust/approve` takes `grant` (`profile`, `folders`,
+  `harnesses`): the new device's role on this machine, written in the same act once it is in the
+  log; the answer names the `device` that joined and, when the role could not be written,
+  `grantError` (it joined all the same, with no role). `_ai.localix/devices/set` changes one
+  device's `profile`, `shell` (`ask`, `allow`, `deny`), `folders`, `harnesses` and `name`; it never
+  changes `local`, never leaves no device but `local` that manages devices, and changes the
+  caller's own device out of managing devices only with `self: true`. A change holds on the
+  device's open connections at once: a call it may no longer make is refused, a terminal it may
+  no longer reach stops showing to it.
+- The built-in profile `work`: sessions (read, prompt, approve, cancel, start, configure), the
+  folder picker, files (read, write), git and usage, and nothing that administers the machine,
+  signs an agent in, runs a local program or opens a shell unasked.
+- `_ai.localix/devices/list` lists every device of the account's trust log, one with no role
+  here with `profile: null`, and each row's `shell`, `folders`, `harnesses`, `manages` and `here`
+  (the caller's own). `_ai.localix/devices/changed` tells the connections that manage devices
+  that the list changed. `initialize` says `devices: { roles: true }` in `ai.localix/daemon` to a
+  client of protocol 6.
+- `localixd devices list` and `devices show` know the account's devices the file does not list.
+- `localixd devices approve <code> --profile <name>` gives the new device its role on this machine
+  in the same act, as `trust/approve`'s `grant` does.
+- `_ai.localix/devices/set` takes `folders: null` and `harnesses: null`: the device reaches every
+  folder or harness again (absent leaves them as they are, a list narrows to it).
+- Signing a harness in from any device. A harness's definition may say how each terminal sign-in
+  method ends (`signIn` in `harnesses.toml`: its `flow`, and variants, each a flow and literal
+  arguments or variables, with the least version that takes it) and declare one the harness does
+  not list. `harnesses/list` tells each method's `flow` and `flows`; `terminals/open` takes `flow`
+  for a sign-in, and with none named runs `browser` for a client on this machine and `device`,
+  else `paste`, for one elsewhere; its answer says the `flow` that runs. Built in: GitHub
+  Copilot's `copilot-login` by `--device-code` or `--web-flow`, and Codex's `codex login`
+  (declared `codex-login`) by `--device-auth`.
+- `auth/status` to a v1 harness that does not say `auth.status` is answered `{"state":"unknown"}`
+  by the daemon, where it was refused `-32601`.
+
+### Changed
+- `localixd devices approve <code>` gives the device that joins the role `work` on this machine
+  when it names none, as the page's own dialog offers: a person who types the code the page shows
+  lets it work. `--profile <name>` gives another, and `--no-role` none, which is what the bare
+  command did. `_ai.localix/trust/approve` is as it was: a client names the grant or none.
+- Enrolments follow the relay's kept requests. A machine asking to join says the identical
+  request again once its link is back, and ends it only by `cancel user` (its person, or a
+  sign-out), since a socket that goes no longer cancels it; it reads the relay's `held` (where
+  the request stands and the milliseconds left) and takes that deadline. As an approver it
+  answers a request by its `rid` once, however often the relay replays it, declines one it
+  cannot take for itself (`busy`, `unavailable`) where it stayed silent, posts the add with the
+  request's `rid` (`{"entry","rid"}`), and reads `400 {"error":"enrollment"}` and the
+  `trust_conflict` end. `trust/request`'s `ended` gains `busy`, `unavailable`, `approverGone` and
+  `trustConflict`; `trust/state` says `joinRetryAt` after a `limited` end.
+- A device of the account's trust log has no role on a machine until the machine gives it one:
+  `[defaults] account_profile` unset now means none, where it meant `owner`. Such a device
+  connects, its grant says `noRole: true`, and every call that needs a capability is refused
+  `-32003` with the new reason `no-role`. The first start of this version keeps the owner's grant
+  for each device of the log `access.log` saw connect, writing its line once
+  (`access.roles-migrated` marks it done).
+- The person's shell (`terminals.shell`) is asked of a manager for every device with a role unless
+  its lines allow or deny it; before, a listed device got no shell unless it was allowed.
+- The last device a client may not revoke or change out of managing devices is the last one but
+  `local` allowed `devices.manage`, where it was the last of the `owner` profile.
+- Protocol 6 (`devices/list` rows may have `profile: null`); a client of 5 is still served, and is
+  not sent a row with no role. Version 0.10.0.
+- The SDK works with a daemon of protocol 6 alone (`OLDEST_DAEMON_PROTOCOL`): its clients rely on
+  roles.
+
+### Fixed
+- A machine no longer lists its own device of the account among its devices
+  (`_ai.localix/devices/list`, `localixd devices list`), where it showed with no role, "Not allowed
+  yet": it never connects to itself, and `local` stands for the person at it. It gets no grant
+  either.
+- A revoke through `_ai.localix/devices/revoke` no longer closes the connections of the
+  account's other devices. The grants it told the core held only the devices `access.toml`
+  lists, so every device of the account's trust log the file does not list lost its connections
+  with the revoked one; it now tells what the watch tells, the account's devices included.
+- An approval that gives the new device a role (`devices approve --profile`, `trust/approve`'s
+  `grant`) answers once the role holds on every connection. The grants were read when the log
+  grew, before the role was written, and again only when the file watch saw `access.toml`: a
+  work cursor taken between the two was lost (`work/since` answered `reset`).
+- A machine asking to join its account no longer goes on showing a code that can never work.
+  When the relay forgot its request and took it again as a new one, the machine kept the old
+  code; it now ends the request as timed out, and `localixd devices join` asks again with a new
+  code. The relay also gives the person the whole five minutes to type the code (it ended the
+  request a minute after the other device accepted it) and tells the machine when an approval
+  comes too late.
+
+### Security
+- A device removed from the account's trust log is let in nowhere, whatever line
+  `access.toml` still has for it. Its grant came from that line, so a removed device given a role
+  here kept its open sessions until the relay closed its sockets; the machine now cuts them itself.
+- A harness's sign-in in a terminal is the connection's that opened it alone. Any device allowed
+  `agents.login` could list, attach to, read and type into another's sign-in, its link and code
+  included; now no other connection reaches it, and it ends when its connection goes, or when its
+  device is refused `agents.login`. The log cuts out an OAuth return's `code=` and `state=` and a
+  device flow's `device_code=` and `user_code=`.
+- A device given `viewer` (by `devices/set`, `trust/approve`'s `grant` or the command line) has the
+  shell denied and a remembered allow cleared, and a shell it opened is closed. A device never
+  allows its own shell through `devices/set`: another device that manages devices does, or
+  `local`; it may deny it.
+- A device of the account revoked on a machine stays revoked. `localixd devices revoke` and
+  `_ai.localix/devices/revoke` took its line out of `access.toml`, and a device of the trust log
+  the file does not list gets the account's devices' profile (`owner` unless
+  `[defaults] account_profile` says another), so its next connection had its rights back; one
+  the file did not list could not be revoked at all. Its line now stays, `profile = "revoked"`
+  with its name: it gets no grant, its key is refused as revoked, and `devices list` shows it
+  `revoked`, until the machine's owner gives it a profile again (`devices set <id> --profile`, or
+  `devices allow`, from what the account's devices get unlisted); an ask of it answered "always"
+  after the revoke does not. `revoked` is no profile: no invite, `devices set` or
+  `[profiles.revoked]` grants it (`docs/devices.md`).
+- The address and code of a sign-in under way reach only a device allowed `account.manage`.
+  `_ai.localix/auth/status` is free and `_ai.localix/auth/changed` goes to every client, and both
+  carried the waiting attempt's `url` and `userCode`, with which any connected device could
+  finish the sign-in first and sign the machine in to an account of its choosing. Any other
+  device now reads `signingIn` with no `attempt`; who is signed in, the state and the rest are
+  told as before (`docs/account.md`).
+
 ## [0.9.0] - 2026-12-15
 
 ### Added

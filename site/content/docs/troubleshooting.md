@@ -5,8 +5,9 @@ Fixes for the problems people meet most: a machine that does not show, a connect
 ## A machine is missing
 
 - On the same computer, check that localixd is installed: `localixd --version`. The Mac app installs it when it finds none, and Settings › localixd shows its state.
-- In a browser, the page looks for localixd on `127.0.0.1:7787`. A localixd that listens elsewhere is named with `?localixd=<port>`. If the page asks for a code, run `localixd devices add --profile owner` and type the code it prints.
-- A machine on another device appears only through your Localix Account and the relay, which is not hosted yet ([Connect another device](devices.md#what-works-today)).
+- In a browser, This Computer shows only when its localixd is signed in to the same account (`localixd login`) and the browser was approved. The page looks for it on `127.0.0.1:7787`; one that listens elsewhere is named with `?localixd=<port>`.
+- A machine on another device appears once it is signed in to the same Localix Account and approved ([Connect another device](devices.md#approve-a-device)). `localixd devices` shows whether it is in the trust log.
+- After the update to Localix Code 0.13.0, a browser that was already in your account signs in and asks to join once more, with a new code. Approve it as you did the first time.
 
 ## The connection dropped
 

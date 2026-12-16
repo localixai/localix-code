@@ -28,7 +28,7 @@ import { PANES } from './model-panes.tsx'
 import type { PaneProps } from './model-panes.tsx'
 import { countsOf, FAVOURITES } from './model-rows.ts'
 import type { Pane } from './pane.ts'
-import { paneOf } from './pane.ts'
+import { ADD, paneOf } from './pane.ts'
 import type { ModelPicker } from './use-model-picker.ts'
 import { useModelPicker } from './use-model-picker.ts'
 import { offerCaret } from '../../lib/caret.ts'
@@ -66,7 +66,8 @@ function FreshNote({ picker, face, fresh }: Pick<BrowserProps, 'picker' | 'face'
 function usePane(picker: ModelPicker, face: ModelFace): Pane {
   const { agents, harnesses } = useAgents()
   const models = face.catalog.entries.filter((entry) => entry.tab.id === picker.tab).length
-  if (picker.query.trim() !== '') return { kind: 'models' }
+  // A search shows the models it finds; on Add Agent the one field searches the registry.
+  if (picker.query.trim() !== '' && picker.tab !== ADD) return { kind: 'models' }
   return paneOf({ tab: picker.tab, agents, harnesses, models })
 }
 
@@ -82,7 +83,9 @@ function Browser({ picker, face, favourites, close, fresh }: BrowserProps) {
   const active = rows.models.length > 0 ? rowId(prefix, focus.row) : undefined
   const pane = usePane(picker, face)
   const counts = useMemo(() => countsOf(face.catalog), [face.catalog])
-  const searching = picker.query.trim() !== ''
+  const adding = picker.tab === ADD
+  const searching = picker.query.trim() !== '' && !adding
+  const words = adding ? 'Search the registry' : 'Search every agent’s models'
   return (
     <>
       <div className="lx-model-head">
@@ -95,8 +98,8 @@ function Browser({ picker, face, favourites, close, fresh }: BrowserProps) {
             aria-expanded="true"
             aria-autocomplete="list"
             aria-activedescendant={focus.zone === 'list' ? active : undefined}
-            aria-label="Search models"
-            placeholder="Search every agent’s models"
+            aria-label={adding ? words : 'Search models'}
+            placeholder={words}
             spellCheck={false}
             value={picker.query}
             onChange={(event) => picker.setQuery(event.target.value)}
@@ -114,7 +117,7 @@ function Browser({ picker, face, favourites, close, fresh }: BrowserProps) {
           select={picker.showTab}
         />
         <div className="lx-model-main">
-          <Shown pane={pane} close={close}>
+          <Shown pane={pane} close={close} query={picker.query}>
             <FreshNote picker={picker} face={face} fresh={fresh} />
             <ModelProviders
               providers={searching ? [] : picker.providers}
@@ -146,10 +149,11 @@ function Browser({ picker, face, favourites, close, fresh }: BrowserProps) {
 function Shown(props: {
   readonly pane: Pane
   readonly close: () => void
+  readonly query: string
   readonly children: ReactNode
 }) {
   const Draw = PANES[props.pane.kind] as FC<PaneProps<Pane['kind']>>
-  return <Draw pane={props.pane} models={props.children} close={props.close} />
+  return <Draw pane={props.pane} models={props.children} close={props.close} query={props.query} />
 }
 
 /**

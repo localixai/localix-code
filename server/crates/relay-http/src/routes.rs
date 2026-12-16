@@ -15,7 +15,7 @@ use crate::metrics::ENDPOINTS;
 use crate::relay::{Relay, Who};
 use crate::socket::{Ws, close};
 use crate::upgrade::{Admission, accept, admit_either, status, switch};
-use crate::{link, log, page_enroll, spare, stream, ticket, trail};
+use crate::{link, log, page_enroll, renew, spare, stream, ticket, trail};
 use axum::Router;
 use axum::body::Body;
 use axum::extract::{Path, State};
@@ -42,6 +42,10 @@ pub(crate) fn public(relay: Arc<Relay>) -> Router {
         .route(
             "/v1/ticket",
             post(|State(relay): Shared, req| ticket::issue(relay, req)),
+        )
+        .route(
+            "/v1/renew",
+            post(|State(relay): Shared, req| renew::renew(relay, req)),
         )
         .route("/v1/enroll", get(enroll_socket))
         .route("/v1/link", get(link_socket))
@@ -200,6 +204,10 @@ where
     match prove(&relay, &mut ws, admitted.clone()).await {
         Ok(proven) => {
             trail::proved(name, &proven.device);
+            let page = relay.gate.is_page_client(&admitted.client);
+            let grant = admitted.grant.as_deref().filter(|_| page);
+            let (account, device) = (&proven.account, &proven.device);
+            let _held = grant.map(|g| relay.fates.granted(account, device, (admitted.exp, g)));
             serve(Arc::clone(&relay), ws, Who { proven, admitted }).await;
         }
         Err(why) => {

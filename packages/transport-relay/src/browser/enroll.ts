@@ -1,10 +1,14 @@
 /**
- * The page enrolls in its account's log (TERM-118, the plan's 3.4): its log caught up first, a
- * socket to `/v1/enroll` admitted by its key, the newcomer machine (`trust/newcomer.ts`) fed the
- * relay's frames and one timer for its next due moment, the code shown to the person, and on
- * `done` the log read again: the page has joined only once the log it checked holds its own two
- * keys. The machine writes the entry before it says `done`, so one read is enough; nothing asks
- * on a period.
+ * The page enrolls in its account's log (TERM-118, the plan's 3.4; the relay's `docs/RELAY.md`,
+ * "Enrollment"): its log caught up first, a socket to `/v1/enroll` admitted by its key, the
+ * newcomer machine (`trust/newcomer.ts`) fed the relay's frames and one timer for its next due
+ * moment, the code shown to the person with the moment it is good until, and on `done` the log
+ * read again: the page has joined only once the log it checked holds its own two keys. The
+ * machine writes the entry before it says `done`, so one read is enough; nothing asks on a period.
+ * The request is kept beside the device's keys while it is under way (`requests.ts`): a reload or
+ * a socket that drops asks again with the identical `req` on a new socket, and the request goes
+ * on where the relay holds it. Closing a socket cancels nothing; the person giving up (`signal`)
+ * cancels it with `user`. The kept request is deleted when the request ends.
  */
 import type { Crypto } from '../crypto/port.ts'
 import { Conflict } from '../trust/log.ts'
@@ -12,22 +16,39 @@ import type { Log } from '../trust/log.ts'
 import type { Enrolled } from '../core/device.ts'
 import type { Frame } from '../trust/frames.ts'
 import { readFrame, writeFrame } from '../trust/frames.ts'
-import type { Out } from '../trust/newcomer.ts'
-import { Newcomer } from '../trust/newcomer.ts'
+import type { Accepted, Out } from '../trust/newcomer.ts'
+import { Newcomer, WHOLE_MS } from '../trust/newcomer.ts'
 import { syncLog } from './log-sync.ts'
 import type { Frames, Heard, Reach } from './relay.ts'
 import { admitted } from './admit.ts'
-import type { Scope } from './store.ts'
+import type { KeptRequest, Requests } from './requests.ts'
+import { keptRequests } from './requests.ts'
+import type { DeviceKeys, Scope } from './store.ts'
 import { deviceKeys } from './store.ts'
+
+/** What a device is, as the account's log records it (the relay's `PLATFORMS`). */
+export type DevicePlatform = 'macos' | 'linux' | 'windows' | 'ios' | 'android' | 'browser'
 
 export interface EnrollAsk {
   readonly reach: Reach
   readonly scope: Scope
   readonly name: string
+  /** What the device is; a page in a browser where its host says nothing. An app says its
+   *  system, so the machine that lets it in reads "(android)", not "(browser)". */
+  readonly platform?: DevicePlatform
+  /** The request is going out: this device is not in the log yet, and a device of the account is
+   *  asked now. Not called for a device the log already holds. */
+  readonly asking?: () => void
   /** The code to show the person, to type on the machine. */
   readonly show: (code: number) => void
+  /** The moment (epoch ms) the request, and so its code, is good until, each time it is told. */
+  readonly until?: (at: number) => void
+  /** Ended `limited`: the moment (epoch ms) a request is taken again. */
+  readonly retryAt?: (at: number) => void
   /** The person gave up: the request is cancelled at whatever step it stands. */
   readonly signal?: AbortSignal
+  /** Where the request is kept while under way: the page's IndexedDB unless given. */
+  readonly requests?: Requests
 }
 
 const holds = (log: Log, sign: Uint8Array, noise: Uint8Array) =>
@@ -67,22 +88,47 @@ function nextOrDue(frames: Frames, at: number | null, signal?: AbortSignal): Pro
   return Promise.race(waits).finally(() => clearTimeout(timer))
 }
 
-type Carry = { readonly frames: Frames; readonly show: (code: number) => void }
+/** What carrying out an out needs: the socket, and the page's own acts. */
+interface Carry {
+  readonly frames: Frames
+  readonly show: (code: number) => void
+  /** A moment of the newcomer's clock, told as the wall clock's. */
+  readonly until: (at: number) => Promise<void>
+  readonly keep: (accepted: Accepted) => Promise<void>
+  readonly retryAt: (afterMs: number) => void
+}
 
 /** Each out carried out: how the enrolment ended, or null while it goes on. */
 const CARRY: {
-  readonly [K in Out['kind']]: (out: Extract<Out, { kind: K }>, to: Carry) => Enrolled | null
+  readonly [K in Out['kind']]: (
+    out: Extract<Out, { kind: K }>,
+    to: Carry,
+  ) => Promise<Enrolled | null> | Enrolled | null
 } = {
   send: (out, to) => (to.frames.socket.send(writeFrame(out.frame)), null),
-  show: (out, to) => (to.show(out.code), null),
+  // Written before anything after it goes: the reveal waits for the write.
+  keep: async (out, to) => (await to.keep(out.accepted), null),
+  until: async (out, to) => (await to.until(out.at), null),
+  show: async (out, to) => {
+    await to.until(out.until)
+    to.show(out.code)
+    return null
+  },
   joined: () => 'joined',
   impostor: () => null,
-  ended: (out) => out.reason,
+  ended: (out, to) => {
+    if (out.retryAfterMs !== undefined) to.retryAt(out.retryAfterMs)
+    return out.reason
+  },
 }
 
-function carry(outs: readonly Out[], to: Carry): Enrolled | null {
+async function carry(outs: readonly Out[], to: Carry): Promise<Enrolled | null> {
   for (const out of outs) {
-    const ended = (CARRY[out.kind] as (out: Out, to: Carry) => Enrolled | null)(out, to)
+    const run = CARRY[out.kind] as (
+      out: Out,
+      to: Carry,
+    ) => Promise<Enrolled | null> | Enrolled | null
+    const ended = await run(out, to)
     if (ended !== null) return ended
   }
   return null
@@ -91,6 +137,8 @@ function carry(outs: readonly Out[], to: Carry): Enrolled | null {
 /** Whether an out settles the enrolment. */
 const SETTLES: Readonly<Record<Out['kind'], boolean>> = {
   send: false,
+  keep: false,
+  until: false,
   show: false,
   joined: true,
   impostor: false,
@@ -142,34 +190,110 @@ export function enroll(crypto: Crypto, ask: EnrollAsk): Promise<Enrolled> {
   )
 }
 
+/** A socket closed by the relay for a step out of turn: asking again on it would not go. */
+const REFUSED_CLOSE = 4400
+/** The ends that leave the request kept: the socket went, and the request goes on at the relay. */
+const KEPT_ON: ReadonlySet<Enrolled | 'dropped'> = new Set(['closed', 'dropped'])
+/** How many times a socket that dropped is opened again for one request, in one call. */
+const REATTACH = 3
+
 async function enrollAlone(crypto: Crypto, ask: EnrollAsk): Promise<Enrolled> {
   const keys = await deviceKeys(crypto, ask.scope)
-  const { signing, agreement } = keys
-  let log = await syncLog(crypto, ask.reach, ask.scope)
+  const log = await syncLog(crypto, ask.reach, ask.scope)
   if (!log.state) throw new Conflict('shorter')
-  if (holds(log, signing.public, agreement.public)) return 'joined'
+  const requests = ask.requests ?? keptRequests
+  if (holds(log, keys.signing.public, keys.agreement.public)) {
+    await requests.forget(ask.scope)
+    return 'joined'
+  }
+  ask.asking?.()
+  const request = await keptOrNew(crypto, ask, requests, keys)
+  for (let tries = 0; ; tries += 1) {
+    const ended = await asked(crypto, ask, { keys, log, requests, request })
+    // A socket that dropped leaves the request kept: asked again now, or by the next call.
+    if (!KEPT_ON.has(ended)) await requests.forget(ask.scope)
+    if (ended !== 'dropped') return ended
+    if (tries + 1 >= REATTACH) return 'closed'
+  }
+}
+
+/** The request kept for these keys, or a new one, written before its `req` goes out. */
+async function keptOrNew(
+  crypto: Crypto,
+  ask: EnrollAsk,
+  requests: Requests,
+  keys: DeviceKeys,
+): Promise<{ current: KeptRequest }> {
+  const kept = await requests.read(ask.scope, keys.generation, Date.now())
+  if (kept !== null) return { current: kept }
+  const fresh: KeptRequest = {
+    rid: globalThis.crypto.getRandomValues(new Uint8Array(16)),
+    name: ask.name,
+    ephemeral: await crypto.agreementKey(),
+    generation: keys.generation,
+    accepted: null,
+    until: Date.now() + WHOLE_MS,
+  }
+  await requests.write(ask.scope, fresh)
+  return { current: fresh }
+}
+
+interface Asking {
+  readonly keys: DeviceKeys
+  readonly log: Log
+  readonly requests: Requests
+  /** The kept request as now written. */
+  readonly request: { current: KeptRequest }
+}
+
+/** One socket's part of the request: how it ended, or `dropped` when the socket went with the
+ *  request still under way and asking again may go on. */
+async function asked(crypto: Crypto, ask: EnrollAsk, at: Asking): Promise<Enrolled | 'dropped'> {
+  const { keys, requests, request } = at
   const frames = await admitted(crypto, ask.reach, {
     path: '/v1/enroll',
     purpose: { purpose: 'enroll' },
-    key: signing,
+    key: keys.signing,
   })
-  const rid = globalThis.crypto.getRandomValues(new Uint8Array(16))
-  const device = { key: signing, noise: agreement.public, name: ask.name, platform: 'browser' }
-  const start = {
-    now: performance.now(),
-    rid,
-    device,
-    log: log.state.log,
-    ephemeral: await crypto.agreementKey(),
+  const kept = request.current
+  const device = {
+    key: keys.signing,
+    noise: keys.agreement.public,
+    name: kept.name,
+    platform: ask.platform ?? 'browser',
   }
-  const [newcomer, first] = await Newcomer.start(crypto, start)
+  const [newcomer, first] = await Newcomer.start(crypto, {
+    now: performance.now(),
+    rid: kept.rid,
+    device,
+    log: at.log.state?.log ?? '',
+    ephemeral: kept.ephemeral,
+    kept: kept.accepted,
+  })
+  const write = async (change: Partial<KeptRequest>) => {
+    request.current = { ...request.current, ...change }
+    await requests.write(ask.scope, request.current)
+  }
+  const to: Carry = {
+    frames,
+    show: ask.show,
+    until: async (moment) => {
+      const wall = Date.now() + (moment - performance.now())
+      ask.until?.(wall)
+      await write({ until: wall })
+    },
+    keep: (accepted) => write({ accepted }),
+    retryAt: (afterMs) => ask.retryAt?.(Date.now() + afterMs),
+  }
   let outs: Out[] = [first]
+  let log = at.log
   try {
     for (;;) {
-      const ended = carry(outs, { frames, show: ask.show })
+      const ended = await carry(outs, to)
       if (ended !== null) return ended
       const next = await nextOrDue(frames, newcomer.nextDue, ask.signal)
       const stepped = await step(crypto, ask, { newcomer, log, next })
+      if (stepped === 'closed' && frames.closed() !== REFUSED_CLOSE) return 'dropped'
       if (typeof stepped === 'string') return stepped
       ;({ outs, log } = stepped)
     }

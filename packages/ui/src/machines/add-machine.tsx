@@ -11,6 +11,7 @@ import type { LocalixAccountView } from '@localix-code/contracts'
 import { Dialog } from '../controls/dialog.tsx'
 import { FlowDialog } from '../controls/flow-dialog.tsx'
 import { JoinLine } from '../first-run/computer-setup.tsx'
+import type { UiHost } from '../host.tsx'
 import { ProductPicture } from '../welcome/pictures.tsx'
 import { JoinWatch } from './join-watch.tsx'
 import type { MachinesSlot } from './machine-list.ts'
@@ -21,17 +22,21 @@ export function AddMachine(props: {
   /** Makes a key one machine joins the account with, on the machine in use; none where no
    *  machine of the account is in use. */
   readonly enrollKey?: () => Promise<string>
-  /** The account as the machine in use tells it, live: the flow hears the new computer by it. */
-  readonly account?: LocalixAccountView
+  /** The account as the machine in use tells it, live, with the way to answer through that
+   *  machine (the new computer's code typed, a join denied): the flow hears the new computer by
+   *  it. Given together, since the flow stands over the window, outside the workspace's scope,
+   *  where no host is around it to ask. */
+  readonly heard?: { readonly account: LocalixAccountView; readonly post: UiHost['post'] }
   /** The window's machines: where the new one shows online, and is opened from. */
   readonly machines?: MachinesSlot
 }) {
-  const { account, machines, enrollKey } = props
-  if (account !== undefined)
+  const { heard, machines, enrollKey } = props
+  if (heard !== undefined)
     return (
       <FlowDialog open={props.open} close={props.close} label="Add Another Computer">
         <JoinWatch
-          account={account}
+          account={heard.account}
+          post={heard.post}
           close={props.close}
           {...(machines ? { machines } : {})}
           {...(enrollKey ? { enrollKey } : {})}

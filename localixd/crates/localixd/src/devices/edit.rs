@@ -12,6 +12,7 @@ use localixd_contracts::ids::{DeviceId, HarnessId};
 use localixd_contracts::time::Date;
 use sha2::{Digest as _, Sha256};
 
+use super::lift::{OnRevoked, lifted};
 use super::{
     DevicesError, check_profile, hex, now, read_access, read_devices, read_text, write,
     write_devices,
@@ -41,32 +42,12 @@ fn refused(error: &impl std::fmt::Display) -> DevicesError {
     DevicesError::Refused(error.to_string())
 }
 
-/// URL-safe base64 without padding (RFC 4648 section 5), as `Buffer.toString('base64url')`.
-pub(crate) fn base64url(bytes: &[u8]) -> String {
-    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-    let symbol = |index: u32| char::from(ALPHABET[(index & 63) as usize]);
-    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
-    for chunk in bytes.chunks(3) {
-        let [a, b, c] = [0, 1, 2].map(|at| u32::from(chunk.get(at).copied().unwrap_or(0)));
-        let joined = (a << 16) | (b << 8) | c;
-        out.push(symbol(joined >> 18));
-        out.push(symbol(joined >> 12));
-        if chunk.len() > 1 {
-            out.push(symbol(joined >> 6));
-        }
-        if chunk.len() > 2 {
-            out.push(symbol(joined));
-        }
-    }
-    out
-}
-
 /// A paired device's token: `lxd_` (a prefix secret scanners find in a leaked paste) and 32
 /// random bytes.
 fn new_token() -> Result<String, DevicesError> {
     let mut bytes = [0_u8; 32];
     localixd_e2e::random(&mut bytes).map_err(|error| refused(&error))?;
-    Ok(format!("lxd_{}", base64url(&bytes)))
+    Ok(format!("lxd_{}", hex::base64url(&bytes)))
 }
 
 /// A device id from its name: lowercase words joined by dashes, at most 56 characters, made
@@ -123,6 +104,7 @@ fn apply(entry: &mut Device, changes: &Changes) -> Result<(), DevicesError> {
     if let Some(profile) = &changes.profile {
         entry.profile =
             AccessProfile::try_from(profile.clone()).map_err(|error| refused(&error))?;
+        super::roles::viewer_opens_no_shell(entry);
     }
     if let Some(folders) = &changes.folders {
         entry.folders = Some(
@@ -150,7 +132,7 @@ fn apply(entry: &mut Device, changes: &Changes) -> Result<(), DevicesError> {
 }
 
 /// `access.toml` after `change`, which may refuse, written back with its comments kept.
-fn change_access(
+pub(super) fn change_access(
     home: &Path,
     change: impl FnOnce(&mut AccessConfig) -> Result<(), DevicesError>,
 ) -> Result<(), DevicesError> {
@@ -233,17 +215,44 @@ pub fn add_device(home: &Path, name: &str, changes: &Changes) -> Result<Added, D
 /// Changes one device's entry. One unlisted starts from what it may do unlisted, so a change
 /// lists it without taking that away: `local`, the owner's profile and a shell
 /// (`DeviceGrant::local`); a device of the account's trust log, the account's devices' profile
-/// (`AccessConfig::account_entry`), named as the log names it.
+/// (`AccessConfig::account_entry`), named as the log names it. A revoked one lifted starts from
+/// the same, keeping its own lines ([`lifted`]).
 pub(super) fn change_device(
     home: &Path,
     id: &str,
+    on_revoked: OnRevoked,
     change: impl FnOnce(&mut Device) -> Result<(), DevicesError>,
 ) -> Result<(), DevicesError> {
     let unknown =
         || DevicesError::Refused(format!("no device {id}; localixd devices list shows them"));
     let device = DeviceId::try_from(id.to_owned()).map_err(|_unlike| unknown())?;
     change_access(home, |config| {
+        let in_log = (crate::trust::devices(home).unwrap_or_default().into_iter())
+            .find(|each| each.device == device);
+        let account = || {
+            in_log
+                .as_ref()
+                .and_then(|each| config.account_entry(&each.name))
+        };
+        // A device of the account with no role here starts with none: only a profile gives it
+        // one, and nothing else is written for it (B7).
+        let roleless = || {
+            in_log.as_ref().map(|each| Device {
+                name: DeviceName::try_from(each.name.clone()).ok(),
+                profile: AccessProfile::revoked(),
+                allow: None,
+                ask: None,
+                deny: None,
+                folders: None,
+                harnesses: None,
+                expires: None,
+            })
+        };
+        let listed = config.devices.contains_key(&device);
         let mut entry = match config.devices.get(&device) {
+            Some(entry) if entry.profile.is_revoked() && on_revoked == OnRevoked::Lifted => {
+                lifted(entry, account())
+            }
             Some(entry) => entry.clone(),
             None if device == DeviceId::local() => Device {
                 name: None,
@@ -256,27 +265,43 @@ pub(super) fn change_device(
                 harnesses: None,
                 expires: None,
             },
-            None => crate::trust::devices(home)
-                .unwrap_or_default()
-                .into_iter()
-                .find(|each| each.device == device)
-                .and_then(|each| config.account_entry(&each.name))
-                .ok_or_else(unknown)?,
+            None => account().or_else(roleless).ok_or_else(unknown)?,
         };
         change(&mut entry)?;
-        check_profile(config, entry.profile.as_str())?;
+        match (entry.profile.is_revoked(), on_revoked) {
+            (false, _) => check_profile(config, entry.profile.as_str())?,
+            (true, _) if !listed => {
+                return Err(DevicesError::Refused(format!(
+                    "{id} has no role here: give it one first, localixd devices set {id} \
+                     --profile <name>"
+                )));
+            }
+            (true, OnRevoked::Stays) => {}
+            (true, OnRevoked::Lifted) => {
+                return Err(DevicesError::Refused(format!(
+                    "revoked is no profile: localixd devices revoke {id} revokes a device, \
+                     devices set {id} --profile <name> gives it one"
+                )));
+            }
+        }
         config.devices.insert(device, entry);
         Ok(())
     })
 }
 
-/// `devices set`: a device's name, profile, folders, harnesses or expiry.
+/// `devices set`: a device's name, profile, folders, harnesses or expiry. A profile given to a
+/// revoked device lets it in again.
 ///
 /// # Errors
 /// [`DevicesError::Refused`] for a device neither listed nor `local`, a profile nobody knows or a
 /// value `access.toml` does not take; the files' errors.
 pub fn set_device(home: &Path, id: &str, changes: &Changes) -> Result<(), DevicesError> {
-    change_device(home, id, |entry| apply(entry, changes))
+    let on_revoked = if changes.profile.is_some() {
+        OnRevoked::Lifted
+    } else {
+        OnRevoked::Stays
+    };
+    change_device(home, id, on_revoked, |entry| apply(entry, changes))
 }
 
 #[cfg(test)]
@@ -288,12 +313,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn base64url_is_rfc_4648s_without_padding() {
-        assert_eq!(base64url(b""), "");
-        assert_eq!(base64url(b"f"), "Zg");
-        assert_eq!(base64url(b"fo"), "Zm8");
-        assert_eq!(base64url(b"foo"), "Zm9v");
-        assert_eq!(base64url(&[0xfb, 0xff]), "-_8");
+    fn a_token_is_lxd_and_32_bytes_in_base64url() {
         assert_eq!(new_token().unwrap().len(), 4 + 43);
     }
 

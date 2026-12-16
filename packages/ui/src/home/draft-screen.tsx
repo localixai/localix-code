@@ -26,7 +26,7 @@ import type { Draft, UiHost } from '../host.tsx'
 import { HostProvider, useHost } from '../host.tsx'
 import { draftCommands } from '../lib/draft-commands.ts'
 import { denies, limitsFor } from '../lib/session-facts.ts'
-import { ShimmerText } from '../motion/shimmer-text.tsx'
+import { StartListWaiting } from '../controls/start-list.tsx'
 import { folderName } from '../lib/paths.ts'
 import { useKeyboardSwipe } from '../lib/keyboard-swipe.ts'
 import { useDraftFolder } from './use-draft-folder.ts'
@@ -40,6 +40,7 @@ import type { FirstPrompt } from './use-first-prompt.ts'
 import { useFirstPrompt } from './use-first-prompt.ts'
 import type { Alert } from '../dock/alert.ts'
 import { NEW_CHAT_DRAFT, blankDraft } from '../workspace/new-work.ts'
+import { ComposerWaiting } from '../workspace/window-skeleton.tsx'
 
 /** The draft's own id: it keeps the unsent text across a reload, and is never sent. */
 const DRAFT = sessionId(NEW_CHAT_DRAFT)
@@ -110,11 +111,13 @@ function Starting() {
       </div>
     )
   }
+  // The new chat stands as it will, its mark over its rows' places, while localixd starts.
   return (
-    <div className="lx-draft-body lx-draft-waiting" aria-busy="true">
-      <p className="lx-quiet lx-starting" role="status">
-        <ShimmerText>Starting localixd</ShimmerText>
-      </p>
+    <div className="lx-draft-body" aria-busy="true" aria-label="Starting localixd">
+      <div className="lx-empty-draft">
+        <span className="lx-empty-mark" aria-hidden="true" />
+        <StartListWaiting count={4} />
+      </div>
     </div>
   )
 }
@@ -200,6 +203,12 @@ function useDraftView(
   )
 }
 
+/** The composer's place while localixd starts, where a chat may be started: drawn as the
+ *  window's first frame drew it, so the foot never stands empty before the composer comes. */
+function WaitingFoot(props: { readonly starting: boolean; readonly allowed: boolean }) {
+  return props.starting && props.allowed ? <ComposerWaiting /> : null
+}
+
 export function DraftScreen({ state }: { readonly state: ViewState }) {
   const host = useHost()
   const [folder, setFolder] = useState<string | null>(null)
@@ -239,7 +248,9 @@ export function DraftScreen({ state }: { readonly state: ViewState }) {
             folder={folderSlot}
           />
         </HostProvider>
-      ) : null}
+      ) : (
+        <WaitingFoot starting={starting} allowed={allowed} />
+      )}
     </DropZone>
   )
 }

@@ -8,14 +8,29 @@
  * keeps the app's secrets (the phone shell's private files, `phone/kept.ts`; the Mac app's own
  * storage), so a session outlives the app's process.
  */
+import type { DevicePlatform } from '@localix-code/transport-relay'
 import type { AccountConfig } from './account-config.ts'
+import { accountMachines } from './account-machines.ts'
 import type { PageAccount } from './page-account.ts'
 import { pageAccount } from './page-account.ts'
+import { pageSessionDeps } from './page-session.ts'
 import type { TabStore } from './session.ts'
 import { carriesAnswer } from './sign-in.ts'
+import { tokenWay } from './token-account.ts'
 
 /** The app's own scheme: where the issuer sends the person back, `ai.localix.code:/`. */
 export const APP_SCHEME = 'ai.localix.code:'
+
+/**
+ * The Mac app's own page in the account's log: its name, and `browser`, the word the log tells a
+ * page from a machine with. The log's record has no other mark, and a Mac's localixd is `macos`:
+ * a page recorded as `macos` would stand among the account's machines as one nobody can reach. A
+ * phone's page says `android`, which no machine is.
+ */
+export const MAC_PAGE: { readonly name: string; readonly platform: DevicePlatform } = {
+  name: 'Localix Code on a Mac',
+  platform: 'browser',
+}
 
 /** What the app gives the account: the browser and the addresses the app is opened by. */
 export interface AppAccountDeps {
@@ -33,6 +48,8 @@ export interface AppAccountDeps {
   readonly warn: (text: string) => void
   /** What this device is called in the account's log. */
   readonly name: string
+  /** The system the app runs on, as the account's log records a device. */
+  readonly platform: DevicePlatform
 }
 
 /** Whether an address the app was opened by is the issuer's answer to a sign-in. */
@@ -42,7 +59,11 @@ export const isReturn = (url: string): boolean =>
 export function appAccount(deps: AppAccountDeps): PageAccount {
   const account: PageAccount = pageAccount({
     config: deps.config,
-    origin: APP_SCHEME,
+    // The app holds its own tokens: the session of `session.ts`, kept in the host's store.
+    way: (hooks) =>
+      tokenWay(pageSessionDeps(deps.config, hooks, deps.store), APP_SCHEME, (relay, token) =>
+        accountMachines(relay, token),
+      ),
     go: (address) =>
       void deps.browse(address).catch((error: unknown) => {
         deps.warn(`opening the sign-in: ${String(error)}`)
@@ -50,9 +71,9 @@ export function appAccount(deps: AppAccountDeps): PageAccount {
       }),
     returns: deps.returns,
     isReturn,
-    store: deps.store,
     refreshed: deps.refreshed,
     name: deps.name,
+    platform: deps.platform,
     direct: false,
   })
   return account

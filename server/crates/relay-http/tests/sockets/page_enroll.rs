@@ -1,8 +1,9 @@
 //! A page's enrolment socket (docs/RELAY.md, "Pages"): its `req` passed to the account's trusted
 //! links with its `from`, the `acc` back, its `rev` to the accepter and the `done` back, then
 //! `1000`; a step not its own, out of turn, a second request or a binary frame closes it
-//! `4400 enroll`; a page gone with its request in flight is `cancel user` to the other side; a
-//! `rev` not sent in time is `cancel timeout` on both sides.
+//! `4400 enroll`; a page gone with its request in flight cancels nothing, and a new socket with
+//! the same `req` is told `held` and the `acc` it missed; a `rev` not sent in time is `cancel
+//! timeout` on both sides.
 
 use super::harness::{Client, Device, Lab, PAGE, closed, next_text, settings};
 use super::page::ENROLL;
@@ -71,11 +72,13 @@ async fn a_pages_enrolment_passes_to_the_accepter_and_ends_1000_on_done() {
     let page = Device::new(5);
     let (mut link, mut ws) = both(&lab, &page).await;
     say(&mut ws, req(&page)).await;
+    assert_eq!(step(&mut ws, "held").await["stage"], "waiting");
     assert_eq!(step(&mut link, "req").await["from"], page.id());
     say(&mut link, acc(&Device::new(1))).await;
     assert_eq!(step(&mut ws, "acc").await["signer"], Device::new(1).id());
     say(&mut ws, rev()).await;
     assert_eq!(step(&mut link, "rev").await["entryPop"], b64(&[2; 64]));
+    lab.trust("a", &page).await;
     let done = json!({ "enroll": { "done": { "rid": rid(), "seq": 2 } } });
     say(&mut link, done.to_string()).await;
     assert_eq!(step(&mut ws, "done").await["seq"], 2);
@@ -108,16 +111,27 @@ async fn a_step_not_the_pages_or_out_of_turn_closes_4400_enroll() {
 }
 
 #[tokio::test]
-async fn a_page_gone_with_its_request_in_flight_is_cancel_user_to_the_accepter() {
+async fn a_page_gone_with_its_request_in_flight_resumes_it_on_a_new_socket() {
     let lab = Lab::start().await;
     let page = Device::new(5);
     let (mut link, mut ws) = both(&lab, &page).await;
     say(&mut ws, req(&page)).await;
+    step(&mut ws, "held").await;
     step(&mut link, "req").await;
     say(&mut link, acc(&Device::new(1))).await;
     step(&mut ws, "acc").await;
     ws.send(Message::Close(None)).await.unwrap();
-    assert_eq!(step(&mut link, "cancel").await["reason"], "user");
+    let token = lab.page_token("a");
+    let mut again = lab
+        .page_socket(("/v1/enroll", ENROLL), &token, &page, PAGE)
+        .await;
+    say(&mut again, req(&page)).await;
+    let held = step(&mut again, "held").await;
+    assert_eq!(held["stage"], "accepted");
+    assert!(held["leftMs"].as_u64().unwrap() <= 60_000);
+    assert_eq!(step(&mut again, "acc").await["signer"], Device::new(1).id());
+    say(&mut again, rev()).await;
+    assert_eq!(step(&mut link, "rev").await["entryPop"], b64(&[2; 64]));
 }
 
 #[tokio::test]
@@ -128,6 +142,7 @@ async fn a_rev_not_sent_in_time_is_cancel_timeout_on_both_sides() {
     let page = Device::new(5);
     let (mut link, mut ws) = both(&lab, &page).await;
     say(&mut ws, req(&page)).await;
+    step(&mut ws, "held").await;
     step(&mut link, "req").await;
     say(&mut link, acc(&Device::new(1))).await;
     step(&mut ws, "acc").await;

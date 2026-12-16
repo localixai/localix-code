@@ -19,6 +19,8 @@ relay-domain.workspace = true
 relay-application.workspace = true
 # The pool, the queries and the embedded migrations.
 sqlx.workspace = true
+# The migration runner, the schema check and the pool, shared with the session service's store.
+shared-postgres.workspace = true
 # Every call bounded in time (`timeout`), on the runtime sqlx runs on.
 tokio = { workspace = true, features = ["time"] }
 # A failure's cause, in the log, since a store's answer carries none.

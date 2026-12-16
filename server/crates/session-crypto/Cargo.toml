@@ -1,0 +1,25 @@
+# The session service's local adapters (docs/SESSION.md): the wall clock, the operating system's
+# randomness, SHA-256, and the refresh tokens sealed with AES-256-GCM. Layer: infrastructure.
+[package]
+name = "session-crypto"
+description = "The session service's clock, randomness, digests and AES-256-GCM sealing."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+session-domain.workspace = true
+session-application.workspace = true
+# Cookies' digests, the PKCE challenge and a token's digest.
+sha2.workspace = true
+# The refresh tokens sealed at rest, the session's id as associated data.
+aes-gcm.workspace = true
+# Cookies, states, nonces, verifiers, session ids and nonces of the seal.
+getrandom.workspace = true
+# Every random value travels as base64url without padding.
+base64.workspace = true

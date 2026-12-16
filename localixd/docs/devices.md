@@ -27,9 +27,10 @@ only by the device its credential names and what `access.toml` grants that devic
 
 ## `access.toml`
 
-`access.toml` gives each device a profile (`owner`, `full`, `chat`, `approver`, `viewer`, or one
-of the person's own), allow, ask and deny lists over it (deny over ask over allow), and the folders
-and harnesses that narrow it; `local` unlisted may do everything, a shell in a terminal too (only
+`access.toml` gives each device a profile (`owner`, `full`, `work`, `chat`, `approver`, `viewer`,
+or one of the person's own), allow, ask and deny lists over it (deny over ask over allow), and the
+folders and harnesses that narrow it; the person's shell (`terminals.shell`), in no profile, is
+asked of a manager for any device with a role unless its lines allow or deny it; `local` unlisted may do everything, a shell in a terminal too (only
 the person's own programs reach its socket), and a `devices` command that changes it lists it as
 the owner with `terminals.shell` allowed, so it keeps what it had. A device sees only the
 sessions, updates and questions inside its folders and harnesses.
@@ -70,6 +71,26 @@ when it answers, else through the relay by the code's nameplate
 The last device of the `owner` profile but `local` cannot be revoked from a browser, so no
 browser locks the others out.
 
+A paired browser or program revoked loses its key or token and its line: it pairs again with a new
+invite. A device of your account (below) holds neither here, and unlisted it would get what the
+account's devices get, so its line stays with the word `revoked` in place of a profile, its name
+kept and nothing else:
+
+```toml access
+[devices.34750f98bd59fcfc946da45aaabe933b]
+name = "desk"
+profile = "revoked"
+```
+
+It then gets nothing on this machine, its connections refused as a revoked device's, whatever
+`[defaults] account_profile` says, and `devices list` shows it `revoked`. `revoked` is no profile:
+nothing grants it, not even a `[profiles.revoked]` of the file, and no invite or `devices set`
+names it. The device comes back only by the machine's owner: `localixd devices set <id> --profile
+<name>` (or `_ai.localix/devices/set` from a client), or, where `[defaults] account_profile` gives
+the account's devices a profile, `localixd devices allow <id> <capability>`, which starts from it. A name, folders, `ask` or `deny` changed meanwhile keep it revoked, and what
+they narrowed stays narrowed once it is allowed again; so does an ask of it answered "always"
+after the revoke, which the person did not mean as letting it back in.
+
 ## Another machine of yours
 
 A machine signed in to your Localix Account links to the relay while `serve` runs
@@ -80,7 +101,7 @@ in starts the log; every other joins it once:
 ```sh
 localixd login                             # on the new machine: it asks to join and shows a code
 localixd devices requests                  # on a machine of the log: the request and its state
-localixd devices approve 482913            # the code the new machine shows
+localixd devices approve 482913            # the code it shows: it may do everything here
 localixd machines                          # either machine: the account's machines online
 localixd acp --machine <device>            # ACP to one, end to end encrypted
 ```
@@ -90,9 +111,21 @@ A machine with no screen joins with a key made on a machine of the log instead, 
 `LOCALIXD_ENROLL_KEY`) on it. `localixd devices remove <id>` takes a machine out of the log on
 every machine at once: its connections close, and the relay cuts its own.
 
-What a machine of the log may do on this one is this machine's word, in `access.toml`: the
-profile `[defaults] account_profile` names, `owner` when it names none, unless the file lists the
-device by its id on its own:
+What a machine of the log may do on this one is this machine's word, in `access.toml`: nothing
+until this machine gives it a role. A machine never lists its own device of the log: it never
+connects to itself, and `local` stands for the person at it. It connects, and every call that needs a capability is
+refused `no-role`, so a client says it is not allowed here yet. A role is the device's line in
+the file, written by the person, by `localixd devices approve <code>` (`owner` with a terminal
+allowed, unless it names another with `--profile <name>`, or none with `--no-role`), by a client that manages devices when
+it approves the device (`_ai.localix/trust/approve`'s `grant`, none when it names none) or later
+(`_ai.localix/devices/set`), or here:
+
+```sh
+localixd devices set 34750f98bd59fcfc946da45aaabe933b --profile work --folders ~/code
+```
+
+`[defaults] account_profile` gives every device of the log the file does not list one profile at
+once:
 
 ```toml access
 [defaults]
@@ -102,6 +135,36 @@ account_profile = "chat"
 name = "desk"
 profile = "viewer"
 ```
+
+## Roles
+
+A role is a profile and the folders and harnesses that narrow it; `work` is the one made for a
+device of yours: sessions, files and git in its folders, its usage, and nothing that administers
+the machine, signs an agent in, runs a local program or opens a shell unasked. `devices list`
+shows every device of the account's log, one with no role as `-` (over the protocol
+`profile: null`), with its shell (`ask`, `allow` or `deny`). A change takes effect on the device's
+open connections at once: what it may no longer do is refused, a terminal it may no longer reach
+stops showing to it, and its connections and every manager hear of it.
+
+From a client, `_ai.localix/devices/set` changes one device's role, shell, folders, harnesses or
+name ([protocol.md](protocol.md#_ailocalixdevicesset)); `folders: null` and `harnesses: null` put
+it back on every one. It never changes `local`, never leaves the machine without a device but
+`local` that manages devices (the last one stays, as with a revoke), and changes the caller's own
+device out of managing devices only with `self: true`. A device never allows its own shell: the
+ask is there for a second party's yes, so `shell: "allow"` for the caller's own device is refused
+and another device that manages devices, or `local`, sets it; tightening its own (`deny`) is its
+own to do.
+
+A device that only views opens no shell. Giving a device `viewer`, by `devices/set`, approval's
+`grant` or `localixd devices set --profile viewer`, puts `terminals.shell` on its deny list and
+forgets a remembered allow; a shell it had open closes as the change lands, as any shell does
+whose opener's device is refused it from then on.
+
+Before this version a device of the account the file did not list had the `owner` profile. The
+first start of this version keeps that for each device of the log `access.log` saw connect: it
+writes its line, `profile = "owner"`, once, and leaves `access.roles-migrated` in the daemon's
+folder so it never runs again. A machine whose `[defaults] account_profile` is set, or which no
+device of the account reached, writes nothing.
 
 The relay lists only the machines of the account's log and joins only devices of one account, and
 a stream is encrypted to the Noise key the log holds, so the relay cannot send it to another

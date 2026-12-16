@@ -1,11 +1,42 @@
 /**
  * Where a window of a machine stands (TERM-120): the machine and project of this tab, restored
- * by its address and the page's storage. Addresses carry only opaque keys: a project's, minted the
- * first time it opens. No project open (a browser that cannot know the machine's home) carries
- * none, and a key this browser never minted (an address from another browser, or a kept one
- * forgotten) is dropped, the window starting where the machine starts. Choosing another machine
- * or project goes to an address that names it.
+ * by its address (the window's route in the fragment, `window-route.ts` of the contracts) and the
+ * page's storage. Addresses carry only opaque keys: a project's, minted the first time it opens.
+ * No project open (a browser that cannot know the machine's home) carries none, and a key this
+ * browser never minted (an address from another browser, or a kept one forgotten) is dropped, the
+ * window starting where the machine starts. The rest of the place the address names (the chat in
+ * front, Settings) is the window's (`window-route.ts` here); an address in the old form
+ * (`?machine=…&project=…&chat=…`) is read once and written in the new one, so an old link still
+ * opens. Choosing another machine or project goes to an address that names it, which loads the
+ * page anew there, the place inside the window left behind; a chat chosen with no project open
+ * goes with its project's address.
  */
+import type { WindowRoute } from '@localix-code/contracts'
+import { isRouteId, NO_PLACE, readRoute, sessionId, writeRoute } from '@localix-code/contracts'
+
+/** The old address's parts that named a place, read once and written in the fragment. */
+const OLD_PARTS = ['machine', 'project', 'chat'] as const
+
+/** The place the address names: its route, or the old form's parts; null for none. */
+function namedIn(url: URL): WindowRoute | null {
+  const route = readRoute(url.hash)
+  const [machine = null, project = null, chat = null] = OLD_PARTS.map((part) =>
+    url.searchParams.get(part),
+  )
+  for (const part of OLD_PARTS) url.searchParams.delete(part)
+  if (route !== null || (machine ?? project ?? chat) === null) return route
+  // The old form's values are outside input too: each must be what an address's id may hold.
+  if ([machine, project, chat].some((value) => value !== null && !isRouteId(value))) return null
+  return { ...NO_PLACE, machine, project, chat: chat === null ? null : sessionId(chat) }
+}
+
+/** The place inside the window the address names, where it named this machine (or none); another
+ *  machine's is left behind. */
+const insideOf = (named: WindowRoute | null, machine: string): WindowRoute | null =>
+  named !== null && (named.machine === machine || named.machine === null) ? named : null
+
+/** The project key the address names; empty for none. */
+const projectOf = (named: WindowRoute | null): string => named?.project ?? ''
 
 /** The prefix every place is kept under. It names the page's first builds, a preview: a person's
  *  open projects, tabs and layouts live under it, so it stays as it was. */
@@ -27,8 +58,12 @@ export interface Here {
 const pageHere = (): Here => ({
   href: location.href,
   storage: localStorage,
-  replace: (url) => history.replaceState(null, '', url),
-  go: (url) => location.assign(url),
+  replace: (url) => history.replaceState(history.state, '', url),
+  // Only the fragment changes, which moves within the page: the page loads anew there.
+  go: (url) => {
+    location.assign(url)
+    location.reload()
+  },
   mint: () => crypto.randomUUID(),
 })
 
@@ -43,38 +78,40 @@ export function machineLocation<T extends Machine>(
   const { storage } = here
   const active = `${KEPT}.active.${first.id}`
   const url = new URL(here.href)
-  const target = url.searchParams.get('machine') ?? storage.getItem(active)
+  const named = namedIn(url)
+  const target = named?.machine ?? storage.getItem(active)
   const machine = machines.find((item) => item.id === target) ?? first
   const kept = `${KEPT}.project.${machine.id}`
   const pathKey = (id: string) => `${kept}.ref.${id}`
-  const last =
-    storage.getItem(pathKey(url.searchParams.get('project') ?? '')) ??
-    storage.getItem(kept) ??
-    machine.root
-  const remember = (path: string) => {
+  const last = storage.getItem(pathKey(projectOf(named))) ?? storage.getItem(kept) ?? machine.root
+  /** Keeps `path` as the machine's project, and the key its address names it by. */
+  const remember = (path: string): string | null => {
     storage.setItem(kept, path)
-    url.searchParams.set('machine', machine.id)
-    if (path === '') {
-      url.searchParams.delete('project')
-      return
-    }
+    if (path === '') return null
     const byPath = `${kept}.address.${path}`
     const id = storage.getItem(byPath) ?? here.mint()
     storage.setItem(byPath, id)
     storage.setItem(pathKey(id), path)
-    url.searchParams.set('project', id)
+    return id
+  }
+  const place = (route: WindowRoute) => {
+    url.hash = writeRoute(route)
+    return url
   }
   storage.setItem(active, machine.id)
-  remember(last)
-  here.replace(url)
+  const at: WindowRoute = { ...NO_PLACE, machine: machine.id, project: remember(last) }
+  const inside = insideOf(named, machine.id)
+  const firstRoute = { ...at, chat: inside?.chat ?? null, settings: inside?.settings ?? null }
+  here.replace(place(firstRoute))
   function select(id: string) {
-    url.searchParams.set('machine', id)
-    url.searchParams.delete('project')
-    here.go(url)
+    here.go(place({ ...NO_PLACE, machine: id }))
   }
-  function openProject(path: string) {
-    remember(path)
-    here.go(url)
+  /** Opens the project at `path`, the chat `chosen` in front of it where given. */
+  function openProject(path: string, chosen?: string) {
+    const chat = chosen === undefined ? null : sessionId(chosen)
+    here.go(place({ ...at, project: remember(path), chat }))
   }
-  return { machine, kept, closed: last === '', folder: last || machine.root, select, openProject }
+  const closed = last === ''
+  const route = { first: firstRoute, named: inside !== null }
+  return { machine, kept, closed, folder: last || machine.root, route, select, openProject }
 }

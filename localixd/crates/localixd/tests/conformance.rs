@@ -51,6 +51,8 @@ mod restart;
 mod rules;
 #[path = "conformance/sign_in.rs"]
 mod sign_in;
+#[path = "conformance/sign_in_flows.rs"]
+mod sign_in_flows;
 #[path = "conformance/tail.rs"]
 mod tail;
 #[path = "conformance/terminal_agents.rs"]
@@ -86,6 +88,7 @@ fn run(case: &str, body: fn(&mut Daemon) -> Outcome) -> Outcome {
         restart::prepare(case, home)?;
         rules::prepare(case, home)?;
         sign_in::prepare(case, home)?;
+        sign_in_flows::prepare(case, home)?;
         terminals::prepare(case, home)?;
         terminal_agents::prepare(case, home)?;
         v1::prepare(case, home)
@@ -109,6 +112,7 @@ fn run(case: &str, body: fn(&mut Daemon) -> Outcome) -> Outcome {
         .or_else(|| restart::shape(case))
         .or_else(|| rules::shape(case))
         .or_else(|| sign_in::shape(case))
+        .or_else(|| sign_in_flows::shape(case))
         .or_else(|| terminals::shape(case))
         .or_else(|| terminal_agents::shape(case))
         .or_else(|| acp::shape(case))
@@ -182,6 +186,9 @@ cases!(
     sign_in_terminal_method_listed,
     sign_in_link_and_form_answered,
     sign_in_cancelled,
+    sign_in_flows_listed_and_the_browser_chosen_here,
+    sign_in_device_code_asked_for_here,
+    sign_in_code_pasted_here,
     terminals_opened_attached_closed,
     terminals_input_encoded_and_frames_whole,
     terminals_viewed_selected_found,

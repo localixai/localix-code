@@ -259,12 +259,82 @@ define colours of its own beyond its `--lx-ground`.
   together.
 - A long address or path truncates in the middle, and its whole text is in a tooltip.
 
+### A phone's type: one role, one look
+
+In a phone's window (the window's look under 40rem) every text is one of these roles, and a role
+is drawn the same on every screen, sheet and menu: the system's own face (SF on Apple, Roboto on
+Android), never a face of the page's. Each role is a token (`--lx-type-<role>`, its weight
+`--lx-type-<role>-weight`) that only the phone's block of the token sheet sets; a sheet takes
+`var(--lx-type-row, <its desktop size>)`, so the desktop keeps the table above to the pixel.
+
+| Role    | Size / weight | Ink  | What it is                                                        |
+| ------- | ------------- | ---- | ----------------------------------------------------------------- |
+| Place   | 17 / 600      | fg   | the top line's name: the chat, Settings, a section, a machine     |
+| Project | 20 / 600      | fg   | the drawer's project over its machine                             |
+| Section | 14 / 600      | soft | a group's name: Settings' groups, a list's day, Git's Changes     |
+| Row     | 16 / 400      | fg   | a row's name: a chat, a file, a setting, a menu's row, a model    |
+| Second  | 14 / 400      | soft | under or after a row's name: its hint, value, agent, path; a lead |
+| Meta    | 12 / 400      | soft | a time, a count, a change's letter (in its colour), a badge       |
+| Tab     | 16 / 500      | fg   | the drawer's tabs (soft when not chosen)                          |
+| Field   | 16 / 400      | fg   | what is typed: the composer, a search, a text field               |
+
+- **No fill, card or well under a row or a group**: rows stand on the page's ground, divided by
+  hairlines; a sheet is the page's ground too. A control's own shape (a switch, a field, Send)
+  is the only drawn surface.
+- **A value is never larger or heavier than its row's name**, and a hint is a line or two: what
+  takes more is said once in the section's lead.
+- **A row is its words.** A mark every row of a list would carry (an agent's, a terminal's, a
+  command's glyph in a sheet's menu) is left out; a state (at work, waiting) and a chosen row's
+  check stand at the row's end. The drawer's top is one line, the project over its machine; it
+  leads up the hierarchy one page at a time, each page a list of one kind: the machine's projects
+  (the top line the machine's name over its state, leading to the machine's own page; + opens a
+  folder), then, by its ‹, the account's machines (this device's first; + adds one, the only
+  Add Machine of a phone's window). Back goes to the page before. A list of thousands is cut to
+  its first 30 with a field to find the rest. All that is done to a machine stands on its one
+  page (Settings' Machines): its state, Start or Stop, its facts, then its acts, what removes it
+  last and in the error tone. The line's end holds the shown tab's own acts instead of a band
+  over the tab's list.
+- **A row's actions slide out from its end** (`SwipeRow`, scroll-snap): one row open at a time, a
+  press outside or Escape shuts it, a long press opens it too, and its buttons are real ones in
+  the row's order; the swipe never acts by itself. An action is a quiet glyph on the page's
+  ground (what removes in the error tone), never a filled block.
+- **A question on a phone is a sheet** from the screen's foot on the page's ground (the dialog's
+  `data-phone`): its title the Place role, its sentence the Second, the act over Cancel, each a
+  thumb's full width.
+- A new kind of text is a row of this table first, never a size in a sheet. `phone-type.e2e.ts`
+  walks the phone's screens and fails on a size outside the table or a class drawn two ways.
+
 ## Size and shape
+
+### Primitives' sizes
+
+One kind of control has one size wherever it is drawn. The sizes as the product draws them
+(measured in the preview at 1440 wide with a pointer, and at 390 wide under a finger), each from
+the tokens, never a number in a sheet:
+
+| Control | With a pointer | Under a finger (phone) |
+| --- | --- | --- |
+| Line glyph (`Icon`) | 16, stroke 1.4, round ends; 12 for a chevron or a close in a chip | the same glyph; 20 to 24 on the top lines |
+| Icon button | 24 or 26 square, radius 6, no fill at rest | 44 or 48 square, no fill; pressed, it dims |
+| Push button (`Button`) | 24 tall, 12/400, radius 6 | 44 tall, 14/500; a screen's one act a full-width 48 |
+| Send | 28 square | a round 40 |
+| Switch | 28 × 16 | 46 × 28 |
+| Field (text, search, choice, stepper) | 28 tall, 13, one frame for all four: a hairline, radius 6, the line firmer when pointed at, the focus's colour in focus; a choice ends in the kit's chevron | 44 tall, 16 (no zoom on focus) |
+| Tab of the side or the drawer | 24 tall, 12; the chosen one a veil | 48 tall, 16/500; the chosen one by its ink and a line under it, never a filled block |
+| Row of a list | 36 (a session), 32 (a settings place), 24 (a tree, a menu) | 52 to 60; a settings row 56 and taller with its hint |
+| Chip (branch, changes, a file) | 22 tall, 12, radius 6 | 22 tall, 14, its press reaching 44 |
+| Check, chevron at a row's end | 16 in the faint ink | 16; the check of the one in use in the text's ink |
+
+A glyph is never circled or boxed to make it a button, a row carries no glyph of its kind, and
+weight goes no further than 500 on a control and 600 on a title.
 
 - **Under a finger** (a coarse pointer, wherever the ui is drawn: the window, a sheet over it, a
   chat alone) every target reaches 44 × 44 pt: a row or a field grows to 44 (a question's
   answers, a new chat's rows), and a small control keeps its look while its press reaches 44 round
-  its middle by an invisible edge (an icon button, a chip, a crumb, a dialog's close).
+  its middle by an invisible edge (an icon button, a chip, a crumb, a dialog's close). In a
+  phone's window (the window's look under 40rem) the composer's foot is drawn at a finger's size
+  instead: its buttons and chips 44 tall, their glyphs 18, Send a round 40 pt button; a menu's
+  rows in its sheet are 52.
 - **Hit targets** are at least 20 × 20 pt, and 28 × 28 by default. Adjacent buttons in a bar touch:
   their hit regions are contiguous, so a hover never flickers in a gap.
 - **Control heights** follow macOS 26: small 20, regular 24, large 28 pt. The bar's buttons
@@ -302,12 +372,15 @@ define colours of its own beyond its `--lx-ground`.
   press opens the model's menu), then the usage ring and Send at the trailing end. The row
   never wraps and nothing reaches under Send: each chip is measured in each of its forms in a
   hidden copy of the row, and when room runs out the tags go first (the rightmost first), then
-  the model drops its reasoning word, then the mode shows its glyph alone; past that, the
+  the model drops its reasoning word, then the mode shows its glyph alone (in a phone's window it
+  is its glyph alone from the start, its name in the sheet it opens); past that, the
   model's name is cut at its end, its mark kept. No other label is cut. The field starts two lines tall and grows to `min(200px, 35vh)`,
   then scrolls; in a short window it grows less, leaving room to read the conversation. Its
-  placeholder says what it takes: "Ask anything — / for commands, @ for files" in a new chat,
-  "Reply…" in one under way, "Type to queue…" while the agent works.
-- **Send** is the composer's one accent (`.btn.go`, a 28 pt square). Empty and idle it is off;
+  placeholder says what it takes: "Ask anything — / for commands, @ for files" in a new chat
+  ("Ask anything" in a phone's window, its + offering the two), "Reply…" in one under way, "Type
+  to queue…" while the agent works. A phone's window says no tip of its own over the composer.
+- **Send** is the composer's one accent (`.btn.go`, a 28 pt square; in a phone's window a 40 pt
+  circle). Empty and idle it is off;
   with words it sends (Return); while the agent works and the field is empty it is Stop
   (Escape, said in its tooltip), and with words it queues them (Return). Queued messages wait
   in a strip over the composer, one line each with Edit and Remove, the first with Send Now
@@ -506,7 +579,8 @@ at zero):
 ### Geometry, checked on every frame
 
 What a person sees as "crooked" is a fault the layout tests find (`apps/catalog/tests/
-geometry.e2e.test.ts`, `bun run test:layout`, in CI on every push to main). They walk every frame
+geometry.e2e.test.ts`, `bun run test:layout`, on a Mac before a change a person sees is called done and before a tag; CI
+runs it only by hand, since it needs the Mac's font). They walk every frame
 the catalogue lists, a screen at 320, 380, 720 and 1024 and a page or a window at a phone's 380
 and a desktop's 1024, and hold each to all of these; a frame added to the catalogue is held to
 them with no change to the tests, and each check is proven on parts made faulty on purpose
@@ -698,7 +772,14 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
     for what it needs typed: each field under its name, in the window's one text field
     (`.field`). The default button waits for what is required, the keys going to the first
     field left empty; Return in a field is the default button;
-  - a tab's page asks through the same dialog and never draws one of its own.
+  - a tab's page asks through the same dialog and never draws one of its own;
+  - a question whose yes comes in a few kinds (for how long a device may open a terminal, what
+    a new device may do on a machine) asks it under the sentence in a choice field
+    (`controls/choice-field.tsx`): what is chosen in the quiet small text, the choices in one
+    row the card's width (the segmented control), and the chosen one's sentence under it, its
+    place two lines tall so the buttons never move. It opens on the choice that gives the least
+    a person is likely to want, so a Return by habit gives no more; a choice's name is one or
+    two words that fit a third of a phone's dialog (For Now, not While Connected).
 - **A dialog that announces or guides is a story** (the same dialog with its `picture`): one of the
   product's own line pictures in motion (`ProductPicture` live: its frame draws in, its rows rise
   and write), then its title and one sentence centred under it, what it needs (a code, a line to
@@ -743,6 +824,14 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   History", "No Matching Tabs" (title case, as a menu's disabled item). An empty board column
   says what its cards are ("Cards ready for an agent"). No glyph tile, dashed frame,
   illustration, logo or motion, and nothing to press: "+" and the menus open what can be.
+- **The ways to sign in are equal rows** (the account gate, `welcome/gate.tsx`): under the lab's
+  mark, the product's name and the product's own sentence ("Your coding agents on your
+  machines"), each way is a row of the first screens' kind, its mark, "Continue with GitHub", a
+  chevron, a line between two; none is filled and none is the primary, since to a person they
+  are one choice. What signing in shares is said once under them, in the account service's own
+  words ("We never post anything or read your repositories."), never as a sentence under each
+  way and never as a card (owner 2026-12-16, of three drawings; before, the first way was a
+  filled button and the second read as a link).
 - **The board inside a work session filters to it with one icon button** in its bar, beside the
   new-card field: `.btn.plain.ico` with the filter glyph (three lines, shortening), named "This
   Session Only" for assistive tools, its tooltip saying what a press does ("Cards of Work
@@ -766,7 +855,50 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   that fills the composer gives it the keys. ↑ and ↓ move between them and
   Return presses one. While the draft holds words or chips they step back to half strength
   and leave the Tab order. It sits in the middle of the reading column, and goes with the
-  first message.
+  first message. In a phone's window the mark stands alone in the middle of the screen: the
+  composer's + (Mention, a command) and the drawer (its Chats, its Git) offer what the rows would,
+  and the short screen is the conversation's.
+
+### Devices, roles and sign-ins, in the same words everywhere
+
+- **A device's role on a machine** is one of three, said the same in the dialog that lets it in
+  and on the machine's devices page (`machines/device-roles.ts`): **View** (see, change
+  nothing), **Work** (chat, files and git; a terminal asks first), **Manage** (the machine
+  itself too). A device the machine gave nothing says **Not allowed yet**; one taken out,
+  **Removed**; a profile of the person's own file is said as the file names it.
+- **A terminal's rule** for a device is **Ask**, **Always** or **Never**; the ask itself is
+  answered **Once**, **For Now** (while the device stays connected) or **Always**.
+- **Where a device stands in the account**: **In your account**, **Waiting for approval**,
+  **Not allowed** (with why, and Ask Again). An account that does not answer says so and says
+  nothing of the device.
+- **An agent's sign-in** is a step, never a terminal to read: where to continue ("Continue on
+  github.com."), the code to type there on a line with its copy, the page opened by a button
+  (Open Sign-In Page), the program itself one step away (Show the Program). Only a program that
+  names no page is answered on its own screen. Once it ended, the place says what came of it:
+  checking, cannot say who is signed in, or still signed out, with Try Again.
+
+## Waiting: structure first
+
+What waits is drawn at its final geometry first, and its content comes after, in place.
+
+- **A part that waits stands where it will be**, its rows, lines, cards and pictures drawn as the
+  kit's skeleton (`controls/skeleton.tsx`: `SkeletonBar`, `SkeletonRows`; a list of starts'
+  `StartListWaiting`; a section of Settings' `SettingsWaiting`; the chat's `OpeningLog`; the
+  window's `WindowSkeleton`). Its content takes the skeleton's box: a short opacity fade on the
+  motion tokens (`lx-arrive`, `useArrives`), no travel, no scale, nothing moving; under Reduce
+  Motion at once.
+- **A skeleton waits one entrance before it shows** (`--lx-t-in`, `lx-waiting`), so a thing that
+  comes within a frame or two never flashes one; content here at the first paint is drawn at once.
+- **No sentence and no spinner where a list, a page or a pane will stand.** A sentence stays only
+  where the person must act (finish a sign-in in their browser, let a device in) or where the
+  thing truly failed. An answer is never said early: "No agent yet." is the machine's answer, not
+  its wait.
+- **The page's first frame is the window**, not a gate that waits (`apps/web` `first-frame.ts`):
+  a device that signed in before draws the window's skeleton until the window takes its place,
+  one that never did draws the ways in at once.
+- **What may stay a shimmer**: words that more is coming into a list that already shows (Loading
+  More Chats), and a flow's own status line the person watches (an agent's sign-in, an install's
+  step), where a skeleton row would say less.
 
 ## Motion
 
@@ -812,8 +944,8 @@ wait.
     lands past its size, its check draws, a ring of short strokes and dots bursts once in the same
     colour and is gone; under it what was done and the one button that goes on, which presses
     itself when the ring at its end runs out (the animation's end is the event, no timer).
-  Under Reduce Motion everything stands drawn and nothing presses itself. No blur, sheen, pulsing
-  ring, floating or second colour.
+    Under Reduce Motion everything stands drawn and nothing presses itself. No blur, sheen, pulsing
+    ring, floating or second colour.
 - **A dialog's mark draws once, as it arrives**: its ring closes, its badge lands, and for news
   the version rolls to the new one. It is the one ornament the window has; it never delays
   the buttons, and under Reduce Motion it stands drawn.

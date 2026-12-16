@@ -74,7 +74,9 @@ test('signed in, the row names who and signs out; a code to approve is said whil
   expect(signedIn.posted).toContainEqual({ type: 'account.signout' })
   signedIn.done()
   const joining = draw(OWN({ state: 'signedIn', name: 'Ana', joining: { code: '482 913' } }))
-  expect(joining.element.textContent).toContain('Approve 482 913 on a machine of your account.')
+  expect(joining.element.textContent).toContain(
+    'Allow it on one of your machines when it shows 482 913.',
+  )
   joining.done()
 })
 

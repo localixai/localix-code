@@ -34,6 +34,8 @@ pub struct Admitted {
     pub exp: u64,
     /// Its `client_id`.
     pub client: String,
+    /// Its `gid`: the grant (the sign-in) it was issued under, when the issuer names one.
+    pub grant: Option<String>,
 }
 
 /// The issuer's keys as last fetched, and when they may be fetched again.
@@ -114,6 +116,7 @@ impl Gate {
             token_digest,
             exp: claims.exp,
             client: claims.client_id,
+            grant: claims.gid,
         })
     }
 
@@ -130,17 +133,18 @@ impl Gate {
             token_digest,
             exp: claims.exp,
             client: claims.client_id,
+            grant: claims.gid,
         })
     }
 
-    /// The client of the pages (`localix-web`), when the relay serves pages.
+    /// Whether `client` is one of the pages' clients.
     #[must_use]
-    pub fn page_client(&self) -> Option<&str> {
+    pub fn is_page_client(&self, client: &str) -> bool {
         self.config
             .policy
             .pages
-            .as_ref()
-            .map(relay_domain::ClientId::as_str)
+            .iter()
+            .any(|c| c.as_str() == client)
     }
 
     /// The wall clock's now, in Unix seconds: a ticket lives to its bearer's `exp` at most.

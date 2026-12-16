@@ -34,5 +34,5 @@ test('an enrolled page speaks to its machine through the relay with the SDK', as
     (ready) => (globalThis as unknown as Connect).relayConnect(ready),
     rig.ready,
   )
-  expect(said).toEqual({ machine: rig.ready.machine, protocol: 5, sessions: true, projects: true })
+  expect(said).toEqual({ machine: rig.ready.machine, protocol: 6, sessions: true, projects: true })
 })

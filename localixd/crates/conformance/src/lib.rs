@@ -17,6 +17,7 @@
 pub mod agents;
 mod daemon;
 pub mod ending;
+mod frames;
 pub mod golden;
 mod home;
 pub mod issuer;
@@ -24,6 +25,7 @@ pub mod live;
 pub mod relay;
 mod schema;
 pub mod serve;
+pub mod sign_in;
 mod stdio;
 mod trace;
 

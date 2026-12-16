@@ -348,3 +348,8 @@ body {
   color: var(--lx-link);
   text-decoration: underline;
 }
+
+/* A field in a row of the family: a set width, so a field and a search stand beside a choice. */
+.catalog-field {
+  width: 12rem;
+}

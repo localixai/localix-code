@@ -6,7 +6,9 @@
  * it asks the daemon for the registry's list and each signing harness's state; what is being
  * done, the daemon's steps and what went wrong are said in it. An agent being added is among
  * those on the machine at once, with its progress; the registry offers none already there, by
- * its id or its name (one found on PATH has an id of its own).
+ * its id or its name (one found on PATH has an id of its own). Nothing the machine would refuse
+ * this device is offered (`AgentRights`): a device that may not add agents has no registry, and
+ * one that may neither add nor sign them in reads one line of where that is changed.
  * Harnesses are opaque data: nothing branches on one (S21).
  */
 import type {
@@ -18,7 +20,7 @@ import type {
   ViewState,
 } from '@localix-code/contracts'
 import { busyWith } from '@localix-code/contracts'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 
 import { HarnessIcon } from '../controls/harness-icon.tsx'
 import { FROM_PLAN, Steps } from '../controls/step-flow-parts.tsx'
@@ -29,9 +31,11 @@ import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { InstallRow, installing } from './agent-install.tsx'
 import { RegistryGroup } from './agent-catalog.tsx'
 import { Group } from './daemon-rows.tsx'
-import { HarnessActs } from './harness-acts.tsx'
+import type { MenuAsk } from '../controls/menu.tsx'
+import type { AgentRights } from './harness-acts.tsx'
+import { HarnessActs, rightsOf } from './harness-acts.tsx'
 import { HarnessSignIn } from './harness-sign-in.tsx'
-import { SignInUnderWay } from './agent-sign-in.tsx'
+import { HarnessUnder } from './harness-under.tsx'
 
 const SIGNED_WORDS: Readonly<Record<SignInState, string | null>> = {
   authenticated: 'Signed in',
@@ -39,6 +43,9 @@ const SIGNED_WORDS: Readonly<Record<SignInState, string | null>> = {
   not_required: null,
   unknown: null,
 }
+
+/** Said of an agent that answers no `auth/status`: whether it is signed in is not known. */
+const CANNOT_SAY = 'Sign-in not known'
 
 /** A harness's state as a person reads it (the daemon's word otherwise, a word it may add);
  *  null, nothing worth saying beside its name. */
@@ -74,12 +81,43 @@ export function harnessSaid(harness: HarnessView, agents: AgentsView): string {
   const account = accounts.find((each) => each.active) ?? accounts[0]
   // Signed in with a known account, its plan and email say more than "Signed in".
   const sign = account ? [account.label, account.email].filter(Boolean).join(' · ') : null
-  return [stateWords(harness.state), sign ?? SIGNED_WORDS[signed]].filter(Boolean).join(' · ')
+  // A sign-in the agent just refused leaves it signed out, whatever it can say of itself.
+  const refused = agents.failed?.id === harness.id && agents.failed.action === 'signin'
+  const unknown = signed === 'unknown' ? (refused ? SIGNED_WORDS.unauthenticated : null) : null
+  const unsaid = signed === 'unknown' && agents.cannotSay.includes(harness.id) ? CANNOT_SAY : null
+  return [stateWords(harness.state), sign ?? SIGNED_WORDS[signed] ?? unknown ?? unsaid]
+    .filter(Boolean)
+    .join(' · ')
 }
 
-function HarnessRow({ harness, agents }: { harness: HarnessView; agents: AgentsView }) {
+/** Said where this device may use the agents but neither add nor sign them in. */
+const READ_ONLY =
+  'This device can use the agents here. Adding them and signing them in takes the role Manage, ' +
+  'given from a device that has it: Settings › Machines › this machine › Devices.'
+
+/**
+ * Asks the row's ways to open once its agent is signed out (a switch of account with several):
+ * the Sign In list mounts only then, and takes the ask as it does. A sign-out that failed drops
+ * it, so a later sign-out opens nothing unasked.
+ */
+function useChooseWay(agents: AgentsView, id: HarnessId) {
+  const [ask, setAsk] = useState<MenuAsk | null>(null)
+  const failed = agents.failed?.id === id
+  useEffect(() => {
+    if (failed) setAsk(null)
+  }, [failed])
+  return { ask, choose: () => setAsk({ asked: () => setAsk(null) }) }
+}
+
+function HarnessRow(props: {
+  readonly harness: HarnessView
+  readonly agents: AgentsView
+  readonly may: AgentRights
+}) {
+  const { harness, agents, may } = props
   const busy = busyFor(agents, harness.id)
   const said = harnessSaid(harness, agents)
+  const ways = useChooseWay(agents, harness.id)
   return (
     <li className="lx-agents-row">
       <HarnessIcon svg={harness.icon} name={harness.name} size={18} />
@@ -92,10 +130,10 @@ function HarnessRow({ harness, agents }: { harness: HarnessView; agents: AgentsV
         ) : null}
       </span>
       <span className="lx-agents-actions">
-        <HarnessSignIn harness={harness} agents={agents} />
-        <HarnessActs harness={harness} agents={agents} />
+        <HarnessSignIn harness={harness} agents={agents} login={may.login} openAsk={ways.ask} />
+        <HarnessActs harness={harness} agents={agents} may={may} chooseWay={ways.choose} />
       </span>
-      <SignInUnderWay harness={harness} />
+      <HarnessUnder harness={harness} />
     </li>
   )
 }
@@ -133,8 +171,11 @@ export function AgentsPanel({ state }: { readonly state: ViewState }) {
   const { agents } = state
   const { harnesses } = state.connection
   const adding = installing(agents, harnesses)
-  // An install or a removal that failed is said as the page's toast, once.
-  useSaidOnce(agents.failed?.message ?? null)
+  const may = rightsOf(state.connection.denied)
+  // An install or a removal that failed is said as the page's toast, once; a sign-in the agent
+  // refused is said under its row (`harness-under.tsx`).
+  const failed = agents.failed
+  useSaidOnce(failed && failed.action !== 'signin' ? failed.message : null)
   useEffect(() => {
     host.post({ type: 'agents.catalog' })
   }, [host])
@@ -149,7 +190,7 @@ export function AgentsPanel({ state }: { readonly state: ViewState }) {
           ) : (
             <ul className="lx-agents-list">
               {harnesses.map((harness) => (
-                <HarnessRow key={harness.id} harness={harness} agents={agents} />
+                <HarnessRow key={harness.id} harness={harness} agents={agents} may={may} />
               ))}
               {adding ? <InstallRow agent={adding} steps={agents.preparing} /> : null}
             </ul>
@@ -162,8 +203,9 @@ export function AgentsPanel({ state }: { readonly state: ViewState }) {
               {note}
             </p>
           ))}
+          {!may.manage && !may.login ? <p className="lx-agents-said">{READ_ONLY}</p> : null}
         </Group>
-        <RegistryGroup agents={agents} harnesses={harnesses} />
+        {may.manage ? <RegistryGroup agents={agents} harnesses={harnesses} /> : null}
       </div>
     </AgentsProvider>
   )

@@ -47,6 +47,7 @@ const quiet = {
   terminals: [],
   account: NO_ACCOUNT,
   phase: 'ready',
+  asks: [],
   keeper: null,
   update: null,
   outdated: null,
@@ -245,4 +246,21 @@ test("an older localixd kept for its work offers a restart, quietly, in localixd
   expect(bellSign(busy)).toBeNull()
   const unknown = eventsOf({ ...quiet, outdated: { serve: null, acp: '0.9.0', idle: 'unknown' } })
   expect(unknown[0]?.detail).toBe('An older one runs. Restart it to use 0.9.0.')
+})
+
+test('a device asking for a terminal waits in the bell, its row showing the question again', () => {
+  const events = eventsOf({
+    ...quiet,
+    asks: [{ id: 'k1', device: 'Chrome on a Mac', capability: 'terminals.shell', folder: null }],
+  })
+  expect(events).toEqual([
+    {
+      key: 'ask:k1',
+      kind: 'waiting',
+      title: 'Chrome on a Mac asks for a terminal',
+      detail: 'Access',
+      lead: { to: 'joins' },
+    },
+  ])
+  expect(bellSign(events)).toBe('dot')
 })

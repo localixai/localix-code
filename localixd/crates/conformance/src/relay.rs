@@ -109,15 +109,17 @@ pub enum Lie {
     KeepRemoved,
 }
 
-/// What a relay is started with: its issuer, the origins of the pages it serves, and how long a
+/// What a relay is started with: its issuer, the origins of the pages it serves, how long a
 /// page's enrolment may wait for each step and in all (docs/RELAY.md says a minute and five
-/// minutes; a case shortens them).
+/// minutes; a case shortens them), and how many new requests the account makes in its window
+/// (many, as the local stand allows; a case lowers it to be told `limited`).
 #[derive(Debug, Clone)]
 pub struct Options {
     issuer: String,
     web: Vec<String>,
     step: Duration,
     whole: Duration,
+    requests: usize,
 }
 
 impl Options {
@@ -129,6 +131,7 @@ impl Options {
             web: Vec::new(),
             step: Duration::from_secs(60),
             whole: Duration::from_secs(300),
+            requests: 1000,
         }
     }
 
@@ -144,6 +147,13 @@ impl Options {
     pub const fn enrolment_waits(mut self, step: Duration, whole: Duration) -> Self {
         self.step = step;
         self.whole = whole;
+        self
+    }
+
+    /// The account making at most `most` new enrolment requests in the relay's window.
+    #[must_use]
+    pub const fn enrolment_requests(mut self, most: usize) -> Self {
+        self.requests = most;
         self
     }
 }

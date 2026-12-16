@@ -1,12 +1,14 @@
 // relay pages (docs/RELAY.md, "Pages"): a page's token (the account service's, for the client
-// `localix-web`, with the relay as its audience) is taken for GET /v1/machines, GET /v1/log and
+// `code-web`, with the relay as its audience) is taken for GET /v1/machines, GET /v1/log and
 // POST /v1/ticket alone; an origin the relay does not serve is 403 for a plain request, a
 // preflight and an upgrade, and a served one is named in the answer, never `*`; a ticket opens one
 // socket (401 unknown or used, 403 for another purpose or origin), proven over the page's token;
-// a page enrols through its own socket and then reaches a machine of its account.
+// a page enrols through its own socket and then reaches a machine of its account; the pages'
+// bearer renews a page's deadline (POST /v1/renew), a device's token never, nor a token of another
+// grant; each pages' client is served from its own origins alone.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { LIMIT, useRelay, device, link, nextJson, assertClosed, proofMessage, PAGE, OTHER_PAGE, SUBPROTOCOL } from '../lib/relay.mjs'
+import { LIMIT, useRelay, device, link, nextJson, assertClosed, proofMessage, PAGE, OTHER_PAGE, APP_PAGE, SUBPROTOCOL } from '../lib/relay.mjs'
 import { dialWs } from '../lib/ws.mjs'
 import { KIND, bookOf, readLog, take } from '../lib/trust.mjs'
 import { person } from '../lib/issuer.mjs'
@@ -43,10 +45,11 @@ async function ticket(e, token, purpose, origin = PAGE) {
 
 const openPage = (e, path, origin = PAGE) => dialWs(`${e.relay.url}${path}`, { headers: [['Origin', origin]] })
 
-// A page's socket at `path`, its ticket asked for `purpose`, proven as `dev` over `token`.
-async function pageSocket(e, path, purpose, token, dev) {
-  const t = await ticket(e, token, purpose)
-  const r = await openPage(e, `${path}?ticket=${t}`)
+// A page's socket at `path`, its ticket asked for `purpose` from `origin`, proven as `dev` over
+// `token`.
+async function pageSocket(e, path, purpose, token, dev, origin = PAGE) {
+  const t = await ticket(e, token, purpose, origin)
+  const r = await openPage(e, `${path}?ticket=${t}`, origin)
   assert.equal(r.status, 101, `${path} answered ${r.status}`)
   assert.equal(r.headers['sec-websocket-protocol'], SUBPROTOCOL)
   const ws = r.socket
@@ -118,6 +121,7 @@ test('relay pages: a page enrols on its own socket, then reaches a machine of it
   const n = newDevice(device(), { name: 'Chrome', platform: 'browser' })
   const ws = await pageSocket(e, '/v1/enroll', ENROLL, page, n.dev)
   ws.sendText(n.req)
+  assert.equal((await nextJson(ws)).enroll.held.stage, 'waiting')
   const req = (await nextJson(aLink)).enroll.req
   assert.equal(req.from, n.dev.id)
   const one = accepter(a, req)
@@ -125,7 +129,10 @@ test('relay pages: a page enrols on its own socket, then reaches a machine of it
   const acc = (await nextJson(ws)).enroll.acc
   const shown = n.reveal(acc, logId, a.publicKey)
   ws.sendText(shown.frame)
-  const checked = one.check((await nextJson(aLink)).enroll.rev)
+  let told = await nextJson(aLink)
+  // A `req` told again (the link's replay racing the broadcast) is read past.
+  while (told.enroll?.req) told = await nextJson(aLink)
+  const checked = one.check(told.enroll.rev)
   assert.equal(checked.code, shown.code)
   const book = bookOf(e, access)
   await take(e, access, book, book.next(KIND.add, checked.body))
@@ -149,4 +156,55 @@ test('relay pages: a step not the page\'s own closes its socket 4400 enroll', LI
   const ws = await pageSocket(e, '/v1/enroll', ENROLL, page, n.dev)
   ws.sendText(JSON.stringify({ enroll: { done: { rid: Buffer.alloc(16).toString('base64url'), seq: 2 } } }))
   await assertClosed(ws, 4400, 'enroll')
+})
+
+test('relay pages: the pages\' bearer renews a page\'s deadline; a device\'s token and a body naming no device do not', LIMIT, async () => {
+  const e = await env()
+  const user = person()
+  const page = await e.pageToken(user)
+  const browser = device()
+  const body = JSON.stringify({ device: browser.id })
+  const renewed = await call(e, 'POST', '/v1/renew', { token: page, body })
+  assert.equal(renewed.status, 200, `the renewal answered ${renewed.status}`)
+  assert.ok(Number.isInteger(renewed.json.exp) && renewed.json.exp > Date.now() / 1000, 'exp is the token\'s end')
+  const { access } = await e.token(user)
+  assert.equal((await call(e, 'POST', '/v1/renew', { token: access, body })).status, 401)
+  assert.equal((await call(e, 'POST', '/v1/renew', { token: page, body: '{}' })).status, 400)
+  assert.equal((await call(e, 'POST', '/v1/renew', { body })).status, 401)
+})
+
+test('relay pages: an origin is admitted only for the client it is listed under: code-web from the Web\'s origin, localix-web from the app\'s, and each from the other\'s is 403', LIMIT, async () => {
+  const e = await env()
+  const user = person()
+  const [web, app] = [await e.pageToken(user), await e.appToken(user)]
+  assert.equal((await call(e, 'GET', '/v1/machines', { token: web, origin: PAGE })).status, 200)
+  assert.equal((await call(e, 'GET', '/v1/machines', { token: app, origin: APP_PAGE })).status, 200)
+  assert.equal((await call(e, 'GET', '/v1/machines', { token: web, origin: APP_PAGE })).status, 403)
+  assert.equal((await call(e, 'GET', '/v1/machines', { token: app, origin: PAGE })).status, 403)
+  assert.equal((await call(e, 'POST', '/v1/ticket', { token: app, origin: PAGE, body: ENROLL })).status, 403)
+  assert.equal((await call(e, 'POST', '/v1/ticket', { token: web, origin: APP_PAGE, body: ENROLL })).status, 403)
+  const appWs = await pageSocket(e, '/v1/enroll', ENROLL, app, device(), APP_PAGE)
+  assert.ok(appWs, 'the app\'s ticket opens its socket from its origin')
+  const t = await ticket(e, web, ENROLL, PAGE)
+  assert.equal((await openPage(e, `/v1/enroll?ticket=${t}`, APP_PAGE)).status, 403)
+})
+
+test('relay pages: a page\'s socket is held to the grant its ticket was issued under; a renewal by a token of another grant is 403 grant', LIMIT, async () => {
+  const e = await env()
+  const user = person()
+  const signedIn = await e.pageToken(user, { gid: 'grant-one' })
+  const { access } = await e.token(user)
+  const a = device()
+  await link(e, access, a)
+  const page = device()
+  const ws = await pageSocket(e, '/v1/enroll', ENROLL, signedIn, page)
+  ws.sendText(newDevice(page).req)
+  assert.equal((await nextJson(ws)).enroll.held.stage, 'waiting')
+  const body = JSON.stringify({ device: page.id })
+  const other = await e.pageToken(user, { gid: 'grant-two' })
+  const refused = await call(e, 'POST', '/v1/renew', { token: other, body })
+  assert.deepEqual([refused.status, refused.json], [403, { error: 'grant' }])
+  const same = await e.pageToken(user, { gid: 'grant-one' })
+  assert.equal((await call(e, 'POST', '/v1/renew', { token: same, body })).status, 200)
+  ws.close?.()
 })

@@ -6,10 +6,13 @@
  */
 import type { Route } from '@localix-code/contracts'
 import { MAIN_PANE, shownIn } from '@localix-code/contracts'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { fit as fitTerminal, keptFont as terminalFont } from '../terminals/terminal-pad.ts'
+import { showToast } from '../toast/store.ts'
 import type { PageStore } from '../page/store.ts'
+import type { Placed } from './asked-terminals.ts'
+import { useAskedTerminals } from './asked-terminals.ts'
 import type { useWorkDocs } from './docs-store.ts'
 import type { Doc } from './docs.ts'
 import { docKey, terminalOf } from './docs.ts'
@@ -113,44 +116,40 @@ export function useTerminals(
   useLooking(store)
   const { list } = view.terminals
   const shown = shownIn(view.terminals, MAIN_PANE)
-  const { keepTerminals, open } = work
+  const { keepTerminals } = work
   useEffect(() => {
     if (list !== null) keepTerminals(new Set(list.map((entry) => entry.id)))
   }, [list, keepTerminals])
-  const [adding, ask] = useState(false)
   // The machine's grant for this device names no shell: a terminal asked for says so instead.
   const shellOff = view.connection.denied.includes('terminals.shell')
   const [explaining, explain] = useState(false)
-  // The pane a new shell goes beside, while it opens for Split Right or Split Down.
-  const besideOf = useRef<{ readonly beside: string; readonly across: boolean } | null>(null)
-  const shownId = shown !== null && 'id' in shown.state ? shown.state.id : null
-  const { toDoc } = front
-  const { change } = work
-  useEffect(() => {
-    if (!adding || shown?.state.at === 'opening') return
-    ask(false)
-    const asked = besideOf.current
-    besideOf.current = null
-    if (shownId === null) return
-    const doc: Doc = { kind: 'terminal', id: shownId }
-    if (asked === null) open(doc)
-    else change((now) => splitBeside(now, asked.beside, doc, { across: asked.across }))
-    toDoc()
-  }, [adding, shown, shownId, open, change, toDoc])
-  const addIn = (cwd: string) => {
+  const { host } = store
+  const hide = useCallback((pane: string) => host.post({ type: 'term.hide', pane }), [host])
+  // A new shell is opened as any document is (`front.open`), or split beside the pane it was
+  // asked from; its request follows its own pane, never the main one (`asked-terminals.ts`).
+  const asked = useAskedTerminals(
+    view.terminals,
+    (id, placed) => {
+      const doc: Doc = { kind: 'terminal', id }
+      if (placed === null) return front.open(doc)
+      work.change((now) => splitBeside(now, placed.beside, doc, { across: placed.across }))
+      front.toDoc()
+    },
+    hide,
+  )
+  const ask = (cwd: string, placed: Placed) => {
     if (shellOff) return explain(true)
-    if (adding || !ready) return
-    ask(true)
-    store.host.post({ type: 'term.new', cwd, ...fitTerminal(800, 480, terminalFont()) })
+    if (!ready) return showToast('The machine is not connected yet', 'error')
+    const size = fitTerminal(800, 480, terminalFont())
+    asked.ask(placed, (pane) => host.post({ type: 'term.new', pane, cwd, ...size }))
   }
+  const addIn = (cwd: string) => ask(cwd, null)
   const add = () => addIn(folder)
   const addBeside = (beside: string, across: boolean) => {
-    if (adding || !ready) return
     const doc = work.docs.docs.find((each) => docKey(each) === beside)
     const id = doc === undefined ? null : terminalOf(doc)
     const cwd = list?.find((entry) => entry.id === id)?.cwd ?? folder
-    besideOf.current = { beside, across }
-    addIn(cwd)
+    ask(cwd, { beside, across })
   }
   const show = () => {
     const own = work.docs.docs.find((doc) => terminalOf(doc) !== null)
@@ -162,7 +161,7 @@ export function useTerminals(
     add,
     addIn,
     addBeside,
-    adding,
+    adding: asked.adding,
     failure: shown?.state.at === 'failed' ? shown.state.why : null,
     shellOff: explaining ? () => explain(false) : null,
   }

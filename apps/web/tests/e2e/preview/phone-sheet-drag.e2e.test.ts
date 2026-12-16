@@ -11,8 +11,9 @@ test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, deviceScaleFac
 
 const sheet = (page: Page) => page.locator('.lx-drawer[data-vaul-drawer]')
 
-async function openMore(page: Page) {
-  await page.getByRole('button', { name: 'More', exact: true }).click()
+/** The composer's + opens its menu, a bottom sheet under a finger. */
+async function openMenu(page: Page) {
+  await page.getByRole('button', { name: 'Add to the message', exact: true }).click()
   await expect(sheet(page)).toBeVisible()
   // The sheet's rise ends before a finger takes it.
   await page.waitForTimeout(400)
@@ -39,7 +40,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('a short drag springs back; a long one shuts the menu', async ({ page }) => {
-  await openMore(page)
+  await openMenu(page)
   await dragDown(page, 12)
   await page.waitForTimeout(500)
   await expect(sheet(page)).toBeVisible()

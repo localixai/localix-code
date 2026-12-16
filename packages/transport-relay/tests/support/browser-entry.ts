@@ -10,7 +10,8 @@ import { connect } from '@localix-ai/localixd-sdk'
 
 import { BrowserDevice } from '../../src/browser/device.ts'
 import { enroll } from '../../src/browser/enroll.ts'
-import { commit, deviceKeys, snapshot } from '../../src/browser/store.ts'
+import { keptRequests } from '../../src/browser/requests.ts'
+import { commit, deviceKeys, forgetLog, snapshot } from '../../src/browser/store.ts'
 import type { Scope } from '../../src/browser/store.ts'
 import { webCrypto } from '../../src/browser/webcrypto.ts'
 import { hex } from '../../src/protocol/bytes.ts'
@@ -58,6 +59,38 @@ async function keys(account: string): Promise<Record<string, unknown>> {
     agrees: (await webCrypto.agree(made.agreement, peer.public)).length === 32,
     readable: (await readable(made.signing.private)) || (await readable(made.agreement.private)),
     extractable: made.signing.private.extractable || made.agreement.private.extractable,
+  }
+}
+
+/** A request kept for `account` until `until` (epoch ms), read back at `now`: whether it came
+ *  back whole, its key still an unextractable handle that agrees; `forget` deletes it first. */
+async function request(
+  account: string,
+  how: { readonly until: number; readonly now: number; readonly forget?: boolean },
+): Promise<Record<string, unknown> | null> {
+  const scope = scopeOf(account)
+  const ephemeral = await webCrypto.agreementKey()
+  const rid = Uint8Array.of(...Array.from({ length: 16 }, (_, at) => at))
+  const accepted = { signer: 'ab'.repeat(16), eph: new Uint8Array(32), sig: new Uint8Array(64) }
+  await keptRequests.write(scope, {
+    rid,
+    name: 'p',
+    ephemeral,
+    generation: 1,
+    accepted,
+    until: how.until,
+  })
+  if (how.forget === true) await keptRequests.forget(scope)
+  const kept = await keptRequests.read(scope, 1, how.now)
+  if (kept === null) return null
+  const peer = await webCrypto.agreementKey()
+  return {
+    rid: hex(kept.rid),
+    signer: kept.accepted?.signer ?? null,
+    same: hex(kept.ephemeral.public) === hex(ephemeral.public),
+    agrees: (await webCrypto.agree(kept.ephemeral, peer.public)).length === 32,
+    extractable: kept.ephemeral.private.extractable,
+    readable: await readable(kept.ephemeral.private),
   }
 }
 
@@ -111,6 +144,9 @@ function relayEnroll(rig: Rig): void {
     },
   )
 }
+
+/** The page starts its copy of the rig's account's log over, as a person may after a conflict. */
+const relayStartOver = (rig: Rig): Promise<void> => forgetLog(rigScope(rig))
 
 /** The page's kept device for the rig's account: its key ids and the log it holds. */
 async function relayKept(rig: Rig) {
@@ -194,10 +230,11 @@ Object.assign(globalThis, {
   relayStanding,
   relayEnroll,
   relayKept,
+  relayStartOver,
   relayVectors: async () => {
     const { results, facts } = await runVectors(webCrypto)
     const ik = await runIkVectors(webCrypto)
     return { results: { ...results, ...(await runTrustVectors(webCrypto)), ...ik }, facts }
   },
-  relayStore: { keys, grow, seen },
+  relayStore: { keys, grow, seen, request },
 })

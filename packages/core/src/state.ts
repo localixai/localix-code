@@ -14,6 +14,7 @@ import type {
   PromptPart,
   Route,
   SessionId,
+  ShellRule,
   SubagentPhase,
   ToolBody,
   ViewId,
@@ -60,6 +61,7 @@ export type Tag =
   | { readonly kind: 'system' }
   | { readonly kind: 'devices' }
   | { readonly kind: 'revoke' }
+  | { readonly kind: 'deviceSet' }
   /** The Localix Account and its devices (`localix-account.ts`): the sign-in asked (`account`) or
    *  begun (`accountBegin`); an act answered by the devices as they are now (`trust`), or by
    *  nothing to show (`accountAct`), or the sign-out, shown at once and read again if refused
@@ -72,10 +74,28 @@ export type Tag =
   | ChangeTag
   | { readonly kind: 'accountAct'; readonly what: string }
   | { readonly kind: 'accountOut'; readonly what: string }
-  | { readonly kind: 'trust'; readonly what: string | null; readonly rid: string | null }
+  /** An act on the account's devices; `shell`, the terminal rule an approval sets once answered. */
+  | {
+      readonly kind: 'trust'
+      readonly what: string | null
+      readonly rid: string | null
+      readonly shell?: ShellRule
+    }
   | { readonly kind: 'trustRequests' }
   | { readonly kind: 'catalog' }
-  | { readonly kind: 'agent'; readonly id: HarnessId; readonly action: AgentAction }
+  /** Every harness's ways and the program it needs (`harnesses/list`). */
+  | { readonly kind: 'harnesses' }
+  /**
+   * A change on an agent; `signInBy`, the way a sign-out for a switch of account signs in by;
+   * `method`, the way a sign-in was asked by.
+   */
+  | {
+      readonly kind: 'agent'
+      readonly id: HarnessId
+      readonly action: AgentAction
+      readonly signInBy?: string
+      readonly method?: string
+    }
   | { readonly kind: 'signedIn'; readonly id: HarnessId }
   /** A call on the terminal an agent's sign-in program runs on. */
   | {

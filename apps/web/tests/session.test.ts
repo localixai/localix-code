@@ -2,16 +2,19 @@
  * The account session: the code exchanged and the relay's token asked with `resource`, the
  * refresh token kept in the tab and rotated, a refresh at its one due moment, a refused refresh
  * ending the session, an unreachable issuer keeping it, and sign-out revoking and forgetting.
+ * Only the issuer saying the grant is gone ends it: any other error keeps the token and waits
+ * longer before each next try; one refresh runs at a time.
  */
 import { expect, test } from 'bun:test'
 
 import {
   AccountSession,
   keptProfile,
+  OutOfReach,
   signIn,
-  SignInError,
   signInUnderWay,
 } from '../src/host/session.ts'
+import { SignInError } from '../src/host/account-port.ts'
 import { fakeIssuer, issuerDeps, memoryStore } from './support/issuer.ts'
 
 const ORIGIN = 'http://127.0.0.1:5312'
@@ -105,7 +108,7 @@ test('an unreachable issuer keeps the session; a refusal ends it', async () => {
   s.issuer.reachable = true
   s.issuer.answers.push({ status: 400, body: { error: 'invalid_grant' } })
   await session.refresh()
-  expect(s.heard).toEqual(['signed out'])
+  expect(s.heard).toEqual(['ended'])
   expect(session.token()).toBe('')
   expect(s.store.items.has('localix.web.refresh')).toBe(false)
 })
@@ -149,4 +152,66 @@ test('an unverified email is no email, and a UserInfo that refuses leaves the si
   const session = await signedIn(t)
   expect(session.token()).toContain('.')
   expect(keptProfile(t.deps)).toBeNull()
+})
+
+test('an error that says nothing of the grant keeps the session, each wait longer than the last', async () => {
+  const s = setUp()
+  const session = await signedIn(s)
+  const token = session.token()
+  for (const [error, wait] of [
+    ['server_error', 5000],
+    ['temporarily_unavailable', 10_000],
+    ['invalid_target', 20_000],
+  ] as const) {
+    s.issuer.answers.push({ status: 503, body: { error } })
+    s.clock.now += 1000
+    await session.refresh()
+    expect(s.clock.due?.at).toBe(s.clock.now + wait)
+  }
+  expect(s.heard).toEqual([])
+  expect(session.token()).toBe(token)
+  expect(s.store.items.has('localix.web.refresh')).toBe(true)
+  // The next answer that goes is taken, and the waits start over.
+  await session.refresh()
+  expect(s.heard).toEqual(['refreshed'])
+  s.issuer.reachable = false
+  await session.refresh()
+  expect(s.clock.due?.at).toBe(s.clock.now + 5000)
+})
+
+test('two refreshes at once spend the refresh token once', async () => {
+  const s = setUp()
+  const session = await signedIn(s)
+  const before = s.issuer.asked.length
+  await Promise.all([session.refresh(), session.refresh(), session.refresh()])
+  expect(s.issuer.asked.length - before).toBe(1)
+  expect(s.heard).not.toContain('ended')
+})
+
+test('a reload with the issuer busy is out of reach, the token kept; gone, it is no session', async () => {
+  const s = setUp()
+  await signedIn(s)
+  s.issuer.answers.push({ status: 503, body: { error: 'temporarily_unavailable' } })
+  const busy = await AccountSession.returned(s.deps, `${ORIGIN}/`).catch((e: unknown) => e)
+  expect(busy).toBeInstanceOf(OutOfReach)
+  expect(s.store.items.has('localix.web.refresh')).toBe(true)
+  s.issuer.answers.push({ status: 400, body: { error: 'invalid_grant' } })
+  expect(await AccountSession.returned(s.deps, `${ORIGIN}/`)).toBeNull()
+  expect(s.store.items.has('localix.web.refresh')).toBe(false)
+})
+
+test('a session with no name kept asks who signed in again at the next load', async () => {
+  const s = setUp()
+  // UserInfo refused at the sign-in: the session stands without a name.
+  s.issuer.profile = null
+  await signedIn(s)
+  expect(keptProfile(s.deps)).toBeNull()
+  s.issuer.profile = { sub: 'person-1', name: 'Ana Lima' }
+  const before = s.issuer.userinfo.length
+  await AccountSession.returned(s.deps, `${ORIGIN}/`)
+  expect(s.issuer.userinfo.length).toBe(before + 1)
+  expect(keptProfile(s.deps)?.name).toBe('Ana Lima')
+  // Named, it is not asked again at each load.
+  await AccountSession.returned(s.deps, `${ORIGIN}/`)
+  expect(s.issuer.userinfo.length).toBe(before + 1)
 })

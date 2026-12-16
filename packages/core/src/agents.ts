@@ -7,7 +7,6 @@
  * opaque data: nothing branches on one (S21).
  */
 import type {
-  AccountView,
   AgentAction,
   AgentsView,
   CommandWords,
@@ -15,25 +14,27 @@ import type {
   PrepState,
   PrepStep,
   RegistryAgentView,
-  SignInState,
 } from '@localix-code/contracts'
 import { harnessId, PREP_STATES } from '@localix-code/contracts'
 
 import { blocked, SIGNS_IN, withBusy, withoutBusy } from './agent-busy.ts'
+import { askAccounts, askHarnesses, forgetEnded, signInAnswered } from './agent-word.ts'
 import { cancelSignInAsks, dropSignInAsks } from './asks.ts'
 import { harnessViews } from './daemon.ts'
 import { cancelSignInTerminal, openSignInTerminal } from './sign-in-terminal.ts'
 import type { CallError } from './link.ts'
 import { harnessesChanged } from './draft.ts'
 import type { Tag } from './state.ts'
+
+/** The tag of a change on an agent. */
+type AgentTag = Extract<Tag, { kind: 'agent' }>
 import type { Tx } from './tx.ts'
 import { call, effect, emit, log, settle, waitingCall } from './tx.ts'
 import type { Obj } from './wire.ts'
-import { bool, child, list, obj, str } from './wire.ts'
+import { bool, list, obj, str } from './wire.ts'
 
 /** The device's decision the panel's changes need; a device without it sees why, not a button. */
 const MANAGE = 'daemon.update'
-const LOGIN = 'agents.login'
 const STATES: readonly string[] = PREP_STATES
 /** Which steps stay in sight once every step has ended: a failure alone. */
 const KEPT: { readonly [S in PrepState]: boolean } = {
@@ -41,11 +42,6 @@ const KEPT: { readonly [S in PrepState]: boolean } = {
   running: false,
   done: false,
   failed: true,
-}
-const SIGNED: Readonly<Record<string, SignInState>> = {
-  authenticated: 'authenticated',
-  unauthenticated: 'unauthenticated',
-  not_required: 'not_required',
 }
 
 function agents(tx: Tx): AgentsView {
@@ -98,25 +94,9 @@ function stepOf(entry: Obj): PrepStep[] {
   ]
 }
 
-/** The daemon's states in which a harness starts: `ready`, and `outdated`, which still runs. */
-const RUNS: readonly string[] = ['ready', 'outdated']
-
-/**
- * Each harness that runs asked whether it is signed in and with which account (`auth/status`).
- * Every one is asked, not only those that sign in from the chat: an agent signed in by its own
- * CLI still says its plan and email. One that has no such call answers with an error, kept quiet.
- */
-export function askAccounts(tx: Tx): void {
-  if (denied(tx, LOGIN)) return
-  for (const harness of tx.state.view.connection.harnesses) {
-    if (RUNS.includes(harness.state)) {
-      call(tx, 'auth/status', about(harness.id), { kind: 'signedIn', id: harness.id })
-    }
-  }
-}
-
 /** Opens the panel: the registry's list, and each harness asked for its sign-in. */
 export function onCatalog(tx: Tx): void {
+  askHarnesses(tx)
   askAccounts(tx)
   if (denied(tx, MANAGE)) {
     return put(tx, { catalog: 'failed', catalogError: 'This device may not add agents.' })
@@ -160,6 +140,7 @@ function begin(tx: Tx, id: HarnessId, action: AgentAction): boolean {
     return false
   }
   if (replaces !== null) onSignInCancel(tx, replaces)
+  forgetEnded(tx, id)
   const failed = agents(tx).failed?.id === id ? null : agents(tx).failed
   put(tx, { busy: withBusy(agents(tx).busy, id, action), notes: [], failed })
   return true
@@ -171,6 +152,7 @@ function begin(tx: Tx, id: HarnessId, action: AgentAction): boolean {
  * and the agent is free again. Stopping is no failure: nothing is said.
  */
 export function onSignInCancel(tx: Tx, id: HarnessId): void {
+  forgetEnded(tx, id)
   if (cancelSignInTerminal(tx, id)) return
   if (!SIGNS_IN[agents(tx).busy[id] ?? 'add']) return
   const login = waitingCall(tx, (tag) => isSignInOf(tag, id))
@@ -211,17 +193,20 @@ export function onSignIn(tx: Tx, id: HarnessId, method: string): void {
     tx,
     'auth/login',
     { methodId: method, ...about(id) },
-    { kind: 'agent', id, action: 'signin' },
+    { kind: 'agent', id, action: 'signin', method },
   )
 }
 
-export function onSignOut(tx: Tx, id: HarnessId): void {
+/** Signs `id` out; with `signInBy`, a switch of account: its answer begins the sign-in by that way. */
+export function onSignOut(tx: Tx, id: HarnessId, signInBy?: string): void {
   if (!begin(tx, id, 'signout')) return
-  call(tx, 'auth/logout', about(id), { kind: 'agent', id, action: 'signout' })
+  const tag = { kind: 'agent', id, action: 'signout' } as const
+  call(tx, 'auth/logout', about(id), signInBy === undefined ? tag : { ...tag, signInBy })
 }
 
 /** A change answered: the new harness list where it has one, the catalog's mark kept true. */
-export function onAgentResult(tx: Tx, id: HarnessId, action: AgentAction, result: unknown): void {
+export function onAgentResult(tx: Tx, tag: AgentTag, result: unknown): void {
+  const { id, action, method } = tag
   const answer = obj(result)
   if (action === 'add' || action === 'remove') {
     const harnesses = harnessViews(list(answer, 'harnesses'))
@@ -237,6 +222,7 @@ export function onAgentResult(tx: Tx, id: HarnessId, action: AgentAction, result
   )
   put(tx, { busy: withoutBusy(agents(tx).busy, id), notes, available })
   if (action === 'signin') dropSignInAsks(tx, id)
+  if (action === 'signin' && method !== undefined) signInAnswered(tx, id, method)
   if (action === 'signin' || action === 'signout') {
     call(tx, 'auth/status', about(id), { kind: 'signedIn', id })
   }
@@ -248,45 +234,7 @@ export function onAgentFailed(tx: Tx, id: HarnessId, action: AgentAction, error:
   const busy = withoutBusy(agents(tx).busy, id)
   // A sign-in the person stopped is answered as cancelled: nothing failed.
   if (error.code === CANCELLED) return put(tx, { busy })
-  put(tx, { busy, failed: { id, message: error.message } })
-}
-
-/** One account as the harness said it; none without a label, which is all a person reads. */
-function accountOf(entry: unknown): AccountView[] {
-  const said = obj(entry)
-  const label = str(said, 'label')
-  if (!label) return []
-  return [
-    {
-      label,
-      active: bool(said, 'active') ?? false,
-      email: str(said, 'email'),
-      name: str(said, 'name'),
-      organization: str(said, 'organization'),
-    },
-  ]
-}
-
-/** A harness's `auth/status` answer or update: its state, and its accounts while signed in. */
-function signed(tx: Tx, id: HarnessId, status: Obj | null): void {
-  const said = SIGNED[str(status, 'state') ?? ''] ?? 'unknown'
-  const accounts = said === 'authenticated' ? list(status, 'accounts').flatMap(accountOf) : []
-  put(tx, {
-    signedIn: { ...agents(tx).signedIn, [id]: said },
-    accounts: { ...agents(tx).accounts, [id]: accounts },
-  })
-}
-
-export function onSignedIn(tx: Tx, id: HarnessId, result: unknown): void {
-  signed(tx, id, obj(result))
-}
-
-/** What a harness said of its sign-in unasked, named by the daemon. */
-export function onSignInChanged(tx: Tx, params: unknown): void {
-  const said = obj(params)
-  const id = harnessId(str(child(child(said, '_meta'), 'ai.localix/harness'), 'id') ?? '')
-  if (!id) return log(tx, 'debug', 'a sign-in update for no harness')
-  signed(tx, id, said)
+  put(tx, { busy, failed: { id, action, message: error.message } })
 }
 
 export function onPreparing(tx: Tx, params: unknown): void {

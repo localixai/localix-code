@@ -191,10 +191,13 @@ naming the harness ([Signing a harness in](#signing-a-harness-in)).
 ### The extension
 
 `ai.localix/protocol` in the capabilities' `_meta` advertises the extension; its value is the
-contract's protocol number, 5 today. The daemon puts it in every `initialize` answer
+contract's protocol number, 6 today. The daemon puts it in every `initialize` answer
 (`agentCapabilities._meta` for a v1 client), and in `ai.localix/daemon`'s `protocol`: the number
 the connection speaks. That is the client's own number while the daemon still serves it (from the
 oldest it keeps, 5 today, to its own), so a newer daemon answers an older client in its terms;
+the SDK works with a daemon of its own number alone (`OLDEST_DAEMON_PROTOCOL`, 6 today), since
+its clients rely on roles (`devices/list` rows with no role, `devices/set`, approval's `grant`),
+so a client meeting an older daemon asks for its update rather than half-working;
 otherwise it is the daemon's number, and the client knows which side is behind: a number below
 its own is an older daemon, which the client updates to its own version (the SDK's version is the
 daemon's), and a number above it a daemon that has dropped it. A new method, a new optional field
@@ -713,11 +716,16 @@ read from `access.toml` on every call (S1 in `AGENTS.md`). A grant decides each 
 
 The built-in profiles: `owner` allows everything but `terminals.shell`, `computer.use` and
 `computer.locked`; `full` everything but `devices.manage`, `account.manage`, `terminals.shell`,
-`computer.use` and `computer.locked`; `chat` allows `sessions.read`,
+`computer.use` and `computer.locked`; `work`, a day's work in the device's folders, allows
+`sessions.read`, `sessions.prompt`, `sessions.approve`, `sessions.cancel`, `sessions.start`,
+`sessions.configure`, `fs.browse`, `files.read`, `files.write`, `git.write` and `usage.read`, and
+nothing that administers the machine, signs an agent in or runs a local program; `chat` allows `sessions.read`,
 `sessions.prompt`, `sessions.approve`, `sessions.cancel`, `sessions.start`, `files.read` and
 `usage.read`; `approver` allows `sessions.read`, `sessions.approve` and `sessions.cancel`; `viewer`
 allows `sessions.read`, `files.read` and `usage.read`. No profile allows `terminals.shell`: a shell
-does anything the person can, so a device gets it only where `access.toml` allows it by name. The
+does anything the person can, so a device with a role asks a manager for it each time unless
+`access.toml` allows or denies it by name (an "always" answer, or `_ai.localix/devices/set`'s
+`shell`, writes it there). The
 one exception is `local` while the file does not list it: it may do everything, a shell too, since
 only the person's own programs reach the daemon's socket (0600) and they already run as them; but
 not use the computer, which no built-in grant allows (a program on the socket is not the person at
@@ -768,6 +776,15 @@ A call refused for want of a capability is `-32003`, its `data` the capability a
 | `timeout`       | nobody answered the ask in time (60 s unless `access.toml` says)    |
 | `nobody-to-ask` | the grant says ask, and no device that manages devices is connected |
 | `revoked`       | the device was revoked while the call waited                        |
+| `no-role`       | a device of the account this machine has given no role yet          |
+
+A device of the account's trust log that `access.toml` does not list has no role on the machine
+unless `[defaults] account_profile` gives the account's devices one: it connects, `initialize`
+answers with its grant every capability `deny` and `noRole: true`, and every call that needs a
+capability is refused `no-role`, so a client says it is not allowed on this machine yet. A manager
+gives it a role at approval (`_ai.localix/trust/approve`'s `grant`) or later
+(`_ai.localix/devices/set`); the device's connections hear `_ai.localix/access/changed` and work
+from then on.
 
 A device revoked or narrowed out loses its connections at once; a link stream closes with
 `4403 revoked`. What the daemon had for such a connection and had not yet handed its transport is
@@ -940,6 +957,44 @@ status 0:
 {"jsonrpc":"2.0","id":18,"method":"_ai.localix/terminals/open","params":{"source":{"kind":"signIn","harnessId":"example-agent","methodId":"subscription"},"cwd":"/home/ana","cols":100,"rows":30}}
 {"jsonrpc":"2.0","id":18,"result":{"terminalId":"5f1c2a9e0b7d4c31-2"}}
 ```
+
+A terminal method may say how it signs in, as the harness's definition declares it (`signIn`,
+[harnesses](harnesses.md#signin-how-a-terminal-sign-in-ends)): `flow`, the way the method as
+given ends, and `flows`, the ways a client may ask for. A flow is `browser` (a page whose sign-in
+ends on the machine's loopback, so only a browser on that machine finishes it), `device` (a code
+the program shows, typed on a page on any device), `paste` (a page on any device gives a code
+that is pasted back into the program) or `key` (a credential typed into the program); the list is
+open, and a flow a client does not know is one it cannot carry out. A client never learns what a
+flow changes in the program.
+
+```json localix HarnessAuthMethod
+{"id":"copilot-login","name":"Log in with Copilot CLI","kind":"terminal","flows":["device","browser"]}
+```
+
+`_ai.localix/terminals/open` with source `signIn` takes `flow`, one of the method's `flows`; a flow
+the method does not declare, or a `flow` with another source, is `-32602`. With none named the
+daemon chooses by where the client is: a client on this machine (the `local` device, or a
+browser of this machine's, `browser`) gets `browser`; a client on any other device, over the
+relay link or not, gets `device`, else `paste`; and either gets the method as given when nothing
+it prefers is declared. The answer's `flow` says which runs, absent when the method declares
+none:
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":19,"method":"_ai.localix/terminals/open","params":{"source":{"kind":"signIn","harnessId":"example-agent","methodId":"copilot-login"},"cols":100,"rows":30}}
+{"jsonrpc":"2.0","id":19,"result":{"terminalId":"5f1c2a9e0b7d4c31-3","flow":"device"}}
+```
+
+A sign-in's terminal is the connection's that opened it alone: no other connection, of another
+device or of the same one, lists it, attaches to it, reads its screen or text, or types into it,
+whatever its grant (`-32003`), and nothing of its screen reaches another client. When that
+connection goes, its program is ended, as is one whose device is refused `agents.login` from then
+on. Its program's output is never written to the daemon's log, and the log cuts out an OAuth
+return's `code=` and `state=` and a device flow's `device_code=` and `user_code=` wherever they
+appear.
+
+A harness that speaks ACP v1 and does not say `auth.status` is answered `auth/status` by the
+daemon itself, `{"state":"unknown"}`, rather than refused: the client tells the person the
+sign-in finished and that the harness cannot say its state, instead of waiting.
 
 A harness with no browser of its own asks the client a link and a code during `auth/login`
 ([Forms and links](#forms-and-links)), so a client on another machine signs it in the same way.
@@ -1304,24 +1359,64 @@ Needs `devices.manage`.
 
 ### `_ai.localix/devices/list`
 
-This machine's devices and the profiles an invite may name (built-in ones first). A device that
-manages devices sees every row; any other sees its own alone. Free.
+This machine's devices and the profiles an invite may name (built-in ones first): `local`, those
+`access.toml` lists, then every device of the account's trust log it does not. Each row has its
+`profile` (`null` for a device of the account with no role here, `revoked` for one its owner
+revoked here), its `shell` (`ask`, `allow` or `deny`), the `folders` and `harnesses` its role
+counts in (absent: every one), `manages` when it may manage devices, and `here` on the caller's
+own. A client of protocol 5 is not sent a row with no role. A device that manages devices sees
+every row; any other sees its own alone. Free.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":43,"method":"_ai.localix/devices/list","params":{}}
-{"jsonrpc":"2.0","id":43,"result":{"devices":[{"id":"local","name":"This machine","profile":"owner"},{"id":"web-3fa2c9d1","name":"Phone","profile":"chat","fingerprint":"4CYE-TXT4-4F3T-FY8J","created":"2026-11-28T09:14:03Z","lastSeen":"2026-11-29T11:59:40Z"}],"profiles":["owner","full","chat","approver","viewer","reviewer"]}}
+{"jsonrpc":"2.0","id":43,"result":{"devices":[{"id":"local","name":"This machine","profile":"owner","shell":"allow","manages":true,"here":true},{"id":"web-3fa2c9d1","name":"Phone","profile":"chat","shell":"ask","fingerprint":"4CYE-TXT4-4F3T-FY8J","created":"2026-11-28T09:14:03Z","lastSeen":"2026-11-29T11:59:40Z"},{"id":"4c769ca19f77fc7b0d96762d31be401f","name":"Chrome on Mac","profile":null,"shell":"deny"}],"profiles":["owner","full","work","chat","approver","viewer","reviewer"]}}
 ```
 
 ### `_ai.localix/devices/revoke`
 
 Revokes a device as `localixd devices revoke` does: its tokens or key and its grant go, and its
-live connections close (a link stream with `4403 revoked`). `local` cannot be revoked, nor the
-last device of the `owner` profile. Needs `devices.manage`.
+live connections close (a link stream with `4403 revoked`). A device of the account's trust log
+stays revoked on this machine: its row reads `"profile":"revoked"` and it gets nothing until the
+machine's owner gives it a profile again ([devices.md](devices.md#commands)). `local` cannot be
+revoked, nor the last device but `local` that manages devices, nor a device that is not a row of
+`devices/list`. Needs `devices.manage`.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":44,"method":"_ai.localix/devices/revoke","params":{"device":"web-3fa2c9d1"}}
 {"jsonrpc":"2.0","id":44,"result":{}}
 ```
+
+### `_ai.localix/devices/set`
+
+Changes one device's grant on this machine, as `localixd devices set` does on it: its `profile`
+(which gives a device of the account with no role, or a revoked one, its role), its `shell`
+(`ask`, `allow` or `deny`), its `folders` (absolute, or under `~`), its `harnesses` and its
+`name`; what is absent stays, and `folders: null` or `harnesses: null` puts it back on every one.
+A device with no role takes a `profile` before anything else; `viewer` denies the shell. A device
+never sets its own `shell` to `allow`: another manager, or `local`, does. The
+change holds on the device's open connections before the answer: a call it may no longer make
+is refused, a terminal it may no longer reach stops showing to it, a shell it opened and is now
+refused closes, and its connections hear
+`_ai.localix/access/changed`. Refused `-32602`: `local` (its own machine changes it); a profile
+`access.toml` cannot grant; the last device but `local` that manages devices changed out of it;
+the caller's own device changed out of managing devices without `self: true`. Needs
+`devices.manage`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":45,"method":"_ai.localix/devices/set","params":{"device":"4c769ca19f77fc7b0d96762d31be401f","profile":"work","shell":"ask","folders":["~/code"]}}
+{"jsonrpc":"2.0","id":45,"result":{}}
+```
+
+Every change to this machine's devices or their grants (a file edited, a pairing, a revoke, a
+role given) is told to the connections that manage devices as `_ai.localix/devices/changed`, so a
+list on screen reads `devices/list` again:
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","method":"_ai.localix/devices/changed","params":{}}
+```
+
+A daemon that takes roles this way says so in `initialize` to a client of protocol 6 or later:
+`ai.localix/daemon` holds `"devices":{"roles":true}`.
 
 ### `_ai.localix/auth/status`, `auth/begin`, `auth/cancel`, `auth/signOut`
 
@@ -1332,7 +1427,10 @@ The machine's sign-in to a Localix Account, which the daemon alone holds
 the issuer gave) or `needsLogin` (with `account` and `reason`, `refreshRefused` or
 `issuerChanged`); `ended` is the last attempt that ended without a sign-in and why (`cancelled`,
 `replaced`, `expired`, `denied`, `failed`), until another begins; `problem` is what the person
-should know is wrong (the account could not be kept on disk, or its profile read). Free.
+should know is wrong (the account could not be kept on disk, or its profile read). Free; the
+`attempt` (its `url` and `userCode`) is answered and told only to a device allowed
+`account.manage`, since whoever opens it signs the machine in: any other device reads
+`signingIn` with no `attempt`.
 
 `begin` starts an attempt, `how` being `browser` (on this machine, through a loopback port) or
 `code` (a code typed at `url` on any device), and answers what the person opens. A second `begin`
@@ -1381,11 +1479,17 @@ state, the same every `_ai.localix/trust/changed` carries ([below](#notification
   account has a log this machine is not in), `joining` (with `joining`: its request, and the
   `code` to type once a device of the log answered), `conflict` or `split` (with `problem`, until
   `trust/reset`); `device` is this machine's id; `logId`, `seq`, `head` and `fingerprint` say
-  where the log stands; `devices` and the `enrollKeys` not used yet list what it holds.
+  where the log stands; `devices` and the `enrollKeys` not used yet list what it holds. After
+  this machine's request ended `limited`, `joinRetryAt` says when the relay takes one again, until
+  that moment or another request.
 - `requests`: the devices asking to join, each with its `rid`, `device`, `name`, `platform` and
   `ready`, whether its code can be typed yet. `approve` takes the six digits the new device shows
-  (`rid` when more than one is ready), adds it, and answers once the relay took the entry; a code
-  that matches no request is `-32600`. `deny` ends one by its `rid`.
+  (`rid` when more than one is ready), adds it, and answers the `device` that joined once the
+  relay took the entry; a code that matches no request is `-32600`. With `grant` (a `profile`,
+  and `folders` and `harnesses` to narrow it), the new device's role on this machine is written
+  in the same act; without it the device joins with no role here. A role that could not be
+  written is said in `grantError`: the device joined all the same, with no role here. `deny`
+  ends one by its `rid`.
 - `remove` and `rename` name a device of the log; `remove` names an enrolment key not used too.
 - `enrollKey` writes a key a machine with no screen joins with once, `label` what it is for,
   `ttlSeconds` how long it may be used (an hour unless said, a day at most), and answers the key,
@@ -1398,6 +1502,8 @@ state, the same every `_ai.localix/trust/changed` carries ([below](#notification
 {"jsonrpc":"2.0","id":49,"result":{"standing":"member","device":"34750f98bd59fcfc946da45aaabe933b","logId":"0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a","seq":2,"head":"8e1af80c9c01ed93f6649ff46b44ba37094ed4929c1595d241ade9b8d98d6c70","fingerprint":"4CYE-TXT4-4F3T-FY8J","devices":[{"device":"34750f98bd59fcfc946da45aaabe933b","name":"mac","platform":"macos","added":1,"this":true},{"device":"9c1d3f6a0e2b48d7a5c4b3e2f1a0d9c8","name":"vps","platform":"linux","added":2,"this":false}],"enrollKeys":[]}}
 {"jsonrpc":"2.0","id":50,"method":"_ai.localix/trust/requests","params":{}}
 {"jsonrpc":"2.0","id":50,"result":{"requests":[{"rid":"CwsLCwsLCwsLCwsLCwsLCw","device":"6d2b8e4f1a3c5d7e9f0a1b2c3d4e5f60","name":"box","platform":"linux","ready":true}]}}
+{"jsonrpc":"2.0","id":53,"method":"_ai.localix/trust/approve","params":{"code":"482913","rid":"CwsLCwsLCwsLCwsLCwsLCw","grant":{"profile":"work","folders":["~/code"]}}}
+{"jsonrpc":"2.0","id":53,"result":{"device":"6d2b8e4f1a3c5d7e9f0a1b2c3d4e5f60"}}
 {"jsonrpc":"2.0","id":51,"method":"_ai.localix/trust/deny","params":{"rid":"CwsLCwsLCwsLCwsLCwsLCw"}}
 {"jsonrpc":"2.0","id":51,"result":{}}
 {"jsonrpc":"2.0","id":52,"method":"_ai.localix/trust/enrollKey","params":{"label":"ci","ttlSeconds":3600}}
@@ -1766,7 +1872,9 @@ following, nothing is collected.
 The log never holds a credential: a field named like a secret (`token`, `authorization`,
 `cookie`, `ticket`, `secret`, `password`, `apikey`…) is written `[redacted]`, and a bearer
 credential or a `token=`, `ticket=`, `key=` value inside any text is cut out as the line is
-written; `logs` and `follow` give the lines as written. A secret in a field of another name and
+written, as is a sign-in's code: an OAuth return's `code=` and `state=`, a device flow's
+`device_code=` and `user_code=` (a field named `userCode` or `deviceCode` is `[redacted]`); what a
+terminal's program writes is never a log line; `logs` and `follow` give the lines as written. A secret in a field of another name and
 in no such form would be written as it is, so a field that may carry one is named so.
 
 ```jsonl acp-v2
@@ -2161,7 +2269,11 @@ as `_ai.localix/trust/state` gives it, to every client.
 `_ai.localix/trust/request`: a step of an enrolment, to the devices allowed `devices.manage`. On
 a device of the log (`side` `approve`), another device asks to join, and later how its request
 ended; on the machine that asks (`join`), the code it shows once both sides have it, then how it
-ended (`added`, `denied`, `mismatch`, `commitment`, `timeout`, `accepted`, `limited`, `user`).
+ended (`added`, `denied`, `mismatch`, `commitment`, `timeout`, `accepted`, `limited`, `user`,
+`busy` and `unavailable` when every device of the log declined it, `approverGone` when the one
+that accepted could not finish, `trustConflict` when the log refused the add). A request lives on
+the relay, not on a socket: a link that drops and comes back asks again with the identical
+request rather than ending it.
 
 ```json acp-v2
 {

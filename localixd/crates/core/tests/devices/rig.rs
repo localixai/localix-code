@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use localixd_contracts::access::{Capability, Decision, Decisions, DeviceGrant};
 use localixd_contracts::acp::Error;
 use localixd_contracts::ext::devices::{DeviceRow, DevicesInviteParams, DevicesListResult};
+use localixd_contracts::ext::roles::DevicesSetParams;
 use localixd_contracts::frame::{AskId, Inbound, ReqId, ToClient};
 use localixd_contracts::ids::DeviceId;
 use localixd_contracts::time::{Now, Timestamp};
@@ -28,6 +29,10 @@ pub(crate) struct Keeper {
     pub(crate) invited: Vec<(DevicesInviteParams, String)>,
     /// Refuses every invite with these words, as one for a profile `access.toml` lacks.
     pub(crate) refuse_invites: Option<String>,
+    /// Every change of a device's grant it was asked for, with who asked.
+    pub(crate) set: Vec<(DevicesSetParams, String)>,
+    /// Refuses every change with these words, as one that would leave no manager.
+    pub(crate) refuse_sets: Option<String>,
 }
 
 /// The core, the keeper, and what the core sent.
@@ -45,9 +50,19 @@ pub(crate) fn id(text: &str) -> DeviceId {
     DeviceId::try_from(text.to_owned()).unwrap()
 }
 
-/// A row as the keeper lists it.
+/// A row as the keeper lists it: an `owner` manages devices, every device's shell is asked.
 pub(crate) fn row(device: &str, name: &str, profile: &str) -> DeviceRow {
-    serde_json::from_value(json!({ "id": device, "name": name, "profile": profile })).unwrap()
+    let mut row = json!({ "id": device, "name": name, "profile": profile, "shell": "ask" });
+    if profile == "owner" {
+        row["manages"] = json!(true);
+    }
+    serde_json::from_value(row).unwrap()
+}
+
+/// A device of the account this machine gave no role, as the keeper lists it.
+pub(crate) fn roleless(device: &str, name: &str) -> DeviceRow {
+    let row = json!({ "id": device, "name": name, "profile": null, "shell": "deny" });
+    serde_json::from_value(row).unwrap()
 }
 
 /// The keeper's list: `local`, one owner browser, a chat phone.
@@ -58,7 +73,7 @@ pub(crate) fn list() -> DevicesListResult {
             row("web-0a1b2c3d", "Chrome on Mac", "owner"),
             row("phone", "Phone", "chat"),
         ],
-        profiles: ["owner", "full", "chat", "approver", "viewer"]
+        profiles: ["owner", "full", "work", "chat", "approver", "viewer"]
             .map(|name| serde_json::from_value(json!(name)).unwrap())
             .to_vec(),
         meta: None,
@@ -81,8 +96,14 @@ pub(crate) fn chat(device: &str) -> DeviceGrant {
         decisions: Decisions::all(Decision::Deny).with(Capability::SessionsRead, Decision::Allow),
         folders: None,
         harnesses: None,
+        no_role: None,
         paths: localixd_contracts::access::PathFlavor::Posix,
     }
+}
+
+/// A device of the account this machine gave no role.
+pub(crate) fn no_role(device: &str) -> DeviceGrant {
+    DeviceGrant::no_role(id(device), device.to_owned())
 }
 
 impl Daemon {
@@ -108,6 +129,8 @@ impl Daemon {
                 revoked: Vec::new(),
                 invited: Vec::new(),
                 refuse_invites: None,
+                set: Vec::new(),
+                refuse_sets: None,
             },
             next_conn: 0,
             next_req: 0,
@@ -162,18 +185,63 @@ impl Daemon {
                 ]
             }
             DevicesAsk::Allow { .. } => vec![answer(DevicesAnswer::Allowed)],
+            DevicesAsk::Set { params, by } => {
+                if let Some(why) = self.keeper.refuse_sets.clone() {
+                    return vec![answer(DevicesAnswer::Refused(why))];
+                }
+                self.keeper.set.push((*params, by.to_string()));
+                vec![
+                    Input::Grants(self.grants.clone()),
+                    answer(DevicesAnswer::Set),
+                ]
+            }
         }
     }
 
     /// A client of `grant`, opened and initialized; its device is let in from now on.
     pub(crate) fn client(&mut self, grant: DeviceGrant) -> ConnId {
+        self.speaking(grant, localixd_contracts::meta::LOCALIX_PROTOCOL)
+            .0
+    }
+
+    /// A client of `grant` that speaks `protocol` of the extension, and its `initialize` answer.
+    pub(crate) fn speaking(&mut self, grant: DeviceGrant, protocol: u32) -> (ConnId, Value) {
         self.next_conn += 1;
         let conn = ConnId::new(self.next_conn);
         self.grants.push(grant.clone());
         self.feed(Input::Client(conn, ClientEvent::Opened(Box::new(grant))));
-        let info = json!({ "protocolVersion": 2, "capabilities": { "_meta": localixd_contracts::meta::advertisement() }, "info": { "name": "t", "version": "0" } });
-        self.call(conn, "initialize", info).unwrap();
-        conn
+        let meta = json!({ "ai.localix/protocol": protocol });
+        let info = json!({ "protocolVersion": 2, "capabilities": { "_meta": meta }, "info": { "name": "t", "version": "0" } });
+        let answer = self.call(conn, "initialize", info).unwrap();
+        (conn, answer)
+    }
+
+    /// The notifications named `method` sent to `conn`, taken.
+    pub(crate) fn told(&mut self, conn: ConnId, method: &str) -> Vec<Value> {
+        let mut found = Vec::new();
+        self.sent.retain(|effect| {
+            if let Effect::Client(
+                to,
+                ToClient::Notify {
+                    method: named,
+                    params,
+                },
+            ) = effect
+                && *to == conn
+                && *named == method
+            {
+                found.push(params.clone());
+                return false;
+            }
+            true
+        });
+        found
+    }
+
+    /// Feeds the grants the files say now, as the shell's watch does after a change.
+    pub(crate) fn regrant(&mut self, grants: Vec<DeviceGrant>) {
+        self.grants.clone_from(&grants);
+        self.feed(Input::Grants(grants));
     }
 
     /// Sends a request; its one answer, or `None` when none came.
@@ -240,6 +308,8 @@ impl Daemon {
 
     /// Whether the keeper was asked anything since the start.
     pub(crate) fn keeper_untouched(&self) -> bool {
-        self.keeper.revoked.is_empty() && self.keeper.invited.is_empty()
+        self.keeper.revoked.is_empty()
+            && self.keeper.invited.is_empty()
+            && self.keeper.set.is_empty()
     }
 }

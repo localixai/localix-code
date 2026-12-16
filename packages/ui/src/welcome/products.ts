@@ -29,21 +29,21 @@ export interface ProductFace {
 }
 
 const FACES: { readonly [P in Product]: ProductFace } = {
-  desktop: { name: 'Localix Code', place: 'macOS and Linux', url: 'https://code.localix.ai' },
+  desktop: { name: 'Localix Code', place: 'macOS and Linux', url: 'https://localix.ai/code' },
   vscode: {
     name: 'Localix Code for VS Code',
     place: 'VS Code',
-    url: 'https://marketplace.visualstudio.com/items?itemName=localix.code',
+    url: 'https://marketplace.visualstudio.com/items?itemName=localix.localix-code',
   },
   chrome: {
     name: 'Localix Code for Chrome',
     place: 'Chrome',
-    url: 'https://code.localix.ai/docs/chrome',
+    url: 'https://localix.ai/code/docs/chrome',
   },
   mobile: {
     name: 'Localix Code for Android',
     place: 'Android',
-    url: 'https://code.localix.ai/docs/phone',
+    url: 'https://localix.ai/code/docs/phone',
   },
 }
 

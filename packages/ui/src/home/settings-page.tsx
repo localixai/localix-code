@@ -9,17 +9,16 @@
  * (`SettingsPage`), narrow, the list is a page and a section opens over it with Back.
  */
 import type { ViewState } from '@localix-code/contracts'
-import { SettingsSection } from '@localix-code/ui-kit'
 import { motion } from 'motion/react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { Icon } from '../icons/icon.tsx'
 import { useNarrower } from '../lib/use-narrower.ts'
-import { useCoarse } from '../lib/screen.ts'
+import { useCoarse, usePhone } from '../lib/screen.ts'
 import { MOTION } from '../motion/transitions.ts'
 import { MachinesPage } from '../machines/machines-page.tsx'
-import { OwnAccountRow } from '../machines/own-account.tsx'
+import { OwnAccount } from '../machines/own-account.tsx'
 import { useSlots } from '../slots.tsx'
 import { AccountBody } from './account-section.tsx'
 import { AgentsPanel } from './agents-panel.tsx'
@@ -28,6 +27,7 @@ import {
   askSettings,
   PLACE_WORDS,
   putSectionOver,
+  putSectionPath,
   SETTINGS_PLACES,
   useSectionOver,
   useSettingsAt,
@@ -40,15 +40,16 @@ import { GeneralSection } from './settings-general.tsx'
 import { KeysSection } from './settings-keys.tsx'
 import { AppearanceSection, TerminalSection } from './settings-look.tsx'
 import { Usage } from './usage-page.tsx'
+import { SectionBody, sectionWaits } from './settings-waiting.tsx'
+import { useReached } from './use-reached.ts'
 import { ChosenMark } from '../motion/chosen-mark.tsx'
+import { SearchField } from '../controls/fields.tsx'
 
 /** The Localix Account: the window's own where the host signs in itself, else localixd's. */
 function AccountPlace({ state }: { readonly state: ViewState }) {
   const { machines } = useSlots()
   return machines?.account === true ? (
-    <SettingsSection>
-      <OwnAccountRow account={state.account} />
-    </SettingsSection>
+    <OwnAccount account={state.account} />
   ) : (
     <AccountBody account={state.account} />
   )
@@ -63,15 +64,15 @@ function AboutPlace() {
 const BODIES: {
   readonly [P in SettingsPlace]: (props: {
     readonly state: ViewState
-    /** Machines: whether it opens on the machine in use; `n` remakes it at each ask. */
+    /** Machines: whether it opens on the machine in use, or on `machine`; `n` remakes it at
+     *  each ask. */
     readonly here: boolean
+    readonly machine: string | null
     readonly n: number
   }) => ReactNode
 } = {
   account: ({ state }) => <AccountPlace state={state} />,
-  machines: ({ state, here, n }) => (
-    <MachinesPage key={n} state={state} start={here ? 'here' : 'list'} />
-  ),
+  machines: ({ state, n }) => <MachinesPage key={n} state={state} />,
   agents: ({ state }) => <AgentsPanel state={state} />,
   usage: ({ state }) => <Usage state={state} />,
   general: ({ state }) => <GeneralSection state={state} />,
@@ -106,6 +107,9 @@ function Nav(props: {
   readonly close: (() => void) | undefined
 }) {
   const [query, setQuery] = useState('')
+  // A phone's top line says Settings with its Back, and its list is short enough to see whole:
+  // no Back to App row and no search under it.
+  const phone = usePhone()
   const shown = found(props.places, query)
   const groups = (['Account', 'App'] as const).map((group) => ({
     group,
@@ -113,24 +117,15 @@ function Nav(props: {
   }))
   return (
     <nav className="lx-settings-nav" aria-label="Settings">
-      {props.close ? (
+      {props.close && !phone ? (
         <button type="button" className="lx-settings-leave" onClick={props.close}>
           <Icon name="back" />
           Back to App
         </button>
       ) : null}
-      <label className="lx-search">
-        <Icon name="search" />
-        <input
-          type="search"
-          value={query}
-          placeholder="Search"
-          aria-label="Search settings"
-          spellCheck={false}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => (event.key === 'Escape' && query ? setQuery('') : undefined)}
-        />
-      </label>
+      {phone ? null : (
+        <SearchField query={query} set={setQuery} label="Search settings" hint="Search" />
+      )}
       {groups.map(({ group, places }) =>
         places.length === 0 ? null : (
           <div key={group} className="lx-settings-group">
@@ -146,8 +141,11 @@ function Nav(props: {
                 {place === props.at ? (
                   <ChosenMark group="lx-settings-here" className="lx-settings-here" />
                 ) : null}
-                <Icon name={PLACE_WORDS[place].icon} />
+                {/* A phone's rows are a phone's own settings list: the name alone, no glyph per
+                    row, and a chevron saying each leads on to a page of its own. */}
+                {phone ? null : <Icon name={PLACE_WORDS[place].icon} />}
                 <span>{PLACE_WORDS[place].label}</span>
+                {phone ? <Icon name="chevron-right" size={16} className="lx-settings-go" /> : null}
               </button>
             ))}
           </div>
@@ -175,12 +173,24 @@ export function SettingsSectionPage(props: {
   readonly state: ViewState
   readonly back?: ReactNode
 }) {
-  const { place: at, here, n } = useSettingsAt()
+  const { place: at, here, machine, n } = useSettingsAt()
   const words = PLACE_WORDS[at]
   // Where no panel frames it, the section's own head says the way down its pages.
   const outer = usePanelHead()
   const [path, setPath] = useState<readonly PanelHead[]>([])
-  const body = BODIES[at]({ state: props.state, here, n })
+  // The way down is the store's too, for a phone's top line to name the page shown.
+  const claim = useCallback<ClaimHead>((next) => {
+    setPath(next)
+    putSectionPath(next)
+  }, [])
+  useEffect(() => () => putSectionPath([]), [])
+  const reached = useReached(props.state.connection.phase)
+  // Rows still on their way wait at their places, never an empty page or an answer said early.
+  const body = (
+    <SectionBody key={at} waits={sectionWaits(at, props.state, reached)}>
+      {BODIES[at]({ state: props.state, here, machine, n })}
+    </SectionBody>
+  )
   return (
     <motion.section
       key={at}
@@ -193,7 +203,7 @@ export function SettingsSectionPage(props: {
       {props.back ?? null}
       <SectionHead title={words.label} lead={words.lead} path={outer === null ? path : []} />
       {outer === null ? (
-        <PanelHeadContext.Provider value={setPath}>{body}</PanelHeadContext.Provider>
+        <PanelHeadContext.Provider value={claim}>{body}</PanelHeadContext.Provider>
       ) : (
         body
       )}
@@ -215,13 +225,16 @@ export function SettingsPage(props: {
   const frame = useRef<HTMLDivElement>(null)
   const over = useNarrower(frame, NARROW_REM) && open
   const head = useSectionHead(over)
-  // A panel's head says the way back where there is one; the section draws its own Back alone.
-  const back = head.owned ? null : (
-    <button type="button" className="lx-settings-back" onClick={() => putSectionOver(false)}>
-      <Icon name="back" />
-      Settings
-    </button>
-  )
+  // A panel's head says the way back where there is one, and a phone's top line does (its title
+  // and Back follow the section, `title-bar.tsx`); else the section draws its own Back.
+  const phone = usePhone()
+  const back =
+    head.owned || phone ? null : (
+      <button type="button" className="lx-settings-back" onClick={() => putSectionOver(false)}>
+        <Icon name="back" />
+        Settings
+      </button>
+    )
   return (
     <div ref={frame} className="lx-settings-frame">
       <div className="lx-settings" data-open={open ? '' : undefined}>

@@ -43,13 +43,15 @@ fn a_minimal_file_takes_the_enrollment_defaults_and_its_store() {
     assert_eq!(config.store.kind, StoreKind::Memory);
     assert_eq!(
         (config.limits.enroll_requests, config.limits.enroll_refusals),
-        (3, 3)
+        (10, 3)
     );
     let t = &config.timing;
     assert_eq!(
         (t.enroll_request, t.enroll_window, t.enroll_block),
         (300, 600, 3600)
     );
+    assert_eq!((t.enroll_reveal, t.enroll_outcome), (60, 600));
+    assert_eq!(config.limits.enroll_requests_per_device, 5);
 }
 
 #[test]
@@ -72,7 +74,7 @@ fn the_store_is_named_and_read_strictly() {
     );
     assert_eq!(
         parsed(&format!("{MINIMAL}[limits]\nenroll_requests = 0\n")).err(),
-        Some("limits: enrollment requests and refusals above zero")
+        Some("limits: enrollment requests, per device, and refusals above zero")
     );
 }
 
@@ -138,15 +140,14 @@ fn a_url_with_a_slash_at_its_end_is_named() {
 
 #[test]
 fn pages_name_their_own_client_and_the_origins_served() {
-    assert!(parsed(MINIMAL).unwrap().pages.is_none());
-    let with = |pages: &str| parsed(&format!("{MINIMAL}\n[pages]\n{pages}"));
+    assert!(parsed(MINIMAL).unwrap().pages.is_empty());
+    let with = |pages: &str| parsed(&format!("{MINIMAL}\n[[pages]]\n{pages}"));
     let good = with(
         "client = \"localix-web\"\norigins = [\"https://code.localix.ai\", \"http://127.0.0.1:5310\"]",
     )
     .unwrap();
-    let pages = good.pages.unwrap();
-    assert_eq!(pages.client, "localix-web");
-    assert_eq!(pages.origins.len(), 2);
+    assert_eq!(good.pages[0].client, "localix-web");
+    assert_eq!(good.pages[0].origins.len(), 2);
     for bad in [
         "client = \"localixd\"\norigins = [\"https://code.localix.ai\"]",
         "client = \"localix-web\"\norigins = []",
@@ -158,4 +159,46 @@ fn pages_name_their_own_client_and_the_origins_served() {
         assert!(with(bad).unwrap_err().starts_with("pages"), "{bad}");
     }
     assert_eq!(with("client = \"localix-web\"").unwrap_err(), "unread");
+    assert_eq!(
+        with("client = \"a\"\norigins = [\"https://a.example\"]\nother = 1").unwrap_err(),
+        "unread"
+    );
+}
+
+#[test]
+fn the_app_s_own_page_is_a_page_origin() {
+    let with = |origins: &str| {
+        parsed(&format!(
+            "{MINIMAL}\n[[pages]]\nclient = \"localix-web\"\norigins = [{origins}]"
+        ))
+    };
+    // `https://tauri.localhost` on Android, `tauri://localhost` on macOS.
+    let app = with("\"https://tauri.localhost\", \"tauri://localhost\"").unwrap();
+    assert_eq!(app.pages[0].origins.len(), 2);
+    // That one origin alone: no path, no other host, never a private-use scheme.
+    for bad in [
+        "\"tauri://localhost/\"",
+        "\"tauri://example.com\"",
+        "\"ai.localix.code:\"",
+    ] {
+        assert!(with(bad).unwrap_err().starts_with("pages"), "{bad}");
+    }
+}
+
+#[test]
+fn each_pages_client_names_its_own_origins_once() {
+    let two = |second: &str| {
+        let first = "[[pages]]\nclient = \"code-web\"\norigins = [\"https://code.localix.ai\"]";
+        parsed(&format!("{MINIMAL}\n{first}\n[[pages]]\n{second}"))
+    };
+    let good = two("client = \"localix-web\"\norigins = [\"https://tauri.localhost\"]").unwrap();
+    assert_eq!(good.pages.len(), 2);
+    let twice = two("client = \"code-web\"\norigins = [\"https://tauri.localhost\"]");
+    assert!(twice.unwrap_err().starts_with("pages: each client once"));
+    let shared = two("client = \"localix-web\"\norigins = [\"https://code.localix.ai\"]");
+    assert!(shared.unwrap_err().starts_with("pages: each client once"));
+    let table = parsed(&format!(
+        "{MINIMAL}\n[pages]\nclient = \"code-web\"\norigins = [\"https://a.b\"]"
+    ));
+    assert_eq!(table.err(), Some("unread"));
 }

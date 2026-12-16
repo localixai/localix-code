@@ -49,6 +49,8 @@ const CODICONS: { readonly [N in IconName]: string } = {
   think: 'lightbulb',
   tool: 'tools',
   trash: 'trash',
+  pin: 'pin',
+  pinned: 'pinned',
   warn: 'warning',
   info: 'info',
   move: 'arrow-right',
@@ -103,7 +105,10 @@ export function Codicon({
   readonly size?: number
   readonly className?: string | undefined
 }) {
-  const style: CSSProperties = { fontSize: size, width: size, height: size }
+  // A place may size every glyph in it at once (`--lx-glyph`, a phone's composer foot); else the
+  // glyph's own size.
+  const sized = `var(--lx-glyph, ${size}px)`
+  const style: CSSProperties = { fontSize: sized, width: sized, height: sized }
   const own = className ? ` ${className}` : ''
   return (
     <span className={`lx-icon codicon codicon-${name}${own}`} style={style} aria-hidden="true" />

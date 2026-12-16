@@ -152,6 +152,7 @@ describe('the agents panel, adding', () => {
     expect(driver.view.agents.busy).toEqual({})
     expect(plain(driver.view.agents.failed)).toEqual({
       id: 'other-agent',
+      action: 'add',
       message: 'other-agent is added already',
     })
   })

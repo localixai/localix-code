@@ -1,7 +1,8 @@
-// The one Postgres of an acceptance run (docs/RELAY.md, "Configuration"): a postgres:18.7-alpine
-// container started by scripts/acceptance on a port Docker picks, with Localix Code's two roles,
-// code_owner (the migrations) and code_app (the relay at run time). Each relay of a case gets a
-// database of its own, migrated by the built binary (`relay-server migrate`). The test files reach
+// The one Postgres of an acceptance run (docs/RELAY.md and docs/SESSION.md, "Configuration"): a
+// postgres:18.7-alpine container started by scripts/acceptance on a port Docker picks, with Localix
+// Code's three roles, code_owner (the migrations), code_app (the relay at run time) and
+// code_session (the session service at run time). Each server of a case gets a database of its
+// own, migrated by the built binary (`relay-server migrate`, `session-server migrate`). The test files reach
 // the container through CODE_TEST_POSTGRES and need no driver. A container left by a killed run is
 // removed by the next one.
 import { execFile, spawnSync } from 'node:child_process'
@@ -14,6 +15,7 @@ import { freePort } from './issuer.mjs'
 export const IMAGE = 'postgres:18.7-alpine'
 export const OWNER = 'code_owner'
 export const APP = 'code_app'
+export const SESSION = 'code_session'
 export const POSTGRES_VAR = 'CODE_TEST_POSTGRES'
 export const STORE_VAR = 'CODE_TEST_STORE'
 const LABEL = 'localix-code-relay-acceptance'
@@ -51,14 +53,14 @@ async function selfContainer() {
   return r.status === 0 ? r.stdout.trim() : null
 }
 
-// Starts the container and makes the two roles. Returns the value of CODE_TEST_POSTGRES:
-// { container, port, ownerPassword, appPassword } or { error }.
+// Starts the container and makes the three roles. Returns the value of CODE_TEST_POSTGRES:
+// { container, port, ownerPassword, appPassword, sessionPassword } or { error }.
 export async function startPostgres() {
   const version = await docker(['version', '--format', '{{.Server.Version}}'], { timeout: 30_000 })
   if (version.status !== 0) return { error: `Docker is not available, and the Postgres cases need it: ${version.stderr.trim().split('\n').pop()}` }
   removeStale()
   const container = `code-relay-${process.pid}-${randomBytes(4).toString('hex')}`
-  const info = { container, ownerPassword: randomBytes(12).toString('hex'), appPassword: randomBytes(12).toString('hex') }
+  const info = { container, ownerPassword: randomBytes(12).toString('hex'), appPassword: randomBytes(12).toString('hex'), sessionPassword: randomBytes(12).toString('hex') }
   const self = await selfContainer()
   info.innerPort = self ? await freePort() : 5432
   const network = self ? ['--network', `container:${self}`] : ['-p', '127.0.0.1::5432']
@@ -78,7 +80,7 @@ export async function startPostgres() {
     if (!ready) await wait(250)
   }
   if (!ready) return { ...info, error: `${IMAGE} did not become ready within 60 s` }
-  const roles = await sql(info, `CREATE ROLE ${OWNER} LOGIN PASSWORD '${info.ownerPassword}'; CREATE ROLE ${APP} LOGIN PASSWORD '${info.appPassword}';`)
+  const roles = await sql(info, `CREATE ROLE ${OWNER} LOGIN PASSWORD '${info.ownerPassword}'; CREATE ROLE ${APP} LOGIN PASSWORD '${info.appPassword}'; CREATE ROLE ${SESSION} LOGIN PASSWORD '${info.sessionPassword}';`)
   if (roles.status !== 0) return { ...info, error: `the roles could not be made: ${roles.stderr}` }
   return info
 }
@@ -101,7 +103,11 @@ export const currentStore = () => process.env[STORE_VAR] || 'memory'
 
 export function urlsOf(info, database) {
   const at = `127.0.0.1:${info.port}/${database}`
-  return { app: `postgres://${APP}:${info.appPassword}@${at}`, owner: `postgres://${OWNER}:${info.ownerPassword}@${at}` }
+  return {
+    app: `postgres://${APP}:${info.appPassword}@${at}`,
+    session: `postgres://${SESSION}:${info.sessionPassword}@${at}`,
+    owner: `postgres://${OWNER}:${info.ownerPassword}@${at}`,
+  }
 }
 
 // Runs `text` with psql inside the container as the superuser.
@@ -110,14 +116,16 @@ function sql(info, text) {
   return docker(args, { input: text, timeout: 60_000 })
 }
 
-// A new database for one relay, owned by code_owner and brought to head by `bin migrate`: its name.
-export async function createDatabase(info, bin) {
+// A new database for one server, owned by code_owner and brought to head by `bin migrate` with the
+// owner's URL in `ownerVar` (the relay's unless told): its name.
+export async function createDatabase(info, bin, ownerVar = 'RELAY_SERVER_DATABASE_OWNER_URL') {
   const name = `code_${randomBytes(6).toString('hex')}`
   const made = await sql(info, `CREATE DATABASE ${name} OWNER ${OWNER};`)
   if (made.status !== 0) throw new Error(`CREATE DATABASE ${name} failed: ${made.stderr}`)
-  const env = { ...process.env, TZ: 'UTC', RELAY_SERVER_DATABASE_OWNER_URL: urlsOf(info, name).owner }
+  const env = { ...process.env, TZ: 'UTC', [ownerVar]: urlsOf(info, name).owner }
   delete env.RELAY_SERVER_DATABASE_URL
+  delete env.SESSION_SERVER_DATABASE_URL
   const r = spawnSync(bin, ['migrate'], { env, encoding: 'utf8', timeout: 120_000, killSignal: 'SIGKILL' })
-  if (r.status !== 0) throw new Error(`relay-server migrate failed (exit ${r.status ?? r.signal}): ${`${r.stderr ?? ''}${r.stdout ?? ''}`.trim()}`)
+  if (r.status !== 0) throw new Error(`${bin} migrate failed (exit ${r.status ?? r.signal}): ${`${r.stderr ?? ''}${r.stdout ?? ''}`.trim()}`)
   return name
 }

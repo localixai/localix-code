@@ -3,7 +3,7 @@
  * list, the open sessions, plan usage, the workspace's folders and the settings the ui reads.
  * Which session a webview shows is its route (`Route`), its own.
  */
-import type { SignInTerminal } from './terminal.ts'
+import type { SignInAsked, SignInTerminal } from './terminal.ts'
 import type { TerminalsView } from './terminals.ts'
 import type { TasksView } from './tasks.ts'
 import type { HarnessId, SessionId } from './brand.ts'
@@ -106,6 +106,10 @@ export interface HarnessView {
   readonly removable: boolean
   /** Its ways to sign in, known once the daemon has started it; empty before. */
   readonly signIn: readonly SignInMethod[]
+  /** The program it needs on the machine, as the daemon names it (`harnesses/list`). */
+  readonly command?: string
+  /** A line that installs that program, for the person to copy; the daemon never runs it. */
+  readonly install?: string
 }
 
 /** One agent the ACP registry lists (`_ai.localix/harnesses/available`). */
@@ -174,11 +178,27 @@ export interface AgentsView {
   readonly busy: Readonly<Partial<Record<HarnessId, AgentAction>>>
   /** What the last change said the person should know, or why it failed. */
   readonly notes: readonly string[]
-  readonly failed: { readonly id: HarnessId; readonly message: string } | null
+  readonly failed: {
+    readonly id: HarnessId
+    /** What was asked of it: a sign-in's refusal is said under its row, the rest as a toast. */
+    readonly action: AgentAction
+    readonly message: string
+  } | null
   /** Each harness's sign-in as it last said it; a harness not here was not asked. */
   readonly signedIn: Readonly<Record<HarnessId, SignInState>>
   /** The accounts each harness last said it uses; none once it is signed out. */
   readonly accounts: Readonly<Record<HarnessId, readonly AccountView[]>>
+  /** The agents that answered no `auth/status`: they cannot say whether they are signed in. */
+  readonly cannotSay: readonly HarnessId[]
+  /**
+   * An agent's own sign-in (a way it does itself) it answered without an error, and what it says
+   * of how it stands after (`SignInAsked`): its row says so until put away. Null when none.
+   */
+  readonly signInEnded: {
+    readonly id: HarnessId
+    readonly method: string
+    readonly agent: SignInAsked
+  } | null
   /**
    * What an agent signing in asks the person (ACP's elicitation tied to its `auth/login`): a link
    * to open or a form (a key, a code); null when none waits. Answered with `answer`, no session.
@@ -217,6 +237,11 @@ export interface ConnectionView {
   readonly harnesses: readonly HarnessView[]
   /** The device's decisions that the ui hides things by (`sessions.delete` → `deny`…). */
   readonly denied: readonly string[]
+  /** What the machine's owner is asked for each time this device wants it (`terminals.shell` for
+   *  a device of the account, until they allow it for good); absent: nothing. */
+  readonly asked?: readonly string[]
+  /** The machine gave this device no role: it is connected and may do nothing here yet. */
+  readonly noRole?: true
   /** This device's id at the machine (`access.device`: `local`, `web-…`), once it said. */
   readonly device?: string
   /**
@@ -271,6 +296,9 @@ export interface WorkspaceView {
   readonly changes: number
   /** The workspace's Git as its host reads it; null where it is no repository or none is read. */
   readonly git: GitView | null
+  /** Whether the host has read the workspace's Git: until then `git` being null says nothing,
+   *  and a place kept for it (the chips over the composer) stays. */
+  readonly gitKnown: boolean
 }
 
 /** A repository's state, as the chips over the composer say it. */

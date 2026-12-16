@@ -1,7 +1,9 @@
 /**
- * The Web's account session: the sign-in finished (the code exchanged at `/oauth/token`, then
- * the relay's token asked by a refresh naming the relay as `resource`), the token refreshed
- * before it ends by one timer for that moment, and sign-out.
+ * The account session of a page that holds its own tokens (the app on the Mac and the phone,
+ * `token-account.ts`; the Web in a browser holds none, `service-account.ts`): the sign-in
+ * finished (the code exchanged at `/oauth/token`, then the relay's token asked by a refresh naming
+ * the relay as `resource`), the token refreshed before it ends by one timer for that moment, and
+ * sign-out.
  *
  * Where the tokens live, and why:
  * - The access token (the relay's, short-lived) is held in memory only: it is what every request
@@ -13,12 +15,17 @@
  *   never sees two tabs race.
  * - The sign-in under way (`state` and the PKCE verifier) is in `sessionStorage` from the
  *   redirect out until the answer comes back, then forgotten.
- * A refresh the issuer refuses ends the session (`signedOut`); one that cannot reach it leaves
- * the token as it is and tries again at its end, or when the page calls `refresh` (network back).
+ * What ends the session is the issuer saying the grant is gone (`invalid_grant`), and nothing
+ * else: an issuer out of reach, busy (429, 503) or answering an error of its own leaves the token
+ * as it is, and the refresh is tried again later, each wait longer than the last, or when the
+ * page calls `refresh` (the network back, the page shown again). One refresh runs at a time: the
+ * issuer rotates the refresh token, and a second request with the spent one would revoke the
+ * whole grant.
  */
 import type { Scope } from '@localix-code/transport-relay'
 
 import type { AccountConfig, Fetch, Way } from './account-config.ts'
+import { SignInError } from './account-port.ts'
 import type { Profile } from './profile.ts'
 import { askProfile, keptOf } from './profile.ts'
 import type { Entropy, Pending } from './sign-in.ts'
@@ -39,20 +46,32 @@ export interface SessionDeps extends Entropy {
   readonly at: (at: number, run: () => void) => () => void
   /** The token changed: hosts waiting for one connect again. */
   readonly refreshed: () => void
-  /** The session ended: refused by the issuer, or signed out. */
-  readonly signedOut: () => void
+  /** The session ended: `refused` when the issuer said the grant is gone, else signed out. */
+  readonly signedOut: (refused: boolean) => void
 }
+
+/** The issuer's answers that mean the grant itself is gone (RFC 6749 5.2); `signed_out` is the
+ *  page's own, for a refresh asked with no token kept. Every other error says nothing of it. */
+const GONE: ReadonlySet<string> = new Set(['invalid_grant', 'signed_out'])
+
+/** Whether a token answer says the session is over. */
+const gone = (answer: TokenAnswer): boolean =>
+  answer !== null && 'refused' in answer && GONE.has(answer.refused)
+
+/** The issuer did not answer in a way that says whether the session stands. */
+export class OutOfReach extends Error {
+  constructor() {
+    super('the issuer is out of reach')
+  }
+}
+
+/** The first wait before a refresh that did not go is tried again, and the longest. */
+const RETRY_FIRST_MS = 5000
+const RETRY_MOST_MS = 5 * 60_000
 
 const PENDING = 'localix.web.signin'
 const REFRESH = 'localix.web.refresh'
 const PROFILE = 'localix.web.profile'
-
-/** Why a sign-in or a resumed session did not come about. */
-export class SignInError extends Error {
-  constructor(readonly reason: string) {
-    super(`sign-in failed: ${reason}`)
-  }
-}
 
 function keptPending(store: TabStore): Pending | null {
   try {
@@ -68,8 +87,12 @@ function keptPending(store: TabStore): Pending | null {
  * Where to send the person to sign in, by `way` when given: what comes back is
  * `AccountSession.returned`'s.
  */
-export async function signIn(deps: SessionDeps, origin: string, way?: Way): Promise<string> {
-  const { pending, address } = await startSignIn(deps.config, origin, deps, way)
+export async function signIn(
+  deps: SessionDeps,
+  origin: string,
+  how: { readonly way?: Way | undefined; readonly quiet?: boolean } = {},
+): Promise<string> {
+  const { pending, address } = await startSignIn(deps.config, origin, deps, how)
   deps.store.setItem(PENDING, JSON.stringify(pending))
   return address
 }
@@ -94,6 +117,8 @@ export const keptProfile = (deps: SessionDeps): Profile | null =>
 export class AccountSession {
   private access = ''
   private cancel: () => void = () => undefined
+  /** How many refreshes in a row did not go: each waits longer before the next. */
+  private missed = 0
   private constructor(
     private readonly deps: SessionDeps,
     readonly scope: Scope,
@@ -134,16 +159,19 @@ export class AccountSession {
     return session
   }
 
-  /** The session the tab kept, its relay token asked anew; null when none is kept. */
+  /** The session the tab kept, its relay token asked anew; null when none is kept or the issuer
+   *  says it is gone. An issuer that does not say (out of reach, busy) is `OutOfReach`: the
+   *  token stays kept for the next try. */
   static async resumed(deps: SessionDeps): Promise<AccountSession | null> {
+    await namedAgain(deps)
     const answer = await relayToken(deps)
-    if (answer === null) return null
-    if ('refused' in answer) {
+    if (gone(answer)) {
       deps.store.removeItem(REFRESH)
       return null
     }
+    if (answer === null || 'refused' in answer) throw new OutOfReach()
     const claims = claimsOf(answer.tokens.access)
-    if (claims === null) return null
+    if (claims === null) throw new OutOfReach()
     const { issuer, relay, clientId } = deps.config
     const session = new AccountSession(deps, [issuer, claims.sub, relay, clientId])
     session.took(answer.tokens.access, answer.tokens.expiresIn)
@@ -155,12 +183,13 @@ export class AccountSession {
     return this.access
   }
 
-  /** Asks a new token now; refused, the session ends. */
+  /** Asks a new token now; the session ends only when the issuer says the grant is gone. */
   async refresh(): Promise<void> {
     // An issuer out of reach is an answer of its own: tried again later, the session kept.
     const answer = await relayToken(this.deps).catch((): TokenAnswer => null)
-    if (answer === null) return this.retryAtEnd()
-    if ('refused' in answer) return this.ended()
+    if (gone(answer)) return this.ended(true)
+    if (answer === null || 'refused' in answer) return this.retryLater()
+    this.missed = 0
     this.took(answer.tokens.access, answer.tokens.expiresIn)
     this.deps.refreshed()
   }
@@ -168,7 +197,7 @@ export class AccountSession {
   /** Signs out of this tab: the refresh token revoked at the issuer, both tokens forgotten. */
   async signOut(): Promise<void> {
     const kept = this.deps.store.getItem(REFRESH)
-    this.ended()
+    this.ended(false)
     if (kept === null) return
     const body = new URLSearchParams({ token: kept, client_id: this.deps.config.clientId })
     // A revocation that fails leaves a token no page holds any more; nothing more to do.
@@ -183,23 +212,59 @@ export class AccountSession {
     this.cancel = this.deps.at(refreshAt(this.deps.now(), expiresIn), () => void this.refresh())
   }
 
-  private retryAtEnd(): void {
-    const end = (claimsOf(this.access)?.exp ?? 0) * 1000
+  /** One more try, after a wait that doubles with each miss (5 s to 5 min): never at once, so
+   *  a page woken with no network does not spin against the issuer. */
+  private retryLater(): void {
+    const wait = Math.min(RETRY_FIRST_MS * 2 ** this.missed, RETRY_MOST_MS)
+    this.missed += 1
     this.cancel()
-    this.cancel = this.deps.at(Math.max(end, this.deps.now()), () => void this.refresh())
+    this.cancel = this.deps.at(this.deps.now() + wait, () => void this.refresh())
   }
 
-  private ended(): void {
+  private ended(refused: boolean): void {
     this.cancel()
     this.access = ''
     this.deps.store.removeItem(REFRESH)
     this.deps.store.removeItem(PROFILE)
-    this.deps.signedOut()
+    this.deps.signedOut(refused)
   }
 }
 
-/** A refresh naming the relay, with the kept refresh token; none kept is a refusal. */
-async function relayToken(deps: SessionDeps): Promise<TokenAnswer> {
+/**
+ * Asks who is signed in again where the tab holds a session and no name for it (UserInfo did not
+ * answer at the sign-in): a refresh for the issuer's own token, the one UserInfo takes, then the
+ * profile kept. Quiet: whatever does not go leaves the session as it was, for the relay's refresh
+ * after it to judge.
+ */
+async function namedAgain(deps: SessionDeps): Promise<void> {
+  const kept = deps.store.getItem(REFRESH)
+  if (kept === null || keptOf(deps.store.getItem(PROFILE)) !== null) return
+  const answer = await post(deps, {
+    grant_type: 'refresh_token',
+    refresh_token: kept,
+    client_id: deps.config.clientId,
+  }).catch((): TokenAnswer => null)
+  if (answer === null || 'refused' in answer) return
+  if (answer.tokens.refresh !== null) deps.store.setItem(REFRESH, answer.tokens.refresh)
+  const profile = await askProfile(deps.fetch, deps.config.issuer, answer.tokens.access)
+  if (profile !== null) deps.store.setItem(PROFILE, JSON.stringify(profile))
+}
+
+/** The refresh under way for each store: a second ask joins it rather than spend the same
+ *  refresh token twice (the issuer answers a spent one by revoking the grant). */
+const flights = new WeakMap<TabStore, Promise<TokenAnswer>>()
+
+/** A refresh naming the relay, with the kept refresh token; none kept is a refusal. One at a
+ *  time for a store. */
+function relayToken(deps: SessionDeps): Promise<TokenAnswer> {
+  const under = flights.get(deps.store)
+  if (under) return under
+  const flight = rotated(deps).finally(() => flights.delete(deps.store))
+  flights.set(deps.store, flight)
+  return flight
+}
+
+async function rotated(deps: SessionDeps): Promise<TokenAnswer> {
   const kept = deps.store.getItem(REFRESH)
   if (kept === null) return { refused: 'signed_out' }
   const answer = await post(deps, {
@@ -209,8 +274,8 @@ async function relayToken(deps: SessionDeps): Promise<TokenAnswer> {
     resource: deps.config.relay,
   })
   // The issuer rotates the refresh token: the new one replaces the spent one at once.
-  const rotated = answer && 'tokens' in answer ? answer.tokens.refresh : null
-  if (rotated !== null) deps.store.setItem(REFRESH, rotated)
+  const next = answer && 'tokens' in answer ? answer.tokens.refresh : null
+  if (next !== null) deps.store.setItem(REFRESH, next)
   return answer
 }
 

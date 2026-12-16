@@ -73,7 +73,7 @@ const CHROME: HostTip = {
   id: 'chrome',
   text: 'Agents use Chrome for web pages.',
   label: 'Install Localix Code for Chrome',
-  url: 'https://code.localix.ai/chrome',
+  url: 'https://localix.ai/code/chrome',
 }
 
 async function drawn() {

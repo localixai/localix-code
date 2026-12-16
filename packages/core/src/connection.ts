@@ -15,7 +15,7 @@ import { describe } from './errors.ts'
 import { dropLaunches } from './launch.ts'
 import type { CallError } from './link.ts'
 import { requestList } from './list.ts'
-import { askEverySignIn } from './sign-in.ts'
+import { askAgentsAnew } from './agent-word.ts'
 import { askFavourites } from './favourites.ts'
 import { askAccount } from './localix-account.ts'
 import { askMachine } from './machine.ts'
@@ -77,15 +77,16 @@ const NO_NEWER_RELEASE =
 
 /**
  * The host found no release newer than the daemon that is too old: the problem keeps its title,
- * says why, and offers the logs alone, since an install would bring the same daemon back. Told
- * with no problem shown (the daemon is ready), it changes nothing.
+ * says why (in the host's own words where it gives them), and offers the logs alone, since an
+ * install would bring the same daemon back. Told with no problem shown (the daemon is ready), it
+ * changes nothing.
  */
-export function onNewest(tx: Tx): void {
+export function onNewest(tx: Tx, said: string = NO_NEWER_RELEASE): void {
   const { problem } = tx.state.view.connection
   if (problem === null) return
   log(tx, 'info', 'the latest localixd release is no newer than the one that is too old')
   setConnection(tx, {
-    problem: { title: problem.title, detail: NO_NEWER_RELEASE, actions: ['logs'] },
+    problem: { title: problem.title, detail: said, actions: ['logs'] },
   })
 }
 
@@ -127,12 +128,15 @@ export function onConnected(tx: Tx, event: Extract<HostEvent, { kind: 'connected
     problem: null,
     harnesses: info.harnesses,
     denied: info.denied,
+    asked: info.asked,
+    ...(info.noRole === true ? { noRole: true as const } : {}),
     ...(info.device === null ? {} : { device: info.device }),
   } as const
   setGreeted(tx, change, outdated)
   log(tx, 'info', `localixd ${info.version} (protocol ${info.protocol}) is ready`)
   requestList(tx)
-  askEverySignIn(tx)
+  // Asked anew each time: a daemon that restarted has started no agent and told no ways.
+  askAgentsAnew(tx)
   if (!info.denied.includes('usage.read')) {
     call(tx, '_ai.localix/usage/list', {}, { kind: 'usage' })
     call(tx, '_ai.localix/usage/watch', {}, { kind: 'watch' })

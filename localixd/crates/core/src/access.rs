@@ -184,6 +184,10 @@ impl Access {
             return Gate::Refuse(refusal(RefusalReason::Revoked, None));
         };
         let (capability, target) = match needed {
+            // A device with no role here is told so, not that this one call is not granted (A2).
+            MethodAccess::Needs(capability, _) if peer.grant().has_no_role() => {
+                return Gate::Refuse(refusal(RefusalReason::NoRole, Some(capability)));
+            }
             MethodAccess::Needs(capability, target) => (capability, target),
             MethodAccess::Free(_) => return Gate::Pass,
             // One device's method: its identity decides, no grant can widen it.

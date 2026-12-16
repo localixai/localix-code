@@ -24,7 +24,6 @@ import {
   AddMachine,
   Crumbs,
   FolderPicker,
-  machineShown,
   usePageSnapshot,
   WebPagesContext,
   Workspace,
@@ -55,7 +54,7 @@ export interface MachineAppParts {
   readonly closed: boolean
   readonly closeProject: () => void
   readonly request: Request
-  readonly openProject: (path: string) => void
+  readonly openProject: (path: string, chat?: string) => void
   /** Opens the machine in use's own sheet; none where the machine has none. */
   readonly manageServer?: () => void
   /** Adds a machine whatever the list holds (a phone's own server); else as the account adds. */
@@ -138,7 +137,7 @@ function AddHere(props: {
       open={props.open}
       close={props.close}
       enrollKey={enrollKey}
-      account={account}
+      heard={{ account, post: store.host.post }}
       {...(machines ? { machines } : {})}
     />
   )
@@ -224,7 +223,7 @@ export function MachineApp({ parts }: { readonly parts: MachineAppParts }) {
             openProject={openProject}
             openFolder={openFolder}
             {...(closed ? {} : { closeProject: parts.closeProject })}
-            {...(machineShown(parts.list) || folder === '' ? { machine: machine.name } : {})}
+            machine={machine.name}
             {...ownParts(parts, addServer)}
           />
         </WebPagesContext.Provider>

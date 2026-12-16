@@ -15,6 +15,7 @@ const view: WorkspaceView = {
   problems: { errors: 1, warnings: 2 },
   changes: 4,
   git: { branch: 'main', head: 'abc1234', ahead: 2, behind: 0, added: null, removed: null },
+  gitKnown: true,
 }
 
 function host(tabs: WindowTab[]): WindowHost {

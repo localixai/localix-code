@@ -41,6 +41,7 @@ enum Hello {
 pub struct Peer {
     grant: DeviceGrant,
     hello: Hello,
+    protocol: u32,
     takes: Takes,
     follows: bool,
 }
@@ -70,6 +71,13 @@ impl Peer {
     #[must_use]
     pub const fn follows_terminals(&self) -> bool {
         self.follows
+    }
+
+    /// The protocol of the extension it is spoken to in (`meta::spoken`): ours until its
+    /// `initialize` says an older one the daemon still serves.
+    #[must_use]
+    pub const fn protocol(&self) -> u32 {
+        self.protocol
     }
 
     /// The questions beyond permissions its `initialize` said it takes.
@@ -115,6 +123,7 @@ impl Peers {
             Peer {
                 grant,
                 hello: Hello::Waiting,
+                protocol: localixd_contracts::meta::LOCALIX_PROTOCOL,
                 takes: Takes::default(),
                 follows: false,
             },
@@ -124,6 +133,13 @@ impl Peers {
     pub(crate) fn initialized(&mut self, conn: ConnId, speaks: Speaks) {
         if let Some(peer) = self.open.get_mut(&conn) {
             peer.hello = Hello::Said(speaks);
+        }
+    }
+
+    /// Keeps the protocol a connection is spoken to in (`meta::spoken`).
+    pub(crate) fn speaking(&mut self, conn: ConnId, protocol: u32) {
+        if let Some(peer) = self.open.get_mut(&conn) {
+            peer.protocol = protocol;
         }
     }
 

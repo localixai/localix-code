@@ -149,7 +149,7 @@ async function start(): Promise<void> {
   const ready = (await rig('ready')) as unknown as Ready
   const scope: Scope = ['http://issuer.test', ready.account, ready.relay, 'localix-web']
   const list = standMachines(ready)
-  const { machine, folder, kept, closed, openProject, select } = machineLocation(list)
+  const { machine, folder, kept, closed, route, openProject, select } = machineLocation(list)
   const id = await joined(ready, scope)
   await rig('shell', { id })
   const root = element()
@@ -159,11 +159,11 @@ async function start(): Promise<void> {
   followNetwork(window, machines)
   const built = machineWindow({
     at: { id: machine.id, name: machine.name, folder, kept, closed },
+    route,
     connect: relayConnect({
-      relay: ready.relay,
+      reach: ((token) => () => ({ relay: ready.relay, token: token() }))(freshToken(ready.token)),
       scope,
       machine: machine.id,
-      token: freshToken(ready.token),
       local: ready.local,
     }),
     signOut: () => {

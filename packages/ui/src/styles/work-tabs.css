@@ -55,6 +55,10 @@
   background: var(--lx-veil-3);
   color: var(--lx-fg);
 }
+/* A document's tab reads at the chat tab's size beside it. */
+.lx-doc-tab {
+  font-size: var(--lx-text-sm);
+}
 .lx-chat-tab span,
 .lx-work-branch span {
   max-width: 14rem;

@@ -1,9 +1,10 @@
 //! The ports the relay's use cases take (LS-CORE-4): the wall clock and the relay's own clock,
 //! randomness, the reading of an access token against a key set, the issuer's published keys,
-//! which are fetched (a boxed future, as the store answers), and the store of the trust logs. The
-//! cryptography is the domain's own port, `relay_domain::Crypto`.
+//! which are fetched (a boxed future, as the store answers), and the store of the trust logs and
+//! of the enrollments kept beside them. The cryptography is the domain's own port,
+//! `relay_domain::Crypto`.
 
-use relay_domain::{Moment, Sub, Timestamp, TokenClaims};
+use relay_domain::{Bounds, Enrollment, Moment, Rid, Sub, Timestamp, TokenClaims};
 use std::future::Future;
 use std::pin::Pin;
 
@@ -85,8 +86,11 @@ pub enum Appended {
     Taken,
 }
 
-/// The trust logs, one per account (docs/RELAY.md, "Trust log"). The store keeps the entries'
-/// bytes and their hashes; the rules that take an entry are the domain's, run before a write.
+/// The trust logs, one per account (docs/RELAY.md, "Trust log"), and the enrollments kept beside
+/// them ("Enrollment"). The store keeps the entries' bytes and their hashes, each request as the
+/// domain's record and each account's bounds; the rules are the domain's, run before a write. A
+/// request or bounds is written only when the store holds the revision before it (none before the
+/// first), so of two writers one is written and the other told `Taken`.
 pub trait TrustStore: Send + Sync {
     /// The entries of `account` after `after`, in order, at most `most`.
     fn entries(&self, account: &Sub, after: u64, most: usize) -> StoreCall<'_, Vec<Vec<u8>>>;
@@ -100,6 +104,37 @@ pub trait TrustStore: Send + Sync {
         at: Place,
         entry: &'a [u8],
     ) -> StoreCall<'a, Appended>;
+
+    /// The request `rid`, with the account it is of: request ids are unique across accounts.
+    fn enrollment<'a>(&'a self, rid: &'a Rid) -> StoreCall<'a, Option<(Sub, Enrollment)>>;
+
+    /// The requests of `account` kept at `now`; one kept past its `kept_until` is forgotten.
+    fn enrollments<'a>(
+        &'a self,
+        account: &'a Sub,
+        now: Timestamp,
+    ) -> StoreCall<'a, Vec<Enrollment>>;
+
+    /// The bounds of `account`; revision 0 when it has none.
+    fn bounds<'a>(&'a self, account: &'a Sub) -> StoreCall<'a, Bounds>;
+
+    /// Writes `enrollment` of `account`, and `bounds` with it when given, in one transaction.
+    fn put_enrollment<'a>(
+        &'a self,
+        account: &'a Sub,
+        enrollment: &'a Enrollment,
+        bounds: Option<&'a Bounds>,
+    ) -> StoreCall<'a, Appended>;
+
+    /// Writes `entry` as `append` does and `settled`, the request it finishes, in one transaction:
+    /// both or neither.
+    fn append_settled<'a>(
+        &'a self,
+        account: &'a Sub,
+        at: Place,
+        entry: &'a [u8],
+        settled: &'a Enrollment,
+    ) -> StoreCall<'a, Appended>;
 }
 
 /// Where an entry goes: its `seq`, the hash of the entry it follows, its own hash.
@@ -112,3 +147,7 @@ pub struct Place {
     /// Its own hash.
     pub hash: [u8; 32],
 }
+
+#[cfg(test)]
+#[path = "ports_tests.rs"]
+pub(crate) mod tests;

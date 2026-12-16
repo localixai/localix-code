@@ -23,6 +23,11 @@
   height: 100dvh;
   container: window / inline-size;
 }
+/* A phone's window reads at the phone's Row role (16px, docs/ui.md "A phone's type"): its lines
+   take a row's leading, so a word set in the window's own line is never cut at its foot. */
+.lx-window[data-phone] {
+  --lx-line-body: var(--lx-leading-row);
+}
 .lx-window #bar {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(160px, 26vw, 300px) minmax(0, 1fr);
@@ -342,4 +347,36 @@ html[data-inactive] .lx-window :is(#bar, .lx-work-side, .lx-work-tabs, .lx-work-
     opacity: 0;
     transform: translateX(-100%);
   }
+}
+
+/* The window before it has answered (`window-skeleton.tsx`): each part at the place the window
+   draws it, the side at its width behind its line, the composer at the chat's foot. */
+.lx-skeleton-crumbs {
+  gap: var(--lx-space-3);
+  padding-left: var(--lx-space-2);
+}
+.lx-skeleton-title {
+  gap: var(--lx-space-2);
+}
+.lx-skeleton-side {
+  display: flex;
+  flex: none;
+  border-right: 1px solid var(--lx-line);
+}
+.lx-skeleton-chat {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+/* The composer's place, in the dock's own column (`dock.css`: the reading measure with its
+   gutters, in the pane's middle), so the composer that follows stands exactly where this did. */
+.lx-skeleton-composer {
+  width: 100%;
+  max-width: calc(var(--lx-measure) + 2 * var(--lx-gutter));
+  margin: auto auto 0;
+  padding: var(--lx-space-1) calc(var(--lx-gutter) - var(--lx-space-1)) var(--lx-space-3);
+}
+.lx-skeleton-composer > .lx-skeleton {
+  border-radius: var(--lx-radius-4);
 }

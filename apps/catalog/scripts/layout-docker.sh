@@ -1,7 +1,6 @@
 #!/bin/sh
-# The layout tests as CI runs them (TERM-119): in Playwright's image pinned by digest, the one
-# `.github/workflows/vscode.yml` uses, so the browser and fonts are CI's and a picture compares
-# with its baseline. The working tree goes in as git sees it (tracked and new, never ignored: no
+# The layout tests in Playwright's image pinned by digest (TERM-119), so the browser and fonts
+# are the same on every machine and a picture compares with its baseline. The working tree goes in as git sees it (tracked and new, never ignored: no
 # node_modules, no target), so what is not committed yet is tested too. Arguments go to
 # Playwright (`--update-snapshots` writes baselines; review them before committing).
 #

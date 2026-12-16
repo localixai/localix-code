@@ -30,6 +30,7 @@ function withFolder(driver: Driver): Driver {
       problems: { errors: 0, warnings: 0 },
       changes: 0,
       git: null,
+      gitKnown: true,
     },
   })
   return driver

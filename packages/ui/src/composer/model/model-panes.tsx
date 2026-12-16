@@ -25,6 +25,8 @@ export interface PaneProps<K extends Pane['kind']> {
   /** The list of models, drawn by the models pane. */
   readonly models: ReactNode
   readonly close: () => void
+  /** What the picker's one field holds: on Add Agent it searches the registry. */
+  readonly query: string
 }
 
 /** Where an agent comes from says whether adding it again reinstalls it. */
@@ -43,7 +45,7 @@ function Head({ name, icon }: { readonly name: string; readonly icon: string | n
   )
 }
 
-function Add({ close }: PaneProps<'add'>) {
+function Add({ close, query }: PaneProps<'add'>) {
   const host = useHost()
   const { agents, harnesses } = useAgents()
   const showAgents = useShowAgents()
@@ -52,7 +54,7 @@ function Add({ close }: PaneProps<'add'>) {
   }, [host])
   return (
     <div className="lx-model-pane lx-agents">
-      <AgentCatalog agents={agents} harnesses={harnesses} />
+      <AgentCatalog agents={agents} harnesses={harnesses} query={query} />
       {showAgents ? (
         <Button
           look="quiet"

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Tour as TourContent } from '@/shared/config';
+import { onSite, type Tour as TourContent } from '@/shared/config';
 import { Chapters } from '@/shared/ui';
 import './Tour.css';
 
@@ -45,7 +45,7 @@ export function Tour({ tour }: { tour: TourContent }) {
             (alive || at === 0) && (
               <img
                 key={scene.src}
-                src={scene.src}
+                src={onSite(scene.src)}
                 alt={scene.alt}
                 width={width}
                 height={height}

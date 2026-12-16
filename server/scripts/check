@@ -1,7 +1,6 @@
 #!/bin/sh
-# The server's checks from one entry point (AGENTS.md R14, LS-GATE-1): the same commands by hand,
-# in the git hooks (../lefthook.yml) and in CI (../.github/workflows/server-ci.yml), so they
-# cannot drift apart.
+# The server's checks from one entry point (AGENTS.md R14, LS-GATE-1): the same commands by hand
+# and in the git hooks (../lefthook.yml), so they cannot drift apart.
 #
 #   scripts/check               the fast checks, then every test, the wasm build and cargo-deny
 #   scripts/check --fast        seconds, for hooks: shellcheck, fmt, clippy, the repository's rules
@@ -21,7 +20,7 @@ cd "$root"
 FAST="shell fmt clippy rules"
 TESTS="test wasm deny"
 ALL="$FAST $TESTS acceptance"
-PURE="-p relay-domain -p relay-application -p relay-wire"
+PURE="-p relay-domain -p relay-application -p relay-wire -p session-domain -p session-application -p session-wire"
 
 describe() {
   case $1 in
@@ -32,7 +31,7 @@ describe() {
     test) echo "cargo test --locked --workspace (unit tests, and the relay over real WebSockets)" ;;
     wasm) echo "cargo build --locked (the pure crates) --target wasm32-unknown-unknown (R3)" ;;
     deny) echo "cargo deny check (advisories, licences, sources, R7)" ;;
-    acceptance) echo "scripts/acceptance (relay-server against docs/RELAY.md, R8)" ;;
+    acceptance) echo "scripts/acceptance (relay-server and session-server against docs/RELAY.md and docs/SESSION.md, R8)" ;;
     *) return 1 ;;
   esac
 }

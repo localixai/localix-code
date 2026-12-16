@@ -7,7 +7,7 @@
 
 use crate::ports::{Appended, Place, TrustStore};
 use crate::{Clock, StoreDown};
-use relay_domain::{Change, Crypto, Entry, LogRefusal, LogState};
+use relay_domain::{Change, Crypto, DeviceId, Enrollment, Entry, LogRefusal, LogState};
 use relay_domain::{Sub, Timestamp};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -51,9 +51,14 @@ pub enum NotTaken {
     Refused(LogRefusal),
     /// A device added by an enrollment key past its `expires_at`.
     Expired,
+    /// The request the entry was to finish is not finishable by it, or changed meanwhile.
+    Enrollment,
     /// The store could not be reached.
     Down,
 }
+
+/// The log before an entry, after it, what it changes and the device that signed it.
+type Next = (Arc<LogState>, LogState, Change, DeviceId);
 
 /// The states in memory and the count of writes, which tells a build that raced a write.
 #[derive(Default)]
@@ -123,6 +128,54 @@ impl TrustLog {
     /// # Errors
     /// Why it was not taken.
     pub async fn append(&self, account: &Sub, bytes: &[u8]) -> Result<Taken, NotTaken> {
+        let (before, after, change, _signer) = self.next(account, bytes).await?;
+        let place = Place {
+            seq: after.seq(),
+            prev: *before.head(),
+            hash: *after.head(),
+        };
+        let appended = self.store.append(account, place, bytes).await;
+        self.settle(account, appended, after, change).await
+    }
+
+    /// Takes `bytes` into `account`'s log together with the request it finishes: `settled` gives
+    /// the request ended `done` for the change, the device that signed the entry and its `seq`, or
+    /// none when the entry is not the add it may finish. Both are written in one transaction, or neither.
+    ///
+    /// # Errors
+    /// Why it was not taken; `Enrollment` when the request is not this entry's to finish now.
+    pub async fn append_settled(
+        &self,
+        account: &Sub,
+        bytes: &[u8],
+        settled: impl FnOnce(&Change, &DeviceId, u64) -> Option<Enrollment>,
+    ) -> Result<(Taken, Enrollment), NotTaken> {
+        let (before, after, change, signer) = self.next(account, bytes).await?;
+        let done = settled(&change, &signer, after.seq()).ok_or(NotTaken::Enrollment)?;
+        let place = Place {
+            seq: after.seq(),
+            prev: *before.head(),
+            hash: *after.head(),
+        };
+        let appended = self
+            .store
+            .append_settled(account, place, bytes, &done)
+            .await;
+        match self.settle(account, appended, after, change).await {
+            Ok(taken) => Ok((taken, done)),
+            Err(NotTaken::Conflict { seq, .. }) if seq == before.seq() => Err(NotTaken::Enrollment),
+            Err(other) => Err(other),
+        }
+    }
+
+    /// The store of the logs, which keeps the enrollments too.
+    #[must_use]
+    pub fn store(&self) -> Arc<dyn TrustStore> {
+        Arc::clone(&self.store)
+    }
+
+    /// The log before `bytes`, after it, what it changes and the device that signed it.
+    async fn next(&self, account: &Sub, bytes: &[u8]) -> Result<Next, NotTaken> {
         let entry = Entry::parse(bytes).map_err(NotTaken::Refused)?;
         let before = self.state(account).await.map_err(|_down| NotTaken::Down)?;
         let mut after = LogState::clone(&before);
@@ -139,12 +192,17 @@ impl TrustLog {
         {
             return Err(NotTaken::Expired);
         }
-        let place = Place {
-            seq: after.seq(),
-            prev: *before.head(),
-            hash: *after.head(),
-        };
-        let appended = self.store.append(account, place, bytes).await;
+        Ok((before, after, change, entry.unsigned().signer.device()))
+    }
+
+    /// What a write of `after` came to: taken, or the tip it missed.
+    async fn settle(
+        &self,
+        account: &Sub,
+        appended: Result<Appended, StoreDown>,
+        after: LogState,
+        change: Change,
+    ) -> Result<Taken, NotTaken> {
         match appended.map_err(|_down| NotTaken::Down)? {
             Appended::Written => Ok(Taken {
                 state: self.written(account, after),

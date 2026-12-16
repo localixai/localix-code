@@ -1,5 +1,5 @@
 /**
- * The ways to a machine, before a window has one: the product's picture and one sentence, the
+ * The ways to a machine, before a window has one: the lab's mark and one sentence, the
  * places the agents may run (`WhereChoice`, with the Localix Account where the host has one), and on the phone's first run Skip for Now under them.
  * Each place leads to a step of its own with a back arrow (`first-steps.tsx`): this phone's agents
  * with their sizes and Set up, then the install with its progress, then the chat (where the app
@@ -46,24 +46,27 @@ export interface FirstScreenProps {
 }
 
 /**
- * The first screen's look, one for every empty start: the product's picture (moving where `live`,
- * still with reduced motion), its name and one question, then the cards that answer it. A new
- * chat with no project open (`home/no-folder.tsx`) is drawn with it as well.
+ * The first screen's look, one for every empty start: the lab's mark, as a new chat's, the
+ * product's name and one question, then the actions that answer it. A host with a picture of its
+ * own (Chrome's side panel) shows that instead, moving where `live`, still with reduced motion. A
+ * new chat with no project open (`home/no-folder.tsx`) is drawn with it as well.
  */
 export function FirstLook(props: {
-  readonly phone?: boolean
-  /** A host's own picture (Chrome's side panel); else the phone's or the window's. */
+  /** A host's own picture (Chrome's side panel); else the lab's mark. */
   readonly product?: Product
   /** A host's own title for the step; else the product's name. */
   readonly title?: string
   readonly lead: string
   readonly children: ReactNode
 }) {
-  const product = props.product ?? (props.phone ? 'mobile' : 'desktop')
   return (
     <>
       <div className="lx-first-top">
-        <ProductPicture product={product} size="hero" live />
+        {props.product === undefined ? (
+          <span className="lx-empty-mark" aria-hidden="true" />
+        ) : (
+          <ProductPicture product={props.product} size="hero" live />
+        )}
         <h1 className="lx-first-title">{props.title ?? 'Localix Code'}</h1>
         <p className="lx-first-lead">{props.lead}</p>
       </div>
@@ -79,7 +82,7 @@ function Start(props: {
 }) {
   const { go, skip } = props
   return (
-    <FirstLook phone={props.phone} lead="Where should your agents run?">
+    <FirstLook lead="Where should your agents run?">
       <WhereChoice
         {...(props.phone ? { phone: () => go('phone') } : {})}
         computer={() => go('computer')}

@@ -15,12 +15,14 @@ import { CodeCells } from '../controls/code-cells.tsx'
 import { flowFace, StepFlow, type FlowEnd } from '../controls/step-flow.tsx'
 import { JoinLine } from '../first-run/computer-setup.tsx'
 import { useHoldJoins } from '../home/join-hold.ts'
-import { useHost } from '../host.tsx'
+import type { UiHost } from '../host.tsx'
 import { joinSeen, joinSteps, systemOf, type JoinSeen } from './join-flow.ts'
 import type { MachinesSlot } from './machine-list.ts'
 
 export interface JoinWatchProps {
   readonly account: LocalixAccountView
+  /** Answers the new computer through the machine in use. */
+  readonly post: UiHost['post']
   readonly machines?: MachinesSlot
   readonly enrollKey?: () => Promise<string>
   readonly close: () => void
@@ -106,14 +108,15 @@ function askOf(
   seen: JoinSeen,
   online: ReturnType<typeof useOnlineRead>,
   code: ReturnType<typeof useCode>,
-  answer: { readonly post: ReturnType<typeof useHost>['post']; readonly close: () => void },
+  answer: { readonly post: UiHost['post']; readonly close: () => void },
 ): { readonly now?: ReactNode; readonly acts?: ReactNode } {
   const { request, device } = seen
   if (request?.ready === true) {
     const { rid } = request
     const whole = code.code.length === 6
     const allow = () => {
-      if (whole) answer.post({ type: 'device.approve', rid, code: code.code })
+      if (whole)
+        answer.post({ type: 'device.approve', rid, code: code.code, role: null, shell: null })
     }
     return {
       now: <CodeAsk key={rid} name={request.name} code={code.code} set={code.set} allow={allow} />,
@@ -184,9 +187,8 @@ export function JoinWatch(props: JoinWatchProps) {
   const steps = joinSteps(seen, machines !== undefined)
   const online = useOnlineRead(seen, machines?.refresh)
   const ended = useEnded(flowFace(steps) === 'done')
-  const host = useHost()
   const code = useCode(seen.request?.rid ?? null)
-  const { now, acts } = askOf(seen, online, code, { post: host.post, close })
+  const { now, acts } = askOf(seen, online, code, { post: props.post, close })
   return (
     <StepFlow
       title="Add Another Computer"

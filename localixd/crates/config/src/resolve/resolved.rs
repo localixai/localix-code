@@ -122,6 +122,10 @@ pub struct ResolvedHarness {
     /// How it says a plan window's use.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub limits: Option<LimitRules>,
+    /// How its terminal sign-ins sign in, each variant its command's version does not meet
+    /// left out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sign_in: Option<Vec<localixd_harness::sign_in::SignInRule>>,
     /// The mode values under which its agent acts without asking.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unguarded_modes: Option<Vec<Mode>>,

@@ -55,13 +55,19 @@ account's trust log, and admits by the account service's access tokens. Its wire
 `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml` at the daemon's toolchain, `target/`), with its
 own guide ([server/AGENTS.md](server/AGENTS.md): the layers domain → application → wire → http →
 server, rules R and the migrations' M), checks (`server/scripts/check`, `--all` adding the
-acceptance cases on both stores), CI (`.github/workflows/server-ci.yml`) and hooks. Its trust logs
+acceptance cases on both stores) and hooks. Its trust logs
 live in Code's own Postgres database, `code` (roles `code_owner` for `relay-server migrate`,
 `code_app` at run time). Work inside it by its guide. localixd's link tests and the browser's rig
 (`bun run test:relay`) run against its crates in process, by path from `localixd/Cargo.toml`, so
-a change to the relay runs the daemon's CI and the browser's too; nothing in the product imports
-it. The relay is not deployed for now; the workspace's local stand (`lab-local`) runs it at
-`http://localhost:8787/relay`, built from this tree.
+a change to the relay is followed by the daemon's tests and the rig (CONTRIBUTING.md,
+"Releasing": the checks are run by hand, CI only releases); nothing in the product imports it. Its image and the Web's (`apps/web/Dockerfile`) are released to GHCR by a `server-v<version>`
+tag (`.github/workflows/server-release.yml`), for code.localix.ai; the workspace's local stand
+(`lab-local`) runs the relay at `http://localhost:8787/relay`, built from this tree. Beside the
+relay, `server/` holds Localix Code's session service (`session-server`, a second context of the
+same workspace, [server/docs/SESSION.md](server/docs/SESSION.md)): it signs a browser in and
+holds the account's tokens for the page, keeps its sessions in schema `session` of the same
+database (role `code_session`), and releases as `ghcr.io/localixai/localix-code-session` with the
+relay's image.
 
 ## Always
 
@@ -106,7 +112,8 @@ The window is a calm tool, not a web page. Every control earns its place by bein
   case. A menu that the button opens says so with `aria-haspopup`.
 - **An empty place is one quiet line** of what would be there, no glyph, frame, picture or
   motion; only the window with no tab offers its first commands with their keys, and a new chat
-  offers what to start with under the lab's mark ([docs/ui.md](docs/ui.md), Words).
+  offers what to start with under the lab's mark (in a phone's window the mark alone)
+  ([docs/ui.md](docs/ui.md), Words).
 - **One look per kind of control**: a new button is the ui's `Button` in one of its looks (quiet,
   ink, danger) or an `IconButton`, never a variant of its own.
 

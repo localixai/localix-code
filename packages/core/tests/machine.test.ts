@@ -100,3 +100,22 @@ describe('the daemon on its screen', () => {
     expect(log(driver)).toEqual({ following: false, lines: [], missed: 0 })
   })
 })
+
+describe('the daemon asked what it is', () => {
+  test('a device that may not manage the machine asks in vain, and is told nothing', () => {
+    // A device with the role Work or View: the machine's own facts are a manager's, so the
+    // refusal is the expected answer, not a failure to tell the person of at every connection.
+    const driver = new Driver().ready()
+    const effects = driver.fail('_ai.localix/daemon/info', -32003, 'this device may not do that')
+    expect(effects.filter((effect) => effect.kind === 'notify')).toEqual([])
+    expect(machine(driver)).toBeNull()
+  })
+
+  test('a machine that fails to say what it is is said', () => {
+    const driver = new Driver().ready()
+    const effects = driver.fail('_ai.localix/daemon/info', -32603, 'the store did not open')
+    expect(effects.some((effect) => 'text' in effect && effect.text.includes('what it is'))).toBe(
+      true,
+    )
+  })
+})

@@ -1,21 +1,24 @@
 /**
  * The machines screen as a person uses it: every machine the host lists, the one in use marked
  * and the others a press away; the machine in use as it says itself; its devices read as the
- * screen opens, Revoke asked first, and a code made for a new device shown to be read; and what
+ * screen opens, each with its role and a page of its own (its role, its terminal, Remove asked
+ * first); and what
  * the grant denies this device left out.
  */
-import { afterAll, expect, test } from 'bun:test'
+import { afterAll, afterEach, expect, test } from 'bun:test'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
-import type { Intent, ViewState } from '@localix-code/contracts'
+import type { Intent, PhoneServer, ViewState } from '@localix-code/contracts'
 import { EMPTY_STATE } from '@localix-code/view'
 
 import { HostProvider } from '../src/host.tsx'
 import type { UiHost } from '../src/host.tsx'
 import type { MachinesSlot } from '../src/machines/machine-list.ts'
 import { MachinesPage } from '../src/machines/machines-page.tsx'
+import { ServerState } from '../src/servers/server-own.tsx'
 import { SlotsProvider } from '../src/slots.tsx'
+import { stopRoute } from '../src/workspace/window-router.ts'
 import { openPage } from './support/page.ts'
 
 const page = openPage()
@@ -43,6 +46,9 @@ const READY = {
         id: 'local',
         name: 'This machine',
         profile: 'owner',
+        shell: 'allow',
+        here: false,
+        manages: true,
         fingerprint: null,
         created: null,
         lastSeen: null,
@@ -50,7 +56,10 @@ const READY = {
       {
         id: 'web-3fa2c9d1',
         name: 'Phone',
-        profile: 'full',
+        profile: 'work',
+        shell: 'ask',
+        here: false,
+        manages: false,
         fingerprint: '4CYE-TXT4-4F3T-FY8J',
         created: '2026-12-01T09:00:00Z',
         lastSeen: null,
@@ -58,6 +67,9 @@ const READY = {
     ],
   },
 } satisfies ViewState
+
+// The page shown is the window's place: each case starts from none, on the list.
+afterEach(() => stopRoute())
 
 function draw(state: ViewState, slot: MachinesSlot) {
   const posted: Intent[] = []
@@ -131,12 +143,14 @@ test('the machine in use opens its whole page: its system one step away, its dev
     (element.querySelector('[aria-label="Back"]') as unknown as HTMLElement | null)?.click(),
   )
   openRow(element, 'Devices')
-  // The machine's own device cannot be revoked: one Revoke, the phone's.
-  const revokes = buttons(element, 'Revoke')
-  expect(revokes).toHaveLength(1)
-  act(() => revokes[0]?.click())
+  // The machine's own device only says what it is; the phone's row says its role and opens.
+  expect(element.textContent).toContain('The person at this machine')
+  openRow(element, 'Phone')
+  const remove = buttons(element, 'Remove from This Machine')
+  expect(remove).toHaveLength(1)
+  act(() => remove[0]?.click())
   expect(posted.some((intent) => intent.type === 'devices.revoke')).toBe(false)
-  const yes = buttons(page.document.body, 'Revoke').at(-1)
+  const yes = buttons(page.document.body, 'Remove').at(-1)
   act(() => yes?.click())
   expect(posted).toContainEqual({ type: 'devices.revoke', device: 'web-3fa2c9d1' })
   done()
@@ -148,29 +162,20 @@ test('no code is made here for a new device: it joins through the account', () =
   done()
 })
 
-test('two devices of one name differ by their ids; this device is said so, not revoked', () => {
-  const twice = {
-    ...READY,
-    devices: {
-      asks: [],
-      read: true,
-      devices: ['web-aaaa0000', 'web-bbbb1111'].map((id) => ({
-        id,
-        name: 'Localix Code',
-        profile: 'owner',
-        fingerprint: null,
-        created: null,
-        lastSeen: null,
-      })),
-    },
-  }
-  const { element, done } = draw(twice, { ...SLOT([]), self: 'This browser' })
+test('a role given on a device’s page is asked of the machine', () => {
+  const { element, posted, done } = draw(READY, SLOT([]))
   openRow(element, 'This Mac')
   openRow(element, 'Devices')
-  const text = element.textContent ?? ''
-  expect(text).toContain('This browser · owner')
-  expect(text).toContain('web-bbbb1111 · owner')
-  expect(buttons(element, 'Revoke')).toHaveLength(1)
+  openRow(element, 'Phone')
+  act(() => buttons(element, 'View')[0]?.click())
+  expect(posted).toContainEqual({
+    type: 'devices.role',
+    device: 'web-3fa2c9d1',
+    role: 'viewer',
+    self: false,
+  })
+  act(() => buttons(element, 'Always')[0]?.click())
+  expect(posted).toContainEqual({ type: 'devices.shell', device: 'web-3fa2c9d1', rule: 'allow' })
   done()
 })
 
@@ -195,4 +200,71 @@ test('with no machine the list says so in one quiet line, and offers to add one'
   act(() => buttons(element, 'Add Machine…')[0]?.click())
   expect(added).toEqual(['add'])
   done()
+})
+
+/** A server of this phone the shell says runs, holding localixd 0.9.0. */
+const RUNNING: PhoneServer = {
+  id: 's1',
+  name: 'This phone',
+  agents: ['claude'],
+  port: 4100,
+  phase: 'running',
+  why: null,
+  job: null,
+  installed: true,
+  versions: {
+    ubuntu: '24.04',
+    node: '22.12.0',
+    localixd: '0.9.0',
+    system: null,
+    agents: {},
+    refused: null,
+  },
+  offer: { layers: [], urgent: false },
+  waiting: false,
+}
+
+const TOO_OLD = {
+  ...READY,
+  connection: {
+    ...READY.connection,
+    phase: 'failed',
+    problem: {
+      title: 'localixd 0.9.0 is older than this client needs',
+      detail: 'Update the one that is older.',
+      actions: ['install', 'logs'],
+    },
+  },
+} satisfies ViewState
+
+const PHONE: MachinesSlot = {
+  list: [{ id: 'phone:s1', name: 'This phone', detail: 'Running', way: 'phone' }],
+  current: 'phone:s1',
+  pick: () => undefined,
+  own: () => ({
+    status: (link) => <ServerState server={RUNNING} running={link} />,
+    top: null,
+    end: null,
+  }),
+}
+
+// The phone's own server's state is the shell's, the one the machines' list and the drawer say:
+// a server that runs reads Running on its page too, its link's trouble the line under it, never
+// "Not running" or "Stopped" beside a list that says Running.
+test('a server of this phone reads its own state on its page, its link’s trouble under it', () => {
+  const closed: ViewState = {
+    ...TOO_OLD,
+    connection: { ...TOO_OLD.connection, phase: 'stopped', problem: null },
+  }
+  for (const state of [TOO_OLD, closed]) {
+    const { element, done } = draw(state, PHONE)
+    openRow(element, 'This phone')
+    const head = element.querySelector('.lx-dstatus')
+    expect(head?.querySelector('[role="status"]')?.textContent).toBe('Running')
+    expect(head?.textContent).not.toContain('Not running')
+    expect(head?.textContent).not.toContain('Stopped')
+    if (state === TOO_OLD)
+      expect(head?.textContent).toContain('localixd 0.9.0 is older than this client needs')
+    done()
+  }
 })

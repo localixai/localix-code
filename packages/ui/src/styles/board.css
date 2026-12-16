@@ -221,6 +221,13 @@
   cursor: default;
 }
 
+/* A card's place while the folder's tasks are read: its title and a fact as skeletons. */
+.lx-board-card[data-waiting] {
+  display: grid;
+  gap: var(--lx-space-2);
+  padding-bottom: var(--lx-space-2);
+}
+
 .lx-board-card:focus-visible,
 .lx-board-card[aria-current] {
   background: var(--lx-veil-2);

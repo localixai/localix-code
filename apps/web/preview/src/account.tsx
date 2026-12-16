@@ -39,6 +39,7 @@ import { Machines } from '../../src/host/machines.ts'
 import { pageSessionDeps } from '../../src/host/page-session.ts'
 import { relayConnect } from '../../src/host/relay-host.ts'
 import { withoutReturn } from '../../src/host/sign-in.ts'
+import { tokenWay } from '../../src/host/token-account.ts'
 import { GateStep } from '../../src/window/gate-step.tsx'
 import { JoinStep } from '../../src/window/join-step.tsx'
 import { MachineApp } from '../../src/window/machine-app.tsx'
@@ -66,14 +67,13 @@ const session = pageSessionDeps(LOCAL_STACK, {
 const BACK = 'localix.preview.back'
 
 const gate = new AccountGate({
-  session,
-  origin: location.origin,
+  // The preview signs in itself, as the app does, holding its tokens in the tab.
+  account: tokenWay(session, location.origin, (relay, token) => accountMachines(relay, token)),
   href: () => location.href,
   go: (address) => {
     sessionStorage.setItem(BACK, location.href)
     location.assign(address)
   },
-  machines: (relay, token) => accountMachines(relay, token),
   enroll: (ask) => enroll(webCrypto, { ...ask, name: 'Web preview' }),
 })
 
@@ -119,10 +119,9 @@ async function start(): Promise<void> {
   const { scope } = opened.session
   tell.refreshed = () => machines.tokenRefreshed(scope)
   window.addEventListener('online', () => void opened.session.refresh())
-  const relay = LOCAL_STACK.relay
   const found = opened.machines
   const list = found.map((m) => ({ id: m.device, name: m.name, root: '', detail: m.hostname }))
-  const { machine, folder, kept, closed, openProject, select } = machineLocation(list)
+  const { machine, folder, kept, closed, route, openProject, select } = machineLocation(list)
   followNetwork(window, machines)
   const signOut = () =>
     machines
@@ -131,14 +130,14 @@ async function start(): Promise<void> {
       .then(() => location.reload())
   const built = machineWindow({
     at: { id: machine.id, name: machine.name, folder, kept, closed },
+    route,
     // A machine talks only to the devices its log holds: each connection waits for this one.
     connect: () =>
       gate.joined.then(
         relayConnect({
-          relay,
+          reach: opened.session.reach,
           scope,
           machine: machine.id,
-          token: () => opened.session.token(),
           local: localAddress(),
         }),
       ),

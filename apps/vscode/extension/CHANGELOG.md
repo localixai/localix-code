@@ -5,6 +5,33 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-16
+
+### Changed
+
+- The extension's identifier in the marketplaces is `localix.localix-code` (`ext install
+  localix.localix-code`): the Marketplace holds the bare name `code`, so `localix.code` could
+  never be published. A copy installed from a `.vsix` under the old identifier is a different
+  extension to the editor: uninstall it once.
+
+## [0.10.0] - 2026-12-16
+
+- A device has a role on each machine: View, Work or Manage. A machine's Devices page lists every
+  device of the account with its role in words, and a device's own page gives its role and its
+  terminal's rule (Ask, Always, Never). Letting a new device in asks its role, Work unless you
+  choose otherwise.
+- A device's ask on the machine (a terminal for a browser of the account) is answered Once, For
+  Now (while the device stays connected) or Always. Before, every Allow was for good.
+- Signing an agent in is a step, not a terminal to read: the panel says where to continue, shows
+  the code to type there with its copy, and opens the page by a button; the program's screen is
+  one step away.
+- Plan Usage reads as the rest of Settings: a group per agent, a row per limit with when it
+  resets, its share and a short meter. A limit past its own reset shows no figure and warns of
+  nothing.
+- The composer no longer steps down as a window reloads: the branch and changes chips keep their
+  place until the folder's Git is read again.
+- Needs localixd 0.10.0.
+
 ## [0.8.0] - 2026-12-15
 
 - Settings is one column beside its list, each row's buttons quiet on the column's right edge.

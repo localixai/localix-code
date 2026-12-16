@@ -10,11 +10,11 @@ import { useEffect, useMemo, useRef } from 'react'
 import { subagentsOf } from '../lib/subagents.ts'
 import { useComposerSlot } from '../composer/composer-handle.tsx'
 import { DropZone } from '../composer/drop-zone.tsx'
-import { SkeletonBar } from '../controls/skeleton.tsx'
 import { useHost } from '../host.tsx'
 import { BUSY, limitsFor } from '../lib/session-facts.ts'
 import { useKeyboardSwipe } from '../lib/keyboard-swipe.ts'
 import { Dock } from '../dock/dock.tsx'
+import { OpeningLog } from './opening-log.tsx'
 import type { SessionScope } from './session-context.tsx'
 import { SessionScopeProvider } from './session-context.tsx'
 import { SubagentsProvider } from './subagents/subagents-context.tsx'
@@ -26,14 +26,7 @@ import { Transcript } from './transcript.tsx'
 function Opening({ title }: { readonly title: string }) {
   return (
     <section className="lx-session lx-session-opening" aria-busy="true" aria-label={title}>
-      <div className="lx-log lx-log-skeleton" aria-hidden="true">
-        <div className="lx-skeleton-user">
-          <SkeletonBar width="58%" height={30} />
-        </div>
-        <SkeletonBar width="92%" />
-        <SkeletonBar width="84%" />
-        <SkeletonBar width="66%" />
-      </div>
+      <OpeningLog />
     </section>
   )
 }

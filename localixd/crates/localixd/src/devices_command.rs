@@ -157,7 +157,7 @@ fn row_text(line: &DeviceLine) -> String {
         "{:<20} {:<20} {:<10} {expires:<10} {:<2} {key:<19} {seen}",
         line.id.as_str(),
         line.name,
-        line.profile,
+        line.profile.as_deref().unwrap_or("-"),
         line.tokens,
     )
 }
@@ -217,7 +217,20 @@ fn show(home: &Path, env: &BTreeMap<String, String>, id: &str) -> Result<(), Str
     crate::listen::owner_token(home, crate::log::Logger::from_settings(env))?;
     let access = crate::access::AccessFile::read(home, env).map_err(|error| error.to_string())?;
     let device = DeviceId::try_from(id.to_owned()).map_err(|_unlike| nothing())?;
-    let grant = access.grant(&device).ok_or_else(nothing)?;
+    // A device of the account's trust log is what the file or the account's default says of it,
+    // which may be no role at all.
+    let account = crate::trust::devices(home).unwrap_or_default();
+    let grant = match account.iter().find(|each| each.device == device) {
+        Some(each) => access.account_grant(&device, &each.name),
+        None => access.grant(&device),
+    }
+    .ok_or_else(nothing)?;
+    if grant.has_no_role() {
+        say(&format!(
+            "{id} is a device of the account with no role here: localixd devices set {id} --profile <name>"
+        ));
+        return Ok(());
+    }
     for line in grant_text(&grant) {
         say(&line);
     }
@@ -342,7 +355,7 @@ mod tests {
         let line = DeviceLine {
             id: DeviceId::local(),
             name: "This machine".to_owned(),
-            profile: "owner".to_owned(),
+            profile: Some("owner".to_owned()),
             expires: None,
             tokens: 0,
             key: None,

@@ -21,6 +21,7 @@ import { Icon } from '../icons/icon.tsx'
 import { CodeCells } from './code-cells.tsx'
 import { SwitchMark } from './switch.tsx'
 import type { IconName } from '../lib/icon-names.ts'
+import { usePhoneWindow } from '../lib/screen.ts'
 import { useSlots } from '../slots.tsx'
 
 /**
@@ -66,6 +67,9 @@ export interface DialogProps {
   /** The picture a story dialog opens with (`ProductPicture`, live); none, the dialog asks. */
   readonly picture?: ReactNode
   readonly onYes: (text?: string) => void
+  /** Cancel's own act where it is more than putting the dialog away (Deny): Escape, the close
+   *  and a press outside stay `onClose`. None: Cancel closes. */
+  readonly onNo?: () => void
   readonly onClose: () => void
 }
 
@@ -225,7 +229,7 @@ function Acts(props: {
   readonly cancel: RefObject<HTMLButtonElement | null>
   readonly act: RefObject<HTMLButtonElement | null>
 }) {
-  const { solo, no, yes, onClose } = props.dialog
+  const { solo, no, yes, onClose, onNo } = props.dialog
   return (
     <div className="lx-dialog-acts" data-solo={solo ? '' : undefined}>
       {solo ? null : (
@@ -233,7 +237,7 @@ function Acts(props: {
           ref={props.cancel}
           type="button"
           className="lx-button lx-button-quiet"
-          onClick={onClose}
+          onClick={onNo ?? onClose}
         >
           {no ?? 'Cancel'}
         </button>
@@ -290,8 +294,14 @@ function Card(props: DialogProps) {
     </>
   )
   const story = props.picture !== undefined
+  // In a phone's window the dialog is a sheet from the screen's foot (`phone-dialog.css`).
+  const phone = usePhoneWindow()
   return (
-    <div className="lx-dialog lx-ground" onPointerDown={(event) => event.stopPropagation()}>
+    <div
+      className="lx-dialog lx-ground"
+      data-phone={phone || undefined}
+      onPointerDown={(event) => event.stopPropagation()}
+    >
       <form
         ref={form}
         className="lx-dialog-card"

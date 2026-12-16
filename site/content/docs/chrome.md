@@ -44,4 +44,4 @@ The extension can also serve the app's agents, in tabs of their own, only while 
 
 ## Privacy
 
-The extension talks only to the localixd that Chrome starts on this computer. [Its privacy policy](https://code.localix.ai/chrome/privacy) says what it reads and where that goes.
+The extension talks only to the localixd that Chrome starts on this computer. [Its privacy policy](https://localix.ai/code/chrome/privacy) says what it reads and where that goes.

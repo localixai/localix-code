@@ -71,6 +71,7 @@ export const NOTE_METHODS = [
   '_ai.localix/harnesses/preparing',
   'auth/status_update',
   '_ai.localix/access/changed',
+  '_ai.localix/devices/changed',
   '_ai.localix/session/gap',
   '_ai.localix/terminals/frame',
   '_ai.localix/terminals/exited',

@@ -64,7 +64,7 @@ export class WorkspaceWatch implements vscode.Disposable {
   private readonly recount = new OneAtATime(() =>
     this.git().then(
       ({ changes, git }) => {
-        this.counts = { ...this.counts, changes, git }
+        this.counts = { ...this.counts, changes, git, gitKnown: true }
         this.publish()
       },
       (error: unknown) => this.log.debug(`counting the changes: ${describeError(error)}`),

@@ -145,6 +145,13 @@ impl DeviceId {
     pub fn browser() -> Self {
         Self(BROWSER_DEVICE.to_owned())
     }
+
+    /// Whether it is a device at this machine ([`LOCAL_DEVICE`], [`BROWSER_DEVICE`]): a browser
+    /// it opens reaches this machine's loopback.
+    #[must_use]
+    pub fn is_here(&self) -> bool {
+        self.0 == LOCAL_DEVICE || self.0 == BROWSER_DEVICE
+    }
 }
 
 #[cfg(test)]

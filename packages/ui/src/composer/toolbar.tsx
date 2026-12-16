@@ -12,7 +12,7 @@ import type { HarnessView, SessionView, SettingsView } from '@localix-code/contr
 
 import { useAgents } from '../agents-context.tsx'
 import { useHost } from '../host.tsx'
-import { ShimmerText } from '../motion/shimmer-text.tsx'
+import { SkeletonBar } from '../controls/skeleton.tsx'
 import { AddMenu } from './add-menu.tsx'
 import type { FolderSlot } from './folder-button.tsx'
 import { FolderButton } from './folder-button.tsx'
@@ -31,6 +31,7 @@ import type { SendButtonProps } from './send-button.tsx'
 import { UsageRing } from './usage-ring.tsx'
 import { useToolbarFit } from './use-toolbar-fit.ts'
 import { newPromptKey } from '../lib/prompt-key.ts'
+import { usePhoneWindow } from '../lib/screen.ts'
 
 /** What the toolbar knows of a new chat beyond its options. */
 export interface DraftSlot {
@@ -132,18 +133,32 @@ export function Toolbar(props: ToolbarProps) {
   const form = (index: number): Form => fit.forms[index] ?? 'full'
   const modelAt = Number(items.mode)
   const [tuning, setTuning] = useState(false)
+  // A phone's mode is its glyph alone, its name in the sheet it opens: the row's room is the
+  // model's, as the phone's app had it.
+  const phone = usePhoneWindow()
   return (
     <div className="lx-composer-foot">
       <AddMenu mention={props.mention} command={props.command} />
       {folder ? <FolderButton name={folder.name} choose={folder.choose} /> : null}
       <div ref={fit.room} className="lx-pickers">
         {loading ? (
-          <span className="lx-foot-chip lx-foot-placeholder" role="status">
-            <ShimmerText>Loading models</ShimmerText>
+          // The pickers' place while the models are read: a chip's skeleton, named for
+          // assistive tools, so the chips take its place with nothing moving.
+          <span
+            className="lx-foot-chip lx-foot-placeholder"
+            role="status"
+            aria-label="Loading models"
+          >
+            <SkeletonBar width="5.5rem" height={10} />
           </span>
         ) : null}
         {plan.mode ? (
-          <ModeChip session={session.id} face={plan.mode} form={form(0)} restore={restore} />
+          <ModeChip
+            session={session.id}
+            face={plan.mode}
+            form={phone ? 'icon' : form(0)}
+            restore={restore}
+          />
         ) : null}
         {plan.model ? (
           <ModelChip

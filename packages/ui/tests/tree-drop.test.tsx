@@ -16,6 +16,7 @@ import { FileTree } from '../src/files/file-tree.tsx'
 import { FlagsProvider } from '../src/flags.tsx'
 import type { UiHost } from '../src/host.tsx'
 import { HostProvider } from '../src/host.tsx'
+import { until } from './support/until.ts'
 
 const page = new Window()
 
@@ -183,9 +184,13 @@ test('files from the computer are written into the folder; one over 25 MB is not
   })
   expect(dt.dropEffect).toBe('copy')
   await act(async () => fire(onto, 'drop', dt))
-  await act(async () => new Promise((done) => setTimeout(done, 20)))
+  // The file is read before it is written: waited for, not slept past.
+  await until(() => t.done.length > 0, 'the upload')
   expect(t.done).toEqual(['upload src/note.txt 4'])
-  expect(t.node.textContent).toContain('Files over 25 MB are not added.')
+  await until(
+    () => (t.node.textContent ?? '').includes('Files over 25 MB are not added.'),
+    'the line about the large file',
+  )
   await act(async () => t.root.unmount())
 })
 
@@ -215,7 +220,7 @@ test('from the Finder, with real places: a file and a folder are written whole, 
     fire(onto, 'dragover', dt)
   })
   await act(async () => fire(onto, 'drop', dt))
-  await act(async () => new Promise((done) => setTimeout(done, 20)))
+  await until(() => t.done.length >= 4, 'the four writes')
   expect(t.done).toEqual([
     'upload src/note.txt 4',
     'create folder src/kit',
@@ -223,7 +228,10 @@ test('from the Finder, with real places: a file and a folder are written whole, 
     'upload src/kit/lib/a.ts 4',
   ])
   expect(read).toEqual(['/Users/a/note.txt', '/Users/a/kit/lib/a.ts'])
-  expect(t.node.textContent).toContain('Files over 25 MB are not added.')
+  await until(
+    () => (t.node.textContent ?? '').includes('Files over 25 MB are not added.'),
+    'the line about the large file',
+  )
   setComputerFiles(null)
   await act(async () => t.root.unmount())
 })
@@ -243,7 +251,7 @@ test('a Finder folder alone, which brings the page no file, is written by its pl
     fire(onto, 'dragover', dt)
   })
   await act(async () => fire(onto, 'drop', dt))
-  await act(async () => new Promise((done) => setTimeout(done, 20)))
+  await until(() => t.done.length >= 2, 'the two writes')
   expect(t.done).toEqual(['create folder src/kit', 'upload src/kit/a.ts 4'])
   setComputerFiles(null)
   await act(async () => t.root.unmount())
