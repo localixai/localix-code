@@ -579,7 +579,8 @@ at zero):
 ### Geometry, checked on every frame
 
 What a person sees as "crooked" is a fault the layout tests find (`apps/catalog/tests/
-geometry.e2e.test.ts`, `bun run test:layout`, in CI on every push to main). They walk every frame
+geometry.e2e.test.ts`, `bun run test:layout`, on a Mac before a change a person sees is called done and before a tag; CI
+runs it only by hand, since it needs the Mac's font). They walk every frame
 the catalogue lists, a screen at 320, 380, 720 and 1024 and a page or a window at a phone's 380
 and a desktop's 1024, and hold each to all of these; a frame added to the catalogue is held to
 them with no change to the tests, and each check is proven on parts made faulty on purpose

@@ -15,6 +15,8 @@ rule ids a change touches.
 bun install                              # the workspace and its git hooks, at the root
 bun run check                            # every gate, the types and every test: what CI (vscode.yml) runs
 bun run check:static                     # the gates and the types, in seconds (the pre-push hook)
+bun run test:layout                      # the catalogue's every frame held to the geometry rules, on a Mac (not in CI)
+bun run test:link                        # the link's cryptography and store in three browsers, on a Mac (not in CI)
 bun test <file>                          # one test file
 bun run --cwd apps/web preview           # the page with its test machines, http://127.0.0.1:5310
 (cd apps/web && bun run tauri build --bundles app)   # the Mac app (APPLE_SIGNING_IDENTITY to sign)
@@ -88,6 +90,11 @@ a squashed merge, is no longer used. The code this repository held before Locali
 is the tag `talk-codebase`.
 
 ## Releasing
+
+Before any tag, on a Mac: `bun run check`, `bun run test:layout` and `bun run test:link`, with
+their results written where the release is recorded. The layout check and the link's browsers need
+the Mac's own font and WebKit, and a hosted Mac may wait hours for a runner, so they are run by the
+person releasing and are no gate of CI (`vscode.yml` runs them only by hand).
 
 The app releases on a tag `v<version>` by `.github/workflows/release.yml` (its header says why
 each step is there), for macOS on Apple silicon; Linux and the phone have no release yet
