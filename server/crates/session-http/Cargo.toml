@@ -1,0 +1,26 @@
+# The session service's interface (docs/SESSION.md): `/auth/*` under the page's origin, the two
+# cookies, the same-origin check of a page's changes, and `/metrics`. Layer: interface.
+[package]
+name = "session-http"
+description = "The session service's endpoints under the page's origin, its cookies and metrics."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+session-domain.workspace = true
+session-application.workspace = true
+session-wire.workspace = true
+axum.workspace = true
+serde = { workspace = true, features = ["std"] }
+# The served connection (`serve.rs`): its timer and the router as hyper's service.
+tokio = { workspace = true, features = ["net", "rt"] }
+hyper.workspace = true
+hyper-util = { workspace = true, features = ["server", "http1"] }
+# A refusal's reason and the first characters of a session's id, never a cookie or a token.
+tracing.workspace = true

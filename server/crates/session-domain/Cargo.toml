@@ -1,0 +1,16 @@
+# Localix Code's session service's rules, sans I/O: a sign-in's flow and where it returns, the
+# issuer's ID and logout tokens judged by their claims, a session's life, the profile kept, what a
+# page may ask of the relay. Layer: core (docs/SESSION.md).
+[package]
+name = "session-domain"
+description = "The session service's rules, sans I/O: flows, return paths, ID and logout claims, a session's life."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]

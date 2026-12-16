@@ -25,16 +25,16 @@ pub enum MigrationError {
     Changed(i64),
     /// A query of the runner failed.
     Database(sqlx::Error),
-    /// A migration failed, or `_sqlx_migrations` holds a failed one.
+    /// A migration failed, or the table of applied migrations holds a failed one.
     Apply(sqlx::migrate::MigrateError),
 }
 
 /// Why the schema is not one this binary may serve.
 #[derive(Debug)]
 pub enum SchemaError {
-    /// `_sqlx_migrations` could not be read.
+    /// The table of applied migrations could not be read.
     Unreadable(sqlx::Error),
-    /// The database has no `_sqlx_migrations`: it was never migrated.
+    /// The database has no table of applied migrations: it was never migrated.
     NotMigrated,
     /// The embedded migration `version` has no successful row.
     NotApplied(i64),
@@ -72,7 +72,7 @@ impl fmt::Display for MigrationError {
 impl fmt::Display for SchemaError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Unreadable(_) => f.write_str("_sqlx_migrations cannot be read"),
+            Self::Unreadable(_) => f.write_str("the table of applied migrations cannot be read"),
             Self::NotMigrated => f.write_str("the database was never migrated: run migrate"),
             Self::NotApplied(v) => write!(f, "migration {v} is not applied: run migrate"),
             Self::Changed(v) => write!(

@@ -1,0 +1,32 @@
+# The session service's two upstreams over HTTPS (docs/SESSION.md): the issuer, as the client
+# `code-web` (discovery, the authorization address, the token endpoint with its secret, UserInfo,
+# revocation, and RS256 signatures checked against its JWKS), and the relay with the account's
+# token. Layer: infrastructure.
+[package]
+name = "session-upstream"
+description = "The session service's issuer and relay over HTTPS, and the issuer's RS256 signatures checked."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+session-domain.workspace = true
+session-application.workspace = true
+session-wire.workspace = true
+# Every call to the issuer and the relay, with a deadline, over rustls with the platform's roots.
+reqwest.workspace = true
+# The issuer's ID and logout tokens: RS256 verification only (RFC 7518 3.3).
+rsa = { workspace = true, features = ["std"] }
+# A JWT's segments and the JWKS's numbers are base64url.
+base64.workspace = true
+serde = { workspace = true, features = ["std"] }
+serde_json = { workspace = true, features = ["std"] }
+# A key set fetched again at most once per gap.
+tokio = { workspace = true, features = ["sync"] }
+# Why a call failed, in the log; never a token, a code or a secret.
+tracing.workspace = true

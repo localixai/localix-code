@@ -3,6 +3,8 @@
 # servers' architecture.
 #
 #   ghcr.io/localixai/localix-code-relay   server/Dockerfile: relay-server (server/AGENTS.md)
+#   ghcr.io/localixai/localix-code-session server/session.Dockerfile: session-server, which signs
+#                                          a browser in (server/docs/SESSION.md)
 #   ghcr.io/localixai/localix-code-web     apps/web/Dockerfile: the page (`bun run build:app`)
 #                                          served as static files by nginx on 8080
 #
@@ -11,16 +13,16 @@
 # names each digest, which a deployment pins. A version once published is never replaced: a
 # second build of it fails before pushing, and a fix is the next version.
 #
-# The version is server/Cargo.toml's (`[workspace.package]`), the one version of both images.
+# The version is server/Cargo.toml's (`[workspace.package]`), the one version of the three images.
 # Nothing is pushed before the gate: the tag is on main, names that version, and the server's CI
 # (server-ci.yml) and the workspace's (vscode.yml, which checks the page and the packages it is
 # built from) passed on the tree as tagged (scripts/ci-passed.sh), so no check runs twice. The page
 # is built here with the Bun of the root package.json, from the lockfile, with no LOCALIX_ACCOUNT:
 # it signs in to id.localix.ai and reaches the relay at https://code.localix.ai/relay
-# (apps/web/src/host/account-config.ts). The relay builds in its image with rust-toolchain.toml's
-# toolchain.
+# (apps/web/src/host/account-config.ts). The relay and the session service build in their images
+# with rust-toolchain.toml's toolchain.
 #
-# Run by hand (workflow_dispatch) it is a dry run: both images are built and nothing is pushed.
+# Run by hand (workflow_dispatch) it is a dry run: the images are built and nothing is pushed.
 # Actions are pinned by commit; the token reads only, but for the job that pushes and attests
 # (LS-SEC-6). The images build on the lab's `docker` runners (x86_64, Docker); the workflow never
 # runs for a pull request, so a fork's code never reaches them.
@@ -71,7 +73,7 @@ jobs:
     # After a passed gate, or with none (a run by hand, which pushes nothing).
     if: ${{ !cancelled() && needs.gate.result != 'failure' }}
     runs-on: [self-hosted, docker]
-    # The relay's Rust release build in its image is the long part.
+    # The Rust release builds in the relay's and the session's images are the long part.
     timeout-minutes: 60
     permissions:
       contents: read
@@ -86,12 +88,19 @@ jobs:
           - name: relay
             image: ghcr.io/localixai/localix-code-relay
             context: server
+            file: server/Dockerfile
+          - name: session
+            image: ghcr.io/localixai/localix-code-session
+            context: server
+            file: server/session.Dockerfile
           - name: web
             image: ghcr.io/localixai/localix-code-web
             context: apps/web
+            file: apps/web/Dockerfile
     env:
       IMAGE: ${{ matrix.image }}
       CONTEXT: ${{ matrix.context }}
+      DOCKERFILE: ${{ matrix.file }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -120,7 +129,7 @@ jobs:
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --label "org.opencontainers.image.version=$VERSION" \
-            -t "$IMAGE:$VERSION" -t "$IMAGE:$GITHUB_SHA" "$CONTEXT"
+            -t "$IMAGE:$VERSION" -t "$IMAGE:$GITHUB_SHA" -f "$DOCKERFILE" "$CONTEXT"
       - name: Sign in to GHCR
         if: github.ref_type == 'tag'
         env:

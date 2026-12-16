@@ -1,14 +1,14 @@
 //! The storage rules of AGENTS.md, Layers, read from the sources, and their tests: the
 //! store ports return boxed futures (`ports.rs`), nothing blocks on a future, nothing runs on a
-//! timer, and the Postgres adapter embeds its migrations.
+//! timer, and each context's Postgres adapter embeds its migrations.
 
 use std::path::{Path, PathBuf};
 
 use crate::files::{code, name, read, root, working_files};
 use crate::ports::ports_not_async;
 
-/// The Postgres adapter.
-const POSTGRES: &str = "crates/relay-postgres";
+/// The Postgres adapters, one per context.
+const POSTGRES: &[&str] = &["crates/relay-postgres", "crates/session-postgres"];
 /// What blocks a thread on a future.
 const BLOCKING: &[&str] = &[
     "block_on",
@@ -18,7 +18,10 @@ const BLOCKING: &[&str] = &[
     "pollster",
 ];
 /// The files that may block on a future: each binary's entry point, which starts the runtime.
-const ENTRIES: &[&str] = &["crates/relay-server/src/main.rs"];
+const ENTRIES: &[&str] = &[
+    "crates/relay-server/src/main.rs",
+    "crates/session-server/src/main.rs",
+];
 /// What waits on time or runs beside the requests.
 const TIMERS: &[&str] = &[
     "interval(",
@@ -82,13 +85,18 @@ fn sql_files(dir: &Path) -> Vec<PathBuf> {
 /// No timer, sleep or background thread in the sources; no extension or cron in a migration.
 pub(crate) fn background_work(root: &Path) -> Vec<String> {
     let mut wrong = Vec::new();
-    if !root.join(POSTGRES).join("src").is_dir() {
-        wrong.push(format!(
-            "{POSTGRES}/src is missing: this rule covers the Postgres adapter"
-        ));
+    for adapter in POSTGRES {
+        if !root.join(adapter).join("src").is_dir() {
+            wrong.push(format!(
+                "{adapter}/src is missing: this rule covers the Postgres adapters"
+            ));
+        }
     }
     wrong.extend(naming(root, TIMERS, &|_, _| false));
-    for p in sql_files(&root.join(POSTGRES).join("migrations")) {
+    let migrations = POSTGRES
+        .iter()
+        .flat_map(|a| sql_files(&root.join(a).join("migrations")));
+    for p in migrations {
         let text: Vec<String> = read(&p)
             .lines()
             .map(|l| {
@@ -115,21 +123,23 @@ fn depends_on_sqlx(manifest: &str) -> bool {
         .is_some_and(|deps| deps.contains_key("sqlx"))
 }
 
-/// The adapter depends on sqlx, has migration files and embeds them with `sqlx::migrate!`.
+/// Each adapter depends on sqlx, has migration files and embeds them with `sqlx::migrate!`.
 pub(crate) fn migrations_not_embedded(root: &Path) -> Vec<String> {
-    let dir = root.join(POSTGRES);
     let mut wrong = Vec::new();
-    if !depends_on_sqlx(&read(&dir.join("Cargo.toml"))) {
-        wrong.push(format!("{POSTGRES}/Cargo.toml: no `sqlx` dependency"));
-    }
-    if sql_files(&dir.join("migrations")).is_empty() {
-        wrong.push(format!("{POSTGRES}/migrations holds no .sql file"));
-    }
-    let embeds = working_files(&dir.join("src"))
-        .iter()
-        .any(|p| code(&read(p)).any(|l| l.contains("migrate!(")));
-    if !embeds {
-        wrong.push(format!("{POSTGRES}/src: no `sqlx::migrate!(…)`"));
+    for adapter in POSTGRES {
+        let dir = root.join(adapter);
+        if !depends_on_sqlx(&read(&dir.join("Cargo.toml"))) {
+            wrong.push(format!("{adapter}/Cargo.toml: no `sqlx` dependency"));
+        }
+        if sql_files(&dir.join("migrations")).is_empty() {
+            wrong.push(format!("{adapter}/migrations holds no .sql file"));
+        }
+        let embeds = working_files(&dir.join("src"))
+            .iter()
+            .any(|p| code(&read(p)).any(|l| l.contains("migrate!(")));
+        if !embeds {
+            wrong.push(format!("{adapter}/src: no `sqlx::migrate!(…)`"));
+        }
     }
     wrong
 }
@@ -163,10 +173,10 @@ fn arch_no_background_task() {
 }
 
 #[test]
-fn arch_postgres_adapter_embeds_its_migrations() {
+fn arch_postgres_adapters_embed_their_migrations() {
     crate::workspace();
     storage_rule(
-        "relay-postgres embeds its migrations",
+        "each Postgres adapter embeds its migrations",
         &migrations_not_embedded(&root()),
     );
 }

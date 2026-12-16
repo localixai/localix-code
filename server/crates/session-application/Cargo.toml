@@ -1,0 +1,17 @@
+# The session service's use cases over ports (docs/SESSION.md): signing in, the session a cookie
+# names, the account's tokens refreshed one at a time, what a page asks of the relay, signing out
+# and the issuer's back-channel. Layer: application.
+[package]
+name = "session-application"
+description = "The session service's use cases over ports: sign-in, sessions, single-flight refresh, the page's asks."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+session-domain.workspace = true

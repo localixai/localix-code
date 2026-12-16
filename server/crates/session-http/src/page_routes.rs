@@ -1,0 +1,187 @@
+//! What the page asks (docs/SESSION.md): who is signed in, the machines, the trust log, a ticket,
+//! a renewal and sign-out. `GET`s need the session's cookie; `POST`s also pass the same-origin
+//! check first, and a refused one changes nothing.
+
+use crate::answer::{counted, json, refusal, refused, unavailable, with_cookie};
+use crate::cookies::{self, Cookie};
+use crate::guard::same_origin;
+use crate::{App, trail};
+use axum::body::{Body, to_bytes};
+use axum::extract::{RawQuery, State};
+use axum::http::{HeaderMap, Response, StatusCode};
+use session_application::Refusal;
+use session_wire as wire;
+use std::sync::Arc;
+
+/// `GET /auth/session`: `200` always, the cookie renewed to the time left or cleared.
+pub(crate) async fn session(State(app): State<Arc<App>>, headers: HeaderMap) -> Response<Body> {
+    let secret = cookies::read(&headers, cookies::SESSION);
+    let answer = match app.service.view(secret.as_deref()).await {
+        Ok(Some(view)) => {
+            let s = app.service.settings();
+            let sub = view.account.sub.as_str();
+            let body = wire::session_body(
+                &view.account.issuer,
+                sub,
+                &s.relay,
+                &s.client,
+                &view.profile,
+            );
+            let kept = Cookie::session(secret.unwrap_or_default(), view.left);
+            with_cookie(json(StatusCode::OK, body), &kept)
+        }
+        Ok(None) if secret.is_some() => with_cookie(
+            json(StatusCode::OK, wire::signed_out_body()),
+            &Cookie::clear_session(),
+        ),
+        Ok(None) => json(StatusCode::OK, wire::signed_out_body()),
+        Err(_down) => unavailable(),
+    };
+    counted(&app, "session", answer)
+}
+
+/// The relay's body passed as it came, or the refusal.
+fn passed(answer: Result<Vec<u8>, Refusal>) -> Response<Body> {
+    answer.map_or_else(refused, |body| json(StatusCode::OK, body))
+}
+
+/// `GET /auth/machines`.
+pub(crate) async fn machines(State(app): State<Arc<App>>, headers: HeaderMap) -> Response<Body> {
+    let secret = cookies::read(&headers, cookies::SESSION);
+    let answer = passed(app.service.machines(secret.as_deref()).await);
+    counted(&app, "machines", answer)
+}
+
+/// `GET /auth/log?after=<seq>`: `after` a number (absent: 0), else `400`.
+pub(crate) async fn log(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    RawQuery(query): RawQuery,
+) -> Response<Body> {
+    let answer = match after(query.as_deref()) {
+        Some(after) => {
+            let secret = cookies::read(&headers, cookies::SESSION);
+            passed(app.service.log(secret.as_deref(), &after.to_string()).await)
+        }
+        None => refusal(StatusCode::BAD_REQUEST, "malformed"),
+    };
+    counted(&app, "log", answer)
+}
+
+/// The `after` of a query: 0 when absent, nothing when it is not a number or comes twice.
+fn after(query: Option<&str>) -> Option<u64> {
+    let mut found = None;
+    for pair in query
+        .unwrap_or_default()
+        .split('&')
+        .filter(|p| !p.is_empty())
+    {
+        let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
+        if key != "after" {
+            continue;
+        }
+        let digits = !value.is_empty() && value.bytes().all(|b| b.is_ascii_digit());
+        if found.is_some() || !digits {
+            return None;
+        }
+        found = Some(value.parse().ok()?);
+    }
+    Some(found.unwrap_or(0))
+}
+
+/// A page's `POST` body, at most 1 KiB, once the same-origin check passed; else the refusal.
+async fn asked(app: &App, headers: &HeaderMap, body: Body) -> Result<Vec<u8>, Response<Body>> {
+    if !same_origin(headers, &app.origin) {
+        trail::cross_site("page");
+        return Err(refusal(StatusCode::FORBIDDEN, "cross_site"));
+    }
+    let bytes = to_bytes(body, wire::MAX_ASK).await;
+    bytes
+        .map(|b| b.to_vec())
+        .map_err(|_long| refusal(StatusCode::BAD_REQUEST, "malformed"))
+}
+
+/// `POST /auth/ticket`.
+pub(crate) async fn ticket(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    body: Body,
+) -> Response<Body> {
+    let answer = match asked(&app, &headers, body).await {
+        Err(refused) => refused,
+        Ok(bytes) => match wire::read_ticket_ask(&bytes) {
+            None => refusal(StatusCode::BAD_REQUEST, "malformed"),
+            Some(purpose) => {
+                let secret = cookies::read(&headers, cookies::SESSION);
+                match app.service.ticket(secret.as_deref(), &purpose).await {
+                    Ok(t) => json(
+                        StatusCode::OK,
+                        wire::ticket_body(&t.ticket, &t.token_digest, t.expires_in, t.deadline),
+                    ),
+                    Err(r) => refused(r),
+                }
+            }
+        },
+    };
+    counted(&app, "ticket", answer)
+}
+
+/// `POST /auth/keep`.
+pub(crate) async fn keep(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    body: Body,
+) -> Response<Body> {
+    let answer = match asked(&app, &headers, body).await {
+        Err(refused) => refused,
+        Ok(bytes) => match wire::read_keep(&bytes) {
+            None => refusal(StatusCode::BAD_REQUEST, "malformed"),
+            Some(device) => {
+                let secret = cookies::read(&headers, cookies::SESSION);
+                match app.service.keep(secret.as_deref(), &device).await {
+                    Ok(deadline) => json(StatusCode::OK, wire::keep_body(deadline)),
+                    Err(r) => refused(r),
+                }
+            }
+        },
+    };
+    counted(&app, "keep", answer)
+}
+
+/// `POST /auth/signout`: `204`, also with no session; the cookie cleared.
+pub(crate) async fn signout(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    body: Body,
+) -> Response<Body> {
+    let answer = match asked(&app, &headers, body).await {
+        Err(refused) => refused,
+        Ok(_body) => {
+            let secret = cookies::read(&headers, cookies::SESSION);
+            match app.service.sign_out(secret.as_deref()).await {
+                Ok(()) => with_cookie(
+                    json(StatusCode::NO_CONTENT, Vec::new()),
+                    &Cookie::clear_session(),
+                ),
+                Err(_down) => unavailable(),
+            }
+        }
+    };
+    counted(&app, "signout", answer)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::after;
+
+    #[test]
+    fn after_is_a_number_once() {
+        assert_eq!(after(None), Some(0));
+        assert_eq!(after(Some("after=12")), Some(12));
+        assert_eq!(after(Some("x=1&after=3")), Some(3));
+        assert_eq!(after(Some("after=")), None);
+        assert_eq!(after(Some("after=-1")), None);
+        assert_eq!(after(Some("after=1&after=2")), None);
+        assert_eq!(after(Some("after=99999999999999999999999")), None);
+    }
+}

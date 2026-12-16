@@ -1,0 +1,23 @@
+# The session service's store in memory (docs/SESSION.md, "Configuration", `kind = "memory"`): flows
+# and sessions in the process, gone when it exits; a lease per session for one refresh at a time.
+# Layer: infrastructure.
+[package]
+name = "session-memory"
+description = "The session service's flows and sessions in memory, with a lease per session."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+session-domain.workspace = true
+session-application.workspace = true
+# The lease: an async lock per session, held across the issuer's answer.
+tokio = { workspace = true, features = ["sync"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt", "macros", "time"] }

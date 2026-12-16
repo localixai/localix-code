@@ -23,10 +23,12 @@ against a stand-in issuer and relay.
 
 ## Address
 
-The service answers under the page's own origin, at the path `/auth`: `https://code.localix.ai/auth/…`,
-or `http://localhost:8787/code/auth/…` on the local stand, where the proxy in front passes the
-path whole. Its **origin** is the page's (`https://code.localix.ai`); every answer is for that
-origin alone and none carries a CORS header. A path outside the table is `404`.
+The service answers under the page's own origin, at the configured `path`, `/auth`:
+`https://code.localix.ai/auth/…`, or `http://localhost:8787/code/auth/…` on the local stand, where
+the proxy in front passes the path whole (`path = "/code/auth"` there). Its **origin** is the
+page's (`https://code.localix.ai`); every answer is for that origin alone and none carries a CORS
+header. A path outside the table is `404`; a method an endpoint does not take is `405`. The table
+names the endpoints under `/auth`; on another `path` they move with it.
 
 | Endpoint | Who | What |
 | --- | --- | --- |
@@ -56,19 +58,23 @@ answer clears it. The service reads no other cookie and sets none.
 
 `GET /auth/signin` takes `provider` (`github` or `google`; absent: the issuer offers its ways),
 `quiet` (`1`: the issuer answers with nothing shown, `prompt=none`) and `return` (where the page
-was: a path of this origin starting with `/` and not `//`, at most 2048 bytes; anything else is
-`/`). It keeps a flow for 10 minutes (state and nonce of 16 random bytes each, a PKCE verifier of
+was: a path of this origin starting with `/` and not `//`, at most 2048 bytes, with no `\`, no
+whitespace and no control character; anything else is `/`). It keeps a flow for 10 minutes (state and nonce of 16 random bytes each, a PKCE verifier of
 32, the return path, whether it was quiet), sets the flow's cookie, and answers `303` to the
 issuer's authorization endpoint with `response_type=code`, `client_id`, the exact `redirect_uri`
-(`<origin>/auth/callback`), `scope=openid email profile`, `state`, `nonce`,
+(`<origin><path>/callback`: `https://code.localix.ai/auth/callback`), `scope=openid email profile`, `state`, `nonce`,
 `code_challenge` (S256), and `provider` or `prompt=none` where asked. While the issuer's
-discovery has not been read, `503`.
+discovery has not been read (it is read on the first sign-in and kept once it names the
+configured issuer), or the store does not answer, `503 {"error":"unavailable"}` and no cookie. A
+query that cannot be read (a key given twice) is `400 {"error":"malformed"}`.
 
 `GET /auth/callback` ends the flow the cookie names, whatever comes of it: the flow is taken out
-and its cookie cleared at once, so an answer is read once.
+and its cookie cleared at once, so an answer is read once. The store not answering is `503
+{"error":"unavailable"}`, the flow's cookie cleared all the same.
 
 - No flow cookie, an unknown or expired flow, or a `state` that is not the flow's: `303` to `/`
-  with `?signin=forged`. Nothing is exchanged.
+  with `?signin=forged` (the origin's root: with no flow there is no return path to trust).
+  Nothing is exchanged.
 - The issuer's `error`: `303` to the return path with `?signin=<error>` (`access_denied`,
   `login_required`, `interaction_required`, …: the issuer's own code when it is `a-z_`, 1 to 64
   characters, else `error`). A quiet flow's `login_required` is how a page learns that a press is
@@ -77,8 +83,10 @@ and its cookie cleared at once, so an answer is read once.
   flow's verifier). The answer must hold an ID token that verifies: RS256 by a key of the issuer's
   JWKS, `iss` the issuer, `aud` this client, `nonce` the flow's, `exp` not passed, a `sub`, a
   `sid`. Then UserInfo is asked once with the access token, and its `sub` must be the ID token's.
-  Any of these failing: `303` to the return path with `?signin=failed`, nothing kept. All holding:
-  a session is made (below), its cookie set, and the answer is `303` to the return path.
+  Any of these failing, or an answer with no refresh token: `303` to the return path with
+  `?signin=failed`, nothing kept. All holding: a session is made (below), its cookie set, and the
+  answer is `303` to the return path. `?signin=` goes before a fragment and after a query the
+  return path already has (`&signin=`).
 
 A browser that already holds a live session and signs in again gets a new session; the old one
 ends as by `signout`.
@@ -109,19 +117,24 @@ Every request below is the page's own: `GET`s need the session cookie; `POST`s a
 and the header `X-Localix-Code: 1`, which no cross-site form or script can add. A `POST` without
 them is `403 {"error":"cross_site"}` and changes nothing. Every answer is JSON with
 `Cache-Control: no-store`. No session answers `401 {"error":"signed_out"}` (and clears the
-cookie); the issuer or the relay out of reach answers `503 {"error":"unavailable"}`.
+cookie); the issuer, the relay or the store out of reach answers `503 {"error":"unavailable"}`.
+A `POST`'s body is read only once the same-origin check passed.
 
 - `GET /auth/session` is `200` always:
   `{"signedIn":false}`, or
   `{"signedIn":true,"account":{"issuer":"…","sub":"…"},"relay":"<the relay's address>",
   "client":"code-web","profile":{"name","email","login","picture"}}` with each profile field a
-  string or `null` (`email` only a verified one; `picture` only an `https://` address). The
-  profile is asked of UserInfo again when the one kept is older than a day, on this request; a
-  UserInfo that does not answer leaves the one kept.
+  string or `null` (`email` only a verified one; `login` UserInfo's `preferred_username`;
+  `picture` only an `https://` address). Signed in, the answer sets the session's cookie again
+  with `Max-Age` the seconds now left; a cookie that names no live session is cleared. The
+  profile is asked of UserInfo again when the one kept is older than a day, on this request,
+  with an access token a refresh gives (no `resource`); a UserInfo that does not answer leaves
+  the one kept, and a refresh refused as gone ends the session (`{"signedIn":false}`).
 - `GET /auth/machines` is the relay's `GET /v1/machines` for the account, its body passed as it
   came (`200`), or the relay's refusal as `502 {"error":"relay"}`.
-- `GET /auth/log?after=<seq>` is the relay's `GET /v1/log`, its body passed as it came. The page
-  checks every entry itself; this service vouches for none.
+- `GET /auth/log?after=<seq>` is the relay's `GET /v1/log`, its body passed as it came (`after`
+  absent is `0`; one that is not a number, or given twice, is `400 {"error":"malformed"}`). The
+  page checks every entry itself; this service vouches for none.
 - `POST /auth/ticket` with `{"purpose":"connect","device":"<32 hex>"}` or `{"purpose":"enroll"}`
   (anything else, or over 1 KiB, `400 {"error":"malformed"}`) asks the relay's `POST /v1/ticket`
   with the account's token and the page's origin, and answers
@@ -145,7 +158,9 @@ cookie); the issuer or the relay out of reach answers `503 {"error":"unavailable
 `iss` the issuer, `aud` this client, `iat` within 2 minutes, the `events` member naming
 `http://schemas.openid.net/event/backchannel-logout`, no `nonce`, a `jti` not seen in the last 2
 minutes, and a `sid` or a `sub`. Then every session of that `sid` (else of that account) ends.
-`200` when taken (also when no session matched), `400` otherwise; never a redirect or a cookie.
+`200` when taken (also when no session matched), `400` otherwise (a body that is not the form
+included); never a redirect or a cookie, and none of the page's headers is asked for. The store
+not answering is `503`.
 
 ## What the service keeps, sees and logs
 
@@ -156,13 +171,16 @@ discovery and keys, each session's relay token, the back-channel's seen `jti`s. 
 account's profile and machines' names and the trust log's public entries; never a device's
 private key, a code, or what a stream carries. Logs carry the first 8 characters of an id and a
 refusal's reason, never a cookie, a token, a ticket, a `code`, a `state` or an email.
-`/metrics` (on `metrics_bind` only) counts requests by endpoint and outcome, with no id.
+`/metrics` (on `metrics_bind` only) counts requests by endpoint and status
+(`session_requests_total{endpoint,status}`), with no id.
 
 ## Configuration
 
 `session-server --config <file.toml>` serves; `session-server migrate` brings the Postgres store
 to head with `SESSION_SERVER_DATABASE_OWNER_URL` and stops. Unknown keys are refused; times are
-seconds. The client's secret and the sealing key are never in the file: `SESSION_SERVER_CLIENT_SECRET`
+seconds. The issuer and the relay are `https://`, or `http://` on a loopback host, with no
+trailing slash; the origin is the same with no path; `path` is `/segment[/segment]`; `idle` is at
+most `max`; every time is above zero. The client's secret and the sealing key are never in the file: `SESSION_SERVER_CLIENT_SECRET`
 and `SESSION_SERVER_SEAL_KEY` (32 bytes as base64url) are read from the environment, and the
 service refuses to start without either.
 

@@ -107,10 +107,11 @@ describe('images', () => {
     })
   })
 
-  test('builds the relay and the Web as their GHCR images, for linux/amd64', () => {
+  test('builds the relay, the session service and the Web as their GHCR images, for linux/amd64', () => {
     const images = job('images').strategy?.matrix.include.map((each) => each['image'])
     expect(images).toEqual([
       'ghcr.io/localixai/localix-code-relay',
+      'ghcr.io/localixai/localix-code-session',
       'ghcr.io/localixai/localix-code-web',
     ])
     expect(script('images')).toContain('--platform linux/amd64')

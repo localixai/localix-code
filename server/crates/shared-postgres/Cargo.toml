@@ -1,0 +1,19 @@
+# What both Postgres adapters of Localix Code's database `code` share (AGENTS.md, "Migrations"): the
+# migration runner with its advisory lock, the check at start that the schema is the one a binary
+# embeds, the runtime role's pool and their errors. Each context keeps its own migrations and its
+# own table of applied ones. Layer: infrastructure, of no context.
+[package]
+name = "shared-postgres"
+description = "The migration runner, the schema check and the pool both Postgres adapters of `code` share."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# The pool, the queries and the migrator.
+sqlx.workspace = true

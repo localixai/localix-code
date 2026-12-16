@@ -8,9 +8,9 @@ use std::path::Path;
 use crate::files::{name, read, working_files};
 
 /// The crates whose store ports must be async.
-const APPLICATIONS: &[&str] = &["relay-application"];
+const APPLICATIONS: &[&str] = &["relay-application", "session-application"];
 /// Where the ports' boxed-future aliases may be defined.
-const ALIAS_CRATES: &[&str] = &["relay-application"];
+const ALIAS_CRATES: &[&str] = &["relay-application", "session-application"];
 
 /// A file's text without `//` comments.
 fn without_comments(text: &str) -> String {

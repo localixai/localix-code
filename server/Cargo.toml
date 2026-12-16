@@ -1,5 +1,7 @@
 # Localix Code's server: the relay that joins a person's machines (localixd) to their other
-# devices (docs/RELAY.md), and later Code's own server at code.localix.ai. A Cargo workspace of
+# devices (docs/RELAY.md), and the session service that signs a person's browser in to Code at
+# code.localix.ai (docs/SESSION.md), two contexts that share no crate but shared-postgres (the
+# Postgres adapters' migration runner, schema check and pool, of no context). A Cargo workspace of
 # its own (AGENTS.md), apart from the daemon's (`../localixd`), which takes the relay's crates by
 # path for its tests. The layers are an onion, checked by `tests/repo.rs` (AGENTS.md, "Layers"):
 #
@@ -10,6 +12,10 @@
 #   interface       relay-http          the endpoints and WebSockets
 #   bootstrap       relay-server        the binary
 #   tests           relay-testkit (a dev-dependency), server-rules (`tests/`)
+#
+#   and the session service's own onion: session-domain (core), session-application,
+#   session-wire (protocol), session-crypto, session-memory, session-postgres, session-upstream
+#   (infrastructure), session-http (interface), session-server (bootstrap)
 [workspace]
 resolver = "3"
 members = ["crates/*", "tests"]
@@ -34,6 +40,15 @@ relay-postgres = { path = "crates/relay-postgres" }
 relay-issuer = { path = "crates/relay-issuer" }
 relay-http = { path = "crates/relay-http" }
 relay-testkit = { path = "crates/relay-testkit" }
+shared-postgres = { path = "crates/shared-postgres" }
+session-domain = { path = "crates/session-domain" }
+session-application = { path = "crates/session-application" }
+session-wire = { path = "crates/session-wire" }
+session-crypto = { path = "crates/session-crypto" }
+session-memory = { path = "crates/session-memory" }
+session-postgres = { path = "crates/session-postgres" }
+session-upstream = { path = "crates/session-upstream" }
+session-http = { path = "crates/session-http" }
 # JSON: the frames, the log's bodies, the issuer's answers, JWT claims.
 serde = { version = "=1.0.230", default-features = false, features = ["derive", "alloc"] }
 serde_json = { version = "=1.0.157", default-features = false, features = ["alloc"] }
@@ -46,6 +61,9 @@ sha2 = { version = "=0.11.3", default-features = false }
 # refuses small-order keys and non-canonical signatures. ring lost: its Ed25519 takes small-order
 # keys, and it is C and assembly.
 ed25519-dalek = { version = "=3.0.0", default-features = false }
+# The session service's refresh tokens sealed at rest (session-crypto, docs/SESSION.md): the
+# daemon's pin and features, so both workspaces hold one AES-GCM.
+aes-gcm = { version = "=0.11.1", default-features = false, features = ["aes", "alloc", "zeroize"] }
 # The operating system's random source (relay-crypto).
 getrandom = { version = "=0.4.3", default-features = false, features = ["std"] }
 # The HTTP server and its runtime (interface and bootstrap).

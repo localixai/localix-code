@@ -1,9 +1,12 @@
 #!/bin/sh
-# The relay's acceptance cases (tests/acceptance/relay, AGENTS.md R8): relay-server built from this
-# workspace, then driven over HTTP and WebSockets as docs/RELAY.md says, by node:test, with a test
-# issuer of its own (tests/acceptance/lib/issuer.mjs). Every case runs on the memory store, then
-# on Postgres: one postgres:18.7-alpine container for the run (Docker), each relay in a database of
-# its own that `relay-server migrate` brought to head. Exit 0 only when every case passed on both.
+# The acceptance cases (AGENTS.md R8): the relay's (tests/acceptance/relay, docs/RELAY.md) and the
+# session service's (tests/acceptance/session, docs/SESSION.md). relay-server and session-server
+# are built from this workspace, then driven over HTTP and WebSockets as their contracts say, by
+# node:test, with a test issuer of its own (tests/acceptance/lib/issuer.mjs; the session's cases
+# add a whole stand-in provider and a stand-in relay, lib/oidc.mjs and lib/session.mjs). Every case
+# runs on the memory store, then on Postgres: one postgres:18.7-alpine container for the run
+# (Docker), each server in a database of its own that its `migrate` brought to head. Exit 0 only
+# when every case passed on both.
 #
 #   scripts/acceptance              build, then both stores
 #   scripts/acceptance --memory     the memory store alone (no Docker)
@@ -12,11 +15,12 @@ set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
-cargo build --locked -p relay-server
+cargo build --locked -p relay-server -p session-server
 RELAY_SERVER_BIN="$root/target/debug/relay-server"
-export RELAY_SERVER_BIN TZ=UTC
+SESSION_SERVER_BIN="$root/target/debug/session-server"
+export RELAY_SERVER_BIN SESSION_SERVER_BIN TZ=UTC
 
-cases() { find tests/acceptance/relay -name '*.test.mjs' | sort; }
+cases() { find tests/acceptance/relay tests/acceptance/session -name '*.test.mjs' | sort; }
 
 echo "acceptance: the memory store"
 # shellcheck disable=SC2046 # one argument per test file.

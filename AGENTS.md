@@ -62,7 +62,12 @@ live in Code's own Postgres database, `code` (roles `code_owner` for `relay-serv
 a change to the relay runs the daemon's CI and the browser's too; nothing in the product imports
 it. Its image and the Web's (`apps/web/Dockerfile`) are released to GHCR by a `server-v<version>`
 tag (`.github/workflows/server-release.yml`), for code.localix.ai; the workspace's local stand
-(`lab-local`) runs the relay at `http://localhost:8787/relay`, built from this tree.
+(`lab-local`) runs the relay at `http://localhost:8787/relay`, built from this tree. Beside the
+relay, `server/` holds Localix Code's session service (`session-server`, a second context of the
+same workspace, [server/docs/SESSION.md](server/docs/SESSION.md)): it signs a browser in and
+holds the account's tokens for the page, keeps its sessions in schema `session` of the same
+database (role `code_session`), and releases as `ghcr.io/localixai/localix-code-session` with the
+relay's image.
 
 ## Always
 

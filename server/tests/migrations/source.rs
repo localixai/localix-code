@@ -1,14 +1,14 @@
-//! The migration files as the rules read them: the directory of AGENTS.md, Migrations, each
-//! file's name, text, version, whether it is a no-transaction file, and its statements.
+//! The migration files as the rules read them: each Postgres adapter's directory of AGENTS.md,
+//! Migrations, each file's name, text, version, whether it is a no-transaction file, and its
+//! statements.
 
 use std::path::{Path, PathBuf};
 
 use crate::lexer::{Stmt, statements};
 
-/// The directory of the migrations, relative to the workspace root.
-pub(crate) const DIR: &str = "crates/relay-postgres/migrations";
-/// The checksum snapshot, relative to the workspace root.
-pub(crate) const SUM: &str = "crates/relay-postgres/migrations.sum";
+/// The Postgres adapters, one per context, relative to the workspace root: each holds its
+/// `migrations/` and its checksum snapshot `migrations.sum`.
+pub(crate) const ADAPTERS: &[&str] = &["crates/relay-postgres", "crates/session-postgres"];
 /// sqlx's directive for a file run outside a transaction, the whole first line.
 pub(crate) const NO_TRANSACTION: &str = "-- no-transaction";
 
@@ -31,11 +31,11 @@ pub(crate) struct Migration {
     pub(crate) exact_directive: bool,
 }
 
-/// Every entry of the directory by name, sorted, or why there is none to check.
-pub(crate) fn entries() -> Result<Vec<(String, PathBuf)>, String> {
-    let dir = root().join(DIR);
+/// Every entry of `adapter`'s migrations directory by name, sorted, or why there is none to check.
+pub(crate) fn entries(adapter: &str) -> Result<Vec<(String, PathBuf)>, String> {
+    let dir = root().join(adapter).join("migrations");
     let read = std::fs::read_dir(&dir)
-        .map_err(|e| format!("{DIR} cannot be read ({e}): AGENTS.md, Migrations"))?;
+        .map_err(|e| format!("{adapter}/migrations cannot be read ({e}): AGENTS.md, Migrations"))?;
     let mut out: Vec<(String, PathBuf)> = read
         .filter_map(Result::ok)
         .map(|e| (e.file_name().to_string_lossy().into_owned(), e.path()))
@@ -47,13 +47,13 @@ pub(crate) fn entries() -> Result<Vec<(String, PathBuf)>, String> {
     {
         Ok(out)
     } else {
-        Err(format!("{DIR} holds no migration file"))
+        Err(format!("{adapter}/migrations holds no migration file"))
     }
 }
 
-/// The `.sql` files of the directory, read; the test fails when there are none.
-pub(crate) fn migrations() -> Vec<Migration> {
-    let list = entries().unwrap_or_else(|e| panic!("{e}"));
+/// The `.sql` files of `adapter`'s directory, read; the test fails when there are none.
+pub(crate) fn migrations(adapter: &str) -> Vec<Migration> {
+    let list = entries(adapter).unwrap_or_else(|e| panic!("{e}"));
     list.into_iter()
         .filter(|(n, p)| Path::new(&n).extension().is_some_and(|x| x == "sql") && p.is_file())
         .map(|(file, path)| {

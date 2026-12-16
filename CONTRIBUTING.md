@@ -121,16 +121,18 @@ v<version>` says beforehand what the gate will say of the version.
 
 ### The server's images
 
-The relay (`server/`) and the Web (`apps/web` served by nginx) release together as images on a
+The relay and the session service (`server/`) and the Web (`apps/web` served by nginx) release
+together as images on a
 tag `server-v<version>` by `.github/workflows/server-release.yml` (its header says why each step
 is there), for linux/amd64, the platform's servers. The version is `server/Cargo.toml`'s
-`[workspace.package]` version, both images'. Set it, squash into `main`, and once `server-ci.yml`
+`[workspace.package]` version, every image's. Set it, squash into `main`, and once `server-ci.yml`
 and `vscode.yml` passed there, `git tag server-v<version> && git push origin server-v<version>`.
 
 1. `gate`: the tag is on `main`, names that version, and `server-ci.yml` and `vscode.yml` passed
    on the tree as tagged (`scripts/ci-passed.sh`).
-2. `images`, on the lab's `docker` runners, the two side by side:
-   `ghcr.io/localixai/localix-code-relay` from `server/Dockerfile`, and
+2. `images`, on the lab's `docker` runners, the three side by side:
+   `ghcr.io/localixai/localix-code-relay` from `server/Dockerfile`,
+   `ghcr.io/localixai/localix-code-session` from `server/session.Dockerfile`, and
    `ghcr.io/localixai/localix-code-web` from `apps/web/Dockerfile` after `bun install
    --frozen-lockfile` and `bun run build:app` (no `LOCALIX_ACCOUNT`: Localix ID and the relay at
    `https://code.localix.ai/relay`). Each is pushed as `:<version>` and `:<commit>` with a build
@@ -138,7 +140,7 @@ and `vscode.yml` passed there, `git tag server-v<version> && git push origin ser
    localixai/localix-code`), and the run's summary names each digest, which the deployment pins.
 
 A version already on GHCR is never pushed again: the run fails before it, and a fix is the next
-version. Run by hand (`gh workflow run server-release.yml --ref main`) it builds both images and
+version. Run by hand (`gh workflow run server-release.yml --ref main`) it builds the images and
 pushes nothing. The deployment (the platform's cluster) takes a digest from the summary; nothing
 here reaches a server.
 

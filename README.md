@@ -96,8 +96,8 @@ Localix Code is free and made by a small lab without investors. If it saves you 
 
 Start with [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md); how the clients are
 built is in [docs/client-architecture.md](docs/client-architecture.md). The daemon,
-[localixd](localixd/README.md), lives in `localixd/` and the relay in `server/`, each with its
-own guide and checks.
+[localixd](localixd/README.md), lives in `localixd/` and the relay and the session service in
+`server/`, each with its own guide and checks.
 
 ## License
 
