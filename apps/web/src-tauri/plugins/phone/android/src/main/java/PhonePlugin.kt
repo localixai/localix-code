@@ -1,6 +1,7 @@
 package ai.localix.code.phone
 
 import android.app.Activity
+import android.content.res.Configuration
 import android.graphics.Color
 import android.view.View
 import android.webkit.JavascriptInterface
@@ -78,8 +79,13 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
       statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
       navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
     )
+    // Until the page tells its own, the phone's ground of the system's scheme: the window's theme
+    // paints the same behind the splash, so one colour stands from the splash to the first frame.
+    val night = (activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+      Configuration.UI_MODE_NIGHT_YES
+    val first = if (night) GROUND else LIGHT
     val content = activity.findViewById<View>(android.R.id.content)
-    content.setBackgroundColor(GROUND)
+    content.setBackgroundColor(first)
     ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
       val edges = insets.getInsets(
         WindowInsetsCompat.Type.systemBars() or
@@ -93,7 +99,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     ViewCompat.requestApplyInsets(content)
     // The web view's own ground until the page paints: the page's, so nothing grey flashes
     // between the splash and the first screen.
-    webView.setBackgroundColor(GROUND)
+    webView.setBackgroundColor(first)
     webView.addJavascriptInterface(Bridge(), "LocalixWindow")
   }
 
@@ -247,9 +253,10 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   }
 
   private companion object {
-    /** The page's dark ground (`--lx-bg`, oklch 0.135), so the bars and the page read as one. */
-    const val GROUND = 0xFF080808.toInt()
-    /** The page's light ground (`--lx-bg`, oklch 0.98), when the person's colour mode is light. */
-    const val LIGHT = 0xFFF8F8F8.toInt()
+    /** The phone's dark ground (`--lx-ground` of the token sheet's phone block), so the bars,
+     *  the splash and the page read as one; the theme's `values-night` paints the same. */
+    const val GROUND = 0xFF000000.toInt()
+    /** The phone's light ground, when the person's colour mode is light (`values`). */
+    const val LIGHT = 0xFFF7F7F7.toInt()
   }
 }
