@@ -90,6 +90,10 @@
 - The composer no longer steps down as a reload goes on: where the branch and changes chips
   stood over it for a folder, their place is kept from the first frame until the folder's Git is
   read again.
+- The Web says what its page may load and run (Content-Security-Policy): scripts and styles from
+  its own origin alone, no inline script and no eval, requests to its own origin and to a localixd
+  of this computer, pictures over https, nothing framed or embedded. A script injected into the
+  page does not run.
 - A reload no longer flashes or jumps at its start: the first frame is the window's own ground
   in the person's Appearance (not a white page while the script is read); the chats' placeholders
   stand under the new session's row, where the chats come, and are one line tall where the rows

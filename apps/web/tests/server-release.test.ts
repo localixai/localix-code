@@ -163,4 +163,28 @@ describe("the Web's image", () => {
     expect(nginx).toContain("frame-ancestors 'none'")
     expect(nginx).toContain('Referrer-Policy')
   })
+
+  test('says what the page may load and run: its own scripts alone, nothing inline or evaluated', () => {
+    const policy = /Content-Security-Policy "([^"]+)"/.exec(nginx)?.[1] ?? ''
+    const directives = Object.fromEntries(
+      policy.split(';').map((part) => {
+        const [name = '', ...values] = part.trim().split(/\s+/)
+        return [name, values]
+      }),
+    )
+    expect(directives['default-src']).toEqual(["'self'"])
+    // No inline script, no eval, no other origin: a script injected into the page does not run.
+    expect(directives['script-src']).toEqual(["'self'"])
+    expect(directives['object-src']).toEqual(["'none'"])
+    expect(directives['base-uri']).toEqual(["'self'"])
+    expect(directives['form-action']).toEqual(["'self'"])
+    expect(directives['frame-ancestors']).toEqual(["'none'"])
+    // Requests go to this origin (the session service, the relay) and to this computer's daemon.
+    expect(directives['connect-src']).toEqual([
+      "'self'",
+      'wss://$host',
+      'ws://127.0.0.1:*',
+      'ws://localhost:*',
+    ])
+  })
 })
