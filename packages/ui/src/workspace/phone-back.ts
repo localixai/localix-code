@@ -4,6 +4,10 @@
  * ‹ close the top one, and what shut by itself (a pick in the drawer) gives its step back. The
  * history holds only how deep the person is (`depth` in its state); the layers are the
  * workspace's. Nothing is pushed in the window's layout, whose layers are side by side.
+ *
+ * What leaves the page from a layer (another machine picked in the drawer loads the page anew)
+ * waits for the layer's step back (`afterBack`): a step back under way stops a load begun before
+ * it, and the pick then did nothing.
  */
 import { useEffect, useRef } from 'react'
 
@@ -24,6 +28,24 @@ export function depthOf(state: unknown): number {
 export function shutBy(layers: readonly BackLayer[], to: number): BackLayer[] {
   const open = layers.filter((layer) => layer.open)
   return open.slice(Math.max(0, to)).toReversed()
+}
+
+/** What waits for the history to settle before it leaves the page. */
+const leaving: (() => void)[] = []
+
+/** Runs what waited, in the order it was asked. */
+function leave(): void {
+  for (const run of leaving.splice(0)) run()
+}
+
+/**
+ * Runs `run` once no step back of the page's own is under way: at once where the history holds
+ * no layer of ours, else after the layers' steps have been given back (the hook below says when).
+ * For what loads another page from inside a layer.
+ */
+export function afterBack(run: () => void): void {
+  if (depthOf(globalThis.history?.state) === 0) run()
+  else leaving.push(run)
 }
 
 /** Keeps the tab's history as deep as the open `layers` (bottom first), while `on`. */
@@ -49,6 +71,8 @@ export function usePhoneBack(on: boolean, layers: readonly BackLayer[]): void {
       history.go(wanted - depth.current)
       depth.current = wanted
     }
+    // No step back was asked for: nothing can stop a load, so what waited leaves now.
+    if (going.current === 0) leave()
   })
   useEffect(() => {
     const back = () => {
@@ -56,6 +80,8 @@ export function usePhoneBack(on: boolean, layers: readonly BackLayer[]): void {
       if (going.current > 0) {
         going.current -= 1
         depth.current = to
+        // The page's own step back has arrived: a load begun now is not stopped by it.
+        if (going.current === 0) leave()
         return
       }
       const shut = shutBy(latest.current, to)

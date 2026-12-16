@@ -19,6 +19,7 @@ import type { MachineRow } from '../machines/machine-rows.ts'
 import { isOwn, machineRows, REACHED, rowLine } from '../machines/machine-rows.ts'
 import { usePlaces, useSlots } from '../slots.tsx'
 import type { CrumbsProps } from './crumbs-props.ts'
+import { afterBack } from './phone-back.ts'
 import { putPlacesOver, showPlaces } from './places-over.ts'
 import {
   escapeBack,
@@ -101,8 +102,10 @@ function Page(props: CrumbsProps & { readonly view: ViewState | null }) {
     if (row.id === current) showPlaces('projects')
     else if (!REACHED[row.status]) details(row, false)
     else {
+      // The pick loads the page anew: only once the shut layer's step back has arrived, or the
+      // step stops the load and the pick does nothing (`phone-back.ts`).
       putPlacesOver(false)
-      props.pickServer(row.id)
+      afterBack(() => props.pickServer(row.id))
     }
   }
   const draw = (row: MachineRow) => (
