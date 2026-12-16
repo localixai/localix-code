@@ -1,7 +1,6 @@
 #!/bin/sh
-# The server's checks from one entry point (AGENTS.md R14, LS-GATE-1): the same commands by hand,
-# in the git hooks (../lefthook.yml) and in CI (../.github/workflows/server-ci.yml), so they
-# cannot drift apart.
+# The server's checks from one entry point (AGENTS.md R14, LS-GATE-1): the same commands by hand
+# and in the git hooks (../lefthook.yml), so they cannot drift apart.
 #
 #   scripts/check               the fast checks, then every test, the wasm build and cargo-deny
 #   scripts/check --fast        seconds, for hooks: shellcheck, fmt, clippy, the repository's rules

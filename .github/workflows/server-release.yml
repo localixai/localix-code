@@ -14,10 +14,8 @@
 # second build of it fails before pushing, and a fix is the next version.
 #
 # The version is server/Cargo.toml's (`[workspace.package]`), the one version of the three images.
-# Nothing is pushed before the gate: the tag is on main, names that version, and the server's CI
-# (server-ci.yml) and the workspace's (vscode.yml, which checks the page and the packages it is
-# built from) passed on the tree as tagged (scripts/ci-passed.sh), so no check runs twice; the
-# server's acceptance cases, which no push runs, are run here after the gate. The page
+# Nothing is pushed before the gate: the tag is on main and names that version. No check runs
+# here: the checks are the person's own before the tag (CONTRIBUTING.md, "Releasing"). The page
 # is built here with the Bun of the root package.json, from the lockfile, with no LOCALIX_ACCOUNT:
 # it signs in to id.localix.ai and reaches the relay at https://code.localix.ai/relay
 # (apps/web/src/host/account-config.ts). The relay and the session service build in their images
@@ -47,7 +45,6 @@ jobs:
     runs-on: localix
     timeout-minutes: 30
     permissions:
-      actions: read
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,30 +58,11 @@ jobs:
           version=$(awk -F'"' '/^\[workspace\.package\]/ { on = 1; next } /^\[/ { on = 0 } on && /^version = / { print $2; exit }' server/Cargo.toml)
           [ "server-v$version" = "$GITHUB_REF_NAME" ] \
             || { echo "::error::the tag is $GITHUB_REF_NAME, server/Cargo.toml says $version"; exit 1; }
-      - name: CI passed on the tree as tagged
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          scripts/ci-passed.sh server-ci.yml "$GITHUB_SHA"
-          scripts/ci-passed.sh vscode.yml "$GITHUB_SHA"
-
-  acceptance:
-    # Both servers built and held to their docs on both stores (server/scripts/acceptance): the
-    # heavy run no push makes (server-ci.yml), made here before anything is built to publish.
-    needs: gate
-    # After a passed gate, or with none (a run by hand rehearses the release whole).
-    if: ${{ !cancelled() && needs.gate.result != 'failure' }}
-    permissions:
-      contents: read
-    uses: ./.github/workflows/server-ci.yml
-    with:
-      only: acceptance
 
   images:
-    needs: [gate, acceptance]
-    # After a passed gate and its acceptance, or with none (a run by hand, which pushes nothing).
-    if: ${{ !cancelled() && needs.gate.result != 'failure' && needs.acceptance.result != 'failure' }}
+    needs: gate
+    # After a passed gate, or with none (a run by hand, which pushes nothing).
+    if: ${{ !cancelled() && needs.gate.result != 'failure' }}
     runs-on: [self-hosted, docker]
     # The Rust release builds in the relay's and the session's images are the long part.
     timeout-minutes: 60

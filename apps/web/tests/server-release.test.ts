@@ -73,22 +73,16 @@ describe('the run', () => {
 describe('gate', () => {
   test('runs for a tag only, and only reads', () => {
     expect(job('gate').if).toBe("github.ref_type == 'tag'")
-    expect(job('gate').permissions).toEqual({ actions: 'read', contents: 'read' })
+    expect(job('gate').permissions).toEqual({ contents: 'read' })
   })
 
-  test('the tag is on main, names the server version, and both CIs passed on the tree', () => {
+  test('the tag is on main and names the server version; no check runs in the release', () => {
     const gate = script('gate')
     expect(gate).toContain('git merge-base --is-ancestor "$GITHUB_SHA" origin/main')
     expect(gate).toContain('server/Cargo.toml')
-    expect(gate).toContain('scripts/ci-passed.sh server-ci.yml "$GITHUB_SHA"')
-    expect(gate).toContain('scripts/ci-passed.sh vscode.yml "$GITHUB_SHA"')
-  })
-
-  test("server-ci's push paths are a block list, the form scripts/ci-passed.sh reads", () => {
-    const ci = read('.github/workflows/server-ci.yml')
-    const paths = (Bun.YAML.parse(ci) as Workflow).on.push.paths ?? []
-    expect(paths).toContain('server/**')
-    for (const path of paths) expect(ci).toContain(`\n      - '${path}'\n`)
+    // The checks are the person's own before the tag: the release waits for none and runs none.
+    expect(gate).not.toContain('scripts/check')
+    expect(Object.keys(workflow.jobs)).toEqual(['gate', 'images'])
   })
 })
 

@@ -78,7 +78,7 @@ they test: run them (`localixd/scripts/check`, `bun run test:relay`) before call
 | R11 | LS-RS-1, LS-GATE-5 | Every crate takes the workspace lints; an exception is `#[expect(…, reason)]` on one item. | `tests/repo.rs` `arch_every_crate_takes_the_workspace_lints`, `arch_workspace_lints_are_at_least_the_template` |
 | R12 | LS-SEC-3 | No `unsafe`. | `unsafe_code = "forbid"` |
 | R13 | LS-SEC-1 | A token is read only as RS256 with a known `kid`, never a key source of its own; tickets are kept as their digest; the log names no token, ticket, hello or frame, and no guest's address. The session service keeps a cookie only as its SHA-256 and a refresh token only sealed, takes its two secrets from the environment alone, and logs no cookie, token, ticket, code, state or email. | **review**; `relay-crypto` and `session-upstream` unit tests; `tests/acceptance/session/` |
-| R14 | LS-GATE-1, LS-GATE-4 | The hooks and CI call `scripts/check`, nothing of their own. | `../.github/workflows/server-ci.yml`, `../lefthook.yml` |
+| R14 | LS-GATE-1, LS-GATE-4 | The hooks call `scripts/check`, nothing of their own; a person runs the same before a tag. CI checks nothing: it releases (the repository's CONTRIBUTING.md, "Releasing"). | `../lefthook.yml` |
 | R15 | LS-CORE-2, LS-EVT-1 | The store ports return boxed futures; nothing blocks on a future but the binary's `main`; no timer, sleep, interval or background task. A wait for one known moment (a proof's deadline, a socket's next ping, its silence or its token's deadline, a drain) is a `timeout`/`timeout_at` in the task that owns it. | `tests/repo/storage.rs` `arch_store_ports_are_async_and_never_blocked_on`, `arch_no_background_task`; clippy `disallowed-methods` |
 
 ## Migrations
@@ -118,11 +118,8 @@ The relay's and the session service's images are released with the Web's by a `s
 tag, the version this workspace's `Cargo.toml` (`[workspace.package]`) holds:
 `.github/workflows/server-release.yml` pushes `ghcr.io/localixai/localix-code-relay:<version>` and
 `ghcr.io/localixai/localix-code-session:<version>` (and `:<commit>`) for linux/amd64, each with a
-build provenance attestation, once the tag is on main and `server-ci.yml` passed on its tree
+build provenance attestation, once the tag is on main
 (the repository's CONTRIBUTING.md, "Releasing"). A version is published once; a fix is the next.
 
-The toolchain is `rust-toolchain.toml`'s, the daemon's. CI (`server-ci.yml` in the repository's
-`.github/workflows/`) runs `scripts/check` on every push that touches `server/`, and
-`scripts/check --all` for a pull request and when started by hand; the release runs the acceptance
-cases before it builds (`server-release.yml`). Run `scripts/check --all` yourself before a change
-to a store or to what the docs promise is called done.
+The toolchain is `rust-toolchain.toml`'s, the daemon's. No workflow runs the checks: `scripts/check` is run by hand before a change is called done, and
+`scripts/check --all` before a change to a store or to what the docs promise, and before a tag.
