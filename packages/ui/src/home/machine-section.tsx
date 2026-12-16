@@ -53,19 +53,13 @@ export function factsOf(machine: MachineView): ReadonlyArray<readonly [string, s
   return facts.filter(([, value]) => value !== '' && value !== '0')
 }
 
-export function Status(props: {
-  readonly state: ViewState
-  /** The machine is reached from afar (the relay, its address), not a localixd of this computer. */
-  readonly far?: boolean
-}) {
-  const { state } = props
-  const host = useHost()
-  const offered = useDaemonActions()
-  const { phase, daemon, problem } = state.connection
+/** localixd's version, and how long it is up while the link is ready. */
+function upLine(state: ViewState): string {
+  const { phase, daemon } = state.connection
   const { machine } = state
   const version = machine?.version ?? daemon?.version
   const started = machine ? Date.parse(machine.startedAt) : Number.NaN
-  const said = [
+  return [
     version ? `localixd ${version}` : 'localixd',
     phase === 'ready' && !Number.isNaN(started)
       ? `up ${spanOf((Date.now() - started) / 1000)}`
@@ -73,6 +67,22 @@ export function Status(props: {
   ]
     .filter(Boolean)
     .join(' · ')
+}
+
+export function Status(props: {
+  readonly state: ViewState
+  /** The machine is reached from afar (the relay, its address), not a localixd of this computer. */
+  readonly far?: boolean
+  /** The machine's state as its host knows it, said in place of the link's (a server of this
+   *  phone runs or not by its shell's word); the link's own trouble is then the line under it. */
+  readonly word?: string
+}) {
+  const { state } = props
+  const host = useHost()
+  const offered = useDaemonActions()
+  const { phase, problem } = state.connection
+  const { machine } = state
+  const said = upLine(state)
   const words = machineSaid(state, props.far === true)
   // One glyph, named for what it does: localixd restarted where it can be, else the link tried
   // again. Nothing while the machine waits on another device: no press here moves that.
@@ -84,8 +94,12 @@ export function Status(props: {
   return (
     <div className="lx-dstatus">
       <span className="lx-dstatus-text">
-        <span className="lx-dstatus-name" role="status" data-phase={phase}>
-          {words.name}
+        <span
+          className="lx-dstatus-name"
+          role="status"
+          data-phase={props.word === undefined ? phase : undefined}
+        >
+          {props.word ?? words.name}
         </span>
         <span className="lx-dstatus-said">{words.said ?? (problem ? problem.title : said)}</span>
       </span>

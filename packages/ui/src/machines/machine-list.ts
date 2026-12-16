@@ -38,10 +38,15 @@ export interface MachineEntry {
   readonly seen?: number
 }
 
-/** A host's own parts of a machine's page. `status` draws the page's first line from what
- *  localixd says while it runs (`running`), for a host that knows the machine's state better. */
+/** localixd's own line on a machine's page, under `word` where its host knows the machine's
+ *  state better than the link (a server of this phone says its shell's phase); with no word, the
+ *  link's own. */
+export type StatusLine = (word?: string) => ReactNode
+
+/** A host's own parts of a machine's page. `status` draws the page's first line, given
+ *  localixd's line to show under the host's own word while the machine runs. */
 interface OwnParts {
-  readonly status?: (running: ReactNode) => ReactNode
+  readonly status?: (link: StatusLine) => ReactNode
   readonly top: ReactNode
   readonly end: ReactNode
 }

@@ -5,7 +5,7 @@
  * is the page's first frame before the account answers (`WindowSkeleton`), `skeleton-kept` the
  * same naming where the window last stood; `no-project` a window with no project open on a
  * machine that answered (its side: the recent projects and every project's chats under its
- * name), `no-project-connecting` the same while the machine is reached, `no-project-folded` with
+ * name, two found by localixd under Other Sessions), `no-project-connecting` the same while the machine is reached, `no-project-folded` with
  * its side put away into the rail (where it stands beside the panes; a phone's drawer is shut
  * already). Presses go nowhere; what a frame presses is named in its address (`press=`), as a
  * story's are (`frame.tsx`).
@@ -54,7 +54,13 @@ const project = (name: string, days: number, now: number): ProjectRow => ({
 
 /** The machine's state in each window frame; none for the skeleton's. */
 function stateOf(name: string, now: number): ViewState {
-  const listed = listState(now)
+  const kept = listState(now)
+  // Two of the chats localixd found in an agent's own list: they fold under Other Sessions.
+  const found = new Set(kept.sessions.slice(-2).map((row) => row.id))
+  const sessions = kept.sessions.map((row) =>
+    found.has(row.id) ? { ...row, origin: 'found' as const } : row,
+  )
+  const listed = { ...kept, sessions }
   const projects = [project('atlas', 0, now), project('site', 1, now), project('infra', 12, now)]
   if (name !== 'no-project-connecting') return { ...listed, projects }
   return {

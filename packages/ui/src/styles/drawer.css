@@ -499,12 +499,21 @@ button.lx-places-title:active {
 }
 
 /* A day's name at the small text over its chats, each chat a row of 60px: its name at the body's
-   size over its agent, its time at the end. */
+   size over its agent, its time at the end. Other Sessions' line stands where a day's name does:
+   on the edge, in a day's name's type. */
 .lx-nav-glass .lx-group-label {
   margin-bottom: var(--lx-space-2);
+}
+
+.lx-nav-glass .lx-group-label,
+.lx-nav-glass .lx-other-sessions > .lx-fold-line {
   color: var(--lx-type-section-ink, var(--lx-fg-soft));
   font-size: var(--lx-type-section, var(--lx-text-sm));
   font-weight: var(--lx-type-section-weight, 500);
+}
+
+.lx-nav-glass .lx-other-sessions > .lx-fold-line {
+  padding-inline: var(--lx-nav-inset);
 }
 
 .lx-nav-glass .lx-session-group {

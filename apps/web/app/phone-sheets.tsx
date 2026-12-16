@@ -4,7 +4,7 @@
  * server's own sheet and its keys. A machine made opens at once, the page starting again on it.
  */
 import type { PhoneAgent } from '@localix-code/contracts'
-import type { OnThisPhone } from '@localix-code/ui'
+import type { OnThisPhone, StatusLine } from '@localix-code/ui'
 import {
   AddServer,
   ServerActs,
@@ -70,14 +70,14 @@ function OwnEnd(props: {
 function OwnState(props: {
   readonly reaches: Reaches
   readonly id: string
-  readonly running: ReactNode
+  readonly running: StatusLine
 }) {
   const server = useServer(props.reaches.servers, props.id)
-  return server ? <ServerState server={server} running={props.running} /> : <>{props.running}</>
+  return server ? <ServerState server={server} running={props.running} /> : <>{props.running()}</>
 }
 
 export const ownParts = (reaches: Reaches, id: string, keys: (id: string) => void) => ({
-  status: (running: ReactNode) => <OwnState reaches={reaches} id={id} running={running} />,
+  status: (running: StatusLine) => <OwnState reaches={reaches} id={id} running={running} />,
   top: <OwnTop reaches={reaches} id={id} />,
   end: <OwnEnd reaches={reaches} id={id} keys={keys} />,
 })

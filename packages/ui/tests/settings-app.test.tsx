@@ -1,7 +1,8 @@
 /**
  * What an app adds to Settings, as a person uses it: its update's row with the one action that
- * fits, pressed; About's links opened outside the app; the open-source programs it carries; and
- * nothing of these where the build takes no updates or carries nothing.
+ * fits, pressed; About's links opened outside the app; the open-source programs it carries; the
+ * app's version said once; and nothing of these where the build takes no updates or carries
+ * nothing.
  */
 import { afterAll, afterEach, expect, test } from 'bun:test'
 import { act } from 'react'
@@ -75,6 +76,17 @@ test('an update offers Update, and About opens where the app and the lab live', 
   expect(asked).toEqual(['update'])
   await act(async () => button(node, 'Open', 'Buy Us a Coffee')?.click())
   expect(opened).toEqual(['https://buymeacoffee.com/localix'])
+})
+
+test('the version is said once: by the update’s row where the app takes updates', async () => {
+  const node = await draw({
+    version: '0.1.0',
+    updates: updates({ ...AVAILABLE, app: { state: 'current' } }, []),
+    haptics: true,
+    open: () => undefined,
+  })
+  expect(node.textContent).toContain('Localix Code 0.1.0')
+  expect(node.textContent?.split('0.1.0')).toHaveLength(2)
 })
 
 test('a build that takes no updates shows no Updates', async () => {

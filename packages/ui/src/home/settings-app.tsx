@@ -3,8 +3,8 @@
  * its own (`Slots.app`, the phone's and the Mac's app): the hand's touches on or off (where the
  * app plays them), the app's own updates with the one action that fits (Check, Update, Install,
  * Restart, Retry) and the download's bar, whether the phone's servers update on their own (where
- * it runs any), and About: the app's version, where the app and the lab live,
- * Buy Us a Coffee, and the open-source programs the app carries, each opened outside the app.
+ * it runs any), and About: the app's version (where the update's row does not say it), where the
+ * app and the lab live, Buy Us a Coffee, and the open-source programs the app carries, each opened outside the app.
  * A host with none of these gives none, and nothing of them shows.
  */
 import { SettingsRow, SettingsSection } from '@localix-code/ui-kit'
@@ -127,14 +127,23 @@ function LinkRow(props: {
   )
 }
 
+const NO_UPDATES = () => () => undefined
+const NO_STATE = () => null
+
 export function AppSections({ app }: { readonly app: AppSettings }) {
+  // The version is said once: by the update's row where the app takes updates and knows where
+  // they stand, else by About's own row.
+  const { updates } = app
+  const told = useSyncExternalStore(updates?.subscribe ?? NO_UPDATES, updates?.snapshot ?? NO_STATE)
   return (
     <>
-      {app.updates === null ? null : <UpdatesSection updates={app.updates} />}
+      {updates === null ? null : <UpdatesSection updates={updates} />}
       <SettingsSection>
-        <SettingsRow label="Localix Code" hint={`Version ${app.version}`} inline>
-          {null}
-        </SettingsRow>
+        {told === null ? (
+          <SettingsRow label="Localix Code" hint={`Version ${app.version}`} inline>
+            {null}
+          </SettingsRow>
+        ) : null}
         {LINKS.map((link) => (
           <LinkRow
             key={link.url}

@@ -8,11 +8,11 @@
  */
 import type { PhonePhase, PhoneServer, PhoneServers } from '@localix-code/contracts'
 import { SettingsNotice } from '@localix-code/ui-kit'
-import type { ReactNode } from 'react'
 import { useState, useSyncExternalStore } from 'react'
 
 import { Button } from '../controls/button.tsx'
 import { Group, Row } from '../home/daemon-rows.tsx'
+import type { StatusLine } from '../machines/machine-list.ts'
 import { InstallLine } from './install-line.tsx'
 import { RemoveServer, RenameServer } from './server-asks.tsx'
 import type { AgentNames } from './server-versions.tsx'
@@ -55,13 +55,15 @@ const RUNS: { readonly [P in PhonePhase]: boolean } = {
 }
 
 /**
- * The server's state at the top of its page: while it runs, what localixd says of itself
- * (`running`: its version, how long it is up); otherwise the server's own phase in a word, since
- * a page that keeps asking a stopped server would say "Starting…" of one a person stopped.
+ * The server's state at the top of its page, always the server's own phase in a word, as the
+ * machines' list and the drawer say it: while it runs, under that word what localixd says of
+ * itself (`running`: its version, how long it is up, or why the chat cannot use it); otherwise
+ * "A server of this phone", since a page that keeps asking a stopped server would say
+ * "Starting…" of one a person stopped.
  */
-export function ServerState(props: { readonly server: PhoneServer; readonly running: ReactNode }) {
+export function ServerState(props: { readonly server: PhoneServer; readonly running: StatusLine }) {
   const { server } = props
-  if (RUNS[server.phase]) return <>{props.running}</>
+  if (RUNS[server.phase]) return <>{props.running(statusOf(server))}</>
   return (
     <div className="lx-dstatus">
       <span className="lx-dstatus-text">
