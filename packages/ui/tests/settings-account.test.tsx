@@ -75,7 +75,7 @@ test('signed in, the row names who and signs out; a code to approve is said whil
   signedIn.done()
   const joining = draw(OWN({ state: 'signedIn', name: 'Ana', joining: { code: '482 913' } }))
   expect(joining.element.textContent).toContain(
-    'Allow it on a machine of your account when it shows 482 913.',
+    'Allow it on one of your machines when it shows 482 913.',
   )
   joining.done()
 })

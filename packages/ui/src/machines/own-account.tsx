@@ -14,10 +14,12 @@ import type { ReactNode } from 'react'
 
 import { Button } from '../controls/button.tsx'
 import { accountRead, Avatar, shownName } from '../home/account-foot.tsx'
+import { Row } from '../home/daemon-rows.tsx'
 import { useHost } from '../host.tsx'
+import { usePhoneWindow } from '../lib/screen.ts'
 import { useSlots } from '../slots.tsx'
 
-const OUT = 'Sign in to see your account’s machines here.'
+const SIGN_IN_SAID = 'Sign in to see your account’s machines here.'
 
 /** Where this device stands in the account: the word at its row's end (none while the account
  *  itself cannot say), what is said under its name, and the way on where there is one. */
@@ -45,8 +47,8 @@ function standingOf(account: LocalixAccountView): Standing {
       word: 'Waiting for approval',
       said:
         joining.code === null
-          ? 'Open Localix Code on a machine of your account to allow it.'
-          : `Allow it on a machine of your account when it shows ${joining.code}.`,
+          ? 'Allow it in Localix Code on one of your machines.'
+          : `Allow it on one of your machines when it shows ${joining.code}.`,
       again: null,
     }
   if (problem && KEPT_OUT[account.standing])
@@ -84,57 +86,81 @@ function Profile(props: { readonly account: LocalixAccountView; readonly name: s
   )
 }
 
-function In(props: { readonly account: LocalixAccountView; readonly name: string }) {
+/** This device's row: its name, what is said of it, and where it stands or the way on. */
+function DeviceRow(props: { readonly standing: Standing; readonly self: string }) {
   const host = useHost()
+  const { standing } = props
+  return (
+    <SettingsRow inline label={props.self} hint={standing.said}>
+      <span className="lx-settings-actions">
+        {standing.word === null ? null : (
+          <span className="lx-profile-standing" role="status">
+            {standing.word}
+          </span>
+        )}
+        {standing.again === null ? null : (
+          <Button
+            look="quiet"
+            onClick={() => host.post({ type: 'account.signin', how: 'browser' })}
+          >
+            {standing.again}
+          </Button>
+        )}
+      </span>
+    </SettingsRow>
+  )
+}
+
+const MANAGE_SAID = 'Your profile and the ways you sign in.'
+const OUT_SAID = 'Your machines keep running.'
+
+/** The account's own page and Sign Out: with a pointer, each a row with its button; under a
+ *  finger the row itself is the button (Sign Out in the error tone), so nothing is said twice. */
+function Acts(props: { readonly issuer: string | null }) {
+  const host = useHost()
+  const phone = usePhoneWindow()
+  const { issuer } = props
+  const signOut = () => host.post({ type: 'account.signout' })
+  if (phone)
+    return (
+      <>
+        {issuer ? (
+          <Row
+            name="Manage Account"
+            detail={MANAGE_SAID}
+            open={() => window.open(issuer, '_blank', 'noopener,noreferrer')}
+          />
+        ) : null}
+        <Row name="Sign Out" detail={OUT_SAID} danger open={signOut} />
+      </>
+    )
+  return (
+    <>
+      {issuer ? (
+        <SettingsRow inline label="Manage account" hint={MANAGE_SAID}>
+          <a className="lx-button lx-button-quiet" href={issuer} target="_blank" rel="noreferrer">
+            <span className="lx-button-label">Manage…</span>
+          </a>
+        </SettingsRow>
+      ) : null}
+      <SettingsRow inline label="Sign out" hint={OUT_SAID}>
+        <Button look="quiet" onClick={signOut}>
+          Sign Out
+        </Button>
+      </SettingsRow>
+    </>
+  )
+}
+
+function In(props: { readonly account: LocalixAccountView; readonly name: string }) {
   const self = useSlots().machines?.self ?? 'This device'
   const { account } = props
-  const standing = standingOf(account)
   return (
     <>
       <Profile account={account} name={props.name} />
       <SettingsSection>
-        <SettingsRow inline label={self} hint={standing.said}>
-          <span className="lx-settings-actions">
-            {standing.word === null ? null : (
-              <span className="lx-profile-standing" role="status">
-                {standing.word}
-              </span>
-            )}
-            {standing.again === null ? null : (
-              <Button
-                look="quiet"
-                onClick={() => host.post({ type: 'account.signin', how: 'browser' })}
-              >
-                {standing.again}
-              </Button>
-            )}
-          </span>
-        </SettingsRow>
-        {account.issuer ? (
-          <SettingsRow
-            inline
-            label="Manage account"
-            hint="Your profile, the ways you sign in and your browsers, on the account’s own page."
-          >
-            <a
-              className="lx-button lx-button-quiet"
-              href={account.issuer}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <span className="lx-button-label">Manage…</span>
-            </a>
-          </SettingsRow>
-        ) : null}
-        <SettingsRow
-          inline
-          label="Sign out"
-          hint="Signs this device out. Your machines keep running."
-        >
-          <Button look="quiet" onClick={() => host.post({ type: 'account.signout' })}>
-            Sign Out
-          </Button>
-        </SettingsRow>
+        <DeviceRow standing={standingOf(account)} self={self} />
+        <Acts issuer={account.issuer} />
       </SettingsSection>
     </>
   )
@@ -142,8 +168,8 @@ function In(props: { readonly account: LocalixAccountView; readonly name: string
 
 /** What each state of the sign-in shows. */
 const PAGES: Readonly<Record<AccountState, (account: LocalixAccountView) => ReactNode>> = {
-  signedOut: (account) => <Out said={account.problem ?? OUT} words="Sign In" />,
-  needsLogin: (account) => <Out said={account.problem ?? OUT} words="Sign In Again" />,
+  signedOut: (account) => <Out said={account.problem ?? SIGN_IN_SAID} words="Sign In" />,
+  needsLogin: (account) => <Out said={account.problem ?? SIGN_IN_SAID} words="Sign In Again" />,
   // Signing in: it goes on by itself, or ends by itself; nothing to cancel.
   signingIn: () => (
     <SettingsSection>
@@ -152,7 +178,11 @@ const PAGES: Readonly<Record<AccountState, (account: LocalixAccountView) => Reac
   ),
   signedIn: (account) => {
     const name = shownName(account)
-    return name === null ? <Out said={OUT} words="Sign In" /> : <In account={account} name={name} />
+    return name === null ? (
+      <Out said={SIGN_IN_SAID} words="Sign In" />
+    ) : (
+      <In account={account} name={name} />
+    )
   },
 }
 
