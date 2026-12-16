@@ -93,6 +93,9 @@
   the tab any more, and nothing of the session but whether this browser signed in before. A browser
   that signed in before signs in again once, as a new client: its device joins the account again.
   The app on the Mac and the phone still signs in itself and holds its own tokens.
+- The relay gives a person the whole five minutes to type a new device's code: it ended the
+  request a minute after the other device accepted it. An approval that comes too late ends the
+  request as timed out and tells the new device, which no longer goes on showing its code.
 - A request to join an account survives a reload and a relay restart: the relay keeps each
   request in its store (`relay.enrollments`), answers `held` with where it stands and how long it
   has left, and a device that comes back with the same request is told the step it missed or how

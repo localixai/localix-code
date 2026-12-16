@@ -2,15 +2,17 @@
 //! `from`, the first `acc` passed back and the others told `cancel accepted`, `rev` and `done`
 //! between the two; a `req` naming another key dropped; an account's fourth request in the
 //! window, and any after three refusals, answered `cancel limited` with when to ask again; an
-//! `acc` for a request past its time answered `cancel timeout`. Every kept request is answered
+//! `acc` for a request past its time answered `cancel timeout`, and an add posted for one past
+//! its time refused with the new device told `cancel timeout`. Every kept request is answered
 //! `held` first.
 
+use super::book::device_entry;
 use super::harness::{Client, Device, Lab, next_frame, next_text, settings};
 use super::trust::{idle, pending_link, tip};
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use futures_util::SinkExt as _;
-use relay_domain::Span;
+use relay_domain::{Body, Span};
 use serde_json::{Value, json};
 use tokio_tungstenite::tungstenite::Message;
 
@@ -140,4 +142,30 @@ async fn an_accept_after_the_request_s_time_is_answered_timeout() {
     idle(&mut one, 1500).await;
     say(&mut one, acc(1, &Device::new(1))).await;
     assert_eq!(step(&mut one, "cancel").await["reason"], "timeout");
+}
+
+#[tokio::test]
+async fn an_add_posted_past_the_request_s_time_is_refused_and_the_new_device_told() {
+    let mut rules = settings();
+    rules.enroll.request_ttl = Span::from_secs(1);
+    let lab = Lab::with(rules, Span::from_secs(1)).await;
+    let (mut one, _two, mut new_link, new) = three(&lab).await;
+    say(&mut new_link, req(1, &new)).await;
+    step(&mut new_link, "held").await;
+    step(&mut one, "req").await;
+    say(&mut one, acc(1, &Device::new(1))).await;
+    step(&mut new_link, "acc").await;
+    let rev = json!({ "enroll": { "rev": {
+        "rid": b64(&[1; 16]), "eph": b64(&[4; 32]), "pop": b64(&[3; 64]), "entryPop": b64(&[2; 64]),
+    } } });
+    say(&mut new_link, rev.to_string()).await;
+    step(&mut one, "rev").await;
+    idle(&mut new_link, 2100).await;
+    let add = lab.book("a", |book| {
+        book.next(Body::AddDevice(device_entry(book.log(), new.key())))
+    });
+    let body = json!({ "entry": b64(add.bytes()), "rid": b64(&[1; 16]) }).to_string();
+    let answer = lab.call("POST", "/v1/log", &lab.token("a"), &body).await;
+    assert_eq!(answer, (400, json!({ "error": "enrollment" })));
+    assert_eq!(step(&mut new_link, "cancel").await["reason"], "timeout");
 }

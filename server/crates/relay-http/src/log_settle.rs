@@ -2,8 +2,9 @@
 //! write): the entry is taken only when it adds the request's new device, its signer is the device
 //! that accepted, the new device revealed and the request is live, and the entry and the request's
 //! `done` are written in one transaction. The new device is then sent `done`. A request that
-//! changed meanwhile is `400 enrollment`; an entry the log refuses from the accepter ends the
-//! request `trust_conflict` on both sides.
+//! changed meanwhile is `400 enrollment`, and one past its deadline is ended `timeout` on both
+//! sides with it; an entry the log refuses from the accepter ends the request `trust_conflict` on
+//! both sides.
 
 use crate::enroll_tell::{outcome_frame, tell_end, to_device};
 use crate::log::json;
@@ -56,6 +57,7 @@ pub(crate) async fn append(
         }
         Err(NotTaken::Down) => return status(StatusCode::SERVICE_UNAVAILABLE),
         Err(NotTaken::Enrollment) => {
+            lapsed(relay, account, rid).await;
             return json(StatusCode::BAD_REQUEST, log_error_json("enrollment"));
         }
         Err(NotTaken::Refused(refusal)) => refusal.label(),
@@ -63,6 +65,21 @@ pub(crate) async fn append(
     };
     refused(relay, (account, rid), entry, accepter.as_ref()).await;
     json(StatusCode::BAD_REQUEST, log_error_json(label))
+}
+
+/// An add refused because the request was no longer live: one whose deadline came is ended
+/// `timeout` now and both sides told, as any step past its time is, so the new device does not
+/// go on showing a code nobody can type. One that ended otherwise, or is gone, was told already.
+async fn lapsed(relay: &Relay, account: &Sub, rid: &Rid) {
+    let judged = relay.enrolling.change(account, rid, |_, _, _| {
+        Err(relay_domain::StepRefused::Dropped)
+    });
+    let Ok(Changed::Lapsed(e)) = judged.await else {
+        return;
+    };
+    if let Ok(state) = trust::state(relay, account).await {
+        tell_end(relay, &state, account, &e, None);
+    }
 }
 
 /// An add the log refused: from the device that accepted, it ends the request.

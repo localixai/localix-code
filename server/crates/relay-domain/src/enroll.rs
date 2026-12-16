@@ -231,11 +231,14 @@ impl Enrollment {
         self.accepted.as_ref().map(|(device, _)| device)
     }
 
-    /// The deadline that applies now: the reveal's once accepted, else the request's.
+    /// The deadline that applies now: the reveal's while N's `rev` is due, else the request's.
+    /// Once N revealed, the person typing the code has the rest of the request's time.
     #[must_use]
     pub fn deadline(&self) -> Timestamp {
-        self.reveal_by
-            .map_or(self.expires, |by| by.min(self.expires))
+        match (self.stage, self.reveal_by) {
+            (Stage::Accepted, Some(by)) => by.min(self.expires),
+            (Stage::Waiting | Stage::Accepted | Stage::Revealed, _) => self.expires,
+        }
     }
 
     /// Ends it `timeout` when its deadline has come at `now`; whether it ended now.

@@ -200,7 +200,8 @@ exchange: no other `acc` and no other `eph` is ever passed for the `rid`.
 the device that accepted, N revealed and the request is still live, and writes the entry and the
 request's end (`done` at the entry's `seq`) in one transaction, checked against the request's
 revision; N is then sent `done`. A request that changed meanwhile (N cancelled, it timed out) is
-`400 {"error":"enrollment"}` and nothing is written; an entry the log refuses ends the request
+`400 {"error":"enrollment"}` and nothing is written; one whose deadline came is ended `timeout`
+by that post and both sides told, so N does not go on showing its code; an entry the log refuses ends the request
 `trust_conflict` on both sides. A `done` step A sends after is not passed again. An A that posts
 without the `rid` (a device before this contract) has its `done` passed once the log holds N.
 
@@ -213,7 +214,7 @@ comes back late is told rather than left waiting:
 | `denied`, `mismatch`, `commitment` | A | a person said no; the code typed was not the one shown; N's key did not match its commitment |
 | `user` | N | N's person gave up (a `cancel` N sent, never a socket that went) |
 | `busy` | A | this device is in another enrollment now; told to N only when no other trusted device holds a link that has not declined |
-| `timeout` | relay | not accepted within `enroll_request` (5 minutes) of the `req`, or no `rev` within `enroll_reveal` (60 s) of the `acc` |
+| `timeout` | relay | not done within `enroll_request` (5 minutes) of the `req`, or no `rev` within `enroll_reveal` (60 s) of the `acc`; once N revealed, the person typing the code has the rest of the 5 minutes |
 | `accepted` | relay | told to a trusted device that was not the first |
 | `approver_gone` | relay, A | the A that accepted can no longer finish (it was removed from the log, or it says it lost the exchange) |
 | `unavailable` | A | this device cannot take requests now (it is not signed in, its log does not agree); told to N only when no other trusted device holds a link that has not declined |

@@ -81,6 +81,18 @@ fn the_request_ends_five_minutes_after_it_came_and_the_reveal_never_outlives_it(
 }
 
 #[test]
+fn once_n_revealed_the_person_has_the_rest_of_the_five_minutes() {
+    let mut e = asked();
+    e.accept(&RULES, (&device(1), String::from("acc")), at(1010))
+        .unwrap();
+    e.reveal(&device(9), String::from("rev")).unwrap();
+    assert_eq!(e.deadline(), at(1300));
+    assert!(!e.lapse(&RULES, at(1070)));
+    assert!(e.finishable_by(&device(1)));
+    assert!(e.lapse(&RULES, at(1300)));
+}
+
+#[test]
 fn only_n_reveals_and_only_the_accepter_finishes_after_it() {
     let mut e = asked();
     assert_eq!(
