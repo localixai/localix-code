@@ -145,7 +145,7 @@ describe("the account's devices", () => {
     expect(account(driver).requests).toEqual([
       { rid: REQUEST.rid, name: 'iPhone', platform: 'ios', ready: true },
     ])
-    driver.intent({ type: 'device.approve', rid: REQUEST.rid, code: '482913' })
+    driver.intent({ type: 'device.approve', rid: REQUEST.rid, code: '482913', role: null })
     expect(driver.last('_ai.localix/trust/approve')?.params).toEqual({
       rid: REQUEST.rid,
       code: '482913',
@@ -168,7 +168,7 @@ describe("the account's devices", () => {
     driver.answer('_ai.localix/trust/requests', { requests: [] })
     note(driver, '_ai.localix/trust/request', { ...REQUEST, side: 'approve' })
     driver.answer('_ai.localix/trust/requests', { requests: [{ ...REQUEST, ready: true }] })
-    driver.intent({ type: 'device.approve', rid: REQUEST.rid, code: '000000' })
+    driver.intent({ type: 'device.approve', rid: REQUEST.rid, code: '000000', role: null })
     const effects = driver.fail('_ai.localix/trust/approve', -32602, 'The code does not match')
     expect(
       effects.some((effect) => 'text' in effect && effect.text.includes('does not match')),

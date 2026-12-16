@@ -41,7 +41,7 @@ export function followOwnApproval(
     const own = ownRequest(store.snapshot().view.account.requests, name, code)
     if (own === null || done.has(own.rid)) return
     done.add(own.rid)
-    act({ type: 'device.approve', rid: own.rid, code: own.code })
+    act({ type: 'device.approve', rid: own.rid, code: own.code, role: null })
   }
   store.subscribe(check)
   gate.subscribe(check)

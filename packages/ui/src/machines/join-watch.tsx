@@ -115,7 +115,7 @@ function askOf(
     const { rid } = request
     const whole = code.code.length === 6
     const allow = () => {
-      if (whole) answer.post({ type: 'device.approve', rid, code: code.code })
+      if (whole) answer.post({ type: 'device.approve', rid, code: code.code, role: null })
     }
     return {
       now: <CodeAsk key={rid} name={request.name} code={code.code} set={code.set} allow={allow} />,

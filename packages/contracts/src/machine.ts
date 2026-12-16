@@ -68,6 +68,11 @@ export interface SystemView {
   readonly home: string | null
 }
 
+/** What a device may do on a machine, as a person gives it, each localixd's profile of that name:
+ *  see (`viewer`), work in the projects (`work`), or run the machine too (`owner`). */
+export const DEVICE_ROLES = ['viewer', 'work', 'owner'] as const
+export type DeviceRole = (typeof DEVICE_ROLES)[number]
+
 /** One device the machine lets in, as `_ai.localix/devices/list` lists it. */
 export interface DeviceRow {
   readonly id: string

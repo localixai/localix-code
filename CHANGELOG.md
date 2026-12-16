@@ -22,6 +22,9 @@
 - A device's ask on the machine (a terminal for a browser of the account) is answered for as long
   as the person chooses: Once (what the question opens on), While Connected, or Always, each
   with a line saying what it means. Before, every Allow was for good.
+- Letting a new device in asks what it may do on the machine, under its code: View, Work (what
+  the question opens on) or Manage, each with a line of what it means; shown where the machine
+  gives a role with the approval.
 - A reload no longer flashes or jumps at its start: the first frame is the window's own ground
   in the person's Appearance (not a white page while the script is read); the chats' placeholders
   stand under the new session's row, where the chats come, and are one line tall where the rows

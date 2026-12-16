@@ -7,11 +7,19 @@
  * (the clients list none of their own). Every word of state is localixd's
  * (`LocalixAccountView`); every act is an intent the core sends it.
  */
-import type { AccountState, JoinRequestView, LocalixAccountView } from '@localix-code/contracts'
+import type {
+  AccountState,
+  DeviceRole,
+  JoinRequestView,
+  LocalixAccountView,
+} from '@localix-code/contracts'
 import { SettingsNotice, SettingsRow } from '@localix-code/ui-kit'
 import type { ReactNode } from 'react'
+import { useState } from 'react'
 
 import { Button } from '../controls/button.tsx'
+import type { Choice } from '../controls/choice-field.tsx'
+import { ChoiceField } from '../controls/choice-field.tsx'
 import { Dialog } from '../controls/dialog.tsx'
 import { useHost } from '../host.tsx'
 import { usePhoneWindow } from '../lib/screen.ts'
@@ -19,16 +27,45 @@ import { FactRow, Group, Row } from './daemon-rows.tsx'
 import { putJoinAway, useJoinsAway, useJoinsHeld } from './join-hold.ts'
 import { beginSignIn, useSignInPage } from './sign-in-page.ts'
 
+/** What a new device may do on the machine it is let in from, each with what it means; the
+ *  values are localixd's profiles. Work is what the dialog opens on: enough to work from another
+ *  device, and nothing that runs the machine. */
+const ROLES: readonly Choice<DeviceRole>[] = [
+  {
+    value: 'viewer',
+    label: 'View',
+    said: 'See the chats, the files and the usage. Change nothing.',
+  },
+  {
+    value: 'work',
+    label: 'Work',
+    said: 'Chat with the agents and change files and git in your projects. A terminal asks you first.',
+  },
+  {
+    value: 'owner',
+    label: 'Manage',
+    said: 'Everything in Work, and the machine itself: its devices, its account and its updates.',
+  },
+]
+
 /**
  * A new device asking to join, as the ui's one dialog: allow it with the six digits it shows, or
- * deny it by Deny alone. Escape, the close and a press outside only put the question away
+ * deny it by Deny alone. Where the machine gives a new device its role with the approval
+ * (`roles`), the dialog asks what the device may do on it, under the code. Escape, the close and a press outside only put the question away
  * (`away`): the request stays waiting, its row in the Event Center shows the question again, and
  * a person who closed a dialog by habit has refused nothing. Until the new device shows its code
  * there is nothing to type, and the dialog waits.
  */
-function JoinAsk(props: { readonly request: JoinRequestView; readonly away: () => void }) {
+function JoinAsk(props: {
+  readonly request: JoinRequestView
+  /** The machine's name, where it gives the new device a role; null where it gives none. */
+  readonly machine: string | null
+  readonly away: () => void
+}) {
   const host = useHost()
   const { rid, name, ready } = props.request
+  const [role, pick] = useState<DeviceRole>('work')
+  const given = ready && props.machine !== null
   return (
     <Dialog
       open
@@ -37,14 +74,25 @@ function JoinAsk(props: { readonly request: JoinRequestView; readonly away: () =
       title={`Allow ${name}?`}
       detail={
         ready
-          ? `Type the code shown on ${name}. Allow only a device you are setting up yourself: it gets the same access as this one.`
+          ? `Type the code shown on ${name}. Allow only a device you are setting up yourself.`
           : `Waiting for ${name} to show its code…`
       }
       yes="Allow"
       no="Deny"
       {...(ready ? { field: { label: `Code on ${name}`, value: '', code: 6 } } : {})}
+      {...(given
+        ? {
+            body: (
+              <ChoiceField label={`On ${props.machine}`} choices={ROLES} value={role} pick={pick} />
+            ),
+          }
+        : {})}
       busy={!ready}
-      onYes={(code) => (code ? host.post({ type: 'device.approve', rid, code }) : undefined)}
+      onYes={(code) =>
+        code
+          ? host.post({ type: 'device.approve', rid, code, role: given ? role : null })
+          : undefined
+      }
       onNo={() => host.post({ type: 'device.deny', rid })}
       onClose={props.away}
     />
@@ -56,14 +104,23 @@ const keyOf = (request: JoinRequestView) => `${request.rid}-${String(request.rea
 
 /** The first request waiting, asked over the screen; the next one after it is answered. A flow
  *  that lets the new device in itself (Add Another Computer) holds them meanwhile. */
-export function JoinAsks(props: { readonly account: LocalixAccountView }) {
+export function JoinAsks(props: {
+  readonly account: LocalixAccountView
+  /** The machine in use, by its name. */
+  readonly machine: string
+}) {
   const held = useJoinsHeld()
   const away = useJoinsAway()
   // A request that becomes ready is asked afresh (its field appears and takes the keys), one put
   // away before its code came included.
   const request = held ? undefined : props.account.requests.find((each) => !away.has(keyOf(each)))
   return request ? (
-    <JoinAsk key={keyOf(request)} request={request} away={() => putJoinAway(keyOf(request))} />
+    <JoinAsk
+      key={keyOf(request)}
+      request={request}
+      machine={props.account.roles ? props.machine : null}
+      away={() => putJoinAway(keyOf(request))}
+    />
   ) : null
 }
 
