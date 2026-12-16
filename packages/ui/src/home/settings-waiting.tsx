@@ -48,8 +48,10 @@ export function sectionWaits(at: SettingsPlace, state: ViewState, reached: boole
 }
 
 /** A section's page body: its waiting rows while `waits`, then what it holds, fading in where
- *  they stood (only where they stood: a page here at once is drawn at once). Keyed by section. */
+ *  they stood (only where they stood: a page here at once is drawn at once), its groups 32px
+ *  apart as the page's own (`prefs.css`). Keyed by section. */
 export function SectionBody(props: { readonly waits: boolean; readonly children: ReactNode }) {
   const arrive = useArrives(props.waits)
-  return props.waits ? <SettingsWaiting /> : <div className={arrive}>{props.children}</div>
+  const className = arrive === undefined ? 'lx-settings-body' : `lx-settings-body ${arrive}`
+  return props.waits ? <SettingsWaiting /> : <div className={className}>{props.children}</div>
 }

@@ -210,6 +210,14 @@
   margin-inline-start: var(--lx-settings-start);
 }
 
+/* A section's body (`SectionBody`): its groups one under another, 32px apart, as the page's own;
+   a group's last row never runs into the next title. */
+.lx-settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-8);
+}
+
 /* Inside a part the start is taken already: nothing nested in it steps in again. */
 .lx-settings-page > * > * {
   --lx-settings-start: 0%;
@@ -231,7 +239,10 @@
   margin-inline-start: 0;
 }
 
-.lx-settings-page:has(.lx-dpage[data-wide]) > .lx-prefs {
+/* The section's body stands between the page and what it holds (`SectionBody`): both it and the
+   panel in it take the room, so the stream scrolls inside and the page does not. */
+.lx-settings-page:has(.lx-dpage[data-wide]) > .lx-settings-body,
+.lx-settings-page:has(.lx-dpage[data-wide]) :is(.lx-settings-body, .lx-settings-page) > .lx-prefs {
   flex: 1;
   min-height: 0;
 }

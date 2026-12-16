@@ -68,3 +68,14 @@ test('what the rows wait for fades in where they stood; a page here at once is d
   expect(ready.querySelector('.lx-arrive')).toBeNull()
   expect(ready.textContent).toBe('Codex')
 })
+
+test("a section's groups stand in one body that spaces them, waited for or drawn at once", async () => {
+  for (const waited of [true, false]) {
+    const node = document.createElement('div')
+    document.body.append(node)
+    const root = createRoot(node)
+    if (waited) await act(async () => root.render(section(true)))
+    await act(async () => root.render(section(false)))
+    expect(node.querySelector('.lx-settings-body')?.textContent).toBe('Codex')
+  }
+})

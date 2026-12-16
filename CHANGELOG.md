@@ -2,6 +2,12 @@
 
 ## 0.13.0
 
+- A page of Settings with several groups (General: Chat, Work, Starred Models, Commit Messages)
+  holds them 32px apart again, as every other page does; each group's title stood right under the
+  last row of the one before.
+- In a narrow window the bar's last step gives way first, its name ending in an ellipsis: the
+  steps ran under the search, and the machine's name under the window's buttons.
+
 - A project of many repositories costs little while its files change: a change asks again only
   the repositories it touched, once for the status bar, the tree and the Git view together.
   Before, every change asked every repository three times (in a project of twenty-one, about
