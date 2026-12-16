@@ -142,6 +142,38 @@ fn carries_the_modes_under_which_its_agent_acts_without_asking_only_when_named()
 }
 
 #[test]
+fn keeps_a_sign_in_variant_only_where_its_commands_version_meets_its_least() {
+    let mut ruled = claude();
+    ruled.sign_in = Some(
+        serde_json::from_value(json!([{
+            "method": "login",
+            "flow": "browser",
+            "variants": [
+                { "flow": "device", "args": ["--device-code"] },
+                { "flow": "paste", "args": ["--paste"], "since": "3.0.0" },
+            ],
+        }]))
+        .unwrap(),
+    );
+    let flows = |version: &str| {
+        let on = machine(&[("claude", version)], &[]);
+        let resolved = serde_json::to_value(resolve_harness(&ruled, &on)).unwrap();
+        let variants = resolved["signIn"][0]["variants"]
+            .as_array()
+            .unwrap()
+            .clone();
+        variants
+            .iter()
+            .map(|variant| variant["flow"].clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(flows("2.1.330"), [json!("device")]);
+    assert_eq!(flows("3.0.1"), [json!("device"), json!("paste")]);
+    let none = serde_json::to_value(resolve_harness(&claude(), &machine(&[], &[]))).unwrap();
+    assert!(none.get("signIn").is_none());
+}
+
+#[test]
 fn says_a_command_is_missing_or_older_than_the_one_it_was_tested_with() {
     assert_eq!(
         state(&claude(), &machine(&[], &[])),

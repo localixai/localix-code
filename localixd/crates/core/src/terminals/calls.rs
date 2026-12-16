@@ -18,7 +18,7 @@ use super::environment::restored;
 use super::records::Records;
 use super::screen::Ids;
 use super::settle::Pace;
-use super::source::run_of;
+use super::source::{Asked, run_of};
 use super::terminal::{Command, Life, Terminal};
 use super::waits::Waits;
 use super::{Call, HARNESS_NEEDS, Opening, Terminals, Waiting};
@@ -36,13 +36,10 @@ impl Terminals {
         real: String,
         opening: Opening,
     ) {
-        let Some(device) = world
-            .peers()
-            .get(from.conn)
-            .map(|p| p.grant().device.clone())
-        else {
+        let Some(peer) = world.peers().get(from.conn) else {
             return;
         };
+        let device = peer.grant().device.clone();
         let Opening {
             params,
             run,
@@ -88,6 +85,7 @@ impl Terminals {
             rows: params.rows,
             need,
             opener: device,
+            opened_by: from.conn,
             screen,
             view,
             frame: Frame::default(),
@@ -112,6 +110,7 @@ impl Terminals {
         };
         let result = TerminalsOpenResult {
             terminal_id: id,
+            flow: run.flow.map(Into::into),
             meta: None,
         };
         world.answer_with(from.conn, from.req, &result);
@@ -250,8 +249,15 @@ impl Terminals {
             }));
             return world.answer(from.conn, from.req, Err(error));
         }
-        let (env, shell) = (params.env.as_deref(), self.shell.as_ref());
-        let run = match run_of(&params.source, env, world.pool(), shell) {
+        // A client on this machine signs in by its browser; one elsewhere by a code (`flows.rs`).
+        let here = (world.peers().get(from.conn)).is_some_and(|peer| peer.grant().device.is_here());
+        let env = params.env.as_deref();
+        let asked = Asked {
+            env,
+            flow: params.flow,
+            here,
+        };
+        let run = match run_of(&params.source, asked, world.pool(), self.shell.as_ref()) {
             Ok(run) => run,
             Err(error) => return world.answer(from.conn, from.req, Err(error)),
         };

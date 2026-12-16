@@ -11,7 +11,8 @@
 //! Agents submitted to the registry and not listed yet are added to what it reads ([`extra`]).
 //! Which registry agents are an adapter for an agent installed on its own is data
 //! ([`adapters`]), so the shell adds one when that agent is on PATH, with npm, and with a
-//! Node.js of its own ([`node`]) where the person has none.
+//! Node.js of its own ([`node`]) where the person has none. How an agent signs in in a terminal,
+//! which the registry does not say either, is data too ([`sign_in`]).
 //!
 //! Installing, and the I/O of the archive and the cache, are the shell's
 //! (`crates/localixd/src/registry.rs`).
@@ -31,6 +32,7 @@ pub mod parse;
 pub mod path;
 pub mod platform;
 pub mod rank;
+pub mod sign_in;
 
 mod detect_binary;
 mod detect_package;

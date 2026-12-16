@@ -206,3 +206,95 @@ fn the_command_gives_a_device_with_no_role_its_role() {
         Some(Decision::Ask)
     );
 }
+
+/// "`folders: null` and `harnesses: null` put a role back on every folder and harness" (B7)
+#[test]
+fn null_narrows_back_to_every_folder_and_harness() {
+    let (home, _) = bare_account_home();
+    let narrowed = set(serde_json::json!({
+        "device": MAC, "profile": "work", "folders": ["/code"], "harnesses": ["claude-acp"]
+    }));
+    set_role(home.path(), &narrowed, &DeviceId::local()).unwrap();
+    assert!(read(home.path(), ACCESS_FILE).contains("folders"));
+    let every = set(serde_json::json!({ "device": MAC, "folders": null, "harnesses": null }));
+    set_role(home.path(), &every, &DeviceId::local()).unwrap();
+    let access = read(home.path(), ACCESS_FILE);
+    assert!(
+        !access.contains("folders") && !access.contains("harnesses"),
+        "{access}"
+    );
+}
+
+/// "a device that only views opens no shell: `viewer`, however given, denies it and forgets a
+/// remembered allow" (roles, b)
+#[test]
+fn viewer_denies_the_shell_however_it_is_given() {
+    let (home, mac) = bare_account_home();
+    let allowed = set(serde_json::json!({ "device": MAC, "profile": "work", "shell": "allow" }));
+    set_role(home.path(), &allowed, &DeviceId::local()).unwrap();
+    assert_eq!(
+        granted(home.path(), Capability::TerminalsShell),
+        Some(Decision::Allow)
+    );
+    let viewer = set(serde_json::json!({ "device": MAC, "profile": "viewer" }));
+    set_role(home.path(), &viewer, &DeviceId::local()).unwrap();
+    assert_eq!(
+        granted(home.path(), Capability::TerminalsShell),
+        Some(Decision::Deny)
+    );
+    let grant: RoleGrant =
+        serde_json::from_value(serde_json::json!({ "profile": "viewer" })).unwrap();
+    grant_joined(home.path(), &mac, "Chrome on Mac", &grant).unwrap();
+    assert_eq!(
+        granted(home.path(), Capability::TerminalsShell),
+        Some(Decision::Deny)
+    );
+    let work = crate::devices_command::Changes {
+        profile: Some("work".to_owned()),
+        ..crate::devices_command::Changes::default()
+    };
+    crate::devices::set_device(home.path(), MAC, &work).unwrap();
+    crate::devices::rule_device(
+        home.path(),
+        MAC,
+        crate::devices_command::RuleList::Allow,
+        &["terminals.shell".to_owned()],
+    )
+    .unwrap();
+    let viewer = crate::devices_command::Changes {
+        profile: Some("viewer".to_owned()),
+        ..crate::devices_command::Changes::default()
+    };
+    crate::devices::set_device(home.path(), MAC, &viewer).unwrap();
+    assert_eq!(
+        granted(home.path(), Capability::TerminalsShell),
+        Some(Decision::Deny)
+    );
+}
+
+/// "a device does not loosen its own shell: allowing it is another manager's word; tightening
+/// it is its own" (roles, c)
+#[test]
+fn a_device_does_not_allow_its_own_shell() {
+    let (home, mac) = bare_account_home();
+    let owner = set(serde_json::json!({ "device": MAC, "profile": "owner" }));
+    set_role(home.path(), &owner, &DeviceId::local()).unwrap();
+    let allow = set(serde_json::json!({ "device": MAC, "shell": "allow" }));
+    let refused = set_role(home.path(), &allow, &mac).unwrap_err();
+    assert!(matches!(refused, DevicesError::Refused(_)), "{refused}");
+    assert_eq!(
+        granted(home.path(), Capability::TerminalsShell),
+        Some(Decision::Ask)
+    );
+    let deny = set(serde_json::json!({ "device": MAC, "shell": "deny" }));
+    set_role(home.path(), &deny, &mac).unwrap();
+    assert_eq!(
+        granted(home.path(), Capability::TerminalsShell),
+        Some(Decision::Deny)
+    );
+    set_role(home.path(), &allow, &DeviceId::local()).unwrap();
+    assert_eq!(
+        granted(home.path(), Capability::TerminalsShell),
+        Some(Decision::Allow)
+    );
+}

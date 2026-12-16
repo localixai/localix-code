@@ -9,16 +9,21 @@
 //! method with no `type` is read as the agent kind, as ACP's first version wrote one. An agent
 //! method whose `_meta["terminal-auth"]` names a program of the harness's own to run (as some v1
 //! harnesses list their login, which `acp1` reads as the agent kind) is a terminal method that
-//! runs it.
+//! runs it. What the harness's definition declares of a terminal method's flows, and the methods
+//! it declares that the harness does not list, are given after (`flows.rs`).
 
 use std::collections::BTreeMap;
 
 use localixd_contracts::acp::{AuthMethod, AuthMethodTerminal};
-use localixd_contracts::ext::sign_in::{AuthMethodKind, HarnessAuthMethod};
+use localixd_contracts::ext::sign_in::{AuthFlow, AuthMethodKind, HarnessAuthMethod};
 use localixd_contracts::ids::HarnessId;
 use serde_json::Value;
 
 use super::{HarnessEntry, Pool};
+
+pub use flows::{Declared, FlowChange, SignInRule, SignInVariant};
+
+mod flows;
 
 /// What the daemon runs for a terminal sign-in method, in a terminal of its own: the program and
 /// its arguments, and the variables set over the harness's environment.
@@ -38,22 +43,26 @@ pub struct SignInMethod {
     pub told: HarnessAuthMethod,
     /// What runs for it.
     pub run: Option<SignInRun>,
+    /// How it signs in run as given, when its definition says.
+    pub flow: Option<AuthFlow>,
+    /// The other ways it signs in, as its definition declares them.
+    pub variants: Vec<SignInVariant>,
 }
 
-/// The methods `answer` (an `initialize` result) advertises, in its order; a terminal one with
-/// what `entry`'s harness runs for it.
+/// The methods `answer` (an `initialize` result) advertises, in its order, then those `entry`'s
+/// definition declares; a terminal one with what `entry`'s harness runs for it and its flows.
 pub(super) fn methods(answer: &Value, entry: Option<&HarnessEntry>) -> Vec<SignInMethod> {
-    let Some(listed) = answer.get("authMethods").and_then(Value::as_array) else {
-        return Vec::new();
-    };
-    (listed.iter())
+    let listed = answer.get("authMethods").and_then(Value::as_array);
+    let mut methods: Vec<SignInMethod> = (listed.into_iter().flatten())
         .filter_map(|listed| {
             meta_terminal(listed, entry).or_else(|| {
                 let method = serde_json::from_value::<AuthMethod>(typed(listed)?).ok()?;
                 self::method(method, entry)
             })
         })
-        .collect()
+        .collect();
+    flows::ruled(&mut methods, entry);
+    methods
 }
 
 /// An agent method (no `type`, or `agent`) whose `_meta["terminal-auth"]` names the program to
@@ -104,6 +113,8 @@ fn meta_terminal(method: &Value, entry: Option<&HarnessEntry>) -> Option<SignInM
             .and_then(Value::as_str)
             .map(str::to_owned),
         kind: AuthMethodKind::Terminal.into(),
+        flow: None,
+        flows: None,
     };
     Some(SignInMethod {
         told,
@@ -111,6 +122,8 @@ fn meta_terminal(method: &Value, entry: Option<&HarnessEntry>) -> Option<SignInM
             argv: std::iter::once(command).chain(args).collect(),
             env,
         }),
+        flow: None,
+        variants: Vec::new(),
     })
 }
 
@@ -138,35 +151,40 @@ fn method(method: AuthMethod, entry: Option<&HarnessEntry>) -> Option<SignInMeth
         name,
         description,
         kind: kind.into(),
+        flow: None,
+        flows: None,
+    };
+    let unruled = |told, run| SignInMethod {
+        told,
+        run,
+        flow: None,
+        variants: Vec::new(),
     };
     Some(match method {
-        AuthMethod::Agent(agent) => SignInMethod {
-            told: told(
+        AuthMethod::Agent(agent) => unruled(
+            told(
                 agent.method_id.0.to_string(),
                 agent.name,
                 agent.description,
                 AuthMethodKind::Agent,
             ),
-            run: None,
-        },
-        AuthMethod::Terminal(terminal) => SignInMethod {
-            run: entry.and_then(|entry| run(entry, &terminal)),
-            told: told(
-                terminal.method_id.0.to_string(),
-                terminal.name,
-                terminal.description,
-                AuthMethodKind::Terminal,
-            ),
-        },
-        AuthMethod::Other(other) => SignInMethod {
-            told: told(
+            None,
+        ),
+        AuthMethod::Terminal(terminal) => {
+            let run = entry.and_then(|entry| run(entry, &terminal));
+            let kind = AuthMethodKind::Terminal;
+            let id = terminal.method_id.0.to_string();
+            unruled(told(id, terminal.name, terminal.description, kind), run)
+        }
+        AuthMethod::Other(other) => unruled(
+            told(
                 other.method_id.0.to_string(),
                 other.name,
                 None,
                 AuthMethodKind::Other,
             ),
-            run: None,
-        },
+            None,
+        ),
         _ => return None,
     })
 }

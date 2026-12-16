@@ -1737,19 +1737,33 @@
           "enum": ["allow", "ask", "deny"]
         },
         "folders": {
-          "description": "The folders its role counts in.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "description": "The folders its role counts in; `null`: every folder again.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "harnesses": {
-          "description": "The harnesses its role counts for.",
-          "type": "array",
-          "items": {
-            "type": "string",
-            "pattern": "^[a-z][a-z0-9-]*$"
-          }
+          "description": "The harnesses its role counts for; `null`: every harness again.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "name": {
           "type": "string",
@@ -4119,7 +4133,7 @@
       "required": ["id"]
     },
     "HarnessAuthMethod": {
-      "description": "One way a harness signs in, as its initialize advertised it. An agent method is signed in with auth/login and this id, naming the harness in _meta[\"ai.localix/harness\"]; a terminal method is run by opening _ai.localix/terminals/open with source { \"kind\": \"signIn\", \"harnessId\", \"methodId\" } (agents.login), and a zero exit status is a sign-in made.",
+      "description": "One way a harness signs in, as its initialize advertised it. An agent method is signed in with auth/login and this id, naming the harness in _meta[\"ai.localix/harness\"]; a terminal method is run by opening _ai.localix/terminals/open with source { \"kind\": \"signIn\", \"harnessId\", \"methodId\" } (agents.login), and a zero exit status is a sign-in made. A terminal method may say how it signs in (flow) and the flows a client may ask for in its place (flows), as the harness's definition declares them.",
       "type": "object",
       "properties": {
         "id": {
@@ -4153,6 +4167,70 @@
               "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
             }
           ]
+        },
+        "flow": {
+          "description": "How a terminal method run as the harness gave it signs in, where the harness's definition says. A flow a client does not know is read as one it cannot carry out.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "browser",
+              "description": "A browser page whose sign-in ends on the daemon's machine's loopback: only a browser on that machine finishes it."
+            },
+            {
+              "type": "string",
+              "const": "device",
+              "description": "A code the program shows, typed on a page on any device."
+            },
+            {
+              "type": "string",
+              "const": "paste",
+              "description": "A page on any device gives a code, pasted back into the program."
+            },
+            {
+              "type": "string",
+              "const": "key",
+              "description": "A credential typed into the program."
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "flows": {
+          "description": "The flows a client may ask a terminal method to sign in by (_ai.localix/terminals/open's flow), flow among them when said; absent, none is declared.",
+          "type": "array",
+          "items": {
+            "description": "One flow.",
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "browser",
+                "description": "A browser page whose sign-in ends on the daemon's machine's loopback: only a browser on that machine finishes it."
+              },
+              {
+                "type": "string",
+                "const": "device",
+                "description": "A code the program shows, typed on a page on any device."
+              },
+              {
+                "type": "string",
+                "const": "paste",
+                "description": "A page on any device gives a code, pasted back into the program."
+              },
+              {
+                "type": "string",
+                "const": "key",
+                "description": "A credential typed into the program."
+              },
+              {
+                "title": "other",
+                "type": "string",
+                "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+              }
+            ]
+          }
         }
       },
       "required": ["id", "name", "kind"]
@@ -6385,6 +6463,11 @@
           },
           "description": "A shell's whole environment in place of the daemon's base set (the calling agent's, for a terminal an agent opens), the terminal's own variables over it; a variable named twice is its last. At most 1024 variables of 1 MiB in all, only with the shell source: -32602 otherwise."
         },
+        "flow": {
+          "description": "The way a sign-in method's program signs in: one of the method's flows. Absent, the daemon chooses: device, else paste, else the method as it is for a client on another device (over the relay link, or any device not local), browser else the method as it is for the local device. Only with the signIn source, and only a flow the method declares: -32602 otherwise.",
+          "type": "string",
+          "enum": ["browser", "device", "paste", "key"]
+        },
         "_meta": {
           "type": "object",
           "propertyNames": {
@@ -6402,6 +6485,36 @@
       "properties": {
         "terminalId": {
           "type": "string"
+        },
+        "flow": {
+          "description": "The way the sign-in's program signs in, where its method declares one: a client shows the step that flow takes.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "browser",
+              "description": "A browser page whose sign-in ends on the daemon's machine's loopback: only a browser on that machine finishes it."
+            },
+            {
+              "type": "string",
+              "const": "device",
+              "description": "A code the program shows, typed on a page on any device."
+            },
+            {
+              "type": "string",
+              "const": "paste",
+              "description": "A page on any device gives a code, pasted back into the program."
+            },
+            {
+              "type": "string",
+              "const": "key",
+              "description": "A credential typed into the program."
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
         },
         "_meta": {
           "type": "object",
@@ -9036,6 +9149,12 @@
         "joining": {
           "$ref": "#/$defs/TrustJoining"
         },
+        "joinRetryAt": {
+          "description": "After this machine's request to join ended `limited`: when the relay takes a request again (its `retryAfterMs` from when it said so); absent once that moment passed or another request began.",
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
         "problem": {
           "description": "What went wrong, in words, when there is more to say (a conflict, a split, a log the relay did not give). Shown as it comes.",
           "type": "string"
@@ -9436,7 +9555,7 @@
           "type": "string"
         },
         "ended": {
-          "description": "How it ended, once it has: `added`, `denied`, `mismatch` (the code typed was not the one shown), `commitment` (the new device's revealed key or proof did not hold), `timeout`, `accepted` (another device answered first), `limited` (too many at once), `user` (cancelled). An end a client does not know is shown as ended.",
+          "description": "How it ended, once it has: `added`, `denied`, `mismatch` (the code typed was not the one shown), `commitment` (the new device's revealed key or proof did not hold), `timeout`, `accepted` (another device answered first), `limited` (too many at once; this machine's own request says when one is taken again in `trust/state`'s `joinRetryAt`), `user` (cancelled), `busy` and `unavailable` (every device of the log declined it: in another enrolment, or unable to take requests now), `approverGone` (the device that accepted can no longer finish), `trustConflict` (the log refused the add). An end a client does not know is shown as ended.",
           "anyOf": [
             {
               "type": "string",
@@ -9469,6 +9588,22 @@
             {
               "type": "string",
               "const": "user"
+            },
+            {
+              "type": "string",
+              "const": "busy"
+            },
+            {
+              "type": "string",
+              "const": "unavailable"
+            },
+            {
+              "type": "string",
+              "const": "approverGone"
+            },
+            {
+              "type": "string",
+              "const": "trustConflict"
             },
             {
               "title": "other",

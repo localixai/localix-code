@@ -196,15 +196,23 @@ pub(super) const DEVICES: Spec = Spec {
             "approve",
             "approve a request by the code its device shows",
             &[arg("code", true, "the six digits the new device shows")],
-            &[valued(
-                "--rid <rid>",
-                "--rid",
-                "the request, when more than one shows a code",
-            )],
+            &[
+                valued(
+                    "--rid <rid>",
+                    "--rid",
+                    "the request, when more than one shows a code",
+                ),
+                valued(
+                    "--profile <name>",
+                    "--profile",
+                    "its role on this machine (work, owner, …); none without it",
+                ),
+            ],
             |given| {
                 trust(TrustCommand::Approve {
                     code: given.must(0),
                     rid: given.value("--rid"),
+                    profile: given.value("--profile"),
                 })
             },
         ),

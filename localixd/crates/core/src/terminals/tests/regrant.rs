@@ -45,3 +45,33 @@ fn a_viewer_that_lost_its_reach_stops_seeing_the_terminal() {
     output(&mut rig, &id, b"two\r\n");
     assert_eq!(rig.frames.len(), narrowed + 1, "the opener alone sees more");
 }
+
+/// "a device whose grant now refuses the person's shell (lowered to `viewer`, say) has its open
+/// shell closed; one still allowed keeps it" (B7)
+#[test]
+fn a_shell_whose_opener_is_refused_it_now_is_closed() {
+    use crate::Effect;
+    use crate::io::TerminalCall;
+    let mut rig = Rig::new();
+    let params = json!({"source": {"kind": "shell"}, "cwd": "/w", "cols": 20, "rows": 5});
+    let said = rig.call(1, "_ai.localix/terminals/open", params).unwrap();
+    let id: TerminalId = serde_json::from_value(said["terminalId"].clone()).unwrap();
+    rig.flush();
+    let closes = |rig: &mut Rig| {
+        let out = std::mem::take(&mut rig.world.out);
+        out.iter()
+            .filter(
+                |effect| matches!(effect, Effect::Terminal(TerminalCall::Close(of)) if *of == id),
+            )
+            .count()
+    };
+    rig.terminals
+        .regranted(&mut rig.world, &[DeviceGrant::local()]);
+    assert_eq!(closes(&mut rig), 0, "still allowed: it stays");
+    let viewer = DeviceGrant {
+        decisions: Decisions::all(Decision::Deny),
+        ..DeviceGrant::local()
+    };
+    rig.terminals.regranted(&mut rig.world, &[viewer]);
+    assert_eq!(closes(&mut rig), 1, "refused now: its shell closes");
+}

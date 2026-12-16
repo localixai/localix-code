@@ -13,6 +13,7 @@ mod api;
 mod enrol;
 mod fetch;
 mod keeper;
+mod kept;
 mod store;
 mod view;
 

@@ -4,13 +4,16 @@
 //! says (`harnesses/sign_in.rs`), with its variables over that environment; the shell is the one
 //! the composition root found in the daemon's environment, with the base set (S3) or exactly the
 //! variables the client gave and its marks' over them; a command line given runs as the
-//! system's plain shell runs one, unmarked, with either. Every one gets the terminal's own variables (`environment.rs`),
-//! since a PTY with no terminal type draws as a dumb one.
+//! system's plain shell runs one, unmarked, with either. Every one gets the terminal's own
+//! variables (`environment.rs`), since a PTY with no terminal type draws as a dumb one. A
+//! sign-in's program is the variant of its method the client asked for, or the one the daemon
+//! chooses by where the client is (`harnesses/sign_in/flows.rs`).
 
 use std::collections::BTreeMap;
 
 use localixd_contracts::access::{AskTarget, Capability};
 use localixd_contracts::acp::Error;
+use localixd_contracts::ext::sign_in::AuthFlow;
 use localixd_contracts::ext::terminals::{COMMAND_MOST, TerminalEnvVar, TerminalSource};
 use localixd_contracts::ids::HarnessId;
 use serde_json::json;
@@ -61,11 +64,22 @@ impl Marks {
     }
 }
 
-/// What a source runs: its literal argv and its whole environment.
+/// What a source runs: its literal argv and its whole environment, and for a sign-in the flow
+/// it signs in by when known.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Run {
     pub(crate) argv: Vec<String>,
     pub(crate) env: BTreeMap<String, String>,
+    pub(crate) flow: Option<AuthFlow>,
+}
+
+/// What a client asked of a source beyond it: the variables of a shell, the flow of a sign-in;
+/// and whether it is on this machine (the `local` device), which a sign-in's flow is chosen by.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Asked<'a> {
+    pub(crate) env: Option<&'a [TerminalEnvVar]>,
+    pub(crate) flow: Option<AuthFlow>,
+    pub(crate) here: bool,
 }
 
 /// `-32602` saying why a source cannot be opened.
@@ -87,25 +101,29 @@ fn runnable<'a>(
     Ok((entry, launch))
 }
 
-/// What `source` runs: the harness's terminal command, its sign-in method's program, or
-/// `shell` (a command line given, or the person's shell); with exactly the variables `env` a
-/// client gave a shell, when it gave them.
+/// What `source` runs: the harness's terminal command, its sign-in method's program (by the
+/// flow asked or chosen), or `shell` (a command line given, or the person's shell); with
+/// exactly the variables a client gave a shell, when it gave them.
 ///
 /// # Errors
 /// `-32602` with the reason: no such harness, one that cannot run here or has no terminal
-/// command, a sign-in method not said (yet) or not a terminal one, no shell known, an empty
-/// or too long command line, variables given for another source or not as `given` takes them.
+/// command, a sign-in method not said (yet) or not a terminal one, a flow it does not declare,
+/// no shell known, an empty or too long command line, variables given for another source or
+/// not as `given` takes them, a flow given for another source.
 pub(crate) fn run_of(
     source: &TerminalSource,
-    env: Option<&[TerminalEnvVar]>,
+    asked: Asked<'_>,
     pool: &Pool,
     shell: Option<&Shell>,
 ) -> Result<Run, Error> {
-    let (argv, mut base) = run_alone(source, pool, shell)?;
+    if asked.flow.is_some() && !matches!(source, TerminalSource::SignIn { .. }) {
+        return Err(refused("a flow is given for a sign-in alone", source));
+    }
+    let (argv, mut base, flow) = run_alone(source, asked, pool, shell)?;
     if argv.is_empty() {
         return Err(refused("an empty command", source));
     }
-    if let Some(vars) = env {
+    if let Some(vars) = asked.env {
         if !matches!(source, TerminalSource::Shell { .. }) {
             return Err(refused("variables are given for a shell alone", source));
         }
@@ -115,16 +133,24 @@ pub(crate) fn run_of(
         shell.marks.apply(&mut base);
     }
     terminal_own(&mut base, shell.and_then(|shell| shell.locale.as_deref()));
-    Ok(Run { argv, env: base })
+    Ok(Run {
+        argv,
+        env: base,
+        flow,
+    })
 }
 
-/// What `source` runs and the environment its own definition gives it.
+/// A source's argv, the environment its own definition gives it, and a sign-in's flow.
+type Program = (Vec<String>, BTreeMap<String, String>, Option<AuthFlow>);
+
+/// What `source` runs, the environment its own definition gives it, and a sign-in's flow.
 fn run_alone(
     source: &TerminalSource,
+    asked: Asked<'_>,
     pool: &Pool,
     shell: Option<&Shell>,
-) -> Result<(Vec<String>, BTreeMap<String, String>), Error> {
-    Ok(match source {
+) -> Result<Program, Error> {
+    let (argv, env) = match source {
         TerminalSource::Harness { harness_id } => {
             let (entry, launch) = runnable(pool, harness_id, source)?;
             let argv = (entry.checked.terminal.clone())
@@ -142,11 +168,11 @@ fn run_alone(
             let method = (methods.iter())
                 .find(|method| &method.told.id == method_id)
                 .ok_or_else(|| refused("no such sign-in method", source))?;
-            let program = (method.run.as_ref())
-                .ok_or_else(|| refused("not a terminal sign-in method", source))?;
+            let (program, flow) = (method.chosen(asked.flow, asked.here))
+                .map_err(|reason| refused(reason, source))?;
             let mut env = launch.env.clone();
             env.extend(program.env.iter().map(|(k, v)| (k.clone(), v.clone())));
-            (program.argv.clone(), env)
+            return Ok((program.argv.clone(), env, flow));
         }
         TerminalSource::Shell { command } => {
             let shell = shell.ok_or_else(|| refused("no shell is known here", source))?;
@@ -166,7 +192,8 @@ fn run_alone(
                 }
             }
         }
-    })
+    };
+    Ok((argv, env, None))
 }
 
 /// What opening a terminal of `source` in `folder` needs, and what reaching it later needs of a

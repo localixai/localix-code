@@ -94,7 +94,8 @@ device removed, `4410 removed`; it comes back waiting.
 A new device N asks on its link (a browser, which holds no link, on its own enrolment socket,
 [link.md](link.md#a-browser)); a device A of the log answers. Frames are text of at most 4 KiB
 on `/v1/link`, bytes in base64url without padding. `rid` is 16 random bytes; the relay keeps a
-request five minutes and passes its frames between the two.
+request five minutes and passes its frames between the two. It keeps the request, not the socket
+it came on: a socket that goes cancels nothing.
 
 1. N: `{"enroll":{"req":{"rid","signPub","noisePub","name","platform","commit"}}}`, where
    `commit = SHA-256("localix-sas/1 commit" 0x00 || rid || signPub || eN)` and `eN` is a fresh
@@ -114,13 +115,35 @@ request five minutes and passes its frames between the two.
    "localix-sas/1 code", 8 bytes)`, and the code, `u64(okm) mod 10^6`, shown as `482 913`.
    `pop = Ed25519(N, "localix-sas/1 pop" 0x00 || T)` is N's proof that it holds its key, which A
    checks; `entryPop` is the `pop` of N's `D`, made over the log's id N read from the relay.
-5. The person types on A the code N shows (`localixd devices approve 482913`). The same: A writes
-   `add_device` and sends `{"enroll":{"done":{"rid","seq"}}}`. Another: `cancel mismatch`.
-   `localixd devices deny`: `cancel denied`.
+5. The person types on A the code N shows (`localixd devices approve 482913`). The same: A posts
+   `add_device` naming the request, `POST /v1/log` with `{"entry","rid"}`, which the relay takes
+   with the request's end in one write, and sends `{"enroll":{"done":{"rid","seq"}}}`. Another:
+   `cancel mismatch`. `localixd devices deny`: `cancel denied`. A request no longer live when A
+   posts (N cancelled, it timed out) is `400 {"error":"enrollment"}` and nothing is written; an
+   add the log refuses ends the request `trust_conflict` on both sides, which A then says nothing
+   of; an add A could not post at all gives the request up, `cancel approver_gone`.
 6. N waits for the entry that holds its own keys.
 
 `{"enroll":{"cancel":{"rid","reason"}}}` ends a request, `reason` one of `denied`, `mismatch`,
-`commitment`, `timeout`, `accepted`, `limited`, `user`. The whole takes at most five minutes, each
+`commitment`, `timeout`, `accepted`, `limited` (with `retryAfterMs`, the milliseconds until the
+relay takes a request of the account again, which `trust/state` says as `joinRetryAt`), `user`,
+`busy`, `unavailable`, `approver_gone`, `trust_conflict`.
+
+A device of the log answers a request by its `rid`, once: one may reach it twice, by the relay's
+replay of the requests still waiting when it links and by the request's own broadcast. A request
+it cannot take it declines for itself rather than staying silent: `cancel busy` while it holds 16
+others, `cancel unavailable` while it is not in the log as it reads it or its log is stopped by a
+problem. Such a decline leaves the request to the account's other devices; the relay ends it so
+only when every device holding a link declined. Signed out, a machine gives up a request it
+accepted (`approver_gone`) and declines those it held unanswered (`unavailable`).
+
+N's request lives on the relay, not its socket. After its link comes back N says the identical
+`req` again (the same `rid` and fields), never a new one while the request lives; the relay
+answers `{"enroll":{"held":{"rid","stage","leftMs"}}}`, where it stands (`waiting`, `accepted`,
+`revealed`) and the milliseconds to the deadline that now applies, and then the step N missed
+(`acc`, or the end). N ends its own deadline a few seconds after that one, so the relay's
+`timeout` comes first. Only N's person, or a sign-out, ends N's request from its side:
+`cancel user`. The whole takes at most five minutes, each
 side keeping its own clock. A step taken without a person has 60 seconds besides: N's `rev` after
 A's `acc`, and the entry after `done`; a person looking at the requests or typing the code has
 the rest of the five minutes. The commitment comes first so that a

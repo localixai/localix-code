@@ -59,6 +59,15 @@ impl Approver {
         &self.request
     }
 
+    /// Whether this device answered the request (its key sent): only it can finish it now.
+    #[must_use]
+    pub const fn accepted(&self) -> bool {
+        matches!(
+            self.stage,
+            Stage::Accepted { .. } | Stage::Verifying { .. } | Stage::Posting
+        )
+    }
+
     /// Whether the code is derived and the person may type it.
     #[must_use]
     pub const fn verifying(&self) -> bool {
@@ -115,7 +124,9 @@ impl Approver {
                 self.stage = Stage::Ended;
                 vec![Out::Ended(*reason)]
             }
-            Frame::Req(_) | Frame::Acc { .. } | Frame::Done { .. } => Vec::new(),
+            Frame::Req(_) | Frame::Acc { .. } | Frame::Done { .. } | Frame::Held { .. } => {
+                Vec::new()
+            }
         }
     }
 
@@ -210,6 +221,24 @@ impl Approver {
             return Vec::new();
         }
         self.end(Reason::Timeout)
+    }
+
+    /// The relay ended the request as this device posted its add (`trust_conflict`: the log
+    /// refused it; or it was no longer live): it tells the newcomer itself, so nothing is said.
+    pub fn refused(&mut self, reason: Reason) -> Vec<Out> {
+        if self.ended() {
+            return Vec::new();
+        }
+        self.stage = Stage::Ended;
+        vec![Out::Ended(reason)]
+    }
+
+    /// This device can no longer finish what it accepted (its add could not be posted).
+    pub fn lost(&mut self) -> Vec<Out> {
+        if self.ended() {
+            return Vec::new();
+        }
+        self.end(Reason::ApproverGone)
     }
 
     fn end(&mut self, reason: Reason) -> Vec<Out> {

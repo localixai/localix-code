@@ -24,6 +24,7 @@ pub mod live;
 pub mod relay;
 mod schema;
 pub mod serve;
+pub mod sign_in;
 mod stdio;
 mod trace;
 

@@ -30,6 +30,7 @@ const ORDER: &[&str] = &[
     "subagents",
     "turns",
     "limits",
+    "signIn",
     "unguardedModes",
     "sessionsAt",
 ];

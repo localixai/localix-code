@@ -29,6 +29,44 @@ pub enum Reason {
     Limited,
     /// The person on either side cancelled.
     User,
+    /// A device of the log is in another enrolment now: it declines the request for itself.
+    Busy,
+    /// A device of the log cannot take requests now (not signed in, its log does not agree): it
+    /// declines the request for itself.
+    Unavailable,
+    /// The device that accepted can no longer finish.
+    ApproverGone,
+    /// The log refused the add the approving device posted.
+    TrustConflict,
+}
+
+/// Where a request the relay keeps stands (`held`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HeldStage {
+    /// No device of the log accepted it yet.
+    Waiting,
+    /// One did; the newcomer's reveal is due.
+    Accepted,
+    /// The newcomer revealed; the approving device's person is due.
+    Revealed,
+}
+
+impl HeldStage {
+    /// The stage as the frame writes it.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Waiting => "waiting",
+            Self::Accepted => "accepted",
+            Self::Revealed => "revealed",
+        }
+    }
+
+    fn parse(text: &str) -> Option<Self> {
+        [Self::Waiting, Self::Accepted, Self::Revealed]
+            .into_iter()
+            .find(|stage| stage.as_str() == text)
+    }
 }
 
 impl Reason {
@@ -43,6 +81,10 @@ impl Reason {
             Self::Accepted => "accepted",
             Self::Limited => "limited",
             Self::User => "user",
+            Self::Busy => "busy",
+            Self::Unavailable => "unavailable",
+            Self::ApproverGone => "approver_gone",
+            Self::TrustConflict => "trust_conflict",
         }
     }
 
@@ -55,6 +97,10 @@ impl Reason {
             Self::Accepted,
             Self::Limited,
             Self::User,
+            Self::Busy,
+            Self::Unavailable,
+            Self::ApproverGone,
+            Self::TrustConflict,
         ]
         .into_iter()
         .find(|reason| reason.as_str() == text)
@@ -112,6 +158,15 @@ pub enum Frame {
         /// The `add_device` entry's place.
         seq: u64,
     },
+    /// The relay keeps the request and says where it stands: to a newcomer that asked again.
+    Held {
+        /// The request's id.
+        rid: Rid,
+        /// Where it stands.
+        stage: HeldStage,
+        /// The milliseconds to the deadline that now applies to it.
+        left_ms: u64,
+    },
     /// Either side, or the relay, ended the enrolment.
     Cancel {
         /// The request's id.
@@ -130,6 +185,7 @@ impl Frame {
             Self::Acc { rid, .. }
             | Self::Rev { rid, .. }
             | Self::Done { rid, .. }
+            | Self::Held { rid, .. }
             | Self::Cancel { rid, .. } => rid,
         }
     }
@@ -165,6 +221,14 @@ impl Frame {
                     "entryPop": b64(entry_pop)}),
             ),
             Self::Done { rid, seq } => ("done", json!({"rid": b64(rid), "seq": seq})),
+            Self::Held {
+                rid,
+                stage,
+                left_ms,
+            } => (
+                "held",
+                json!({"rid": b64(rid), "stage": stage.as_str(), "leftMs": left_ms}),
+            ),
             Self::Cancel { rid, reason } => (
                 "cancel",
                 json!({"rid": b64(rid), "reason": reason.as_str()}),
@@ -181,6 +245,8 @@ pub struct Heard {
     pub frame: Frame,
     /// `from`: the device that sent it, as the relay proved it.
     pub from: Option<KeyId>,
+    /// A `cancel`'s `retryAfterMs`: the milliseconds until the relay takes a request again.
+    pub retry_after_ms: Option<u64>,
 }
 
 /// Reads an enrolment frame; `None` for any other text, or one that breaks the format.
@@ -220,6 +286,11 @@ pub fn read(text: &str) -> Option<Heard> {
             rid,
             seq: body.get("seq")?.as_u64()?,
         },
+        "held" => Frame::Held {
+            rid,
+            stage: HeldStage::parse(body.get("stage")?.as_str()?)?,
+            left_ms: body.get("leftMs")?.as_u64()?,
+        },
         "cancel" => Frame::Cancel {
             rid,
             reason: Reason::parse(body.get("reason")?.as_str()?)?,
@@ -230,7 +301,15 @@ pub fn read(text: &str) -> Option<Heard> {
         Some(from) => Some(KeyId::parse(from.as_str()?)?),
         None => None,
     };
-    Some(Heard { frame, from })
+    let retry_after_ms = match body.get("retryAfterMs") {
+        Some(wait) => Some(wait.as_u64()?),
+        None => None,
+    };
+    Some(Heard {
+        frame,
+        from,
+        retry_after_ms,
+    })
 }
 
 fn b64(bytes: &[u8]) -> String {

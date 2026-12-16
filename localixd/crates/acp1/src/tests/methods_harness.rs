@@ -184,3 +184,37 @@ fn a_v1_harness_session_new_drops_initial_options_and_keeps_commands() {
         json!([{ "type": "command", "name": "a", "description": "A" }])
     );
 }
+
+#[test]
+fn a_v1_harness_is_said_to_be_in_an_unknown_sign_in_state() {
+    // v1 has no `auth/status`: a client asking after a sign-in is told plainly that the state
+    // cannot be known, never left waiting on an error it reads as a failure.
+    let mut harness = rig::harness(json!({}));
+    let step = to_harness(&mut harness, 1, "auth/status", json!({}));
+    assert!(step.on.is_empty(), "{step:?}");
+    let [
+        Inbound::Answer {
+            result: Ok(answer), ..
+        },
+    ] = step.back.as_slice()
+    else {
+        panic!("{step:?}")
+    };
+    assert_eq!(answer, &json!({ "state": "unknown" }));
+}
+
+#[test]
+fn a_v1_harness_that_says_its_sign_in_state_is_asked_it() {
+    let mut harness = rig::harness(json!({ "auth": { "status": {} } }));
+    let step = to_harness(&mut harness, 1, "auth/status", json!({}));
+    assert!(
+        matches!(
+            step.on.as_slice(),
+            [ToHarness::Request {
+                method: "auth/status",
+                ..
+            }]
+        ),
+        "{step:?}"
+    );
+}

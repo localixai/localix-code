@@ -138,6 +138,11 @@ pub fn resolve_harness(definition: &HarnessDefinition, machine: &Machine) -> Res
             };
         }
     }
+    let checked = checked_command(definition, &state, &found);
+    // A sign-in's variant runs only where the command's version found meets its least.
+    let at = checked.as_ref().and_then(|checked| checked.found.as_ref());
+    let sign_in = (definition.sign_in.as_ref())
+        .map(|rules| rules.items().iter().map(|rule| rule.at(at)).collect());
     ResolvedHarness {
         info: HarnessInfo {
             id: definition.id.clone(),
@@ -145,7 +150,7 @@ pub fn resolve_harness(definition: &HarnessDefinition, machine: &Machine) -> Res
             description: definition.description.clone(),
             icon: definition.icon.clone(),
         },
-        checked: checked_command(definition, &state, &found),
+        checked,
         state,
         argv: definition.argv.clone(),
         terminal: definition.terminal.clone(),
@@ -156,6 +161,7 @@ pub fn resolve_harness(definition: &HarnessDefinition, machine: &Machine) -> Res
         subagents: definition.subagents.clone(),
         turns: definition.turns.clone(),
         limits: definition.limits.clone(),
+        sign_in,
         unguarded_modes: definition
             .unguarded_modes
             .as_ref()

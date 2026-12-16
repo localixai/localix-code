@@ -46,7 +46,11 @@ in before it knows any folder. Every other source needs one.
 
 A `signIn` terminal is how a client runs a harness's `terminal` sign-in method: the daemon starts
 the harness's own program with the method's arguments, and a zero exit status is a sign-in made,
-which `auth/status` then says. The client never learns the program's argv or environment.
+which `auth/status` then says. The client never learns the program's argv or environment. It
+may name the way the program signs in (`flow`, one of the method's `flows`), or leave it to the
+daemon, which picks by where the client is ([protocol](protocol.md#signing-a-harness-in)). A
+sign-in's terminal is the opening connection's alone: no other connection, whatever its device
+may do, lists it, attaches, reads or types into it, and it ends when that connection goes.
 
 A shell does anything the person can. The person at this machine, `local` (the daemon's socket,
 which only their own programs reach), may open one while `access.toml` does not list `local`. No
@@ -253,7 +257,7 @@ daemon opens nothing: the client decides what to do with it.
 ```
 
 These calls need what attaching needs: the terminal's own need for a device other than the one
-that opened it, read anew on each call. They show that device nothing it could not see by
+that opened it, read anew on each call (a sign-in's terminal: the connection that opened it). They show that device nothing it could not see by
 attaching and scrolling.
 
 ## What a program says

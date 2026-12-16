@@ -8,9 +8,11 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use localixd_contracts::ext::machines::MachineId;
+use localixd_contracts::ext::roles::RoleGrant;
 use localixd_contracts::ext::trust::{
     RequestId, TrustEnrollKeyResult, TrustRequestsResult, TrustStanding, TrustState,
 };
+use localixd_contracts::ids::ProfileName;
 use localixd_contracts::wire::Open;
 use localixd_core::{AccountAsk, TrustAsk};
 
@@ -34,12 +36,14 @@ pub enum TrustCommand {
         /// As JSON.
         json: bool,
     },
-    /// `devices approve <code> [--rid <rid>]`.
+    /// `devices approve <code> [--rid <rid>] [--profile <name>]`.
     Approve {
         /// The code the other device shows.
         code: String,
         /// The request, when more than one waits.
         rid: Option<String>,
+        /// The role the device that joins gets on this machine; none without it.
+        profile: Option<String>,
     },
     /// `devices deny <rid|name>`.
     Deny {
@@ -82,6 +86,29 @@ async fn trust(way: &mut Way, ask: TrustAsk) -> Result<serde_json::Value, String
     way.call(AccountAsk::Trust(ask)).await
 }
 
+/// The role `profile` names, as an approval gives it: every folder and harness.
+fn role(profile: &str) -> Result<Box<RoleGrant>, String> {
+    let profile = ProfileName::try_from(profile.to_owned()).map_err(|error| error.to_string())?;
+    Ok(Box::new(RoleGrant {
+        profile,
+        folders: None,
+        harnesses: None,
+    }))
+}
+
+/// What an approval says: the device joined, and its role here or how to give it one.
+fn approved(joined: &serde_json::Value, profile: Option<&str>) -> String {
+    let device = joined["device"].as_str().unwrap_or("the device");
+    let here = match (profile, joined["grantError"].as_str()) {
+        (Some(_), Some(why)) => format!("its role here was not kept: {why}"),
+        (Some(profile), None) => format!("it has the role {profile} here"),
+        (None, _) => {
+            format!("it has no role here yet: localixd devices set {device} --profile work")
+        }
+    };
+    format!("Approved: {device} is in the account's trust log; {here}.")
+}
+
 /// Runs a trust log's command.
 pub(super) async fn run(home: &Path, command: TrustCommand) -> Result<(), String> {
     let mut way = serve(home).await?;
@@ -95,11 +122,11 @@ pub(super) async fn run(home: &Path, command: TrustCommand) -> Result<(), String
             }
         }
         TrustCommand::Requests { json } => requests(&mut way, json).await?,
-        TrustCommand::Approve { code, rid } => {
+        TrustCommand::Approve { code, rid, profile } => {
             let rid = rid.as_deref().map(request_id).transpose()?;
-            let grant = None;
-            trust(&mut way, TrustAsk::Approve { code, rid, grant }).await?;
-            say("Approved: the device is in the account's trust log.");
+            let grant = profile.as_deref().map(role).transpose()?;
+            let joined = trust(&mut way, TrustAsk::Approve { code, rid, grant }).await?;
+            say(&approved(&joined, profile.as_deref()));
         }
         TrustCommand::Deny { which } => {
             let rid = which_request(&mut way, &which).await?;

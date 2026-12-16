@@ -1,6 +1,12 @@
 //! The newcomer's side: it commits to an ephemeral key and asks; takes the first approver's
 //! signed key; reveals its own with proofs and shows the code; then waits for its own entry in
-//! the log. Its ephemeral key never leaves it before the approver's is signed and seen.
+//! the log. Its ephemeral key never leaves it before the approver's is signed and seen. The relay
+//! keeps the request, not the socket it came on: after the link comes back the newcomer asks again
+//! with the identical request ([`Newcomer::resume`]), and the relay says where it stands (`held`,
+//! whose deadline becomes the newcomer's own, a grace after it so the relay's end comes first)
+//! and the step it missed. Only its person, or its deadline, ends it from this side.
+
+use std::time::Duration;
 
 use localixd_contracts::time::Now;
 use localixd_e2e::device::{DeviceKey, verify};
@@ -13,6 +19,10 @@ use crate::ids::LogId;
 use crate::record::{DeviceRecord, pop_message as record_pop};
 use crate::sas::{Code, Rid, Transcript, acc_message, commit, pop_message};
 use crate::state::State;
+
+/// How long after the relay's deadline the newcomer ends a request on its own: the relay's end
+/// (`cancel timeout`) comes first.
+const GRACE: Duration = Duration::from_secs(5);
 
 /// Where the newcomer is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,6 +92,14 @@ impl Newcomer {
         self.stage == Stage::Ended
     }
 
+    /// The identical request to say again once the link is back, while no device of the log
+    /// added this one yet: the relay kept it and answers where it stands.
+    #[must_use]
+    pub fn resume(&self) -> Option<Out> {
+        matches!(self.stage, Stage::Asked | Stage::Showing)
+            .then(|| Out::Send(Frame::Req(self.request.clone())))
+    }
+
     /// When the shell must call [`due`](Self::due) next, while the enrolment runs.
     #[must_use]
     pub fn next_due(&self) -> Option<Now> {
@@ -111,9 +129,19 @@ impl Newcomer {
                 self.stage = Stage::Ended;
                 vec![Out::Ended(*reason)]
             }
+            (Stage::Asked | Stage::Showing, Frame::Held { left_ms, .. }) => {
+                let left = Duration::from_millis(*left_ms).saturating_add(GRACE);
+                self.deadlines.whole = now.after(left);
+                self.deadlines.step = None;
+                Vec::new()
+            }
             (
                 Stage::Asked | Stage::Showing | Stage::Joining | Stage::Ended,
-                Frame::Req(_) | Frame::Acc { .. } | Frame::Rev { .. } | Frame::Done { .. },
+                Frame::Req(_)
+                | Frame::Acc { .. }
+                | Frame::Rev { .. }
+                | Frame::Done { .. }
+                | Frame::Held { .. },
             ) => Vec::new(),
         }
     }

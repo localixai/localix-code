@@ -8,7 +8,7 @@ use std::path::Path;
 
 use localixd_config::access::{AccessProfile, Device, DeviceName, Folder};
 use localixd_contracts::access::{Capability, Decision};
-use localixd_contracts::ext::roles::{DevicesSetParams, RoleGrant};
+use localixd_contracts::ext::roles::{DevicesSetParams, Narrowed, RoleGrant};
 use localixd_contracts::ids::DeviceId;
 
 use super::edit::change_access;
@@ -43,6 +43,13 @@ fn folders(given: &[String]) -> Result<Vec<Folder>, DevicesError> {
         .collect()
 }
 
+/// A device given `viewer` only views: its shell is denied, a remembered allow forgotten.
+pub(super) fn viewer_opens_no_shell(entry: &mut Device) {
+    if entry.profile.as_str() == "viewer" {
+        rule_shell(entry, Decision::Deny);
+    }
+}
+
 /// Puts `terminals.shell` on the list `shell` names and off the other two.
 fn rule_shell(entry: &mut Device, shell: Decision) {
     for (decision, held) in [
@@ -75,6 +82,12 @@ pub fn set_role(home: &Path, params: &DevicesSetParams, by: &DeviceId) -> Result
             "local is this machine: change it with localixd devices on it",
         ));
     }
+    // The ask is there for a second party's yes: a device never allows its own shell.
+    if id == by && params.shell == Some(Decision::Allow) {
+        return Err(refused(
+            "a device does not allow its own shell: another device that manages devices does",
+        ));
+    }
     let account = crate::trust::devices(home).map_err(refused)?;
     let in_log = account.iter().find(|each| &each.device == id);
     change_access(home, |config| {
@@ -105,15 +118,20 @@ pub fn set_role(home: &Path, params: &DevicesSetParams, by: &DeviceId) -> Result
             let name = DeviceName::try_from(name.as_str().to_owned());
             entry.name = Some(name.map_err(|error| refused(error.to_string()))?);
         }
-        if let Some(given) = &params.folders {
-            entry.folders = Some(folders(given)?);
+        match &params.folders {
+            None => {}
+            Some(Narrowed::Every) => entry.folders = None,
+            Some(Narrowed::Only(given)) => entry.folders = Some(folders(given)?),
         }
-        if let Some(harnesses) = &params.harnesses {
-            entry.harnesses = Some(harnesses.clone());
+        match &params.harnesses {
+            None => {}
+            Some(Narrowed::Every) => entry.harnesses = None,
+            Some(Narrowed::Only(given)) => entry.harnesses = Some(given.clone()),
         }
         if let Some(shell) = params.shell {
             rule_shell(&mut entry, shell);
         }
+        viewer_opens_no_shell(&mut entry);
         config.devices.insert(id.clone(), entry);
         let after = grants::managers(config, &account);
         if !before.is_empty() && after.is_empty() {
@@ -142,7 +160,7 @@ pub fn grant_joined(
 ) -> Result<(), DevicesError> {
     change_access(home, |config| {
         check_profile(config, grant.profile.as_str())?;
-        let entry = Device {
+        let mut entry = Device {
             name: DeviceName::try_from(name.to_owned()).ok(),
             profile: AccessProfile::try_from(grant.profile.as_str().to_owned())
                 .map_err(|error| refused(error.to_string()))?,
@@ -153,6 +171,7 @@ pub fn grant_joined(
             harnesses: grant.harnesses.clone(),
             expires: None,
         };
+        viewer_opens_no_shell(&mut entry);
         config.devices.insert(device.clone(), entry);
         Ok(())
     })

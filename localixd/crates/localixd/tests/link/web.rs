@@ -26,7 +26,7 @@ use tokio_tungstenite::tungstenite::{Message, WebSocket};
 pub(crate) const ORIGIN: &str = "https://web.localix.test";
 
 /// The account the rig's machine signed in to, as its link's bearer names it.
-fn account(rig: &Rig) -> Result<String, Failure> {
+pub(crate) fn account(rig: &Rig) -> Result<String, Failure> {
     let dials = rig.relay.dials();
     let link = dials.iter().find(|dial| dial.path == "/v1/link");
     link.and_then(|dial| dial.account.clone())
@@ -48,23 +48,37 @@ fn log(page: &Page<'_>) -> Result<Option<State>, Failure> {
     Ok(state)
 }
 
-fn failed(error: impl std::fmt::Display) -> Failure {
+pub(crate) fn failed(error: impl std::fmt::Display) -> Failure {
     Failure(error.to_string())
 }
 
 /// A page of the rig's account that asked to join, was shown its code, and was let in by the
 /// code typed on the rig's machine: its id once the log it reads holds it.
 /// A page that asked to join, and the machine that listed its request, which sends the `acc`.
-struct Asking<'a> {
-    page: Page<'a>,
-    ws: WebSocket<TcpStream>,
-    newcomer: Newcomer,
+pub(crate) struct Asking<'a> {
+    pub(crate) page: Page<'a>,
+    pub(crate) ws: WebSocket<TcpStream>,
+    pub(crate) newcomer: Newcomer,
     key: DeviceKey,
     state: State,
 }
 
 /// A page whose request the machine lists, as a person running `devices requests` sees it.
-fn asking(rig: &Rig, seed: u8) -> Result<Asking<'_>, Failure> {
+pub(crate) fn asking(rig: &Rig, seed: u8) -> Result<Asking<'_>, Failure> {
+    let asked = ask(rig, seed)?;
+    // The machine accepts once a person looks at its requests, as `devices requests` does.
+    let shown = serve::eventually(LINK_WITHIN, || {
+        rig.command(&["devices", "requests", "--json"])
+            .is_ok_and(|ran| ran.stdout.contains("\"requests\":[{"))
+    });
+    ensure(shown, || {
+        "the machine never listed the page's request".into()
+    })?;
+    Ok(asked)
+}
+
+/// A page that asked to join over its enrolment socket.
+pub(crate) fn ask(rig: &Rig, seed: u8) -> Result<Asking<'_>, Failure> {
     stands(rig, &rig.home, "member")?;
     let page = Page::new(&rig.relay, &account(rig)?, 300, seed);
     let state = log(&page)?.ok_or_else(|| Failure("no log yet".into()))?;
@@ -94,14 +108,6 @@ fn asking(rig: &Rig, seed: u8) -> Result<Asking<'_>, Failure> {
         return Err(Failure(format!("the newcomer asked nothing: {asked:?}")));
     };
     ws.send(Message::Text(req.write().into())).map_err(failed)?;
-    // The machine accepts once a person looks at its requests, as `devices requests` does.
-    let shown = serve::eventually(LINK_WITHIN, || {
-        rig.command(&["devices", "requests", "--json"])
-            .is_ok_and(|ran| ran.stdout.contains("\"requests\":[{"))
-    });
-    ensure(shown, || {
-        "the machine never listed the page's request".into()
-    })?;
     Ok(Asking {
         page,
         ws,
@@ -210,7 +216,7 @@ pub(crate) fn link_web_page_silent_after_acc_is_cancelled(rig: &mut Rig) -> Outc
     rig.enrolment_waits(Duration::from_millis(400), Duration::from_secs(60))?;
     rig.linked()?;
     let Asking { mut ws, .. } = asking(rig, 45)?;
-    let first = read_text(&mut ws).ok_or_else(|| Failure("no acc came".into()))?;
+    let first = step(&mut ws).ok_or_else(|| Failure("no acc came".into()))?;
     ensure(first.starts_with(r#"{"enroll":{"acc""#), || {
         format!("the first step was not an acc: {first}")
     })?;
@@ -227,17 +233,13 @@ pub(crate) fn link_web_page_silent_after_acc_is_cancelled(rig: &mut Rig) -> Outc
     ensure(code == 1000, || format!("closed {code}, not 1000"))
 }
 
-/// A page whose enrolment socket goes with its request listed (a reload) takes the request with
-/// it: the machine is told `cancel user` and lists nothing.
-pub(crate) fn link_web_page_gone_cancels_its_request(rig: &mut Rig) -> Outcome {
-    rig.linked()?;
-    let Asking { ws, .. } = asking(rig, 47)?;
-    drop(ws);
-    let mut said = String::new();
-    let emptied = serve::eventually(LINK_WITHIN, || {
-        let ran = rig.command(&["devices", "requests", "--json"]);
-        said = format!("{ran:?}");
-        ran.is_ok_and(|ran| ran.stdout.contains("\"requests\":[]"))
-    });
-    ensure(emptied, || format!("the machine still lists it: {said}"))
+/// The next step the page is sent past the relay's `held`, which says where a kept request
+/// stands: the text, or none once the socket closed.
+pub(crate) fn step(ws: &mut WebSocket<TcpStream>) -> Option<String> {
+    loop {
+        let text = read_text(ws)?;
+        if !text.starts_with(r#"{"enroll":{"held""#) {
+            return Some(text);
+        }
+    }
 }

@@ -48,6 +48,7 @@ fn state() -> TrustState {
         }],
         enroll_keys: Vec::new(),
         joining: None,
+        join_retry_at: None,
         problem: None,
         meta: None,
     }

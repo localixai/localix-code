@@ -50,6 +50,8 @@ impl Core {
                     .notify(conn, DevicesChangedNote::NAME, params.clone());
             }
         }
+        // A shell its opener's device is refused now closes.
+        self.terminals.regranted(&mut self.world, grants);
         // A permit whose device may no longer hold it ends (LXD-043).
         let held =
             (self.computer.permit_session().cloned()).and_then(|id| self.sessions.place(&id));

@@ -8,7 +8,10 @@ use localixd_account::secrets::Secret;
 use localixd_core::{Level, Log as Said};
 use localixd_e2e::device::DeviceKey;
 use localixd_trust::relay::{PAGE_ENTRIES, Page, entry_body, read_error, read_page, read_tip};
-use localixd_trust::{Body, DeviceRecord, Entry, KeyId, Limit, Log, LogId, MAX_ENTRIES, Text};
+use localixd_trust::sas::Rid;
+use localixd_trust::{
+    Body, DeviceRecord, Entry, Head, KeyId, Limit, Log, LogId, MAX_ENTRIES, Standing, Text,
+};
 
 use super::keeper::Keeper;
 use super::store::ProblemKind;
@@ -29,6 +32,33 @@ pub(super) const SIGNED_OUT: &str =
 pub(super) const STOPPED: &str =
     "the trust log is stopped by a problem: localixd devices trust-reset starts it over";
 
+/// The relay's reason for an add whose enrolment request is no longer live.
+const ENROLLMENT: &str = "enrollment";
+
+/// Why an entry was not taken.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Unposted {
+    /// The enrolment request it finishes is no longer live at the relay (cancelled, timed out):
+    /// nothing was written (`400 {"error":"enrollment"}`).
+    Ended,
+    /// The relay refused it by the log's rules, in its words.
+    Refused(String),
+    /// It could not be posted: signed out, the log stopped, this machine's own copy of the log
+    /// refused it, the relay unreachable.
+    Failed(String),
+}
+
+impl Unposted {
+    /// Why, in words.
+    pub(super) fn words(self) -> String {
+        match self {
+            Self::Ended => "the request was no longer live at the relay".to_owned(),
+            Self::Refused(why) => format!("the relay refused the entry: {why}"),
+            Self::Failed(why) => why,
+        }
+    }
+}
+
 /// What the relay made of an entry.
 enum Posted {
     /// Taken at this place.
@@ -40,6 +70,27 @@ enum Posted {
 }
 
 impl Keeper {
+    /// Where this machine stands with a device of the account that says `head`: a log further on
+    /// is read first; one the relay will not serve, or not in this history, is a split.
+    pub(super) async fn peer(&mut self, head: Head) -> Standing {
+        let mut standing = self.kept.log.standing(&head);
+        if standing == Standing::Behind && self.sync().await.is_ok() {
+            standing = self.kept.log.standing(&head);
+            if standing == Standing::Behind {
+                standing = Standing::Split;
+            }
+        }
+        if standing == Standing::Split {
+            let words = format!(
+                "another device of the account holds entry {} of the log as this machine does \
+                 not: the relay showed two logs",
+                head.seq
+            );
+            self.problem(ProblemKind::Split, words).await;
+        }
+        standing
+    }
+
     /// Reads the relay's log until this machine holds it all. Signed in to an account with no
     /// log, writes the first entry. `Err` only when the relay could not be read, which the log's
     /// state then says until a read succeeds.
@@ -128,7 +179,7 @@ impl Keeper {
         let (name, platform) = names().await?;
         let record = DeviceRecord::signed(&self.device, &log, self.noise, name, platform);
         let entry = Log::genesis(log, record).sign(&self.device);
-        match self.post(token, &entry).await? {
+        match self.post(token, &entry, None).await? {
             Posted::Taken(_) => {
                 self.kept
                     .log
@@ -147,39 +198,67 @@ impl Keeper {
     /// here and at the relay: checked by the log's rules first, built again on a newer head
     /// when another device wrote first. Answers the entry's place.
     pub(super) async fn append(&mut self, body: Body, signer: &DeviceKey) -> Result<u64, String> {
+        self.append_for(body, signer, None)
+            .await
+            .map_err(Unposted::words)
+    }
+
+    /// [`Self::append`], for the add that finishes the enrolment request `rid` when one is
+    /// named: the relay writes the add and the request's end in one act, and refuses it when the
+    /// request is no longer live ([`Unposted::Ended`]).
+    pub(super) async fn append_for(
+        &mut self,
+        body: Body,
+        signer: &DeviceKey,
+        rid: Option<&Rid>,
+    ) -> Result<u64, Unposted> {
+        let failed = |why: &str| Unposted::Failed(why.to_owned());
         if self.kept.problem.is_some() {
-            return Err(STOPPED.to_owned());
+            return Err(failed(STOPPED));
         }
-        let token = self.token_now().ok_or_else(|| SIGNED_OUT.to_owned())?;
+        let token = self.token_now().ok_or_else(|| failed(SIGNED_OUT))?;
         for _ in 0..TRIES {
             let signer_id = KeyId::of(&signer.public());
             let unsigned = (self.kept.log.next(signer_id, body.clone()))
-                .ok_or_else(|| "the account has no trust log yet".to_owned())?;
+                .ok_or_else(|| failed("the account has no trust log yet"))?;
             let entry = unsigned.sign(signer);
             let mut grown = self.kept.log.clone();
-            grown
-                .append(entry.clone())
-                .map_err(|conflict| conflict.to_string())?;
-            match self.post(&token, &entry).await? {
+            (grown.append(entry.clone()))
+                .map_err(|conflict| Unposted::Failed(conflict.to_string()))?;
+            match self
+                .post(&token, &entry, rid)
+                .await
+                .map_err(Unposted::Failed)?
+            {
                 Posted::Taken(seq) => {
                     self.kept.log = grown;
                     self.changed().await;
                     return Ok(seq);
                 }
-                Posted::Behind => self.sync().await?,
-                Posted::Refused(why) => return Err(format!("the relay refused the entry: {why}")),
+                Posted::Behind => self.sync().await.map_err(Unposted::Failed)?,
+                Posted::Refused(why) if rid.is_some() && why == ENROLLMENT => {
+                    return Err(Unposted::Ended);
+                }
+                Posted::Refused(why) => return Err(Unposted::Refused(why)),
             }
             if self.kept.problem.is_some() {
-                return Err(STOPPED.to_owned());
+                return Err(failed(STOPPED));
             }
         }
-        Err("the log kept changing while this entry was written: try again".to_owned())
+        Err(failed(
+            "the log kept changing while this entry was written: try again",
+        ))
     }
 
-    /// Posts one entry to the relay.
-    async fn post(&self, token: &Secret, entry: &Entry) -> Result<Posted, String> {
+    /// Posts one entry to the relay, naming the request it finishes when there is one.
+    async fn post(
+        &self,
+        token: &Secret,
+        entry: &Entry,
+        rid: Option<&Rid>,
+    ) -> Result<Posted, String> {
         let url = self.relay.log_post();
-        let body = entry_body(entry);
+        let body = entry_body(entry, rid);
         let answered = (self.http)
             .post_json_bearer(&url, token.expose(), body.as_bytes(), ANSWER_MOST)
             .await;

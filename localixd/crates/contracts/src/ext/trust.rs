@@ -132,6 +132,14 @@ pub struct TrustState {
         skip_serializing_if = "Option::is_none"
     )]
     pub joining: Option<TrustJoining>,
+    /// After this machine's request to join ended `limited`: when the relay takes a request
+    /// again; absent once that moment passed or another request began.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub join_retry_at: Option<Timestamp>,
     /// What went wrong, in words, when there is more to say (a conflict, a split, a log the relay did not give).
     #[serde(
         default,
@@ -332,6 +340,14 @@ pub enum TrustEnded {
     Limited,
     /// Cancelled by a person.
     User,
+    /// Every device of the log declined it: each was in another enrolment.
+    Busy,
+    /// Every device of the log declined it: none could take requests then.
+    Unavailable,
+    /// The device that accepted it can no longer finish.
+    ApproverGone,
+    /// The log refused the add the approving device posted.
+    TrustConflict,
 }
 
 impl Variant for TrustEnded {}

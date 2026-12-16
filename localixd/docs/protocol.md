@@ -191,10 +191,13 @@ naming the harness ([Signing a harness in](#signing-a-harness-in)).
 ### The extension
 
 `ai.localix/protocol` in the capabilities' `_meta` advertises the extension; its value is the
-contract's protocol number, 5 today. The daemon puts it in every `initialize` answer
+contract's protocol number, 6 today. The daemon puts it in every `initialize` answer
 (`agentCapabilities._meta` for a v1 client), and in `ai.localix/daemon`'s `protocol`: the number
 the connection speaks. That is the client's own number while the daemon still serves it (from the
 oldest it keeps, 5 today, to its own), so a newer daemon answers an older client in its terms;
+the SDK works with a daemon of its own number alone (`OLDEST_DAEMON_PROTOCOL`, 6 today), since
+its clients rely on roles (`devices/list` rows with no role, `devices/set`, approval's `grant`),
+so a client meeting an older daemon asks for its update rather than half-working;
 otherwise it is the daemon's number, and the client knows which side is behind: a number below
 its own is an older daemon, which the client updates to its own version (the SDK's version is the
 daemon's), and a number above it a daemon that has dropped it. A new method, a new optional field
@@ -955,6 +958,44 @@ status 0:
 {"jsonrpc":"2.0","id":18,"result":{"terminalId":"5f1c2a9e0b7d4c31-2"}}
 ```
 
+A terminal method may say how it signs in, as the harness's definition declares it (`signIn`,
+[harnesses](harnesses.md#signin-how-a-terminal-sign-in-ends)): `flow`, the way the method as
+given ends, and `flows`, the ways a client may ask for. A flow is `browser` (a page whose sign-in
+ends on the machine's loopback, so only a browser on that machine finishes it), `device` (a code
+the program shows, typed on a page on any device), `paste` (a page on any device gives a code
+that is pasted back into the program) or `key` (a credential typed into the program); the list is
+open, and a flow a client does not know is one it cannot carry out. A client never learns what a
+flow changes in the program.
+
+```json localix HarnessAuthMethod
+{"id":"copilot-login","name":"Log in with Copilot CLI","kind":"terminal","flows":["device","browser"]}
+```
+
+`_ai.localix/terminals/open` with source `signIn` takes `flow`, one of the method's `flows`; a flow
+the method does not declare, or a `flow` with another source, is `-32602`. With none named the
+daemon chooses by where the client is: a client on this machine (the `local` device, or a
+browser of this machine's, `browser`) gets `browser`; a client on any other device, over the
+relay link or not, gets `device`, else `paste`; and either gets the method as given when nothing
+it prefers is declared. The answer's `flow` says which runs, absent when the method declares
+none:
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":19,"method":"_ai.localix/terminals/open","params":{"source":{"kind":"signIn","harnessId":"example-agent","methodId":"copilot-login"},"cols":100,"rows":30}}
+{"jsonrpc":"2.0","id":19,"result":{"terminalId":"5f1c2a9e0b7d4c31-3","flow":"device"}}
+```
+
+A sign-in's terminal is the connection's that opened it alone: no other connection, of another
+device or of the same one, lists it, attaches to it, reads its screen or text, or types into it,
+whatever its grant (`-32003`), and nothing of its screen reaches another client. When that
+connection goes, its program is ended, as is one whose device is refused `agents.login` from then
+on. Its program's output is never written to the daemon's log, and the log cuts out an OAuth
+return's `code=` and `state=` and a device flow's `device_code=` and `user_code=` wherever they
+appear.
+
+A harness that speaks ACP v1 and does not say `auth.status` is answered `auth/status` by the
+daemon itself, `{"state":"unknown"}`, rather than refused: the client tells the person the
+sign-in finished and that the harness cannot say its state, instead of waiting.
+
 A harness with no browser of its own asks the client a link and a code during `auth/login`
 ([Forms and links](#forms-and-links)), so a client on another machine signs it in the same way.
 
@@ -1350,9 +1391,12 @@ revoked, nor the last device but `local` that manages devices, nor a device that
 Changes one device's grant on this machine, as `localixd devices set` does on it: its `profile`
 (which gives a device of the account with no role, or a revoked one, its role), its `shell`
 (`ask`, `allow` or `deny`), its `folders` (absolute, or under `~`), its `harnesses` and its
-`name`; what is absent stays. A device with no role takes a `profile` before anything else. The
+`name`; what is absent stays, and `folders: null` or `harnesses: null` puts it back on every one.
+A device with no role takes a `profile` before anything else; `viewer` denies the shell. A device
+never sets its own `shell` to `allow`: another manager, or `local`, does. The
 change holds on the device's open connections before the answer: a call it may no longer make
-is refused, a terminal it may no longer reach stops showing to it, and its connections hear
+is refused, a terminal it may no longer reach stops showing to it, a shell it opened and is now
+refused closes, and its connections hear
 `_ai.localix/access/changed`. Refused `-32602`: `local` (its own machine changes it); a profile
 `access.toml` cannot grant; the last device but `local` that manages devices changed out of it;
 the caller's own device changed out of managing devices without `self: true`. Needs
@@ -1435,7 +1479,9 @@ state, the same every `_ai.localix/trust/changed` carries ([below](#notification
   account has a log this machine is not in), `joining` (with `joining`: its request, and the
   `code` to type once a device of the log answered), `conflict` or `split` (with `problem`, until
   `trust/reset`); `device` is this machine's id; `logId`, `seq`, `head` and `fingerprint` say
-  where the log stands; `devices` and the `enrollKeys` not used yet list what it holds.
+  where the log stands; `devices` and the `enrollKeys` not used yet list what it holds. After
+  this machine's request ended `limited`, `joinRetryAt` says when the relay takes one again, until
+  that moment or another request.
 - `requests`: the devices asking to join, each with its `rid`, `device`, `name`, `platform` and
   `ready`, whether its code can be typed yet. `approve` takes the six digits the new device shows
   (`rid` when more than one is ready), adds it, and answers the `device` that joined once the
@@ -1826,7 +1872,9 @@ following, nothing is collected.
 The log never holds a credential: a field named like a secret (`token`, `authorization`,
 `cookie`, `ticket`, `secret`, `password`, `apikey`…) is written `[redacted]`, and a bearer
 credential or a `token=`, `ticket=`, `key=` value inside any text is cut out as the line is
-written; `logs` and `follow` give the lines as written. A secret in a field of another name and
+written, as is a sign-in's code: an OAuth return's `code=` and `state=`, a device flow's
+`device_code=` and `user_code=` (a field named `userCode` or `deviceCode` is `[redacted]`); what a
+terminal's program writes is never a log line; `logs` and `follow` give the lines as written. A secret in a field of another name and
 in no such form would be written as it is, so a field that may carry one is named so.
 
 ```jsonl acp-v2
@@ -2221,7 +2269,11 @@ as `_ai.localix/trust/state` gives it, to every client.
 `_ai.localix/trust/request`: a step of an enrolment, to the devices allowed `devices.manage`. On
 a device of the log (`side` `approve`), another device asks to join, and later how its request
 ended; on the machine that asks (`join`), the code it shows once both sides have it, then how it
-ended (`added`, `denied`, `mismatch`, `commitment`, `timeout`, `accepted`, `limited`, `user`).
+ended (`added`, `denied`, `mismatch`, `commitment`, `timeout`, `accepted`, `limited`, `user`,
+`busy` and `unavailable` when every device of the log declined it, `approverGone` when the one
+that accepted could not finish, `trustConflict` when the log refused the add). A request lives on
+the relay, not on a socket: a link that drops and comes back asks again with the identical
+request rather than ending it.
 
 ```json acp-v2
 {

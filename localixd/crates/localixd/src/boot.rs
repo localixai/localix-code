@@ -243,12 +243,16 @@ pub async fn harnesses_with(
     // them.
     let adapters = localixd_registry::adapters::built_in();
     let installed = localixd_registry::adapters::ruled(&adapters, installed.definitions());
+    // And how each signs in in a terminal (`signIn`), from the built-in data likewise.
+    let sign_ins = localixd_registry::sign_in::built_in();
+    let installed = localixd_registry::sign_in::ruled(&sign_ins, &installed);
     // An agent added before the registry had its icon takes the one fetched since.
     let installed = match crate::registry::read_cache(home) {
         Some(cache) => cache.fill_icons(installed),
         None => installed,
     };
     let detected = localixd_registry::adapters::ruled(&adapters, &detected);
+    let detected = localixd_registry::sign_in::ruled(&sign_ins, &detected);
     let sources = Sources {
         config: &config,
         installed: &installed,
@@ -342,11 +346,13 @@ fn checked(resolved: &ResolvedHarness) -> localixd_core::Checked {
             .map(|arg| arg.as_str().to_owned())
             .collect()
     });
+    let sign_in = crate::rules::sign_in(resolved);
     let Some(checked) = &resolved.checked else {
         return localixd_core::Checked {
             removable,
             set_env: resolved.set_env.clone(),
             terminal,
+            sign_in,
             ..localixd_core::Checked::default()
         };
     };
@@ -361,6 +367,7 @@ fn checked(resolved: &ResolvedHarness) -> localixd_core::Checked {
         removable,
         set_env: resolved.set_env.clone(),
         terminal,
+        sign_in,
     }
 }
 

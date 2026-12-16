@@ -4,9 +4,10 @@
 //! protocol's. And `access.log`, which a running `serve` keeps ([`Logger::with_access_log`],
 //! [`crate::access_log`]). Both files are bounded (`localixd_fs::append`: moved aside once past 5
 //! MB) and private (0600). A field named like a secret is written `[redacted]`, and a bearer token
-//! or a token in a URL inside any text is cut out (S7, S8). A log that cannot be written never
-//! stops anything. Each line written is also given, as written, to whoever follows the log
-//! (`_ai.localix/daemon/logs/follow`, [`tap`]), while someone does.
+//! or a token or a sign-in's code in a URL inside any text is cut out (S7, S8); what a terminal's
+//! program writes is never a log line, so a sign-in's screen never reaches either log. A log that
+//! cannot be written never stops anything. Each line written is also given, as written, to
+//! whoever follows the log (`_ai.localix/daemon/logs/follow`, [`tap`]), while someone does.
 
 use std::collections::BTreeMap;
 use std::io::Write as _;
@@ -165,7 +166,7 @@ const fn level_name(level: Level) -> &'static str {
 }
 
 /// Names whose values the log never writes.
-const SECRET_NAMES: [&str; 10] = [
+const SECRET_NAMES: [&str; 14] = [
     "token",
     "authorization",
     "authorisation",
@@ -176,10 +177,16 @@ const SECRET_NAMES: [&str; 10] = [
     "password",
     "apikey",
     "api_key",
+    "usercode",
+    "user_code",
+    "devicecode",
+    "device_code",
 ];
 
 /// A field's value as the log writes it: `[redacted]` for a name like a secret's, else the text
-/// with every bearer credential and `token=`, `ticket=`, `key=` value cut out.
+/// with every bearer credential and `token=`, `ticket=`, `key=` value cut out, and a sign-in's:
+/// an OAuth callback's `code=` and `state=`, a device flow's `device_code=` and `user_code=`
+/// (each ends in `code=`).
 fn redact(name: &str, value: &str) -> String {
     let lower = name.to_ascii_lowercase();
     if SECRET_NAMES.iter().any(|secret| lower.contains(secret)) || lower.contains("api-key") {
@@ -205,7 +212,7 @@ fn secret_at(text: &str, at: usize) -> Option<(usize, Ends)> {
         let ends: Ends = |ch| ch.is_whitespace() || "\"',;".contains(ch);
         return Some((at + 6 + spaces, ends));
     }
-    for query in ["token=", "ticket=", "key="] {
+    for query in ["token=", "ticket=", "key=", "code=", "state="] {
         let head = rest.get(..query.len()).map(str::to_ascii_lowercase);
         if head.as_deref() == Some(query) {
             let ends: Ends = |ch| ch.is_whitespace() || "&\"'".contains(ch);
@@ -257,5 +264,25 @@ mod tests {
             "wss://h/daemon/link?ticket=[redacted]&x=2 token=[redacted]"
         );
         assert_eq!(redact("path", "/home/a/b"), "/home/a/b");
+    }
+
+    #[test]
+    fn a_sign_in_code_is_never_written() {
+        // Synthetic values: an OAuth callback, a device flow's codes, a code's own field.
+        let callback = "http://127.0.0.1:61062/callback?code=SYNTH-oauth-1&state=SYNTH-state-2";
+        let written = redact("url", callback);
+        assert_eq!(
+            written,
+            "http://127.0.0.1:61062/callback?code=[redacted]&state=[redacted]"
+        );
+        let device = "device_code=SYNTH-dev-3 user_code=SYNTH-user-4 Code=SYNTH-5";
+        let written = redact("error", device);
+        for synthetic in ["SYNTH-dev-3", "SYNTH-user-4", "SYNTH-5"] {
+            assert!(!written.contains(synthetic), "{written}");
+        }
+        for name in ["userCode", "user_code", "deviceCode", "device_code"] {
+            assert_eq!(redact(name, "SYNTH-6"), "[redacted]", "{name}");
+        }
+        assert_eq!(redact("code", "0"), "0", "an exit code is no secret");
     }
 }

@@ -67,6 +67,7 @@ impl Keeper {
                     code: joining.code.map(|code| code.to_string()),
                 })
             }),
+            join_retry_at: self.retry_at(),
             problem: match &self.kept.problem {
                 Some(problem) => Some(problem.words.clone()),
                 None if standing == TrustStanding::Unknown => self.unread.clone(),

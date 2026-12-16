@@ -144,9 +144,18 @@ open connections at once: what it may no longer do is refused, a terminal it may
 stops showing to it, and its connections and every manager hear of it.
 
 From a client, `_ai.localix/devices/set` changes one device's role, shell, folders, harnesses or
-name ([protocol.md](protocol.md#_ailocalixdevicesset)); it never changes `local`, never leaves
-the machine without a device but `local` that manages devices (the last one stays, as with a
-revoke), and changes the caller's own device out of managing devices only with `self: true`.
+name ([protocol.md](protocol.md#_ailocalixdevicesset)); `folders: null` and `harnesses: null` put
+it back on every one. It never changes `local`, never leaves the machine without a device but
+`local` that manages devices (the last one stays, as with a revoke), and changes the caller's own
+device out of managing devices only with `self: true`. A device never allows its own shell: the
+ask is there for a second party's yes, so `shell: "allow"` for the caller's own device is refused
+and another device that manages devices, or `local`, sets it; tightening its own (`deny`) is its
+own to do.
+
+A device that only views opens no shell. Giving a device `viewer`, by `devices/set`, approval's
+`grant` or `localixd devices set --profile viewer`, puts `terminals.shell` on its deny list and
+forgets a remembered allow; a shell it had open closes as the change lands, as any shell does
+whose opener's device is refused it from then on.
 
 Before this version a device of the account the file did not list had the `owner` profile. The
 first start of this version keeps that for each device of the log `access.log` saw connect: it

@@ -104,6 +104,7 @@ fn apply(entry: &mut Device, changes: &Changes) -> Result<(), DevicesError> {
     if let Some(profile) = &changes.profile {
         entry.profile =
             AccessProfile::try_from(profile.clone()).map_err(|error| refused(&error))?;
+        super::roles::viewer_opens_no_shell(entry);
     }
     if let Some(folders) = &changes.folders {
         entry.folders = Some(

@@ -16,6 +16,9 @@ use std::time::Duration;
 use tokio::net::TcpListener;
 use tokio::sync::watch;
 
+/// The client of the app's pages, the one pages' client the rig serves.
+const PAGES: &str = "localix-web";
+
 /// The relay's settings: production's limits and times (docs/RELAY.md, "Configuration"), but the
 /// enrolment's waits a case may shorten.
 fn settings(options: &Options) -> Settings {
@@ -43,10 +46,13 @@ fn settings(options: &Options) -> Settings {
             request_ttl: span(options.whole),
             window: Span::from_secs(600),
             block: Span::from_secs(3600),
-            // Many requests, as the local stand allows: a case enrols page after page.
-            requests_most: 1000,
+            // Many requests, as the local stand allows, unless a case lowers it: a case enrols
+            // page after page.
+            requests_most: options.requests,
+            requests_per_device_most: options.requests,
             refusals_most: 3,
             reveal: span(options.step),
+            outcome: Span::from_secs(600),
         },
     }
 }
@@ -60,7 +66,7 @@ fn relay(options: &Options, address: &str, store: Arc<MemoryTrust>) -> Result<Ar
         issuer: options.issuer.clone(),
         address,
         clients: vec![ClientId::new("localixd")],
-        pages: Some(ClientId::new("localix-web")),
+        pages: vec![ClientId::new(PAGES)],
     };
     let ticks = Arc::new(MonotonicTicks::new());
     let ports = GatePorts {
@@ -79,8 +85,12 @@ fn relay(options: &Options, address: &str, store: Arc<MemoryTrust>) -> Result<Ar
         },
         ports,
     );
+    // Every origin the options give is served for the app's pages' client.
+    let origins = (options.web.iter())
+        .map(|origin| (PAGES.to_owned(), origin.clone()))
+        .collect();
     let pages = Pages::new(
-        options.web.clone(),
+        origins,
         Arc::clone(&ticks) as _,
         Arc::new(OsEntropy),
         Arc::new(Ed25519Sha256),

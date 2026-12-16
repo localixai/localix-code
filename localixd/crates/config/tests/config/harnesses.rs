@@ -63,6 +63,39 @@ fn changes_an_added_harness_by_extending_it_and_hides_one_by_disabling_it() {
 }
 
 #[test]
+fn declares_how_an_added_harness_signs_in_by_extending_it() {
+    let config = config(
+        r#"
+      [[harness]]
+      id = "agent-one"
+      extends = "agent-one"
+      [[harness.signIn]]
+      method = "one-login"
+      name = "Log in with One"
+      args = ["login"]
+      flow = "browser"
+      variants = [{ flow = "device", args = ["--device-code"] }, { flow = "paste", env = { NO_BROWSER = "true" } }]
+    "#,
+    );
+    let merged = merged(&config, &added(), &[]).unwrap();
+    assert_eq!(
+        json(&merged[0])["signIn"],
+        json!([{
+            "method": "one-login", "name": "Log in with One", "args": ["login"], "flow": "browser",
+            "variants": [
+                { "flow": "device", "args": ["--device-code"] },
+                { "flow": "paste", "env": { "NO_BROWSER": "true" } },
+            ],
+        }])
+    );
+    // A flow named twice, or a key a rule does not have, is refused.
+    let twice = "[[harness]]\nid = \"agent-one\"\nextends = \"agent-one\"\nsignIn = [{ method = \"m\", flow = \"device\", variants = [{ flow = \"device\" }] }]";
+    assert!(UserConfig::parse(twice).is_err());
+    let argv = "[[harness]]\nid = \"agent-one\"\nextends = \"agent-one\"\nsignIn = [{ method = \"m\", argv = [\"x\"] }]";
+    assert!(UserConfig::parse(argv).is_err());
+}
+
+#[test]
 fn refuses_an_unknown_key_a_bad_id_and_an_empty_argv() {
     for text in [
         "[[harness]]\nid = \"x\"\nname = \"X\"\nargv = [\"x\"]\nshell = true",

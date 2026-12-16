@@ -68,8 +68,10 @@ localixd harness add claude-acp   # one of them
 A client can do the same, and sign a harness in, without a terminal: see the
 [protocol](docs/protocol.md#signing-a-harness-in). Sign-in is ACP's own, the same for
 every agent and every client: an agent that signs in in a terminal is opened in a terminal the
-daemon keeps, which any client can show and type into, and one with no browser of its own (on a server, in a container) asks the client
-for a link to open and a code to type; a client that gives up cancels the sign-in, and the
+daemon keeps, which the client that opened it alone can show and type into, by the way that
+suits where that client is (a browser on this machine, a code typed on a phone or another
+computer, as the agent's definition declares); one with no browser of its own (on a server, in a
+container) asks the client for a link to open and a code to type; a client that gives up cancels the sign-in, and the
 daemon cancels it at the agent. It can also add any ACP agent by
 its command, one the registry does not list, which the daemon writes into your
 `~/.localixd/harnesses.toml` with your comments kept, and take it away again.

@@ -221,6 +221,13 @@ pub struct HarnessDefinition {
         skip_serializing_if = "Option::is_none"
     )]
     pub limits: Option<LimitRules>,
+    /// How its terminal sign-in methods sign in, and those it declares (`sign_in.rs`): 1 to 8.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub sign_in: Option<Bounded<crate::sign_in::SignInRule, 1, 8>>,
     /// The values of its `mode` option under which it acts without asking: at most 50.
     #[serde(
         default,

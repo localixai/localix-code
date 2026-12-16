@@ -13,11 +13,9 @@ use localixd_trust::frames::{self, Frame, Reason};
 use localixd_trust::sas::Rid;
 use localixd_trust::{Body, KeyId};
 
+use super::fetch::Unposted;
 use super::keeper::{Joining, Keeper};
 use crate::shell::Mail;
-
-/// The most requests of other devices held at once; more are not answered.
-const MOST_REQUESTS: usize = 16;
 
 /// What an approver's outs came to, for the call that drove them.
 #[derive(Debug, Default)]
@@ -38,21 +36,7 @@ impl Keeper {
         };
         let now = self.clock();
         if let Frame::Req(request) = heard.frame {
-            let from = heard.from.filter(|from| *from != self.own);
-            let log = self.kept.log.state().map(localixd_trust::State::log);
-            let open = self.member()
-                && self.kept.problem.is_none()
-                && self.approvers.len() < MOST_REQUESTS
-                && !self.approvers.contains_key(&request.rid);
-            if let (Some(from), Some(log), true) = (from, log, open)
-                && let Some(approver) = Approver::heard(now, request, from, log)
-            {
-                let rid = approver.request().rid;
-                let note = approver_note(&approver, None);
-                self.approvers.insert(rid, approver);
-                self.note(note).await;
-            }
-            return;
+            return self.requested(now, request, heard.from).await;
         }
         let rid = *heard.frame.rid();
         let mine = (self.joining.as_ref()).is_some_and(|joining| joining.machine.rid() == &rid);
@@ -61,10 +45,17 @@ impl Keeper {
                 Frame::Acc { signer, .. } => (self.kept.log.state())
                     .and_then(|state| state.devices().get(signer))
                     .map(|device| device.record.sign),
-                Frame::Req(_) | Frame::Rev { .. } | Frame::Done { .. } | Frame::Cancel { .. } => {
-                    None
-                }
+                Frame::Req(_)
+                | Frame::Rev { .. }
+                | Frame::Done { .. }
+                | Frame::Held { .. }
+                | Frame::Cancel { .. } => None,
             };
+            if let (Frame::Cancel { reason, .. }, Some(wait)) = (&heard.frame, heard.retry_after_ms)
+                && *reason == Reason::Limited
+            {
+                self.limited(wait);
+            }
             if let Some(joining) = self.joining.as_mut() {
                 let out = joining
                     .machine
@@ -95,6 +86,7 @@ impl Keeper {
         );
         let now = self.clock();
         let (machine, out) = Newcomer::start(now, rid, &self.device, device, log, ephemeral);
+        self.join_retry_at = None;
         self.joining = Some(Joining {
             machine,
             name: names.0,
@@ -180,7 +172,8 @@ impl Keeper {
                     }
                     Out::Post(record) => {
                         let device = std::sync::Arc::clone(&self.device);
-                        let posted = self.append(Body::AddDevice(record), &device).await;
+                        let body = Body::AddDevice(record);
+                        let posted = self.append_for(body, &device, Some(&rid)).await;
                         let Some(approver) = self.approvers.get_mut(&rid) else {
                             continue;
                         };
@@ -188,18 +181,20 @@ impl Keeper {
                             Ok(seq) => {
                                 outcome.added = true;
                                 work.extend(approver.posted(seq));
+                                self.answered(rid);
                                 let added = Some(TrustEnded::Added);
                                 let note = self.approvers.remove(&rid);
                                 self.note(note.and_then(|a| approver_note(&a, added))).await;
                             }
-                            Err(why) => {
-                                outcome.failed = Some(why);
-                                work.extend(approver.deny());
+                            Err(unposted) => {
+                                work.extend(unposted_end(approver, &unposted));
+                                outcome.failed = Some(unposted.words());
                             }
                         }
                     }
                     Out::Ended(reason) => {
                         outcome.ended = Some(reason);
+                        self.answered(rid);
                         let note = self.approvers.remove(&rid);
                         self.note(note.and_then(|a| approver_note(&a, Some(ended(reason)))))
                             .await;
@@ -232,11 +227,23 @@ impl Keeper {
     }
 
     /// Tells the clients `note`, when there is one.
-    async fn note(&mut self, note: Option<TrustRequestNote>) {
+    pub(super) async fn note(&mut self, note: Option<TrustRequestNote>) {
         if let Some(note) = note {
             let told = Mail::Input(Input::TrustRequest(Box::new(note)));
             drop(self.mailbox.send(told).await);
         }
+    }
+}
+
+/// How an approver ends when its add was not taken: the relay ends the request itself when the
+/// log refused the add (`trust_conflict`) or the request was no longer live (said here as a
+/// `timeout`), so nothing is said; an add that could not be posted gives the request up
+/// (`approver_gone`), so the newcomer is told rather than left to wait.
+fn unposted_end(approver: &mut Approver, unposted: &Unposted) -> Vec<Out> {
+    match unposted {
+        Unposted::Ended => approver.refused(Reason::Timeout),
+        Unposted::Refused(_) => approver.refused(Reason::TrustConflict),
+        Unposted::Failed(_) => approver.lost(),
     }
 }
 
@@ -273,6 +280,10 @@ pub(super) const fn ended(reason: Reason) -> TrustEnded {
         Reason::Accepted => TrustEnded::Accepted,
         Reason::Limited => TrustEnded::Limited,
         Reason::User => TrustEnded::User,
+        Reason::Busy => TrustEnded::Busy,
+        Reason::Unavailable => TrustEnded::Unavailable,
+        Reason::ApproverGone => TrustEnded::ApproverGone,
+        Reason::TrustConflict => TrustEnded::TrustConflict,
     }
 }
 

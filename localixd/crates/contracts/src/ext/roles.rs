@@ -55,20 +55,20 @@ pub struct DevicesSetParams {
         skip_serializing_if = "Option::is_none"
     )]
     pub shell: Option<Decision>,
-    /// The folders its role counts in.
+    /// The folders its role counts in; `null`: every folder again.
     #[serde(
         default,
         deserialize_with = "present",
         skip_serializing_if = "Option::is_none"
     )]
-    pub folders: Option<Vec<String>>,
-    /// The harnesses its role counts for.
+    pub folders: Option<Narrowed<Vec<String>>>,
+    /// The harnesses its role counts for; `null`: every harness again.
     #[serde(
         default,
         deserialize_with = "present",
         skip_serializing_if = "Option::is_none"
     )]
-    pub harnesses: Option<Vec<HarnessId>>,
+    pub harnesses: Option<Narrowed<Vec<HarnessId>>>,
     /// What to call it.
     #[serde(
         default,
@@ -88,6 +88,31 @@ pub struct DevicesSetParams {
     #[serde(rename = "_meta", default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub meta: Option<Meta>,
+}
+
+/// What a role is narrowed to, as `_ai.localix/devices/set` changes it: these alone, or every one
+/// again (`null` on the wire; a field left out changes nothing).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Narrowed<T> {
+    /// Every folder or harness.
+    Every,
+    /// These alone.
+    Only(T),
+}
+
+impl<T: Serialize> Serialize for Narrowed<T> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Every => serializer.serialize_none(),
+            Self::Only(value) => value.serialize(serializer),
+        }
+    }
+}
+
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for Narrowed<T> {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Option::<T>::deserialize(deserializer)?.map_or(Self::Every, Self::Only))
+    }
 }
 
 /// `_ai.localix/devices/changed`: this machine's devices or their grants changed; a manager reads

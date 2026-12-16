@@ -7954,10 +7954,10 @@ export type DevicesSetParams = {
   profile?: string;
   /** Whether its asks for the person's shell are asked, allowed or refused. */
   shell?: "allow" | "ask" | "deny";
-  /** The folders its role counts in. */
-  folders?: string[];
-  /** The harnesses its role counts for. */
-  harnesses?: string[];
+  /** The folders its role counts in; `null`: every folder again. */
+  folders?: string[] | null;
+  /** The harnesses its role counts for; `null`: every harness again. */
+  harnesses?: string[] | null;
   name?: string;
   /** The caller knows it changes its own device out of `devices.manage`. */
   self?: true;
@@ -8760,7 +8760,7 @@ export type HarnessPick = {
 };
 
 /**
- * One way a harness signs in, as its initialize advertised it. An agent method is signed in with auth/login and this id, naming the harness in _meta["ai.localix/harness"]; a terminal method is run by opening _ai.localix/terminals/open with source { "kind": "signIn", "harnessId", "methodId" } (agents.login), and a zero exit status is a sign-in made.
+ * One way a harness signs in, as its initialize advertised it. An agent method is signed in with auth/login and this id, naming the harness in _meta["ai.localix/harness"]; a terminal method is run by opening _ai.localix/terminals/open with source { "kind": "signIn", "harnessId", "methodId" } (agents.login), and a zero exit status is a sign-in made. A terminal method may say how it signs in (flow) and the flows a client may ask for in its place (flows), as the harness's definition declares them.
  */
 export type HarnessAuthMethod = {
   id: string;
@@ -8768,6 +8768,10 @@ export type HarnessAuthMethod = {
   description?: string;
   /** A kind a client does not know is read as `other`. */
   kind: "agent" | "terminal" | "other" | string;
+  /** How a terminal method run as the harness gave it signs in, where the harness's definition says. A flow a client does not know is read as one it cannot carry out. */
+  flow?: "browser" | "device" | "paste" | "key" | string;
+  /** The flows a client may ask a terminal method to sign in by (_ai.localix/terminals/open's flow), flow among them when said; absent, none is declared. */
+  flows?: ("browser" | "device" | "paste" | "key" | string)[];
   [key: string]: unknown;
 };
 
@@ -9546,6 +9550,8 @@ export type TerminalsOpenParams = {
   restore?: string;
   /** A shell's whole environment in place of the daemon's base set (the calling agent's, for a terminal an agent opens), the terminal's own variables over it; a variable named twice is its last. At most 1024 variables of 1 MiB in all, only with the shell source: -32602 otherwise. */
   env?: TerminalEnvVar[];
+  /** The way a sign-in method's program signs in: one of the method's flows. Absent, the daemon chooses: device, else paste, else the method as it is for a client on another device (over the relay link, or any device not local), browser else the method as it is for the local device. Only with the signIn source, and only a flow the method declares: -32602 otherwise. */
+  flow?: "browser" | "device" | "paste" | "key";
   _meta?: {
     [key: string]: unknown;
   };
@@ -9554,6 +9560,8 @@ export type TerminalsOpenParams = {
 
 export type TerminalsOpenResult = {
   terminalId: string;
+  /** The way the sign-in's program signs in, where its method declares one: a client shows the step that flow takes. */
+  flow?: "browser" | "device" | "paste" | "key" | string;
   _meta?: {
     [key: string]: unknown;
   };
@@ -10580,6 +10588,8 @@ export type TrustState = {
   /** Its enrolment keys not used yet. */
   enrollKeys: TrustEnrollKey[];
   joining?: TrustJoining;
+  /** After this machine's request to join ended `limited`: when the relay takes a request again (its `retryAfterMs` from when it said so); absent once that moment passed or another request began. */
+  joinRetryAt?: string;
   /** What went wrong, in words, when there is more to say (a conflict, a split, a log the relay did not give). Shown as it comes. */
   problem?: string;
   _meta?: {
@@ -10756,8 +10766,8 @@ export type TrustRequestNotification = {
   platform: string;
   /** The six digits the new device shows, `482 913`, once both sides have them (the joining side only). */
   code?: string;
-  /** How it ended, once it has: `added`, `denied`, `mismatch` (the code typed was not the one shown), `commitment` (the new device's revealed key or proof did not hold), `timeout`, `accepted` (another device answered first), `limited` (too many at once), `user` (cancelled). An end a client does not know is shown as ended. */
-  ended?: "added" | "denied" | "mismatch" | "commitment" | "timeout" | "accepted" | "limited" | "user" | string;
+  /** How it ended, once it has: `added`, `denied`, `mismatch` (the code typed was not the one shown), `commitment` (the new device's revealed key or proof did not hold), `timeout`, `accepted` (another device answered first), `limited` (too many at once; this machine's own request says when one is taken again in `trust/state`'s `joinRetryAt`), `user` (cancelled), `busy` and `unavailable` (every device of the log declined it: in another enrolment, or unable to take requests now), `approverGone` (the device that accepted can no longer finish), `trustConflict` (the log refused the add). An end a client does not know is shown as ended. */
+  ended?: "added" | "denied" | "mismatch" | "commitment" | "timeout" | "accepted" | "limited" | "user" | "busy" | "unavailable" | "approverGone" | "trustConflict" | string;
   _meta?: {
     [key: string]: unknown;
   };

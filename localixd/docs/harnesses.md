@@ -210,6 +210,7 @@ disabled = true
 | `limits`         | a table (below)                                                                                           | where its plan usage sits: in the `_meta` it sends, or in its own program's answer              |
 | `subagents`      | a table (below)                                                                                           | how it marks its subagents' work                                                                |
 | `turns`          | a table (below)                                                                                           | how its own session files mark a turn's beginning and end                                       |
+| `signIn`         | 1 to 8 tables (below)                                                                                     | how its terminal sign-in methods sign in, and those it declares                                 |
 | `unguardedModes` | at most 50 values of its `mode` option                                                                    | the modes in which it runs every tool without asking                                            |
 | `sessionsAt`     | a table (below)                                                                                           | where it keeps its sessions on disk                                                             |
 | `extends`        | the id of any harness the person has: one added, one found on PATH, or another entry                      | makes the entry a change: each key it sets replaces the base's, `env` is merged over the base's |
@@ -429,6 +430,45 @@ session the person continues in the agent's own CLI shows up in every client's l
 (`_ai.localix/sessions/changed`), and an idle session changed outside is closed in the harness so
 its next opening replays from the agent's files. A harness without `sessionsAt` is listed only by
 asking it (`session/list`).
+
+### `signIn`: how a terminal sign-in ends
+
+A harness that signs in in a terminal lists the method itself; how its program ends, and which
+change to it signs in another way, it does not say. Each table names one terminal method
+(`method`, its id) and says it:
+
+- `flow`: how the method as the harness gives it ends: `browser` (a page whose sign-in returns
+  to this machine's loopback, so only a browser on this machine finishes it), `device` (a code
+  the program shows, typed on a page on any device), `paste` (a page on any device gives a code
+  pasted back into the program) or `key` (a credential typed into the program).
+- `variants`: 1 to 4 other ways it signs in, each a `flow` and a literal change to the program:
+  `args` (1 to 16) after the method's own, `env` set over its variables. `since` is the least
+  version of the harness's command (its `requires`' version found) known to take it: a version
+  found lower, or none found, leaves that variant out and the method runs as given.
+- `name` and `args`: a terminal method the harness does not list, by that name: the harness's
+  `terminal` command with these arguments. Without `name`, `args` is refused.
+
+Each flow is named once in a table. Clients are told the flows alone, never an argument or a
+variable, and ask for one by name; with none named the daemon chooses by where the client is: a
+client on this machine gets `browser`, one on any other device `device`, else `paste`, and
+either the method as given when nothing it prefers is declared
+([protocol](protocol.md#signing-a-harness-in)).
+
+```toml harnesses
+[[harness]]
+id = "my-agent"
+extends = "my-agent"
+[[harness.signIn]]
+method = "my-agent-login"
+flow = "browser"
+variants = [{ flow = "device", args = ["--device-code"] }]
+```
+
+The registry's agents come with what their installed programs' own `--help` says, checked there
+without signing in (`crates/registry/data/sign_in.json`): GitHub Copilot's `copilot-login` by a
+device code (`copilot login --device-code`) or the browser (`--web-flow`), and Codex's
+`codex login`, which its adapter does not list, declared as `codex-login`, by a device code
+(`--device-auth`). An entry of `harnesses.toml` that says `signIn` replaces them.
 
 ### Icons
 

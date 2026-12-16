@@ -19,6 +19,7 @@ mod rig;
 mod said;
 mod settle_steps;
 mod settled;
+mod sign_in;
 mod steps;
 mod view_calls;
 mod viewers;

@@ -112,10 +112,15 @@ pub fn read_log_frame(text: &str) -> Option<(u64, Hash)> {
     tip(fields(object.get("log")?, &["seq", "head"], &[])?)
 }
 
-/// `POST /v1/log`'s body for `entry`.
+/// `POST /v1/log`'s body for `entry`, with the enrolment request `rid` it finishes when it adds
+/// that request's device: the relay writes the add and the request's end in one act.
 #[must_use]
-pub fn entry_body(entry: &Entry) -> String {
-    json!({ "entry": encode_url(entry.bytes()) }).to_string()
+pub fn entry_body(entry: &Entry, rid: Option<&crate::sas::Rid>) -> String {
+    match rid {
+        Some(rid) => json!({ "entry": encode_url(entry.bytes()), "rid": encode_url(rid) }),
+        None => json!({ "entry": encode_url(entry.bytes()) }),
+    }
+    .to_string()
 }
 
 /// The link's `{"auth":"<token>"}`, sent after every renewal of the account's token. It holds
@@ -156,5 +161,25 @@ mod tests {
             Some("expired")
         );
         assert_eq!(auth_frame("a.b"), r#"{"auth":"a.b"}"#);
+    }
+
+    #[test]
+    fn an_add_that_finishes_a_request_names_it() {
+        let entry = crate::Log::genesis(
+            LogId::from_bytes([1; 16]),
+            crate::DeviceRecord::signed(
+                &localixd_e2e::device::DeviceKey::from_seed(&[2; 32]),
+                &LogId::from_bytes([1; 16]),
+                [3; 32],
+                crate::Text::new("a", crate::Limit::Name).unwrap(),
+                crate::Text::new("linux", crate::Limit::Platform).unwrap(),
+            ),
+        )
+        .sign(&localixd_e2e::device::DeviceKey::from_seed(&[2; 32]));
+        let plain: Value = serde_json::from_str(&entry_body(&entry, None)).unwrap();
+        assert_eq!(plain.as_object().map(Map::len), Some(1));
+        let named: Value = serde_json::from_str(&entry_body(&entry, Some(&[0; 16]))).unwrap();
+        assert_eq!(named["rid"], "AAAAAAAAAAAAAAAAAAAAAA");
+        assert_eq!(named["entry"], plain["entry"]);
     }
 }

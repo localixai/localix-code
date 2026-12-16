@@ -70,6 +70,8 @@ pub(crate) struct HarnessCaps {
     pub(crate) delete: bool,
     /// `auth.logout`: `logout`.
     pub(crate) logout: bool,
+    /// `auth.status`: `auth/status`; without it the state is answered `unknown` for it.
+    pub(crate) status: bool,
 }
 
 impl HarnessCaps {
@@ -82,6 +84,7 @@ impl HarnessCaps {
             close: marker(caps, &["sessionCapabilities", "close"]),
             delete: marker(caps, &["sessionCapabilities", "delete"]),
             logout: marker(caps, &["auth", "logout"]),
+            status: marker(caps, &["auth", "status"]),
         }
     }
 }

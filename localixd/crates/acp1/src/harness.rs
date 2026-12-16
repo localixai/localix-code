@@ -162,6 +162,8 @@ impl HarnessV1 {
             "initialize" => (method, Sent::Pass, params),
             "auth/login" => ("authenticate", Sent::Pass, params),
             "auth/logout" if self.caps.logout => ("logout", Sent::Pass, params),
+            "auth/status" if self.caps.status => (method, Sent::Pass, params),
+            "auth/status" => return unknown_state(ask),
             "session/list" if self.caps.list => (method, Sent::Pass, params),
             "session/delete" if self.caps.delete => (method, Sent::Pass, params),
             "session/close" if self.caps.close => {
@@ -307,4 +309,14 @@ pub(crate) fn update(session: &str, update: Value) -> Inbound {
         method: "session/update".to_owned(),
         params: Value::Object(params),
     }
+}
+
+/// The answer to `auth/status` for a harness that cannot say its sign-in state: an unknown one
+/// (ACP's `AuthState::Unknown`), said plainly rather than refused, so a client asking after a
+/// sign-in made in a terminal is told the state cannot be known.
+fn unknown_state(ask: AskId) -> Step<ToHarness, Inbound> {
+    Step::back(Inbound::Answer {
+        ask,
+        result: Ok(json!({ "state": "unknown" })),
+    })
 }

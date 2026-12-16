@@ -1,11 +1,14 @@
 //! A harness definition's `unguardedModes`, `subagents` and `turns` made into the core's own
-//! [`Rules`] (R2: the core names no crate but `contracts`, so it cannot take `localixd-harness`'s
-//! rules as they are): the same values and paths, as plain text.
+//! [`Rules`], and its `signIn` into the core's [`SignInRule`]s (R2: the core names no crate but
+//! `contracts`, so it cannot take `localixd-harness`'s rules as they are): the same values and
+//! paths, as plain text.
 
 use localixd_config::resolve::ResolvedHarness;
+use localixd_core::harnesses::{Declared, FlowChange, SignInRule};
 use localixd_core::index::{Mark, TurnMarks};
 use localixd_core::sessions::{Match, Rules, Subagents};
-use localixd_harness::rules::{self, PathPart, SubagentRules};
+use localixd_harness::definition::Arg;
+use localixd_harness::rules::{self, Bounded, PathPart, SubagentRules};
 use localixd_harness::turns;
 
 /// The core's [`Rules`] for one resolved harness; none when its definition says neither.
@@ -48,7 +51,7 @@ fn subagents(rules: &SubagentRules) -> Subagents {
 #[must_use]
 pub fn turn_marks(marks: &turns::TurnMarks) -> TurnMarks {
     let mark = |all: &[rules::Match],
-                not: Option<&rules::Bounded<rules::Match, 1, 6>>,
+                not: Option<&Bounded<rules::Match, 1, 6>>,
                 turn: Option<&rules::FieldPath>| Mark {
         all: all.iter().map(|it| matching(&it.field, &it.is)).collect(),
         not: not.map_or_else(Vec::new, |not| {
@@ -74,8 +77,38 @@ pub fn turn_marks(marks: &turns::TurnMarks) -> TurnMarks {
     }
 }
 
+/// The core's sign-in rules for one resolved harness: its `signIn`, each variant its command's
+/// version does not meet already left out by resolving.
+#[must_use]
+pub fn sign_in(harness: &ResolvedHarness) -> Vec<SignInRule> {
+    let texts = |args: Option<&Bounded<Arg, 1, 16>>| -> Vec<String> {
+        (args.into_iter().flat_map(Bounded::items))
+            .map(|arg| arg.as_str().to_owned())
+            .collect()
+    };
+    (harness.sign_in.iter().flatten())
+        .map(|rule| SignInRule {
+            method: rule.method.as_str().to_owned(),
+            declared: (rule.name.as_ref()).map(|name| Declared {
+                name: name.as_str().to_owned(),
+                args: texts(rule.args.as_ref()),
+            }),
+            flow: rule.flow,
+            variants: (rule.variants.iter().flat_map(Bounded::items))
+                .map(|variant| FlowChange {
+                    flow: variant.flow,
+                    args: texts(variant.args.as_ref()),
+                    env: (variant.env.iter().flatten())
+                        .map(|(name, value)| (name.as_str().to_owned(), value.clone()))
+                        .collect(),
+                })
+                .collect(),
+        })
+        .collect()
+}
+
 /// A field and the values that match it, as plain text.
-fn matching(field: &rules::FieldPath, is: &rules::Bounded<rules::MatchValue, 1, 16>) -> Match {
+fn matching(field: &rules::FieldPath, is: &Bounded<rules::MatchValue, 1, 16>) -> Match {
     Match {
         field: keys(field.items()),
         is: is

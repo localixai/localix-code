@@ -824,7 +824,7 @@ function RequestPermissionRequest$(v: unknown): unknown {
   return o
 }
 
-/** #/$defs/SessionId, and 476 more */
+/** #/$defs/SessionId, and 479 more */
 function SessionId$(v: unknown): unknown {
   if (!(typeof v === 'string')) return new Fail('', "expected string")
   return v
@@ -5249,6 +5249,16 @@ function HarnessAuthMethod$(v: unknown): unknown {
     const r5 = HarnessAuthMethod$4(x4)
     if (r5 instanceof Fail) return r5.at("kind")
   }
+  const x6 = v["flow"]
+  if (x6 !== undefined) {
+    const r7 = HarnessAuthMethod$5(x6)
+    if (r7 instanceof Fail) return r7.at("flow")
+  }
+  const x8 = v["flows"]
+  if (x8 !== undefined) {
+    const r9 = HarnessAuthMethod$6(x8)
+    if (r9 instanceof Fail) return r9.at("flows")
+  }
   return v
 }
 
@@ -6464,9 +6474,14 @@ function TerminalsOpenResult$(v: unknown): unknown {
   if (x1 !== undefined) {
     if (!(typeof x1 === 'string')) return new Fail("/terminalId", "expected string")
   }
-  const x2 = v["_meta"]
+  const x2 = v["flow"]
   if (x2 !== undefined) {
-    if (!(isObject(x2))) return new Fail("/_meta", "expected object")
+    const r3 = HarnessAuthMethod$5(x2)
+    if (r3 instanceof Fail) return r3.at("flow")
+  }
+  const x4 = v["_meta"]
+  if (x4 !== undefined) {
+    if (!(isObject(x4))) return new Fail("/_meta", "expected object")
   }
   return v
 }
@@ -7409,13 +7424,18 @@ function TrustState$(v: unknown): unknown {
     const r13 = TrustJoining$(x12)
     if (r13 instanceof Fail) return r13.at("joining")
   }
-  const x14 = v["problem"]
+  const x14 = v["joinRetryAt"]
   if (x14 !== undefined) {
-    if (!(typeof x14 === 'string')) return new Fail("/problem", "expected string")
+    if (!(typeof x14 === 'string')) return new Fail("/joinRetryAt", "expected string")
+    if (!P152.test(x14)) return new Fail("/joinRetryAt", "expected a string matching /^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$/")
   }
-  const x15 = v["_meta"]
+  const x15 = v["problem"]
   if (x15 !== undefined) {
-    if (!(isObject(x15))) return new Fail("/_meta", "expected object")
+    if (!(typeof x15 === 'string')) return new Fail("/problem", "expected string")
+  }
+  const x16 = v["_meta"]
+  if (x16 !== undefined) {
+    if (!(isObject(x16))) return new Fail("/_meta", "expected object")
   }
   return v
 }
@@ -12988,16 +13008,62 @@ function HarnessAuthMethod$4(v: unknown): unknown {
   return v
 }
 
+/** #/$defs/HarnessAuthMethod/properties/flow, and 2 more */
+function HarnessAuthMethod$5(v: unknown): unknown {
+  const r1 = first(v, B334)
+  if (r1 instanceof Fail) return r1
+  return v
+}
+
+/** #/$defs/HarnessAuthMethod/properties/flows */
+function HarnessAuthMethod$6(v: unknown): unknown {
+  if (!(Array.isArray(v))) return new Fail('', "expected array")
+  for (let i = 0; i < v.length; i++) {
+    const x = v[i]
+    const r1 = HarnessAuthMethod$5(x)
+    if (r1 instanceof Fail) return r1.at(i)
+  }
+  return v
+}
+
+/** #/$defs/HarnessAuthMethod/properties/flows/items/anyOf/0, and 3 more */
+function HarnessAuthMethod$8(v: unknown): unknown {
+  if (!(typeof v === 'string')) return new Fail('', "expected string")
+  if (v !== "browser") return new Fail('', "expected \"browser\"")
+  return v
+}
+
+/** #/$defs/HarnessAuthMethod/properties/flows/items/anyOf/1, and 2 more */
+function HarnessAuthMethod$9(v: unknown): unknown {
+  if (!(typeof v === 'string')) return new Fail('', "expected string")
+  if (v !== "device") return new Fail('', "expected \"device\"")
+  return v
+}
+
+/** #/$defs/HarnessAuthMethod/properties/flows/items/anyOf/2, and 2 more */
+function HarnessAuthMethod$10(v: unknown): unknown {
+  if (!(typeof v === 'string')) return new Fail('', "expected string")
+  if (v !== "paste") return new Fail('', "expected \"paste\"")
+  return v
+}
+
+/** #/$defs/HarnessAuthMethod/properties/flows/items/anyOf/3, and 2 more */
+function HarnessAuthMethod$11(v: unknown): unknown {
+  if (!(typeof v === 'string')) return new Fail('', "expected string")
+  if (v !== "key") return new Fail('', "expected \"key\"")
+  return v
+}
+
 /** #/$defs/HarnessUsage/properties/state */
 function HarnessUsage$2(v: unknown): unknown {
-  const r1 = first(v, B334)
+  const r1 = first(v, B335)
   if (r1 instanceof Fail) return r1
   return v
 }
 
 /** #/$defs/HarnessUsage/properties/reason */
 function HarnessUsage$3(v: unknown): unknown {
-  const r1 = first(v, B335)
+  const r1 = first(v, B336)
   if (r1 instanceof Fail) return r1
   return v
 }
@@ -13022,7 +13088,7 @@ function HarnessUsage$8(v: unknown): unknown {
   const x1 = v["id"]
   if (x1 !== undefined) {
     if (!(typeof x1 === 'string')) return new Fail("/id", "expected string")
-    if (!P336.test(x1)) return new Fail("/id", "expected a string matching /^[a-z][a-z0-9_]*$/")
+    if (!P337.test(x1)) return new Fail("/id", "expected a string matching /^[a-z][a-z0-9_]*$/")
   }
   const x2 = v["label"]
   if (x2 !== undefined) {
@@ -13061,7 +13127,7 @@ function HarnessUsage$16(v: unknown): unknown {
   return v
 }
 
-/** #/$defs/HarnessUsage/properties/state/anyOf/1, and 7 more */
+/** #/$defs/HarnessUsage/properties/state/anyOf/1, and 8 more */
 function HarnessUsage$17(v: unknown): unknown {
   if (!(typeof v === 'string')) return new Fail('', "expected string")
   if (v !== "unavailable") return new Fail('', "expected \"unavailable\"")
@@ -13094,7 +13160,7 @@ function MachineInfoResult$9(v: unknown): unknown {
 
 /** #/$defs/SessionGapNotification/properties/reason */
 function SessionGapNotification$2(v: unknown): unknown {
-  const r1 = first(v, B337)
+  const r1 = first(v, B338)
   if (r1 instanceof Fail) return r1
   return v
 }
@@ -13132,14 +13198,14 @@ function SessionHistoryResult$3(v: unknown): unknown {
 
 /** #/$defs/SessionEntry/properties/_meta */
 function SessionEntry$5(v: unknown): unknown {
-  const r1 = first(v, B338)
+  const r1 = first(v, B339)
   if (r1 instanceof Fail) return r1
   return v
 }
 
 /** #/$defs/SessionsChangedNotification/properties/op */
 function SessionsChangedNotification$1(v: unknown): unknown {
-  const r1 = first(v, B339)
+  const r1 = first(v, B340)
   if (r1 instanceof Fail) return r1
   return v
 }
@@ -13231,7 +13297,7 @@ function OriginMeta$2(v: unknown): unknown {
 
 /** #/$defs/OutdatedMeta/properties/idle */
 function OutdatedMeta$3(v: unknown): unknown {
-  const r1 = first(v, B340)
+  const r1 = first(v, B341)
   if (r1 instanceof Fail) return r1
   return v
 }
@@ -13262,35 +13328,35 @@ function SubagentMeta$2(v: unknown): unknown {
 
 /** #/$defs/TurnMeta/properties/state */
 function TurnMeta$1(v: unknown): unknown {
-  const r1 = first(v, B341)
+  const r1 = first(v, B342)
   if (r1 instanceof Fail) return r1
   return v
 }
 
 /** #/$defs/TurnMeta/properties/source, and 1 more */
 function TurnMeta$4(v: unknown): unknown {
-  const r1 = first(v, B342)
+  const r1 = first(v, B343)
   if (r1 instanceof Fail) return r1
   return v
 }
 
 /** #/$defs/TurnMeta/properties/confidence, and 1 more */
 function TurnMeta$5(v: unknown): unknown {
-  const r1 = first(v, B343)
+  const r1 = first(v, B344)
   if (r1 instanceof Fail) return r1
   return v
 }
 
 /** #/$defs/TurnMeta/properties/waitingFor */
 function TurnMeta$6(v: unknown): unknown {
-  const r1 = first(v, B344)
+  const r1 = first(v, B345)
   if (r1 instanceof Fail) return r1
   return v
 }
 
 /** #/$defs/TurnMeta/properties/stopReason, and 1 more */
 function TurnMeta$7(v: unknown): unknown {
-  const r1 = first(v, B345)
+  const r1 = first(v, B346)
   if (r1 instanceof Fail) return r1
   return v
 }
@@ -13434,7 +13500,7 @@ function TerminalEntrySource$4(v: unknown): unknown {
 
 /** #/$defs/TerminalEntrySource/anyOf/3/not */
 function TerminalEntrySource$6(v: unknown): unknown {
-  const r1 = first(v, pick(v, "kind", T350, B190, B346))
+  const r1 = first(v, pick(v, "kind", T351, B190, B347))
   if (r1 instanceof Fail) return r1
   return v
 }
@@ -13474,7 +13540,7 @@ function TerminalEntrySource$9(v: unknown): unknown {
 
 /** #/$defs/TerminalStyle/properties/underline */
 function TerminalStyle$15(v: unknown): unknown {
-  const r1 = first(v, B351)
+  const r1 = first(v, B352)
   if (r1 instanceof Fail) return r1
   return v
 }
@@ -13528,7 +13594,7 @@ function TerminalLine$5(v: unknown): unknown {
 
 /** #/$defs/TerminalCursor/properties/shape */
 function TerminalCursor$3(v: unknown): unknown {
-  const r1 = first(v, B352)
+  const r1 = first(v, B353)
   if (r1 instanceof Fail) return r1
   return v
 }
@@ -13576,14 +13642,14 @@ function TerminalColors$4(v: unknown): unknown {
 
 /** #/$defs/TerminalStatus/properties/state */
 function TerminalStatus$2(v: unknown): unknown {
-  const r1 = first(v, B353)
+  const r1 = first(v, B354)
   if (r1 instanceof Fail) return r1
   return v
 }
 
 /** #/$defs/TerminalStatus/properties/needs */
 function TerminalStatus$3(v: unknown): unknown {
-  const r1 = first(v, B354)
+  const r1 = first(v, B355)
   if (r1 instanceof Fail) return r1
   return v
 }
@@ -13676,7 +13742,7 @@ function TerminalsLinkAtResult$2(v: unknown): unknown {
 
 /** #/$defs/TerminalsWaitResult/properties/until */
 function TerminalsWaitResult$3(v: unknown): unknown {
-  const r1 = first(v, B355)
+  const r1 = first(v, B356)
   if (r1 instanceof Fail) return r1
   return v
 }
@@ -13740,7 +13806,7 @@ function PrefsGetResult$1(v: unknown): unknown {
   if (!(isObject(v))) return new Fail('', "expected object")
   for (const k of keys(v)) {
     if (k.length > 64 && length(k) > 64) return fail(k, "expected at most 64 characters")
-    if (!P356.test(k)) return fail(k, "expected a string matching /^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*$/")
+    if (!P357.test(k)) return fail(k, "expected a string matching /^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*$/")
   }
   return v
 }
@@ -13822,7 +13888,7 @@ function DaemonInfoResult$10(v: unknown): unknown {
 
 /** #/$defs/DaemonInfoResult/properties/program/properties/place */
 function DaemonInfoResult$16(v: unknown): unknown {
-  const r1 = first(v, B357)
+  const r1 = first(v, B358)
   if (r1 instanceof Fail) return r1
   return v
 }
@@ -13843,7 +13909,7 @@ function DaemonInfoResult$18(v: unknown): unknown {
 
 /** #/$defs/DaemonInfoResult/properties/link/properties/state */
 function DaemonInfoResult$20(v: unknown): unknown {
-  const r1 = first(v, B358)
+  const r1 = first(v, B359)
   if (r1 instanceof Fail) return r1
   return v
 }
@@ -13871,7 +13937,7 @@ function DaemonInfoResult$25(v: unknown): unknown {
 
 /** #/$defs/BrowserRefusal/properties/reason */
 function BrowserRefusal$1(v: unknown): unknown {
-  const r1 = first(v, B359)
+  const r1 = first(v, B360)
   if (r1 instanceof Fail) return r1
   return v
 }
@@ -13885,7 +13951,7 @@ function BrowserRefusal$2(v: unknown): unknown {
 
 /** #/$defs/TerminalsStepNotification/properties/step */
 function TerminalsStepNotification$2(v: unknown): unknown {
-  const r1 = first(v, B360)
+  const r1 = first(v, B361)
   if (r1 instanceof Fail) return r1
   return v
 }
@@ -13974,7 +14040,7 @@ function LogEntry$3(v: unknown): unknown {
 
 /** #/$defs/LogEntry/anyOf/2/not */
 function LogEntry$5(v: unknown): unknown {
-  const r1 = first(v, pick(v, "kind", T364, B190, B361))
+  const r1 = first(v, pick(v, "kind", T365, B190, B362))
   if (r1 instanceof Fail) return r1
   return v
 }
@@ -14003,7 +14069,7 @@ function LogEntry$7(v: unknown): unknown {
 
 /** #/$defs/LogEntry/anyOf/0/properties/level */
 function LogEntry$14(v: unknown): unknown {
-  const r1 = first(v, B365)
+  const r1 = first(v, B366)
   if (r1 instanceof Fail) return r1
   return v
 }
@@ -14037,15 +14103,8 @@ function LogEntry$21(v: unknown): unknown {
 
 /** #/$defs/AuthAttempt/properties/how */
 function AuthAttempt$2(v: unknown): unknown {
-  const r1 = first(v, B366)
+  const r1 = first(v, B367)
   if (r1 instanceof Fail) return r1
-  return v
-}
-
-/** #/$defs/AuthAttempt/properties/how/anyOf/0 */
-function AuthAttempt$6(v: unknown): unknown {
-  if (!(typeof v === 'string')) return new Fail('', "expected string")
-  if (v !== "browser") return new Fail('', "expected \"browser\"")
   return v
 }
 
@@ -14058,7 +14117,7 @@ function AuthAttempt$7(v: unknown): unknown {
 
 /** #/$defs/AuthEnded/properties/why */
 function AuthEnded$2(v: unknown): unknown {
-  const r1 = first(v, B367)
+  const r1 = first(v, B368)
   if (r1 instanceof Fail) return r1
   return v
 }
@@ -14072,14 +14131,14 @@ function AuthEnded$5(v: unknown): unknown {
 
 /** #/$defs/AuthStatusResult/properties/state, and 1 more */
 function AuthStatusResult$1(v: unknown): unknown {
-  const r1 = first(v, B368)
+  const r1 = first(v, B369)
   if (r1 instanceof Fail) return r1
   return v
 }
 
 /** #/$defs/AuthStatusResult/properties/reason, and 1 more */
 function AuthStatusResult$4(v: unknown): unknown {
-  const r1 = first(v, B369)
+  const r1 = first(v, B370)
   if (r1 instanceof Fail) return r1
   return v
 }
@@ -14139,7 +14198,7 @@ function MachinesListResult$1(v: unknown): unknown {
 
 /** #/$defs/TrustState/properties/standing */
 function TrustState$1(v: unknown): unknown {
-  const r1 = first(v, B370)
+  const r1 = first(v, B371)
   if (r1 instanceof Fail) return r1
   return v
 }
@@ -14167,35 +14226,35 @@ function TrustState$8(v: unknown): unknown {
 }
 
 /** #/$defs/TrustState/properties/standing/anyOf/1 */
-function TrustState$17(v: unknown): unknown {
+function TrustState$18(v: unknown): unknown {
   if (!(typeof v === 'string')) return new Fail('', "expected string")
   if (v !== "member") return new Fail('', "expected \"member\"")
   return v
 }
 
 /** #/$defs/TrustState/properties/standing/anyOf/2 */
-function TrustState$18(v: unknown): unknown {
+function TrustState$19(v: unknown): unknown {
   if (!(typeof v === 'string')) return new Fail('', "expected string")
   if (v !== "outside") return new Fail('', "expected \"outside\"")
   return v
 }
 
 /** #/$defs/TrustState/properties/standing/anyOf/3 */
-function TrustState$19(v: unknown): unknown {
+function TrustState$20(v: unknown): unknown {
   if (!(typeof v === 'string')) return new Fail('', "expected string")
   if (v !== "joining") return new Fail('', "expected \"joining\"")
   return v
 }
 
 /** #/$defs/TrustState/properties/standing/anyOf/4 */
-function TrustState$20(v: unknown): unknown {
+function TrustState$21(v: unknown): unknown {
   if (!(typeof v === 'string')) return new Fail('', "expected string")
   if (v !== "conflict") return new Fail('', "expected \"conflict\"")
   return v
 }
 
 /** #/$defs/TrustState/properties/standing/anyOf/5 */
-function TrustState$21(v: unknown): unknown {
+function TrustState$22(v: unknown): unknown {
   if (!(typeof v === 'string')) return new Fail('', "expected string")
   if (v !== "split") return new Fail('', "expected \"split\"")
   return v
@@ -14214,14 +14273,14 @@ function TrustRequestsResult$1(v: unknown): unknown {
 
 /** #/$defs/TrustRequestNotification/properties/side */
 function TrustRequestNotification$2(v: unknown): unknown {
-  const r1 = first(v, B371)
+  const r1 = first(v, B372)
   if (r1 instanceof Fail) return r1
   return v
 }
 
 /** #/$defs/TrustRequestNotification/properties/ended */
 function TrustRequestNotification$6(v: unknown): unknown {
-  const r1 = first(v, B372)
+  const r1 = first(v, B373)
   if (r1 instanceof Fail) return r1
   return v
 }
@@ -14254,15 +14313,36 @@ function TrustRequestNotification$16(v: unknown): unknown {
   return v
 }
 
+/** #/$defs/TrustRequestNotification/properties/ended/anyOf/8, and 4 more */
+function TrustRequestNotification$18(v: unknown): unknown {
+  if (!(typeof v === 'string')) return new Fail('', "expected string")
+  if (v !== "busy") return new Fail('', "expected \"busy\"")
+  return v
+}
+
+/** #/$defs/TrustRequestNotification/properties/ended/anyOf/10 */
+function TrustRequestNotification$20(v: unknown): unknown {
+  if (!(typeof v === 'string')) return new Fail('', "expected string")
+  if (v !== "approverGone") return new Fail('', "expected \"approverGone\"")
+  return v
+}
+
+/** #/$defs/TrustRequestNotification/properties/ended/anyOf/11 */
+function TrustRequestNotification$21(v: unknown): unknown {
+  if (!(typeof v === 'string')) return new Fail('', "expected string")
+  if (v !== "trustConflict") return new Fail('', "expected \"trustConflict\"")
+  return v
+}
+
 /** #/$defs/TrustRequestNotification/properties/side/anyOf/0 */
-function TrustRequestNotification$19(v: unknown): unknown {
+function TrustRequestNotification$23(v: unknown): unknown {
   if (!(typeof v === 'string')) return new Fail('', "expected string")
   if (v !== "approve") return new Fail('', "expected \"approve\"")
   return v
 }
 
 /** #/$defs/TrustRequestNotification/properties/side/anyOf/1 */
-function TrustRequestNotification$20(v: unknown): unknown {
+function TrustRequestNotification$24(v: unknown): unknown {
   if (!(typeof v === 'string')) return new Fail('', "expected string")
   if (v !== "join") return new Fail('', "expected \"join\"")
   return v
@@ -14308,7 +14388,7 @@ function WorkEntryResource$1(v: unknown): unknown {
     if (!(typeof x2 === 'string')) return new Fail("/path", "expected string")
     if (length(x2) < 1) return new Fail("/path", "expected at least 1 characters")
     if (x2.length > 1024 && length(x2) > 1024) return new Fail("/path", "expected at most 1024 characters")
-    if (!P373.test(x2)) return new Fail("/path", "expected a string matching /^[^/\\\\\\u0000-\\u001f\\u007f-\\u009f]+(/[^/\\\\\\u0000-\\u001f\\u007f-\\u009f]+)*$/")
+    if (!P374.test(x2)) return new Fail("/path", "expected a string matching /^[^/\\\\\\u0000-\\u001f\\u007f-\\u009f]+(/[^/\\\\\\u0000-\\u001f\\u007f-\\u009f]+)*$/")
   }
   return v
 }
@@ -14327,14 +14407,14 @@ function WorkEntryResource$2(v: unknown): unknown {
     if (!(typeof x2 === 'string')) return new Fail("/repoPath", "expected string")
     if (length(x2) < 1) return new Fail("/repoPath", "expected at least 1 characters")
     if (x2.length > 1024 && length(x2) > 1024) return new Fail("/repoPath", "expected at most 1024 characters")
-    if (!P373.test(x2)) return new Fail("/repoPath", "expected a string matching /^[^/\\\\\\u0000-\\u001f\\u007f-\\u009f]+(/[^/\\\\\\u0000-\\u001f\\u007f-\\u009f]+)*$/")
+    if (!P374.test(x2)) return new Fail("/repoPath", "expected a string matching /^[^/\\\\\\u0000-\\u001f\\u007f-\\u009f]+(/[^/\\\\\\u0000-\\u001f\\u007f-\\u009f]+)*$/")
   }
   const x3 = v["branch"]
   if (x3 !== undefined) {
     if (!(typeof x3 === 'string')) return new Fail("/branch", "expected string")
     if (length(x3) < 1) return new Fail("/branch", "expected at least 1 characters")
     if (x3.length > 255 && length(x3) > 255) return new Fail("/branch", "expected at most 255 characters")
-    if (!P374.test(x3)) return new Fail("/branch", "expected a string matching /^[^-/ ~^:?*\\[\\\\\\u0000-\\u001f\\u007f-\\u009f][^ ~^:?*\\[\\\\\\u0000-\\u001f\\u007f-\\u009f]*$/")
+    if (!P375.test(x3)) return new Fail("/branch", "expected a string matching /^[^-/ ~^:?*\\[\\\\\\u0000-\\u001f\\u007f-\\u009f][^ ~^:?*\\[\\\\\\u0000-\\u001f\\u007f-\\u009f]*$/")
   }
   return v
 }
@@ -14369,7 +14449,7 @@ function WorkEntryResource$4(v: unknown): unknown {
 
 /** #/$defs/WorkEntryResource/anyOf/3/not */
 function WorkEntryResource$6(v: unknown): unknown {
-  const r1 = first(v, pick(v, "kind", T379, B190, B375))
+  const r1 = first(v, pick(v, "kind", T380, B190, B376))
   if (r1 instanceof Fail) return r1
   return v
 }
@@ -14446,14 +14526,14 @@ function WorkSinceResult$3(v: unknown): unknown {
 
 /** #/$defs/ComputerStatusResult/properties/state, and 2 more */
 function ComputerStatusResult$2(v: unknown): unknown {
-  const r1 = first(v, B380)
+  const r1 = first(v, B381)
   if (r1 instanceof Fail) return r1
   return v
 }
 
 /** #/$defs/ComputerStatusResult/properties/reason, and 3 more */
 function ComputerStatusResult$5(v: unknown): unknown {
-  const r1 = first(v, B381)
+  const r1 = first(v, B382)
   if (r1 instanceof Fail) return r1
   return v
 }
@@ -14490,13 +14570,6 @@ function ComputerStatusResult$14(v: unknown): unknown {
 function ComputerStatusResult$15(v: unknown): unknown {
   if (!(typeof v === 'string')) return new Fail('', "expected string")
   if (v !== "repeated") return new Fail('', "expected \"repeated\"")
-  return v
-}
-
-/** #/$defs/ComputerStatusResult/properties/reason/anyOf/7, and 3 more */
-function ComputerStatusResult$16(v: unknown): unknown {
-  if (!(typeof v === 'string')) return new Fail('', "expected string")
-  if (v !== "busy") return new Fail('', "expected \"busy\"")
   return v
 }
 
@@ -14646,7 +14719,7 @@ function WorkEntryActor$4(v: unknown): unknown {
 
 /** #/$defs/WorkEntryActor/anyOf/3/not */
 function WorkEntryActor$6(v: unknown): unknown {
-  const r1 = first(v, pick(v, "kind", T386, B190, B382))
+  const r1 = first(v, pick(v, "kind", T387, B190, B383))
   if (r1 instanceof Fail) return r1
   return v
 }
@@ -14995,56 +15068,57 @@ const B330: readonly Check[] = [HarnessDetail$17, HarnessDetail$18, HarnessDetai
 const B331: readonly Check[] = [HarnessesPreparingNotification$15, HarnessesPreparingNotification$16, HarnessesPreparingNotification$17, HarnessesPreparingNotification$18, SessionId$]
 const B332: readonly Check[] = [HarnessesPreparingNotification$10, StateUpdate$16, HarnessesPreparingNotification$12, ToolCallStatus$5, SessionId$]
 const B333: readonly Check[] = [AuthMethod$12, ToolCallContent$14, ToolKind$10, SessionId$]
-const B334: readonly Check[] = [HarnessUsage$16, HarnessUsage$17, SessionId$]
-const B335: readonly Check[] = [HarnessUsage$14, SessionId$]
-const P336: RegExp = new RegExp("^[a-z][a-z0-9_]*$", 'u')
-const B337: readonly Check[] = [SessionGapNotification$4, SessionGapNotification$5, SessionGapNotification$6, SessionId$]
-const B338: readonly Check[] = [BrowserCallResult$, RequestPermissionRequest$10]
-const B339: readonly Check[] = [SessionsChangedNotification$5, SessionsChangedNotification$6, GitStatusResult$37, SessionId$]
-const B340: readonly Check[] = [OutdatedMeta$4, OutdatedMeta$5, AuthState$4, SessionId$]
-const B341: readonly Check[] = [StateUpdate$15, StateUpdate$16, HarnessesPreparingNotification$10, AuthState$4, SessionId$]
-const B342: readonly Check[] = [TurnMeta$22, TurnMeta$23, TurnMeta$24, SessionId$]
-const B343: readonly Check[] = [TurnMeta$19, TurnMeta$20, SessionId$]
-const B344: readonly Check[] = [TurnMeta$15, TurnMeta$16, ToolKind$10, SessionId$]
-const B345: readonly Check[] = [IdleStateUpdate$28, IdleStateUpdate$27, IdleStateUpdate$26, IdleStateUpdate$25, ToolCallStatus$6, IdleStateUpdate$23, SessionId$]
-const B346: readonly Check[] = [TerminalEntrySource$7, TerminalEntrySource$8, TerminalEntrySource$9]
-const B347: readonly Check[] = [TerminalEntrySource$7]
-const B348: readonly Check[] = [TerminalEntrySource$8]
-const B349: readonly Check[] = [TerminalEntrySource$9]
-const T350: ReadonlyMap<string, readonly Check[]> = new Map<string, readonly Check[]>([["harness", B347], ["signIn", B348], ["shell", B349]])
-const B351: readonly Check[] = [TerminalStyle$16, TerminalStyle$17, TerminalStyle$18, TerminalStyle$19, TerminalStyle$20, SessionId$]
-const B352: readonly Check[] = [TerminalCursor$6, TerminalCursor$7, TerminalCursor$8, TerminalCursor$9, SessionId$]
-const B353: readonly Check[] = [StateUpdate$15, TerminalStatus$13, HarnessesPreparingNotification$12, TerminalStatus$15, IdleStateUpdate$23, SessionId$]
-const B354: readonly Check[] = [TurnMeta$15, TerminalStatus$9, TerminalStatus$10, SessionId$]
-const B355: readonly Check[] = [TerminalsWaitResult$8, TerminalsWaitResult$9, TerminalsWaitResult$10, TerminalsWaitResult$11, TerminalsWaitResult$12, StateUpdate$16, TerminalsWaitResult$14, SessionId$]
-const P356: RegExp = new RegExp("^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*$", 'u')
-const B357: readonly Check[] = [DaemonInfoResult$17, DaemonInfoResult$18, SessionId$]
-const B358: readonly Check[] = [DaemonInfoResult$23, DaemonInfoResult$24, DaemonInfoResult$25, SessionId$]
-const B359: readonly Check[] = [BrowserRefusal$2, SessionId$]
-const B360: readonly Check[] = [TerminalsStepNotification$5, TerminalsStepNotification$6, TerminalsStepNotification$7, SessionId$]
-const B361: readonly Check[] = [LogEntry$6, LogEntry$7]
-const B362: readonly Check[] = [LogEntry$6]
-const B363: readonly Check[] = [LogEntry$7]
-const T364: ReadonlyMap<string, readonly Check[]> = new Map<string, readonly Check[]>([["line", B362], ["text", B363]])
-const B365: readonly Check[] = [LogEntry$19, NoticeSeverity$1, LogEntry$21, SessionId$]
-const B366: readonly Check[] = [AuthAttempt$6, AuthAttempt$7, SessionId$]
-const B367: readonly Check[] = [ToolCallStatus$6, AuthEnded$5, SessionGapNotification$5, AccessRefusal$4, ToolCallStatus$5, SessionId$]
-const B368: readonly Check[] = [AuthStatusResult$13, AuthStatusResult$14, AuthStatusResult$15, AuthStatusResult$16, SessionId$]
-const B369: readonly Check[] = [AuthStatusResult$10, AuthStatusResult$11, SessionId$]
-const B370: readonly Check[] = [AuthState$4, TrustState$17, TrustState$18, TrustState$19, TrustState$20, TrustState$21, SessionId$]
-const B371: readonly Check[] = [TrustRequestNotification$19, TrustRequestNotification$20, SessionId$]
-const B372: readonly Check[] = [GitStatusResult$36, AccessRefusal$4, TrustRequestNotification$12, TrustRequestNotification$13, AccessRefusal$5, TrustRequestNotification$15, TrustRequestNotification$16, Role$2, SessionId$]
-const P373: RegExp = new RegExp("^[^/\\\\\\u0000-\\u001f\\u007f-\\u009f]+(/[^/\\\\\\u0000-\\u001f\\u007f-\\u009f]+)*$", 'u')
-const P374: RegExp = new RegExp("^[^-/ ~^:?*\\[\\\\\\u0000-\\u001f\\u007f-\\u009f][^ ~^:?*\\[\\\\\\u0000-\\u001f\\u007f-\\u009f]*$", 'u')
-const B375: readonly Check[] = [WorkEntryResource$7, WorkEntryResource$8, WorkEntryResource$9]
-const B376: readonly Check[] = [WorkEntryResource$7]
-const B377: readonly Check[] = [WorkEntryResource$8]
-const B378: readonly Check[] = [WorkEntryResource$9]
-const T379: ReadonlyMap<string, readonly Check[]> = new Map<string, readonly Check[]>([["file", B376], ["gitBranch", B377], ["terminal", B378]])
-const B380: readonly Check[] = [HarnessUsage$17, DaemonInfoResult$23, HarnessDetail$21, ComputerStatusResult$30, ToolCallStatus$3, ComputerStatusResult$18, SessionId$]
-const B381: readonly Check[] = [ComputerStatusResult$9, ComputerStatusResult$10, HarnessUsage$17, DaemonInfoResult$23, ComputerStatusResult$13, ComputerStatusResult$14, ComputerStatusResult$15, ComputerStatusResult$16, ToolCallStatus$3, ComputerStatusResult$18, SessionGapNotification$5, ComputerStatusResult$20, ComputerStatusResult$21, ComputerStatusResult$22, ComputerStatusResult$23, ComputerStatusResult$24, ComputerStatusResult$25, SessionId$]
-const B382: readonly Check[] = [WorkEntryActor$1, WorkEntryActor$2, WorkEntryActor$9]
-const B383: readonly Check[] = [WorkEntryActor$1]
-const B384: readonly Check[] = [WorkEntryActor$2]
-const B385: readonly Check[] = [WorkEntryActor$9]
-const T386: ReadonlyMap<string, readonly Check[]> = new Map<string, readonly Check[]>([["person", B383], ["agent", B384], ["worker", B385]])
+const B334: readonly Check[] = [HarnessAuthMethod$8, HarnessAuthMethod$9, HarnessAuthMethod$10, HarnessAuthMethod$11, SessionId$]
+const B335: readonly Check[] = [HarnessUsage$16, HarnessUsage$17, SessionId$]
+const B336: readonly Check[] = [HarnessUsage$14, SessionId$]
+const P337: RegExp = new RegExp("^[a-z][a-z0-9_]*$", 'u')
+const B338: readonly Check[] = [SessionGapNotification$4, SessionGapNotification$5, SessionGapNotification$6, SessionId$]
+const B339: readonly Check[] = [BrowserCallResult$, RequestPermissionRequest$10]
+const B340: readonly Check[] = [SessionsChangedNotification$5, SessionsChangedNotification$6, GitStatusResult$37, SessionId$]
+const B341: readonly Check[] = [OutdatedMeta$4, OutdatedMeta$5, AuthState$4, SessionId$]
+const B342: readonly Check[] = [StateUpdate$15, StateUpdate$16, HarnessesPreparingNotification$10, AuthState$4, SessionId$]
+const B343: readonly Check[] = [TurnMeta$22, TurnMeta$23, TurnMeta$24, SessionId$]
+const B344: readonly Check[] = [TurnMeta$19, TurnMeta$20, SessionId$]
+const B345: readonly Check[] = [TurnMeta$15, TurnMeta$16, ToolKind$10, SessionId$]
+const B346: readonly Check[] = [IdleStateUpdate$28, IdleStateUpdate$27, IdleStateUpdate$26, IdleStateUpdate$25, ToolCallStatus$6, IdleStateUpdate$23, SessionId$]
+const B347: readonly Check[] = [TerminalEntrySource$7, TerminalEntrySource$8, TerminalEntrySource$9]
+const B348: readonly Check[] = [TerminalEntrySource$7]
+const B349: readonly Check[] = [TerminalEntrySource$8]
+const B350: readonly Check[] = [TerminalEntrySource$9]
+const T351: ReadonlyMap<string, readonly Check[]> = new Map<string, readonly Check[]>([["harness", B348], ["signIn", B349], ["shell", B350]])
+const B352: readonly Check[] = [TerminalStyle$16, TerminalStyle$17, TerminalStyle$18, TerminalStyle$19, TerminalStyle$20, SessionId$]
+const B353: readonly Check[] = [TerminalCursor$6, TerminalCursor$7, TerminalCursor$8, TerminalCursor$9, SessionId$]
+const B354: readonly Check[] = [StateUpdate$15, TerminalStatus$13, HarnessesPreparingNotification$12, TerminalStatus$15, IdleStateUpdate$23, SessionId$]
+const B355: readonly Check[] = [TurnMeta$15, TerminalStatus$9, TerminalStatus$10, SessionId$]
+const B356: readonly Check[] = [TerminalsWaitResult$8, TerminalsWaitResult$9, TerminalsWaitResult$10, TerminalsWaitResult$11, TerminalsWaitResult$12, StateUpdate$16, TerminalsWaitResult$14, SessionId$]
+const P357: RegExp = new RegExp("^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*$", 'u')
+const B358: readonly Check[] = [DaemonInfoResult$17, DaemonInfoResult$18, SessionId$]
+const B359: readonly Check[] = [DaemonInfoResult$23, DaemonInfoResult$24, DaemonInfoResult$25, SessionId$]
+const B360: readonly Check[] = [BrowserRefusal$2, SessionId$]
+const B361: readonly Check[] = [TerminalsStepNotification$5, TerminalsStepNotification$6, TerminalsStepNotification$7, SessionId$]
+const B362: readonly Check[] = [LogEntry$6, LogEntry$7]
+const B363: readonly Check[] = [LogEntry$6]
+const B364: readonly Check[] = [LogEntry$7]
+const T365: ReadonlyMap<string, readonly Check[]> = new Map<string, readonly Check[]>([["line", B363], ["text", B364]])
+const B366: readonly Check[] = [LogEntry$19, NoticeSeverity$1, LogEntry$21, SessionId$]
+const B367: readonly Check[] = [HarnessAuthMethod$8, AuthAttempt$7, SessionId$]
+const B368: readonly Check[] = [ToolCallStatus$6, AuthEnded$5, SessionGapNotification$5, AccessRefusal$4, ToolCallStatus$5, SessionId$]
+const B369: readonly Check[] = [AuthStatusResult$13, AuthStatusResult$14, AuthStatusResult$15, AuthStatusResult$16, SessionId$]
+const B370: readonly Check[] = [AuthStatusResult$10, AuthStatusResult$11, SessionId$]
+const B371: readonly Check[] = [AuthState$4, TrustState$18, TrustState$19, TrustState$20, TrustState$21, TrustState$22, SessionId$]
+const B372: readonly Check[] = [TrustRequestNotification$23, TrustRequestNotification$24, SessionId$]
+const B373: readonly Check[] = [GitStatusResult$36, AccessRefusal$4, TrustRequestNotification$12, TrustRequestNotification$13, AccessRefusal$5, TrustRequestNotification$15, TrustRequestNotification$16, Role$2, TrustRequestNotification$18, HarnessUsage$17, TrustRequestNotification$20, TrustRequestNotification$21, SessionId$]
+const P374: RegExp = new RegExp("^[^/\\\\\\u0000-\\u001f\\u007f-\\u009f]+(/[^/\\\\\\u0000-\\u001f\\u007f-\\u009f]+)*$", 'u')
+const P375: RegExp = new RegExp("^[^-/ ~^:?*\\[\\\\\\u0000-\\u001f\\u007f-\\u009f][^ ~^:?*\\[\\\\\\u0000-\\u001f\\u007f-\\u009f]*$", 'u')
+const B376: readonly Check[] = [WorkEntryResource$7, WorkEntryResource$8, WorkEntryResource$9]
+const B377: readonly Check[] = [WorkEntryResource$7]
+const B378: readonly Check[] = [WorkEntryResource$8]
+const B379: readonly Check[] = [WorkEntryResource$9]
+const T380: ReadonlyMap<string, readonly Check[]> = new Map<string, readonly Check[]>([["file", B377], ["gitBranch", B378], ["terminal", B379]])
+const B381: readonly Check[] = [HarnessUsage$17, DaemonInfoResult$23, HarnessDetail$21, ComputerStatusResult$30, ToolCallStatus$3, ComputerStatusResult$18, SessionId$]
+const B382: readonly Check[] = [ComputerStatusResult$9, ComputerStatusResult$10, HarnessUsage$17, DaemonInfoResult$23, ComputerStatusResult$13, ComputerStatusResult$14, ComputerStatusResult$15, TrustRequestNotification$18, ToolCallStatus$3, ComputerStatusResult$18, SessionGapNotification$5, ComputerStatusResult$20, ComputerStatusResult$21, ComputerStatusResult$22, ComputerStatusResult$23, ComputerStatusResult$24, ComputerStatusResult$25, SessionId$]
+const B383: readonly Check[] = [WorkEntryActor$1, WorkEntryActor$2, WorkEntryActor$9]
+const B384: readonly Check[] = [WorkEntryActor$1]
+const B385: readonly Check[] = [WorkEntryActor$2]
+const B386: readonly Check[] = [WorkEntryActor$9]
+const T387: ReadonlyMap<string, readonly Check[]> = new Map<string, readonly Check[]>([["person", B384], ["agent", B385], ["worker", B386]])
