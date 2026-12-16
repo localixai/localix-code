@@ -194,6 +194,7 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
   'agent.signin.cancel': fields({ type: literal('agent.signin.cancel'), id: harness }),
   ...TERMINAL_INTENTS,
   'agent.signout': fields({ type: literal('agent.signout'), id: harness }),
+  'agent.switch': fields({ type: literal('agent.switch'), id: harness, method: string }),
   mentions: fields({
     type: literal('mentions'),
     query: number,

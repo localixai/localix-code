@@ -126,6 +126,7 @@ const INTENTS: Intents = {
   'term.find': (tx, _view, intent) => findInTerminal(tx, paneOf(intent.pane), intent.find),
   'term.looking': (tx, _view, intent) => lookingAt(tx, intent.looking),
   'agent.signout': (tx, _view, intent) => onSignOut(tx, intent.id),
+  'agent.switch': (tx, _view, intent) => onSignOut(tx, intent.id, intent.method),
   mentions: hosts,
   links: hosts,
   attach: hosts,

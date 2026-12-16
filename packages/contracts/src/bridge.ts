@@ -173,7 +173,6 @@ export const INTENTS = [
   'agent.signin',
   'agent.signin.keys',
   'agent.signin.cancel',
-  'agent.signout',
   'mentions',
   'links',
   'attach',
@@ -344,7 +343,6 @@ export type Intent =
    */
   | { readonly type: 'agent.signin'; readonly id: HarnessId; readonly method: string }
   | SignInRunIntent
-  | { readonly type: 'agent.signout'; readonly id: HarnessId }
   /** The `@` rows for `text` at `scope` (null: the top); answered by `mentions`, same number. */
   | {
       readonly type: 'mentions'

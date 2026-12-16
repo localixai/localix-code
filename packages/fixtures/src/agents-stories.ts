@@ -1,8 +1,8 @@
 /**
  * The agents panel's scenes, and the localixd panel's (the daemon, its agents, the starred models):
  * open over the list with the registry's agents read, an agent being
- * installed with the daemon's step running, an agent added by its command, and a change that
- * failed.
+ * installed with the daemon's step running, an agent added by its command, a change that
+ * failed, and the panel on a device that may use the agents but not add or sign them in.
  */
 import type { AgentsView, LocalixAccountView, MachineView } from '@localix-code/contracts'
 import { harnessId, NO_ACCOUNT } from '@localix-code/contracts'
@@ -32,6 +32,22 @@ export const ACCOUNTS: Partial<AgentsView> = {
       { label: 'ChatGPT Plus', active: true, email: null, name: null, organization: null },
     ],
   },
+}
+
+/** What a device let in with the role Work may not do on the machine: its grant's denials. */
+const WORK_DENIED: readonly string[] = [
+  'agents.login',
+  'daemon.update',
+  'devices.manage',
+  'account.manage',
+]
+
+/** The agents panel on a device with the role Work: it may use the agents, not add or sign them
+ *  in, and the machine tells it no agent's sign-in. */
+function workStory(now: number): Story {
+  const story = agentsStory(now, { signedIn: {} })
+  const connection = { ...story.state.connection, denied: WORK_DENIED }
+  return { ...story, state: { ...story.state, connection } }
 }
 
 /** What a running localixd says of itself, started three hours before `now`. */
@@ -123,6 +139,7 @@ export const AGENTS_STORIES: Readonly<Record<string, (now: number) => Story>> = 
   },
   agents: (now) => agentsStory(now, {}),
   'agents-accounts': (now) => agentsStory(now, ACCOUNTS),
+  'agents-work': workStory,
   'agents-installing': (now) =>
     agentsStory(now, {
       busy: { [must(harnessId('kimi'))]: 'add' },

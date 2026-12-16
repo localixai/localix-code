@@ -12,9 +12,11 @@ import type {
   AccountState,
   JoinRequestView,
   LocalixAccountView,
+  ShellRule,
 } from '@localix-code/contracts'
 import { ACCOUNT_STATES, TRUST_STANDINGS } from '@localix-code/contracts'
 
+import { onShellIntent } from './devices.ts'
 import { refused } from './errors.ts'
 import type { Answers } from './answers.ts'
 import type { CallError } from './link.ts'
@@ -188,7 +190,7 @@ export function onRequest(tx: Tx, payload: unknown): void {
 }
 
 /** An answer that said the account's devices as they are now, after an act. */
-function onTrustAct(tx: Tx, rid: string | null, payload: unknown): void {
+function onTrustAct(tx: Tx, rid: string | null, payload: unknown, shell?: ShellRule): void {
   // An act's answer is the log's state only where it says the standing: an approval answers
   // with the device let in, and the state follows by `trust/changed`; read as a state, it would
   // empty the account's devices until then.
@@ -201,7 +203,12 @@ function onTrustAct(tx: Tx, rid: string | null, payload: unknown): void {
     const text = `The device was let in, but its role was not kept: ${unkept}`
     log(tx, 'warn', text)
     effect(tx, { kind: 'notify', level: 'error', text, session: null })
+    return
   }
+  // The terminal rule chosen with the approval, set on the device its answer names.
+  const device = str(obj(payload), 'device')
+  if (shell !== undefined && device !== null)
+    onShellIntent(tx, { type: 'devices.shell', device, rule: shell })
 }
 
 function onBegun(tx: Tx, payload: unknown): void {
@@ -253,7 +260,12 @@ const ACTS: Acts = {
         code: intent.code,
         ...(intent.role === null ? {} : { grant: { profile: intent.role } }),
       },
-      { kind: 'trust', what: 'The device was not let in', rid: intent.rid },
+      {
+        kind: 'trust',
+        what: 'The device was not let in',
+        rid: intent.rid,
+        ...(intent.shell === null ? {} : { shell: intent.shell }),
+      },
     ),
   'device.deny': (tx, intent) => {
     show(tx, { requests: without(tx, intent.rid) })
@@ -313,7 +325,7 @@ export const ACCOUNT_ANSWERS: Pick<
     },
   },
   trust: {
-    ok: (tx, tag, result) => onTrustAct(tx, tag.rid, result),
+    ok: (tx, tag, result) => onTrustAct(tx, tag.rid, result, tag.shell),
     fail: (tx, tag, error) =>
       tag.what === null
         ? log(tx, 'warn', `the account's devices could not be read: ${error.message}`)

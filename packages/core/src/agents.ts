@@ -215,9 +215,11 @@ export function onSignIn(tx: Tx, id: HarnessId, method: string): void {
   )
 }
 
-export function onSignOut(tx: Tx, id: HarnessId): void {
+/** Signs `id` out; with `signInBy`, a switch of account: its answer begins the sign-in by that way. */
+export function onSignOut(tx: Tx, id: HarnessId, signInBy?: string): void {
   if (!begin(tx, id, 'signout')) return
-  call(tx, 'auth/logout', about(id), { kind: 'agent', id, action: 'signout' })
+  const tag = { kind: 'agent', id, action: 'signout' } as const
+  call(tx, 'auth/logout', about(id), signInBy === undefined ? tag : { ...tag, signInBy })
 }
 
 /** A change answered: the new harness list where it has one, the catalog's mark kept true. */

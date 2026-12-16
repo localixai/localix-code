@@ -16,6 +16,7 @@ import {
   onCatalogResult,
   onPreparing,
   onSignedIn,
+  onSignIn,
   onSignInChanged,
 } from './agents.ts'
 import { onSessionUpdate } from './fold.ts'
@@ -149,7 +150,11 @@ const ANSWERS: Answers = {
     fail: (tx, _tag, error) => onCatalogFailed(tx, error),
   },
   agent: {
-    ok: (tx, tag, result) => onAgentResult(tx, tag.id, tag.action, result),
+    ok: (tx, tag, result) => {
+      onAgentResult(tx, tag.id, tag.action, result)
+      // A switch of account signs in once its sign-out is answered, from that answer.
+      if (tag.signInBy !== undefined) onSignIn(tx, tag.id, tag.signInBy)
+    },
     fail: (tx, tag, error) => onAgentFailed(tx, tag.id, tag.action, error),
   },
   signedIn: {

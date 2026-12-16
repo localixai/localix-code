@@ -18,7 +18,7 @@ export const TRUST_STANDINGS = [
 ] as const
 export type TrustStanding = (typeof TRUST_STANDINGS)[number]
 
-import type { DeviceRole } from './machine.ts'
+import type { DeviceRole, ShellRule } from './machine.ts'
 
 /** One device of the account's trust log. */
 export interface AccountDeviceView {
@@ -110,13 +110,15 @@ export type AccountIntent =
   | { readonly type: 'account.signin'; readonly how: 'browser' | 'code' }
   | { readonly type: 'account.signout' }
   /** Let a new device into the account with the code it shows, giving it `role` on this machine
-   *  (null: it joins with none here, and the machine is asked for one later), or turn it away
-   *  (`_ai.localix/trust/approve`, `trust/deny`). */
+   *  (null: it joins with none here, and the machine is asked for one later) and, once the
+   *  approval names the device, its terminal rule `shell` (null: the role's own), or turn it away
+   *  (`_ai.localix/trust/approve`, then `devices/set`; `trust/deny`). */
   | {
       readonly type: 'device.approve'
       readonly rid: string
       readonly code: string
       readonly role: DeviceRole | null
+      readonly shell: ShellRule | null
     }
   | { readonly type: 'device.deny'; readonly rid: string }
   /** Take a device out of the account, or name it anew (`trust/remove`, `trust/rename`). */

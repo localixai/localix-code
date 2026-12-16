@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- An agent's "⋯" menu on Settings › Agents offers only what this device may do on the machine:
+  Remove… where it may add and remove agents, Sign In, Sign Out… and Switch Account… where it may
+  sign agents in. A device that may do neither has no menu, and one line says the role it needs
+  and where that is given, in place of "This device may not add agents."
+- Switch Account… in an agent's menu, once it is signed in: asked first, it signs the agent out
+  and starts its sign-in again (its one way at once, its list where it has several). Its chats stay.
+- A device let into your account may do everything on the machine that let it in, a terminal
+  included: the dialog asks for its code alone. Limit this device… under it chooses its role
+  (View, Work, Manage) and its terminal (Ask, Always, Never), as its page in Devices does later.
+
 ## 0.13.0
 
 - The Mac and Android apps sign in to your Localix Account first, with GitHub or Google, as the

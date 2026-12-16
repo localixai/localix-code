@@ -7,10 +7,10 @@
  * machine that answered (its side: the recent projects and every project's chats under its
  * name, two found by localixd under Other Sessions), `no-project-connecting` the same while the machine is reached, `no-project-folded` with
  * its side put away into the rail (where it stands beside the panes; a phone's drawer is shut
- * already). Presses go nowhere; what a frame presses is named in its address (`press=`), as a
+ * already); `&story=<name>` takes a story's state into the window. Presses go nowhere; what a frame presses is named in its address (`press=`), as a
  * story's are (`frame.tsx`).
  */
-import { CWD, listState } from '@localix-code/fixtures'
+import { CWD, listState, story } from '@localix-code/fixtures'
 import type { WorkspaceReaders } from '@localix-code/ui'
 import {
   createDocsStore,
@@ -52,9 +52,11 @@ const project = (name: string, days: number, now: number): ProjectRow => ({
   repo: true,
 })
 
-/** The machine's state in each window frame; none for the skeleton's. */
-function stateOf(name: string, now: number): ViewState {
-  const kept = listState(now)
+/** The machine's state in each window frame; none for the skeleton's. A frame may take a story's
+ *  state (`story=<name>`: a device's rights, a device asking to join) in the whole window, so a
+ *  phone's window shows it as a phone has it. */
+function stateOf(name: string, now: number, of: string | null): ViewState {
+  const kept = of === null ? listState(now) : story(of, now).state
   // Two of the chats localixd found in an agent's own list: they fold under Other Sessions.
   const found = new Set(kept.sessions.slice(-2).map((row) => row.id))
   const sessions = kept.sessions.map((row) =>
@@ -131,7 +133,7 @@ export function drawWindow(root: HTMLElement, name: string, query: URLSearchPara
     ) : name === 'skeleton-kept' ? (
       <WindowSkeleton at={{ machine: MACHINE, project: CWD.split('/').at(-1) ?? null }} />
     ) : (
-      <NoProject state={stateOf(name, Date.now())} />
+      <NoProject state={stateOf(name, Date.now(), query.get('story'))} />
     )
   createRoot(root).render(drawn)
   void (name === 'no-project-folded' ? foldSide() : Promise.resolve()).then(() => play(query, []))

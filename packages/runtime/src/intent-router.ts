@@ -181,6 +181,7 @@ export function intentHandlers(
     'agent.remove': toCore,
     'agent.signin': toCore,
     'agent.signout': toCore,
+    'agent.switch': toCore,
     'draft.option': (view, intent) => {
       optionSet(null, intent.option, intent.value)
       toCore(view, intent)

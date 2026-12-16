@@ -64,12 +64,16 @@ function useOwnRun(harness: HarnessView): SignInTerminal | null {
   return run?.id === harness.id ? run : null
 }
 
+/** The ways that start here. */
+export const waysOf = (harness: HarnessView): readonly SignInMethod[] =>
+  harness.signIn.filter((way) => STARTS[way.kind])
+
 /** How each way here starts, and which do. */
 export function useWays(harness: HarnessView) {
   const host = useHost()
   const run = useOwnRun(harness)
   usePutAwayDone(run)
-  const ways = harness.signIn.filter((way) => STARTS[way.kind])
+  const ways = waysOf(harness)
   const start = (way: SignInMethod) =>
     host.post({ type: 'agent.signin', id: harness.id, method: way.id })
   return { ways, start, run }

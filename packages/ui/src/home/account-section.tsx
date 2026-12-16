@@ -12,6 +12,7 @@ import type {
   DeviceRole,
   JoinRequestView,
   LocalixAccountView,
+  ShellRule,
 } from '@localix-code/contracts'
 import { SettingsNotice, SettingsRow } from '@localix-code/ui-kit'
 import type { ReactNode } from 'react'
@@ -20,18 +21,54 @@ import { useState } from 'react'
 import { Button } from '../controls/button.tsx'
 import { ChoiceField } from '../controls/choice-field.tsx'
 import { Dialog } from '../controls/dialog.tsx'
+import { Fold } from '../controls/fold.tsx'
 import { useHost } from '../host.tsx'
 import { usePhoneWindow } from '../lib/screen.ts'
-import { ROLES } from '../machines/device-roles.ts'
+import { ROLES, SHELLS } from '../machines/device-roles.ts'
 import { FactRow, Group, Row } from './daemon-rows.tsx'
 import { putJoinAway, useJoinsAway, useJoinsHeld } from './join-hold.ts'
 import { beginSignIn, useSignInPage } from './sign-in-page.ts'
 
+/** What a device let in may do until limited: everything, as the machine itself, terminal included. */
+const ALL = { role: 'owner', shell: 'allow' } as const
+
+/**
+ * What the device may do on the machine it is let in from: everything, said in one quiet line, or,
+ * under Limit this device…, its role (View, Work, Manage) and its terminal rule (Ask, Always,
+ * Never), Manage and Always until chosen otherwise. On the account's other machines it has no role
+ * until one of them gives it.
+ */
+function JoinLimit(props: {
+  readonly machine: string
+  readonly role: DeviceRole
+  readonly shell: ShellRule
+  readonly pick: (change: { role?: DeviceRole; shell?: ShellRule }) => void
+}) {
+  return (
+    <>
+      <p className="lx-dialog-detail">{`It will be able to do everything on ${props.machine}, a terminal included.`}</p>
+      <Fold summary="Limit this device…">
+        <ChoiceField
+          label={`On ${props.machine}`}
+          choices={ROLES}
+          value={props.role}
+          pick={(role) => props.pick({ role })}
+        />
+        <ChoiceField
+          label="Terminal"
+          choices={SHELLS}
+          value={props.shell}
+          pick={(shell) => props.pick({ shell })}
+        />
+      </Fold>
+    </>
+  )
+}
+
 /**
  * A new device asking to join, as the ui's one dialog: add it with the six digits it shows, or
- * deny it by Deny alone. Under the code the dialog asks what the device may do on the machine
- * it is let in from (its role there; on the account's other machines it has none until one of
- * them gives it). Escape, the close and a press outside only put the question away
+ * deny it by Deny alone. Under the code, what it may do there (`JoinLimit`): everything unless
+ * the person limits it. Escape, the close and a press outside only put the question away
  * (`away`): the request stays waiting, its row in the Event Center shows the question again, and
  * a person who closed a dialog by habit has refused nothing. Until the new device shows its code
  * there is nothing to type, and the dialog waits.
@@ -44,7 +81,7 @@ function JoinAsk(props: {
 }) {
   const host = useHost()
   const { rid, name, ready } = props.request
-  const [role, pick] = useState<DeviceRole>('work')
+  const [grant, setGrant] = useState<{ role: DeviceRole; shell: ShellRule }>(ALL)
 
   return (
     <Dialog
@@ -63,12 +100,18 @@ function JoinAsk(props: {
       {...(ready
         ? {
             body: (
-              <ChoiceField label={`On ${props.machine}`} choices={ROLES} value={role} pick={pick} />
+              <JoinLimit
+                machine={props.machine}
+                {...grant}
+                pick={(change) => setGrant({ ...grant, ...change })}
+              />
             ),
           }
         : {})}
       busy={!ready}
-      onYes={(code) => (code ? host.post({ type: 'device.approve', rid, code, role }) : undefined)}
+      onYes={(code) =>
+        code ? host.post({ type: 'device.approve', rid, code, ...grant }) : undefined
+      }
       onNo={() => host.post({ type: 'device.deny', rid })}
       onClose={props.away}
     />

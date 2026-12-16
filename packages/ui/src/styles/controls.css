@@ -1336,6 +1336,16 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   text-wrap: pretty;
 }
 
+/* Choices stacked (a device's role, then its terminal's rule): a group's space between them, and
+   under the line that opens them where they are folded. */
+.lx-pick-field + .lx-pick-field {
+  margin-top: var(--lx-space-4);
+}
+
+.lx-collapse-inner > .lx-pick-field:first-child {
+  margin-top: var(--lx-space-3);
+}
+
 /* In a dialog the sentence's place is two lines tall, so a longer one never moves the buttons. */
 .lx-dialog-body .lx-pick-field-said {
   min-height: calc(2 * 1.45em);

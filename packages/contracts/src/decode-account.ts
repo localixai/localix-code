@@ -4,7 +4,7 @@
  */
 import type { Decoder } from './decode.ts'
 import { fields, literal, oneOf, orNull, string } from './decode.ts'
-import { DEVICE_ROLES } from './machine.ts'
+import { DEVICE_ROLES, SHELL_RULES } from './machine.ts'
 import type { AccountIntent } from './localix-account.ts'
 
 export const ACCOUNT_INTENTS: {
@@ -20,6 +20,7 @@ export const ACCOUNT_INTENTS: {
     rid: string,
     code: string,
     role: orNull(oneOf(DEVICE_ROLES)),
+    shell: orNull(oneOf(SHELL_RULES)),
   }),
   'device.deny': fields({ type: literal('device.deny'), rid: string }),
   'device.remove': fields({ type: literal('device.remove'), device: string }),

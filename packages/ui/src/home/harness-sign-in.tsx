@@ -1,8 +1,9 @@
 /**
  * How a harness in the agents panel is signed in: nothing once it is (Sign Out is the row's menu,
- * `agents-panel.tsx`); else the ways that start here (`useWays`: the agent's own, a program a host runs). One
+ * `harness-acts.tsx`), nor where this device may not sign agents in; else the ways that start here (`useWays`: the agent's own, a program a host runs). One
  * way is a Sign In button; several (a provider each) are one Sign In that opens a list of them,
- * filtered when long. The sign-in under way is drawn under the row (`SignInUnderWay`), with its
+ * filtered when long, opened by the row too once a switch of account signed the agent out
+ * (`openAsk`). The sign-in under way is drawn under the row (`SignInUnderWay`), with its
  * Cancel.
  */
 import type { AgentsView, HarnessView } from '@localix-code/contracts'
@@ -10,19 +11,24 @@ import { busyWith } from '@localix-code/contracts'
 
 import { Button } from '../controls/button.tsx'
 import { Menu } from '../controls/menu.tsx'
+import type { MenuAsk } from '../controls/menu.tsx'
 import { useWays } from './agent-sign-in.tsx'
 
 interface Props {
   readonly harness: HarnessView
   readonly agents: AgentsView
+  /** Whether this device may sign agents in on the machine (`agents.login`). */
+  readonly login: boolean
+  /** An ask to open the ways' list, from a switch of account. */
+  readonly openAsk?: MenuAsk | null
 }
 
-export function HarnessSignIn({ harness, agents }: Props) {
+export function HarnessSignIn({ harness, agents, login, openAsk }: Props) {
   // Only its own change holds its sign-in: another agent signing in is replaced, not waited on.
   const locked = busyWith(agents, harness.id) !== null
   const { ways, start } = useWays(harness)
   // Signed in, there is nothing to start here: Sign Out is in the row's menu.
-  if (agents.signedIn[harness.id] === 'authenticated') return null
+  if (!login || agents.signedIn[harness.id] === 'authenticated') return null
   const label = `Sign in to ${harness.name}`
   const [only] = ways
   if (only === undefined) return null
@@ -41,6 +47,7 @@ export function HarnessSignIn({ harness, agents }: Props) {
     <Menu
       label={label}
       align="end"
+      openAsk={openAsk}
       filter="Find a way to sign in"
       entries={ways.map((way) => ({
         id: way.id,

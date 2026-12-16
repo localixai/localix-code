@@ -10,9 +10,9 @@ import { DEVICE_ROLES } from '@localix-code/contracts'
 import type { Choice } from '../controls/choice-field.tsx'
 import { ago } from '../home/app-updates.ts'
 
-/** The roles as a choice. Work is what a new device is offered: enough to work from another
- *  device, and nothing that runs the machine; Manage is chosen knowingly, for the device a
- *  person signs agents in, lets devices in and updates the machine from. */
+/** The roles as a choice. A device let in gets Manage, everything the machine itself may do,
+ *  a terminal included; View and Work are how a person limits one, when letting it in (Limit
+ *  this device…) or later on its page in Devices. */
 export const ROLES: readonly Choice<DeviceRole>[] = [
   { value: 'viewer', label: 'View', said: 'Read chats, files and usage without making changes.' },
   {
@@ -23,7 +23,7 @@ export const ROLES: readonly Choice<DeviceRole>[] = [
   {
     value: 'owner',
     label: 'Manage',
-    said: 'Everything in Work, plus devices, agent sign-ins, this machine’s account and updates.',
+    said: 'Everything in Work, plus a terminal, devices, agent sign-ins, this machine’s account and updates.',
   },
 ]
 
@@ -32,7 +32,8 @@ export const isRole = (profile: string | null): profile is DeviceRole =>
   (DEVICE_ROLES as readonly string[]).includes(profile ?? '')
 
 /** A terminal's rules as a choice. A terminal runs any command as the person, whatever the
- *  device's role, so it is asked of a device that manages the machine unless set otherwise. */
+ *  device's role: a device let in opens one without asking (Always) unless limited to Ask, a yes
+ *  from a device that manages the machine each time, or Never. */
 export const SHELLS: readonly Choice<ShellRule>[] = [
   {
     value: 'ask',

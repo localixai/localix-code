@@ -11,7 +11,7 @@ import { STORY_NAMES, TERMINAL_STATE_NAMES } from '@localix-code/fixtures'
 import { CONTROLS } from './control-frame.tsx'
 import { FOUNDATIONS } from './foundation-frame.tsx'
 import { PAGE_STATES } from './page-frame.tsx'
-import type { WindowState } from './window-frame.tsx'
+import { WINDOWS } from './window-entries.ts'
 
 /** How a frame is laid out: specimens down a page, one window, or a screen at several widths. */
 type Fit = 'page' | 'window' | 'widths'
@@ -48,19 +48,6 @@ const DIALOGS = [
   ['?gate=join-stopped', 'Ask Again', 'Questions'],
   ['?gate=join-limited', 'Ask Again, after a wait', 'Questions'],
 ] as const
-
-/** The window's own frames (`window-frame.tsx`): its state, what is pressed in it, in words.
- *  Settings' pages while the machine is reached show their rows waiting. */
-const WINDOWS: readonly (readonly [WindowState, readonly string[], string])[] = [
-  ['skeleton', [], 'First frame, nothing kept'],
-  ['skeleton-kept', [], 'First frame, where it last stood'],
-  ['no-project', [], 'No project open'],
-  ['no-project-connecting', [], 'No project open, connecting'],
-  ['no-project-folded', [], 'No project open, side put away'],
-  ['no-project-connecting', ['Settings', 'Plan Usage'], 'Plan Usage, connecting'],
-  ['no-project-connecting', ['Settings', 'Agents'], 'Agents, connecting'],
-  ['no-project-connecting', ['Settings', 'Localix Account'], 'Localix Account, connecting'],
-]
 
 /** The phone's first server set up, each state alone (`phone-story.tsx`). */
 const PHONE_SETUP = [
@@ -134,6 +121,7 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
     'failed',
     'agents',
     'agents-accounts',
+    'agents-work',
     'agents-installing',
     'agents-own-added',
     'agents-failed',
@@ -178,6 +166,7 @@ const SHOWN: Readonly<Record<string, Shown>> = {
   'account-signed-out': { label: 'Account, signed out', press: ACCOUNT },
   'account-signing-in': { label: 'Account, signing in', press: ACCOUNT },
   'account-request': { label: 'Account, a device asks' },
+  'agents-work': { label: 'Agents, a device with the role Work' },
   'account-request-waiting': { label: 'Account, a device about to ask' },
   'chats-account': { label: 'Chats, account' },
   'chats-account-initial': { label: 'Chats, account without a picture' },
@@ -227,6 +216,12 @@ const OPENED: readonly (Shown & {
   },
   { story: 'composer', point: '17% context used', label: 'Context used', group: 'Opened' },
   { story: 'list', press: ['Usage'], label: 'Usage', group: 'Opened' },
+  {
+    story: 'account-request',
+    press: ['Limit this device'],
+    label: 'Account, a device asks, limited',
+    group: 'Account',
+  },
 ]
 
 /** A story's address with what its frame presses and points at. */
