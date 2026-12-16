@@ -217,6 +217,9 @@ export interface ConnectionView {
   readonly harnesses: readonly HarnessView[]
   /** The device's decisions that the ui hides things by (`sessions.delete` → `deny`…). */
   readonly denied: readonly string[]
+  /** What the machine's owner is asked for each time this device wants it (`terminals.shell` for
+   *  a device of the account, until they allow it for good); absent: nothing. */
+  readonly asked?: readonly string[]
   /** This device's id at the machine (`access.device`: `local`, `web-…`), once it said. */
   readonly device?: string
   /**

@@ -1,7 +1,8 @@
 /**
  * A device asking this machine's owner, as the person on the machine sees it: the ui's one
- * dialog naming the device and what it asks, Allow (for good) and Deny, closing it a Deny too;
- * one ask at a time, none drawn when none waits.
+ * dialog naming the device and what it asks, Allow (for good) and Deny; closing it refuses
+ * nothing (the question is put away and the next one shows; the Event Center's row brings it
+ * back); one ask at a time, none drawn when none waits.
  */
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { Window } from 'happy-dom'
@@ -11,6 +12,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import type { DevicesView, Intent } from '@localix-code/contracts'
 
 import { AccessAsks } from '../src/home/access-ask.tsx'
+import { reviewJoins } from '../src/home/join-hold.ts'
 import { HostProvider } from '../src/host.tsx'
 import type { UiHost } from '../src/host.tsx'
 
@@ -81,4 +83,16 @@ test('Deny says no, and nothing is drawn while no device asks', async () => {
   expect(posted).toEqual([{ type: 'devices.answer', ask: '77', allow: false }])
   await draw({ ...ASKED, asks: [] })
   expect(card()).toBeNull()
+})
+
+test('closing the dialog refuses nothing: the question is put away until it is asked for again', async () => {
+  const posted = await draw(ASKED)
+  await act(async () =>
+    (card()?.querySelector('[aria-label="Close"]') as HTMLElement | null)?.click(),
+  )
+  expect(posted).toEqual([])
+  // The next device's ask shows; the first one waits, unanswered.
+  expect(card()?.textContent).toContain('Allow Pixel 9 to Open a Terminal?')
+  await act(async () => reviewJoins())
+  expect(card()?.textContent).toContain('Allow Chrome on Mac to Open a Terminal?')
 })

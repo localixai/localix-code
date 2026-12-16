@@ -53,7 +53,11 @@ function Said({ shown, close }: { readonly shown: ShownTerminal; readonly close:
   if (state.at === 'opening')
     return (
       <p className="lx-tty-said">
-        <ShimmerText>Starting the shell…</ShimmerText>
+        <ShimmerText>
+          {state.asked
+            ? 'Waiting for a yes on the machine: Localix Code there asks to allow a terminal for this device…'
+            : 'Starting the shell…'}
+        </ShimmerText>
       </p>
     )
   if (state.at === 'recovering')

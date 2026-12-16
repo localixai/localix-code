@@ -54,6 +54,7 @@ interface DaemonInfo {
   readonly protocol: number
   readonly harnesses: readonly HarnessView[]
   readonly denied: readonly string[]
+  readonly asked: readonly string[]
   readonly device: string | null
 }
 
@@ -75,14 +76,21 @@ export function harnessViews(entries: readonly Obj[]): HarnessView[] {
   })
 }
 
-/** The capabilities a grant denies; the ui hides what they cover. */
-export function deniedOf(access: Obj | null): string[] {
+/** The capabilities a grant decides as `decision`. */
+function decidedAs(access: Obj | null, decision: string): string[] {
   const decisions = child(access, 'decisions')
   if (!decisions) return []
   return Object.entries(decisions)
-    .filter(([, decision]) => decision === 'deny')
+    .filter(([, decided]) => decided === decision)
     .map(([capability]) => capability)
 }
+
+/** The capabilities a grant denies; the ui hides what they cover. */
+export const deniedOf = (access: Obj | null): string[] => decidedAs(access, 'deny')
+
+/** The capabilities a grant leaves to the machine's owner, asked each time: the ui says the wait
+ *  is theirs. */
+export const askedOf = (access: Obj | null): string[] => decidedAs(access, 'ask')
 
 /** What `ai.localix/daemon` of the `initialize` answer says, as the view shows it. */
 export function daemonInfo(daemon: DaemonMeta): DaemonInfo {
@@ -91,6 +99,7 @@ export function daemonInfo(daemon: DaemonMeta): DaemonInfo {
     protocol: daemon.protocol,
     harnesses: harnessViews(daemon.harnesses),
     denied: deniedOf(daemon.access ?? null),
+    asked: askedOf(daemon.access ?? null),
     device: str(daemon.access ?? null, 'device'),
   }
 }

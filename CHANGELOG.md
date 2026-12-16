@@ -15,6 +15,10 @@
   warning tone and earns no warning over the composer; "Resets now" is said only at the moment
   itself; stale figures say when they were last said and that the agent's next reply brings
   today's.
+- A terminal the machine's owner must allow says so while it waits ("Waiting for a yes on the
+  machine…"), not "Starting the shell…" for a minute. On the machine the question is refused by
+  Deny alone: Escape and the close put it away, and it waits in the Event Center ("Chrome asks
+  for a terminal"), whose row shows it again.
 
 ## 0.12.1
 

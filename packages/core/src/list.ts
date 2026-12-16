@@ -7,7 +7,7 @@
 import type { Listing, SessionOrigin, SessionRow, TurnState } from '@localix-code/contracts'
 import { harnessId, SESSION_ORIGINS, TURN_STATES } from '@localix-code/contracts'
 
-import { harnessViews, deniedOf } from './daemon.ts'
+import { askedOf, harnessViews, deniedOf } from './daemon.ts'
 import { closeLocal } from './open.ts'
 import { harnessesChanged } from './draft.ts'
 import { resetTasks } from './tasks/index.ts'
@@ -163,7 +163,8 @@ export function onHarnesses(tx: Tx, params: unknown): void {
 
 /** The device's grant changed: what it may see of the tasks is read again (`tasks/sync.ts`). */
 export function onAccess(tx: Tx, params: unknown): void {
-  const denied = deniedOf(child(obj(params), 'access'))
-  emit(tx, { op: 'connection', connection: { ...tx.state.view.connection, denied } })
+  const access = child(obj(params), 'access')
+  const [denied, asked] = [deniedOf(access), askedOf(access)]
+  emit(tx, { op: 'connection', connection: { ...tx.state.view.connection, denied, asked } })
   resetTasks(tx)
 }

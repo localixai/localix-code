@@ -11,6 +11,7 @@ import { describe, expect, test } from 'bun:test'
 import { MAIN_PANE, rowText, shownIn } from '@localix-code/contracts'
 
 import { Driver } from './support/driver.ts'
+import { GRANT } from './support/fixtures.ts'
 
 const frame = (terminalId: string, text: string, scroll = { total: 30, offset: 10, len: 20 }) => ({
   jsonrpc: '2.0',
@@ -244,4 +245,24 @@ test('a shell the machine’s owner did not allow says why in a person’s words
     'Nobody on the machine answered in time. Open Localix Code there, then try again.',
   )
   expect(refusedFor('not-granted')).toBe('raw words of localixd')
+})
+
+describe('a shell left to the machine’s owner', () => {
+  test('a shell the machine’s owner is asked for says so while it waits', () => {
+    const driver = new Driver().ready()
+    driver.line({
+      jsonrpc: '2.0',
+      method: '_ai.localix/access/changed',
+      params: {
+        access: {
+          device: 'web-1',
+          name: 'Chrome',
+          decisions: { ...GRANT, 'terminals.shell': 'ask' },
+        },
+      },
+    })
+    expect(driver.view.connection.asked).toEqual(['terminals.shell'])
+    driver.intent({ type: 'term.new', cwd: '/Users/ana/shop', cols: 44, rows: 20 })
+    expect(shownIn(driver.view.terminals, MAIN_PANE)?.state).toEqual({ at: 'opening', asked: true })
+  })
 })

@@ -27,6 +27,7 @@ export function followEvents(
       sessions: view.sessions,
       terminals: view.terminals.list,
       account: view.account,
+      asks: view.devices.asks,
       phase: view.connection.phase,
       keeper: null,
       update: null,

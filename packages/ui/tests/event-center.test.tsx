@@ -30,6 +30,7 @@ afterEach(async () => {
 
 const chat = sessionId('s-1')
 const events = eventsOf({
+  asks: [],
   sessions:
     chat === null
       ? []

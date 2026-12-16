@@ -46,6 +46,7 @@ export function useWindowEvents(store: PageStore): readonly WindowEvent[] {
     sessions: view.sessions,
     terminals: view.terminals.list,
     account: view.account,
+    asks: view.devices.asks,
     phase: view.connection.phase,
     keeper: kept?.told ?? null,
     update,

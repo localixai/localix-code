@@ -33,6 +33,16 @@ import type { Tx } from './tx.ts'
 import { emit, log } from './tx.ts'
 import { obj, str } from './wire.ts'
 
+/** The capability a shell needs of the device's grant. */
+const SHELL = 'terminals.shell'
+
+/** A shell being opened: `asked` where the grant leaves it to the machine's owner, who is asked
+ *  on the machine as the call waits. */
+const opening = (tx: Tx): ShownTerminal['state'] =>
+  tx.state.view.connection.asked?.includes(SHELL) === true
+    ? { at: 'opening', asked: true }
+    : { at: 'opening' }
+
 function viewing(id: string | null, cols: number, rows: number): ShownTerminal {
   return {
     state: id === null ? { at: 'opening' } : { at: 'running', id },
@@ -52,7 +62,7 @@ export function listTerminals(tx: Tx): void {
 export function newTerminal(tx: Tx, pane: string, cwd: string, size: CellSize): void {
   const { cols, rows } = size
   letGo(tx, pane)
-  show(tx, pane, viewing(null, cols, rows))
+  show(tx, pane, { ...viewing(null, cols, rows), state: opening(tx) })
   const params = { source: { kind: 'shell' }, cwd, cols, rows }
   ask(tx, '_ai.localix/terminals/open', params, { action: 'open', pane })
 }
