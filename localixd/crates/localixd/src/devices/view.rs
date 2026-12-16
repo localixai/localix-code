@@ -94,7 +94,7 @@ impl AccessView {
 
 /// Reads `access.toml`, `devices.json` and the devices of the trust log kept in `home`
 /// (blocking: callers use `spawn_blocking`). A trust log that does not read admits no device of
-/// the account; the trust keeper says why.
+/// the account; the trust keeper says why. A device the log removed gets no grant.
 ///
 /// # Errors
 /// [`BootError::Read`] when a file cannot be read, [`BootError::Config`] when one does not
@@ -112,6 +112,10 @@ pub fn read_view(home: &Path, env: &BTreeMap<String, String>) -> Result<AccessVi
         // Its key names it even with no grant, so a revoked device is refused as revoked.
         account.insert(each.noise, each.device);
     }
+    // A device the log removed is let in nowhere, its line in `access.toml` notwithstanding: the
+    // relay cutting its sockets is never what revocation rests on.
+    let removed = crate::trust::removed(home).unwrap_or_default();
+    grants.retain(|grant| !removed.contains(&grant.device));
     let path = home.join(DEVICES_FILE);
     let file = match std::fs::read_to_string(&path) {
         Ok(text) => DevicesFile::parse(&text).map_err(|source| BootError::Config {

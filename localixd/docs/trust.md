@@ -169,7 +169,8 @@ it again from the relay's. Two devices compare where their logs stand in the fir
 every end-to-end stream ([link.md](link.md#opening-ik)): the one behind reads the relay; one place
 held two ways is a `split`, the stream is refused and both say so (`localixd devices`, the API's
 `standing`). A machine lets a stream in only when its `IK` static key is the `noise_pub` of a
-device of the log, and a `remove` closes that device's sessions at once. The fingerprint of a log
+device of the log, and a `remove` closes that device's sessions at once: a device the log removed
+gets no grant, whatever line `access.toml` keeps for it. The fingerprint of a log
 (16 Crockford characters of the SHA-256 of its id and head) is the same on every device that holds
 the same log.
 

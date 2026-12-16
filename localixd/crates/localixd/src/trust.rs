@@ -25,7 +25,7 @@ use localixd_trust::{Head, Log, Standing};
 use tokio::sync::{mpsc, oneshot, watch};
 
 pub use keeper::{TrustSetup, start};
-pub use store::{AccountDevice, LOG_FILE, TRUST_FOLDER, devices};
+pub use store::{AccountDevice, LOG_FILE, TRUST_FOLDER, devices, removed};
 
 /// How many messages wait for the keeper before their sender waits (S6).
 const QUEUE: usize = 64;

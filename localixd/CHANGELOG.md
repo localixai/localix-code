@@ -70,8 +70,15 @@ Every change a person who runs localixd would notice. The format is
   account's other devices. The grants it told the core held only the devices `access.toml`
   lists, so every device of the account's trust log the file does not list lost its connections
   with the revoked one; it now tells what the watch tells, the account's devices included.
+- An approval that gives the new device a role (`devices approve --profile`, `trust/approve`'s
+  `grant`) answers once the role holds on every connection. The grants were read when the log
+  grew, before the role was written, and again only when the file watch saw `access.toml`: a
+  work cursor taken between the two was lost (`work/since` answered `reset`).
 
 ### Security
+- A device removed from the account's trust log is let in nowhere, whatever line
+  `access.toml` still has for it. Its grant came from that line, so a removed device given a role
+  here kept its open sessions until the relay closed its sockets; the machine now cuts them itself.
 - A harness's sign-in in a terminal is the connection's that opened it alone. Any device allowed
   `agents.login` could list, attach to, read and type into another's sign-in, its link and code
   included; now no other connection reaches it, and it ends when its connection goes, or when its

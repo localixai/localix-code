@@ -64,6 +64,28 @@ mod tests {
     }
 
     #[test]
+    fn every_harness_it_names_is_one_the_other_lists_know() {
+        // AGENTS.md D1: no list names an agent the daemon's other data does not know.
+        let adapters: Vec<String> = (crate::adapters::built_in().into_iter())
+            .map(|adapter| adapter.harness)
+            .collect();
+        let known = |id: &str| known_by(&adapters, &crate::rank::built_in(), id);
+        for entry in built_in() {
+            assert!(
+                known(&entry.harness),
+                "{} is in no other list",
+                entry.harness
+            );
+        }
+        assert!(!known("someone-else"), "the check holds");
+    }
+
+    /// Whether `id` is named by the adapters' list or the rank's.
+    fn known_by(adapters: &[String], rank: &[String], id: &str) -> bool {
+        adapters.iter().chain(rank).any(|known| known == id)
+    }
+
+    #[test]
     fn a_definition_of_a_listed_id_takes_its_rules_where_it_has_none() {
         let definition = |id: &str, own: bool| {
             let mut value = serde_json::json!({ "id": id, "name": id, "argv": [id] });

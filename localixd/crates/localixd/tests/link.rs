@@ -19,6 +19,10 @@ mod alive;
 mod anywhere;
 #[path = "link/browser.rs"]
 mod browser;
+#[path = "link/declined.rs"]
+mod declined;
+#[path = "link/granted.rs"]
+mod granted;
 #[path = "link/identity.rs"]
 mod identity;
 #[path = "link/kept.rs"]
@@ -37,6 +41,8 @@ mod members;
 mod pairing;
 #[path = "link/remote.rs"]
 mod remote;
+#[path = "link/removed.rs"]
+mod removed;
 #[path = "link/rig.rs"]
 mod rig;
 #[path = "link/sign_in.rs"]
@@ -137,6 +143,9 @@ cases!(
     kept::link_trust_a_full_machine_declines_as_busy,
     kept::link_trust_limited_says_when_to_ask_again,
     kept::link_trust_a_dropped_link_keeps_the_request,
+    declined::link_trust_a_busy_device_leaves_the_request_to_another,
+    removed::link_trust_removed_with_a_role_is_cut_by_the_machine,
+    granted::link_trust_a_role_given_with_the_approval_holds_before_its_answer,
     local::link_local_paired_browser_opens_on_the_port,
     local::link_local_stranger_is_an_unknown_key,
     local::link_local_revoked_then_opened_at_once,

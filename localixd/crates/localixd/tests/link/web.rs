@@ -59,8 +59,8 @@ pub(crate) struct Asking<'a> {
     pub(crate) page: Page<'a>,
     pub(crate) ws: WebSocket<TcpStream>,
     pub(crate) newcomer: Newcomer,
-    key: DeviceKey,
-    state: State,
+    pub(crate) key: DeviceKey,
+    pub(crate) state: State,
 }
 
 /// A page whose request the machine lists, as a person running `devices requests` sees it.

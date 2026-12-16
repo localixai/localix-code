@@ -140,7 +140,7 @@ impl Keeper {
     }
 
     /// The answer to an approval that added `device`, named `name`: its role on this machine
-    /// written first when one was asked (B5). A role that could not be written is said, the
+    /// written, and every grant read again, before the answer when one was asked (B5, B7). A role that could not be written is said, the
     /// device joined all the same, with no role here.
     async fn joined(
         &self,
@@ -160,7 +160,12 @@ impl Keeper {
                 })
                 .await;
                 match wrote {
-                    Ok(Ok(())) => None,
+                    // The grants read again before the answer, so the role holds on every
+                    // connection first and nothing read after it is read under the old (B7).
+                    Ok(Ok(())) => {
+                        self.follow.regrant(&self.mailbox).await;
+                        None
+                    }
                     Ok(Err(why)) => Some(why),
                     Err(error) => Some(error.to_string()),
                 }
