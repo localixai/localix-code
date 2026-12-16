@@ -51,7 +51,7 @@ const helds = (device: string, machine: string): readonly Choice<Held>[] => [
   { value: 'once', label: 'Once', said: 'For this one time. The next one asks again.' },
   {
     value: 'connection',
-    label: 'While Connected',
+    label: 'For Now',
     said: `Until ${device} disconnects from ${machine}.`,
   },
   {

@@ -2,8 +2,9 @@
  * A choice among a few, where each one needs a sentence to be chosen well (for how long a device
  * may open a terminal, what a new device may do on a machine): what is chosen over the row
  * (`label`), the choices in one row the field's width (`Segmented`), and under it the chosen
- * one's sentence. The sentence's place is kept two lines tall, so a longer one moves nothing under
- * the field; it is read out as the choice changes.
+ * one's sentence (with none chosen yet, what choosing is for: `none`), read out as the choice
+ * changes. In a dialog the sentence's place is kept two lines tall, so a longer one never moves
+ * the buttons under it.
  */
 import { Segmented } from './segmented.tsx'
 
@@ -17,7 +18,10 @@ export interface Choice<T extends string> {
 export function ChoiceField<T extends string>(props: {
   readonly label: string
   readonly choices: readonly Choice<T>[]
-  readonly value: T
+  /** The chosen one; null while nothing is chosen yet. */
+  readonly value: T | null
+  /** What stands in the sentence's place while nothing is chosen. */
+  readonly none?: string
   readonly pick: (value: T) => void
 }) {
   const chosen = props.choices.find((choice) => choice.value === props.value)
@@ -34,7 +38,7 @@ export function ChoiceField<T extends string>(props: {
         stretch
       />
       <p className="lx-pick-field-said" aria-live="polite">
-        {chosen?.said ?? ''}
+        {chosen?.said ?? props.none ?? ''}
       </p>
     </div>
   )

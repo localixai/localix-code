@@ -18,35 +18,14 @@ import type { ReactNode } from 'react'
 import { useState } from 'react'
 
 import { Button } from '../controls/button.tsx'
-import type { Choice } from '../controls/choice-field.tsx'
 import { ChoiceField } from '../controls/choice-field.tsx'
 import { Dialog } from '../controls/dialog.tsx'
 import { useHost } from '../host.tsx'
 import { usePhoneWindow } from '../lib/screen.ts'
+import { ROLES } from '../machines/device-roles.ts'
 import { FactRow, Group, Row } from './daemon-rows.tsx'
 import { putJoinAway, useJoinsAway, useJoinsHeld } from './join-hold.ts'
 import { beginSignIn, useSignInPage } from './sign-in-page.ts'
-
-/** What a new device may do on the machine it is let in from, each with what it means; the
- *  values are localixd's profiles. Work is what the dialog opens on: enough to work from another
- *  device, and nothing that runs the machine. */
-const ROLES: readonly Choice<DeviceRole>[] = [
-  {
-    value: 'viewer',
-    label: 'View',
-    said: 'See the chats, the files and the usage. Change nothing.',
-  },
-  {
-    value: 'work',
-    label: 'Work',
-    said: 'Chat with the agents and change files and git in your projects. A terminal asks you first.',
-  },
-  {
-    value: 'owner',
-    label: 'Manage',
-    said: 'Everything in Work, and the machine itself: its devices, its account and its updates.',
-  },
-]
 
 /**
  * A new device asking to join, as the ui's one dialog: allow it with the six digits it shows, or

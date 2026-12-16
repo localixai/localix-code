@@ -123,7 +123,7 @@ test('the role the person chooses goes with the approval', async () => {
   const flow = await render()
   await flow.draw(account(true, true))
   await act(async () => button('Manage')?.click())
-  expect(text()).toContain('its devices, its account and its updates')
+  expect(text()).toContain('this machine’s devices, account and updates')
   await typeCode()
   await act(async () => button('Allow')?.click())
   expect(flow.posted).toEqual([

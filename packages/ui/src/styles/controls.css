@@ -1303,8 +1303,7 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 }
 
 /* A choice with a sentence (`ChoiceField`): what is chosen in the quiet small text, the choices
-   in one row, and the chosen one's sentence under it, its place two lines tall so a longer
-   sentence moves nothing. */
+   in one row, and the chosen one's sentence under it. */
 .lx-pick-field {
   display: flex;
   flex-direction: column;
@@ -1318,12 +1317,16 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 }
 
 .lx-pick-field-said {
-  min-height: calc(2 * 1.45em);
   margin: 0;
   color: var(--lx-fg-faint);
   font-size: var(--lx-text-sm);
   line-height: 1.45;
   text-wrap: pretty;
+}
+
+/* In a dialog the sentence's place is two lines tall, so a longer one never moves the buttons. */
+.lx-dialog-body .lx-pick-field-said {
+  min-height: calc(2 * 1.45em);
 }
 
 /* The dialog's one option (`option`): a row the card's width, words left and switch right, as a

@@ -20,7 +20,8 @@
   Deny alone: Escape and the close put it away, and it waits in the Event Center ("Chrome asks
   for a terminal"), whose row shows it again.
 - A device's ask on the machine (a terminal for a browser of the account) is answered for as long
-  as the person chooses: Once (what the question opens on), While Connected, or Always, each
+  as the person chooses: Once (what the question opens on), For Now (while the device stays
+  connected), or Always, each
   with a line saying what it means. Before, every Allow was for good.
 - Letting a new device in asks what it may do on the machine, under its code: View, Work (what
   the question opens on) or Manage, each with a line of what it means; shown where the machine

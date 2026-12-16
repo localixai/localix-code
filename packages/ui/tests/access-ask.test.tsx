@@ -84,8 +84,8 @@ test('the first ask names the device, what it asks and where; Allow answers it t
 
 test('the person chooses how long Allow holds, and the line under the choice says what it means', async () => {
   const posted = await draw(ASKED)
-  await press('While Connected')
-  expect(chosen()).toBe('While Connected')
+  await press('For Now')
+  expect(chosen()).toBe('For Now')
   expect(card()?.textContent).toContain('Until Chrome on Mac disconnects')
   await press('Always')
   expect(card()?.textContent).toContain('Kept on okak’s MacBook Pro')
@@ -95,7 +95,7 @@ test('the person chooses how long Allow holds, and the line under the choice say
 
 test('the choice starts over with each ask: one allowed for good does not carry to the next', async () => {
   const posted = await draw(ASKED)
-  await press('While Connected')
+  await press('For Now')
   await press('Allow')
   expect(posted).toEqual([{ type: 'devices.answer', ask: '77', answer: 'connection' }])
   await draw({ ...ASKED, asks: ASKED.asks.slice(1) })
