@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- A release of the Web reaches a browser at its next load: the page asks for its script and its
+  stylesheet by their digests, since the edge in front kept a `.js` in the browser for four
+  hours whatever the server said, and a person went on running the release before. A browser is
+  remembered as signed in from its sign-in on, not only once a machine let it in, so its next tab
+  signs in by itself.
+
 ## 0.12.1
 
 - Signing in on the Web holds: only the account service saying the sign-in is gone ends it (a

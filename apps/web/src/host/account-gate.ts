@@ -88,7 +88,7 @@ export interface GateDeps {
    * A sign-in with nothing shown, for a tab that holds no session in a browser that has signed in
    * before (`may`): the issuer answers at once, a code while the browser is signed in to the
    * account, so a new tab or window is in without a press. Tried once a tab (`tried`); `known`
-   * keeps whether this browser signed in (set as the gate opens, cleared by Sign Out, so a person
+   * keeps whether this browser signed in (set once it is signed in, cleared by Sign Out, so a person
    * who signed out is not signed in again behind their back). None: only a press signs in.
    */
   readonly silent?: {
@@ -222,6 +222,8 @@ export class AccountGate {
     this.show({ at: 'working' })
     const session = await this.signedIn()
     if (session === null) return
+    // Signed in: this browser is known from here, whether or not a machine has let it in yet.
+    this.deps.silent?.known(true)
     const { relay } = this.deps.session.config
     const machines = await this.machinesOf(session)
     if (machines === 'ended') return this.signedOut(ENDED)
@@ -300,7 +302,6 @@ export class AccountGate {
   }
 
   private opens(opened: Opened): void {
-    this.deps.silent?.known(true)
     this.show({ at: 'open' })
     this.opened(opened)
     this.inLog(opened)

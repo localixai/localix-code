@@ -121,3 +121,22 @@ test('a browser never signed in, or signed out, is never taken to the issuer by 
   await gate.signOut()
   expect(flags.known).toEqual([false])
 })
+
+test('a browser signed in is known at once, before any machine lets it in', async () => {
+  const s = setUp(() => Promise.resolve([DESK]))
+  const flags: boolean[] = []
+  const gate = new AccountGate({
+    ...s.deps,
+    // Asked, and never answered: the browser waits to be let in.
+    enroll: ({ asking }) => {
+      asking()
+      return new Promise(() => undefined)
+    },
+    silent: { may: () => false, tried: () => undefined, known: (is) => flags.push(is) },
+  })
+  await gate.start('github')
+  s.back()
+  void gate.open()
+  await gate.ready
+  expect(flags).toEqual([true])
+})
