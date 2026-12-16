@@ -3,18 +3,27 @@
  * (`_ai.localix/access/ask`, put by localixd to the clients that manage its devices: a browser of
  * the account asking for a shell). The ask stands among the machine's devices
  * (`DevicesView.asks`), shown wherever the person is, until they answer it (`devices.answer`:
- * Allow is "always", which localixd keeps in `access.toml`, so the device is not asked again;
- * Deny is "deny"), or until localixd withdraws it (`$/cancel_request`: another device answered,
- * its time ran out, the asking device left), when it goes unanswered: localixd no longer waits.
+ * this once, for the asking device's connection, or for good, which localixd keeps in
+ * `access.toml`, so the device is not asked again; or no), or until localixd withdraws it
+ * (`$/cancel_request`: another device answered, its time ran out, the asking device left), when
+ * it goes unanswered: localixd no longer waits.
  */
-import type { AccessAskParams, RpcId } from '@localix-ai/localixd-sdk'
-import type { AccessAskView, CoreIntent } from '@localix-code/contracts'
+import type { AccessAskParams, AccessAskResult, RpcId } from '@localix-ai/localixd-sdk'
+import type { AccessAnswer, AccessAskView, CoreIntent } from '@localix-code/contracts'
 
 import { without } from './state.ts'
 import type { Tx } from './tx.ts'
 import { emit, log, reply } from './tx.ts'
 
 const idOf = (rpc: RpcId): string => String(rpc)
+
+/** Each answer in localixd's word: a connection is its `session`. */
+const SAID: Readonly<Record<AccessAnswer, AccessAskResult['answer']>> = {
+  once: 'once',
+  connection: 'session',
+  always: 'always',
+  deny: 'deny',
+}
 
 function setAsks(tx: Tx, asks: readonly AccessAskView[]): void {
   emit(tx, { op: 'devices', devices: { ...tx.state.view.devices, asks } })
@@ -50,7 +59,7 @@ export function onAccessAnswer(
 ): void {
   const rpc = take(tx, intent.ask)
   if (rpc === null) return log(tx, 'info', `the device's ask ${intent.ask} is no longer open`)
-  reply(tx, rpc, { answer: intent.allow ? 'always' : 'deny' })
+  reply(tx, rpc, { answer: SAID[intent.answer] })
 }
 
 /** localixd withdrew an ask: whether it was a device's (and is gone now). */

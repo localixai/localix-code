@@ -19,6 +19,9 @@
   machine…"), not "Starting the shell…" for a minute. On the machine the question is refused by
   Deny alone: Escape and the close put it away, and it waits in the Event Center ("Chrome asks
   for a terminal"), whose row shows it again.
+- A device's ask on the machine (a terminal for a browser of the account) is answered for as long
+  as the person chooses: Once (what the question opens on), While Connected, or Always, each
+  with a line saying what it means. Before, every Allow was for good.
 - A reload no longer flashes or jumps at its start: the first frame is the window's own ground
   in the person's Appearance (not a white page while the script is read); the chats' placeholders
   stand under the new session's row, where the chats come, and are one line tall where the rows

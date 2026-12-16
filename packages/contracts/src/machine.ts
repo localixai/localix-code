@@ -107,10 +107,15 @@ export const NO_DEVICES: DevicesView = { read: false, devices: [], asks: [] }
 
 export const DEVICE_INTENT_NAMES = ['devices.read', 'devices.revoke', 'devices.answer'] as const
 
+/** The person's answer to a device's ask: this one time, while the asking device stays connected,
+ *  for good (localixd keeps it), or no. */
+export const ACCESS_ANSWERS = ['once', 'connection', 'always', 'deny'] as const
+export type AccessAnswer = (typeof ACCESS_ANSWERS)[number]
+
 export type DeviceIntent =
   /** The machine's devices are read again (`_ai.localix/devices/list`): a screen shows them. */
   | { readonly type: 'devices.read' }
   /** A device of the machine loses its access (`_ai.localix/devices/revoke`). */
   | { readonly type: 'devices.revoke'; readonly device: string }
-  /** The person's answer to a device's ask: Allow for good (localixd keeps it), or Deny. */
-  | { readonly type: 'devices.answer'; readonly ask: string; readonly allow: boolean }
+  /** The person's answer to a device's ask (`AccessAnswer`). */
+  | { readonly type: 'devices.answer'; readonly ask: string; readonly answer: AccessAnswer }
