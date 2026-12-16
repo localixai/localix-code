@@ -11,9 +11,14 @@ export interface FolderLike {
   readonly uri: { readonly scheme: string; readonly fsPath: string }
 }
 
-export type Counts = Pick<WorkspaceView, 'problems' | 'changes' | 'git'>
+export type Counts = Pick<WorkspaceView, 'problems' | 'changes' | 'git' | 'gitKnown'>
 
-export const NO_COUNTS: Counts = { problems: { errors: 0, warnings: 0 }, changes: 0, git: null }
+export const NO_COUNTS: Counts = {
+  problems: { errors: 0, warnings: 0 },
+  changes: 0,
+  git: null,
+  gitKnown: false,
+}
 
 /** The local folders only: the daemon runs agents on this machine's files. */
 export function readWorkspace(

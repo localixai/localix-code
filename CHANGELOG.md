@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Localix Code has a session service of its own, `session-server` in `server/`
+  (`server/docs/SESSION.md`): it signs a browser in to Localix ID as the confidential client
+  `code-web`, keeps the account's tokens itself (the refresh token sealed, the cookie only as its
+  digest) and answers the page's four asks under `/auth`: who is signed in, the machines, the
+  trust log and a ticket for one socket at the relay, with the deadline of the page's sockets
+  moved by `/auth/keep`. A session ends by sign-out (revoked at the issuer), by the issuer's
+  back-channel, or when the issuer refuses its refresh. Its image,
+  `ghcr.io/localixai/localix-code-session`, releases with the relay's and the Web's on a
+  `server-v<version>` tag. The page does not use it yet.
 - A release of the Web reaches a browser at its next load: the page asks for its script and its
   stylesheet by their digests, since the edge in front kept a `.js` in the browser for four
   hours whatever the server said, and a person went on running the release before. A browser is
@@ -42,6 +51,9 @@
 - The dialog that lets this device in can say how long its code is still good for, and where the
   account limits asking, Ask Again waits and says for how long. Both show once the host knows
   the times.
+- The composer no longer steps down as a reload goes on: where the branch and changes chips
+  stood over it for a folder, their place is kept from the first frame until the folder's Git is
+  read again.
 - A reload no longer flashes or jumps at its start: the first frame is the window's own ground
   in the person's Appearance (not a white page while the script is read); the chats' placeholders
   stand under the new session's row, where the chats come, and are one line tall where the rows

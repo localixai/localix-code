@@ -183,6 +183,7 @@ export function listState(now: number): ViewState {
       problems: { errors: 3, warnings: 2 },
       changes: 4,
       git: { branch: 'fix-cart', head: '0123abc', ahead: 2, behind: 0, added: null, removed: null },
+      gitKnown: true,
     },
   }
 }

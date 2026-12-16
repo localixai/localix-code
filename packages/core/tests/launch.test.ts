@@ -22,6 +22,7 @@ function launching(driver: Driver): void {
       problems: { errors: 0, warnings: 0 },
       changes: 0,
       git: null,
+      gitKnown: true,
     },
   })
   driver.intent({ type: 'session.new', harness: null, cwd: null, prompt: PROMPT, model: null })

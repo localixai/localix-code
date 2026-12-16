@@ -34,6 +34,7 @@ function workspace(driver: Driver, ...paths: string[]) {
       problems: { errors: 0, warnings: 0 },
       changes: 0,
       git: null,
+      gitKnown: true,
     },
   })
 }

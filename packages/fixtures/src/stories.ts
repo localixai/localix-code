@@ -72,6 +72,7 @@ const STORIES: Readonly<Record<string, (now: number) => Story>> = {
         problems: { errors: 0, warnings: 0 },
         changes: 0,
         git: null,
+        gitKnown: true,
       },
     },
     route: { kind: 'home' },

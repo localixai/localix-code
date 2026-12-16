@@ -60,6 +60,7 @@ function drafted(): Driver {
       problems: { errors: 0, warnings: 0 },
       changes: 0,
       git: null,
+      gitKnown: true,
     },
   })
   return driver
@@ -175,6 +176,7 @@ describe('the folder a new chat drafts in', () => {
         problems: { errors: 0, warnings: 0 },
         changes: 0,
         git: null,
+        gitKnown: true,
       },
     })
     driver.intent({ type: 'draft.folder', cwd: '/p' })

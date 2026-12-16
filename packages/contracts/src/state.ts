@@ -274,6 +274,9 @@ export interface WorkspaceView {
   readonly changes: number
   /** The workspace's Git as its host reads it; null where it is no repository or none is read. */
   readonly git: GitView | null
+  /** Whether the host has read the workspace's Git: until then `git` being null says nothing,
+   *  and a place kept for it (the chips over the composer) stays. */
+  readonly gitKnown: boolean
 }
 
 /** A repository's state, as the chips over the composer say it. */
