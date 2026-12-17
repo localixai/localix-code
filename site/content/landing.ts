@@ -18,7 +18,7 @@ const SHOTS = {
   board: 'The project’s board: cards in Backlog, Todo, Doing, Review and Done, with the agent’s chat beside it',
   git: 'Git beside the chat: the branch’s two changed files on the left and cart.ts’s diff in a tab, the agent’s promo code added to total()',
   chrome:
-    'Localix Code in Chrome’s side panel beside a booking form: the agent filled in the form, picked the destination from its list, submitted it, and reports the confirmation the page shows',
+    'A Kyoto trip ready for review beside the Localix Code chat in Chrome, with a garden suite for two and late check-in',
   phone: 'Localix Code on an Android phone: the same chat, with the agent’s edits, the test run and the two changed files',
   vscode: 'The same chat in VS Code: the explorer on the left, cart.ts with the agent’s edit in the centre, and the Localix Code chat in the Secondary Side Bar after it edited two files and ran the tests',
   computers:
@@ -98,7 +98,7 @@ const landing: LandingContent = {
       { name: 'Mac', text: 'Agents, terminals, files, Git and web pages in one window.', label: 'Download', href: '#start', image: { src: '/shots/window.webp', alt: SHOTS.window, ...SHOT } },
       { name: 'Web', text: 'The same window in any browser, connected to your computers.', label: 'Open code.localix.ai', href: 'https://code.localix.ai', image: { src: '/shots/computers.webp', alt: SHOTS.computers, ...SHOT } },
       { name: 'VS Code', text: 'An agent beside your code, your selection and a failed test.', label: 'Localix Code for VS Code', href: `${DOCS}/vscode`, image: { src: '/shots/vscode.webp', alt: SHOTS.vscode, ...PLACE } },
-      { name: 'Chrome', text: 'Ask about the page you are on, and let an agent work in it.', label: 'Localix Code for Chrome', href: `${DOCS}/chrome`, image: { src: '/shots/chrome.webp', alt: SHOTS.chrome, ...PLACE } },
+      { name: 'Chrome', text: 'Ask about the page you are on, and let an agent work in it.', label: 'Localix Code for Chrome', href: `${DOCS}/chrome`, image: { src: '/shots/chrome.webp', alt: SHOTS.chrome, width: 1624, height: 1056 } },
       { name: 'Android', text: 'Agents running on the phone itself, in Ubuntu inside the app.', label: 'Your Android as a server', href: `${DOCS}/android-server`, image: { src: '/shots/phone.webp', alt: SHOTS.phone, ...SHOT } },
     ],
   },

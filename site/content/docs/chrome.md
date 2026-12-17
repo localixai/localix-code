@@ -4,13 +4,13 @@ Localix Code for Chrome puts a chat beside the page you are on, in Chrome's side
 
 > [!TABS] Walkthrough
 > #### Read a page
-> Ask which bookings qualify for a refund. Compare the answer in the side panel with the cancellation policy.
+> In this example, the trip starts in ten days. Ask if you can still cancel the suite for free and check the answer against the policy.
 >
 > [![A cancellation policy beside the agent’s explanation in Chrome](../../public/shots/chrome-page.webp)](../../public/shots/chrome-page.webp)
 > #### Fill a form
 > Ask the agent to fill in a trip request. Check the details before asking it to submit the form.
 >
-> [![A trip booking confirmed beside the Chrome chat](../../public/shots/chrome.webp)](../../public/shots/chrome.webp)
+> [![A Kyoto booking for two ready for review before submission beside the Chrome chat](../../public/shots/chrome.webp)](../../public/shots/chrome.webp)
 
 ## Install
 
