@@ -32,10 +32,11 @@ describe('what the platform has', () => {
     expect(tauriPlatform(capabilitiesOf(['updates'])).updates).not.toBeNull()
   })
 
-  test('a browser has no window around the page, only new windows of its own', () => {
-    const { newWindow, ...rest } = browserPlatform
+  test('a browser has no window around the page, only new windows and resume relayout', () => {
+    const { newWindow, resume, ...rest } = browserPlatform
     expect(Object.values(rest).every((one) => one === null)).toBe(true)
     expect(newWindow).not.toBeNull()
+    expect(resume).not.toBeNull()
     expect(tauriPlatform(capabilitiesOf([])).newWindow).toBeNull()
     expect(tauriPlatform(capabilitiesOf(['windows'])).newWindow).not.toBeNull()
   })
@@ -105,12 +106,28 @@ describe('the ground under the bars', () => {
 })
 
 describe('the shell allows what the page asks of it', () => {
-  test('each haptics command the page plays is allowed in the phone capability', async () => {
+  test('each haptics command the page plays is allowed in Android and iOS capabilities', async () => {
     const { COMMANDS } = await import('../src/host/platform/tauri-haptics.ts')
     const phone = (await Bun.file(
       new URL('../src-tauri/capabilities/phone.json', import.meta.url),
-    ).json()) as { readonly permissions: readonly unknown[] }
-    for (const command of COMMANDS)
-      expect(phone.permissions).toContain(`haptics:allow-${command.replaceAll('_', '-')}`)
+    ).json()) as {
+      readonly platforms: readonly string[]
+      readonly permissions: readonly unknown[]
+    }
+    const ios = (await Bun.file(
+      new URL('../src-tauri/capabilities/ios.json', import.meta.url),
+    ).json()) as {
+      readonly platforms: readonly string[]
+      readonly permissions: readonly unknown[]
+    }
+    expect(phone.platforms).toEqual(['android'])
+    expect(ios.platforms).toEqual(['iOS'])
+    expect(ios.permissions).not.toContain('localix-phone:default')
+    expect(ios.permissions).not.toContain('deep-link:default')
+    for (const command of COMMANDS) {
+      const permission = `haptics:allow-${command.replaceAll('_', '-')}`
+      expect(phone.permissions).toContain(permission)
+      expect(ios.permissions).toContain(permission)
+    }
   })
 })

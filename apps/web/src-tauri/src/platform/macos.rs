@@ -65,8 +65,10 @@ impl Platform for Macos {
                 let updater = Arc::new(update::commands::of_this_app(app.handle()));
                 update::commands::begin(app.handle(), &updater);
                 app.manage(updater);
-                // The first window where the person left it, before it is first drawn.
+                // The first window where the person left it, before it is first drawn, with its
+                // vibrancy aligned to the window's theme so Light mode never flashes dark.
                 if let Some(main) = app.get_webview_window("main") {
+                    look::apply_initial(&main);
                     placement::restore(&main);
                 }
                 // The bar before the page says its shortcuts: the app's menu, Edit and Window.

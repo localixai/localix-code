@@ -1,4 +1,4 @@
-# Windows, work sessions and panes
+# Windows, sessions and panes
 
 What the person sees is one hierarchy, drawn the same on every host of the page by the shared
 workspace (`packages/ui/src/workspace/`). This is its model, where each part of it is kept and how
@@ -10,7 +10,7 @@ it lays itself out, in the layers of `docs/client-architecture.md`.
 machine                          a localixd: the Mac's own, a server of the phone, the account's
                                  computers (listed on their link or away, TERM-150)
 └─ project                       a folder on it (docs/projects.md)
-   └─ work session               a chat and what it has open beside it: a row of the side's Sessions
+   └─ session                    a chat (optional until started) and what it has open beside it: a row of the side's Sessions
       ├─ chat                    the session's conversation, beside the documents
       └─ documents               files, diffs, terminals, a turn's changes, the board; one in front
          └─ tab of the row       a document alone, or a split: a tree of panes
@@ -18,25 +18,27 @@ machine                          a localixd: the Mac's own, a server of the phon
             └─ leaf → pane       one document, in use or not
 ```
 
-In short: project → work session → its documents. A window shows one workspace at a time: the
+In short: project → session → its documents. A window shows one workspace at a time: the
 project the head's crumbs name (`crumbs.tsx`: the machine while the account has more than one,
 the project on it, the chat in it), each step a menu of its siblings. A window is a browser's tab
 or a window of the shell; each keeps its own tabs and panes apart by its name
 (`apps/web/src/host/window-place.ts`).
 
-## Work sessions and their documents
+## Sessions and their documents
 
-A work session is a chat and what it has open beside it (`docs.ts`): files, diffs, terminals, a
+A session holds an optional agent chat and what it has open beside it (`docs.ts`): files, diffs, terminals, a
 turn's changes, the project's board and web pages, each a document with a key of its kind
 (`f:<path>`, `d:<path>`, `t:<id>`, `c:<id>`, `b:board`, `p:<id>`), and the one in front of them.
 
 - **Each session keeps its own documents** (`docs-store.ts`, in the store the page gives: the
   browser's `localStorage`), so going back to a session brings back its files and its terminals.
-- **The new work session** (the chat not sent yet, `new-work.ts`) is a work session too: what it
-  has open goes with the chat its first message starts. Its row heads Sessions while it is shown,
-  and while another chat is, as long as it holds words or a document; an empty one is no row.
-  What was kept and no longer reads is left out, never a failure; a store that refuses a write
-  keeps the documents for this visit only.
+  Deleting a session removes its persisted documents from memory and storage.
+- **The new session** (`New Session`, `new-work.ts`) is a session too: a person may open
+  terminals, pages or files in it without starting a chat first, switch away and return to it, and
+  what it has open goes with the started session once its first message starts an agent chat. Its
+  row heads Sessions while it is shown, and while another session is shown as long as it holds
+  words or a document; an empty one is no row. What was kept and no longer reads is left out,
+  never a failure; a store that refuses a write keeps the documents for this visit only.
 - **Closing the document in front** brings the last left forward. The closed ones are kept to
   open again, the last closed first (⇧⌘T), at most 50 a session. A session's History (⌘Y,
   `tab-history.ts`) lists each document with what became of it, the newest first; a terminal's
@@ -78,13 +80,13 @@ Move Pane to New Tab, then closing it, the others, or those to its right; an ite
 left out.
 
 With nothing open, the middle of the pane offers a short column of what to start, each with its
-chord (`empty-window.tsx`): New Work Session, New Terminal, Chat, Changes, and Open Folder… where
+chord (`empty-window.tsx`): New Session, New Terminal, Chat, Changes, and Open Folder… where
 the host opens folders.
 
 ## The side
 
-The side (`side.tsx`) shows three views of the project the crumbs name: **Sessions** (its chats),
-**Files** (its tree) and **Git** (its changes, each opening its diff), with New Chat beside them.
+The side (`side.tsx`) shows three views of the project the crumbs name: **Sessions**,
+**Files** (its tree) and **Git** (its changes, each opening its diff), with New Session beside them.
 Every window holds it, a project open or not: with none, Sessions alone, the machine's recent
 projects over every project's chats, each under its project's name, and a chat chosen there opens
 its project with the chat in front (`chat-project.ts`); it folds into its rail as any side does.
@@ -215,15 +217,15 @@ document rises over it in the ui's one bottom sheet (`phone-sheet.tsx`), and the
 from the left (`phone-drawer.tsx`).
 
 - **The top line** (`title-line.tsx`) is 56 points on the page's own ground with no edge: ☰, the
-  chat's name over "project · machine", and at its end New Chat's pencil (none on a new chat) and,
-  while the Event Center holds anything, its bell. It has no menu: the chats' search, the
+  session's name (with its agent's mark once started) over "project · computer", and at its end New Session's pencil (none on a new session) and,
+  while the Event Center holds anything, its bell. It has no menu: the sessions' search, the
   terminals and Settings are the drawer's; the board is a wide window's; a file is found in its Files or by the
   composer's @. The palette's search over everything is a keyboard's, not offered on a phone. Settings and its sections take the screen under it, the
   line naming each with Back.
 - **The drawer** opens on where the person is, as a switcher: the machine a small line over the
   project, the project its title, each with a chevron and its menu a sheet; no glyph, no path.
-  Then Chats, Files, Git and Terminals, a tab pressed chosen at once while the pages slide; at the
-  foot New Chat and a capsule of Search, Settings and the account.
+  Then Sessions, Files, Git and Terminals, a tab pressed chosen at once while the pages slide; at the
+  foot New Session and a capsule of Search, Settings and the account.
 - **A new chat** is the lab's mark alone and the composer under it: "Ask anything", the mode its
   glyph alone, the model, Send a round 40-point button; no tip over it.
 - **Sheets** (a menu, a document) lie on the page's ground with 16-point corners over a black
@@ -239,7 +241,7 @@ New Window (⌘N) opens the page again in another window, and a tab is in one wi
 (`tear-way.ts`):
 
 - **Torn out.** A tab let go outside the window, where nothing of the page took it, opens in a
-  window of its own with its work session (`tear-out.ts`); the window it left closes it.
+  window of its own with its session (`tear-out.ts`); the window it left closes it.
 - **Carried into another window.** A tab let go on another open window's row moves there
   (`tab-carry.ts`): the window that takes it opens the document and tells the others on the one
   channel the page's windows share (a `BroadcastChannel` of the origin), and the window it came
@@ -302,7 +304,7 @@ carried in (`?carry=`), the loopback port (`?localixd=`).
 
 Each chat's agent is served the `window` tool of the window beside it
 (`packages/runtime/src/window/daemon-window.ts`, the contract `packages/contracts/src/window-tool.json`):
-what it lists and opens are that chat's tabs, the ones beside it in its work session, whether the
+what it lists and opens are that session's tabs, the ones beside its chat, whether the
 person looks at them or not (`docs-window.ts`). It offers files and terminals. A terminal is one
 of localixd's, opened in the chat's folder, typed into, waited on by the daemon (never polled)
 and read as text; a file is shown in a tab and read through localixd. What an agent opens joins

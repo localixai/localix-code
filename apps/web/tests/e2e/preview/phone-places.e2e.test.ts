@@ -24,12 +24,12 @@ async function drawerOnFiles(page: Page) {
 const projects = (page: Page) =>
   placesPage(page).getByRole('region', { name: 'Projects' }).locator('.lx-places-row')
 
-test('the switch opens the machine’s projects; ‹ goes up to Machines, Back to the page before', async ({
+test('the switch opens the machine’s projects; Back returns to the drawer, Computers opens the machines list', async ({
   page,
 }) => {
   await drawerOnFiles(page)
   await page.getByRole('button', { name: 'alpha, Test machine' }).click()
-  // The top line names the machine with its state; under it only its projects.
+  // The top line names the machine with its state; under it the Computer actions and Projects.
   await expect(placesPage(page).locator('.lx-places-title-name')).toHaveText('Test machine')
   await expect(placesPage(page).locator('.lx-places-head .lx-places-detail')).toContainText(
     'Online',
@@ -38,16 +38,22 @@ test('the switch opens the machine’s projects; ‹ goes up to Machines, Back t
   await expect(projects(page).first()).toHaveAttribute('aria-current', 'true')
   // The pages under it are out of reach while it stands over them.
   await expect(page.getByRole('tab', { name: 'Files' })).toBeHidden()
-  // ‹ goes one step up: the account's machines, the one in use checked.
-  await placesPage(page).getByRole('button', { name: 'Computers', exact: true }).click()
+  // Computers pushes forward to the account's machines, the one in use checked.
+  await placesPage(page)
+    .getByRole('button', { name: /Computers|Switch Computer/ })
+    .click()
   await expect(placesPage(page).locator('.lx-places-title-name')).toHaveText('Computers')
-  const machine = placesPage(page).locator('.lx-places-row')
+  const machine = placesPage(page)
+    .getByRole('region', { name: 'Other computers' })
+    .locator('.lx-places-row')
   await expect(machine.locator('.lx-places-name')).toHaveText(['Test machine'])
   await expect(machine).toHaveAttribute('aria-current', 'true')
-  // Back shows the page before; the machine in use pressed shows its projects too.
-  await page.goBack()
+  // Back returns to the projects page; pressing the machine in use returns there too.
+  await placesPage(page).getByRole('button', { name: 'Back' }).click()
   await expect(placesPage(page).locator('.lx-places-title-name')).toHaveText('Test machine')
-  await placesPage(page).getByRole('button', { name: 'Computers', exact: true }).click()
+  await placesPage(page)
+    .getByRole('button', { name: /Computers|Switch Computer/ })
+    .click()
   await machine.click()
   await expect(projects(page).locator('.lx-places-name')).toHaveText(['alpha', 'beta'])
   // Back takes the page off and leaves the drawer open, on Files.
@@ -55,9 +61,8 @@ test('the switch opens the machine’s projects; ‹ goes up to Machines, Back t
   await expect(placesPage(page)).toHaveCount(0)
   await expect(page.locator('.lx-nav-drawer')).toHaveAttribute('data-open', 'true')
   await expect(page.getByRole('tab', { name: 'Files' })).toHaveAttribute('aria-selected', 'true')
-  // The machines' own ‹ leaves the pages of places.
+  // Top-left Back on Projects leaves the pages of places directly.
   await page.getByRole('button', { name: 'alpha, Test machine' }).click()
-  await placesPage(page).getByRole('button', { name: 'Computers', exact: true }).click()
   await placesPage(page).getByRole('button', { name: 'Back' }).click()
   await expect(placesPage(page)).toHaveCount(0)
 })

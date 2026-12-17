@@ -75,14 +75,19 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
 
   override fun load(webView: WebView) {
     web = webView
-    (activity as? ComponentActivity)?.enableEdgeToEdge(
-      statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-      navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-    )
     // Until the page tells its own, the phone's ground of the system's scheme: the window's theme
     // paints the same behind the splash, so one colour stands from the splash to the first frame.
     val night = (activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
       Configuration.UI_MODE_NIGHT_YES
+    val barStyle = if (night) {
+      SystemBarStyle.dark(Color.TRANSPARENT)
+    } else {
+      SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+    }
+    (activity as? ComponentActivity)?.enableEdgeToEdge(
+      statusBarStyle = barStyle,
+      navigationBarStyle = barStyle,
+    )
     val first = if (night) GROUND else LIGHT
     val content = activity.findViewById<View>(android.R.id.content)
     content.setBackgroundColor(first)

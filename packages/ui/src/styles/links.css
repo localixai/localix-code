@@ -156,11 +156,6 @@
   justify-content: center;
 }
 
-.lx-ghost-button:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
 .lx-diff-path .lx-file-link {
   flex: none;
   margin: 0;
@@ -180,7 +175,7 @@
 }
 
 /* In a side bar the folder would shrink to a letter: the hover on the name says it. */
-@media (max-width: 460px) {
+@container lx (max-width: 460px) {
   .lx-diff-path .lx-diff-dir {
     display: none;
   }

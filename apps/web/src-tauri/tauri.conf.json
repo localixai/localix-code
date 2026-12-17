@@ -22,12 +22,12 @@
       }
     ],
     "security": {
-      "capabilities": ["phone", "desktop", "macos-returns"],
+      "capabilities": ["phone", "ios", "desktop", "macos-returns"],
       "csp": {
         "default-src": "'self'",
         "script-src": "'self'",
         "style-src": "'self' 'unsafe-inline'",
-        "img-src": "'self' data: blob:",
+        "img-src": "'self' data: blob: https:",
         "media-src": "'self' blob:",
         "font-src": "'self' data:",
         "connect-src": "'self' ipc: http://ipc.localhost http://127.0.0.1:* ws://127.0.0.1:* https: wss:"

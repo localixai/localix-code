@@ -16,13 +16,24 @@ import { call, effect, log, setConn } from './tx.ts'
 /** How long a doubted connection has to answer: a round trip through the relay on a poor network,
  *  and no longer, since a person is looking at the window while it runs. One answered late only
  *  costs a reconnect. */
-export const ALIVE_MS = 4_000
+export const ALIVE_MS = 2_000
 
-/** The host has a reason to doubt the connection: a live one is asked to answer. */
+/** The host has a reason to doubt the connection: wakes a sleeping retry immediately, bounds a
+ *  stuck mid-connect handshake, or asks a live connection to prove it still answers. */
 export function onWake(tx: Tx): void {
   const { conn } = tx.state
-  if (!conn.greeted || !conn.alive || conn.doubted !== null) return
-  call(tx, '_ai.localix/daemon/info', {}, { kind: 'alive' })
+  if (conn.restarting || (conn.awaiting === 'network' && conn.online)) {
+    setConn(tx, { restarting: false, awaiting: null, attempts: 0, climbed: 0, doubted: null })
+    effect(tx, { kind: 'timer', at: null })
+    setConnection(tx, { phase: 'starting', problem: null })
+    return effect(tx, { kind: 'spawn' })
+  }
+  if (!conn.alive) return
+  if (conn.doubted !== null) {
+    if (tx.now >= conn.doubted) aliveDue(tx)
+    return
+  }
+  if (conn.greeted) call(tx, '_ai.localix/daemon/info', {}, { kind: 'alive' })
   setConn(tx, { doubted: tx.now + ALIVE_MS })
   effect(tx, { kind: 'timer', at: tx.now + ALIVE_MS })
 }
@@ -41,8 +52,8 @@ export const ALIVE_ANSWERS: Pick<Answers, 'alive'> = {
 /** The due moment came: a doubted connection that did not answer is closed and made again.
  *  Whether the moment was the doubt's. */
 export function aliveDue(tx: Tx): boolean {
-  const { doubted, greeted } = tx.state.conn
-  if (doubted === null || !greeted || tx.now < doubted) return false
+  const { doubted, alive } = tx.state.conn
+  if (doubted === null || !alive || tx.now < doubted) return false
   log(tx, 'warn', 'the machine did not answer; connecting again')
   setConn(tx, { doubted: null, replacing: true })
   setConnection(tx, { phase: 'starting', problem: null })

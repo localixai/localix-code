@@ -5,6 +5,24 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-17
+
+### Changed
+
+- Unified session wording across commands, menus, and history (`New Session`, `Session History`,
+  `Sessions`, `Untitled session`) while preserving all existing command IDs.
+- High Contrast Light themes now set a matching light `color-scheme`, chat typography scales with
+  VS Code's font size, bottom-panel placement uses `--vscode-panel-background`, waiting views sit
+  inside the standard `.lx-ground.lx-app` layout, and `blob:` images are allowed in webview CSP.
+- Consistent selection highlights, focus rings, z-index layers, and shared `--lx-ground` /
+  `--lx-raised` defaults across all embedded views.
+
+### Fixed
+
+- Tool call screenshots returned by browser and window tools now render inline with a click-to-zoom
+  preview instead of being dropped, and terminal/command output URLs and file paths (including
+  files outside the repository) are clickable.
+
 ## [0.12.1] - 2026-12-17
 
 ### Fixed

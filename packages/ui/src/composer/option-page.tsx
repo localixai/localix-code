@@ -85,6 +85,7 @@ export function ChoicePage({ title, said, choices, pick, back }: ChoicePageProps
             aria-selected={choice.checked === true}
             className="lx-model-row"
             data-active={index === active ? '' : undefined}
+            data-selected={choice.checked === true ? '' : undefined}
             data-two={choice.line ? '' : undefined}
             onMouseMove={() => (index === active ? undefined : setActive(index))}
             onMouseDown={(event) => event.preventDefault()}
@@ -98,9 +99,6 @@ export function ChoicePage({ title, said, choices, pick, back }: ChoicePageProps
             ) : (
               <span className="lx-model-name">{choice.name}</span>
             )}
-            <span className="lx-model-check" aria-hidden="true">
-              {choice.checked === true ? <Codicon name="check" size={16} /> : null}
-            </span>
           </div>
         ))}
       </div>

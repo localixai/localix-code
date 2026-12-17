@@ -223,3 +223,54 @@ describe('the diff view', () => {
     expect(ask('something else\n')).toMatchObject({ before: 'one\ntwo\n', after: 'one\nTWO\n' })
   })
 })
+
+describe('tool images', () => {
+  test('ACP image tool content folds into an image body alongside text', () => {
+    const driver = opened()
+    driver.line(
+      update({
+        sessionUpdate: 'tool_call_update',
+        toolCallId: 'call-1',
+        title: 'window',
+        status: 'completed',
+        content: [
+          { type: 'content', content: { type: 'text', text: 'p:1: Screenshot of the page.' } },
+          { type: 'content', content: { type: 'image', mimeType: 'image/jpeg', data: '/9j/4AAQ' } },
+        ],
+      }),
+    )
+    const item = tool(driver)
+    expect(item && 'body' in item ? item.body : null).toEqual([
+      { kind: 'text', markdown: 'p:1: Screenshot of the page.' },
+      { kind: 'image', mime: 'image/jpeg', data: '/9j/4AAQ' },
+    ])
+  })
+
+  test('image chunks append and empty image payloads do not emit image bodies', () => {
+    const driver = opened()
+    driver.line(
+      update({
+        sessionUpdate: 'tool_call_update',
+        toolCallId: 'call-1',
+        title: 'window',
+        status: 'in_progress',
+        content: [{ type: 'content', content: { type: 'image', mimeType: 'image/png', data: '' } }],
+      }),
+    )
+    driver.line(
+      update({
+        sessionUpdate: 'tool_call_content_chunk',
+        toolCallId: 'call-1',
+        content: {
+          type: 'content',
+          content: { type: 'image', mimeType: 'image/png', data: 'iVBORw0=' },
+        },
+      }),
+    )
+    const item = tool(driver)
+    expect(item && 'body' in item ? item.body : null).toEqual([
+      { kind: 'text', markdown: '' },
+      { kind: 'image', mime: 'image/png', data: 'iVBORw0=' },
+    ])
+  })
+})

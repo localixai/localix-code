@@ -27,21 +27,23 @@
 .lx-flow-heading {
   display: flex;
   flex-direction: column;
-  gap: var(--lx-space-0);
+  gap: var(--lx-space-1);
   min-width: 0;
 }
 
 .lx-flow-title {
   margin: 0;
-  font-size: var(--lx-text-lg);
+  font-size: var(--lx-type-project, var(--lx-text-lg));
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
+  line-height: calc(var(--lx-type-project, var(--lx-text-lg)) + var(--lx-space-2));
 }
 
 .lx-flow-said {
   margin: 0;
-  color: var(--lx-fg-soft);
-  font-size: var(--lx-text-sm);
+  color: var(--lx-type-second-ink, var(--lx-fg-soft));
+  font-size: var(--lx-type-second, var(--lx-text-sm));
+  line-height: var(--lx-leading-hint);
 }
 
 /* The disc: the thing's glyph, the turning ring, the check on the "ok" colour (a layer that
@@ -112,8 +114,8 @@
 .lx-flow-progress {
   display: flex;
   flex-direction: column;
-  gap: var(--lx-space-4);
-  margin-block: var(--lx-space-7) var(--lx-space-6);
+  gap: var(--lx-space-3);
+  margin-block: var(--lx-space-6) var(--lx-space-5);
 }
 
 .lx-flow-bars {
@@ -131,7 +133,8 @@
   justify-content: space-between;
   gap: var(--lx-space-4);
   color: var(--lx-fg-soft);
-  font-size: var(--lx-text-xs);
+  font-size: var(--lx-type-meta, var(--lx-text-xs));
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
@@ -144,9 +147,9 @@
 .lx-flow-caption-dot {
   position: relative;
   align-self: center;
-  width: var(--lx-space-3);
-  height: var(--lx-space-3);
-  margin-inline-end: var(--lx-space-1);
+  width: var(--lx-space-2);
+  height: var(--lx-space-2);
+  margin-inline-end: var(--lx-space-2);
   border-radius: var(--lx-radius-round);
   background: var(--lx-fg);
 }
@@ -175,9 +178,22 @@
 }
 
 .lx-flow-well {
-  padding: var(--lx-space-2);
+  padding: var(--lx-space-4);
   border-radius: var(--lx-radius-4);
   background: var(--lx-veil-1);
+}
+
+.lx-flow-well > :is(.lx-add-machine, .lx-join) {
+  display: flex;
+  flex-direction: column;
+  margin-top: 0;
+  gap: var(--lx-space-3);
+}
+
+.lx-flow-well :is(.lx-add-machine > .lx-quiet, .lx-join-said) {
+  margin: 0;
+  font-size: var(--lx-type-second, var(--lx-text-sm));
+  line-height: var(--lx-leading-hint);
 }
 
 .lx-flow-steps {

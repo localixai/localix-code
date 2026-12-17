@@ -298,16 +298,18 @@ Android), never a face of the page's. Each role is a token (`--lx-type-<role>`, 
   finger's press reaching 44 round it); a row's second line stands the hint's gap under its name,
   the terminal's sample too (`apps/catalog/tests/settings-rows.e2e.test.ts`).
 - **A row is its words.** A mark every row of a list would carry (an agent's, a terminal's, a
-  command's glyph in a sheet's menu) is left out; a state (at work, waiting) and a chosen row's
-  check stand at the row's end. The drawer's top is one line, the project over its machine; it
-  leads up the hierarchy one page at a time, each page a list of one kind: the machine's projects
-  (the top line the machine's name over its state, leading to the machine's own page; + opens a
-  folder), then, by its ‹, the account's machines (this device's first; + adds one, the only
-  Add Machine of a phone's window). Back goes to the page before. A list of thousands is cut to
-  its first 30 with a field to find the rest. All that is done to a machine stands on its one
-  page (Settings' Machines): its state, Start or Stop, its facts, then its acts, what removes it
-  last and in the error tone. The line's end holds the shown tab's own acts instead of a band
-  over the tab's list.
+  command's glyph in a sheet's menu) is left out; a state (at work, waiting) stands at the row's
+  end, and a chosen row in a picker, menu, or places list is shown by a minimalist soft surface
+  highlight (`var(--lx-veil-2)`) and medium label weight rather than a checkmark icon. The drawer's
+  top is one line, the project over its machine (and tapping the chat top line's project · machine
+  opens the same switcher directly): it opens the places page with ‹ returning to the drawer, the
+  current computer's Switch Computer / Manage rows first, and its projects under them (+ opens a
+  folder). Choosing Switch Computer pushes forward onto the account's computers (this device's
+  first, each row with a visible Manage action and + / Add Computer… to add one); Back always
+  returns one step back. A list of thousands is cut to its first 30 with a field to find the rest.
+  All that is done to a machine stands on its one page (Settings' Computers): its state, Start or
+  Stop, its facts, then its acts, what removes it last and in the error tone. The line's end holds
+  the shown tab's own acts instead of a band over the tab's list.
 - **A row's actions slide out from its end** (`SwipeRow`, scroll-snap): one row open at a time, a
   press outside or Escape shuts it, a long press opens it too, and its buttons are real ones in
   the row's order; the swipe never acts by itself. An action is a quiet glyph on the page's
@@ -354,7 +356,7 @@ weight goes no further than 500 on a control and 600 on a title.
 - **Control heights** follow macOS 26: small 20, regular 24, large 28 pt. The bar's buttons
   are 28.
 - **Rows**:
-  - work session rows are 36 pt with an unfilled glyph. A secondary line reports the work
+  - session rows are 36 pt with an unfilled glyph. A secondary line reports the work
     going on or what needs attention; it does not repeat the pane kind. Other side rows are
     44 pt for two lines or 32 to 36 pt for one;
   - menu and suggestion rows 24 pt, with 5 pt padding above and below the list;
@@ -855,17 +857,17 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   words ("We never post anything or read your repositories."), never as a sentence under each
   way and never as a card (owner 2026-12-16, of three drawings; before, the first way was a
   filled button and the second read as a link).
-- **The board inside a work session filters to it with one icon button** in its bar, beside the
+- **The board inside a session filters to it with one icon button** in its bar, beside the
   new-card field: `.btn.plain.ico` with the filter glyph (three lines, shortening), named "This
-  Session Only" for assistive tools, its tooltip saying what a press does ("Cards of Work
-  Session 2 only. Show all cards"). It is pressed (`aria-pressed`, the grey `--lx-veil-2` fill, the
+  Session Only" for assistive tools, its tooltip saying what a press does ("Cards of this
+  session only. Show all cards"). It is pressed (`aria-pressed`, the grey `--lx-veil-2` fill, the
   text colour, never the accent) while the filter is on, which it is each time the board comes
   into a session; off, every card shows. A board in no session has no such button.
 - **A file no tab shows** (a picture, a film, a PDF, an archive, picked in the tree) opens in
   the app the system opens it with, as the person picked it; the window draws no place for it.
 - **The first exception is the window with no tab to show**: none left, or the project shown has
   none open, whatever the other projects hold out of sight. The whole pages' part is empty, so it
-  offers what opens a tab, as a menu does: New Work Session, New Terminal, Board, Open Folder…, each with
+  offers what opens a tab, as a menu does: New Session, New Terminal, Board, Open Folder…, each with
   its key as Settings sets it, quiet until pointed at. A phone's window shows no key on any start
   row (`StartList`): it has no keyboard to press it on. A computer that cannot answer leads the
   window's middle with why and its one thing to do, never Open Folder… above it.
@@ -876,12 +878,12 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   Only the rows that apply, in this order: Ask About and the editor's file (attaches it), Review
   and the count of uncommitted changes (attaches the Changes chip and types "Review these
   changes." after what the draft holds, the caret at its end; nothing is sent), Add Context…
-  (types `@`), Commands (types `/`), Chat History (the history's menu, under the row). Each
+  (types `@`), Commands (types `/`), Session History (the history's menu, under the row). Each
   that fills the composer gives it the keys. ↑ and ↓ move between them and
   Return presses one. While the draft holds words or chips they step back to half strength
   and leave the Tab order. It sits in the middle of the reading column, and goes with the
   first message. In a phone's window the mark stands alone in the middle of the screen: the
-  composer's + (Mention, a command) and the drawer (its Chats, its Git) offer what the rows would,
+  composer's + (Mention, a command) and the drawer (its Sessions, its Git) offer what the rows would,
   and the short screen is the conversation's.
 
 ### Devices, roles and sign-ins, in the same words everywhere
@@ -951,7 +953,7 @@ What waits is drawn at its final geometry first, and its content comes after, in
   a device that signed in before draws the window's skeleton until the window takes its place,
   one that never did draws the ways in at once.
 - **What may stay a shimmer**: words that more is coming into a list that already shows (Loading
-  More Chats), and a flow's own status line the person watches (an agent's sign-in, an install's
+  more sessions), and a flow's own status line the person watches (an agent's sign-in, an install's
   step), where a skeleton row would say less.
 
 ## Motion

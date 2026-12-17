@@ -477,9 +477,18 @@
   overflow: hidden;
   color: var(--lx-fg);
   font-family: var(--lx-mono);
-  font-size: min(var(--lx-term-font, var(--lx-text-sm)), calc(100cqi / var(--lx-term-cols) / 0.6));
+  font-size: min(
+    var(--lx-term-font, var(--lx-text-sm)),
+    calc(100cqi / var(--lx-term-cols) / 0.625)
+  );
   line-height: 1.3;
   white-space: pre;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.lx-signin-screen ::selection {
+  background: var(--lx-veil-3);
 }
 
 .lx-signin-row {
@@ -506,9 +515,36 @@
   outline: 1px solid color-mix(in srgb, var(--lx-code-number) 70%, transparent);
 }
 
+/* Hidden 10ch × 1.3em probe for exact pointer-to-cell mapping without layout guesses. */
+.lx-term-measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 10ch;
+  height: 1.3em;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Hover underline drawn over a detected URL or file path without mutating text selection DOM. */
+.lx-term-link-hover {
+  position: absolute;
+  top: calc(var(--lx-mark-y) * 1.3em);
+  left: calc(var(--lx-mark-x) * 1ch);
+  width: calc(var(--lx-mark-w) * 1ch);
+  height: 1.3em;
+  border-bottom: 1px solid currentColor;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.lx-signin-screen[data-link-hover] {
+  cursor: pointer;
+}
+
 .lx-signin-cursor {
   background: var(--lx-fg);
-  color: var(--lx-bg);
+  color: var(--lx-on-ink);
 }
 
 /* The keys a phone's keyboard lacks: one row, each a touch target. */

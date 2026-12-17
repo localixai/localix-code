@@ -66,7 +66,7 @@ function Search(props: {
   readonly field: RefObject<HTMLInputElement | null> | undefined
 }) {
   const { query, setQuery } = props
-  return <SearchField query={query} set={setQuery} label="Search chats" field={props.field} />
+  return <SearchField query={query} set={setQuery} label="Search sessions" field={props.field} />
 }
 
 function Scope(props: {
@@ -94,7 +94,7 @@ function EmptyWorkspace({
 }) {
   return (
     <div className="lx-empty-list">
-      <p className="lx-quiet">No chats in this workspace yet.</p>
+      <p className="lx-quiet">No sessions in this workspace yet.</p>
       <div className="lx-empty-actions">
         {start ? (
           <button type="button" className="lx-button lx-button-ink" onClick={start}>
@@ -128,9 +128,9 @@ interface NotesProps {
  * chats' history its own.
  */
 const EMPTY_WORDS = {
-  held: { none: 'No Chats', missed: () => 'No Matching Chats' },
-  work: { none: 'No Work Sessions', missed: () => 'No Matching Work Sessions' },
-  all: { none: 'No chats yet.', missed: (query: string) => `No chats match “${query}”.` },
+  held: { none: 'No Sessions', missed: () => 'No Matching Sessions' },
+  work: { none: 'No Sessions', missed: () => 'No Matching Sessions' },
+  all: { none: 'No sessions yet.', missed: (query: string) => `No sessions match “${query}”.` },
 } as const
 
 /** What the list says under its rows: nothing found, nothing yet, more on its way. */
@@ -154,7 +154,7 @@ function ListNotes({ query, empty, partial, start, showAll, words: kind }: Notes
       ) : null}
       {partial ? (
         <p className="lx-quiet lx-list-note">
-          <ShimmerText>Loading more chats</ShimmerText>
+          <ShimmerText>Loading more sessions</ShimmerText>
         </p>
       ) : null}
     </>
@@ -250,7 +250,7 @@ export function SessionList(props: SessionListProps) {
   const showFolder = scope.all || folders.length > 1
   const shared = { harnesses, now, open: openHere, showFolder, manage: props.manage, work }
   return (
-    <section className="lx-sessions" aria-label="Chats" data-look={work ? 'work' : undefined}>
+    <section className="lx-sessions" aria-label="Sessions" data-look={work ? 'work' : undefined}>
       <ListHead
         work={work}
         search={ownField && scope.shown.length > 0}

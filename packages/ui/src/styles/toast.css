@@ -10,7 +10,7 @@
   inset-inline: var(--lx-space-4);
   /* Clear of the window's status line, and of a phone's home indicator. */
   bottom: max(calc(var(--lx-space-8) + var(--lx-space-5)), env(safe-area-inset-bottom));
-  z-index: var(--z-toast);
+  z-index: var(--lx-z-toast);
   display: flex;
   justify-content: center;
   pointer-events: none;
@@ -106,9 +106,9 @@
 
 @media (pointer: coarse) {
   .lx-toast-close {
-    width: var(--lx-touch-target);
-    height: var(--lx-touch-target);
-    margin-block: calc((var(--lx-toast-least) - var(--lx-touch-target)) / 2 - var(--lx-space-3));
+    width: var(--lx-touch);
+    height: var(--lx-touch);
+    margin-block: calc((var(--lx-toast-least) - var(--lx-touch)) / 2 - var(--lx-space-3));
   }
 }
 

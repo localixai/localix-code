@@ -23,6 +23,8 @@ import { useCoarse } from '../lib/screen.ts'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { TerminalField } from './terminal-field.tsx'
 import { TerminalFind } from './terminal-find.tsx'
+import type { TerminalLinksConfig } from './terminal-interact.ts'
+import { useBodyFocus, useTerminalClipboard, useTerminalLinks } from './terminal-interact.ts'
 import { TerminalKeysBar } from './terminal-keys-bar.tsx'
 import { terminalName } from './terminal-name.ts'
 import { usePad } from './terminal-pad.ts'
@@ -134,12 +136,15 @@ function useScreenPlace(
   post: (intent: Intent) => void,
   type: ((keys: readonly TerminalKey[]) => void) | null,
 ): number {
+  const scroll = useCallback((by: number) => post({ type: 'term.scroll', by }), [post])
+  const bounds = { back: shown.back, history: shown.history, rows: shown.screen.rows }
   const font = usePad({
     place: body,
     resize: (cols, rows) => post({ type: 'term.size', cols, rows }),
-    scroll: (by) => post({ type: 'term.scroll', by }),
+    scroll,
     type: type ?? (() => undefined),
     alternate: shown.screen.alternate,
+    bounds,
   })
   useTerminalWheel({
     place: body,
@@ -147,8 +152,62 @@ function useScreenPlace(
     size: shown.screen,
     screen: { alternate: shown.screen.alternate, mouse: shown.mouse },
     type,
+    scroll,
+    bounds,
   })
   return font
+}
+
+/** The interactive terminal screen body: rendered screen, hidden typing field, and Latest button. */
+function TerminalBody(props: {
+  readonly body: RefObject<HTMLDivElement | null>
+  readonly field: RefObject<HTMLTextAreaElement | null>
+  readonly shown: ShownTerminal
+  readonly title: string
+  readonly running: boolean
+  readonly font: number
+  readonly held: Held
+  readonly type: (keys: readonly TerminalKey[]) => void
+  readonly release: () => void
+  readonly copy: () => string | null
+  readonly paste: () => void
+  readonly post: (intent: Intent) => void
+  readonly links: TerminalLinksConfig
+}) {
+  const focus = useBodyFocus(props.body, props.field, props.running)
+  return (
+    /* Plain taps/clicks focus the hidden typing field; drags and long-presses select text. */
+    /* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */
+    <div
+      className="lx-tty-body"
+      ref={props.body}
+      onClick={focus.onClick}
+      onTouchStart={focus.onTouchStart}
+      onTouchEnd={focus.onTouchEnd}
+    >
+      <TerminalScreen
+        screen={props.shown.screen}
+        label={props.title}
+        type={props.running ? props.type : null}
+        font={props.font}
+        links={props.links}
+        fill
+      />
+      {props.running ? (
+        <TerminalField
+          ref={props.field}
+          label={`Type into ${props.title}`}
+          secret={props.shown.secret}
+          type={props.type}
+          held={props.held}
+          release={props.release}
+          copy={props.copy}
+          pasteClipboard={props.paste}
+        />
+      ) : null}
+      {props.shown.back > 0 ? <Latest post={props.post} /> : null}
+    </div>
+  )
 }
 
 export function TerminalView({ shown, entry, post, frame = 'screen' }: TerminalViewProps) {
@@ -163,12 +222,12 @@ export function TerminalView({ shown, entry, post, frame = 'screen' }: TerminalV
     [post],
   )
   const font = useScreenPlace(body, shown, post, running ? type : null)
-  // The keyboard comes up as a terminal opens, as a terminal opened for typing would.
+  const clip = useTerminalClipboard(shown, body, running, type)
+  const links = useTerminalLinks(entry, shown.mouse, post)
   useEffect(() => {
-    if (running) field.current?.focus()
+    if (running) field.current?.focus({ preventScroll: true })
   }, [running, id])
   const find = useTerminalFind(post, id, field, body)
-  // An agent's screenshot pictures it as drawn here (`terminal-shot.ts`).
   useShotSource(id, shown.screen, body)
   const release = useCallback(() => setHeld(NONE_HELD), [])
   const hold = (mod: keyof Held) => setHeld((was) => ({ ...was, [mod]: !was[mod] }))
@@ -189,26 +248,21 @@ export function TerminalView({ shown, entry, post, frame = 'screen' }: TerminalV
           toggleFind={find.toggle}
         />
       )}
-      <div className="lx-tty-body" ref={body}>
-        <TerminalScreen
-          screen={shown.screen}
-          label={title}
-          type={running ? type : null}
-          font={font}
-          fill
-        />
-        {running ? (
-          <TerminalField
-            ref={field}
-            label={`Type into ${title}`}
-            secret={shown.secret}
-            type={type}
-            held={held}
-            release={release}
-          />
-        ) : null}
-        {shown.back > 0 ? <Latest post={post} /> : null}
-      </div>
+      <TerminalBody
+        body={body}
+        field={field}
+        shown={shown}
+        title={title}
+        running={running}
+        font={font}
+        held={held}
+        type={type}
+        release={release}
+        copy={clip.copy}
+        paste={clip.paste}
+        post={post}
+        links={links}
+      />
       {find.open ? (
         <TerminalFind
           found={shown.screen.found}
@@ -219,7 +273,14 @@ export function TerminalView({ shown, entry, post, frame = 'screen' }: TerminalV
       ) : null}
       <Said shown={shown} close={() => id !== null && post({ type: 'term.close', id })} />
       {keysShown(running, frame, finger) ? (
-        <TerminalKeysBar type={type} held={held} hold={hold} release={release} />
+        <TerminalKeysBar
+          type={type}
+          held={held}
+          hold={hold}
+          release={release}
+          copy={clip.copy}
+          paste={clip.paste}
+        />
       ) : null}
     </section>
   )

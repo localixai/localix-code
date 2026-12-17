@@ -21,7 +21,7 @@ export type Place = (typeof PLACES)[number]
 export function contentSecurityPolicy(cspSource: string, nonce: string): string {
   return [
     `default-src 'none'`,
-    `img-src ${cspSource} data:`,
+    `img-src ${cspSource} data: blob:`,
     `style-src ${cspSource} 'unsafe-inline'`,
     `script-src 'nonce-${nonce}'`,
     `font-src ${cspSource}`,
@@ -82,9 +82,11 @@ export function waitPageHtml(sources: Omit<PageSources, 'script'>, words: WaitWo
 <html lang="en" data-place="${sources.place}">
 ${head(sources)}
   <body>
-    <div class="lx-wait-why" role="status">
-      <p class="lx-wait-hint">${escapeAttribute(words.line)}</p>
-      <button type="button" class="lx-button lx-button-ink">${escapeAttribute(words.action)}</button>
+    <div class="lx-ground lx-app">
+      <div class="lx-wait-why" role="status">
+        <p class="lx-wait-hint">${escapeAttribute(words.line)}</p>
+        <button type="button" class="lx-button lx-button-ink">${escapeAttribute(words.action)}</button>
+      </div>
     </div>
     <script nonce="${escapeAttribute(sources.nonce)}">
       const editor = acquireVsCodeApi()

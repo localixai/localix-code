@@ -23,6 +23,7 @@ const typeOf = (block: Obj | null): BlockType | null =>
   knownTag(block, isKnownContentBlock, (known) => known.type)
 
 const NO_TEXT = (): string => ''
+const NO_PART = (): null => null
 
 const MARKDOWN: { readonly [K in BlockType]: (block: Obj) => string } = {
   text: (block) => str(block, 'text') ?? '',
@@ -45,6 +46,28 @@ export function markdownOf(block: unknown): string {
   const read = obj(block)
   const type = typeOf(read)
   return read && type ? MARKDOWN[type](read) : ''
+}
+
+const IMAGE_BLOCK: {
+  readonly [K in BlockType]: (block: Obj) => { readonly mime: string; readonly data: string } | null
+} = {
+  text: NO_PART,
+  resource_link: NO_PART,
+  resource: NO_PART,
+  image: (block) => {
+    const data = str(block, 'data')
+    const mime = str(block, 'mimeType')
+    return data && mime ? { mime, data } : null
+  },
+  audio: NO_PART,
+  skill: NO_PART,
+}
+
+/** An image block's MIME type and base64 data, or null for any other or empty block. */
+export function imageOf(block: unknown): { readonly mime: string; readonly data: string } | null {
+  const read = obj(block)
+  const type = typeOf(read)
+  return read && type ? IMAGE_BLOCK[type](read) : null
 }
 
 export function markdownOfAll(blocks: readonly unknown[]): string {
@@ -82,8 +105,6 @@ function imageName(block: Obj): string | null {
   const name = uri === null ? '' : baseName(locate(uri).path)
   return name === '' ? null : name
 }
-
-const NO_PART = (): null => null
 
 const PARTS: { readonly [K in BlockType]: (block: Obj) => PromptPart | null } = {
   text: (block) => ({ kind: 'text', text: str(block, 'text') ?? '' }),

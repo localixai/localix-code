@@ -31,9 +31,43 @@ export function followGround(tell: (light: boolean) => void, sized = false): voi
   say()
 }
 
-/** Lays the page out again as it comes back to the front. */
+const relayout = () => {
+  window.dispatchEvent(new Event('resize'))
+  requestAnimationFrame(() => window.dispatchEvent(new Event('resize')))
+}
+
+/** Syncs visual viewport height and virtual keyboard inset CSS vars for mobile browsers. */
+function syncVisualViewport(): void {
+  const viewport = window.visualViewport
+  if (viewport === null || viewport === undefined) return
+  const { style } = document.documentElement
+  const height = Math.round(viewport.height)
+  const keyboard = Math.max(
+    0,
+    Math.round(window.innerHeight - viewport.height - viewport.offsetTop),
+  )
+  style.setProperty('--viewport-height', `${height}px`)
+  style.setProperty('--keyboard-height', `${keyboard}px`)
+}
+
+const resume = () => {
+  syncVisualViewport()
+  relayout()
+}
+
+/** Lays the page out again as it comes back to the front or thaws from mobile browser sleep. */
 export function watchResume(): void {
+  const viewport = window.visualViewport
+  if (viewport !== null && viewport !== undefined) {
+    syncVisualViewport()
+    viewport.addEventListener('resize', syncVisualViewport)
+    viewport.addEventListener('scroll', syncVisualViewport)
+  }
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') window.dispatchEvent(new Event('resize'))
+    if (document.visibilityState === 'visible') resume()
   })
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) resume()
+  })
+  document.addEventListener('resume', resume)
 }

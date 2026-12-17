@@ -24,7 +24,7 @@ const MENU = [
   { id: 'delete', label: 'Delete…', danger: true, divided: true },
 ] as const
 
-const titleOf = (row: Row): string => row.title.trim() || 'Untitled chat'
+const titleOf = (row: Row): string => row.title.trim() || 'Untitled session'
 
 /** The row's "…" and its menu; `rename` starts the field in the row. */
 export function SessionMenu(props: {

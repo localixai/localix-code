@@ -20,7 +20,7 @@ test('the chat takes the editor theme’s colours and faces', () => {
   const bare = sheet
     .split('\n')
     .filter((line) => /^\s*--lx-/.test(line))
-    .filter((line) => !/^\s*--lx-[\w-]+:\s*var\(--vscode-/.test(line))
+    .filter((line) => !/^\s*--lx-[\w-]+:\s*(?:calc\()?var\(--vscode-/.test(line))
   expect(bare).toEqual([])
 })
 

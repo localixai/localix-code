@@ -23,13 +23,11 @@ export const WORKSPACE_KEYS = [
   { id: 'tab-previous', title: 'Previous Tab', group: 'Tabs', keys: 'cmd+shift+[' },
   // A browser keeps ⌘N for its own new window: there the page opens one from the menu alone.
   { id: 'new-window', title: 'New Window', group: 'Tabs', keys: 'cmd+n', kept: true },
-  { id: 'new-work-session', title: 'New Work Session', group: 'Tabs', keys: 'cmd+alt+n' },
+  { id: 'new-work-session', title: 'New Session', group: 'Tabs', keys: 'cmd+alt+n' },
   { id: 'new-terminal', title: 'New Terminal', group: 'Tabs', keys: 'cmd+alt+t' },
   { id: 'show-terminal', title: 'Show Terminal', group: 'Tabs', keys: 'ctrl+`' },
   { id: 'chat', title: 'Chat', group: 'Tabs', keys: 'cmd+shift+k' },
   { id: 'board', title: 'Board', group: 'Tabs', keys: 'cmd+shift+b' },
-  // A new chat in the chat's pane beside the tab in front, its field taking the keys.
-  { id: 'new-chat-pane', title: 'New Chat Pane', group: 'Tabs', keys: null },
   { id: 'close-tab', title: 'Close Tab', group: 'Tabs', keys: 'cmd+w', kept: true },
   { id: 'reopen-tab', title: 'Reopen Closed Tab', group: 'Tabs', keys: 'cmd+shift+t', kept: true },
   { id: 'search', title: 'Search…', group: 'Tabs', keys: 'cmd+p' },

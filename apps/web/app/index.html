@@ -21,8 +21,8 @@
       content="#f7f7f7"
       media="(prefers-color-scheme: light) and (max-width: 39.99rem)"
     />
-    <meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#070707" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f7f7f7" media="(prefers-color-scheme: light)" />
     <meta name="color-scheme" content="light dark" />
     <!-- The ground of the first frame, while the page's script and sheet are read: the window's
          own colour by the system's scheme, or the person's chosen Appearance (first-paint.js), on
@@ -33,18 +33,18 @@
       #root:empty {
         position: fixed;
         inset: 0;
-        background: #fafafa;
+        background: #f7f7f7;
       }
       @media (prefers-color-scheme: dark) {
         #root:empty {
-          background: #0b0b0b;
+          background: #070707;
         }
       }
       html[data-appearance='light'] #root:empty {
-        background: #fafafa;
+        background: #f7f7f7;
       }
       html[data-appearance='dark'] #root:empty {
-        background: #0b0b0b;
+        background: #070707;
       }
       @media (max-width: 39.99rem) {
         #root:empty,

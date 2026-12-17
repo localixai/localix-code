@@ -179,6 +179,7 @@
   overflow: hidden;
   color: var(--lx-fg);
   font-size: var(--lx-type-row, var(--lx-text-lg));
+  font-weight: var(--lx-type-row-weight, 500);
   line-height: var(--lx-leading-row);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -200,5 +201,5 @@
   align-items: center;
   margin: 0;
   color: var(--lx-error);
-  font-size: var(--lx-text-md);
+  font-size: var(--lx-type-second, var(--lx-text-md));
 }

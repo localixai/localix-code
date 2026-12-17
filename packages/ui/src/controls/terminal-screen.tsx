@@ -13,9 +13,19 @@ import type {
   TerminalRow,
   TerminalScreen as Screen,
 } from '@localix-code/contracts'
-import type { ClipboardEvent, CSSProperties, KeyboardEvent, ReactNode } from 'react'
+import type { ClipboardEvent, CSSProperties, KeyboardEvent } from 'react'
+import { memo, useRef } from 'react'
 
-import { charsOf, keyOf } from './terminal-keys.ts'
+import {
+  copyTerminalSelection,
+  hasSelectionIn,
+  selectedTerminalText,
+} from '../terminals/terminal-copy.ts'
+import type { TerminalLinksConfig } from '../terminals/terminal-interact.ts'
+import { useScreenLinks } from '../terminals/terminal-interact.ts'
+import type { TerminalLink } from '../terminals/terminal-links.ts'
+import { linkTitle } from '../terminals/terminal-links.ts'
+import { charCount, charsOf, handleClipboardShortcut, keyOf } from './terminal-keys.ts'
 
 const DEFAULT_FG = 'var(--lx-fg)'
 const DEFAULT_BG = 'var(--lx-bg)'
@@ -56,10 +66,16 @@ const FLAGS: readonly [keyof TerminalLook, CSSProperties][] = [
   ['invisible', { visibility: 'hidden' }],
 ]
 
+const STYLE_CACHE = new WeakMap<TerminalLook, CSSProperties>()
+
 function styleOf(look: TerminalLook | null): CSSProperties | undefined {
   if (look === null) return undefined
+  const cached = STYLE_CACHE.get(look)
+  if (cached !== undefined) return cached
   const flags = FLAGS.filter(([flag]) => look[flag] === true).map(([, css]) => css)
-  return Object.assign({}, colorsOf(look), linesOf(look), ...flags)
+  const built = Object.assign({}, colorsOf(look), linesOf(look), ...flags)
+  STYLE_CACHE.set(look, built)
+  return built
 }
 
 /** The cells of a row, one per column, each with its span's look: where the cursor is drawn. */
@@ -76,15 +92,24 @@ function cellsOf(row: TerminalRow): { text: string; look: TerminalLook | null }[
   return cells
 }
 
-/** A row as spans, the cursor's cell its own span. */
-function Row({ row, cursor }: { readonly row: TerminalRow; readonly cursor: number | null }) {
+/** A row as spans, the cursor's cell its own span; memoized so unchanged rows keep their DOM
+ *  nodes untouched during live output and never disrupt an active text selection. */
+const ScreenRow = memo(function ScreenRow({
+  y,
+  row,
+  cursor,
+}: {
+  readonly y: number
+  readonly row: TerminalRow
+  readonly cursor: number | null
+}) {
   if (cursor === null) {
     let col = 0
     return (
-      <>
+      <span className="lx-signin-row" data-row={y}>
         {row.map((span) => {
           const gap = ' '.repeat(Math.max(0, span.x - col))
-          col = span.x + (span.wide ? 2 : charsOf(span.text).length)
+          col = span.x + (span.wide ? 2 : charCount(span.text))
           return (
             <span key={span.x}>
               {gap}
@@ -92,13 +117,13 @@ function Row({ row, cursor }: { readonly row: TerminalRow; readonly cursor: numb
             </span>
           )
         })}
-      </>
+      </span>
     )
   }
   const cells = cellsOf(row)
   while (cells.length <= cursor) cells.push({ text: ' ', look: null })
   return (
-    <>
+    <span className="lx-signin-row" data-row={y}>
       {cells.map((cell, at) => (
         // The cells are the row's, in place: a cell's column is what it is.
         // eslint-disable-next-line react/no-array-index-key
@@ -106,9 +131,9 @@ function Row({ row, cursor }: { readonly row: TerminalRow; readonly cursor: numb
           <span style={at === cursor ? undefined : styleOf(cell.look)}>{cell.text}</span>
         </span>
       ))}
-    </>
+    </span>
   )
-}
+})
 
 const same = (a: TerminalMark, b: TerminalMark | null) =>
   b !== null && a.y === b.y && a.from === b.from && a.to === b.to
@@ -138,8 +163,40 @@ function Marks({ found }: { readonly found: TerminalFound | null }) {
   )
 }
 
+/** Underlines the currently hovered URL or file path without mutating text DOM nodes. */
+function LinkMarks({ link }: { readonly link: TerminalLink | null }) {
+  if (link === null) return null
+  return (
+    <>
+      {link.marks.map((mark) => (
+        <span
+          key={`${mark.y}:${mark.from}`}
+          aria-hidden="true"
+          className="lx-term-link-hover"
+          style={
+            {
+              '--lx-mark-y': mark.y,
+              '--lx-mark-x': mark.from,
+              '--lx-mark-w': mark.to - mark.from + 1,
+            } as CSSProperties
+          }
+        />
+      ))}
+    </>
+  )
+}
+
 const cursorAt = (cursor: TerminalCursor | null, y: number): number | null =>
   cursor?.y === y ? cursor.x : null
+
+/** Reads clipboard text and sends it as one terminal paste event. */
+function pasteFromClipboard(type: (keys: readonly TerminalKey[]) => void): void {
+  if (!navigator.clipboard?.readText) return
+  void navigator.clipboard
+    .readText()
+    .then((text) => (text === '' ? undefined : type([{ type: 'paste', text }])))
+    .catch(() => undefined)
+}
 
 export function TerminalScreen({
   screen,
@@ -148,6 +205,7 @@ export function TerminalScreen({
   font,
   fill = false,
   tabMoves = false,
+  links,
 }: {
   readonly screen: Screen
   readonly label: string
@@ -160,16 +218,30 @@ export function TerminalScreen({
   /** Tab is the page's here: it moves the focus on, so the keyboard is never held by a screen
    *  that stands among a page's controls; the program's Tab is a key beside it. */
   readonly tabMoves?: boolean
+  /** Clickable URL and file-path detection; absent on embedded sign-in terminals. */
+  readonly links?: TerminalLinksConfig | undefined
 }) {
-  const lines: ReactNode[] = screen.lines.map((row, y) => (
+  const pre = useRef<HTMLPreElement>(null)
+  const measure = useRef<HTMLSpanElement>(null)
+  const linkUi = useScreenLinks(pre, measure, screen, links)
+  const lines = screen.lines.map((row, y) => (
     // The rows are the screen's, in place: a row's index is what it is.
     // eslint-disable-next-line react/no-array-index-key
-    <span key={y} className="lx-signin-row">
-      <Row row={row} cursor={type ? cursorAt(screen.cursor, y) : null} />
-    </span>
+    <ScreenRow key={y} y={y} row={row} cursor={type ? cursorAt(screen.cursor, y) : null} />
   ))
+  const onCopy = (event: ClipboardEvent) => {
+    const text = selectedTerminalText(screen, pre.current)
+    if (text === null) return
+    event.preventDefault()
+    event.clipboardData.setData('text/plain', text)
+  }
   const onKeyDown = (event: KeyboardEvent) => {
-    if (tabMoves && event.key === 'Tab') return
+    const handled = handleClipboardShortcut(event, {
+      selected: hasSelectionIn(pre.current),
+      copy: () => copyTerminalSelection(screen, pre.current),
+      paste: type === null ? null : () => pasteFromClipboard(type),
+    })
+    if (handled || (tabMoves && event.key === 'Tab')) return
     const key = type ? keyOf(event) : null
     if (key === null || type === null) return
     event.preventDefault()
@@ -187,16 +259,26 @@ export function TerminalScreen({
   } as CSSProperties
   return (
     <div className={fill ? 'lx-signin-term lx-signin-term-fill' : 'lx-signin-term'} style={style}>
+      {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions */}
       <pre
+        ref={pre}
         className="lx-signin-screen"
         role="log"
         aria-live="polite"
         aria-label={label}
         tabIndex={type ? 0 : -1}
+        data-link-hover={linkUi.hovered !== null ? '' : undefined}
+        title={linkUi.hovered ? linkTitle(linkUi.hovered.target) : undefined}
+        onCopy={onCopy}
         onKeyDown={onKeyDown}
         onPaste={onPaste}
+        onMouseMove={links ? linkUi.onMouseMove : undefined}
+        onMouseLeave={links ? linkUi.onMouseLeave : undefined}
+        onClick={links ? linkUi.onClick : undefined}
       >
+        <span ref={measure} className="lx-term-measure" aria-hidden="true" />
         <Marks found={screen.found} />
+        <LinkMarks link={linkUi.hovered} />
         {lines}
       </pre>
     </div>

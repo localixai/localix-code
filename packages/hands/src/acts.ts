@@ -31,7 +31,7 @@ export interface KeyedTab {
 /** The tabs the agent acts in (Chrome's: `tabs.ts`). */
 interface TabsPort<T extends KeyedTab> {
   readonly get: (key: unknown) => T
-  readonly forOpen: (key: unknown, beside: boolean) => Promise<{ tab: T; made: Made }>
+  readonly forOpen: (key: unknown, beside: boolean, url?: string) => Promise<{ tab: T; made: Made }>
   readonly close: (keys: readonly string[]) => Promise<string[]>
   /** What Chrome's tab keys start with (`keys.ts`), which every answer and the guide say; none
    *  where the tabs are not Chrome's `w` keys (the window's own pages). */
@@ -104,7 +104,7 @@ export class HandActs<T extends KeyedTab> {
 
   private async open(input: Input): Promise<Done> {
     const url = webAddress(text(input, 'url') ?? SEARCH_PAGE)
-    const { tab, made } = await this.ports.tabs.forOpen(input['tab'], input['beside'] === true)
+    const { tab, made } = await this.ports.tabs.forOpen(input['tab'], input['beside'] === true, url)
     const ready = await this.ports.go(tab, url)
     const read = await runInteract(this.ports.page(tab), {}, null, null)
     if (read.state !== null)

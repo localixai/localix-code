@@ -31,6 +31,8 @@ export interface DocsStore {
   readonly change: (session: string, how: (now: WorkDocs) => WorkDocs) => void
   /** `how` applied to every session's documents: a file renamed follows in each. */
   readonly changeEvery: (how: (now: WorkDocs) => WorkDocs) => void
+  /** Removes a session's persisted documents from memory and storage. */
+  readonly remove: (session: string) => void
   /**
    * A terminal opened outside the page's own list (an agent's) is awaited: a listing asked
    * before it was opened does not close its tab; once a listing has shown it, it is like any other.
@@ -57,32 +59,42 @@ export function createDocsStore(
   warn: (text: string) => void,
 ): DocsStore {
   let all = readKept(keeping, key)
+  let everyCache: readonly WorkDocs[] = Object.values(all)
   let warned = false
   const awaited = new Set<string>()
   const listeners = new Set<() => void>()
+  const commit = (nextAll: Readonly<Record<string, WorkDocs>>) => {
+    all = nextAll
+    everyCache = Object.values(all)
+    try {
+      keeping.setItem(key, JSON.stringify(all))
+    } catch (error) {
+      if (!warned)
+        warn(`The open files and terminals are kept for this visit only: ${String(error)}`)
+      warned = true
+    }
+    for (const listener of listeners) listener()
+  }
   const store: DocsStore = {
     subscribe: (listener) => {
       listeners.add(listener)
       return () => listeners.delete(listener)
     },
     get: (session) => all[session] ?? NO_DOCS,
-    every: () => Object.values(all),
+    every: () => everyCache,
     change: (session, how) => {
       const now = all[session] ?? NO_DOCS
       const next = how(now)
       if (next === now) return
-      all = { ...all, [session]: next }
-      try {
-        keeping.setItem(key, JSON.stringify(all))
-      } catch (error) {
-        if (!warned)
-          warn(`The open files and terminals are kept for this visit only: ${String(error)}`)
-        warned = true
-      }
-      for (const listener of listeners) listener()
+      commit({ ...all, [session]: next })
     },
     changeEvery: (how) => {
       for (const session of Object.keys(all)) store.change(session, how)
+    },
+    remove: (session) => {
+      if (!(session in all)) return
+      const { [session]: _, ...rest } = all
+      commit(rest)
     },
     expect: (terminal) => void awaited.add(terminal),
     keepTerminals: (session, live) => {
@@ -101,8 +113,10 @@ export function useWorkDocs(store: DocsStore, session: string) {
     [store, session],
   )
   return {
+    session,
     docs,
     change,
+    changeIn: store.change,
     open: useCallback((doc: Doc) => change((now) => opened(now, doc)), [change]),
     close: useCallback((key: string) => change((now) => closed(now, key)), [change]),
     reopen: useCallback(() => change(reopened), [change]),

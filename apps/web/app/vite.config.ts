@@ -71,7 +71,7 @@ const releasePolicy = (): Plugin => ({
   },
 })
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ command, mode }) => ({
   root: here,
   publicDir: resolve(here, '../preview/public'),
   // The agents' hands' probe, by the hands' own build: its text the shell puts into the Mac's pages.
@@ -85,7 +85,7 @@ export default defineConfig(({ mode }) => ({
   // Asset URLs relative to the page, as the app's own origin serves them.
   base: './',
   define: {
-    'process.env.NODE_ENV': JSON.stringify('production'),
+    ...(command === 'build' ? { 'process.env.NODE_ENV': JSON.stringify('production') } : {}),
     // Which Localix Account the page signs in to (`src/host/account-place.ts`): `local` the
     // platform run on this computer; none, id.localix.ai in a browser and no account in the
     // phone app, until the platform has the app's client.

@@ -12,7 +12,8 @@ import type { Intent, ShownTerminal, ViewOp } from '@localix-code/contracts'
 import { blankScreen, MAIN_PANE } from '@localix-code/contracts'
 
 import { createPageStore } from '../src/page/store.ts'
-import type { Doc } from '../src/workspace/docs.ts'
+import type { Doc, WorkDocs } from '../src/workspace/docs.ts'
+import { NO_DOCS } from '../src/workspace/docs.ts'
 import type { Front, Terminals, Work } from '../src/workspace/front.ts'
 import { useTerminals } from '../src/workspace/front.ts'
 import { openPage } from './support/page.ts'
@@ -52,12 +53,20 @@ function mount() {
   const posted: Intent[] = []
   const store = createPageStore({ post: (i) => posted.push(i), saved: null, save: () => {} })
   const opened: Doc[] = []
-  const work = {
-    keepTerminals: () => {},
-    open: (doc: Doc) => opened.push(doc),
-    change: () => {},
-    docs: { docs: [], front: null },
-  } as unknown as Work
+  const bySession = new Map<string, WorkDocs>()
+  let currentSession = 's1'
+  const makeWork = (): Work =>
+    ({
+      session: currentSession,
+      keepTerminals: () => {},
+      open: (doc: Doc) => opened.push(doc),
+      change: () => {},
+      changeIn: (session: string, how: (now: WorkDocs) => WorkDocs) => {
+        const now = bySession.get(session) ?? NO_DOCS
+        bySession.set(session, how(now))
+      },
+      docs: { docs: [], front: null },
+    }) as unknown as Work
   // A new shell opens as any document does: through the front.
   const front = {
     toDoc: () => {},
@@ -65,8 +74,9 @@ function mount() {
     open: (doc: Doc) => opened.push(doc),
   } as unknown as Front
   const seen: { terms: Terminals | null } = { terms: null }
-  function Probe() {
-    seen.terms = useTerminals(store, work, '/home/me/shop', front)
+  function Probe(props: { readonly session?: string }) {
+    currentSession = props.session ?? 's1'
+    seen.terms = useTerminals(store, makeWork(), '/home/me/shop', front)
     return null
   }
   const root = createRoot(
@@ -89,6 +99,7 @@ function mount() {
     seen,
     posted,
     opened,
+    bySession,
     tell,
     ready,
     asked,
@@ -177,5 +188,27 @@ test('a shell that fails to start is said, its pane let go, and nothing is opene
   )
   expect(hid).toBe(true)
   expect(t.seen.terms?.adding).toBe(false)
+  await act(async () => t.root.unmount())
+})
+
+test('switching sessions before a requested terminal starts keeps it in the originating session', async () => {
+  const t = mount()
+  await act(async () => t.root.render(<t.Probe session="session-a" />))
+  await t.tell([t.ready])
+  await act(async () => t.seen.terms?.add())
+  const [intent] = t.asked()
+  if (intent === undefined) throw new Error('no shell asked for')
+  const pane = t.paneOf(intent)
+  // User switches to Session B before localixd answers for Session A's terminal.
+  await act(async () => t.root.render(<t.Probe session="session-b" />))
+  await t.tell([t.shown(pane, { at: 'running', id: 't-from-a' })])
+  // Session B never gets Session A's terminal; Session A receives it cleanly and pane is released.
+  expect(t.opened).toEqual([])
+  expect(t.bySession.get('session-a')?.docs).toEqual([{ kind: 'terminal', id: 't-from-a' }])
+  expect(t.bySession.has('session-b')).toBe(false)
+  const hid = t.posted.some(
+    (each) => each.type === 'term.hide' && 'pane' in each && each.pane === pane,
+  )
+  expect(hid).toBe(true)
   await act(async () => t.root.unmount())
 })

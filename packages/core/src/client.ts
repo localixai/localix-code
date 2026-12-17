@@ -109,6 +109,7 @@ export function init(persisted: Persisted | null, now: number): Stepped<CoreStat
     tasks: NO_TASKS,
     seq: 0,
     looking: true,
+    termFlow: {},
     said: { status: '', persist: '' },
   }
   const tx = begin(state, now)

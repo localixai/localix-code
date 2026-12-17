@@ -20,11 +20,16 @@ function NewWorkScope(props: {
   readonly children: ReactNode
 }) {
   const { docs, store } = props
-  const open = useSyncExternalStore(docs.subscribe, () => docs.get(NEW_WORK).docs.length > 0)
-  const holds = open || !blankDraft(store.host.readDraft(NEW_CHAT_DRAFT))
+  const openDocs = useSyncExternalStore(docs.subscribe, () => docs.get(NEW_WORK).docs)
+  const holds = openDocs.length > 0 || !blankDraft(store.host.readDraft(NEW_CHAT_DRAFT))
   const value = useMemo<NewWork>(
-    () => ({ holds, launched: (session) => adoptNewWork(docs, session) }),
-    [holds, docs],
+    () => ({
+      holds,
+      docs: openDocs,
+      launched: (session) => adoptNewWork(docs, session),
+      removed: (session) => docs.remove(session),
+    }),
+    [holds, openDocs, docs],
   )
   return <NewWorkContext.Provider value={value}>{props.children}</NewWorkContext.Provider>
 }

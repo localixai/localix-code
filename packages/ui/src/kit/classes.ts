@@ -34,18 +34,18 @@ export const SURFACE = {
 
 /** A row in a list or menu: the tint when pointed at, and when it is the chosen one. */
 /** The keyboard's ring on a row or a button that draws its own look. */
-export const FOCUS = 'outline-none focus-visible:ring-2 focus-visible:ring-ring/40'
+export const FOCUS = 'outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 export const ROW = {
   base: 'rounded-lg transition-colors duration-(--duration-fast) ease-(--ease-soft) motion-reduce:transition-none',
-  hover: 'hover:bg-foreground/[0.045]',
+  hover: 'pointer-fine:hover:bg-[var(--lx-veil-2)]',
   /** A row holding the keyboard focus (or one of its controls) lights as a pointed one does. */
-  within: 'focus-within:bg-foreground/[0.045]',
+  within: 'focus-within:bg-[var(--lx-veil-2)]',
   /** Put on the chosen row (with `data-chosen`, `aria-current` or `aria-selected` as fits). */
-  chosen: 'bg-foreground/[0.06] text-foreground',
+  chosen: 'bg-[var(--lx-veil-3)] text-foreground',
   muted: 'text-muted-foreground',
   /** A menu row the keyboard or a list's own highlight is on (Radix `data-highlighted` rows use `focus:`). */
-  focus: 'focus:bg-foreground/[0.06] focus:text-foreground',
+  focus: 'focus:bg-[var(--lx-veil-3)] focus:text-foreground',
 } as const
 
 /** What a press does to a control: it shrinks, `transform` only, never under reduced motion. */
@@ -67,11 +67,11 @@ export const ICON_BUTTON = {
     'flex shrink-0 items-center justify-center rounded-md text-text-faint outline-none',
     // A bare <button> keeps the browser's grey face and outset border: the ui loads no preflight.
     'border-0 bg-transparent p-0',
-    'duration-(--duration-fast) ease-(--ease-soft) hover:text-foreground',
-    'focus-visible:ring-2 focus-visible:ring-ring/80 active:bg-surface-active',
-    'aria-expanded:bg-foreground/[0.06] aria-expanded:text-foreground',
-    'aria-pressed:bg-foreground/[0.06] aria-pressed:text-foreground',
-    'disabled:pointer-events-none disabled:opacity-50',
+    'duration-(--duration-fast) ease-(--ease-soft) pointer-fine:hover:text-foreground',
+    'focus-visible:ring-2 focus-visible:ring-ring active:bg-[var(--lx-veil-3)]',
+    'aria-expanded:bg-[var(--lx-veil-3)] aria-expanded:text-foreground',
+    'aria-pressed:bg-[var(--lx-veil-3)] aria-pressed:text-foreground',
+    'disabled:pointer-events-none disabled:opacity-[var(--lx-disabled-opacity)]',
     ROW.hover,
     PRESS.icon,
   ].join(' '),

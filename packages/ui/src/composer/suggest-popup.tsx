@@ -26,7 +26,7 @@ const GROUP_NAMES: { readonly [G in SuggestionGroup]: string } = {
   folders: 'Folders',
   symbols: 'Symbols',
   git: 'Git',
-  sessions: 'Chats',
+  sessions: 'Sessions',
   github: 'GitHub',
 }
 

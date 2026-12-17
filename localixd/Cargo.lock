@@ -1639,7 +1639,7 @@ checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
 name = "localixd"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "futures",
  "localixd-account",
@@ -1679,7 +1679,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-account"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "localixd-conformance",
  "localixd-contracts",
@@ -1694,7 +1694,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-acp"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "agent-client-protocol",
  "futures",
@@ -1706,7 +1706,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-acp1"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "agent-client-protocol-schema",
  "localixd-conformance",
@@ -1718,7 +1718,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-bench"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "criterion",
  "localixd-contracts",
@@ -1728,7 +1728,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-config"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "localixd-bench",
  "localixd-contracts",
@@ -1743,7 +1743,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-conformance"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "agent-client-protocol-schema",
  "ed25519-dalek",
@@ -1773,7 +1773,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-contracts"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "agent-client-protocol-schema",
  "flowschema",
@@ -1788,7 +1788,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-core"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "localixd-bench",
  "localixd-contracts",
@@ -1801,7 +1801,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-e2e"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -1821,7 +1821,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-files"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "localixd-bench",
  "localixd-contracts",
@@ -1831,7 +1831,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-fs"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "bzip2",
  "flate2",
@@ -1851,7 +1851,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-git"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "localixd-bench",
  "localixd-contracts",
@@ -1862,7 +1862,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-harness"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "localixd-contracts",
  "serde",
@@ -1873,7 +1873,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-http"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "localixd-os",
  "rustls",
@@ -1887,7 +1887,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-link"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "localixd-contracts",
  "proptest",
@@ -1898,7 +1898,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-login"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "argon2",
  "hkdf 0.13.0",
@@ -1914,7 +1914,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-os"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "rustix",
  "tempfile",
@@ -1924,7 +1924,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-process"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "localixd-os",
  "proptest",
@@ -1937,7 +1937,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-registry"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "localixd-bench",
  "localixd-contracts",
@@ -1950,7 +1950,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-store"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "localixd-bench",
  "localixd-contracts",
@@ -1966,7 +1966,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-testkit"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "agent-client-protocol-schema",
  "localixd-conformance",
@@ -1982,7 +1982,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-transport"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "futures",
  "localixd-os",
@@ -2000,7 +2000,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-trust"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "hkdf 0.13.0",
  "localixd-contracts",
@@ -2014,7 +2014,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-vt"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "ghostty-vt-sys",
  "localixd-contracts",
@@ -2532,14 +2532,14 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "relay-application"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "relay-domain",
 ]
 
 [[package]]
 name = "relay-crypto"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "base64",
  "ed25519-dalek",
@@ -2553,11 +2553,11 @@ dependencies = [
 
 [[package]]
 name = "relay-domain"
-version = "0.3.1"
+version = "0.3.2"
 
 [[package]]
 name = "relay-http"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "axum",
  "futures-util",
@@ -2573,7 +2573,7 @@ dependencies = [
 
 [[package]]
 name = "relay-memory"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "relay-application",
  "relay-domain",
@@ -2581,7 +2581,7 @@ dependencies = [
 
 [[package]]
 name = "relay-testkit"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "base64",
  "relay-application",
@@ -2593,7 +2593,7 @@ dependencies = [
 
 [[package]]
 name = "relay-wire"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "base64",
  "relay-domain",

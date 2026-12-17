@@ -43,7 +43,8 @@ body {
 :root {
   color-scheme: dark;
 }
-body.vscode-light {
+body.vscode-light,
+body.vscode-high-contrast-light {
   color-scheme: light;
 }
 /* The window's look follows the person's theme, light or dark (`lib/preferences.ts` narrows it). */

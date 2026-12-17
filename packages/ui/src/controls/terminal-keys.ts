@@ -14,6 +14,71 @@ import { onMac } from '../workspace/keys.ts'
 const ALONE = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Fn', 'Dead'])
 /** The shortcuts the system keeps: copy and paste with the command key. */
 const KEPT = new Set(['KeyC', 'KeyV'])
+/** Printable single-byte ASCII: grapheme count equals `.length` with no Segmenter cost. */
+const PLAIN_ASCII = /^[\x20-\x7e]*$/
+
+/** Whether `event` is a copy chord: ⌘C on a Mac, or Ctrl+Shift+C on any platform. */
+export function isCopyChord(event: Chord, mac: boolean): boolean {
+  if (event.code !== 'KeyC' || event.alt) return false
+  if (mac && event.meta && !event.ctrl && !event.shift) return true
+  return event.ctrl && event.shift && !event.meta
+}
+
+/** Whether `event` is a paste chord: ⌘V on a Mac, or Ctrl+Shift+V on any platform. */
+export function isPasteChord(event: Chord, mac: boolean): boolean {
+  if (event.code !== 'KeyV' || event.alt) return false
+  if (mac && event.meta && !event.ctrl && !event.shift) return true
+  return event.ctrl && event.shift && !event.meta
+}
+
+/** Reads `event` into a plain `Chord` shape. */
+const chordOfEvent = (event: KeyboardEvent): Chord => ({
+  code: event.code,
+  meta: event.metaKey,
+  ctrl: event.ctrlKey,
+  alt: event.altKey,
+  shift: event.shiftKey,
+})
+
+/** Whether `chord` is plain Ctrl+C on a non-Mac while text is selected. */
+const isSelectionCtrlC = (chord: Chord, mac: boolean, selected: boolean): boolean =>
+  !mac &&
+  selected &&
+  chord.code === 'KeyC' &&
+  chord.ctrl &&
+  !chord.shift &&
+  !chord.alt &&
+  !chord.meta
+
+/**
+ * Handles Ctrl+Shift+C/V (all platforms) and non-Mac Ctrl+C while text is selected.
+ * Returns true when the shortcut was consumed and must not reach the terminal program.
+ */
+export function handleClipboardShortcut(
+  event: KeyboardEvent,
+  hands: {
+    readonly selected: boolean
+    readonly copy: () => string | null
+    readonly paste: (() => void) | null
+  },
+): boolean {
+  const mac = onMac()
+  const chord = chordOfEvent(event)
+  const ctrlCopy = isSelectionCtrlC(chord, mac, hands.selected)
+  if ((isCopyChord(chord, mac) && chord.ctrl) || ctrlCopy) {
+    if (hands.copy() !== null) {
+      event.preventDefault()
+      if (ctrlCopy) window.getSelection()?.removeAllRanges()
+    }
+    return true
+  }
+  if (isPasteChord(chord, mac) && chord.ctrl && hands.paste !== null) {
+    event.preventDefault()
+    hands.paste()
+    return true
+  }
+  return false
+}
 
 /** A chord as it was pressed: the key's place and the modifiers held. */
 interface Chord {
@@ -54,7 +119,16 @@ const graphemes = new Intl.Segmenter()
 
 /** The characters a person sees in `text`, a character made of several code points as one. */
 export function charsOf(text: string): string[] {
+  if (PLAIN_ASCII.test(text)) return text.split('')
   return Array.from(graphemes.segment(text), (part) => part.segment)
+}
+
+/** How many visual characters `text` spans; avoids allocating an array for plain ASCII runs. */
+export function charCount(text: string): number {
+  if (PLAIN_ASCII.test(text)) return text.length
+  let count = 0
+  for (const _ of graphemes.segment(text)) count += 1
+  return count
 }
 
 const NO_MODS: TerminalMods = { shift: false, ctrl: false, alt: false, meta: false }
@@ -123,6 +197,9 @@ export function keyOf(event: KeyboardEvent): TerminalKey | null {
   if (event.code === 'AltLeft' || event.code === 'AltRight') optionSide = event.code
   if (ALONE.has(event.key) || event.nativeEvent.isComposing) return null
   if (event.metaKey && KEPT.has(event.code)) return null
+  if (event.ctrlKey && event.shiftKey && !event.altKey && !event.metaKey && KEPT.has(event.code)) {
+    return null
+  }
   const chord = {
     code: event.code,
     meta: event.metaKey,

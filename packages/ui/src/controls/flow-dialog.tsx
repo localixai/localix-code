@@ -8,6 +8,7 @@
 import { useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
+import { usePhoneWindow } from '../lib/screen.ts'
 import { useSlots } from '../slots.tsx'
 import { noLayer, useEscape, useFirstFocus } from './dialog.tsx'
 
@@ -22,10 +23,15 @@ export interface FlowDialogProps {
 function FlowCard(props: FlowDialogProps) {
   const card = useRef<HTMLDivElement>(null)
   const noField = useRef<HTMLInputElement>(null)
+  const phone = usePhoneWindow()
   useFirstFocus(card, card, noField)
   useEscape(props.close)
   return (
-    <div className="lx-dialog lx-ground" onPointerDown={(event) => event.stopPropagation()}>
+    <div
+      className="lx-dialog lx-ground"
+      data-phone={phone || undefined}
+      onPointerDown={(event) => event.stopPropagation()}
+    >
       <div
         ref={card}
         className="lx-dialog-card lx-dialog-flow"

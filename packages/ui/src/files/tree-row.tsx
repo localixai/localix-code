@@ -83,7 +83,7 @@ function ChangeMark({
 function rowClass(selected: boolean): string {
   return cn(
     'group relative mx-1 flex h-(--tree-row) cursor-default items-center gap-1.5 pr-1 text-xs',
-    'text-text-soft outline-none select-none hover:text-foreground pointer-coarse:text-sm',
+    'text-text-soft outline-none select-none pointer-fine:hover:text-foreground pointer-coarse:text-sm',
     'focus-visible:shadow-[inset_0_0_0_1px_var(--control-border-focus)]',
     ROW.base,
     selected ? cn(ROW.chosen, 'font-medium') : cn(ROW.hover, ROW.within),
@@ -125,7 +125,7 @@ export const TreeRow = memo(function TreeRow(props: TreeRowProps) {
         <span
           aria-hidden="true"
           className={cn(
-            '-mr-0.5 flex shrink-0 text-text-faint group-hover:text-text-soft',
+            '-mr-0.5 flex shrink-0 text-text-faint pointer-fine:group-hover:text-text-soft',
             COLLAPSIBLE_MOTION.chevron,
             open && 'rotate-90',
           )}
@@ -139,10 +139,10 @@ export const TreeRow = memo(function TreeRow(props: TreeRowProps) {
         <ChangeMark state={change} dot={folder && changedInside && !open} />
       ) : (
         <span className="group/trail ml-auto flex shrink-0 items-center">
-          <span className="flex group-focus-within/entry:hidden group-hover/entry:hidden group-has-[[aria-expanded=true]]/trail:hidden">
+          <span className="flex group-focus-within/entry:hidden pointer-fine:group-hover/entry:hidden group-has-[[aria-expanded=true]]/trail:hidden">
             <ChangeMark state={change} dot={folder && changedInside && !open} />
           </span>
-          <span className="hidden group-focus-within/entry:flex group-hover/entry:flex group-has-[[aria-expanded=true]]/trail:flex">
+          <span className="hidden group-focus-within/entry:flex pointer-fine:group-hover/entry:flex group-has-[[aria-expanded=true]]/trail:flex">
             {trail}
           </span>
         </span>

@@ -28,7 +28,7 @@
 }
 
 .lx-button:disabled {
-  opacity: 0.5;
+  opacity: var(--lx-disabled-opacity);
   cursor: default;
 }
 
@@ -261,7 +261,7 @@
 .lx-icon-button:disabled,
 .lx-ghost-button:disabled,
 .lx-input:disabled {
-  opacity: 0.45;
+  opacity: var(--lx-disabled-opacity);
   cursor: default;
 }
 
@@ -346,7 +346,7 @@
 
 .lx-popover {
   position: absolute;
-  z-index: 40;
+  z-index: var(--lx-z-popover);
   min-width: 200px;
   max-width: min(var(--lx-menu-widest, 320px), calc(100vw - 16px));
   padding: var(--lx-space-1);
@@ -503,12 +503,21 @@
   }
 }
 
+.lx-list-entry[data-selected] {
+  background: var(--lx-veil-2);
+}
+
+.lx-list-entry[data-selected] > .lx-list-label {
+  color: var(--lx-fg);
+  font-weight: 500;
+}
+
 .lx-list-entry[data-active] {
   background: var(--lx-popover-hover, var(--lx-veil-3));
 }
 
 .lx-list-entry[aria-disabled='true'] {
-  opacity: 0.5;
+  opacity: var(--lx-disabled-opacity);
   cursor: default;
 }
 
@@ -537,11 +546,6 @@
   content: '';
 }
 
-/* The check's column stays first, before the kept place. */
-.lx-list:has(.lx-list-lead) .lx-list-entry > .lx-list-mark {
-  order: -1;
-}
-
 .lx-list-entry[data-danger] .lx-list-lead {
   color: inherit;
 }
@@ -567,11 +571,6 @@
   white-space: nowrap;
   color: var(--lx-type-second-ink, var(--lx-fg-faint));
   font-size: var(--lx-text-sm);
-}
-
-.lx-list-check {
-  margin-left: auto;
-  color: var(--lx-fg);
 }
 
 .lx-list-empty {
@@ -814,7 +813,7 @@ button.lx-setting:active {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: var(--lx-fg);
+  background: light-dark(var(--lx-raised, var(--lx-fg)), var(--lx-fg));
   transition:
     translate var(--lx-duration-item) var(--lx-ease-emphasized),
     background-color var(--lx-duration-micro);
@@ -965,6 +964,12 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   }
 }
 
+@media (hover: none) {
+  .lx-fold-chevron {
+    opacity: 1;
+  }
+}
+
 .lx-fold[data-open] > .lx-fold-line > .lx-fold-chevron {
   transform: rotate(90deg);
 }
@@ -1056,9 +1061,9 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 .lx-dialog {
   position: fixed;
   inset: 0;
-  /* Over every sheet and panel a host draws (a phone's sheet sits at 1001), and taking the
-     pointer even where a modal sheet turned it off for the page. */
-  z-index: 3000;
+  /* On the dialog layer, over popovers and under toasts, and taking the pointer even where a
+     modal sheet turned it off for the page. */
+  z-index: var(--lx-z-dialog);
   display: grid;
   place-items: center;
   padding: var(--lx-space-4);
@@ -1328,7 +1333,7 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 }
 
 .lx-code-cells[data-disabled='true'] {
-  opacity: 0.5;
+  opacity: var(--lx-disabled-opacity);
 }
 
 @keyframes lx-code-caret {
@@ -1452,6 +1457,16 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   color: var(--lx-on-error);
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .lx-dialog-yes:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--lx-ink) 88%, transparent);
+  }
+
+  .lx-dialog-card[data-tone='danger'] .lx-dialog-yes:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--lx-error) 88%, transparent);
+  }
+}
+
 @keyframes lx-dialog-veil {
   from {
     opacity: 0;
@@ -1480,7 +1495,7 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 .lx-app.lx-float-layer {
   position: fixed;
   inset: 0;
-  z-index: 2100;
+  z-index: var(--lx-z-float);
   height: auto;
   container-type: normal;
   pointer-events: none;
@@ -1493,7 +1508,7 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 .lx-app.lx-drawer-layer {
   position: fixed;
   inset: 0;
-  z-index: 2000;
+  z-index: var(--lx-z-dialog);
   height: auto;
   align-items: center;
   justify-content: flex-end;
@@ -1908,13 +1923,6 @@ html.lx-resizing * {
   user-select: none;
 }
 
-.lx-list-mark {
-  flex: none;
-  display: inline-grid;
-  place-items: center;
-  width: var(--lx-text-sm);
-}
-
 /* A pop-up of choices, as Desktop's Settings draws it: framed, not filled, one width for every
    pop-up of a column so its edges stay straight, a small chevron at its end. */
 .lx-select {
@@ -1996,7 +2004,7 @@ html.lx-resizing * {
 }
 
 .lx-stepper > button:disabled {
-  opacity: 0.4;
+  opacity: var(--lx-disabled-opacity);
 }
 
 .lx-stepper > span {

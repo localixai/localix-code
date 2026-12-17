@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+## 0.14.2
+
+- Remote terminals are smoother and easier to use on desktop, web, and mobile: scroll and resize
+  bursts coalesce to one in-flight call per round trip, text selection and clipboard shortcuts
+  (`⌘C`/`⌘V`, `Ctrl+Shift+C`/`V`, and touch Copy/Paste keys) work cleanly with wrapped lines
+  joined, touch scrolling uses inertial fling, and terminal sizing measures the live monospace cell
+  grid so narrow screens do not clip columns or bottom rows.
+- URLs and file paths in interactive terminals and command outputs are clickable across desktop and
+  web: web links open the same browser chooser menu as chat, and file paths (including absolute and
+  relative paths outside the repository) open directly in a workspace tab at the referenced line.
+- Agent control of the internal browser and remote visibility work reliably: opening a new in-app
+  browser tab loads the target URL directly without waiting on `about:blank`, the local desktop app
+  keeps `window` ownership when sessions are viewed remotely, Chrome access works from web hosts
+  when allowed, and tool call screenshots render inline with click-to-zoom alongside readable
+  browser action summaries.
+- Unified every platform around `Sessions` (`New Session`, `Sessions`, `Session History`) with
+  strict per-session scoping for terminals and browser pages on desktop, mobile, and remote views;
+  unstarted terminal/browser-only sessions stay cleanly accessible and adopt the chat title and
+  agent icon once a chat begins, and deleted sessions clear their stored tabs.
+- Mobile Chrome background/resume recovery keeps the active terminal screen visible during
+  reconnects instead of flashing black, cancels sleeping backoff timers immediately on wake, bounds
+  stalled handshakes and short relay HTTP requests, and re-runs layout and viewport sizing on
+  resume.
+- Unified UI primitives, tokens, and platform shells across macOS, Web, Android, iOS, VS Code, and
+  Chrome: distinct menu hover vs. selected fills, aligned tab bar geometry and Tailwind radius
+  scale, crisp keyboard focus rings, unified z-index layers, macOS Glass foreground contrast and
+  Increase Contrast token parity, draggable narrow/sign-in macOS windows, light-mode initial
+  vibrancy, `https:` images in Tauri CSP, Android cold-start light system bars and `adjustResize`,
+  Chrome light-mode WCAG AA contrast, and VS Code High Contrast Light / font scaling parity.
 - The line over the composer (a plan's limit near, a sign-in wanted, an agent that did not start)
   is one line again in any width: its words scroll sideways, the edge with more fading, where since
   0.14.1 they wrapped to two lines on a phone; Details, Sign In or Add Agent… and its × stay at the

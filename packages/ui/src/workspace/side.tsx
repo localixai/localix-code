@@ -23,6 +23,7 @@ import { draftChat } from './draft-chat.ts'
 import { useNewWork } from './new-work.ts'
 import { chatOf } from './route.ts'
 import { usePageSnapshot } from './snapshot.ts'
+import { useTabNames } from './tab-names.ts'
 import { useReached } from '../home/use-reached.ts'
 import { RecentProjects } from './recent-projects.tsx'
 import { LayerSide, SIDE_IN, useSideMovedOff, useSideTop } from './side-stack.tsx'
@@ -92,6 +93,7 @@ function Sessions(props: {
   const { store, folder, openProject } = props
   const { view, route } = usePageSnapshot(store)
   const newWork = useNewWork()
+  const names = useTabNames(view.terminals.list)
   const { manage, questions } = useSessionManage(store)
   return (
     <>
@@ -101,7 +103,7 @@ function Sessions(props: {
         rows={view.sessions}
         listing={view.listing}
         harnesses={view.connection.harnesses}
-        // No project open: the chats of every project, each with its folder's name.
+        // No project open: the sessions of every project, each with its folder's name.
         folders={folder === '' ? [] : [folder]}
         open={(row) => store.host.navigate({ kind: 'session', session: row.id })}
         start={null}
@@ -110,7 +112,14 @@ function Sessions(props: {
         searchRef={props.search}
         work={{ add: props.add, chosen: chatOf(route) }}
         draft={draftChat(
-          { route, sessions: view.sessions, folder, holds: newWork?.holds === true },
+          {
+            route,
+            sessions: view.sessions,
+            folder,
+            holds: newWork?.holds === true,
+            docs: newWork?.docs,
+            names,
+          },
           props.add,
         )}
       />

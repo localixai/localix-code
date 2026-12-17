@@ -68,6 +68,11 @@ const INTERNAL: i64 = -32603;
 pub(super) const CLOSED_TOOL: &str = "The browser panel of this chat is closed: open the chat in \
                                       Chrome's side panel to use the browser.";
 
+/// The text a `tools/call` to `"window"` reads when no client serves the session's window.
+pub(super) const CLOSED_WINDOW: &str = "The Localix Code window for this session is not open: \
+                                        open Localix Code on the computer to use the internal \
+                                        browser, files, or terminals.";
+
 /// What any other call of a server no client serves is answered with.
 const CLOSED: &str = "the client that serves this MCP server is not connected";
 
@@ -134,16 +139,23 @@ pub(super) fn failed(id: &Value, message: &str) -> Value {
     error(id, INTERNAL, message)
 }
 
-/// The response to the request `id` of `kind` when no client serves its server: the last
+/// The response to the request `id` of `kind` when no client serves its `server`: the last
 /// answer of `initialize` or `tools/list` (`last`) when there is one, a result the agent reads for
 /// `tools/call`, `{}` for `ping`, else an error, so a turn goes on.
-pub(super) fn closed(id: &Value, kind: Kind, last: Option<&Value>) -> Value {
+pub(super) fn closed(id: &Value, server: &str, kind: Kind, last: Option<&Value>) -> Value {
     match (kind, last) {
         (Kind::Initialize | Kind::ToolsList, Some(last)) => result(id, last.clone()),
-        (Kind::ToolsCall, _) => result(
-            id,
-            json!({ "content": [{ "type": "text", "text": CLOSED_TOOL }], "isError": true }),
-        ),
+        (Kind::ToolsCall, _) => {
+            let text = if server == super::bridge::WINDOW_SERVER {
+                CLOSED_WINDOW
+            } else {
+                CLOSED_TOOL
+            };
+            result(
+                id,
+                json!({ "content": [{ "type": "text", "text": text }], "isError": true }),
+            )
+        }
         (Kind::Ping, _) => result(id, json!({})),
         (Kind::Initialize | Kind::ToolsList | Kind::Other, _) => failed(id, CLOSED),
     }

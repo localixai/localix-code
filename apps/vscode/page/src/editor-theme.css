@@ -9,6 +9,11 @@
   --lx-font: var(--vscode-font-family, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
   --lx-mono: var(--vscode-editor-font-family, ui-monospace, 'SF Mono', Menlo, Consolas, monospace);
   --lx-text-base: var(--vscode-font-size, 13px);
+  --lx-text-xs: calc(var(--vscode-font-size, 13px) - 2px);
+  --lx-text-sm: calc(var(--vscode-font-size, 13px) - 1px);
+  --lx-text-md: var(--vscode-font-size, 13px);
+  --lx-text-lg: calc(var(--vscode-font-size, 13px) + 1px);
+  --lx-text-xl: calc(var(--vscode-font-size, 13px) + 3px);
   --lx-editor-text: var(--vscode-editor-font-size, 13px);
   --lx-bg: var(--vscode-sideBar-background, var(--vscode-editor-background, #0b0b0b));
   --lx-fg: var(--vscode-foreground, #f4f4f2);
@@ -55,6 +60,7 @@
   --lx-slash-bg: var(--vscode-chat-slashCommandBackground, var(--lx-veil-3));
   --lx-slash-fg: var(--vscode-chat-slashCommandForeground, var(--lx-fg));
   --lx-on-ink: var(--vscode-editor-background, #0b0b0b);
+  --lx-on-error: var(--vscode-editor-background, #0b0b0b);
   --lx-focus: var(--vscode-focusBorder, color-mix(in srgb, var(--lx-fg) 55%, transparent));
   --lx-link: var(--vscode-textLink-foreground, var(--lx-fg));
   --lx-link-active: var(--vscode-textLink-activeForeground, var(--lx-link));
@@ -118,4 +124,11 @@
 
 :root[data-place='editor'] {
   --lx-bg: var(--vscode-editor-background, #0b0b0b);
+}
+
+:root[data-place='panel'] {
+  --lx-bg: var(
+    --vscode-panel-background,
+    var(--vscode-sideBar-background, var(--vscode-editor-background, #0b0b0b))
+  );
 }

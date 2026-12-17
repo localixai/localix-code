@@ -27,6 +27,7 @@ import { Icon } from '../icons/icon.tsx'
 import { usePageSnapshot } from './snapshot.ts'
 import { useDragAway } from '../drag/drag-away.ts'
 import { useDrawerPull } from '../lib/drawer-pull.ts'
+import type { DocsStore } from './docs-store.ts'
 import { CrumbsInRows } from './crumbs-face.ts'
 import { putPlacesOver, usePlacesOver } from './places-over.ts'
 import { DrawerChats, DrawerTerminals } from './phone-drawer-lists.tsx'
@@ -36,6 +37,8 @@ import { SidePages, shownView, sideViews } from './side.tsx'
 export interface PhoneDrawerProps extends Omit<SideProps, 'fold' | 'sessionSearch'> {
   readonly open: boolean
   readonly set: (open: boolean) => void
+  /** The window's per-session documents, used to scope terminals to the active session. */
+  readonly docs: DocsStore
   /** The host's places, drawn as the drawer's switcher. */
   readonly places: ReactNode
   readonly terminals: {
@@ -55,13 +58,13 @@ function pagesOf(
 ): readonly DrawerPage[] {
   const side = SidePages(props)
   return [
-    { id: 'sessions', label: 'Chats', body: <DrawerChats {...props} close={close} query="" /> },
+    { id: 'sessions', label: 'Sessions', body: <DrawerChats {...props} close={close} query="" /> },
     ...(offered.includes('files') ? [{ id: 'files', label: 'Files', body: side.files }] : []),
     ...(offered.includes('git') ? [{ id: 'git', label: 'Git', body: side.git }] : []),
     {
       id: 'terminals',
       label: 'Terminals',
-      body: <DrawerTerminals store={props.store} terminals={props.terminals} />,
+      body: <DrawerTerminals store={props.store} docs={props.docs} terminals={props.terminals} />,
     },
   ]
 }
@@ -158,12 +161,12 @@ export function PhoneDrawer(props: PhoneDrawerProps) {
             query={query}
             setQuery={setQuery}
             start={{
-              label: 'New Chat',
+              label: 'New Session',
               glyph: <Icon name="edit" size={18} />,
               run: go(props.newSession),
             }}
             glyphs={{ search: glyph('search'), stop: glyph('cross') }}
-            searchLabel="Search Chats"
+            searchLabel="Search Sessions"
             actions={[{ label: 'Settings', glyph: glyph('gear'), run: props.settings }]}
             end={props.account ? <AccountButton account={account} place="rail" /> : null}
           />

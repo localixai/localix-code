@@ -4,6 +4,6 @@
         <!-- The phone's ground of the page (the ground of the token sheet's phone block), behind
              the splash and the web view, so one colour stands until the page's first frame. -->
         <item name="android:windowBackground">#FFF7F7F7</item>
-        <item name="android:windowSplashScreenBackground">#FFF7F7F7</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">#FFF7F7F7</item>
     </style>
 </resources>

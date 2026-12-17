@@ -128,13 +128,19 @@ impl Viewer {
     }
 
     /// It is shown `row` first (none: the screen, following the output), held within the
-    /// history.
+    /// history. Marks the viewer to redraw only when the shown first row actually changes.
     pub(super) fn scroll_to(&mut self, engine: &Ghostty, row: Option<u64>) {
         let bar = engine.scrollbar();
         let bottom = bar.total.saturating_sub(bar.len);
-        self.top = (row.filter(|row| *row < bottom))
-            .and_then(|row| engine.anchor(Place { row, column: 0 }));
-        self.redraw = true;
+        let before = (self.top.as_ref())
+            .and_then(|top| engine.place(top))
+            .map(|at| at.row)
+            .filter(|top| *top < bottom);
+        let after = row.filter(|row| *row < bottom);
+        self.top = after.and_then(|row| engine.anchor(Place { row, column: 0 }));
+        if before != after {
+            self.redraw = true;
+        }
     }
 
     /// What `select` does to its selection; `false` when a cell it names is outside the rows it

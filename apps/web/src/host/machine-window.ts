@@ -167,7 +167,8 @@ export function machineWindow(deps: MachineWindowDeps): MachineWindow {
   const lens = deps.shown ? accountLens(deps.shown, (message) => store.receive(message)) : null
   followWindowTitle(store, at.closed ? null : at.folder, at.name)
   const asks = createWorkspaceAsks()
-  const docs = createDocsStore(storage, keyed(`${at.kept}.docs.${at.folder}`, name), warn)
+  const docsKey = at.closed ? `${at.kept}.docs` : `${at.kept}.docs.${at.folder}`
+  const docs = createDocsStore(storage, keyed(docsKey, name), warn)
   openCarried(docs, carry)
   const walk = { open: () => undefined as void }
   // Each host made for the window serves its agents the window; each one's hold on the page is

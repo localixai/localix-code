@@ -299,6 +299,7 @@
   margin: 0;
   font-size: var(--lx-text-display);
   font-weight: 600;
+  letter-spacing: -0.022em;
   line-height: calc(var(--lx-text-display) + var(--lx-space-1));
   text-wrap: balance;
 }

@@ -67,9 +67,51 @@ export interface TerminalKeysBarProps {
   readonly held: Held
   readonly hold: (mod: keyof Held) => void
   readonly release: () => void
+  readonly copy?: () => void
+  readonly paste?: () => void
 }
 
-export function TerminalKeysBar({ type, held, hold, release }: TerminalKeysBarProps) {
+/** Prevents focus steal on touch pointer down and invokes `act`. */
+const tapWithoutBlur = (act: () => void) => (event: PointerEvent<HTMLButtonElement>) => {
+  event.preventDefault()
+  act()
+}
+
+/** Touch-friendly Copy and Paste keys placed at the start of the mobile key bar. */
+function ClipboardKeys({
+  copy,
+  paste,
+}: {
+  readonly copy?: () => void
+  readonly paste?: () => void
+}) {
+  return (
+    <>
+      {copy ? (
+        <button
+          type="button"
+          className="lx-tty-key"
+          aria-label="Copy"
+          onPointerDown={tapWithoutBlur(copy)}
+        >
+          <Icon name="copy" size={16} />
+        </button>
+      ) : null}
+      {paste ? (
+        <button
+          type="button"
+          className="lx-tty-key"
+          aria-label="Paste"
+          onPointerDown={tapWithoutBlur(paste)}
+        >
+          Paste
+        </button>
+      ) : null}
+    </>
+  )
+}
+
+export function TerminalKeysBar({ type, held, hold, release, copy, paste }: TerminalKeysBarProps) {
   const repeat = useRef<number | null>(null)
   const row = useRef<HTMLDivElement>(null)
   const edges = useEdges(row)
@@ -88,7 +130,6 @@ export function TerminalKeysBar({ type, held, hold, release }: TerminalKeysBarPr
     if (held.ctrl || held.alt) release()
     if (bar.repeats !== true) return
     stop()
-    // Each repeat is due once, after the one before, while the key stays down.
     const again = (after: number) => {
       repeat.current = window.setTimeout(() => {
         type([key])
@@ -106,6 +147,7 @@ export function TerminalKeysBar({ type, held, hold, release }: TerminalKeysBarPr
       data-fade-start={edges.start ? '' : undefined}
       data-fade-end={edges.end ? '' : undefined}
     >
+      <ClipboardKeys {...(copy ? { copy } : {})} {...(paste ? { paste } : {})} />
       {BAR.map((bar) => {
         const on = bar.mod !== undefined && held[bar.mod]
         return (

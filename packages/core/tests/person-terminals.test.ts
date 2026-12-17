@@ -150,7 +150,9 @@ describe('the shown terminal', () => {
     driver.intent({ type: 'term.scroll', by: null })
     expect(driver.last('_ai.localix/terminals/scrollTo')?.params).toEqual({ terminalId: 'mac-2' })
   })
+})
 
+describe('terminal lifecycle and errors', () => {
   test('its title, a password read and its end are kept beside its screen', () => {
     const driver = new Driver().ready()
     driver.intent({ type: 'term.show', id: 'mac-2', cols: 44, rows: 20 })

@@ -46,7 +46,7 @@
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .lx-chat-tab:hover {
     background: var(--lx-veil-2);
   }
@@ -55,9 +55,21 @@
   background: var(--lx-veil-3);
   color: var(--lx-fg);
 }
-/* A document's tab reads at the chat tab's size beside it. */
+/* A document's tab sits beside the chat tab at the same height, radius, and fill steps. */
 .lx-doc-tab {
+  height: var(--lx-control-md);
+  border-radius: var(--lx-radius-3);
+  color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
+}
+@media (hover: hover) and (pointer: fine) {
+  .lx-doc-tab:hover {
+    background: var(--lx-veil-2);
+  }
+}
+.lx-doc-tab[data-front] {
+  background: var(--lx-veil-3);
+  color: var(--lx-fg);
 }
 .lx-chat-tab span,
 .lx-work-branch span {

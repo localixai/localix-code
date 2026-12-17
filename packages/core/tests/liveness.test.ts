@@ -77,4 +77,32 @@ describe('a connection doubted', () => {
     expect(has(down.event({ kind: 'wake' }), 'timer')).toBe(false)
     expect(down.count(INFO)).toBe(before)
   })
+
+  test('waking while waiting in remote backoff reconnects immediately without waiting out the timer', () => {
+    const driver = new Driver().ready()
+    driver.event({
+      kind: 'exited',
+      code: null,
+      signal: null,
+      stderr: '',
+      ended: { kind: 'transient', retryAfter: null, chance: 0.9 },
+    })
+    expect(driver.view.connection.phase).toBe('stopped')
+    const woke = driver.event({ kind: 'wake' })
+    expect(has(woke, 'spawn')).toBe(true)
+    expect(timerAt(woke)).toBeNull()
+    expect(driver.view.connection.phase).toBe('starting')
+  })
+
+  test('waking while stuck mid-handshake bounds the hung connect and replaces it', () => {
+    const driver = new Driver()
+    driver.event({ kind: 'spawned' })
+    const woke = driver.event({ kind: 'wake' })
+    expect(timerAt(woke)).toBe(driver.now + ALIVE_MS)
+    driver.now += ALIVE_MS
+    const due = driver.event({ kind: 'due' })
+    expect(has(due, 'kill')).toBe(true)
+    const ended = driver.event({ kind: 'exited', code: 0, signal: null, stderr: '' })
+    expect(has(ended, 'spawn')).toBe(true)
+  })
 })

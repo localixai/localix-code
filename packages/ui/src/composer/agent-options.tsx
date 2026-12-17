@@ -13,7 +13,8 @@ import type { OptionView, SessionId } from '@localix-code/contracts'
 import type { KeyboardEvent } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { Codicon, Icon } from '../icons/icon.tsx'
+import { Icon, Codicon } from '../icons/icon.tsx'
+import { useCoarse } from '../lib/screen.ts'
 import { PhoneOpen } from '../machines/phone-open.tsx'
 import type { RemoteAccess } from '../machines/remote-access.tsx'
 import { REMOTE_WORDS, useRemoteAccess } from '../machines/remote-access.tsx'
@@ -34,13 +35,15 @@ function Panel(props: {
   readonly openPhone: () => void
 }) {
   const { session, options, remote, close } = props
+  const finger = useCoarse()
   const [page, setPage] = useState<string | null>(null)
   const box = useRef<HTMLDivElement>(null)
-  // The rows take the keys as the menu opens and as a page goes back to them.
+  // The rows take the keys as the menu opens and as a page goes back to them, except on touch
+  // where Safari draws a focus ring around a programmatically focused row.
   useEffect(() => {
-    if (page === null)
+    if (page === null && !finger)
       box.current?.querySelector<HTMLElement>('.lx-setting')?.focus({ preventScroll: true })
-  }, [page])
+  }, [page, finger])
   const shown = options.find((option) => option.id === page)
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape') return

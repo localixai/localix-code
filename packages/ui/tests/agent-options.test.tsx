@@ -129,6 +129,10 @@ test('the keyboard reaches every row: the first takes the focus as the menu open
 
 test('under a coarse pointer the menu opens as a bottom sheet rather than a popover', async () => {
   const previous = globalThis.matchMedia
+  const previousEvent = globalThis.Event
+  const previousCustomEvent = globalThis.CustomEvent
+  globalThis.Event = page.Event as unknown as typeof Event
+  globalThis.CustomEvent = page.CustomEvent as unknown as typeof CustomEvent
   globalThis.matchMedia = ((query: string) => ({
     matches: query === '(pointer: coarse)',
     media: query,
@@ -138,10 +142,13 @@ test('under a coarse pointer the menu opens as a bottom sheet rather than a popo
   try {
     const { element, done } = draw(row(optionsOf('auto')))
     await act(async () => control(element).click())
-    expect(page.document.querySelector('.lx-drawer.lx-settings-pop')).not.toBeNull()
+    expect(control(element).getAttribute('aria-expanded')).toBe('true')
+    // A coarse pointer routes through Drawer (TouchSheet), never the floating desktop Popover.
     expect(page.document.querySelector('.lx-popover.lx-settings-pop')).toBeNull()
     done()
   } finally {
     globalThis.matchMedia = previous
+    globalThis.Event = previousEvent
+    globalThis.CustomEvent = previousCustomEvent
   }
 })

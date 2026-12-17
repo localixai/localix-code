@@ -4,7 +4,13 @@
  */
 import { afterEach, expect, test } from 'bun:test'
 
-import { edgesOf, hexOf, windowFeel, windowTakeBack } from '../src/host/platform/window-bridge.ts'
+import {
+  edgesOf,
+  hexOf,
+  windowFeel,
+  windowLight,
+  windowTakeBack,
+} from '../src/host/platform/window-bridge.ts'
 
 const held = globalThis as unknown as { LocalixWindow?: unknown }
 
@@ -56,4 +62,34 @@ test('the page’s ground reaches the window as #rrggbb; a see-through one does 
   expect(hexOf('rgba(7, 7, 7, 1)')).toBe('#070707')
   expect(hexOf('rgba(0, 0, 0, 0)')).toBeNull()
   expect(hexOf('oklch(0.1 0 0)')).toBeNull()
+})
+
+test('windowLight tells setGround before setLight so the shell repaints the new ground first', () => {
+  const calls: string[] = []
+  const bridge = {
+    setGround(this: unknown, hex: string) {
+      if (this !== bridge) throw new Error("can't be invoked on a non-injected object")
+      calls.push(`ground:${hex}`)
+    },
+    setLight(this: unknown, light: boolean) {
+      if (this !== bridge) throw new Error("can't be invoked on a non-injected object")
+      calls.push(`light:${String(light)}`)
+    },
+  }
+  const prevDoc = Object.getOwnPropertyDescriptor(globalThis, 'document')
+  const prevComputed = Object.getOwnPropertyDescriptor(globalThis, 'getComputedStyle')
+  Object.assign(globalThis, {
+    document: { body: {} },
+    getComputedStyle: () => ({ backgroundColor: 'rgb(247, 247, 247)' }),
+  })
+  held.LocalixWindow = bridge
+  try {
+    windowLight(true)
+    expect(calls).toEqual(['ground:#f7f7f7', 'light:true'])
+  } finally {
+    if (prevDoc === undefined) Reflect.deleteProperty(globalThis, 'document')
+    else Object.defineProperty(globalThis, 'document', prevDoc)
+    if (prevComputed === undefined) Reflect.deleteProperty(globalThis, 'getComputedStyle')
+    else Object.defineProperty(globalThis, 'getComputedStyle', prevComputed)
+  }
 })

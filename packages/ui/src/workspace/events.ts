@@ -59,7 +59,7 @@ const chatEvents = (sessions: readonly SessionRow[]): WindowEvent[] =>
     .map((row) => ({
       key: `chat:${row.id}:ask`,
       kind: 'ask',
-      title: row.title || 'Chat',
+      title: row.title.trim() || 'Untitled session',
       detail: folderName(row.cwd),
       lead: { to: 'chat', id: row.id },
     }))
@@ -78,7 +78,7 @@ const askEvents = (asks: readonly AccessAskView[]): WindowEvent[] =>
 /** What an ask is for, in a row's few words. */
 const ASKED_FOR: Readonly<Record<string, string>> = {
   'terminals.shell': 'a terminal',
-  'sessions.start': 'work sessions',
+  'sessions.start': 'sessions',
   'files.write': 'changing files',
   'git.write': 'changing Git',
 }

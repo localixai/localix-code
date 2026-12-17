@@ -12,8 +12,10 @@ import type {
   ToolStatus,
 } from '@localix-code/contracts'
 import type { FC, ReactNode } from 'react'
-import { memo } from 'react'
+import { memo, useCallback, useState } from 'react'
+import { createPortal } from 'react-dom'
 
+import { useEscape } from '../../controls/dialog.tsx'
 import { Fold } from '../../controls/fold.tsx'
 import { Icon } from '../../icons/icon.tsx'
 import { toolCode } from '../../lib/code-text.ts'
@@ -70,6 +72,56 @@ function TextBody({ body, tool, index }: BodyProps<Extract<Body, { kind: 'text' 
   return <Markdown className="lx-tool-text" text={body.markdown} />
 }
 
+function ShotLightbox({ src, close }: { readonly src: string; readonly close: () => void }) {
+  useEscape(close)
+  return createPortal(
+    <div className="lx-tool-shot-lightbox" role="dialog" aria-modal="true" aria-label="Screenshot">
+      <button
+        type="button"
+        className="lx-tool-shot-backdrop"
+        aria-label="Close screenshot"
+        onClick={close}
+      />
+      <div className="lx-tool-shot-stage">
+        <img className="lx-tool-shot-full" src={src} alt="Screenshot" />
+        <button
+          type="button"
+          className="lx-tool-shot-close"
+          aria-label="Close screenshot"
+          onClick={close}
+        >
+          <Icon name="cross" size={14} />
+          <span>Close</span>
+        </button>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+/** A screenshot returned by a tool call: inline preview with click-to-expand lightbox view. */
+function ImageBody({ body }: BodyProps<Extract<Body, { kind: 'image' }>>) {
+  const [expanded, setExpanded] = useState(false)
+  const close = useCallback(() => setExpanded(false), [])
+  const src = `data:${body.mime};base64,${body.data}`
+  return (
+    <div className="lx-tool-shot">
+      <button
+        type="button"
+        className="lx-tool-shot-trigger"
+        aria-expanded={expanded}
+        aria-label="Expand screenshot"
+        onClick={() => setExpanded(true)}
+      >
+        <img className="lx-tool-shot-img" src={src} alt="Screenshot" />
+      </button>
+      {expanded && typeof document !== 'undefined' ? (
+        <ShotLightbox src={src} close={close} />
+      ) : null}
+    </div>
+  )
+}
+
 type BodyViews = { readonly [K in Body['kind']]: FC<BodyProps<Extract<Body, { kind: K }>>> }
 
 const BODIES: BodyViews = {
@@ -78,6 +130,7 @@ const BODIES: BodyViews = {
     <DiffView files={body.files} tool={tool.id} done={!AT_WORK[tool.status]} />
   ),
   terminal: ({ body }) => <TerminalView body={body} />,
+  image: ImageBody,
 }
 
 function BodyView(props: BodyProps<Body>) {

@@ -63,7 +63,8 @@ const CARRY: Carry = {
   file: (ask, hands) => {
     hands.open({ kind: 'file', path: ask.path })
     if (ask.lines !== null) goTo(ask.path, ask.lines)
-    hands.reveal(ask.path)
+    // Only project-relative paths exist in the project's Files tree.
+    if (!ask.path.startsWith('/')) hands.reveal(ask.path)
   },
   reveal: (ask, hands) => {
     hands.showSide('files')

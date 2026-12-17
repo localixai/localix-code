@@ -208,7 +208,7 @@
 
 .lx-drop-tile[data-over] {
   background: var(--lx-fg);
-  color: var(--lx-bg);
+  color: var(--lx-on-ink);
 }
 
 .lx-drop-cloud {

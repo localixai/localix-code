@@ -9,18 +9,19 @@ import type { SessionId } from '@localix-code/contracts'
 import type { DialogProps } from '../controls/dialog.tsx'
 import { Dialog } from '../controls/dialog.tsx'
 import type { PageStore } from '../page/store.ts'
+import { useNewWork } from '../workspace/new-work.ts'
 import { chatOf } from '../workspace/route.ts'
 
 const KINDS = ['rename', 'delete'] as const
 type Kind = (typeof KINDS)[number]
 
-/** A chat a question is about. */
+/** A session a question is about. */
 export interface AskedChat {
   readonly id: SessionId
   readonly title: string
 }
 
-/** Which question is open, about which chat. */
+/** Which question is open, about which session. */
 export type ChatQuestion = { readonly kind: Kind; readonly chat: AskedChat } | null
 
 export interface ChatQuestionsProps {
@@ -33,6 +34,7 @@ interface Asked {
   readonly store: PageStore
   readonly chat: AskedChat
   readonly close: () => void
+  readonly removed?: ((session: string) => void) | undefined
 }
 
 type Question = Omit<DialogProps, 'open' | 'onClose'>
@@ -45,8 +47,8 @@ const QUESTIONS: { readonly [K in Kind]: (asked: Asked) => Question } = {
   rename: ({ store, chat, close }) => ({
     tone: 'neutral',
     icon: 'edit',
-    title: 'Rename chat',
-    detail: 'The title the list of chats shows.',
+    title: 'Rename session',
+    detail: 'The title the list of sessions shows.',
     yes: 'Save',
     field: { label: 'Title', value: chat.title, maxLength: 120 },
     onYes: (given) => {
@@ -54,15 +56,16 @@ const QUESTIONS: { readonly [K in Kind]: (asked: Asked) => Question } = {
       close()
     },
   }),
-  delete: ({ store, chat, close }) => ({
+  delete: ({ store, chat, close, removed }) => ({
     tone: 'danger',
     icon: 'trash',
-    title: 'Delete this chat?',
-    detail: `“${chat.title}” leaves the list of chats on this server.`,
+    title: 'Delete this session?',
+    detail: `“${chat.title}” leaves the list of sessions on this computer.`,
     yes: 'Delete',
     onYes: () => {
       const shown = showing(store, chat.id)
       store.host.post({ type: 'session.delete', id: chat.id })
+      removed?.(chat.id)
       if (shown) store.host.navigate({ kind: 'home' })
       close()
     },
@@ -70,8 +73,14 @@ const QUESTIONS: { readonly [K in Kind]: (asked: Asked) => Question } = {
 }
 
 export function ChatQuestions({ store, question, close }: ChatQuestionsProps) {
+  const newWork = useNewWork()
   if (question === null) return <Dialog {...CLOSED} onClose={close} />
-  const asked = QUESTIONS[question.kind]({ store, chat: question.chat, close })
+  const asked = QUESTIONS[question.kind]({
+    store,
+    chat: question.chat,
+    close,
+    removed: newWork?.removed,
+  })
   return <Dialog key={question.kind} open {...asked} onClose={close} />
 }
 

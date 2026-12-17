@@ -73,7 +73,7 @@ export const simpleLevels: Pick<Levels, 'dir' | 'symbols' | 'terminals' | 'probl
       const rows = sessionRows(sources.state().sessions, roots, Date.now())
       return {
         results: filterLevel(text, rows),
-        crumbs: crumb('sessions', 'Chats'),
+        crumbs: crumb('sessions', 'Sessions'),
         partial: false,
       }
     },

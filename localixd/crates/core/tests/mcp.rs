@@ -189,7 +189,8 @@ fn the_latest_declarer_is_asked_and_a_closed_one_is_stood_in_for() {
             .iter()
             .all(|got| !matches!(got, Got::Ask(..)))
     );
-    // The second leaves while asked: the call is answered as for a server nobody serves.
+    // The second leaves while asked: the in-flight call is answered as for a closed client, and
+    // the previous live declarer (`first`) takes over as fallback for subsequent calls.
     rig.close(second);
     assert_eq!(
         replied(&rig, McpCallId::new(2)),
@@ -197,7 +198,12 @@ fn the_latest_declarer_is_asked_and_a_closed_one_is_stood_in_for() {
             json!({ "jsonrpc": "2.0", "id": 2, "result": {} })
         ))
     );
-    // The first did not declare again after the second: nobody serves it now.
+    let _ = post(&mut rig, 9, &url, request(9, "ping"));
+    let (ask, params) = asked_mcp(&mut rig, first);
+    assert_eq!(params["serverId"], "srv-1");
+    rig.answer_ask(first, ask, json!({ "result": {} }));
+    // Once the first also leaves, nobody serves the server and the bridge stands in for it.
+    rig.close(first);
     let closed = |rig: &mut Rig, number: u64, method: &str| match post(
         rig,
         number,
@@ -227,11 +233,12 @@ fn the_latest_declarer_is_asked_and_a_closed_one_is_stood_in_for() {
     );
     assert_eq!(closed(&mut rig, 6, "ping")["result"], json!({}));
     assert!(closed(&mut rig, 7, "resources/list")["error"].is_object());
-    // The first declares it again: it is asked once more.
+    // A client that declares it again is asked once more.
+    let third = rig.client();
     let resume = json!({ "sessionId": id, "cwd": CWD, "mcpServers": browser("srv-3") });
-    rig.request(first, "session/resume", resume);
+    rig.request(third, "session/resume", resume);
     let _ = post(&mut rig, 8, &url, request(8, "tools/call"));
-    assert_eq!(asked_mcp(&mut rig, first).1["serverId"], "srv-3");
+    assert_eq!(asked_mcp(&mut rig, third).1["serverId"], "srv-3");
 }
 
 #[test]

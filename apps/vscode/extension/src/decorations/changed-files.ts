@@ -64,6 +64,7 @@ const DIFFS_OF: DiffsOf = {
   diff: (body) => body.files,
   text: () => [],
   terminal: () => [],
+  image: () => [],
 }
 
 function diffsOf(tool: ToolItem): readonly { readonly path: string; readonly op: DiffOp }[] {

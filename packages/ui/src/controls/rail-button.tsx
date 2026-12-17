@@ -27,7 +27,7 @@ export function RailButton(props: {
       aria-expanded={panel ? active : undefined}
       onClick={onSelect}
       className={cn(
-        'relative flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground lg:size-10',
+        'relative flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground pointer-coarse:size-11 pointer-fine:hover:text-foreground',
         ROW.hover,
         PRESS.icon,
         FOCUS,

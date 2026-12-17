@@ -67,8 +67,19 @@ function computersOf(account: PageAccount, opened: Opened, here: string | null) 
     if (account.gate.view().at === 'sign_in') list.stop()
     list.changed()
   })
+  const resetRefresh = () => {
+    list.stop()
+    void list.refresh()
+  }
   followWake(window, () => void list.refresh())
   followHidden(window, list.stop)
+  // Mobile Chrome may resume from sleep or switch networks without firing `hidden` first, leaving
+  // an old long-poll socket hanging: abort it and read fresh immediately on online/thaw/bfcache.
+  window.addEventListener('online', resetRefresh)
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) resetRefresh()
+  })
+  document.addEventListener('resume', resetRefresh)
   if (pageShown(window)) void list.refresh()
   return list
 }

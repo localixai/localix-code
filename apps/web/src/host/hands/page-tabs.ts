@@ -68,10 +68,16 @@ export class PageTabs {
   }
 
   /** The page an `open` loads in: the one named, else a new page of the chat's. */
-  async forOpen(key: unknown): Promise<{ tab: PageTab; made: null }> {
+  async forOpen(
+    key: unknown,
+    _beside?: boolean,
+    initialUrl?: string,
+  ): Promise<{ tab: PageTab; made: null }> {
     if (typeof key === 'string' && key.trim() !== '') return { tab: this.get(key), made: null }
     const id = newPageId()
-    this.docs.change(this.chat, (now) => opened(now, { kind: 'page', id, url: BLANK }))
+    this.docs.change(this.chat, (now) =>
+      opened(now, { kind: 'page', id, url: initialUrl ?? BLANK }),
+    )
     this.last = id
     return { tab: tabOf(id), made: null }
   }

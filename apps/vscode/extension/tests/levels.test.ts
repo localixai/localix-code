@@ -27,7 +27,7 @@ describe('kinds, chats, problems, filtering', () => {
       'Git',
       'Terminals',
       'Problems',
-      'Chats',
+      'Sessions',
       'GitHub',
     ])
     expect(rows.every((row) => row.ref === null && row.scope !== null)).toBe(true)

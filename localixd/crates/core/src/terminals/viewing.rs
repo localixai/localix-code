@@ -52,7 +52,7 @@ impl Terminals {
                     meta: None,
                 };
                 world.answer_with(from.conn, from.req, &result);
-                return self.at_once(world, at);
+                return terminal.send_frames(world);
             }
             Call::Copy(_) => {
                 let look = viewer.look(engine);
@@ -87,7 +87,7 @@ impl Terminals {
             | Call::OfProcess(_) => {}
         }
         world.answer(from.conn, from.req, Ok(empty()));
-        self.at_once(world, at);
+        terminal.send_frames(world);
     }
 }
 

@@ -62,6 +62,8 @@ describe('a task opened', () => {
     const link = { kind: 'terminal', terminal: 't-1' } as const
     act(driver, { type: 'task.openResource', task: 'a', link, size: null })
     act(driver, { type: 'task.openResource', task: 'a', link, size: { cols: 100, rows: 30 } })
+    // The second resize flushes once the initial attach-time resize settles.
+    driver.answer('_ai.localix/terminals/resize', {})
     expect(driver.count('_ai.localix/terminals/attach')).toBe(1)
     expect(driver.count('_ai.localix/terminals/open')).toBe(0)
     expect(driver.last('_ai.localix/terminals/resize')?.params).toEqual({

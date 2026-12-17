@@ -89,6 +89,8 @@ test('the window keeps where it stands for the next start’s first frame, and a
   const at = { id: 'm1', name: 'Shop', folder: '/w', kept: 'k', closed: true }
   const opened = machineWindow(deps({ storage: none.keeping, at, route: named('s7') }))
   expect(keptPlace(none.keeping)).toEqual({ machine: 'Shop', project: null })
+  expect(none.read).toContain('k.docs')
+  expect(none.read).not.toContain('k.docs./w')
   const { route } = opened.store.snapshot()
   expect(route.kind === 'session' && String(route.session)).toBe('s7')
 })

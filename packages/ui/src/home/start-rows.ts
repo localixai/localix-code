@@ -113,7 +113,7 @@ export function startRows(facts: StartFacts): readonly StartRow[] {
   rows.push(
     row({ id: 'context', glyph: 'mention', label: 'Add context…', action: 'mention', keys: ['@'] }),
     row({ id: 'commands', glyph: 'terminal', label: 'Commands', action: 'command', keys: ['/'] }),
-    row({ id: 'history', glyph: 'history', label: 'Chat history', action: 'history' }),
+    row({ id: 'history', glyph: 'history', label: 'Session history', action: 'history' }),
   )
   if (!facts.inEditor && can.includes('chat.pop')) {
     rows.push(

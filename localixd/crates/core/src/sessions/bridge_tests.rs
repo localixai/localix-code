@@ -81,14 +81,14 @@ fn a_chat_being_made_is_its_session_once_the_store_names_it_with_what_was_declar
     let from = caller(1, 1);
     let chat = bridge.new_chat(from, 0xab);
     assert_eq!(chat, Chat::New(0xab));
-    bridge.declare(&chat, from.conn, &acp("b", "x-1"));
+    bridge.declare(&chat, from.conn, true, &acp("b", "x-1"));
     let given = bridge.servers(Some(BASE), &chat, &acp("b", "x-1"));
     assert_eq!(given[0]["url"], format!("{BASE}/new-00000000000000ab/b"));
     assert_eq!(
         bridge.route("new-00000000000000ab", "b"),
         Some(chat.clone())
     );
-    assert!(bridge.holder(&chat, "b").is_some());
+    assert!(bridge.holder(&chat, "b", |_| true).is_some());
     bridge.remember((&chat, "b"), Kind::ToolsList, &json!({ "tools": [] }));
     let id = SessionId::new("s-1".into());
     bridge.made(from, &id);
@@ -98,7 +98,7 @@ fn a_chat_being_made_is_its_session_once_the_store_names_it_with_what_was_declar
         Some(session.clone())
     );
     assert_eq!(
-        bridge.holder(&session, "b").map(|it| it.conn),
+        bridge.holder(&session, "b", |_| true).map(|it| it.conn),
         Some(from.conn)
     );
     assert!(bridge.remembered(&session, "b", Kind::ToolsList).is_some());
@@ -120,6 +120,112 @@ fn a_large_result_is_relayed_but_not_kept() {
     );
 }
 
+#[test]
+fn a_remote_resume_does_not_steal_window_from_a_local_holder() {
+    let mut bridge = Bridge::default();
+    let chat = Chat::Session(SessionId::new("s-1".into()));
+    let desktop = ConnId::new(1);
+    let phone = ConnId::new(2);
+    bridge.declare(&chat, desktop, true, &acp("window", "window/s-1"));
+    bridge.declare(&chat, phone, false, &acp("window", "window/s-1-phone"));
+    let held = bridge.holder(&chat, "window", |_| true);
+    assert_eq!(
+        held.map(|it| (it.conn, it.server.0.to_string())),
+        Some((desktop, "window/s-1".into()))
+    );
+}
+
+#[test]
+fn closing_a_holder_falls_back_to_the_previous_live_holder() {
+    let mut bridge = Bridge::default();
+    let chat = Chat::Session(SessionId::new("s-1".into()));
+    let first = ConnId::new(1);
+    let second = ConnId::new(2);
+    bridge.declare(&chat, first, true, &acp("browser", "srv-1"));
+    bridge.declare(&chat, second, true, &acp("browser", "srv-2"));
+    assert_eq!(
+        bridge.holder(&chat, "browser", |_| true).map(|it| it.conn),
+        Some(second)
+    );
+    bridge.closed(second);
+    assert_eq!(
+        bridge
+            .holder(&chat, "browser", |_| true)
+            .map(|it| (it.conn, it.server.0.to_string())),
+        Some((first, "srv-1".into()))
+    );
+    bridge.closed(first);
+    assert!(bridge.holder(&chat, "browser", |_| true).is_none());
+}
+
+#[test]
+fn a_remote_session_routes_window_to_a_local_window_host_and_falls_back_when_it_closes() {
+    let mut bridge = Bridge::default();
+    let desktop = ConnId::new(1);
+    let phone = ConnId::new(2);
+    let desktop_chat = Chat::Session(SessionId::new("s-desktop".into()));
+    bridge.declare(
+        &desktop_chat,
+        desktop,
+        true,
+        &acp("window", "window/s-desktop"),
+    );
+
+    let remote_chat = Chat::Session(SessionId::new("s-remote".into()));
+    bridge.declare(
+        &remote_chat,
+        phone,
+        false,
+        &acp("window", "window/s-remote-phone"),
+    );
+
+    // While desktop is connected, remote session's window calls route to desktop dynamically.
+    assert_eq!(
+        bridge.holder(&remote_chat, "window", |_| true).map(|it| (
+            it.conn,
+            it.server.0.to_string(),
+            it.local
+        )),
+        Some((desktop, "window/s-remote".into(), true))
+    );
+
+    // Once desktop disconnects, calls fall back cleanly to the remote holder.
+    bridge.closed(desktop);
+    assert_eq!(
+        bridge.holder(&remote_chat, "window", |_| true).map(|it| (
+            it.conn,
+            it.server.0.to_string(),
+            it.local
+        )),
+        Some((phone, "window/s-remote-phone".into(), false))
+    );
+}
+
+#[test]
+fn closed_tool_message_matches_server_kind() {
+    let window = super::super::bridge_rpc::closed(&json!(1), "window", Kind::ToolsCall, None);
+    let window_text = window["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap_or_default();
+    assert!(window_text.contains("Localix Code window"), "{window_text}");
+    assert!(
+        !window_text.contains("Chrome's side panel"),
+        "{window_text}"
+    );
+
+    let browser = super::super::bridge_rpc::closed(&json!(2), "browser", Kind::ToolsCall, None);
+    let browser_text = browser["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap_or_default();
+    assert!(
+        browser_text.contains("Chrome's side panel"),
+        "{browser_text}"
+    );
+}
+
+/// One entry in the proptest model's holder stack: connection, server id, and whether it is local.
+type ModelHolder = (u64, String, bool);
+
 /// One step of a run against the model.
 #[derive(Debug, Clone)]
 enum Step {
@@ -134,45 +240,57 @@ enum Step {
 
 fn step() -> impl Strategy<Value = Step> {
     prop_oneof![
-        (0..3_u8, 1..4_u64, 0..2_u8, 0..4_u8).prop_map(|(chat, conn, name, id)| Step::Declare {
+        (0..3_u8, 1..5_u64, 0..2_u8, 0..4_u8).prop_map(|(chat, conn, name, id)| Step::Declare {
             chat,
             conn,
             name,
             id
         }),
-        (1..4_u64).prop_map(Step::Close),
+        (1..5_u64).prop_map(Step::Close),
     ]
 }
 
 proptest! {
     #![proptest_config(ProptestConfig { cases: 256, rng_seed: proptest::test_runner::RngSeed::Fixed(7), ..ProptestConfig::default() })]
 
-    /// Whatever declarations and closes come, each server is served by the connection that last
-    /// declared it and has not closed since, with the id it said then.
+    /// Whatever declarations and closes come, each server is served by the latest still-open local
+    /// declarer, else the latest still-open remote declarer, with the id it said then.
     #[test]
-    fn the_holder_is_the_latest_declarer_still_open(steps in proptest::collection::vec(step(), 0..40)) {
+    fn the_holder_is_the_latest_local_else_remote_declarer_still_open(
+        steps in proptest::collection::vec(step(), 0..40)
+    ) {
         let mut bridge = Bridge::default();
-        let mut model: BTreeMap<(u8, u8), (u64, String)> = BTreeMap::new();
+        let mut model: BTreeMap<(u8, u8), Vec<ModelHolder>> = BTreeMap::new();
         for step in steps {
             match step {
                 Step::Declare { chat, conn, name, id } => {
+                    let local = conn <= 2;
                     let server = acp(&format!("n{name}"), &format!("id{id}"));
-                    bridge.declare(&Chat::New(u64::from(chat)), ConnId::new(conn), &server);
-                    model.insert((chat, name), (conn, format!("id{id}")));
+                    bridge.declare(&Chat::New(u64::from(chat)), ConnId::new(conn), local, &server);
+                    let stack = model.entry((chat, name)).or_default();
+                    stack.retain(|(c, _, _)| *c != conn);
+                    stack.push((conn, format!("id{id}"), local));
                 }
                 Step::Close(conn) => {
                     bridge.closed(ConnId::new(conn));
-                    model.retain(|_, (holder, _)| *holder != conn);
+                    for stack in model.values_mut() {
+                        stack.retain(|(c, _, _)| *c != conn);
+                    }
                 }
             }
             for chat in 0..3_u8 {
                 for name in 0..2_u8 {
                     let held = bridge
-                        .holder(&Chat::New(u64::from(chat)), &format!("n{name}"))
+                        .holder(&Chat::New(u64::from(chat)), &format!("n{name}"), |_| true)
                         .map(|it| (it.conn, it.server.0.to_string()));
-                    let expected = model
-                        .get(&(chat, name))
-                        .map(|(conn, id)| (ConnId::new(*conn), id.clone()));
+                    let expected = model.get(&(chat, name)).and_then(|stack| {
+                        stack
+                            .iter()
+                            .rev()
+                            .find(|(_, _, local)| *local)
+                            .or_else(|| stack.last())
+                            .map(|(conn, id, _)| (ConnId::new(*conn), id.clone()))
+                    });
                     prop_assert_eq!(held, expected);
                 }
             }

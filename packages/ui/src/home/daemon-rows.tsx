@@ -54,6 +54,8 @@ export function Row(props: {
   readonly value?: string
   readonly detail?: string
   readonly lead?: ReactNode
+  /** Steps back in soft ink (e.g. an offline computer). */
+  readonly faint?: boolean
   /** It removes or ends something: its name in the error tone, alone, with no chevron. */
   readonly danger?: boolean
   readonly open: () => void
@@ -63,6 +65,7 @@ export function Row(props: {
       type="button"
       className="lx-setting"
       data-danger={props.danger ? '' : undefined}
+      data-faint={props.faint ? '' : undefined}
       data-two={props.detail === undefined ? undefined : true}
       onClick={props.open}
     >

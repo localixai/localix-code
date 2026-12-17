@@ -133,10 +133,29 @@ test('a computer away says what to do there, and leaves the account once asked',
   done()
 })
 
-test('a connected computer is not removed from here: it says to turn it off there', () => {
-  const { element, done } = draw(READY, slotOf({ remove: () => Promise.resolve('removed') }))
-  press(element, 'This Computer')
+test('a connected computer is not removed from here: its note waits under Advanced', () => {
+  const slot = slotOf({
+    list: [
+      ...slotOf().list,
+      {
+        id: 'other-online',
+        name: 'Mac Mini',
+        detail: 'mini.local',
+        way: 'relay',
+        version: '0.11.0',
+        state: { kind: 'ready' },
+        admission: 'account',
+      },
+    ],
+    remove: () => Promise.resolve('removed'),
+  })
+  const { element, done } = draw(READY, slot)
+  press(element, 'Mac Mini')
   expect(element.textContent).not.toContain('Remove from Account…')
+  // Healthy connected computers keep Status calm; the removal note waits inside Advanced.
+  expect(element.textContent).not.toContain('To remove it')
+  act(() => (element.querySelector('.lx-fold-line') as unknown as HTMLElement).click())
+  expect(element.textContent).toContain('To remove it, turn off its remote access')
   done()
 })
 

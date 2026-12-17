@@ -50,9 +50,10 @@ pub(super) fn script(told: Told) -> String {
     )
 }
 
-/// A press on the bar's own ground (none of its controls) moves the window; two zoom it.
+/// A press on a title bar or drag strip's empty ground (none of its controls) moves the window;
+/// two zoom it.
 const BAR: &str = "(() => { const bare = (e) => e.button === 0 && e.target instanceof Element \
-  && e.target.closest('.lx-window #bar') && !e.target.closest('button, a, input, select, [role]'); \
+  && e.target.closest('.lx-window #bar, .lx-window .lx-title-line, [data-window-drag]') && !e.target.closest('button, a, input, select, [role]'); \
   const call = (name) => window.__TAURI_INTERNALS__?.invoke('plugin:window|' + name); \
   document.addEventListener('mousedown', (e) => { if (bare(e) && e.detail === 1) call('start_dragging'); }); \
   document.addEventListener('dblclick', (e) => { if (bare(e)) call('internal_toggle_maximize'); }); })();";
@@ -101,7 +102,7 @@ pub(super) fn plugin() -> TauriPlugin<Wry> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Told, script};
+    use super::{BAR, Told, script};
 
     #[test]
     fn the_page_is_told_glass_and_the_buttons_out_of_full_screen_only() {
@@ -128,5 +129,12 @@ mod tests {
         });
         assert!(told.contains("'data-reduced', true"));
         assert!(told.contains("'data-contrast', true"));
+    }
+
+    #[test]
+    fn drag_bar_covers_wide_narrow_and_gate_strips() {
+        assert!(BAR.contains(".lx-window #bar"));
+        assert!(BAR.contains(".lx-window .lx-title-line"));
+        assert!(BAR.contains("[data-window-drag]"));
     }
 }

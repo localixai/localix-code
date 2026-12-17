@@ -45,15 +45,11 @@ export function agentWindow(
     allowed: () => preferences().agentAccess,
     picture: terminalShot,
     ...(pages === null ? {} : { hands: pages.hands }),
-    // The person's own Chrome, reached through this computer's localixd: offered beside the
-    // window's own pages, with Agent access and Allow Agents to Use Chrome both on.
-    ...(pages === null
-      ? {}
-      : {
-          chrome: () => ({
-            agentAccess: preferences().agentAccess,
-            agentChrome: preferences().agentChrome,
-          }),
-        }),
+    // The person's own Chrome, reached through the machine's localixd: offered whenever Agent
+    // access and Allow Agents to Use Chrome are both on, including on hosts without internal pages.
+    chrome: () => ({
+      agentAccess: preferences().agentAccess,
+      agentChrome: preferences().agentChrome,
+    }),
   }
 }

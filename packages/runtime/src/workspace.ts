@@ -18,7 +18,7 @@ import type {
 import type { Request } from './daemon-files.ts'
 import { joinRoot, projectGit, where } from './git/repos.ts'
 import { keptReads } from './kept-reads.ts'
-import { filesOf } from './project-files.ts'
+import { filesOf, fileTarget } from './project-files.ts'
 import type { ProjectWatch } from './project-watch.ts'
 
 export type FileEntry = FilesListResult['entries'][number]
@@ -150,7 +150,7 @@ export function workspaceOf(daemon: Request, root: string, project?: ProjectWatc
       return each.flat()
     },
     read: (path: string): Promise<Shown> =>
-      request('_ai.localix/files/read', { root, path })
+      request('_ai.localix/files/read', fileTarget(root, path))
         .then(shownOf)
         .catch(() => UNREADABLE),
     /** A changed file's diff: the work tree's, or the index's with `staged`. */

@@ -27,11 +27,16 @@ test('each group of the table is a menu, in its order, with every shortcut once'
     { id: 'settings', title: 'Settings…', keys: 'cmd+,' },
     { id: 'quit', title: 'Quit Localix Code', keys: 'cmd+q' },
   ])
-  // Minimize is the Window menu's, New Chat Pane the Tabs', as the shortcut table groups them.
+  // Minimize is the Window menu's, New Session the Tabs', as the shortcut table groups them.
   const window = groups.find((group) => group.title === 'Window')
   expect(window?.items.at(-1)).toEqual({ id: 'collapse', title: 'Minimize', keys: 'cmd+m' })
   const tabs = groups.find((group) => group.title === 'Tabs')
-  expect(tabs?.items.map((item) => item.id)).toContain('new-chat-pane')
+  expect(tabs?.items).toContainEqual({
+    id: 'new-work-session',
+    title: 'New Session',
+    keys: 'cmd+alt+n',
+  })
+  expect(tabs?.items.map((item) => item.id)).not.toContain('new-chat-pane')
 })
 
 test('the menus carry the chords in effect: the person’s, and none where taken off', () => {

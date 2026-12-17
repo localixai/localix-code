@@ -132,7 +132,7 @@ function Field(props: {
         aria-controls={props.list}
         aria-activedescendant={props.active}
         aria-label="Search the project"
-        placeholder="Search chats, files, commands"
+        placeholder="Search sessions, files, commands"
         value={props.query}
         spellCheck={false}
         autoCapitalize="off"

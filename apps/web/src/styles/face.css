@@ -6,3 +6,19 @@
   font-weight: 100 900;
   font-display: swap;
 }
+
+/* Top drag strip on frameless screens without a workspace title bar (e.g. sign-in gate),
+   active only when the shell places native window buttons over the top edge. */
+[data-window-drag] {
+  display: none;
+}
+
+html[data-buttons]:not([data-full]) [data-window-drag] {
+  display: block;
+  position: fixed;
+  top: 0;
+  left: var(--lx-frame-buttons);
+  right: 0;
+  height: var(--lx-frame-bar);
+  z-index: var(--lx-z-sticky);
+}

@@ -106,3 +106,61 @@ test('a chain counts what ended, what failed and what waits', () => {
     waiting: 1,
   })
 })
+
+test('window browser calls summarize action titles and subjects cleanly for remote viewers', () => {
+  const open = tool('w1', {
+    title: 'mcp__window__window',
+    tool: 'other',
+    input: JSON.stringify({ action: 'open', kind: 'browser', url: 'http://localhost:3000' }),
+  })
+  const openSubject = toolSubject(open, '/w')
+  expect(openSubject).toBe('http://localhost:3000')
+  expect(toolTitle(open, openSubject)).toBe('Open in browser')
+
+  const interact = tool('w2', {
+    title: 'window',
+    tool: 'other',
+    input: JSON.stringify({
+      action: 'interact',
+      tab: 'p:1',
+      fill: { e2: 'hello' },
+      click: 'e3',
+    }),
+  })
+  const interactSub = toolSubject(interact, '/w')
+  expect(interactSub).toBe('fill e2, click e3')
+  expect(toolTitle(interact, interactSub)).toBe('Browser interact')
+
+  const navigate = tool('w3', {
+    title: 'window',
+    tool: 'other',
+    input: JSON.stringify({ action: 'interact', tab: 'p:1', url: 'https://example.com/cart' }),
+  })
+  expect(toolSubject(navigate, '/w')).toBe('navigate https://example.com/cart')
+
+  const stepsCall = tool('w4', {
+    title: 'window',
+    tool: 'other',
+    input: JSON.stringify({ action: 'steps', steps: ['click e1', 'wait Saved', 'read'] }),
+  })
+  const stepsSub = toolSubject(stepsCall, '/w')
+  expect(stepsSub).toBe('3 steps')
+  expect(toolTitle(stepsCall, stepsSub)).toBe('Browser steps')
+
+  const shotTab = tool('w5', {
+    title: 'mcp__window__window',
+    tool: 'other',
+    input: JSON.stringify({ action: 'screenshot', tab: 'p:1' }),
+  })
+  const shotTabSub = toolSubject(shotTab, '/w')
+  expect(shotTabSub).toBe('p:1')
+  expect(toolTitle(shotTab, shotTabSub)).toBe('Screenshot')
+
+  const shotBrowser = tool('w6', {
+    title: 'window',
+    tool: 'other',
+    input: JSON.stringify({ action: 'screenshot' }),
+  })
+  expect(toolSubject(shotBrowser, '/w')).toBe('browser')
+  expect(toolTitle(shotBrowser, 'browser')).toBe('Screenshot')
+})

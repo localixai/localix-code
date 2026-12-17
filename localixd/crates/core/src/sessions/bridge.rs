@@ -65,6 +65,9 @@ pub(super) enum Chat {
 /// `mcpCapabilities.http` (`acp1`, D3).
 const TAKES_HTTP: [&str; 3] = ["session", "mcp", "http"];
 
+/// The server name of a Localix Code window (`window/<chat>`), served dynamically by local hosts.
+pub(super) const WINDOW_SERVER: &str = "window";
+
 /// What an address of a session being made starts with; a session id (a UUID) never does.
 const NEW: &str = "new-";
 
@@ -87,11 +90,13 @@ impl Chat {
     }
 }
 
-/// The client connection that serves a server now, and its id for it there.
+/// A client connection that serves a server, its id for it there, and whether it is local.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Holder {
     pub(super) conn: ConnId,
     pub(super) server: McpServerAcpId,
+    /// Whether the declaring connection is a local peer on this machine (`device.is_here()`).
+    pub(super) local: bool,
 }
 
 /// A chat's server: the key of every map below.
@@ -106,8 +111,12 @@ pub(super) struct Bridge {
     making: Lru<u64, Option<SessionId>>,
     /// The `session/new` requests whose session is not made yet, with their chat's number.
     asked: Lru<Caller, u64>,
-    /// Who serves each server now.
-    holders: Lru<Server, Holder>,
+    /// Who serves each server now, oldest first, one entry a connection: local holders take
+    /// precedence over remote ones, and closing a holder falls back to the previous live one.
+    holders: Lru<Server, Vec<Holder>>,
+    /// Live local connections that have declared `"window"`, oldest first, one entry a connection:
+    /// they can dynamically serve `"window/<chat>"` for sessions started remotely.
+    window_hosts: Vec<ConnId>,
     /// The `acp` servers each chat was last given, for a read that names none.
     tools: Lru<Chat, Vec<Value>>,
     /// The last `initialize` and `tools/list` results relayed for each server.
@@ -223,13 +232,26 @@ impl Bridge {
     }
 
     /// `conn` named `mcp` in a request on `chat`: it serves each `acp` server there from now.
-    pub(super) fn declare(&mut self, chat: &Chat, conn: ConnId, mcp: &Value) {
+    pub(super) fn declare(&mut self, chat: &Chat, conn: ConnId, local: bool, mcp: &Value) {
         for acp in mcp.as_array().into_iter().flatten().filter_map(acp_of) {
+            let is_window = acp.name == WINDOW_SERVER;
+            let key = (chat.clone(), acp.name);
             let holder = Holder {
                 conn,
                 server: acp.server_id,
+                local,
             };
-            self.holders.put((chat.clone(), acp.name), holder);
+            if let Some(stack) = self.holders.get_mut(&key) {
+                stack.retain(|entry| entry.conn != conn);
+                stack.push(holder);
+                self.holders.touch(&key);
+            } else {
+                self.holders.put(key, vec![holder]);
+            }
+            if local && is_window {
+                self.window_hosts.retain(|&host| host != conn);
+                self.window_hosts.push(conn);
+            }
         }
         self.holders.bound(MOST_ADDRESSES);
     }
@@ -242,14 +264,18 @@ impl Bridge {
     /// `conn` closed: it serves nothing, and a `session/new` of its own makes no chat any more.
     pub(super) fn closed(&mut self, conn: ConnId) {
         self.browser.retain(|holder| holder.conn != conn);
-        let held: Vec<Server> = self
-            .holders
-            .keys()
-            .filter(|server| self.holders.get(server).is_some_and(|it| it.conn == conn))
-            .cloned()
-            .collect();
-        for server in held {
-            self.holders.remove(&server);
+        self.window_hosts.retain(|&host| host != conn);
+        let keys: Vec<Server> = self.holders.keys().cloned().collect();
+        for server in keys {
+            let empty = if let Some(stack) = self.holders.get_mut(&server) {
+                stack.retain(|holder| holder.conn != conn);
+                stack.is_empty()
+            } else {
+                false
+            };
+            if empty {
+                self.holders.remove(&server);
+            }
         }
         let asked: Vec<Caller> = self
             .asked
@@ -278,9 +304,36 @@ impl Bridge {
         }
     }
 
-    /// Who serves `name` in `chat` now.
-    pub(super) fn holder(&self, chat: &Chat, name: &str) -> Option<&Holder> {
-        self.holders.get(&(chat.clone(), name.to_owned()))
+    /// Who serves `name` in `chat` now among connections where `live` holds: prefers the latest
+    /// live local holder in the stack, then any live local `"window"` host (synthesizing
+    /// `window/<chat>`), and finally falls back to the latest live remote holder in the stack.
+    pub(super) fn holder(
+        &self,
+        chat: &Chat,
+        name: &str,
+        live: impl Fn(ConnId) -> bool,
+    ) -> Option<Holder> {
+        let stack = self.holders.get(&(chat.clone(), name.to_owned()));
+        if let Some(local) = stack.and_then(|holders| {
+            holders
+                .iter()
+                .rev()
+                .find(|holder| holder.local && live(holder.conn))
+        }) {
+            return Some(local.clone());
+        }
+        if name == WINDOW_SERVER
+            && let Some(&conn) = self.window_hosts.iter().rev().find(|&&conn| live(conn))
+        {
+            return Some(Holder {
+                conn,
+                server: McpServerAcpId::new(format!("{WINDOW_SERVER}/{}", chat.segment())),
+                local: true,
+            });
+        }
+        stack
+            .and_then(|holders| holders.iter().rev().find(|holder| live(holder.conn)))
+            .cloned()
     }
 
     /// Keeps a result relayed for `name` in `chat`, when it is one a closed client stands in for

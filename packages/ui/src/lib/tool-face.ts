@@ -9,6 +9,7 @@ import type { IconName } from './icon-names.ts'
 import { relativeTo } from './paths.ts'
 import type { Step } from './rows.ts'
 import { chainTools } from './rows.ts'
+import { windowSubject, windowTitle } from './window-face.ts'
 
 interface KindFace {
   /** The present verb, for a call at work or a single call: "Read", "Edit". */
@@ -61,8 +62,10 @@ export function stepState(tool: ToolItem, asked: boolean): StepState {
 
 const SUBJECT_KEYS = ['command', 'file_path', 'path', 'pattern', 'query', 'url', 'description']
 
-/** The first of the input's well-known keys, when the input is a JSON object. */
+/** The first of the input's well-known keys, or a `window` action summary, when input is JSON. */
 function inputSubject(input: string | null): string {
+  const fromWindow = windowSubject(input)
+  if (fromWindow !== null) return fromWindow
   if (!input) return ''
   try {
     const parsed: unknown = JSON.parse(input)
@@ -87,6 +90,8 @@ export function toolSubject(tool: ToolItem, cwd: string | null): string {
 /** The call's own words when short and not ending in its subject, else its kind's verb. */
 export function toolTitle(tool: ToolItem, subject: string): string {
   const title = tool.title.trim()
+  const fromWindow = windowTitle(title, tool.input)
+  if (fromWindow !== null) return fromWindow
   // "Read src/a.ts" beside the subject src/a.ts says it twice: the verb is enough.
   const repeats = subject !== '' && title.endsWith(subject)
   if (title && !repeats && title.length <= 48) return title

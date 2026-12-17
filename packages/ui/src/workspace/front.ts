@@ -14,8 +14,8 @@ import type { PageStore } from '../page/store.ts'
 import type { Placed } from './asked-terminals.ts'
 import { useAskedTerminals } from './asked-terminals.ts'
 import type { useWorkDocs } from './docs-store.ts'
-import type { Doc } from './docs.ts'
-import { docKey, terminalOf } from './docs.ts'
+import type { Doc, WorkDocs } from './docs.ts'
+import { docKey, opened, terminalOf } from './docs.ts'
 import { useLooking } from './looking.ts'
 import { splitBeside } from './splits.ts'
 import { usePageSnapshot } from './snapshot.ts'
@@ -46,20 +46,21 @@ export interface Front {
 export function useFront(work: Work, route: Route, shut: () => void, docsOver = false): Front {
   const [chatOpen, setOpen] = useState(true)
   const [chatFront, setChatFront] = useState(true)
-  const lastRoute = useRef(route)
-  useEffect(() => {
-    if (route === lastRoute.current) return
-    lastRoute.current = route
+  const [lastRoute, setLastRoute] = useState(route)
+  // Reset synchronously on route change so the next session's sheet never flashes for one frame.
+  const switched = route !== lastRoute
+  if (switched) {
+    setLastRoute(route)
     setOpen(true)
     setChatFront(true)
-  }, [route])
+  }
   const toDoc = () => {
     setChatFront(false)
     if (!docsOver) shut()
   }
   return {
-    chatOpen,
-    chatFront,
+    chatOpen: switched ? true : chatOpen,
+    chatFront: switched ? true : chatFront,
     closeChat: () => {
       setOpen(false)
       setChatFront(false)
@@ -104,6 +105,25 @@ export interface Terminals {
   readonly shellOff: (() => void) | null
 }
 
+/** Places a newly started terminal into the session that requested it; returns true when shown now. */
+function placeTerminal(doc: Doc, placed: Placed, work: Work, front: Front): boolean {
+  const { split } = placed
+  const attach = (now: WorkDocs) =>
+    split === null
+      ? opened(now, doc)
+      : splitBeside(now, split.beside, doc, { across: split.across })
+  if (placed.session !== work.session) {
+    work.changeIn(placed.session, attach)
+    return false
+  }
+  if (split === null) front.open(doc)
+  else {
+    work.change(attach)
+    front.toDoc()
+  }
+  return true
+}
+
 export function useTerminals(
   store: PageStore,
   work: Work,
@@ -125,22 +145,18 @@ export function useTerminals(
   const [explaining, explain] = useState(false)
   const { host } = store
   const hide = useCallback((pane: string) => host.post({ type: 'term.hide', pane }), [host])
-  // A new shell is opened as any document is (`front.open`), or split beside the pane it was
-  // asked from; its request follows its own pane, never the main one (`asked-terminals.ts`).
+  // A new shell is opened in the session that requested it (`placed.session`), never leaking into
+  // another session if the user switched before localixd answered (`asked-terminals.ts`).
   const asked = useAskedTerminals(
     view.terminals,
-    (id, placed) => {
-      const doc: Doc = { kind: 'terminal', id }
-      if (placed === null) return front.open(doc)
-      work.change((now) => splitBeside(now, placed.beside, doc, { across: placed.across }))
-      front.toDoc()
-    },
+    (id, placed) => placeTerminal({ kind: 'terminal', id }, placed, work, front),
     hide,
   )
-  const ask = (cwd: string, placed: Placed) => {
+  const ask = (cwd: string, split: Placed['split']) => {
     if (shellOff) return explain(true)
     if (!ready) return showToast('The computer is not connected yet', 'error')
     const size = fitTerminal(800, 480, terminalFont())
+    const placed: Placed = { session: work.session, split }
     asked.ask(placed, (pane) => host.post({ type: 'term.new', pane, cwd, ...size }))
   }
   const addIn = (cwd: string) => ask(cwd, null)

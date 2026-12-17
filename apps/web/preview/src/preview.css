@@ -19,7 +19,7 @@
   border: 0;
   border-radius: var(--lx-radius-3);
   background: var(--lx-fg);
-  color: var(--lx-bg);
+  color: var(--lx-on-ink);
   font: inherit;
   font-weight: 500;
 }

@@ -9,6 +9,7 @@ import type { KeyboardEvent, ReactNode } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
 import { Icon } from '../icons/icon.tsx'
+import type { IconName } from '../lib/icon-names.ts'
 import { backPlaces } from './places-over.ts'
 import { SearchField } from '../controls/fields.tsx'
 
@@ -51,15 +52,19 @@ function Words(props: { readonly label: string; readonly detail?: string | undef
   )
 }
 
-/** One row: its words, and a check at its end on the one in use; `faint` for one out of reach. */
+/** One row: its words, optional trailing value/check/chevron, and an optional visible sibling
+ *  action button (e.g. Manage on a computer row). `faint` dims unreachable items. */
 export function PlaceRow(props: {
   readonly label: string
   readonly detail?: string | undefined
+  readonly value?: string | undefined
   readonly current?: boolean
+  readonly trailing?: 'chevron'
   readonly faint?: boolean
   readonly run: () => void
+  readonly act?: { readonly label: string; readonly icon: IconName; readonly run: () => void }
 }) {
-  return (
+  const row = (
     <button
       type="button"
       className="lx-places-row"
@@ -68,8 +73,18 @@ export function PlaceRow(props: {
       onClick={props.run}
     >
       <Words label={props.label} detail={props.detail} />
-      {props.current ? <Icon name="check" size={16} className="lx-places-end" /> : null}
+      {props.value ? <span className="lx-places-value">{props.value}</span> : null}
+      {props.trailing === 'chevron' ? (
+        <Icon name="chevron-right" size={16} className="lx-places-end" />
+      ) : null}
     </button>
+  )
+  if (!props.act) return row
+  return (
+    <div className="lx-places-item">
+      {row}
+      <IconButton icon={props.act.icon} label={props.act.label} onClick={props.act.run} />
+    </div>
   )
 }
 

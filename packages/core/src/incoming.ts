@@ -28,6 +28,7 @@ import {
   onTerminalSecret,
   onTerminalTitle,
   onTermOpened,
+  onTermSettled,
 } from './person-terminals.ts'
 import {
   onTerminalFolder,
@@ -169,8 +170,9 @@ const ANSWERS: Answers = {
     ok: (tx, tag, result) => {
       if (tag.action === 'list') onTerminalsListed(tx, result)
       if (tag.action === 'open') onTermOpened(tx, result, tag.pane)
+      onTermSettled(tx, tag.action, tag.pane, tag.id)
     },
-    fail: (tx, tag, error) => onTermFailed(tx, tag.action, error, tag.pane),
+    fail: (tx, tag, error) => onTermFailed(tx, tag, error),
   },
   watch: {
     ok: quiet,

@@ -22,7 +22,7 @@ const SOURCES = {
 describe('contentSecurityPolicy', () => {
   test('nothing by default; images, styles and fonts from the extension; scripts by nonce', () => {
     expect(contentSecurityPolicy('SRC', 'N')).toBe(
-      "default-src 'none'; img-src SRC data:; style-src SRC 'unsafe-inline'; script-src 'nonce-N'; font-src SRC",
+      "default-src 'none'; img-src SRC data: blob:; style-src SRC 'unsafe-inline'; script-src 'nonce-N'; font-src SRC",
     )
   })
 })
@@ -58,7 +58,8 @@ describe('waitPageHtml', () => {
   const words = { line: 'Works in a <trusted> folder.', action: 'Trust This Folder…' }
   const html = waitPageHtml(SOURCES, words)
 
-  test('one quiet line and one ink button, its words made safe', () => {
+  test('one quiet line and one ink button inside the app ground, its words made safe', () => {
+    expect(html).toContain('<div class="lx-ground lx-app">')
     expect(html).toContain('<p class="lx-wait-hint">Works in a &lt;trusted&gt; folder.</p>')
     expect(html).toContain(
       '<button type="button" class="lx-button lx-button-ink">Trust This Folder…</button>',
