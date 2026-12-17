@@ -186,6 +186,9 @@ Each of these has already cost a round.
   Desktop or Downloads, and no other program run that might read there. macOS asks the person
   each time, and again after every rebuild, since a new signature is a new app to it. Read the
   app's own records and the agents' config files instead, and start a program only to repair.
+  The one program the app starts unasked is its own engine: as it opens it installs localixd when
+  there is none and starts `serve`, with nobody signed in yet (owner, 2026-12-17: the engine is
+  the app's to set up at once, not the account's), on a thread of its own, never the window's.
 - **Nothing waits for a chance redraw.** What must be shown is shown when its cause happens,
   with the window in front or behind.
 - **Nothing is written into an agent's settings or the person's home.** A terminal of the app

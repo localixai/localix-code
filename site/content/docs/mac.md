@@ -18,7 +18,7 @@ The script takes the latest release, checks it against the release's `SHA256SUMS
 
 The app reaches this Mac's localixd through its socket. It looks for localixd where your login shell looks: `LOCALIX_CODE_LOCALIXD` when you set it, then your shell's `PATH`, then `~/.local/bin`, then the copies in `~/.localixd/bin`. A copy older than the app needs counts as missing.
 
-With none, the app installs the latest signed release into `~/.localixd/bin`, checking the checksums' signature and the archive's checksum first. It updates only a copy it put there, at its start and at most hourly. Settings › localixd shows the version and the state, with Restart.
+As it opens, before you sign in, the app starts localixd; with none, it first installs the latest signed release into `~/.localixd/bin`, checking the checksums' signature and the archive's checksum. It updates only a copy it put there, at its start and at most hourly. Settings › localixd shows the version and the state, with Restart.
 
 ## Updates
 

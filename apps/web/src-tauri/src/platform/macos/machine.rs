@@ -4,12 +4,15 @@
 //! page. One JSON-RPC message is one call one way (`machine_send`) and one message on the page's
 //! channel the other (`{"text"}`, and `{"end"}` with why once the connection is gone). A `serve`
 //! not running is started by the copy the keeper chooses, installed first when there is none
-//! (`find.rs`); each connection is a moment to look for a newer release, at most hourly.
+//! (`find.rs`); each connection is a moment to look for a newer release, at most hourly. The app
+//! does the same once as it opens (`begin`), whoever is signed in and before any window asks: the
+//! engine is the app's own to set up, never the account's (owner, 2026-12-17).
 
 mod find;
 mod ws;
 
 use std::collections::HashMap;
+use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -47,6 +50,29 @@ fn target(machine: Option<&str>) -> Result<String, String> {
         }
         Some(_) => Err("not a machine of the account".to_owned()),
     }
+}
+
+/// This Mac's `serve` made to run as the app opens, on a thread of its own: its copy installed
+/// when there is none, with nobody signed in and no window asking yet. A start that does not go
+/// is said by the first connection, which tries it again (`connected`).
+pub(crate) fn begin(keeper: &Arc<Keeper>) {
+    let keeper = Arc::clone(keeper);
+    let begun = std::thread::Builder::new()
+        .name("localixd-start".into())
+        .spawn(move || {
+            let listens = find::socket().is_some_and(|socket| UnixStream::connect(socket).is_ok());
+            if let Err(why) = running(listens, || find::start(&keeper)) {
+                eprintln!("localixd: {}", why.said());
+            }
+        });
+    if let Err(why) = begun {
+        eprintln!("localixd: not started as the app opened (no thread: {why})");
+    }
+}
+
+/// `serve` running: left alone where it `listens` already, else started.
+fn running(listens: bool, start: impl FnOnce() -> Result<(), Unreached>) -> Result<(), Unreached> {
+    if listens { Ok(()) } else { start() }
 }
 
 /// The socket's WebSocket at `target`, with `serve` started first when none answers.
@@ -151,7 +177,31 @@ pub(crate) fn machine_home() -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::target;
+    use std::cell::Cell;
+
+    use super::{Unreached, running, target};
+
+    #[test]
+    fn a_serve_that_listens_is_left_alone_and_one_that_does_not_is_started() {
+        let started = Cell::new(0);
+        let start = || {
+            started.set(started.get() + 1);
+            Ok(())
+        };
+        assert!(running(true, start).is_ok());
+        assert_eq!(started.get(), 0, "a running serve is not started again");
+        assert!(running(false, start).is_ok());
+        assert_eq!(started.get(), 1);
+    }
+
+    #[test]
+    fn a_start_that_does_not_go_says_why() {
+        let failed = running(false, || Err(Unreached::NotStarted("no".into())));
+        assert_eq!(
+            failed.map_err(|why| why.said()),
+            Err("localixd did not start: no".to_owned())
+        );
+    }
 
     #[test]
     fn this_mac_is_its_own_acp_and_another_machine_is_named_by_its_device() {
