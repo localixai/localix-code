@@ -6,9 +6,10 @@
 //! entry is written by the device that approves it. An entry naming a request (`rid`) is the add
 //! that finishes it (`log_settle.rs`).
 
+use crate::bearer::admit_either;
 use crate::relay::Relay;
 use crate::trust;
-use crate::upgrade::{admit_either, status};
+use crate::upgrade::status;
 use axum::body::{Body, to_bytes};
 use axum::http::{HeaderValue, Request, Response, StatusCode, header};
 use relay_application::NotTaken;
@@ -17,7 +18,7 @@ use std::sync::Arc;
 
 /// `GET /v1/log`.
 pub(crate) async fn read(relay: Arc<Relay>, req: Request<Body>) -> Response<Body> {
-    let admitted = match admit_either(&relay, req.headers()).await {
+    let admitted = match admit_either(&relay, "log", req.headers()).await {
         Ok((admitted, _page)) => admitted,
         Err(turned) => return turned.answer(),
     };
@@ -35,7 +36,7 @@ pub(crate) async fn read(relay: Arc<Relay>, req: Request<Body>) -> Response<Body
 
 /// `POST /v1/log`.
 pub(crate) async fn append(relay: Arc<Relay>, req: Request<Body>) -> Response<Body> {
-    let admitted = match admit_either(&relay, req.headers()).await {
+    let admitted = match admit_either(&relay, "log", req.headers()).await {
         Ok((_page, true)) => return status(StatusCode::FORBIDDEN),
         Ok((admitted, false)) => admitted,
         Err(turned) => return turned.answer(),

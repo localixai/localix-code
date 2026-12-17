@@ -5,9 +5,10 @@
 //! open is answered alike, with nothing moved; a device's own token is `401`. A token of a grant
 //! (`gid`) other than the one the device's sockets were opened under is `403 {"error":"grant"}`.
 
+use crate::bearer::admit_either;
 use crate::log::json;
 use crate::relay::Relay;
-use crate::upgrade::{admit_either, status};
+use crate::upgrade::status;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, Response, StatusCode};
 use relay_wire::{TICKET_ASK_MOST, read_renew_ask, renew_json};
@@ -15,7 +16,7 @@ use std::sync::Arc;
 
 /// `POST /v1/renew`.
 pub(crate) async fn renew(relay: Arc<Relay>, req: Request<Body>) -> Response<Body> {
-    let (admitted, page) = match admit_either(&relay, req.headers()).await {
+    let (admitted, page) = match admit_either(&relay, "renew", req.headers()).await {
         Ok(admitted) => admitted,
         Err(turned) => return turned.answer(),
     };

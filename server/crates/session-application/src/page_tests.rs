@@ -104,3 +104,50 @@ fn a_keep_asks_a_fresh_token_within_five_minutes() {
         Some("renew relay-2 0123456789abcdef0123456789abcdef")
     );
 }
+
+#[test]
+fn the_computers_are_the_relays_body_as_it_came() {
+    let (s, fakes) = service();
+    assert_eq!(now_of(s.computers(None)), Err(Refusal::SignedOut));
+    let cookie = signed_in(&s, &fakes);
+    fakes
+        .refresh
+        .lock()
+        .unwrap()
+        .push(tokens("relay-1", "rt-1", 1000));
+    assert_eq!(now_of(s.computers(Some(&cookie))), Ok(b"[]".to_vec()));
+    assert_eq!(fakes.asked("computers"), ["computers relay-1"]);
+}
+
+#[test]
+fn a_computer_is_taken_off_and_one_on_its_link_is_refused_linked() {
+    let (s, fakes) = service();
+    let device = DeviceId::parse(&"a".repeat(32)).unwrap();
+    assert_eq!(
+        now_of(s.forget_computer(None, &device)),
+        Err(Refusal::SignedOut)
+    );
+    let cookie = signed_in(&s, &fakes);
+    fakes
+        .refresh
+        .lock()
+        .unwrap()
+        .push(tokens("relay-1", "rt-1", 1000));
+    assert_eq!(now_of(s.forget_computer(Some(&cookie), &device)), Ok(()));
+    *fakes.forget.lock().unwrap() = Some(Relayed::Refused(409));
+    assert_eq!(
+        now_of(s.forget_computer(Some(&cookie), &device)),
+        Err(Refusal::Linked)
+    );
+    *fakes.forget.lock().unwrap() = Some(Relayed::Refused(401));
+    assert_eq!(
+        now_of(s.forget_computer(Some(&cookie), &device)),
+        Err(Refusal::Relay)
+    );
+    *fakes.forget.lock().unwrap() = Some(Relayed::Unreachable);
+    assert_eq!(
+        now_of(s.forget_computer(Some(&cookie), &device)),
+        Err(Refusal::Unavailable)
+    );
+    assert_eq!(fakes.asked("forget").len(), 4);
+}

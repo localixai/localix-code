@@ -108,4 +108,8 @@ pub trait Relay: Send + Sync {
     ) -> UpstreamCall<'a, Relayed<(String, u64)>>;
     /// `POST /v1/renew` for `device`: the deadline its sockets now have.
     fn renew<'a>(&'a self, token: &'a str, device: &'a DeviceId) -> UpstreamCall<'a, Relayed<u64>>;
+    /// `GET /v1/computers`: its body as it came.
+    fn computers<'a>(&'a self, token: &'a str) -> UpstreamCall<'a, Relayed<Vec<u8>>>;
+    /// `DELETE /v1/computers/<device>`: taken off (`204`), or the relay's other status.
+    fn forget<'a>(&'a self, token: &'a str, device: &'a DeviceId) -> UpstreamCall<'a, Relayed<()>>;
 }

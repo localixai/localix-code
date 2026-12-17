@@ -180,9 +180,11 @@ export function useRelay({ limits, timing, ttl = {}, pages = false } = {}) {
       }
       // An access token for the relay as localixd gets one: the issuer's, its `aud` the relay.
       // `plain` is the same person's token for the issuer's own audience; `renew()` the next one.
-      const token = async (user = person()) => {
-        const renew = async () => mint(user.sub, DAEMON, relay.origin)
-        return { access: await renew(), plain: mint(user.sub, DAEMON, issued.issuer), renew }
+      // `gid` names the sign-in (the grant) every token of it was issued under, when given.
+      const token = async (user = person(), { gid } = {}) => {
+        const extra = gid ? { gid } : {}
+        const renew = async () => mint(user.sub, DAEMON, relay.origin, extra)
+        return { access: await renew(), plain: mint(user.sub, DAEMON, issued.issuer, extra), renew }
       }
       // A page's token for the relay: the client `code-web`.
       // `gid` names the sign-in the token was issued under, when given.
@@ -215,9 +217,47 @@ export async function proven(env, path, token, dev, { tamper = (m) => m, pending
   return ws
 }
 
-export function hello(name = 'laptop', { noise = randomBytes(32) } = {}) {
-  return { name, hostname: `${name}.local`, version: '0.9.0', noise: b64url(noise) }
+// A machine's hello; `admission` and `platform` are said only when given.
+export function hello(name = 'laptop', { noise = randomBytes(32), admission, platform } = {}) {
+  const said = { name, hostname: `${name}.local`, version: '0.9.0', noise: b64url(noise) }
+  if (admission !== undefined) said.admission = admission
+  if (platform !== undefined) said.platform = platform
+  return said
 }
+
+// A machine's link in `account` admission (docs/RELAY.md, "Admission by the account"), the log
+// asked nothing: proven pending, its hello sent, the log's tip read; resolves once
+// `/v1/machines` lists it.
+export async function accountLink(env, token, dev, h = hello('box', { admission: 'account', platform: 'linux' })) {
+  const ws = await proven(env, '/v1/link', token, dev, { pending: true })
+  ws.sendText(JSON.stringify({ hello: h }))
+  const first = await nextJson(ws, 10000, { log: true })
+  assert.deepEqual(Object.keys(first), ['log'], `the first frame of a link is ${JSON.stringify(first)}`)
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    if ((await machines(env, token)).json.some((m) => m.device === dev.id)) return ws
+    await wait(20)
+  }
+  throw new Error(`the link of ${dev.id} was not listed`)
+}
+
+// `method path` under the relay with `token` as the bearer and `body` as JSON, when given.
+export async function call(env, method, path, { token, body, origin } = {}) {
+  const headers = { 'content-type': 'application/json' }
+  if (token) headers.authorization = `Bearer ${token}`
+  if (origin) headers.origin = origin
+  const res = await fetch(`${env.origin}${path}`, { method, headers, body })
+  const text = await res.text()
+  let json = null
+  try {
+    json = JSON.parse(text)
+  } catch {
+    json = null
+  }
+  return { status: res.status, headers: res.headers, json, text }
+}
+
+// `GET /v1/computers` with `token`.
+export const computers = (env, token) => call(env, 'GET', '/v1/computers', { token })
 
 // A machine's link: proven (one of its account's log), its hello sent and the log's tip it is
 // told first read; resolves once `/v1/machines` lists it.

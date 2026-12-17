@@ -5,7 +5,9 @@
 //! limit. A newer link of the device ends it `4409`; its removal from the log `4410`; its token's
 //! `exp` `4401`; a restart ends it with `restarting`, then `1012`. What it leaves (its spare,
 //! clients waiting on it) goes with it. A device the log does not hold keeps its link pending:
-//! it is not listed, and may only read and append to the log and ask to be enrolled.
+//! it is not listed, and may only read and append to the log and ask to be enrolled, unless its
+//! hello says it admits by the account. The link's row in its account's computers is upserted
+//! when it opens and given its `seen` when it ends (`1013` when it cannot be written).
 
 use crate::enroll::on_text;
 use crate::fate::Watch;
@@ -27,26 +29,63 @@ const QUEUE: usize = 64;
 
 /// Serves a proven link.
 pub(crate) async fn serve(relay: Arc<Relay>, mut ws: Ws, who: Who) {
+    let (account, device) = (&who.proven.account, &who.proven.device);
     let Ok(hello) = hello(&relay, &mut ws).await else {
         relay.metrics.refused("bad_hello");
+        trail::link_ended(device, Close::BadHello);
         return close(ws, Close::BadHello).await;
     };
     let (tx, mut rx) = mpsc::channel(QUEUE);
-    let (account, device) = (&who.proven.account, &who.proven.device);
-    let mut fate = relay.fates.watch(account, device, who.admitted.exp);
+    let fate = relay.fates.watch(account, device, who.admitted.exp);
+    let mut fate = fate.heeding(hello.admission().heeds_log());
     let conn = relay.presence.conn();
-    if let Err(why) = place(&relay, &who, (conn, hello), tx) {
+    if let Err(why) = place(&relay, &who, (conn, hello.clone()), tx) {
+        trail::link_ended(device, why);
         return close(ws, why).await;
     }
     relay.fates.linked(account, device, conn, who.admitted.exp);
-    let why = match greet(&relay, &mut ws, &who).await {
+    let why = match opened(&relay, &mut ws, &who, &hello).await {
         Ok(()) => run(&relay, &mut ws, &mut rx, (&who, conn), &mut fate).await,
         Err(why) => why,
     };
+    ended(&relay, ws, (&who, conn), why).await;
+}
+
+/// What a link does once placed: its row listed, then the log's tip and what waits for it.
+async fn opened(relay: &Relay, ws: &mut Ws, who: &Who, hello: &Hello) -> Result<(), Close> {
+    listed(relay, who, hello).await?;
+    greet(relay, ws, who).await
+}
+
+/// The link `conn` of `who` ended with `why`: out of presence, its row seen now, closed.
+async fn ended(relay: &Relay, ws: Ws, (who, conn): (&Who, ConnId), why: Close) {
+    let (account, device) = (&who.proven.account, &who.proven.device);
     drop(relay.presence.unlink(device, conn));
     relay.fates.unlinked(account, device, conn);
+    if relay.computers.left(account, device).await.is_err() {
+        trail::computer_unwritten(device, "seen");
+    }
     trail::link_ended(device, why);
     close(ws, why).await;
+}
+
+/// The link's row in its account's computers, upserted from its hello with remote access on;
+/// the rows of the account's other links never give way to it. `1013` while the store cannot
+/// be written: the list would not say the machine is there.
+async fn listed(relay: &Relay, who: &Who, hello: &Hello) -> Result<(), Close> {
+    let (account, device) = (&who.proven.account, &who.proven.device);
+    let held: Vec<_> = relay
+        .presence
+        .links_of(account)
+        .into_iter()
+        .map(|(d, _)| d)
+        .collect();
+    let grant = who.admitted.grant.clone();
+    let written = relay.computers.linked(account, device, hello, grant, &held);
+    written.await.map_err(|_down| {
+        trail::computer_unwritten(device, "linked");
+        Close::Unavailable
+    })
 }
 
 /// The link's place in presence: the device's older link is told it was replaced.
@@ -62,6 +101,7 @@ fn place(
         conn,
         hello,
         since: relay.clock.now().secs(),
+        grant: who.admitted.grant.clone(),
         link,
     };
     match relay.presence.link(arrival) {

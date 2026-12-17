@@ -30,6 +30,8 @@ toml.workspace = true
 # The log on stderr.
 tracing.workspace = true
 tracing-subscriber.workspace = true
+# The log's errors and panics to Sentry, when SESSION_SENTRY_DSN names a project.
+sentry.workspace = true
 
 [[bin]]
 name = "session-server"

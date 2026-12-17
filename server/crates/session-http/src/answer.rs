@@ -37,6 +37,7 @@ pub(crate) fn refused(r: Refusal) -> Response<Body> {
         Refusal::Unavailable => unavailable(),
         Refusal::Relay => refusal(StatusCode::BAD_GATEWAY, "relay"),
         Refusal::Untrusted => refusal(StatusCode::FORBIDDEN, "untrusted"),
+        Refusal::Linked => refusal(StatusCode::CONFLICT, "linked"),
     }
 }
 

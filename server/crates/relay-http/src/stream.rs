@@ -3,7 +3,9 @@
 //! link and the client waits, up to the pairing limit, for the machine to dial
 //! `/v1/stream/<id>`. A machine away, another account's, one that does not dial in time, and a
 //! dial of an id the device does not hold are all `4404`; a device at its most streams is `4429`.
-//! Either end outside its account's trust log is `4403` (docs/RELAY.md, "Admission by the log").
+//! Either end outside its account's trust log is `4403` (docs/RELAY.md, "Admission by the log"),
+//! unless the machine admits by the account: then every client of its account reaches it
+//! ("Admission by the account").
 
 use crate::pump::{End, pump};
 use crate::relay::{Joining, LinkCmd, Relay, Who};
@@ -18,12 +20,14 @@ use tokio::time::timeout;
 /// How many times a client tries a spare that ended as it was taken before it is offline.
 const TRIES: usize = 2;
 
-/// A machine dialled the stream `id`. Only a trusted machine is sent `open`; the log is read again
-/// for one removed since.
+/// A machine dialled the stream `id`. Only a machine its clients may reach is sent `open`; the log
+/// is read again for one removed since, unless the machine admits by the account.
 pub(crate) async fn dialled(relay: Arc<Relay>, ws: Ws, who: Who, id: relay_domain::StreamId) {
     let proven = &who.proven;
-    if let Err(why) = trust::admits(&relay, &proven.account, &[&proven.device]).await {
+    if let Err(why) = trust::holds(&relay, &proven.account, &proven.device).await {
         drop(relay.presence.claim(&proven.device, &id));
+        relay.metrics.refused(why.reason());
+        trail::socket_refused("stream", &proven.device, why);
         return close(ws, why).await;
     }
     let Some(deliver) = relay.presence.claim(&proven.device, &id) else {
@@ -67,7 +71,8 @@ pub(crate) struct Client {
 /// A client asks for a stream to `machine`.
 pub(crate) async fn connect(relay: Arc<Relay>, ws: Ws, who: Who, machine: DeviceId) {
     let client = &who.proven.device;
-    if let Err(why) = trust::admits(&relay, &who.proven.account, &[client, &machine]).await {
+    let account = &who.proven.account;
+    if let Err(why) = trust::reaches(&relay, account, &machine, Some(client)).await {
         return refuse(&relay, ws, client, why).await;
     }
     let client = Client {
@@ -107,14 +112,15 @@ async fn attempt(relay: &Arc<Relay>, ws: Ws, client: &Client, machine: &DeviceId
         }
         Asker::Guest => relay.presence.connect_guest((machine, me), id.clone(), tx),
     };
-    let link = match routed {
+    let (link, word) = match routed {
         Err(Refused::Offline) => return Tried::Refused(ws, Close::Offline),
         Err(Refused::Limited) => return Tried::Refused(ws, Close::Limited),
-        Ok(Route::Spare(spare)) => {
+        Ok((Route::Spare(spare), word)) => {
             let joining = Joining {
                 socket: ws,
                 client: me.clone(),
                 exp: client.exp,
+                word,
             };
             return match spare.send(joining) {
                 Ok(()) => Tried::Done,
@@ -124,7 +130,7 @@ async fn attempt(relay: &Arc<Relay>, ws: Ws, client: &Client, machine: &DeviceId
                 }
             };
         }
-        Ok(Route::Open(link)) => link,
+        Ok((Route::Open(link), word)) => (link, word),
     };
     // A full queue leaves the machine unasked; the wait then ends `4404`.
     let _asked = link.try_send(LinkCmd::Open(id.clone()));
@@ -143,7 +149,7 @@ async fn attempt(relay: &Arc<Relay>, ws: Ws, client: &Client, machine: &DeviceId
                 exp: machine_exp,
             },
         );
-        pump(Arc::clone(relay), &client.account, ends.0, ends.1).await;
+        pump(Arc::clone(relay), (&client.account, word), ends.0, ends.1).await;
         return Tried::Done;
     }
     relay.presence.abandon(machine, &id);

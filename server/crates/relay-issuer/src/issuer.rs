@@ -113,7 +113,7 @@ impl IssuerKeys for IssuerJwks {
             match self.keys().await {
                 Ok(keys) => Some(keys),
                 Err(error) => {
-                    tracing::warn!(%error, "the issuer's keys could not be fetched");
+                    tracing::error!(%error, "the issuer's keys could not be fetched");
                     None
                 }
             }

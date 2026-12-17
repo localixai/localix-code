@@ -38,6 +38,8 @@ pub(crate) struct Fakes {
     pub(crate) userinfo: Mutex<Option<UserInfo>>,
     pub(crate) asked: Mutex<Vec<String>>,
     pub(crate) relay: Mutex<Option<Relayed<(String, u64)>>>,
+    /// The relay's answer to a computer taken off; none is `204`.
+    pub(crate) forget: Mutex<Option<Relayed<()>>>,
     pub(crate) discovered: AtomicU64,
 }
 

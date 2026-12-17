@@ -1,7 +1,7 @@
 //! What the page asks (docs/SESSION.md, "What the page asks"): who is signed in (the profile asked
 //! of UserInfo again when older than a day), the account's machines and trust log as the relay
-//! gives them, a ticket for one socket with the digest its proof signs, and a later deadline for
-//! the page's sockets. Each takes the live session and the token it needs.
+//! gives them, the account's computers read and one taken off, a ticket for one socket with the
+//! digest its proof signs, and a later deadline for the page's sockets. Each takes the live session and the token it needs.
 
 use crate::service::{Refusal, SessionService};
 use crate::tokens::{Audience, Held};
@@ -118,6 +118,32 @@ impl SessionService {
     pub async fn log(&self, secret: Option<&str>, after: &str) -> Result<Vec<u8>, Refusal> {
         let held = self.relay_token(secret, MARGIN).await?;
         relayed(self.ports.relay.log(&held.token, after).await)
+    }
+
+    /// The account's computers, the relay's body as it came.
+    ///
+    /// # Errors
+    /// `SignedOut`, `Unavailable`, or `Relay` when the relay refused.
+    pub async fn computers(&self, secret: Option<&str>) -> Result<Vec<u8>, Refusal> {
+        let held = self.relay_token(secret, MARGIN).await?;
+        relayed(self.ports.relay.computers(&held.token).await)
+    }
+
+    /// Takes `device` off the account's computers.
+    ///
+    /// # Errors
+    /// `SignedOut`, `Unavailable`, `Linked` (its link is held) or `Relay`.
+    pub async fn forget_computer(
+        &self,
+        secret: Option<&str>,
+        device: &DeviceId,
+    ) -> Result<(), Refusal> {
+        let held = self.relay_token(secret, MARGIN).await?;
+        let answer = self.ports.relay.forget(&held.token, device).await;
+        if answer == Relayed::Refused(409) {
+            return Err(Refusal::Linked);
+        }
+        relayed(answer)
     }
 
     /// A ticket for one socket for `purpose`.

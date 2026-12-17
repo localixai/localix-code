@@ -1,11 +1,14 @@
 //! Admission by the trust log (docs/RELAY.md, "Admission by the log"): which links of an account
 //! are trusted, the log's tip told to every link after an entry, a removed device's sockets
 //! ended, and the requests waiting for a device the log has just trusted, passed to its link.
+//! And admission by the account ("Admission by the account"): a machine whose hello says
+//! `account` is reached by every client of its account, the log asked nothing; away, its row in
+//! the account's computers says how it admits.
 
 use crate::relay::{LinkCmd, Relay};
 use relay_application::Taken;
 use relay_domain::Sub;
-use relay_domain::{Change, Close, DeviceId, LogState};
+use relay_domain::{Admission, Change, Close, DeviceId, LogState};
 use relay_wire::log_frame;
 use std::sync::Arc;
 use tokio::sync::mpsc;
@@ -31,6 +34,56 @@ pub(crate) async fn admits(
         Ok(())
     } else {
         Err(Close::Untrusted)
+    }
+}
+
+/// How `machine` of `account` admits a stream from `client` (none for a page's ticket, which
+/// names the machine alone): a machine in `account` admission lets every client of its account
+/// in; otherwise the log must hold the client and the machine. On its link the machine's hello
+/// says; away, its row does, so a machine of the account away is told `4404` rather than `4403`.
+///
+/// # Errors
+/// `4403` when neither lets the stream in, `1013` while the store cannot be read.
+pub(crate) async fn reaches(
+    relay: &Relay,
+    account: &Sub,
+    machine: &DeviceId,
+    client: Option<&DeviceId>,
+) -> Result<Admission, Close> {
+    let ends: Vec<&DeviceId> = client.into_iter().chain([machine]).collect();
+    match relay.presence.admission_of(account, machine) {
+        Some(Admission::Account) => return Ok(Admission::Account),
+        Some(Admission::Log) => {
+            return admits(relay, account, &ends).await.map(|()| Admission::Log);
+        }
+        None => {}
+    }
+    match admits(relay, account, &ends).await {
+        Ok(()) => Ok(Admission::Log),
+        Err(Close::Untrusted) => match relay.computers.admission_of(account, machine).await {
+            Ok(Some(Admission::Account)) => Ok(Admission::Account),
+            Ok(Some(Admission::Log) | None) => Err(Close::Untrusted),
+            Err(_down) => Err(Close::Unavailable),
+        },
+        Err(other) => Err(other),
+    }
+}
+
+/// Whether `device`, a machine dialling a stream or a spare, may be its end: one whose link says
+/// `account` admission is, the log asked nothing; any other only while the log holds it.
+///
+/// # Errors
+/// `4403` when the log does not hold it, `1013` while the store cannot be read.
+pub(crate) async fn holds(
+    relay: &Relay,
+    account: &Sub,
+    device: &DeviceId,
+) -> Result<Admission, Close> {
+    match relay.presence.admission_of(account, device) {
+        Some(Admission::Account) => Ok(Admission::Account),
+        Some(Admission::Log) | None => admits(relay, account, &[device])
+            .await
+            .map(|()| Admission::Log),
     }
 }
 

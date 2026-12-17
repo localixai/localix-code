@@ -2,11 +2,12 @@
 //! and bounds kept beside them (`enroll.rs`). Every write is one step under the store's one lock,
 //! so of two writers for one `seq` or one revision one is written and the other is told the place
 //! is taken, as Postgres's transaction tells it; an entry and the request it finishes are written
-//! under the same lock, both or neither.
+//! under the same lock, both or neither. The account's computers are a row per device, a new row
+//! and the rows giving way to it written under the same lock.
 
 use crate::enroll::Enrolled;
 use relay_application::{Appended, Place, StoreCall, TrustStore, ready};
-use relay_domain::{Bounds, Enrollment, Rid, Sub, Timestamp};
+use relay_domain::{Bounds, Computer, DeviceId, Enrollment, Rid, Sub, Timestamp};
 use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -18,6 +19,7 @@ type Log = Vec<(Vec<u8>, [u8; 32])>;
 struct Held {
     logs: BTreeMap<Sub, Log>,
     enrolled: Enrolled,
+    computers: BTreeMap<(Sub, DeviceId), Computer>,
 }
 
 impl Held {
@@ -115,6 +117,61 @@ impl TrustStore for MemoryTrust {
         held.write(account, at, entry);
         held.enrolled.keep(account, settled, None);
         ready(Appended::Written)
+    }
+
+    fn computers<'a>(&'a self, account: &'a Sub) -> StoreCall<'a, Vec<Computer>> {
+        let held = self.held();
+        let mine = held.computers.iter().filter(|((a, _), _)| a == account);
+        ready(mine.map(|(_, c)| c.clone()).collect())
+    }
+
+    fn put_computer<'a>(
+        &'a self,
+        account: &'a Sub,
+        computer: &'a Computer,
+        giving_way: &'a [DeviceId],
+    ) -> StoreCall<'a, ()> {
+        let mut held = self.held();
+        for device in giving_way {
+            held.computers.remove(&(account.clone(), device.clone()));
+        }
+        let key = (account.clone(), computer.device.clone());
+        held.computers.insert(key, computer.clone());
+        ready(())
+    }
+
+    fn seen_computer<'a>(
+        &'a self,
+        account: &'a Sub,
+        device: &'a DeviceId,
+        seen: u64,
+    ) -> StoreCall<'a, ()> {
+        let mut held = self.held();
+        if let Some(row) = held.computers.get_mut(&(account.clone(), device.clone())) {
+            row.seen = seen;
+        }
+        ready(())
+    }
+
+    fn remote_computer<'a>(
+        &'a self,
+        account: &'a Sub,
+        device: &'a DeviceId,
+        remote: bool,
+    ) -> StoreCall<'a, bool> {
+        let mut held = self.held();
+        let row = held.computers.get_mut(&(account.clone(), device.clone()));
+        let found = row.is_some();
+        if let Some(row) = row {
+            row.remote = remote;
+        }
+        ready(found)
+    }
+
+    fn drop_computer<'a>(&'a self, account: &'a Sub, device: &'a DeviceId) -> StoreCall<'a, ()> {
+        let key = (account.clone(), device.clone());
+        self.held().computers.remove(&key);
+        ready(())
     }
 }
 

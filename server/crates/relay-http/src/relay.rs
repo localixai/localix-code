@@ -1,5 +1,5 @@
 //! The relay's shared state: the gate, presence with the adapter's handles, the trust logs,
-//! enrollment, the pages' origins, tickets and enrolment sockets, the devices' fates, the settings, the clocks, the counters, the bound on open
+//! enrollment, the account's computers, the pages' origins, tickets and enrolment sockets, the devices' fates, the settings, the clocks, the counters, the bound on open
 //! sockets, and the phase a shutdown moves through. A
 //! shutdown first drains (links are told `restarting` and closed `1012`, spares closed, new
 //! sockets refused `503`, streams left to end), then closes what is left `1012`.
@@ -11,7 +11,9 @@ use crate::routes;
 use crate::socket::Ws;
 use axum::Router;
 use relay_application::Clock;
-use relay_application::{Admitted, Enrolling, Entropy, Gate, Pages, Presence, Ticks, TrustLog};
+use relay_application::{
+    Admitted, Computers, Enrolling, Entropy, Gate, Pages, Presence, Ticks, TrustLog,
+};
 use relay_domain::{DeviceId, EnrollRules, Handles, Limits, Proven, Rate, Span, StreamId, Timing};
 use std::sync::Arc;
 use tokio::sync::{Semaphore, mpsc, oneshot, watch};
@@ -86,11 +88,14 @@ pub(crate) struct Who {
     pub(crate) admitted: Admitted,
 }
 
-/// A client's socket handed to the machine's spare, with the `exp` of the token it came by.
+/// A client's socket handed to the machine's spare, with the `exp` of the token it came by and
+/// the relay's word on it, decided when the stream was paired.
 pub(crate) struct Joining {
     pub(crate) socket: Ws,
     pub(crate) client: DeviceId,
     pub(crate) exp: u64,
+    /// What the machine is told of the client before any of its bytes.
+    pub(crate) word: relay_domain::ClientWord,
 }
 
 /// The adapter's handles in the registry.
@@ -108,6 +113,8 @@ pub struct Relay {
     pub(crate) presence: Presence<Sockets>,
     pub(crate) trust: TrustLog,
     pub(crate) enrolling: Enrolling,
+    /// The account's computers, a row per machine that outlives its link.
+    pub(crate) computers: Computers,
     pub(crate) pages: Pages,
     /// The enrolment sockets of pages, by device: where the steps for a page go.
     pub(crate) page_sockets: PageSockets,
@@ -135,11 +142,17 @@ impl Relay {
             ports.trust.store(),
             Arc::clone(&ports.clock),
         );
+        let computers = Computers::new(
+            ports.trust.store(),
+            Arc::clone(&ports.clock),
+            settings.limits.machines_per_account,
+        );
         Arc::new(Self {
             gate: ports.gate,
             presence,
             trust: ports.trust,
             enrolling,
+            computers,
             pages: ports.pages,
             page_sockets: PageSockets::default(),
             fates: Fates::default(),

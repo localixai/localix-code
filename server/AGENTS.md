@@ -21,12 +21,12 @@ Dependencies point inward only; the table is data in `tests/repo/map.rs` (LS-ARC
 
 | Layer | Crates | What lives there |
 | --- | --- | --- |
-| core (`no_std`) | `relay-domain` | Rules with no I/O: the account a token names, admission, proof bytes, the trust log's rules, enrollment's limits, presence, stream pairing, guests' invites, the byte bucket and liveness |
-| application | `relay-application` | Use cases over ports (traits it owns: the clocks, randomness, the token reader, the issuer's keys, the trust store): the gate, presence, the trust log (cached, compare-and-swap), enrollment and the pages' tickets |
+| core (`no_std`) | `relay-domain` | Rules with no I/O: the account a token names, admission (by the log or by the account), proof bytes, the trust log's rules, enrollment's limits, presence, the account's computers, stream pairing, guests' invites, the byte bucket and liveness |
+| application | `relay-application` | Use cases over ports (traits it owns: the clocks, randomness, the token reader, the issuer's keys, the trust store): the gate, presence, the trust log (cached, compare-and-swap), enrollment, the account's computers and the pages' tickets |
 | protocol | `relay-wire` | The wire read into types and answers written: the frames, the headers, the log's bodies, the pairing frames |
-| infrastructure | `relay-crypto`, `relay-memory`, `relay-postgres`, `relay-issuer` | The ports' adapters: Ed25519, SHA-256, RS256 access tokens, randomness and the clocks; the trust logs in memory and in Postgres (the migrations of database `code`); the issuer's JWKS over HTTPS |
+| infrastructure | `relay-crypto`, `relay-memory`, `relay-postgres`, `relay-issuer` | The ports' adapters: Ed25519, SHA-256, RS256 access tokens, randomness and the clocks; the trust logs, enrollments and computers in memory and in Postgres (the migrations of database `code`); the issuer's JWKS over HTTPS |
 | interface | `relay-http` | The endpoints and WebSockets |
-| bootstrap | `relay-server` | The binary: configuration, `migrate`, the wiring |
+| bootstrap | `relay-server` | The binary: configuration, `migrate`, the wiring, errors to Sentry |
 | tests | `relay-testkit` (a dev-dependency only), `server-rules` (`tests/`) | An issuer on fixed keys for tests; the repository's rules |
 
 The session service's context, by the same layers (`docs/SESSION.md`):
@@ -38,7 +38,7 @@ The session service's context, by the same layers (`docs/SESSION.md`):
 | protocol | `session-wire` | The page's asks and every answer to it; the issuer's discovery, token, UserInfo and JWT payloads; the relay's ticket and renewal |
 | infrastructure | `session-crypto`, `session-memory`, `session-postgres`, `session-upstream` | The clock, randomness, SHA-256 and AES-256-GCM sealing; flows and sessions in memory and in Postgres (schema `session` of database `code`); the issuer (RS256 over its JWKS) and the relay over HTTPS |
 | interface | `session-http` | `/auth/*`, the two cookies, the same-origin check, `/metrics` |
-| bootstrap | `session-server` | The binary: configuration, the two secrets from the environment, `migrate`, the wiring |
+| bootstrap | `session-server` | The binary: configuration, the two secrets from the environment, `migrate`, the wiring, errors to Sentry |
 
 `shared-postgres` (infrastructure, no context) holds what both Postgres adapters run the same way:
 the pool, the migration runner under an advisory lock, and the schema check at start. It names no
@@ -77,7 +77,7 @@ they test: run them (`localixd/scripts/check`, `bun run test:relay`) before call
 | R10 | LS-DOC-3, LS-DOC-7 | Every file opens with `//!`; English only; no outside project an idea came from is named. | `tests/repo.rs` `arch_every_file_says_what_it_is`, `arch_english_only`; **review** |
 | R11 | LS-RS-1, LS-GATE-5 | Every crate takes the workspace lints; an exception is `#[expect(…, reason)]` on one item. | `tests/repo.rs` `arch_every_crate_takes_the_workspace_lints`, `arch_workspace_lints_are_at_least_the_template` |
 | R12 | LS-SEC-3 | No `unsafe`. | `unsafe_code = "forbid"` |
-| R13 | LS-SEC-1 | A token is read only as RS256 with a known `kid`, never a key source of its own; tickets are kept as their digest; the log names no token, ticket, hello or frame, and no guest's address. The session service keeps a cookie only as its SHA-256 and a refresh token only sealed, takes its two secrets from the environment alone, and logs no cookie, token, ticket, code, state or email. | **review**; `relay-crypto` and `session-upstream` unit tests; `tests/acceptance/session/` |
+| R13 | LS-SEC-1 | A token is read only as RS256 with a known `kid`, never a key source of its own; tickets are kept as their digest; the log names no token, ticket, hello or frame, and no guest's address. The session service keeps a cookie only as its SHA-256 and a refresh token only sealed, takes its two secrets from the environment alone, and logs no cookie, token, ticket, code, state or email. An error event to Sentry (`RELAY_SENTRY_DSN`, `SESSION_SENTRY_DSN`) carries no default personal data and no request, and nothing below `error` goes. | **review**; `relay-crypto` and `session-upstream` unit tests; `tests/acceptance/session/` |
 | R14 | LS-GATE-1, LS-GATE-4 | The hooks call `scripts/check`, nothing of their own; a person runs the same before a tag. CI checks nothing: it releases (the repository's CONTRIBUTING.md, "Releasing"). | `../lefthook.yml` |
 | R15 | LS-CORE-2, LS-EVT-1 | The store ports return boxed futures; nothing blocks on a future but the binary's `main`; no timer, sleep, interval or background task. A wait for one known moment (a proof's deadline, a socket's next ping, its silence or its token's deadline, a drain) is a `timeout`/`timeout_at` in the task that owns it. | `tests/repo/storage.rs` `arch_store_ports_are_async_and_never_blocked_on`, `arch_no_background_task`; clippy `disallowed-methods` |
 
@@ -107,9 +107,9 @@ of applied migrations is `session._sqlx_migrations`, the relay's `public._sqlx_m
 | `scripts/check` | the fast checks, every test, the pure crates' wasm build, `cargo deny`; `--all` adds `scripts/acceptance` |
 | `scripts/check --only a,b` | named checks: `shell`, `fmt`, `clippy`, `rules`, `test`, `wasm`, `deny`, `acceptance` |
 | `scripts/acceptance` | builds `relay-server` and `session-server` and runs `tests/acceptance/relay/` and `tests/acceptance/session/` against them, on the memory store and, with Docker, on Postgres (`postgres:18.7-alpine`, one container for the run); Node 22 or later |
-| `cargo run -p relay-server -- --config <relay.toml>` | the relay (`docs/RELAY.md`, "Configuration") |
+| `cargo run -p relay-server -- --config <relay.toml>` | the relay (`docs/RELAY.md`, "Configuration"); `RELAY_SENTRY_DSN` optional |
 | `cargo run -p relay-server -- migrate` | its Postgres to head, with `RELAY_SERVER_DATABASE_OWNER_URL` |
-| `cargo run -p session-server -- --config <session.toml>` | the session service (`docs/SESSION.md`, "Configuration"), with `SESSION_SERVER_CLIENT_SECRET` and `SESSION_SERVER_SEAL_KEY` set |
+| `cargo run -p session-server -- --config <session.toml>` | the session service (`docs/SESSION.md`, "Configuration"), with `SESSION_SERVER_CLIENT_SECRET` and `SESSION_SERVER_SEAL_KEY` set; `SESSION_SENTRY_DSN` optional |
 | `cargo run -p session-server -- migrate` | its Postgres to head, with `SESSION_SERVER_DATABASE_OWNER_URL` |
 | `docker build server/` from the repository's root | the relay's image (`Dockerfile`, bases pinned by digest), as the local stand builds it |
 | `docker build -f server/session.Dockerfile server/` | the session service's image, on the same bases |

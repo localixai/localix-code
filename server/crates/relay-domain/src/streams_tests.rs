@@ -99,6 +99,7 @@ impl Run {
     fn link(&mut self, a: u8, d: u8) -> Result<(), proptest::test_runner::TestCaseError> {
         self.next += 1;
         let arrival = Arrival {
+            grant: None,
             account: account(a),
             device: device(d),
             conn: ConnId::new(self.next),

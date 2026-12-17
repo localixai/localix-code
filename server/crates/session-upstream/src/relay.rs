@@ -101,4 +101,17 @@ impl Relay for HttpRelay {
         let request = self.post("/v1/renew", renew_body(device));
         Box::pin(async move { read(Self::asked(request, token).await, read_renewed) })
     }
+
+    fn computers<'a>(&'a self, token: &'a str) -> UpstreamCall<'a, Relayed<Vec<u8>>> {
+        Box::pin(Self::asked(
+            self.http.get(format!("{}/v1/computers", self.base)),
+            token,
+        ))
+    }
+
+    fn forget<'a>(&'a self, token: &'a str, device: &'a DeviceId) -> UpstreamCall<'a, Relayed<()>> {
+        let url = format!("{}/v1/computers/{}", self.base, device.as_str());
+        let request = self.http.delete(url);
+        Box::pin(async move { read(Self::asked(request, token).await, |_empty| Some(())) })
+    }
 }

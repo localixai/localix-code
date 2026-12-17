@@ -21,7 +21,7 @@ resolver = "3"
 members = ["crates/*", "tests"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 # The toolchain is pinned in rust-toolchain.toml, the daemon's; the MSRV is that toolchain.
 rust-version = "1.100"
@@ -84,6 +84,12 @@ sqlx = { version = "=0.9.1", default-features = false, features = ["postgres", "
 # The log on stderr: adapters record why they failed, the binary prints it.
 tracing = { version = "=0.1.44", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "=0.3.23", default-features = false, features = ["fmt", "std", "registry"] }
+# Errors to Sentry, when the deployment names a project (RELAY_SENTRY_DSN, SESSION_SENTRY_DSN):
+# the lab's account service's pin and features. `panic` for a task that panics, `tracing` for the
+# log's errors, `backtrace` and `contexts` for where and on what it happened; sent by reqwest over
+# rustls, the TLS stack already in the tree, never native-tls. Writing the envelopes by hand on
+# the reqwest already here lost: a panic hook, a queue and a flush at exit of our own to keep.
+sentry = { version = "=0.49.6", default-features = false, features = ["backtrace", "contexts", "panic", "tracing", "reqwest", "rustls"] }
 # Property tests against a model (LS-EVID-3).
 proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
 

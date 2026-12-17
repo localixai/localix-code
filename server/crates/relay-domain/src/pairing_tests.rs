@@ -39,6 +39,7 @@ fn linked(devices: &[u8]) -> Registry<Plain> {
     for (i, n) in devices.iter().enumerate() {
         let conn = u64::try_from(i).unwrap() + 10;
         let arrival = Arrival {
+            grant: None,
             account: Sub::new("a"),
             device: device(*n),
             conn: ConnId::new(conn),

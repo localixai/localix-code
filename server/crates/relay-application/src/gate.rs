@@ -190,6 +190,18 @@ impl Gate {
         }
     }
 
+    /// The claims of `token` when a key already held signed it, whether or not they are admitted:
+    /// what a refusal's log line may name (its client and grant), never the token. Fetches no
+    /// key, so a token cannot make the relay ask the issuer for the sake of a log line.
+    #[must_use]
+    pub fn signed_claims(&self, token: &str) -> Option<TokenClaims> {
+        let keys = self.known()?;
+        match self.reader.read(token, &keys) {
+            TokenRead::Claims(claims) => Some(claims),
+            TokenRead::UnknownKey | TokenRead::Bad => None,
+        }
+    }
+
     /// The challenge for an admitted connection, due by the proof's deadline.
     #[must_use]
     pub fn challenge(&self, admitted: Admitted) -> Challenged {

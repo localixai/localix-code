@@ -56,6 +56,8 @@ pub enum Refusal {
     Relay,
     /// The relay does not hold the machine: `403 untrusted`.
     Untrusted,
+    /// The relay will not take a computer off while its link is held: `409 linked`.
+    Linked,
 }
 
 impl From<StoreDown> for Refusal {

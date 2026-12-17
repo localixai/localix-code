@@ -2,12 +2,13 @@
 //! device's frames read strictly, and every proof written read back.
 
 use super::{
-    HELLO_MOST, challenge_frame, open_frame, read_hello, read_proof, restarting_frame,
-    throttled_frame,
+    HELLO_MOST, challenge_frame, client_frame, open_frame, read_hello, read_proof,
+    restarting_frame, throttled_frame,
 };
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use proptest::prelude::{prop_assert_eq, proptest};
+use relay_domain::{Admission, Platform};
 use relay_domain::{Challenge, Span, StreamId};
 
 #[test]
@@ -65,6 +66,43 @@ fn a_hello_is_read_with_its_noise_key_and_bounded() {
     );
 }
 
+/// A hello with `more` members after the four every machine sends.
+fn hello_with(more: &str) -> Option<relay_domain::Hello> {
+    let noise = URL_SAFE_NO_PAD.encode([9; 32]);
+    read_hello(&format!(
+        r#"{{"hello":{{"name":"Desk","hostname":"h","version":"v","noise":"{noise}"{more}}}}}"#
+    ))
+}
+
+#[test]
+fn a_hello_says_how_it_admits_and_what_it_runs_on_or_is_log_with_no_platform() {
+    let said = hello_with(r#","admission":"account","platform":"macos""#).unwrap();
+    assert!(said.says_admission());
+    assert_eq!(said.admission(), Admission::Account);
+    assert_eq!(said.platform(), Some(Platform::Macos));
+    let log = hello_with(r#","admission":"log","platform":"linux""#).unwrap();
+    assert_eq!(
+        (log.admission(), log.platform()),
+        (Admission::Log, Some(Platform::Linux))
+    );
+    for silent in ["", r#","admission":null,"platform":null"#] {
+        let hello = hello_with(silent).unwrap();
+        assert!(!hello.says_admission());
+        assert_eq!(
+            (hello.admission(), hello.platform()),
+            (Admission::Log, None)
+        );
+    }
+}
+
+#[test]
+fn an_admission_of_another_word_is_a_bad_hello_and_a_platform_of_another_is_not_said() {
+    assert!(hello_with(r#","admission":"anyone""#).is_none());
+    assert!(hello_with(r#","admission":true"#).is_none());
+    let other = hello_with(r#","platform":"plan9""#).unwrap();
+    assert_eq!(other.platform(), None);
+}
+
 proptest! {
     #[test]
     fn every_proof_written_is_read_back(key: [u8; 32], left: [u8; 32], right: [u8; 32]) {
@@ -78,4 +116,10 @@ proptest! {
         );
         prop_assert_eq!(read_proof(&text), Some((key, sig)));
     }
+}
+
+#[test]
+fn the_relays_word_on_a_streams_client_is_member_or_guest() {
+    assert_eq!(client_frame(true), r#"{"client":"member"}"#);
+    assert_eq!(client_frame(false), r#"{"client":"guest"}"#);
 }

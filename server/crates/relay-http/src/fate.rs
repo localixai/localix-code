@@ -4,6 +4,7 @@
 //! while the device holds a link and its own token's `exp` otherwise, ends it `4401 expired`; a
 //! page's device, which holds no link, has its sockets' deadline moved by `POST /v1/renew`, only
 //! by a token of the grant (`gid`) its sockets were opened under.
+//! A socket the log did not admit (of a machine that admits by the account) heeds no removal.
 //! A deadline is one timer per socket on the moment it names, never a sweep (LS-EVT-1). A
 //! device's entry goes when its last socket does.
 
@@ -68,6 +69,7 @@ impl Fates {
         Watch {
             rx,
             removals,
+            heeds_log: true,
             own_exp,
             key,
             fates: Arc::clone(&self.0),
@@ -152,18 +154,28 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 pub(crate) struct Watch {
     rx: watch::Receiver<Fate>,
     removals: u64,
+    /// Whether a removal from the trust log ends the socket: not for a socket of a machine that
+    /// admits by the account, nor of a stream to one (docs/RELAY.md, "Admission by the account").
+    heeds_log: bool,
     own_exp: u64,
     key: Key,
     fates: Arc<Mutex<BTreeMap<Key, watch::Sender<Fate>>>>,
 }
 
 impl Watch {
+    /// The same watch, for a socket the trust log did not admit: a removal from the log no
+    /// longer ends it; its deadline still does.
+    pub(crate) fn heeding(mut self, log: bool) -> Self {
+        self.heeds_log = log;
+        self
+    }
+
     /// Resolves when the socket's device is removed (`4410`) or its deadline comes (`4401`).
     /// Cancel-safe: dropped and called again, it waits for the same thing.
     pub(crate) async fn ended(&mut self, relay: &Relay) -> Close {
         loop {
             let fate = *self.rx.borrow_and_update();
-            if fate.removals != self.removals {
+            if self.heeds_log && fate.removals != self.removals {
                 return Close::Removed;
             }
             let exp = fate.deadline(self.own_exp);
@@ -184,7 +196,7 @@ impl Watch {
     /// Whether the device was removed since the watch began: what a socket a link's end let go
     /// asks first, since a removal ends the link before the socket's own watch is polled.
     pub(crate) fn removed(&self) -> bool {
-        self.rx.borrow().removals != self.removals
+        self.heeds_log && self.rx.borrow().removals != self.removals
     }
 }
 

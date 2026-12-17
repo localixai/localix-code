@@ -259,3 +259,26 @@ fn a_pages_token_is_admitted_as_a_page_alone() {
         Refusal::OtherClient
     );
 }
+
+#[test]
+fn a_refused_tokens_signed_claims_are_read_for_its_log_line_and_an_unsigned_ones_never() {
+    let (gate, fakes) = gate(Some(vec!["k1"]));
+    // Nothing is fetched to read them: with no key known yet, nothing is read.
+    assert_eq!(gate.signed_claims(&token("k1")), None);
+    assert_eq!(fakes.fetches.load(Ordering::SeqCst), 0);
+    assert!(now_of(gate.warm()));
+    let expired = format!("k1|https://account|{ORIGIN}|localixd|10");
+    assert_eq!(now_of(gate.admit(&expired)), Err(Refusal::Expired));
+    let claims = gate.signed_claims(&expired).unwrap();
+    assert_eq!((claims.client_id.as_str(), claims.exp), ("localixd", 10));
+    assert_eq!(fakes.fetches.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn a_token_no_key_held_signed_has_no_claims_read_and_fetches_nothing() {
+    let (gate, fakes) = gate(Some(vec!["k1"]));
+    assert!(now_of(gate.warm()));
+    assert_eq!(gate.signed_claims(&token("k9")), None);
+    assert_eq!(gate.signed_claims("not a token"), None);
+    assert_eq!(fakes.fetches.load(Ordering::SeqCst), 1);
+}

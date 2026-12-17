@@ -6,8 +6,10 @@
 //! past the limit closes both `1001`; a restart's last phase closes both `1012`. Each frame counts
 //! against its sender's byte budget: over it, the frame passes and the sender is not read again
 //! until the debt is paid, and its link (if it has one) is told once. An end whose device the
-//! trust log removes closes `4410`, one past its deadline `4401`, the other end `1000`. The
-//! pairing is released when the stream ends, however it ended.
+//! trust log removes closes `4410` (not on a stream to a machine that admits by the account), one
+//! past its deadline `4401`, the other end `1000`. The
+//! pairing is released when the stream ends, however it ended. A machine whose hello named an
+//! admission hears first, before any byte, whether the client is a member or a guest.
 
 use crate::fate::Watch;
 use crate::link::{due, heard};
@@ -16,7 +18,8 @@ use crate::socket::{Step, Ws, act, close, close_as, send, until};
 use crate::trail;
 use futures_util::StreamExt as _;
 use relay_domain::Sub;
-use relay_domain::{Close, DeviceId, Liveness, Moment, Pace, Passed};
+use relay_domain::{Admission, ClientWord, Close, DeviceId, Liveness, Moment, Pace, Passed};
+use relay_wire::client_frame;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::watch;
@@ -72,22 +75,59 @@ const fn ends(a: Close, b: Close) -> Ends {
     (Bye::Relay(a), Bye::Relay(b))
 }
 
-/// Carries frames between `client` and `machine` of `account` until the stream ends.
-pub(crate) async fn pump(relay: Arc<Relay>, account: &Sub, client: End, machine: End) {
+/// Carries frames between `client` and `machine` of `account` until the stream ends; a machine
+/// whose hello named an admission is first told whether the client is a member or a guest.
+pub(crate) async fn pump(
+    relay: Arc<Relay>,
+    (account, word): (&Sub, ClientWord),
+    client: End,
+    mut machine: End,
+) {
+    let told = mark(&relay, &mut machine, word).await;
     relay.metrics.stream(true);
     let now = relay.ticks.now();
+    // A stream to a machine that admits by the account was not let in by the log: a removal
+    // from the log ends neither end (docs/RELAY.md, "Admission by the account").
+    let heeds = relay
+        .presence
+        .admission_of(account, &machine.device)
+        .is_none_or(Admission::heeds_log);
     let side = |end: End| Side {
-        fate: relay.fates.watch(account, &end.device, end.exp),
+        fate: relay
+            .fates
+            .watch(account, &end.device, end.exp)
+            .heeding(heeds),
         end,
         live: Liveness::new(relay.settings.liveness, now),
         paused: None,
     };
     let (mut a, mut b) = (side(client), side(machine));
-    let (why_a, why_b) = run(&relay, &mut a, &mut b).await;
+    let (why_a, why_b) = if told {
+        run(&relay, &mut a, &mut b).await
+    } else {
+        ends(Close::Normal, Close::Normal)
+    };
     relay.presence.release(&b.end.device, &a.end.device);
     relay.metrics.stream(false);
     trail::stream_ended(&a.end.device, &b.end.device, why_a.why());
     tokio::join!(why_a.close(a.end.socket), why_b.close(b.end.socket));
+}
+
+/// The relay's word on the client, `{"client":"member"}` or `{"client":"guest"}`, sent on the
+/// machine's end before anything else, when its hello named an admission (docs/RELAY.md,
+/// "Streams"). The word was decided when the stream was paired, under presence's lock, so it
+/// never hangs on a link that went since. Nothing is read from the client before the pump runs,
+/// so no byte of it can pass this word; whether the machine's end took it (a word that could not
+/// be written closes both ends, never leaves the stream unmarked).
+async fn mark(relay: &Relay, machine: &mut End, word: ClientWord) -> bool {
+    let member = match word {
+        ClientWord::Unsaid => return true,
+        ClientWord::Member => true,
+        ClientWord::Guest => false,
+    };
+    let frame = Message::text(client_frame(member));
+    let write = Duration::from_millis(relay.settings.liveness.silence.millis());
+    send(&mut machine.socket, frame, write).await
 }
 
 /// What woke the pump.

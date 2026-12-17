@@ -6,8 +6,8 @@
 use crate::ports::{Entropy, Ticks};
 use relay_domain::Sub;
 use relay_domain::{
-    Arrival, Bucket, ConnId, DeviceId, Handles, Left, Limits, MachineView, Nameplate, Pace, Rate,
-    Refused, Registry, Route, Span, StreamId, restart_delay,
+    Admission, Arrival, Bucket, ClientWord, ConnId, DeviceId, Handles, Left, Limits, MachineView,
+    Nameplate, Pace, Rate, Refused, Registry, Route, Span, StreamId, restart_delay,
 };
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -99,7 +99,8 @@ impl<H: Handles> Presence<H> {
         self.registry().drop_spare(device, conn)
     }
 
-    /// A client asks for a stream to `machine`.
+    /// A client of `account` asks for a stream to `machine`: its route, and the word the machine
+    /// is told of the client, decided under the same lock, while the machine holds its link.
     ///
     /// # Errors
     /// `Offline` or `Limited`.
@@ -109,8 +110,11 @@ impl<H: Handles> Presence<H> {
         pair: (&DeviceId, &DeviceId),
         id: StreamId,
         deliver: H::Deliver,
-    ) -> Result<Route<H>, Refused> {
-        self.registry().connect(account, pair, id, deliver)
+    ) -> Result<(Route<H>, ClientWord), Refused> {
+        let mut registry = self.registry();
+        let route = registry.connect(account, pair, id, deliver)?;
+        let word = registry.client_word(account, pair.0, true);
+        Ok((route, word.ok_or(Refused::Offline)?))
     }
 
     /// `device`'s link holds an invite under `nameplate` for `span` from now; whether it is held.
@@ -134,12 +138,23 @@ impl<H: Handles> Presence<H> {
         Some((machine, account))
     }
 
+    /// How `machine` admits its clients, while it holds a link of `account`.
+    pub fn admission_of(&self, account: &Sub, machine: &DeviceId) -> Option<Admission> {
+        self.registry().admission_of(account, machine)
+    }
+
+    /// The machine of `account` on a link opened with a token of `grant`.
+    pub fn device_of_grant(&self, account: &Sub, grant: &str) -> Option<DeviceId> {
+        self.registry().device_of_grant(account, grant)
+    }
+
     /// The account of `machine`, while it holds a link.
     pub fn account_of(&self, machine: &DeviceId) -> Option<Sub> {
         self.registry().account_of(machine).cloned()
     }
 
-    /// A guest asks for a stream to `machine`, counted under `guest`.
+    /// A guest asks for a stream to `machine`, counted under `guest`: its route, and the word
+    /// the machine is told, decided under the same lock.
     ///
     /// # Errors
     /// `Offline` or `Limited`.
@@ -148,8 +163,15 @@ impl<H: Handles> Presence<H> {
         (machine, guest): (&DeviceId, &DeviceId),
         id: StreamId,
         deliver: H::Deliver,
-    ) -> Result<Route<H>, Refused> {
-        self.registry().connect_guest(machine, guest, id, deliver)
+    ) -> Result<(Route<H>, ClientWord), Refused> {
+        let mut registry = self.registry();
+        let route = registry.connect_guest(machine, guest, id, deliver)?;
+        let account = registry
+            .account_of(machine)
+            .cloned()
+            .ok_or(Refused::Offline)?;
+        let word = registry.client_word(&account, machine, false);
+        Ok((route, word.ok_or(Refused::Offline)?))
     }
 
     /// A machine dialled `id`: where its stream goes.

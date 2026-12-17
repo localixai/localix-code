@@ -36,6 +36,8 @@ names the endpoints under `/auth`; on another `path` they move with it.
 | `GET /auth/callback` | the browser, sent back by the issuer | ends it: the session's cookie |
 | `GET /auth/session` | the page | who is signed in, or that nobody is |
 | `GET /auth/machines` | the page | the account's machines on their link (the relay's list) |
+| `GET /auth/computers` | the page | the account's computers, on their link or away (the relay's list) |
+| `DELETE /auth/computers/<device>` | the page | that computer taken off the account's list at the relay |
 | `GET /auth/log?after=<seq>` | the page | a page of the account's trust log (the relay's bytes) |
 | `POST /auth/ticket` | the page | a ticket for one socket at the relay, and what its proof signs |
 | `POST /auth/keep` | the page | moves the deadline of the page's sockets at the relay |
@@ -112,10 +114,10 @@ be tried again within its retry window, which covers an answer lost on the way.
 
 ## What the page asks
 
-Every request below is the page's own: `GET`s need the session cookie; `POST`s also need
-`Sec-Fetch-Site: same-origin` (or, where a browser sends none, an `Origin` equal to the page's)
-and the header `X-Localix-Code: 1`, which no cross-site form or script can add. A `POST` without
-them is `403 {"error":"cross_site"}` and changes nothing. Every answer is JSON with
+Every request below is the page's own: `GET`s need the session cookie; a change (`POST`,
+`DELETE`) also needs `Sec-Fetch-Site: same-origin` (or, where a browser sends none, an `Origin`
+equal to the page's) and the header `X-Localix-Code: 1`, which no cross-site form or script can
+add. A change without them is `403 {"error":"cross_site"}` and changes nothing. Every answer is JSON with
 `Cache-Control: no-store`. No session answers `401 {"error":"signed_out"}` (and clears the
 cookie); the issuer, the relay or the store out of reach answers `503 {"error":"unavailable"}`.
 A `POST`'s body is read only once the same-origin check passed.
@@ -132,6 +134,12 @@ A `POST`'s body is read only once the same-origin check passed.
   the one kept, and a refresh refused as gone ends the session (`{"signedIn":false}`).
 - `GET /auth/machines` is the relay's `GET /v1/machines` for the account, its body passed as it
   came (`200`), or the relay's refusal as `502 {"error":"relay"}`.
+- `GET /auth/computers` is the relay's `GET /v1/computers` for the account, its body passed as
+  it came (`200`), or the relay's refusal as `502 {"error":"relay"}`.
+- `DELETE /auth/computers/<device>` asks the relay's `DELETE /v1/computers/<device>` and answers
+  `204` once the computer is off the list; the relay's `409` (the computer holds its link) is
+  `409 {"error":"linked"}`, any other refusal `502 {"error":"relay"}`. A `<device>` that is not 32
+  lowercase hex is outside the table, `404`.
 - `GET /auth/log?after=<seq>` is the relay's `GET /v1/log`, its body passed as it came (`after`
   absent is `0`; one that is not a number, or given twice, is `400 {"error":"malformed"}`). The
   page checks every entry itself; this service vouches for none.
@@ -141,7 +149,8 @@ A `POST`'s body is read only once the same-origin check passed.
   `200 {"ticket":"<base64url>","tokenDigest":"<base64url, SHA-256 of the token>",
   "expiresIn":30,"deadline":<unix seconds, the token's exp>}`. The page signs the relay's proof
   over `tokenDigest`, as the relay's contract has it; the token itself never leaves the service.
-  The relay's `403` (a machine the log does not hold) is `403 {"error":"untrusted"}`.
+  The relay's `403` (a machine the log does not hold, and that does not admit by the account) is
+  `403 {"error":"untrusted"}`.
 - `POST /auth/keep` with `{"device":"<32 hex, the page's own device id>"}` asks a fresh token if
   the one held ends within 5 minutes, then the relay's `POST /v1/renew` for that device, and
   answers `200 {"deadline":<unix seconds>}`: the page's sockets at the relay now end then. A page
@@ -170,7 +179,12 @@ return path, quiet, the moment), each deleted when ended or met expired. In memo
 discovery and keys, each session's relay token, the back-channel's seen `jti`s. It sees the
 account's profile and machines' names and the trust log's public entries; never a device's
 private key, a code, or what a stream carries. Logs carry the first 8 characters of an id and a
-refusal's reason, never a cookie, a token, a ticket, a `code`, a `state` or an email.
+refusal's reason, never a cookie, a token, a ticket, a `code`, a `state` or an email. The store,
+the issuer or the relay failing to answer is an `error`. With `SESSION_SENTRY_DSN` set, the log's
+`error` events, a panic and the error the service stopped on go to that Sentry project (release
+`session-server@<version>`), nothing below `error`, with no default personal data
+(`send_default_pii` off) and no request attached; unset or empty, no client is made, and a value
+that is not a DSN stops the start.
 `/metrics` (on `metrics_bind` only) counts requests by endpoint and status
 (`session_requests_total{endpoint,status}`), with no id.
 

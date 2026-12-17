@@ -3,12 +3,14 @@
 //! the hash the entry names (or the log is empty, for the genesis), `ON CONFLICT DO NOTHING` on
 //! the place: one statement, so of two writers racing for a `seq` one row is written and the
 //! other writer sees none. The enrollments beside the logs are `enroll.rs`'s rows; an entry and
-//! the request it finishes are written in one transaction, both or neither.
+//! the request it finishes are written in one transaction, both or neither. The account's
+//! computers are `computers.rs`'s rows.
 
+use crate::computers;
 use crate::enroll::{COLUMNS, bigint, bounds_of, put, put_bounds, row_of};
 use crate::row::{bounded, down};
 use relay_application::{Appended, Place, StoreCall, StoreDown, TrustStore};
-use relay_domain::{Bounds, Enrollment, Rid, Sub, Timestamp};
+use relay_domain::{Bounds, Computer, DeviceId, Enrollment, Rid, Sub, Timestamp};
 use sqlx::{PgConnection, PgPool};
 
 /// The logs in `relay.trust_entries`, the enrollments in `relay.enrollments`.
@@ -164,5 +166,43 @@ impl TrustStore for PgTrust {
             }
             Ok(appended(written))
         })
+    }
+
+    fn computers<'a>(&'a self, account: &'a Sub) -> StoreCall<'a, Vec<Computer>> {
+        bounded(&self.0, computers::computers(&self.0, account))
+    }
+
+    fn put_computer<'a>(
+        &'a self,
+        account: &'a Sub,
+        computer: &'a Computer,
+        giving_way: &'a [DeviceId],
+    ) -> StoreCall<'a, ()> {
+        bounded(
+            &self.0,
+            computers::put(&self.0, account, computer, giving_way),
+        )
+    }
+
+    fn seen_computer<'a>(
+        &'a self,
+        account: &'a Sub,
+        device: &'a DeviceId,
+        seen: u64,
+    ) -> StoreCall<'a, ()> {
+        bounded(&self.0, computers::seen(&self.0, account, device, seen))
+    }
+
+    fn remote_computer<'a>(
+        &'a self,
+        account: &'a Sub,
+        device: &'a DeviceId,
+        remote: bool,
+    ) -> StoreCall<'a, bool> {
+        bounded(&self.0, computers::remote(&self.0, account, device, remote))
+    }
+
+    fn drop_computer<'a>(&'a self, account: &'a Sub, device: &'a DeviceId) -> StoreCall<'a, ()> {
+        bounded(&self.0, computers::remove(&self.0, account, device))
     }
 }

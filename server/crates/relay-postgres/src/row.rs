@@ -1,5 +1,6 @@
-//! What the store's calls share: every database failure as `StoreDown` with its cause logged, and
-//! every call bounded in time, so a database that hangs answers like one that refuses.
+//! What the store's calls share: every database failure as `StoreDown` with its cause logged as an
+//! error (the database failing is the operator's to hear of, Sentry included), and every call
+//! bounded in time, so a database that hangs answers like one that refuses.
 
 use relay_application::{StoreCall, StoreDown};
 use sqlx::PgPool;
@@ -21,7 +22,7 @@ pub(crate) fn bounded<'a, T: Send + 'a>(
         .saturating_add(CALL_BUDGET);
     Box::pin(async move {
         tokio::time::timeout(limit, call).await.unwrap_or_else(|_| {
-            tracing::warn!(
+            tracing::error!(
                 ?limit,
                 "a store call took too long; answered as unavailable"
             );
@@ -37,6 +38,6 @@ pub(crate) fn bounded<'a, T: Send + 'a>(
     reason = "`map_err` hands the error by value; it is logged, then dropped"
 )]
 pub(crate) fn down(error: sqlx::Error) -> StoreDown {
-    tracing::warn!(%error, "the store failed; answered as unavailable");
+    tracing::error!(%error, "the store failed; answered as unavailable");
     StoreDown
 }

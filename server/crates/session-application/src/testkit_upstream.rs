@@ -99,6 +99,15 @@ impl Relay for Fake {
         self.0.note(format!("renew {token} {}", device.as_str()));
         now_call(Relayed::Answer(4242))
     }
+    fn computers<'a>(&'a self, token: &'a str) -> UpstreamCall<'a, Relayed<Vec<u8>>> {
+        self.0.note(format!("computers {token}"));
+        now_call(Relayed::Answer(b"[]".to_vec()))
+    }
+    fn forget<'a>(&'a self, token: &'a str, device: &'a DeviceId) -> UpstreamCall<'a, Relayed<()>> {
+        self.0.note(format!("forget {token} {}", device.as_str()));
+        let set = self.0.forget.lock().unwrap().clone();
+        now_call(set.unwrap_or(Relayed::Answer(())))
+    }
 }
 
 /// The settings of every case: a flow of 600 s, a session idle 1000 s, max 5000 s, profile 50 s.
