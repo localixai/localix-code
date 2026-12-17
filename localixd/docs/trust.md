@@ -24,7 +24,7 @@ localixd devices                         # the log: its devices, the requests wa
 localixd devices trust [--json]          # the same, or as JSON (`_ai.localix/trust/state`)
 localixd devices requests [--json]       # the devices asking to join, each with its code once shown
 localixd devices approve <code> [--rid <rid>] [--profile <name> | --no-role]   # let one in by its six digits: everything here, a narrower role, or none
-localixd devices deny <rid|name>         # refuse a request
+localixd devices deny <rid|name>         # refuse a request (an id that begins with `-` goes after `--`)
 localixd devices remove <id>             # take a device out: every machine closes its connections
 localixd devices rename <id> <name>
 localixd devices enroll-key --label <label> [--ttl 1h]   # a key a machine with no screen joins with
