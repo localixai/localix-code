@@ -95,7 +95,7 @@ export function Choice(props: {
  */
 export function ColorMode({ theme }: { readonly theme: Preferences['theme'] }) {
   return (
-    <SettingsRow label="Color mode" hint="Light, dark, or as the system is.">
+    <SettingsRow label="Color mode" hint="Light, dark, or as the system is." wide>
       <span className="lx-modes" role="radiogroup" aria-label="Color mode">
         {THEMES.map((each) => (
           <button

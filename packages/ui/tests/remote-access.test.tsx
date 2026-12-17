@@ -2,9 +2,9 @@
  * Remote access of the computer the window runs on (TERM-150), as a person sees it and presses
  * it: one model, only where the host runs that computer and localixd says it; Settings › This
  * Computer's switch with what it does, what the link is doing while on, and Open on Your Phone…
- * with the address and its QR code; and the composer's quick switch, quiet while off (Remote
- * Access Is Off, its menu a sentence and Turn On), the text's ink while on (its menu Open on Your
- * Phone…, Turn Off, Settings…). Both send the one intent; neither names the engine or the relay.
+ * with the address and its QR code (the composer's agent options carry the same, as a page of their
+ * menu: `agent-options.test.tsx`). It sends the one intent and names neither the engine nor the
+ * relay.
  * The address a phone opens is the host's account's (`MachinesSlot.opensAt`): a build for the local
  * stand shows the stand's, and a host that names none offers no Open on Your Phone….
  */
@@ -17,7 +17,6 @@ import { createRoot } from 'react-dom/client'
 import type { Intent, RemoteAccessView, ViewState } from '@localix-code/contracts'
 import { EMPTY_STATE } from '@localix-code/view'
 
-import { RemoteSwitch } from '../src/composer/remote-switch.tsx'
 import { HostProvider } from '../src/host.tsx'
 import type { UiHost } from '../src/host.tsx'
 import type { MachinesSlot } from '../src/machines/machine-list.ts'
@@ -111,13 +110,6 @@ const buttons = (): HTMLButtonElement[] =>
 const named = (words: string) =>
   buttons().find((button) => (button.textContent ?? '').includes(words))
 
-/** The open menu's entry whose words are `label`. */
-function entry(label: string): HTMLElement | undefined {
-  return [...page.document.querySelectorAll('[role="menuitem"]')].find((one) =>
-    one.textContent?.includes(label),
-  ) as unknown as HTMLElement | undefined
-}
-
 test('This Computer: off, the switch says what it does and turns it on', () => {
   const { element, posted, done } = draw(OFF, <ThisComputerSection />)
   const toggle = element.querySelector('[role="switch"]') as unknown as HTMLButtonElement
@@ -147,54 +139,15 @@ test('This Computer: on, it says what the link is doing and opens on a phone', (
   done()
 })
 
-test('a host that names no address offers no Open on Your Phone…', async () => {
+test('a host that names no address offers no Open on Your Phone…', () => {
   const section = draw(ON, <ThisComputerSection />, null)
   expect(section.element.querySelector('[role="switch"]')).not.toBeNull()
   expect(named('Open on Your Phone…')).toBeUndefined()
   section.done()
-  const quick = draw(ON, <RemoteSwitch />, null)
-  await act(async () => (quick.element.querySelector('button') as unknown as HTMLElement).click())
-  expect(entry('Open on Your Phone…')).toBeUndefined()
-  expect(entry('Turn Off')).toBeDefined()
-  quick.done()
 })
 
 test('This Computer stands empty where the window cannot turn it on', () => {
   const { element, done } = draw(null, <ThisComputerSection />)
   expect(element.querySelector('[role="switch"]')).toBeNull()
-  done()
-})
-
-test('the quick switch, off: quiet, its menu a sentence and Turn On', async () => {
-  const { element, posted, done } = draw(OFF, <RemoteSwitch />)
-  const button = element.querySelector('button') as unknown as HTMLButtonElement
-  expect(button.getAttribute('aria-label')).toBe('Remote Access Is Off')
-  expect(button.getAttribute('aria-haspopup')).toBe('menu')
-  expect(button.dataset['lit']).toBeUndefined()
-  await act(async () => button.click())
-  expect(page.document.body.textContent).toContain('from your phone or another browser')
-  expect(entry('Turn Off')).toBeUndefined()
-  await act(async () => entry('Turn On')?.click())
-  expect(posted).toEqual([{ type: 'remote.set', on: true }])
-  done()
-})
-
-test('the quick switch, on: the text’s ink, its menu the link, the phone, Turn Off, Settings', async () => {
-  const { element, posted, done } = draw(ON, <RemoteSwitch />)
-  const button = element.querySelector('button') as unknown as HTMLButtonElement
-  expect(button.getAttribute('aria-label')).toBe('Remote Access Is On')
-  expect(button.dataset['lit']).toBe('true')
-  await act(async () => button.click())
-  expect(page.document.body.textContent).toContain('Your other devices can reach this computer.')
-  expect(entry('Open on Your Phone…')).toBeDefined()
-  expect(entry('Settings…')).toBeDefined()
-  await act(async () => entry('Turn Off')?.click())
-  expect(posted).toEqual([{ type: 'remote.set', on: false }])
-  done()
-})
-
-test('no quick switch where the window cannot turn it on', () => {
-  const { element, done } = draw(null, <RemoteSwitch />)
-  expect(element.querySelector('button')).toBeNull()
   done()
 })

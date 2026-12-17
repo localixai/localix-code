@@ -1,5 +1,38 @@
 # Changelog
 
+## Unreleased
+
+- The line over the composer (a plan's limit near, a sign-in wanted, an agent that did not start)
+  is one line again in any width: its words scroll sideways, the edge with more fading, where since
+  0.14.1 they wrapped to two lines on a phone; Details, Sign In or Add Agent… and its × stay at the
+  line's end.
+- The composer's row is quieter, the same in every host and width: "+", the model, one control
+  for how the agent works, the usage ring and Send. The mode's button, the model's settings
+  button, the tags of what is on and the globe are gone from it: the one control (the mode's
+  glyph and a caret) opens Mode, Effort, Fast mode, Ultracode, Agent (what the agent reports)
+  and, on the computer the window runs, Remote Access. Full access is named in the row, in its
+  orange glyph, for as long as it is chosen. "+" only adds: Add Context…, Attach Files or
+  Photos… where the host attaches, and Use a Command. The modes keep their one-line descriptions,
+  now whole under each name.
+- A menu hides what is under it in a browser: the agent's options and "+" are the page's raised
+  ground, solid, where on a phone's Chrome the line over the composer and the Git chips read
+  through their rows.
+- The type reads clearer: the text, its second voice and its third step 92, 64 and 50% in the
+  dark (76 and 64% in the light), where 90, 78 and 62 made the second nearly the first; on a phone
+  a row's 16 sits on a 22 line and every second line's 14 on a 20; a chat's answer and your words
+  are 16 on 24 (21 on the desktop's 13); a section's name in Settings is in the text's ink; Plan
+  Usage's times and shares keep their width as they change.
+- Settings on a phone line up: the terminal's font size is a value at the row's end as the fonts'
+  choices are (its number between − and +, no box), on the column's edge where it stood in; the
+  sample under it keeps the hint's gap; Plan Usage's rows take the settings rows' size, their share
+  no larger than the row's name.
+- A browser brought back after a while comes back by itself (TERM-150). A phone's browser put to
+  sleep can leave the page's stream to its computer dead with no close, and the window stayed
+  grey until a reload. Now, each time the page is shown again, the network comes back or the page
+  is thawed, every connection is asked one question localixd answers anyway; one that does not
+  answer within 4 s is closed and made again, and the chats are read anew. A connection that
+  answers is left as it is.
+
 ## 0.14.1
 
 - The Mac app sets up its engine as it opens, whoever is signed in: localixd is installed when

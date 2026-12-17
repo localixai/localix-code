@@ -62,6 +62,7 @@ export function ComposerField({ c, commands, activeId, underWay }: ComposerField
         className="lx-composer-input"
         data-painted={painted ? '' : undefined}
         rows={1}
+        enterKeyHint={phone ? 'enter' : 'send'}
         value={text}
         placeholder={placeholderOf({ busy: c.busy, underWay, short: phone })}
         aria-label="Message"

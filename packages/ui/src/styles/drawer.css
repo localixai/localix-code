@@ -713,7 +713,7 @@ button.lx-places-title:active {
 }
 
 /* The foot floats over the pages: the primary action at the left, the capsule at the right, or
-   the search field and its stop while searching; the pages fade out under it. */
+   the search field and its stop while searching; the pages fade out cleanly behind it. */
 .lx-nav-foot {
   position: absolute;
   right: 0;
@@ -723,9 +723,19 @@ button.lx-places-title:active {
   align-items: center;
   justify-content: space-between;
   gap: var(--lx-space-3);
-  padding: var(--lx-space-5) var(--lx-nav-edge) var(--lx-space-3);
-  background: linear-gradient(to top, var(--lx-bg) 30%, transparent);
+  padding: var(--lx-space-7) var(--lx-nav-edge) var(--lx-space-3);
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    var(--lx-bg) 52%,
+    color-mix(in srgb, var(--lx-bg) 82%, transparent) 78%,
+    transparent
+  );
   animation: lx-nav-arrive var(--lx-duration-item) var(--lx-ease-soft);
+}
+
+.lx-nav-foot > * {
+  pointer-events: auto;
 }
 
 @keyframes lx-nav-arrive {
@@ -755,6 +765,7 @@ button.lx-places-title:active {
 }
 
 .lx-nav-new:active {
+  background: color-mix(in srgb, var(--lx-fg) 84%, var(--lx-bg));
   transform: scale(0.97);
 }
 
@@ -791,9 +802,9 @@ button.lx-places-title:active {
 }
 
 .lx-nav-capsule > button:active,
-.lx-nav-new:active,
 .lx-nav-round:active {
   background: var(--lx-veil-3);
+  transform: scale(0.95);
 }
 
 .lx-nav-new:focus-visible,
@@ -840,7 +851,9 @@ button.lx-places-title:active {
     animation: none;
   }
 
-  .lx-nav-new:active {
+  .lx-nav-new:active,
+  .lx-nav-capsule > button:active,
+  .lx-nav-round:active {
     transform: none;
   }
 }

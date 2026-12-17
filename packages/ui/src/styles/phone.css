@@ -166,6 +166,11 @@
   padding-bottom: env(safe-area-inset-bottom);
 }
 
+/* Comfortable breathing room for 16/24 phone text inside a user's message bubble. */
+.lx-window[data-phone] .lx-user-text {
+  padding: var(--lx-space-3) var(--lx-space-4);
+}
+
 /* The phone's sheet of a document lies on the page's own ground, opaque, as a pane does: its line
    numbers and its text are one colour, and nothing of the drawer under it shows through. */
 .lx-drawer.lx-phone-sheet {
@@ -343,8 +348,10 @@
   display: none;
 }
 
+/* A section's lead is the Second role: its size and its line. */
 .lx-window[data-phone] .lx-prefs-lead {
   font-size: var(--lx-text-sm);
+  line-height: var(--lx-leading-hint);
 }
 
 /* A group's name sits close over its first row, whose own 16 parts them; its line the row's. */
@@ -433,6 +440,44 @@
 
 .lx-window[data-phone] .lx-settings-choice > .lx-icon {
   color: var(--lx-fg-faint);
+}
+
+/* A stepper at a row's end is a value as a choice is (owner 2026-12-17: the boxed "13 px" stood in
+   from the column's edge under the unboxed choices): its number in the Second role, − and + quiet
+   glyphs in the choice's chevron's ink, the + on the column's edge; a finger's press reaches 44px
+   round each by an invisible edge, and a press dims it. */
+.lx-window[data-phone] .lx-settings-row .lx-stepper {
+  gap: var(--lx-space-3);
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.lx-window[data-phone] .lx-settings-row .lx-stepper > span {
+  color: var(--lx-type-second-ink);
+  font-size: var(--lx-type-second);
+}
+
+.lx-window[data-phone] .lx-settings-row .lx-stepper > button {
+  position: relative;
+  width: auto;
+  height: auto;
+  background: none;
+  color: var(--lx-fg-faint);
+}
+
+.lx-window[data-phone] .lx-settings-row .lx-stepper > button::before {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: var(--lx-touch);
+  height: var(--lx-touch);
+  transform: translate(-50%, -50%);
+}
+
+.lx-window[data-phone] .lx-settings-row .lx-stepper > button:active:not(:disabled) {
+  opacity: 0.55;
 }
 
 .lx-window[data-phone] :is(.lx-settings-row, .lx-settings-item-row) {

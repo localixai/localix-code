@@ -2,9 +2,9 @@
  * Remote access on a computer whose host runs it but whose Localix Account is not signed in
  * (TERM-150, found in VS Code's panel on a clean Mac: nothing said it existed). The one model says
  * it needs the account: Settings › This Computer has the row Remote Access, what signing in gives
- * and Sign In… (the account's own sign-in, never a second path), "Signing in…" while it runs; the
- * composer's globe is there, quiet, its menu Remote Access Is Off with Sign In to Turn On… and
- * Settings…; the turn's hint does not ask (the globe is enough).
+ * and Sign In… (the account's own sign-in, never a second path), "Signing in…" while it runs (the
+ * composer's agent options say Remote Access Is Off with Sign In to Turn On…:
+ * `agent-options.test.tsx`); the turn's hint does not ask.
  */
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { MotionGlobalConfig } from 'motion/react'
@@ -15,7 +15,6 @@ import { createRoot } from 'react-dom/client'
 import type { AccountState, Intent, ViewState } from '@localix-code/contracts'
 import { EMPTY_STATE } from '@localix-code/view'
 
-import { RemoteSwitch } from '../src/composer/remote-switch.tsx'
 import { FlagsProvider } from '../src/flags.tsx'
 import { HostProvider } from '../src/host.tsx'
 import type { UiHost } from '../src/host.tsx'
@@ -77,11 +76,6 @@ const button = (
     (one) => one.textContent?.trim() === words,
   )
 
-const entries = () =>
-  Array.from(page.document.querySelectorAll('[role="menuitem"]')).map((one) =>
-    one.textContent?.trim(),
-  )
-
 for (const state of ['signedOut', 'needsLogin'] as const)
   test(`This Computer, ${state}: Remote Access needs the account, and Sign In… signs in`, () => {
     const { element, posted, done } = draw(state, <ThisComputerSection />)
@@ -102,22 +96,6 @@ test('This Computer while signing in says so, and offers nothing to press', () =
   expect(element.textContent).toContain('Signing in…')
   expect(button(element, 'Sign In…')).toBeUndefined()
   expect(element.querySelector('[role="switch"]')).toBeNull()
-  done()
-})
-
-test('the globe, signed out: quiet, Remote Access Is Off, Sign In to Turn On… and Settings…', async () => {
-  const { element, posted, done } = draw('signedOut', <RemoteSwitch />)
-  const globe = element.querySelector('button') as unknown as HTMLButtonElement
-  expect(globe.getAttribute('aria-label')).toBe('Remote Access Is Off')
-  expect(globe.dataset['lit']).toBeUndefined()
-  await act(async () => globe.click())
-  expect(page.document.body.textContent).toContain('Remote Access Is Off')
-  expect(entries()).toEqual(['Sign In to Turn On…', 'Settings…'])
-  const signIn = Array.from(page.document.querySelectorAll('[role="menuitem"]')).find(
-    (one) => one.textContent?.trim() === 'Sign In to Turn On…',
-  ) as unknown as HTMLElement
-  await act(async () => signIn.click())
-  expect(posted).toEqual([{ type: 'account.signin', how: 'browser' }])
   done()
 })
 

@@ -42,8 +42,11 @@ The window has two layers, and nothing mixes them.
 - **What floats over the panes takes the window's tone** (owner, 2026-12-03: the dialogs were
   "grey", unlike the composer): the dialog's card, the search's list, the menus and the Event
   Center. Where the window has glass it is the window's tone over a blur of what is under it
-  (`--lx-glass-tone`, `--lx-glass-blur`), in a browser a frosted tone over the page, and solid
-  under Reduce Transparency and Increase Contrast (`packages/ui/src/styles/page.css`); it is
+  (`--lx-glass-tone`, `--lx-glass-blur`), in a browser the raised ground, solid (`--lx-raised`:
+  a browser has no desktop behind its page, and a see-through menu over a blur the browser did
+  not draw let the page read through its rows, owner 2026-12-17), and solid under Reduce
+  Transparency and Increase Contrast (`packages/ui/src/styles/page.css`,
+  `apps/catalog/tests/menu-surface.e2e.test.ts`); it is
   framed with the composer's line (`--lx-edge`). A notice or an inspector field is solid with a
   hairline. Nothing floating is a grey card of its own.
 
@@ -271,18 +274,29 @@ Android), never a face of the page's. Each role is a token (`--lx-type-<role>`, 
 | ------- | ------------- | ---- | ----------------------------------------------------------------- |
 | Place   | 17 / 600      | fg   | the top line's name: the chat, Settings, a section, a machine     |
 | Project | 20 / 600      | fg   | the drawer's project over its machine                             |
-| Section | 14 / 600      | soft | a group's name: Settings' groups, a list's day, Git's Changes     |
+| Section | 14 / 600      | fg   | a group's name: Settings' groups, a list's day, Git's Changes     |
 | Row     | 16 / 400      | fg   | a row's name: a chat, a file, a setting, a menu's row, a model    |
 | Second  | 14 / 400      | soft | under or after a row's name: its hint, value, agent, path; a lead |
 | Meta    | 12 / 400      | soft | a time, a count, a change's letter (in its colour), a badge       |
 | Tab     | 16 / 500      | fg   | the drawer's tabs (soft when not chosen)                          |
 | Field   | 16 / 400      | fg   | what is typed: the composer, a search, a text field               |
 
+- **Lines and inks** (owner 2026-12-17, the type read raw): a Row's 16 sits on a 22 line and every
+  Second's 14 on a 20 (`--lx-leading-row`, `--lx-leading-hint` in the phone's block); running text,
+  a chat's answer and the person's words, is its size and 8 (`--lx-leading-prose`: 24 on a phone,
+  21 on the desktop). The three inks step 92, 64 and 50% of the text's colour in the dark, 92, 76
+  and 64% in the light, each 4.5 to 1 or more on the page and on a menu's raised ground (dark 14.9,
+  7.2, 4.6; light 12.6, 7.4, 4.9 on the page; `apps/catalog/tests/type-roles.e2e.test.ts`). Figures
+  that change are tabular (a plan's share and times, a stepper, a diff's counts).
 - **No fill, card or well under a row or a group**: rows stand on the page's ground, divided by
   hairlines; a sheet is the page's ground too. A control's own shape (a switch, a field, Send)
   is the only drawn surface.
 - **A value is never larger or heavier than its row's name**, and a hint is a line or two: what
-  takes more is said once in the section's lead.
+  takes more is said once in the section's lead. A value at a settings row's end is one look
+  whatever sets it: a choice's value and chevron, a stepper's number between a quiet − and +, a
+  plan's share, each in the Second role and none framed, its last glyph on the column's edge (a
+  finger's press reaching 44 round it); a row's second line stands the hint's gap under its name,
+  the terminal's sample too (`apps/catalog/tests/settings-rows.e2e.test.ts`).
 - **A row is its words.** A mark every row of a list would carry (an agent's, a terminal's, a
   command's glyph in a sheet's menu) is left out; a state (at work, waiting) and a chosen row's
   check stand at the row's end. The drawer's top is one line, the project over its machine; it
@@ -365,16 +379,21 @@ weight goes no further than 500 on a control and 600 on a title.
 - **The side** is 300 pt by default, 248 to 480 pt when dragged (`workspace/panes.ts`), and never
   more than half the window. Shut, it is a rail.
 - **The chat composer** is the pane's foot; nothing sits under it. Its frame holds the field and,
-  under it, the **foot row**, 28 pt: "+" (the window's menu: Mention a File types `@`, Use a
-  Command types `/`), the mode chip (its glyph and name; full access marks the glyph alone in
-  `--orange`), the model chip (the agent's mark, 16 pt, the model's short name, the reasoning
-  level in `--lx-fg-soft`, one down chevron), a quiet tag for each boolean setting that is on (a
-  press opens the model's menu), then the usage ring and Send at the trailing end. The row
-  never wraps and nothing reaches under Send: each chip is measured in each of its forms in a
-  hidden copy of the row, and when room runs out the tags go first (the rightmost first), then
-  the model drops its reasoning word, then the mode shows its glyph alone (in a phone's window it
-  is its glyph alone from the start, its name in the sheet it opens); past that, the
-  model's name is cut at its end, its mark kept. No other label is cut. The field starts two lines tall and grows to `min(200px, 35vh)`,
+  under it, the **foot row**, 28 pt, the same in every host and width (owner 2026-12-17: the row
+  of a mode, a settings glyph and a globe was too noisy): "+" for what to add (the window's menu:
+  Add Context… `@`, Attach Files or Photos… where the host attaches, Use a Command `/`), the
+  model chip (the agent's mark, 16 pt, the model's short name, one down chevron; the effort in
+  its tooltip), **one control for how the agent works** (`composer/agent-options.tsx`), then the
+  usage ring and Send at the trailing end, and nothing else. The control is the mode's glyph and
+  a caret at rest; a mode that lets the agent act unasked (full access) is named beside its glyph
+  in `--orange` for as long as it is chosen, so it is never out of sight. Its tooltip and name
+  say what it does and the mode ("Set how the agent works (Mode: Auto)"). It opens the ui's one
+  picker frame (a popover over it; the one sheet under a finger) with one row each, as the agent
+  reports them: Mode ›, Effort ›, each boolean a switch, each other choice ›, and Remote Access ›
+  where the window runs its computer (`composer/remote-page.tsx`); a choice opens its values in
+  the same box, each mode with its one-line description, and a pick applies at once. The row
+  never wraps and nothing reaches under Send: where room runs out the model's name is cut at its
+  end, its mark kept; the control never gives way. No other label is cut. The field starts two lines tall and grows to `min(200px, 35vh)`,
   then scrolls; in a short window it grows less, leaving room to read the conversation. Its
   placeholder says what it takes: "Ask anything — / for commands, @ for files" in a new chat
   ("Ask anything" in a phone's window, its + offering the two), "Reply…" in one under way, "Type
@@ -390,9 +409,8 @@ weight goes no further than 500 on a control and 600 on a title.
   and the strip says "Paused" with Resume.
 - The composer sits directly on the window's material with no fill of its own. Its chips are
   quiet at rest, 24 pt tall with 12/15 words and 14 pt icons, `--lx-radius-2`, no fill; `--lx-veil-2`
-  pointed at and while their menu is open. Hover and focus change the field's border. The mode
-  chip opens the window's menu, each mode with its one-line description as its `detail`.
-- **The model's menu** is the window's own menu (`menuAbove`), opened by the model chip, a tag
+  pointed at and while their menu is open. Hover and focus change the field's border.
+- **The model's menu** is the window's own menu (`menuAbove`), opened by the model chip
   or ⌘. in the field, so it has the window's glass, keys and type-to-select and nothing of the
   page's. It is kept short, a line for each thing to choose: first the agents, each a submenu
   of its models, the agent in use and its model checked (an agent localixd lists by itself
@@ -524,9 +542,10 @@ weight goes no further than 500 on a control and 600 on a title.
   (`Weekly usage limit reached` when full), dim `Resets Mon, Dec 7, 9:00 PM`, Details (opens the
   usage panel) and ×, which hides it until the figure changes.
 - **The line over the composer** (`dock/alert-line.tsx`: a sign-in wanted, a chat that did not
-  start, a limit near) says all of itself in any width: its words wrap to as many lines as they
-  need, never cut, faded or scrolled away, and its action and × stay whole at its end
-  (`apps/catalog/tests/alert-wrap.e2e.test.ts`). What says what is wrong is read whole.
+  start, a limit near) is one line in any width: its words are the sideways row (`.lx-across`),
+  never wrapped and never cut with an ellipsis, the edge with more past it faded, and its action
+  and × stay whole at its end, out of what scrolls (`apps/catalog/tests/alert-line.e2e.test.ts`;
+  owner 2026-12-17: the limit's line in two lines on a phone broke the rule of rows).
 - **The chat's corner** has New Conversation and History, both icon buttons. History is the
   window's menu under its button: the project's chats newest first, up to 30, one item each
   with its title and, as its second line, the agent and when it changed ("Working" while it
@@ -1149,19 +1168,17 @@ The tokens set the timings (the kit's `tokens.css`); a component never picks its
   page of the account the host signs in to, `MachinesSlot.opensAt`; none offered without it). A
   browser on that computer, or any device from afar, has an empty section: only the computer can
   turn it on. The one model and its words are `machines/remote-access.tsx` (`REMOTE_WORDS`); the
-  composer's quick switch, the turn's hint and the desktop's first run read it too, no fourth copy.
+  composer's agent options, the turn's hint and the desktop's first run read it too, no fourth
+  copy.
   Signed out of the Localix Account (`signedOut`, `needsLogin`), the row is Remote Access with
   "Sign in to your Localix Account to use this computer's agents from your phone or another
   browser." and Sign In…, a push button that starts the account's own sign-in
-  (`home/sign-in-page.ts`); while signing in, "Signing in…" and no button. Signed out, the quick
-  switch stays, quiet, its menu headed "Remote Access Is Off" with Sign In to Turn On… and
+  (`home/sign-in-page.ts`); while signing in, "Signing in…" and no button. Signed out, the
+  composer's Remote Access page says "Remote Access Is Off" with Sign In to Turn On… and
   Settings…; the turn's hint and the first run wait until the account is signed in.
-- **The quick switch** sits at the right end of the composer's row, after the pickers and before
-  the usage ring (`composer/remote-switch.tsx`): an `IconButton` with the globe glyph, the soft
-  ink while off ("Remote Access Is Off"), the text's ink while on (`lit`, "Remote Access Is On"),
-  never the accent. Its menu (the ui's one) opens above it: a sentence as its head (what it does,
-  or what the link is doing), then Turn On; or Open on Your Phone…, Turn Off and, over a
-  hairline, Settings….
+- **Remote Access in the composer** is the last row of the agent's options (`composer/
+  remote-page.tsx`), Off or On; its page says what it does, or what the link is doing, then Turn
+  On; or Open on Your Phone…, Turn Off and Settings….
 - **Asked once, at the moment** (TERM-150): a turn past a minute on a computer whose remote access
   is off shows one quiet line under the turn's time, "Turn on Remote Access to follow this from
   your phone.", Turn On and the close glyph (`session/remote-hint.tsx`, keyed off the turn line's

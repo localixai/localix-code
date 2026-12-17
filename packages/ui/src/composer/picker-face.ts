@@ -1,7 +1,7 @@
 /**
- * How the session's options read in the composer's toolbar: the mode as a chip with its glyph and
- * name, the model as its harness's mark, its short name and the effort dimmed, a text tag for each
- * boolean that is on, and every other option as the model picker's settings. Pure.
+ * How the session's options read in the composer's row: the model as its harness's mark and its
+ * short name (the effort in its tooltip), and the mode as the glyph of the control for how the
+ * agent works, whose menu holds it with every other option (`agent-options.tsx`). Pure.
  */
 import type { HarnessRef, HarnessView, OptionView } from '@localix-code/contracts'
 
@@ -10,7 +10,6 @@ import type { Catalog, HarnessTab, ModelEntry } from './model/model-catalog.ts'
 import { catalogOf, effortOption, valueName } from './model/model-catalog.ts'
 import type { ModeLook } from './mode-look.ts'
 import { modeLook } from './mode-look.ts'
-import { compactValue } from './toolbar-fit.ts'
 
 export interface ModeFace {
   readonly option: OptionView
@@ -31,18 +30,11 @@ export interface ModelFace {
   readonly title: string
 }
 
-/** A boolean that is on, shown as a quiet text tag beside the pickers while there is room. */
-interface OptionTag {
-  readonly option: OptionView
-  readonly label: string
-}
-
 export interface ToolbarPlan {
   readonly mode: ModeFace | null
   readonly model: ModelFace | null
-  /** The options the model picker sets above its list: effort, toggles, other selects. */
+  /** The agent's other options, for its options menu: effort, toggles, other selects. */
   readonly settings: readonly OptionView[]
-  readonly tags: readonly OptionTag[]
 }
 
 /** What the plan needs besides the options: the harnesses' names, states and marks. */
@@ -71,17 +63,6 @@ function modelFace(option: OptionView, effort: OptionView | null, context: PlanC
   return { option, catalog, entry, short, effort: effortName, tab, title }
 }
 
-/** Tags read short (`Fast mode` → `Fast`), unless two would read the same. */
-function tagsOf(options: readonly OptionView[]): OptionTag[] {
-  const on = options.filter((option) => option.value === true)
-  const short = on.map((option) => compactValue(option.name))
-  return on.map((option, index) => {
-    const label = short[index] ?? option.name
-    const clash = short.filter((other) => other === label).length > 1
-    return { option, label: clash ? option.name : label }
-  })
-}
-
 export function toolbarPlan(options: readonly OptionView[], context: PlanContext): ToolbarPlan {
   const placed = placeOptions(options)
   const effort = effortOption(placed.rest)
@@ -89,6 +70,5 @@ export function toolbarPlan(options: readonly OptionView[], context: PlanContext
     mode: placed.mode ? modeFace(placed.mode) : null,
     model: placed.model ? modelFace(placed.model, effort, context) : null,
     settings: placed.rest,
-    tags: tagsOf(placed.rest),
   }
 }

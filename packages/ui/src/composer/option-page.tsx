@@ -1,49 +1,57 @@
 /**
- * A select setting's values, shown in the model picker's lower area in place of the rail and the
- * list (the same box, so nothing moves): a header "← Agent" that goes back, then the values in
- * rows of fixed height, the current one checked. ↑↓ move, Enter picks and goes back, ← or Escape
- * go back without picking.
+ * One page of the agent's options menu in place of its rows (the same box, so nothing moves): a
+ * header "← Mode" that goes back, a sentence where the page has one, then the choices in rows of
+ * fixed height, each with its one line under its name where it has one, the current one checked.
+ * ↑↓ move, Enter picks, ← or Escape go back without picking. `OptionPage` is a select setting's
+ * values; Remote Access's page (`remote-page.tsx`) is its acts.
  */
 import type { OptionView, SessionId } from '@localix-code/contracts'
 import type { KeyboardEvent } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
-import { useHost } from '../../host.tsx'
-import { Codicon } from '../../icons/icon.tsx'
-import { valuesOf } from './model-settings.tsx'
+import { useHost } from '../host.tsx'
+import { Codicon } from '../icons/icon.tsx'
+import { valuesOf } from './agent-rows.tsx'
 
 type Select = Extract<OptionView, { kind: 'select' }>
 
-export interface OptionPageProps {
-  readonly session: SessionId
-  readonly option: Select
+/** One row of a page: its name, its line, and whether it is the one in use. */
+export interface Choice {
+  readonly id: string
+  readonly name: string
+  readonly line?: string | null
+  readonly checked?: boolean
+}
+
+export interface ChoicePageProps {
+  readonly title: string
+  /** What the page is about, over its rows. */
+  readonly said?: string
+  readonly choices: readonly Choice[]
+  readonly pick: (id: string) => void
   readonly back: () => void
 }
 
 const MOVES: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 }
 
-export function OptionPage({ session, option, back }: OptionPageProps) {
-  const host = useHost()
-  const values = valuesOf(option)
+export function ChoicePage({ title, said, choices, pick, back }: ChoicePageProps) {
   const box = useRef<HTMLDivElement>(null)
   const [active, setActive] = useState(() =>
     Math.max(
       0,
-      values.findIndex((value) => value.value === option.value),
+      choices.findIndex((choice) => choice.checked === true),
     ),
   )
   useEffect(() => box.current?.focus({ preventScroll: true }), [])
-  const pick = (index: number) => {
-    const value = values[index]
-    if (value && value.value !== option.value) {
-      host.post({ type: 'option', session, option: option.id, value: value.value })
-    }
-    back()
+  const pickAt = (index: number) => {
+    const choice = choices[index]
+    if (choice) pick(choice.id)
   }
   const onKeyDown = (event: KeyboardEvent) => {
     const move = MOVES[event.key]
-    if (move !== undefined) setActive((now) => Math.max(0, Math.min(values.length - 1, now + move)))
-    else if (event.key === 'Enter') pick(active)
+    if (move !== undefined)
+      setActive((now) => Math.max(0, Math.min(choices.length - 1, now + move)))
+    else if (event.key === 'Enter') pickAt(active)
     else if (event.key === 'Escape' || event.key === 'ArrowLeft') back()
     else return
     event.preventDefault()
@@ -55,7 +63,7 @@ export function OptionPage({ session, option, back }: OptionPageProps) {
       className="lx-option-page"
       tabIndex={-1}
       role="listbox"
-      aria-label={option.name}
+      aria-label={title}
       onKeyDown={onKeyDown}
     >
       <button
@@ -66,29 +74,58 @@ export function OptionPage({ session, option, back }: OptionPageProps) {
         onClick={back}
       >
         <Codicon name="arrow-left" size={14} />
-        <span>{option.name}</span>
+        <span>{title}</span>
       </button>
+      {said === undefined ? null : <p className="lx-menu-said">{said}</p>}
       <div className="lx-option-values">
-        {values.map((value, index) => (
+        {choices.map((choice, index) => (
           <div
-            key={value.value}
+            key={choice.id}
             role="option"
-            aria-selected={value.value === option.value}
+            aria-selected={choice.checked === true}
             className="lx-model-row"
             data-active={index === active ? '' : undefined}
-            title={value.description ?? undefined}
+            data-two={choice.line ? '' : undefined}
             onMouseMove={() => (index === active ? undefined : setActive(index))}
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => pick(index)}
+            onClick={() => pickAt(index)}
           >
-            <span className="lx-model-name">{value.name}</span>
-            {value.description ? <span className="lx-model-desc">{value.description}</span> : null}
+            {choice.line ? (
+              <span className="lx-choice-words">
+                <span className="lx-model-name">{choice.name}</span>
+                <span className="lx-model-desc">{choice.line}</span>
+              </span>
+            ) : (
+              <span className="lx-model-name">{choice.name}</span>
+            )}
             <span className="lx-model-check" aria-hidden="true">
-              {value.value === option.value ? <Codicon name="check" size={16} /> : null}
+              {choice.checked === true ? <Codicon name="check" size={16} /> : null}
             </span>
           </div>
         ))}
       </div>
     </div>
   )
+}
+
+export interface OptionPageProps {
+  readonly session: SessionId
+  readonly option: Select
+  readonly back: () => void
+}
+
+/** A select setting's values: a pick sends it at once and goes back. */
+export function OptionPage({ session, option, back }: OptionPageProps) {
+  const host = useHost()
+  const choices = valuesOf(option).map((value) => ({
+    id: value.value,
+    name: value.name,
+    line: value.description,
+    checked: value.value === option.value,
+  }))
+  const pick = (id: string) => {
+    if (id !== option.value) host.post({ type: 'option', session, option: option.id, value: id })
+    back()
+  }
+  return <ChoicePage title={option.name} choices={choices} pick={pick} back={back} />
 }

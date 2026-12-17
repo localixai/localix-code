@@ -1,93 +1,77 @@
 /**
- * The quick switch of remote access in the composer's row (TERM-150, the owner asked for it there,
- * to be seen): one quiet glyph at the row's right end, only where the host runs the computer the
- * window is on (`machines/remote-access.tsx`). Off, the glyph in the soft ink ("Remote Access Is
- * Off"); its menu one sentence of what it does and Turn On. On, the glyph in the text's ink, never
- * the accent ("Remote Access Is On"); its menu what the link is doing, Open on Your Phone…, Turn
- * Off and Settings… (This Computer). It reads the one model and sends the one intent the settings
- * section does; there is no third copy. Signed out of the Localix Account the glyph is there all
- * the same, quiet as off: its menu says Remote Access Is Off and offers Sign In to Turn On… (the
- * account's own sign-in) and Settings…; while the sign-in runs, it says so. A device that reached
- * the computer from afar has none.
+ * Remote Access in the agent's options menu (TERM-150): its row and its page, only where the host
+ * runs the computer the window is on (`machines/remote-access.tsx`). The row says Off or On; the
+ * page says what it does or what the link is doing, then its acts: off, Turn On; on, Open on Your
+ * Phone… (where the host names an address), Turn Off and Settings… (This Computer). Signed out of
+ * the Localix Account it says Remote Access Is Off and offers Sign In to Turn On… (the account's
+ * own sign-in) and Settings…; while the sign-in runs, it says so. It reads the one model and sends
+ * the one intent the settings section does; there is no third copy. A device that reached the
+ * computer from afar has neither row nor page.
  */
-import { useState } from 'react'
-
-import { IconButton } from '../controls/button.tsx'
-import { Menu } from '../controls/menu.tsx'
-import type { ListEntry } from '../controls/option-list.tsx'
 import { askSettingsFor } from '../home/settings-at.ts'
 import { useShowThisComputer } from '../home/history.tsx'
-import { PhoneOpen } from '../machines/phone-open.tsx'
 import type { RemoteAccess } from '../machines/remote-access.tsx'
-import { REMOTE_WORDS, useRemoteAccess } from '../machines/remote-access.tsx'
+import { REMOTE_WORDS } from '../machines/remote-access.tsx'
+import type { Choice } from './option-page.tsx'
+import { ChoicePage } from './option-page.tsx'
 
-const ENTRY_IDS = ['on', 'phone', 'off', 'signin', 'settings'] as const
-type EntryId = (typeof ENTRY_IDS)[number]
+const ACT_IDS = ['on', 'phone', 'off', 'signin', 'settings'] as const
+type ActId = (typeof ACT_IDS)[number]
 
-const SETTINGS: ListEntry = { id: 'settings', label: REMOTE_WORDS.settings, divided: true }
+const SETTINGS: Choice = { id: 'settings', name: REMOTE_WORDS.settings }
 
-/** The menu's rows, by where the account stands and the state it is in. */
-const ENTRIES: { readonly [A in RemoteAccess['account']]: (remote: RemoteAccess) => ListEntry[] } =
-  {
-    in: (remote) =>
-      remote.on
-        ? [
-            ...(remote.address === null ? [] : [{ id: 'phone', label: REMOTE_WORDS.phone }]),
-            { id: 'off', label: REMOTE_WORDS.turnOff },
-            SETTINGS,
-          ]
-        : [{ id: 'on', label: REMOTE_WORDS.turnOn }],
-    out: () => [
-      { id: 'signin', label: REMOTE_WORDS.signInToTurnOn },
-      { ...SETTINGS, divided: false },
-    ],
-    signing: () => [{ ...SETTINGS, divided: false }],
-  }
+/** The page's acts, by where the account stands and the state it is in. */
+const ACTS: { readonly [A in RemoteAccess['account']]: (remote: RemoteAccess) => Choice[] } = {
+  in: (remote) =>
+    remote.on
+      ? [
+          ...(remote.address === null ? [] : [{ id: 'phone', name: REMOTE_WORDS.phone }]),
+          { id: 'off', name: REMOTE_WORDS.turnOff },
+          SETTINGS,
+        ]
+      : [{ id: 'on', name: REMOTE_WORDS.turnOn }],
+  out: () => [{ id: 'signin', name: REMOTE_WORDS.signInToTurnOn }, SETTINGS],
+  signing: () => [SETTINGS],
+}
 
-/** The sentence over the menu's rows. */
-const HEAD: { readonly [A in RemoteAccess['account']]: (remote: RemoteAccess) => string } = {
+/** The sentence over the acts. */
+const SAID: { readonly [A in RemoteAccess['account']]: (remote: RemoteAccess) => string } = {
   in: (remote) => (remote.on ? REMOTE_WORDS.link(remote.link) : REMOTE_WORDS.what),
   out: () => REMOTE_WORDS.off,
   signing: () => REMOTE_WORDS.signingIn,
 }
 
-export function RemoteSwitch() {
-  const remote = useRemoteAccess()
-  const [phone, setPhone] = useState(false)
+/** The row's value: whether it is on. */
+export const remoteValue = (remote: RemoteAccess): string =>
+  remote.on && remote.account === 'in' ? 'On' : 'Off'
+
+export function RemotePage(props: {
+  readonly remote: RemoteAccess
+  readonly back: () => void
+  /** Closes the menu once an act is done. */
+  readonly done: () => void
+  /** Opens the address and its code for a phone, over the window. */
+  readonly openPhone: () => void
+}) {
+  const { remote, back, done, openPhone } = props
   const shown = useShowThisComputer()
-  if (remote === null) return null
-  const acts: { readonly [I in EntryId]: () => void } = {
+  const acts: { readonly [I in ActId]: () => void } = {
     on: () => remote.set(true),
     off: () => remote.set(false),
-    phone: () => setPhone(true),
+    phone: openPhone,
     signin: remote.signIn,
     settings: shown ?? (() => askSettingsFor('daemon')),
   }
-  const label = remote.on ? REMOTE_WORDS.on : REMOTE_WORDS.off
   return (
-    <>
-      <Menu
-        label={REMOTE_WORDS.name}
-        role="menu"
-        side="top"
-        align="end"
-        head={<p className="lx-menu-said">{HEAD[remote.account](remote)}</p>}
-        entries={ENTRIES[remote.account](remote)}
-        pick={(entry) => acts[entry.id as EntryId]()}
-        trigger={(props) => (
-          <IconButton
-            {...props}
-            icon="globe"
-            label={label}
-            size="sm"
-            lit={remote.on}
-            onMouseDown={(event) => event.preventDefault()}
-          />
-        )}
-      />
-      {remote.address === null ? null : (
-        <PhoneOpen open={phone} close={() => setPhone(false)} address={remote.address} />
-      )}
-    </>
+    <ChoicePage
+      title={REMOTE_WORDS.name}
+      said={SAID[remote.account](remote)}
+      choices={ACTS[remote.account](remote)}
+      pick={(id) => {
+        done()
+        acts[id as ActId]()
+      }}
+      back={back}
+    />
   )
 }

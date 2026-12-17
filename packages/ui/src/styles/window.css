@@ -115,11 +115,16 @@
 }
 .lx-window-search {
   width: 100%;
-  /* At rest the field is a regular control, 24 tall, as the system's search field. */
+  /* At rest the field is a framed regular control, 24 tall, as the system's search field. */
   height: var(--lx-space-7);
   padding: 0 var(--lx-space-3);
+  box-shadow: inset 0 0 0 1px var(--lx-composer-border);
   color: var(--lx-fg-faint);
   font-weight: 400;
+  transition:
+    background-color var(--lx-duration-fast) var(--lx-ease-soft),
+    box-shadow var(--lx-duration-fast) var(--lx-ease-soft),
+    color var(--lx-duration-fast) var(--lx-ease-soft);
 }
 .lx-window-search kbd {
   font: inherit;
@@ -141,6 +146,10 @@
     :is(.lx-window-action, .lx-window-search, .lx-work-foot button, .btn.plain):hover:enabled {
     background: var(--lx-veil-3);
     color: var(--lx-fg);
+  }
+  .lx-window .lx-window-search:hover:enabled {
+    background: var(--lx-veil-1);
+    box-shadow: inset 0 0 0 1px var(--lx-composer-border-hover);
   }
 }
 .lx-window
@@ -236,6 +245,7 @@
     width: var(--lx-work-button);
     height: var(--lx-work-button);
     padding: 0;
+    box-shadow: none;
     justify-content: center;
   }
   .lx-window-search :is(span, kbd),

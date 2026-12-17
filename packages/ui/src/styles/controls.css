@@ -454,6 +454,11 @@
 
 .lx-popover[data-align='end'] {
   right: 0;
+  transform-origin: top right;
+}
+
+.lx-popover[data-side='top'][data-align='end'] {
+  transform-origin: bottom right;
 }
 
 .lx-list {
@@ -714,6 +719,10 @@ textarea.lx-input {
   }
 }
 
+button.lx-setting:active {
+  background: var(--lx-veil-3);
+}
+
 .lx-setting-name {
   flex: 1;
   min-width: 0;
@@ -925,6 +934,11 @@ textarea.lx-input {
     background: var(--lx-veil-1);
     color: var(--lx-fg);
   }
+}
+
+button.lx-fold-line:active {
+  background: var(--lx-veil-2);
+  color: var(--lx-fg);
 }
 
 .lx-fold-mark {

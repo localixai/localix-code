@@ -32,6 +32,9 @@
   --lx-first-note: var(--lx-text-lg);
   --lx-first-title: calc(var(--lx-text-display) + var(--lx-space-1));
   --lx-leading: 1.55;
+  /* Running text, a chat's answer and the person's words: its size and 8, a whole pixel (21 on the
+     desktop's 13, 24 on a phone's 16). */
+  --lx-leading-prose: calc(var(--lx-text-md) + var(--lx-space-3));
 
   /* Ground and ink. */
   --lx-bg: #0b0b0b;
@@ -321,14 +324,18 @@
   --lx-ground: light-dark(#f7f7f7, #070707);
   --lx-bg: var(--lx-ground);
   --lx-side-bg: var(--lx-bg);
-  --lx-fg: color-mix(in srgb, var(--lx-tone) 90%, transparent);
+  /* The three inks, a clear ladder (owner 2026-12-17, the type read "raw": 90, 78 and 62 made the
+     second voice nearly the first): the text 92%, the second voice 64% and the third 50% in the
+     dark; in the light 76% and 64%, where less would fall under 4.5 to 1 on the page and on a
+     menu's white (`apps/catalog/tests/type-roles.e2e.test.ts` holds each). */
+  --lx-fg: color-mix(in srgb, var(--lx-tone) 92%, transparent);
   --lx-fg-soft: light-dark(
-    color-mix(in srgb, #1d1d1f 82%, transparent),
-    color-mix(in srgb, #ececec 78%, transparent)
+    color-mix(in srgb, #1d1d1f 76%, transparent),
+    color-mix(in srgb, #ececec 64%, transparent)
   );
   --lx-fg-faint: light-dark(
-    color-mix(in srgb, #1d1d1f 68%, transparent),
-    color-mix(in srgb, #ececec 62%, transparent)
+    color-mix(in srgb, #1d1d1f 64%, transparent),
+    color-mix(in srgb, #ececec 50%, transparent)
   );
   --lx-icon-fg: var(--lx-fg-soft);
 
@@ -400,9 +407,6 @@
      on glass the window's tone over a blur of what is under it (page.css). */
   --lx-raised: light-dark(#fff, #0f0f0f);
   --lx-popover-bg: var(--lx-raised);
-  /* A browser's own frost: what floats takes the raised ground's colour, mostly opaque, over a
-     blur of the page under it (page.css), so a menu is the page's dark, not a slab of grey. */
-  --lx-frost-tone: light-dark(rgb(255 255 255 / 0.8), rgb(15 15 15 / 0.86));
   --lx-popover-solid: var(--lx-raised);
   --lx-popover-fg: var(--lx-fg);
   --lx-popover-border: var(--lx-veil-3);
@@ -555,7 +559,7 @@
     --lx-type-project-weight: 600;
     --lx-type-section: var(--lx-text-sm);
     --lx-type-section-weight: 600;
-    --lx-type-section-ink: var(--lx-fg-soft);
+    --lx-type-section-ink: var(--lx-fg);
     --lx-type-row: var(--lx-text-md);
     --lx-type-row-weight: 400;
     --lx-type-second: var(--lx-text-sm);
@@ -564,6 +568,10 @@
     --lx-type-meta-weight: 400;
     --lx-type-meta-ink: var(--lx-fg-soft);
     --lx-settings-head-rule: none;
+    /* A row's 16 on a 22 line and every second line's 14 on a 20: the desktop's 20 and 18 were
+       set for its 13 and 12, and left a phone's lines cramped. */
+    --lx-leading-row: 22px;
+    --lx-leading-hint: 20px;
     --lx-menu-line: calc(var(--lx-text-md) + var(--lx-space-1));
     --lx-send-size: calc(var(--lx-space-8) + var(--lx-space-3));
     --lx-send-radius: var(--lx-radius-round);

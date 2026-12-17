@@ -205,8 +205,11 @@ function useInside(open: boolean, placed: boolean, standing: FixedPlace | null) 
       setShift(0)
       return
     }
+    // Its laid-out width, not its drawn one: as it arrives it is a little scaled down, and a
+    // box measured then would leave its full width a few pixels past the page's margin.
     const drawn = node.getBoundingClientRect()
-    const box = { left: drawn.left - applied.current, right: drawn.right - applied.current }
+    const from = drawn.left - applied.current
+    const box = { left: from, right: from + node.offsetWidth }
     // The app's own box: the page in the editor, a narrower frame on the dev page.
     const page = node.closest('.lx-app')?.getBoundingClientRect()
     const left = (page?.left ?? 0) + EDGE

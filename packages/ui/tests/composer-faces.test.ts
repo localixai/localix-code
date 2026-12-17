@@ -1,6 +1,6 @@
 /**
  * How chips and pickers read: a label per ref kind, glyphs by extension, the implicit editor's
- * ref, short tags, and that no chip is ever empty.
+ * ref, and that no chip is ever empty.
  */
 import { expect, test } from 'bun:test'
 
@@ -8,7 +8,6 @@ import type { OptionView } from '@localix-code/contracts'
 
 import { toolbarPlan } from '../src/composer/picker-face.ts'
 import { fileGlyph, implicitRef, refFace } from '../src/composer/ref-face.ts'
-import { compactValue } from '../src/composer/toolbar-fit.ts'
 
 test('each ref kind reads as a short label with a dimmed suffix and opens what it can', () => {
   const sel = refFace({ kind: 'selection', path: '/w/src/a.ts', lines: { start: 3, end: 9 } })
@@ -68,12 +67,6 @@ test('a card chip reads as its title and says it is a card of the board', () => 
   expect(face.open).toBeNull()
 })
 
-test('a tag reads by its first word', () => {
-  expect(compactValue('Bypass permissions')).toBe('Bypass')
-  expect(compactValue('Fast mode (beta)')).toBe('Fast')
-  expect(compactValue('')).toBe('')
-})
-
 const select = (value: string, names: readonly [string, string][]): OptionView => ({
   kind: 'select',
   id: 'x',
@@ -108,7 +101,7 @@ test('no picker is an empty chip: a missing or blank value shows the option name
   })
 })
 
-test('the plan keeps mode and model as chips, the rest as settings, tags for what is on', () => {
+test('the plan keeps the mode and the model apart, the rest as the agent’s settings', () => {
   const model = { ...select('m', [['m', 'M']]), id: 'model', category: 'model' }
   const mode = { ...select('a', [['a', 'Agent']]), id: 'mode', category: 'mode' }
   const other = { ...select('o', [['o', 'O']]), id: 'other' }
@@ -123,23 +116,6 @@ test('the plan keeps mode and model as chips, the rest as settings, tags for wha
   const plan = toolbarPlan([other, fast, model, off, mode], none)
   expect([plan.mode?.option.id, plan.model?.option.id]).toEqual(['mode', 'model'])
   expect(plan.settings.map((option) => option.id)).toEqual(['other', 'f', 'u'])
-  expect(plan.tags.map((tag) => tag.label)).toEqual(['Fast'])
-})
-
-const on = (id: string, name: string): OptionView => ({
-  kind: 'boolean',
-  id,
-  name,
-  category: null,
-  value: true,
-})
-
-test('tags that would read the same keep their whole names', () => {
-  const plan = toolbarPlan(
-    [on('a', 'Fast mode'), on('b', 'Fast apply'), on('c', 'Ultracode')],
-    none,
-  )
-  expect(plan.tags.map((tag) => tag.label)).toEqual(['Fast mode', 'Fast apply', 'Ultracode'])
 })
 
 const effortOf = (value: string): OptionView => ({
@@ -151,7 +127,7 @@ const effortOf = (value: string): OptionView => ({
   category: 'thought_level',
 })
 
-test("the model chip names an effort only when one is chosen, not the harness's default", () => {
+test("the model's tooltip names an effort only when one is chosen, not the harness's default", () => {
   const model = { ...select('default', [['default', 'Default']]), id: 'model', category: 'model' }
   expect(toolbarPlan([model, effortOf('default')], none).model).toMatchObject({
     short: 'Default',

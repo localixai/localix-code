@@ -4,8 +4,8 @@
  * (`agent-tabs.ts`, `model-sidebar.tsx`) beside the tab's pane (`pane.ts`): its models
  * (`model-list.tsx`) under a row of its providers (`model-providers.tsx`), in a chat that keeps its
  * agent the other agents' too, each starting a new chat (`elsewhere.ts`), or what the agent needs first, signing in or
- * installing it, done here (`model-panes.tsx`); the last tab adds an agent. The model's settings
- * have a chip of their own beside it (`settings-chip.tsx`). The search field takes the focus on
+ * installing it, done here (`model-panes.tsx`); the last tab adds an agent. The agent's settings
+ * are a control of their own beside it (`agent-options.tsx`). The search field takes the focus on
  * open and keeps it: typing searches every agent's models, the keys move through the rail and the
  * list (`use-model-picker.ts`). Escape or a click outside closes it (on a phone, a swipe down); there is
  * no Close button, the drawer's edge is enough.
@@ -94,6 +94,7 @@ function Browser({ picker, face, favourites, close, fresh }: BrowserProps) {
           <input
             ref={field}
             type="text"
+            enterKeyHint="search"
             role="combobox"
             aria-expanded="true"
             aria-autocomplete="list"

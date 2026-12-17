@@ -109,6 +109,14 @@
   min-width: 0;
 }
 
+/* A wide control (a set of pictures) under its words takes the column's whole width: a row of its
+   own kind, never one whose control stands beside its words. */
+@container (max-width: 33.99rem) {
+  .lx-settings-row-wide > .lx-settings-row-control {
+    align-items: stretch;
+  }
+}
+
 /* A small control stays beside its label at every width. */
 .lx-settings-row[data-inline='true'] {
   flex-direction: row;

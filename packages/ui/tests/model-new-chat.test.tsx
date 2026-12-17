@@ -177,7 +177,6 @@ test('each opening of the picker asks the machine once to check its agents again
               face={face}
               favourites={[]}
               recents={[]}
-              form="full"
               open={open}
               setOpen={() => undefined}
               restore={() => undefined}

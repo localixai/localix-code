@@ -12,6 +12,7 @@
 html,
 body {
   height: 100%;
+  overscroll-behavior: none;
 }
 
 body {
@@ -69,9 +70,9 @@ body.vscode-light {
  * the neutral coat of the person's level (`data-level`: low, standard, high, off) drawn as its
  * ground. It is solid as the level Off is, the coat at full strength, when the window is told
  * `data-reduced` (Reduce Transparency), `data-contrast` (Increase Contrast) or `data-full` (full screen: no desktop behind it), and
- * under Increase Contrast. Told nothing (a browser), the page is solid, as it always was. What
- * floats over a clear page (a menu, a list) takes the window's tone over a blur of what is under
- * it, never a grey of its own.
+ * under Increase Contrast. Told nothing (a browser), the page is solid, as it always was, and so
+ * is what floats over it. What floats over a clear page (a menu, a list) takes the window's tone
+ * over a blur of what is under it, never a grey of its own.
  */
 html[data-glass] {
   --lx-coat-now: var(--lx-coat-standard);
@@ -92,21 +93,15 @@ html[data-glass]:not([data-reduced], [data-contrast], [data-full], [data-level='
   --lx-suggest-border: var(--lx-edge);
   --lx-popover-backdrop: var(--lx-glass-blur);
 }
-/* The window's look in a browser, which has no window glass: what floats is frosted over the page
-   itself, unless the person asked for less transparency or more contrast. Only the window's look
-   has the frost's tone: an editor's or a side panel's page keeps its own solid ground for what
-   floats (VS Code's widget, Chrome's panel), or a menu there would show what is under it. */
+/* The window's look in a browser, which has no window glass: what floats is solid, the raised
+   ground, so a menu hides what is under it. A see-through tone over a backdrop blur let the page
+   read through a menu's rows wherever the blur was not drawn (Chrome on a phone, owner
+   2026-12-17: the limit's line and the Git chips through the mode menu) and faintly even where it
+   was; with no desktop behind a browser's page, the frost showed nothing but the page itself. */
 html[data-look='window']:not([data-glass]) {
-  --lx-popover-bg: var(--lx-frost-tone);
-  --lx-suggest-bg: var(--lx-frost-tone);
-  --lx-popover-backdrop: var(--lx-glass-blur);
-}
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  html[data-look='window']:not([data-glass]) {
-    --lx-popover-bg: var(--lx-popover-solid);
-    --lx-suggest-bg: var(--lx-popover-solid);
-    --lx-popover-backdrop: none;
-  }
+  --lx-popover-bg: var(--lx-popover-solid);
+  --lx-suggest-bg: var(--lx-popover-solid);
+  --lx-popover-backdrop: none;
 }
 html[data-glass]:is([data-reduced], [data-contrast], [data-full], [data-level='off']) {
   background: var(--lx-ground);
