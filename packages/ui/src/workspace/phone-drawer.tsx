@@ -28,7 +28,7 @@ import { usePageSnapshot } from './snapshot.ts'
 import { useDragAway } from '../drag/drag-away.ts'
 import { useDrawerPull } from '../lib/drawer-pull.ts'
 import type { DocsStore } from './docs-store.ts'
-import { CrumbsInRows } from './crumbs-face.ts'
+import { CloseDrawer, CrumbsInRows } from './crumbs-face.ts'
 import { putPlacesOver, usePlacesOver } from './places-over.ts'
 import { DrawerChats, DrawerTerminals } from './phone-drawer-lists.tsx'
 import type { SideProps, SideView } from './side.tsx'
@@ -81,12 +81,15 @@ function useDrawerFocus(open: boolean) {
 /** The top line: where the person is, and at its end the shown page's acts. */
 function DrawerHead(props: {
   readonly places: ReactNode
+  readonly close: () => void
   readonly acts: (node: HTMLElement | null) => void
 }) {
   return (
     <div className="lx-nav-head">
       <div className="lx-nav-places">
-        <CrumbsInRows.Provider value>{props.places}</CrumbsInRows.Provider>
+        <CloseDrawer.Provider value={props.close}>
+          <CrumbsInRows.Provider value>{props.places}</CrumbsInRows.Provider>
+        </CloseDrawer.Provider>
       </div>
       <div ref={props.acts} className="lx-nav-acts" />
     </div>
@@ -142,7 +145,7 @@ export function PhoneDrawer(props: PhoneDrawerProps) {
         <div className="lx-nav-body" data-over={over || undefined}>
           {query === null ? (
             <>
-              <DrawerHead places={props.places} acts={setActs} />
+              <DrawerHead places={props.places} close={close} acts={setActs} />
               <DrawerPages
                 pages={pages}
                 chosen={chosen}

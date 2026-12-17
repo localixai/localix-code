@@ -15,20 +15,42 @@ export interface Folder {
 
 const IGNORED: ReadonlySet<string> = new Set(IGNORED_NAMES)
 
-const trimmed = (path: string): string => (path.length > 1 ? path.replace(/\/+$/, '') : path)
+const DRIVE_ROOT = /^[A-Za-z]:$/
 
-const joined = (folder: string, name: string): string =>
-  folder === '/' ? `/${name}` : `${trimmed(folder)}/${name}`
+const normalized = (path: string): string => path.replaceAll('\\', '/')
 
-/** The last part of a path; the root is `/`. */
-export const folderName = (path: string): string => trimmed(path).split('/').pop() || '/'
+const trimmed = (path: string): string => {
+  const clean = normalized(path)
+  if (clean === '/' || DRIVE_ROOT.test(clean)) return clean
+  const stripped = clean.replace(/\/+$/, '')
+  return stripped === '' ? '/' : stripped
+}
+
+const rootPrefix = (path: string): string => {
+  const first = trimmed(path).split('/')[0] ?? ''
+  return DRIVE_ROOT.test(first) ? first : '/'
+}
+
+const joined = (folder: string, name: string): string => {
+  const base = trimmed(folder)
+  return base === '/' ? `/${name}` : `${base}/${name}`
+}
+
+/** The last part of a path; the root is `/` (or `C:/` on Windows). */
+export const folderName = (path: string): string => {
+  const clean = trimmed(path)
+  if (DRIVE_ROOT.test(clean)) return `${clean}/`
+  return clean.split('/').pop() || '/'
+}
 
 /** The folder holding `path`; none above the root. */
 export function parentFolder(path: string): string | null {
   const at = trimmed(path)
-  if (at === '/') return null
+  if (at === '/' || DRIVE_ROOT.test(at)) return null
   const cut = at.lastIndexOf('/')
-  return cut <= 0 ? '/' : at.slice(0, cut)
+  if (cut <= 0) return '/'
+  const above = at.slice(0, cut)
+  return DRIVE_ROOT.test(above) ? `${above}/` : above
 }
 
 /**
@@ -44,6 +66,11 @@ export function commonFolder(paths: readonly string[]): string | null {
     let at = 0
     while (at < depth && at < other.length && other[at] === first[at]) at += 1
     depth = at
+  }
+  const head = first[0]
+  if (head !== undefined && DRIVE_ROOT.test(head)) {
+    if (depth === 0) return '/'
+    return depth === 1 ? `${head}/` : first.slice(0, depth).join('/')
   }
   return `/${first.slice(0, depth).join('/')}`
 }
@@ -62,11 +89,19 @@ export function subfolders(folder: string, answer: unknown): readonly Folder[] {
     .toSorted((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
 }
 
-/** The crumbs from `/` down to `path`, each with the folder it leads to. */
+/** The crumbs from the root down to `path`, each with the folder it leads to. */
 export function folderCrumbs(path: string): readonly Folder[] {
+  const root = rootPrefix(path)
   const parts = trimmed(path)
     .split('/')
     .filter((part) => part.length > 0)
+  if (DRIVE_ROOT.test(root)) {
+    const rest = parts.slice(1)
+    return [
+      { name: `${root}/`, path: `${root}/` },
+      ...rest.map((name, at) => ({ name, path: `${root}/${rest.slice(0, at + 1).join('/')}` })),
+    ]
+  }
   return [
     { name: '/', path: '/' },
     ...parts.map((name, at) => ({ name, path: `/${parts.slice(0, at + 1).join('/')}` })),

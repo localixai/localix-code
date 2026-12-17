@@ -15,6 +15,7 @@ import type { WorkDocs } from './docs.ts'
 import { terminalOf } from './docs.ts'
 import { draftChat } from './draft-chat.ts'
 import { useNewWork } from './new-work.ts'
+import { afterBack } from './phone-back.ts'
 import { RecentProjects } from './recent-projects.tsx'
 import { sessionOf } from './route.ts'
 import { usePageSnapshot } from './snapshot.ts'
@@ -55,7 +56,7 @@ export function DrawerChats(props: {
           store={store}
           open={(path) => {
             close()
-            openProject(path)
+            afterBack(() => openProject(path))
           }}
         />
       ) : null}
@@ -67,7 +68,7 @@ export function DrawerChats(props: {
         folders={folder === '' ? [] : [folder]}
         open={(row) => {
           close()
-          store.host.navigate({ kind: 'session', session: row.id })
+          afterBack(() => store.host.navigate({ kind: 'session', session: row.id }))
         }}
         start={null}
         held
@@ -85,7 +86,7 @@ export function DrawerChats(props: {
             },
             () => {
               close()
-              props.newSession()
+              afterBack(() => props.newSession())
             },
           ),
         )}

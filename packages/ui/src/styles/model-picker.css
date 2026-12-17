@@ -635,6 +635,10 @@
     font-size: var(--lx-text-sm);
   }
 
+  .lx-model-drawer .lx-model-side-row:has(> .lx-model-side-here) {
+    font-weight: 400;
+  }
+
   .lx-model-drawer .lx-model-list {
     padding: var(--lx-space-2) var(--lx-space-3)
       calc(var(--lx-space-6) + env(safe-area-inset-bottom, 0px));

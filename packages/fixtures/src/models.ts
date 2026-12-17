@@ -2,7 +2,7 @@
  * The models a real daemon offers, per harness, the size and shape they come in: Claude Code's
  * fourteen (`Claude …` names, a description each), Codex's ten (`6.2 Sol` …), OpenCode's
  * forty-three with `Provider/Model` names, Localix CLI's providers (OpenRouter's long list among
- * them) said by `ai.localix/provider`, and Gemini CLI's one. Each value is
+ * them) said by `ai.localix/provider`, and Antigravity's one. Each value is
  * `<harness>/<model>`, each group's id the harness's, as the daemon's model select has them.
  */
 import type { Choices } from '@localix-code/contracts'
@@ -145,10 +145,15 @@ export const GROUPS: readonly Group[] = [
     ),
   },
   {
-    id: 'gemini',
-    name: 'Gemini CLI',
+    id: 'antigravity-acp',
+    name: 'Antigravity',
     values: [
-      value('gemini', 'gemini-3.1-pro', 'Gemini 3.1 Pro', { description: 'The CLI’s default' }),
+      value('antigravity-acp', 'gemini-3.1-pro', 'Gemini 3.1 Pro', {
+        description: 'Deep reasoning and coding',
+      }),
+      value('antigravity-acp', 'gemini-3.8-flash', 'Gemini 3.8 Flash', {
+        description: 'Fast everyday coding',
+      }),
     ],
   },
 ]

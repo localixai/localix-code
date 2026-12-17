@@ -2,7 +2,7 @@
  * The option sets real harnesses send, for the dev page's sessions and its new chat: the model
  * select (a session's own harness's group; the new chat's, every harness's), the mode, and each
  * harness's own settings: Claude Code's effort, Fast mode, Ultracode and agent; Codex's
- * reasoning effort, fast mode and collaboration mode; OpenCode's agent; Gemini CLI's none.
+ * reasoning effort, fast mode and collaboration mode; OpenCode's agent; Antigravity's none.
  */
 import type { OptionView } from '@localix-code/contracts'
 
@@ -100,7 +100,7 @@ const OWN: Readonly<Record<string, readonly OptionView[]>> = {
       ['explore', 'Explore'],
     ]),
   ],
-  gemini: [],
+  'antigravity-acp': [],
 }
 
 /** The model select at `model`: every harness's group, or only its own harness's. */

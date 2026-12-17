@@ -20,7 +20,7 @@
   --lx-ease-settle: cubic-bezier(0.32, 0.72, 0, 1);
   /* The ground itself, opaque: nothing of the chat under it shows through, so no control or word
      behind it reads as a ghost on the drawer (owner, 2026-12-15). */
-  background: var(--lx-bg);
+  background: var(--lx-ground);
   color: var(--lx-fg);
   border: 0;
   box-shadow: none !important;
@@ -204,7 +204,7 @@
   z-index: var(--lx-z-sticky);
   display: flex;
   flex-direction: column;
-  background: var(--lx-bg);
+  background: var(--lx-ground);
   animation: lx-places-arrive var(--lx-duration-item) var(--lx-ease-soft);
 }
 
@@ -807,8 +807,8 @@ button.lx-places-title:active {
   pointer-events: none;
   background: linear-gradient(
     to top,
-    var(--lx-bg) 52%,
-    color-mix(in srgb, var(--lx-bg) 82%, transparent) 78%,
+    var(--lx-ground) 52%,
+    color-mix(in srgb, var(--lx-ground) 82%, transparent) 78%,
     transparent
   );
   animation: lx-nav-arrive var(--lx-duration-item) var(--lx-ease-soft);

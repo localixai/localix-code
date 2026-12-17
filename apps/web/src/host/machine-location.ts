@@ -86,7 +86,7 @@ export const inPlaceHere = (onNavigate: () => void): Here => ({
   storage: localStorage,
   replace: (url) => history.replaceState(history.state, '', url),
   go: (url) => {
-    history.pushState(history.state, '', url)
+    history.pushState(null, '', url)
     onNavigate()
   },
   mint: () => crypto.randomUUID(),
@@ -116,6 +116,11 @@ function lastUsed(machines: readonly Machine[], storage: Here['storage']): strin
     if (kept !== null) return kept
   }
   return null
+}
+
+function hasNamedPlace(inside: WindowRoute | null): boolean {
+  if (inside === null) return false
+  return inside.project !== null || inside.chat !== null || inside.settings !== null
 }
 
 export function machineLocation<T extends Machine>(
@@ -152,7 +157,7 @@ export function machineLocation<T extends Machine>(
   const at: WindowRoute = { ...NO_PLACE, machine: machine.id, project: remember(last) }
   const inside = insideOf(named, machine.id)
   const firstRoute = { ...at, chat: inside?.chat ?? null, settings: inside?.settings ?? null }
-  here.replace(place(firstRoute))
+  if (place(firstRoute).toString() !== here.href) here.replace(url)
   function select(id: string) {
     here.go(place({ ...NO_PLACE, machine: id }))
   }
@@ -161,7 +166,14 @@ export function machineLocation<T extends Machine>(
     const chat = chosen === undefined ? null : sessionId(chosen)
     here.go(place({ ...at, project: remember(path), chat }))
   }
-  const closed = last === ''
-  const route = { first: firstRoute, named: inside !== null }
-  return { machine, kept, closed, folder: last || machine.root, route, select, openProject }
+  const route = { first: firstRoute, named: hasNamedPlace(inside) }
+  return {
+    machine,
+    kept,
+    closed: last === '',
+    folder: last || machine.root,
+    route,
+    select,
+    openProject,
+  }
 }

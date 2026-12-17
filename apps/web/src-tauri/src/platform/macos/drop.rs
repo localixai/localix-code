@@ -131,7 +131,8 @@ fn checked(held: &State<'_, Dropped>, path: &str) -> Result<PathBuf, String> {
     if !allowed(&roots, &path) {
         return Err(format!("{} was not dropped here", path.display()));
     }
-    let meta = std::fs::symlink_metadata(&path).map_err(|why| format!("{}: {why}", path.display()))?;
+    let meta =
+        std::fs::symlink_metadata(&path).map_err(|why| format!("{}: {why}", path.display()))?;
     if meta.file_type().is_symlink() {
         return Err(format!("{} is a symbolic link", path.display()));
     }

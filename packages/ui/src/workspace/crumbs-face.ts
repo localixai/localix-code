@@ -10,3 +10,8 @@ export const CrumbsInRows = createContext(false)
 
 /** Whether the crumbs here are the drawer's switcher. */
 export const useCrumbRows = (): boolean => useContext(CrumbsInRows)
+
+/** Closes the phone drawer when switching to another computer from inside its places view. */
+export const CloseDrawer = createContext<(() => void) | null>(null)
+
+export const useCloseDrawer = (): (() => void) | null => useContext(CloseDrawer)

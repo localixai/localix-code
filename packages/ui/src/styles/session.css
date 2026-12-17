@@ -99,11 +99,6 @@
   margin-bottom: var(--lx-space-4);
 }
 
-.lx-row {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 48px;
-}
-
 .lx-row[data-fresh] {
   animation: lx-rise var(--lx-duration-section) var(--lx-ease-soft) both;
 }

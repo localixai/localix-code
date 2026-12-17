@@ -132,6 +132,14 @@ export async function phoneWindow(deps: PhoneDeps): Promise<ReactNode> {
         })
   /** The account's scope once it opened: the one its machines are held under. */
   const scope = () => account?.opened()?.session.scope ?? null
+  followWake(
+    window,
+    () =>
+      void account
+        ?.opened()
+        ?.session.refresh()
+        .catch(() => undefined),
+  )
   // Signed in first (TERM-122): the window is made once the account opened.
   const build = async (): Promise<ReactNode> => {
     // The account's computers, watched while the app is in front.

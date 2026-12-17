@@ -4,10 +4,14 @@
  * where the host has one, else an `@` at the caret with its list; Attach Files or Photos… where
  * the host attaches from disk; Use a Command writes `/` at the start and opens the commands.
  */
-import { Menu } from '../controls/menu.tsx'
+import { useState } from 'react'
+
 import { useCan } from '../abilities.tsx'
+import { Menu } from '../controls/menu.tsx'
 import { useHost } from '../host.tsx'
 import { Codicon, Icon } from '../icons/icon.tsx'
+import { useCoarse } from '../lib/screen.ts'
+import { AddSheet } from './add-sheet.tsx'
 
 /** The menu's rows; one that only works where the host does it names what it needs (`needs`). */
 const ENTRIES = [
@@ -27,9 +31,39 @@ export function AddMenu({ mention, command }: AddMenuProps) {
   const host = useHost()
   const picks = useCan('context.pick')
   const attach = useCan('attach')
+  const coarse = useCoarse()
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const onContext = picks ? () => host.post({ type: 'context.pick' }) : mention
+
+  if (coarse) {
+    return (
+      <>
+        <button
+          type="button"
+          className="lx-foot-icon"
+          aria-label="Add to the message"
+          title="Add context, files or a command"
+          aria-haspopup="dialog"
+          aria-expanded={sheetOpen}
+          onClick={() => setSheetOpen(true)}
+        >
+          <Icon name="plus" size={15} />
+        </button>
+        <AddSheet
+          open={sheetOpen}
+          close={() => setSheetOpen(false)}
+          canAttach={attach}
+          onAttach={(kind) => host.post({ type: 'attach', kind })}
+          onContext={onContext}
+          onCommand={command}
+        />
+      </>
+    )
+  }
+
   const can = (entry: (typeof ENTRIES)[number]): boolean => !('needs' in entry) || attach
   const actions: Readonly<Record<string, () => void>> = {
-    context: picks ? () => host.post({ type: 'context.pick' }) : mention,
+    context: onContext,
     attach: () => host.post({ type: 'attach' }),
     command,
   }

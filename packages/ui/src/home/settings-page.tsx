@@ -235,11 +235,12 @@ export function SettingsPage(props: {
   // Narrow, whether a section's page stands over the list: an ask puts it there (`settings-at.ts`).
   const open = useSectionOver()
   const frame = useRef<HTMLDivElement>(null)
-  const over = useNarrower(frame, NARROW_REM) && open
+  const phone = usePhone()
+  const narrower = useNarrower(frame, NARROW_REM)
+  const over = (phone || narrower) && open
   const head = useSectionHead(over)
   // A panel's head says the way back where there is one, and a phone's top line does (its title
   // and Back follow the section, `title-bar.tsx`); else the section draws its own Back.
-  const phone = usePhone()
   const back =
     head.owned || phone ? null : (
       <button type="button" className="lx-settings-back" onClick={() => putSectionOver(false)}>

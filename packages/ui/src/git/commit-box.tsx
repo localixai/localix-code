@@ -35,8 +35,9 @@ export function CommitBox({
   useLayoutEffect(() => {
     const node = field.current
     if (!node) return
-    node.style.height = `${LINE}px`
-    node.style.height = `${Math.min(Math.max(node.scrollHeight, LINE), LINE * MOST)}px`
+    const line = Math.ceil(Number.parseFloat(getComputedStyle(node).lineHeight)) || LINE
+    node.style.height = `${line}px`
+    node.style.height = `${Math.min(Math.max(node.scrollHeight, line), line * MOST)}px`
   }, [message])
   const button = commitButton(state, message, busy)
   // ⌘↩ (Ctrl+Enter off a Mac) commits; a touch screen is offered no chord.

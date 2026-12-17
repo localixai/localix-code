@@ -232,10 +232,9 @@ pub(super) fn forget(app: &AppHandle, label: &str) {
         .into_values()
         .find(|each| each.label() != label)
         .or_else(|| app.webview_windows().into_values().next())
+        && let Err(error) = window.set_badge_count(count)
     {
-        if let Err(error) = window.set_badge_count(count) {
-            eprintln!("the Dock's count was not updated after closing {label}: {error}");
-        }
+        eprintln!("the Dock's count was not updated after closing {label}: {error}");
     }
 }
 

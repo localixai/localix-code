@@ -18,6 +18,7 @@ import { RemoveMachine } from '../machines/machine-detail.tsx'
 import type { MachineRow } from '../machines/machine-rows.ts'
 import { isOwn, machineRows, REACHED, rowLine } from '../machines/machine-rows.ts'
 import { usePlaces, useSlots } from '../slots.tsx'
+import { useCloseDrawer } from './crumbs-face.ts'
 import type { CrumbsProps } from './crumbs-props.ts'
 import { afterBack } from './phone-back.ts'
 import { backPlaces, putPlacesOver, showPlaces } from './places-over.ts'
@@ -57,6 +58,29 @@ export function useMachineDetails(props: CrumbsProps): (row: MachineRow, current
   }
 }
 
+/** Switches to a computer from inside the phone drawer, closing places and the drawer first so
+ *  history layers unwind cleanly before the new machine opens. */
+function useSwitchMachine(
+  props: CrumbsProps,
+  onSame: () => void,
+): (row: MachineRow, current: string | null | undefined) => void {
+  const details = useMachineDetails(props)
+  const closeDrawer = useCloseDrawer()
+  return (row, current) => {
+    if (row.id === current) {
+      onSame()
+      return
+    }
+    if (!REACHED[row.status]) {
+      details(row, false)
+      return
+    }
+    putPlacesOver(false)
+    closeDrawer?.()
+    afterBack(() => props.pickServer(row.id))
+  }
+}
+
 function Machine(props: {
   readonly row: MachineRow
   readonly current: boolean
@@ -91,6 +115,7 @@ function Page(props: CrumbsProps & { readonly view: ViewState | null }) {
   const slot = useSlots().machines
   const rows = useMachineRows(props, view)
   const details = useMachineDetails(props)
+  const pick = useSwitchMachine(props, () => showPlaces('projects'))
   const [query, setQuery] = useState('')
   const [removing, remove] = useState<MachineRow | null>(null)
   const current = slot?.current ?? props.server
@@ -99,22 +124,12 @@ function Page(props: CrumbsProps & { readonly view: ViewState | null }) {
     view !== null &&
     view.connection.phase === 'ready' &&
     !view.connection.denied.includes('devices.manage')
-  const open = (row: MachineRow) => {
-    if (row.id === current) showPlaces('projects')
-    else if (!REACHED[row.status]) details(row, false)
-    else {
-      // The pick loads the page anew: only once the shut layer's step back has arrived, or the
-      // step stops the load and the pick does nothing (`phone-back.ts`).
-      putPlacesOver(false)
-      afterBack(() => props.pickServer(row.id))
-    }
-  }
   const draw = (row: MachineRow) => (
     <Machine
       key={row.id}
       row={row}
       current={row.id === current}
-      open={() => open(row)}
+      open={() => pick(row, current)}
       details={() => details(row, row.id === current)}
       remove={manages && row.id !== current && !isOwn(row) ? () => remove(row) : undefined}
     />

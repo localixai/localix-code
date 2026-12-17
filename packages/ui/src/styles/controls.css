@@ -1643,8 +1643,9 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 
 .lx-drawer[data-vaul-drawer] {
   position: fixed;
-  inset: auto 0 0;
+  inset: auto 0 var(--keyboard-height, 0);
   z-index: var(--lx-z-dialog);
+  max-height: calc(var(--viewport-height, 100dvh) - var(--lx-space-4));
   margin-inline: auto;
   overflow: clip;
   outline: none;
@@ -2046,6 +2047,19 @@ html.lx-resizing * {
 
 .lx-search-clear {
   margin-right: calc(-1 * var(--lx-space-1));
+}
+
+.lx-part-fault {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lx-space-3);
+  padding: var(--lx-space-3) var(--lx-space-4);
+  border: 1px solid var(--lx-line);
+  border-radius: var(--lx-radius-3);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-type-second, var(--lx-text-sm));
+  line-height: var(--lx-leading-hint);
 }
 
 @media (pointer: coarse) {

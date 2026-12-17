@@ -12,6 +12,7 @@ import type { ReactNode } from 'react'
 import { useCallback, useEffect, useRef } from 'react'
 
 import { BoardDoc } from '../board/board-view.tsx'
+import { PartBoundary } from '../controls/part-boundary.tsx'
 import { FileEditor } from '../editor/file-editor.tsx'
 import { played } from '../files/media.ts'
 import { MediaView } from '../files/media-view.tsx'
@@ -109,17 +110,21 @@ export function PaneBody(props: PaneBodyProps) {
     ) : (
       <PaneTerminal id={id} pane={pane} store={store} />
     )
-  return byKind<ReactNode>(doc, {
-    file: (d) =>
-      played(d.path) ? (
-        <MediaView files={readers.files} path={d.path} changed={changed} />
-      ) : (
-        <FileEditor files={readers.files} path={d.path} changed={changed} />
-      ),
-    diff: (d) => <DiffDoc readers={readers} path={d.path} changed={changed} />,
-    terminal: (d) => terminal(d.id),
-    compare: (d) => <CompareDoc id={d.id} />,
-    board: () => <BoardDoc store={store} />,
-    page: (d) => <WebDoc id={d.id} url={d.url} />,
-  })
+  return (
+    <PartBoundary resetKey={pane} label="This pane could not be drawn.">
+      {byKind<ReactNode>(doc, {
+        file: (d) =>
+          played(d.path) ? (
+            <MediaView files={readers.files} path={d.path} changed={changed} />
+          ) : (
+            <FileEditor files={readers.files} path={d.path} changed={changed} />
+          ),
+        diff: (d) => <DiffDoc readers={readers} path={d.path} changed={changed} />,
+        terminal: (d) => terminal(d.id),
+        compare: (d) => <CompareDoc id={d.id} />,
+        board: () => <BoardDoc store={store} />,
+        page: (d) => <WebDoc id={d.id} url={d.url} />,
+      })}
+    </PartBoundary>
+  )
 }

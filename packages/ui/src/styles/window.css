@@ -180,6 +180,7 @@
 }
 .lx-work-row {
   position: relative;
+  overflow: hidden;
 }
 .lx-work-side {
   background: var(--lx-side-bg, var(--lx-bg));
@@ -252,14 +253,12 @@
     box-shadow: none;
     justify-content: center;
   }
-  .lx-window-search :is(span, kbd),
-  .lx-work-foot .st-side:last-child button span {
+  .lx-window-search :is(span, kbd) {
     display: none;
   }
 }
 @container window (width < 30rem) {
-  .lx-work-foot .lx-work-count,
-  .lx-work-foot .st-side:last-child button:first-child {
+  .lx-work-foot .lx-work-count {
     display: none;
   }
   .lx-work-foot button {
@@ -272,7 +271,26 @@
     --lx-work-button: var(--lx-touch);
     --lx-window-band: var(--lx-touch);
   }
-  .lx-window-search,
+  /* Keep the top-bar search slim inside the 44px bar so it never bulges against its edges,
+     while its invisible ::before extends the tap target to 44px. */
+  .lx-window-search {
+    position: relative;
+    height: var(--lx-space-8);
+    padding-inline: var(--lx-space-3);
+    border-radius: var(--lx-radius-3);
+  }
+  .lx-window-search::before {
+    content: '';
+    position: absolute;
+    inset: 50% 0 auto;
+    height: var(--lx-touch);
+    transform: translateY(-50%);
+  }
+  /* On touch tablets that still show the desktop frame, hide the status bar while the touch
+     keyboard is open so the composer never collides with it. */
+  .lx-window:has(.lx-composer-input:focus) .lx-work-foot {
+    display: none;
+  }
   .lx-work-side #side-segments .btn,
   .lx-work-side .gr,
   .lx-work-side .git-commit.btn,
@@ -341,7 +359,7 @@ html[data-inactive] .lx-window :is(#bar, .lx-work-side, .lx-work-tabs, .lx-work-
   left: 0;
   display: flex;
   border-right: 1px solid var(--lx-line);
-  background: var(--lx-ground);
+  background: var(--lx-side-bg);
   pointer-events: none;
   animation: lx-side-out var(--lx-t-settle) var(--lx-ease-soft) both;
 }

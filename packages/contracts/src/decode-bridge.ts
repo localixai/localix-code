@@ -5,7 +5,7 @@
  * drops and logs. Nothing is acted on unparsed.
  */
 import type { Answer, Intent } from './bridge.ts'
-import { PICK_WHATS } from './bridge.ts'
+import { ATTACH_KINDS, PICK_WHATS } from './bridge.ts'
 import type { ContextRef, DraftPart } from './context.ts'
 import { CHANGE_SCOPES, ELEMENT_LIMITS, SYMBOL_KINDS } from './context.ts'
 import { askId, harnessId, itemId, promptKey, sessionId } from './brand.ts'
@@ -204,7 +204,11 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
     scope: orNull(string),
   }),
   links: fields({ type: literal('links'), base: orNull(string), candidates: array(string) }),
-  attach: fields({ type: literal('attach') }),
+  attach: (input) => {
+    const parsed = fields({ type: literal('attach'), kind: orNull(oneOf(ATTACH_KINDS)) })(input)
+    if (parsed === null) return null
+    return parsed.kind === null ? { type: 'attach' } : { type: 'attach', kind: parsed.kind }
+  },
   'attach.file': fields({ type: literal('attach.file'), name: string, data: string }),
   'context.pick': fields({ type: literal('context.pick') }),
   'code.insert': fields({ type: literal('code.insert'), text: string }),

@@ -149,8 +149,39 @@ function routeParts(deps: MachineWindowDeps) {
   return { first: route.first, named: route.named, port: route.port ?? PAGE_ROUTE_PORT }
 }
 
+function openMachineClient(
+  deps: MachineWindowDeps,
+  at: {
+    readonly post: Parameters<typeof machineHost>[0]['post']
+    readonly asks: ReturnType<typeof createWorkspaceAsks>
+    readonly walk: { open: () => void }
+    readonly docs: ReturnType<typeof createDocsStore>
+    readonly pages: ReturnType<typeof devicePages>
+    readonly served: () => ReturnType<typeof agentWindow>
+  },
+): PageClient {
+  const { hub } = deps
+  const open = () =>
+    machineHost({
+      connect: deps.connect,
+      post: at.post,
+      copy: (text) => navigator.clipboard.writeText(text),
+      version: APP_VERSION,
+      log: consoleLog,
+      workspace: { folder: deps.at.folder, ask: at.asks.ask },
+      signOut: deps.signOut,
+      ...(deps.walk ? { openFolder: () => at.walk.open() } : {}),
+      ...(deps.missed ? { missed: deps.missed } : {}),
+      ...(deps.actions ? { actions: deps.actions } : {}),
+      window: at.served(),
+      ...(at.pages ? { pages: { live: at.pages, docs: at.docs } } : {}),
+      ...(deps.probes ? { pageReading: pageReading(deps.probes) } : {}),
+    })
+  return hub ? hub.machines.host(hub.scope, deps.at.id, open) : open()
+}
+
 export function machineWindow(deps: MachineWindowDeps): MachineWindow {
-  const { at, hub } = deps
+  const { at } = deps
   const storage = deps.storage ?? localStorage
   const name = deps.place?.name ?? null
   const carry = deps.place?.carry ?? null
@@ -190,24 +221,11 @@ export function machineWindow(deps: MachineWindowDeps): MachineWindow {
     releases.push(window.release)
     return window
   }
-  const open = () =>
-    machineHost({
-      connect: deps.connect,
-      post: lens?.post ?? ((message) => store.receive(message)),
-      copy: (text) => navigator.clipboard.writeText(text),
-      version: APP_VERSION,
-      log: consoleLog,
-      workspace: { folder: at.folder, ask: asks.ask },
-      signOut: deps.signOut,
-      ...(deps.walk ? { openFolder: () => walk.open() } : {}),
-      ...(deps.missed ? { missed: deps.missed } : {}),
-      ...(deps.actions ? { actions: deps.actions } : {}),
-      window: served(),
-      ...(pages ? { pages: { live: pages, docs } } : {}),
-      ...(deps.probes ? { pageReading: pageReading(deps.probes) } : {}),
-    })
-  const host = hub ? hub.machines.host(hub.scope, at.id, open) : open()
-  if (at.closed) host.setFolder(null)
+  const postTarget =
+    lens?.post ?? ((message: Parameters<PageStore['receive']>[0]) => store.receive(message))
+  const host = openMachineClient(deps, { post: postTarget, asks, walk, docs, pages, served })
+  host.rebindPost?.(postTarget)
+  host.setFolder(at.closed ? null : at.folder)
   intents.act = actOf(deps.acts, host.act)
   host.act({ type: 'ready' })
   lens?.tell()

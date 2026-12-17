@@ -32,7 +32,7 @@ test('the switch opens the machine’s projects; Back returns to the drawer, Com
   // The top line names the machine with its state; under it the Computer actions and Projects.
   await expect(placesPage(page).locator('.lx-places-title-name')).toHaveText('Test machine')
   await expect(placesPage(page).locator('.lx-places-head .lx-places-detail')).toContainText(
-    'Online',
+    /In use|Online/,
   )
   await expect(projects(page).locator('.lx-places-name')).toHaveText(['alpha', 'beta'])
   await expect(projects(page).first()).toHaveAttribute('aria-current', 'true')

@@ -203,6 +203,10 @@ export interface StartModel {
   readonly value: string
 }
 
+/** What source a mobile/touch chooser opens for an attachment. */
+export const ATTACH_KINDS = ['camera', 'photos', 'files'] as const
+export type AttachKind = (typeof ATTACH_KINDS)[number]
+
 export type IntentType = (typeof INTENTS)[number]
 
 export type Intent =
@@ -329,7 +333,7 @@ export type Intent =
       readonly candidates: readonly string[]
     }
   /** Pick files or images from disk; they come back as `insert`. */
-  | { readonly type: 'attach' }
+  | { readonly type: 'attach'; readonly kind?: AttachKind | null }
   /**
    * A file dropped from the system, which brings no path into a webview: its bytes (base64) and
    * name, kept by the host as a file the agent can read and attached as a chip.

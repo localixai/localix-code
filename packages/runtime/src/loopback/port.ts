@@ -104,7 +104,8 @@ export function daemonPort(deps: DaemonDeps): DaemonPort {
       opened.done = deps.open(current)
     },
     async stop() {
-      current?.close()
+      if (current !== null) current.close()
+      else newest += 1
     },
   }
 }

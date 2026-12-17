@@ -13,6 +13,8 @@
 import type { WindowRoute } from '@localix-code/contracts'
 import { NO_PLACE, readRoute, writeRoute } from '@localix-code/contracts'
 
+import { phoneSteppingBack } from './phone-back.ts'
+
 /** The tab's address and history, as the router reads and writes them. */
 export interface RoutePort {
   /** The address's fragment now, with its `#`; empty for none. */
@@ -69,7 +71,7 @@ export function followRoute(listener: () => void): () => void {
 
 /** Back or Forward arrived: the window goes where the entry names. */
 function arrived(): void {
-  if (port === null) return
+  if (port === null || phoneSteppingBack()) return
   const named = readRoute(port.read())
   const next = named ?? { ...NO_PLACE, machine: route.machine, project: route.project }
   if (next.machine !== route.machine || next.project !== route.project) return port.reload()

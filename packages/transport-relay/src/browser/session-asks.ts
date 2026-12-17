@@ -141,7 +141,7 @@ export function sessionAsks(deps: SessionDeps): SessionAsks {
         await deps.fetch(`${deps.base}/computers${watchQuery(wait)}`, {
           credentials: 'same-origin',
           cache: 'no-store',
-          signal,
+          signal: wait === null ? signal : AbortSignal.any([signal, AbortSignal.timeout(75_000)]),
         }),
         wait,
       ),

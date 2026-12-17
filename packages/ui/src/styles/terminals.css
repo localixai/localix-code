@@ -15,12 +15,14 @@
   color: var(--lx-fg);
 }
 
-/* In a workspace's pane: it fills the pane, under what the page draws over it. */
+/* In a workspace's pane: it fills the pane, under what the page draws over it, and takes the
+   page's own ground (`--lx-bg`, clear on glass) rather than the full-screen overlay's ground. */
 .lx-tty-view[data-frame='pane'] {
   position: absolute;
   z-index: auto;
   height: auto;
   padding: 0;
+  background: var(--lx-bg);
 }
 
 .lx-tty-head {
@@ -168,6 +170,7 @@
   gap: var(--lx-space-1);
   padding: var(--lx-space-1) var(--lx-space-2) calc(var(--lx-space-1) + env(safe-area-inset-bottom));
   border-top: 1px solid var(--lx-line-soft);
+  touch-action: pan-x;
 }
 
 .lx-tty-key {
@@ -186,7 +189,7 @@
   color: var(--lx-fg);
   font-family: var(--lx-mono);
   font-size: var(--lx-text-sm);
-  touch-action: manipulation;
+  touch-action: pan-x;
   user-select: none;
 }
 

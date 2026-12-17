@@ -23,15 +23,26 @@ import { useHost } from '../host.tsx'
 import { FAR_WAYS } from '../machines/machine-list.ts'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { useSlots } from '../slots.tsx'
-import type { SignInPage, SignInRead } from './sign-in-read.ts'
+import type { SignInPage, SignInPaste, SignInRead } from './sign-in-read.ts'
 import { readSignIn } from './sign-in-read.ts'
+
+const PASTE_FIELD: {
+  readonly [P in SignInPaste]: { readonly placeholder: string; readonly secret: boolean }
+} = {
+  url: { placeholder: 'Paste callback URL or code', secret: false },
+  code: { placeholder: 'Paste authorization code', secret: false },
+  secret: { placeholder: 'Paste API key or token', secret: true },
+}
 
 /** The keys a phone's keyboard lacks, by their place on a keyboard. */
 const KEYS = [
   { label: 'Esc', name: 'Escape', key: pressed('Escape') },
   { label: 'Tab', name: 'Tab', key: pressed('Tab', '\t') },
+  { label: '←', name: 'Left', key: pressed('ArrowLeft') },
   { label: '↑', name: 'Up', key: pressed('ArrowUp') },
   { label: '↓', name: 'Down', key: pressed('ArrowDown') },
+  { label: '→', name: 'Right', key: pressed('ArrowRight') },
+  { label: 'Space', name: 'Space', key: pressed('Space', ' ') },
   { label: '⌫', name: 'Backspace', key: pressed('Backspace') },
   { label: 'Enter', name: 'Enter', key: pressed('Enter', '\r') },
 ] as const
@@ -51,7 +62,12 @@ function useType(id: HarnessId) {
 }
 
 /** Text typed into the program and Enter after it: a search, a key, the code a page gave. */
-function TypeField({ type }: { readonly type: (keys: readonly TerminalKey[]) => void }) {
+function TypeField(props: {
+  readonly type: (keys: readonly TerminalKey[]) => void
+  readonly placeholder?: string | undefined
+  readonly secret?: boolean | undefined
+}) {
+  const { type } = props
   const [text, setText] = useState('')
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -62,9 +78,10 @@ function TypeField({ type }: { readonly type: (keys: readonly TerminalKey[]) => 
   return (
     <form className="lx-signin-code" onSubmit={submit} noValidate>
       <input
+        type={props.secret ? 'password' : 'text'}
         className="lx-input"
         aria-label="Type into the sign-in program"
-        placeholder="Type here"
+        placeholder={props.placeholder ?? 'Type here'}
         value={text}
         autoCapitalize="off"
         autoCorrect="off"
@@ -94,12 +111,15 @@ function Program(props: {
   readonly run: SignInTerminal
   /** It takes the keyboard as it starts, as a terminal opened for it would. */
   readonly focused: boolean
+  readonly paste?: SignInPaste | undefined
+  readonly hideField?: boolean
 }) {
   const { run } = props
   const type = useType(run.id)
   const running = run.state.at === 'running'
   const opened = useRef(false)
   const screen = useRef<HTMLDivElement>(null)
+  const field = props.paste ? PASTE_FIELD[props.paste] : null
   useEffect(() => {
     if (!running || !props.focused || opened.current) return
     opened.current = true
@@ -129,7 +149,9 @@ function Program(props: {
           ))}
         </div>
       ) : null}
-      {running ? <TypeField type={type} /> : null}
+      {running && !props.hideField ? (
+        <TypeField type={type} placeholder={field?.placeholder} secret={field?.secret} />
+      ) : null}
     </>
   )
 }
@@ -146,16 +168,21 @@ function LoopbackNote({ page }: { readonly page: SignInPage }) {
   const machine = useFarMachine()
   if (!page.loopback || machine === null) return null
   return (
-    <p className="lx-signin-note" role="note">
-      This way finishes on {machine} itself: open the page in a browser on that computer.
-    </p>
+    <>
+      <p className="lx-signin-note" role="note">
+        This way finishes on {machine} itself: open the page in a browser on that computer.
+      </p>
+      <CopyCommand command={page.url} label="Copy the sign-in link" />
+    </>
   )
 }
 
 /** The step a program's page is: where to continue, its code, and the program one step away. */
 function PageStep(props: { readonly run: SignInTerminal; readonly read: SignInRead }) {
-  const { page, code } = props.read
+  const { page, code, paste } = props.read
+  const type = useType(props.run.id)
   if (page === null) return null
+  const field = paste ? PASTE_FIELD[paste] : null
   return (
     <>
       <p className="lx-agents-ask-say">
@@ -163,11 +190,14 @@ function PageStep(props: { readonly run: SignInTerminal; readonly read: SignInRe
       </p>
       {code === null ? null : <CopyCommand command={code} label="Copy the code" />}
       <LoopbackNote page={page} />
+      {field ? (
+        <TypeField type={type} placeholder={field.placeholder} secret={field.secret} />
+      ) : null}
       <p className="lx-agents-ask-say">
         <ShimmerText>Waiting for you to finish there…</ShimmerText>
       </p>
       <Fold summary="Show the Program" className="lx-signin-details">
-        <Program run={props.run} focused={false} />
+        <Program run={props.run} focused={false} paste={paste} hideField={field !== null} />
       </Fold>
     </>
   )
@@ -239,7 +269,7 @@ export function SignInRunning({ run }: { readonly run: SignInTerminal }) {
               <ShimmerText>Starting the sign-in…</ShimmerText>
             )}
           </p>
-          <Program run={run} focused />
+          <Program run={run} focused paste={read.paste} />
         </>
       ) : (
         <PageStep run={run} read={read} />

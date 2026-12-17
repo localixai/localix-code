@@ -8,7 +8,6 @@ import type { Route } from '@localix-code/contracts'
 import { MAIN_PANE, shownIn } from '@localix-code/contracts'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { LruMap } from '../lib/lru.ts'
 import { initialTerminalSize, keptFont as terminalFont } from '../terminals/terminal-pad.ts'
 import { showToast } from '../toast/store.ts'
 import type { PageStore } from '../page/store.ts'
@@ -52,31 +51,23 @@ const DEFAULT_FRONT: FrontState = { chatOpen: true, chatFront: true }
  * so returning to a session restores its pane layout instead of resetting it.
  */
 export function useFront(work: Work, route: Route, shut: () => void, docsOver = false): Front {
-  const remembered = useRef(new LruMap<string, FrontState>(30))
   const [state, setState] = useState<FrontState>(DEFAULT_FRONT)
   const [lastRoute, setLastRoute] = useState(route)
   const [lastSession, setLastSession] = useState(work.session)
 
   const commit = (next: FrontState) => {
-    remembered.current.set(work.session, next)
     setState(next)
   }
 
   let shown = state
   const switched = route !== lastRoute || work.session !== lastSession
   if (switched) {
-    const sameSession = work.session === lastSession
-    // Clicking the already-active session explicitly brings the chat back in front; switching to a
-    // different session restores its remembered pane layout (defaulting to chat open & front).
-    const next = sameSession
-      ? DEFAULT_FRONT
-      : docsOver
-        ? DEFAULT_FRONT
-        : (remembered.current.get(work.session) ?? DEFAULT_FRONT)
+    // Navigating to a session always brings its chat open and in front; split documents beside it
+    // stay open via `work.docs`.
     setLastRoute(route)
     setLastSession(work.session)
-    setState(next)
-    shown = next
+    setState(DEFAULT_FRONT)
+    shown = DEFAULT_FRONT
   }
 
   const toDoc = () => {

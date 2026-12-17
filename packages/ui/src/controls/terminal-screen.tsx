@@ -29,7 +29,7 @@ import { linkTitle } from '../terminals/terminal-links.ts'
 import { charCount, charsOf, handleClipboardShortcut, keyOf } from './terminal-keys.ts'
 
 const DEFAULT_FG = 'var(--lx-fg)'
-const DEFAULT_BG = 'var(--lx-bg)'
+const DEFAULT_BG = 'var(--lx-on-ink)'
 
 /** Its colours, swapped when inverse: a side with none of its own takes the page's. */
 function colorsOf(look: TerminalLook): CSSProperties {

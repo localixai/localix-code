@@ -77,24 +77,28 @@ export type WorkspaceAnswers = Required<
 export interface ShowsDeps {
   readonly request: Request
   readonly post: (message: HostMessage) => void
-  readonly root: string
+  readonly root: string | (() => string | null)
   readonly ask: Asks
   readonly log: Log
 }
+
+const resolveRoot = (root: string | (() => string | null)): string =>
+  typeof root === 'function' ? (root() ?? '') : root
 
 /** The answers of a chat in the workspace of the project at `root`. */
 export function workspaceAnswers(deps: ShowsDeps): WorkspaceAnswers {
   const { root, ask, log } = deps
   const pathed = (next: WorkspaceAsk): void => {
+    const currentRoot = resolveRoot(root)
     if ('lines' in next) {
       // Files inside the project use project-relative paths; outside files keep their absolute path.
-      const inside = projectPath(root, next.path)
-      const path = inside ?? fullPath(root, next.path) ?? next.path
+      const inside = projectPath(currentRoot, next.path)
+      const path = inside ?? fullPath(currentRoot, next.path) ?? next.path
       ask({ ...next, path })
       return
     }
     if ('path' in next) {
-      const inside = projectPath(root, next.path)
+      const inside = projectPath(currentRoot, next.path)
       if (inside === null) log.warn(`${next.path} is outside the project, so it is not shown here`)
       else ask({ ...next, path: inside })
       return
@@ -103,7 +107,7 @@ export function workspaceAnswers(deps: ShowsDeps): WorkspaceAnswers {
   }
   return {
     links: (_view, intent) =>
-      void linkHits(deps.request, intent.base ?? root, intent.candidates)
+      void linkHits(deps.request, intent.base ?? resolveRoot(root), intent.candidates)
         .then((hits) => deps.post({ type: 'links', base: intent.base, hits }))
         .catch(logFailure(log, 'linking written paths')),
     'file.open': (_view, intent) =>
@@ -123,12 +127,12 @@ export function workspaceAnswers(deps: ShowsDeps): WorkspaceAnswers {
 
 /** The ports that show a turn's change in the workspace of `root`: one tab of its files. */
 export function workspacePorts(
-  root: string,
+  root: string | (() => string | null),
   ask: Asks,
 ): Required<Pick<EffectPorts, 'diff' | 'changes'>> {
   /** A file of a turn's changes, at its path in the project when it is in it. */
   const changed = (path: string, before: string, after: string) =>
-    diffOfTexts(projectPath(root, path) ?? path, before, after)
+    diffOfTexts(projectPath(resolveRoot(root), path) ?? path, before, after)
   return {
     // One file's diff is named by the file, as the Git panel's is; its tab's mark says it is a diff.
     diff: async (path, _title, before, after) =>

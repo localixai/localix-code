@@ -8,6 +8,7 @@
  * none, its new chat Add Your Computer.
  */
 import type { Joining } from '@localix-code/contracts'
+import { answersHere, LOCAL_ADDRESS } from '@localix-code/transport-relay'
 import { AddComputer } from '@localix-code/ui'
 import type { ReactNode } from 'react'
 import { useEffect } from 'react'
@@ -93,11 +94,22 @@ const removeOf = (opened: Opened, list: ComputerList) => async (id: string) => {
   return done
 }
 
+/** Whether any localixd port on this computer answers (the stack's or the installed app's). */
+async function hasLocalDaemon(local: string): Promise<boolean> {
+  const checks =
+    local === LOCAL_ADDRESS
+      ? [answersHere(local)]
+      : [answersHere(local), answersHere(LOCAL_ADDRESS)]
+  const results = await Promise.all(checks)
+  return results.some(Boolean)
+}
+
 /** The window of an account with no computer: Add Your Computer in its new chat. Shown again,
  *  the list is read, and a computer that came opens the page anew onto it. */
 function NoComputerYet(props: {
   readonly parts: ReturnType<typeof noneParts>
   readonly opened: Opened
+  readonly installed: boolean
 }) {
   useEffect(
     () =>
@@ -109,7 +121,7 @@ function NoComputerYet(props: {
       }),
     [props.opened],
   )
-  return <NoMachine parts={props.parts} ways={<AddComputer />} />
+  return <NoMachine parts={props.parts} ways={<AddComputer installed={props.installed} />} />
 }
 
 /** The window the account opened onto: its computers, This Computer first where one is here. */
@@ -120,8 +132,10 @@ async function openedWindow(
   machines: Machines,
 ): Promise<ReactNode> {
   const local = addressOf(location.search)
-  if (opened.computers.length === 0)
-    return <NoComputerYet parts={noneParts(account)} opened={opened} />
+  if (opened.computers.length === 0) {
+    const installed = await hasLocalDaemon(local)
+    return <NoComputerYet parts={noneParts(account)} opened={opened} installed={installed} />
+  }
   const { session } = opened
   const reach = { reach: session.reach(), scope: session.scope }
   const here = await findHere(reach, local, opened.computers)

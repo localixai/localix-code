@@ -45,14 +45,17 @@ const relayout = () => {
 function syncVisualViewport(): void {
   const viewport = window.visualViewport
   if (viewport === null || viewport === undefined) return
-  const { style } = document.documentElement
+  const root = document.documentElement
   const height = Math.round(viewport.height)
   const keyboard = Math.max(
     0,
     Math.round(window.innerHeight - viewport.height - viewport.offsetTop),
   )
-  style.setProperty('--viewport-height', `${height}px`)
-  style.setProperty('--keyboard-height', `${keyboard}px`)
+  root.style.setProperty('--viewport-height', `${height}px`)
+  root.style.setProperty('--keyboard-height', `${keyboard}px`)
+  const open = keyboard > 80
+  root.toggleAttribute('data-keyboard', open)
+  if (open && window.scrollY !== 0) window.scrollTo(0, 0)
 }
 
 const resume = () => {

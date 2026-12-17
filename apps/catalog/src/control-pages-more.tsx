@@ -28,7 +28,7 @@ const none = () => undefined
 const ENTRIES: readonly ListEntry[] = [
   { id: 'claude', label: 'Claude Code', detail: 'claude-opus', checked: true, group: 'Agents' },
   { id: 'codex', label: 'Codex', detail: 'gpt', group: 'Agents' },
-  { id: 'gemini', label: 'Gemini', disabled: true, group: 'Agents' },
+  { id: 'antigravity-acp', label: 'Antigravity', disabled: true, group: 'Agents' },
   { id: 'rename', label: 'Rename…', group: 'This chat' },
   { id: 'remove', label: 'Remove', danger: true, group: 'This chat' },
 ]
@@ -159,7 +159,7 @@ const AGENT_NAMES: Readonly<Record<string, string>> = {
   claude: 'Claude Code',
   codex: 'Codex',
   opencode: 'OpenCode',
-  gemini: 'Gemini CLI',
+  'antigravity-acp': 'Antigravity',
 }
 
 export function Limits() {

@@ -2,11 +2,11 @@
  * The keys a phone's keyboard lacks, in one row over it: Escape, Tab, Control and Alt, the arrows,
  * and the characters a shell needs that a phone keeps a page away. Control and Alt are held for
  * the next key, from the bar or the keyboard, and shown held until it is sent; an arrow held down
- * repeats as a keyboard's does. A press never takes the focus, so the keyboard stays up. The row
- * scrolls sideways when the screen is narrow, each key a thumb's width.
+ * repeats as a keyboard's does. A press never takes the focus, so the keyboard stays up, and a
+ * horizontal swipe scrolls the row without firing keys.
  */
 import type { TerminalKey } from '@localix-code/contracts'
-import type { PointerEvent } from 'react'
+import type { MouseEvent, PointerEvent } from 'react'
 import { useEffect, useRef } from 'react'
 
 import { pressed } from '../controls/terminal-keys.ts'
@@ -19,6 +19,8 @@ import { heldKey } from './typed.ts'
 /** How long a held key waits before it repeats, and how often it repeats then, in ms. */
 const REPEAT_AFTER = 400
 const REPEAT_EVERY = 60
+/** Horizontal finger movement (px) that cancels key repeat when scrolling the bar. */
+const PAN_SLOP = 6
 
 /** A key of the bar: what it sends with what is held, or the modifier it holds. */
 interface Bar {
@@ -71,11 +73,7 @@ export interface TerminalKeysBarProps {
   readonly paste?: () => void
 }
 
-/** Prevents focus steal on touch pointer down and invokes `act`. */
-const tapWithoutBlur = (act: () => void) => (event: PointerEvent<HTMLButtonElement>) => {
-  event.preventDefault()
-  act()
-}
+const keepFocus = (event: MouseEvent<HTMLButtonElement>) => event.preventDefault()
 
 /** Touch-friendly Copy and Paste keys placed at the start of the mobile key bar. */
 function ClipboardKeys({
@@ -92,7 +90,8 @@ function ClipboardKeys({
           type="button"
           className="lx-tty-key"
           aria-label="Copy"
-          onPointerDown={tapWithoutBlur(copy)}
+          onMouseDown={keepFocus}
+          onClick={copy}
         >
           <Icon name="copy" size={16} />
         </button>
@@ -102,7 +101,8 @@ function ClipboardKeys({
           type="button"
           className="lx-tty-key"
           aria-label="Paste"
-          onPointerDown={tapWithoutBlur(paste)}
+          onMouseDown={keepFocus}
+          onClick={paste}
         >
           Paste
         </button>
@@ -111,33 +111,63 @@ function ClipboardKeys({
   )
 }
 
-export function TerminalKeysBar({ type, held, hold, release, copy, paste }: TerminalKeysBarProps) {
+function useKeyRepeat(type: TerminalKeysBarProps['type'], held: Held, release: () => void) {
   const repeat = useRef<number | null>(null)
-  const row = useRef<HTMLDivElement>(null)
-  const edges = useEdges(row)
+  const holdStart = useRef<{ x: number; repeated: boolean } | null>(null)
   const stop = () => {
     if (repeat.current !== null) clearTimeout(repeat.current)
     repeat.current = null
   }
   useEffect(() => stop, [])
-  const press = (bar: Bar) => (event: PointerEvent<HTMLButtonElement>) => {
-    // The field keeps the focus, so the phone's keyboard stays up.
-    event.preventDefault()
-    if (bar.mod !== undefined) return hold(bar.mod)
-    if (bar.send === undefined) return
-    const key = bar.send(held)
-    type([key])
-    if (held.ctrl || held.alt) release()
-    if (bar.repeats !== true) return
+  const startHold = (bar: Bar) => (event: PointerEvent<HTMLButtonElement>) => {
     stop()
+    if (bar.repeats !== true || bar.send === undefined) {
+      holdStart.current = null
+      return
+    }
+    const state = { x: event.clientX, repeated: false }
+    holdStart.current = state
+    const key = bar.send(held)
     const again = (after: number) => {
       repeat.current = window.setTimeout(() => {
+        state.repeated = true
         type([key])
+        if (held.ctrl || held.alt) release()
         again(REPEAT_EVERY)
       }, after)
     }
     again(REPEAT_AFTER)
   }
+  const moveHold = (event: PointerEvent<HTMLButtonElement>) => {
+    const state = holdStart.current
+    if (state !== null && Math.abs(event.clientX - state.x) > PAN_SLOP) {
+      holdStart.current = null
+      stop()
+    }
+  }
+  const finishTap = (): boolean => {
+    const wasRepeated = holdStart.current?.repeated === true
+    holdStart.current = null
+    stop()
+    return !wasRepeated
+  }
+  return { stop, startHold, moveHold, finishTap }
+}
+
+export function TerminalKeysBar({ type, held, hold, release, copy, paste }: TerminalKeysBarProps) {
+  const row = useRef<HTMLDivElement>(null)
+  const edges = useEdges(row)
+  const { stop, startHold, moveHold, finishTap } = useKeyRepeat(type, held, release)
+  const fire = (bar: Bar) => {
+    if (bar.mod !== undefined) {
+      hold(bar.mod)
+      return
+    }
+    if (bar.send === undefined) return
+    type([bar.send(held)])
+    if (held.ctrl || held.alt) release()
+  }
+
   return (
     <div
       ref={row}
@@ -157,10 +187,15 @@ export function TerminalKeysBar({ type, held, hold, release, copy, paste }: Term
             className="lx-tty-key"
             aria-label={bar.name}
             aria-pressed={bar.mod === undefined ? undefined : on}
-            onPointerDown={press(bar)}
+            onMouseDown={keepFocus}
+            onPointerDown={startHold(bar)}
+            onPointerMove={moveHold}
             onPointerUp={stop}
             onPointerCancel={stop}
             onPointerLeave={stop}
+            onClick={() => {
+              if (finishTap()) fire(bar)
+            }}
           >
             {bar.icon ? <Icon name={bar.icon} size={16} /> : bar.label}
           </button>

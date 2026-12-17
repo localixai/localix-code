@@ -16,10 +16,14 @@ export interface SignInPage {
   readonly loopback: boolean
 }
 
+export type SignInPaste = 'url' | 'code' | 'secret'
+
 export interface SignInRead {
   readonly page: SignInPage | null
   /** The code to type on the page, where the program names one. */
   readonly code: string | null
+  /** What the program asks the person to paste or type back into its terminal, when it does. */
+  readonly paste?: SignInPaste
 }
 
 const ADDRESS = /https:\/\/[^\s"'<>`]+/gu
@@ -27,6 +31,12 @@ const ADDRESS = /https:\/\/[^\s"'<>`]+/gu
 const TAIL = /[.,;:!?)\]}'"]+$/u
 /** A code as device sign-ins show one: groups of capitals and digits joined by hyphens. */
 const CODE = /\b[A-Z0-9]{4}(?:-[A-Z0-9]{4,5}){1,2}\b/u
+const PASTE_URL =
+  /\b(?:paste|enter)\b[^\n]*\b(?:redirect|callback)\b[^\n]*\burl\b|\bpaste\b[^\n]*\burl\b/iu
+const PASTE_SECRET =
+  /\b(?:paste|enter|input|type)\b[^\n]*\b(?:api[- ]?key|secret|access[- ]?token|token|password)\b|\bapi[- ]?key\s*:/iu
+const PASTE_CODE =
+  /\b(?:paste|enter)\b[^\n]*\b(?:auth(?:orization|entication)?[- ]?code|verification[- ]?code|code\s+from|code\s+here)\b|\bpaste\b[^\n]*\bcode\b/iu
 const LOOPBACK_HOSTS: readonly string[] = ['127.0.0.1', 'localhost', '[::1]']
 
 /** Whether the page is told to come back to a loopback address (its `redirect_uri`). */
@@ -57,10 +67,21 @@ function codeOf(line: string): string | null {
   return CODE.exec(line)?.[0] ?? null
 }
 
+/** What the program's prompt asks to paste or enter into its terminal, when it does. */
+function pasteOf(lines: readonly string[], hasDeviceCode: boolean): SignInPaste | null {
+  const joined = lines.join('\n')
+  if (PASTE_URL.test(joined)) return 'url'
+  if (PASTE_SECRET.test(joined)) return 'secret'
+  if (!hasDeviceCode && PASTE_CODE.test(joined)) return 'code'
+  return null
+}
+
 /** Reads the screen's lines (`screenLines`: a wrapped address is one line). */
 export function readSignIn(lines: readonly string[]): SignInRead {
   const pages = lines.flatMap((line) => line.match(ADDRESS) ?? []).flatMap((at) => pageOf(at) ?? [])
   const codes = lines.flatMap((line) => codeOf(line) ?? [])
   const page = pages.at(-1) ?? null
-  return { page, code: page === null ? null : (codes.at(-1) ?? null) }
+  const code = page === null ? null : (codes.at(-1) ?? null)
+  const paste = pasteOf(lines, code !== null)
+  return { page, code, ...(paste ? { paste } : {}) }
 }

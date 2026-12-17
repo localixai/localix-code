@@ -9,7 +9,7 @@
 }
 
 .lx-file-code .lx-codeview-num {
-  background: var(--lx-ground);
+  background: var(--lx-bg);
   box-shadow: inset -1px 0 0 var(--lx-line-soft);
 }
 

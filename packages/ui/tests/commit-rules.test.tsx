@@ -13,6 +13,7 @@ import type { Intent } from '@localix-code/contracts'
 import { CommitRules } from '../src/home/chat-settings.tsx'
 import type { UiHost } from '../src/host.tsx'
 import { HostProvider } from '../src/host.tsx'
+import { PHONE_QUERY } from '../src/lib/screen.ts'
 import { openPage } from './support/page.ts'
 
 const page = openPage()
@@ -41,7 +42,7 @@ function recording(posted: Intent[]): UiHost {
 function screen(phone: boolean): void {
   if (phone) document.documentElement.dataset['look'] = 'window'
   globalThis.matchMedia = ((query: string) => ({
-    matches: phone && query === '(max-width: 39.99rem)',
+    matches: phone && query === PHONE_QUERY,
     media: query,
     addEventListener: () => {},
     removeEventListener: () => {},

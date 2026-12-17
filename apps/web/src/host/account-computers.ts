@@ -52,7 +52,7 @@ export async function seenComputers(
   const answer = await fetcher(at(relay, `/v1/computers${watchQuery(wait)}`), {
     headers: { authorization: `Bearer ${token}` },
     cache: 'no-store',
-    signal,
+    signal: wait === null ? signal : AbortSignal.any([signal, AbortSignal.timeout(75_000)]),
   })
   const seen = await seenOf(answer, wait)
   if (seen.text === null) return { computers: null, revision: seen.revision }

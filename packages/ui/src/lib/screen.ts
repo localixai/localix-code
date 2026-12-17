@@ -7,8 +7,8 @@
  */
 import { useSyncExternalStore } from 'react'
 
-/** The window narrower than this is a phone's: one thing at a time, the side as a drawer. */
-const PHONE_QUERY = '(max-width: 39.99rem)'
+/** The window laid out for a phone or foldable/compact touch screen: one thing at a time, the side as a drawer. */
+export const PHONE_QUERY = '(max-width: 39.99rem), (pointer: coarse) and (max-width: 63.99rem)'
 /** The main pointer is a finger. */
 export const COARSE_QUERY = '(pointer: coarse)'
 

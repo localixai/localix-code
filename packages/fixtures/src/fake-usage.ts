@@ -1,6 +1,6 @@
 /**
  * The dev page's usage: plan usage as localixd would report it (Claude Code's five hours at 42 %
- * and its week at 17 %, Codex and OpenCode reporting none, Gemini CLI stale from before a reset),
+ * and its week at 17 %, Codex and OpenCode reporting none, Antigravity stale from before a reset),
  * every harness reporting none (`silentLimits`), a 92 % window for the warning, and a session's usage with its last turn and the turns seen here.
  */
 import type { PlanUsage, UsageView } from '@localix-code/contracts'
@@ -27,7 +27,7 @@ function silent(raw: string, now: number): PlanUsage {
 
 /** Every harness without plan figures: what localixd 0.1.0 answers today. */
 export function silentLimits(now: number): PlanUsage[] {
-  return ['claude', 'codex', 'opencode', 'gemini'].map((raw) => silent(raw, now))
+  return ['claude', 'codex', 'opencode', 'antigravity-acp'].map((raw) => silent(raw, now))
 }
 
 export function planLimits(now: number, fiveHour = 42): PlanUsage[] {
@@ -51,7 +51,7 @@ export function planLimits(now: number, fiveHour = 42): PlanUsage[] {
     },
     silent('opencode', now),
     {
-      harness: id('gemini'),
+      harness: id('antigravity-acp'),
       state: 'stale',
       reason: null,
       windows: [

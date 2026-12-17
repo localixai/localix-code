@@ -39,3 +39,8 @@
     background: color-mix(in oklch, var(--text-faint) 45%, transparent);
   }
 }
+
+.files-tree .lx-tree-sep {
+  margin-inline: var(--lx-space-0);
+  color: var(--lx-fg-faint);
+}

@@ -50,7 +50,7 @@ export interface MachineAppParts {
   }
   readonly list: readonly MachineAppParts['machine'][]
   readonly select: (id: string) => void
-  readonly add: () => Promise<void>
+  readonly add?: () => Promise<void>
   readonly closed: boolean
   readonly closeProject: () => void
   readonly request: Request
@@ -131,16 +131,23 @@ function AddHere(props: {
 }) {
   const { store, enrollKey, machines } = props.parts
   const { account } = usePageSnapshot(store).view
-  if (enrollKey === undefined) return null
   return (
     <AddMachine
       open={props.open}
       close={props.close}
-      enrollKey={enrollKey}
-      heard={{ account, post: store.host.post }}
+      {...(enrollKey ? { enrollKey, heard: { account, post: store.host.post } } : {})}
       {...(machines ? { machines } : {})}
     />
   )
+}
+
+/** The host's own way to add a machine where it has one (the stand's second machine, a phone's
+ *  server); else the window's `AddMachine` dialog (`openAdd`), with or without an enroll key. */
+function addServerOf(parts: MachineAppParts, openAdd: () => void): () => void {
+  const { add, enrollKey, list, addAlways } = parts
+  if (add !== undefined && enrollKey === undefined && (list.length < 2 || addAlways === true))
+    return () => void add()
+  return openAdd
 }
 
 export function MachineApp({ parts }: { readonly parts: MachineAppParts }) {
@@ -151,14 +158,7 @@ export function MachineApp({ parts }: { readonly parts: MachineAppParts }) {
   const { collection, recent, note } = useWalkStart(store, machine.root)
   const [walking, setWalking] = useState(false)
   const [adding, setAdding] = useState(false)
-  const { enrollKey } = parts
-  // The host's own way to add a machine where it has one (the stand's second machine, a phone's
-  // server); else the install line, with the account's key where the machine in use makes one.
-  // Adding a machine is always offered: an account may hold any number.
-  const addServer =
-    enrollKey === undefined && (parts.list.length < 2 || parts.addAlways === true)
-      ? () => void parts.add()
-      : () => setAdding(true)
+  const addServer = addServerOf(parts, () => setAdding(true))
   const browser = useMemo(() => folderBrowser(request, collection), [request, collection])
   // Open Folder… is the system's own panel where the folders are this computer's (`onDisk`), else
   // the one dialog in the middle of the window, from wherever it is asked.
@@ -213,6 +213,7 @@ export function MachineApp({ parts }: { readonly parts: MachineAppParts }) {
         // opens outside.
         <WebPagesContext.Provider value={devicePages()}>
           <Workspace
+            key={machine.id}
             lead={lead}
             store={store}
             readers={parts.readers}

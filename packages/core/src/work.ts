@@ -46,7 +46,8 @@ const ESCAPES = new RegExp(
 
 /** The last line a terminal printed that says something, its escape sequences taken out. */
 function lastLineOf(output: string): string | null {
-  const lines = output
+  const tail = output.length > 4096 ? output.slice(-4096) : output
+  const lines = tail
     .replace(ESCAPES, '')
     .split(/\r?\n/)
     .map((line) => (line.split('\r').at(-1) ?? '').trim())
@@ -109,13 +110,19 @@ const VIEWS: {
 
 /** Every open session's subagents and background work, posted where they changed. */
 export function refreshWork(tx: Tx): void {
+  if (!tx.workDirty) return
   for (const view of Object.values(tx.state.view.open)) {
     const live = tx.state.live[view.id]
     if (!live) continue
-    const subagents = subagentViews(live, view.items, view.asks)
+    if (Object.keys(live.marks).length === 0 && view.subagents.length === 0) {
+      // Fast path when the session has never spawned a subagent.
+    } else {
+      const subagents = subagentViews(live, view.items, view.asks)
+      if (JSON.stringify(subagents) !== JSON.stringify(view.subagents))
+        meta(tx, view.id, { subagents })
+    }
+    if (live.background.length === 0 && view.background.length === 0) continue
     const background = live.background.map((work) => VIEWS[work.kind](view, live, work.id))
-    if (JSON.stringify(subagents) !== JSON.stringify(view.subagents))
-      meta(tx, view.id, { subagents })
     if (JSON.stringify(background) !== JSON.stringify(view.background)) {
       meta(tx, view.id, { background })
     }

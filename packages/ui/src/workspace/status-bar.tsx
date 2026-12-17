@@ -32,7 +32,7 @@ export function StatusBar(props: {
   readonly work: { readonly item: WorkItem | null; readonly show: (lead: EventLead) => void } | null
 }) {
   const { git, showGit, daemon } = props
-  const count = git.files.length
+  const count = new Set(git.files.map((file) => file.path)).size
   return (
     <footer className="lx-work-foot" aria-label="Status">
       <StatusGroups

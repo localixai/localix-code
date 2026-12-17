@@ -25,7 +25,7 @@ import { actOf } from '../src/host/page-acts.ts'
 import { MachineApp } from '../src/window/machine-app.tsx'
 
 /** The machine the window stands for: none, named so in the top line and the machine's menu. */
-const NO_MACHINE = { id: 'none', name: 'No Machine', detail: '', root: '' }
+const NO_MACHINE = { id: 'none', name: 'No Computer', detail: '', root: '' }
 
 /** What the window keeps in the page's storage, apart from any machine's. */
 const KEPT = 'machine.none'
@@ -46,8 +46,17 @@ export function noneParts(account: PageAccount | null) {
     saved: null,
     save: () => undefined,
   })
-  // No machine, no chats: the list says so rather than waiting for one.
-  store.receive({ type: 'ops', ops: [{ op: 'sessions', rows: [], listing: 'complete' }] })
+  // No machine, no chats or recent projects: mark the connection missing so nothing stays on skeletons.
+  store.receive({
+    type: 'ops',
+    ops: [
+      {
+        op: 'connection',
+        connection: { ...store.snapshot().view.connection, phase: 'missing' },
+      },
+      { op: 'sessions', rows: [], listing: 'complete' },
+    ],
+  })
   if (account) accountLens(account, (message) => store.receive(message)).tell()
   return {
     account: account !== null,
@@ -96,8 +105,7 @@ export function NoMachine(props: NoMachineProps) {
         machine: NO_MACHINE,
         list,
         select: machines.pick,
-        add: () => Promise.resolve(add?.()),
-        ...(add ? { addAlways: true } : {}),
+        ...(add ? { add: () => Promise.resolve(add()), addAlways: true as const } : {}),
         closed: false,
         closeProject: () => undefined,
         request: refuse,

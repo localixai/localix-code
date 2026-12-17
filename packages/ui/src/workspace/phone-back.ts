@@ -42,6 +42,11 @@ export function shutBy(layers: readonly BackLayer[], to: number): BackLayer[] {
 
 /** What waits for the history to settle before it leaves the page. */
 const leaving: (() => void)[] = []
+/** Count of programmatic `history.go(-n)` layer unwinds currently in flight across the page. */
+let steppingBack = 0
+
+/** Whether a programmatic phone-layer `history.go(-n)` unwind is currently in flight. */
+export const phoneSteppingBack = (): boolean => steppingBack > 0
 
 /** Runs what waited, in the order it was asked. */
 function leave(): void {
@@ -79,9 +84,13 @@ export function usePhoneBack(on: boolean, layers: readonly BackLayer[]): void {
       for (let next = depth.current + 1; next <= wanted; next += 1)
         history.pushState({ ...history.state, ...depthMark(next) }, '')
       depth.current = wanted
-    } else if (wanted < depth.current && depthOf(history.state) === depth.current) {
-      going.current += 1
-      history.go(wanted - depth.current)
+    } else if (wanted < depth.current) {
+      const actual = depthOf(history.state)
+      if (actual > wanted) {
+        going.current += 1
+        steppingBack += 1
+        history.go(wanted - actual)
+      }
       depth.current = wanted
     }
     // No step back was asked for: nothing can stop a load, so what waited leaves now.
@@ -92,6 +101,7 @@ export function usePhoneBack(on: boolean, layers: readonly BackLayer[]): void {
       const to = depthOf(globalThis.history.state)
       if (going.current > 0) {
         going.current -= 1
+        steppingBack = Math.max(0, steppingBack - 1)
         depth.current = to
         // The page's own step back has arrived: a load begun now is not stopped by it.
         if (going.current === 0) leave()
@@ -102,6 +112,12 @@ export function usePhoneBack(on: boolean, layers: readonly BackLayer[]): void {
       for (const layer of shut) layer.close()
     }
     addEventListener('popstate', back)
-    return () => removeEventListener('popstate', back)
+    return () => {
+      if (going.current > 0) {
+        steppingBack = Math.max(0, steppingBack - going.current)
+        going.current = 0
+      }
+      removeEventListener('popstate', back)
+    }
   }, [])
 }

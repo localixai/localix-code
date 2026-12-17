@@ -83,7 +83,7 @@
   margin: 0 0 var(--lx-space-2);
   color: var(--lx-fg-soft);
   font-size: var(--lx-first-body);
-  text-wrap: pretty;
+  text-wrap: balance;
   text-align: center;
 }
 
@@ -197,6 +197,71 @@
   .lx-first-more-mark {
     transition: none;
   }
+}
+
+/* What a summary opens fades in where it stands: nothing slides or pushes in. */
+.lx-first-more[open] > :not(summary) {
+  animation: lx-first-fade var(--lx-duration-fast) var(--lx-ease-soft) both;
+}
+
+@keyframes lx-first-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The command lines behind a summary (`add-computer.tsx`): one quiet script, a row per line,
+   never wrapped (a line wider than the column scrolls), a faint prompt that is not copied, and
+   one Copy for all of it. */
+.lx-first-script {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--lx-space-1);
+  padding: var(--lx-space-2) var(--lx-space-1) var(--lx-space-2) var(--lx-space-3);
+  border: 1px solid var(--lx-line-soft);
+  border-radius: var(--lx-radius-3);
+  text-align: left;
+}
+
+.lx-first-script > pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  color: var(--lx-fg-soft);
+  font: var(--lx-text-xs) / 1.8 var(--lx-mono);
+  white-space: pre;
+}
+
+.lx-first-script-line::before {
+  content: '$ ';
+  color: var(--lx-fg-faint);
+  user-select: none;
+}
+
+/* The summary is quiet text, never a boxed control: the keyboard's focus lights its words. */
+.lx-first-more > summary:focus-visible {
+  outline: none;
+  color: var(--lx-fg);
+  text-decoration: underline;
+  text-underline-offset: var(--lx-space-1);
+}
+
+/* A steady screen stays centred: what its summary opens lies under the column, outside its
+   layout, so opening it moves nothing above. */
+.lx-first[data-steady] .lx-first-more {
+  position: relative;
+}
+
+.lx-first[data-steady] .lx-first-more[open] > summary {
+  margin-bottom: 0;
+}
+
+.lx-first[data-steady] .lx-first-more[open] > :not(summary) {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + var(--lx-space-2));
 }
 
 .lx-first-more[data-said] p {
@@ -497,10 +562,28 @@
   .lx-where-way-title {
     font-weight: 500;
   }
+
+  /* A computer's screen: the main action a control's height, not a thumb's slab. */
+  .lx-first .lx-button-block {
+    height: calc(var(--lx-space-8) + var(--lx-space-1));
+    font-weight: 500;
+  }
+
+  /* A steady screen holds a command line whole: its column a little wider than a choice's. */
+  .lx-first[data-steady] {
+    max-width: 33rem;
+  }
+
+  /* Under a mouse a step only fades in: a sideways slide on every draw reads as a jump. */
+  .lx-first-step,
+  .lx-first-step[data-way='back'] {
+    animation-name: lx-first-fade;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lx-first-step {
+  .lx-first-step,
+  .lx-first-more[open] > :not(summary) {
     animation: none;
   }
 }

@@ -42,10 +42,11 @@ export function wheelPixels(delta: number, mode: number, row: number, rows: numb
 
 /** The whole rows `left` and a turn of `px` make, at most `MOST_ROWS`, and what is left over. */
 export function wheelStep(left: number, px: number, row: number): { rows: number; left: number } {
-  const total = left + px
-  const whole = Math.trunc(total / row)
-  const rows = Math.max(-MOST_ROWS, Math.min(MOST_ROWS, whole))
-  return { rows, left: whole === rows ? total - whole * row : 0 }
+  const carried = left !== 0 && px !== 0 && Math.sign(left) !== Math.sign(px) ? 0 : left
+  const total = carried + px
+  const whole = Math.trunc(total / row) || 0
+  const rows = Math.max(-MOST_ROWS, Math.min(MOST_ROWS, whole)) || 0
+  return { rows, left: whole === rows ? total - whole * row || 0 : 0 }
 }
 
 /** `at` cells held to the screen's `most`, from 0. */

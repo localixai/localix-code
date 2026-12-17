@@ -103,7 +103,13 @@ class ServiceSession {
       computers: () => this.computers(),
       watch: (wait, signal) => this.watch(wait, signal),
       forget: (device) => this.watched(asks.forget(device)),
-      refresh: () => Promise.resolve(),
+      refresh: () =>
+        this.watched(this.asks.session()).then(
+          () => {
+            if (this.live) this.deps.hooks.refreshed()
+          },
+          () => undefined,
+        ),
       opened: () => this.keeper.opened(),
       // Asked first: only the service's answer ends the session here. One that does not come
       // leaves it as it was, and the caller says so; its 401 is a session gone already.

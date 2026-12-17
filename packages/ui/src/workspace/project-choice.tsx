@@ -24,7 +24,8 @@ const REACH: { readonly [P in Phase]: Reach } = {
 
 export function ProjectChoice({ store }: { readonly store: PageStore }) {
   const { view } = usePageSnapshot(store)
-  const slot = useSlots().machines
+  const { machines: slot, noDaemon } = useSlots()
+  if (noDaemon !== undefined) return <div className="lx-project-choice">{noDaemon}</div>
   const entry = slot?.list.find((each) => each.id === slot.current)
   const now: Reach =
     slot !== undefined && entry === undefined ? 'none' : REACH[view.connection.phase]

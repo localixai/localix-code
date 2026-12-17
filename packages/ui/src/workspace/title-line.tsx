@@ -37,8 +37,6 @@ export interface TitleLineProps {
   readonly finder: RefObject<HTMLButtonElement | null>
   /** An app's page (Settings) is the screen: Back in the drawer's place puts it away. */
   readonly back?: () => void
-  /** Opens the project and computer switcher directly from the chat top line. */
-  readonly openPlaces?: (() => void) | undefined
   /** The page's own act at the line's end (Machines' Add Machine), as a phone's top bar has. */
   readonly act?: { readonly label: string; readonly run: () => void } | undefined
 }
@@ -87,31 +85,10 @@ function Lead(props: TitleLineProps) {
           <Icon name="menu" size={GLYPH} />
         </button>
       )}
-      {props.openPlaces ? (
-        <button
-          type="button"
-          className="lx-line-title"
-          aria-label={
-            props.place === ''
-              ? `${props.title}. Switch project or computer`
-              : `${props.title}, ${props.place}. Switch project or computer`
-          }
-          onClick={props.openPlaces}
-        >
-          {titleName}
-          {props.place === '' ? null : (
-            <span className="lx-line-place">
-              <span className="lx-line-place-text">{props.place}</span>
-              <Icon name="chevron-down" size={12} className="lx-line-place-chevron" />
-            </span>
-          )}
-        </button>
-      ) : (
-        <div className="lx-line-title">
-          {titleName}
-          {props.place === '' ? null : <span className="lx-line-place">{props.place}</span>}
-        </div>
-      )}
+      <div className="lx-line-title">
+        {titleName}
+        {props.place === '' ? null : <span className="lx-line-place">{props.place}</span>}
+      </div>
     </>
   )
 }
