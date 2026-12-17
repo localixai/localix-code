@@ -48,10 +48,11 @@ export interface WindowRoute {
 export const NO_PLACE: WindowRoute = { machine: null, project: null, chat: null, settings: null }
 /** The longest address read: three ids and Settings' page with room to spare. */
 export const MAX_ADDRESS = 640
-/** What an id or a key holds: letters, digits, `_` and `-`; no path, no scheme, no escape. */
-const ID = /^[A-Za-z0-9_-]{1,128}$/
+/** What an id or a key holds: letters, digits, `_` and `-`, with at most one internal `:` for a
+ *  scoped machine key (`phone:…`, `account:…`); no path, no scheme (`foo:`), no escape. */
+const ID = /^[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)?$/
 /** Whether `text` can be an id or a key in an address. */
-export const isRouteId = (text: string): boolean => ID.test(text)
+export const isRouteId = (text: string): boolean => text.length <= 128 && ID.test(text)
 
 /** The machine in use's page in Computers. */
 const HERE = 'this'
@@ -70,7 +71,7 @@ const sectionOf = (value: string | undefined): SettingsSection | null => {
 /** Settings from the parts after `settings`; null where they do not read. */
 function settingsOf(rest: readonly string[]): SettingsRoute | null {
   const [named, page, ...more] = rest
-  if (more.length > 0 || (page !== undefined && !ID.test(page))) return null
+  if (more.length > 0 || (page !== undefined && !isRouteId(page))) return null
   const section = sectionOf(named)
   if (section !== 'computers' || page === undefined) return { section, machine: null, here: false }
   return page === HERE
@@ -87,7 +88,7 @@ function idsOf(parts: readonly string[]): { ids: Record<string, string>; at: num
   while (at < parts.length && parts[at] !== 'settings') {
     const [name, value] = [parts[at], parts[at + 1]]
     const order = PARTS.indexOf(name as (typeof PARTS)[number])
-    if (order <= after || value === undefined || !ID.test(value)) return null
+    if (order <= after || value === undefined || !isRouteId(value)) return null
     ids[name as string] = value
     after = order
     at += 2
@@ -116,14 +117,14 @@ export function readRoute(address: string): WindowRoute | null {
 /** The address that names `route`, with its `#`; empty for no place at all. */
 export function writeRoute(route: WindowRoute): string {
   const parts: string[] = []
-  if (route.machine !== null) parts.push('machines', route.machine)
-  if (route.project !== null) parts.push('projects', route.project)
-  if (route.chat !== null) parts.push('chats', route.chat)
+  if (route.machine !== null && isRouteId(route.machine)) parts.push('machines', route.machine)
+  if (route.project !== null && isRouteId(route.project)) parts.push('projects', route.project)
+  if (route.chat !== null && isRouteId(route.chat)) parts.push('chats', route.chat)
   const { settings } = route
   if (settings !== null) {
     parts.push('settings')
     if (settings.section !== null) parts.push(settings.section)
-    if (settings.machine !== null) parts.push(settings.machine)
+    if (settings.machine !== null && isRouteId(settings.machine)) parts.push(settings.machine)
     else if (settings.here) parts.push(HERE)
   }
   return parts.length === 0 ? '' : `#/${parts.join('/')}`

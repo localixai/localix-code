@@ -80,15 +80,13 @@ const HARNESSES: readonly HarnessView[] = [
     signIn: [],
   },
   {
-    id: must(harnessId('gemini')),
-    name: 'Gemini CLI',
+    id: must(harnessId('antigravity-acp')),
+    name: 'Antigravity',
     state: 'missing',
     icon: null,
-    source: 'detected',
-    removable: false,
+    source: 'installed',
+    removable: true,
     signIn: [],
-    command: 'gemini',
-    install: 'npm install -g @google/gemini-cli',
   },
 ]
 

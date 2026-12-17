@@ -13,7 +13,9 @@ import { watchResume } from './tauri-ground.ts'
 /** Keeps the browser chrome bar colour aligned with Appearance on mobile Safari & Chrome. */
 function syncThemeColor(light: boolean): void {
   if (typeof document === 'undefined') return
-  const narrow = typeof matchMedia === 'function' && matchMedia('(max-width: 39.99rem)').matches
+  const narrow =
+    typeof matchMedia === 'function' &&
+    matchMedia('(max-width: 39.99rem), (pointer: coarse) and (max-width: 63.99rem)').matches
   const color = light ? '#f7f7f7' : narrow ? '#000000' : '#070707'
   let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"][data-dynamic]')
   if (meta === null) {

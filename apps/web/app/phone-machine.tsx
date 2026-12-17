@@ -66,6 +66,7 @@ export function LivePhoneMachine(props: {
     route: location.route,
     port,
     windowName: null,
+    hub,
     create: () => {
       const retry = () => made.host.act({ type: 'daemon', action: 'retry' })
       const install = () =>

@@ -19,7 +19,7 @@ interface Held {
 }
 
 /** Maximum number of warm machine connections kept simultaneously in the LRU pool. */
-const MAX_WARM_MACHINES = 3
+const MAX_WARM_MACHINES = 6
 
 export class Machines {
   private readonly held = new Map<string, Held>()
@@ -47,6 +47,24 @@ export class Machines {
       if (evicted) void evicted.host.close().catch(() => undefined)
     }
     return host
+  }
+
+  /** Marks `machine` in `scope`'s account as most recently used without creating a host. */
+  touch(scope: Scope | null, machine: string): void {
+    const key = `${accountKey(scope)}\u0000${machine}`
+    const held = this.held.get(key)
+    if (!held) return
+    this.held.delete(key)
+    this.held.set(key, held)
+  }
+
+  /** Closes and drops `machine` in `scope`'s account when a window pool evicts it. */
+  evict(scope: Scope | null, machine: string): void {
+    const key = `${accountKey(scope)}\u0000${machine}`
+    const evicted = this.held.get(key)
+    if (!evicted) return
+    this.held.delete(key)
+    void evicted.host.close().catch(() => undefined)
   }
 
   /** The network went away or came back: every host hears it. */

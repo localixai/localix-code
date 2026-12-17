@@ -20,6 +20,7 @@ beforeEach(() => {
   Object.assign(globalThis, {
     window,
     document: window.document,
+    Element: window.Element,
     HTMLElement: window.HTMLElement,
     HTMLInputElement: window.HTMLInputElement,
     KeyboardEvent: window.KeyboardEvent,
@@ -152,4 +153,38 @@ test('a dangerous act is not where the keys land: Cancel is, and they go back on
 test('a neutral act takes the keys when there is no field', async () => {
   await show({ tone: 'neutral', yes: 'Open' })
   expect(window.document.activeElement?.textContent).toBe('Open')
+})
+
+test('stacked Escape handlers close top-first and let inner stopPropagation win', async () => {
+  const closed: string[] = []
+  await act(async () =>
+    root.render(
+      <>
+        <Dialog
+          open
+          tone="neutral"
+          icon="folder"
+          title="Bottom"
+          detail=""
+          yes="OK"
+          onYes={() => {}}
+          onClose={() => closed.push('bottom')}
+        />
+        <Dialog
+          open
+          tone="neutral"
+          icon="folder"
+          title="Top"
+          detail=""
+          yes="OK"
+          onYes={() => {}}
+          onClose={() => closed.push('top')}
+        />
+      </>,
+    ),
+  )
+  await act(async () => {
+    window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }))
+  })
+  expect(closed).toEqual(['top'])
 })

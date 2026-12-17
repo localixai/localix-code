@@ -27,26 +27,23 @@ test('the crumbs, the Git view and the machine menu share one window', async ({ 
   await expect(gone).toContainText('−1')
   await button('alpha').click()
   await menu('Open Folder…').click()
-  const picker = page.getByRole('region', { name: 'Folders on Test machine' })
+  const picker = page.getByRole('alertdialog', { name: 'Open Folder' })
   await expect(picker).toBeVisible()
-  expect((await picker.boundingBox())?.y).toBeLessThan(60)
-  // The machine's recent projects come first, each opened with one press; then its folders,
-  // walked into and opened with the folder's own button.
-  await expect(picker.getByRole('group', { name: 'Recent Projects' })).toBeVisible()
-  await picker.getByRole('button', { name: 'beta', exact: true }).last().click()
-  await button('Open beta').click()
+  await expect(picker).toContainText('On Test machine')
+  await picker
+    .getByRole('tree', { name: 'Folders' })
+    .getByRole('treeitem', { name: 'beta' })
+    .click()
+  await picker.getByRole('button', { name: 'Open', exact: true }).click()
   await expect(button('beta')).toBeVisible({ timeout: 12000 })
   await page.goBack()
   await expect(chat).toBeVisible({ timeout: 12000 })
-  // One machine is not named: Add Computer… is then the project's. Two are the crumbs' first
-  // step, whose menu lists them.
-  if (await button('Test machine').count()) {
-    await button('Test machine').click()
-    await page.getByRole('menuitem', { name: /^Second test machine/ }).click()
-  } else {
-    await button('alpha').click()
-    await menu('Add Computer…').click()
-  }
+  // The machine crumb is always first (TERM-122): its menu switches to the second machine when
+  // the stand already started it, or adds it there.
+  await button('Test machine').click()
+  const second = page.getByRole('menuitem', { name: /^Second test machine/ })
+  if (await second.count()) await second.click()
+  else await menu('Add Computer…').click()
   await expect(button('Second test machine')).toBeVisible({ timeout: 15000 })
   await expect(chat).toBeVisible()
   await button('alpha').click()

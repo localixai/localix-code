@@ -34,6 +34,11 @@ export interface PageStore {
   readonly subscribe: (listener: () => void) => () => void
   readonly snapshot: () => Snapshot
   readonly receive: (message: HostMessage) => void
+  /** Flushes pending draft saves and rebinds persistence to another project's storage keys. */
+  readonly rebindSaved?: (next: {
+    readonly drafts: Readonly<Record<string, Draft>>
+    readonly save: (saved: Saved) => void
+  }) => void
 }
 
 export interface StoreOptions {
@@ -69,9 +74,49 @@ type Receivers = {
   readonly [K in HostMessage['type']]: (message: Extract<HostMessage, { type: K }>) => void
 }
 
+function makeReceivers(at: {
+  readonly read: () => Snapshot
+  readonly write: (next: Snapshot) => void
+  readonly setRoute: (route: Route) => void
+  readonly notify: () => void
+  readonly signal: ReturnType<typeof createSignals>['send']
+  readonly links: ReturnType<typeof createLinkCache>
+}): Receivers {
+  const { read, write, setRoute, notify, signal, links } = at
+  return {
+    ops: (message) => {
+      const snap = read()
+      write({ ...snap, view: applyAll(snap.view, message.ops) })
+      notify()
+    },
+    route: (message) => setRoute(message.route),
+    mentions: signal,
+    insert: signal,
+    focus: signal,
+    editor: signal,
+    sight: signal,
+    tips: signal,
+    said: signal,
+    icons: signal,
+    launch: signal,
+    picked: signal,
+    show: (message) => {
+      const snap = read()
+      write({ ...snap, asked: { screen: message.screen, n: (snap.asked?.n ?? 0) + 1 } })
+      notify()
+    },
+    setup: signal,
+    links: (message) => {
+      links.receive(message)
+      signal(message)
+    },
+  }
+}
+
 export function createPageStore({ post, saved, save }: StoreOptions): PageStore {
   let snap: Snapshot = { view: EMPTY_STATE, route: saved?.route ?? { kind: 'home' }, asked: null }
   let drafts: Record<string, Draft> = { ...saved?.drafts }
+  let currentSave = save
   const listeners = new Set<() => void>()
   const signals = createSignals()
   let due = false
@@ -86,40 +131,23 @@ export function createPageStore({ post, saved, save }: StoreOptions): PageStore 
       for (const listener of listeners) listener()
     })
   }
-  const persist = () => save({ route: snap.route, drafts })
+  const persist = () => currentSave({ route: snap.route, drafts })
   const signal = signals.send
   const setRoute = (route: Route) => {
     snap = { ...snap, route }
     persist()
     notify()
   }
-
-  const receivers: Receivers = {
-    ops: (message) => {
-      snap = { ...snap, view: applyAll(snap.view, message.ops) }
-      notify()
+  const receivers = makeReceivers({
+    read: () => snap,
+    write: (next) => {
+      snap = next
     },
-    route: (message) => setRoute(message.route),
-    mentions: (message) => signal(message),
-    insert: (message) => signal(message),
-    focus: (message) => signal(message),
-    editor: (message) => signal(message),
-    sight: (message) => signal(message),
-    tips: (message) => signal(message),
-    said: (message) => signal(message),
-    icons: (message) => signal(message),
-    launch: (message) => signal(message),
-    picked: (message) => signal(message),
-    show: (message) => {
-      snap = { ...snap, asked: { screen: message.screen, n: (snap.asked?.n ?? 0) + 1 } }
-      notify()
-    },
-    setup: (message) => signal(message),
-    links: (message) => {
-      links.receive(message)
-      signal(message)
-    },
-  }
+    setRoute,
+    notify,
+    signal,
+    links,
+  })
 
   const host: UiHost = {
     post,
@@ -148,6 +176,16 @@ export function createPageStore({ post, saved, save }: StoreOptions): PageStore 
     receive: (message) => {
       const receive = receivers[message.type] as (message: HostMessage) => void
       receive(message)
+    },
+    rebindSaved: (next) => {
+      if (saving !== undefined) {
+        clearTimeout(saving)
+        saving = undefined
+        persist()
+      }
+      currentSave = next.save
+      drafts = { ...next.drafts }
+      notify()
     },
   }
 }

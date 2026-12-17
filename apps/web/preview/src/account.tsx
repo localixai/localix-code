@@ -166,8 +166,6 @@ async function start(): Promise<void> {
     machine,
     list,
     select,
-    // The account's machines come from the relay; one is added by signing it in.
-    add: () => Promise.resolve(),
     closed,
     closeProject: () => openProject(''),
     request: built.host.request,

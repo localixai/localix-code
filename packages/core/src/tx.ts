@@ -32,15 +32,20 @@ export interface Tx {
   readonly effects: Effect[]
   readonly ops: ViewOp[]
   readonly now: number
+  workDirty: boolean
 }
 
 export function begin(state: CoreState, now: number): Tx {
-  return { state, effects: [], ops: [], now }
+  return { state, effects: [], ops: [], now, workDirty: false }
 }
+
+const isPureMarkdownAppend = (op: ViewOp): boolean =>
+  op.op === 'item.append' && op.terminal === null
 
 export function emit(tx: Tx, op: ViewOp): void {
   tx.state = { ...tx.state, view: apply(tx.state.view, op) }
   tx.ops.push(op)
+  if (!isPureMarkdownAppend(op)) tx.workDirty = true
 }
 
 /** The queued ops, posted to every page. */
@@ -152,6 +157,7 @@ export function setLive(tx: Tx, id: SessionId, change: (live: Live) => Partial<L
   const live = tx.state.live[id]
   if (!live) return
   tx.state = { ...tx.state, live: { ...tx.state.live, [id]: { ...live, ...change(live) } } }
+  tx.workDirty = true
 }
 
 export function meta(tx: Tx, id: SessionId, change: Partial<SessionMeta>): void {
@@ -159,7 +165,13 @@ export function meta(tx: Tx, id: SessionId, change: Partial<SessionMeta>): void 
 }
 
 export function findItem(tx: Tx, session: SessionId, id: ItemId): Item | undefined {
-  return tx.state.view.open[session]?.items.find((item) => item.id === id)
+  const items = tx.state.view.open[session]?.items
+  if (!items) return undefined
+  for (let i = items.length - 1; i >= 0; i -= 1) {
+    const item = items[i]
+    if (item?.id === id) return item
+  }
+  return undefined
 }
 
 export function put(tx: Tx, session: SessionId, item: Item): void {

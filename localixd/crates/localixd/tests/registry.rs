@@ -50,3 +50,6 @@ mod tar;
 #[cfg(unix)]
 #[path = "registry/warm.rs"]
 mod warm;
+#[cfg(unix)]
+#[path = "registry/warm_added.rs"]
+mod warm_added;

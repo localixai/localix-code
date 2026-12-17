@@ -17,13 +17,29 @@ export function dirname(path: string): string {
   return cut <= 0 ? '' : path.slice(0, cut)
 }
 
+const DRIVE_PREFIX = /^\/?([A-Za-z]):(?=[\\/]|$)/
+
+/** Canonical path for prefix comparison: `/` separators, stripped `/C:` quirk, lowercased drive. */
+function comparablePath(raw: string): string {
+  const slashed = raw
+    .replaceAll('\\', '/')
+    .replace(DRIVE_PREFIX, (_m, drive: string) => `${drive.toLowerCase()}:`)
+  if (slashed === '/' || /^[a-z]:\/?$/.test(slashed)) {
+    return slashed.endsWith('/') ? slashed.slice(0, -1) || '/' : slashed
+  }
+  return slashed.replace(/\/+$/, '')
+}
+
 /** `path` relative to `root` when it lies inside it, otherwise unchanged. */
 export function relativeTo(path: string, root: string | null): string {
   if (!root) return path
-  const base = root.replace(/[\\/]+$/, '')
-  if (path === base) return basename(path)
-  const inside = path.startsWith(`${base}/`) || path.startsWith(`${base}\\`)
-  return inside ? path.slice(base.length + 1) : path
+  const cleanPath = comparablePath(path)
+  const base = comparablePath(root)
+  if (cleanPath === base) return basename(path)
+  const prefix = base === '/' ? '/' : `${base}/`
+  if (!cleanPath.startsWith(prefix)) return path
+  const normalized = path.replaceAll('\\', '/').replace(/^\/(?=[A-Za-z]:\/)/, '')
+  return normalized.slice(prefix.length)
 }
 
 /** A folder's own name, for a session row or the new-chat picker. */
@@ -31,11 +47,14 @@ export function folderName(path: string): string {
   return basename(path) || path
 }
 
-/** Whether `path` is one of `folders` or lies inside one (either separator). */
+/** Whether `path` is one of `folders` or lies inside one (either separator, Windows drive case-insensitive). */
 export function inFolders(path: string, folders: readonly string[]): boolean {
+  const target = comparablePath(path)
   return folders.some((folder) => {
-    const base = folder.replace(/[\\/]+$/, '')
-    return path === base || path.startsWith(`${base}/`) || path.startsWith(`${base}\\`)
+    const base = comparablePath(folder)
+    if (base === '') return false
+    if (base === '/') return target.startsWith('/')
+    return target === base || target.startsWith(`${base}/`)
   })
 }
 

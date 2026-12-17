@@ -61,16 +61,27 @@ export function useFirstFocus(
   }, [card, first, input])
 }
 
-/** Escape closes the surface, before anything under it hears the key. */
+/** LIFO stack of open modal Escape handlers so stacked surfaces close top-first and inner fields
+ *  (`SearchField`) clear their query before the enclosing surface hears Escape. */
+const escapeStack: { close: () => void }[] = []
+
+/** Escape closes the topmost modal surface once inner controls let the key bubble up. */
 export function useEscape(close: () => void): void {
   useEffect(() => {
+    const entry = { close }
+    escapeStack.push(entry)
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (escapeStack.at(-1) !== entry) return
       event.preventDefault()
       event.stopPropagation()
-      close()
+      entry.close()
     }
-    document.addEventListener('keydown', onKey, true)
-    return () => document.removeEventListener('keydown', onKey, true)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      const index = escapeStack.lastIndexOf(entry)
+      if (index !== -1) escapeStack.splice(index, 1)
+    }
   }, [close])
 }

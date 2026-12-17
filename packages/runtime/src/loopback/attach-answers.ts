@@ -4,7 +4,7 @@
  * its own chooser, made parts through localixd (`attach.ts`) and put into the draft in order. The
  * files that could not go are said by the host, in the person's words, with why.
  */
-import type { DraftPart, HostMessage } from '@localix-code/contracts'
+import type { AttachKind, DraftPart, HostMessage } from '@localix-code/contracts'
 
 import type { HostIntents } from '../intent-router.ts'
 import type { Request } from '../daemon-files.ts'
@@ -23,7 +23,7 @@ export interface AttachAnswerDeps {
   readonly post: (message: HostMessage) => void
   readonly log: Log
   /** The device's own chooser, opened from the tap that asked; empty when it was closed. */
-  readonly pick: () => Promise<readonly PickedFile[]>
+  readonly pick: (kind?: AttachKind) => Promise<readonly PickedFile[]>
   /** Says what did not go to the person, where they are (over the composer, `said`). */
   readonly said: (text: string) => void
   /** A stamp that keeps two attachments of one name apart. */
@@ -50,7 +50,8 @@ export function attachAnswers(
   const attach = (files: readonly PickedFile[], what: string): Promise<void> =>
     partsOf(made, files).then(attached).catch(logFailure(log, what))
   return {
-    attach: () => void deps.pick().then((files) => attach(files, 'attaching files')),
+    attach: (_view, intent) =>
+      void deps.pick(intent.kind ?? undefined).then((files) => attach(files, 'attaching files')),
     'attach.file': (_view, intent) =>
       void attach([{ name: intent.name, bytes: bytesOf(intent.data) }], `attaching ${intent.name}`),
   }

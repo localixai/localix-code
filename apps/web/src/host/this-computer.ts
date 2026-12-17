@@ -10,14 +10,22 @@ import { admitsByLog } from '@localix-code/contracts'
 import type { Reach, Scope } from '@localix-code/transport-relay'
 import { LOCAL_ADDRESS, machineHere, webCrypto } from '@localix-code/transport-relay'
 
+import { LOCAL_STACK } from './account-config.ts'
+import { WEB_ACCOUNT } from './account-place.ts'
+
 /** The daemon's `/v1/local` at `port` on this computer. */
 const localAddress = (port: number): string => `ws://127.0.0.1:${String(port)}/v1/local`
 
-/** The address a page tries: the default port, or the one its address names (`?localixd=7798`,
- *  a daemon of this computer that listens on another port). */
+/** The loopback port `lab-local` gives the local stack's daemon (`daemon.toml`), separate from
+ *  the person's production daemon on 7787. */
+const LOCAL_STACK_ADDRESS = localAddress(7797)
+
+/** The address a page tries: the default port (7797 on the local stack, 7787 in production), or
+ *  the one its address names (`?localixd=7798`, a daemon that listens on another port). */
 export function addressOf(search: string): string {
   const port = Number(new URLSearchParams(search).get('localixd'))
-  return Number.isInteger(port) && port > 0 && port < 65_536 ? localAddress(port) : LOCAL_ADDRESS
+  if (Number.isInteger(port) && port > 0 && port < 65_536) return localAddress(port)
+  return WEB_ACCOUNT === LOCAL_STACK ? LOCAL_STACK_ADDRESS : LOCAL_ADDRESS
 }
 
 /** What the knock needs of the account: how its relay is reached, and the session's scope. */

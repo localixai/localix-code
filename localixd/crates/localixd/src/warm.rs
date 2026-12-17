@@ -27,6 +27,7 @@ use crate::log::Logger;
 use crate::probes::Probes;
 use crate::registry::{self, Source};
 
+mod installed;
 mod npm;
 pub(crate) mod report;
 
@@ -61,6 +62,7 @@ pub async fn warm_with(given: Warm<'_>, network: bool, list: &[Adapter], probes:
     let (entries, fetched) = entries(given, network, &mut report).await;
     if !entries.is_empty() && wanted_by_settings(given.home) {
         install(given, list, &entries, probes, &mut report).await;
+        installed::upgrade_installed(given, &entries, &mut report).await;
     }
     if fetched {
         icons(given).await;

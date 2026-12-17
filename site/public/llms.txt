@@ -1,6 +1,6 @@
 # Localix Code
 
-> Localix Code runs your coding agents on your own machines. Each task gets a work session: the chat with Claude Code, Codex or any ACP agent beside its terminals, files and Git. You work with it from the Mac app, a browser, Android, VS Code and Chrome.
+> Localix Code runs your coding agents on your own machines. Each task gets a work session: the chat with Claude Code, Codex, Antigravity, GitHub Copilot, OpenCode or any ACP agent beside its terminals, files, diffs, Git and project board. You work with it from the Mac app, a browser, Android, VS Code and Chrome.
 
 The agents run on a machine through localixd, the daemon every place of Localix Code speaks to;
 nothing is installed into them, and Localix Code has no model of its own. A machine is where

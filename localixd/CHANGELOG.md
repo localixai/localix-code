@@ -6,6 +6,20 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+## [0.11.3] - 2026-12-18
+
+### Changed
+- The deprecated Gemini CLI agent is ignored: it is left out of the registry, detection and the
+  agents already added, by data (`ignored` in the built-in registry list). Antigravity ranks fourth
+  and signs in in a terminal by a pasted code.
+- Agents of ACP v1 are told every capability the daemon has (terminal sign-in, elicitation, plans,
+  subagents, boolean options, notices, compaction) and its client info.
+
+### Fixed
+- An agent added from the registry is upgraded to the registry's version as harnesses warm and at
+  `localixd harness add`, checked against its SHA-256 or SHA-512, keeping the previous build so a
+  running session never loses it.
+
 ## [0.11.2] - 2026-12-17
 
 ### Security

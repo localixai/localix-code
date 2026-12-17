@@ -190,7 +190,10 @@ pub fn valid_id(id: &str) -> bool {
 }
 
 fn invalid_id(id: &str) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidInput, format!("invalid server id: {id}"))
+    io::Error::new(
+        io::ErrorKind::InvalidInput,
+        format!("invalid server id: {id}"),
+    )
 }
 
 /// A six-letter id from a number.

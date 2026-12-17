@@ -107,9 +107,22 @@ test('an address not ours, too long, out of order or with what no id holds is re
     expect(readRoute(hostile)).toBeNull()
 })
 
-test('an id holds letters, digits, `_` and `-` alone', () => {
-  expect(['d41d8e68', 'af6e199a-080c', 'a_b'].every(isRouteId)).toBe(true)
-  expect(['', 'a/b', 'x/chats/y', '%2F', 'a b', '<x>'].some(isRouteId)).toBe(false)
+test('an id holds letters, digits, `_` and `-`, with at most one internal `:` for scoped keys', () => {
+  expect(
+    ['d41d8e68', 'af6e199a-080c', 'a_b', 'phone:ubuntu', 'account:47b95833d41d8e68'].every(
+      isRouteId,
+    ),
+  ).toBe(true)
+  expect(
+    ['', 'a/b', 'x/chats/y', '%2F', 'a b', '<x>', 'https:', ':x', 'a:b:c'].some(isRouteId),
+  ).toBe(false)
+  const phonePlace: WindowRoute = {
+    machine: 'account:47b95833d41d8e68',
+    project: '8ea47f93-0670',
+    chat: 'af6e199a' as WindowRoute['chat'],
+    settings: null,
+  }
+  expect(readRoute(writeRoute(phonePlace))).toEqual(phonePlace)
 })
 
 test('an address of the old Machines section opens Computers, and is written anew', () => {

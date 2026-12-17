@@ -42,6 +42,8 @@ export interface PageParts {
   readonly request: Request
   /** The folder chosen now; null while none is (a page that reaches a machine's projects). */
   readonly folder: () => string | null
+  /** Hears each connection made; returns how to stop. */
+  readonly onConnected?: (listener: () => void) => () => void
 }
 
 /** What a host's answers are made from: the client's parts and the one set of chip readers. */
@@ -101,6 +103,8 @@ export interface PageClient {
   readonly hostEvent: (
     event: Extract<HostEvent, { kind: 'network' | 'token' | 'newest' | 'wake' }>,
   ) => void
+  /** Redirects messages from the core to a newly mounted store when reusing a warm host. */
+  readonly rebindPost?: (post: (message: HostMessage) => void) => void
 }
 
 /** The core's one timer: armed for a moment (ms on `clock`), or put away with null. */
@@ -154,8 +158,40 @@ function feedQueue() {
   return { queued, into, feed }
 }
 
+function bootLoop(
+  loop: ReturnType<typeof createLoop<CoreState>>,
+  deps: PageClientDeps,
+  at: {
+    readonly clock: () => number
+    readonly answers: HostIntents
+    readonly readers: ContextReaders
+    readonly first: string | null
+    readonly queued: HostEvent[]
+  },
+): void {
+  loop.start(init(null, at.clock()))
+  loop.feed({
+    kind: 'host',
+    host: hostAbilities({
+      answers: at.answers,
+      readers: at.readers,
+      ports: deps.ports ?? {},
+      own: { daemon: deps.daemonActions },
+    }),
+  })
+  if (at.first !== null) {
+    loop.feed({ kind: 'workspace', workspace: workspaceOf(at.first, NO_FOLDER_GIT) })
+  }
+  if (deps.mcp !== undefined) {
+    loop.feed({ kind: 'mcp', servers: [{ type: 'acp', ...deps.mcp.server }] })
+  }
+  for (const event of at.queued.splice(0)) loop.feed(event)
+}
+
 export function createPageClient(deps: PageClientDeps): PageClient {
   const { log } = deps
+  let post = deps.post
+  const forwardPost = (message: HostMessage): void => post(message)
   const clock = deps.clock ?? Date.now
   const { queued, into, feed } = feedQueue()
   const notes = new HostNotes()
@@ -183,7 +219,7 @@ export function createPageClient(deps: PageClientDeps): PageClient {
     feed,
     daemon,
     link,
-    post: (_view, message) => deps.post(message),
+    post: (_view, message) => forwardPost(message),
     ...ports(daemonFiles(request, roots)),
     ...deps.ports,
     notify: (level, text) => log[level === 'warning' ? 'warn' : level](text),
@@ -200,34 +236,27 @@ export function createPageClient(deps: PageClientDeps): PageClient {
     clock,
     onError: (effect, error) => log.error(`${effect.kind}: ${describeError(error)}`),
   })
-  const parts: PageParts = { feed, request, folder: chosen.get }
+  const parts: PageParts = {
+    feed,
+    request,
+    folder: chosen.get,
+    onConnected: (listener) => notes.onConnected(listener),
+  }
   // One set of readers: what the host says it can read is what a message's chips are read by.
   const readers = deps.readers(parts)
   const answers = deps.answers({ ...parts, readers })
   const intents = intentHandlers(answers, (view, intent) => feed({ kind: 'intent', view, intent }))
-  loop.start(init(null, clock()))
   into.feed = (event) => loop.feed(event)
-  loop.feed({
-    kind: 'host',
-    host: hostAbilities({
-      answers,
-      readers,
-      ports: deps.ports ?? {},
-      own: { daemon: deps.daemonActions },
-    }),
-  })
-  const first = chosen.get()
-  if (first !== null) loop.feed({ kind: 'workspace', workspace: workspaceOf(first, NO_FOLDER_GIT) })
-  if (deps.mcp !== undefined) {
-    loop.feed({ kind: 'mcp', servers: [{ type: 'acp', ...deps.mcp.server }] })
-  }
-  for (const event of queued.splice(0)) loop.feed(event)
+  bootLoop(loop, deps, { clock, answers, readers, first: chosen.get(), queued })
   return {
     act: (intent) => routeIntent(intents, deps.view, intent),
     request,
     project,
     setFolder,
     hostEvent: (event) => feed(event),
+    rebindPost: (next) => {
+      post = next
+    },
     close: async () => {
       due.arm(null)
       project.dispose()

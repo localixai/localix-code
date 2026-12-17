@@ -303,10 +303,14 @@ export class BrowserConnection {
     const { ciphers } = this.held
     const frames = this.frames(this.state.route)
     if (!ciphers || !frames) return
+    const { attempt, route } = this.state
     for (const text of this.waiting.splice(0)) {
-      this.sending = this.sending.then(async () =>
-        frames.socket.send((await ciphers.sealer.seal(utf8(text))).slice()),
-      )
+      this.sending = this.sending
+        .then(async () => frames.socket.send((await ciphers.sealer.seal(utf8(text))).slice()))
+        .catch(() => {
+          frames.socket.close(4400, 'e2e_failed')
+          this.tell({ kind: 'closed', attempt, code: 4400, route })
+        })
     }
   }
 

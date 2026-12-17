@@ -186,31 +186,44 @@ function useFixedPlace(at: {
     side,
   })
   useLayoutEffect(() => {
-    const node = anchor.current
-    if (!open || !fixed || !node) {
+    const first = anchor.current
+    if (!open || !fixed || !first) {
       setState({ place: null, side })
-      return
+      return undefined
     }
-    const box = node.getBoundingClientRect()
-    const view = document.documentElement
-    const spaceBelow = view.clientHeight - box.bottom - EDGE
-    const spaceAbove = box.top - EDGE
-    const resolved: Side =
-      side === 'bottom' && spaceBelow < FLIP_MIN && spaceAbove > spaceBelow
-        ? 'top'
-        : side === 'top' && spaceAbove < FLIP_MIN && spaceBelow > spaceAbove
-          ? 'bottom'
-          : side
-    setState({
-      side: resolved,
-      place: {
-        position: 'fixed',
-        top: resolved === 'bottom' ? box.bottom + 4 : 'auto',
-        bottom: resolved === 'top' ? view.clientHeight - box.top + 4 : 'auto',
-        left: align === 'start' ? box.left : 'auto',
-        right: align === 'end' ? view.clientWidth - box.right : 'auto',
-      },
-    })
+    const doc = first.ownerDocument
+    const win = doc.defaultView ?? globalThis
+    const measure = () => {
+      const node = anchor.current
+      if (!node || !node.isConnected) return
+      const box = node.getBoundingClientRect()
+      const view = doc.documentElement
+      const spaceBelow = view.clientHeight - box.bottom - EDGE
+      const spaceAbove = box.top - EDGE
+      const resolved: Side =
+        side === 'bottom' && spaceBelow < FLIP_MIN && spaceAbove > spaceBelow
+          ? 'top'
+          : side === 'top' && spaceAbove < FLIP_MIN && spaceBelow > spaceAbove
+            ? 'bottom'
+            : side
+      setState({
+        side: resolved,
+        place: {
+          position: 'fixed',
+          top: resolved === 'bottom' ? box.bottom + 4 : 'auto',
+          bottom: resolved === 'top' ? view.clientHeight - box.top + 4 : 'auto',
+          left: align === 'start' ? box.left : 'auto',
+          right: align === 'end' ? view.clientWidth - box.right : 'auto',
+        },
+      })
+    }
+    measure()
+    win.addEventListener('resize', measure)
+    doc.addEventListener('scroll', measure, true)
+    return () => {
+      win.removeEventListener('resize', measure)
+      doc.removeEventListener('scroll', measure, true)
+    }
   }, [open, fixed, anchor, side, align])
   return state
 }

@@ -33,6 +33,10 @@ export interface EntryRow {
   readonly open: boolean
   /** Drawn because a filter matched; its name shows the match. */
   readonly filtering: boolean
+  /** Folder names collapsed into this row (e.g. `['apk', 'universal', 'release']`). */
+  readonly segments?: readonly string[] | undefined
+  /** Every folder path in a compacted chain, from outer to leaf. */
+  readonly compactPaths?: readonly string[] | undefined
   posInSet: number
   setSize: number
 }
@@ -143,27 +147,65 @@ function walkEntries(
     rows.push(row)
     siblings.push(row)
     if (!row.open) continue
-    const under = filter && !filter.showAllUnder.has(path) ? filter : null
-    walk(input, rows, { dir: path, depth: depth + 1, filter: under })
+    const under = filter && !filter.showAllUnder.has(row.path) ? filter : null
+    walk(input, rows, { dir: row.path, depth: depth + 1, filter: under })
   }
   return siblings
+}
+
+/** Follows an expanded chain of single-folder directories so deep paths stay compact. */
+function compactChain(
+  input: FlattenInput,
+  entry: FileEntry,
+  path: string,
+): {
+  readonly entry: FileEntry
+  readonly path: string
+  readonly segments?: readonly string[] | undefined
+  readonly compactPaths?: readonly string[] | undefined
+} {
+  let curEntry = entry
+  let curPath = path
+  const segments = [entry.name]
+  const compactPaths = [path]
+  while (input.expanded.has(curPath)) {
+    if (input.edit?.dir === curPath && input.edit.from === undefined) break
+    const state = input.folders[curPath]
+    if (!state || state.failed || state.truncated || state.entries?.length !== 1) break
+    const child = state.entries[0]
+    if (!child || !entryKind(child.kind).folder) break
+    const nextPath = joinPath(curPath, child.name)
+    if (input.edit?.from === nextPath) break
+    curEntry = child
+    curPath = nextPath
+    segments.push(child.name)
+    compactPaths.push(nextPath)
+  }
+  if (segments.length === 1) return { entry: curEntry, path: curPath }
+  return { entry: curEntry, path: curPath, segments, compactPaths }
 }
 
 function entryRow(
   input: FlattenInput,
   at: { entry: FileEntry; path: string; depth: number; filter: TreeFilter | null },
 ): EntryRow {
-  const { entry, path, depth, filter } = at
-  const folder = entryKind(entry.kind).folder
-  const open = folder && (input.expanded.has(path) || (filter?.expand.has(path) ?? false))
+  const { depth, filter } = at
+  const folder = entryKind(at.entry.kind).folder
+  const chain =
+    folder && filter === null
+      ? compactChain(input, at.entry, at.path)
+      : { entry: at.entry, path: at.path }
+  const open =
+    folder && (input.expanded.has(chain.path) || (filter?.expand.has(chain.path) ?? false))
   return {
-    key: `entry:${path}`,
-    path,
-    entry,
+    key: `entry:${chain.path}`,
+    path: chain.path,
+    entry: chain.entry,
     depth,
     folder,
     open,
     filtering: filter !== null,
+    ...(chain.segments ? { segments: chain.segments, compactPaths: chain.compactPaths } : {}),
     posInSet: 0,
     setSize: 0,
   }

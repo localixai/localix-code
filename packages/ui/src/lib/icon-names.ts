@@ -80,5 +80,7 @@ export const ICON_NAMES = [
   'phone',
   'computer',
   'wrap',
+  'camera',
+  'file-add',
 ] as const
 export type IconName = (typeof ICON_NAMES)[number]

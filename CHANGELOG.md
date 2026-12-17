@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+## 0.14.4
+
+- Antigravity replaces Gemini CLI everywhere: the deprecated `gemini` agent is no longer listed,
+  detected or offered, and Antigravity ranks with Claude Code and Codex, signing in by pasting its
+  code.
+- Agent sign-in reads what each agent asks for: a callback link, a code or a key is pasted straight
+  into the step (a key masked), and a remote computer's sign-in offers Copy the Sign-in Link.
+- Switching computers and sessions is steady: no empty session list after a switch, no stale session
+  opened by a late answer, warm windows shared by one pool, and a long session opens without
+  freezing the page.
+- The relay link recovers on its own: a stuck send is retried, a long poll waits 75 s, and a token
+  is refreshed after the link ended instead of racing it.
+- A part of the window that fails to draw says so in place instead of blanking the window.
+- The terminal pane is clear on a glass window again, as are a file's line numbers and the closing
+  sidebar.
+- In a browser, Add Your Computer finds Localix Code already on this computer and offers Open
+  Localix Code; Add Computer… opens its dialog; the window with no computer says No Computer and
+  never waits on skeletons. Add Your Computer is one steady centred column, its command lines one
+  script with one Copy.
+- Calmer UI throughout: chat no longer jumps while scrolling up, Escape closes the top layer only,
+  popovers follow their window, the file tree collapses single-folder chains, and the status bar
+  counts each changed file once.
+- Packaging, README, landing pages and docs say Mac · Web · Android · VS Code · Chrome and list
+  Claude Code, Codex, Antigravity, GitHub Copilot and OpenCode.
+
 ## 0.14.3
 
 - Polished UI kit, motion, typography, and platform-native ergonomics across macOS, Web, Android,

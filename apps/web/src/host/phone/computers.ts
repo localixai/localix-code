@@ -37,7 +37,10 @@ export function phoneComputers(opened: Opened, page: AppPage): ComputerList {
     // The phone joins no log: what it knows of a computer beyond its row is nothing.
     entries: (rows) => rows.map((row) => relayEntry(row, { joining: null, tooOld: false })),
   })
-  page.wake(() => void list.refresh())
+  page.wake(() => {
+    list.stop()
+    void list.refresh()
+  })
   page.hidden(list.stop)
   if (page.shown()) void list.refresh()
   return list

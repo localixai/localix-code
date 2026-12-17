@@ -83,36 +83,6 @@ button.lx-line-title {
   background: transparent;
   color: inherit;
   text-align: left;
-  transition: opacity var(--lx-duration-item) var(--lx-ease-soft);
-}
-
-button.lx-line-title:active {
-  opacity: 0.55;
-}
-
-button.lx-line-title:focus-visible {
-  border-radius: var(--lx-radius-2);
-  outline: var(--lx-space-0) solid var(--lx-focus);
-  outline-offset: var(--lx-space-0);
-}
-
-.lx-line-place:has(> .lx-line-place-chevron) {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--lx-space-1);
-  max-width: 100%;
-}
-
-.lx-line-place-text {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.lx-line-place-chevron {
-  flex: none;
-  color: var(--lx-fg-faint);
 }
 
 .lx-line-name,
@@ -211,6 +181,10 @@ button.lx-line-title:focus-visible {
   padding-left: env(safe-area-inset-left);
 }
 
+:root[data-keyboard] .lx-window[data-phone] .lx-window-page {
+  padding-bottom: 0;
+}
+
 /* Comfortable breathing room for 16/24 phone text inside a user's message bubble. */
 .lx-window[data-phone] .lx-user-text {
   padding: var(--lx-space-3) var(--lx-space-4);
@@ -219,7 +193,7 @@ button.lx-line-title:focus-visible {
 /* The phone's sheet of a document lies on the page's own ground, opaque, as a pane does: its line
    numbers and its text are one colour, and nothing of the drawer under it shows through. */
 .lx-drawer.lx-phone-sheet {
-  background: var(--lx-bg);
+  background: var(--lx-ground);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -240,6 +214,16 @@ button.lx-line-title:focus-visible {
   flex: 1;
   min-height: 0;
   margin-bottom: env(safe-area-inset-bottom);
+}
+
+:root[data-keyboard] .lx-phone-sheet-body {
+  margin-bottom: 0;
+}
+
+/* The sheet's body clears the home bar already, so the terminal's key bar inside it adds no second
+   safe-area pad. */
+.lx-phone-sheet-body .lx-tty-keys {
+  padding-bottom: var(--lx-space-1);
 }
 
 /* A terminal in the sheet starts its text on the head's line, not at the screen's edge. */
@@ -329,6 +313,24 @@ button.lx-line-title:focus-visible {
    chevron at the end, a hairline between rows; a section's page under the top
    line, which names it, so the page keeps only its line, its groups' names over their rows and
    each row's name 16 over its hint or its value 14. */
+.lx-window[data-phone] .lx-settings {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.lx-window[data-phone] .lx-settings > .lx-settings-nav {
+  border-right: 0;
+}
+
+.lx-window[data-phone] .lx-settings:not([data-open]) .lx-settings-page,
+.lx-window[data-phone] .lx-settings[data-open] .lx-settings-nav,
+.lx-window[data-phone] .lx-settings .lx-settings-here {
+  display: none;
+}
+
+.lx-window[data-phone] .lx-settings .lx-settings-place[aria-current='page'] {
+  color: var(--lx-fg);
+}
+
 .lx-window[data-phone] .lx-settings-nav {
   gap: var(--lx-space-7);
   padding: var(--lx-space-3) var(--lx-space-5) var(--lx-space-8);
@@ -573,9 +575,9 @@ button.lx-line-title:focus-visible {
 
   /* A framed field grows with its words, to a finger's 44px, so the 16px text never touches its
      frame: a search is round, as the model sheet's is and a phone's own search bars are; a field
-     typed into keeps the field's corner. One rule for every field of the ui, wherever the pointer
-     is coarse (a phone, a tablet, a Fold opened). */
-  :is(.lx-search, .lx-work-search, .lx-window-search) {
+     typed into keeps the field's corner. The top window bar's search stays slim inside the bar
+     (`window.css`) so it never bulges against the bar's edges. */
+  :is(.lx-search, .lx-work-search) {
     height: var(--lx-touch);
     gap: var(--lx-space-3);
     padding-inline: var(--lx-space-5);
@@ -592,6 +594,25 @@ button.lx-line-title:focus-visible {
      a sheet over it, a chat drawn alone); a question's answers too (dock.css). */
   :is(.lx-start-row, .lx-acct, .lx-composer .lx-composer-input) {
     min-height: var(--lx-touch);
+  }
+
+  /* Keep the composer compact and scrollable while the touch keyboard shrinks the viewport so
+     the transcript above stays readable and never collides with the dock. */
+  .lx-dock {
+    min-height: 0;
+    max-height: 62%;
+  }
+
+  .lx-composer {
+    min-height: 0;
+  }
+
+  .lx-composer .lx-composer-input {
+    max-height: min(11rem, calc(var(--viewport-height, 100dvh) * 0.28));
+  }
+
+  .lx-window:has(.lx-composer-input:focus) .lx-dock {
+    padding-bottom: var(--lx-space-2);
   }
 
   /* A chip or a small button keeps its look; its press reaches 44px round it, as an icon

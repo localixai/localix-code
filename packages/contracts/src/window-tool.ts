@@ -5,7 +5,7 @@
  * the actions and kinds it can; what it cannot do is not in its schema, so the agent never sees
  * it, and a field of a kind it does not offer is left out with it.
  */
-import contract from './window-tool.json'
+import contract from './window-tool.json' with { type: 'json' }
 
 export const WINDOW_TOOL = contract.name
 export const WINDOW_TITLE = contract.title

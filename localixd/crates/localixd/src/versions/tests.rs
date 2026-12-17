@@ -247,8 +247,12 @@ fn the_initialize_to_a_harness_carries_the_v1_marker() {
     };
     assert_eq!((*ask, *method), (AskId::new(1), "initialize"));
     assert_eq!(
-        params["clientCapabilities"],
-        json!({ "auth": { "terminal": true } })
+        params["clientCapabilities"]["auth"],
+        json!({ "terminal": true })
+    );
+    assert_eq!(
+        params["clientInfo"],
+        json!({ "name": "localixd", "version": "0" })
     );
     assert!(matches!(wire, HarnessWire::Asked(_)));
 }

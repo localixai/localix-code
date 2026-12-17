@@ -564,7 +564,7 @@
    body 16 as the phone's systems set theirs (Android's body 16sp, iOS's 17pt), a title 17, a
    heading 20, a first screen's 28, code 14; and in the dark a true black ground, which an OLED
    screen draws as no light, so the system's bars and the page are one. */
-@media (max-width: 39.99rem) {
+@media (max-width: 39.99rem), (pointer: coarse) and (max-width: 63.99rem) {
   :root[data-look='window'],
   :root[data-look='window'][data-place='editor'] {
     --lx-text-base: 16px;
@@ -612,7 +612,7 @@
     --lx-send-radius: var(--lx-radius-round);
     /* A sheet under a finger is the page's own ground, opaque, its top corners 16; the page
        under it dims by a black veil, never a grey one. */
-    --lx-sheet-bg: var(--lx-bg);
+    --lx-sheet-bg: var(--lx-ground);
     /* Dark, a black sheet over the dimmed black page has no edge of its own: a hairline along
        its top draws one; light, the dimmed page is edge enough. */
     --lx-sheet-edge: light-dark(transparent, var(--lx-line));
@@ -644,7 +644,7 @@
 }
 
 /* On a phone the same steps from the phone's own scale. */
-@media (max-width: 39.99rem) {
+@media (max-width: 39.99rem), (pointer: coarse) and (max-width: 63.99rem) {
   :root[data-look='window'][data-text='small'] {
     --lx-text-base: 15px;
     --lx-text-xs: 11px;

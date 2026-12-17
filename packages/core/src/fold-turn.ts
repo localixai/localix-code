@@ -36,10 +36,16 @@ export function finalize(tx: Tx, session: SessionId, at: number | null): void {
 
 /** Thoughts finished: the agent (or the subagent) that had them has moved on. */
 export function finalizeThoughts(tx: Tx, ctx: Pick<Ctx, 'session' | 'at' | 'subagent'>): void {
-  for (const item of tx.state.view.open[ctx.session]?.items ?? []) {
-    const own = item.subagent === ctx.subagent
-    const done = own && 'startedAt' in item && 'markdown' in item ? stopped(item, ctx.at) : null
-    if (done) put(tx, ctx.session, done)
+  const items = tx.state.view.open[ctx.session]?.items
+  if (!items || items.length === 0) return
+  for (let i = items.length - 1; i >= 0; i -= 1) {
+    const item = items[i]
+    if (!item || item.subagent !== ctx.subagent) continue
+    if ('startedAt' in item && 'markdown' in item) {
+      const done = stopped(item, ctx.at)
+      if (done) put(tx, ctx.session, done)
+      else break
+    }
   }
 }
 

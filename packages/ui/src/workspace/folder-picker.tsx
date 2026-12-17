@@ -49,7 +49,7 @@ function FolderDialog(props: FolderWalkProps & { readonly close: () => void; whe
     setRoot(path)
     choose(null)
   }
-  const path = chosen === null ? null : under(root, chosen)
+  const path = chosen === null ? (root === '' ? null : root) : under(root, chosen)
   return (
     <Dialog
       open

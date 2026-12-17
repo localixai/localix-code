@@ -49,7 +49,7 @@ const CARDS: Card[] = [
   {
     tag: 'Agents',
     title: 'The agents you already use',
-    text: 'Claude Code, Codex or any ACP agent talks in the chat, on the plan you already pay for. Any other command-line agent runs in a terminal as its maker ships it.',
+    text: 'Claude Code, Codex, Antigravity, GitHub Copilot, OpenCode or any ACP agent talks in the chat, on the plan you already pay for. Any other command-line agent runs in a terminal as its maker ships it.',
     links: [{ href: `${DOCS}/agents`, label: 'Connecting agents' }],
     media: shot('chat'),
   },
@@ -78,7 +78,7 @@ const CARDS: Card[] = [
 const landing: LandingContent = {
   hero: {
     title: { rest: 'Your coding agents on your machines' },
-    lede: 'Run Claude Code, Codex or any ACP agent on your own computer, and work with them from the Mac, a browser, Android, VS Code or Chrome. Your code stays on your machine.',
+    lede: 'Run Claude Code, Codex, Antigravity or any ACP agent on your own computer, and work with them from the Mac, a browser, Android, VS Code or Chrome. Your code stays on your machine.',
     under: 'Free and open source, MIT',
     links: [
       { label: 'Get started', href: `${DOCS}/getting-started` },
@@ -95,7 +95,7 @@ const landing: LandingContent = {
     title: 'Where you can work',
     aside: 'Each talks to localixd on the machine that runs your agents',
     items: [
-      { name: 'Mac', text: 'Agents, terminals, files, Git and web pages in one window.', label: 'Download', href: '#start', image: { src: '/shots/window.webp', alt: SHOTS.window, ...SHOT } },
+      { name: 'Mac', text: 'Agents, terminals, files, diffs, Git and the project board in one window.', label: 'Download', href: '#start', image: { src: '/shots/window.webp', alt: SHOTS.window, ...SHOT } },
       { name: 'Web', text: 'The same window in any browser, connected to your computers.', label: 'Open code.localix.ai', href: 'https://code.localix.ai', image: { src: '/shots/computers.webp', alt: SHOTS.computers, ...SHOT } },
       { name: 'VS Code', text: 'An agent beside your code, your selection and a failed test.', label: 'Localix Code for VS Code', href: `${DOCS}/vscode`, image: { src: '/shots/vscode.webp', alt: SHOTS.vscode, ...PLACE } },
       { name: 'Chrome', text: 'Ask about the page you are on, and let an agent work in it.', label: 'Localix Code for Chrome', href: `${DOCS}/chrome`, image: { src: '/shots/chrome.webp', alt: SHOTS.chrome, width: 1624, height: 1056 } },

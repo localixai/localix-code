@@ -125,7 +125,14 @@ fn invalid_or_traversing_ids_are_refused() -> io::Result<()> {
     let shelf = Shelf::new(scratch.path());
     let sentinel = scratch.path().join("kept.json");
     fs::write(&sentinel, "secret")?;
-    for bad in ["../kept.json", "..", "/etc/passwd", "abc", "ABCDEF", "12345g"] {
+    for bad in [
+        "../kept.json",
+        "..",
+        "/etc/passwd",
+        "abc",
+        "ABCDEF",
+        "12345g",
+    ] {
         assert!(!valid_id(bad));
         assert!(shelf.read(bad).is_none());
         assert!(shelf.secret(bad, "token").is_none());

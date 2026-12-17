@@ -5,6 +5,7 @@
  */
 import type { WindowRoute } from '@localix-code/contracts'
 import { consoleLog, workspaceOf } from '@localix-code/runtime'
+import type { Scope } from '@localix-code/transport-relay'
 import type { DocsStore, LayoutStore, RoutePort } from '@localix-code/ui'
 import {
   createDocsStore,
@@ -13,7 +14,8 @@ import {
   PAGE_ROUTE_PORT,
 } from '@localix-code/ui'
 
-import { keepPlace, keptChat } from './kept-place.ts'
+import { keepChat, keepDrafts, keepPlace, keptChat, keptDrafts } from './kept-place.ts'
+import type { Machines } from './machines.ts'
 import type { MachineWindow, WindowAt } from './machine-window.ts'
 import { keyed } from './window-place.ts'
 import { openWindowRoute } from './window-route.ts'
@@ -32,8 +34,11 @@ interface ProjectContext {
 interface WarmEntry {
   readonly base: MachineWindow
   readonly projects: Map<string, ProjectContext>
+  current: MachineWindow
   activeFolder: string | null
+  bound: boolean
   stopBinding: () => void
+  hub?: { readonly machines: Machines; readonly scope: Scope | null } | undefined
 }
 
 /** A browser RoutePort that invokes `onCrossSwitch` in-place instead of reloading the page. */
@@ -48,30 +53,46 @@ export class WarmWindowPool {
 
   /**
    * Acquires a warm `MachineWindow` for `at.id` and switches it in-place to `at.folder` (reusing
-   * cached project docs/layout/readers when available). Creates once on cold miss and evicts the
-   * oldest inactive machine when the pool exceeds `MAX_WARM_MACHINES`.
+   * cached project docs/layout/readers when available). Idempotent across React re-renders while
+   * `(at.id, at.folder)` is unchanged so active session navigation is never clobbered.
    */
   acquire(args: {
     readonly at: WindowAt
     readonly route: { readonly first: WindowRoute; readonly named: boolean }
     readonly port: RoutePort
     readonly windowName: string | null
+    readonly hub?: { readonly machines: Machines; readonly scope: Scope | null } | undefined
     readonly create: () => MachineWindow
   }): MachineWindow {
-    const { at, route, port, windowName, create } = args
+    const { at, route, port, windowName, hub, create } = args
+    const targetFolder = at.closed ? null : at.folder
     if (this.activeId !== null && this.activeId !== at.id) {
-      this.machines.get(this.activeId)?.stopBinding()
+      const previous = this.machines.get(this.activeId)
+      if (previous) {
+        previous.stopBinding()
+        previous.bound = false
+      }
     }
     const existing = this.machines.get(at.id)
-    if (!existing) return this.mountCold(at, create)
+    if (!existing) return this.mountCold(at, hub, create)
+    existing.hub = hub
+    hub?.machines.touch(hub.scope, at.id)
+    if (this.activeId === at.id && existing.activeFolder === targetFolder && existing.bound) {
+      return existing.current
+    }
     this.machines.delete(at.id)
     this.machines.set(at.id, existing)
     this.activeId = at.id
     existing.stopBinding()
+    existing.bound = false
     return this.switchWarm(existing, { at, route, port, windowName })
   }
 
-  private mountCold(at: WindowAt, create: () => MachineWindow): MachineWindow {
+  private mountCold(
+    at: WindowAt,
+    hub: { readonly machines: Machines; readonly scope: Scope | null } | undefined,
+    create: () => MachineWindow,
+  ): MachineWindow {
     const base = create()
     const projectKey = at.closed ? '' : at.folder
     const projects = new Map<string, ProjectContext>([
@@ -80,8 +101,11 @@ export class WarmWindowPool {
     this.machines.set(at.id, {
       base,
       projects,
+      current: base,
       activeFolder: at.closed ? null : at.folder,
+      bound: true,
       stopBinding: () => base.pause?.(),
+      hub,
     })
     this.activeId = at.id
     this.evictOverflow(at.id)
@@ -99,7 +123,8 @@ export class WarmWindowPool {
   ): MachineWindow {
     const { at, route, port, windowName } = args
     const targetFolder = at.closed ? null : at.folder
-    if (existing.activeFolder !== targetFolder) {
+    const folderChanged = existing.activeFolder !== targetFolder
+    if (folderChanged) {
       existing.base.host.setFolder(targetFolder)
       existing.activeFolder = targetFolder
     }
@@ -111,7 +136,17 @@ export class WarmWindowPool {
       ...(side === undefined ? {} : { side }),
     })
     const chatKey = keyed(`${at.kept}.route.${at.folder}`, windowName)
+    const draftsKey = keyed(`${at.kept}.drafts.${at.folder}`, windowName)
     const kept = keptChat(localStorage, chatKey)
+    if (folderChanged) {
+      existing.base.store.rebindSaved?.({
+        drafts: keptDrafts(localStorage, draftsKey),
+        save: (saved) => {
+          keepChat(localStorage, chatKey, saved.route)
+          keepDrafts(localStorage, draftsKey, saved.drafts)
+        },
+      })
+    }
     const stopTitle = followWindowTitle(existing.base.store, targetFolder, at.name)
     const stopRoute = openWindowRoute({
       first: route.first,
@@ -125,12 +160,14 @@ export class WarmWindowPool {
       stopTitle()
       stopRoute()
     }
-    return {
+    existing.bound = true
+    existing.current = {
       ...existing.base,
       docs: project.docs,
       layout: project.layout,
       readers: project.readers,
     }
+    return existing.current
   }
 
   private projectOf(
@@ -168,8 +205,10 @@ export class WarmWindowPool {
       this.machines.delete(oldestKey)
       if (evicted) {
         evicted.stopBinding()
+        evicted.bound = false
         evicted.base.dispose()
-        void evicted.base.host.close().catch(() => undefined)
+        if (evicted.hub) evicted.hub.machines.evict(evicted.hub.scope, oldestKey)
+        else void evicted.base.host.close().catch(() => undefined)
       }
     }
   }

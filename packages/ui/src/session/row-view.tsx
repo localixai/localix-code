@@ -7,6 +7,7 @@ import type { FC } from 'react'
 import { memo } from 'react'
 
 import type { LoneItem, Row } from '../lib/rows.ts'
+import { PartBoundary } from '../controls/part-boundary.tsx'
 import { ActivityLine } from './activity/activity-line.tsx'
 import { AgentText } from './items/agent-text.tsx'
 import { Compaction } from './items/compaction.tsx'
@@ -58,7 +59,9 @@ export const RowView = memo(function RowView({
   const View = ROWS[row.kind] as FC<{ readonly row: Row }>
   return (
     <div className="lx-row" data-fresh={fresh ? '' : undefined} data-last={last ? '' : undefined}>
-      <View row={row} />
+      <PartBoundary resetKey={row.id} label="This message could not be drawn.">
+        <View row={row} />
+      </PartBoundary>
     </div>
   )
 }, sameRow)
@@ -68,6 +71,12 @@ type Props = { row: Row; fresh: boolean; last?: boolean }
 function sameRow(a: Props, b: Props): boolean {
   if (a.fresh !== b.fresh || a.last !== b.last || a.row.id !== b.row.id) return false
   if ('item' in a.row && 'item' in b.row) return a.row.item === b.row.item
-  // A chain compares its steps inside the activity line's own memo.
+  if ('steps' in a.row && 'steps' in b.row) {
+    const bSteps = b.row.steps
+    return (
+      a.row.steps.length === bSteps.length && a.row.steps.every((step, at) => step === bSteps[at])
+    )
+  }
+  if ('subagent' in a.row && 'subagent' in b.row) return a.row.subagent === b.row.subagent
   return false
 }

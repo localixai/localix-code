@@ -265,7 +265,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--lx-space-1);
-  max-width: 100%;
+  max-width: min(100%, var(--lx-column-md));
   height: 22px;
   padding: 0 var(--lx-space-1);
   border-radius: var(--lx-radius-2);
@@ -279,6 +279,7 @@
   align-items: center;
   gap: var(--lx-space-1);
   min-width: 0;
+  height: 100%;
   padding: 0 var(--lx-space-1);
   border: 0;
   background: none;
@@ -394,5 +395,46 @@ button.lx-chip-main:focus-visible {
 @media (hover: hover) {
   .lx-chip-image:hover .lx-chip-preview {
     display: block;
+  }
+}
+
+/* The touch "+" bottom sheet (`add-sheet.tsx`): framed unfilled media capture cards over the
+   standard option list (`OptionList`). */
+.lx-add-media {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--lx-space-2);
+  padding: var(--lx-space-1) var(--lx-space-4) var(--lx-space-3);
+}
+
+.lx-add-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--lx-space-2);
+  min-height: calc(var(--lx-touch) + var(--lx-space-7));
+  padding: var(--lx-space-3) var(--lx-space-2);
+  border: 1px solid var(--lx-line);
+  border-radius: var(--lx-radius-3);
+  background: transparent;
+  color: var(--lx-fg);
+  transition: background-color var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+.lx-add-card:active {
+  background: var(--lx-veil-2);
+}
+
+.lx-add-card-label {
+  color: var(--lx-type-second-ink, var(--lx-fg-soft));
+  font-size: var(--lx-type-second, var(--lx-text-sm));
+  font-weight: 400;
+  line-height: var(--lx-leading-hint);
+}
+
+@media (hover: hover) {
+  .lx-add-card:hover {
+    background: var(--lx-veil-1);
   }
 }

@@ -64,3 +64,19 @@ test('a word that only looks like a code is not one, and a menu asks for nothing
   const menu = readSignIn(['Provider', '> OpenAI', '  Anthropic'])
   expect(menu).toEqual({ page: null, code: null })
 })
+
+test('detects callback URL, authorization code, and API key paste prompts', () => {
+  expect(
+    readSignIn([
+      'Open https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2Flocalhost%3A43110',
+      'Paste the redirect URL here:',
+    ]).paste,
+  ).toBe('url')
+  expect(
+    readSignIn([
+      'Visit https://claude.ai/oauth/authorize?client_id=abc',
+      'Paste authorization code here:',
+    ]).paste,
+  ).toBe('code')
+  expect(readSignIn(['Enter your API key:']).paste).toBe('secret')
+})

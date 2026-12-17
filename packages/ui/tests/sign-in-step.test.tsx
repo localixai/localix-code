@@ -120,10 +120,19 @@ test('a page that comes back to the machine itself says so where the machine is 
   expect(page.document.querySelector('[role="note"]')?.textContent).toBe(
     'This way finishes on okak’s MacBook Pro itself: open the page in a browser on that computer.',
   )
+  expect(page.document.querySelector('[aria-label="Copy the sign-in link"]')).not.toBeNull()
   await far.end()
   const here = await draw(program(lines, RUNNING), HERE)
   expect(page.document.querySelector('[role="note"]')).toBeNull()
   await here.end()
+})
+
+test('a page flow that asks to paste a callback URL shows the input field directly', async () => {
+  const shown = await draw(program([AUTHORIZE, 'Paste the callback URL here:'], RUNNING))
+  const field = page.document.querySelector('[aria-label="Type into the sign-in program"]')
+  expect(field).not.toBeNull()
+  expect(field?.getAttribute('placeholder')).toBe('Paste callback URL or code')
+  await shown.end()
 })
 
 test('a device code stands by itself, with its copy, over the page to type it on', async () => {

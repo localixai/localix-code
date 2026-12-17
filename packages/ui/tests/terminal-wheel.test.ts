@@ -30,6 +30,8 @@ test('pixels add up to whole rows, the rest kept for the next turn', () => {
   expect(wheelStep(0, -45, row)).toEqual({ rows: -2, left: -5 })
   // A flung wheel moves at most 40 rows at once.
   expect(wheelStep(0, 100_000, row).rows).toBe(40)
+  // Reversing scroll direction drops opposing leftover sub-row remainder immediately.
+  expect(wheelStep(14, -10, row)).toEqual({ rows: 0, left: -10 })
 })
 
 test('the cell under the pointer, held to the screen', () => {

@@ -16,7 +16,6 @@ import { keyWords, NEW_WORK_SESSION } from './keys.ts'
 import type { PhoneTitle } from './phone-work.ts'
 import { WindowBar } from './window.tsx'
 import { TitleLine } from './title-line.tsx'
-import { putPlacesOver } from './places-over.ts'
 import { popSide } from './side-stack.tsx'
 import {
   PLACE_WORDS,
@@ -101,7 +100,6 @@ interface TitleBarProps {
   readonly terminal: Terminals
   readonly places: HostPlaces
   readonly toggle: () => void
-  readonly openDrawer?: () => void
   readonly visible: boolean
   /** Laid out for a phone: one line instead of the strip. */
   readonly phone: PhoneTitle | null
@@ -143,18 +141,10 @@ function PhoneBar(props: {
     working && harness !== null ? (
       <HarnessIcon svg={harness.icon} name={harness.name} size={14} />
     ) : null
-  const openPlaces =
-    working && title.place !== '' && bar.openDrawer
-      ? () => {
-          bar.openDrawer?.()
-          putPlacesOver(true)
-        }
-      : undefined
   return (
     <TitleLine
       {...(working ? title : settingsLine)}
       lead={phoneLead}
-      openPlaces={openPlaces}
       drawer={{ open: bar.visible, toggle: bar.toggle }}
       finder={bar.find.finder}
       alert={props.alert}

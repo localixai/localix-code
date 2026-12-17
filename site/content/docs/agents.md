@@ -4,7 +4,9 @@ Your coding agents run on a machine, through localixd, and work in a work sessio
 
 ## Add and sign in
 
-Settings › Agents lists the agents localixd can run on the machine in use. Each row says how the agent stands (Not installed, Did not start) and offers its next step, such as Add or Sign In; Sign Out and Remove are in the row's ⋯ menu. Agents of the ACP registry are added from there without a terminal, and so is any other ACP agent, by the command that starts it.
+Settings › Agents lists the agents localixd can run on the machine in use, including Claude Code, Codex, Antigravity, GitHub Copilot, OpenCode and Localix CLI. Each row says how the agent stands (Not installed, Did not start) and offers its next step, such as Add or Sign In; Sign Out and Remove are in the row's ⋯ menu. Agents from the ACP registry install in one click without opening a terminal and stay current automatically as new registry versions ship; any other ACP agent can be added by the command that starts it.
+
+Sign-in adapts to how each agent authenticates — opening a browser page, showing a one-time device code, taking an authorization callback URL or API key directly in the picker, or running the agent's interactive sign-in screen on the remote machine.
 
 A new chat on a machine where no agent runs offers Add a Coding Agent… as the last row of its start list.
 

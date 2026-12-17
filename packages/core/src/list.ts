@@ -8,7 +8,7 @@ import type { Listing, SessionOrigin, SessionRow, TurnState } from '@localix-cod
 import { harnessId, SESSION_ORIGINS, TURN_STATES } from '@localix-code/contracts'
 
 import { askedOf, harnessViews, deniedOf, roleless } from './daemon.ts'
-import { closeLocal } from './open.ts'
+import { closeLocal, openSession } from './open.ts'
 import { harnessesChanged } from './draft.ts'
 import { rowTurn } from './fold-turn.ts'
 import { resetTasks } from './tasks/index.ts'
@@ -67,6 +67,16 @@ function listingOf(pending: readonly string[], partial: boolean): Listing {
   return partial || pending.length > 0 ? 'partial' : 'complete'
 }
 
+/** Opens any session a view's route already asked for before `session/list` arrived. */
+function openRoutedSessions(tx: Tx): void {
+  for (const route of Object.values(tx.state.routes)) {
+    if (!('session' in route) || tx.state.live[route.session]) continue
+    if (tx.state.view.sessions.some((row) => row.id === route.session)) {
+      openSession(tx, route.session, null)
+    }
+  }
+}
+
 export function onList(tx: Tx, page: number, result: unknown): void {
   const answer = obj(result)
   const rows = list(answer, 'sessions').flatMap((entry) => rowOf(entry) ?? [])
@@ -83,6 +93,7 @@ export function onList(tx: Tx, page: number, result: unknown): void {
     for (const row of rows) emit(tx, { op: 'row', row })
     emit(tx, { op: 'sessions', rows: tx.state.view.sessions, listing })
   }
+  openRoutedSessions(tx)
   if (next) call(tx, 'session/list', { cursor: next }, { kind: 'list', page: page + 1 })
 }
 
@@ -95,6 +106,8 @@ const upsert: Change = (tx, change) => {
   if (tx.state.view.open[row.id]) {
     meta(tx, row.id, { title: row.title, harness: row.harness })
     rowTurn(tx, row.id, row.turn)
+  } else {
+    openRoutedSessions(tx)
   }
 }
 
@@ -128,9 +141,10 @@ export function onPending(tx: Tx, params: unknown): void {
   const cursor = str(body, 'cursor')
   if (cursor) setConn(tx, { listCursor: cursor })
   for (const failed of list(body, 'failed')) {
+    const level = failed['code'] === -32601 ? 'debug' : 'warn'
     log(
       tx,
-      'warn',
+      level,
       `the sessions of ${str(failed, 'harness') ?? '?'} could not be read: ${str(failed, 'message') ?? ''}`,
     )
   }

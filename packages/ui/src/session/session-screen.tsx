@@ -34,15 +34,18 @@ function Opening({ title }: { readonly title: string }) {
   )
 }
 
-/** Asks the host to open the session once, when it is not open in the state. */
-function useOpenOnce(id: SessionId, open: boolean) {
+const EMPTY_ASKED: ReadonlySet<ItemId> = new Set()
+
+/** Asks the host to open the session once, and retries once when `session/list` first lists it. */
+function useOpenOnce(id: SessionId, open: boolean, listed: boolean) {
   const host = useHost()
-  const asked = useRef<SessionId | null>(null)
+  const asked = useRef<{ readonly id: SessionId; readonly listed: boolean } | null>(null)
   useEffect(() => {
-    if (open || asked.current === id) return
-    asked.current = id
+    if (open) return
+    if (asked.current?.id === id && (asked.current.listed || !listed)) return
+    asked.current = { id, listed }
     host.post({ type: 'session.open', id })
-  }, [host, id, open])
+  }, [host, id, open, listed])
 }
 
 /** The session with the rows last seen live while its history is fetched again (`steady-items.ts`). */
@@ -67,11 +70,12 @@ export function SessionScreen({
   // A swipe down over the chat puts the on-screen keyboard away.
   useKeyboardSwipe()
   const session = useSteady(state.open[id])
-  useOpenOnce(id, session !== undefined)
+  const listed = state.sessions.some((entry) => entry.id === id)
+  useOpenOnce(id, session !== undefined, listed)
   const asked = useMemo(() => {
     const ids = new Set<ItemId>()
     for (const ask of session?.asks ?? []) if ('tool' in ask && ask.tool) ids.add(ask.tool)
-    return ids
+    return ids.size === 0 ? EMPTY_ASKED : ids
   }, [session?.asks])
   const cwd = session ? session.cwd || null : null
   const busy = session ? BUSY[session.turn.state] : false

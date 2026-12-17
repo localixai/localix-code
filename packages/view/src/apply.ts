@@ -40,8 +40,15 @@ function withoutKey<V>(record: Readonly<Record<SessionId, V>>, id: SessionId) {
   return rest as Readonly<Record<SessionId, V>>
 }
 
+function findLastIndexById(items: readonly Item[], id: ItemId): number {
+  for (let i = items.length - 1; i >= 0; i -= 1) {
+    if (items[i]?.id === id) return i
+  }
+  return -1
+}
+
 function putItem(items: readonly Item[], item: Item): readonly Item[] {
-  const at = items.findIndex((existing) => existing.id === item.id)
+  const at = findLastIndexById(items, item.id)
   if (at === -1) return [...items, item]
   return items.with(at, item)
 }
@@ -68,11 +75,29 @@ function appended(item: Item, text: string, terminal: string | null): Item {
 }
 
 function appendTo(items: readonly Item[], id: ItemId, text: string, terminal: string | null) {
-  const at = items.findIndex((item) => item.id === id)
+  const at = findLastIndexById(items, id)
   const item = items[at]
   if (!item) return items
   const next = appended(item, text, terminal)
   return next === item ? items : items.with(at, next)
+}
+
+function upsertRow(rows: readonly SessionRow[], row: SessionRow): readonly SessionRow[] {
+  const existing = rows.findIndex((entry) => entry.id === row.id)
+  if (existing !== -1) {
+    const prev = rows[existing - 1]
+    const next = rows[existing + 1]
+    if (
+      (prev === undefined || prev.updatedAt >= row.updatedAt) &&
+      (next === undefined || row.updatedAt >= next.updatedAt)
+    ) {
+      return rows.with(existing, row)
+    }
+  }
+  const without = existing === -1 ? rows : rows.filter((entry) => entry.id !== row.id)
+  const insertAt = without.findIndex((entry) => entry.updatedAt < row.updatedAt)
+  if (insertAt === -1) return [...without, row]
+  return [...without.slice(0, insertAt), row, ...without.slice(insertAt)]
 }
 
 const HANDLERS: Handlers = {
@@ -86,9 +111,7 @@ const HANDLERS: Handlers = {
   }),
   row: (state, op) => ({
     ...state,
-    sessions: [...state.sessions.filter((row) => row.id !== op.row.id), op.row].toSorted(
-      newestFirst,
-    ),
+    sessions: upsertRow(state.sessions, op.row),
   }),
   'row.remove': (state, op) => ({
     ...state,

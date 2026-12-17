@@ -15,7 +15,7 @@ import { chatName } from './window-title.ts'
 import { NEW_WORK_SESSION } from './keys.ts'
 import type { HarnessView, SessionRow } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 
 import { HarnessIcon } from '../controls/harness-icon.tsx'
 import type { ListEntry } from '../controls/option-list.tsx'
@@ -210,11 +210,6 @@ function CrumbLine(props: CrumbsProps) {
   // The machine the window is on is always named first, even the only one: its menu is where
   // the account's machines are switched and added (TERM-122).
   const named = props.servers.length > 0 || props.work === null
-  const where = `${props.server ?? ''}|${props.work?.folder ?? ''}|${props.place ?? ''}`
-  useEffect(() => {
-    const node = row.current
-    if (node) node.scrollLeft = node.scrollWidth
-  }, [where])
   return (
     <nav
       ref={row}

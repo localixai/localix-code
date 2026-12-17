@@ -106,8 +106,11 @@ function useTree(project: string | undefined, readers: FileTreeReaders, changed:
     if (!expanded.has(dir) && (now === undefined || now.failed)) read(dir)
     setExpanded((was) => {
       const next = new Set(was)
-      if (next.has(dir)) next.delete(dir)
-      else next.add(dir)
+      if (next.has(dir)) {
+        next.delete(dir)
+      } else {
+        next.add(dir)
+      }
       if (key) expandedByProject.set(key, next)
       return next
     })

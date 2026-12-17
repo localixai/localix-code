@@ -20,7 +20,7 @@ import { followEvents, goTo, routeNow } from '@localix-code/ui'
 import type { AppSettings, PageStore } from '@localix-code/ui'
 import type { Scope } from '@localix-code/transport-relay'
 import type { ReactNode } from 'react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import { followAppLinks } from '../src/host/app-links.ts'
 import { inPlaceHere, machineLocation } from '../src/host/machine-location.ts'
@@ -215,7 +215,6 @@ function buildComputerAppProps(args: {
     folder,
     machine: shown,
     select,
-    add: () => Promise.resolve(),
     closed,
     enrollKey: enrollKeyOf(host.request),
     closeProject: () => openProject(''),
@@ -238,6 +237,9 @@ function buildComputerAppProps(args: {
   return { parts, mine }
 }
 
+const none = () => () => undefined
+const nothing = () => null
+
 function LiveComputerWindow(props: {
   readonly platform: Platform
   readonly side: ThisSide
@@ -254,6 +256,8 @@ function LiveComputerWindow(props: {
   const windowName = windowOf(location.search)
   const carry = tick === 0 ? carriedOf(location.search) : null
 
+  const othersSource = web?.others ?? (machine?.other ? daemonOthers : null)
+  useSyncExternalStore(othersSource?.subscribe ?? none, othersSource?.now ?? nothing)
   const { own, others, list } = listed(side, named, home)
   const {
     machine: shown,
@@ -271,6 +275,7 @@ function LiveComputerWindow(props: {
     route,
     port,
     windowName,
+    hub: web ? { machines: web.machines, scope: web.scope } : undefined,
     create: () =>
       machineWindow({
         at,

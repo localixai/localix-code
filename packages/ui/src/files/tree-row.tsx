@@ -21,19 +21,25 @@ import { MachineWait } from '../home/machine-wait.tsx'
 const INDENT = 12
 const BASE = 8
 const CHEVRON = 18
+/** Cap visual nesting so deep hierarchies keep comfortable room for filenames on narrow screens. */
+const MAX_GUIDES = 6
+const EXTRA_STEP = 4
 
 /** The tree's own class: its row height and guides (`files.css`). */
 export const TREE_CLASS = 'files-tree'
 
 function rowIndent(depth: number, file: boolean): number {
-  return depth * INDENT + BASE + (file ? CHEVRON : 0)
+  const guides = Math.min(depth, MAX_GUIDES)
+  const extra = Math.max(depth - MAX_GUIDES, 0)
+  return guides * INDENT + extra * EXTRA_STEP + BASE + (file ? CHEVRON : 0)
 }
 
 function Guides({ depth }: { readonly depth: number }) {
-  if (depth === 0) return null
+  const shown = Math.min(depth, MAX_GUIDES)
+  if (shown === 0) return null
   return (
     <>
-      {Array.from({ length: depth }, (_, level) => (
+      {Array.from({ length: shown }, (_, level) => (
         <span
           key={level}
           aria-hidden="true"
@@ -103,9 +109,30 @@ export interface TreeRowProps {
   readonly trail?: ReactNode
 }
 
+function RowLabel({ row }: { readonly row: EntryRow }) {
+  const { segments, entry, path } = row
+  if (!segments || segments.length <= 1) {
+    return (
+      <span className="truncate" title={path}>
+        {entry.name}
+      </span>
+    )
+  }
+  return (
+    <span className="truncate" title={path}>
+      {segments.map((segment, index) => (
+        <span key={`${index}:${segment}`}>
+          {index > 0 ? <span className="lx-tree-sep">/</span> : null}
+          {segment}
+        </span>
+      ))}
+    </span>
+  )
+}
+
 export const TreeRow = memo(function TreeRow(props: TreeRowProps) {
   const { row, selected, focused, change, changedInside, trail } = props
-  const { entry, depth, open, folder } = row
+  const { depth, open, folder } = row
   return (
     <div
       role="treeitem"
@@ -134,7 +161,7 @@ export const TreeRow = memo(function TreeRow(props: TreeRowProps) {
         </span>
       ) : null}
       <FileIcon path={row.path} folder={folder} open={open} size={16} />
-      <span className="truncate">{entry.name}</span>
+      <RowLabel row={row} />
       {trail === undefined ? (
         <ChangeMark state={change} dot={folder && changedInside && !open} />
       ) : (
@@ -164,7 +191,7 @@ export function TreeNoteRow({ row }: { readonly row: NoteRow }) {
     <div
       data-tree-row
       aria-hidden={view.busy ? undefined : true}
-      className="relative mx-1 flex h-(--tree-row) items-center gap-2 pr-2 text-2xs text-text-faint italic pointer-coarse:text-xs"
+      className="relative mx-1 flex h-(--tree-row) items-center gap-2 pr-2 text-2xs text-text-faint italic pointer-coarse:text-sm"
       style={{ paddingLeft: rowIndent(row.depth, true) }}
     >
       <Guides depth={row.depth} />

@@ -21,10 +21,31 @@ pub fn built_in() -> Vec<Entry> {
         .map_or_else(Vec::new, |parsed| parsed.entries)
 }
 
-/// `parsed` with each of `extra` the registry does not list, after the registry's own.
+/// Registry ids intentionally excluded from catalog listings and automatic detection (`ignored` in
+/// `data/extra.json`, AGENTS.md D1).
+#[must_use]
+pub fn ignored() -> Vec<String> {
+    serde_json::from_str::<Value>(BUILT_IN)
+        .ok()
+        .and_then(|json| json.get("ignored")?.as_array().cloned())
+        .map_or_else(Vec::new, |items| {
+            items
+                .into_iter()
+                .filter_map(|item| item.as_str().map(str::to_owned))
+                .collect()
+        })
+}
+
+/// `parsed` without any `ignored` ids, and with each of `extra` the registry does not list.
 #[must_use]
 pub fn enriched(mut parsed: Parsed, extra: Vec<Entry>) -> Parsed {
+    let omit = ignored();
+    parsed.entries.retain(|entry| !omit.contains(&entry.id));
+    parsed.refused.retain(|entry| !omit.contains(&entry.id));
     for entry in extra {
+        if omit.contains(&entry.id) {
+            continue;
+        }
         let listed = parsed.entries.iter().any(|own| own.id == entry.id)
             || parsed.refused.iter().any(|own| own.id == entry.id);
         if !listed {
@@ -43,8 +64,61 @@ pub fn enriched(mut parsed: Parsed, extra: Vec<Entry>) -> Parsed {
 mod tests {
     use serde_json::json;
 
-    use super::{BUILT_IN, built_in, enriched};
+    use super::{BUILT_IN, built_in, enriched, ignored};
+    use crate::cache::RegistryCache;
     use crate::parse::parse_registry;
+
+    #[test]
+    fn ignored_ids_are_dropped_from_fetched_and_cached_entries() {
+        let omit = ignored();
+        assert_ne!(omit.len(), 0);
+        let id = &omit[0];
+        let raw = json!({
+            "agents": [
+                {
+                    "id": id,
+                    "name": "Ignored",
+                    "version": "1.0.0",
+                    "description": "d",
+                    "distribution": { "npx": { "package": "ignored@1.0.0" } }
+                },
+                {
+                    "id": "kept",
+                    "name": "Kept",
+                    "version": "1.0.0",
+                    "description": "d",
+                    "distribution": { "npx": { "package": "kept@1.0.0" } }
+                }
+            ]
+        });
+        let filtered = enriched(parse_registry(&raw).unwrap(), Vec::new());
+        assert_eq!(
+            filtered
+                .entries
+                .iter()
+                .map(|entry| entry.id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["kept"]
+        );
+        let cache = RegistryCache::parse(
+            &json!({
+                "url": "https://example.test/registry.json",
+                "fetchedAt": "2026-12-17T00:00:00.000Z",
+                "entries": raw["agents"],
+                "icons": {}
+            })
+            .to_string(),
+        )
+        .unwrap();
+        assert_eq!(
+            cache
+                .entries
+                .iter()
+                .map(|entry| entry.id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["kept"]
+        );
+    }
 
     #[test]
     fn the_built_in_list_reads_whole() {

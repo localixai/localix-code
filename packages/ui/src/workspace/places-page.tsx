@@ -1,26 +1,25 @@
 /**
  * A machine's projects, the phone drawer's page of where the person works (`places-over.ts`):
  * the top line names the machine in use with its state under it and leads to that machine's own
- * page; its ‹ goes one step up, to the account's machines (`machines-over.tsx`); its + opens a
- * folder of the machine as a project. Under it only projects, each its name over its folder, the
- * open one checked. A project's row slides out Pin and Remove (`SwipeRow`; a long press too):
- * Remove takes it off the list and leaves its folder where it is. Thousands of projects: the
- * first `PLACES_SHOWN` with the count of the rest, and a field that finds any by name or folder
- * once the machine has more than a few. A project picked, or opened by Open Folder…, takes the
- * page off.
+ * page; its ‹ returns to the drawer; Computer switches or manages computers (`machines-over.tsx`);
+ * its + opens a folder of the machine as a project. Under it only projects, each its name over its
+ * folder, the open one checked. A project's row slides out Pin and Remove (`SwipeRow`; a long
+ * press too): Remove takes it off the list and leaves its folder where it is.
  */
 import type { ProjectRow, ViewState } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
 import { SwipeRow } from '../controls/swipe-row.tsx'
-import { showToast } from '../toast/store.ts'
-import type { CrumbsProps, CrumbWork } from './crumbs-props.ts'
-import { MachinesOver, useMachineDetails, useMachineRows } from './machines-over.tsx'
-import type { PlaceProject } from './place-entries.tsx'
-import { projectRows } from './place-entries.tsx'
 import { IN_USE, REACHED, rowLine } from '../machines/machine-rows.ts'
 import type { MachineRow } from '../machines/machine-rows.ts'
+import { showToast } from '../toast/store.ts'
+import { useCloseDrawer } from './crumbs-face.ts'
+import type { CrumbsProps, CrumbWork } from './crumbs-props.ts'
+import { MachinesOver, useMachineDetails, useMachineRows } from './machines-over.tsx'
+import { afterBack } from './phone-back.ts'
+import type { PlaceProject } from './place-entries.tsx'
+import { projectRows } from './place-entries.tsx'
 import type { PlacesAt } from './places-over.ts'
 import { putPlacesOver, showPlaces, usePlacesAt } from './places-over.ts'
 import {
@@ -52,6 +51,7 @@ function ProjectRowOf(props: {
   readonly kept: ProjectRow | undefined
 }) {
   const { work, row, kept } = props
+  const closeDrawer = useCloseDrawer()
   const open = row.path === work.folder
   const pinned = kept?.pinned === true
   const post = work.store.host.post
@@ -82,8 +82,10 @@ function ProjectRowOf(props: {
         detail={row.path}
         current={open}
         run={() => {
-          if (!open) work.openProject(row.path)
           leave()
+          if (open) return
+          closeDrawer?.()
+          afterBack(() => work.openProject(row.path))
         }}
       />
     </SwipeRow>
@@ -187,7 +189,7 @@ function Page(props: CrumbsProps & { readonly view: ViewState | null }) {
         <ComputerSection
           rows={rows}
           machine={machine}
-          canList={rows.length > 1 || Boolean(props.addServer)}
+          canList={rows.length > 0 || Boolean(props.addServer)}
           onManage={(row) => details(row, true)}
         />
         {work === null ? null : (

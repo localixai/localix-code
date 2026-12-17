@@ -62,6 +62,36 @@ export interface MachineTarget {
   readonly ended?: () => void
 }
 
+/** Maximum wait for a connection to recover after a mobile OS file picker backgrounds the tab. */
+const ATTACH_RECONNECT_DEADLINE_MS = 8_000
+
+function retryAttachRequest(
+  request: PageClient['request'],
+  onConnected: ((listener: () => void) => () => void) | undefined,
+  wake: () => void,
+): PageClient['request'] {
+  return async (method, ...args) => {
+    try {
+      return await request(method, ...args)
+    } catch (error) {
+      if (!onConnected) throw error
+      wake()
+      await new Promise<void>((resolve, reject) => {
+        const limit = setTimeout(() => {
+          stop()
+          reject(error)
+        }, ATTACH_RECONNECT_DEADLINE_MS)
+        const stop = onConnected(() => {
+          clearTimeout(limit)
+          stop()
+          resolve()
+        })
+      })
+      return request(method, ...args)
+    }
+  }
+}
+
 /** Told of nothing: a socket opened where the account keeps none alive. */
 const quiet = () => () => undefined
 
@@ -80,8 +110,16 @@ function told(transport: Transport, opened: () => () => void, ended: () => void)
         ...listener,
         end: (reason) => {
           listener.end(reason)
-          done()
-          ended()
+          // Release the socket's hold after `daemonPort` has delivered `exited` (`opened.done`), so
+          // a deadline lapse's `token` arrives once the core stands in `awaiting: 'token'`.
+          void Promise.resolve()
+            .then(() => undefined)
+            .then(() => undefined)
+            .then(() => undefined)
+            .then(() => {
+              done()
+              ended()
+            })
         },
       }),
     send: (text) => {
@@ -206,8 +244,25 @@ function windowServer(
   }
 }
 
+function machineReaders(deps: MachineHostDeps, request: PageClient['request']) {
+  const { log, workspace: work } = deps
+  if (!work) return { log: (text: string) => log.debug(text) }
+  return pageReaders(log, {
+    terminal: daemonTerminal(request),
+    card: cardReader(request),
+    ...(deps.pages
+      ? {
+          page: pageReader(deps.pages.live, deps.pages.docs, deps.pageReading ?? null),
+          pages: pageList(deps.pages.live, deps.pages.docs),
+        }
+      : {}),
+  })
+}
+
 export function machineHost(deps: MachineHostDeps): PageClient {
   const { log } = deps
+  let post = deps.post
+  const forwardPost = (message: HostMessage): void => post(message)
   const work = deps.workspace
   const served = deps.window
   let liveFolder: string | null = work?.folder ?? null
@@ -215,21 +270,21 @@ export function machineHost(deps: MachineHostDeps): PageClient {
   const forwarded = ((method: string, params: unknown) =>
     (client.request as Forward)(method, params)) as unknown as PageClient['request']
   const client: PageClient = createPageClient({
-    post: deps.post,
+    post: forwardPost,
     connect: deps.connect,
     client: { name: 'localix-web', title: 'Localix', version: deps.version },
     view: VIEW,
     ...(work ? { folder: work.folder } : {}),
     // A refusal shown to the person is told to the page's report by its method and code alone.
     ports: {
-      ...(work ? workspacePorts(work.folder, work.ask) : {}),
+      ...(work ? workspacePorts(() => liveFolder ?? work.folder, work.ask) : {}),
       refused: tellRefused,
     },
     answers: (parts) =>
       pageIntents(
         {
           ...parts,
-          post: deps.post,
+          post: forwardPost,
           copy: deps.copy,
           log,
           ...(deps.actions ? { actions: deps.actions } : {}),
@@ -239,21 +294,24 @@ export function machineHost(deps: MachineHostDeps): PageClient {
             'account.signout': () => deps.signOut(),
             ...(deps.openFolder ? { 'folder.open': deps.openFolder } : {}),
             // Files of this device, picked with its own chooser, reach the machine's localixd.
+            // On mobile browsers the OS file picker backgrounds the tab briefly; retry once it wakes.
             ...attachAnswers({
-              request: parts.request,
-              post: deps.post,
+              request: retryAttachRequest(parts.request, parts.onConnected, () =>
+                parts.feed({ kind: 'wake' }),
+              ),
+              post: forwardPost,
               log,
               pick: pickFiles,
               said: (text) => {
-                deps.post({ type: 'said', text })
+                forwardPost({ type: 'said', text })
                 deps.missed?.()
               },
             }),
             ...(work
               ? workspaceAnswers({
                   request: parts.request,
-                  post: deps.post,
-                  root: liveFolder ?? work.folder,
+                  post: forwardPost,
+                  root: () => liveFolder ?? work.folder,
                   ask: work.ask,
                   log,
                 })
@@ -262,25 +320,17 @@ export function machineHost(deps: MachineHostDeps): PageClient {
         },
         VIEW,
       ),
-    readers: (parts) =>
-      work
-        ? pageReaders(log, {
-            terminal: daemonTerminal(parts.request),
-            card: cardReader(parts.request),
-            ...(deps.pages
-              ? {
-                  page: pageReader(deps.pages.live, deps.pages.docs, deps.pageReading ?? null),
-                  pages: pageList(deps.pages.live, deps.pages.docs),
-                }
-              : {}),
-          })
-        : { log: (text) => log.debug(text) },
+    readers: (parts) => machineReaders(deps, parts.request),
     daemonActions: pageActions(deps.actions),
     log,
     ...(served === undefined ? {} : { mcp: windowServer(served, forwarded, () => liveFolder) }),
   })
   return {
     ...client,
+    rebindPost: (next) => {
+      post = next
+      client.rebindPost?.(next)
+    },
     setFolder: (folder) => {
       liveFolder = folder
       client.setFolder(folder)

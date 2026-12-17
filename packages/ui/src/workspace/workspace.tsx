@@ -218,7 +218,6 @@ const titleOf = (data: ReturnType<typeof useWindow>, props: WorkspaceProps) => (
   terminal: data.terminal,
   places: data.places,
   toggle: data.toggle,
-  openDrawer: () => data.drawer.set(true),
   visible: data.place !== 'hidden',
   phone: data.phone ? data.phoneTitle : null,
   project: data.folder !== '',
@@ -239,8 +238,9 @@ const tabWaysOf = (data: ReturnType<typeof useWindow>, props: WorkspaceProps) =>
 function WorkFoot(props: {
   readonly data: ReturnType<typeof useWindow>
   readonly app: AppSettings | undefined
+  readonly machine?: string | undefined
 }) {
-  const { data, app } = props
+  const { data, app, machine } = props
   const leadTo = useLeadTo(data.store, data.front, data.places)
   // A terminal that would not open is said as the page's toast, once.
   useSaidOnce(data.terminal.failure)
@@ -254,7 +254,7 @@ function WorkFoot(props: {
         git={project ? data.git : { ...data.git, repository: false }}
         showGit={() => data.showSide('git')}
         terminal={project ? data.terminal.show : null}
-        daemon={daemonOf(data.store, data.view)}
+        daemon={daemonOf(data.store, data.view, machine, () => data.places.page('machines'))}
         settings={() => data.places.page('settings')}
         support={() => supportOf(app)}
         work={project ? { item, show: leadTo } : null}
@@ -338,7 +338,7 @@ export function Workspace(props: WorkspaceProps) {
               />
               <LayerMain layer={data.top} store={store} nav={!data.fits} />
             </div>
-            {data.phone ? null : <WorkFoot data={data} app={props.app} />}
+            {data.phone ? null : <WorkFoot data={data} app={props.app} machine={props.machine} />}
           </div>
         </div>
         {data.phone ? (
