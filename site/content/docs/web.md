@@ -2,6 +2,20 @@
 
 The same window in a browser tab: work sessions, terminals, files, Git and the board of one of your computers. The browser holds no agent and no project of its own.
 
+> [!TABS] Walkthrough
+> #### Connect
+> Sign in and choose a computer with Remote Access enabled.
+>
+> [![Computer list with remote access status](../../public/shots/computers.webp)](../../public/shots/computers.webp)
+> #### Resume
+> Open a project and follow a card back to its work session.
+>
+> [![Project tasks grouped by status beside a chat](../../public/shots/board.webp)](../../public/shots/board.webp)
+> #### Review
+> Review the changes in the browser. The files stay on the connected computer.
+>
+> [![The discount calculation highlighted in the cart diff](../../public/shots/git.webp)](../../public/shots/git.webp)
+
 ## Open it
 
 Open https://code.localix.ai and sign in to your Localix Account with GitHub or Google. The window opens on your account's computers, with no code to type. A computer whose Remote Access is off stays in the list and says where to turn it on; one that is asleep or closed says when it was last seen. An account with no computer yet shows Add Your Computer, with the Mac app and the VS Code extension.

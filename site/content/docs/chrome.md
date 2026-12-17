@@ -2,6 +2,16 @@
 
 Localix Code for Chrome puts a chat beside the page you are on, in Chrome's side panel. Its agents run on the same computer through localixd, and the page is offered as context.
 
+> [!TABS] Walkthrough
+> #### Read a page
+> Ask which bookings qualify for a refund. Compare the answer in the side panel with the cancellation policy.
+>
+> [![A cancellation policy beside the agent’s explanation in Chrome](../../public/shots/chrome-page.webp)](../../public/shots/chrome-page.webp)
+> #### Fill a form
+> Ask the agent to fill in a trip request. Check the details before asking it to submit the form.
+>
+> [![A trip booking confirmed beside the Chrome chat](../../public/shots/chrome.webp)](../../public/shots/chrome.webp)
+
 ## Install
 
 1. Install localixd, unless the Mac app or VS Code already did:

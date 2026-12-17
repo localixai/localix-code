@@ -2,6 +2,24 @@
 
 A phone can be a machine of its own: an Ubuntu system inside the app, with localixd, your agents and a terminal, and no root. This page covers setting it up, keeping it running and repairing it.
 
+> [!TABS] Setup example
+> #### Start
+> Choose **On this phone**, select your agents and tap **Set up**. This example shows the installer downloading Ubuntu.
+>
+> [![Ubuntu downloading on the phone at step one of nine](../../public/shots/setup-0.webp)](../../public/shots/setup-0.webp)
+> #### Keys
+> After the system tools are installed, the app prepares the keys for this phone.
+>
+> [![The installer preparing settings and access at step five](../../public/shots/setup-4.webp)](../../public/shots/setup-4.webp)
+> #### Retry
+> If storage runs out, free the space shown and tap **Retry** to resume.
+>
+> [![Installation paused at Node.js with a request for 1.2 GB more space](../../public/shots/setup-stopped.webp)](../../public/shots/setup-stopped.webp)
+> #### Ready
+> Once the agent checks pass and the server starts, open a chat on the phone.
+>
+> [![All nine setup steps complete and the phone server ready](../../public/shots/setup-ready.webp)](../../public/shots/setup-ready.webp)
+
 ## Set it up
 
 On the first screen choose On this phone, pick the agents to put in the server (Claude Code, Codex, Localix CLI, each with its download size) and press Set up. Each step shows as it runs, with Retry where one stopped. An install that stopped resumes from the last step it finished.

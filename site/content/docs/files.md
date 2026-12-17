@@ -2,6 +2,16 @@
 
 The project's files and Git are on the machine that holds the project. Every device reads and changes them through that machine's localixd, by the same rules.
 
+> [!TABS] Walkthrough
+> #### Open a file
+> Open the cart file beside the conversation.
+>
+> [![The cart file and the agent’s test results in the Mac app](../../public/shots/window.webp)](../../public/shots/window.webp)
+> #### Compare
+> Select the edited file in Git to see the discount calculation that changed.
+>
+> [![The discount calculation highlighted in the cart diff](../../public/shots/git.webp)](../../public/shots/git.webp)
+
 ## Which machine holds the files
 
 The crumbs name the machine first. The tree, the editor and Git show that machine's disk, wherever you are: a file you save from a phone or a browser is written on the machine. localixd reaches nothing outside the project's folder, never writes over a change another hand made, and a file you delete goes to the system's trash.

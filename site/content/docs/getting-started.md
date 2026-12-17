@@ -2,6 +2,20 @@
 
 Get the app, sign in, turn on Remote Access, and give an agent its first task. Your coding agents run on your own computers, and Localix Code is where you work with them.
 
+> [!TABS] Walkthrough
+> #### Mac
+> Open a folder and ask an agent to make a change.
+>
+> [![The cart file and the agent’s test results in the Mac app](../../public/shots/window.webp)](../../public/shots/window.webp)
+> #### Chrome
+> Ask about a cancellation policy beside the page in Chrome.
+>
+> [![A cancellation policy beside the agent’s explanation in Chrome](../../public/shots/chrome-page.webp)](../../public/shots/chrome-page.webp)
+> #### Android
+> Review a project session from your phone.
+>
+> [![An agent’s test results and changed files on Android](../../public/shots/phone.webp)](../../public/shots/phone.webp)
+
 ## Three words
 
 A computer is where your projects live and agents do their work. It shows up in your account as soon as you sign in to Localix Code on it. A device is where you open Localix Code: a phone, a browser, an editor. Your Mac is often both. Remote Access is a switch on the computer: while it is on, your other devices signed in to the same account can reach it.

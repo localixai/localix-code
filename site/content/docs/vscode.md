@@ -2,6 +2,16 @@
 
 The work session's chat beside your code, in VS Code 1.96 or later and in editors built on it. The extension runs localixd on the machine where the folder is and gives the agent what the editor knows of the code.
 
+> [!TABS] Walkthrough
+> #### Editor
+> Open Localix Code beside the cart file and ask Claude Code to add a discount.
+>
+> [![The cart file open beside the Localix Code panel in VS Code](../../public/shots/vscode.webp)](../../public/shots/vscode.webp)
+> #### Chat
+> In this retry example, the agent reports a failing test. Review the changed files and ask it to fix the failure.
+>
+> [![Four VS Code panel states including a failed test and a follow-up question](../../public/shots/vscode-chat.webp)](../../public/shots/vscode-chat.webp)
+
 ## Install
 
 - **VS Code:** [Localix Code on the Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=localix.localix-code), or run `ext install localix.localix-code` in Quick Open (Ctrl+P, Cmd+P on macOS).

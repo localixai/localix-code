@@ -86,6 +86,11 @@ function site(page: Draft, href: string, image: boolean): string {
     return target === page && to.kind === 'anchor' ? hash : `${target.route}${hash}`;
   }
   if (to.kind === 'anchor') return wrong('no such page');
+  // The landing and the docs share product screenshots, which Vite already publishes.
+  if (to.path.startsWith('public/shots/')) {
+    REPO_FILES.add(to.path);
+    return to.path.slice('public'.length);
+  }
   if (image) {
     IMAGES.add(to.path);
     return `/${to.path}`;
