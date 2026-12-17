@@ -206,7 +206,14 @@ test('a read overtaken is stale; a file gone is missing; another branch out is s
     link: { kind: 'terminal', terminal },
     size: null,
   })
-  await until(page, (now) => now.shown !== null && !['running', 'opening'].includes(now.shown.at))
+  // Closed by a client, a terminal goes quietly: the pane that had just opened it is let go, or
+  // its attach is refused where the terminal was gone first. It never stays opening or running.
+  await until(
+    page,
+    (now) =>
+      now.taskStatus?.opened?.resource?.kind === 'terminal' &&
+      (now.shown === null || now.shown.at === 'failed'),
+  )
 })
 
 test('a grant narrowed closes what was open of the task, and its terminal link goes', async ({
