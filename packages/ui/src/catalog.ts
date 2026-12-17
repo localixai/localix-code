@@ -5,6 +5,7 @@
  */
 export { SettingsItemRow, SettingsNotice, SettingsRow, SettingsSection } from '@localix-code/ui-kit'
 export { Key, LinkButton } from './controls/button.tsx'
+export { AlertLine } from './dock/alert-line.tsx'
 export { CodeCells, CodeShown } from './controls/code-cells.tsx'
 export { Fold } from './controls/fold.tsx'
 export { FirstInstall } from './first-run/first-install.tsx'

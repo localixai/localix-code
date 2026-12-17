@@ -39,6 +39,8 @@ export const WINDOWS: readonly (readonly [Address, readonly string[], string])[]
   ],
   ['this-off', ['Settings', 'Computers', 'StudioIn use'], 'This Computer, remote access off'],
   ['this-on', ['Settings', 'Computers', 'StudioIn use'], 'This Computer, remote access on'],
+  ['this-signed-out', ['Settings', 'Computers', 'StudioIn use'], 'This Computer, signed out'],
+  ['this-signing-in', ['Settings', 'Computers', 'StudioIn use'], 'This Computer, signing in'],
   [
     'this-on',
     ['Settings', 'Computers', 'StudioIn use', 'Open on Your Phone'],

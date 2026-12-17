@@ -183,6 +183,15 @@ export function SettingsSectionPage(props: {
     setPath(next)
     putSectionPath(next)
   }, [])
+  // Framed by a panel, the way down is the panel's to say; the section still hears it, so a page
+  // of one thing (a computer) is headed by that thing, not by the list it was opened from.
+  const told = useCallback<ClaimHead>(
+    (next) => {
+      setPath(next)
+      outer?.(next)
+    },
+    [outer],
+  )
   useEffect(() => () => putSectionPath([]), [])
   const reached = useReached(props.state.connection.phase)
   // Rows still on their way wait at their places, never an empty page or an answer said early.
@@ -201,12 +210,15 @@ export function SettingsSectionPage(props: {
       transition={MOTION.item}
     >
       {props.back ?? null}
-      <SectionHead title={words.label} lead={words.lead} path={outer === null ? path : []} />
-      {outer === null ? (
-        <PanelHeadContext.Provider value={claim}>{body}</PanelHeadContext.Provider>
-      ) : (
-        body
-      )}
+      <SectionHead
+        title={words.label}
+        lead={words.lead}
+        path={outer === null ? path : []}
+        page={outer === null ? null : (path.at(-1)?.title ?? null)}
+      />
+      <PanelHeadContext.Provider value={outer === null ? claim : told}>
+        {body}
+      </PanelHeadContext.Provider>
     </motion.section>
   )
 }

@@ -123,9 +123,10 @@ async function shown(screen: 'daemon' | 'usage' | 'agents') {
 
 test('wide, localixd opens Settings on the machine in use, under Settings in the path; Back lists them', async () => {
   const { done } = await shown('daemon')
-  expect(section()).toBe('Computers')
   const [first, machine] = path('Settings')
   expect([first, path('Settings').length]).toEqual(['Settings', 2])
+  // The page of one computer is headed by that computer; the list beside it keeps its own.
+  expect(section()).toBe(machine)
   // The computer's own pages wait under its Advanced.
   const advanced = dialog('Settings')?.querySelector('.lx-fold-line') as HTMLElement | null
   expect(advanced?.textContent).toBe('Advanced')
@@ -149,9 +150,15 @@ test('narrow, the whole way is in the head with one Back, and the section draws 
     expect(path('Settings')).toHaveLength(3)
     expect(path('Settings').slice(0, 2)).toEqual(['Settings', 'Computers'])
     expect(dialog('Settings')?.querySelectorAll('.lx-settings-back')).toHaveLength(0)
+    // The page of one computer is headed by that computer, never the list's title and line.
+    const lead = () => dialog('Settings')?.querySelector('.lx-prefs-lead')
+    expect(section()).toBe(path('Settings')[2])
+    expect(lead()).toBeNull()
     // Back: the machine's page off, then the section off the list, each one step.
     await act(async () => head('Settings').click())
     expect(path('Settings')).toEqual(['Settings', 'Computers'])
+    expect(section()).toBe('Computers')
+    expect(lead()).not.toBeNull()
     await act(async () => head('Settings').click())
     expect(path('Settings')).toEqual(['Settings'])
     expect(head('Settings').getAttribute('aria-label')).toBe('Close settings')

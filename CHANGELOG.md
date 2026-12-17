@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- The line over the composer (No coding agent runs on this computer yet, a plan's limit, an offer)
+  wraps to as many lines as it needs in any width, where it used to be cut with an ellipsis in a
+  narrow panel; its action (Add Agent…, Sign In, Details) and its × stay whole at the line's end.
+- Remote Access says what it needs while you are signed out (TERM-150). On a computer the window
+  runs itself (the Mac app, VS Code's panel), Settings › Computers › This Computer shows Remote
+  Access with "Sign in to your Localix Account to use this computer's agents from your phone or
+  another browser." and Sign In…, the account's own sign-in, and "Signing in…" while it is under
+  way. The composer's globe stays, quiet; its menu says Remote Access Is Off and offers Sign In to
+  Turn On… and Settings…. The offer under a long turn waits until you are signed in.
+- The page of one computer in Settings is headed by that computer's name, without the list's
+  sentence under it; Settings › Computers keeps its own title and sentence.
+
 ## 0.14.0
 
 - Signing in is all it takes to reach your computers (TERM-150). A browser or a phone signed in to
