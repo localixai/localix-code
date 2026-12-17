@@ -20,7 +20,7 @@ import { isOwn, machineRows, REACHED, rowLine } from '../machines/machine-rows.t
 import { usePlaces, useSlots } from '../slots.tsx'
 import type { CrumbsProps } from './crumbs-props.ts'
 import { afterBack } from './phone-back.ts'
-import { putPlacesOver, showPlaces } from './places-over.ts'
+import { backPlaces, putPlacesOver, showPlaces } from './places-over.ts'
 import {
   escapeBack,
   PlaceRow,
@@ -80,6 +80,7 @@ function Machine(props: {
         current={props.current}
         faint={!REACHED[row.status]}
         run={props.open}
+        act={{ label: `Manage ${row.name}`, icon: 'gear', run: props.details }}
       />
     </SwipeRow>
   )
@@ -123,7 +124,7 @@ function Page(props: CrumbsProps & { readonly view: ViewState | null }) {
   return (
     <div className="lx-places-page" onKeyDown={escapeBack}>
       <PlacesHead
-        back={{ label: 'Back', run: () => putPlacesOver(false) }}
+        back={{ label: 'Back', run: backPlaces }}
         title="Computers"
         add={props.addServer ? { label: 'Add Computer', run: props.addServer } : undefined}
       />
@@ -138,6 +139,11 @@ function Page(props: CrumbsProps & { readonly view: ViewState | null }) {
         {others.length > 0 ? (
           <PlacesGroup name="Other computers" bare={own.length === 0}>
             {others.map(draw)}
+          </PlacesGroup>
+        ) : null}
+        {props.addServer && query === '' ? (
+          <PlacesGroup name="Add" bare>
+            <PlaceRow label="Add Computer…" trailing="chevron" run={props.addServer} />
           </PlacesGroup>
         ) : null}
         <PlacesMore shown={found.rows.length} total={found.total} />

@@ -114,6 +114,7 @@ export function WorkSide(props: WorkSideProps) {
     return (
       <PhoneDrawer
         {...shared}
+        docs={parts.docs}
         open={phone.drawer.open}
         set={phone.drawer.set}
         places={<PlacesProvider value={phone.places}>{parts.lead}</PlacesProvider>}

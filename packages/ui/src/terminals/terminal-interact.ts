@@ -1,0 +1,149 @@
+/**
+ * Pointer focus and clipboard interactions for a live terminal viewport: plain clicks/taps focus
+ * the hidden typing field without disturbing text selection drags or long-press selection.
+ */
+import type {
+  Intent,
+  ShownTerminal,
+  TerminalEntry,
+  TerminalKey,
+  TerminalScreen,
+} from '@localix-code/contracts'
+import type { MouseEvent, RefObject, TouchEvent } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+import type { LinkBox } from '../page/link-leave.tsx'
+import { askAboutLink } from '../page/link-leave.tsx'
+import { useMaybeSessionScope } from '../session/session-context.tsx'
+import { copyTerminalSelection, hasSelectionIn } from './terminal-copy.ts'
+import type { TerminalLink, TerminalLinkTarget } from './terminal-links.ts'
+import { cellAtPointer, findTerminalLink, markBox } from './terminal-links.ts'
+
+/** A touch shorter and stiller than this is a tap that opens the keyboard; longer stays selection. */
+const TAP = { ms: 400, px: 10 }
+
+/** Focuses the hidden typing field on a plain tap/click without disrupting text selection drags. */
+export function useBodyFocus(
+  body: RefObject<HTMLDivElement | null>,
+  field: RefObject<HTMLTextAreaElement | null>,
+  running: boolean,
+) {
+  const touch = useRef<{ x: number; y: number; at: number } | null>(null)
+  const onClick = () => {
+    if (!running || hasSelectionIn(body.current)) return
+    field.current?.focus({ preventScroll: true })
+  }
+  const onTouchStart = (event: TouchEvent<HTMLDivElement>) => {
+    const one = event.touches[0]
+    touch.current =
+      event.touches.length === 1 && one
+        ? { x: one.clientX, y: one.clientY, at: event.timeStamp }
+        : null
+  }
+  const onTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
+    const began = touch.current
+    const one = event.changedTouches[0]
+    touch.current = null
+    if (!running || began === null || one === undefined) return
+    const still = Math.hypot(one.clientX - began.x, one.clientY - began.y) < TAP.px
+    if (!still || event.timeStamp - began.at > TAP.ms) return
+    if (hasSelectionIn(body.current)) return
+    const input = field.current
+    if (input === null) return
+    event.preventDefault()
+    if (document.activeElement === input) input.blur()
+    input.focus({ preventScroll: true })
+  }
+  return { onClick, onTouchStart, onTouchEnd }
+}
+
+/** Clipboard helpers for copying selected terminal text and pasting from system clipboard. */
+export function useTerminalClipboard(
+  shown: ShownTerminal,
+  body: RefObject<HTMLDivElement | null>,
+  running: boolean,
+  type: (keys: readonly TerminalKey[]) => void,
+) {
+  const copy = useCallback(
+    () =>
+      copyTerminalSelection(shown.screen, body.current?.querySelector('.lx-signin-screen') ?? null),
+    [shown.screen, body],
+  )
+  const paste = useCallback(() => {
+    if (!running || !navigator.clipboard?.readText) return
+    void navigator.clipboard
+      .readText()
+      .then((text) => (text === '' ? undefined : type([{ type: 'paste', text }])))
+      .catch(() => undefined)
+  }, [running, type])
+  return { copy, paste }
+}
+
+/** Builds the clickable link config for a live terminal pane from its cwd and host `post`. */
+export function useTerminalLinks(
+  entry: TerminalEntry | null,
+  mouse: boolean,
+  post: (intent: Intent) => void,
+): TerminalLinksConfig {
+  const sessionCwd = useMaybeSessionScope()?.cwd ?? null
+  const open = useCallback(
+    (target: TerminalLinkTarget, box: LinkBox | null, side: boolean) => {
+      if ('url' in target) askAboutLink(target.url, box)
+      else post({ type: 'file.open', path: target.path, lines: target.lines, side })
+    },
+    [post],
+  )
+  return { cwd: entry?.folder ?? entry?.cwd ?? sessionCwd, mouse, open }
+}
+
+/** Configuration for clickable links and file paths inside a terminal screen. */
+export interface TerminalLinksConfig {
+  readonly cwd: string | null
+  readonly mouse: boolean
+  readonly open: (target: TerminalLinkTarget, box: LinkBox | null, side: boolean) => void
+}
+
+const sameLink = (a: TerminalLink | null, b: TerminalLink | null): boolean => {
+  if (a === b) return true
+  if (a === null || b === null || a.marks.length !== b.marks.length) return false
+  return a.marks.every((m, i) => {
+    const o = b.marks[i]
+    return o !== undefined && m.y === o.y && m.from === o.from && m.to === o.to
+  })
+}
+
+/** Tracks hovered terminal links and opens them on click (without disrupting text selection). */
+export function useScreenLinks(
+  pre: RefObject<HTMLPreElement | null>,
+  measure: RefObject<HTMLSpanElement | null>,
+  screen: TerminalScreen,
+  links: TerminalLinksConfig | undefined,
+) {
+  const [hovered, setHovered] = useState<TerminalLink | null>(null)
+  useEffect(() => setHovered(null), [screen.lines])
+  const hitAt = (event: MouseEvent): TerminalLink | null => {
+    if (links === undefined) return null
+    if (links.mouse && !event.metaKey && !event.ctrlKey) return null
+    const cell = cellAtPointer(pre.current, measure.current, screen, {
+      x: event.clientX,
+      y: event.clientY,
+    })
+    return cell === null ? null : findTerminalLink(screen, cell, links.cwd)
+  }
+  const onMouseMove = (event: MouseEvent) => {
+    const next = hitAt(event)
+    setHovered((prev) => (sameLink(prev, next) ? prev : next))
+  }
+  const onMouseLeave = () => setHovered((prev) => (prev === null ? prev : null))
+  const onClick = (event: MouseEvent) => {
+    if (links === undefined || event.button !== 0 || hasSelectionIn(pre.current)) return
+    const hit = hitAt(event)
+    if (hit === null) return
+    event.preventDefault()
+    event.stopPropagation()
+    const first = hit.marks[0]
+    const box = first ? markBox(pre.current, measure.current, first) : null
+    links.open(hit.target, box, event.metaKey || event.ctrlKey)
+  }
+  return { hovered, onMouseMove, onMouseLeave, onClick }
+}

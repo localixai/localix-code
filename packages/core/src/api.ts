@@ -52,6 +52,7 @@ export const EVENT_KINDS = [
   'retry',
   'network',
   'token',
+  'wake',
   'intent',
   'view.opened',
   'view.closed',
@@ -121,6 +122,9 @@ export type HostEvent =
   | { readonly kind: 'network'; readonly online: boolean }
   /** A fresh token for the account is there: a connection that waited for one is made again. */
   | { readonly kind: 'token' }
+  /** A reason to doubt the connection (the page shown again, the network back, the page
+   *  thawed): a live one proves it is alive (`alive.ts`). */
+  | { readonly kind: 'wake' }
   /**
    * A page's intent, parsed, with a prompt's refs turned into content. The host handles the
    * editor's own intents (`mentions`, `links`, `attach`, `context.pick`, `file.*`, `code.*`,

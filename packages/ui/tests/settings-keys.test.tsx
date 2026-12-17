@@ -76,7 +76,7 @@ test('the shortcuts stand in a section per group, each chord as keycaps', async 
     (title) => title.textContent,
   )
   expect(groups).toEqual(['Project', 'Tabs', 'Pane', 'Edit', 'Window', 'Localix Code'])
-  expect(caps(chip(node, 'New Work Session'))).toEqual(['⌥', '⌘', 'N'])
+  expect(caps(chip(node, 'New Session'))).toEqual(['⌥', '⌘', 'N'])
   expect(caps(chip(node, 'Show a Tab by Its Place'))).toEqual(['⌘', '1…8'])
 })
 
@@ -110,7 +110,7 @@ test('a chord another shortcut has asks, and moves only on Use Here', async () =
   await click(chip(node, 'Settings…'))
   await key('KeyN', 'n', { metaKey: true, altKey: true })
   const ask = node.querySelector('.lx-pref-ask')
-  expect(ask?.textContent).toContain('⌥⌘N is New Work Session’s. Give it to Settings…?')
+  expect(ask?.textContent).toContain('⌥⌘N is New Session’s. Give it to Settings…?')
   expect(bindings().settings).toBe('cmd+,')
   await click(button(node, 'Use Here'))
   expect(bindings().settings).toBe('alt+cmd+n')

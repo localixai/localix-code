@@ -9,14 +9,12 @@
 //! step down and right of the window in front. The system lists the windows in the Window menu;
 //! a menu item goes to the window in front alone.
 
-use tauri::utils::config::WindowEffectsConfig;
-use tauri::window::EffectState;
 use tauri::{
-    AppHandle, LogicalPosition, Manager, TitleBarStyle, WebviewUrl, WebviewWindow,
+    AppHandle, LogicalPosition, Manager, Theme, TitleBarStyle, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder, Wry,
 };
 
-use super::look::material;
+use super::look;
 use super::placement;
 
 /// How far a new window opens from the one in front, down and right (points).
@@ -72,13 +70,13 @@ pub(crate) async fn window_new(app: AppHandle, carry: String) -> Result<String, 
         return Err("what a window carries is the page's address part alone".into());
     }
     let name = free_name(|name| app.get_webview_window(name).is_some());
-    let effects = WindowEffectsConfig {
-        effects: vec![material(false)],
-        state: Some(EffectState::Active),
-        radius: None,
-        color: None,
-        interactive: false,
-    };
+    let existing = in_front(&app)
+        .or_else(|| app.get_webview_window("main"))
+        .or_else(|| app.webview_windows().into_values().next());
+    let is_light = existing
+        .as_ref()
+        .is_some_and(|window| matches!(window.theme(), Ok(Theme::Light)));
+    let effects = look::effects(is_light);
     let mut made = WebviewWindowBuilder::<Wry, _>::new(
         &app,
         &name,
@@ -101,7 +99,10 @@ pub(crate) async fn window_new(app: AppHandle, carry: String) -> Result<String, 
     } else if let Some(at) = cascaded(&app) {
         made = made.position(at.x, at.y);
     }
-    made.build().map_err(|why| why.to_string())?;
+    let window = made.build().map_err(|why| why.to_string())?;
+    if existing.is_none() {
+        look::apply_initial(&window);
+    }
     Ok(name)
 }
 

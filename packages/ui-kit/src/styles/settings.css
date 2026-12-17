@@ -109,6 +109,14 @@
   min-width: 0;
 }
 
+/* A wide control (a set of pictures) under its words takes the column's whole width: a row of its
+   own kind, never one whose control stands beside its words. */
+@container (max-width: 33.99rem) {
+  .lx-settings-row-wide > .lx-settings-row-control {
+    align-items: stretch;
+  }
+}
+
 /* A small control stays beside its label at every width. */
 .lx-settings-row[data-inline='true'] {
   flex-direction: row;
@@ -171,6 +179,7 @@
   overflow: hidden;
   color: var(--lx-fg);
   font-size: var(--lx-type-row, var(--lx-text-lg));
+  font-weight: var(--lx-type-row-weight, 500);
   line-height: var(--lx-leading-row);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -192,5 +201,5 @@
   align-items: center;
   margin: 0;
   color: var(--lx-error);
-  font-size: var(--lx-text-md);
+  font-size: var(--lx-type-second, var(--lx-text-md));
 }

@@ -386,7 +386,7 @@
 .lx-choice[aria-checked='true'] .lx-choice-key {
   background: var(--lx-fg);
   box-shadow: none;
-  color: var(--lx-bg);
+  color: var(--lx-on-ink);
 }
 
 .lx-choice-text {

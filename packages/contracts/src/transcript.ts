@@ -167,7 +167,7 @@ export interface DiffFile {
   readonly hunks: readonly DiffHunk[]
 }
 
-export const BODY_KINDS = ['text', 'diff', 'terminal'] as const
+export const BODY_KINDS = ['text', 'diff', 'terminal', 'image'] as const
 /** What a tool call shows when opened. */
 export type ToolBody =
   | { readonly kind: 'text'; readonly markdown: string }
@@ -180,6 +180,12 @@ export type ToolBody =
       /** The output so far, with ANSI sequences as they came; the ui renders them. */
       readonly output: string
       readonly exit: { readonly code: number | null; readonly signal: string | null } | null
+    }
+  | {
+      readonly kind: 'image'
+      readonly mime: string
+      /** Base64, without a `data:` prefix. */
+      readonly data: string
     }
 
 export interface ToolLocation {

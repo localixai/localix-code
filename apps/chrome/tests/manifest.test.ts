@@ -52,7 +52,10 @@ describe('manifestOf', () => {
   })
 
   test('the toolbar button has a shortcut, which opens the chat as a click does', () => {
-    expect(manifest.commands['_execute_action'].suggested_key.default).toBe('Alt+L')
+    expect(manifest.commands['_execute_action'].suggested_key).toEqual({
+      default: 'Alt+L',
+      mac: 'Command+Shift+L',
+    })
   })
 
   test('drives the page beside the chat with no debugger, and groups tabs when asked', () => {

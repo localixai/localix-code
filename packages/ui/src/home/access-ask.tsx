@@ -35,7 +35,7 @@ const WANTS: Readonly<Record<string, Wants>> = {
     said: 'It can then run any command here, as you.',
     icon: 'terminal',
   },
-  'sessions.start': { title: 'Start Work Sessions', said: '', icon: 'shield' },
+  'sessions.start': { title: 'Start Sessions', said: '', icon: 'shield' },
   'files.write': { title: 'Change Files', said: '', icon: 'shield' },
   'git.write': { title: 'Change Git', said: '', icon: 'shield' },
 }

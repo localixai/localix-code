@@ -2,7 +2,8 @@
  * The web's host on a test page (bundled by `bun build` for the rig's browser tests, beside
  * transport-relay's own entry): the real `Machines` and `machineHost`, the page's network handed
  * to them, and the page's view of each machine kept by the view's own reducer, as a screen keeps
- * it. A test reads of a machine each connection phase the core said in order, the problem's
+ * it; the page's moments to doubt its connections handed to them too (`followDoubt`). A test
+ * reads of a machine each connection phase the core said in order, the problem's
  * title, whether it was recovering, how often the list was answered, and from the view its tasks,
  * its open sessions with their questions and text, and the terminal shown with its screen's text;
  * `webAct` is a page's intent to a machine's core, `webRead` a read of the task open through the
@@ -21,7 +22,7 @@ import type { PageClient } from '@localix-code/runtime'
 import type { Scope } from '@localix-code/transport-relay'
 import { apply, EMPTY_STATE } from '@localix-code/view'
 
-import { followNetwork } from '../../src/host/lifecycle.ts'
+import { followDoubt, followNetwork } from '../../src/host/lifecycle.ts'
 import { Machines } from '../../src/host/machines.ts'
 import { machineHost, relayConnect } from '../../src/host/relay-host.ts'
 import type { Condition } from './waiters.ts'
@@ -49,6 +50,7 @@ interface Kept {
 
 const machines = new Machines()
 followNetwork(window, machines)
+followDoubt(window, machines)
 const kept = new Map<string, Kept>()
 const hosts = new Map<string, PageClient>()
 const readers = new Map<string, ReturnType<typeof taskReader>>()

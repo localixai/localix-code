@@ -54,7 +54,7 @@ function panelFor(asked: Asked): Shown {
 const PANELS: {
   readonly [S in Shown]: { readonly title: string; readonly label: string; readonly close: string }
 } = {
-  chats: { title: 'Chats', label: 'Chat history', close: 'Close history' },
+  chats: { title: 'Sessions', label: 'Session history', close: 'Close history' },
   settings: { title: 'Settings', label: 'Settings', close: 'Close settings' },
 }
 

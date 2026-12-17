@@ -8,8 +8,9 @@
 import { describe, expect, test } from 'bun:test'
 
 import type { PageState, WebPages } from '@localix-code/ui'
-import { createDocsStore, pageOf } from '@localix-code/ui'
+import { createDocsStore, createPageStore, pageOf } from '@localix-code/ui'
 
+import { agentWindow } from '../src/host/agent-window.ts'
 import { windowPages } from '../src/host/hands/window-hands.ts'
 import type { PageProbes } from '../src/host/platform/port.ts'
 
@@ -26,6 +27,7 @@ function fakePages() {
   const states = new Map<string, PageState>()
   const followers = new Map<string, Set<(state: PageState) => void>>()
   const opened: string[] = []
+  const went: string[] = []
   const tell = (id: string, state: PageState) => {
     states.set(id, state)
     for (const heard of followers.get(id) ?? []) heard(state)
@@ -56,7 +58,10 @@ function fakePages() {
     close: () => undefined,
     place: () => undefined,
     go: (id, to) => {
-      if (typeof to === 'object') load(id, to.url)
+      if (typeof to === 'object') {
+        went.push(`${id} ${to.url}`)
+        load(id, to.url)
+      }
     },
     follow: (id, heard) => {
       const own = followers.get(id) ?? new Set()
@@ -71,7 +76,7 @@ function fakePages() {
     pick: () => Promise.resolve(null),
     live: () => [...states.keys()],
   }
-  return { pages, opened }
+  return { pages, opened, went, tell }
 }
 
 /** The address page `id` shows now, as its last state told. */
@@ -94,7 +99,7 @@ function rig() {
     'docs',
     () => undefined,
   )
-  const { pages, opened } = fakePages()
+  const { pages, opened, went, tell } = fakePages()
   // The window draws a new page tab as it comes, and its page starts at the tab's address, as
   // `WebDoc` does on mount.
   docs.subscribe(() => {
@@ -130,7 +135,7 @@ function rig() {
       const page = pageOf(doc)
       return page === null ? [] : [page.id]
     })
-  return { window, docs, opened, asked, pageIds }
+  return { window, docs, pages, opened, went, tell, asked, pageIds }
 }
 
 const text = (answer: unknown): string =>
@@ -138,17 +143,17 @@ const text = (answer: unknown): string =>
 
 describe("the agent's hands in the window's pages", () => {
   test('a page opened is a tab of its chat alone, started at the address and read', async () => {
-    const { window, opened, pageIds } = rig()
+    const { window, opened, went, pageIds } = rig()
     const hands = window.hands('chat-1')
     const said = text(await hands.acts['open']?.({ action: 'open', url: 'localhost:3000' }))
     const [id] = pageIds('chat-1')
     expect(id).toBeDefined()
     expect(pageIds('chat-2')).toEqual([])
-    // The window starts the new tab at its blank; the hands move it to the address.
-    expect(opened).toEqual([`${id} about:blank`])
+    // The new tab opens directly at the asked address and never calls pages.go redundantly.
+    expect(opened).toEqual([`${id} http://localhost:3000`])
+    expect(went).toEqual([])
     expect(said).toStartWith(`p:${id} (browser): Opened http://localhost:3000.`)
     expect(said).toContain('button "Pay"')
-    // The page is read once the asked address has loaded, never at the blank it began at.
     expect(said).toContain('http://localhost:3000')
     expect(said).not.toContain('about:blank')
     expect(hands.owns(null)).toBe(true)
@@ -158,6 +163,46 @@ describe("the agent's hands in the window's pages", () => {
     ])
   })
 
+  test('re-opening the same already-loaded URL returns without redundantly navigating', async () => {
+    const { window, went, pageIds } = rig()
+    const hands = window.hands('c')
+    await hands.acts['open']?.({ action: 'open', url: 'localhost:3000' })
+    const [id] = pageIds('c')
+    const again = text(
+      await hands.acts['open']?.({ action: 'open', tab: `p:${id}`, url: 'localhost:3000' }),
+    )
+    expect(again).toStartWith(`p:${id} (browser): Opened http://localhost:3000.`)
+    expect(went).toEqual([])
+  })
+
+  test('a tab stuck loading about:blank does not block navigating to the requested URL', async () => {
+    const { window, docs, tell, went } = rig()
+    const hands = window.hands('c')
+    // Simulate a pre-existing tab stuck in loading on about:blank (never commits an epoch).
+    drawn.ids.add('stuck')
+    docs.change('c', (now) => ({
+      ...now,
+      docs: [...now.docs, { kind: 'page', id: 'stuck', url: 'about:blank' }],
+      front: 'p:stuck',
+    }))
+    tell('stuck', {
+      url: 'about:blank',
+      title: '',
+      loading: true,
+      back: false,
+      forward: false,
+      failed: null,
+      epoch: null,
+    })
+    const said = text(
+      await hands.acts['open']?.({ action: 'open', tab: 'p:stuck', url: 'localhost:3000' }),
+    )
+    expect(said).toStartWith('p:stuck (browser): Opened http://localhost:3000.')
+    expect(went).toEqual(['stuck http://localhost:3000'])
+  })
+})
+
+describe("acting in the window's pages and Chrome access", () => {
   test('an act goes through the probe on the snapshot the agent read', async () => {
     const { window, asked } = rig()
     const hands = window.hands('c')
@@ -218,5 +263,21 @@ describe("the agent's hands in the window's pages", () => {
       (error: unknown) => (error instanceof Error ? error.message : String(error)),
     )
     expect(why).toStartWith('there is no page `p:other` beside this chat')
+  })
+
+  test('agentWindow offers Chrome access even when the host has no internal pages', () => {
+    const { docs } = rig()
+    const store = createPageStore({ post: () => undefined, saved: null, save: () => undefined })
+    const win = agentWindow({ store, docs, act: () => undefined }, null)
+    try {
+      expect(win.hands).toBeUndefined()
+      expect(win.chrome).toBeDefined()
+      expect(win.chrome?.()).toMatchObject({
+        agentAccess: expect.any(Boolean),
+        agentChrome: expect.any(Boolean),
+      })
+    } finally {
+      win.release()
+    }
   })
 })

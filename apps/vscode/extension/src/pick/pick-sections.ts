@@ -10,7 +10,7 @@ const SECTIONS = [
   'Files & Folders',
   'Symbols',
   'Git',
-  'Chats',
+  'Sessions',
   'GitHub',
   'Browse',
 ] as const
@@ -23,7 +23,7 @@ const BY_GROUP: Readonly<Record<SuggestionGroup, Section>> = {
   folders: 'Files & Folders',
   symbols: 'Symbols',
   git: 'Git',
-  sessions: 'Chats',
+  sessions: 'Sessions',
   github: 'GitHub',
   kinds: 'Browse',
 }

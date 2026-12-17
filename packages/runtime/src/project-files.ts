@@ -78,11 +78,22 @@ const done = (call: Promise<unknown>): Promise<string | null> =>
     (error: unknown) => sayWhy(error),
   )
 
+/** Splits an absolute path into `{ root, path }` for localixd; relative paths keep `root`. */
+export function fileTarget(
+  root: string,
+  path: string,
+): { readonly root: string; readonly path: string } {
+  if (!path.startsWith('/')) return { root, path }
+  const clean = path.length > 1 ? path.replace(/\/+$/, '') : path
+  const slash = clean.lastIndexOf('/')
+  return { root: slash <= 0 ? '/' : clean.slice(0, slash), path: clean.slice(slash + 1) }
+}
+
 export function filesOf(request: Request, root: string) {
   return {
     open: async (path: string): Promise<Opened> => {
       try {
-        const read = await request('_ai.localix/files/read', { root, path })
+        const read = await request('_ai.localix/files/read', fileTarget(root, path))
         // A whole read always carries its hash; only a slice has none, and this never asks one.
         if (read.text !== undefined && read.hash !== undefined) {
           return { text: read.text, hash: read.hash }
@@ -95,7 +106,10 @@ export function filesOf(request: Request, root: string) {
     },
     bytes: async (path: string): Promise<Bytes> => {
       try {
-        const read = await request('_ai.localix/files/read', { root, path, bytes: true })
+        const read = await request('_ai.localix/files/read', {
+          ...fileTarget(root, path),
+          bytes: true,
+        })
         if (read.data !== undefined) return { data: decoded(read.data) }
         return read.tooLarge ? { tooLarge: read.size } : { note: NOTES.binary }
       } catch (error) {
@@ -105,7 +119,11 @@ export function filesOf(request: Request, root: string) {
     },
     save: async (path: string, text: string, base: string | null): Promise<Saved> => {
       try {
-        const kept = await request('_ai.localix/files/write', { root, path, text, base })
+        const kept = await request('_ai.localix/files/write', {
+          ...fileTarget(root, path),
+          text,
+          base,
+        })
         return { hash: kept.hash }
       } catch (error) {
         if (error instanceof RpcError && error.code === CONFLICT) return { conflict: true }

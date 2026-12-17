@@ -155,6 +155,7 @@
   max-width: 100%;
   font-size: var(--lx-type-project, calc(var(--lx-text-xl) + var(--lx-space-0)));
   font-weight: var(--lx-type-project-weight, 600);
+  letter-spacing: -0.018em;
   line-height: calc(var(--lx-text-xl) + var(--lx-space-3));
 }
 
@@ -272,6 +273,7 @@ button.lx-places-title:active {
   overflow: hidden;
   font-size: var(--lx-type-place, var(--lx-text-lg));
   font-weight: var(--lx-type-place-weight, 600);
+  letter-spacing: -0.018em;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -309,6 +311,7 @@ button.lx-places-title:active {
   color: var(--lx-type-section-ink, var(--lx-fg-soft));
   font-size: var(--lx-type-section, var(--lx-text-sm));
   font-weight: var(--lx-type-section-weight, 600);
+  letter-spacing: -0.01em;
 }
 
 .lx-places-rows {
@@ -329,18 +332,75 @@ button.lx-places-title:active {
   min-height: calc(var(--lx-space-8) + var(--lx-space-6));
   padding: var(--lx-space-3) var(--lx-nav-edge);
   border: 0;
-  background: var(--lx-bg);
+  background: transparent;
   color: var(--lx-fg);
   text-align: left;
   transition: opacity var(--lx-duration-item) var(--lx-ease-soft);
 }
 
-/* A hairline between rows of a group, from the words' edge, as a phone's lists draw it. */
-.lx-places-rows > :is(.lx-places-row, .lx-swipe) + :is(.lx-places-row, .lx-swipe) {
+/* A row with a visible trailing Manage button beside it (`machines-over.tsx`). */
+.lx-places-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: transparent;
+}
+
+.lx-places-item > .lx-places-row {
+  flex: 1;
+  min-width: 0;
+  padding-inline-end: var(--lx-space-2);
+}
+
+.lx-places-item > .lx-icon-button {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--lx-touch);
+  height: var(--lx-touch);
+  margin-inline-end: var(--lx-nav-inset);
+  background: transparent;
+  color: var(--lx-fg-soft);
+}
+
+.lx-places-item > .lx-icon-button:active {
+  background: transparent;
+  opacity: 0.55;
+  transform: none;
+}
+
+/* Minimalist inset selection highlight for the active computer or project, aligned to the 24px
+   drawer edge without adding a checkmark icon. */
+.lx-places-item:has(> .lx-places-row[aria-current='true'])::after,
+.lx-places-row[aria-current='true']:not(.lx-places-item > .lx-places-row)::after {
+  position: absolute;
+  inset: var(--lx-space-0) var(--lx-space-3);
+  border-radius: var(--lx-radius-3);
+  background: var(--lx-veil-2);
+  content: '';
+  pointer-events: none;
+}
+
+.lx-places-row > * {
   position: relative;
 }
 
-.lx-places-rows > :is(.lx-places-row, .lx-swipe) + :is(.lx-places-row, .lx-swipe)::before {
+.lx-places-row[aria-current='true'] .lx-places-name {
+  font-weight: 500;
+}
+
+/* A hairline between rows of a group, from the words' edge, as a phone's lists draw it; stepped
+   aside where an inset selection pill already separates the chosen row. */
+.lx-places-rows
+  > :is(.lx-places-row, .lx-places-item, .lx-swipe)
+  + :is(.lx-places-row, .lx-places-item, .lx-swipe) {
+  position: relative;
+}
+
+.lx-places-rows
+  > :is(.lx-places-row, .lx-places-item, .lx-swipe)
+  + :is(.lx-places-row, .lx-places-item, .lx-swipe)::before {
   position: absolute;
   top: 0;
   right: 0;
@@ -350,6 +410,15 @@ button.lx-places-title:active {
   background: var(--lx-line);
   content: '';
   pointer-events: none;
+}
+
+.lx-places-rows
+  > :is(.lx-places-row, .lx-places-item, .lx-swipe):has([aria-current='true'])
+  + :is(.lx-places-row, .lx-places-item, .lx-swipe)::before,
+.lx-places-rows
+  > :is(.lx-places-row, .lx-places-item, .lx-swipe)
+  + :is(.lx-places-row, .lx-places-item, .lx-swipe):has([aria-current='true'])::before {
+  background: transparent;
 }
 
 .lx-places-row:active {
@@ -374,11 +443,22 @@ button.lx-places-title:active {
 .lx-places-name {
   font-size: var(--lx-type-row, var(--lx-text-md));
   font-weight: var(--lx-type-row-weight, 400);
+  letter-spacing: -0.01em;
 }
 
 .lx-places-detail {
   color: var(--lx-type-second-ink, var(--lx-fg-soft));
   font-size: var(--lx-type-second, var(--lx-text-sm));
+}
+
+.lx-places-value {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  color: var(--lx-type-second-ink, var(--lx-fg-soft));
+  font-size: var(--lx-type-second, var(--lx-text-sm));
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .lx-places-end {
@@ -713,7 +793,7 @@ button.lx-places-title:active {
 }
 
 /* The foot floats over the pages: the primary action at the left, the capsule at the right, or
-   the search field and its stop while searching; the pages fade out under it. */
+   the search field and its stop while searching; the pages fade out cleanly behind it. */
 .lx-nav-foot {
   position: absolute;
   right: 0;
@@ -723,9 +803,19 @@ button.lx-places-title:active {
   align-items: center;
   justify-content: space-between;
   gap: var(--lx-space-3);
-  padding: var(--lx-space-5) var(--lx-nav-edge) var(--lx-space-3);
-  background: linear-gradient(to top, var(--lx-bg) 30%, transparent);
+  padding: var(--lx-space-7) var(--lx-nav-edge) var(--lx-space-3);
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    var(--lx-bg) 52%,
+    color-mix(in srgb, var(--lx-bg) 82%, transparent) 78%,
+    transparent
+  );
   animation: lx-nav-arrive var(--lx-duration-item) var(--lx-ease-soft);
+}
+
+.lx-nav-foot > * {
+  pointer-events: auto;
 }
 
 @keyframes lx-nav-arrive {
@@ -748,13 +838,14 @@ button.lx-places-title:active {
   border: 0;
   border-radius: var(--lx-radius-round);
   background: var(--lx-fg);
-  color: var(--lx-bg);
+  color: var(--lx-on-ink);
   font-size: var(--lx-text-md);
   font-weight: 500;
   transition: transform var(--lx-duration-item) var(--lx-ease-soft);
 }
 
 .lx-nav-new:active {
+  background: color-mix(in srgb, var(--lx-fg) 84%, var(--lx-bg));
   transform: scale(0.97);
 }
 
@@ -791,9 +882,9 @@ button.lx-places-title:active {
 }
 
 .lx-nav-capsule > button:active,
-.lx-nav-new:active,
 .lx-nav-round:active {
   background: var(--lx-veil-3);
+  transform: scale(0.95);
 }
 
 .lx-nav-new:focus-visible,
@@ -840,7 +931,9 @@ button.lx-places-title:active {
     animation: none;
   }
 
-  .lx-nav-new:active {
+  .lx-nav-new:active,
+  .lx-nav-capsule > button:active,
+  .lx-nav-round:active {
     transform: none;
   }
 }

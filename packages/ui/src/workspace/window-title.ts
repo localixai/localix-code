@@ -19,13 +19,14 @@ export interface TitleState {
 }
 
 /**
- * The name of the chat shown in the project `folder`: its title, "Untitled chat" for one without,
- * and while it is new (not sent yet) "Work Session N", the number it will have among the project's.
+ * The name of the session shown in the project `folder`: its title, "Untitled session" for one
+ * without, and "New Session" while no started session is selected.
  */
 export function chatName(state: TitleState, folder: string): string {
+  if (state.chosen === null) return 'New Session'
   const mine = state.sessions.filter((row) => inFolders(row.cwd, [folder]))
   const chat = mine.find((row) => row.id === state.chosen)
-  return chat ? chat.title.trim() || 'Untitled chat' : `Work Session ${mine.length + 1}`
+  return chat ? chat.title.trim() || 'Untitled session' : 'New Session'
 }
 
 /** The title for a project `folder` (none: the machine's name alone). */

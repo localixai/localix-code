@@ -83,29 +83,48 @@ function readGiven(text: string): { readonly given: Given; readonly deadline: nu
     : null
 }
 
+/** Maximum wait for short session-service HTTP calls so a frozen mobile tab fetch cannot hang. */
+const HTTP_TIMEOUT_MS = 10_000
+
+const timeoutSignal = (): AbortSignal | undefined =>
+  typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+    ? AbortSignal.timeout(HTTP_TIMEOUT_MS)
+    : undefined
+
+const withTimeout = (init: RequestInit): RequestInit => {
+  const signal = timeoutSignal()
+  return signal === undefined ? init : { ...init, signal }
+}
+
 export function sessionAsks(deps: SessionDeps): SessionAsks {
   const get = (path: string): Promise<string> =>
     deps
-      .fetch(`${deps.base}${path}`, { credentials: 'same-origin', cache: 'no-store' })
+      .fetch(`${deps.base}${path}`, withTimeout({ credentials: 'same-origin', cache: 'no-store' }))
       .then(answered)
   const post = (path: string, body?: unknown): Promise<string> =>
     deps
-      .fetch(`${deps.base}${path}`, {
-        method: 'POST',
-        credentials: 'same-origin',
-        cache: 'no-store',
-        headers: { ...OWN, 'content-type': 'application/json' },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      })
+      .fetch(
+        `${deps.base}${path}`,
+        withTimeout({
+          method: 'POST',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { ...OWN, 'content-type': 'application/json' },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        }),
+      )
       .then(answered)
   const remove = (path: string): Promise<string> =>
     deps
-      .fetch(`${deps.base}${path}`, {
-        method: 'DELETE',
-        credentials: 'same-origin',
-        cache: 'no-store',
-        headers: { ...OWN },
-      })
+      .fetch(
+        `${deps.base}${path}`,
+        withTimeout({
+          method: 'DELETE',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { ...OWN },
+        }),
+      )
       .then(answered)
   return {
     log: (after) => get(`/log?after=${after}`),

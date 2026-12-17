@@ -52,11 +52,13 @@ let told = ''
  */
 export function windowLight(light: boolean): void {
   const window = bridge()
-  window?.setLight?.(light)
+  if (window === undefined) return
   const hex = hexOf(getComputedStyle(document.body).backgroundColor)
-  if (hex === null || hex === told || window?.setGround === undefined) return
-  told = hex
-  window.setGround(hex)
+  if (hex !== null && hex !== told && window.setGround !== undefined) {
+    told = hex
+    window.setGround(hex)
+  }
+  window.setLight?.(light)
 }
 
 export const windowToBack = (): void => bridge()?.toBack?.()

@@ -168,9 +168,9 @@ test('a drawer tab pressed is chosen at once, and the pages come to it past thos
   await page.waitForTimeout(800)
   await expect(tab('Terminals')).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('tabpanel', { name: 'Terminals' })).not.toHaveAttribute('inert')
-  await tab('Chats').click()
+  await tab('Sessions').click()
   await page.waitForTimeout(800)
-  await expect(tab('Chats')).toHaveAttribute('aria-selected', 'true')
+  await expect(tab('Sessions')).toHaveAttribute('aria-selected', 'true')
 })
 
 test('Git on a finger: a row’s sheet, its discard asked first, a diff’s steps', async ({

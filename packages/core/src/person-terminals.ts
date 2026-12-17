@@ -26,6 +26,14 @@ import type { CallError } from './link.ts'
 import type { TermAction } from './state.ts'
 import { onTerminalExited, onTerminalFrame } from './sign-in-terminal.ts'
 import { changeEntry, dropEntry, titleOf } from './terminal-entries.ts'
+import {
+  dropTermFlow,
+  onResizeSettled,
+  onScrollSettled,
+  queueResize,
+  queueScroll,
+  resetTermFlow,
+} from './terminal-flow.ts'
 import { ask, letGo, panesOf, show, showing, shownOf } from './terminal-panes.ts'
 import { typedIn } from './terminal-told.ts'
 import { frameOf, keyOf } from './terminal-wire.ts'
@@ -77,12 +85,14 @@ export function showTerminal(tx: Tx, pane: string, id: string, size: CellSize): 
   if (there !== null) return show(tx, pane, there)
   const listed = tx.state.view.terminals.list?.find((each) => each.id === id)
   show(tx, pane, { ...viewing(id, cols, rows), title: listed?.title ?? null })
-  ask(tx, '_ai.localix/terminals/attach', { terminalId: id }, { action: 'attach', pane })
-  ask(tx, '_ai.localix/terminals/resize', { terminalId: id, cols, rows }, { action: 'other', pane })
+  ask(tx, '_ai.localix/terminals/attach', { terminalId: id }, { action: 'attach', pane, id })
+  queueResize(tx, { pane, id }, { cols, rows }, { fallback: { cols, rows }, force: true })
 }
 
 export function hideTerminal(tx: Tx, pane: string): void {
+  const id = shownId(shownOf(tx, pane))
   letGo(tx, pane)
+  if (id !== null && showing(tx, id).length === 0) dropTermFlow(tx, id)
   listTerminals(tx)
 }
 
@@ -109,27 +119,30 @@ export function resizeTerminal(tx: Tx, pane: string, cols: number, rows: number)
   const running = runningIn(tx, pane)
   if (running === null) return
   const { screen } = running.shown
-  if (screen.cols === cols && screen.rows === rows) return
-  ask(
+  queueResize(
     tx,
-    '_ai.localix/terminals/resize',
-    { terminalId: running.id, cols, rows },
-    { action: 'other', pane },
+    { pane, id: running.id },
+    { cols, rows },
+    { fallback: { cols: screen.cols, rows: screen.rows } },
   )
 }
 
 export function scrollTerminal(tx: Tx, pane: string, by: number | null): void {
   const id = shownId(shownOf(tx, pane))
   if (id === null || by === 0) return
-  if (by === null)
-    ask(tx, '_ai.localix/terminals/scrollTo', { terminalId: id }, { action: 'other', pane })
-  else
-    ask(
-      tx,
-      '_ai.localix/terminals/scroll',
-      { terminalId: id, by: Math.trunc(by) },
-      { action: 'other' },
-    )
+  queueScroll(tx, pane, id, by)
+}
+
+/** Settles an in-flight scroll or resize for `id`, flushing any coalesced work. */
+export function onTermSettled(
+  tx: Tx,
+  action: TermAction,
+  pane: string = MAIN_PANE,
+  id?: string,
+): void {
+  if (id === undefined) return
+  if (action === 'scroll') onScrollSettled(tx, pane, id)
+  else if (action === 'resize') onResizeSettled(tx, pane, id)
 }
 
 /** A step of the find in pane `pane`'s terminal; the frames that follow carry where it stands. */
@@ -141,6 +154,7 @@ export function findInTerminal(tx: Tx, pane: string, step: TerminalFindStep): vo
 
 export function closeTerminal(tx: Tx, id: string): void {
   for (const pane of showing(tx, id)) show(tx, pane, null)
+  dropTermFlow(tx, id)
   ask(tx, '_ai.localix/terminals/close', { terminalId: id }, { action: 'other' })
   listTerminals(tx)
 }
@@ -178,17 +192,18 @@ const failedWhy = (error: CallError): string =>
 
 export function onTermFailed(
   tx: Tx,
-  action: TermAction,
+  tag: { readonly action: TermAction; readonly pane?: string; readonly id?: string },
   error: CallError,
-  pane: string = MAIN_PANE,
 ): void {
-  log(tx, 'warn', `a terminal's ${action} failed: ${error.message}`)
+  const pane = tag.pane ?? MAIN_PANE
+  log(tx, 'warn', `a terminal's ${tag.action} failed: ${error.message}`)
+  onTermSettled(tx, tag.action, pane, tag.id)
   const shown = shownOf(tx, pane)
   if (shown === null) return
-  if (action === 'attach' && shown.state.at === 'recovering') {
+  if (tag.action === 'attach' && shown.state.at === 'recovering') {
     return notReached(tx, pane, shown, error)
   }
-  const lost = (action === 'open' && shown.state.at === 'opening') || action === 'attach'
+  const lost = (tag.action === 'open' && shown.state.at === 'opening') || tag.action === 'attach'
   if (lost) show(tx, pane, { ...shown, state: { at: 'failed', why: failedWhy(error) } })
 }
 
@@ -224,6 +239,7 @@ const LIVE: { readonly [A in ShownTerminal['state']['at']]: boolean } = {
  * opened, and is not opened a second time.
  */
 export function terminalsConnected(tx: Tx): void {
+  resetTermFlow(tx)
   ask(tx, '_ai.localix/terminals/follow', {}, { action: 'follow' })
   listTerminals(tx)
   const attached = new Set<string>()
@@ -261,6 +277,7 @@ export function onAnyTerminalExited(tx: Tx, params: TerminalsExitedNotification)
   // no end is recorded (its program's echo of the hang-up is not news).
   if (params.closed === true) {
     for (const pane of showing(tx, params.terminalId)) show(tx, pane, null)
+    dropTermFlow(tx, params.terminalId)
     dropEntry(tx, params.terminalId)
     return onTerminalExited(tx, params)
   }

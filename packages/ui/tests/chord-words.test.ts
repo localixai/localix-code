@@ -31,6 +31,6 @@ test('a keyboard reads the chord; a touch screen is offered none', () => {
   expect(keyWords('search')).toBe('')
 })
 
-test('a new chat is offered as a work session', () => {
-  expect(NEW_WORK_SESSION).toBe('New Work Session')
+test('a new session is offered as New Session', () => {
+  expect(NEW_WORK_SESSION).toBe('New Session')
 })

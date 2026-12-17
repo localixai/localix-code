@@ -32,9 +32,13 @@
   --lx-first-note: var(--lx-text-lg);
   --lx-first-title: calc(var(--lx-text-display) + var(--lx-space-1));
   --lx-leading: 1.55;
+  /* Running text, a chat's answer and the person's words: its size and 8, a whole pixel (21 on the
+     desktop's 13, 24 on a phone's 16). */
+  --lx-leading-prose: calc(var(--lx-text-md) + var(--lx-space-3));
 
   /* Ground and ink. */
   --lx-bg: #0b0b0b;
+  --lx-ground: var(--lx-bg);
   --lx-fg: #f4f4f2;
   /* The colour mode's pictures: a light and a dark window in small, whatever the page's scheme. */
   --lx-mini-paper-light: oklch(0.98 0 0);
@@ -71,6 +75,7 @@
 
   /* Floating panels: menus, pickers, popovers. */
   --lx-popover-bg: #161615;
+  --lx-raised: var(--lx-popover-bg);
   --lx-popover-fg: var(--lx-fg);
   --lx-popover-border: var(--lx-line-strong);
   --lx-shadow-color: rgb(0 0 0 / 0.45);
@@ -210,11 +215,15 @@
   --lx-z-overlay: 100;
   --lx-z-popover: 1000;
   --lx-z-dialog: 2000;
+  --lx-z-drawer: 2000;
+  --lx-z-float: 2100;
   --lx-z-toast: 3000;
   --lx-z-tooltip: 4000;
   --lx-control-sm: 22px;
   --lx-control-md: 26px;
   --lx-control-lg: 30px;
+  --lx-touch: 44px;
+  --lx-disabled-opacity: 0.45;
   /* Everything a person types or picks in (a field, a search, a choice, a stepper): one height. */
   --lx-field-height: 28px;
 
@@ -321,14 +330,18 @@
   --lx-ground: light-dark(#f7f7f7, #070707);
   --lx-bg: var(--lx-ground);
   --lx-side-bg: var(--lx-bg);
-  --lx-fg: color-mix(in srgb, var(--lx-tone) 90%, transparent);
+  /* The three inks, a clear ladder (owner 2026-12-17, the type read "raw": 90, 78 and 62 made the
+     second voice nearly the first): the text 92%, the second voice 64% and the third 50% in the
+     dark; in the light 76% and 64%, where less would fall under 4.5 to 1 on the page and on a
+     menu's white (`apps/catalog/tests/type-roles.e2e.test.ts` holds each). */
+  --lx-fg: color-mix(in srgb, var(--lx-tone) 92%, transparent);
   --lx-fg-soft: light-dark(
-    color-mix(in srgb, #1d1d1f 82%, transparent),
-    color-mix(in srgb, #ececec 78%, transparent)
+    color-mix(in srgb, #1d1d1f 76%, transparent),
+    color-mix(in srgb, #ececec 64%, transparent)
   );
   --lx-fg-faint: light-dark(
-    color-mix(in srgb, #1d1d1f 68%, transparent),
-    color-mix(in srgb, #ececec 62%, transparent)
+    color-mix(in srgb, #1d1d1f 64%, transparent),
+    color-mix(in srgb, #ececec 50%, transparent)
   );
   --lx-icon-fg: var(--lx-fg-soft);
 
@@ -400,13 +413,10 @@
      on glass the window's tone over a blur of what is under it (page.css). */
   --lx-raised: light-dark(#fff, #0f0f0f);
   --lx-popover-bg: var(--lx-raised);
-  /* A browser's own frost: what floats takes the raised ground's colour, mostly opaque, over a
-     blur of the page under it (page.css), so a menu is the page's dark, not a slab of grey. */
-  --lx-frost-tone: light-dark(rgb(255 255 255 / 0.8), rgb(15 15 15 / 0.86));
   --lx-popover-solid: var(--lx-raised);
   --lx-popover-fg: var(--lx-fg);
   --lx-popover-border: var(--lx-veil-3);
-  --lx-popover-hover: var(--lx-veil-2);
+  --lx-popover-hover: var(--lx-veil-3);
   --lx-glass-tone: light-dark(rgb(250 250 252 / 0.55), rgb(10 10 10 / 0.7));
   --lx-glass-blur: blur(30px) saturate(1.6);
   --lx-shadow-color: light-dark(rgb(0 0 0 / 0.19), rgb(0 0 0 / 0.7));
@@ -426,6 +436,7 @@
   /* The accent is the text's own colour; a pick in a list a grey fill with the text as it was. */
   --lx-ink: var(--lx-tone);
   --lx-on-ink: var(--lx-ground);
+  --lx-on-error: var(--lx-ground);
   --lx-focus: color-mix(in srgb, var(--lx-tone) 50%, transparent);
   --lx-link: var(--lx-tone);
   --lx-link-active: var(--lx-tone);
@@ -503,6 +514,26 @@
   }
 }
 
+:root[data-look='window'][data-contrast],
+:root[data-look='window'][data-place='editor'][data-contrast] {
+  --lx-fg: var(--lx-tone);
+  --lx-fg-soft: color-mix(in srgb, var(--lx-tone) 90%, transparent);
+  --lx-fg-faint: color-mix(in srgb, var(--lx-tone) 78%, transparent);
+  --lx-veil-1: color-mix(in srgb, var(--lx-tone) 10%, transparent);
+  --lx-veil-2: color-mix(in srgb, var(--lx-tone) 20%, transparent);
+  --lx-veil-3: color-mix(in srgb, var(--lx-tone) 30%, transparent);
+  --lx-veil-4: color-mix(in srgb, var(--lx-tone) 40%, transparent);
+  --lx-line: color-mix(in srgb, var(--lx-tone) 45%, transparent);
+  --lx-edge: color-mix(in srgb, var(--lx-tone) 45%, transparent);
+  --lx-edge-hover: color-mix(in srgb, var(--lx-tone) 55%, transparent);
+  --lx-edge-focus: var(--lx-tone);
+  --lx-focus: var(--lx-tone);
+  --lx-error: light-dark(#a1121b, #ff9b9b);
+  --lx-warning: light-dark(#8a3d00, #ffb46b);
+  --lx-ok: light-dark(#0f6b2c, #6ee08f);
+  --lx-info: light-dark(#0050a8, #8cc4ff);
+}
+
 /* The window told inactive (`data-inactive`): the chrome recedes as the system's does. The
    accent and a selection turn the system's grey, the ring fades, a field typed in keeps only its
    resting edge, and lines lighten. */
@@ -518,6 +549,10 @@
   :root[data-look='window'][data-inactive] {
     --lx-line: color-mix(in srgb, var(--lx-tone) 30%, transparent);
   }
+}
+
+:root[data-look='window'][data-contrast][data-inactive] {
+  --lx-line: color-mix(in srgb, var(--lx-tone) 30%, transparent);
 }
 
 /* A phone (the window's look under 40rem, as `usePhone` reads it; an editor's or a side panel's
@@ -555,7 +590,7 @@
     --lx-type-project-weight: 600;
     --lx-type-section: var(--lx-text-sm);
     --lx-type-section-weight: 600;
-    --lx-type-section-ink: var(--lx-fg-soft);
+    --lx-type-section-ink: var(--lx-fg);
     --lx-type-row: var(--lx-text-md);
     --lx-type-row-weight: 400;
     --lx-type-second: var(--lx-text-sm);
@@ -564,6 +599,10 @@
     --lx-type-meta-weight: 400;
     --lx-type-meta-ink: var(--lx-fg-soft);
     --lx-settings-head-rule: none;
+    /* A row's 16 on a 22 line and every second line's 14 on a 20: the desktop's 20 and 18 were
+       set for its 13 and 12, and left a phone's lines cramped. */
+    --lx-leading-row: 22px;
+    --lx-leading-hint: 20px;
     --lx-menu-line: calc(var(--lx-text-md) + var(--lx-space-1));
     --lx-send-size: calc(var(--lx-space-8) + var(--lx-space-3));
     --lx-send-radius: var(--lx-radius-round);

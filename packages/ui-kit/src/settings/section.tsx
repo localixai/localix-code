@@ -2,7 +2,8 @@
  * A settings section and its rows (PLT-017), as `styles/settings.css` draws them: no card under
  * anything. A section is its title over a hairline, then rows divided by hairlines. A row is a
  * label with its control (`SettingsRow`, the control under the label when the column is narrow,
- * unless it is small enough to stay `inline`)
+ * unless it is small enough to stay `inline`; a `wide` one, a set of pictures, then takes the
+ * column's whole width and is a row of its own kind)
  * or a thing held (`SettingsItemRow`: its mark, its name and a muted line, its actions on the
  * right at every width); `SettingsNotice` says, as a row, what the section's last change could
  * not do.
@@ -48,11 +49,16 @@ export function SettingsRow(props: {
   readonly hint?: ReactNode
   /** A small control (a picture, a switch) stays on the right at every width, never under. */
   readonly inline?: boolean
+  /** A control as wide as it can be (a set of pictures): under its words, the column's width. */
+  readonly wide?: boolean
   readonly children: ReactNode
 }) {
   const Label = props.labelFor === undefined ? 'p' : 'label'
   return (
-    <div className="lx-settings-row" data-inline={props.inline === true ? 'true' : undefined}>
+    <div
+      className={props.wide === true ? 'lx-settings-row lx-settings-row-wide' : 'lx-settings-row'}
+      data-inline={props.inline === true ? 'true' : undefined}
+    >
       <div className="lx-settings-row-text">
         <Label htmlFor={props.labelFor} className="lx-settings-row-label">
           {props.label}

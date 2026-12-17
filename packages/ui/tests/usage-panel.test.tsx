@@ -94,7 +94,7 @@ test('a press on the ring opens Settings on Plan Usage', async () => {
   await act(async () => press(element, '.lx-usage-button'))
   const settings = dialog('Settings')
   expect(settings?.querySelector('.lx-prefs-title')?.textContent).toBe('Plan Usage')
-  expect(dialog('Chat history')).toBeNull()
+  expect(dialog('Session history')).toBeNull()
   await act(async () => root.unmount())
   element.remove()
 })
@@ -102,7 +102,7 @@ test('a press on the ring opens Settings on Plan Usage', async () => {
 test('the chat history no longer shows plan usage', async () => {
   const { element, root } = await drawn()
   await act(async () => press(element, '.chats'))
-  const history = dialog('Chat history')
+  const history = dialog('Session history')
   expect(history).not.toBeNull()
   expect(history?.textContent ?? '').not.toContain('Plan usage')
   await act(async () => root.unmount())
@@ -112,9 +112,9 @@ test('the chat history no longer shows plan usage', async () => {
 test('a chat the host shows, a new one too, closes the panel over the screen', async () => {
   const { element, root } = await drawn()
   await act(async () => press(element, '.chats'))
-  expect(dialog('Chat history')).not.toBeNull()
+  expect(dialog('Session history')).not.toBeNull()
   await act(async () => root.render(tree({ kind: 'home' })))
-  expect(dialog('Chat history')).toBeNull()
+  expect(dialog('Session history')).toBeNull()
   await act(async () => root.unmount())
   element.remove()
 })
@@ -132,7 +132,7 @@ test('where the host has its own places, the chats and the usage go there, nothi
   await act(async () => press(element, '.lx-usage-button'))
   // The host is told the page itself, once: Settings is asked for it by the host's place alone.
   expect(went).toEqual(['chats', 'usage'])
-  expect(dialog('Chat history')).toBeNull()
+  expect(dialog('Session history')).toBeNull()
   expect(dialog('Settings')).toBeNull()
   await act(async () => root.unmount())
   element.remove()

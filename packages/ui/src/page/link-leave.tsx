@@ -38,7 +38,7 @@ const run = (
 
 /** The address asked about, where the menu stands (the link's box), and the way inside, if any. */
 /** A box in the window, as `getBoundingClientRect` gives it. */
-interface Box {
+export interface LinkBox {
   readonly left: number
   readonly top: number
   readonly width: number
@@ -47,20 +47,22 @@ interface Box {
 
 export interface Asked {
   readonly url: string
-  readonly at: Box
+  readonly at: LinkBox
   readonly inside: ((url: string) => void) | null
   readonly ask: MenuAsk
 }
 
 /** The ask, where it can be made: the layer drawn, else none (a browser). */
-let ask: ((url: string, at: Element | null) => void) | null = null
+let ask: ((url: string, at: Element | LinkBox | null) => void) | null = null
 /** What was last pressed, a chip's address being asked about where it was pressed. */
 let pressed: Element | null = null
 
-/** The address a chip or the chat gives asked about as a tapped link is; a browser opens a tab. */
-export function askAboutLink(url: string): void {
-  if (ask !== null) ask(url, pressed?.isConnected === true ? pressed : null)
-  else void globalThis.open?.(url, '_blank', 'noopener,noreferrer')
+/** The address a chip, terminal or chat gives, asked about as a tapped link is; a browser opens a tab. */
+export function askAboutLink(url: string, at?: Element | LinkBox | null): void {
+  if (ask !== null) {
+    const anchor = at !== undefined ? at : pressed?.isConnected === true ? pressed : null
+    ask(url, anchor)
+  } else void globalThis.open?.(url, '_blank', 'noopener,noreferrer')
 }
 
 /** The rows: in Localix Code first where it can be, then the browser. */
@@ -72,13 +74,17 @@ const linkEntries = (inside: boolean): readonly ListEntry[] =>
       ]
     : [{ id: 'outside', label: 'Open' }]
 
-/** The box the menu stands by: the line of the link the press was on (a link may wrap), the
- *  pressed element's, or the window's top middle with none. */
-function boxOf(at: Element | null, point?: { readonly x: number; readonly y: number }): Box {
+/** The box the menu stands by: a direct box, the line of the link the press was on (a link may
+ *  wrap), the pressed element's, or the window's top middle with none. */
+function boxOf(
+  at: Element | LinkBox | null,
+  point?: { readonly x: number; readonly y: number },
+): LinkBox {
   if (at === null) {
     const { innerWidth: wide, innerHeight: high } = document.defaultView ?? globalThis
     return { left: wide / 2, top: high / 4, width: 0, height: 0 }
   }
+  if (!(at instanceof Element)) return at
   const lines = [...at.getClientRects()]
   const hit = point ? lines.find((box) => point.y >= box.top && point.y <= box.bottom) : undefined
   return hit ?? at.getBoundingClientRect()
@@ -114,7 +120,7 @@ export function LinkMenu(props: {
 function LinkLayer({ actions }: { readonly actions: LinkActions }) {
   const [asked, setAsked] = useState<Asked | null>(null)
   useEffect(() => {
-    const show = (url: string, at: Box) => {
+    const show = (url: string, at: LinkBox) => {
       const inside = webAddress(url) ? openInside() : null
       setAsked({ url, at, inside, ask: { asked: () => undefined } })
     }

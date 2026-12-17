@@ -16,6 +16,7 @@ import { FactRow, Group, Page, Row } from '../home/daemon-rows.tsx'
 import { ago } from '../home/app-updates.ts'
 import { WAIT_WORDS } from '../home/machine-words.ts'
 import { useHost } from '../host.tsx'
+import { usePhone } from '../lib/screen.ts'
 import type { MachinesSlot } from './machine-list.ts'
 import type { MachineRow } from './machine-rows.ts'
 import { REACHED } from './machine-rows.ts'
@@ -80,32 +81,37 @@ export function MachineDetail(props: {
 }) {
   const { row, manages, remove } = props
   const host = useHost()
+  const phone = usePhone()
   const [asked, ask] = useState<Asked>(null)
-  // What to do there, or for a connected computer how it leaves the account.
-  const hint = hintOf(row, Date.now()) ?? (remove && REACHED[row.status] ? CONNECTED : null)
+  // Actionable hint only when the computer cannot answer; removal note stays quietly under Advanced.
+  const hint = hintOf(row, Date.now())
+  const connectedNote = remove && REACHED[row.status] ? CONNECTED : null
   const version = row.entry?.version
   return (
     <Page title={row.name} back={props.back}>
       <Group>
         <FactRow name="Status" value={row.word} {...(hint === null ? {} : { detail: hint })} />
         {props.open && REACHED[row.status] ? (
-          <Row name="Open in This Window" open={props.open} />
+          <Row name={phone ? 'Use This Computer' : 'Open in This Window'} open={props.open} />
         ) : null}
       </Group>
       {remove ? <RemoveRows row={row} remove={remove} removed={props.back} /> : null}
       {!remove && manages ? (
         <Group>
           <Row name="Rename…" open={() => ask('rename')} />
-          <Row name="Remove from Account…" open={() => ask('remove')} />
+          <Row name="Remove from Account…" danger open={() => ask('remove')} />
         </Group>
       ) : null}
-      {version === undefined ? null : (
+      {version !== undefined || connectedNote !== null ? (
         <Fold summary="Advanced">
-          <Group>
-            <FactRow name="Version" value={version} />
-          </Group>
+          {version === undefined ? null : (
+            <Group>
+              <FactRow name="Version" value={version} />
+            </Group>
+          )}
+          {connectedNote === null ? null : <p className="lx-dpage-said">{connectedNote}</p>}
         </Fold>
-      )}
+      ) : null}
       <Dialog
         open={asked === 'rename'}
         tone="neutral"

@@ -1,16 +1,24 @@
 /**
  * The composer's stories: a session whose agent offers what a real harness does (a mode, a model
- * with a long name among seventy, an effort, two toggles that are on, an agent), and commands
- * with argument hints, so the toolbar's folding, the Options menu and the popups can be seen; the
- * model picker on an agent signed out, signing in, failed, or not installed. `composer-chips` starts
- * with a draft of every chip kind.
+ * among seventy, an effort, two toggles, an agent), and commands with argument hints, so the row,
+ * the agent's options menu and the popups can be seen; the same with full access chosen
+ * (`composer-risky`, named in the row), with a model of a long name (`composer-long-model`), and
+ * on an agent that reports few options (`composer-few`); the model picker on an agent signed out,
+ * signing in, failed, or not installed. `composer-chips` starts with a draft of every chip kind.
  */
-import type { AgentsView, CommandView, HarnessView, PageSeen } from '@localix-code/contracts'
+import type {
+  AgentsView,
+  CommandView,
+  HarnessView,
+  OptionView,
+  PageSeen,
+} from '@localix-code/contracts'
 import { harnessId } from '@localix-code/contracts'
 import type { Draft } from '@localix-code/ui'
 
 import { CWD, listState, must, session, user } from './fixtures.ts'
-import { OPTIONS } from './real-options.ts'
+import { GROUPS } from './models.ts'
+import { OPTIONS, optionsFor } from './real-options.ts'
 import type { Story } from './story-types.ts'
 
 const COMMANDS: readonly CommandView[] = [
@@ -84,12 +92,25 @@ const CHIPS: Draft = {
   ],
 }
 
-function composerStory(now: number, draft: Draft | null): Story {
+/** `options` with the mode set to `mode`. */
+const withMode = (options: readonly OptionView[], mode: string): readonly OptionView[] =>
+  options.map((option) =>
+    'choices' in option && option.category === 'mode' ? { ...option, value: mode } : option,
+  )
+
+/** OpenCode's first model: an agent that reports a mode and an agent, nothing more. */
+const OPENCODE_MODEL = GROUPS.find((group) => group.id === 'opencode')?.values[0]?.value ?? ''
+
+function composerStory(
+  now: number,
+  draft: Draft | null,
+  options: readonly OptionView[] = OPTIONS,
+): Story {
   const view = session(
     'c1',
     [user('u1', 'Make the sync retry back off exponentially.', now - 60_000)],
     {
-      options: OPTIONS,
+      options,
       commands: COMMANDS,
     },
   )
@@ -176,6 +197,9 @@ function notInstalledStory(now: number): Story {
 
 export const COMPOSER_STORIES: Readonly<Record<string, (now: number) => Story>> = {
   composer: (now) => composerStory(now, null),
+  'composer-risky': (now) => composerStory(now, null, withMode(OPTIONS, 'bypassPermissions')),
+  'composer-long-model': (now) => composerStory(now, null, optionsFor('claude/sonnet[1m]', false)),
+  'composer-few': (now) => composerStory(now, null, optionsFor(OPENCODE_MODEL, false)),
   'picker-signin': (now) => signInStory(now, {}),
   'picker-waiting': (now) =>
     signInStory(now, {

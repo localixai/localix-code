@@ -231,7 +231,7 @@ impl Terminals {
                     terminal.typed = true;
                 }
                 world.answer(from.conn, from.req, Ok(empty()));
-                self.at_once(world, at);
+                terminal.send_frames(world);
             }
             Life::Ended(_) | Life::Closing => {
                 let error = invalid(&p.terminal_id, "it has ended");

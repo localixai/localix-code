@@ -31,25 +31,29 @@ const sessions = [
   chat('c', 'Other', '/work/beta'),
 ]
 
-test('the product leads, then the project and the chat shown', () => {
+test('the product leads, then the project and the session shown', () => {
   expect(windowTitle({ sessions, chosen: 'a' }, '/work/alpha', 'Mac')).toBe(
     'Localix Code — alpha · Fix the login',
   )
   expect(windowTitle({ sessions, chosen: 'b' }, '/work/alpha', 'Mac')).toBe(
-    'Localix Code — alpha · Untitled chat',
+    'Localix Code — alpha · Untitled session',
   )
 })
 
-test('with no chat shown, the next work session of this project', () => {
+test('with no session shown, the title stays New Session regardless of how many sessions exist', () => {
   expect(windowTitle({ sessions, chosen: null }, '/work/alpha/', 'Mac')).toBe(
-    'Localix Code — alpha · Work Session 3',
+    'Localix Code — alpha · New Session',
+  )
+  expect(windowTitle({ sessions: [], chosen: null }, '/work/alpha/', 'Mac')).toBe(
+    'Localix Code — alpha · New Session',
   )
 })
 
-test('the chat shown has one name, the crumb’s, its tab’s and the title’s', () => {
+test('the session shown has one name, the crumb’s, its tab’s and the title’s', () => {
   expect(chatName({ sessions, chosen: 'a' }, '/work/alpha')).toBe('Fix the login')
-  expect(chatName({ sessions, chosen: null }, '/work/alpha')).toBe('Work Session 3')
-  expect(chatName({ sessions, chosen: null }, '/work/beta')).toBe('Work Session 2')
+  expect(chatName({ sessions, chosen: 'b' }, '/work/alpha')).toBe('Untitled session')
+  expect(chatName({ sessions, chosen: null }, '/work/alpha')).toBe('New Session')
+  expect(chatName({ sessions, chosen: null }, '/work/beta')).toBe('New Session')
 })
 
 test('with no project, the machine', () => {

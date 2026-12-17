@@ -64,7 +64,7 @@ export function syncEntries(sources: PaletteSources): PaletteEntry[] {
     .map((row) => ({
       id: `s ${row.id}`,
       scope: 'Sessions' as const,
-      title: row.title || 'Untitled chat',
+      title: row.title.trim() || 'Untitled session',
       detail: '',
       look: { icon: 'sparkle' as const },
       run: () => sources.openSession(row.id),

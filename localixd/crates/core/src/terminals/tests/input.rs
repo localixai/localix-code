@@ -128,3 +128,38 @@ fn the_echo_of_typing_is_sent_at_once_and_a_burst_after_it_waits() {
     rig.flush();
     assert_eq!(rig.frames.len(), before + 2);
 }
+
+#[test]
+fn typing_at_bottom_and_clamped_scrolls_send_no_wasted_frames() {
+    let (mut rig, id) = opened();
+    let lines: Vec<u8> = (0..12)
+        .flat_map(|n| format!("line {n}\r\n").into_bytes())
+        .collect();
+    output(&mut rig, &id, &lines);
+    rig.flush();
+    rig.frames.clear();
+    // Already at the bottom: scrolling further down or typing before echo sends nothing.
+    let down = json!({"terminalId": id, "by": 5});
+    assert_eq!(
+        rig.call(1, "_ai.localix/terminals/scroll", down),
+        Ok(json!({}))
+    );
+    input(&mut rig, &id, &json!([{"type": "text", "text": "x"}]));
+    assert_eq!(rig.frames.len(), 0, "no redraw when the view did not move");
+    // Scroll to the very top, then scrolling further up sends nothing more.
+    let to_top = json!({"terminalId": id, "by": -100});
+    assert_eq!(
+        rig.call(1, "_ai.localix/terminals/scroll", to_top),
+        Ok(json!({}))
+    );
+    assert_eq!(rig.frames.len(), 1);
+    let past_top = json!({"terminalId": id, "by": -5});
+    assert_eq!(
+        rig.call(1, "_ai.localix/terminals/scroll", past_top),
+        Ok(json!({}))
+    );
+    assert_eq!(rig.frames.len(), 1, "clamped at top sends no second frame");
+    // Typing while scrolled back snaps straight to the bottom at once.
+    input(&mut rig, &id, &json!([{"type": "text", "text": "y"}]));
+    assert_eq!(rig.frames.len(), 2, "snap back from history draws at once");
+}

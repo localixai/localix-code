@@ -71,6 +71,9 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
   Chat: [
     'chat-new',
     'composer',
+    'composer-risky',
+    'composer-long-model',
+    'composer-few',
     'composer-chips',
     'draft-loading',
     'stream',
@@ -143,6 +146,9 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
   ],
 }
 
+/** The composer's control for how the agent works, by the start of its name. */
+const AGENT = 'Set how the agent works'
+
 /** What a control opens, drawn open (owner 2026-12-14: the model picker's rows were crooked where
  *  no frame showed it): a story, what is pressed or pointed at in it (`frame.tsx`), the label,
  *  and the screens' group it shows a part of. */
@@ -164,8 +170,21 @@ const OPENED: readonly (Shown & {
     label: 'Model picker, another agent',
     group: 'Model picker',
   },
-  { story: 'composer', press: ['Model settings'], label: 'Model settings', group: 'Opened' },
-  { story: 'composer', press: ['Mode:'], label: 'Mode', group: 'Opened' },
+  { story: 'composer', press: [AGENT], label: 'Agent options', group: 'Opened' },
+  { story: 'composer', press: [AGENT, 'ModeAsk'], label: 'Agent options, Mode', group: 'Opened' },
+  {
+    story: 'composer',
+    press: [AGENT, 'EffortHigh'],
+    label: 'Agent options, Effort',
+    group: 'Opened',
+  },
+  {
+    story: 'composer',
+    press: [AGENT, 'AgentDefault'],
+    label: 'Agent options, Agent',
+    group: 'Opened',
+  },
+  { story: 'composer-few', press: [AGENT], label: 'Agent options, few', group: 'Opened' },
   {
     story: 'composer',
     press: ['Add to the message'],

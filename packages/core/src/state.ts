@@ -27,7 +27,16 @@ import type { ChangeTag, ListTag, TasksCore } from './tasks/types.ts'
 
 /** The first prompt a new session is to send (`session.new` with a prompt). */
 /** What a call on one of the person's terminals was: its answer is read by it. */
-export type TermAction = 'list' | 'open' | 'attach' | 'follow' | 'other'
+export type TermAction = 'list' | 'open' | 'attach' | 'follow' | 'scroll' | 'resize' | 'other'
+
+/** Per-terminal in-flight scroll and resize coalescing state (`terminal-flow.ts`). */
+export interface TermFlow {
+  readonly scrolling: boolean
+  readonly pendingScroll: number
+  readonly resizing: boolean
+  readonly pendingSize: { readonly cols: number; readonly rows: number } | null
+  readonly sentSize: { readonly cols: number; readonly rows: number } | null
+}
 
 export interface Launch {
   readonly key: PromptKey
@@ -53,6 +62,8 @@ export type Tag =
   | { readonly kind: 'pref' }
   /** The daemon's own facts, restart and log (`machine.ts`). */
   | { readonly kind: 'machine' }
+  /** A doubted connection asked to prove it is alive (`alive.ts`). */
+  | { readonly kind: 'alive' }
   | { readonly kind: 'restart' }
   | { readonly kind: 'logs' }
   | { readonly kind: 'follow' }
@@ -104,7 +115,12 @@ export type Tag =
       readonly action: 'open' | 'input' | 'close'
     }
   /** A call on one of the person's terminals (`person-terminals.ts`). */
-  | { readonly kind: 'term'; readonly action: TermAction; readonly pane?: string }
+  | {
+      readonly kind: 'term'
+      readonly action: TermAction
+      readonly pane?: string
+      readonly id?: string
+    }
   | { readonly kind: 'watch' }
   | {
       readonly kind: 'new'
@@ -263,6 +279,8 @@ export interface Conn {
   readonly awaiting: 'network' | 'token' | null
   /** Whether the host says the network is there. */
   readonly online: boolean
+  /** When a doubted connection must have answered (`alive.ts`), or null while none is. */
+  readonly doubted: number | null
 }
 
 /** Some tools' changes to one file: the tools as asked, put in order when used. */
@@ -343,6 +361,8 @@ export interface CoreState {
   readonly seq: number
   /** Whether the person is at the window (`term.looking`): a terminal shown here is in sight. */
   readonly looking: boolean
+  /** In-flight scroll and resize coalescing per open terminal (`terminal-flow.ts`). */
+  readonly termFlow: Readonly<Record<string, TermFlow>>
   /** The tasks beyond the view: the machine's cursor, the lists followed, the changes sent. */
   readonly tasks: TasksCore
   /** What the last `status` and `persist` effects said, to send them only on a change. */

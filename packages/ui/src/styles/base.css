@@ -94,6 +94,7 @@
 :where(.lx-app, .lx-ground)
   :where(
     button,
+    a,
     summary,
     label,
     [role='button'],
@@ -106,6 +107,7 @@
     [role='switch'],
     [draggable='true']
   ) {
+  touch-action: manipulation;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;

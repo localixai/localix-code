@@ -18,15 +18,16 @@ import type { HostIntents } from '../intent-router.ts'
 import type { Log } from '../log.ts'
 import { logFailure } from '../log.ts'
 import { insideRoot } from '../workspace.ts'
-import { linkHits } from './links.ts'
+import { fullPath, linkHits } from './links.ts'
 
 type Asks = (ask: WorkspaceAsk) => void
 
 /** The path the project names `path` by: its own ('' for the project), or null outside it. */
 export function projectPath(root: string, path: string): string | null {
-  if (!path.startsWith('/')) return path.replace(/^\.\//, '')
-  if (path === root || `${path}/` === root) return ''
-  return insideRoot(root, path)
+  const full = fullPath(root, path)
+  if (full === null) return null
+  if (full === root || `${full}/` === root) return ''
+  return insideRoot(root, full)
 }
 
 type RefShows = {
@@ -84,16 +85,21 @@ export interface ShowsDeps {
 /** The answers of a chat in the workspace of the project at `root`. */
 export function workspaceAnswers(deps: ShowsDeps): WorkspaceAnswers {
   const { root, ask, log } = deps
-  /** `made` asked with the project's path of `path`; a path outside the project is told. */
-  const at = (path: string, made: (inside: string) => WorkspaceAsk): void => {
-    const inside = projectPath(root, path)
-    if (inside === null) log.warn(`${path} is outside the project, so it is not shown here`)
-    else ask(made(inside))
-  }
   const pathed = (next: WorkspaceAsk): void => {
-    // A file and a folder are the asks with a path, and the project names it by its own.
-    if ('path' in next) at(next.path, (path) => ({ ...next, path }))
-    else ask(next)
+    if ('lines' in next) {
+      // Files inside the project use project-relative paths; outside files keep their absolute path.
+      const inside = projectPath(root, next.path)
+      const path = inside ?? fullPath(root, next.path) ?? next.path
+      ask({ ...next, path })
+      return
+    }
+    if ('path' in next) {
+      const inside = projectPath(root, next.path)
+      if (inside === null) log.warn(`${next.path} is outside the project, so it is not shown here`)
+      else ask({ ...next, path: inside })
+      return
+    }
+    ask(next)
   }
   return {
     links: (_view, intent) =>

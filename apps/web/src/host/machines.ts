@@ -37,6 +37,12 @@ export class Machines {
     for (const { host } of this.held.values()) host.hostEvent({ kind: 'network', online })
   }
 
+  /** A reason to doubt every connection (the page shown again, the network back, the page
+   *  thawed): each live one proves it is alive, or is made again (the core's `alive.ts`). */
+  wake(): void {
+    for (const { host } of this.held.values()) host.hostEvent({ kind: 'wake' })
+  }
+
   /** A fresh token for `scope`'s account: its hosts that waited for one connect again. */
   tokenRefreshed(scope: Scope): void {
     const account = accountKey(scope)

@@ -219,6 +219,7 @@ const titleOf = (data: ReturnType<typeof useWindow>, props: WorkspaceProps) => (
   terminal: data.terminal,
   places: data.places,
   toggle: data.toggle,
+  openDrawer: () => data.drawer.set(true),
   visible: data.place !== 'hidden',
   phone: data.phone ? data.phoneTitle : null,
   project: data.folder !== '',
@@ -277,7 +278,7 @@ const paletteOf = (data: ReturnType<typeof useWindow>, props: WorkspaceProps) =>
 
 export function Workspace(props: WorkspaceProps) {
   const data = useWindow(props)
-  const { store, work, front, place, toggle } = data
+  const { store, work, front, place, toggle, readers, changed } = data
   // The window always holds its side, a project open or not (docs/windows.md, The side).
   const project = props.folder !== ''
   return (
@@ -324,11 +325,11 @@ export function Workspace(props: WorkspaceProps) {
                 adding={data.terminal.adding}
                 places={data.places}
                 store={store}
-                readers={data.readers}
+                readers={readers}
                 {...behindSheet(data.phone, work, front)}
                 merged={data.laid.merged}
                 chat={data.chat}
-                changed={data.changed}
+                changed={changed}
                 title={data.chatTitle}
                 starts={data.starts}
                 tabWays={tabWaysOf(data, props)}
@@ -342,10 +343,9 @@ export function Workspace(props: WorkspaceProps) {
         </div>
         {data.phone ? (
           <PhoneSheet
+            key={sessionOf(data.route)}
             page={data.phonePage}
-            store={store}
-            readers={data.readers}
-            changed={data.changed}
+            {...{ store, readers, changed }}
           />
         ) : null}
         <WorkspacePalette {...paletteOf(data, props)} />

@@ -13,11 +13,13 @@
 
 /* A window's share at its row's end, before its meter: figures of one width, so the meters of a
    group start on one line whatever each holds. */
+/* The share is the row's value: on a phone the Second role, never larger than the row's name. */
 .lx-quota-share {
   flex: none;
   align-self: center;
   min-width: 4ch;
-  color: var(--lx-fg);
+  color: var(--lx-type-second-ink, var(--lx-fg));
+  font-size: var(--lx-type-second, 1em);
   font-variant-numeric: tabular-nums;
   text-align: end;
 }
@@ -75,6 +77,11 @@
 
 .lx-quota-row[data-level='error'] .lx-quota-share {
   color: var(--lx-error);
+}
+
+/* When a window resets and when the figures were said: figures that change, each a fixed width. */
+.lx-quota :is(.lx-setting-detail, .lx-settings-section-line) {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Figures that are old (a window has reset since, as the words under the agent's name say): the
@@ -189,25 +196,13 @@
   color: var(--lx-error);
 }
 
-.lx-quota-warning-text {
-  min-width: 0;
-}
-
-/* Whatever says it (a sign-in the agent wants, a live failure, a limit near), all of it: its words
-   wrap to as many lines as they need in any width, never cut, faded or scrolled away (what says
-   what is wrong is read whole); the action and × keep their size at its end, centred on the words. */
+/* Whatever says it (a sign-in the agent wants, a live failure, a limit near), one line: its words
+   are the ui's sideways row (`.lx-across`, which owns its scrolling, its fades and its items' own
+   width), never wrapped and never cut; the action and × keep their size at its end, out of what
+   scrolls (AGENTS.md, "Laying a thing out"). */
 .lx-alert-words {
-  display: flex;
   flex: 1;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: var(--lx-space-2);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.lx-alert-words > * {
-  min-width: 0;
+  gap: var(--lx-space-2);
 }
 
 .lx-alert-aside {

@@ -87,13 +87,9 @@ function keyActs(of: ActsOf, panes: KeyActs): KeyActs {
     'new-work-session': () => {
       store.host.navigate({ kind: 'home' })
       front.showChat()
-    },
-    chat: () => {
-      front.showChat()
       focusSoon(() => root.current?.querySelector<HTMLElement>('.lx-composer-input'))
     },
-    'new-chat-pane': () => {
-      store.host.navigate({ kind: 'home' })
+    chat: () => {
       front.showChat()
       focusSoon(() => root.current?.querySelector<HTMLElement>('.lx-composer-input'))
     },

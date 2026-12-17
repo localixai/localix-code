@@ -22,6 +22,22 @@
   animation: lx-dialog-rise var(--lx-duration-section) var(--lx-ease-emphasized) both;
 }
 
+.lx-dialog[data-phone] .lx-dialog-card.lx-dialog-flow {
+  padding: var(--lx-space-6) var(--lx-space-5) calc(var(--lx-space-5) + env(safe-area-inset-bottom));
+}
+
+.lx-dialog[data-phone] .lx-dialog-flow .lx-flow-foot {
+  padding-block-start: var(--lx-space-5);
+}
+
+.lx-dialog[data-phone] .lx-dialog-flow .lx-flow-foot > .lx-button {
+  min-height: var(--lx-touch);
+  padding-inline: var(--lx-space-5);
+  border-radius: var(--lx-radius-3);
+  font-size: var(--lx-type-row);
+  font-weight: 500;
+}
+
 .lx-dialog[data-phone] .lx-dialog-head {
   padding: var(--lx-space-6) var(--lx-space-5) var(--lx-space-2);
 }

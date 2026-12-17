@@ -5,6 +5,7 @@
  * wait, once the network or a fresh token is there, or not by itself. One `timer` at a time, for
  * one known moment (S9: nothing periodic); a person's retry starts over.
  */
+import { aliveDue } from './alive.ts'
 import type { HostEvent } from './api.ts'
 import { STOPPED, setConnection } from './connection.ts'
 import { dropHandovers } from './handover-answer.ts'
@@ -149,6 +150,7 @@ function startAgain(tx: Tx): void {
 }
 
 export function onDue(tx: Tx): void {
+  if (aliveDue(tx)) return
   if (tx.state.conn.restarting) startAgain(tx)
 }
 

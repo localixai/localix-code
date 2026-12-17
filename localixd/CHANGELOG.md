@@ -6,6 +6,19 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-17
+
+### Fixed
+- Remote terminals scroll and type without wasted redraws: `scroll_to` no longer marks a terminal
+  for full redraw on no-op or clamped scrolls (including every keystroke at the bottom of the
+  screen), input and viewing commands flush only frames that changed instead of marking the
+  terminal dirty for every viewer, and moved-row matching runs in linear time without cloning kept
+  rows.
+- The MCP bridge keeps the local desktop app as the active `window` holder even when a remote
+  browser or phone opens the same session, falls back cleanly to the previous live holder when a
+  client disconnects, routes `window` calls for remotely started sessions to a connected local
+  desktop host when available, and returns a clear window-specific message when no host is open.
+
 ## [0.11.0] - 2026-12-17
 
 ### Added

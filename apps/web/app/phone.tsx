@@ -20,7 +20,13 @@ import { firstRun, keepLater } from '../src/host/phone/first-run.ts'
 import type { FirstRun } from '../src/host/phone/first-run.ts'
 import type { PhoneHost, ServersShell } from '../src/host/phone/servers.ts'
 import { createPhoneHost } from '../src/host/phone/servers.ts'
-import { followHidden, followNetwork, followWake, pageShown } from '../src/host/lifecycle.ts'
+import {
+  followDoubt,
+  followHidden,
+  followNetwork,
+  followWake,
+  pageShown,
+} from '../src/host/lifecycle.ts'
 import { phoneComputers } from '../src/host/phone/computers.ts'
 import { Machines } from '../src/host/machines.ts'
 import { appSettings } from './app-settings.ts'
@@ -104,6 +110,7 @@ export async function phoneWindow(deps: PhoneDeps): Promise<ReactNode> {
   // The phone's machines hear the network, and the account's machines its fresh tokens.
   const machines = new Machines()
   followNetwork(window, machines)
+  followDoubt(window, machines)
   const account =
     deps.returns === null
       ? null

@@ -12,7 +12,7 @@ import { parsePatch } from '@localix-code/patch'
 
 import { diffFileOf } from './diff-file.ts'
 
-import { markdownOf } from './content.ts'
+import { imageOf, markdownOf } from './content.ts'
 import type { TerminalBody } from './state.ts'
 import type { Obj } from './wire.ts'
 import { child, knownTag, list, str, within } from './wire.ts'
@@ -71,10 +71,12 @@ export interface Shown {
 const CONTENT: {
   readonly [K in KnownToolCallContent['type']]: (content: Obj) => Shown | null
 } = {
-  content: (content) => ({
-    body: { kind: 'text', markdown: markdownOf(content['content']) },
-    patches: {},
-  }),
+  content: (content) => {
+    const inner = content['content']
+    const image = imageOf(inner)
+    if (image !== null) return { body: { kind: 'image', ...image }, patches: {} }
+    return { body: { kind: 'text', markdown: markdownOf(inner) }, patches: {} }
+  },
   diff: (content) => diffBodyOf(content),
   terminal: (content) => {
     const id = str(content, 'terminalId')

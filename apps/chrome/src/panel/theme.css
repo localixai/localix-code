@@ -11,12 +11,42 @@ html:root {
 
 :root {
   --lx-text-base: 13px;
-  --lx-editor-text: 12px;
+  --lx-editor-text: 13px;
 
   --lx-bg: light-dark(#ffffff, #1f1f1f);
   --lx-fg: light-dark(#1f1f1f, #e8e8e6);
   --lx-fg-soft: light-dark(#5e5e5c, #a8a8a5);
-  --lx-fg-faint: color-mix(in srgb, var(--lx-fg-soft) 72%, transparent);
+  --lx-fg-faint: light-dark(#6d6d6a, color-mix(in srgb, var(--lx-fg-soft) 78%, transparent));
+
+  --lx-veil-1: light-dark(
+    color-mix(in srgb, var(--lx-fg) 5%, transparent),
+    color-mix(in srgb, var(--lx-fg) 4%, transparent)
+  );
+  --lx-veil-2: light-dark(
+    color-mix(in srgb, var(--lx-fg) 9%, transparent),
+    color-mix(in srgb, var(--lx-fg) 7%, transparent)
+  );
+  --lx-veil-3: light-dark(
+    color-mix(in srgb, var(--lx-fg) 14%, transparent),
+    color-mix(in srgb, var(--lx-fg) 11%, transparent)
+  );
+  --lx-veil-4: light-dark(
+    color-mix(in srgb, var(--lx-fg) 20%, transparent),
+    color-mix(in srgb, var(--lx-fg) 18%, transparent)
+  );
+
+  --lx-line: light-dark(
+    color-mix(in srgb, var(--lx-fg) 16%, transparent),
+    color-mix(in srgb, var(--lx-fg) 10%, transparent)
+  );
+  --lx-line-soft: light-dark(
+    color-mix(in srgb, var(--lx-fg) 9%, transparent),
+    color-mix(in srgb, var(--lx-fg) 7%, transparent)
+  );
+  --lx-line-strong: light-dark(
+    color-mix(in srgb, var(--lx-fg) 24%, transparent),
+    color-mix(in srgb, var(--lx-fg) 18%, transparent)
+  );
 
   --lx-field-bg: light-dark(#f5f5f4, #282827);
   --lx-popover-bg: light-dark(#ffffff, #2a2a29);
@@ -27,8 +57,51 @@ html:root {
   --lx-error: light-dark(#c4332b, #f2706a);
   --lx-warning: light-dark(#9a6700, #e2b450);
   --lx-ok: light-dark(#1a7f37, #72c48b);
+  --lx-info: light-dark(#0a6fd6, #4aa3ff);
   --lx-added: var(--lx-ok);
   --lx-removed: var(--lx-error);
   --lx-added-bg: light-dark(rgb(26 127 55 / 0.1), rgb(114 196 139 / 0.12));
   --lx-removed-bg: light-dark(rgb(196 51 43 / 0.1), rgb(229 115 106 / 0.12));
+
+  /* Terminal output: sixteen colours paired for light and dark grounds. */
+  --lx-ansi-0: light-dark(#1f1f1f, #2e2e2c);
+  --lx-ansi-1: light-dark(#c4332b, #e5736a);
+  --lx-ansi-2: light-dark(#1a7f37, #72c48b);
+  --lx-ansi-3: light-dark(#9a6700, #dcc27a);
+  --lx-ansi-4: light-dark(#0a6fd6, #7aa7e0);
+  --lx-ansi-5: light-dark(#8250df, #c98ad0);
+  --lx-ansi-6: light-dark(#1b7c83, #6fc0c8);
+  --lx-ansi-7: light-dark(#5e5e5c, #d6d6d3);
+  --lx-ansi-8: light-dark(#6d6d6a, #8b8b87);
+  --lx-ansi-9: light-dark(#cf222e, #f08b83);
+  --lx-ansi-10: light-dark(#116329, #8fd6a3);
+  --lx-ansi-11: light-dark(#7d4e00, #ebd394);
+  --lx-ansi-12: light-dark(#0550ae, #98bdf0);
+  --lx-ansi-13: light-dark(#6639ba, #dca3e2);
+  --lx-ansi-14: light-dark(#13606b, #8dd3da);
+  --lx-ansi-15: light-dark(#424240, #f4f4f2);
+}
+
+/* Increase Contrast: firmer quiet inks, fills, borders and status tones. */
+@media (prefers-contrast: more) {
+  :root {
+    --lx-fg: light-dark(#000000, #ffffff);
+    --lx-fg-soft: color-mix(in srgb, var(--lx-fg) 90%, transparent);
+    --lx-fg-faint: color-mix(in srgb, var(--lx-fg) 78%, transparent);
+    --lx-veil-1: color-mix(in srgb, var(--lx-fg) 10%, transparent);
+    --lx-veil-2: color-mix(in srgb, var(--lx-fg) 20%, transparent);
+    --lx-veil-3: color-mix(in srgb, var(--lx-fg) 30%, transparent);
+    --lx-veil-4: color-mix(in srgb, var(--lx-fg) 40%, transparent);
+    --lx-line: color-mix(in srgb, var(--lx-fg) 45%, transparent);
+    --lx-line-soft: color-mix(in srgb, var(--lx-fg) 30%, transparent);
+    --lx-line-strong: color-mix(in srgb, var(--lx-fg) 55%, transparent);
+    --lx-composer-border: color-mix(in srgb, var(--lx-fg) 45%, transparent);
+    --lx-composer-border-hover: color-mix(in srgb, var(--lx-fg) 55%, transparent);
+    --lx-composer-border-focus: var(--lx-fg);
+    --lx-focus: var(--lx-fg);
+    --lx-error: light-dark(#a1121b, #ff9b9b);
+    --lx-warning: light-dark(#8a3d00, #ffb46b);
+    --lx-ok: light-dark(#0f6b2c, #6ee08f);
+    --lx-info: light-dark(#0050a8, #8cc4ff);
+  }
 }

@@ -1,5 +1,6 @@
 /* The Web's Tailwind, for the app and the preview alike: the ui's base, and the Web's own files
-   (`src/`) as a source of class names. */
+   (`src/` and `app/`) as sources of class names. */
 @import '@localix-code/ui/tailwind.css';
 
 @source '../';
+@source '../../app';

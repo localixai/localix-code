@@ -17,6 +17,9 @@ const ACCOUNT: readonly string[] = ['Settings', 'Localix Account']
 /** The model picker on Localix CLI, the agent the sign-in stories leave signed out. */
 const ON_LOCALIX_CLI: readonly string[] = ['Model:', 'Localix CLI']
 
+/** Remote Access is a page of the agent's options, opened from the composer's row. */
+const REMOTE: readonly string[] = ['Set how the agent works']
+
 /** A story whose name alone would not show its state (owner 2026-12-14: «провалидировать
  *  полностью»: a frame showed its neighbour's state), or whose name reads badly as words. */
 export const SHOWN: Readonly<Record<string, Shown>> = {
@@ -24,15 +27,18 @@ export const SHOWN: Readonly<Record<string, Shown>> = {
   'picker-waiting': { label: 'Signing in', press: ON_LOCALIX_CLI },
   'picker-failed': { label: 'Sign-in failed', press: ON_LOCALIX_CLI },
   'picker-not-installed': { label: 'Agent not installed', press: ON_LOCALIX_CLI },
-  'remote-off': { label: 'Quick switch, off, its menu', press: ['Remote Access Is Off'] },
-  'remote-on': { label: 'Quick switch, on, its menu', press: ['Remote Access Is On'] },
+  'remote-off': { label: 'Remote Access, off, its page', press: [...REMOTE, 'Remote AccessOff'] },
+  'remote-on': { label: 'Remote Access, on, its page', press: [...REMOTE, 'Remote AccessOn'] },
   'remote-signed-out': {
-    label: 'Quick switch, signed out, its menu',
-    press: ['Remote Access Is Off'],
+    label: 'Remote Access, signed out, its page',
+    press: [...REMOTE, 'Remote AccessOff'],
   },
+  'composer-risky': { label: 'Composer, full access named' },
+  'composer-long-model': { label: 'Composer, a long model name' },
+  'composer-few': { label: 'Composer, an agent with few options' },
   list: { label: 'Home' },
   'list-empty': { label: 'Home, nothing to review' },
-  many: { label: 'Chats, a thousand', press: ['Chat history'] },
+  many: { label: 'Sessions, a thousand', press: ['Session history'] },
   'chats-empty': { label: 'Chats, empty workspace' },
   'chats-no-match': { label: 'Chats, no match' },
   'chats-others': { label: 'Chats, other sessions open', press: ['3 Other Sessions'] },

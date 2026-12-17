@@ -4,6 +4,7 @@
  * commands are the drawer's (Search, the terminals, the board, Settings).
  */
 import type { ReactNode } from 'react'
+import { HarnessIcon } from '../controls/harness-icon.tsx'
 import { Icon } from '../icons/icon.tsx'
 import type { IconName } from '../lib/icon-names.ts'
 import { Menu } from '../controls/menu.tsx'
@@ -12,8 +13,10 @@ import { PlacesProvider, useSlots } from '../slots.tsx'
 import type { PageStore } from '../page/store.ts'
 import type { Front, Terminals, Work } from './front.ts'
 import { keyWords, NEW_WORK_SESSION } from './keys.ts'
+import type { PhoneTitle } from './phone-work.ts'
 import { WindowBar } from './window.tsx'
 import { TitleLine } from './title-line.tsx'
+import { putPlacesOver } from './places-over.ts'
 import { popSide } from './side-stack.tsx'
 import {
   PLACE_WORDS,
@@ -88,14 +91,6 @@ function SearchField({ find }: { readonly find: ReturnType<typeof useFind> }) {
   )
 }
 
-/** What the bar shows on a phone: the chat's name and its place, and whether it is a new chat. */
-interface PhoneTitle {
-  readonly title: string
-  readonly place: string
-  /** A new chat is the screen: New Chat would lead where the person is. */
-  readonly fresh: boolean
-}
-
 interface TitleBarProps {
   readonly lead: ReactNode
   readonly store: PageStore
@@ -106,6 +101,7 @@ interface TitleBarProps {
   readonly terminal: Terminals
   readonly places: HostPlaces
   readonly toggle: () => void
+  readonly openDrawer?: () => void
   readonly visible: boolean
   /** Laid out for a phone: one line instead of the strip. */
   readonly phone: PhoneTitle | null
@@ -132,6 +128,42 @@ function useSettingsLine() {
     : { title: 'Settings', place: '', back: popSide }
 }
 
+function PhoneBar(props: {
+  readonly bar: TitleBarProps
+  readonly phone: PhoneTitle
+  readonly start: () => void
+  readonly events: readonly { readonly label: string; readonly run: () => void }[]
+  readonly alert: boolean
+}) {
+  const { bar, phone, start } = props
+  const { fresh, harness, ...title } = phone
+  const settingsLine = useSettingsLine()
+  const working = bar.layer === null
+  const phoneLead =
+    working && harness !== null ? (
+      <HarnessIcon svg={harness.icon} name={harness.name} size={14} />
+    ) : null
+  const openPlaces =
+    working && title.place !== '' && bar.openDrawer
+      ? () => {
+          bar.openDrawer?.()
+          putPlacesOver(true)
+        }
+      : undefined
+  return (
+    <TitleLine
+      {...(working ? title : settingsLine)}
+      lead={phoneLead}
+      openPlaces={openPlaces}
+      drawer={{ open: bar.visible, toggle: bar.toggle }}
+      finder={bar.find.finder}
+      alert={props.alert}
+      start={working && bar.project && !fresh ? start : null}
+      events={props.events}
+    />
+  )
+}
+
 export function TitleBar(props: TitleBarProps) {
   const { store, find, front, terminal, places } = props
   const start = () => {
@@ -143,17 +175,13 @@ export function TitleBar(props: TitleBarProps) {
   const { view } = usePageSnapshot(store)
   const names = useTabNames(view.terminals.list)
   const lead = useLeadTo(store, front, places)
-  const settingsLine = useSettingsLine()
   if (props.phone !== null) {
-    const { fresh, ...title } = props.phone
-    const working = props.layer === null
     return (
-      <TitleLine
-        {...(working ? title : settingsLine)}
-        drawer={{ open: props.visible, toggle: props.toggle }}
-        finder={find.finder}
+      <PhoneBar
+        bar={props}
+        phone={props.phone}
+        start={start}
         alert={bellSign(events) === 'dot'}
-        start={working && props.project && !fresh ? start : null}
         events={events.map((event) => ({ label: event.title, run: () => lead(event.lead) }))}
       />
     )
@@ -189,7 +217,7 @@ export function TitleBar(props: TitleBarProps) {
             entries={[
               { label: props.visible ? 'Hide Sidebar' : 'Show Sidebar', run: props.toggle },
               { label: 'Show Chat', run: front.showChat },
-              { label: 'Chat History', run: find.chats },
+              { label: 'Session History', run: find.chats },
               { label: 'Settings', run: () => places.page('settings') },
               { label: 'Computers', run: () => places.page('machines') },
               { label: 'Agents', run: () => places.page('agents') },

@@ -78,9 +78,15 @@ export function PickerFrame(props: {
         {props.children}
       </Popover>
     )
-  if (props.drawer)
+  if (props.drawer || finger)
     return (
-      <Drawer open={props.open} close={props.close} title={props.title} className={props.className}>
+      <Drawer
+        open={props.open}
+        close={props.close}
+        title={props.title}
+        className={props.className}
+        {...(props.drawer ? {} : { fit: true })}
+      >
         {props.children}
       </Drawer>
     )

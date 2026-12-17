@@ -8,7 +8,7 @@
  * no tabs: where the person is lives in the drawer, the branch and the changes in the chips over
  * the composer.
  */
-import type { RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 
 import { Menu } from '../controls/menu.tsx'
 import { Icon } from '../icons/icon.tsx'
@@ -20,9 +20,10 @@ interface LineEvent {
 }
 
 export interface TitleLineProps {
-  /** The chat's name, and where it is: "project · machine". */
+  /** The session's name, optional leading mark (agent icon once started), and "project · computer". */
   readonly title: string
   readonly place: string
+  readonly lead?: ReactNode | undefined
   /** The drawer's button: always there, so where the person is, Settings and the account are
    *  one press away even with no project open. */
   readonly drawer: { readonly open: boolean; readonly toggle: () => void }
@@ -36,6 +37,8 @@ export interface TitleLineProps {
   readonly finder: RefObject<HTMLButtonElement | null>
   /** An app's page (Settings) is the screen: Back in the drawer's place puts it away. */
   readonly back?: () => void
+  /** Opens the project and computer switcher directly from the chat top line. */
+  readonly openPlaces?: (() => void) | undefined
   /** The page's own act at the line's end (Machines' Add Machine), as a phone's top bar has. */
   readonly act?: { readonly label: string; readonly run: () => void } | undefined
 }
@@ -48,6 +51,18 @@ function Lead(props: TitleLineProps) {
   const anchor = (node: HTMLButtonElement | null) => {
     finder.current = node
   }
+  const titleName = (
+    <span className="lx-line-name">
+      {props.lead ? (
+        <>
+          {props.lead}
+          <span>{props.title}</span>
+        </>
+      ) : (
+        props.title
+      )}
+    </span>
+  )
   return (
     <>
       {back ? (
@@ -72,10 +87,31 @@ function Lead(props: TitleLineProps) {
           <Icon name="menu" size={GLYPH} />
         </button>
       )}
-      <div className="lx-line-title">
-        <span className="lx-line-name">{props.title}</span>
-        {props.place === '' ? null : <span className="lx-line-place">{props.place}</span>}
-      </div>
+      {props.openPlaces ? (
+        <button
+          type="button"
+          className="lx-line-title"
+          aria-label={
+            props.place === ''
+              ? `${props.title}. Switch project or computer`
+              : `${props.title}, ${props.place}. Switch project or computer`
+          }
+          onClick={props.openPlaces}
+        >
+          {titleName}
+          {props.place === '' ? null : (
+            <span className="lx-line-place">
+              <span className="lx-line-place-text">{props.place}</span>
+              <Icon name="chevron-down" size={12} className="lx-line-place-chevron" />
+            </span>
+          )}
+        </button>
+      ) : (
+        <div className="lx-line-title">
+          {titleName}
+          {props.place === '' ? null : <span className="lx-line-place">{props.place}</span>}
+        </div>
+      )}
     </>
   )
 }
@@ -114,7 +150,7 @@ export function TitleLine(props: TitleLineProps) {
       <Lead {...props} />
       {events.length > 0 ? <Bell events={events} alert={props.alert} /> : null}
       {start ? (
-        <button type="button" className="lx-line-button" aria-label="New Chat" onClick={start}>
+        <button type="button" className="lx-line-button" aria-label="New Session" onClick={start}>
           <Icon name="edit" size={GLYPH} />
         </button>
       ) : null}

@@ -96,7 +96,7 @@ export const SessionRow = memo(function SessionRow(props: SessionRowProps) {
   const hold = useHold(() =>
     item.current?.querySelector<HTMLButtonElement>('[data-session-menu]')?.click(),
   )
-  const title = row.title.trim() || 'Untitled chat'
+  const title = row.title.trim() || 'Untitled session'
   // A session drags as itself (`drag/`): its title where a drop takes text.
   const drag = useDragSource(() => ({
     payload: { session: { id: row.id, title } },

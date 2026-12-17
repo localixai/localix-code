@@ -30,11 +30,16 @@
   min-width: 0;
 }
 
+.lx-dpanel > [data-section='this-computer']:not([hidden]) + .lx-dstatus {
+  padding-top: var(--lx-space-5);
+  border-top: 1px solid var(--lx-line);
+}
+
 .lx-dstatus-name {
   /* A phone's page is named by its top line: the state is a row's words there. */
   font-size: var(--lx-type-row, var(--lx-text-lg));
   font-weight: var(--lx-type-row-weight, 600);
-  line-height: 20px;
+  line-height: var(--lx-leading-row, 20px);
 }
 
 .lx-dstatus-said {

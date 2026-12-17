@@ -145,4 +145,39 @@ describe('a file’s bytes, for a picture, a film or a sound drawn in a tab', ()
       note: 'This file could not be read: That place is outside the project.',
     })
   })
+
+  test('opens, reads bytes of, and saves absolute paths outside the project root', async () => {
+    const { files, asked } = daemon({
+      read: ({ bytes }) =>
+        bytes
+          ? {
+              data: btoa('\u0001\u0002'),
+              hash: 'hb',
+              size: 2,
+              modified: 0,
+              binary: true,
+              tooLarge: false,
+            }
+          : {
+              text: 'external\n',
+              hash: 'he1',
+              size: 9,
+              modified: 0,
+              binary: false,
+              tooLarge: false,
+            },
+      write: () => ({ hash: 'he2', size: 10 }),
+    })
+    expect(await files.open('/etc/hosts')).toEqual({ text: 'external\n', hash: 'he1' })
+    expect(await files.bytes('/tmp/shot.png')).toEqual({ data: new Uint8Array([1, 2]) })
+    expect(await files.save('/Users/ana/notes.md', 'updated\n', 'he1')).toEqual({ hash: 'he2' })
+    expect(asked).toEqual([
+      ['_ai.localix/files/read', { root: '/etc', path: 'hosts' }],
+      ['_ai.localix/files/read', { root: '/tmp', path: 'shot.png', bytes: true }],
+      [
+        '_ai.localix/files/write',
+        { root: '/Users/ana', path: 'notes.md', text: 'updated\n', base: 'he1' },
+      ],
+    ])
+  })
 })

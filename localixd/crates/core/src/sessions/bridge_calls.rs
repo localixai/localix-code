@@ -54,7 +54,8 @@ impl Sessions {
             return mcp.clone();
         }
         let chat = self.bridge.new_chat(from, world.random());
-        self.bridge.declare(&chat, from.conn, mcp);
+        let local = is_local(world, from.conn);
+        self.bridge.declare(&chat, from.conn, local, mcp);
         self.bridge.servers(world.mcp_bridge(), &chat, mcp)
     }
 
@@ -82,12 +83,10 @@ impl Sessions {
         };
         let holder = self
             .bridge
-            .holder(&chat, &server)
-            .filter(|holder| world.peers().get(holder.conn).is_some())
-            .cloned();
+            .holder(&chat, &server, |conn| world.peers().get(conn).is_some());
         let Some(holder) = holder else {
             let last = self.bridge.remembered(&chat, &server, kind);
-            let response = bridge_rpc::closed(&rpc, kind, last);
+            let response = bridge_rpc::closed(&rpc, &server, kind, last);
             return world.mcp_reply(id, McpReply::Answer(response));
         };
         if self.bridge.waiting() >= MOST_MCP_CALLS {
@@ -156,7 +155,7 @@ impl Sessions {
                 let last = self
                     .bridge
                     .remembered(&flight.chat, &flight.name, flight.kind);
-                bridge_rpc::closed(&flight.id, flight.kind, last)
+                bridge_rpc::closed(&flight.id, &flight.name, flight.kind, last)
             }
             Reply::Rpc(Err(error)) => {
                 bridge_rpc::error(&flight.id, i64::from(i32::from(error.code)), &error.message)
@@ -183,6 +182,14 @@ impl Sessions {
         let response = bridge_rpc::failed(&flight.id, &message);
         world.mcp_reply(call, McpReply::Answer(response));
     }
+}
+
+/// Whether `conn` is a local peer on this machine (`device.is_here()`).
+pub(super) fn is_local(world: &World, conn: ConnId) -> bool {
+    world
+        .peers()
+        .get(conn)
+        .is_some_and(|peer| peer.grant().device.is_here())
 }
 
 /// Asks `conn` the `mcp/message` `asked` for `relay`, with the call's one deadline (E5, S6).

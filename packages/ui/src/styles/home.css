@@ -404,10 +404,22 @@
 .lx-wait-why {
   display: grid;
   justify-items: center;
-  gap: var(--lx-space-2);
-  padding: var(--lx-space-4) var(--lx-space-3);
+  gap: var(--lx-space-3);
+  padding: var(--lx-space-5) var(--lx-space-4);
   text-align: center;
   text-wrap: balance;
+}
+
+.lx-session-opening > .lx-wait-why {
+  margin: auto;
+}
+
+.lx-wait-title {
+  margin: 0;
+  color: var(--lx-fg);
+  font-size: var(--lx-type-row, var(--lx-text-md));
+  font-weight: 500;
+  line-height: var(--lx-leading-row);
 }
 
 .lx-wait-hint {
@@ -416,4 +428,8 @@
   color: var(--lx-fg-soft);
   font-size: var(--lx-type-second, var(--lx-text-sm));
   line-height: var(--lx-leading-hint);
+}
+
+.lx-wait-why > :is(.lx-button, .lx-link-button) {
+  margin-top: var(--lx-space-2);
 }

@@ -61,7 +61,10 @@ export interface Manifest {
     readonly default_icon: Readonly<Record<'16' | '32', string>>
   }
   readonly commands: Readonly<
-    Record<'_execute_action', { readonly suggested_key: { readonly default: string } }>
+    Record<
+      '_execute_action',
+      { readonly suggested_key: { readonly default: string; readonly mac: string } }
+    >
   >
   readonly background: { readonly service_worker: typeof WORKER; readonly type: 'module' }
   readonly side_panel: { readonly default_path: (typeof PAGES)['panel'] }
@@ -103,7 +106,8 @@ export function manifestOf(version: string): Manifest {
       default_icon: { '16': 'icons/32.png', '32': 'icons/32.png' },
     },
     // The toolbar button's own shortcut: it opens the chat beside the tab in front, as a click.
-    commands: { _execute_action: { suggested_key: { default: 'Alt+L' } } },
+    // On macOS, Option+L types a symbol in text fields, so mac binds Command+Shift+L instead.
+    commands: { _execute_action: { suggested_key: { default: 'Alt+L', mac: 'Command+Shift+L' } } },
     background: { service_worker: WORKER, type: 'module' },
     side_panel: { default_path: PAGES.panel },
     permissions: [...PERMISSIONS],

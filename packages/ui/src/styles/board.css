@@ -233,6 +233,11 @@
   background: var(--lx-veil-2);
 }
 
+.lx-board-card:focus-visible {
+  outline: 2px solid var(--lx-focus);
+  outline-offset: -2px;
+}
+
 /* A closed card (accepted or given up) sits lower: no lift, its title softer. */
 .lx-board-card:is([data-column='done'], [data-column='discarded']) {
   background: transparent;

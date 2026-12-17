@@ -13,7 +13,10 @@ import type { RefObject } from 'react'
 import { useEffect, useRef } from 'react'
 
 import { pressed } from '../controls/terminal-keys.ts'
-import { CELL } from './terminal-pad.ts'
+import type { ScrollBounds } from './terminal-pad.ts'
+import { CELL, scrollClamped } from './terminal-pad.ts'
+
+export { scrollClamped } from './terminal-pad.ts'
 
 /** The most rows one turn moves: a flung wheel moves fast, never a flood of reports. */
 const MOST_ROWS = 40
@@ -71,37 +74,86 @@ export function wheelKeys(
 }
 
 /** What the wheel needs of a terminal: its place, its font, its size in cells, its screen, and
- *  the way to type into it (none while it takes no keys). */
+ *  the ways to scroll or type into it (`type` is null while it takes no keys). */
 export interface WheelOf {
   readonly place: RefObject<HTMLElement | null>
   readonly font: number
   readonly size: { readonly cols: number; readonly rows: number }
   readonly screen: WheelScreen
   readonly type: ((keys: readonly TerminalKey[]) => void) | null
+  readonly scroll?: ((rows: number) => void) | null
+  readonly bounds?: ScrollBounds
 }
 
-/** Sends the wheel turned over `place` to the terminal by `type`; nothing while it takes no keys. */
-export function useTerminalWheel({ place, font, size, screen, type }: WheelOf): void {
-  const latest = useRef({ font, size, screen, type })
-  latest.current = { font, size, screen, type }
+/** Sends the wheel turned over `place` to the terminal, coalesced to one flush per animation frame
+ *  so high-rate trackpad events never flood remote connections with redundant RPCs. */
+export function useTerminalWheel({
+  place,
+  font,
+  size,
+  screen,
+  type,
+  scroll,
+  bounds,
+}: WheelOf): void {
+  const latest = useRef({ font, size, screen, type, scroll, bounds })
+  latest.current = { font, size, screen, type, scroll, bounds }
   useEffect(() => {
     const element = place.current
     if (element === null) return undefined
     let left = 0
-    const turn = (event: WheelEvent) => {
-      const { font: now, size: cells, screen: shows, type: send } = latest.current
-      if (send === null || event.ctrlKey) return
-      event.preventDefault()
+    let queuedPx = 0
+    let pointerX = 0
+    let pointerY = 0
+    let raf: number | null = null
+    const flush = () => {
+      raf = null
+      const px = queuedPx
+      queuedPx = 0
+      if (px === 0) return
+      const {
+        font: now,
+        size: cells,
+        screen: shows,
+        type: send,
+        scroll: move,
+        bounds: at,
+      } = latest.current
       const row = now * CELL.tall
-      const px = wheelPixels(event.deltaY, event.deltaMode, row, cells.rows)
       const step = wheelStep(left, px, row)
       left = step.left
       if (step.rows === 0) return
+      const plainHistory = !shows.alternate && !shows.mouse
+      if (plainHistory && move) {
+        if (scrollClamped(step.rows, at)) {
+          left = 0
+          return
+        }
+        move(step.rows)
+        return
+      }
+      if (send === null) return
       const box = element.getBoundingClientRect()
-      const at = wheelCell(event.clientX - box.left, event.clientY - box.top, now, cells)
-      send(wheelKeys(step.rows, at, shows))
+      const cell = wheelCell(pointerX - box.left, pointerY - box.top, now, cells)
+      send(wheelKeys(step.rows, cell, shows))
+    }
+    const turn = (event: WheelEvent) => {
+      const { font: now, size: cells, screen: shows, type: send, scroll: move } = latest.current
+      const canScroll = (!shows.alternate && !shows.mouse && Boolean(move)) || send !== null
+      if (!canScroll || event.ctrlKey) return
+      // Ignore horizontal-dominant trackpad swipes so diagonal motion doesn't jitter vertically.
+      if (event.deltaY === 0 || Math.abs(event.deltaX) > Math.abs(event.deltaY) * 2) return
+      event.preventDefault()
+      const row = now * CELL.tall
+      queuedPx += wheelPixels(event.deltaY, event.deltaMode, row, cells.rows)
+      pointerX = event.clientX
+      pointerY = event.clientY
+      if (raf === null) raf = requestAnimationFrame(flush)
     }
     element.addEventListener('wheel', turn, { passive: false })
-    return () => element.removeEventListener('wheel', turn)
+    return () => {
+      element.removeEventListener('wheel', turn)
+      if (raf !== null) cancelAnimationFrame(raf)
+    }
   }, [place])
 }

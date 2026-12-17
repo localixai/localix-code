@@ -1,5 +1,67 @@
 # Changelog
 
+## Unreleased
+
+## 0.14.2
+
+- Remote terminals are smoother and easier to use on desktop, web, and mobile: scroll and resize
+  bursts coalesce to one in-flight call per round trip, text selection and clipboard shortcuts
+  (`⌘C`/`⌘V`, `Ctrl+Shift+C`/`V`, and touch Copy/Paste keys) work cleanly with wrapped lines
+  joined, touch scrolling uses inertial fling, and terminal sizing measures the live monospace cell
+  grid so narrow screens do not clip columns or bottom rows.
+- URLs and file paths in interactive terminals and command outputs are clickable across desktop and
+  web: web links open the same browser chooser menu as chat, and file paths (including absolute and
+  relative paths outside the repository) open directly in a workspace tab at the referenced line.
+- Agent control of the internal browser and remote visibility work reliably: opening a new in-app
+  browser tab loads the target URL directly without waiting on `about:blank`, the local desktop app
+  keeps `window` ownership when sessions are viewed remotely, Chrome access works from web hosts
+  when allowed, and tool call screenshots render inline with click-to-zoom alongside readable
+  browser action summaries.
+- Unified every platform around `Sessions` (`New Session`, `Sessions`, `Session History`) with
+  strict per-session scoping for terminals and browser pages on desktop, mobile, and remote views;
+  unstarted terminal/browser-only sessions stay cleanly accessible and adopt the chat title and
+  agent icon once a chat begins, and deleted sessions clear their stored tabs.
+- Mobile Chrome background/resume recovery keeps the active terminal screen visible during
+  reconnects instead of flashing black, cancels sleeping backoff timers immediately on wake, bounds
+  stalled handshakes and short relay HTTP requests, and re-runs layout and viewport sizing on
+  resume.
+- Unified UI primitives, tokens, and platform shells across macOS, Web, Android, iOS, VS Code, and
+  Chrome: distinct menu hover vs. selected fills, aligned tab bar geometry and Tailwind radius
+  scale, crisp keyboard focus rings, unified z-index layers, macOS Glass foreground contrast and
+  Increase Contrast token parity, draggable narrow/sign-in macOS windows, light-mode initial
+  vibrancy, `https:` images in Tauri CSP, Android cold-start light system bars and `adjustResize`,
+  Chrome light-mode WCAG AA contrast, and VS Code High Contrast Light / font scaling parity.
+- The line over the composer (a plan's limit near, a sign-in wanted, an agent that did not start)
+  is one line again in any width: its words scroll sideways, the edge with more fading, where since
+  0.14.1 they wrapped to two lines on a phone; Details, Sign In or Add Agent… and its × stay at the
+  line's end.
+- The composer's row is quieter, the same in every host and width: "+", the model, one control
+  for how the agent works, the usage ring and Send. The mode's button, the model's settings
+  button, the tags of what is on and the globe are gone from it: the one control (the mode's
+  glyph and a caret) opens Mode, Effort, Fast mode, Ultracode, Agent (what the agent reports)
+  and, on the computer the window runs, Remote Access. Full access is named in the row, in its
+  orange glyph, for as long as it is chosen. "+" only adds: Add Context…, Attach Files or
+  Photos… where the host attaches, and Use a Command. The modes keep their one-line descriptions,
+  now whole under each name.
+- A menu hides what is under it in a browser: the agent's options and "+" are the page's raised
+  ground, solid, where on a phone's Chrome the line over the composer and the Git chips read
+  through their rows.
+- The type reads clearer: the text, its second voice and its third step 92, 64 and 50% in the
+  dark (76 and 64% in the light), where 90, 78 and 62 made the second nearly the first; on a phone
+  a row's 16 sits on a 22 line and every second line's 14 on a 20; a chat's answer and your words
+  are 16 on 24 (21 on the desktop's 13); a section's name in Settings is in the text's ink; Plan
+  Usage's times and shares keep their width as they change.
+- Settings on a phone line up: the terminal's font size is a value at the row's end as the fonts'
+  choices are (its number between − and +, no box), on the column's edge where it stood in; the
+  sample under it keeps the hint's gap; Plan Usage's rows take the settings rows' size, their share
+  no larger than the row's name.
+- A browser brought back after a while comes back by itself (TERM-150). A phone's browser put to
+  sleep can leave the page's stream to its computer dead with no close, and the window stayed
+  grey until a reload. Now, each time the page is shown again, the network comes back or the page
+  is thawed, every connection is asked one question localixd answers anyway; one that does not
+  answer within 4 s is closed and made again, and the chats are read anew. A connection that
+  answers is left as it is.
+
 ## 0.14.1
 
 - The Mac app sets up its engine as it opens, whoever is signed in: localixd is installed when

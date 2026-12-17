@@ -99,6 +99,7 @@ export function SignInFirst(props: {
     )
   return (
     <div className="lx-ground lx-viewport">
+      <div data-window-drag="" aria-hidden="true" />
       {frame === 'window' ? (
         <GateScreen
           stage={{

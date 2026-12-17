@@ -50,6 +50,7 @@ function ModelRowView({ entry, suffix, index, list }: RowProps) {
   // Where it comes from and that it starts a new chat are one line at the row's end, so every
   // row's ends at one edge (two each pushed to the end would share the room between them).
   const where = [suffix, starts ? 'New chat' : null].filter(Boolean).join(' · ')
+  const selected = entry.value === list.current
   // The row is no item of its own to assistive tools: it holds the option and, beside it, the
   // star, since what an option holds is read as its words and never offered as a control.
   return (
@@ -57,6 +58,7 @@ function ModelRowView({ entry, suffix, index, list }: RowProps) {
       role="none"
       className="lx-model-row"
       data-active={index === list.active ? '' : undefined}
+      data-selected={selected ? '' : undefined}
       data-off={off ? '' : undefined}
       onMouseMove={() => (index === list.active ? undefined : list.setActive(index))}
       onMouseDown={(event) => event.preventDefault()}
@@ -65,7 +67,7 @@ function ModelRowView({ entry, suffix, index, list }: RowProps) {
       <div
         id={rowId(list.idPrefix, index)}
         role="option"
-        aria-selected={entry.value === list.current}
+        aria-selected={selected}
         aria-disabled={off || undefined}
         className="lx-model-option"
         title={rowTitle(entry, off, starts)}
@@ -93,9 +95,6 @@ function ModelRowView({ entry, suffix, index, list }: RowProps) {
           <Codicon name={starred ? 'star-full' : 'star-empty'} size={13} />
         </button>
       ) : null}
-      <span className="lx-model-check" aria-hidden="true">
-        {entry.value === list.current ? <Codicon name="check" size={16} /> : null}
-      </span>
     </div>
   )
 }

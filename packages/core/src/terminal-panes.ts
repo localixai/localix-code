@@ -30,10 +30,11 @@ export function show(tx: Tx, pane: string, shown: ShownTerminal | null): void {
   emit(tx, { op: 'terminal.shown', pane, shown })
 }
 
-/** What a call on a terminal is for: its action, and the pane its answer is read for (the main). */
+/** What a call on a terminal is for: its action, its pane (the main), and its terminal id. */
 export interface For {
   readonly action: TermAction
   readonly pane?: string
+  readonly id?: string
 }
 
 /** A call on a terminal, its answer read for the pane it names. */
@@ -42,6 +43,7 @@ export function ask(tx: Tx, method: string, params: object, on: For): void {
     kind: 'term',
     action: on.action,
     pane: on.pane ?? MAIN_PANE,
+    ...(on.id === undefined ? {} : { id: on.id }),
   })
 }
 

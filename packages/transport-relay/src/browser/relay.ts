@@ -90,6 +90,14 @@ export async function answered(answer: Response): Promise<string> {
   return text
 }
 
+/** Maximum wait for short relay HTTP requests so a frozen mobile tab fetch never hangs forever. */
+const HTTP_TIMEOUT_MS = 10_000
+
+const timeoutSignal = (): AbortSignal | undefined =>
+  typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+    ? AbortSignal.timeout(HTTP_TIMEOUT_MS)
+    : undefined
+
 /** The relay asked with the bearer the host holds. */
 async function asked(
   reach: { readonly relay: string; readonly token: string },
@@ -98,7 +106,14 @@ async function asked(
 ): Promise<string> {
   const headers = new Headers(init.headers)
   headers.set('authorization', `Bearer ${reach.token}`)
-  return answered(await fetch(`${relayAddress(reach.relay)}${path}`, { ...init, headers }))
+  const signal = init.signal ?? timeoutSignal()
+  return answered(
+    await fetch(`${relayAddress(reach.relay)}${path}`, {
+      ...init,
+      headers,
+      ...(signal === undefined ? {} : { signal }),
+    }),
+  )
 }
 
 /** `GET /v1/log?after=<after>`: the page's text, for `readPage`. */

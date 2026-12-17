@@ -106,47 +106,15 @@
   }
 }
 
-.lx-foot-chip[data-form='icon'] {
-  width: var(--lx-control-sm);
-  padding: 0;
-  justify-content: center;
+.lx-foot-icon:active:not(:disabled) {
+  background: var(--lx-veil-3);
+  color: var(--lx-fg);
+  transform: scale(0.94);
 }
 
-/* The copy of every picker's forms the toolbar measures; never seen. */
-.lx-pickers-measure {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: flex;
-  width: 0;
-  overflow: hidden;
-  visibility: hidden;
-  pointer-events: none;
-  white-space: nowrap;
-}
-
-.lx-pickers-measure > span {
-  display: flex;
-  flex: none;
-}
-
-/* A boolean that is on, as a quiet word beside the pickers; it opens the Options menu. */
-.lx-option-tag {
-  flex: none;
-  height: var(--lx-control-sm);
-  padding: 0 var(--lx-space-1);
-  border: 0;
-  border-radius: var(--lx-radius-2);
-  background: transparent;
-  color: var(--lx-fg-faint);
-  font-size: var(--lx-text-xs);
-  white-space: nowrap;
-}
-
-@media (hover: hover) {
-  .lx-option-tag:hover {
-    background: var(--lx-veil-2);
-    color: var(--lx-fg);
+@media (prefers-reduced-motion: reduce) {
+  .lx-foot-icon:active:not(:disabled) {
+    transform: none;
   }
 }
 
@@ -240,7 +208,7 @@
 
 .lx-drop-tile[data-over] {
   background: var(--lx-fg);
-  color: var(--lx-bg);
+  color: var(--lx-on-ink);
 }
 
 .lx-drop-cloud {

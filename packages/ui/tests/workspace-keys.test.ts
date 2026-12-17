@@ -66,7 +66,7 @@ describe('off a Mac', () => {
 })
 
 test('no two keys share a chord', () => {
-  // A key with no chord of its own (Move Pane to New Tab, New Chat Pane) is a menu item alone.
+  // A key with no chord of its own (Move Pane to New Tab) is a menu item alone.
   const chords = WORKSPACE_KEYS.map((key) => key.keys).filter((keys) => keys !== null)
   expect(new Set(chords).size).toBe(chords.length)
 })

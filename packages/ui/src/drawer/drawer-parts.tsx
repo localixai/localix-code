@@ -43,6 +43,7 @@ function SearchFoot(props: DrawerFootProps & { readonly query: string }) {
         <input
           ref={field}
           type="search"
+          enterKeyHint="search"
           value={query}
           placeholder={props.searchLabel}
           aria-label={props.searchLabel}

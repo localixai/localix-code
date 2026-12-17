@@ -27,7 +27,7 @@ export function kindRows(firstFolder: string | null, github: boolean): readonly 
     lead({ level: 'git' }, 'Git', 'git'),
     lead({ level: 'terminals' }, 'Terminals', 'terminal'),
     lead({ level: 'problems' }, 'Problems', 'problems'),
-    lead({ level: 'sessions' }, 'Chats', 'session'),
+    lead({ level: 'sessions' }, 'Sessions', 'session'),
     ...(github ? [lead({ level: 'github' }, 'GitHub', 'github')] : []),
   ]
 }
@@ -44,7 +44,7 @@ export function sessionRows(
     (a, b) => Number(inWorkspace(b)) - Number(inWorkspace(a)) || b.updatedAt - a.updatedAt,
   )
   return ordered.map((row) => {
-    const label = row.title.length > 0 ? row.title : 'Untitled chat'
+    const label = row.title.length > 0 ? row.title : 'Untitled session'
     return {
       ref: { kind: 'session', session: row.id, label },
       scope: null,

@@ -95,13 +95,20 @@
   white-space: nowrap;
   transition:
     background-color var(--lx-duration-fast) var(--lx-ease-soft),
-    color var(--lx-duration-fast) var(--lx-ease-soft);
+    color var(--lx-duration-fast) var(--lx-ease-soft),
+    transform var(--lx-duration-fast) var(--lx-ease-soft);
 }
 
 .lx-foot-chip[aria-expanded='true'],
 .lx-foot-chip[aria-pressed='true'] {
   background: var(--lx-veil-2);
   color: var(--lx-fg);
+}
+
+.lx-foot-chip:active:not(:disabled) {
+  background: var(--lx-veil-3);
+  color: var(--lx-fg);
+  transform: scale(0.97);
 }
 
 @media (hover: hover) {
@@ -130,6 +137,12 @@
 .lx-usage-button[aria-expanded='true'] {
   background: var(--lx-veil-2);
   color: var(--lx-fg);
+}
+
+.lx-usage-button:active:not(:disabled) {
+  background: var(--lx-veil-3);
+  color: var(--lx-fg);
+  transform: scale(0.96);
 }
 
 @media (hover: hover) {
@@ -212,13 +225,26 @@
   cursor: default;
   transition:
     background-color var(--lx-duration-item) var(--lx-ease-soft),
-    color var(--lx-duration-item) var(--lx-ease-soft);
+    color var(--lx-duration-item) var(--lx-ease-soft),
+    transform var(--lx-duration-fast) var(--lx-ease-soft);
 }
 
 .lx-send[data-live] {
   background: var(--lx-ink);
   color: var(--lx-on-ink);
   cursor: pointer;
+}
+
+.lx-send[data-live]:active {
+  transform: scale(0.94);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-foot-chip:active:not(:disabled),
+  .lx-usage-button:active:not(:disabled),
+  .lx-send[data-live]:active {
+    transform: none;
+  }
 }
 
 .lx-send-arrow {

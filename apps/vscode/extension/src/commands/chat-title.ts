@@ -24,9 +24,9 @@ async function rename(deps: TitleDeps, view: ViewId): Promise<void> {
   const { session, title } = deps.title(view)
   if (session === null) return
   const next = await vscode.window.showInputBox({
-    title: 'Rename Chat',
+    title: 'Rename Session',
     value: title,
-    validateInput: (text) => (text.trim().length === 0 ? 'A chat needs a name' : null),
+    validateInput: (text) => (text.trim().length === 0 ? 'A session needs a name' : null),
   })
   if (next === undefined || next.trim() === title) return
   deps.toCore(view, { type: 'session.rename', id: session, title: next.trim() })
@@ -35,7 +35,7 @@ async function rename(deps: TitleDeps, view: ViewId): Promise<void> {
 async function remove(deps: TitleDeps, view: ViewId): Promise<void> {
   const { session, title } = deps.title(view)
   if (session === null) return
-  const name = title.length > 0 ? title : 'this chat'
+  const name = title.length > 0 ? title : 'this session'
   const choice = await vscode.window.showWarningMessage(
     `Delete “${name}”?`,
     { modal: true, detail: "The agent's history of it is removed too." },

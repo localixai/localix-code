@@ -127,10 +127,20 @@ describe('what the chat shows', () => {
     ])
   })
 
-  test('a path outside the project is told, never shown', () => {
+  test('a file outside the project opens by its absolute path; revealing an outside folder warns', () => {
     const { made, asked, warned } = answers()
     made['file.open'](VIEW, { type: 'file.open', path: '/etc/hosts', lines: null, side: false })
-    expect(asked).toEqual([])
+    made['file.open'](VIEW, {
+      type: 'file.open',
+      path: '../other/notes.md',
+      lines: { start: 5, end: 5 },
+      side: false,
+    })
+    made['file.reveal'](VIEW, { type: 'file.reveal', path: '/etc' })
+    expect(asked).toEqual([
+      { kind: 'file', path: '/etc/hosts', lines: null },
+      { kind: 'file', path: '/work/other/notes.md', lines: { start: 5, end: 5 } },
+    ])
     expect(warned).toHaveLength(1)
   })
 

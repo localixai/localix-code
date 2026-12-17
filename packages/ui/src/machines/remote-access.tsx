@@ -7,8 +7,8 @@
  * of the Localix Account it is still there, as a thing that needs the account (`account`): every
  * place says so and offers the account's own sign-in (`sign-in-page.ts`), never a switch that
  * cannot be turned. Settings ›
- * This Computer (`this-computer-section.tsx`), the composer's quick switch (`composer/
- * remote-switch.tsx`), the turn's hint (`session/remote-hint.tsx`) and the desktop's first run
+ * This Computer (`this-computer-section.tsx`), the composer's agent options (`composer/
+ * remote-page.tsx`), the turn's hint (`session/remote-hint.tsx`) and the desktop's first run
  * (`first-run/remote-step.tsx`) all read it here, worked out once in the ui's scope, and every
  * word they say of it is `REMOTE_WORDS`.
  */

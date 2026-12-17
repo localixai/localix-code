@@ -10,7 +10,8 @@ import { childrenToText, Code, defaultUrlTransform } from '@localix-ai/flowdown/
 import type { ComponentPropsWithoutRef, ReactNode } from 'react'
 import { Children } from 'react'
 
-import { isPathLike, linkTarget } from '../../lib/linkify.ts'
+import { isPathLike, linkTarget, splitLines } from '../../lib/linkify.ts'
+import { FileAnchor } from '../links/file-anchor.tsx'
 import { LinkedText, PathLink } from '../links/path-link.tsx'
 import { CodeBlock } from './code-block.tsx'
 
@@ -46,6 +47,16 @@ function Link({ node: _node, children, href, ...props }: ComponentPropsWithoutRe
   const words = childrenToText(children)
   // `[src/a.ts](src/a.ts)` reads as the file itself; other words stay the link's label.
   const label = words === target || words === '' ? undefined : children
+  // Explicit `file://` links work even for files outside the project without folder-listing probes.
+  if (href && /^file:/i.test(href.trim())) {
+    const parsed = splitLines(target)
+    return (
+      <FileAnchor
+        target={{ path: parsed.path, lines: parsed.lines, folder: false }}
+        {...(label === undefined ? {} : { label })}
+      />
+    )
+  }
   return (
     <PathLink text={target} label={label}>
       <span className="lx-unlinked">{children}</span>

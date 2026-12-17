@@ -52,7 +52,7 @@ test('every row that applies, in order, with what it inserts', () => {
     'Review 4 changes',
     'Add context…',
     'Commands',
-    'Chat history',
+    'Session history',
   ])
   expect(rows.map((row) => row.action).slice(0, 3)).toEqual(['insert', 'fix', 'review'])
   expect(rows[0]?.parts).toEqual([

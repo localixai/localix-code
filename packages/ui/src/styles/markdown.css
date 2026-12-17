@@ -27,7 +27,7 @@
   --fd-radius: var(--lx-radius-3);
   --fd-radius-small: var(--lx-radius-1);
   font-size: var(--lx-text-md);
-  line-height: 1.6;
+  line-height: var(--lx-leading-prose);
 }
 
 .lx-markdown.flowdown a {

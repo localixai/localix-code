@@ -222,7 +222,7 @@ export function DocTab(props: {
         ROW.base,
         ROW.hover,
         front ? ROW.chosen : 'text-muted-foreground',
-        'lx-doc-tab flex h-7 shrink-0 items-center gap-1 pr-0.5 pl-2',
+        'lx-doc-tab flex h-(--lx-control-md) shrink-0 items-center gap-1 pr-0.5 pl-2',
         (parts === undefined || parts.length < 2) && 'max-w-[14rem]',
       )}
     >

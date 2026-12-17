@@ -125,6 +125,17 @@ describe('a chat’s window', () => {
     const read = await call('c1', { action: 'screenshot', tab: 'f:/w/shop/README.md' })
     expect(read.text).toContain('hello')
   })
+
+  test('opening a browser without internal pages returns an actionable error', async () => {
+    const { call } = rig()
+    const out = await call('c1', { action: 'open', kind: 'browser', url: 'https://example.com' })
+    expect(out.isError).toBe(true)
+    expect(out.text).toContain('Localix Code desktop app')
+    expect(out.text).toContain('Allow Agents to Use Chrome')
+    const byUrl = await call('c1', { action: 'open', url: 'https://example.com' })
+    expect(byUrl.isError).toBe(true)
+    expect(byUrl.text).toContain('Localix Code desktop app')
+  })
 })
 
 test('with Agent access off every call is refused, saying why', async () => {

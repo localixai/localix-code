@@ -19,7 +19,8 @@ import type { CrumbsProps, CrumbWork } from './crumbs-props.ts'
 import { MachinesOver, useMachineDetails, useMachineRows } from './machines-over.tsx'
 import type { PlaceProject } from './place-entries.tsx'
 import { projectRows } from './place-entries.tsx'
-import { IN_USE, rowLine } from '../machines/machine-rows.ts'
+import { IN_USE, REACHED, rowLine } from '../machines/machine-rows.ts'
+import type { MachineRow } from '../machines/machine-rows.ts'
 import type { PlacesAt } from './places-over.ts'
 import { putPlacesOver, showPlaces, usePlacesAt } from './places-over.ts'
 import {
@@ -120,25 +121,75 @@ function Projects(props: {
   )
 }
 
-/** The page of the machine in use: its name and state on the top line, its projects under it. */
+/** A short summary of the other computers available to switch to. */
+function switchDetail(rows: readonly MachineRow[], current: MachineRow | undefined): string {
+  const others = rows.filter((row) => row.id !== current?.id)
+  const ready = others.filter((row) => REACHED[row.status])
+  if (ready.length === 1 && ready[0]) return `${ready[0].name} online`
+  if (ready.length > 1) return `${ready.length} online`
+  return `${rows.length} computers`
+}
+
+/** The Computer section over Projects: switch to another computer or manage the current one. */
+function ComputerSection(props: {
+  readonly rows: readonly MachineRow[]
+  readonly machine: MachineRow | undefined
+  readonly canList: boolean
+  readonly onManage: (row: MachineRow) => void
+}) {
+  const { rows, machine, canList, onManage } = props
+  if (!canList && !machine) return null
+  const multiple = rows.length > 1
+  return (
+    <PlacesGroup name="Computer">
+      {canList ? (
+        <PlaceRow
+          label={multiple ? 'Switch Computer' : 'Computers'}
+          value={multiple ? switchDetail(rows, machine) : undefined}
+          detail={multiple ? undefined : 'Switch or add another computer'}
+          trailing="chevron"
+          run={() => showPlaces('machines')}
+        />
+      ) : null}
+      {machine ? (
+        <PlaceRow
+          label={`Manage ${machine.name}`}
+          detail={rowLine(machine)}
+          trailing="chevron"
+          run={() => onManage(machine)}
+        />
+      ) : null}
+    </PlacesGroup>
+  )
+}
+
+/** The page of the machine in use: Back returns to the drawer; Computer section switches or
+ *  manages computers; Projects section lists the current computer's projects. */
 function Page(props: CrumbsProps & { readonly view: ViewState | null }) {
   const { work, view } = props
   const rows = useMachineRows(props, view)
   const details = useMachineDetails(props)
   const [query, setQuery] = useState('')
-  const machine = rows.find((row) => IN_USE[row.status])
+  const machine =
+    rows.find((row) => IN_USE[row.status]) ?? rows.find((row) => row.id === props.server)
   const projects = view?.projects ?? []
   const openFolder = work?.openFolder
   return (
     <div className="lx-places-page" onKeyDown={escapeBack}>
       <PlacesHead
-        back={{ label: 'Computers', run: () => showPlaces('machines') }}
+        back={{ label: 'Back', run: leave }}
         title={machine?.name ?? 'No computer'}
         under={machine ? rowLine(machine) : 'Add one to open its projects'}
         open={machine ? () => details(machine, true) : undefined}
         add={openFolder ? { label: 'Open Folder', run: openFolder } : undefined}
       />
       <div className="lx-places-body">
+        <ComputerSection
+          rows={rows}
+          machine={machine}
+          canList={rows.length > 1 || Boolean(props.addServer)}
+          onManage={(row) => details(row, true)}
+        />
         {work === null ? null : (
           <PlacesGroup name="Projects">
             {projects.length >= FIELD_FROM ? (

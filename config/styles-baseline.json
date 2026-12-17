@@ -13,7 +13,7 @@
     "packages/ui/src/styles/history.css": 26,
     "packages/ui/src/styles/home.css": 2,
     "packages/ui/src/styles/links.css": 10,
-    "packages/ui/src/styles/model-picker.css": 22,
+    "packages/ui/src/styles/model-picker.css": 19,
     "packages/ui/src/styles/motion.css": 2,
     "packages/ui/src/styles/session.css": 6,
     "packages/ui/src/styles/subagents.css": 11,
@@ -47,13 +47,10 @@
     "packages/ui/src/workspace/doc-tab.tsx": 4,
     "packages/ui/src/workspace/doc-view.tsx": 6
   },
-  "width-media": {
-    "packages/ui/src/styles/links.css": 1
-  },
   "z-index": {
     "packages/ui/src/styles/composer-context.css": 2,
     "packages/ui/src/styles/composer.css": 1,
-    "packages/ui/src/styles/controls.css": 5,
+    "packages/ui/src/styles/controls.css": 1,
     "packages/ui/src/styles/history.css": 2,
     "packages/ui/src/styles/model-picker.css": 1,
     "packages/ui/src/styles/session.css": 2,

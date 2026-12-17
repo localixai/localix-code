@@ -1,23 +1,25 @@
 /*
- * The composer's mode and model: their chips in the toolbar, the model's picker in the drawer
- * (the search, the side of agents and providers, the list), the recent models and the modes. Every colour
- * is a token; a harness's mark stays monochrome in the theme's icon colour.
+ * The composer's model and how the agent works: their chips in the row, the model's picker in the
+ * drawer (the search, the side of agents and providers, the list), the recent models, and the
+ * agent's options menu. Every colour is a token; a harness's mark stays monochrome in the theme's
+ * icon colour.
  */
 
-/* The chips: the model keeps its mark and cuts its name when the row runs out of room. */
-.lx-mode-chip,
-.lx-model-chip {
+/* The model keeps its mark and cuts its name when the row runs out of room; how the agent works
+   never gives way. */
+.lx-model-chip,
+.lx-agent-options {
   position: relative;
   display: flex;
-  min-width: 0;
-}
-
-.lx-mode-chip {
-  flex: none;
 }
 
 .lx-model-chip {
   flex: 0 1 auto;
+  min-width: 0;
+}
+
+.lx-agent-options {
+  flex: none;
 }
 
 .lx-model-trigger {
@@ -33,11 +35,6 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.lx-model-effort {
-  flex: none;
-  color: var(--lx-fg-faint);
 }
 
 .lx-mode-danger {
@@ -94,8 +91,40 @@
   }
 }
 
+.lx-option-back:active {
+  background: var(--lx-veil-3);
+}
+
+/* What a page is about (Remote Access's), under its head, on the rows' own left edge. */
+.lx-option-page > .lx-menu-said {
+  padding: var(--lx-space-2) var(--lx-space-3) var(--lx-space-1);
+}
+
+/* A choice with a line of its own (a mode's): its name over its line, both whole, the line
+   wrapping where the menu is narrow; the check stays beside them. */
+.lx-model-row[data-two] {
+  height: auto;
+  min-height: calc(var(--lx-space-7) + var(--lx-space-1));
+  padding-block: var(--lx-space-1);
+}
+
+.lx-choice-words {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lx-choice-words > .lx-model-desc {
+  overflow: visible;
+  white-space: normal;
+}
+
 .lx-option-values {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: var(--lx-space-0);
   min-height: 0;
   padding: var(--lx-space-1);
   overflow-y: auto;
@@ -103,12 +132,21 @@
 }
 
 .lx-model-list {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: var(--lx-space-0);
   min-height: 0;
-  padding: 0 var(--lx-space-2) var(--lx-space-2);
+  padding: var(--lx-space-1) var(--lx-space-2) var(--lx-space-2);
   overflow-y: auto;
   scrollbar-gutter: stable;
   overscroll-behavior: contain;
+}
+
+.lx-model-list > [role='group'] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-0);
 }
 
 .lx-model-row {
@@ -117,10 +155,21 @@
   gap: var(--lx-space-2);
   flex: none;
   height: 28px;
-  padding: 0 0 0 var(--lx-space-2);
-  border-radius: var(--lx-radius-1);
+  padding: 0 var(--lx-space-2);
+  border-radius: var(--lx-radius-2);
   cursor: pointer;
   user-select: none;
+  transition: background-color var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+/* Minimalist selection highlight: soft fill + medium label weight, no checkmark clutter. */
+.lx-model-row[data-selected] {
+  background: var(--lx-veil-2);
+}
+
+.lx-model-row[data-selected] .lx-model-name {
+  color: var(--lx-fg);
+  font-weight: 500;
 }
 
 .lx-model-row[data-active] {
@@ -133,7 +182,7 @@
   cursor: not-allowed;
 }
 
-/* A starred list's row holds its option (the words) and, beside it, the star and the check. */
+/* A starred list's row holds its option (the words) and, beside it, the star. */
 .lx-model-option {
   display: flex;
   flex: 1 1 auto;
@@ -147,6 +196,7 @@
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
+  letter-spacing: -0.01em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -173,21 +223,13 @@
   padding-left: var(--lx-space-2);
 }
 
-.lx-model-star,
-.lx-model-check {
+.lx-model-star {
   display: grid;
   flex: none;
   place-items: center;
   width: 24px;
   height: 24px;
   margin-left: auto;
-}
-
-.lx-model-star + .lx-model-check {
-  margin-left: 0;
-}
-
-.lx-model-star {
   padding: 0;
   border: 0;
   border-radius: var(--lx-radius-1);
@@ -215,17 +257,13 @@
   }
 }
 
-.lx-model-check {
-  color: var(--lx-fg);
-}
-
 .lx-model-empty {
   padding: var(--lx-space-3);
   color: var(--lx-fg-faint);
   font-size: var(--lx-text-sm);
 }
 
-/* The recent models and the modes. */
+/* The recent models. */
 .lx-popover.lx-recent-pop {
   width: 260px;
 }
@@ -236,68 +274,8 @@
   font-size: var(--lx-text-xs);
 }
 
-.lx-popover.lx-mode-pop {
-  width: 288px;
-}
-
-.lx-mode-list {
-  display: flex;
-  flex-direction: column;
-  outline: 0;
-}
-
-.lx-mode-row {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--lx-space-3);
-  padding: var(--lx-space-2);
-  border-radius: var(--lx-radius-1);
-  cursor: pointer;
-  user-select: none;
-}
-
-.lx-mode-row[data-active] {
-  background: var(--lx-veil-3);
-}
-
-.lx-mode-row > .lx-icon {
-  margin-top: 2px;
-}
-
-.lx-mode-glyph {
-  color: var(--lx-fg-soft);
-}
-
-.lx-mode-text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.lx-mode-name {
-  font-size: var(--lx-text-md);
-  font-weight: 500;
-}
-
-.lx-mode-hint {
-  margin-top: 1px;
-  color: var(--lx-fg-faint);
-  font-size: var(--lx-text-xs);
-  line-height: 1.35;
-}
-
-.lx-mode-check {
-  color: var(--lx-fg-soft);
-}
-
-/* The model's settings, a chip of their own beside the model's: a panel of a fixed width whose
-   height is what it holds; a select's values take the settings' place in it. */
-.lx-settings-chip {
-  display: flex;
-  flex: none;
-}
-
+/* The agent's options menu: a panel of a fixed width whose height is what it holds; a select's
+   values, or Remote Access's acts, take the rows' place in it. */
 .lx-popover.lx-settings-pop {
   width: 280px;
 }
@@ -469,6 +447,10 @@
   }
 }
 
+.lx-model-side-row:active {
+  background: var(--lx-veil-3);
+}
+
 /* The chosen tab's veil is its mark (`ChosenMark`), gliding to the next tab chosen; the tab's
    glyph and words lie over it. */
 .lx-model-side-here {
@@ -476,6 +458,11 @@
   inset: 0;
   border-radius: inherit;
   background: var(--lx-veil-3);
+}
+
+.lx-model-side-row:has(> .lx-model-side-here) {
+  color: var(--lx-fg);
+  font-weight: 500;
 }
 
 .lx-model-side-row > :not(.lx-model-side-here) {
@@ -571,6 +558,10 @@
   }
 }
 
+.lx-model-provider:active {
+  background: var(--lx-veil-3);
+}
+
 .lx-model-provider[aria-pressed='true'] {
   border-color: transparent;
   background: var(--lx-veil-3);
@@ -645,7 +636,7 @@
   }
 
   .lx-model-drawer .lx-model-list {
-    padding: var(--lx-space-1) var(--lx-space-2)
+    padding: var(--lx-space-2) var(--lx-space-3)
       calc(var(--lx-space-6) + env(safe-area-inset-bottom, 0px));
   }
 
@@ -662,13 +653,25 @@
   }
 
   .lx-model-drawer .lx-model-row {
-    height: calc(var(--lx-space-8) + var(--lx-space-6));
-    padding-left: var(--lx-space-4);
+    height: auto;
+    min-height: calc(var(--lx-space-8) + var(--lx-space-7));
+    padding: var(--lx-space-3) var(--lx-space-2) var(--lx-space-3) var(--lx-space-4);
     border-radius: var(--lx-radius-4);
   }
 
-  .lx-model-drawer .lx-model-row[data-active] {
+  .lx-model-drawer .lx-model-option {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: var(--lx-space-0);
+  }
+
+  .lx-model-drawer .lx-model-row[data-active]:not([data-selected]) {
     background: transparent;
+  }
+
+  .lx-model-drawer .lx-model-row[data-selected] {
+    background: var(--lx-veil-2);
   }
 
   .lx-model-drawer .lx-model-row:active {
@@ -676,13 +679,87 @@
   }
 
   .lx-model-drawer .lx-model-name {
+    max-width: 100%;
     font-size: var(--lx-type-row, var(--lx-text-md));
+    line-height: var(--lx-leading-row);
   }
 
   .lx-model-drawer .lx-model-desc,
   .lx-model-drawer .lx-model-suffix {
+    flex: none;
+    max-width: 100%;
+    margin-left: 0;
+    padding-left: 0;
     color: var(--lx-type-second-ink, var(--lx-fg-faint));
     font-size: var(--lx-type-second, var(--lx-text-sm));
+    line-height: var(--lx-leading-hint);
+  }
+
+  /* Agent options in the phone's bottom sheet: fits what it holds, touch-sized rows, clear of
+     the home bar. */
+  .lx-drawer.lx-settings-pop {
+    height: auto;
+    padding: 0 var(--lx-space-2) calc(var(--lx-space-5) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .lx-drawer.lx-settings-pop .lx-settings-panel {
+    max-height: 75dvh;
+  }
+
+  .lx-drawer.lx-settings-pop .lx-model-settings {
+    padding: 0 var(--lx-space-1);
+  }
+
+  .lx-drawer.lx-settings-pop .lx-setting {
+    min-height: calc(var(--lx-space-8) + var(--lx-space-6));
+    padding-inline: var(--lx-space-4);
+    border-radius: var(--lx-radius-4);
+    font-size: var(--lx-type-row, var(--lx-text-md));
+  }
+
+  .lx-drawer.lx-settings-pop .lx-setting-value {
+    font-size: var(--lx-type-second, var(--lx-text-sm));
+  }
+
+  .lx-drawer.lx-settings-pop .lx-option-back {
+    min-height: var(--lx-touch);
+    padding-inline: var(--lx-space-4);
+    font-size: var(--lx-type-place, var(--lx-text-lg));
+    font-weight: var(--lx-type-place-weight, 600);
+  }
+
+  .lx-drawer.lx-settings-pop .lx-option-values {
+    padding: var(--lx-space-2) var(--lx-space-1);
+  }
+
+  .lx-drawer.lx-settings-pop .lx-model-row {
+    height: auto;
+    min-height: calc(var(--lx-space-8) + var(--lx-space-6));
+    padding: var(--lx-space-3) var(--lx-space-4);
+    border-radius: var(--lx-radius-4);
+  }
+
+  .lx-drawer.lx-settings-pop .lx-model-row[data-active]:not([data-selected]) {
+    background: transparent;
+  }
+
+  .lx-drawer.lx-settings-pop .lx-model-row[data-selected] {
+    background: var(--lx-veil-2);
+  }
+
+  .lx-drawer.lx-settings-pop .lx-model-row:active {
+    background: var(--lx-veil-3);
+  }
+
+  .lx-drawer.lx-settings-pop .lx-model-name {
+    font-size: var(--lx-type-row, var(--lx-text-md));
+    line-height: var(--lx-leading-row);
+  }
+
+  .lx-drawer.lx-settings-pop .lx-model-desc {
+    color: var(--lx-type-second-ink, var(--lx-fg-soft));
+    font-size: var(--lx-type-second, var(--lx-text-sm));
+    line-height: var(--lx-leading-hint);
   }
 
   .lx-model-drawer .lx-model-group {

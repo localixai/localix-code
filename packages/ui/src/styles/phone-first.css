@@ -472,8 +472,14 @@
     background: color-mix(in srgb, var(--lx-fg) 4%, var(--lx-bg));
   }
 
-  .lx-where-way:hover {
-    background: color-mix(in srgb, var(--lx-fg) 7%, var(--lx-bg));
+  @media (hover: hover) {
+    .lx-where-way:hover {
+      background: color-mix(in srgb, var(--lx-fg) 7%, var(--lx-bg));
+    }
+  }
+
+  .lx-where-way:active {
+    background: color-mix(in srgb, var(--lx-fg) 10%, var(--lx-bg));
   }
 
   .lx-where-way-icon svg {

@@ -1,7 +1,7 @@
 {
   "name": "localix-code",
   "displayName": "Localix Code for VS Code",
-  "version": "0.12.1",
+  "version": "0.12.2",
   "description": "Claude Code, Codex or any ACP agent in a chat beside your code. Downloads localixd, our open-source daemon, to run them.",
   "categories": [
     "AI",
@@ -92,7 +92,7 @@
     "commands": [
       {
         "command": "localix.newChat",
-        "title": "New Chat",
+        "title": "New Session",
         "category": "Localix Code",
         "icon": "$(add)"
       },
@@ -109,7 +109,7 @@
       },
       {
         "command": "localix.history",
-        "title": "Chat History",
+        "title": "Session History",
         "category": "Localix Code",
         "icon": "$(history)"
       },
@@ -145,23 +145,23 @@
       },
       {
         "command": "localix.renameChat",
-        "title": "Rename Chat",
+        "title": "Rename Session",
         "category": "Localix Code"
       },
       {
         "command": "localix.deleteChat",
-        "title": "Delete Chat",
+        "title": "Delete Session",
         "category": "Localix Code"
       },
       {
         "command": "localix.newChat.editor",
-        "title": "New Chat",
+        "title": "New Session",
         "category": "Localix Code",
         "icon": "$(add)"
       },
       {
         "command": "localix.history.editor",
-        "title": "Chat History",
+        "title": "Session History",
         "category": "Localix Code",
         "icon": "$(history)"
       },
@@ -173,12 +173,12 @@
       },
       {
         "command": "localix.renameChat.editor",
-        "title": "Rename Chat",
+        "title": "Rename Session",
         "category": "Localix Code"
       },
       {
         "command": "localix.deleteChat.editor",
-        "title": "Delete Chat",
+        "title": "Delete Session",
         "category": "Localix Code"
       },
       {

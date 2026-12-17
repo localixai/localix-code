@@ -35,16 +35,21 @@ export interface WindowPagesParts {
 /** What the person's stop tells the agent. */
 const STOPPED = 'the person stopped your work in this page; ask them before acting in it again'
 
-/** `url` loaded in page `tab`: started there when the page is not live yet, else moved there. A
- *  load under way (a new tab's blank, as the window drew it) ends first, so what is followed, and
- *  read after, is the asked address's load, never the one before it. */
+/** `url` loaded in page `tab`: started there when the page is not live yet, followed directly
+ *  when the tab already opened at `url`, else moved there without ever waiting for `about:blank`. */
 async function go(parts: WindowPagesParts, tab: PageTab, url: string): Promise<boolean> {
   const now = stateNow(parts.pages, tab.id)
   if (now === null) {
     parts.pages.open(tab.id, url)
     return (await followLoad(parts.pages, tab.id, () => undefined)) !== null
   }
-  if (now.loading) await followLoad(parts.pages, tab.id, () => undefined)
+  if (now.url === url && !now.loading) return true
+  if (now.url === url && now.loading) {
+    return (await followLoad(parts.pages, tab.id, () => undefined)) !== null
+  }
+  if (now.loading && now.url !== 'about:blank') {
+    await followLoad(parts.pages, tab.id, () => undefined)
+  }
   const state = await followLoad(parts.pages, tab.id, () => parts.pages.go(tab.id, { url }))
   return state !== null
 }

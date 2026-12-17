@@ -64,18 +64,22 @@
   position: relative;
   flex: 1;
   min-height: 0;
-  margin: var(--lx-space-2) var(--lx-space-2) 0;
+  margin: var(--lx-space-2) var(--lx-space-2) var(--lx-space-1);
   overflow: hidden;
+  cursor: text;
   touch-action: none;
 }
 
-/* Over the screen, unseen: a tap on the screen focuses it, and the keyboard comes up. */
+/* Hidden typing input: pointer-transparent so clicks, drag-selections, right-clicks and mobile
+   long-presses hit the drawn terminal text directly; taps focus it to open the phone keyboard. */
 .lx-tty-field {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
   padding: 0;
+  overflow: hidden;
   border: 0;
   background: transparent;
   color: transparent;
@@ -83,6 +87,7 @@
   opacity: 0;
   resize: none;
   font-size: 16px;
+  pointer-events: none;
 }
 
 .lx-tty-latest {
@@ -184,7 +189,7 @@
 
 .lx-tty-key[aria-pressed='true'] {
   background: var(--lx-fg);
-  color: var(--lx-bg);
+  color: var(--lx-on-ink);
 }
 
 /* A terminal out of focus draws its cursor hollow: of a split's panes, only the one in use has a

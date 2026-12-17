@@ -185,7 +185,7 @@ function Body(props: BodyProps) {
           agent={canStartChat(props.state.connection.harnesses)}
         />
       ) : (
-        <p className="lx-quiet">This device may not start chats.</p>
+        <p className="lx-quiet">This device may not start sessions.</p>
       )}
     </div>
   )

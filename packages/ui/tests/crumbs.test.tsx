@@ -1,25 +1,30 @@
 /**
- * The crumbs as the bar reads them: "machine / project / Work Session", the machine the window is
- * on named first even when it is the account's only one (its menu is where machines are switched
+ * The crumbs as the bar reads them: "computer / project / Session", the computer the window is
+ * on named first even when it is the account's only one (its menu is where computers are switched
  * and added, TERM-122), and kept on the connections' page, where it is where the person is.
  */
 import { afterAll, expect, test } from 'bun:test'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
+import { harnessId, sessionId } from '@localix-code/contracts'
+
 import { createPageStore } from '../src/page/store.ts'
 import { Crumbs } from '../src/workspace/crumbs.tsx'
 import { openPage } from './support/page.ts'
 
 const page = openPage()
+const frame = globalThis.requestAnimationFrame
+globalThis.requestAnimationFrame = (run: FrameRequestCallback) => (run(0), 0)
 afterAll(async () => {
+  globalThis.requestAnimationFrame = frame
   await page.happyDOM.close()
 })
 
 const ONE = [{ id: 'm1', name: 'Studio', detail: 'studio.local' }]
 const TWO = [...ONE, { id: 'm2', name: 'Laptop', detail: 'laptop.local' }]
 
-async function steps(servers: typeof ONE, inProject = true): Promise<string[]> {
+async function mountCrumbs(servers: typeof ONE, inProject = true) {
   const store = createPageStore({ post: () => undefined, saved: null, save: () => undefined })
   const node = document.createElement('div')
   document.body.append(node)
@@ -36,21 +41,88 @@ async function steps(servers: typeof ONE, inProject = true): Promise<string[]> {
       />,
     )
   })
-  const names = [...node.querySelectorAll('.lx-bar-step-name, nav > span:last-child')].map(
-    (one) => one.textContent ?? '',
-  )
-  await act(async () => root.unmount())
-  return names
+  const names = () =>
+    [...node.querySelectorAll('.lx-bar-step-name, nav > span:last-child')].map(
+      (one) => one.textContent ?? '',
+    )
+  const unmount = async () => {
+    await act(async () => root.unmount())
+    node.remove()
+  }
+  return { store, node, names, unmount }
 }
 
 test('the only machine is named too: it leads', async () => {
-  expect(await steps(ONE)).toEqual(['Studio', 'shop', 'Work Session 1'])
+  const { names, unmount } = await mountCrumbs(ONE)
+  expect(names()).toEqual(['Studio', 'shop', 'New Session'])
+  await unmount()
 })
 
 test('two machines: the one in use leads', async () => {
-  expect(await steps(TWO)).toEqual(['Studio', 'shop', 'Work Session 1'])
+  const { names, unmount } = await mountCrumbs(TWO)
+  expect(names()).toEqual(['Studio', 'shop', 'New Session'])
+  await unmount()
 })
 
 test('out of a project the machine stays, as where the person is', async () => {
-  expect((await steps(ONE, false))[0]).toBe('Studio')
+  const { names, unmount } = await mountCrumbs(ONE, false)
+  expect(names()[0]).toBe('Studio')
+  await unmount()
+})
+
+test('session crumb adopts title and agent harness icon when a session starts', async () => {
+  const { store, node, names, unmount } = await mountCrumbs(ONE)
+  const lastStep = () => node.querySelector('.lx-bar-step[data-here]')
+  // Before a chat starts: neutral session icon, no agent harness mark.
+  expect(names()[2]).toBe('New Session')
+  expect(lastStep()?.querySelector('.lx-harness-icon')).toBeNull()
+  const sid = sessionId('s1')
+  const hid = harnessId('claude')
+  if (sid === null || hid === null) throw new Error('invalid id')
+  await act(async () => {
+    store.receive({
+      type: 'ops',
+      ops: [
+        {
+          op: 'connection',
+          connection: {
+            phase: 'ready',
+            daemon: null,
+            problem: null,
+            harnesses: [
+              {
+                id: hid,
+                name: 'Claude Code',
+                state: 'ready',
+                icon: null,
+                source: 'installed',
+                removable: true,
+                signIn: [],
+              },
+            ],
+            denied: [],
+          },
+        },
+        {
+          op: 'sessions',
+          rows: [
+            {
+              id: sid,
+              title: 'Fix auth flow',
+              cwd: '/w/shop',
+              harness: { id: hid, name: 'Claude Code' },
+              turn: 'idle',
+              updatedAt: 10,
+              origin: 'made',
+            },
+          ],
+          listing: 'complete',
+        },
+      ],
+    })
+    store.host.navigate({ kind: 'session', session: sid })
+  })
+  expect(names()[2]).toBe('Fix auth flow')
+  expect(lastStep()?.querySelector('.lx-harness-icon')).not.toBeNull()
+  await unmount()
 })

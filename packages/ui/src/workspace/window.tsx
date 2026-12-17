@@ -65,7 +65,7 @@ export function SidebarViews(props: {
 export function WindowBar(props: { lead?: ReactNode; search?: ReactNode; actions?: ReactNode }) {
   return (
     <div id="bar">
-      <div id="lead">{props.lead ?? <nav id="cr" aria-label="Project and work session"></nav>}</div>
+      <div id="lead">{props.lead ?? <nav id="cr" aria-label="Project and session"></nav>}</div>
       <div id="sx">{props.search}</div>
       <div id="end">
         <div className="grp">

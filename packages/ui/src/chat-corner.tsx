@@ -11,10 +11,10 @@ import { IconButton } from './controls/button.tsx'
 
 export function ChatCorner({
   tell,
-  newLabel = 'New Chat',
+  newLabel = 'New Session',
 }: {
   readonly tell: (message: HostMessage) => void
-  /** What a new chat is called where the corner stands: a workspace's is a work session. */
+  /** What a new session is called where the corner stands. */
   readonly newLabel?: string
 }) {
   return (
@@ -27,7 +27,7 @@ export function ChatCorner({
       />
       <IconButton
         icon="history"
-        label="Chat History"
+        label="Session History"
         size="sm"
         onClick={() => tell({ type: 'show', screen: 'history' })}
       />

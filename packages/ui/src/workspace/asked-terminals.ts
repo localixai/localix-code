@@ -14,8 +14,11 @@ import { useEffect, useRef, useState } from 'react'
 
 import { showToast } from '../toast/store.ts'
 
-/** Where a new shell goes once it runs: a document of its own, or beside a pane (Split). */
-export type Placed = { readonly beside: string; readonly across: boolean } | null
+/** Where a new shell goes once it runs: the originating session, and an optional split beside. */
+export interface Placed {
+  readonly session: string
+  readonly split: { readonly beside: string; readonly across: boolean } | null
+}
 
 interface Asked {
   /** The pane the request's shell opens in, its own. */
@@ -54,12 +57,14 @@ export interface AskedTerminals {
 }
 
 /**
- * Follows each request in `terminals` (the view's), handing each started shell to `started` and
- * letting each request's pane go by `hide` once its shell shows elsewhere or it failed.
+ * Follows each request in `terminals` (the view's), handing each started shell to `started`
+ * (which returns true when the shell is shown now in another pane, or false if the user already
+ * moved to another session and the request's pane may be released at once) and letting each
+ * request's pane go by `hide` once its shell shows elsewhere or it failed.
  */
 export function useAskedTerminals(
   terminals: TerminalsView,
-  started: (id: string, placed: Placed) => void,
+  started: (id: string, placed: Placed) => boolean,
   hide: (pane: string) => void,
 ): AskedTerminals {
   const [asked, setAsked] = useState<readonly Asked[]>([])
@@ -83,9 +88,10 @@ export function useAskedTerminals(
         // A shell the machine could not start says why on every size, not only in a desktop's pane.
         showToast(`No terminal: ${now.why}`, 'error')
         latest.hide(each.pane)
-      } else {
-        latest.started(now.id, each.placed)
+      } else if (latest.started(now.id, each.placed)) {
         next.push({ ...each, id: now.id })
+      } else {
+        latest.hide(each.pane)
       }
     }
     if (next.length !== asked.length || next.some((each, at) => each !== asked[at])) setAsked(next)

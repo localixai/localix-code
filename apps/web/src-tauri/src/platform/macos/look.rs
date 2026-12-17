@@ -16,6 +16,25 @@ pub(super) fn material(light: bool) -> Effect {
     }
 }
 
+/// The window effects configuration for a light or dark appearance.
+pub(super) fn effects(light: bool) -> WindowEffectsConfig {
+    WindowEffectsConfig {
+        effects: vec![material(light)],
+        state: Some(EffectState::Active),
+        radius: None,
+        color: None,
+        interactive: false,
+    }
+}
+
+/// Aligns a window's initial vibrancy material to its current system theme before first paint.
+pub(super) fn apply_initial(window: &WebviewWindow) {
+    let is_light = matches!(window.theme(), Ok(Theme::Light));
+    if let Err(error) = window.set_effects(effects(is_light)) {
+        eprintln!("the window's initial material was not set: {error}");
+    }
+}
+
 /// The page says whether it is light: the window takes that appearance and its material.
 #[tauri::command]
 pub(crate) fn look(window: WebviewWindow, light: bool) {
@@ -23,14 +42,7 @@ pub(crate) fn look(window: WebviewWindow, light: bool) {
     if let Err(error) = window.set_theme(Some(theme)) {
         eprintln!("the window's appearance was not set: {error}");
     }
-    let effects = WindowEffectsConfig {
-        effects: vec![material(light)],
-        state: Some(EffectState::Active),
-        radius: None,
-        color: None,
-        interactive: false,
-    };
-    if let Err(error) = window.set_effects(effects) {
+    if let Err(error) = window.set_effects(effects(light)) {
         eprintln!("the window's material was not set: {error}");
     }
 }

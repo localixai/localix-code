@@ -54,7 +54,7 @@ export function onSpawned(tx: Tx): void {
   dropHandovers(tx)
   forgetCalls(tx)
   tasksLost(tx)
-  setConn(tx, { greeted: false, restarting: false, alive: true, replacing: false })
+  setConn(tx, { greeted: false, restarting: false, alive: true, replacing: false, doubted: null })
   setConnection(tx, { phase: 'starting', problem: null })
 }
 
@@ -119,7 +119,14 @@ export function onConnected(tx: Tx, event: Extract<HostEvent, { kind: 'connected
     return mismatch(tx, verdict.daemon?.version ?? event.answer.info.version, null)
   }
   const info = daemonInfo(verdict.daemon)
-  setConn(tx, { greeted: true, attempts: 0, greetedAt: tx.now, climbed: tx.state.conn.attempts })
+  if (tx.state.conn.doubted !== null) effect(tx, { kind: 'timer', at: null })
+  setConn(tx, {
+    greeted: true,
+    doubted: null,
+    attempts: 0,
+    greetedAt: tx.now,
+    climbed: tx.state.conn.attempts,
+  })
   tx.state = { ...tx.state, held: {} }
   const outdated = outdatedView(metaOf('InitializeResponse', event.answer, 'ai.localix/outdated'))
   const change = {

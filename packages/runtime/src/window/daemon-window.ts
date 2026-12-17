@@ -67,6 +67,12 @@ const DESCRIPTION =
 const REFUSED =
   'The person turned Agent access off (Settings › Agents): this chat cannot reach the window.'
 
+const NO_INTERNAL_BROWSER =
+  'The internal browser requires the Localix Code desktop app on the computer. Open Localix Code on the computer to use the internal browser, or enable Allow Agents to Use Chrome in Settings › Agents.'
+
+const USE_CHROME_BROWSER =
+  'The internal browser requires the Localix Code desktop app on the computer. Open Localix Code on the computer to use the internal browser, or pass `browser: "chrome"` to open a page in Chrome.'
+
 /** A new terminal's size until the person shows it, when their screen sizes it. */
 const SIZE = { cols: 120, rows: 32 }
 
@@ -129,6 +135,14 @@ function fileShown(docs: WindowDocs, chat: string, path: string, input: Input): 
   return `${docs.openFile(chat, path, line)} (file): ${path}${where}`
 }
 
+/** The error thrown when `open` asks for a kind this host cannot open. */
+function unsupportedOpen(parts: DaemonWindowParts, kind: string): never {
+  if (kind === 'browser') {
+    throw new Error(parts.chrome?.offered() === true ? USE_CHROME_BROWSER : NO_INTERNAL_BROWSER)
+  }
+  throw new Error(`\`kind\` is file or terminal here, not ${kind}`)
+}
+
 /** The chat's acts over localixd and the host's tabs. */
 function actsOf(parts: DaemonWindowParts, chat: string): Readonly<Record<string, WindowAct>> {
   const { request, docs } = parts
@@ -176,8 +190,7 @@ function actsOf(parts: DaemonWindowParts, chat: string): Readonly<Record<string,
     open: (input) => {
       const kind = openKind(input)
       const open = OPENS[kind]
-      if (open === undefined) throw new Error(`\`kind\` is file or terminal here, not ${kind}`)
-      return open(input)
+      return open === undefined ? unsupportedOpen(parts, kind) : open(input)
     },
     interact: async (input) => {
       const key = textOf(input, 'tab') ?? ''

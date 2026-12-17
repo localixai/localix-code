@@ -59,20 +59,23 @@ function PaneTerminal(props: {
   const { id, pane, store } = props
   const { view } = usePageSnapshot(store)
   const ready = view.connection.phase === 'ready'
+  const shown = shownIn(view.terminals, pane)
+  const showing = shownId(shown) === id
   const box = useRef<HTMLDivElement>(null)
   const post = useCallback(
     (intent: Intent) => panePost(store.host.post, pane)(intent),
     [store, pane],
   )
+  // Detach only when the pane unmounts or switches terminal id — never on a transient disconnect,
+  // so `terminalsConnected` keeps the last screen drawn while recovering instead of a blank screen.
+  useEffect(() => () => store.host.post({ type: 'term.hide', pane }), [store, pane, id])
   useEffect(() => {
     // Asked of localixd only once it answers: a call before is dropped, and the pane stays blank.
-    if (!ready) return undefined
+    if (!ready || showing) return
     const rect = box.current?.getBoundingClientRect()
     const size = fitTerminal(rect?.width ?? 400, rect?.height ?? 300, terminalFont())
     store.host.post({ type: 'term.show', pane, id, ...size })
-    return () => store.host.post({ type: 'term.hide', pane })
-  }, [ready, store, pane, id])
-  const shown = shownIn(view.terminals, pane)
+  }, [ready, showing, store, pane, id])
   const entry = view.terminals.list?.find((each) => each.id === id) ?? null
   return (
     <div ref={box} className="absolute inset-0">

@@ -347,8 +347,119 @@
   font-style: italic;
 }
 
+.lx-term-inline-link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 50%, transparent);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lx-term-inline-link:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
 /* A fold's chevron follows the time at the row's end: the time alone takes the free space, so it
    stands at the right edge, not halfway where two automatic margins would split the space. */
 .lx-tool-time ~ .lx-fold-chevron {
   margin-left: 0;
+}
+
+/* A screenshot returned by a tool call: inline preview and click-to-expand lightbox. */
+.lx-tool-shot {
+  width: 100%;
+}
+
+.lx-tool-shot-trigger {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 1px solid var(--lx-line);
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-code-bg);
+  overflow: hidden;
+  cursor: zoom-in;
+}
+
+.lx-tool-shot-img {
+  display: block;
+  max-width: 100%;
+  max-height: 22rem;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.lx-tool-shot-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: var(--lx-z-dialog);
+  display: grid;
+  place-items: center;
+  padding: var(--lx-space-5);
+}
+
+.lx-tool-shot-backdrop {
+  position: fixed;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: var(--lx-scrim);
+  cursor: zoom-out;
+}
+
+.lx-tool-shot-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--lx-space-2);
+  max-width: 94vw;
+  max-height: 90dvh;
+}
+
+.lx-tool-shot-full {
+  display: block;
+  max-width: 94vw;
+  max-height: 82dvh;
+  width: auto;
+  height: auto;
+  border: 1px solid var(--lx-line-strong);
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-bg);
+  box-shadow: var(--lx-shadow-pop);
+  object-fit: contain;
+}
+
+.lx-tool-shot-close {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lx-space-1);
+  height: var(--lx-control-md);
+  padding: 0 var(--lx-space-3);
+  border: 1px solid var(--lx-line-strong);
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-popover-bg);
+  -webkit-backdrop-filter: var(--lx-popover-backdrop, none);
+  backdrop-filter: var(--lx-popover-backdrop, none);
+  color: var(--lx-fg);
+  font-size: var(--lx-text-xs);
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lx-tool-shot-trigger:hover {
+    border-color: var(--lx-line-strong);
+  }
+
+  .lx-tool-shot-close:hover {
+    background: var(--lx-popover-hover);
+  }
 }

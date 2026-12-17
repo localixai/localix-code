@@ -21,7 +21,7 @@
   --accent: color-mix(in srgb, var(--lx-fg) 8%, transparent);
   --accent-foreground: var(--lx-fg);
   --destructive: var(--lx-error);
-  --destructive-foreground: var(--lx-fg);
+  --destructive-foreground: var(--lx-on-error);
   --border: var(--lx-line);
   --input: var(--lx-field-border);
   --ring: var(--lx-focus);
@@ -77,15 +77,15 @@
   --z-base: 0;
   --z-elevated: 10;
   --z-dropdown: 50;
-  --z-sticky: 100;
-  --z-overlay: 500;
-  --z-modal: 1000;
-  --z-popover: 1500;
-  --z-toast: 9999;
+  --z-sticky: var(--lx-z-sticky);
+  --z-overlay: var(--lx-z-overlay);
+  --z-modal: var(--lx-z-dialog);
+  --z-popover: var(--lx-z-popover);
+  --z-toast: var(--lx-z-toast);
   /* The one toast (`toast.css`): its widest, its least height, and a finger's target. */
   --lx-toast-widest: 448px;
   --lx-toast-least: 40px;
-  --lx-touch-target: 44px;
+  --lx-touch-target: var(--lx-touch);
   --z-max: 99999;
   /* Shadows and glass, in the chat's shadow colour and ink, at Remote's dark strengths. */
   --shadow-xs: 0 1px 2px color-mix(in srgb, var(--lx-shadow-color) 25%, transparent);

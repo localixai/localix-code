@@ -173,10 +173,18 @@ export function MachineWait(props: { readonly children: ReactNode; readonly say?
   if (say === 'title') return <p className="lx-quiet lx-wait-why">{waiting.title}</p>
   return (
     <div className="lx-wait-why" role="status">
-      <p className="lx-quiet">{waiting.title}</p>
+      <p className="lx-wait-title">{waiting.title}</p>
       {waiting.hint ? <p className="lx-wait-hint">{waiting.hint}</p> : null}
-      {waiting.act ? <Button onClick={waiting.act.run}>{waiting.act.label}</Button> : null}
-      {waiting.link ? <LinkButton href={waiting.link.href}>{waiting.link.label}</LinkButton> : null}
+      {waiting.act ? (
+        <Button look="ink" onClick={waiting.act.run}>
+          {waiting.act.label}
+        </Button>
+      ) : null}
+      {waiting.link ? (
+        <LinkButton look="ink" href={waiting.link.href}>
+          {waiting.link.label}
+        </LinkButton>
+      ) : null}
     </div>
   )
 }

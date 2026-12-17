@@ -17,7 +17,13 @@ import { WEB_ACCOUNT } from '../src/host/account-place.ts'
 import type { ComputerList } from '../src/host/computer-list.ts'
 import { computerList, sessionAsk } from '../src/host/computer-list.ts'
 import { computerReach } from '../src/host/computer-reach.ts'
-import { followHidden, followNetwork, followWake, pageShown } from '../src/host/lifecycle.ts'
+import {
+  followDoubt,
+  followHidden,
+  followNetwork,
+  followWake,
+  pageShown,
+} from '../src/host/lifecycle.ts'
 import { accountList } from '../src/host/machine-list.ts'
 import { Machines } from '../src/host/machines.ts'
 import type { PageAccount } from '../src/host/page-account.ts'
@@ -61,8 +67,19 @@ function computersOf(account: PageAccount, opened: Opened, here: string | null) 
     if (account.gate.view().at === 'sign_in') list.stop()
     list.changed()
   })
+  const resetRefresh = () => {
+    list.stop()
+    void list.refresh()
+  }
   followWake(window, () => void list.refresh())
   followHidden(window, list.stop)
+  // Mobile Chrome may resume from sleep or switch networks without firing `hidden` first, leaving
+  // an old long-poll socket hanging: abort it and read fresh immediately on online/thaw/bfcache.
+  window.addEventListener('online', resetRefresh)
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) resetRefresh()
+  })
+  document.addEventListener('resume', resetRefresh)
   if (pageShown(window)) void list.refresh()
   return list
 }
@@ -136,6 +153,7 @@ export function browserWindow(platform: Platform): Promise<ReactNode> {
   // The page's machines hear the network, and the account's fresh tokens once it opened.
   const machines = new Machines()
   followNetwork(window, machines)
+  followDoubt(window, machines)
   const refreshed = () => {
     const opened = account.opened()
     if (opened !== null) machines.tokenRefreshed(opened.session.scope)

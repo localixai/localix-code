@@ -109,16 +109,7 @@ impl Screen {
             changed.rest = true;
             changed.size = true;
         }
-        // A row that moved is found by its engine id; most stay where they were.
-        let moved: HashMap<RowId, KeptRow> = (frame.rows.iter())
-            .filter(|row| {
-                self.rows
-                    .get(usize::from(row.y))
-                    .is_none_or(|k| k.engine != row.id)
-            })
-            .filter_map(|row| self.rows.iter().find(|kept| kept.engine == row.id))
-            .map(|kept| (kept.engine, kept.clone()))
-            .collect();
+        let mut moved = take_moved(&mut self.rows, &frame.rows);
         for row in &frame.rows {
             let Some(kept) = self.rows.get_mut(usize::from(row.y)) else {
                 continue;
@@ -137,7 +128,7 @@ impl Screen {
                 }
                 continue;
             }
-            let mut next = moved.get(&row.id).cloned().unwrap_or_else(|| KeptRow {
+            let mut next = moved.remove(&row.id).unwrap_or_else(|| KeptRow {
                 engine: row.id,
                 id: ids.fresh(),
                 ..KeptRow::default()
@@ -224,6 +215,47 @@ impl Screen {
     }
 }
 
+/// Extracts rows from `rows` whose engine id appears at another `y` in `incoming` in O(rows),
+/// moving out of overwritten slots with zero clones; returns an empty map when no row moved.
+fn take_moved(rows: &mut [KeptRow], incoming: &[Row]) -> HashMap<RowId, KeptRow> {
+    let any_moved = incoming.iter().any(|row| {
+        rows.get(usize::from(row.y))
+            .is_none_or(|k| k.engine != row.id)
+    });
+    if !any_moved {
+        return HashMap::new();
+    }
+    let mut by_engine: HashMap<RowId, usize> = HashMap::with_capacity(rows.len());
+    for (idx, kept) in rows.iter().enumerate() {
+        if kept.id != 0 {
+            by_engine.insert(kept.engine, idx);
+        }
+    }
+    let mut overwritten = vec![false; rows.len()];
+    for row in incoming {
+        let y = usize::from(row.y);
+        if rows.get(y).is_some_and(|k| k.engine != row.id) {
+            overwritten[y] = true;
+        }
+    }
+    let mut taken: HashMap<RowId, KeptRow> = HashMap::with_capacity(incoming.len());
+    for row in incoming {
+        let y = usize::from(row.y);
+        if rows.get(y).is_some_and(|k| k.engine == row.id) || taken.contains_key(&row.id) {
+            continue;
+        }
+        if let Some(&old_idx) = by_engine.get(&row.id) {
+            let kept = if overwritten[old_idx] {
+                std::mem::take(&mut rows[old_idx])
+            } else {
+                rows[old_idx].clone()
+            };
+            taken.insert(row.id, kept);
+        }
+    }
+    taken
+}
+
 /// A drawn row as spans: a wide character, and a cell of several code points, a span of its own;
 /// the second column of a wide character left out; the empty column a wide character that went
 /// on to the next row left, a blank; the blank cells of the default look at the end left out.
@@ -234,7 +266,11 @@ fn spans(row: &Row) -> Vec<Kept> {
             !(blank && cell.style == Style::default())
         })
         .map_or(0, |last| last.saturating_add(1));
-    let mut spans: Vec<Kept> = Vec::new();
+    let mut spans: Vec<Kept> = if shown == 0 {
+        Vec::new()
+    } else {
+        Vec::with_capacity(8)
+    };
     // Whether the last span is still open: a narrow cell of one character and the same look
     // joins it.
     let mut open = false;
@@ -249,7 +285,7 @@ fn spans(row: &Row) -> Vec<Kept> {
             "" => " ",
             text => text,
         };
-        let cluster = !wide && text.chars().nth(1).is_some();
+        let cluster = !wide && text.len() > 1 && text.chars().nth(1).is_some();
         match spans.last_mut() {
             Some(last) if open && !wide && !cluster && last.style == cell.style => {
                 last.text.push_str(text);

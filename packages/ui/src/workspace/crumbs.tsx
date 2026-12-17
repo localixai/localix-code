@@ -13,10 +13,11 @@
  */
 import { chatName } from './window-title.ts'
 import { NEW_WORK_SESSION } from './keys.ts'
-import type { SessionRow } from '@localix-code/contracts'
+import type { HarnessView, SessionRow } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
 import { useEffect, useRef } from 'react'
 
+import { HarnessIcon } from '../controls/harness-icon.tsx'
 import type { ListEntry } from '../controls/option-list.tsx'
 import { Menu } from '../controls/menu.tsx'
 import { Icon } from '../icons/icon.tsx'
@@ -123,29 +124,39 @@ function ProjectStep(props: ProjectMenu) {
   )
 }
 
+/** A session's leading glyph: its agent's mark once started, else the neutral session glyph. */
+function sessionLead(row: SessionRow | undefined, harnesses: readonly HarnessView[]): ReactNode {
+  if (row?.harness === undefined || row.harness === null) return <Icon name="chat" size={13} />
+  const svg = harnesses.find((each) => each.id === row.harness?.id)?.icon ?? null
+  return <HarnessIcon svg={svg} name={row.harness.name} size={13} />
+}
+
 function ChatStep(props: {
   readonly store: PageStore
   readonly folder: string
   readonly sessions: readonly SessionRow[]
+  readonly harnesses: readonly HarnessView[]
   readonly chosen: string | null
 }) {
-  const { store, folder, chosen } = props
+  const { store, folder, harnesses, chosen } = props
   const mine = props.sessions
     .filter((row) => inFolders(row.cwd, [folder]))
     .toSorted((a, b) => b.updatedAt - a.updatedAt)
+  const current = chosen === null ? undefined : mine.find((row) => row.id === chosen)
   const entries: ListEntry[] = [
-    // A new chat not yet sent is no row of its own: the menu's first row makes another.
-    { id: NEW_CHAT, label: NEW_WORK_SESSION, lead: <Icon name="plus" /> },
+    // A new session not yet started with an agent stands first and is checked while active.
+    { id: NEW_CHAT, label: NEW_WORK_SESSION, lead: <Icon name="plus" />, checked: chosen === null },
     ...mine.slice(0, CHATS).map((row) => ({
       id: row.id,
-      label: row.title || 'Untitled chat',
+      label: row.title.trim() || 'Untitled session',
+      lead: sessionLead(row, harnesses),
       checked: row.id === chosen,
-      group: 'Chats',
+      group: 'Sessions',
     })),
   ]
   return (
     <Step
-      lead={<Icon name="terminal" size={13} />}
+      lead={sessionLead(current, harnesses)}
       label={chatName({ sessions: props.sessions, chosen }, folder)}
       entries={entries}
       pick={(id) =>
@@ -154,7 +165,7 @@ function ChatStep(props: {
         )
       }
       last
-      filter="Find a chat"
+      filter="Find a session"
     />
   )
 }
@@ -178,7 +189,13 @@ function WorkSteps(props: {
       {folder === '' ? null : (
         <>
           <Slash />
-          <ChatStep store={store} folder={folder} sessions={view.sessions} chosen={chatOf(route)} />
+          <ChatStep
+            store={store}
+            folder={folder}
+            sessions={view.sessions}
+            harnesses={view.connection.harnesses}
+            chosen={chatOf(route)}
+          />
         </>
       )}
     </>

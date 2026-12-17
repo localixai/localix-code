@@ -1,7 +1,7 @@
 /**
  * The line over the composer (`dock/alert-line.tsx`) in each of its tones, as a narrow panel holds
- * it (`?control=alerts`): its words wrap to as many lines as they need, never cut or scrolled
- * away, and its action and × stay whole at its end.
+ * it (`?control=alerts`): its words one line that scrolls sideways, the edge with more past it
+ * faded, and its action and × whole at its end, out of what scrolls.
  */
 import { AlertLine } from '@localix-code/ui/catalog'
 
@@ -33,6 +33,18 @@ export function Alerts() {
             aside: 'sign in where it runs',
             action: { label: 'Sign In', run: none },
             hide: null,
+          }}
+        />
+      </Specimen>
+      <Specimen name="A limit near, as a phone holds it">
+        <AlertLine
+          alert={{
+            tone: 'warning',
+            icon: 'clock',
+            text: 'Approaching weekly usage limit',
+            aside: 'Resets Sat, Dec 19, 4:00 AM',
+            action: { label: 'Details', run: none },
+            hide: none,
           }}
         />
       </Specimen>

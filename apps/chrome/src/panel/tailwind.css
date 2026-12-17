@@ -1,7 +1,8 @@
 /*
  * The panel's Tailwind: the ui's base (its theme over the chat's tokens and a reset that touches
- * only controls drawn with utilities), and the panel's own files as a source of class names.
+ * only controls drawn with utilities), and the extension's own UI files (panel and setup) as a
+ * source of class names.
  */
 @import '@localix-code/ui/tailwind.css';
 
-@source './';
+@source '../';

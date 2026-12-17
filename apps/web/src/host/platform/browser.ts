@@ -5,13 +5,14 @@
  */
 import { openBrowserWindow } from '../window-place.ts'
 import type { Platform } from './port.ts'
+import { watchResume } from './tauri-ground.ts'
 
 export const browserPlatform: Platform = {
   haptics: null,
   links: null,
   backKey: null,
   ground: null,
-  resume: null,
+  resume: watchResume,
   look: null,
   thisMachine: null,
   servers: null,
