@@ -7,8 +7,8 @@
 //! "Guests"). What passes is answered `101` with the subprotocol, and the socket is taken over by
 //! the endpoint's task, which starts with the proof (a guest's with its route).
 
+use crate::held::HeldWs;
 use crate::relay::{Phase, Relay};
-use crate::socket::Ws;
 use crate::trail;
 use axum::body::Body;
 use axum::http::{HeaderMap, HeaderValue, Request, Response, StatusCode, header};
@@ -153,11 +153,11 @@ fn redeem(relay: &Relay, req: &Request<Body>, purpose: &Purpose) -> Result<Admit
     }
 }
 
-/// Answers `101` and hands the socket, with its place among the open ones, to `serve`.
+/// Answers `101` and hands the socket, wrapped in `HeldWs` with its open permit, to `serve`.
 pub(crate) fn switch<A, F, S>(relay: &Relay, accepted: Accepted<A>, serve: S) -> Response<Body>
 where
     A: Send + 'static,
-    S: FnOnce(Ws, A) -> F + Send + 'static,
+    S: FnOnce(HeldWs, A) -> F + Send + 'static,
     F: Future<Output = ()> + Send + 'static,
 {
     let frame = relay.settings.max_frame;
@@ -175,8 +175,7 @@ where
         let ws =
             WebSocketStream::from_raw_socket(TokioIo::new(upgraded), Role::Server, Some(config))
                 .await;
-        serve(ws, admitted).await;
-        drop(permit);
+        serve(HeldWs::new(ws, permit), admitted).await;
     });
     let mut response = status(StatusCode::SWITCHING_PROTOCOLS);
     let h = response.headers_mut();

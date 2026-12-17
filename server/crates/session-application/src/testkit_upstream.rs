@@ -173,6 +173,7 @@ pub(crate) fn good_issuer(fakes: &Fakes, nonce: &str) {
     *fakes.id_claims.lock().unwrap() = Some(IdClaims {
         iss: Some(String::from("https://id")),
         aud: vec![String::from("code-web")],
+        azp: None,
         sub: Some(String::from("ada")),
         sid: Some(String::from("s1")),
         nonce: Some(nonce.to_owned()),

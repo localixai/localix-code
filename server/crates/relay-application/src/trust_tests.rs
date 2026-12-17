@@ -235,3 +235,25 @@ fn an_enrollment_key_adds_until_its_expiry() {
         }
     }
 }
+
+#[test]
+fn cache_evicts_least_recently_used_account_past_capacity() {
+    let store = Arc::new(Store::default());
+    let log = TrustLog::with_capacity(
+        Arc::clone(&store) as _,
+        Arc::new(Real),
+        Arc::new(Wall(0)),
+        2,
+    );
+    let (a, b, c) = (Sub::new("a"), Sub::new("b"), Sub::new("c"));
+    now_of(log.state(&a)).unwrap();
+    now_of(log.state(&b)).unwrap();
+    // Touch `a` so `b` becomes least-recently used.
+    now_of(log.state(&a)).unwrap();
+    now_of(log.state(&c)).unwrap();
+    let cache = log.cache();
+    assert_eq!(cache.states.len(), 2);
+    assert!(cache.states.contains_key(&a));
+    assert!(cache.states.contains_key(&c));
+    assert!(!cache.states.contains_key(&b));
+}

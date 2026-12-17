@@ -103,3 +103,19 @@ pub(crate) async fn act(ws: &mut Ws, step: Step, within: Duration) -> Option<Clo
         Step::End(why) => Some(why),
     }
 }
+
+/// Runs one sink write bounded by `deadline`, stopping immediately if `stop_rx` triggers.
+pub(crate) async fn write_raced<F, T, E>(
+    op: F,
+    deadline: Duration,
+    stop_rx: &mut tokio::sync::watch::Receiver<Option<T>>,
+) -> bool
+where
+    F: Future<Output = Result<(), E>>,
+{
+    tokio::select! {
+        biased;
+        _ = stop_rx.changed() => true,
+        res = timeout(deadline, op) => matches!(res, Ok(Ok(()))),
+    }
+}

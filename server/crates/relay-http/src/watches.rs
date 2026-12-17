@@ -11,11 +11,13 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use tokio::sync::watch;
 
-/// The revision of an answer: 16 hexadecimal characters of a hash of its bytes.
-pub(crate) fn revision(body: &[u8]) -> String {
-    use std::hash::{BuildHasher as _, BuildHasherDefault, DefaultHasher};
-    let hash = BuildHasherDefault::<DefaultHasher>::default().hash_one(body);
-    format!("{hash:016x}")
+/// The revision of an answer: the first 8 bytes of its SHA-256 digest as 16 lowercase hex chars.
+pub(crate) fn revision(digest: [u8; 32]) -> String {
+    let [b0, b1, b2, b3, b4, b5, b6, b7, ..] = digest;
+    format!(
+        "{:016x}",
+        u64::from_be_bytes([b0, b1, b2, b3, b4, b5, b6, b7])
+    )
 }
 
 /// An account's channel and how many requests hold it.

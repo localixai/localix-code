@@ -108,15 +108,23 @@ impl TrustStore for PgTrust {
         now: Timestamp,
     ) -> StoreCall<'a, Vec<Enrollment>> {
         bounded(&self.0, async move {
-            sqlx::query("DELETE FROM relay.enrollments WHERE account = $1 AND kept_until <= $2")
-                .bind(account.as_str())
-                .bind(bigint(now.secs())?)
-                .execute(&self.0)
-                .await
-                .map_err(down)?;
-            let sql = format!("SELECT {COLUMNS} FROM relay.enrollments WHERE account = $1");
+            let cutoff = bigint(now.secs())?;
+            sqlx::query(
+                "DELETE FROM relay.enrollments WHERE rid IN ( \
+                     SELECT rid FROM relay.enrollments WHERE account = $1 AND kept_until <= $2 \
+                     LIMIT 100 FOR UPDATE SKIP LOCKED)",
+            )
+            .bind(account.as_str())
+            .bind(cutoff)
+            .execute(&self.0)
+            .await
+            .map_err(down)?;
+            let sql = format!(
+                "SELECT {COLUMNS} FROM relay.enrollments WHERE account = $1 AND kept_until > $2"
+            );
             let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
                 .bind(account.as_str())
+                .bind(cutoff)
                 .fetch_all(&self.0)
                 .await
                 .map_err(down)?;

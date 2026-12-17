@@ -8,8 +8,45 @@ use crate::jwt::{parse, public_key};
 use ed25519_dalek::{Signature, VerifyingKey};
 use relay_application::{Entropy, IssuerKey, TokenRead, TokenReader};
 use relay_domain::{Crypto, TokenClaims};
+use rsa::pkcs1v15::VerifyingKey as RsaVerifyingKey;
+use rsa::sha2::Sha256 as RsaSha256;
 use serde_json::{Map, Value};
 use sha2::{Digest as _, Sha256};
+use std::collections::BTreeMap;
+use std::sync::{OnceLock, PoisonError, RwLock};
+
+/// The most parsed RSA verifying keys kept in memory at once.
+const RSA_CACHE_MAX: usize = 64;
+
+type RsaKeyCache = RwLock<BTreeMap<(String, String), Option<RsaVerifyingKey<RsaSha256>>>>;
+
+fn rsa_cache() -> &'static RsaKeyCache {
+    static CACHE: OnceLock<RsaKeyCache> = OnceLock::new();
+    CACHE.get_or_init(RwLock::default)
+}
+
+/// Checks whether `parsed` was signed by the RSA key `(n, e)`, caching the parsed verifying key.
+fn verify_cached(parsed: &crate::jwt::Parsed, n: &str, e: &str) -> bool {
+    let cache = rsa_cache();
+    {
+        let map = cache.read().unwrap_or_else(PoisonError::into_inner);
+        if let Some(entry) = map
+            .iter()
+            .find(|((cn, ce), _)| cn == n && ce == e)
+            .map(|(_, v)| v)
+        {
+            return entry.as_ref().is_some_and(|k| parsed.signed_by(k));
+        }
+    }
+    let parsed_key = public_key(n, e);
+    let signed = parsed_key.as_ref().is_some_and(|k| parsed.signed_by(k));
+    let mut map = cache.write().unwrap_or_else(PoisonError::into_inner);
+    if map.len() >= RSA_CACHE_MAX {
+        map.clear();
+    }
+    map.insert((n.to_owned(), e.to_owned()), parsed_key);
+    signed
+}
 
 /// Ed25519 and SHA-256: the proof of a device's key and every entry of the trust logs.
 #[derive(Clone, Copy, Debug, Default)]
@@ -73,7 +110,7 @@ impl TokenReader for AccessTokenReader {
         let Some(key) = keys.iter().find(|k| k.kid == kid) else {
             return TokenRead::UnknownKey;
         };
-        let signed = public_key(&key.n, &key.e).is_some_and(|k| parsed.signed_by(&k));
+        let signed = verify_cached(&parsed, &key.n, &key.e);
         match claims(&parsed.claims).filter(|_| signed) {
             Some(claims) => TokenRead::Claims(claims),
             None => TokenRead::Bad,

@@ -282,3 +282,19 @@ fn a_token_no_key_held_signed_has_no_claims_read_and_fetches_nothing() {
     assert_eq!(gate.signed_claims("not a token"), None);
     assert_eq!(fakes.fetches.load(Ordering::SeqCst), 1);
 }
+
+#[test]
+fn admit_either_accepts_device_or_page_in_one_pass() {
+    let (gate, _) = gate(Some(vec!["k1"]));
+    let device = token("k1");
+    let page = format!("k1|https://account|{ORIGIN}|localix-web|2000");
+    let other = format!("k1|https://account|{ORIGIN}|unknown-client|2000");
+    let (d, is_page) = now_of(gate.admit_either(&device)).unwrap();
+    assert!(!is_page && d.client == "localixd");
+    let (p, is_page) = now_of(gate.admit_either(&page)).unwrap();
+    assert!(is_page && p.client == "localix-web");
+    assert_eq!(
+        now_of(gate.admit_either(&other)).unwrap_err(),
+        Refusal::OtherClient
+    );
+}

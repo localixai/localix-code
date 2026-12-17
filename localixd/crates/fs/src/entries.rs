@@ -9,6 +9,7 @@
 use std::collections::BTreeMap;
 use std::fs::{self, Metadata};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
 
 use localixd_os::{Native, PrivateFiles as _, Trash as _};
 
@@ -125,7 +126,21 @@ pub fn move_entry(source: &Path, target: &Path) -> Result<(), Error> {
 /// is under `source`; [`Error::Exists`] of `target`; [`Error::NotAFolder`] of `target`'s folder
 /// when it is not one; [`Error::NotAFile`] of a named pipe, socket or device in it;
 /// [`Error::Io`], a bound passed or the machine's failure.
-pub fn copy_entry(source: &Path, target: &Path) -> Result<(), Error> {
+pub fn copy_entry(root: &Path, source: &Path, target: &Path) -> Result<(), Error> {
+    copy_entry_until(root, source, target, &AtomicBool::new(false))
+}
+
+/// Copies the entry at `source` to `target` within `root`, stopping early when `stop` becomes
+/// true (S6).
+///
+/// # Errors
+/// Same as [`copy_entry`], plus an interrupted [`Error::Io`] if cancelled.
+pub fn copy_entry_until(
+    root: &Path,
+    source: &Path,
+    target: &Path,
+    stop: &AtomicBool,
+) -> Result<(), Error> {
     let found = entry(source)?;
     if target != source && target.starts_with(source) {
         return Err(Error::IntoItself {
@@ -141,7 +156,7 @@ pub fn copy_entry(source: &Path, target: &Path) -> Result<(), Error> {
     if !entry(&folder)?.is_dir() {
         return Err(Error::NotAFolder { path: folder });
     }
-    crate::copy::copy_whole(source, found, target)
+    crate::copy::copy_whole(root, source, found, target, stop)
 }
 
 /// The entry at `path` (a file, a link as the link, a folder with what it holds) moved to the

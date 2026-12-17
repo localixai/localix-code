@@ -27,6 +27,8 @@ pub(super) const HOLD_MOST: Duration = Duration::from_secs(1);
 
 /// The most bytes of a frame kept: a program that holds one this long is not drawing a frame.
 pub(super) const KEPT_MOST: usize = 8 << 20;
+/// Capacity above which `Kept::bytes` shrinks once a large synchronized frame drains.
+const KEPT_SHRINK: usize = 64 * 1024;
 
 /// What begins and what ends a frame; they differ in their last byte alone, so what comes
 /// before it (`MARK`) is what is looked for.
@@ -107,6 +109,9 @@ impl Core {
             let (written, holds) = cut(&all, held, seen);
             self.write(all.get(..written).unwrap_or_default());
             all.drain(..written);
+            if all.capacity() > KEPT_SHRINK && all.len() <= KEPT_SHRINK / 2 {
+                all.shrink_to(all.len());
+            }
             self.kept.bytes = all;
             (written, holds)
         };

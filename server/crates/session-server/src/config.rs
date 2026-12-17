@@ -136,6 +136,33 @@ pub(crate) fn command_from(args: impl Iterator<Item = String>) -> Result<Command
     }
 }
 
+/// The host part of `authority` (`host[:port]` or `[ipv6][:port]`); empty if malformed.
+fn authority_host(authority: &str) -> &str {
+    if authority.starts_with('[') {
+        let Some(end) = authority.find(']') else {
+            return "";
+        };
+        let after = authority.get(end + 1..).unwrap_or_default();
+        let port_ok = after.is_empty()
+            || after
+                .strip_prefix(':')
+                .is_some_and(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()));
+        if port_ok {
+            authority.get(..=end).unwrap_or_default()
+        } else {
+            ""
+        }
+    } else {
+        authority.rsplit_once(':').map_or(authority, |(h, port)| {
+            if !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()) {
+                h
+            } else {
+                ""
+            }
+        })
+    }
+}
+
 /// Whether `raw` is `https://host[:port]` followed by `/path` where `path` is allowed, or the
 /// same over `http` on a loopback host; never a query, a fragment, user info or a trailing slash.
 pub(crate) fn web_address(raw: &str, path: bool) -> bool {
@@ -145,13 +172,7 @@ pub(crate) fn web_address(raw: &str, path: bool) -> bool {
         (None, None) => return false,
     };
     let (authority, tail) = rest.find('/').map_or((rest, ""), |at| rest.split_at(at));
-    let host = authority.rsplit_once(':').map_or(authority, |(h, port)| {
-        if !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()) {
-            h
-        } else {
-            ""
-        }
-    });
+    let host = authority_host(authority);
     let loopback = matches!(host, "localhost" | "127.0.0.1" | "[::1]");
     let clean = |s: &str| !s.contains(['?', '#', '@', '\\', ' ']);
     !host.is_empty()

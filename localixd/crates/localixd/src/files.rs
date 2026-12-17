@@ -49,7 +49,10 @@ pub async fn carry(link: &FilesLink, call: FilesCall) -> Result<FilesDone, Files
             ops::blocking(deadline, move || ops::list(&root, path.as_str())).await
         }
         FilesOp::Read { path, read } => {
-            ops::blocking(deadline, move || ops::read(&root, path.as_str(), read)).await
+            ops::blocking_stop(deadline, move |stop| {
+                ops::read_until(&root, path.as_str(), read, &stop)
+            })
+            .await
         }
         FilesOp::Write {
             path,
@@ -71,8 +74,8 @@ pub async fn carry(link: &FilesLink, call: FilesCall) -> Result<FilesDone, Files
             .await
         }
         FilesOp::Copy { from, to } => {
-            ops::blocking(deadline, move || {
-                ops::copy(&root, from.as_str(), to.as_str())
+            ops::blocking_stop(deadline, move |stop| {
+                ops::copy_until(&root, from.as_str(), to.as_str(), &stop)
             })
             .await
         }

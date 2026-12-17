@@ -16,7 +16,7 @@ impl Adapters {
     pub(super) async fn spawn(&mut self, spawn: Spawn) {
         let conn = spawn.conn;
         let Some((program, args)) = spawn.argv.split_first() else {
-            return self.not_started(conn, "an empty argv").await;
+            return self.not_started(conn, "an empty argv");
         };
         let started = Program::new(program).args(args).env(&spawn.env);
         let Launched {
@@ -25,7 +25,7 @@ impl Adapters {
             life,
         } = match localixd_process::launch(&Launch::new(started)).await {
             Ok(launched) => launched,
-            Err(error) => return self.not_started(conn, &error.to_string()).await,
+            Err(error) => return self.not_started(conn, &error.to_string()),
         };
         let mut line =
             Log::new(Level::Info, "harness.started").with("harness", spawn.harness.as_str());
@@ -87,9 +87,9 @@ impl Adapters {
         );
     }
 
-    /// A harness that could not be started: the core hears it closed and ended, as for one that
-    /// ended at once.
-    pub(super) async fn not_started(&mut self, conn: HarnessConn, why: &str) {
+    /// A harness that could not be started: the core hears it closed and ended directly via
+    /// [`super::wire::Wires`] so the shell task never awaits its own mailbox (P2).
+    pub(super) fn not_started(&mut self, conn: HarnessConn, why: &str) {
         self.log
             .write(&Log::new(Level::Warn, "harness.not_started").with("error", why));
         for event in [
@@ -100,11 +100,7 @@ impl Adapters {
                 stopped: false,
             }),
         ] {
-            drop(
-                self.mailbox
-                    .send(Mail::Input(Input::Harness(conn, event)))
-                    .await,
-            );
+            self.wires.push(Input::Harness(conn, event));
         }
     }
 }

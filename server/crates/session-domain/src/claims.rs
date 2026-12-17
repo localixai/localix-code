@@ -18,6 +18,8 @@ pub struct IdClaims {
     pub iss: Option<String>,
     /// `aud`, a string or each of an array.
     pub aud: Vec<String>,
+    /// `azp`, authorized party (OpenID Connect Core 1.0 3.1.3.7).
+    pub azp: Option<String>,
     /// `sub`.
     pub sub: Option<String>,
     /// `sid`.
@@ -51,8 +53,13 @@ impl IdClaims {
         nonce: &str,
         now: Timestamp,
     ) -> Result<(Account, Sid), IdRefusal> {
+        let azp_ok = match self.azp.as_deref() {
+            Some(azp) => azp == client,
+            None => self.aud.len() <= 1,
+        };
         let ours = self.iss.as_deref() == Some(issuer)
             && self.aud.iter().any(|a| a == client)
+            && azp_ok
             && self.nonce.as_deref() == Some(nonce);
         if !ours {
             return Err(IdRefusal::NotOurs);

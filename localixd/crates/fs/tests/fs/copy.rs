@@ -13,7 +13,7 @@ fn a_folder_with_its_files_and_links_comes_whole() {
     folder.write("from/a.txt", "a");
     folder.write("from/inner/b.txt", "b");
     std::os::unix::fs::symlink("a.txt", folder.at("from/to-a")).unwrap();
-    copy_entry(&folder.at("from"), &folder.at("copy")).unwrap();
+    copy_entry(&folder.path, &folder.at("from"), &folder.at("copy")).unwrap();
     assert_eq!(
         std::fs::read_to_string(folder.at("copy/inner/b.txt")).unwrap(),
         "b"
@@ -32,7 +32,7 @@ fn a_named_pipe_inside_is_refused_before_anything_is_written() {
         .status()
         .unwrap();
     assert!(made.success());
-    let refused = copy_entry(&folder.at("from"), &folder.at("copy")).unwrap_err();
+    let refused = copy_entry(&folder.path, &folder.at("from"), &folder.at("copy")).unwrap_err();
     assert!(
         matches!(refused, Error::NotAFile { ref path } if *path == pipe),
         "{refused:?}"
@@ -45,7 +45,7 @@ fn a_folder_deeper_than_the_bound_is_refused_whole() {
     let folder = Folder::new();
     let deep = (0..=COPY_DEPTH).map(|_| "d").collect::<Vec<_>>().join("/");
     folder.write(&format!("from/{deep}/end.txt"), "end");
-    let refused = copy_entry(&folder.at("from"), &folder.at("copy")).unwrap_err();
+    let refused = copy_entry(&folder.path, &folder.at("from"), &folder.at("copy")).unwrap_err();
     assert!(
         matches!(refused, Error::Io { op: "copy", .. }),
         "{refused:?}"
@@ -60,7 +60,7 @@ fn a_folder_of_more_entries_than_the_bound_is_refused_whole() {
     for n in 0..COPY_ENTRIES {
         std::fs::write(folder.at(&format!("from/{n}")), "").unwrap();
     }
-    let refused = copy_entry(&folder.at("from"), &folder.at("copy")).unwrap_err();
+    let refused = copy_entry(&folder.path, &folder.at("from"), &folder.at("copy")).unwrap_err();
     assert!(
         matches!(refused, Error::Io { op: "copy", .. }),
         "{refused:?}"

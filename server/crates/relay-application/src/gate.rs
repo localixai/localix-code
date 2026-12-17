@@ -5,6 +5,9 @@
 
 use crate::Clock;
 use crate::ports::{Entropy, IssuerKey, IssuerKeys, Ticks, TokenRead, TokenReader};
+use core::future::Future;
+use core::pin::Pin;
+use core::task::{Context, Poll, Waker};
 use relay_domain::Sub;
 use relay_domain::{
     Challenge, Challenged, Close, Crypto, KeyRefresh, Policy, Proven, Refusal, Span, TokenClaims,
@@ -38,10 +41,47 @@ pub struct Admitted {
     pub grant: Option<String>,
 }
 
-/// The issuer's keys as last fetched, and when they may be fetched again.
+/// The issuer's keys as last fetched, when they may be fetched again, and waiters coalesced on an
+/// in-flight fetch.
 struct Keys {
     known: Option<Arc<[IssuerKey]>>,
     refresh: KeyRefresh,
+    fetching: bool,
+    waiters: Vec<Waker>,
+}
+
+/// Clears `fetching` and wakes coalesced waiters when a fetch finishes or is cancelled.
+struct FetchGuard<'a>(&'a Mutex<Keys>);
+
+impl Drop for FetchGuard<'_> {
+    fn drop(&mut self) {
+        let waiters = {
+            let mut keys = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            keys.fetching = false;
+            std::mem::take(&mut keys.waiters)
+        };
+        for waker in waiters {
+            waker.wake();
+        }
+    }
+}
+
+/// Waits for an in-flight JWKS fetch to finish, returning the keys known afterward.
+struct WaitFetch<'a>(&'a Mutex<Keys>);
+
+impl Future for WaitFetch<'_> {
+    type Output = Option<Arc<[IssuerKey]>>;
+
+    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        let mut keys = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if !keys.fetching {
+            return Poll::Ready(keys.known.clone());
+        }
+        if !keys.waiters.iter().any(|w| w.will_wake(cx.waker())) {
+            keys.waiters.push(cx.waker().clone());
+        }
+        Poll::Pending
+    }
 }
 
 /// Admits connections.
@@ -94,6 +134,8 @@ impl Gate {
             keys: Mutex::new(Keys {
                 known: None,
                 refresh,
+                fetching: false,
+                waiters: Vec::new(),
             }),
         }
     }
@@ -135,6 +177,37 @@ impl Gate {
             client: claims.client_id,
             grant: claims.gid,
         })
+    }
+
+    /// The account a device's or page's (`true`) `token` speaks for, verifying the signature once.
+    ///
+    /// # Errors
+    /// Why it is refused; `KeysUnavailable` while no key could be fetched yet.
+    pub async fn admit_either(&self, token: &str) -> Result<(Admitted, bool), Refusal> {
+        let claims = self.claims(token).await?;
+        let now = self.clock.now();
+        let (account, page) = match self.config.policy.admit(&claims, now) {
+            Ok(account) => (account, false),
+            Err(Refusal::OtherClient) => (self.config.policy.admit_page(&claims, now)?, true),
+            Err(refusal) => return Err(refusal),
+        };
+        let token_digest = self.crypto.sha256(token.as_bytes());
+        Ok((
+            Admitted {
+                account,
+                token_digest,
+                exp: claims.exp,
+                client: claims.client_id,
+                grant: claims.gid,
+            },
+            page,
+        ))
+    }
+
+    /// SHA-256 of `bytes`, through the relay's crypto port.
+    #[must_use]
+    pub fn sha256(&self, bytes: &[u8]) -> [u8; 32] {
+        self.crypto.sha256(bytes)
     }
 
     /// Whether `client` is one of the pages' clients.
@@ -241,23 +314,33 @@ impl Gate {
             .clone()
     }
 
-    /// Fetches the keys if the gap allows; the keys known after (the old ones when it does not).
+    /// Fetches the keys if the gap allows, coalescing concurrent callers onto an in-flight fetch.
     async fn refetch(&self) -> Option<Arc<[IssuerKey]>> {
-        let may = self
-            .keys
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .refresh
-            .claim(self.ticks.now());
-        if !may {
-            return None;
+        let should_fetch = {
+            let mut keys = self.keys.lock().unwrap_or_else(PoisonError::into_inner);
+            if keys.fetching {
+                None
+            } else if keys.refresh.claim(self.ticks.now()) {
+                keys.fetching = true;
+                Some(true)
+            } else {
+                Some(false)
+            }
+        };
+        match should_fetch {
+            None => WaitFetch(&self.keys).await,
+            Some(false) => None,
+            Some(true) => {
+                let guard = FetchGuard(&self.keys);
+                let fetched = self.issuer.fetch().await.map(Arc::<[IssuerKey]>::from);
+                if fetched.is_some() {
+                    let mut keys = self.keys.lock().unwrap_or_else(PoisonError::into_inner);
+                    keys.known.clone_from(&fetched);
+                }
+                drop(guard);
+                fetched
+            }
         }
-        let fetched = self.issuer.fetch().await.map(Arc::<[IssuerKey]>::from);
-        let mut keys = self.keys.lock().unwrap_or_else(PoisonError::into_inner);
-        if fetched.is_some() {
-            keys.known.clone_from(&fetched);
-        }
-        fetched
     }
 }
 

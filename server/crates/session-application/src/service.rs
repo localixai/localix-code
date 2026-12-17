@@ -66,6 +66,10 @@ impl From<StoreDown> for Refusal {
     }
 }
 
+/// The shortest gap between two `touch` writes for one session, to avoid write amplification on
+/// every read while still keeping idle expiry accurate.
+const TOUCH_INTERVAL: Seconds = Seconds::new(60);
+
 /// The session service.
 pub struct SessionService {
     pub(crate) ports: Ports,
@@ -115,8 +119,11 @@ impl SessionService {
             self.forget(&session.id).await?;
             return Ok(None);
         }
-        self.ports.store.touch(&session.id, now).await?;
-        session.used = now;
+        let gap = TOUCH_INTERVAL.min(Seconds::new(self.settings.life.idle.secs() / 2));
+        if session.used.until(now) >= gap {
+            self.ports.store.touch(&session.id, now).await?;
+            session.used = now;
+        }
         Ok(Some(session))
     }
 

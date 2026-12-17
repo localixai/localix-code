@@ -7,6 +7,7 @@
 
 use std::collections::VecDeque;
 use std::sync::Arc;
+use std::time::Duration;
 
 use localixd_e2e::KeyPair;
 use localixd_link::{DialFailure, StreamEvent, StreamKey};
@@ -22,6 +23,11 @@ use crate::adapters::Mailbox;
 use crate::log::Logger;
 use crate::relay::{Admission, dial_to};
 use crate::trust::TrustHandle;
+
+/// How long a browser has to complete the Noise handshake on an adopted stream (S6).
+const HANDSHAKE_WITHIN: Duration = Duration::from_secs(30);
+/// Bound on sending a close frame on a stream whose peer stopped reading (S6).
+const CLOSE_WITHIN: Duration = Duration::from_secs(2);
 
 /// What the keeper says to a stream.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -123,20 +129,24 @@ async fn run(dialing: Dialing, mut orders: mpsc::Receiver<Order>) {
     if hold(&dialing, &mut sender, &mut frames, &mut held, &mut orders).await {
         let responder = dialing.responder();
         let answered = tokio::select! {
-            served = answer::handshake(&responder, &mut sender, &mut frames, &mut held) => Some(served),
+            served = tokio::time::timeout(
+                HANDSHAKE_WITHIN,
+                answer::handshake(&responder, &mut sender, &mut frames, &mut held),
+            ) => Some(served),
             // Closed by the keeper mid-handshake (the link stopped or was replaced).
             _ = orders.recv() => None,
         };
         match answered {
-            Some(Some(served)) => {
+            Some(Ok(Some(served))) => {
                 let to = super::sealed::To {
                     mailbox: dialing.mailbox.clone(),
                     log: dialing.log,
                 };
                 super::sealed::serve(sender, frames, held, served, orders, to).await;
             }
-            Some(None) => {}
-            None => sender.close(1000, "").await,
+            Some(Ok(None)) => {}
+            Some(Err(_late)) => close_bounded(&mut sender, 1008, "no handshake in time").await,
+            None => close_bounded(&mut sender, 1000, "").await,
         }
     }
     tell(&dialing, StreamEvent::Ended).await;
@@ -161,6 +171,10 @@ async fn tell(dialing: &Dialing, event: StreamEvent) {
     drop(dialing.keeper.send(mail).await);
 }
 
+async fn close_bounded(sender: &mut StreamSender, code: u16, reason: &str) {
+    drop(tokio::time::timeout(CLOSE_WITHIN, sender.close(code, reason)).await);
+}
+
 /// Holds frames until the stream is adopted; false when it ended or was closed first.
 async fn hold(
     dialing: &Dialing,
@@ -175,7 +189,7 @@ async fn hold(
             order = orders.recv() => match order {
                 Some(Order::Adopt) => return true,
                 Some(Order::Close) | None => {
-                    sender.close(1000, "").await;
+                    close_bounded(sender, 1000, "").await;
                     return false;
                 }
             },
@@ -186,7 +200,7 @@ async fn hold(
                     tell(dialing, StreamEvent::FirstFrame).await;
                 }
                 if !held.push(frame) {
-                    sender.close(1008, "too much sent at once").await;
+                    close_bounded(sender, 1008, "too much sent at once").await;
                     return false;
                 }
             }

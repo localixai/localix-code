@@ -9,11 +9,14 @@ pub(crate) struct Jwks {
     pub(crate) keys: Vec<Jwk>,
 }
 
-/// One key; an RSA key has `n` and `e`.
+/// One key; an RSA signing key has `n` and `e`, optional `use = "sig"` and optional `alg = "RS256"`.
 #[derive(Deserialize)]
 pub(crate) struct Jwk {
     pub(crate) kid: Option<String>,
     pub(crate) kty: String,
+    #[serde(rename = "use")]
+    pub(crate) use_: Option<String>,
+    pub(crate) alg: Option<String>,
     pub(crate) n: Option<String>,
     pub(crate) e: Option<String>,
 }

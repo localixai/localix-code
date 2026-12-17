@@ -1,25 +1,20 @@
 //! A device's link (docs/RELAY.md, "The link"): its `hello` within the deadline, or `1007`; its
-//! place in presence, or `4429` at the account's limit; the trust log's tip; then, until it ends,
-//! `open`, `throttled`, `log` and enrollment frames sent as the relay asks, the device's `auth`
-//! and enrollment frames read (`enroll.rs`), a ping every interval and `1001` after the silence
-//! limit. A newer link of the device ends it `4409`; its removal from the log `4410`; its token's
-//! `exp` `4401`; a restart ends it with `restarting`, then `1012`. What it leaves (its spare,
-//! clients waiting on it) goes with it. A device the log does not hold keeps its link pending:
-//! it is not listed, and may only read and append to the log and ask to be enrolled, unless its
-//! hello says it admits by the account. The link's row in its account's computers is upserted
-//! when it opens and given its `seen` when it ends (`1013` when it cannot be written).
+//! place in presence, or `4429` at the account's limit; the trust log's tip; then full-duplex
+//! framing (`link_io.rs`) until it ends. A newer link ends it `4409`; removal from the log `4410`;
+//! token `exp` `4401`; restart `restarting` then `1012`. Only the currently active link updates
+//! `seen` and wakes computer watchers on exit.
 
-use crate::enroll::on_text;
-use crate::fate::Watch;
-use crate::relay::{LinkCmd, Phase, Relay, Who};
-use crate::socket::{Step, Ws, act, close, instant, send, until};
+use crate::held::HeldWs;
+use crate::link_io;
+use crate::relay::{LinkCmd, Relay, Who};
+use crate::socket::{Step, Ws, close, instant, send};
 use crate::{trail, trust};
 use futures_util::StreamExt as _;
-use relay_domain::{Arrival, Close, ConnId, Due, Hello, Liveness, Moment, Refused};
-use relay_wire::{log_frame, open_frame, read_hello, restarting_frame, throttled_frame};
+use relay_domain::{Arrival, Close, ConnId, Due, Hello, Liveness, Refused};
+use relay_wire::{log_frame, read_hello, restarting_frame};
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::{mpsc, watch};
+use tokio::sync::mpsc;
 use tokio::time::timeout_at;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::error::{CapacityError, Error};
@@ -28,27 +23,29 @@ use tokio_tungstenite::tungstenite::error::{CapacityError, Error};
 const QUEUE: usize = 64;
 
 /// Serves a proven link.
-pub(crate) async fn serve(relay: Arc<Relay>, mut ws: Ws, who: Who) {
+pub(crate) async fn serve(relay: Arc<Relay>, mut held: HeldWs, who: Who) {
     let (account, device) = (&who.proven.account, &who.proven.device);
-    let Ok(hello) = hello(&relay, &mut ws).await else {
+    let Ok(hello) = hello(&relay, &mut held.ws).await else {
         relay.metrics.refused("bad_hello");
         trail::link_ended(device, Close::BadHello);
-        return close(ws, Close::BadHello).await;
+        return held.close(Close::BadHello).await;
     };
     let (tx, mut rx) = mpsc::channel(QUEUE);
-    let fate = relay.fates.watch(account, device, who.admitted.exp);
+    let fate = relay.fates.watch(account, device, Some(who.admitted.exp));
     let mut fate = fate.heeding(hello.admission().heeds_log());
     let conn = relay.presence.conn();
     if let Err(why) = place(&relay, &who, (conn, hello.clone()), tx) {
         trail::link_ended(device, why);
-        return close(ws, why).await;
+        return held.close(why).await;
     }
     relay.fates.linked(account, device, conn, who.admitted.exp);
-    let why = match opened(&relay, &mut ws, &who, &hello).await {
-        Ok(()) => run(&relay, &mut ws, &mut rx, (&who, conn), &mut fate).await,
-        Err(why) => why,
+    let (mut ws, guard) = held.into_parts();
+    let (why, ws) = match opened(&relay, &mut ws, &who, &hello).await {
+        Ok(()) => link_io::run(&relay, ws, &mut rx, (&who, conn), &mut fate).await,
+        Err(why) => (why, Some(ws)),
     };
     ended(&relay, ws, (&who, conn), why).await;
+    drop(guard);
 }
 
 /// What a link does once placed: its row listed, then the log's tip and what waits for it.
@@ -57,22 +54,31 @@ async fn opened(relay: &Relay, ws: &mut Ws, who: &Who, hello: &Hello) -> Result<
     greet(relay, ws, who).await
 }
 
-/// The link `conn` of `who` ended with `why`: out of presence, its row seen now, closed.
-async fn ended(relay: &Relay, ws: Ws, (who, conn): (&Who, ConnId), why: Close) {
+/// The link `conn` of `who` ended with `why`: out of presence; only when this connection was still
+/// the active link is `seen` updated and `watches` woken.
+async fn ended(relay: &Relay, ws: Option<Ws>, (who, conn): (&Who, ConnId), why: Close) {
     let (account, device) = (&who.proven.account, &who.proven.device);
-    drop(relay.presence.unlink(device, conn));
+    let was_current = relay.presence.unlink(device, conn).is_some();
     relay.fates.unlinked(account, device, conn);
-    if relay.computers.left(account, device).await.is_err() {
-        trail::computer_unwritten(device, "seen");
+    if was_current {
+        if relay.computers.left(account, device).await.is_err() {
+            trail::computer_unwritten(device, "seen");
+        }
+        relay.watches.changed(account);
     }
-    relay.watches.changed(account);
     trail::link_ended(device, why);
-    close(ws, why).await;
+    if let Some(mut ws) = ws {
+        if why == Close::Restarting {
+            let delay = relay.presence.restart_delay(relay.settings.restart_spread);
+            let write = Duration::from_millis(relay.settings.liveness.silence.millis())
+                .min(Duration::from_secs(5));
+            let _sent = send(&mut ws, Message::text(restarting_frame(delay)), write).await;
+        }
+        close(ws, why).await;
+    }
 }
 
-/// The link's row in its account's computers, upserted from its hello with remote access on;
-/// the rows of the account's other links never give way to it. `1013` while the store cannot
-/// be written: the list would not say the machine is there.
+/// The link's row in its account's computers, upserted from its hello with remote access on.
 async fn listed(relay: &Relay, who: &Who, hello: &Hello) -> Result<(), Close> {
     let (account, device) = (&who.proven.account, &who.proven.device);
     let held: Vec<_> = relay
@@ -110,7 +116,6 @@ fn place(
     match relay.presence.link(arrival) {
         Ok(Some(left)) => {
             relay.metrics.replaced();
-            // The old link's task also ends when its queue's last sender goes.
             let _told = left.link.try_send(LinkCmd::Replaced);
             Ok(())
         }
@@ -126,8 +131,7 @@ fn place(
     }
 }
 
-/// The log's tip, then, to a trusted device, the requests waiting for it and N's `rev` of each
-/// request it accepted (`enroll_tell::replay`, through its link's queue once it is held).
+/// The log's tip, then, to a trusted device, the requests waiting for it and N's `rev`.
 async fn greet(relay: &Relay, ws: &mut Ws, who: &Who) -> Result<(), Close> {
     let state = trust::state(relay, &who.proven.account).await?;
     let write = Duration::from_millis(relay.settings.liveness.silence.millis());
@@ -155,83 +159,6 @@ async fn hello(relay: &Relay, ws: &mut Ws) -> Result<Hello, Close> {
                 return Err(Close::BadHello);
             }
         }
-    }
-}
-
-/// What woke a link's task.
-enum Event {
-    Phase,
-    Cmd(Option<LinkCmd>),
-    Read(Option<Result<Message, Error>>),
-    Due,
-    Fate(Close),
-}
-
-/// Serves the link until it ends; why it ended.
-async fn run(
-    relay: &Relay,
-    ws: &mut Ws,
-    rx: &mut mpsc::Receiver<LinkCmd>,
-    (who, conn): (&Who, ConnId),
-    fate: &mut Watch,
-) -> Close {
-    let mut live = Liveness::new(relay.settings.liveness, relay.ticks.now());
-    let mut phase = relay.phase.subscribe();
-    let write = Duration::from_millis(relay.settings.liveness.silence.millis());
-    loop {
-        if *phase.borrow_and_update() != Phase::Serving {
-            let delay = relay.presence.restart_delay(relay.settings.restart_spread);
-            let _sent = send(ws, Message::text(restarting_frame(delay)), write).await;
-            return Close::Restarting;
-        }
-        let event = next(relay, ws, rx, (&mut phase, fate), live.next_due()).await;
-        let step = match event {
-            Event::Read(Some(Ok(Message::Text(text)))) => {
-                live.heard(relay.ticks.now());
-                on_text(relay, (who, conn), &text).await
-            }
-            other @ (Event::Phase
-            | Event::Cmd(_)
-            | Event::Read(_)
-            | Event::Due
-            | Event::Fate(_)) => react(relay, &mut live, other),
-        };
-        if let Some(why) = act(ws, step, write).await {
-            return why;
-        }
-    }
-}
-
-/// Waits for the next thing on the link.
-async fn next(
-    relay: &Relay,
-    ws: &mut Ws,
-    rx: &mut mpsc::Receiver<LinkCmd>,
-    (phase, fate): (&mut watch::Receiver<Phase>, &mut Watch),
-    due: Moment,
-) -> Event {
-    tokio::select! {
-        _ = phase.changed() => Event::Phase,
-        why = fate.ended(relay) => Event::Fate(why),
-        cmd = rx.recv() => Event::Cmd(cmd),
-        read = ws.next() => Event::Read(read),
-        () = until(relay.ticks.as_ref(), due) => Event::Due,
-    }
-}
-
-/// What the link does about `event`.
-fn react(relay: &Relay, live: &mut Liveness, event: Event) -> Step {
-    match event {
-        Event::Phase => Step::Nothing,
-        Event::Cmd(Some(LinkCmd::Open(id))) => Step::Send(Message::text(open_frame(&id))),
-        Event::Cmd(Some(LinkCmd::Throttled(span))) => {
-            Step::Send(Message::text(throttled_frame(span)))
-        }
-        Event::Cmd(Some(LinkCmd::Text(frame))) => Step::Send(Message::text(frame)),
-        Event::Cmd(Some(LinkCmd::Replaced) | None) => Step::End(Close::Replaced),
-        Event::Fate(why) => Step::End(why),
-        Event::Read(read) => heard(live, relay, read),
-        Event::Due => due(relay, live),
     }
 }
 

@@ -71,3 +71,54 @@ fn invalid_grant_ends_the_session_and_no_answer_keeps_it() {
     );
     assert_eq!(now_of(s.current(Some(&cookie))), Ok(None));
 }
+
+#[test]
+fn expired_held_tokens_are_evicted_when_holding_a_new_one() {
+    let (s, fakes) = service();
+    let cookie = signed_in(&s, &fakes);
+    let id = now_of(s.current(Some(&cookie))).unwrap().unwrap().id;
+    let other = session_domain::SessionId::restore(String::from("other-session"));
+    // Insert a token for `other` expiring at t=1050 (service starts at t=1000).
+    s.hold(
+        &other,
+        Audience::Relay,
+        String::from("stale"),
+        session_domain::Timestamp::from_secs(1050),
+    );
+    assert!(
+        s.held
+            .lock()
+            .unwrap()
+            .contains_key(&(other.clone(), Audience::Relay))
+    );
+    fakes.wait(60);
+    s.hold(
+        &id,
+        Audience::Relay,
+        String::from("fresh"),
+        session_domain::Timestamp::from_secs(2000),
+    );
+    assert!(
+        !s.held
+            .lock()
+            .unwrap()
+            .contains_key(&(other, Audience::Relay))
+    );
+    assert!(s.held.lock().unwrap().contains_key(&(id, Audience::Relay)));
+}
+
+#[test]
+fn current_throttles_touch_updates_within_sixty_seconds() {
+    let (s, fakes) = service();
+    let cookie = signed_in(&s, &fakes);
+    let initial = now_of(s.current(Some(&cookie))).unwrap().unwrap();
+    let t0 = initial.used;
+    // Within 60s, `used` is not rewritten in the store.
+    fakes.wait(30);
+    let within = now_of(s.current(Some(&cookie))).unwrap().unwrap();
+    assert_eq!(within.used, t0);
+    // At 60s, `touch` writes the new timestamp.
+    fakes.wait(30);
+    let after = now_of(s.current(Some(&cookie))).unwrap().unwrap();
+    assert_eq!(after.used.secs(), t0.secs() + 60);
+}

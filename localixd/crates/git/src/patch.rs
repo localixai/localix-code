@@ -65,7 +65,7 @@ impl Patch {
 
     /// The diff against `base`.
     fn diff(self, base: &str) -> Step<Self> {
-        let mut args: Vec<String> = ["diff", "--no-color", "--no-ext-diff"]
+        let mut args: Vec<String> = ["diff", "--no-color", "--no-ext-diff", "--no-textconv"]
             .map(str::to_owned)
             .to_vec();
         if self.of == PatchOf::Staged {
@@ -199,6 +199,7 @@ impl Show {
             "show",
             "--no-color",
             "--no-ext-diff",
+            "--no-textconv",
             "--stat",
             "--patch",
             self.commit.as_str(),

@@ -91,8 +91,8 @@ impl Stream {
         &self.epoch
     }
 
-    pub(crate) const fn bytes(&self) -> usize {
-        self.bytes
+    pub(crate) fn bytes(&self) -> usize {
+        self.bytes + self.replay.as_ref().map_or(0, History::bytes)
     }
 
     /// The book, read only: what a tail and its pages are cut from.
@@ -160,10 +160,11 @@ impl Stream {
         if !self.whole() {
             return;
         }
+        let start = self.entries.partition_point(|entry| entry.seq <= at);
         let folded: Vec<(Box<str>, bool)> = self
             .entries
-            .iter()
-            .filter(|entry| entry.seq > at && entry.kind.of_history())
+            .range(start..)
+            .filter(|entry| entry.kind.of_history())
             .filter_map(|entry| uncursored(&entry.json).map(|json| (json, entry.kind)))
             .map(|(json, kind)| (json, kind.by_person()))
             .collect();
@@ -211,9 +212,13 @@ impl Stream {
             self.forget_history();
             return Some(bytes);
         }
-        let entry = self.entries.pop_front()?;
-        self.bytes -= entry.json.len();
-        Some(entry.json.len())
+        if let Some(entry) = self.entries.pop_front() {
+            self.bytes -= entry.json.len();
+            return Some(entry.json.len());
+        }
+        let replay = self.replay.take()?;
+        let bytes = replay.bytes();
+        (bytes > 0).then_some(bytes)
     }
 
     /// Where a client at `cursor` resumes: after its `seq` when every update since is kept, else

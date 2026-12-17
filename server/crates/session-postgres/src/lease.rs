@@ -1,16 +1,19 @@
-//! A session's lease in Postgres: its row locked `FOR UPDATE` in a transaction, which another
-//! request's lease waits for, in this process or another; the rotated token written and the
-//! transaction committed, or the transaction rolled back, as the lease goes.
+//! A session's lease in Postgres: serialized in-process by a per-session async lock so concurrent
+//! refreshes never pile up on the pool, with no database connection held across the upstream HTTP
+//! exchange; the rotated token is written in a short update before the lock is released.
 
 use crate::row::{CALL_BUDGET, down};
 use session_application::{Lease, StoreCall, StoreDown};
-use sqlx::{Postgres, Transaction};
+use sqlx::PgPool;
+use std::future::ready;
+use tokio::sync::OwnedMutexGuard;
 
-/// The lease on one session's row.
+/// The lease on one session's refresh token.
 pub(crate) struct PgLease {
-    pub(crate) tx: Transaction<'static, Postgres>,
+    pub(crate) pool: PgPool,
     pub(crate) id: String,
     pub(crate) sealed: Vec<u8>,
+    pub(crate) guard: OwnedMutexGuard<()>,
 }
 
 impl Lease for PgLease {
@@ -19,25 +22,30 @@ impl Lease for PgLease {
     }
 
     fn commit(self: Box<Self>, sealed: Vec<u8>) -> StoreCall<'static, ()> {
-        let PgLease { mut tx, id, .. } = *self;
+        let PgLease {
+            pool, id, guard, ..
+        } = *self;
         Box::pin(within(async move {
-            sqlx::query("UPDATE session.sessions SET sealed = $2 WHERE id = $1")
+            let written = sqlx::query("UPDATE session.sessions SET sealed = $2 WHERE id = $1")
                 .bind(&id)
                 .bind(sealed)
-                .execute(&mut *tx)
+                .execute(&pool)
                 .await
-                .map_err(down)?;
-            tx.commit().await.map_err(down)
+                .map(drop)
+                .map_err(down);
+            drop(guard);
+            written
         }))
     }
 
     fn release(self: Box<Self>) -> StoreCall<'static, ()> {
-        let PgLease { tx, .. } = *self;
-        Box::pin(within(async move { tx.rollback().await.map_err(down) }))
+        let PgLease { guard, .. } = *self;
+        drop(guard);
+        Box::pin(ready(Ok(())))
     }
 }
 
-/// `call` bounded by the call budget; past it the transaction is dropped, which rolls it back.
+/// `call` bounded by the call budget.
 async fn within(call: impl Future<Output = Result<(), StoreDown>>) -> Result<(), StoreDown> {
     tokio::time::timeout(CALL_BUDGET, call)
         .await

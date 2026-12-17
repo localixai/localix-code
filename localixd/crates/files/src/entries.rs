@@ -12,8 +12,6 @@
 //! from ICU's order.
 
 use std::cmp::Ordering;
-use std::iter::Peekable;
-use std::str::Chars;
 
 use localixd_contracts::ext::files::{FileEntry, FileKind, LIST_ENTRIES};
 
@@ -28,33 +26,30 @@ fn class(c: char) -> u8 {
     }
 }
 
-/// A run of ASCII digits read from `chars`, its leading zeros dropped.
-fn digits(chars: &mut Peekable<Chars<'_>>, into: &mut String) {
-    into.clear();
-    while let Some(&c) = chars.peek().filter(|c| c.is_ascii_digit()) {
-        if !(into.is_empty() && c == '0') {
-            into.push(c);
-        }
-        chars.next();
-    }
+/// Reads a leading run of ASCII digits from `rest`, advancing it past the run, and returns the
+/// slice with leading zeros stripped (zero allocation).
+fn take_digits<'a>(rest: &mut &'a str) -> &'a str {
+    let bytes = rest.as_bytes();
+    let end = bytes
+        .iter()
+        .position(|byte| !byte.is_ascii_digit())
+        .unwrap_or(bytes.len());
+    let digits = rest.get(..end).unwrap_or_default();
+    *rest = rest.get(end..).unwrap_or_default();
+    digits.trim_start_matches('0')
 }
 
 /// Two names in the order a person reads them: digit runs by value, case ignored.
 #[must_use]
-pub fn natural(a: &str, b: &str) -> Ordering {
-    let (mut left, mut right) = (a.chars().peekable(), b.chars().peekable());
-    let (mut run_a, mut run_b) = (String::new(), String::new());
+pub fn natural(mut a: &str, mut b: &str) -> Ordering {
     loop {
-        let (Some(&x), Some(&y)) = (left.peek(), right.peek()) else {
-            return left.peek().is_some().cmp(&right.peek().is_some());
+        let (Some(x), Some(y)) = (a.chars().next(), b.chars().next()) else {
+            return (!a.is_empty()).cmp(&!b.is_empty());
         };
         if x.is_ascii_digit() && y.is_ascii_digit() {
-            digits(&mut left, &mut run_a);
-            digits(&mut right, &mut run_b);
-            let by_value = run_a
-                .len()
-                .cmp(&run_b.len())
-                .then_with(|| run_a.cmp(&run_b));
+            let run_a = take_digits(&mut a);
+            let run_b = take_digits(&mut b);
+            let by_value = run_a.len().cmp(&run_b.len()).then_with(|| run_a.cmp(run_b));
             if by_value != Ordering::Equal {
                 return by_value;
             }
@@ -68,8 +63,8 @@ pub fn natural(a: &str, b: &str) -> Ordering {
         if by_char != Ordering::Equal {
             return by_char;
         }
-        left.next();
-        right.next();
+        a = a.get(x.len_utf8()..).unwrap_or_default();
+        b = b.get(y.len_utf8()..).unwrap_or_default();
     }
 }
 

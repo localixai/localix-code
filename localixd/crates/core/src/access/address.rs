@@ -9,17 +9,30 @@
 // The address type of `core`, which holds no socket (P1): parsing and bits only.
 use core::net::Ipv6Addr;
 
-/// The schemes whose host is read after any run of `/` or `\` (WHATWG "special").
-const SPECIAL: [&str; 6] = ["http", "https", "ws", "wss", "ftp", "file"];
+/// The schemes whose host is read after any run of `/` or `\` (WHATWG "special", minus `file`,
+/// which names this machine's files and always fails closed).
+const SPECIAL: [&str; 5] = ["http", "https", "ws", "wss", "ftp"];
 
 /// Whether `url` reaches this machine or its private network.
 #[must_use]
 pub fn reaches_this_machine(url: &str) -> bool {
-    host_of(url).is_none_or(|host| match host {
-        Host::Name(name) => name == "localhost" || name.ends_with(".localhost"),
-        Host::V4(address) => private_v4(address),
-        Host::V6(address) => private_v6(&address),
+    host_of(url).is_none_or(|(_scheme, host)| is_local_host(&host))
+}
+
+/// Whether an HTTP MCP server URL reaches this machine or uses a non-`http`/`https` scheme (S1).
+#[must_use]
+pub(super) fn reaches_this_machine_http(url: &str) -> bool {
+    host_of(url).is_none_or(|(scheme, host)| {
+        !matches!(scheme.as_str(), "http" | "https") || is_local_host(&host)
     })
+}
+
+fn is_local_host(host: &Host) -> bool {
+    match host {
+        Host::Name(name) => name == "localhost" || name.ends_with(".localhost"),
+        Host::V4(address) => private_v4(*address),
+        Host::V6(address) => private_v6(address),
+    }
 }
 
 /// A URL's host, as the parser reads it.
@@ -30,8 +43,8 @@ enum Host {
     V6(Ipv6Addr),
 }
 
-/// The host of `url`; none when it has none or it is not one the parser takes.
-fn host_of(url: &str) -> Option<Host> {
+/// The lowercase scheme and host of `url`; none when it has none, uses `file:`, or is not valid.
+fn host_of(url: &str) -> Option<(String, Host)> {
     let url: String = url
         .trim_matches(|c: char| c <= ' ')
         .chars()
@@ -44,7 +57,11 @@ fn host_of(url: &str) -> Option<Host> {
     if !scheme_ok {
         return None;
     }
-    let special = SPECIAL.contains(&scheme.to_ascii_lowercase().as_str());
+    let scheme = scheme.to_ascii_lowercase();
+    if scheme == "file" {
+        return None;
+    }
+    let special = SPECIAL.contains(&scheme.as_str());
     let after = if special {
         rest.trim_start_matches(['/', '\\'])
     } else {
@@ -61,18 +78,24 @@ fn host_of(url: &str) -> Option<Host> {
         .map_or(authority, |(_, place)| place);
     if let Some(bracketed) = place.strip_prefix('[') {
         let (inner, _port) = bracketed.split_once(']')?;
-        return inner.parse::<Ipv6Addr>().ok().map(Host::V6);
+        return inner
+            .parse::<Ipv6Addr>()
+            .ok()
+            .map(|v6| (scheme, Host::V6(v6)));
     }
     let host = place.split(':').next().unwrap_or_default();
     let host = percent_decoded(host)?.to_ascii_lowercase();
-    if host.is_empty() || !host.is_ascii() {
+    if host.is_empty() || !host.is_ascii() || host.contains(':') || host.contains("..") {
         return None;
     }
     let host = host.strip_suffix('.').unwrap_or(&host).to_owned();
-    if ends_in_number(&host) {
-        return v4(&host).map(Host::V4);
+    if host.is_empty() || host.starts_with('.') {
+        return None;
     }
-    Some(Host::Name(host))
+    if ends_in_number(&host) {
+        return v4(&host).map(|v4| (scheme, Host::V4(v4)));
+    }
+    Some((scheme, Host::Name(host)))
 }
 
 /// `text` with its `%XX` escapes undone; none when that is not UTF-8.
@@ -164,14 +187,18 @@ const fn private_v4(address: u32) -> bool {
 }
 
 /// Loopback and unspecified, IPv4 inside IPv6 however written (compatible `::/96`, mapped
-/// `::ffff:…` after any run of zeros, NAT64 `64:ff9b:0::`), unique local (`fc00::/7`) and
-/// link-local (`fe80::/10`). Judged by its bits, whatever way the address was written.
+/// `::ffff:…` after any run of zeros, NAT64 `64:ff9b::/48` and `64:ff9b:1::/48`, 6to4 `2002::/16`
+/// carrying a private IPv4), unique local (`fc00::/7`) and link-local (`fe80::/10`). Judged by
+/// its bits, whatever way the address was written.
 fn private_v6(address: &Ipv6Addr) -> bool {
     let s = address.segments();
     let zeros = s.iter().take_while(|segment| **segment == 0).count();
+    let six_to_four_private =
+        s[0] == 0x2002 && private_v4((u32::from(s[1]) << 16) | u32::from(s[2]));
     zeros >= 6
         || (zeros >= 2 && s.get(zeros) == Some(&0xffff))
-        || (s[0] == 0x64 && s[1] == 0xff9b && s[2] == 0)
+        || (s[0] == 0x64 && s[1] == 0xff9b && matches!(s[2], 0 | 1))
+        || six_to_four_private
         || (s[0] & 0xfe00) == 0xfc00
         || (s[0] & 0xffc0) == 0xfe80
 }
@@ -181,7 +208,7 @@ mod tests {
     //! An address that reaches this machine or its network, and the spellings a browser's parser
     //! reads as the same address.
 
-    use super::reaches_this_machine;
+    use super::{reaches_this_machine, reaches_this_machine_http};
 
     #[test]
     fn what_reaches_this_machine_or_its_network_is_refused() {
@@ -205,9 +232,18 @@ mod tests {
             "http://[::7f00:1]/",
             "http://[::127.0.0.1]/",
             "http://[64:ff9b::7f00:1]/",
+            "http://[64:ff9b:1::7f00:1]/",
+            "http://[2002:7f00:0001::1]/",
+            "http://[2002:c0a8:0101::1]/",
             "http://[fd00::1]/",
             "http://[fe80::1]/",
             "http://[febf::1]/",
+            "file:///etc/passwd",
+            "FILE:///C:/Windows/win.ini",
+            "http://localhost../",
+            "http://a..example.com/",
+            "http://127.0.0.1%3a8080/",
+            "http://localhost%3A3000/",
             "not a url",
             // The same addresses as a browser's parser reads other spellings of them.
             "http://0x7f.1/",
@@ -225,6 +261,14 @@ mod tests {
         ] {
             assert!(reaches_this_machine(url), "{url} is refused");
         }
+        for non_http in [
+            "ftp://mcp.example.com/",
+            "gopher://mcp.example.com/",
+            "ws://mcp.example.com/",
+            "file:///etc/passwd",
+        ] {
+            assert!(reaches_this_machine_http(non_http), "{non_http} is refused");
+        }
     }
 
     #[test]
@@ -237,10 +281,12 @@ mod tests {
             "http://172.32.0.1/",
             "http://8.8.8.8/",
             "http://[2001:db8::1]/",
+            "http://[2002:0808:0808::1]/",
             "http://[fec0::1]/",
             "https://user@mcp.example.com:8443/path?x=1#y",
         ] {
             assert!(!reaches_this_machine(url), "{url} is not refused");
+            assert!(!reaches_this_machine_http(url), "{url} is not refused");
         }
     }
 }

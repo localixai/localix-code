@@ -8,6 +8,16 @@ pub(crate) fn serving(bind: SocketAddr, metrics: SocketAddr) {
     tracing::info!(%bind, %metrics, "the session service serves");
 }
 
+/// A signal came and the service drains in-flight connections.
+pub(crate) fn draining() {
+    tracing::info!("a signal came; draining in-flight connections");
+}
+
+/// The service stopped after draining.
+pub(crate) fn stopped(drained: bool) {
+    tracing::info!(drained, "the session service stopped");
+}
+
 /// A signal came and the service stops.
 pub(crate) fn stopping() {
     tracing::info!("the session service stops");

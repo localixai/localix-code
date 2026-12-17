@@ -19,9 +19,23 @@ use crate::secrets::Secret;
 /// The bytes of the key's seed.
 const SEED_BYTES: usize = 32;
 
-/// The daemon's DPoP key. Its seed never shows in a log (S7).
-#[derive(Clone, PartialEq, Eq)]
-pub struct DpopKey([u8; SEED_BYTES]);
+/// The daemon's DPoP key, stored in [`DeviceKey`] so its signing key is zeroized on drop and
+/// never shows in a log (S7).
+pub struct DpopKey(DeviceKey);
+
+impl Clone for DpopKey {
+    fn clone(&self) -> Self {
+        Self(DeviceKey::from_seed(&self.0.seed()))
+    }
+}
+
+impl PartialEq for DpopKey {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.public() == other.0.public()
+    }
+}
+
+impl Eq for DpopKey {}
 
 impl fmt::Debug for DpopKey {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -32,27 +46,28 @@ impl fmt::Debug for DpopKey {
 impl DpopKey {
     /// The key of a 32-byte seed.
     #[must_use]
-    pub const fn from_seed(seed: [u8; SEED_BYTES]) -> Self {
-        Self(seed)
+    pub fn from_seed(seed: [u8; SEED_BYTES]) -> Self {
+        Self(DeviceKey::from_seed(&seed))
     }
 
     /// The key `account.json` keeps as `text` (its seed, base64url); `None` for anything else.
     #[must_use]
     pub fn from_text(text: &str) -> Option<Self> {
         let seed = decode_url(text).ok()?;
-        Some(Self(<[u8; SEED_BYTES]>::try_from(seed.as_slice()).ok()?))
+        let bytes = <[u8; SEED_BYTES]>::try_from(seed.as_slice()).ok()?;
+        Some(Self(DeviceKey::from_seed(&bytes)))
     }
 
     /// The seed as `account.json` keeps it, base64url.
     #[must_use]
     pub fn to_text(&self) -> Secret {
-        Secret::new(encode_url(&self.0))
+        Secret::new(encode_url(&*self.0.seed()))
     }
 
     /// The public key, base64url: the JWK's `x`.
     #[must_use]
     pub fn x(&self) -> String {
-        encode_url(&DeviceKey::from_seed(&self.0).public())
+        encode_url(&self.0.public())
     }
 
     /// The key's JWK SHA-256 thumbprint (RFC 7638), base64url: the `jkt` a grant is bound to.
@@ -67,8 +82,7 @@ impl DpopKey {
     /// its hash as `ath`.
     #[must_use]
     pub fn proof(&self, htm: &str, url: &str, iat: u64, jti: &str, token: Option<&str>) -> Secret {
-        let signer = DeviceKey::from_seed(&self.0);
-        let jwk = json!({ "kty": "OKP", "crv": "Ed25519", "x": encode_url(&signer.public()) });
+        let jwk = json!({ "kty": "OKP", "crv": "Ed25519", "x": encode_url(&self.0.public()) });
         let header = json!({ "typ": "dpop+jwt", "alg": "Ed25519", "jwk": jwk });
         let mut claims = json!({ "jti": jti, "htm": htm, "htu": htu(url), "iat": iat });
         if let (Some(token), Some(map)) = (token, claims.as_object_mut()) {
@@ -79,7 +93,7 @@ impl DpopKey {
             encode_url(header.to_string().as_bytes()),
             encode_url(claims.to_string().as_bytes())
         );
-        let signature = signer.sign(input.as_bytes());
+        let signature = self.0.sign(input.as_bytes());
         Secret::new(format!("{input}.{}", encode_url(&signature)))
     }
 }
@@ -104,7 +118,7 @@ pub fn jti(run: &Seed, key: &DpopKey, unix_ms: u64, count: u64) -> String {
     let mut hash = Sha256::new();
     hash.update(b"localixd dpop jti\0");
     hash.update(run.0);
-    hash.update(key.0);
+    hash.update(*key.0.seed());
     hash.update(unix_ms.to_be_bytes());
     hash.update(count.to_be_bytes());
     encode_url(&hash.finalize()[..16])

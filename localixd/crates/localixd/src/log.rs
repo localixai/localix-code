@@ -166,7 +166,7 @@ const fn level_name(level: Level) -> &'static str {
 }
 
 /// Names whose values the log never writes.
-const SECRET_NAMES: [&str; 14] = [
+const SECRET_NAMES: [&str; 16] = [
     "token",
     "authorization",
     "authorisation",
@@ -181,6 +181,8 @@ const SECRET_NAMES: [&str; 14] = [
     "user_code",
     "devicecode",
     "device_code",
+    "dpop",
+    "psk",
 ];
 
 /// A field's value as the log writes it: `[redacted]` for a name like a secret's, else the text
@@ -201,18 +203,36 @@ type Ends = fn(char) -> bool;
 /// Where a secret starts after `at`, and the byte that ends it, if `text[at..]` begins one.
 fn secret_at(text: &str, at: usize) -> Option<(usize, Ends)> {
     let rest = text.get(at..)?;
-    let head = rest.get(..7).map(str::to_ascii_lowercase);
-    if head.as_deref() == Some("bearer ") || head.as_deref() == Some("bearer\t") {
-        let spaces = rest
-            .get(6..)?
-            .chars()
-            .take_while(|ch| ch.is_whitespace())
-            .map(char::len_utf8)
-            .sum::<usize>();
-        let ends: Ends = |ch| ch.is_whitespace() || "\"',;".contains(ch);
-        return Some((at + 6 + spaces, ends));
+    for scheme in ["bearer", "dpop"] {
+        let len = scheme.len();
+        let matched = rest
+            .get(..len)
+            .is_some_and(|head| head.eq_ignore_ascii_case(scheme))
+            && rest
+                .as_bytes()
+                .get(len)
+                .is_some_and(|byte| matches!(byte, b' ' | b'\t'));
+        if matched {
+            let spaces = rest
+                .get(len..)?
+                .chars()
+                .take_while(|ch| ch.is_whitespace())
+                .map(char::len_utf8)
+                .sum::<usize>();
+            let ends: Ends = |ch| ch.is_whitespace() || "\"',;".contains(ch);
+            return Some((at + len + spaces, ends));
+        }
     }
-    for query in ["token=", "ticket=", "key=", "code=", "state="] {
+    for query in [
+        "token=",
+        "ticket=",
+        "key=",
+        "code=",
+        "state=",
+        "secret=",
+        "password=",
+        "psk=",
+    ] {
         let head = rest.get(..query.len()).map(str::to_ascii_lowercase);
         if head.as_deref() == Some(query) {
             let ends: Ends = |ch| ch.is_whitespace() || "&\"'".contains(ch);
@@ -255,13 +275,18 @@ mod tests {
     fn secrets_are_never_written() {
         assert_eq!(redact("linkToken", "lxd_abc"), "[redacted]");
         assert_eq!(redact("Authorization", "Bearer x"), "[redacted]");
+        assert_eq!(redact("dpop", "eyJ..."), "[redacted]");
+        assert_eq!(redact("psk", "abc123"), "[redacted]");
         assert_eq!(
-            redact("error", "refused: Bearer abc.def, then"),
-            "refused: Bearer [redacted], then"
+            redact("error", "refused: Bearer abc.def, DPoP\tghi.jkl, then"),
+            "refused: Bearer [redacted], DPoP\t[redacted], then"
         );
         assert_eq!(
-            redact("url", "wss://h/daemon/link?ticket=t1&x=2 token=zz"),
-            "wss://h/daemon/link?ticket=[redacted]&x=2 token=[redacted]"
+            redact(
+                "url",
+                "wss://h/daemon/link?ticket=t1&secret=s1&password=p1&psk=k1&x=2 token=zz"
+            ),
+            "wss://h/daemon/link?ticket=[redacted]&secret=[redacted]&password=[redacted]&psk=[redacted]&x=2 token=[redacted]"
         );
         assert_eq!(redact("path", "/home/a/b"), "/home/a/b");
     }

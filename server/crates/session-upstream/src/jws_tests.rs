@@ -22,6 +22,9 @@ fn only_rs256_with_a_kid_and_no_key_pointer_names_a_key() {
         json!({"alg":"HS256","kid":"k1"}),
         json!({"alg":"RS256"}),
         json!({"alg":"RS256","kid":"k1","jku":"https://x"}),
+        json!({"alg":"RS256","kid":"k1","typ":"at+jwt"}),
+        json!({"alg":"RS256","kid":"k1","typ":"application/at+jwt"}),
+        json!({"alg":"RS256","kid":"k1","typ":"AT+JWT"}),
     ] {
         assert_eq!(
             parse(&token(&header)).unwrap().rs256_kid(),
@@ -29,6 +32,20 @@ fn only_rs256_with_a_kid_and_no_key_pointer_names_a_key() {
             "{header}"
         );
     }
+    assert_eq!(
+        parse(&token(
+            &json!({"alg":"RS256","kid":"k1","typ":"logout+jwt"})
+        ))
+        .unwrap()
+        .rs256_kid(),
+        Some("k1")
+    );
+    assert_eq!(
+        parse(&token(&json!({"alg":"RS256","kid":"k1","typ":"JWT"})))
+            .unwrap()
+            .rs256_kid(),
+        Some("k1")
+    );
     assert!(parse("a.b").is_none());
     assert!(parse("a.b.c.d").is_none());
 }

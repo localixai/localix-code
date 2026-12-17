@@ -1,0 +1,78 @@
+//! RAII ownership of an upgraded WebSocket (`HeldWs`): carries the socket together with its open
+//! semaphore permit, its `relay_connections_open` gauge guard, and any page grant watch so moving
+//! a socket through `Joining` or `Deliver` into `pump::End` never frees permits early, skews the
+//! open gauge, or drops a page's grant enforcement.
+
+use crate::fate::Watch;
+use crate::relay::Relay;
+use crate::socket::{Ws, close};
+use relay_domain::Close;
+use std::sync::Arc;
+use tokio::sync::OwnedSemaphorePermit;
+
+/// Decrements `relay_connections_open` when the upgraded socket ends.
+pub(crate) struct OpenGuard {
+    relay: Arc<Relay>,
+}
+
+impl OpenGuard {
+    fn new(relay: Arc<Relay>, endpoint: usize) -> Self {
+        relay.metrics.connected(endpoint);
+        Self { relay }
+    }
+}
+
+impl Drop for OpenGuard {
+    fn drop(&mut self) {
+        self.relay.metrics.disconnected();
+    }
+}
+
+/// The guards that must outlive an upgraded WebSocket until its close handshake finishes.
+pub(crate) struct WsGuard {
+    _permit: OwnedSemaphorePermit,
+    open: Option<OpenGuard>,
+    grant: Option<Watch>,
+}
+
+/// An upgraded WebSocket paired with the guards that govern its lifetime.
+pub(crate) struct HeldWs {
+    pub(crate) ws: Ws,
+    guard: WsGuard,
+}
+
+impl HeldWs {
+    /// Wraps a freshly upgraded WebSocket with its connection semaphore permit.
+    pub(crate) const fn new(ws: Ws, permit: OwnedSemaphorePermit) -> Self {
+        Self {
+            ws,
+            guard: WsGuard {
+                _permit: permit,
+                open: None,
+                grant: None,
+            },
+        }
+    }
+
+    /// Counts this WebSocket as open for `endpoint` until `HeldWs` (or its `WsGuard`) drops.
+    pub(crate) fn mark_open(&mut self, relay: Arc<Relay>, endpoint: usize) {
+        self.guard.open = Some(OpenGuard::new(relay, endpoint));
+    }
+
+    /// Holds the page grant watch for the lifetime of this socket.
+    pub(crate) fn hold_grant(&mut self, watch: Watch) {
+        self.guard.grant = Some(watch);
+    }
+
+    /// Splits into the raw WebSocket and the guards that must be held until closing finishes.
+    pub(crate) fn into_parts(self) -> (Ws, WsGuard) {
+        (self.ws, self.guard)
+    }
+
+    /// Closes the WebSocket with `why`, releasing permits and gauges only once closed.
+    pub(crate) async fn close(self, why: Close) {
+        let (ws, guard) = self.into_parts();
+        close(ws, why).await;
+        drop(guard);
+    }
+}

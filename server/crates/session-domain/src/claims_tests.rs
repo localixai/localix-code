@@ -21,10 +21,60 @@ fn id() -> IdClaims {
     IdClaims {
         iss: s("https://id"),
         aud: vec![String::from("code-web")],
+        azp: None,
         sub: s("ada"),
         sid: s("s1"),
         nonce: s("n"),
         exp: Some(1600),
+    }
+}
+
+#[test]
+fn an_id_token_checks_azp_per_oidc() {
+    // Single audience with matching azp is accepted.
+    let single_matching = IdClaims {
+        azp: s("code-web"),
+        ..id()
+    };
+    assert!(
+        single_matching
+            .check("https://id", "code-web", "n", NOW)
+            .is_ok()
+    );
+
+    // Multi-audience with matching azp is accepted.
+    let multi_matching = IdClaims {
+        aud: vec![String::from("code-web"), String::from("other")],
+        azp: s("code-web"),
+        ..id()
+    };
+    assert!(
+        multi_matching
+            .check("https://id", "code-web", "n", NOW)
+            .is_ok()
+    );
+
+    // Multi-audience without azp or with another azp is refused; single-audience with wrong azp too.
+    for wrong in [
+        IdClaims {
+            aud: vec![String::from("code-web"), String::from("other")],
+            azp: None,
+            ..id()
+        },
+        IdClaims {
+            aud: vec![String::from("code-web"), String::from("other")],
+            azp: s("other"),
+            ..id()
+        },
+        IdClaims {
+            azp: s("other"),
+            ..id()
+        },
+    ] {
+        assert_eq!(
+            wrong.check("https://id", "code-web", "n", NOW),
+            Err(IdRefusal::NotOurs)
+        );
     }
 }
 

@@ -16,6 +16,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 pub const PAGE_MOST: usize = 256;
 /// How many entries a build of the state reads at once.
 const BUILD_PAGE: usize = 1024;
+/// The most accounts whose trust-log state is kept in memory at once; least-recently used go first.
+const CACHE_MAX: usize = 4096;
 
 /// One page of a log, after a `seq`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -60,11 +62,45 @@ pub enum NotTaken {
 /// The log before an entry, after it, what it changes and the device that signed it.
 type Next = (Arc<LogState>, LogState, Change, DeviceId);
 
-/// The states in memory and the count of writes, which tells a build that raced a write.
-#[derive(Default)]
+/// The states in memory (bounded by LRU) and the count of writes, which tells a build that raced a write.
 struct Cache {
     epoch: u64,
-    states: BTreeMap<Sub, Arc<LogState>>,
+    tick: u64,
+    max: usize,
+    states: BTreeMap<Sub, (Arc<LogState>, u64)>,
+}
+
+impl Cache {
+    fn new(max: usize) -> Self {
+        Self {
+            epoch: 0,
+            tick: 0,
+            max,
+            states: BTreeMap::new(),
+        }
+    }
+
+    fn get(&mut self, account: &Sub) -> Option<Arc<LogState>> {
+        let entry = self.states.get_mut(account)?;
+        self.tick = self.tick.wrapping_add(1);
+        entry.1 = self.tick;
+        Some(Arc::clone(&entry.0))
+    }
+
+    fn put(&mut self, account: Sub, state: Arc<LogState>) {
+        if !self.states.contains_key(&account)
+            && self.states.len() >= self.max
+            && let Some(oldest) = self
+                .states
+                .iter()
+                .min_by_key(|(_, (_, used))| *used)
+                .map(|(k, _)| k.clone())
+        {
+            self.states.remove(&oldest);
+        }
+        self.tick = self.tick.wrapping_add(1);
+        self.states.insert(account, (state, self.tick));
+    }
 }
 
 /// The accounts' trust logs.
@@ -79,11 +115,22 @@ impl TrustLog {
     /// The logs in `store`, checked with `crypto`; `clock` judges an enrollment key's expiry.
     #[must_use]
     pub fn new(store: Arc<dyn TrustStore>, crypto: Arc<dyn Crypto>, clock: Arc<dyn Clock>) -> Self {
+        Self::with_capacity(store, crypto, clock, CACHE_MAX)
+    }
+
+    /// The logs in `store`, keeping at most `max` account states in memory.
+    #[must_use]
+    pub(crate) fn with_capacity(
+        store: Arc<dyn TrustStore>,
+        crypto: Arc<dyn Crypto>,
+        clock: Arc<dyn Clock>,
+        max: usize,
+    ) -> Self {
         Self {
             store,
             crypto,
             clock,
-            cache: Mutex::default(),
+            cache: Mutex::new(Cache::new(max.max(1))),
         }
     }
 
@@ -92,8 +139,9 @@ impl TrustLog {
     /// # Errors
     /// `StoreDown` when the store cannot be read, or holds an entry the rules refuse.
     pub async fn state(&self, account: &Sub) -> Result<Arc<LogState>, StoreDown> {
-        if let Some(state) = self.cache().states.get(account) {
-            return Ok(Arc::clone(state));
+        let cached = self.cache().get(account);
+        if let Some(state) = cached {
+            return Ok(state);
         }
         self.build(account).await
     }
@@ -235,7 +283,7 @@ impl TrustLog {
         let state = Arc::new(state);
         let mut cache = self.cache();
         if cache.epoch == epoch {
-            cache.states.insert(account.clone(), Arc::clone(&state));
+            cache.put(account.clone(), Arc::clone(&state));
         }
         Ok(state)
     }
@@ -248,9 +296,9 @@ impl TrustLog {
         let follows = cache
             .states
             .get(account)
-            .is_some_and(|kept| kept.seq().saturating_add(1) == after.seq());
+            .is_some_and(|(kept, _)| kept.seq().saturating_add(1) == after.seq());
         if follows {
-            cache.states.insert(account.clone(), Arc::clone(&after));
+            cache.put(account.clone(), Arc::clone(&after));
         } else {
             cache.states.remove(account);
         }

@@ -22,11 +22,19 @@ pub(crate) struct Parsed {
 }
 
 impl Parsed {
-    /// The `kid` of an RS256 header that names no other key source.
+    /// The `kid` of an RS256 header that names no other key source and is not an RFC 9068 access
+    /// token (`at+jwt`), so an access token is never accepted as an ID or logout token.
     pub(crate) fn rs256_kid(&self) -> Option<&str> {
         let alg = self.header.get("alg").and_then(Value::as_str);
         let pointer = KEY_POINTERS.iter().any(|k| self.header.contains_key(*k));
-        (alg == Some("RS256") && !pointer)
+        let access_typ = self
+            .header
+            .get("typ")
+            .and_then(Value::as_str)
+            .is_some_and(|t| {
+                t.eq_ignore_ascii_case("at+jwt") || t.eq_ignore_ascii_case("application/at+jwt")
+            });
+        (alg == Some("RS256") && !pointer && !access_typ)
             .then(|| self.header.get("kid").and_then(Value::as_str))
             .flatten()
     }

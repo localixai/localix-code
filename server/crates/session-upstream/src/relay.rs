@@ -4,8 +4,8 @@
 //! for them to change is given as long as the relay holds it.
 
 use crate::trail;
-use reqwest::StatusCode;
-use reqwest::{Client, RequestBuilder};
+use reqwest::redirect::Policy;
+use reqwest::{Client, RequestBuilder, Response, StatusCode};
 use session_application::{Listed, Relay, Relayed, UpstreamCall};
 use session_domain::{DeviceId, Purpose};
 use session_wire::{read_renewed, read_ticket, renew_body, ticket_ask_body};
@@ -14,6 +14,38 @@ use std::time::Duration;
 /// How much longer than the deadline a request for the computers that waits may last: past the
 /// longest the relay holds one (25 s by default, docs/RELAY.md "Computers").
 const HELD: Duration = Duration::from_secs(60);
+/// How long establishing a TCP/TLS connection to the relay may take.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+/// The largest response body accepted from the relay.
+const MAX_BODY: usize = 4 * 1024 * 1024;
+
+/// Reads `response` up to `MAX_BODY` bytes.
+async fn read_bounded(mut response: Response) -> Option<Vec<u8>> {
+    if response
+        .content_length()
+        .is_some_and(|n| usize::try_from(n).map_or(true, |n| n > MAX_BODY))
+    {
+        trail::relay_too_large();
+        return None;
+    }
+    let mut out = Vec::new();
+    loop {
+        match response.chunk().await {
+            Ok(Some(chunk)) => {
+                if out.len().saturating_add(chunk.len()) > MAX_BODY {
+                    trail::relay_too_large();
+                    return None;
+                }
+                out.extend_from_slice(&chunk);
+            }
+            Ok(None) => return Some(out),
+            Err(error) => {
+                trail::relay_broke(&error);
+                return None;
+            }
+        }
+    }
+}
 
 /// The relay over HTTPS.
 #[derive(Clone, Debug)]
@@ -31,6 +63,8 @@ impl HttpRelay {
     /// When the HTTP client cannot be built.
     pub fn new(base: &str, origin: &str, deadline: Duration) -> Result<Self, reqwest::Error> {
         let http = Client::builder()
+            .redirect(Policy::none())
+            .connect_timeout(CONNECT_TIMEOUT)
             .timeout(deadline)
             .user_agent("localix-code-session")
             .build()?;
@@ -53,13 +87,9 @@ impl HttpRelay {
             trail::relay_refused(status.as_u16());
             return Relayed::Refused(status.as_u16());
         }
-        match response.bytes().await {
-            Ok(body) => Relayed::Answer(body.to_vec()),
-            Err(error) => {
-                trail::relay_broke(&error);
-                Relayed::Unreachable
-            }
-        }
+        read_bounded(response)
+            .await
+            .map_or(Relayed::Unreachable, Relayed::Answer)
     }
 
     /// The relay's answer to a request for the computers: `200` with its revision and body, `304`
@@ -85,16 +115,14 @@ impl HttpRelay {
             trail::relay_refused(status.as_u16());
             return Relayed::Refused(status.as_u16());
         }
-        match response.bytes().await {
-            Ok(body) => Relayed::Answer(Listed {
-                revision,
-                body: Some(body.to_vec()),
-            }),
-            Err(error) => {
-                trail::relay_broke(&error);
-                Relayed::Unreachable
-            }
-        }
+        read_bounded(response)
+            .await
+            .map_or(Relayed::Unreachable, |body| {
+                Relayed::Answer(Listed {
+                    revision,
+                    body: Some(body),
+                })
+            })
     }
 
     fn post(&self, path: &str, body: Vec<u8>) -> RequestBuilder {

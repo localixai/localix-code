@@ -8,10 +8,11 @@
 //! Taken, it is one client's stream until either end goes.
 
 use crate::fate::Watch;
+use crate::held::HeldWs;
 use crate::link::{due, heard};
 use crate::pump::{End, pump};
 use crate::relay::{Joining, Phase, Relay, Who};
-use crate::socket::{Step, Ws, act, close, until};
+use crate::socket::{Step, Ws, act, until};
 use crate::trust;
 use futures_util::StreamExt as _;
 use relay_domain::{Close, ConnId, DeviceId, Liveness, Moment};
@@ -22,7 +23,7 @@ use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::error::Error;
 
 /// Serves a proven spare.
-pub(crate) async fn serve(relay: Arc<Relay>, ws: Ws, who: Who) {
+pub(crate) async fn serve(relay: Arc<Relay>, ws: HeldWs, who: Who) {
     let offered = match trust::holds(&relay, &who.proven.account, &who.proven.device).await {
         Ok(admission) => offer(&relay, &who.proven.device).map(|held| (held, admission)),
         Err(why) => Err(why),
@@ -32,7 +33,7 @@ pub(crate) async fn serve(relay: Arc<Relay>, ws: Ws, who: Who) {
         Err(why) => {
             relay.metrics.refused(why.reason());
             crate::trail::socket_refused("spare", &who.proven.device, why);
-            close(ws, why).await;
+            ws.close(why).await;
         }
     }
 }
@@ -53,21 +54,23 @@ fn offer(relay: &Relay, device: &DeviceId) -> Result<(ConnId, oneshot::Receiver<
 /// Holds the offered spare until a client takes it, then pumps their stream.
 async fn hold(
     relay: Arc<Relay>,
-    mut ws: Ws,
+    mut ws: HeldWs,
     who: Who,
     (conn, mut rx): (ConnId, oneshot::Receiver<Joining>),
     heeds_log: bool,
 ) {
     let Who { proven, admitted } = who;
     let device = proven.device;
-    let fate = relay.fates.watch(&proven.account, &device, admitted.exp);
+    let fate = relay
+        .fates
+        .watch(&proven.account, &device, Some(admitted.exp));
     let mut fate = fate.heeding(heeds_log);
-    match wait(&relay, &mut ws, (&mut rx, &mut fate)).await {
+    match wait(&relay, &mut ws.ws, (&mut rx, &mut fate)).await {
         Ok(joining) => {
             let machine = End {
                 socket: ws,
                 device,
-                exp: admitted.exp,
+                exp: Some(admitted.exp),
             };
             let client = End {
                 socket: joining.socket,
@@ -78,7 +81,7 @@ async fn hold(
         }
         Err(why) => {
             drop(relay.presence.drop_spare(&device, conn));
-            close(ws, why).await;
+            ws.close(why).await;
         }
     }
 }

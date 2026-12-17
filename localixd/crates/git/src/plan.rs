@@ -29,7 +29,9 @@ const PREFIX: [&str; 3] = ["-c", "core.quotepath=false", "--no-optional-locks"];
 /// in.
 fn overridden(name: &OsStr) -> bool {
     let name = name.as_encoded_bytes();
-    name.starts_with(b"GIT_") || name == b"LC_ALL"
+    name.get(..4)
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case(b"GIT_"))
+        || name.eq_ignore_ascii_case(b"LC_ALL")
 }
 
 /// The environment every git run of the daemon has, a plan's or another reader's (the files

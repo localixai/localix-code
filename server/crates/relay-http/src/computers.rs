@@ -176,7 +176,7 @@ async fn listed(relay: &Relay, account: &Sub) -> Result<(String, String), StoreD
         })
         .collect();
     let body = computers_json(&listed);
-    let revision = revision(body.as_bytes());
+    let revision = revision(relay.gate.sha256(body.as_bytes()));
     Ok((body, revision))
 }
 

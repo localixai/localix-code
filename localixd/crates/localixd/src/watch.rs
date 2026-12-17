@@ -97,7 +97,9 @@ struct Task {
     open: BTreeMap<WatchId, Watch>,
     followers: BTreeMap<NamesKey, Follower>,
     reports: mpsc::Sender<Watched<WatchId>>,
-    mailbox: Mailbox,
+    /// Inputs queued for the shell's mailbox, drained via `reserve` in `run`'s select loop so
+    /// `calls.recv()` is never blocked by a full mailbox (P2).
+    pending: VecDeque<Input>,
     /// The roots of `_ai.localix/files/watch` followed.
     follows: Follows,
     /// Where a root's git folder, looked for off the task, is said: the root, its turn, the
@@ -119,7 +121,7 @@ async fn run(mut calls: mpsc::Receiver<Order>, mailbox: Mailbox) {
         open: BTreeMap::new(),
         followers: BTreeMap::new(),
         reports,
-        mailbox,
+        pending: VecDeque::new(),
         follows: Follows::default(),
         found,
         installs: BTreeMap::new(),
@@ -128,43 +130,24 @@ async fn run(mut calls: mpsc::Receiver<Order>, mailbox: Mailbox) {
     let mut out = Vec::with_capacity(8);
     loop {
         let due = task.watches.next_due();
+        let has_space = task.pending.len() < QUEUE;
         tokio::select! {
+            permit = mailbox.reserve(), if !task.pending.is_empty() => match permit {
+                Ok(permit) => {
+                    if let Some(input) = task.pending.pop_front() {
+                        permit.send(Mail::Input(input));
+                    }
+                }
+                Err(_) => break,
+            },
             call = calls.recv() => match call {
-                Some(Order::Core(WatchCall::Follow { harness, root })) => {
-                    let key = task.watches.watch_names(&real(root).await, &mut out);
-                    task.followers.insert(key, Follower::Harness(harness));
-                }
-                Some(Order::Core(WatchCall::FollowFiles { root })) => task.follow_files(root, &mut out),
-                Some(Order::Core(WatchCall::UnfollowFiles { root })) => {
-                    task.follows.unfollow(&root, &mut task.watches, &mut out);
-                }
-                Some(Order::Core(WatchCall::FollowInstall { place })) => {
-                    task.follow_install(place, &mut out).await;
-                }
-                Some(Order::Core(WatchCall::UnfollowInstall { place })) => {
-                    if let Some(key) = task.installs.remove(&place) {
-                        task.followers.remove(&key);
-                        task.watches.unwatch_names(key, &mut out);
-                    }
-                }
-                Some(Order::Access(follow)) => {
-                    let home = real(follow.home.to_string_lossy().into_owned()).await;
-                    let key = task.watches.watch_names(&home, &mut out);
-                    task.followers.insert(key, Follower::Access(follow));
-                }
-                Some(Order::Binary(follow)) => {
-                    for folder in follow.folders() {
-                        let key = task.watches.watch_names(&real(folder).await, &mut out);
-                        task.followers.insert(key, Follower::Binary);
-                    }
-                    task.binary = Some(follow);
-                }
+                Some(order) => task.on_order(order, &mut out).await,
                 None => break,
             },
             Some((root, turn, git)) = git_dirs.recv() => {
                 task.follows.found(&root, turn, git, &mut task.watches, &mut out);
             }
-            Some(report) = seen.recv() => {
+            Some(report) = seen.recv(), if has_space => {
                 let now = task.now();
                 match report {
                     Watched::Seen { tag, path } => task.watches.seen(now, tag, path.as_deref()),
@@ -176,14 +159,12 @@ async fn run(mut calls: mpsc::Receiver<Order>, mailbox: Mailbox) {
                     }
                 }
             }
-            () = sleep_until(task.started, due) => {
+            () = sleep_until(task.started, due), if has_space => {
                 let now = task.now();
                 task.watches.on_due(now, &mut out);
             }
         }
-        if !task.carry(&mut out).await {
-            break;
-        }
+        task.carry(&mut out).await;
     }
     for (_, watch) in std::mem::take(&mut task.open) {
         watch.close();
@@ -191,6 +172,40 @@ async fn run(mut calls: mpsc::Receiver<Order>, mailbox: Mailbox) {
 }
 
 impl Task {
+    async fn on_order(&mut self, order: Order, out: &mut Vec<Effect<Listener>>) {
+        match order {
+            Order::Core(WatchCall::Follow { harness, root }) => {
+                let key = self.watches.watch_names(&real(root).await, out);
+                self.followers.insert(key, Follower::Harness(harness));
+            }
+            Order::Core(WatchCall::FollowFiles { root }) => self.follow_files(root, out),
+            Order::Core(WatchCall::UnfollowFiles { root }) => {
+                self.follows.unfollow(&root, &mut self.watches, out);
+            }
+            Order::Core(WatchCall::FollowInstall { place }) => {
+                self.follow_install(place, out).await;
+            }
+            Order::Core(WatchCall::UnfollowInstall { place }) => {
+                if let Some(key) = self.installs.remove(&place) {
+                    self.followers.remove(&key);
+                    self.watches.unwatch_names(key, out);
+                }
+            }
+            Order::Access(follow) => {
+                let home = real(follow.home.to_string_lossy().into_owned()).await;
+                let key = self.watches.watch_names(&home, out);
+                self.followers.insert(key, Follower::Access(follow));
+            }
+            Order::Binary(follow) => {
+                for folder in follow.folders() {
+                    let key = self.watches.watch_names(&real(folder).await, out);
+                    self.followers.insert(key, Follower::Binary);
+                }
+                self.binary = Some(follow);
+            }
+        }
+    }
+
     fn now(&self) -> Now {
         Now::from_millis(u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX))
     }
@@ -218,20 +233,16 @@ impl Task {
         self.installs.insert(place, key);
     }
 
-    /// Tells the shell each change of a followed root; false once the shell is gone.
-    async fn tell(&self, changes: Vec<FilesChanged>) -> bool {
+    /// Queues each change of a followed root for the shell.
+    fn tell(&mut self, changes: Vec<FilesChanged>) {
         for change in changes {
-            let input = Input::Watch(WatchEvent::Files(change));
-            if self.mailbox.send(Mail::Input(input)).await.is_err() {
-                return false;
-            }
+            self.pending
+                .push_back(Input::Watch(WatchEvent::Files(change)));
         }
-        true
     }
 
-    /// Carries out what the watches asked, and what that asks in turn; false once the shell is
-    /// gone.
-    async fn carry(&mut self, out: &mut Vec<Effect<Listener>>) -> bool {
+    /// Carries out what the watches asked, and what that asks in turn.
+    async fn carry(&mut self, out: &mut Vec<Effect<Listener>>) {
         let mut queue: VecDeque<Effect<Listener>> = out.drain(..).collect();
         while let Some(effect) = queue.pop_front() {
             match effect {
@@ -284,14 +295,10 @@ impl Task {
                         }
                         None => continue,
                     };
-                    if self.mailbox.send(Mail::Input(input)).await.is_err() {
-                        return false;
-                    }
+                    self.pending.push_back(input);
                 }
                 Effect::Changed(change) => {
-                    if !self.tell(Follows::changed(&self.watches, &change)).await {
-                        return false;
-                    }
+                    self.tell(Follows::changed(&self.watches, &change));
                 }
                 Effect::Dropped { listeners, .. } => {
                     let mut more = Vec::new();
@@ -299,13 +306,10 @@ impl Task {
                         .follows
                         .dropped(listeners, &mut self.watches, &mut more);
                     queue.extend(more);
-                    if !self.tell(told).await {
-                        return false;
-                    }
+                    self.tell(told);
                 }
             }
         }
-        true
     }
 }
 

@@ -5,7 +5,7 @@
 //! extension, and a folder is linked to by a junction (`junction.rs`), which any user may make.
 
 use std::fs::{self, File, Metadata, OpenOptions};
-use std::io::{self, Seek as _, SeekFrom};
+use std::io::{self, Read as _, Seek as _, SeekFrom};
 use std::os::windows::fs::{FileExt as _, MetadataExt as _, OpenOptionsExt as _};
 use std::os::windows::io::{AsHandle as _, AsRawHandle as _};
 use std::path::Path;
@@ -101,6 +101,20 @@ fn private_handle(file: &File) -> io::Result<()> {
         ))
     }?;
     OwnerOnly::new(Kind::File)?.apply_to_handle(again.as_handle())
+}
+
+/// Removes a newly created destination file when dropped unless explicitly kept.
+struct RemoveOnDrop<'a> {
+    path: &'a Path,
+    keep: bool,
+}
+
+impl Drop for RemoveOnDrop<'_> {
+    fn drop(&mut self) {
+        if !self.keep {
+            let _removed = fs::remove_file(self.path);
+        }
+    }
 }
 
 impl PrivateFiles for Windows {
@@ -238,17 +252,40 @@ impl PrivateFiles for Windows {
         super::junction::make(to, at)
     }
 
-    fn link_inside(target: &Path, at: &Path) -> io::Result<u64> {
+    fn link_inside(target: &Path, at: &Path, root: &Path, limit: u64) -> io::Result<u64> {
         let from = at.parent().unwrap_or_else(|| Path::new(".")).join(target);
-        if fs::metadata(&from)?.is_dir() {
+        let real_root = fs::canonicalize(root)?;
+        let real_from = fs::canonicalize(&from)?;
+        if real_from.strip_prefix(&real_root).is_err() {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "a link target leaves its root",
+            ));
+        }
+        let opened = File::open(&real_from)?;
+        if opened.metadata()?.is_dir() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 "a link to a folder, which Windows makes only with a privilege",
             ));
         }
         // `create_new` first, so a name already there is refused, never written over.
-        drop(OpenOptions::new().write(true).create_new(true).open(at)?);
-        fs::copy(&from, at)
+        let dest = OpenOptions::new().write(true).create_new(true).open(at)?;
+        let mut guard = RemoveOnDrop {
+            path: at,
+            keep: false,
+        };
+        let mut dest = dest;
+        let wrote = io::copy(&mut opened.take(limit.saturating_add(1)), &mut dest)?;
+        drop(dest);
+        if wrote > limit {
+            return Err(io::Error::new(
+                io::ErrorKind::FileTooLarge,
+                "a link copy passes its byte limit",
+            ));
+        }
+        guard.keep = true;
+        Ok(wrote)
     }
 
     fn unlink(path: &Path) -> io::Result<()> {

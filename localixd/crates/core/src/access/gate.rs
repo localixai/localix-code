@@ -12,7 +12,7 @@ use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::protocol::Target;
 use serde_json::json;
 
-use super::address::reaches_this_machine;
+use super::address::reaches_this_machine_http;
 use super::touches::{Touched, picked_harness};
 use localixd_contracts::acp::McpServer;
 
@@ -54,7 +54,7 @@ pub struct Reach {
 #[must_use]
 pub fn reaches_here(server: &McpServer) -> bool {
     if let McpServer::Http(http) = server {
-        return reaches_this_machine(&http.url);
+        return reaches_this_machine_http(&http.url);
     }
     if let McpServer::Acp(_) = server {
         return false;

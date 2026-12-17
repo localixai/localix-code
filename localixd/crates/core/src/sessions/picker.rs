@@ -216,12 +216,18 @@ pub(crate) fn shown_to(world: &World, conn: ConnId, folder: &str, options: &mut 
     });
 }
 
+/// Narrows `note` in place as `conn`'s device is shown it: a `config_option_update`'s picker as
+/// [`shown_to`] narrows it, any other update as it is.
+pub(crate) fn narrow_note(world: &World, conn: ConnId, folder: &str, note: &mut Value) {
+    if note["update"]["sessionUpdate"] == "config_option_update" {
+        shown_to(world, conn, folder, &mut note["update"]["configOptions"]);
+    }
+}
+
 /// A session update as `conn`'s device is shown it: a `config_option_update`'s picker as
 /// [`shown_to`] narrows it, any other update as it is.
 pub(crate) fn note_for(world: &World, conn: ConnId, folder: &str, note: &Value) -> Value {
     let mut note = note.clone();
-    if note["update"]["sessionUpdate"] == "config_option_update" {
-        shown_to(world, conn, folder, &mut note["update"]["configOptions"]);
-    }
+    narrow_note(world, conn, folder, &mut note);
     note
 }

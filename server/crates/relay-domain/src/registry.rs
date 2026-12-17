@@ -7,7 +7,7 @@
 
 use crate::Sub;
 use crate::pairing::Held;
-use crate::{Admission, ClientWord, ConnId, DeviceId, Hello, Nameplate, Refused, StreamId};
+use crate::{Admission, ClientWord, ConnId, DeviceId, Hello, Moment, Nameplate, Refused, StreamId};
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -83,6 +83,9 @@ pub(crate) struct Machine<H: Handles> {
     pub(crate) link: H::Link,
     pub(crate) spare: Option<(ConnId, H::Spare)>,
     pub(crate) pending: BTreeMap<StreamId, H::Deliver>,
+    /// Nameplates held by this machine alone (at most `NAMEPLATES_MOST`), for O(16) expiry and
+    /// unlink cleanup without scanning every machine's invites.
+    pub(crate) nameplates: BTreeMap<Nameplate, Moment>,
 }
 
 /// Every machine on the link and every device's open streams.
@@ -136,6 +139,7 @@ impl<H: Handles> Registry<H> {
             link: arrival.link,
             spare: None,
             pending: BTreeMap::new(),
+            nameplates: BTreeMap::new(),
         };
         self.machines.insert(arrival.device, machine);
         Ok(old)
@@ -253,8 +257,16 @@ impl<H: Handles> Registry<H> {
     /// Takes `device`'s machine out of the registry.
     fn remove(&mut self, device: &DeviceId) -> Option<Left<H>> {
         let machine = self.machines.remove(device)?;
-        // A link's invites go with it: the machine names them again on its next link.
-        self.nameplates.retain(|_, held| held.device != *device);
+        // A link's invites go with it: O(NAMEPLATES_MOST) removal instead of scanning all links.
+        for nameplate in machine.nameplates.keys() {
+            if self
+                .nameplates
+                .get(nameplate)
+                .is_some_and(|held| held.device == *device)
+            {
+                self.nameplates.remove(nameplate);
+            }
+        }
         if let Some(devices) = self.accounts.get_mut(&machine.account) {
             devices.remove(device);
             if devices.is_empty() {

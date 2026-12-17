@@ -8,12 +8,15 @@ use relay_http::{Peer, Phase, Relay};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::TcpListener;
+use tokio::sync::Semaphore;
 use tokio::time::timeout;
 
 /// How long the last close frames may take after the drain.
 const CLOSING: Duration = Duration::from_secs(10);
 /// How long the listeners pause after a failed accept.
 const ACCEPT_PAUSE: Duration = Duration::from_millis(50);
+/// The most concurrent loopback metrics TCP connections accepted at once.
+const METRICS_CONNECTIONS: usize = 64;
 
 /// Serves until a signal, then drains for at most `drain` while the listeners still answer, so a
 /// socket that arrives in the drain is refused `503` at once rather than left unanswered.
@@ -44,16 +47,29 @@ async fn wind_down(relay: &Relay, drain: Duration) {
     trail::stopped(drained, closed);
 }
 
-/// Takes connections on both listeners for as long as it is polled.
+/// Takes connections on both listeners for as long as it is polled, bounded by TCP semaphores.
 async fn accept(public: &TcpListener, metrics: &TcpListener, relay: &Arc<Relay>) {
     let (endpoints, counters) = (relay.router(), relay.metrics_router());
+    let public_limit = Arc::new(Semaphore::new(
+        relay.max_connections().saturating_mul(2).max(1024),
+    ));
+    let metrics_limit = Arc::new(Semaphore::new(METRICS_CONNECTIONS));
     loop {
-        let (taken, router) = tokio::select! {
-            taken = public.accept() => (taken, &endpoints),
-            taken = metrics.accept() => (taken, &counters),
+        let (taken, router, limit) = tokio::select! {
+            taken = public.accept() => (taken, &endpoints, &public_limit),
+            taken = metrics.accept() => (taken, &counters, &metrics_limit),
         };
         match taken {
-            Ok((stream, peer)) => relay_http::connection(stream, router.clone(), Peer(peer.ip())),
+            Ok((stream, peer)) => {
+                if let Ok(permit) = Arc::clone(limit).try_acquire_owned() {
+                    relay_http::connection_with_permit(
+                        stream,
+                        router.clone(),
+                        Peer(peer.ip()),
+                        permit,
+                    );
+                }
+            }
             Err(error) => refused(&error).await,
         }
     }

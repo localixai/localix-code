@@ -102,8 +102,18 @@ impl Op for Remote {
                 None => Step::Done(Err(no_remote(
                     "the branch has no upstream and no remote is origin or the only one",
                 ))),
+                Some((remote, _)) if remote.starts_with('-') => {
+                    Step::Done(Err(no_remote("a remote name may not start with '-'")))
+                }
                 Some((remote, _)) => {
-                    let plan = self.network(["push", "-q", "-u", remote.as_str(), "HEAD"]);
+                    let plan = self.network([
+                        "push",
+                        "-q",
+                        "-u",
+                        "--end-of-options",
+                        remote.as_str(),
+                        "HEAD",
+                    ]);
                     self.then(Reaching::Ran, plan)
                 }
             },

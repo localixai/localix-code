@@ -92,9 +92,30 @@ fn folders(root: &Path, parts: &[&str], name: &str) -> Result<PathBuf, Unpacked>
     Ok(at)
 }
 
+/// Removes a newly created destination file when dropped unless kept.
+struct RemoveOnDrop<'a> {
+    path: &'a Path,
+    keep: bool,
+}
+
+impl Drop for RemoveOnDrop<'_> {
+    fn drop(&mut self) {
+        if !self.keep {
+            let _removed = fs::remove_file(self.path);
+        }
+    }
+}
+
 /// Writes `bytes` to a new file at `path` (a file of the archive's there before is replaced; a
-/// link or a folder is refused), no more than `room` bytes; the bytes written.
-fn file(path: &Path, bytes: &mut dyn Read, room: u64, name: &str) -> Result<u64, Unpacked> {
+/// link or a folder is refused), no more than `room` bytes; the bytes written. Removes a partial
+/// destination file if writing fails or exceeds `room`.
+fn file(
+    path: &Path,
+    bytes: &mut dyn Read,
+    room: u64,
+    limit: u64,
+    name: &str,
+) -> Result<u64, Unpacked> {
     let io = |source| Unpacked::Io {
         path: path.to_owned(),
         source,
@@ -105,12 +126,19 @@ fn file(path: &Path, bytes: &mut dyn Read, room: u64, name: &str) -> Result<u64,
         Err(error) if error.kind() == io::ErrorKind::NotFound => {}
         Err(source) => return Err(io(source)),
     }
-    let mut made = OpenOptions::new()
+    let made = OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(path)
         .map_err(io)?;
+    let mut guard = RemoveOnDrop { path, keep: false };
+    let mut made = made;
     let wrote = io::copy(&mut bytes.take(room.saturating_add(1)), &mut made).map_err(io)?;
+    drop(made);
+    if wrote > room {
+        return Err(Unpacked::TooLarge(limit));
+    }
+    guard.keep = true;
     Ok(wrote)
 }
 
@@ -145,10 +173,7 @@ pub fn unpack(
             (MemberKind::File { .. }, Some(last)) => {
                 let path = folders(out, parent, &member.name)?.join(last);
                 let room = bounds.bytes.saturating_sub(total);
-                total = total.saturating_add(file(&path, bytes, room, &member.name)?);
-                if total > bounds.bytes {
-                    return Err(Unpacked::TooLarge(bounds.bytes));
-                }
+                total = total.saturating_add(file(&path, bytes, room, bounds.bytes, &member.name)?);
                 if mode & 0o111 != 0 {
                     Native::mark_executable(&path)
                         .map_err(|source| Unpacked::Io { path, source })?;
@@ -169,8 +194,17 @@ pub fn unpack(
             .split_last()
             .ok_or_else(|| Unpacked::Outside(name.clone()))?;
         let at = folders(out, parent, &name)?.join(last);
-        let made = Native::link_inside(Path::new(&target), &at)
-            .map_err(|source| Unpacked::Io { path: at, source })?;
+        let room = bounds.bytes.saturating_sub(total);
+        let made = Native::link_inside(Path::new(&target), &at, out, room).map_err(|source| {
+            if source.kind() == io::ErrorKind::FileTooLarge {
+                Unpacked::TooLarge(bounds.bytes)
+            } else {
+                Unpacked::Io {
+                    path: at.clone(),
+                    source,
+                }
+            }
+        })?;
         total = total.saturating_add(made);
         if total > bounds.bytes {
             return Err(Unpacked::TooLarge(bounds.bytes));

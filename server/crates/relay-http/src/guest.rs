@@ -6,9 +6,10 @@
 //! under the guest's address ([`Peer`]); the machine's own handshake decides whether the guest
 //! gets anything through it. What a machine says of its invites on its link is kept here too.
 
+use crate::held::HeldWs;
 use crate::metrics::ENDPOINTS;
 use crate::relay::{Relay, Who};
-use crate::socket::{Step, Ws};
+use crate::socket::Step;
 use crate::stream::{Asker, Client, refuse, route};
 use crate::trail;
 use crate::upgrade::{accept_guest, switch};
@@ -16,7 +17,7 @@ use axum::body::Body;
 use axum::http::{Request, Response};
 use relay_domain::{Close, DeviceId, Nameplate, Sub, guest_key};
 use relay_wire::Pairing;
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv6Addr};
 use std::sync::Arc;
 
 /// The address a connection came from, put on each of its requests by the server: what a guest's
@@ -34,7 +35,16 @@ pub(crate) enum Asked {
 
 /// A guest's WebSocket, routed as `asked`.
 pub(crate) fn socket(relay: &Arc<Relay>, mut req: Request<Body>, asked: Asked) -> Response<Body> {
-    let guest = guest_key(octets(req.extensions().get::<Peer>()));
+    let tcp_peer = req
+        .extensions()
+        .get::<Peer>()
+        .map_or(IpAddr::V6(Ipv6Addr::UNSPECIFIED), |p| p.0);
+    let xff = req
+        .headers()
+        .get("x-forwarded-for")
+        .and_then(|v| v.to_str().ok());
+    let effective = relay.trusted_proxies.client_ip(tcp_peer, xff);
+    let guest = guest_key(octets(effective));
     let accepted = match accept_guest(relay, &mut req) {
         Ok(accepted) => accepted,
         Err(turned) => return turned.answer(),
@@ -44,20 +54,19 @@ pub(crate) fn socket(relay: &Arc<Relay>, mut req: Request<Body>, asked: Asked) -
 }
 
 /// The guest's address as sixteen bytes, an IPv4 one mapped into IPv6.
-fn octets(peer: Option<&Peer>) -> [u8; 16] {
-    match peer.map(|p| p.0) {
-        Some(IpAddr::V4(v4)) => v4.to_ipv6_mapped().octets(),
-        Some(IpAddr::V6(v6)) => v6.octets(),
-        None => [0; 16],
+const fn octets(ip: IpAddr) -> [u8; 16] {
+    match ip {
+        IpAddr::V4(v4) => v4.to_ipv6_mapped().octets(),
+        IpAddr::V6(v6) => v6.octets(),
     }
 }
 
-async fn serve(relay: Arc<Relay>, ws: Ws, asked: Asked, guest: DeviceId) {
+async fn serve(relay: Arc<Relay>, mut ws: HeldWs, asked: Asked, guest: DeviceId) {
     let endpoint = match asked {
         Asked::Pair(_) => 5,
         Asked::Reach(_) => 6,
     };
-    relay.metrics.connected(endpoint);
+    ws.mark_open(Arc::clone(&relay), endpoint);
     let name = ENDPOINTS.get(endpoint).copied().unwrap_or("?");
     match machine_of(&relay, asked) {
         Ok((machine, account)) => {
@@ -65,14 +74,13 @@ async fn serve(relay: Arc<Relay>, ws: Ws, asked: Asked, guest: DeviceId) {
             let client = Client {
                 account,
                 device: guest,
-                exp: u64::MAX,
+                exp: None,
                 asker: Asker::Guest,
             };
             route(Arc::clone(&relay), ws, client, machine).await;
         }
         Err(why) => refuse(&relay, ws, &guest, why).await,
     }
-    relay.metrics.disconnected();
 }
 
 /// The machine a guest goes to, and its account, or why none.

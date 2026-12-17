@@ -7,21 +7,34 @@ use localixd_contracts::ext::machines::MachineId;
 use localixd_core::{Level, Log};
 use localixd_transport::{CLIENT_MESSAGE_BYTES, Request};
 use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::sync::OwnedSemaphorePermit;
 
 use super::ListenSetup;
+use super::serve::IO_WITHIN;
 
 /// What a client is told while the relay is off.
 const RELAY_OFF: &str = "the relay is off ([relay] enabled = false in daemon.toml)";
 
 /// Upgrades `request` and carries it to `device`.
-pub(super) async fn carry<S>(request: Request<S>, device: MachineId, setup: &ListenSetup)
-where
+pub(super) async fn carry<S>(
+    request: Request<S>,
+    device: MachineId,
+    setup: &ListenSetup,
+    permit: OwnedSemaphorePermit,
+) where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
-    let lines = match request.upgrade(CLIENT_MESSAGE_BYTES, &[], None).await {
-        Ok(lines) => lines,
-        Err(error) => {
+    let upgraded =
+        tokio::time::timeout(IO_WITHIN, request.upgrade(CLIENT_MESSAGE_BYTES, &[], None)).await;
+    drop(permit);
+    let lines = match upgraded {
+        Ok(Ok(lines)) => lines,
+        Ok(Err(error)) => {
             let said = Log::new(Level::Warn, "listen.upgrade_failed").with("error", error);
+            return setup.log.write(&said);
+        }
+        Err(_elapsed) => {
+            let said = Log::new(Level::Warn, "listen.upgrade_failed").with("error", "timed out");
             return setup.log.write(&said);
         }
     };

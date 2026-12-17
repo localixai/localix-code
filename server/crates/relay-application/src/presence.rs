@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 /// The relay's machines, streams and budgets.
 pub struct Presence<H: Handles> {
     registry: Mutex<Registry<H>>,
-    budgets: Mutex<BTreeMap<DeviceId, Bucket>>,
+    budgets: Mutex<BTreeMap<DeviceId, Arc<Mutex<Bucket>>>>,
     rate: Rate,
     ticks: Arc<dyn Ticks>,
     entropy: Arc<dyn Entropy>,
@@ -193,15 +193,33 @@ impl<H: Handles> Presence<H> {
         }
     }
 
-    /// `device` sent `bytes` on a stream.
-    pub fn pace(&self, device: &DeviceId, bytes: usize) -> Pace {
+    /// The per-device byte bucket for `device`, acquired once per stream to avoid taking the
+    /// global budgets lock or allocating on every frame.
+    pub fn bucket(&self, device: &DeviceId) -> Arc<Mutex<Bucket>> {
+        let now = self.ticks.now();
+        let mut budgets = self.budgets();
+        if let Some(bucket) = budgets.get(device) {
+            return Arc::clone(bucket);
+        }
+        let bucket = Arc::new(Mutex::new(Bucket::new(self.rate, now)));
+        budgets.insert(device.clone(), Arc::clone(&bucket));
+        bucket
+    }
+
+    /// Accounts `bytes` against an already-acquired per-device `bucket`.
+    pub fn pace_bucket(&self, bucket: &Mutex<Bucket>, bytes: usize) -> Pace {
         let now = self.ticks.now();
         let bytes = u64::try_from(bytes).unwrap_or(u64::MAX);
-        let mut budgets = self.budgets();
-        let bucket = budgets
-            .entry(device.clone())
-            .or_insert_with(|| Bucket::new(self.rate, now));
-        bucket.take(bytes, now)
+        bucket
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take(bytes, now)
+    }
+
+    /// `device` sent `bytes` on a stream.
+    pub fn pace(&self, device: &DeviceId, bytes: usize) -> Pace {
+        let bucket = self.bucket(device);
+        self.pace_bucket(&bucket, bytes)
     }
 
     /// What reaches `device`'s link, when it holds one.
@@ -234,7 +252,7 @@ impl<H: Handles> Presence<H> {
         self.registry.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn budgets(&self) -> MutexGuard<'_, BTreeMap<DeviceId, Bucket>> {
+    fn budgets(&self) -> MutexGuard<'_, BTreeMap<DeviceId, Arc<Mutex<Bucket>>>> {
         self.budgets.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }

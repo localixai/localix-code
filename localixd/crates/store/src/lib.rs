@@ -31,6 +31,7 @@ mod steps;
 mod work;
 
 use std::path::Path;
+use std::time::Duration;
 
 use rusqlite::Connection;
 
@@ -77,10 +78,14 @@ impl SqliteStore {
     }
 
     fn prepared(mut conn: Connection, path: &Path) -> Result<Self, Error> {
+        conn.busy_timeout(Duration::from_secs(5))
+            .map_err(Error::sqlite("set the busy timeout"))?;
         let migrated = schema::prepare(&mut conn, path)?;
         // WAL, set after preparing, so a refused file is never changed.
         conn.pragma_update_and_check(None, "journal_mode", "wal", |_row| Ok(()))
             .map_err(Error::sqlite("set the journal mode"))?;
+        conn.pragma_update(None, "foreign_keys", "ON")
+            .map_err(Error::sqlite("enable foreign keys"))?;
         Ok(Self { conn, migrated })
     }
 

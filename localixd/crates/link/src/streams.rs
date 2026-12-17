@@ -16,6 +16,8 @@ pub const SPARE_SEGMENT: &str = "spare";
 
 /// How much of a refused id is said (`id.slice(0, 32)`).
 const SAID_ID_CHARS: usize = 32;
+/// Most concurrent streams held by the link at once (S6).
+pub(crate) const MAX_STREAMS: usize = 256;
 
 /// Where one stream is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -60,9 +62,16 @@ fn said_id(target: &Target) -> String {
 }
 
 impl Link {
-    /// A stream for `id`, `/v1/stream/<id>`; a text that is not a stream id is refused, not
-    /// dialled.
+    /// A stream for `id`, `/v1/stream/<id>`; a text that is not a stream id, or a request beyond
+    /// [`MAX_STREAMS`], is refused, not dialled.
     pub(crate) fn open_stream(&mut self, now: Now, id: &str, out: &mut Vec<Effect>) {
+        if self.streams.len() >= MAX_STREAMS {
+            out.push(Effect::Report(Report::Refused {
+                id: id.chars().take(SAID_ID_CHARS).collect(),
+                reason: "too many open streams".to_owned(),
+            }));
+            return;
+        }
         match StreamId::parse(id) {
             Ok(id) => {
                 let url = self.settings.relay.stream(id.as_str());
@@ -110,9 +119,14 @@ impl Link {
         self.spare.dialling = Some(key);
     }
 
-    /// The link is down or stopped: an unused spare is closed, and none is dialled until up.
+    /// The link is down or stopped: any ready or in-flight spare is closed, and none is dialled
+    /// until up.
     pub(crate) fn drop_spare(&mut self, out: &mut Vec<Effect>) {
         self.spare.wanted = false;
+        if let Some(key) = self.spare.dialling.take() {
+            self.streams.remove(&key);
+            out.push(Effect::CloseStream(key));
+        }
         if let Some(key) = self.spare.ready.take() {
             self.streams.remove(&key);
             out.push(Effect::CloseStream(key));

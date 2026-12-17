@@ -10,6 +10,7 @@ use std::time::Duration;
 use localixd_contracts::time::Now;
 use localixd_vt::{Engine, View};
 
+use localixd_contracts::ext::terminal_frame::TerminalFrame;
 use localixd_contracts::ext::terminals::TerminalEnd;
 
 use super::screen::Changed;
@@ -24,6 +25,15 @@ pub const FRAME_MS: u64 = 16;
 
 /// `_ai.localix/terminals/frame`.
 const FRAME: &str = "_ai.localix/terminals/frame";
+
+/// Shared inputs and serialized-frame cache for viewers in the same `Look` group.
+struct GroupFrame {
+    look: Look,
+    drawn: bool,
+    ended: Option<TerminalEnd>,
+    share: bool,
+    cached: Option<(TerminalFrame, serde_json::Value)>,
+}
 
 impl Terminal {
     /// Draws what changed on its screen and sends each viewer that may reach it the rows that
@@ -61,8 +71,15 @@ impl Terminal {
                 .filter_map(|(_, conn)| self.viewers.get(conn))
                 .any(|viewer| viewer.redraw || viewer.drawn != Some(look));
             let drawn = (output || fresh) && self.draw(look, fresh);
+            let mut pass = GroupFrame {
+                look,
+                drawn,
+                ended,
+                share: group.len() > 1,
+                cached: None,
+            };
             for &(_, conn) in group {
-                self.send_to(world, conn, look, drawn, ended);
+                self.send_to(world, conn, &mut pass);
             }
         }
     }
@@ -76,27 +93,22 @@ impl Terminal {
         self.view.frame(&self.screen, &mut self.frame, whole)
     }
 
-    /// Sends `conn` what changed of its view, drawn with `look` (when `drawn`, the frame holds
-    /// it), or the whole of what it was last sent when it is to have the whole screen.
-    fn send_to(
-        &mut self,
-        world: &mut World,
-        conn: ConnId,
-        look: Look,
-        drawn: bool,
-        ended: Option<TerminalEnd>,
-    ) {
+    /// Sends `conn` what changed of its view, drawn with `pass.look` (when `pass.drawn`, the
+    /// frame holds it), or the whole of what it was last sent when it is to have the whole
+    /// screen. Reuses the serialized params across viewers in the same `Look` group whose frame
+    /// matches.
+    fn send_to(&mut self, world: &mut World, conn: ConnId, pass: &mut GroupFrame) {
         let Some(viewer) = self.viewers.get_mut(&conn) else {
             return;
         };
         let mut changed = Changed::default();
-        if drawn {
+        if pass.drawn {
             let bar = self.screen.scrollbar();
-            let top = look.top.unwrap_or(bar.total.saturating_sub(bar.len));
+            let top = pass.look.top.unwrap_or(bar.total.saturating_sub(bar.len));
             (self.frame.matches, self.frame.current) = viewer.marks(&self.screen, top);
             self.frame.found = viewer.found();
             changed = viewer.screen.update(&self.frame, &mut self.ids);
-            viewer.drawn = Some(look);
+            viewer.drawn = Some(pass.look);
             viewer.redraw = false;
         }
         let only = match (viewer.full || changed.size, changed.any()) {
@@ -106,14 +118,24 @@ impl Terminal {
         };
         let Some(message) = viewer
             .screen
-            .message(&self.id, only, &mut viewer.told, ended)
+            .message(&self.id, only, &mut viewer.told, pass.ended)
         else {
             return;
         };
         viewer.full = false;
-        if let Ok(params) = world.serialized(&message) {
-            world.notify(conn, FRAME, params);
-        }
+        let params = if let Some((prev, params)) = pass.cached.as_ref()
+            && *prev == message
+        {
+            params.clone()
+        } else if let Ok(params) = world.serialized(&message) {
+            if pass.share {
+                pass.cached = Some((message, params.clone()));
+            }
+            params
+        } else {
+            return;
+        };
+        world.notify(conn, FRAME, params);
     }
 
     /// When its viewers are next to be sent a frame: soon after a change, or when the frame

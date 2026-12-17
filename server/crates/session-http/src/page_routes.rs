@@ -14,6 +14,11 @@ use session_application::{Listed, Refusal};
 use session_domain::DeviceId;
 use session_wire as wire;
 use std::sync::Arc;
+use std::time::Duration;
+use tokio::time::timeout;
+
+/// How long reading a page's POST body may take.
+const BODY_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// `GET /auth/session`: `200` always, the cookie renewed to the time left or cleared.
 pub(crate) async fn session(State(app): State<Arc<App>>, headers: HeaderMap) -> Response<Body> {
@@ -157,10 +162,10 @@ async fn asked(app: &App, headers: &HeaderMap, body: Body) -> Result<Vec<u8>, Re
         trail::cross_site("page");
         return Err(refusal(StatusCode::FORBIDDEN, "cross_site"));
     }
-    let bytes = to_bytes(body, wire::MAX_ASK).await;
-    bytes
-        .map(|b| b.to_vec())
-        .map_err(|_long| refusal(StatusCode::BAD_REQUEST, "malformed"))
+    let Ok(Ok(bytes)) = timeout(BODY_TIMEOUT, to_bytes(body, wire::MAX_ASK)).await else {
+        return Err(refusal(StatusCode::BAD_REQUEST, "malformed"));
+    };
+    Ok(bytes.to_vec())
 }
 
 /// `POST /auth/ticket`.

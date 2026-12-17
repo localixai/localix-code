@@ -217,3 +217,32 @@ fn each_pages_client_names_its_own_origins_once() {
     ));
     assert_eq!(table.err(), Some("unread"));
 }
+
+#[test]
+fn issuer_and_trusted_proxies_are_validated_strictly() {
+    for bad in [
+        "https://",
+        "https://id.localix.ai?x=1",
+        "https://user@id.localix.ai",
+        "http://id.localix.ai",
+    ] {
+        let cfg = MINIMAL.replace("https://id.localix.ai", bad);
+        assert!(parsed(&cfg).unwrap_err().contains("issuer"), "{bad}");
+    }
+    for good in [
+        "http://[::1]",
+        "http://[::1]:8080",
+        "https://id.localix.ai/realms/Code",
+    ] {
+        let cfg = MINIMAL.replace("https://id.localix.ai", good);
+        assert!(parsed(&cfg).is_ok(), "{good}");
+    }
+    let with_proxies = format!("{MINIMAL}trusted_proxies = [\"127.0.0.1\", \"10.0.0.0/8\"]\n");
+    assert_eq!(parsed(&with_proxies).unwrap().trusted_proxies.len(), 2);
+    let bad_proxy = format!("{MINIMAL}trusted_proxies = [\"not-a-cidr\"]\n");
+    assert!(
+        parsed(&bad_proxy)
+            .unwrap_err()
+            .starts_with("trusted_proxies")
+    );
+}
