@@ -50,9 +50,13 @@ const isSelectionCtrlC = (chord: Chord, mac: boolean, selected: boolean): boolea
   !chord.alt &&
   !chord.meta
 
+/** Whether `chord` is ⌘A on a Mac (select all visible terminal text). */
+const isSelectAllChord = (chord: Chord, mac: boolean): boolean =>
+  mac && chord.code === 'KeyA' && chord.meta && !chord.ctrl && !chord.alt && !chord.shift
+
 /**
- * Handles Ctrl+Shift+C/V (all platforms) and non-Mac Ctrl+C while text is selected.
- * Returns true when the shortcut was consumed and must not reach the terminal program.
+ * Handles Ctrl+Shift+C/V (all platforms), non-Mac Ctrl+C while text is selected, and Mac ⌘A
+ * select-all. Returns true when consumed and must not reach the terminal program.
  */
 export function handleClipboardShortcut(
   event: KeyboardEvent,
@@ -60,10 +64,16 @@ export function handleClipboardShortcut(
     readonly selected: boolean
     readonly copy: () => string | null
     readonly paste: (() => void) | null
+    readonly selectAll?: () => boolean
   },
 ): boolean {
   const mac = onMac()
   const chord = chordOfEvent(event)
+  if (isSelectAllChord(chord, mac) && hands.selectAll !== undefined) {
+    event.preventDefault()
+    hands.selectAll()
+    return true
+  }
   const ctrlCopy = isSelectionCtrlC(chord, mac, hands.selected)
   if ((isCopyChord(chord, mac) && chord.ctrl) || ctrlCopy) {
     if (hands.copy() !== null) {
@@ -192,22 +202,39 @@ export function optionIsMeta(
   return mac ? (META_SIDES[set] as readonly string[]).includes(side) : true
 }
 
+/** Standard macOS terminal line-editing bindings: ⌘⌫ clears the line (Ctrl+U), ⌘←/→ jump to line
+ *  start/end (Ctrl+A / Ctrl+E). */
+const MAC_LINE_KEYS: Readonly<Record<string, string>> = {
+  Backspace: 'KeyU',
+  ArrowLeft: 'KeyA',
+  ArrowRight: 'KeyE',
+}
+
+function macLineKey(event: KeyboardEvent, mac: boolean): TerminalKey | null {
+  if (!mac || !event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return null
+  const code = MAC_LINE_KEYS[event.code] ?? MAC_LINE_KEYS[event.key]
+  if (code === undefined) return null
+  return {
+    type: 'key',
+    code,
+    text: null,
+    mods: { shift: false, ctrl: true, alt: false, meta: false },
+    optionMeta: false,
+  }
+}
+
+const isKeptClipboard = (event: KeyboardEvent): boolean =>
+  KEPT.has(event.code) &&
+  (event.metaKey || (event.ctrlKey && event.shiftKey && !event.altKey && !event.metaKey))
+
 /** The key an event is, or null for one the terminal is not sent. */
 export function keyOf(event: KeyboardEvent): TerminalKey | null {
   if (event.code === 'AltLeft' || event.code === 'AltRight') optionSide = event.code
-  if (ALONE.has(event.key) || event.nativeEvent.isComposing) return null
-  if (event.metaKey && KEPT.has(event.code)) return null
-  if (event.ctrlKey && event.shiftKey && !event.altKey && !event.metaKey && KEPT.has(event.code)) {
-    return null
-  }
-  const chord = {
-    code: event.code,
-    meta: event.metaKey,
-    ctrl: event.ctrlKey,
-    alt: event.altKey,
-    shift: event.shiftKey,
-  }
-  if (systemOwns(chord, onMac())) return null
+  if (ALONE.has(event.key) || event.nativeEvent.isComposing || isKeptClipboard(event)) return null
+  const mac = onMac()
+  const mapped = macLineKey(event, mac)
+  if (mapped !== null) return mapped
+  if (systemOwns(chordOfEvent(event), mac)) return null
   const code = placeOf(event.key, event.code)
   if (code === null) return null
   return {
@@ -215,7 +242,7 @@ export function keyOf(event: KeyboardEvent): TerminalKey | null {
     code,
     text: charsOf(event.key).length === 1 ? event.key : null,
     mods: { shift: event.shiftKey, ctrl: event.ctrlKey, alt: event.altKey, meta: event.metaKey },
-    optionMeta: optionIsMeta(event.altKey, optionSide, preferences().optionMeta, onMac()),
+    optionMeta: optionIsMeta(event.altKey, optionSide, preferences().optionMeta, mac),
   }
 }
 

@@ -9,7 +9,15 @@ import { watchResume } from './tauri-ground.ts'
 
 export const browserPlatform: Platform = {
   haptics: null,
-  links: null,
+  links: {
+    open: async (url) => {
+      globalThis.open?.(url, '_blank', 'noopener,noreferrer')
+    },
+    copy: async (text) => {
+      await navigator.clipboard?.writeText(text)
+    },
+    log: () => undefined,
+  },
   backKey: null,
   ground: null,
   resume: watchResume,
