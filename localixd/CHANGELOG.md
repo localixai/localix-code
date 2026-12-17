@@ -6,6 +6,8 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-17
+
 ### Added
 - Signed in is connected. A machine admits every device signed in to its own Localix Account
   (`[relay] admission = "account"` in `daemon.toml`, the default): no code, no approval, no trust
