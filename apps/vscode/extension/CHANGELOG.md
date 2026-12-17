@@ -25,6 +25,8 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
   the projects, the starred models, the page's flags) did not reach the chat when the chat was
   open before the engine answered, as on the first start, when localixd is downloaded: the chat
   kept what it had at its opening until it was reopened. Each change now shows at once.
+- While the chat's panel is closed or hidden it still takes what the engine sends, so it is up
+  to date the moment you open it.
 
 ## [0.12.0] - 2026-12-17
 

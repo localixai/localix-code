@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.14.1
 
 - The line over the composer (No coding agent runs on this computer yet, a plan's limit, an offer)
   wraps to as many lines as it needs in any width, where it used to be cut with an ellipsis in a
@@ -18,6 +18,11 @@
   dropped whole by the chat's reader, so a chat opened before localixd answered (the first start,
   with the engine downloaded) kept the state of its opening; it now shows each at once. The list
   of changes it reads is held to the full set by the compiler (`packages/contracts/src/ops.ts`).
+
+- The page hears what its computer sends while its window draws nothing (hidden, behind other
+  windows, a background tab, a closed panel): the system's notices, the window's title and what
+  follows the account no longer wait for the window to be shown. Before, every update waited for
+  the next drawn frame, and a window that draws none got none.
 
 ## 0.14.0
 
