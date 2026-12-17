@@ -11,7 +11,7 @@ import { MAIN_PANE, shownIn } from '@localix-code/contracts'
 import type { RefObject } from 'react'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 
-import { fit as fitTerminal, keptFont as terminalFont } from '../terminals/terminal-pad.ts'
+import { initialTerminalSize, keptFont as terminalFont } from '../terminals/terminal-pad.ts'
 import { cn } from '../kit/cn.ts'
 import type { PageStore } from '../page/store.ts'
 import { draftsOf } from '../editor/drafts.ts'
@@ -84,7 +84,7 @@ function useShownTerminal(
     if (asked === 'hide') store.host.post({ type: 'term.hide' })
     if (asked !== 'show' || wanted === null) return
     const box = pane.current?.getBoundingClientRect()
-    const size = fitTerminal(box?.width ?? 800, box?.height ?? 480, terminalFont())
+    const size = initialTerminalSize(terminalFont(), box)
     store.host.post({ type: 'term.show', id: wanted, ...size })
   }, [ready, opening, adding, wanted, shownId, store, pane])
 }

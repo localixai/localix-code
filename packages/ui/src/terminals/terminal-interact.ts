@@ -22,15 +22,20 @@ import { cellAtPointer, findTerminalLink, markBox } from './terminal-links.ts'
 /** A touch shorter and stiller than this is a tap that opens the keyboard; longer stays selection. */
 const TAP = { ms: 400, px: 10 }
 
+const onControl = (target: EventTarget | null): boolean =>
+  target instanceof Element && target.closest('button') !== null
+
 /** Focuses the hidden typing field on a plain tap/click without disrupting text selection drags. */
 export function useBodyFocus(
   body: RefObject<HTMLDivElement | null>,
   field: RefObject<HTMLTextAreaElement | null>,
   running: boolean,
+  onEngage?: () => void,
 ) {
   const touch = useRef<{ x: number; y: number; at: number } | null>(null)
-  const onClick = () => {
-    if (!running || hasSelectionIn(body.current)) return
+  const onClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (!running || onControl(event.target) || hasSelectionIn(body.current)) return
+    onEngage?.()
     field.current?.focus({ preventScroll: true })
   }
   const onTouchStart = (event: TouchEvent<HTMLDivElement>) => {
@@ -44,13 +49,14 @@ export function useBodyFocus(
     const began = touch.current
     const one = event.changedTouches[0]
     touch.current = null
-    if (!running || began === null || one === undefined) return
+    if (!running || began === null || one === undefined || onControl(event.target)) return
     const still = Math.hypot(one.clientX - began.x, one.clientY - began.y) < TAP.px
     if (!still || event.timeStamp - began.at > TAP.ms) return
     if (hasSelectionIn(body.current)) return
     const input = field.current
     if (input === null) return
     event.preventDefault()
+    onEngage?.()
     if (document.activeElement === input) input.blur()
     input.focus({ preventScroll: true })
   }

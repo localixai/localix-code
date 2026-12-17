@@ -49,4 +49,38 @@ describe('remote terminal flow control', () => {
     driver.answer('_ai.localix/terminals/scrollTo', {})
     expect(driver.count('_ai.localix/terminals/scroll')).toBe(2)
   })
+
+  test('reclaims desktop size after a second device resizes the same terminal', () => {
+    const driver = new Driver().ready()
+    driver.intent({ type: 'term.show', id: 'shared-1', cols: 120, rows: 36 })
+    driver.answer('_ai.localix/terminals/attach', {})
+    driver.answer('_ai.localix/terminals/resize', {})
+    expect(driver.count('_ai.localix/terminals/resize')).toBe(1)
+
+    // Another device (phone) resizes the same PTY to 42x26 and the daemon broadcasts the new frame.
+    driver.line({
+      jsonrpc: '2.0',
+      method: '_ai.localix/terminals/frame',
+      params: {
+        terminalId: 'shared-1',
+        cols: 42,
+        rows: 26,
+        full: true,
+        lines: [{ id: 1, y: 0, spans: [{ x: 0, text: '$ ' }] }],
+        styles: [],
+        alternate: false,
+        scroll: { total: 26, offset: 0, len: 26 },
+      },
+    })
+
+    // Returning focus to the desktop reclaims 120x36 instead of skipping it as a stale duplicate.
+    driver.intent({ type: 'term.size', cols: 120, rows: 36 })
+    expect(driver.count('_ai.localix/terminals/resize')).toBe(2)
+    expect(driver.last('_ai.localix/terminals/resize')?.params).toEqual({
+      terminalId: 'shared-1',
+      cols: 120,
+      rows: 36,
+    })
+    driver.answer('_ai.localix/terminals/resize', {})
+  })
 })

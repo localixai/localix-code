@@ -6,7 +6,12 @@ import { describe, expect, test } from 'bun:test'
 
 import { charCount, charsOf, isCopyChord, isPasteChord } from '../src/controls/terminal-keys.ts'
 import { joinSelectedRows } from '../src/terminals/terminal-copy.ts'
-import { flingStep } from '../src/terminals/terminal-pad.ts'
+import {
+  flingStep,
+  initialTerminalBox,
+  isSizeMismatch,
+  measureFittedSize,
+} from '../src/terminals/terminal-pad.ts'
 import { scrollClamped } from '../src/terminals/terminal-wheel.ts'
 
 describe('terminal text copy joins wrapped lines cleanly', () => {
@@ -85,5 +90,42 @@ describe('scroll bounds clamping and inertial fling', () => {
     const up = flingStep(-2.0, 16, 0, 17)
     expect(up.rows).toBeLessThan(0)
     expect(up.velocity).toBeGreaterThan(-2.0)
+  })
+})
+
+describe('mobile sizing, shrink-spiral prevention, and dual-viewer mismatch', () => {
+  test('uses viewport dimensions for phones and never returns 1x1 when a sheet opens at 0x0', () => {
+    const phone = initialTerminalBox(null, { width: 390, height: 844 })
+    expect(phone).toEqual({ width: 358, height: 480 })
+    const opening = initialTerminalBox({ width: 0, height: 0 }, { width: 390, height: 844 })
+    expect(opening).toEqual({ width: 358, height: 480 })
+    const desktop = initialTerminalBox({ width: 960, height: 600 }, { width: 1440, height: 900 })
+    expect(desktop).toEqual({ width: 960, height: 600 })
+  })
+
+  test('detects meaningful desktop-vs-phone size divergence without jitter false positives', () => {
+    expect(isSizeMismatch({ cols: 120, rows: 36 }, { cols: 42, rows: 26 })).toBe(true)
+    expect(isSizeMismatch({ cols: 44, rows: 27 }, { cols: 42, rows: 26 })).toBe(false)
+    expect(isSizeMismatch({ cols: 42, rows: 26 }, null)).toBe(false)
+  })
+
+  test('measureFittedSize reads the unscaled outer font probe instead of a shrunk screen', () => {
+    const styleProps = new Map<string, string>()
+    const outerHost = {
+      style: { setProperty: (name: string, val: string) => styleProps.set(name, val) },
+    }
+    const fontProbe = {
+      parentElement: outerHost,
+      getBoundingClientRect: () => ({ width: 84, height: 18.2 }),
+    }
+    const container = {
+      getBoundingClientRect: () => ({ width: 358, height: 500 }),
+      querySelector: (selector: string) =>
+        selector === '.lx-term-font-measure' ? fontProbe : null,
+    } as unknown as HTMLElement
+
+    // Even if a desktop terminal of 120 cols shrunk <pre> to 5px, the unscaled 14px probe yields ~42 cols.
+    expect(measureFittedSize(container, 14)).toEqual({ cols: 42, rows: 27 })
+    expect(styleProps.get('--lx-term-cell')).toBe('0.6')
   })
 })

@@ -8,7 +8,7 @@ import type { Route } from '@localix-code/contracts'
 import { MAIN_PANE, shownIn } from '@localix-code/contracts'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { fit as fitTerminal, keptFont as terminalFont } from '../terminals/terminal-pad.ts'
+import { initialTerminalSize, keptFont as terminalFont } from '../terminals/terminal-pad.ts'
 import { showToast } from '../toast/store.ts'
 import type { PageStore } from '../page/store.ts'
 import type { Placed } from './asked-terminals.ts'
@@ -155,7 +155,7 @@ export function useTerminals(
   const ask = (cwd: string, split: Placed['split']) => {
     if (shellOff) return explain(true)
     if (!ready) return showToast('The computer is not connected yet', 'error')
-    const size = fitTerminal(800, 480, terminalFont())
+    const size = initialTerminalSize(terminalFont())
     const placed: Placed = { session: work.session, split }
     asked.ask(placed, (pane) => host.post({ type: 'term.new', pane, cwd, ...size }))
   }

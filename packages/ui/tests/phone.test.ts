@@ -173,25 +173,15 @@ describe('phone sheet close and per-session terminal scoping', () => {
     }
   })
 
-  test('drawer terminals stay scoped to the active session without leaking other sessions’ terminals', () => {
-    const list = [terminalEntry('t-a'), terminalEntry('t-b'), terminalEntry('t-cli')]
+  test('drawer terminals stay strictly scoped to the active session', () => {
+    const list = [terminalEntry('t-a'), terminalEntry('t-b'), terminalEntry('t-desktop')]
     const sessionA = opened(NO_DOCS, { kind: 'terminal', id: 't-a' })
     const sessionB = opened(NO_DOCS, { kind: 'terminal', id: 't-b' })
-    const all = [sessionA, sessionB]
 
-    const inA = scopeDrawerTerminals(list, sessionA, all)
-    expect(inA.own?.map((each) => each.id)).toEqual(['t-a'])
-    expect(inA.computer.map((each) => each.id)).toEqual(['t-cli'])
-
-    const inB = scopeDrawerTerminals(list, sessionB, all)
-    expect(inB.own?.map((each) => each.id)).toEqual(['t-b'])
-    expect(inB.computer.map((each) => each.id)).toEqual(['t-cli'])
-
-    const inEmpty = scopeDrawerTerminals(list, NO_DOCS, all)
-    expect(inEmpty.own).toEqual([])
-    expect(inEmpty.computer.map((each) => each.id)).toEqual(['t-cli'])
-
-    expect(scopeDrawerTerminals(null, sessionA, all)).toEqual({ own: null, computer: [] })
+    expect(scopeDrawerTerminals(list, sessionA)?.map((each) => each.id)).toEqual(['t-a'])
+    expect(scopeDrawerTerminals(list, sessionB)?.map((each) => each.id)).toEqual(['t-b'])
+    expect(scopeDrawerTerminals(list, NO_DOCS)).toEqual([])
+    expect(scopeDrawerTerminals(null, sessionA)).toBeNull()
   })
 })
 

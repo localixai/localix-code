@@ -457,6 +457,7 @@
 /* A sign-in program's screen: its rows fitted to the width the sign-in has (a monospace cell is
    about 0.6 of its size wide), no larger than the small text. */
 .lx-signin-term {
+  position: relative;
   container-type: inline-size;
   padding: var(--lx-space-2);
   border-radius: var(--lx-radius-2);
@@ -479,7 +480,7 @@
   font-family: var(--lx-mono);
   font-size: min(
     var(--lx-term-font, var(--lx-text-sm)),
-    calc(100cqi / var(--lx-term-cols) / 0.625)
+    calc(100cqi / var(--lx-term-cols) / var(--lx-term-cell, 0.605))
   );
   line-height: 1.3;
   white-space: pre;
@@ -513,6 +514,21 @@
 .lx-term-mark-current {
   background: var(--lx-match-current);
   outline: 1px solid color-mix(in srgb, var(--lx-code-number) 70%, transparent);
+}
+
+/* Unscaled 10ch × 1.3em probe at the target --lx-term-font on the outer container so resize fitting
+   never reads a shrunk screen (e.g. a wide desktop terminal viewed on a phone). */
+.lx-term-font-measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 10ch;
+  height: 1.3em;
+  font-family: var(--lx-mono);
+  font-size: var(--lx-term-font, var(--lx-text-sm));
+  line-height: 1.3;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 /* Hidden 10ch × 1.3em probe for exact pointer-to-cell mapping without layout guesses. */

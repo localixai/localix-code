@@ -259,6 +259,7 @@ export function TerminalScreen({
   } as CSSProperties
   return (
     <div className={fill ? 'lx-signin-term lx-signin-term-fill' : 'lx-signin-term'} style={style}>
+      <span className="lx-term-font-measure" aria-hidden="true" />
       {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions */}
       <pre
         ref={pre}

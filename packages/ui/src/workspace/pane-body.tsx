@@ -16,7 +16,7 @@ import { FileEditor } from '../editor/file-editor.tsx'
 import { played } from '../files/media.ts'
 import { MediaView } from '../files/media-view.tsx'
 import type { PageStore } from '../page/store.ts'
-import { fit as fitTerminal, keptFont as terminalFont } from '../terminals/terminal-pad.ts'
+import { initialTerminalSize, keptFont as terminalFont } from '../terminals/terminal-pad.ts'
 import { TerminalView } from '../terminals/terminal-view.tsx'
 import { TerminalDrop } from './doc-drag.tsx'
 import { CompareDoc, DiffDoc } from './doc-view.tsx'
@@ -72,8 +72,7 @@ function PaneTerminal(props: {
   useEffect(() => {
     // Asked of localixd only once it answers: a call before is dropped, and the pane stays blank.
     if (!ready || showing) return
-    const rect = box.current?.getBoundingClientRect()
-    const size = fitTerminal(rect?.width ?? 400, rect?.height ?? 300, terminalFont())
+    const size = initialTerminalSize(terminalFont(), box.current?.getBoundingClientRect())
     store.host.post({ type: 'term.show', pane, id, ...size })
   }, [ready, showing, store, pane, id])
   const entry = view.terminals.list?.find((each) => each.id === id) ?? null
