@@ -11,24 +11,29 @@ in [protocol.md](protocol.md#_ailocalixauthstatus-authbegin-authcancel-authsigno
 ```sh
 localixd login          # in a browser on this machine
 localixd login --code   # with a code typed on any device: for a machine with no browser
-localixd login --enroll-key <key>   # then join the account's devices with an enrolment key
+localixd login --enroll-key <key>   # by the log: then join its devices with an enrolment key
 localixd account        # which account this machine is signed in to
 localixd logout
 ```
 
 Each goes through the `serve` that runs, so every client sees the change at once; with none
-running, `login` and `logout` do the work themselves and the next `serve` reads what they kept.
+running, `login` and `logout` do the work themselves and the next `serve` reads what they kept. A
+`serve` that started meanwhile hears `account.json` change (its folder's watch, no period) and,
+signed out, takes the sign-in up at once.
 `account` with no `serve` reads the kept account and asks nothing of the network.
 
 `login` prints the address to open (and, with `--code`, the code to type there), waits until the
 person finishes or the attempt runs out (ten minutes, or less when the issuer says; it prints that
 moment as this machine's clock shows it, `Waiting until 14:05…`, or in UTC, said so, when the
 system names no zone), and prints
-`Signed in as …`. Then the machine joins the account's devices ([trust.md](trust.md)): the first
-to sign in starts the account's trust log; any other asks to join, prints the six digits to type
-on a device of the log, and waits until one approves it (`login` ends then, or when the request
-ends; Ctrl-C leaves the request until it runs out). With `--enroll-key` (or
-`LOCALIXD_ENROLL_KEY`) it joins at once. Ctrl-C while signing in cancels the attempt. It opens no browser itself: the address works on any
+`Signed in as …`. A machine that admits by account (the default,
+[link.md](link.md#admission-by-account-or-by-the-log)) then says in one line whether its other
+devices reach it now, or that `localixd remote on` lets them: signed in is connected, with no code
+and no approval. By the log (`[relay] admission = "log"`), the machine joins the account's devices
+([trust.md](trust.md)): the first to sign in starts the account's trust log; any other asks to
+join, prints the six digits to type on a device of the log, and waits until one approves it
+(`login` ends then, or when the request ends; Ctrl-C leaves the request until it runs out). With
+`--enroll-key` (or `LOCALIXD_ENROLL_KEY`) it joins at once. Ctrl-C while signing in cancels the attempt. It opens no browser itself: the address works on any
 browser of this machine. A machine already signed in is refused: `logout` first.
 
 `logout` forgets the sign-in here and asks the issuer to revoke it. When the issuer cannot be
@@ -138,7 +143,13 @@ relay alone: a refresh that names the relay's address as its `resource` (RFC 870
 a token whose audience is the relay, and the refresh token stays as it was. It too lives in memory
 only, is renewed a minute before it ends, one refresh at a time, and is tried again after 5
 seconds, doubling up to 5 minutes, when the issuer cannot be reached; a refusal ends the sign-in
-as above. A sign-out drops it, and the link to the relay closes with it.
+as above. A token the relay refuses (a `401`, a `4401` close) is renewed at once, whatever its own
+end said, so a machine that slept past it is never left dialling with it; one renewal is asked
+per refused token. A sign-out drops it, and the link to the relay closes with it (the relay's row
+of the machine taken away first, [link.md](link.md#remote-access)).
+
+The snapshot says `remote` (`on`, `off`) and `link` (`connected`, `connecting`, `offline`) while
+the relay is on ([link.md](link.md#remote-access)).
 
 The log says `account.changed` with the new state and any problem; no token, code or verifier is
 ever written there (S7).

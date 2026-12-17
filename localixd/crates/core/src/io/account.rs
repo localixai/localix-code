@@ -25,6 +25,8 @@ pub enum AccountAsk {
     SignOut,
     /// `_ai.localix/machines/list`: the account's machines, as the relay has them now.
     Machines,
+    /// `_ai.localix/remote/set`: remote access on (`true`) or off, asked from this machine.
+    Remote(bool),
     /// `_ai.localix/trust/*`: the account's trust log (`docs/trust.md`).
     Trust(TrustAsk),
 }

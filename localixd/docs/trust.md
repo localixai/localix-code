@@ -1,5 +1,9 @@
 # The account's trust log
 
+A machine admits the account's devices by account (the default) or by this log
+(`[relay] admission = "log"` in `daemon.toml`, [link.md](link.md#admission-by-account-or-by-the-log)).
+Everything below is the log's; [By account](#by-account) says what a machine does instead.
+
 Which devices belong to a person's Localix Account is not the relay's word. It is a log the
 devices write themselves, each entry signed by a device already in it, which the relay stores and
 serves but cannot write: an entry it made up would carry no signature of the account's devices,
@@ -20,7 +24,7 @@ localixd devices                         # the log: its devices, the requests wa
 localixd devices trust [--json]          # the same, or as JSON (`_ai.localix/trust/state`)
 localixd devices requests [--json]       # the devices asking to join, each with its code once shown
 localixd devices approve <code> [--rid <rid>] [--profile <name> | --no-role]   # let one in by its six digits: everything here, a narrower role, or none
-localixd devices deny <rid|name>         # refuse a request
+localixd devices deny <rid|name>         # refuse a request (an id that begins with `-` goes after `--`)
 localixd devices remove <id>             # take a device out: every machine closes its connections
 localixd devices rename <id> <name>
 localixd devices enroll-key --label <label> [--ttl 1h]   # a key a machine with no screen joins with
@@ -186,6 +190,29 @@ machine's owner unless its line says otherwise ([devices.md](devices.md#another-
 `revoked`, and it gets nothing there until the owner allows it again
 ([devices.md](devices.md#commands)). The app on the machine asks the
 person; "always" writes the device's line, so it is asked once.
+
+## By account
+
+A machine that admits by account writes no entry and asks to join nothing: at its sign-in it
+neither posts the log's first entry nor sends a request, and a log the account has from before is
+left alone (its `trust/log.json`, if one is kept from before, is read as before for the devices it
+names). A device the relay brings to it is let in at its first stream and kept as a device of its
+own, `acct-<8 hex of its key's SHA-256>` in `devices.json`, with the role `owner` and
+`terminals.shell` on its line, what `devices approve` gave a device of the account (TERM-149), or
+`[defaults] account_profile` when the person set one. Only a stream the relay marked a member's
+(`{"client":"member"}`, [link.md](link.md#whose-a-stream-is)) lets a new key in so: a guest's
+stream (`/v1/reach`, `/v1/pair`, no token of the account), a stream with no word (a relay from
+before it, which the account state then names `accountUnsupported`) and a stream that came another
+way (this machine's port, the network door) are not, and their unknown key is refused as before.
+Being of the account is the condition of each stream, not a standing the device keeps: a device
+let in so is let in again only on a member's stream while the machine admits by account. On a
+guest's stream, a stream with no word, this machine's port, or once the machine admits by the log,
+its key is refused as an unknown key is, though its entry stays; so a device signed out of the
+account, or whose token was revoked, no longer gets in by the key it kept. `localixd devices set`
+narrows such a device and `localixd devices revoke` keeps it out on a member's stream too: its key
+stays, under a revoked entry, so it is refused as revoked rather than let in again. `devices approve`, `requests`, `enroll-key`, `join` and the
+methods behind them answer that the machine lets in every device of its account, and how to ask
+for approvals instead; `_ai.localix/trust/state` still answers.
 
 ## Vectors
 

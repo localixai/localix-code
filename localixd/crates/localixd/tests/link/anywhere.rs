@@ -7,7 +7,6 @@
 use crate::browser::Browser;
 use crate::rig::{Rig, is_web_device};
 use localixd_conformance::{Failure, Outcome, StreamEnd, ensure};
-use localixd_e2e::PairingCode;
 use std::io::{Read as _, Write as _};
 use std::net::TcpStream;
 use std::time::Duration;
@@ -99,50 +98,4 @@ fn status_of(address: &str, request: &str) -> Result<String, Failure> {
     let mut answer = String::new();
     let _read = socket.read_to_string(&mut answer);
     Ok(answer.lines().next().unwrap_or_default().to_owned())
-}
-
-/// `localixd pair` with the door open: a QR code, the code to type and a link that carries the
-/// code, the machine's key, the door's address, the relay and the machine's name; the code pairs
-/// on the door as the profile `full`, and the key the link carried is the one the handshake
-/// proved.
-pub(crate) fn link_pair_command_shows_what_a_phone_needs(rig: &mut Rig) -> Outcome {
-    let door = rig.open_door()?;
-    rig.linked()?;
-    let ran = rig.command(&["pair"])?;
-    let out = ran.stdout.clone();
-    let after = |marker: &str| {
-        out.lines()
-            .find_map(|line| {
-                line.split_once(marker)
-                    .map(|(_, rest)| rest.trim().to_owned())
-            })
-            .ok_or_else(|| Failure(format!("no {marker:?} in: {ran:?}")))
-    };
-    let code = after("type the code there: ")?;
-    let link = after("open this link on the phone: ")?;
-    ensure(out.contains('█'), || format!("no QR code drawn: {out}"))?;
-    let code = PairingCode::parse(&code).map_err(|error| Failure(error.to_string()))?;
-    let relay = rig.relay.url().replace(':', "%3A").replace('/', "%2F");
-    let wanted = [
-        format!("code={}", code.to_string().replace('-', "")),
-        format!("at={}", door.replace(':', "%3A")),
-        format!("via={relay}"),
-    ];
-    ensure(
-        link.starts_with("localix://pair?v=1&") && wanted.iter().all(|part| link.contains(part)),
-        || format!("the link: {link}, wanted {wanted:?}"),
-    )?;
-    let mut browser = Browser::new()?;
-    let paired = browser.pair(on_the_door(&door)?, &code)?.served()?;
-    let access = &paired.initialized["result"]["_meta"]["ai.localix/daemon"]["access"];
-    ensure(
-        access["decisions"]["devices.manage"] == "deny"
-            && access["decisions"]["sessions.prompt"] == "allow",
-        || format!("not full: {access}"),
-    )?;
-    let pinned = browser.pinned.map_or([0; 32], |key| *key.as_bytes());
-    let key = localixd_contracts::wire::base64::encode_url(&pinned);
-    ensure(link.contains(&format!("key={key}&")), || {
-        format!("the link's key is not the one proved: {link}")
-    })
 }

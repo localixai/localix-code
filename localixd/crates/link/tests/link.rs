@@ -113,20 +113,27 @@ fn a_dropped_link_is_dialled_again_and_streams_already_open_stay() {
 }
 
 #[test]
-fn a_wrong_token_keeps_the_link_down_retrying_on_a_doubling_wait() {
+fn a_wrong_token_is_not_dialled_again_until_a_fresh_one_comes() {
     let (mut run, _) = Run::start(settings());
-    let mut most = 1000;
-    for n in 1..=8 {
-        let out = run.control(n, failed(401));
-        let [(reason, retry)] = &downs(&out)[..] else {
-            panic!("{out:?}")
-        };
-        assert_eq!(reason, "the relay refused the account's token (401)");
-        let retry = u64::try_from(retry.as_millis()).unwrap();
-        assert!(retry * 2 >= most && retry <= most, "{retry} of {most}");
-        most = (most * 2).min(30_000);
-        assert!(matches!(&run.next()[..], [Effect::DialControl { .. }]));
-    }
+    let out = run.control(1, failed(401));
+    assert_eq!(
+        out,
+        [
+            Effect::Report(Report::TokenRefused {
+                reason: "the relay refused the account's token (401)".to_owned()
+            }),
+            Effect::RenewToken,
+        ]
+    );
+    assert_eq!(
+        run.link.next_due(),
+        None,
+        "no redial with the refused token"
+    );
+    assert!(matches!(
+        &run.on(localixd_link::Input::Token)[..],
+        [Effect::DialControl { .. }]
+    ));
 }
 
 #[test]

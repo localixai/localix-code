@@ -6,12 +6,95 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-17
+
+### Added
+- Signed in is connected. A machine admits every device signed in to its own Localix Account
+  (`[relay] admission = "account"` in `daemon.toml`, the default): no code, no approval, no trust
+  log written or joined at the sign-in. The relay vouches for each end's account; the stream is
+  still sealed end to end, to the machine's key the relay lists. A device it lets in this way is
+  kept as `acct-<hex>` with the role `owner` and a terminal (or `[defaults] account_profile`), and
+  is narrowed or revoked like any other device. `admission = "log"` keeps today's approvals by
+  the account's device log; `devices approve`, `requests`, `enroll-key` and `join` say plainly that
+  a machine admitting by account has nothing for them to do. Only a stream the relay marks a
+  member's (`{"client":"member"}` before its first frame) lets a new device in: a guest with no
+  token of the account (`/v1/reach`, `/v1/pair`) and every stream behind a relay that says
+  nothing are refused an unknown key as before, so nobody who only knows a machine's device id
+  gets in. A device let in so is let in again only on a member's stream while the machine admits
+  by account: on any other stream, or by the log, its kept key is refused as an unknown one, so
+  signing it out of the account shuts it out. Behind such a relay `link` reads `accountUnsupported` and `localixd remote status`
+  says the relay does not connect devices by account yet.
+- Remote access, a switch on the machine itself, off until turned on: `localixd remote on`,
+  `off` and `status`, and `_ai.localix/remote/set` from a client on this machine (the socket, the
+  embedded bridge; a device that came through the relay is refused `-32003`, reason `not-here`).
+  Off, a signed-in machine
+  holds no link, and the relay is told first (`PUT /v1/machines/self`), so the account's other
+  devices still list it, as off. A sign-out takes its row away (`DELETE /v1/machines/self`).
+- `_ai.localix/auth/status` and `_ai.localix/auth/changed` say `remote` (`on`, `off`) and `link`
+  (`connected`, `connecting`, `offline`, `accountUnsupported`), told again at every change.
+- The link's hello says `admission` and `platform` (`macos`, `linux`, `windows`, `android`).
+- `localixd serve --detach` starts the daemon in the background as `acp` does and returns once it
+  answers on its socket, saying so; with one running already it says which and starts none; one
+  that does not start is said with the last lines of its log, exit 1. `install.sh` starts the
+  daemon with it and says "running" only when it is.
+
 ### Changed
+- Upgrading: a computer that was reachable stays reachable, and now admits by account. A machine
+  signed in and linked under 0.10 starts this version with remote access on (`remote.json` is
+  written once, and said in the log), so it does not drop out of reach before its app, which has
+  the switch, is updated. Every device signed in to the account now reaches it; set
+  `[relay] admission = "log"` in `daemon.toml` to keep the device log and its approvals. A new
+  install, or a machine not signed in at that first start, starts with remote access off.
+- `localixd login` ends with one line: whether the account's other devices reach the machine now,
+  or that `localixd remote on` lets them. On a machine that admits by account it asks to join
+  nothing; by the log it joins as before, then says the same line. `install.sh` says
+  `localixd remote status` for a computer signed in already.
+
 - `localixd devices approve <code>` lets the device do everything on this machine, a terminal
   included (the role `owner`, and `terminals.shell` named on the device's own line), where it gave
   `work`. Every device of an account is the person's own, let in by the code they read off it; a
   narrower role is `--profile work` or `--profile viewer`, none is `--no-role`, and neither names
   the terminal.
+- `install.sh` run again for the version installed leaves its file and link as they are, so a
+  running `serve`, which retires when its file is replaced, keeps running.
+- `install.sh` ends, after the sign-in, by saying that remote access is off and that
+  `localixd remote on` turns it on; it says nothing about approving devices.
+- `_ai.localix/harnesses/refresh` reads the login shell's `PATH` again before it checks (at most
+  3 seconds), so an agent installed since the daemon started, into a folder its `PATH` did not
+  list, is found and can run, and that folder is followed for later installs.
+
+### Fixed
+- A terminal a client closes is told `exited` with `closed: true` and no code: a sign-in the
+  person cancelled no longer reads as a program that failed ("Ended with code 129", the hang-up's
+  echo). A program that ends of itself still says its code or signal.
+- An agent added on a computer without its own program runs: `claude-acp` and `codex-acp` run the
+  copy of their agent they carry, unbound, where `claude` or `codex` is not found, and are bound
+  to the person's program once it is (`own` in `adapters.json` and in a harness definition).
+  Their terminal and terminal sign-in run that copy. Where a harness is still `missing` (Android,
+  which gets no copy), its definition names the agent's own install page for a client to link to.
+- A token the relay refuses (a 401 at the link's dial or of its list or log, a `4401` close) is
+  never sent again: the link waits for a fresh one, which the account asks for at once, and a
+  refresh the account server refuses ends the sign-in as `needsLogin` (`refreshRefused`) and stops
+  the link. Before, a machine asleep past its token's end dialled with the spent one every 30
+  seconds for as long as it ran, saying nothing.
+- A sign-in made while a `serve` starts reaches it: `localixd login` that found no `serve` signs in
+  with a keeper of its own, and a `serve` that started meanwhile hears `account.json` change and
+  takes the sign-in up, where it stayed signed out until it was restarted.
+- A machine updated from 0.10, signed in with remote access off (the default), no longer shows
+  as offline in the account's list: it tells the relay remote access is off once as `serve`
+  starts and once at a sign-in, so its row reads off and the hint says how to turn it on.
+- `localixd login` by the log no longer waits out its six minutes when the request to join ends
+  before it asks where the machine stands (asked to join too often, say): what `serve` told
+  while the command waited for an answer is kept for the wait after it (of the states told so,
+  the last), so neither an ended request nor a state newer than the answer is lost.
+- A frame from the relay that does not open always closes its stream `4400 e2e_failed`. On a
+  busy machine it could close `1000` instead, as a plain goodbye: the core let the connection go
+  in the same moment, and which of the two ended the stream was left to chance.
+
+### Removed
+- `localixd pair` and its QR code (`localix://pair`): no client reads it. A phone or a browser
+  pairs by a code from `localixd devices add`, on the network door or through the relay as
+  before.
 
 ## [0.10.0] - 2026-12-16
 

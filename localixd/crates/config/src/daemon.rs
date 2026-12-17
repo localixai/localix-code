@@ -29,6 +29,7 @@
 //! [relay]
 //! url = "https://code.localix.ai/relay"  # linked to while signed in (the default)
 //! enabled = true                     # the default
+//! admission = "account"              # every device of the account (the default), or "log"
 //! ```
 //!
 //! The relay's credential is the account's: no token is in this file.
@@ -291,7 +292,7 @@ impl DaemonSettings {
             tables.push((vec!["account".to_owned()], account));
         }
         if !self.relay.is_empty() {
-            let relay = fields_of(&self.relay, &["url", "enabled"])?;
+            let relay = fields_of(&self.relay, &["url", "enabled", "admission"])?;
             tables.push((vec!["relay".to_owned()], relay));
         }
         Ok(fresh(&tables))

@@ -105,7 +105,8 @@ impl Keeper {
     pub(super) async fn join_on_its_own(&mut self) {
         let removed =
             (self.kept.log.state()).is_some_and(|state| state.removed().contains(&self.own));
-        let may = self.linked
+        let may = self.by_log
+            && self.linked
             && !self.asked_join
             && !removed
             && self.kept.problem.is_none()

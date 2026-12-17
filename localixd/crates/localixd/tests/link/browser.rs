@@ -86,6 +86,15 @@ impl Browser {
         })
     }
 
+    /// A browser holding `keys`, pinned to `pinned`: another party's key, to try it on another
+    /// way in.
+    pub(crate) const fn with_keys(keys: KeyPair, pinned: PublicKey) -> Self {
+        Self {
+            keys,
+            pinned: Some(pinned),
+        }
+    }
+
     /// Pairs under `code`; pins the daemon's key once its answer to `initialize` opens.
     pub(crate) fn pair(
         &mut self,

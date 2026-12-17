@@ -356,6 +356,10 @@ pub fn refusal(reason: RefusalReason, capability: Option<Capability>) -> Error {
              it one ({})",
             name.unwrap_or("access")
         ),
+        RefusalReason::NotHere => format!(
+            "only a client on the computer itself may do that ({})",
+            name.unwrap_or("access")
+        ),
     };
     // The contract's `AccessRefusal`: why, and what when it has a name.
     let mut data = serde_json::Map::with_capacity(2);

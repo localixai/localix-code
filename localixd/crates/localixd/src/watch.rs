@@ -36,7 +36,7 @@ mod binary;
 #[cfg(test)]
 mod tests;
 
-pub use access::AccessFollow;
+pub use access::{AccessFollow, KeptFiles};
 pub use binary::{BinaryFollow, program_file};
 
 /// How many calls and reports wait before their sender waits.
@@ -262,6 +262,7 @@ impl Task {
                             Input::Watch(WatchEvent::Names { harness, names })
                         }
                         Some(Follower::Access(follow)) => {
+                            follow.kept_changed(names.as_deref());
                             let Some(grants) = follow.changed(names.as_deref()).await else {
                                 continue;
                             };

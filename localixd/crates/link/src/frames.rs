@@ -4,6 +4,7 @@
 //! account's machines. What is read comes from outside, so each reader takes any text and answers
 //! `None` (or a refusal) for one that is not what it should be; none panics (V5).
 
+use localixd_contracts::relay::{Admission, Platform};
 use localixd_contracts::time::Timestamp;
 use localixd_contracts::wire::base64::{decode_url, encode_url};
 use serde_json::{Value, json};
@@ -42,23 +43,31 @@ pub struct Hello {
     pub version: String,
     /// Its Noise static key (X25519), which a client pins when it pairs.
     pub noise: [u8; 32],
+    /// How it admits the account's devices (`docs/link.md`, "Admission").
+    pub admission: Admission,
+    /// What it runs on, when it is a system the relay knows.
+    pub platform: Option<Platform>,
 }
 
 fn cut(text: &str, most: usize) -> String {
     text.chars().take(most).collect()
 }
 
-/// The hello's frame, `{"hello":{"name","hostname","version","noise"}}`, each text cut so the
-/// frame is within [`HELLO_MOST`] whatever it was given.
+/// The hello's frame, `{"hello":{"name","hostname","version","noise","admission","platform"?}}`,
+/// each text cut so the frame is within [`HELLO_MOST`] whatever it was given.
 #[must_use]
 pub fn hello(hello: &Hello) -> String {
-    json!({ "hello": {
+    let mut said = json!({
         "name": cut(&hello.name, NAME_MOST),
         "hostname": cut(&hello.hostname, NAME_MOST),
         "version": cut(&hello.version, VERSION_MOST),
         "noise": encode_url(&hello.noise),
-    }})
-    .to_string()
+        "admission": hello.admission.as_str(),
+    });
+    if let (Some(platform), Some(fields)) = (hello.platform, said.as_object_mut()) {
+        fields.insert("platform".to_owned(), Value::from(platform.as_str()));
+    }
+    json!({ "hello": said }).to_string()
 }
 
 /// What the relay said on the link.
@@ -97,6 +106,35 @@ pub fn said(text: &str) -> Said {
         return Said::Throttled { retry_after_ms };
     }
     Said::Other
+}
+
+/// Whose a stream the relay brought is, by the relay's word before its first frame (`docs/link.md`,
+/// "Whose a stream is"). Only [`Client::Member`] lets an unknown key in by account; the default
+/// is the stream that said nothing, which never does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Client {
+    /// No word, or one that is not the relay's: a relay from before the word, or a stream that
+    /// did not come through the relay at all. Let in as before admission by account.
+    #[default]
+    Unmarked,
+    /// `{"client":"guest"}`: a client with no token of this account (`/v1/pair`, `/v1/reach`).
+    Guest,
+    /// `{"client":"member"}`: a client the relay admitted by a token of this machine's account.
+    Member,
+}
+
+/// Whose the stream is, by the relay's word (`None` when its first frame came with no word):
+/// exactly `{"client":"member"}` or `{"client":"guest"}`; anything else is [`Client::Unmarked`].
+#[must_use]
+pub fn client(word: Option<&str>) -> Client {
+    let Some(Ok(Value::Object(fields))) = word.map(serde_json::from_str::<Value>) else {
+        return Client::Unmarked;
+    };
+    match (fields.len(), fields.get("client").and_then(Value::as_str)) {
+        (1, Some("member")) => Client::Member,
+        (1, Some("guest")) => Client::Guest,
+        _ => Client::Unmarked,
+    }
 }
 
 /// One machine of the account the relay lists, `GET /v1/machines`.

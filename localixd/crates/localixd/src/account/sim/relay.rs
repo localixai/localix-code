@@ -57,3 +57,39 @@ async fn the_relays_token_is_kept_while_signed_in_and_gone_at_the_sign_out() {
         "the sign-out takes the token away"
     );
 }
+
+/// "a token the relay refused is renewed at once, never sent again" (`docs/link.md`, "The
+/// token"): the link's 401 reaches the keeper, which tells a fresh token on its watch.
+#[tokio::test(start_paused = true)]
+async fn a_token_the_relay_refused_is_renewed_at_once() {
+    let world = World::new();
+    let keeper = keeper_for(&world, None, 0, Some(RELAY)).await;
+    let mut relay = keeper.relay_token();
+    sign_in(&world, &keeper).await;
+    relay.changed().await.unwrap();
+    let refused = relay.borrow_and_update().clone().expect("a token");
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    keeper.renewer().refused(refused.expose());
+    relay.changed().await.unwrap();
+    let fresh = relay.borrow_and_update().clone().expect("a fresh token");
+    assert_ne!(fresh, refused);
+    let asks = world.asked().await;
+    assert_eq!(asks.iter().filter(|ask| *ask == RELAY_ASK).count(), 2);
+}
+
+/// "a sign-in another process kept is taken up when account.json changes"
+#[tokio::test(start_paused = true)]
+async fn a_sign_in_kept_by_another_process_is_taken_up() {
+    use localixd_contracts::ext::account::AuthState;
+    let world = World::new();
+    let other = keeper_for(&world, None, 0, Some(RELAY)).await;
+    sign_in(&world, &other).await;
+    drop(other);
+    // A `serve` started before the file was written: it began signed out.
+    let serve = keeper_for(&world, None, 7, Some(RELAY)).await;
+    let mut relay = serve.relay_token();
+    serve.kept_changed();
+    super::until(&serve, super::is(AuthState::SignedIn)).await;
+    relay.changed().await.unwrap();
+    assert!(relay.borrow().is_some(), "the link gets its token");
+}

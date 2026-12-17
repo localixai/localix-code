@@ -28,7 +28,6 @@ use crate::log::Logger;
 use crate::restart::Ending;
 use crate::shell::{self, MAILBOX, Mail};
 use crate::store::{StoreLink, chosen};
-use crate::watch::AccessFollow;
 
 /// Why a run of the daemon ended in failure.
 #[derive(Debug, thiserror::Error)]
@@ -147,7 +146,13 @@ async fn daemon(
     crate::login_path::prepare(&mut env, detached, log).await;
     // Last: the Node.js and the adapters the daemon installs itself (`warm`).
     crate::node::widen(&mut env, &home);
-    serve(&home, &env, log, (mode == Mode::Serve).then_some(flags)).await
+    Box::pin(serve(
+        &home,
+        &env,
+        log,
+        (mode == Mode::Serve).then_some(flags),
+    ))
+    .await
 }
 
 /// Claims the socket for `serve` (S4); none when another `serve` won it since, said on stdout.
@@ -199,19 +204,13 @@ async fn serve(
     };
     let (send, mailbox) = mpsc::channel(MAILBOX);
     let mut adapters = Adapters::new(send.clone(), StoreLink::start(store, send.clone()), log);
-    let (link, machines) = if claimed.is_some() {
+    let held = if claimed.is_some() {
         let given = (started.seed, &settings);
-        keep::keep(&mut adapters, (&home, env, log), &send, given).await?
+        Some(keep::keep(&mut adapters, (&home, env, log), &send, given).await?)
     } else {
-        (None, None)
+        None
     };
-    let follow = AccessFollow {
-        home: home.clone(),
-        env: env.clone(),
-        log,
-        serve: claimed.is_some(),
-    };
-    adapters.follow_access(follow).await;
+    let (link, machines) = keep::follow(&mut adapters, (&home, env, log), held).await;
     adapters.serve_git(GitShell::new(&home, env), boot::person_home());
     serve_harnesses(&mut adapters, (&home, env, log), probes, &send).await;
     // What an earlier daemon of this folder left is stopped; this one's groups are kept (S3).
@@ -277,13 +276,7 @@ async fn serve_harnesses(
 ) {
     let catalog = crate::catalog::Catalog::new(home.to_owned(), env.clone(), log, probes);
     adapters.serve_harnesses(catalog);
-    // The folders of `PATH` as std splits it on this system, the absolute ones.
-    let path = env.get("PATH").map_or_else(Vec::new, |path| {
-        std::env::split_paths(path)
-            .filter(|folder| folder.is_absolute())
-            .map(|folder| folder.to_string_lossy().into_owned())
-            .collect()
-    });
+    let path = crate::catalog::path_folders(env);
     drop(mailbox.send(Mail::Input(Input::Started { path })).await);
 }
 

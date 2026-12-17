@@ -24,8 +24,8 @@ mod streams;
 mod url;
 
 pub use io::{
-    Control, DialFailure, DialId, Effect, Input, LINK_SILENCE, Report, Settings, StreamEvent,
-    StreamKey, Target,
+    Control, DIAL_TIMEOUT, DialFailure, DialId, Effect, Input, LINK_SILENCE, Report, Settings,
+    StreamEvent, StreamKey, Target,
 };
 pub use machine::{Link, NO_ANSWER, PROTOCOL_REFUSED, RESTARTING};
 pub use streams::SPARE_SEGMENT;

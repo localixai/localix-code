@@ -127,7 +127,9 @@ pub(crate) fn link_trust_deny(rig: &mut Rig) -> Outcome {
     })?;
     let request = one_request(rig)?;
     let rid = request["rid"].as_str().unwrap_or_default();
-    let denied = rig.command(&["devices", "deny", rid])?;
+    // After `--`: a request's id is random base64url, and one in 64 begins with `-`, which the
+    // command line would read as an option.
+    let denied = rig.command(&["devices", "deny", "--", rid])?;
     ran_ok(&denied, "devices deny")?;
     let ended = login.ended()?;
     ensure(

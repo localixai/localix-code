@@ -7799,7 +7799,7 @@ export type AccessRefusal = {
   /** A capability a client does not know is shown as it came. */
   capability?: "sessions.read" | "sessions.prompt" | "sessions.approve" | "sessions.cancel" | "sessions.start" | "sessions.configure" | "sessions.delete" | "fs.browse" | "files.read" | "files.write" | "git.write" | "usage.read" | "agents.login" | "mcp.local" | "terminals.shell" | "computer.use" | "computer.locked" | "daemon.update" | "devices.manage" | "account.manage" | string;
   /** A reason a client does not know is shown as it came. */
-  reason: "not-granted" | "denied" | "timeout" | "nobody-to-ask" | "revoked" | "no-role" | string;
+  reason: "not-granted" | "denied" | "timeout" | "nobody-to-ask" | "revoked" | "no-role" | "not-here" | string;
   [key: string]: unknown;
 };
 
@@ -9448,6 +9448,8 @@ export type TerminalsExitedNotification = {
   terminalId: string;
   code?: number;
   signal?: number;
+  /** `true` when it ended because a client closed it (`terminals/close`): the end was asked for, so neither a code nor a signal is told, and it is gone. Absent otherwise. */
+  closed?: true;
   [key: string]: unknown;
 };
 
@@ -10434,6 +10436,10 @@ export type AuthStatusResult = {
   ended?: AuthEnded;
   /** What the person should know is wrong: the account could not be kept on disk, or read. Shown as it comes. */
   problem?: string;
+  /** Whether remote access is on: `on`, the machine links to the relay while signed in; `off`, it holds no link and the account's devices see it as off. Absent from a daemon whose relay is off, and from one before 0.11.0. A value a client does not know is shown as off. */
+  remote?: "on" | "off" | string;
+  /** What the link to the relay is doing now: `connected`, `accountUnsupported` (connected, but the relay never says which streams are the account's, so no device is let in by account: only devices let in before or by an invite reach the machine until the relay is updated), `connecting` (dialled, or dialled again after a drop), `offline` (no link: remote access off, signed out, or refused; `problem` says why when there is something to do). Absent where `remote` is. A value a client does not know is shown as offline. */
+  link?: "connected" | "accountUnsupported" | "connecting" | "offline" | string;
   _meta?: {
     [key: string]: unknown;
   };
@@ -10505,6 +10511,10 @@ export type AuthChangedNotification = {
   ended?: AuthEnded;
   /** What the person should know is wrong: the account could not be kept on disk, or read. Shown as it comes. */
   problem?: string;
+  /** Whether remote access is on: `on`, the machine links to the relay while signed in; `off`, it holds no link and the account's devices see it as off. Absent from a daemon whose relay is off, and from one before 0.11.0. A value a client does not know is shown as off. */
+  remote?: "on" | "off" | string;
+  /** What the link to the relay is doing now: `connected`, `accountUnsupported` (connected, but the relay never says which streams are the account's, so no device is let in by account: only devices let in before or by an invite reach the machine until the relay is updated), `connecting` (dialled, or dialled again after a drop), `offline` (no link: remote access off, signed out, or refused; `problem` says why when there is something to do). Absent where `remote` is. A value a client does not know is shown as offline. */
+  link?: "connected" | "accountUnsupported" | "connecting" | "offline" | string;
   [key: string]: unknown;
 };
 
@@ -10532,6 +10542,22 @@ export type MachinesListParams = {
 export type MachinesListResult = {
   /** The machines, in the relay's order. */
   machines: AccountMachine[];
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type RemoteSetParams = {
+  /** Whether remote access is on. */
+  on: boolean;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type RemoteSetResult = {
   _meta?: {
     [key: string]: unknown;
   };

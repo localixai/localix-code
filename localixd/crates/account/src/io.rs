@@ -152,6 +152,12 @@ pub enum Input {
         /// Its answer, or why none came.
         answer: Result<Response, String>,
     },
+    /// `account.json` changed on disk, read again: a sign-in another process kept (`localixd
+    /// login` with no `serve` to hand it to) is taken up while this keeper is signed out.
+    Kept(Result<Option<Stored>, String>),
+    /// The relay refused this relay token (a 401, a 4401 close): it is renewed at once, unless
+    /// a newer one is held already or a refresh is in flight.
+    RelayRefused(Secret),
     /// `account.json` was written (or removed), or why not.
     Saved(Result<(), String>),
     /// The moment `next_due` named has come.

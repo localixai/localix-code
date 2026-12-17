@@ -11,13 +11,16 @@ command. Adding agents is in [harnesses.md](harnesses.md), letting other devices
 curl -fsSL https://dl.localix.ai/install.sh | sh
 ```
 
-That one line is the whole set-up: after installing, it starts `localixd serve` in the background
-(one already running is joined) and, unless the computer is signed in already, runs `localixd
-login`: on a desktop it opens the sign-in page in the browser, elsewhere it prints a code to type
-on any device. With `--enroll-key=<key>` (or `LOCALIXD_ENROLL_KEY`), the key Add Machine makes on
-a device of the account, the computer joins the account's devices at once; without one, a
-computer of an account that has devices waits until one approves it. `--no-login` (or
-`LOCALIXD_NO_LOGIN=1`) installs and stops there, for `localixd login` and `localixd serve` by hand.
+That one line is the whole set-up: after installing, it starts the daemon with `localixd serve
+--detach`, which returns once the daemon answers (one already running is kept) and says
+"running" only then, and, unless the computer is signed in already, runs `localixd login`: on a
+desktop it opens the sign-in page in the browser, elsewhere it prints a code to type on any device.
+With `--enroll-key=<key>` (or `LOCALIXD_ENROLL_KEY`), the key Add Machine makes on a device of the
+account, a computer that admits by the log joins the account's devices at once; one that admits
+by account (the default) needs no key: signed in is connected. It ends by saying that remote
+access is off and that `localixd remote on` turns it on: until then the account's other devices
+see this computer in their list, as off, and cannot reach it. `--no-login` (or `LOCALIXD_NO_LOGIN=1`) installs
+and stops there, for `localixd login` and `localixd serve` by hand.
 
 To build it yourself instead, see the [README](https://github.com/localixai/localix-code/blob/main/localixd/README.md#building-from-source). The daemon is one static executable for macOS and
 Linux, arm64 and x86_64, on glibc or musl; Android runs the Linux one, in Termux or in a Linux
@@ -38,9 +41,11 @@ signature against the release key written in the script (`ssh-keygen -Y verify`,
 it against `SHA256SUMS`, unpacks it and runs it (`--version` must say that version), and refuses
 on any mismatch with nothing installed. The executable goes to
 `~/.localixd/bin/localixd-<version>`; the one in use before is kept for a rollback and older ones
-are removed; `~/.local/bin/localixd` links to the new one. It starts nothing itself: a `serve`
-already running sees its program replaced and retires once no turn is in flight, and the next
-`acp` starts the new version (below). `LOCALIXD_RELEASE_URL` reads releases from
+are removed; `~/.local/bin/localixd` links to the new one. The same version installed again, its
+file the same, leaves the file and the link as they are, so a `serve` running from it keeps
+running. A new version is not started by the install itself: a `serve` already running sees its
+program replaced and retires once no turn is in flight, and the next `acp`, or the install's
+`serve --detach`, starts the new version (below). `LOCALIXD_RELEASE_URL` reads releases from
 elsewhere (`https://`, or a `file://` mirror, as `scripts/install-test` does).
 
 ## Running it
@@ -48,6 +53,7 @@ elsewhere (`https://`, or a `file://` mirror, as `scripts/install-test` does).
 ```sh
 localixd acp [--embedded]    # ACP on stdin and stdout: through the folder's serve, started when none runs
 localixd serve               # the daemon, in the foreground, on ~/.localixd/daemon.sock
+localixd serve --detach      # the same in the background: returns once it answers on its socket
 localixd stop                # stops the folder's serve, if one runs
 ```
 
@@ -97,13 +103,21 @@ that an older daemon still holds the folder and lets the person restart it when 
 replaces at most one `serve`, and its log says what it did and why (`serve.older`, `serve.kept`,
 `serve.replaced`).
 
-A `serve` started by `acp` reads the login shell's `PATH` once as it starts (`$SHELL -lc`, at most
-3 seconds) and adds its folders after its own: the harnesses it starts, and the shell of a
+`serve --detach` starts the folder's `serve` as `acp` does (detached, its log in `daemon.log`)
+and waits for the line it says once it listens: it prints that line and exits 0, or prints that a
+`serve` already holds the folder and exits 0, or says why none started with the last lines of its
+log and exits 1. Its other flags are the `serve`'s.
+
+A `serve` started by `acp` or `serve --detach` reads the login shell's `PATH` as it starts
+(`$SHELL -lc`, at most 3 seconds) and adds its folders after its own: the harnesses it starts, and the shell of a
 terminal, find their commands on that `PATH`, and an editor started from the Dock has a short one.
 So does any daemon whose `PATH` holds only the system's folders (`/usr/bin`, `/bin`, `/usr/sbin`,
 `/sbin`), as one started by the system or by an app opened from the Dock has; one with no `SHELL`
 names the shell a new account gets (`/bin/zsh` on macOS, `/bin/sh` elsewhere). A `serve` started
-by hand uses the `PATH` of the shell it was started from. It keeps running once started; to keep one under your own
+by hand uses the `PATH` of the shell it was started from. A client's refresh of the harnesses
+(`_ai.localix/harnesses/refresh`) reads the login shell's `PATH` again first, with the same
+deadline, so an agent installed since the start into a folder `PATH` did not list is found, and
+that folder is followed from then on. It keeps running once started; to keep one under your own
 supervisor, run `localixd serve` in tmux (`tmux attach -t localixd` shows its log), screen or a
 service manager before any `acp` starts one.
 
@@ -295,13 +309,14 @@ localixd harness check <id>          # start one, make a session, close it; how 
 localixd harness available           # the agents the ACP registry lists
 localixd harness add <id> [--force]  # an agent of the registry, checked against its digest
 localixd harness remove <id>         # an added harness, with its download; a client's entry of harnesses.toml
-localixd link --status              # the link to the relay, up while signed in
+localixd link --status              # the link to the relay, up while signed in with remote access on
+localixd remote on | off | status    # remote access: whether the account's devices reach this machine
 localixd identity                    # this machine's key fingerprint and device id
-localixd machines [--json]           # the account's other machines online, in its trust log
+localixd machines [--json]           # the account's other machines online
 localixd devices                     # the account's trust log: its devices, requests, fingerprint
 localixd devices list | show | add | set | allow | ask | deny | revoke | log
 localixd devices trust | requests | approve | remove | rename | enroll-key | join | trust-reset
-localixd login [--code] [--enroll-key <key>]   # sign in to a Localix Account, then join its devices
+localixd login [--code] [--enroll-key <key>]   # sign in to a Localix Account (by the log: then join its devices)
 localixd logout
 localixd account                     # which account this machine is signed in to
 localixd licenses                    # the licences of the third-party code in this executable

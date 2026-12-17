@@ -17,12 +17,17 @@
 //!
 //! It also gives an adapter's `bind`: the variable that points the adapter at the agent the person
 //! installed and signed in to, which the adapter runs in place of its own copy. That copy is a
-//! build per platform npm installs beside it, and on Android npm installs none (Node names the
-//! system `android`, which no build names), so an adapter left to it has nothing to start there.
+//! build per platform npm installs beside it; an adapter whose entry says how to run it (`own`,
+//! the arguments after the adapter's command) runs it, unbound, where the person's program is not
+//! found, so an added adapter can run. On a system no build names (Android: Node names it
+//! `android`) npm installs none, so there the adapter is given no `own`, and the agent's command
+//! is required, with its own install page (`url`) for a client to link to.
 
 use std::collections::BTreeMap;
 
-use localixd_harness::definition::{Arg, Argv, EnvName, Filled, HarnessDefinition};
+use localixd_harness::definition::{
+    Arg, Argv, EnvName, Filled, HarnessDefinition, HttpsUrl, Requirement,
+};
 use localixd_harness::rules::{LimitRules, SubagentRules};
 use serde::Deserialize;
 
@@ -54,12 +59,24 @@ pub struct Adapter {
     /// which the adapter runs in place of its own copy.
     #[serde(default)]
     pub bind: Option<BTreeMap<EnvName, Filled>>,
+    /// The arguments after the adapter's command that run the copy of its agent it carries.
+    #[serde(default)]
+    pub own: Option<Vec<Arg>>,
+    /// The agent's own install page, the vendor's.
+    #[serde(default)]
+    pub url: Option<HttpsUrl>,
 }
 
 /// `definitions`, each given the `limits`, `subagents` and `bind` of the adapter of its id in
-/// `adapters` where it has none of its own, and the agent's command as its `terminal`.
+/// `adapters` where it has none of its own, and the agent's command as its `terminal`. Where
+/// `carried` (this system has builds of the adapters' own), its `own` too; where not, an adapter
+/// that binds its agent requires the agent's command, with its install page.
 #[must_use]
-pub fn ruled(adapters: &[Adapter], definitions: &[HarnessDefinition]) -> Vec<HarnessDefinition> {
+pub fn ruled(
+    adapters: &[Adapter],
+    definitions: &[HarnessDefinition],
+    carried: bool,
+) -> Vec<HarnessDefinition> {
     definitions
         .iter()
         .map(|definition| {
@@ -81,10 +98,42 @@ pub fn ruled(adapters: &[Adapter], definitions: &[HarnessDefinition]) -> Vec<Har
                 if definition.terminal.is_none() {
                     definition.terminal = terminal(&adapter.command);
                 }
+                carries(&mut definition, adapter, carried);
             }
             definition
         })
         .collect()
+}
+
+/// `definition` given what of its agent `adapter` carries: its `own` where this system has its
+/// builds; else, when the adapter binds its agent, the agent's command required beside what the
+/// definition requires already (an npm build's `node`, the path it was found at), with its page.
+/// A definition's own `own`, and a requirement of the agent's command it has, are kept.
+fn carries(definition: &mut HarnessDefinition, adapter: &Adapter, carried: bool) {
+    if definition.own.is_some() {
+        return;
+    }
+    if carried && adapter.own.is_some() {
+        definition.own.clone_from(&adapter.own);
+        return;
+    }
+    let Ok(command) = Filled::try_from(adapter.command.as_str()) else {
+        return;
+    };
+    if definition.bind.is_none() {
+        return;
+    }
+    let requires = definition.requires.get_or_insert_with(Vec::new);
+    if requires.iter().all(|need| need.command != command) {
+        requires.push(Requirement {
+            command,
+            version_args: None,
+            tested: None,
+            install: None,
+            upgrade: None,
+            url: adapter.url.clone(),
+        });
+    }
 }
 
 /// The agent's command alone as an argv; none for a name an argv refuses (`parse` keeps the
@@ -196,116 +245,4 @@ pub fn plan<'a>(
     clippy::indexing_slicing,
     reason = "test code: a broken fixture is the test's failure"
 )]
-mod tests {
-    use super::{BUILT_IN, built_in, parse};
-
-    #[test]
-    fn the_built_in_list_reads_whole() {
-        let list = built_in();
-        assert_ne!(list.len(), 0);
-        assert_eq!(parse(BUILT_IN).map(|list| list.len()), Some(list.len()));
-        // Every entry with rules in the text kept them: a rule that did not read would be no list.
-        let ruled = BUILT_IN.matches("\"limits\"").count();
-        assert_eq!(list.iter().filter(|a| a.limits.is_some()).count(), ruled);
-        let marked = BUILT_IN.matches("\"subagents\"").count();
-        assert_eq!(
-            list.iter().filter(|a| a.subagents.is_some()).count(),
-            marked
-        );
-        let bound = BUILT_IN.matches("\"bind\"").count();
-        assert_ne!(bound, 0);
-        assert_eq!(list.iter().filter(|a| a.bind.is_some()).count(), bound);
-    }
-
-    #[test]
-    fn a_definition_of_an_adapters_id_takes_its_rules_where_it_has_none() {
-        let definition = |id: &str, own: bool| {
-            let mut value = serde_json::json!({ "id": id, "name": id, "argv": [id] });
-            if own {
-                value["limits"] = serde_json::json!({
-                    "at": ["_meta", "own"], "window": ["w"], "used": ["u"], "usedOf": 100,
-                    "windows": {},
-                });
-            }
-            serde_json::from_value::<super::HarnessDefinition>(value).unwrap()
-        };
-        let list = built_in();
-        let given = [
-            definition("claude-acp", false),
-            definition("claude-acp", true),
-            definition("someone-else", false),
-        ];
-        let ruled = super::ruled(&list, &given);
-        assert!(ruled[0].limits.is_some() && ruled[0].subagents.is_some());
-        assert_eq!(ruled[1].limits, given[1].limits, "its own are kept");
-        assert!(
-            ruled[1].subagents.is_some(),
-            "what it does not say is given"
-        );
-        assert_eq!(ruled[2], given[2]);
-    }
-
-    #[test]
-    fn an_adapter_is_bound_to_the_persons_agent_unless_its_definition_binds() {
-        let definition = |id: &str, bind: Option<serde_json::Value>| {
-            let mut value = serde_json::json!({ "id": id, "name": id, "argv": [id] });
-            if let Some(bind) = bind {
-                value["bind"] = bind;
-            }
-            serde_json::from_value::<super::HarnessDefinition>(value).unwrap()
-        };
-        let given = [
-            definition("claude-acp", None),
-            definition("claude-acp", Some(serde_json::json!({ "OWN": "own" }))),
-            definition("someone-else", None),
-        ];
-        let ruled = super::ruled(&built_in(), &given);
-        let bound = serde_json::to_value(&ruled[0].bind).unwrap();
-        assert_eq!(
-            bound,
-            serde_json::json!({ "CLAUDE_CODE_EXECUTABLE": "claude" })
-        );
-        assert_eq!(ruled[1].bind, given[1].bind, "its own are kept");
-        assert_eq!(ruled[2], given[2]);
-    }
-
-    #[test]
-    fn an_adapters_agent_command_is_its_terminal_unless_its_definition_names_one() {
-        let definition = |id: &str, terminal: Option<&str>| {
-            let mut value = serde_json::json!({ "id": id, "name": id, "argv": [id] });
-            if let Some(terminal) = terminal {
-                value["terminal"] = serde_json::json!([terminal]);
-            }
-            serde_json::from_value::<super::HarnessDefinition>(value).unwrap()
-        };
-        let given = [
-            definition("claude-acp", None),
-            definition("claude-acp", Some("own")),
-            definition("someone-else", None),
-        ];
-        let ruled = super::ruled(&built_in(), &given);
-        let terminal = serde_json::to_value(&ruled[0].terminal).unwrap();
-        assert_eq!(terminal, serde_json::json!(["claude"]));
-        assert_eq!(ruled[1].terminal, given[1].terminal, "its own is kept");
-        assert_eq!(ruled[2], given[2]);
-    }
-
-    #[test]
-    fn a_command_with_a_path_or_an_empty_id_is_no_list() {
-        let one = |harness: &str, command: &str, package: &str| {
-            format!(r#"[{{"harness":"{harness}","command":"{command}","package":"{package}"}}]"#)
-        };
-        assert!(parse(&one("a-acp", "a", "a-acp")).is_some());
-        assert!(parse(&one("a-acp", "a", "@s/a-acp")).is_some());
-        assert_eq!(parse(&one("a-acp", "/bin/a", "a-acp")), None);
-        assert_eq!(parse(&one("", "a", "a-acp")), None);
-        assert_eq!(parse(&one("a-acp", "a", "a-acp@1.0.0")), None);
-        assert_eq!(parse(&one("a-acp", "a", "@s/a-acp@1.0.0")), None);
-        assert_eq!(parse(&one("a-acp", "a", "@s")), None);
-        assert_eq!(
-            parse(r#"[{"harness":"a","command":"a","package":"a","x":1}]"#),
-            None
-        );
-        assert_eq!(parse("{}"), None);
-    }
-}
+mod tests;

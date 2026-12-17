@@ -19,6 +19,7 @@ mod asks;
 mod control;
 mod effects;
 pub(crate) mod files;
+mod follow;
 mod keeper;
 mod local;
 mod pairing;
@@ -58,6 +59,12 @@ pub struct RelaySetup {
     /// The account's trust log: the link's frames about it go there, and a machine of the
     /// account opening a stream is checked against it.
     pub trust: crate::trust::TrustHandle,
+    /// How the machine admits the account's devices (`daemon.toml`'s `[relay] admission`).
+    pub admits: localixd_contracts::relay::Admission,
+    /// Where the relay's refusal of the token is said.
+    pub renew: crate::account::Renewer,
+    /// Where what the link is doing is published.
+    pub state: tokio::sync::watch::Sender<localixd_contracts::ext::remote::LinkState>,
 }
 
 /// The link as `serve` keeps it: access checked to read, the keeper started, and the
@@ -88,7 +95,11 @@ pub async fn serve(
         token: relay.token,
         identity: relay.identity,
         device: relay.device,
-        trust: Some(relay.trust),
+        // By account the log decides nothing on the link: no frame of it, no stream checked.
+        trust: (relay.admits == localixd_contracts::relay::Admission::Log).then_some(relay.trust),
+        admits: relay.admits,
+        renew: Some(relay.renew),
+        state: Some(relay.state),
     };
     // The keeper runs until it is told to stop; nothing waits for its task.
     let (link, desk, _running) = start(setup).await?;
@@ -126,6 +137,12 @@ pub(crate) enum KeeperMail {
     },
     /// A stream's handshake asks what only the keeper knows.
     Ask(Ask),
+    /// A stream the relay brought on this link said nothing of whose it is: the relay is older
+    /// than the word, so nobody is let in by account (`docs/link.md`, "Whose a stream is").
+    Unmarked {
+        /// The link it came on.
+        generation: u64,
+    },
     /// A text frame to say to the relay on the link, if it is up (an enrolment's step).
     Say(String),
     /// A device's own stream on the TCP port or the network door, to answer and serve as a
@@ -142,6 +159,8 @@ pub(crate) enum Ask {
     Identify {
         /// The browser's static public key.
         key: [u8; 32],
+        /// Whose the relay said the stream is: by account, only a member's is let in unknown.
+        client: localixd_link::frames::Client,
         /// The device's grant, or why it is refused.
         reply: oneshot::Sender<Result<DeviceGrant, KeyRefusal>>,
     },

@@ -1,5 +1,5 @@
 //! What the keeper does outside itself, behind one seam: a request to the issuer, a loopback port
-//! for the browser's answer, a write of `account.json`. `serve` and the commands use [`Net`]; the
+//! for the browser's answer, a write of `account.json` and a read of it once it changed on disk. `serve` and the commands use [`Net`]; the
 //! simulation its own (V2). A request and a port run on tasks of their own and mail the keeper
 //! what happens; a write is waited for, so writes are never reordered.
 
@@ -54,6 +54,9 @@ pub(super) trait Wire: Send + 'static {
 
     /// Writes `account.json` private and whole, or removes it for `None`.
     fn save(&mut self, stored: Option<Stored>) -> impl Future<Output = Result<(), String>> + Send;
+
+    /// Reads `account.json` as it is now: nothing when there is no file, or why it did not read.
+    fn load(&mut self) -> impl Future<Output = Result<Option<Stored>, String>> + Send;
 }
 
 /// The wire `serve` and the commands use: the network through the `http` adapter, a port on
@@ -120,6 +123,14 @@ impl Wire for Net {
         async move {
             let written = tokio::task::spawn_blocking(move || write(&path, stored.as_ref())).await;
             written.map_err(|error| error.to_string())?
+        }
+    }
+
+    fn load(&mut self) -> impl Future<Output = Result<Option<Stored>, String>> + Send {
+        let path = self.path.clone();
+        async move {
+            let read = tokio::task::spawn_blocking(move || super::read(&path)).await;
+            read.map_err(|error| error.to_string())?
         }
     }
 }

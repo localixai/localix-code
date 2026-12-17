@@ -32,7 +32,7 @@ pub use socket::{Holder, Socket};
 pub use tcp::Tcp;
 pub use wss::{
     Admit, ControlEvent, ControlSocket, DialError, DialTo, Gone, MOST_BUFFERED, StreamEnd,
-    StreamFrames, StreamSender, StreamSocket, dial_control, dial_stream,
+    StreamFrames, StreamSender, StreamSocket, WORD_MOST, dial_control, dial_stream,
 };
 
 /// The most a client may send in one message (S6): a longer one ends its connection.

@@ -1,7 +1,8 @@
 //! A request whose answer is read whatever its status: the OpenID Connect issuer's form posts (the token, the device
 //! authorization and the revocation endpoints, `localixd-account`, with the daemon's DPoP proof
 //! where it goes), whose errors come as a 4xx with a JSON body to read, its UserInfo `GET` with the
-//! access token and its proof (a 401 for one it no longer takes), and the relay's machines list with the relay's token. The address held to the same rule as every fetch, no redirect followed, the
+//! access token and its proof (a 401 for one it no longer takes), the relay's machines list with
+//! the relay's token, and this machine's row there (`PUT` and `DELETE /v1/machines/self`). The address held to the same rule as every fetch, no redirect followed, the
 //! answer's body cut at its cap.
 
 use crate::HttpError;
@@ -75,6 +76,40 @@ impl Client {
             .await
     }
 
+    /// `body`, JSON, put to `url` with `Authorization: Bearer <token>` (the relay's row of this
+    /// machine, `PUT /v1/machines/self`), answered as [`Client::post_json_bearer`] is.
+    ///
+    /// # Errors
+    /// What [`Client::post_form`] fails with.
+    pub async fn put_json_bearer(
+        &self,
+        url: &str,
+        token: &str,
+        body: &[u8],
+        limit: u64,
+    ) -> Result<(u16, Vec<u8>), HttpError> {
+        let headers = vec![("authorization", format!("Bearer {token}"))];
+        self.send(Verb::Put, url, "application/json", headers, body, limit)
+            .await
+    }
+
+    /// `url` deleted with `Authorization: Bearer <token>` (`DELETE /v1/machines/self` at a
+    /// sign-out): its status and body, as [`Client::post_form`] answers. The token is never in an
+    /// error.
+    ///
+    /// # Errors
+    /// What [`Client::post_form`] fails with.
+    pub async fn delete_bearer(
+        &self,
+        url: &str,
+        token: &str,
+        limit: u64,
+    ) -> Result<(u16, Vec<u8>), HttpError> {
+        let headers = vec![("authorization", format!("Bearer {token}"))];
+        self.send(Verb::Delete, url, "application/json", headers, &[], limit)
+            .await
+    }
+
     /// `url` fetched with `Authorization: Bearer <token>` (RFC 6750 section 2.1; OpenID
     /// Connect's UserInfo endpoint): its status, whatever it is, and its body, at most `limit`
     /// bytes, as [`Client::post_form`] answers. The token is never in an error.
@@ -144,27 +179,62 @@ impl Client {
         body: &[u8],
         limit: u64,
     ) -> Result<(u16, Vec<u8>), HttpError> {
+        self.send(Verb::Post, url, content_type, headers, body, limit)
+            .await
+    }
+
+    async fn send(
+        &self,
+        verb: Verb,
+        url: &str,
+        content_type: &'static str,
+        headers: Vec<(&'static str, String)>,
+        body: &[u8],
+        limit: u64,
+    ) -> Result<(u16, Vec<u8>), HttpError> {
         let agent = self.agent().clone();
         let (url, body) = (url.to_owned(), body.to_vec());
         tokio::task::spawn_blocking(move || {
             let address = Address::parse(&url)?;
-            let mut request = agent
-                .post(address.uri().clone())
-                .header("content-type", content_type)
-                .header("accept", "application/json");
-            for (name, value) in &headers {
-                request = request.header(*name, value);
-            }
-            let response = request
-                .send(&body[..])
-                .map_err(|source| HttpError::Transport {
-                    url: url.clone(),
-                    source: Box::new(source),
-                })?;
+            let transport = |source| HttpError::Transport {
+                url: url.clone(),
+                source: Box::new(source),
+            };
+            let response = match verb {
+                Verb::Delete => {
+                    let mut request = agent
+                        .delete(address.uri().clone())
+                        .header("accept", "application/json");
+                    for (name, value) in &headers {
+                        request = request.header(*name, value);
+                    }
+                    request.call().map_err(transport)?
+                }
+                Verb::Post | Verb::Put => {
+                    let mut request = match verb {
+                        Verb::Put => agent.put(address.uri().clone()),
+                        Verb::Post | Verb::Delete => agent.post(address.uri().clone()),
+                    }
+                    .header("content-type", content_type)
+                    .header("accept", "application/json");
+                    for (name, value) in &headers {
+                        request = request.header(*name, value);
+                    }
+                    request.send(&body[..]).map_err(transport)?
+                }
+            };
             answered(response, &address, &url, limit)
         })
         .await?
     }
+}
+
+/// The method of a request with a body (or a `DELETE`, which has none).
+#[derive(Debug, Clone, Copy)]
+enum Verb {
+    Post,
+    Put,
+    Delete,
 }
 
 /// `response`'s status and its body, at most `limit` bytes.

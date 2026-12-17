@@ -56,16 +56,26 @@ knows which from one list of data (`crates/registry/data/adapters.json`: today `
    it installs into `~/.localixd/npm`;
 3. checks the harnesses and tells every client what changed (`_ai.localix/harnesses/changed`).
 
-An adapter runs the agent the person installed and signed in to. The list gives each adapter
-`bind`, the variable that names the agent's command as found on PATH (`CLAUDE_CODE_EXECUTABLE`
-for `claude-acp`, `CODEX_PATH` for `codex-acp`), as its `bind` (below) unless its definition
-binds its own; without the agent on PATH the harness reads `missing`. Left to itself, an adapter
-would run its own copy of its agent, a build per platform npm installs beside it: npm on Android
-installs none (Node names the system `android`), so there it would have nothing to start.
+An adapter runs the agent the person installed and signed in to when there is one. The list
+gives each adapter `bind`, the variable that names the agent's command as found on PATH
+(`CLAUDE_CODE_EXECUTABLE` for `claude-acp`, `CODEX_PATH` for `codex-acp`), as its `bind`
+(below) unless its definition binds its own. An adapter also carries a copy of its agent, a build
+per platform npm installs beside it, and the list says how to run that copy as the agent's
+command (`own`, the arguments after the adapter's own command: `--cli` for `claude-acp`, `cli`
+for `codex-acp`). So an added adapter can run: with the agent's command found it is bound to it,
+now or at any later check; without, it runs its own copy, unbound, and reads `ready`. Each
+signs in on whichever runs: `claude-acp`'s terminal sign-ins run the adapter itself
+(`claude-acp --cli auth login`), and `codex-acp`'s `codex-login` runs its terminal with `login`.
+npm on Android installs no build (Node names the system `android`), so there no adapter is given
+`own`: one that binds its agent requires the agent's command and reads `missing` without it, with
+the agent's own install page (`url` in the list, the vendor's) for a client to link to. The
+daemon learns which by the system it runs on, and asks nothing for it.
 
 The agent's own command is also each adapter's `terminal` unless its definition names one, so a
 client can open the agent's own interactive program in a terminal of the daemon's
-([terminals](terminals.md)).
+([terminals](terminals.md)); an adapter running its own copy opens that copy instead (its
+command with `own` after it). `codex-acp`'s plan usage is asked of `codex app-server`, so it is
+known only with the person's `codex` found.
 
 npm is the person's own; with none on PATH, the daemon downloads the newest long-term-support
 Node.js from `https://nodejs.org/dist` (or `LOCALIXD_NODE_DIST`), checks it against the release's
@@ -205,6 +215,7 @@ disabled = true
 | `env`            | a table of `NAME = "value"`, names `[A-Z_][A-Z0-9_]*`                                                     | variables set for it                                                                            |
 | `passEnv`        | names, or prefixes ending in `*` (`MY_AGENT_*`)                                                           | variables of the daemon's environment it may see beyond the base set                            |
 | `bind`           | a table of `NAME = "command"`                                                                             | each variable gets the absolute path of that command as found on PATH                           |
+| `own`            | a list of strings                                                                                         | the arguments after `argv` that run the agent's program the harness carries: where a command `bind` names is not found it runs unbound, on that copy, and that is its terminal; without `own` it is `missing` |
 | `requires`       | a list of tables (below)                                                                                  | the commands it needs; decides `missing` and `outdated`                                         |
 | `covers`         | a list of registry ids                                                                                    | an agent found on PATH under one of them is this harness, not a second one                      |
 | `limits`         | a table (below)                                                                                           | where its plan usage sits: in the `_meta` it sends, or in its own program's answer              |

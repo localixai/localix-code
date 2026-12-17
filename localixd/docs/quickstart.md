@@ -71,7 +71,8 @@ Next: [protocol.md](protocol.md), from "Sessions" on.
 ## Write a relay
 
 A relay lets a browser, a phone or another machine of the same Localix Account reach a machine
-anywhere. The daemon dials out to it while it is signed in; the relay only passes bytes. The
+anywhere. The daemon dials out to it while it is signed in with remote access on; the relay only
+passes bytes. The
 minimum, as Localix Code's relay (`server/` of this repository) serves it:
 
 ```text
@@ -91,6 +92,8 @@ GET /v1/connect/<device>     check the machine is online and the same account's 
                              then give it a stream as above
 
 GET /v1/machines             bearer only: the account's machines online, as JSON
+PUT /v1/machines/self        bearer only: {"remote": false|true}, remote access turned off or on (204)
+DELETE /v1/machines/self     bearer only: the machine signed out; its row goes (204)
 
 joined sockets               pass binary frames both ways, unchanged, in order; close on text (1003)
 ```
@@ -103,8 +106,10 @@ that asks it for a stream:
   "hello": {
     "name": "ana-laptop",
     "hostname": "ana-laptop.local",
-    "version": "0.9.0",
-    "noise": "L-V9o0fNYkMVKNqsX7spBzD_9oSvxM_C7ZCZX1jLO3Q"
+    "version": "0.11.0",
+    "noise": "L-V9o0fNYkMVKNqsX7spBzD_9oSvxM_C7ZCZX1jLO3Q",
+    "admission": "account",
+    "platform": "macos"
   }
 }
 ```

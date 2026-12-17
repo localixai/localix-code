@@ -12,6 +12,10 @@ use crate::url::StreamId;
 /// minute.
 pub const LINK_SILENCE: Duration = Duration::from_secs(60);
 
+/// How long one dial of the link (the upgrade and the admission) may take by default: also how
+/// long `localixd remote on` waits for the first outcome of the link it asked for.
+pub const DIAL_TIMEOUT: Duration = Duration::from_secs(10);
+
 /// What the link is opened with.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Settings {
@@ -41,7 +45,7 @@ impl Settings {
             spare: true,
             retry_first: Duration::from_secs(1),
             retry_max: Duration::from_secs(30),
-            dial_timeout: Duration::from_secs(10),
+            dial_timeout: DIAL_TIMEOUT,
             silence: LINK_SILENCE,
             seed,
         }
@@ -129,6 +133,9 @@ pub enum Input {
     Stream(StreamKey, StreamEvent),
     /// The moment [`crate::Link::next_due`] named has come (or any later one).
     Due,
+    /// A token for the relay other than the one the link last dialled with is held: a link
+    /// waiting for one after a refusal ([`Report::TokenRefused`]) dials with it at once.
+    Token,
     /// The daemon stops the link: no more dials, everything closed.
     Stop,
 }
@@ -166,6 +173,9 @@ pub enum Effect {
     },
     /// Say how the link fares, for the log and the status file.
     Report(Report),
+    /// The relay refused the token: ask the account for a fresh one, which comes back as
+    /// [`Input::Token`] (or the sign-in ends, and the link with it).
+    RenewToken,
 }
 
 /// How the link fares, for the daemon's log; never a token or a frame.
@@ -183,6 +193,12 @@ pub enum Report {
     /// A newer link of this device took the relay (4409): not dialled again, so two daemons
     /// with one device key never take it from each other in turn.
     Replaced,
+    /// The relay refused the account's token (a 401 at the dial, a 4401 close): not dialled again
+    /// until a fresh token comes ([`Input::Token`]).
+    TokenRefused {
+        /// Why, for the log and the status file.
+        reason: String,
+    },
     /// The relay holds back this device's bytes for a while.
     Throttled {
         /// For about how long.

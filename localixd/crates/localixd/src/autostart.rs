@@ -6,7 +6,8 @@
 //! won the claim, that one is running ([`RUNNING`]) and it exits 0; `acp` waits for that line
 //! with one deadline (E5) and bridges either way. When the folder cannot hold a socket, the start
 //! fails, the line is late or another, `acp` serves in its own process as `--embedded` does, and
-//! says why in its log.
+//! says why in its log. `serve --detach` ([`detach`]) starts one the same way for a person or an
+//! install script, and says the line it waited for, or why none came with the log's last lines.
 
 use std::collections::BTreeMap;
 use std::fs::OpenOptions;
@@ -14,9 +15,9 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use localixd_core::{Level, Log};
-use localixd_os::{Native, PrivateFiles as _};
+use localixd_os::{Native, Places as _, PrivateFiles as _};
 use localixd_process::{FirstLine, Program};
-use localixd_transport::{CLIENT_MESSAGE_BYTES, Lines, Pid, Socket};
+use localixd_transport::{CLIENT_MESSAGE_BYTES, Holder, Lines, Pid, Socket};
 
 use crate::log::Logger;
 
@@ -36,6 +37,12 @@ pub const DAEMON_LOG: &str = "daemon.log";
 /// How long a started `serve` may take to say it listens: the login shell's deadline and the
 /// harnesses' version probes (each with its own deadline, all at once), with room to spare.
 const READY_WITHIN: Duration = Duration::from_secs(20);
+
+/// How many of the log's last lines a failed `serve --detach` says.
+const TAIL_LINES: usize = 12;
+
+/// The most of the log's end read for them.
+const TAIL_BYTES: u64 = 16 * 1024;
 
 /// Why no `serve` was started.
 #[derive(Debug, thiserror::Error)]
@@ -84,7 +91,7 @@ pub async fn reach(
     if let Ok(daemon) = Socket::connect_to(socket, url, CLIENT_MESSAGE_BYTES).await {
         return Some(daemon);
     }
-    let said = match start(home, socket, env).await {
+    let said = match start(home, socket, env, &["serve".to_owned()]).await {
         Ok(said) => said,
         Err(why) => {
             log.write(&Log::new(Level::Warn, "serve.not_started").with("reason", why));
@@ -106,11 +113,88 @@ pub async fn reach(
     }
 }
 
-/// Starts `serve` detached and waits for its line.
+/// `localixd serve --detach`: a `serve` of `args` started in the background as `acp` starts one,
+/// its line said on stdout once it answers (or that one runs already), exit 0; else why not and
+/// the log's last lines on stderr, exit 1.
+pub fn detach(args: &[String]) -> std::process::ExitCode {
+    let env = Native::environment();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build();
+    let said = match runtime {
+        Ok(runtime) => runtime.block_on(detached(&env, args)),
+        Err(error) => Err(format!(
+            "localixd: serve did not start: the runtime: {error}"
+        )),
+    };
+    let (failed, code, text) = match said {
+        Ok(line) => (false, 0, line),
+        Err(words) => (true, 1, words),
+    };
+    let text = format!("{}\n", text.trim_end());
+    let written = if failed {
+        std::io::Write::write_all(&mut std::io::stderr(), text.as_bytes())
+    } else {
+        std::io::Write::write_all(&mut std::io::stdout(), text.as_bytes())
+    };
+    drop(written);
+    std::process::ExitCode::from(code)
+}
+
+/// The line of the `serve` that answers now: the one running, else one started detached.
+async fn detached(env: &BTreeMap<String, String>, args: &[String]) -> Result<String, String> {
+    let failed = |why: &dyn std::fmt::Display| format!("localixd: serve did not start: {why}");
+    let home = crate::boot::home(env).map_err(|error| failed(&error))?;
+    let socket = home.join("daemon.sock");
+    if let Ok(Some(Holder { pid })) = Socket::holder(&socket).await {
+        return Ok(format!("{RUNNING}{} ({})", socket.display(), Pid(pid)));
+    }
+    start(&home, &socket, env, args).await.map_err(|why| {
+        let tail = last_lines(&log_file(&home, env));
+        if tail.is_empty() {
+            failed(&why)
+        } else {
+            format!("{}\nThe log's last lines:\n{tail}", failed(&why))
+        }
+    })
+}
+
+/// The log a detached `serve` of `home` writes.
+fn log_file(home: &Path, env: &BTreeMap<String, String>) -> PathBuf {
+    env.get("LOCALIXD_LOG_FILE")
+        .map_or_else(|| home.join(DAEMON_LOG), PathBuf::from)
+}
+
+/// The last [`TAIL_LINES`] lines of `path`, read from at most its last [`TAIL_BYTES`]; nothing
+/// when it cannot be read.
+fn last_lines(path: &Path) -> String {
+    use std::io::{Read as _, Seek as _, SeekFrom};
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return String::new();
+    };
+    let size = file.metadata().map_or(0, |found| found.len());
+    let mut bytes = Vec::new();
+    let read = file
+        .seek(SeekFrom::Start(size.saturating_sub(TAIL_BYTES)))
+        .and_then(|_| file.take(TAIL_BYTES).read_to_end(&mut bytes));
+    if read.is_err() {
+        return String::new();
+    }
+    let text = String::from_utf8_lossy(&bytes);
+    let lines: Vec<&str> = text
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .collect();
+    let from = lines.len().saturating_sub(TAIL_LINES);
+    lines.get(from..).unwrap_or_default().join("\n")
+}
+
+/// Starts `serve` (`args`, its name first) detached and waits for its line.
 async fn start(
     home: &Path,
     socket: &Path,
     env: &BTreeMap<String, String>,
+    args: &[String],
 ) -> Result<String, NotStarted> {
     if !Socket::fits(socket) {
         return Err(NotStarted::SocketPath(socket.to_owned()));
@@ -118,11 +202,11 @@ async fn start(
     let file = crate::watch::program_file(env).map_err(NotStarted::Program)?;
     let mut passed = env.clone();
     passed.insert(DETACHED.to_owned(), "1".to_owned());
-    let log = passed
-        .entry("LOCALIXD_LOG_FILE".to_owned())
-        .or_insert_with(|| home.join(DAEMON_LOG).to_string_lossy().into_owned())
-        .clone();
-    let log = PathBuf::from(log);
+    let log = log_file(home, env);
+    passed.insert(
+        "LOCALIXD_LOG_FILE".to_owned(),
+        log.to_string_lossy().into_owned(),
+    );
     // What is not a log line (a panic's message) goes to the same file.
     let mut options = OpenOptions::new();
     options.create(true).append(true);
@@ -130,10 +214,7 @@ async fn start(
         path: log.clone(),
         source,
     })?;
-    let program = Program::new(file)
-        .args(["serve"])
-        .env(passed.iter())
-        .cwd(home);
+    let program = Program::new(file).args(args).env(passed.iter()).cwd(home);
     let started = localixd_process::detach(&program, errors).await?;
     match started.first_line(READY_WITHIN).await? {
         FirstLine::Said(line) if line.starts_with(SERVING) || line.starts_with(RUNNING) => Ok(line),
@@ -160,4 +241,26 @@ fn say(what: &str, socket: &Path, pid: Option<u32>) {
     let said = std::io::Write::write_all(&mut stdout, line.as_bytes())
         .and_then(|()| std::io::Write::flush(&mut stdout));
     drop(said);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_failed_start_says_the_logs_last_lines_only() {
+        let folder = std::env::temp_dir().join(format!("localixd-tail-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let log = folder.join(DAEMON_LOG);
+        let lines: Vec<String> = (0..40).map(|at| format!("line {at}")).collect();
+        std::fs::write(&log, format!("{}\n\n", lines.join("\n"))).unwrap();
+        let tail = last_lines(&log);
+        assert_eq!(tail.lines().count(), TAIL_LINES);
+        assert!(
+            tail.starts_with("line 28\n") && tail.ends_with("line 39"),
+            "{tail}"
+        );
+        assert_eq!(last_lines(&folder.join("none.log")), "");
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
 }

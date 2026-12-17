@@ -40,6 +40,70 @@ pub mod close {
     pub const TOO_LARGE: u16 = 1008;
 }
 
+/// How a machine admits the account's devices, said in its hello (`docs/link.md`, "Admission",
+/// `daemon.toml`'s `[relay] admission`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Admission {
+    /// Every device signed in to the same account reaches the machine: the relay vouches for
+    /// each end's account. The default.
+    #[default]
+    Account,
+    /// Only the devices the account's trust log holds, each let in by a person's approval (six
+    /// digits, `localixd devices approve`): what every machine before 0.11.0 did.
+    Log,
+}
+
+impl Admission {
+    /// Its word on the wire and in `daemon.toml`.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Account => "account",
+            Self::Log => "log",
+        }
+    }
+}
+
+/// What a machine runs on, said in its hello: the account's list shows an icon and a hint by it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Platform {
+    /// macOS.
+    Macos,
+    /// Linux.
+    Linux,
+    /// Windows.
+    Windows,
+    /// Android.
+    Android,
+}
+
+impl Platform {
+    /// The platform of the system named `os` (as Rust names it in its `OS` constant), if it is
+    /// one the relay knows.
+    #[must_use]
+    pub fn of(os: &str) -> Option<Self> {
+        match os {
+            "macos" => Some(Self::Macos),
+            "linux" => Some(Self::Linux),
+            "windows" => Some(Self::Windows),
+            "android" => Some(Self::Android),
+            _ => None,
+        }
+    }
+
+    /// Its word on the wire.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Macos => "macos",
+            Self::Linux => "linux",
+            Self::Windows => "windows",
+            Self::Android => "android",
+        }
+    }
+}
+
 /// Whether `authority` (`host[:port]`) names this machine.
 fn loopback(authority: &str) -> bool {
     let host = if let Some(bracketed) = authority.strip_prefix('[') {
@@ -143,6 +207,13 @@ impl RelayUrl {
     #[must_use]
     pub fn machines(&self) -> String {
         format!("{}/v1/machines", self.address())
+    }
+
+    /// This machine's row in the account's computers, `https://<relay>/v1/machines/self`: `PUT`
+    /// says remote access was turned on or off, `DELETE` takes the row away at a sign-out.
+    #[must_use]
+    pub fn machine_self(&self) -> String {
+        format!("{}/v1/machines/self", self.address())
     }
 
     /// The account's trust log's entries after the place `after`, `GET` (`docs/link.md`).

@@ -15,14 +15,17 @@
 //! [`Input::Account`]: crate::Input::Account
 //! [`Input::AccountChanged`]: crate::Input::AccountChanged
 
-use localixd_contracts::access::{Capability, Decision};
+use localixd_contracts::access::{Capability, Decision, RefusalReason};
 use localixd_contracts::acp::Error;
 use localixd_contracts::ext::Bare;
 use localixd_contracts::ext::account::{AuthBeginParams, AuthCancelParams, AuthSnapshot};
 use localixd_contracts::ext::notifications::{AuthChangedNote, Notify};
+use localixd_contracts::ext::remote::RemoteSetParams;
 use localixd_contracts::ext::trust::{TrustRequestNote, TrustState};
+use localixd_contracts::ids::DeviceId;
 use serde_json::{Value, json};
 
+use crate::access::refusal;
 use crate::access::touches::{Touched, Touches};
 use crate::io::{AccountAnswer, AccountAsk};
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
@@ -45,6 +48,8 @@ pub enum Call {
     SignOut(Bare),
     /// `_ai.localix/machines/list`.
     Machines(Bare),
+    /// `_ai.localix/remote/set`.
+    Remote(RemoteSetParams),
     /// `_ai.localix/trust/*`.
     Trust(trust::Call),
 }
@@ -57,6 +62,7 @@ impl Family for Call {
             "_ai.localix/auth/cancel" => params(given).map(Self::Cancel),
             "_ai.localix/auth/signOut" => params(given).map(Self::SignOut),
             "_ai.localix/machines/list" => params(given).map(Self::Machines),
+            "_ai.localix/remote/set" => params(given).map(Self::Remote),
             _ => {
                 return match trust::Call::parse(method, given) {
                     Parsed::Mine(call) => Parsed::Mine(call.map(Self::Trust)),
@@ -73,6 +79,7 @@ impl Family for Call {
             Self::Cancel(_) => "_ai.localix/auth/cancel",
             Self::SignOut(_) => "_ai.localix/auth/signOut",
             Self::Machines(_) => "_ai.localix/machines/list",
+            Self::Remote(_) => "_ai.localix/remote/set",
             Self::Trust(call) => call.method(),
         }
     }
@@ -87,6 +94,7 @@ impl Touches for Call {
             | Self::Cancel(_)
             | Self::SignOut(_)
             | Self::Machines(_)
+            | Self::Remote(_)
             | Self::Trust(_) => Touched::NOTHING,
         }
     }
@@ -176,6 +184,12 @@ impl Account {
     }
 }
 
+/// Whether `conn` is a client on this machine: the socket's or the embedded bridge's `local`.
+/// Remote access is that machine's own switch (`docs/link.md`, "Remote access").
+fn at_this_machine(world: &World, conn: ConnId) -> bool {
+    (world.peers().get(conn)).is_some_and(|peer| peer.grant().device == DeviceId::local())
+}
+
 /// Whether the device of `conn` may manage the account (start, end or cancel a sign-in).
 fn manages(world: &World, conn: ConnId) -> bool {
     (world.peers().get(conn))
@@ -210,12 +224,20 @@ impl Machine for Account {
     type HarnessNote = machine::Unfilled;
 
     fn call(&mut self, world: &mut World, from: Caller, call: Call) {
+        // Remote access is the computer's own switch: a device that came through the relay
+        // would end its own way in (S1, `docs/link.md`, "Remote access").
+        if matches!(call, Call::Remote(_)) && !at_this_machine(world, from.conn) {
+            let refused = refusal(RefusalReason::NotHere, Some(Capability::AccountManage));
+            world.answer(from.conn, from.req, Err(refused));
+            return;
+        }
         let ask = match call {
             Call::Status(_) => AccountAsk::Status,
             Call::Begin(begin) => AccountAsk::Begin(begin.how),
             Call::Cancel(cancel) => AccountAsk::Cancel(cancel.attempt_id),
             Call::SignOut(_) => AccountAsk::SignOut,
             Call::Machines(_) => AccountAsk::Machines,
+            Call::Remote(set) => AccountAsk::Remote(set.on),
             Call::Trust(call) => AccountAsk::Trust(call.ask()),
         };
         let asked = world.ask(machine::Waiting::Account(Waiting(from)), Dest::Machine);

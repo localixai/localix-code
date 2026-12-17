@@ -256,6 +256,9 @@ impl Terminals {
                 .with("terminal", terminal.id.as_str())
                 .with("code", ended.code.unwrap_or(-1)),
         );
+        // A terminal a client closed ends by that close (SIGHUP): its program's code is the
+        // signal's echo, not news, so it is told closed (`stopped`), with no code or signal.
+        let ended = if closing { Ended::CLOSED } else { ended };
         terminal.ended(world, ended);
         if closing {
             self.open.remove(at);

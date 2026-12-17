@@ -231,10 +231,12 @@ impl Terminal {
         if !self.reachable(world, conn) {
             return;
         }
+        let closed = matches!(&self.life, Life::Ended(ended) if ended.stopped);
         let exited = TerminalExited {
             terminal_id: self.id.clone(),
             code: end.code,
             signal: end.signal,
+            closed: closed.then_some(True),
         };
         if let Ok(params) = world.serialized(&exited) {
             world.notify(conn, EXITED, params);

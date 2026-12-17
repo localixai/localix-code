@@ -6,7 +6,9 @@
 //! The two refreshes spend one refresh token, which the issuer may rotate: one is in flight at a
 //! time, so neither ever sends a token the other's answer replaced. A refresh the issuer refuses
 //! (`invalid_grant`) is the sign-in's end, as the account's own is; any other failure is retried
-//! after 5 s, doubling to 300 s. A sign-out or a needed login drops it with the session.
+//! after 5 s, doubling to 300 s. A token the relay refused is renewed at once (`relay_refused`),
+//! so a link never dials again with one the relay will not take. A sign-out or a needed login
+//! drops it with the session.
 
 use localixd_contracts::ext::account::CLIENT_ID;
 use localixd_contracts::time::Now;
@@ -139,6 +141,18 @@ impl Account {
         if let Some(stored) = rotated {
             out.push(Effect::Save(Some(stored)));
         }
+    }
+
+    /// The relay refused `token`: when it is the one held and no refresh is in flight, the next
+    /// refresh is now, whatever the token's own end said (a machine asleep past it). A word about
+    /// a token already replaced changes nothing, so one refusal asks one refresh (E5).
+    pub(crate) fn relay_refused(&mut self, now: Now, token: &Secret) {
+        self.with_relay(|relay| {
+            let held = relay.token.as_ref() == Some(token);
+            if held && matches!(relay.step, Refresh::At(_)) {
+                relay.step = Refresh::At(now);
+            }
+        });
     }
 
     fn with_relay(&mut self, change: impl FnOnce(&mut Relay)) {

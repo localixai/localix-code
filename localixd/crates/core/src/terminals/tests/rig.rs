@@ -111,6 +111,8 @@ pub(super) struct Rig {
     pub(super) frames: Vec<TerminalFrame>,
     /// What else each connection heard of a terminal's program, in order: its method and params.
     pub(super) events: Vec<(u64, String, Value)>,
+    /// How each connection was told a terminal's program ended, in order, without its id.
+    pub(super) exits: Vec<(u64, Value)>,
     /// What the PTYs were asked to open as and resized to, in order.
     pub(super) pty: Vec<TerminalCall>,
 }
@@ -161,6 +163,7 @@ impl Rig {
             sent: Vec::new(),
             frames: Vec::new(),
             events: Vec::new(),
+            exits: Vec::new(),
             pty: Vec::new(),
         }
     }
@@ -283,7 +286,11 @@ impl Rig {
                 seen.apply(&frame);
                 self.frames.push(frame);
             }
-            "_ai.localix/terminals/exited" => {}
+            "_ai.localix/terminals/exited" => {
+                let mut end = params.clone();
+                end.as_object_mut().unwrap().remove("terminalId");
+                self.exits.push((conn, end));
+            }
             "_ai.localix/terminals/title"
             | "_ai.localix/terminals/folder"
             | "_ai.localix/terminals/bell"

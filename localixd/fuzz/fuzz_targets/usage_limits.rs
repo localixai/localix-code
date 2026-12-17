@@ -33,8 +33,16 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     for (window, used_of, unit) in [
-        (WindowAt::One(vec!["kind".to_owned()]), UsedOf::One, ResetsIn::Seconds),
-        (WindowAt::Each(vec!["windows".to_owned()]), UsedOf::Hundred, ResetsIn::Milliseconds),
+        (
+            WindowAt::One(vec!["kind".to_owned()]),
+            UsedOf::One,
+            ResetsIn::Seconds,
+        ),
+        (
+            WindowAt::Each(vec!["windows".to_owned()]),
+            UsedOf::Hundred,
+            ResetsIn::Milliseconds,
+        ),
         (WindowAt::Each(Vec::new()), UsedOf::One, ResetsIn::Seconds),
     ] {
         for window in limits(window, used_of, unit).read(&meta, 1_764_288_000_000) {

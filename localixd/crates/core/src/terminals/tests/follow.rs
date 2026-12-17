@@ -112,3 +112,43 @@ fn a_device_that_may_reach_no_terminal_hears_nothing_though_it_follows() {
     );
     assert_eq!(heard(&mut rig, STRANGER), Vec::new());
 }
+
+/// "A sign-in the person cancelled is not an event": a terminal a client closed ends by that
+/// close (SIGHUP, so the program's code is the signal's echo, 129); a follower hears it closed,
+/// with no code to read as a failure. A program that ends of itself still says how.
+#[test]
+fn a_closed_terminal_is_told_closed_and_not_by_its_programs_echo() {
+    let (mut rig, id) = opened();
+    follow(&mut rig, 2, true);
+    let close = json!({ "terminalId": id });
+    assert_eq!(
+        rig.call(1, "_ai.localix/terminals/close", close),
+        Ok(json!({}))
+    );
+    let echo = TerminalEvent::Exited(Ended {
+        code: Some(129),
+        signal: None,
+        stopped: false,
+    });
+    rig.terminals.heard(&mut rig.world, &id, echo);
+    assert_eq!(rig.settle(), Vec::new());
+    let ends: Vec<Value> = (rig.exits.iter())
+        .filter(|(conn, _)| *conn == 2)
+        .map(|(_, end)| end.clone())
+        .collect();
+    assert_eq!(ends, [json!({ "closed": true })]);
+    let (mut rig, id) = opened();
+    follow(&mut rig, 2, true);
+    let failed = TerminalEvent::Exited(Ended {
+        code: Some(129),
+        signal: None,
+        stopped: false,
+    });
+    rig.terminals.heard(&mut rig.world, &id, failed);
+    assert_eq!(rig.settle(), Vec::new());
+    let ends: Vec<Value> = (rig.exits.iter())
+        .filter(|(conn, _)| *conn == 2)
+        .map(|(_, end)| end.clone())
+        .collect();
+    assert_eq!(ends, [json!({ "code": 129 })]);
+}

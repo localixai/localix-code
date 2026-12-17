@@ -65,8 +65,18 @@ fn run(seed: u64) -> Result<Vec<(u64, Seen)>, String> {
         .map_err(|error| error.to_string())?;
     runtime.block_on(async move {
         let home = tempfile::tempdir().unwrap();
-        // The account stays signed in for the whole run; its sender lives as long as the run.
-        let (_account, token) = watch::channel(Some(Secret::new("the-credential".to_owned())));
+        // The account stays signed in for the whole run, and answers a token the relay refused
+        // with a fresh one after `RENEW_MS`; its sender lives as long as the run.
+        let (account, token) = watch::channel(Some(Secret::new("the-credential".to_owned())));
+        let (renew, mut refused) = mpsc::channel::<Secret>(4);
+        tokio::spawn(async move {
+            let mut fresh = 0_u64;
+            while refused.recv().await.is_some() {
+                tokio::time::sleep(Duration::from_millis(check::RENEW_MS)).await;
+                fresh += 1;
+                account.send_replace(Some(Secret::new(format!("the-credential-{fresh}"))));
+            }
+        });
         let env = BTreeMap::new();
         let (mailbox, _shell) = mpsc::channel(1);
         let (to, mut from) = mpsc::channel(MOST_EVENTS);
@@ -86,6 +96,9 @@ fn run(seed: u64) -> Result<Vec<(u64, Seen)>, String> {
             identity: Arc::new(KeyPair::from_secret(&[7; 32])),
             device: Arc::new(DeviceKey::from_seed(&[9; 32])),
             trust: None,
+            admits: localixd_contracts::relay::Admission::Log,
+            renew: Some(crate::account::Renewer::new(renew)),
+            state: None,
         };
         let (link, _desk, running) = start_on(setup, Box::new(relay)).await.unwrap();
         let steps = Arc::new(AtomicU64::new(0));

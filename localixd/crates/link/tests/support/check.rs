@@ -1,6 +1,7 @@
 //! The link's simple model (V1), held against every step of a run: what the status says is true,
 //! no stream leaks, at most one spare, every redial on the backoff's bounds or the relay's restart
-//! wait, no dial once a newer link replaced this one, nothing after Stop.
+//! wait, no dial once a newer link replaced this one, nothing after Stop, and a refused token
+//! never dialled again: a fresh one asked for once since the last up, the next dial on a token.
 //! Shared by the properties (`model.rs`) and the simulation (`sim.rs`).
 
 #![allow(dead_code, reason = "each test file uses part of the model")]
@@ -30,6 +31,15 @@ enum Over {
     Stopped,
 }
 
+/// Where the relay's refusals of the token stand.
+#[derive(Debug, Default, Clone, Copy)]
+struct Token {
+    /// The relay refused it, and the link waits for a fresh one.
+    awaiting: bool,
+    /// A fresh one was asked for since the last up.
+    renewed: bool,
+}
+
 /// What the model knows of one run.
 #[derive(Debug, Default)]
 pub(crate) struct Model {
@@ -47,6 +57,8 @@ pub(crate) struct Model {
     over: Over,
     /// The wait the relay said before its restart, on the open link.
     restart_ms: Option<u64>,
+    /// Where the relay's refusals of the token stand.
+    token: Token,
     pub(crate) streams: BTreeMap<StreamKey, (Target, Phase)>,
     seen: BTreeSet<StreamKey>,
     /// Every key ever dialled, in order, for a run to pick from.
@@ -112,7 +124,9 @@ impl Model {
         let said_down = out.iter().any(|effect| {
             matches!(
                 effect,
-                Effect::Report(Report::Down { .. } | Report::Replaced)
+                Effect::Report(
+                    Report::Down { .. } | Report::Replaced | Report::TokenRefused { .. }
+                )
             )
         });
         if was_dropped && !said_down {
@@ -126,7 +140,7 @@ impl Model {
         if spares > 1 {
             return Err(format!("{spares} spares"));
         }
-        if self.over == Over::No && link.next_due().is_none() {
+        if self.over == Over::No && !self.token.awaiting && link.next_due().is_none() {
             return Err("a started link with nothing due".to_owned());
         }
         Ok(())
@@ -158,6 +172,7 @@ impl Model {
                 if self.said_up || self.over == Over::Replaced {
                     return Err("a dial while up or replaced".to_owned());
                 }
+                self.dialled_on(input)?;
                 if !self.dials.is_empty() && !std::mem::take(&mut self.armed) {
                     self.wait_ms = (self.wait_ms * 2).min(self.most_ms);
                 }
@@ -175,6 +190,7 @@ impl Model {
                     return Err(format!("Up said on {input:?}"));
                 }
                 self.said_up = true;
+                self.token.renewed = false;
                 self.wait_ms = self.first_ms;
                 self.ups += 1;
             }
@@ -202,6 +218,9 @@ impl Model {
                 }
             }
             Effect::Report(Report::Refused { .. }) => {}
+            Effect::Report(Report::TokenRefused { .. }) | Effect::RenewToken => {
+                self.token_effect(effect)?;
+            }
             Effect::DialStream { key, target, .. } => {
                 if !self.seen.insert(*key) {
                     return Err(format!("{key:?} dialled twice"));
@@ -222,6 +241,35 @@ impl Model {
                 other => return Err(format!("adopted {key:?} from {other:?}")),
             },
         }
+        Ok(())
+    }
+
+    /// A dial of the link on `input`: never with the token the relay refused.
+    fn dialled_on(&mut self, input: Option<&Input>) -> Result<(), String> {
+        if self.token.awaiting && !matches!(input, Some(Input::Token)) {
+            return Err(format!("a refused token dialled again on {input:?}"));
+        }
+        self.token.awaiting = false;
+        Ok(())
+    }
+
+    /// A refused token said, or a fresh one asked for: the next dial is the token's, not the
+    /// backoff's (it doubles nothing), and a fresh one is asked once since the last up.
+    fn token_effect(&mut self, effect: &Effect) -> Result<(), String> {
+        if matches!(effect, Effect::RenewToken) {
+            if !self.token.awaiting || std::mem::replace(&mut self.token.renewed, true) {
+                return Err("a fresh token asked twice, or with no refusal".to_owned());
+            }
+            return Ok(());
+        }
+        if self.armed || self.token.awaiting {
+            return Err("a refusal with no dial before it".to_owned());
+        }
+        self.armed = true;
+        self.token.awaiting = true;
+        self.said_up = false;
+        self.restart_ms = None;
+        self.downs += 1;
         Ok(())
     }
 

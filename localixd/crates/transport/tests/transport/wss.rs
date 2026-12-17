@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use futures::{SinkExt as _, StreamExt as _};
 use localixd_transport::{
-    ControlEvent, DialError, MOST_BUFFERED, StreamEnd, dial_control, dial_stream,
+    ControlEvent, DialError, MOST_BUFFERED, StreamEnd, WORD_MOST, dial_control, dial_stream,
 };
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
@@ -61,18 +61,54 @@ async fn a_frame_crosses_both_ways_after_the_admission() {
 }
 
 #[tokio::test]
+async fn the_relays_one_word_before_the_first_frame_is_kept_and_read_apart() {
+    let (url, mut accepted) = serve(Relay::FINE).await;
+    let (_sender, mut frames) = dial_stream(to(&url, 1024)).await.unwrap().split();
+    let mut socket = accepted.recv().await.unwrap().socket;
+    assert_eq!(frames.word(), None, "nothing said yet");
+    socket
+        .send(Message::text(r#"{"client":"member"}"#))
+        .await
+        .unwrap();
+    socket.send(Message::Binary(vec![9].into())).await.unwrap();
+    assert_eq!(frames.next().await, Some(vec![9]), "the word is no frame");
+    assert_eq!(frames.word(), Some(r#"{"client":"member"}"#));
+}
+
+#[tokio::test]
 async fn a_text_frame_on_a_stream_closes_it_1003_and_one_past_its_bound_1008() {
     let (url, mut accepted) = serve(Relay::FINE).await;
-    for (sent, code, reason) in [
-        (Message::text("{}"), 1003, "binary frames only"),
+    let word = || Message::text(r#"{"client":"guest"}"#);
+    let long = Message::text("x".repeat(WORD_MOST + 1));
+    let wide = 1024;
+    for (most, before, sent, code, reason) in [
+        // A text after a frame, a second word, a word past its bound: not the relay's one word.
         (
+            wide,
+            Some(Message::Binary(vec![1].into())),
+            word(),
+            1003,
+            "binary frames only",
+        ),
+        (wide, Some(word()), word(), 1003, "binary frames only"),
+        (wide, None, long, 1003, "binary frames only"),
+        (
+            16,
+            None,
             Message::Binary(vec![0; 17].into()),
             1008,
             "message too large",
         ),
     ] {
-        let (_sender, mut frames) = dial_stream(to(&url, 16)).await.unwrap().split();
+        let (_sender, mut frames) = dial_stream(to(&url, most)).await.unwrap().split();
         let mut socket = accepted.recv().await.unwrap().socket;
+        let was_frame = matches!(before, Some(Message::Binary(_)));
+        if let Some(before) = before {
+            socket.send(before).await.unwrap();
+        }
+        if was_frame {
+            assert_eq!(frames.next().await, Some(vec![1]));
+        }
         socket.send(sent).await.unwrap();
         assert_eq!(frames.next().await, None);
         let here = StreamEnd::Here {

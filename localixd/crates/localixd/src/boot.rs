@@ -18,45 +18,10 @@ use localixd_os::{Native, Places as _, PrivateFiles as _};
 
 use crate::probes::Probes;
 
+mod error;
 mod named;
 
-/// Why the daemon could not start.
-#[derive(Debug, thiserror::Error)]
-pub enum BootError {
-    /// Its folder could not be made private.
-    #[error("{}: {source}", path.display())]
-    Home {
-        /// The folder.
-        path: PathBuf,
-        /// What the system said.
-        #[source]
-        source: std::io::Error,
-    },
-    /// A configuration file could not be read.
-    #[error("{}: {source}", path.display())]
-    Read {
-        /// The file.
-        path: PathBuf,
-        /// What the system said.
-        #[source]
-        source: std::io::Error,
-    },
-    /// A configuration file says something the daemon does not take.
-    #[error("{}: {source}", path.display())]
-    Config {
-        /// The file.
-        path: PathBuf,
-        /// What is wrong (boxed: it is large, and an error is passed up by value).
-        #[source]
-        source: Box<localixd_config::ConfigError>,
-    },
-    /// The harnesses' sources do not merge.
-    #[error("harnesses: {0}")]
-    Merge(#[from] localixd_config::MergeError),
-    /// The store could not be opened.
-    #[error("the store: {0}")]
-    Store(#[from] localixd_store::Error),
-}
+pub use error::BootError;
 
 /// The daemon's own folder (`LOCALIXD_HOME`, else the system's, `localixd_os::Places`: on Unix
 /// `~/.localixd`), made and kept its owner's alone (0700 on Unix, S4).
@@ -238,11 +203,13 @@ pub async fn harnesses_with(
     // Found already installed here, from the registry's cache and with no network, each with
     // the registry's icon.
     let detected = crate::registry::detected_at_start(home, env).await;
-    // Each known adapter's `limits`, `subagents` and the agent it runs (`bind`), from the built-in
-    // data (D1), where its definition has none; the person's entries come after and may change
-    // them.
+    // Each known adapter's `limits`, `subagents`, the agent it runs (`bind`) and the copy it
+    // carries (`own`), from the built-in data (D1), where its definition has none; the person's
+    // entries come after and may change them.
     let adapters = localixd_registry::adapters::built_in();
-    let installed = localixd_registry::adapters::ruled(&adapters, installed.definitions());
+    // An adapter runs the copy of its agent it carries where this system has builds of it.
+    let carried = crate::registry::this_platform().is_some();
+    let installed = localixd_registry::adapters::ruled(&adapters, installed.definitions(), carried);
     // And how each signs in in a terminal (`signIn`), from the built-in data likewise.
     let sign_ins = localixd_registry::sign_in::built_in();
     let installed = localixd_registry::sign_in::ruled(&sign_ins, &installed);
@@ -251,7 +218,7 @@ pub async fn harnesses_with(
         Some(cache) => cache.fill_icons(installed),
         None => installed,
     };
-    let detected = localixd_registry::adapters::ruled(&adapters, &detected);
+    let detected = localixd_registry::adapters::ruled(&adapters, &detected, carried);
     let detected = localixd_registry::sign_in::ruled(&sign_ins, &detected);
     let sources = Sources {
         config: &config,

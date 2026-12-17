@@ -1,9 +1,11 @@
 //! The relay's client side, as `serve` keeps it while the relay is on: the account's machines
-//! listed (`GET /v1/machines` with the account's token), each only while the account's trust log
-//! holds it with the key it says, and a local client carried to one, end-to-end encrypted to the
-//! Noise key the log holds for it (`crate::trust`). Each call reads the token as it is now
-//! (`crate::account`), so a sign-in, a refresh and a sign-out reach it with no restart; nothing
-//! is kept here.
+//! listed (`GET /v1/machines` with the account's token), and a local client carried to one,
+//! end-to-end encrypted to its Noise key. By the log, a machine is listed and reached only while
+//! the account's trust log holds it with the key it says (`crate::trust`); by account
+//! (`docs/link.md`, "Admission by account or by the log"), the relay vouches for each machine's
+//! account and its key is the one the relay lists. Each call reads the token as it is now
+//! (`crate::account`), so a sign-in, a refresh and a sign-out reach it with no restart, and a 401
+//! says the token was refused, which the account renews; nothing is kept here.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -48,6 +50,8 @@ pub struct Machines {
     own: String,
     http: localixd_http::Client,
     trust: TrustHandle,
+    admits: localixd_contracts::relay::Admission,
+    renew: crate::account::Renewer,
 }
 
 /// What [`Machines::new`] is made of besides the folder and the log.
@@ -62,8 +66,12 @@ pub struct MachinesSetup {
     pub identity: Arc<KeyPair>,
     /// The daemon's device key.
     pub device: Arc<DeviceKey>,
-    /// The account's trust log: who the machines are, and their keys.
+    /// The account's trust log: who the machines are, and their keys, by the log.
     pub trust: TrustHandle,
+    /// How this machine admits, and so how it trusts the others: by account or by the log.
+    pub admission: localixd_contracts::relay::Admission,
+    /// Where a refused token is said.
+    pub renew: crate::account::Renewer,
 }
 
 impl Machines {
@@ -79,6 +87,8 @@ impl Machines {
             identity: setup.identity,
             http: localixd_http::Client::new(LIST_WITHIN),
             trust: setup.trust,
+            admits: setup.admission,
+            renew: setup.renew,
         }
     }
 
@@ -97,30 +107,49 @@ impl Machines {
         waited.ok()?.ok().and_then(|now| now.clone())
     }
 
-    /// `_ai.localix/machines/list`: the account's machines online that its trust log holds
-    /// with the Noise key they say now, this one left out.
-    pub async fn list(&self) -> AccountAnswer {
-        let Some(token) = self.token().await else {
-            return AccountAnswer::Refused(SIGNED_OUT.to_owned());
-        };
+    /// The relay's list of the account's machines online, this one left out: by the log, only
+    /// those its trust log holds with the Noise key they say now.
+    async fn listed(&self) -> Result<Vec<frames::Listed>, AccountAnswer> {
+        let token =
+            (self.token().await).ok_or_else(|| AccountAnswer::Refused(SIGNED_OUT.into()))?;
         let url = self.relay.machines();
         let (status, body) = match self.http.get_bearer(&url, token.expose(), LIST_MOST).await {
             Ok(answer) => answer,
-            Err(error) => return AccountAnswer::Failed(format!("the relay: {error}")),
+            Err(error) => return Err(AccountAnswer::Failed(format!("the relay: {error}"))),
         };
         match status {
             200 => {}
-            401 => return AccountAnswer::Refused(TOKEN_REFUSED.to_owned()),
-            status => return AccountAnswer::Failed(format!("the relay answered {status}")),
+            401 => {
+                self.renew.refused(token.expose());
+                return Err(AccountAnswer::Refused(TOKEN_REFUSED.to_owned()));
+            }
+            status => {
+                return Err(AccountAnswer::Failed(format!(
+                    "the relay answered {status}"
+                )));
+            }
         }
-        let listed = match frames::machines(&body) {
+        let listed = frames::machines(&body)
+            .map_err(|why| AccountAnswer::Failed(format!("the relay's list: {why}")))?;
+        let by_account = self.by_account();
+        Ok(listed
+            .into_iter()
+            .filter(|listed| listed.device != self.own)
+            .filter(|listed| {
+                by_account || self.trust.noise_of(&listed.device) == Some(listed.noise)
+            })
+            .collect())
+    }
+
+    /// `_ai.localix/machines/list`: the account's machines online that this machine trusts
+    /// ([`Self::listed`]), this one left out.
+    pub async fn list(&self) -> AccountAnswer {
+        let listed = match self.listed().await {
             Ok(listed) => listed,
-            Err(why) => return AccountAnswer::Failed(format!("the relay's list: {why}")),
+            Err(refused) => return refused,
         };
         let machines = listed
             .into_iter()
-            .filter(|listed| listed.device != self.own)
-            .filter(|listed| self.trust.noise_of(&listed.device) == Some(listed.noise))
             .filter_map(|listed| {
                 Some(AccountMachine {
                     device: MachineId::try_from(listed.device).ok()?,
@@ -139,6 +168,34 @@ impl Machines {
         }))
     }
 
+    /// Whether this machine trusts the account's machines by account rather than by the log.
+    fn by_account(&self) -> bool {
+        self.admits == localixd_contracts::relay::Admission::Account
+    }
+
+    /// The Noise key `device` is reached by: the trust log's, by the log; the relay's list's, by
+    /// account, where the relay vouches for its account.
+    async fn noise_of(&self, device: &MachineId) -> Result<[u8; 32], String> {
+        if self.by_account() {
+            let listed = self.listed().await.map_err(|refused| {
+                if let AccountAnswer::Refused(words) | AccountAnswer::Failed(words) = refused {
+                    return words;
+                }
+                format!("the relay's list: {refused:?}")
+            })?;
+            return (listed.into_iter())
+                .find(|listed| listed.device == device.as_str())
+                .map(|listed| listed.noise)
+                .ok_or_else(|| format!("machine {device} is not online for this account"));
+        }
+        self.trust.noise_of(device.as_str()).ok_or_else(|| {
+            format!(
+                "machine {device} is not in the account's trust log: localixd devices lists the \
+                 devices it holds"
+            )
+        })
+    }
+
     /// Carries a local client's `lines` to `device`: `IK` to the Noise key the account's trust
     /// log holds for it, then sealed both ways (`localixd acp --machine`).
     pub async fn carry(&self, device: MachineId, (mut to_client, mut from_client): Lines) {
@@ -149,13 +206,7 @@ impl Machines {
             if device.as_str() == self.own {
                 return Err("that is this machine: localixd acp reaches it".to_owned());
             }
-            let key = self.trust.noise_of(device.as_str()).ok_or_else(|| {
-                format!(
-                    "machine {device} is not in the account's trust log: localixd devices lists \
-                     the devices it holds"
-                )
-            })?;
-            let key = PublicKey::from_bytes(key);
+            let key = PublicKey::from_bytes(self.noise_of(&device).await?);
             let token = self.token().await.ok_or_else(|| SIGNED_OUT.to_owned())?;
             let mut socket = connect(&self.relay, token.expose(), &self.admission, &device)
                 .await
@@ -164,7 +215,7 @@ impl Machines {
             let channel = pipe::open(
                 (&mut socket.0, &mut socket.1),
                 keys,
-                (&first, &self.trust),
+                (&first, (!self.by_account()).then_some(&self.trust)),
                 &device,
             )
             .await?;

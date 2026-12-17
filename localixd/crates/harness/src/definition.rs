@@ -186,6 +186,14 @@ pub struct HarnessDefinition {
         skip_serializing_if = "Option::is_none"
     )]
     pub bind: Option<BTreeMap<EnvName, Filled>>,
+    /// The arguments after its argv that run the agent's program it carries itself: where a
+    /// command `bind` names is not found, it runs unbound, on that copy, and this is its terminal.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub own: Option<Vec<Arg>>,
     /// The commands it needs installed.
     #[serde(
         default,

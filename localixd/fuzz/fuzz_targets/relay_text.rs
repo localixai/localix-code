@@ -1,8 +1,9 @@
 //! What the relay says on the link and the relay a person configures, as anyone could write them
 //! (V5): `challenge`, `said` and `RelayUrl` never panic; an `open` read back is the string the
-//! JSON object held, and only a stream id is one; a challenge is 32 bytes or nothing; a restart's
+//! JSON object held, and only a stream id is one; a stream is a member's only by an object whose
+//! one field is `"client":"member"`; a challenge is 32 bytes or nothing; a restart's
 //! or a throttle's wait is the number the object held; a relay taken is `https://`, or `http://`
-//! to this machine, and every address under it keeps its origin.
+//! to this machine, and every address under it keeps its address.
 //!
 //!   cargo +nightly fuzz run relay_text fuzz/corpus/relay_text
 
@@ -11,7 +12,7 @@
 use libfuzzer_sys::fuzz_target;
 use localixd_contracts::relay::RelayUrl;
 use localixd_link::StreamId;
-use localixd_link::frames::{Said, challenge, said};
+use localixd_link::frames::{Client, Said, challenge, client, said};
 
 fuzz_target!(|data: &[u8]| {
     let Ok(text) = std::str::from_utf8(data) else {
@@ -24,6 +25,12 @@ fuzz_target!(|data: &[u8]| {
             .as_ref()
             .and_then(|value| value.get(key)?.get(field)?.as_u64())
     };
+    if client(Some(text)) == Client::Member {
+        let fields = value.as_ref().and_then(serde_json::Value::as_object);
+        assert_eq!(fields.map(serde_json::Map::len), Some(1), "{text}");
+        let who = fields.and_then(|fields| fields.get("client")?.as_str());
+        assert_eq!(who, Some("member"), "{text}");
+    }
     match said(text) {
         Said::Open(id) => {
             let held = value.as_ref().and_then(|value| value.get("open")?.as_str());
@@ -39,20 +46,22 @@ fuzz_target!(|data: &[u8]| {
         Said::Other => {}
     }
     if let Ok(relay) = RelayUrl::try_from(text.to_owned()) {
-        let origin = relay.origin();
+        let address = relay.address();
         assert!(
-            origin.starts_with("https://") || origin.starts_with("http://"),
+            address.starts_with("https://") || address.starts_with("http://"),
             "{text}"
         );
-        let authority = origin
+        assert!(!address.ends_with('/'), "{text}");
+        let under = address
             .split_once("://")
             .map(|(_, rest)| rest)
             .unwrap_or_default();
-        assert!(!authority.contains(['/', '?', '#']), "{text}");
+        assert!(!under.contains(['?', '#']), "{text}");
         assert!(
-            relay.link().ends_with(&format!("{authority}/v1/link")),
+            relay.link().ends_with(&format!("{under}/v1/link")),
             "{text}"
         );
-        assert_eq!(relay.machines(), format!("{origin}/v1/machines"));
+        assert_eq!(relay.machines(), format!("{address}/v1/machines"));
+        assert_eq!(relay.machine_self(), format!("{address}/v1/machines/self"));
     }
 });

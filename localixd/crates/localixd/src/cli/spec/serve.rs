@@ -32,6 +32,12 @@ const INSECURE: Opt = flag(
      the encrypted password login comes)",
 );
 
+const DETACH: Opt = flag(
+    "--detach",
+    "start it in the background and return once it answers on its socket (one already running \
+     is said and kept), or say why it did not start with its log's last lines",
+);
+
 pub(super) const SERVE: Spec = leaf(
     "serve",
     "run the daemon in the foreground (localixd acp starts one in the background when none \
@@ -39,13 +45,14 @@ pub(super) const SERVE: Spec = leaf(
      same sessions and agents; one already running is joined, not started twice; SIGTERM, Ctrl-C \
      or localixd stop stops it",
     &[],
-    &[LISTEN, ALLOW, ORIGIN, INSECURE],
+    &[LISTEN, ALLOW, ORIGIN, INSECURE, DETACH],
     |given: Given| {
         Command::Serve(ServeFlags {
             listen: given.value(LISTEN.long),
             allow: given.list(ALLOW.long),
             origin: given.list(ORIGIN.long),
             insecure: given.flag(INSECURE.long),
+            detach: given.flag(DETACH.long),
         })
     },
 );
@@ -101,6 +108,7 @@ mod tests {
             allow: allow.map(list),
             origin: origin.map(list),
             insecure: true,
+            detach: false,
         }
     }
 
@@ -171,5 +179,37 @@ mod tests {
         );
         assert_eq!(flags.origin, None);
         assert!(flags.insecure);
+    }
+
+    #[test]
+    fn a_detached_start_runs_serve_with_the_same_flags_and_no_detach() {
+        let given = Given {
+            args: Vec::new(),
+            values: vec![
+                ("--listen", Some("127.0.0.1:1".to_owned())),
+                (
+                    "--origin",
+                    Some("https://a.example,https://b.example".to_owned()),
+                ),
+                ("--detach", None),
+            ],
+        };
+        let Some(run) = SERVE.run else {
+            panic!("serve runs");
+        };
+        let Command::Serve(flags) = run(given) else {
+            panic!("not serve");
+        };
+        assert!(flags.detach);
+        assert_eq!(
+            flags.serve_args(),
+            [
+                "serve",
+                "--listen",
+                "127.0.0.1:1",
+                "--origin",
+                "https://a.example,https://b.example"
+            ]
+        );
     }
 }

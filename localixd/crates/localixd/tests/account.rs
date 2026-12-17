@@ -161,7 +161,9 @@ async fn a_code_sign_in_through_serve_is_told_kept_shown_and_revoked() {
     let _serve = localixd(&home, &["serve"]).spawn().unwrap();
     let mut client = Client::connect(&home).await;
     let status = client.call("_ai.localix/auth/status", json!({})).await;
-    assert_eq!(status, json!({ "state": "signedOut" }));
+    // Remote access is off until it is turned on, and no link is held (`docs/link.md`).
+    let off = json!({ "state": "signedOut", "remote": "off", "link": "offline" });
+    assert_eq!(status, off);
 
     // An attempt begun and cancelled on the socket: told as it begins and as it ends.
     let begun = client

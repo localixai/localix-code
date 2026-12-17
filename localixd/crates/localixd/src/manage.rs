@@ -40,14 +40,14 @@ pub async fn change(
             report.run(at).await;
             let (home, env) = (catalog.home(), catalog.env());
             let none = Progress::none();
-            let added = added::add(home, id.as_str(), force, env, Limits::default(), &none).await;
+            let added = added::add(home, id.as_str(), force, &env, Limits::default(), &none).await;
             let ended = added.as_ref().map(|_| ()).map_err(ToString::to_string);
             report.end(at, ended).await;
             report.finish().await;
             added.map(|added| added.notes).map_err(failure)
         }
         HarnessChange::Define { id, command, force } => {
-            defined::define(catalog.home(), catalog.env(), &id, &command, force).await
+            defined::define(catalog.home(), &catalog.env(), &id, &command, force).await
         }
         HarnessChange::Remove { id } => {
             let home = catalog.home().to_owned();
@@ -68,7 +68,7 @@ pub async fn agents(catalog: Option<Arc<Catalog>>) -> Result<Vec<RegistryAgent>,
     let Some(catalog) = catalog else {
         return Err("the daemon's harnesses are not set up".to_owned());
     };
-    added::registry_agents(catalog.home(), catalog.env())
+    added::registry_agents(catalog.home(), &catalog.env())
         .await
         .map_err(|error| error.to_string())
 }

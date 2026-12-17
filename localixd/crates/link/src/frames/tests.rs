@@ -51,15 +51,32 @@ fn a_hello_says_the_machine_and_stays_within_8_kib() {
         hostname: "studio.local".to_owned(),
         version: "0.9.0".to_owned(),
         noise: [7; 32],
+        admission: Admission::Account,
+        platform: Some(Platform::Macos),
     });
     let value: Value = serde_json::from_str(&said).unwrap();
     assert_eq!(value["hello"]["name"], "studio");
     assert_eq!(value["hello"]["noise"], encode_url(&[7; 32]));
+    assert_eq!(value["hello"]["admission"], "account");
+    assert_eq!(value["hello"]["platform"], "macos");
+    let strict = hello(&Hello {
+        name: "studio".to_owned(),
+        hostname: "studio.local".to_owned(),
+        version: "0.9.0".to_owned(),
+        noise: [7; 32],
+        admission: Admission::Log,
+        platform: None,
+    });
+    let value: Value = serde_json::from_str(&strict).unwrap();
+    assert_eq!(value["hello"]["admission"], "log");
+    assert!(value["hello"].get("platform").is_none(), "{strict}");
     let long = hello(&Hello {
         name: "ж".repeat(100_000),
         hostname: "h".repeat(100_000),
         version: "v".repeat(100_000),
         noise: [0; 32],
+        admission: Admission::Log,
+        platform: Some(Platform::Windows),
     });
     assert!(long.len() <= HELLO_MOST, "{}", long.len());
 }
@@ -106,4 +123,26 @@ fn the_machines_list_is_read_whole_or_refused() {
     assert!(machines(wrong.to_string().as_bytes()).is_err());
     assert!(machines(b"{}").is_err());
     assert!(machines(b"not json").is_err());
+}
+
+#[test]
+fn only_the_relays_exact_word_marks_a_stream_member_or_guest() {
+    assert_eq!(client(Some(r#"{"client":"member"}"#)), Client::Member);
+    assert_eq!(client(Some(r#"{ "client" : "member" }"#)), Client::Member);
+    assert_eq!(client(Some(r#"{"client":"guest"}"#)), Client::Guest);
+    for word in [
+        None,
+        Some(""),
+        Some("member"),
+        Some(r#""member""#),
+        Some(r#"{"client":"Member"}"#),
+        Some(r#"{"client":"member","also":1}"#),
+        Some(r#"{"client":true}"#),
+        Some(r#"{"clients":"member"}"#),
+        Some(r#"[{"client":"member"}]"#),
+        Some(r#"{"client":"member"}x"#),
+    ] {
+        assert_eq!(client(word), Client::Unmarked, "{word:?}");
+    }
+    assert_eq!(Client::default(), Client::Unmarked);
 }

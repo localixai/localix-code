@@ -188,6 +188,12 @@ impl Wire for Fake {
         state.saved.push(stored);
         Ok(())
     }
+
+    /// The file as the last write left it: the keeper's own, or another process's the test made.
+    async fn load(&mut self) -> Result<Option<Stored>, String> {
+        let state = self.0.state.lock().await;
+        Ok(state.saved.last().cloned().flatten())
+    }
 }
 
 impl World {

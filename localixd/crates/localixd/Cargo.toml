@@ -36,8 +36,6 @@ localixd-transport = { path = "../transport" }
 localixd-e2e = { path = "../e2e" }
 # A browser key as `devices.json` keys it: its SHA-256 (`devices/hex.rs`).
 sha2.workspace = true
-# The QR code of `localixd pair` (`pair_command`).
-qrcodegen.workspace = true
 # The system under the adapters (AGENTS.md R6): private files, the person's places, their shell.
 localixd-os = { path = "../os" }
 futures.workspace = true

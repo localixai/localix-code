@@ -8,6 +8,7 @@ use localixd_config::access::AccessConfig;
 use localixd_config::daemon::DaemonSettings;
 use localixd_config::harnesses::UserConfig;
 use localixd_contracts::link_e2e::PairingHello;
+use localixd_contracts::relay::{Admission, Platform};
 use localixd_contracts::wire::base64::decode_url;
 use localixd_link::StreamId;
 use localixd_link::frames::{self, Hello, Said};
@@ -69,15 +70,30 @@ fn proof(body: &str) -> Result<(), String> {
 /// A hello exactly as the daemon writes one of its facts.
 fn hello(body: &str) -> Result<(), String> {
     let fields = inner(body, "hello")?;
-    keys(&fields, &["name", "hostname", "version", "noise"])?;
+    let base = ["name", "hostname", "version", "noise", "admission"];
+    keys(&fields, &base).or_else(|_| keys(&fields, &[&base[..], &["platform"]].concat()))?;
     let noise: [u8; 32] = bytes(&fields, "noise", 32)?
         .try_into()
         .map_err(|_short| "noise".to_owned())?;
+    let admission = match text(&fields, "admission")? {
+        "account" => Admission::Account,
+        "log" => Admission::Log,
+        other => return Err(format!("admission {other}")),
+    };
+    let platform = match fields.get("platform") {
+        Some(_) => {
+            let named = text(&fields, "platform")?;
+            Some(Platform::of(named).ok_or_else(|| format!("platform {named}"))?)
+        }
+        None => None,
+    };
     let written = frames::hello(&Hello {
         name: text(&fields, "name")?.to_owned(),
         hostname: text(&fields, "hostname")?.to_owned(),
         version: text(&fields, "version")?.to_owned(),
         noise,
+        admission,
+        platform,
     });
     let (written, given): (Value, Value) = (
         serde_json::from_str(&written).map_err(|error| error.to_string())?,

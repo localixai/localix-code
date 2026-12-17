@@ -275,6 +275,8 @@ fn a_device_of_the_account_is_ruled_from_what_it_may_do_and_an_unknown_one_is_re
     assert!(matches!(unknown, Err(DevicesError::Refused(_))));
 }
 
+#[path = "tests/by_account.rs"]
+mod by_account;
 #[path = "tests/revoked.rs"]
 mod revoked;
 #[path = "tests/roles.rs"]

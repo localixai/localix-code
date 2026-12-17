@@ -137,3 +137,43 @@ fn with_no_relay_set_no_token_is_asked() {
     let resource = (world.issuer.asked().iter()).any(|asked| asked.contains(" for "));
     assert!(!resource, "{:?}", world.issuer.asked());
 }
+
+/// "a token the relay refused is renewed at once, never sent again" (`docs/link.md`, "The
+/// token"): the relay's word is enough, whatever the token's own end says (a machine asleep past
+/// it, a clock that stood still).
+#[test]
+fn a_token_the_relay_refused_is_renewed_at_once() {
+    let mut world = signed_in(world::settings());
+    world.wait(Duration::ZERO);
+    let refused = world.account.relay_token().expect("held").clone();
+    assert_eq!(relay_asks(&world), 1);
+    world.feed(Input::RelayRefused(refused.clone()));
+    assert_eq!(world.account.next_due(), Some(world.now), "renewed at once");
+    world.wait(Duration::ZERO);
+    assert_eq!(relay_asks(&world), 2);
+    let fresh = world.account.relay_token().expect("held").clone();
+    assert_ne!(fresh, refused, "a fresh token, told");
+    assert_eq!(world.relay.last(), Some(&Some(fresh)));
+    // A late word about the refused token changes nothing: the fresh one is not asked again.
+    world.feed(Input::RelayRefused(refused));
+    assert!(world.account.next_due().unwrap() > world.now);
+    world.wait(Duration::ZERO);
+    assert_eq!(relay_asks(&world), 2);
+}
+
+/// "a renewal the issuer refuses ends the sign-in: needs a login, the link with no token"
+#[test]
+fn a_renewal_the_issuer_refuses_needs_a_login_and_no_token_is_left() {
+    let mut world = signed_in(world::settings());
+    world.wait(Duration::ZERO);
+    let refused = world.account.relay_token().expect("held").clone();
+    world.issuer.refuse_refresh();
+    world.feed(Input::RelayRefused(refused));
+    world.wait(Duration::ZERO);
+    let snapshot = world.account.snapshot();
+    assert_eq!(snapshot.state, Open::Known(AuthState::NeedsLogin));
+    assert!(snapshot.reason.is_some(), "{snapshot:?}");
+    assert_eq!(world.account.relay_token(), None);
+    assert_eq!(world.relay.last(), Some(&None));
+    assert_eq!(world.account.next_due(), None, "nothing retried");
+}

@@ -94,7 +94,7 @@ impl LinkStatus {
     pub fn report(&mut self, report: &Report, at: Timestamp) {
         let state = match report {
             Report::Up => State::Up,
-            Report::Down { reason, .. } => {
+            Report::Down { reason, .. } | Report::TokenRefused { reason } => {
                 self.last_error = Some(LastError {
                     reason: reason.clone(),
                     at: at.clone(),

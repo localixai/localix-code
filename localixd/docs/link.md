@@ -19,22 +19,27 @@ key that opens a frame.
 ## Commands
 
 ```sh
-localixd login                    # sign in: the machine links while it is signed in
+localixd login                    # sign in to your Localix Account
+localixd remote on                # remote access on: the machine links while it is signed in
+localixd remote off               # remote access off: the relay is told, the link closes
+localixd remote status            # whether it is on, and what the link is doing
 localixd link --status            # the relay, up or down since when, the last error
 localixd identity                 # this machine's key fingerprint and device id
-localixd machines [--json]        # the account's other machines online, in its trust log
+localixd machines [--json]        # the account's other machines online
 localixd devices                  # the account's trust log: its devices, requests, fingerprint
 localixd acp --machine <device>   # ACP to that machine, end to end encrypted
 localixd logout                   # sign out: the link closes
 ```
 
-A running `serve` links as soon as the machine is signed in, and closes the link when it signs
-out. With the relay off (`[relay] enabled = false`) it never links:
+A running `serve` links as soon as the machine is signed in with remote access on
+([below](#remote-access)), and closes the link when it signs out or remote access is turned off.
+With the relay off (`[relay] enabled = false`) it never links:
 
 ```toml daemon
 [relay]
 url = "https://code.localix.ai/relay"
 enabled = true
+admission = "account"
 ```
 
 `url` is the relay's address: an origin, `https://` (or `wss://`), or `http://` (`ws://`) to this
@@ -42,8 +47,52 @@ machine only, for a test's relay, and a path under it or none (segments of lower
 digits, `-`, `.`, `_` and `~`; a last `/` is dropped). It is `https://code.localix.ai/relay`
 unless `daemon.toml` names another.
 The link's credential is the account's own, so nothing of the link is written to `daemon.toml`.
+`admission` is how the machine lets the account's devices in
+([below](#admission-by-account-or-by-the-log)): `account`, the default, or `log`.
 
-The account's machines trust each other by its trust log: a machine that joined it (approved by
+### Remote access
+
+Remote access is a switch on the machine itself, kept in `remote.json` in the daemon's folder.
+The first `serve` of this version with no `remote.json` writes it: on for a machine that was
+reachable before (signed in, with an earlier `serve`'s `link.status.json`), so an upgrade that
+comes before the app with the switch leaves no computer out of reach; off for any other, so a
+fresh install, which signs in after its first start, stays off until the person turns it on, as
+does a sign-in after. Said once in the log (`remote.first_start`); later starts read the file.
+It is turned on and off by `localixd remote on`, or a client on this machine
+(`_ai.localix/remote/set`, from the socket or the embedded bridge; a device that came through the
+relay is refused, since turning it off would end its own way in). Off, a signed-in machine holds
+no link and everything on the machine works as before. Turning it off tells the relay first,
+`PUT /v1/machines/self` with `{"remote":false}` and the account's bearer token, then closes the
+link; turning it on tells the relay `{"remote":true}`, then dials (a `404`, no row yet, is
+nothing: the hello makes one). A sign-out takes the machine's row away first,
+`DELETE /v1/machines/self`, while the token still holds. A machine signed in with remote access
+off says `{"remote":false}` once as `serve` starts and once when a sign-in is taken up (a renewed
+token is the same sign-in), by the same call and with no link dialled: a row an older daemon left
+on, which never links again to correct it, reads off. A `404` is nothing to correct; a failure is
+logged and not retried on a period. So the account's other devices list a
+machine whose remote access is off, or which is offline, as such rather than losing it. Where the
+switch and the link stand rides on the sign-in's snapshot (`remote`: `on`, `off`; `link`:
+`connected`, `connecting`, `offline`; [protocol.md](protocol.md)). `localixd remote on` with no
+`serve` writes the file, and a `serve` that runs or starts follows it.
+
+### Admission by account or by the log
+
+By account (`admission = "account"`, the default), a machine lets in every device whose token is
+of its own account: the relay vouches for the account of each end, since it admitted both tokens,
+and lets such a device reach the machine whether or not the account's trust log holds either. The
+machine neither writes the log's first entry nor asks to join it, and a log the account has from
+before is left alone. A device the relay brings is made a device of the machine at its first
+stream, `acct-<8 hex of its key's SHA-256>`, its key kept like a paired browser's, with the
+role `owner` and `terminals.shell` named on its line, or `[defaults] account_profile` when the
+person named one ([trust.md](trust.md#by-account)). Only a stream the relay says is a member's
+lets a new key in so ([below](#whose-a-stream-is)): a guest with no token of the account, and
+every stream behind a relay that does not say, still needs a device let in before or an invite.
+The stream is still sealed end to end
+between the device and the machine (Noise, as below), to the machine's static key the relay
+lists. What is given up, plainly: a relay that lied could attach a device of its own. Binding the
+device's account inside the handshake is a later hardening.
+
+By the log (`admission = "log"`), the account's machines trust each other by its trust log: a machine that joined it (approved by
 a six-digit code on a device of the log, or with an enrolment key, [trust.md](trust.md)) is
 reached with `localixd acp --machine <device>` (or a client of the other machine's socket at
 `/acp?machine=<device>`), end to end encrypted to the Noise key the log holds for it, with the
@@ -126,24 +175,30 @@ itself to `https://relay.example` under the challenge of 32 `0x02` bytes and the
 
 ## The machine's side
 
-A running `serve` dials `/v1/link` while the machine is signed in and the relay is on, and closes
-it at a sign-out, with every stream it carries (`1000`); a sign-in starts it again, with no
-restart. Once admitted, the machine says what it is, in at most 8 KiB:
+A running `serve` dials `/v1/link` while the machine is signed in, remote access is on
+([below](#remote-access)) and the relay is on, and closes it at a sign-out or when remote access
+is turned off, with every stream it carries (`1000`); a sign-in, or remote access turned on,
+starts it again, with no restart. Once admitted, the machine says what it is, in at most 8 KiB:
 
 ```json link hello
 {
   "hello": {
     "name": "ana-laptop",
     "hostname": "ana-laptop.local",
-    "version": "0.9.0",
-    "noise": "L-V9o0fNYkMVKNqsX7spBzD_9oSvxM_C7ZCZX1jLO3Q"
+    "version": "0.11.0",
+    "noise": "L-V9o0fNYkMVKNqsX7spBzD_9oSvxM_C7ZCZX1jLO3Q",
+    "admission": "account",
+    "platform": "macos"
   }
 }
 ```
 
 `name` is what the person calls the machine, `hostname` its network name, `version` the daemon's
 and `noise` its X25519 public key, base64url; the name and host name are cut to 256 characters
-and the version to 64. The relay lists them to the account's other devices. A device
+and the version to 64. `admission` says how the machine lets the account's devices in
+([below](#admission-by-account-or-by-the-log)): `account` (the default) or `log`; a hello without
+it, from a machine before 0.11.0, is `log`. `platform` is `macos`, `linux`, `windows` or
+`android`, absent on any other system. The relay lists them to the account's other devices. A device
 has one link: a newer link of the same device replaces the older, which closes `4409 replaced`.
 A machine whose link was replaced does not dial again: `link --status` says `replaced`, and the
 machine links again at its next `serve` or sign-in.
@@ -170,9 +225,13 @@ The device's bytes are held back a while (said once; the machine logs it and doe
 ```
 
 Frames about the account's trust log and its enrolments come on the link too
-([below](#the-trust-log)). Anything else on the link is ignored. A link closed `4403`, `4401`,
-`4410`, `4429 limited` or `1013` is down with that reason in `link --status`, and dialled again on
-the backoff below.
+([below](#the-trust-log)). Anything else on the link is ignored. A link closed `4403`, `4410`,
+`4429 limited` or `1013` is down with that reason in `link --status`, and dialled again on the
+backoff below. A token the relay refuses (a `401` at the dial, a `4401` close) is never dialled
+again: the machine asks the account for a fresh one at once, whatever the token's own end said
+(a machine asleep past it), and dials when it comes; a fresh token refused as well waits for the
+next the account's own refresh brings. A refresh the account server refuses ends the sign-in
+(`needsLogin`, `refreshRefused`) and the link with it. Nothing is tried again on a period.
 
 ### Liveness
 
@@ -203,7 +262,32 @@ it a stream of the machine one of two ways:
 A spare that ends unused, fails or is refused is not dialled again before the link's next up, so a
 relay that does not do spares costs one dial per link. Streams outlive a drop of the link. Each
 stream is one device's for its life; the relay passes binary frames both ways unchanged and in
-order, and closes a stream that sends text with `1003`, as the daemon does.
+order, and closes a stream that sends text with `1003`, as the daemon does, but for the one word
+below.
+
+### Whose a stream is
+
+A client reaches a machine with a token of its account (`/v1/connect/<device>`, a page's ticket),
+or as a guest with none (`/v1/reach/<device>`, `/v1/pair/<nameplate>`), and the relay gives both
+the machine's stream alike. So a machine whose hello names an `admission` (any value: that is how
+it says it reads this) is told, on each stream's own socket and before its first binary frame, one
+text frame: `{"client":"member"}` when the client was admitted by a token or a ticket of the
+machine's own account, `{"client":"guest"}` for one with none. It comes whichever way the stream
+was made (the spare taken, or `open` and the dial of `/v1/stream/<id>`), in order with the bytes
+after it.
+
+The machine takes only that one text frame, of at most 256 bytes, before the first binary frame;
+any other text closes the stream `1003` as before. Only exactly `{"client":"member"}` makes the
+stream the account's, and only on a machine that admits by account does that let an unknown key in
+([above](#admission-by-account-or-by-the-log)). A stream that says `guest`, says anything else,
+or says nothing (its first frame binary: a relay from before the word) is taken as streams were
+before admission by account: an unknown key is refused `4403 unknown_key` unless an invite lets
+it in, so a guest who knows a machine's device id is not let in with a fresh key. A page's own
+stream on the machine's port ([below](#the-same-stream-on-this-machine)) carries no word and lets
+in only a device it knows. Behind a relay that says nothing, a machine that admits by account
+lets nobody in by account, and its account state says so: `link` is `accountUnsupported` while the
+link is up ([protocol.md](protocol.md), `localixd remote status`: "this relay does not connect
+devices by account yet"). A machine that admits by the log reads the word and goes on as before.
 
 ## The trust log
 
@@ -289,8 +373,9 @@ a device whose last token ran out has every socket closed `4401 expired`:
 ## Connecting to a machine
 
 Another device of the account (a browser, or another machine's localixd) finds the machines with
-`GET /v1/machines`, the bearer token alone, no proof: the account's machines online that are in
-its trust log, `since` in unix seconds.
+`GET /v1/machines`, the bearer token alone, no proof: the account's machines online (every one
+that admits by account; one that admits by the log only while the caller and it are in the
+account's trust log), `since` in unix seconds.
 
 ```json link machines
 [
@@ -306,11 +391,15 @@ its trust log, `since` in unix seconds.
 ```
 
 `localixd machines` (`_ai.localix/machines/list`, [protocol.md](protocol.md)) shows the machines
-of the trust log this machine holds that the list says are online, without the machine itself.
+the list says are online, without the machine itself; by the log, only those of the trust log
+this machine holds, with the key it holds. By account, `localixd acp --machine <device>` opens
+to the key the list says and carries the client's `initialize` alone in message 1, as a browser
+does.
 
 It reaches one by `/v1/connect/<device>`, admitted as every connection is. The relay closes it
-`4403 untrusted` when the caller or that device is outside the caller's account's log, which says
-nothing of another account's machines, and `4404 offline` when that machine holds no link.
+`4403 untrusted` when that machine admits by the log and the caller or it is outside the
+caller's account's log, which says nothing of another account's machines, and `4404 offline`
+when that machine holds no link.
 Otherwise the socket is a stream of the machine, and carries binary frames only, starting with the
 handshake's first byte ([below](#the-first-frame)).
 
@@ -409,35 +498,6 @@ door = "0.0.0.0:7788"
 
 `access.log` says such a device came `via door`. An address that cannot be taken stops `serve`,
 as `[listen] tcp` does. The door is served while the link's keeper runs, the relay on or off.
-
-## Pairing a phone
-
-`localixd pair [name] [--profile <profile>]` asks the running `serve` to hold an invite for ten
-minutes, as `devices add` does, and shows what the phone needs three ways: a QR code drawn in the
-terminal, the code to type (`XXXX-XXXX-XXXX`), and the link the QR code holds:
-
-```text
-localix://pair?v=1&code=7K3M9QPXT2HV&key=L-V9o0fNYkMVKNqsX7spBzD_9oSvxM_C7ZCZX1jLO3Q
-  &at=192.168.1.5%3A7788&via=https%3A%2F%2Fcode.localix.ai%2Frelay&name=ana-laptop
-```
-
-(one line; each value percent-encoded):
-
-- `code`: the [pairing code](#pairing-codes), its 12 characters; the nameplate and the
-  pre-shared key come from it.
-- `key`: the machine's Noise key, base64url. The phone holds the key message 2 of the pairing
-  proves to it and refuses one that differs, so a scanned code pins the machine at once; a typed
-  code pins it at the pairing.
-- `at`: the [network door](#the-network-door)'s addresses, comma-separated, when it is open: its
-  own host, or for `0.0.0.0` the address the machine reaches its network by. Hints only: the
-  handshake says whether the machine answering is this one.
-- `via`: the relay, while `[relay] enabled`.
-- `name`: what the machine calls itself, for "Connect to <name>?".
-
-The device is given the profile `full` (everything but managing devices and the account) unless
-`--profile` says another. The phone tries every `at` and the relay at once and keeps the first
-that completes the handshake; once paired it keeps the machine's key, its own keys, the
-addresses and the relay, and comes back by `IK` the same way.
 
 ## Pairing from anywhere
 
@@ -720,10 +780,14 @@ it:
    15 s, send `{"open": "<id>"}` when a device wants a stream and no spare is held.
 3. `/v1/stream/spare`: hold it until a device takes it.
 4. `/v1/stream/<id>`: check the id is pending for this device (else 4404), join it to the
-   device's socket and pass binary frames both ways.
+   device's socket and pass binary frames both ways. To a machine whose hello named an
+   `admission`, each stream's first frame is the client's word, `member` or `guest`
+   ([above](#whose-a-stream-is)): without it, nobody is let in by account.
 5. `/v1/connect/<device>`: check both devices are in the caller's account's log (else 4403
    `untrusted`) and the machine is online (else 4404), then give it a stream as above.
-6. `GET /v1/machines`: the bearer's account's machines online that are in its log.
+6. `GET /v1/machines`: the bearer's account's machines online (by the log, those in its log);
+   `PUT`, `DELETE /v1/machines/self`: the machine's row in the account's computers (remote access
+   turned on or off, a sign-out).
 7. `GET`, `POST /v1/log`: the account's trust log, each entry taken by its rule, the tip told on
    every link after it; the enrolment's frames passed between a new device and the log's.
 8. For pages ([above](#a-browser)): the client `localix-web`, the origins it serves, `POST

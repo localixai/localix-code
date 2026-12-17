@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use localixd_contracts::ids::HarnessId;
 use localixd_harness::definition::{
-    Argv, Description, EnvName, EnvPattern, Filled, HarnessDefinition, Icon, Mode, Name,
+    Arg, Argv, Description, EnvName, EnvPattern, Filled, HarnessDefinition, Icon, Mode, Name,
     Requirement, SessionsAt,
 };
 use localixd_harness::rules::{Bounded, LimitRules, SubagentRules};
@@ -85,6 +85,12 @@ pub struct Change {
         deserialize_with = "present",
         skip_serializing_if = "Option::is_none"
     )]
+    pub own: Option<Vec<Arg>>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub requires: Option<Vec<Requirement>>,
     #[serde(
         default,
@@ -146,6 +152,7 @@ impl Change {
             env,
             pass_env,
             bind,
+            own,
             requires,
             covers,
             subagents,
@@ -167,6 +174,7 @@ impl Change {
             env: Some(merged_env),
             pass_env: pass_env.or_else(|| base.pass_env.clone()),
             bind: bind.or_else(|| base.bind.clone()),
+            own: own.or_else(|| base.own.clone()),
             requires: requires.or_else(|| base.requires.clone()),
             covers: covers.or_else(|| base.covers.clone()),
             subagents: subagents.or_else(|| base.subagents.clone()),

@@ -22,7 +22,7 @@ use parse::Outcome;
 /// A command line as a command to run.
 #[derive(Debug)]
 pub enum Command {
-    /// `serve [--listen] [--allow] [--origin] [--insecure]`.
+    /// `serve [--listen] [--allow] [--origin] [--insecure] [--detach]`.
     Serve(ServeFlags),
     /// `acp [--embedded] [--machine <device>]`.
     Acp {
@@ -49,8 +49,6 @@ pub enum Command {
     Link(LinkCommand),
     /// The `devices` group.
     Devices(DevicesCommand),
-    /// `pair [name] [--profile <profile>]`.
-    Pair(crate::pair_command::PairCommand),
     /// `login`, `logout`, `account`, `machines`.
     Account(crate::account_command::AccountCommand),
     /// `licenses`.
@@ -69,6 +67,32 @@ pub struct ServeFlags {
     pub origin: Option<Vec<String>>,
     /// `--insecure`.
     pub insecure: bool,
+    /// `--detach`: started in the background, the command returning once it answers.
+    pub detach: bool,
+}
+
+impl ServeFlags {
+    /// The command line of the `serve` these flags start, `--detach` left out: what a detached
+    /// start runs (`crate::autostart::detach`).
+    #[must_use]
+    pub fn serve_args(&self) -> Vec<String> {
+        let mut args = vec!["serve".to_owned()];
+        let mut valued = |name: &str, value: Option<String>| {
+            if let Some(value) = value {
+                args.extend([name.to_owned(), value]);
+            }
+        };
+        valued("--listen", self.listen.clone());
+        valued("--allow", self.allow.as_ref().map(|items| items.join(",")));
+        valued(
+            "--origin",
+            self.origin.as_ref().map(|items| items.join(",")),
+        );
+        if self.insecure {
+            args.push("--insecure".to_owned());
+        }
+        args
+    }
 }
 
 /// The `harness` group: `check` (`check.rs`), `available`, `add`, `remove` (`added.rs`).
@@ -165,14 +189,19 @@ pub fn run(args: impl IntoIterator<Item = impl Into<OsString>>) -> ExitCode {
 
 fn dispatch(command: Command) -> ExitCode {
     match command {
-        Command::Serve(flags) => match spec::serve::read(flags) {
-            Ok(flags) => crate::serve::run(crate::serve::Mode::Serve, &flags),
-            // commander's exit for an option argument its parser refused.
-            Err(said) => {
-                write(true, &format!("{said}\n"));
-                ExitCode::from(1)
+        Command::Serve(flags) => {
+            let (detach, args) = (flags.detach, flags.serve_args());
+            match spec::serve::read(flags) {
+                // Read first, so a value that does not read is said here, not in the log.
+                Ok(_) if detach => crate::autostart::detach(&args),
+                Ok(flags) => crate::serve::run(crate::serve::Mode::Serve, &flags),
+                // commander's exit for an option argument its parser refused.
+                Err(said) => {
+                    write(true, &format!("{said}\n"));
+                    ExitCode::from(1)
+                }
             }
-        },
+        }
         Command::Acp {
             machine: Some(device),
             ..
@@ -198,7 +227,6 @@ fn dispatch(command: Command) -> ExitCode {
         }
         Command::Link(link) => crate::link_command::run(link),
         Command::Devices(devices) => crate::devices_command::run(devices),
-        Command::Pair(pair) => crate::pair_command::run(pair),
         Command::Account(account) => crate::account_command::run(account),
         Command::Licenses => {
             write(false, crate::licenses::NOTICES);

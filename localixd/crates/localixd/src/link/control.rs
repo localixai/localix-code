@@ -1,6 +1,7 @@
 //! The link's own socket: dialled at the relay's `/v1/link` with the account's token, admitted
 //! with this device's proof and then the machine's hello (its name and host name read anew at each
-//! dial, the daemon's version, its Noise key), then watched: every text frame, ping and pong is
+//! dial, the daemon's version, its Noise key, how it admits the account's devices and what it runs
+//! on), then watched: every text frame, ping and pong is
 //! told to the keeper, whose link machine keeps the silence deadline, and the end however it
 //! comes, a close by its code. The relay's frames about the account's trust log, and a close
 //! that says this device is not or no longer in it, go to the trust keeper too
@@ -10,6 +11,7 @@
 
 use std::sync::Arc;
 
+use localixd_contracts::relay::Platform;
 use localixd_link::frames::{Hello, hello};
 use localixd_link::{Control, DialFailure, DialId};
 use localixd_transport::{ControlEvent, DialError, dial_control};
@@ -37,6 +39,8 @@ pub(super) struct Dialing {
     pub admission: Admission,
     /// The daemon's Noise key, said in the hello.
     pub noise: [u8; 32],
+    /// How the machine admits the account's devices, said in the hello.
+    pub admits: localixd_contracts::relay::Admission,
     /// Where what happens is told.
     pub keeper: mpsc::Sender<KeeperMail>,
     /// The frames the daemon says on the link once it is open.
@@ -59,6 +63,7 @@ async fn run(dialing: Dialing) {
         token,
         admission,
         noise,
+        admits,
         keeper,
         mut outgoing,
         trust,
@@ -86,6 +91,8 @@ async fn run(dialing: Dialing) {
         hostname: facts.hostname,
         version: env!("CARGO_PKG_VERSION").to_owned(),
         noise,
+        admission: admits,
+        platform: Platform::of(std::env::consts::OS),
     });
     let admit = |challenge: &str| admission.answer(&token, challenge, Some(&hello));
     let mut socket = match dial_control(dial_to(&url, &token, &admit, CONTROL_BYTES)).await {

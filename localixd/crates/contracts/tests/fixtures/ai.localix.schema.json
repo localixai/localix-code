@@ -489,6 +489,11 @@
         "result": "#/$defs/MachinesListResult",
         "description": "The person's other machines that hold a link to the relay now, signed in to the same Localix Account and devices of its trust log (`_ai.localix/trust/state`): each machine's `device` id, `name`, `hostname`, daemon `version` and since when it is up. This machine is left out. Read from the relay at each call, with the account's token; -32600 while not signed in or with the relay off in `daemon.toml`, -32603 when the relay cannot be reached. Needs account.manage (the owner profile)."
       },
+      "_ai.localix/remote/set": {
+        "request": "#/$defs/RemoteSetParams",
+        "result": "#/$defs/RemoteSetResult",
+        "description": "Turns this machine's remote access on or off. On: the machine links to the relay while it is signed in. Off: it tells the relay so, then closes its link; everything on this machine works as before. The new state comes as `_ai.localix/auth/changed` (`remote`, `link`). Only a client on this machine may (the socket, or the embedded bridge): -32600 from a device that came another way. Needs account.manage (the owner profile)."
+      },
       "_ai.localix/trust/state": {
         "request": "#/$defs/TrustStateParams",
         "result": "#/$defs/TrustStateResult",
@@ -1275,6 +1280,10 @@
             {
               "type": "string",
               "const": "no-role"
+            },
+            {
+              "type": "string",
+              "const": "not-here"
             },
             {
               "title": "other",
@@ -6205,6 +6214,11 @@
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991
+        },
+        "closed": {
+          "type": "boolean",
+          "const": true,
+          "description": "`true` when it ended because a client closed it (`terminals/close`): the end was asked for, so neither a code nor a signal is told, and it is gone. Absent otherwise."
         }
       },
       "required": ["terminalId"],
@@ -8743,6 +8757,50 @@
           "description": "What the person should know is wrong: the account could not be kept on disk, or read. Shown as it comes.",
           "type": "string"
         },
+        "remote": {
+          "description": "Whether remote access is on: `on`, the machine links to the relay while signed in; `off`, it holds no link and the account's devices see it as off. Absent from a daemon whose relay is off, and from one before 0.11.0. A value a client does not know is shown as off.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "on"
+            },
+            {
+              "type": "string",
+              "const": "off"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "link": {
+          "description": "What the link to the relay is doing now: `connected`, `accountUnsupported` (connected, but the relay never says which streams are the account's, so no device is let in by account: only devices let in before or by an invite reach the machine until the relay is updated), `connecting` (dialled, or dialled again after a drop), `offline` (no link: remote access off, signed out, or refused; `problem` says why when there is something to do). Absent where `remote` is. A value a client does not know is shown as offline.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "connected"
+            },
+            {
+              "type": "string",
+              "const": "accountUnsupported"
+            },
+            {
+              "type": "string",
+              "const": "connecting"
+            },
+            {
+              "type": "string",
+              "const": "offline"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
         "_meta": {
           "type": "object",
           "propertyNames": {
@@ -8936,6 +8994,50 @@
         "problem": {
           "description": "What the person should know is wrong: the account could not be kept on disk, or read. Shown as it comes.",
           "type": "string"
+        },
+        "remote": {
+          "description": "Whether remote access is on: `on`, the machine links to the relay while signed in; `off`, it holds no link and the account's devices see it as off. Absent from a daemon whose relay is off, and from one before 0.11.0. A value a client does not know is shown as off.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "on"
+            },
+            {
+              "type": "string",
+              "const": "off"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "link": {
+          "description": "What the link to the relay is doing now: `connected`, `accountUnsupported` (connected, but the relay never says which streams are the account's, so no device is let in by account: only devices let in before or by an invite reach the machine until the relay is updated), `connecting` (dialled, or dialled again after a drop), `offline` (no link: remote access off, signed out, or refused; `problem` says why when there is something to do). Absent where `remote` is. A value a client does not know is shown as offline.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "connected"
+            },
+            {
+              "type": "string",
+              "const": "accountUnsupported"
+            },
+            {
+              "type": "string",
+              "const": "connecting"
+            },
+            {
+              "type": "string",
+              "const": "offline"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
         }
       },
       "required": ["state"],
@@ -9006,6 +9108,39 @@
       "required": ["machines"],
       "x-side": "agent",
       "x-method": "_ai.localix/machines/list"
+    },
+    "RemoteSetParams": {
+      "type": "object",
+      "properties": {
+        "on": {
+          "description": "Whether remote access is on.",
+          "type": "boolean"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["on"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/remote/set"
+    },
+    "RemoteSetResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/remote/set"
     },
     "TrustDevice": {
       "type": "object",

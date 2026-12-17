@@ -18,8 +18,14 @@ use super::{control, files, stream};
 const SAID_QUEUE: usize = 16;
 
 impl Keeper {
-    /// Carries out the machine's effects, in the order it gave them.
+    /// Carries out the machine's effects, in the order it gave them, then publishes what the
+    /// link is doing.
     pub(super) async fn carry(&mut self, effects: Vec<Effect>) {
+        self.carry_each(effects).await;
+        self.publish_state();
+    }
+
+    async fn carry_each(&mut self, effects: Vec<Effect>) {
         for effect in effects {
             match effect {
                 Effect::Report(report) => {
@@ -29,25 +35,8 @@ impl Keeper {
                         self.announce_held();
                     }
                 }
-                Effect::DialControl { dial, url } => {
-                    let Some(current) = self.current.as_mut() else {
-                        continue;
-                    };
-                    let (says, outgoing) = mpsc::channel(SAID_QUEUE);
-                    let dialing = control::Dialing {
-                        generation: current.generation,
-                        dial,
-                        url,
-                        token: Arc::clone(&current.token),
-                        admission: current.admission.clone(),
-                        noise: *current.identity.public().as_bytes(),
-                        keeper: self.own.clone(),
-                        outgoing,
-                        trust: self.trust.clone(),
-                    };
-                    current.controls.insert(dial, self.wire.control(dialing));
-                    current.says.insert(dial, says);
-                }
+                Effect::RenewToken => self.renew(),
+                Effect::DialControl { dial, url } => self.dial_control(dial, url),
                 Effect::DropControl(dial) => {
                     if let Some(control) = self
                         .current
@@ -100,6 +89,28 @@ impl Keeper {
         }
     }
 
+    /// Dials the link's own socket for `dial` at `url`, with the token and the hello of now.
+    fn dial_control(&mut self, dial: localixd_link::DialId, url: String) {
+        let Some(current) = self.current.as_mut() else {
+            return;
+        };
+        let (says, outgoing) = mpsc::channel(SAID_QUEUE);
+        let dialing = control::Dialing {
+            generation: current.generation,
+            dial,
+            url,
+            token: Arc::clone(&current.token),
+            admission: current.admission.clone(),
+            noise: *current.identity.public().as_bytes(),
+            admits: self.admits,
+            keeper: self.own.clone(),
+            outgoing,
+            trust: self.trust.clone(),
+        };
+        current.controls.insert(dial, self.wire.control(dialing));
+        current.says.insert(dial, says);
+    }
+
     /// A report of the machine: the status file for the link's own state (a refused stream
     /// changes nothing there), then the log; never a token or a frame.
     async fn report(&mut self, report: Report) {
@@ -110,6 +121,10 @@ impl Keeper {
                 .with("reason", reason)
                 .with("retryInMs", retry_in.as_millis()),
             Report::Replaced => Log::new(Level::Warn, "link.state").with("state", "replaced"),
+            Report::TokenRefused { reason } => Log::new(Level::Warn, "link.state")
+                .with("state", "refused")
+                .with("reason", reason)
+                .with("waits", "a fresh token"),
             Report::Throttled { retry_after } => Log::new(Level::Info, "link.state")
                 .with("state", "throttled")
                 .with("retryAfterMs", retry_after.as_millis()),

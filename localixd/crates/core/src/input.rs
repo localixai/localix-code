@@ -63,6 +63,13 @@ pub enum Input {
         /// The `PATH` folders, absolute, in order.
         path: Vec<String>,
     },
+    /// The daemon's `PATH` read again (a client's refresh reads the login shell's anew): its
+    /// folders followed from now on as [`Input::Started`]'s are, with no check of its own (the
+    /// refresh that read it is one).
+    Path {
+        /// The `PATH` folders, absolute, in order.
+        path: Vec<String>,
+    },
     /// Where the shell's warm-up stands: every step, whole. Kept for `_ai.localix/harnesses/list`
     /// and told to every client as `_ai.localix/harnesses/preparing`.
     Preparing(localixd_contracts::ext::harnesses::HarnessesPreparing),
@@ -208,6 +215,16 @@ pub struct Ended {
     pub signal: Option<i32>,
     /// Whether the daemon stopped it.
     pub stopped: bool,
+}
+
+impl Ended {
+    /// A terminal's program ended by its close, which the daemon carried out for a client: no
+    /// code or signal is news of it.
+    pub(crate) const CLOSED: Self = Self {
+        code: None,
+        signal: None,
+        stopped: true,
+    };
 }
 
 /// The store's answer, one per [`StoreCall`](crate::StoreCall) kind.

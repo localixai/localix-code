@@ -4,7 +4,10 @@
 //! exactly 10 s; an open link dropped at exactly 60 s after the last thing heard, and never
 //! while something is heard sooner; the status file written once at the start and then exactly
 //! once per real up or down (another protocol said once until the next up), with that state and
-//! reason; at most one spare out, and none dialled while the link is not up.
+//! reason; at most one spare out, and none dialled while the link is not up. A token the relay
+//! refused (401) is never dialled again: the dial after it is the fresh token's, exactly
+//! [`RENEW_MS`] later (the simulated account's answer), and a fresh one refused as well waits
+//! with nothing due.
 
 use localixd_link::{NO_ANSWER, PROTOCOL_REFUSED};
 
@@ -14,6 +17,8 @@ use super::relay::Seen;
 const DIAL_TIMEOUT: u64 = 10_000;
 /// An open link dropped after this long with nothing heard (`LINK_SILENCE`).
 const SILENCE: u64 = 60_000;
+/// How long the simulated account takes to answer a refused token with a fresh one.
+pub(super) const RENEW_MS: u64 = 100;
 
 #[derive(Debug, Clone, Copy)]
 enum Line {
@@ -31,6 +36,8 @@ enum Line {
         dial: u64,
         last: u64,
     },
+    /// A fresh token was refused too: nothing is due until the account's own refresh.
+    Refused,
 }
 
 /// What a run did, for the report and to show the run covered every path.
@@ -47,6 +54,8 @@ struct Model {
     line: Line,
     downs: u32,
     refused: bool,
+    /// A fresh token was asked for since the last up.
+    renewed: bool,
     error: Option<String>,
     spare: Option<u64>,
     status: Vec<(u64, String, Option<String>)>,
@@ -73,6 +82,24 @@ impl Model {
         self.refused = refused;
     }
 
+    /// The relay refused the token at `at`: said as a drop, the next dial the fresh token's (the
+    /// backoff untouched), or none when a fresh one was refused already.
+    fn refused_token(&mut self, at: u64, reason: &str) {
+        self.line = if std::mem::replace(&mut self.renewed, true) {
+            Line::Refused
+        } else {
+            Line::Waiting {
+                down: at,
+                low: RENEW_MS,
+                high: RENEW_MS,
+            }
+        };
+        self.refused = false;
+        self.error = Some(reason.to_owned());
+        self.status
+            .push((at, "down".to_owned(), self.error.clone()));
+    }
+
     /// A deadline passed at `at` with nothing done for it.
     fn overdue(&self, at: u64) -> Result<(), String> {
         match self.line {
@@ -85,7 +112,9 @@ impl Model {
             Line::Up { last, .. } if at > last + SILENCE => {
                 Err(format!("the link silent since {last} ms was not dropped"))
             }
-            Line::Waiting { .. } | Line::Dialling { .. } | Line::Up { .. } => Ok(()),
+            Line::Waiting { .. } | Line::Dialling { .. } | Line::Up { .. } | Line::Refused => {
+                Ok(())
+            }
         }
     }
 
@@ -106,10 +135,11 @@ impl Model {
             Line::Dialling { dial, at: dialled } if n == dial => match seen {
                 Seen::Opened(_) => {
                     self.line = Line::Up { dial, last: at };
-                    (self.downs, self.refused) = (0, false);
+                    (self.downs, self.refused, self.renewed) = (0, false, false);
                     self.counts.ups += 1;
                     self.status.push((at, "up".to_owned(), self.error.clone()));
                 }
+                Seen::Failed(_, said) if *said == "401" => self.refused_token(at, &failure(said)),
                 Seen::Failed(_, said) => self.down(at, &failure(said)),
                 Seen::Aborted(_) if at == dialled + DIAL_TIMEOUT => {
                     self.counts.given_up += 1;
@@ -126,7 +156,7 @@ impl Model {
                 }
                 _ => return Err(format!("{seen:?} at {at} ms on a link up since {last}")),
             },
-            Line::Waiting { .. } | Line::Dialling { .. } | Line::Up { .. } => {
+            Line::Waiting { .. } | Line::Dialling { .. } | Line::Up { .. } | Line::Refused => {
                 return Err(format!("{seen:?} at {at} ms in {:?}", self.line));
             }
         }
@@ -177,6 +207,7 @@ pub(super) fn check(events: &[(u64, Seen)], stop: u64) -> Result<Counts, String>
         },
         downs: 0,
         refused: false,
+        renewed: false,
         error: None,
         spare: None,
         status: vec![(0, "off".to_owned(), None)],

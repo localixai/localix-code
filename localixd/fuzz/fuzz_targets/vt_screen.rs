@@ -13,8 +13,24 @@ use localixd_vt::{CellPixels, Engine, Frame, Ghostty, Key, KeyCode, Mods, Option
 
 /// The W3C codes a key step picks from: letters, digits, the ones with escape sequences.
 const CODES: &[&str] = &[
-    "KeyA", "KeyZ", "Digit1", "Enter", "Escape", "Backspace", "Tab", "ArrowUp", "ArrowLeft",
-    "Home", "PageDown", "Delete", "F1", "F12", "Numpad5", "Space", "Minus", "Unknown",
+    "KeyA",
+    "KeyZ",
+    "Digit1",
+    "Enter",
+    "Escape",
+    "Backspace",
+    "Tab",
+    "ArrowUp",
+    "ArrowLeft",
+    "Home",
+    "PageDown",
+    "Delete",
+    "F1",
+    "F12",
+    "Numpad5",
+    "Space",
+    "Minus",
+    "Unknown",
 ];
 
 /// A size step's rows or columns: 1 to 300, never 0 (which the engine refuses).
@@ -33,11 +49,18 @@ fn whole(frame: &Frame, (rows, columns): (u16, u16)) {
         if row.dirty {
             assert_eq!(len, usize::from(columns), "a changed row {}", row.y);
         } else {
-            assert!(len == 0 || len == usize::from(columns), "row {} has {len}", row.y);
+            assert!(
+                len == 0 || len == usize::from(columns),
+                "row {} has {len}",
+                row.y
+            );
         }
     }
     if let Some((x, y)) = frame.cursor.at {
-        assert!(x < columns && y < rows, "the cursor at {x},{y} of {columns}x{rows}");
+        assert!(
+            x < columns && y < rows,
+            "the cursor at {x},{y} of {columns}x{rows}"
+        );
     }
 }
 
@@ -74,7 +97,10 @@ fuzz_target!(|data: &[u8]| {
             3 => {
                 let (r, c) = (script.get(at), script.get(at + 1));
                 at += 2;
-                let size = (cells(r.copied().unwrap_or(0)), cells(c.copied().unwrap_or(0)));
+                let size = (
+                    cells(r.copied().unwrap_or(0)),
+                    cells(c.copied().unwrap_or(0)),
+                );
                 // A refused size leaves the screen as it was.
                 let _kept = screen.resize(size.0, size.1, CellPixels::default());
             }

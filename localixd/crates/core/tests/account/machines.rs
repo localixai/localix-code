@@ -37,7 +37,8 @@ pub(super) fn keep(keeper: Keeper, call: &AccountAsk) -> AccountAnswer {
         | AccountAsk::Status
         | AccountAsk::Begin(_)
         | AccountAsk::Cancel(_)
-        | AccountAsk::SignOut => AccountAnswer::Refused("not signed in".to_owned()),
+        | AccountAsk::SignOut
+        | AccountAsk::Remote(_) => AccountAnswer::Refused("not signed in".to_owned()),
     }
 }
 

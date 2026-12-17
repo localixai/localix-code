@@ -45,6 +45,7 @@ use crate::ext::prefs::{PrefsResult, PrefsSetParams};
 use crate::ext::projects::{
     ProjectsListResult, ProjectsOpenResult, ProjectsPathParams, ProjectsPinParams,
 };
+use crate::ext::remote::RemoteSetParams;
 use crate::ext::sessions::{
     SessionHistoryParams, SessionHistoryResult, SessionRenameParams, SessionsSinceParams,
     SessionsSinceResult,
@@ -401,6 +402,8 @@ methods! {
     AuthSignOut = "_ai.localix/auth/signOut": Bare => AuthSignOutResult;
     /// The account's other machines that hold a link now and are devices of its trust log.
     MachinesList = "_ai.localix/machines/list": Bare => MachinesListResult;
+    /// Turns this machine's remote access on or off (a client on this machine only).
+    RemoteSet = "_ai.localix/remote/set": RemoteSetParams => Bare;
     /// The account's trust log as this machine holds it.
     TrustStateGet = "_ai.localix/trust/state": Bare => TrustState;
     /// The requests to join waiting on this device; listing them shows them to a person.

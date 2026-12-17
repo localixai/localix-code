@@ -225,3 +225,47 @@ fn compares_versions_part_by_part() {
         &version("1.0.100000000000000000000")
     ));
 }
+
+/// An adapter that carries its own copy of its agent (`own`, the arguments after its argv that
+/// run that copy): with the person's program on PATH it is bound to it as before; without, it
+/// is ready and unbound, and its terminal is its own copy; with neither, it is missing.
+fn carrying(own: bool) -> HarnessDefinition {
+    let mut value = json!({
+        "id": "claude-acp",
+        "name": "Claude Agent",
+        "argv": ["/npm/bin/claude-agent-acp"],
+        "terminal": ["claude"],
+        "bind": { "CLAUDE_CODE_EXECUTABLE": "claude" },
+    });
+    if own {
+        value["own"] = json!(["--cli"]);
+    }
+    def(value)
+}
+
+#[test]
+fn an_adapter_with_its_own_copy_runs_unbound_until_the_persons_program_is_found() {
+    let terminal = |resolved: &localixd_config::resolve::ResolvedHarness| {
+        serde_json::to_value(&resolved.terminal).unwrap()
+    };
+    let unbound = resolve_harness(&carrying(true), &machine(&[], &[]));
+    assert_eq!(unbound.state, HarnessState::Ready);
+    assert!(!unbound.env.contains_key("CLAUDE_CODE_EXECUTABLE"));
+    assert!(!unbound.set_env.contains_key("CLAUDE_CODE_EXECUTABLE"));
+    assert_eq!(
+        terminal(&unbound),
+        json!(["/npm/bin/claude-agent-acp", "--cli"])
+    );
+    let bound = resolve_harness(&carrying(true), &machine(&[("claude", "2.1.347")], &[]));
+    assert_eq!(bound.state, HarnessState::Ready);
+    assert_eq!(
+        bound.env.get("CLAUDE_CODE_EXECUTABLE").map(String::as_str),
+        Some("/bin/claude")
+    );
+    assert_eq!(terminal(&bound), json!(["claude"]));
+    let neither = resolve_harness(&carrying(false), &machine(&[], &[]));
+    assert_eq!(
+        serde_json::to_value(&neither.state).unwrap(),
+        json!({ "kind": "missing", "command": "claude" })
+    );
+}

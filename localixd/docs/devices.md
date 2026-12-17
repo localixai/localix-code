@@ -52,7 +52,6 @@ it may do), so the device is not asked again; a person changes or takes it back 
 ## Commands
 
 ```sh
-localixd pair [<name>]               # a phone: a QR code, a code and a link, profile full
 localixd devices add                 # a code for one more device: ten minutes, profile chat
 localixd devices add <name> --token  # a program on the TCP port: its token, shown once
 localixd devices list                # id, name, profile, expiry, a browser's key fingerprint
@@ -64,9 +63,8 @@ localixd devices log                 # access.log: connections, refusals, pairin
 localixd devices                     # the account's trust log: its devices, requests, fingerprint
 ```
 
-`localixd pair` is how a phone pairs from anywhere: by the QR code's link, on the network door
-when it answers, else through the relay by the code's nameplate
-([link.md](link.md#pairing-a-phone)).
+A code from `devices add` pairs a phone from anywhere: on the network door when it answers, else
+through the relay by the code's nameplate ([link.md](link.md#pairing-from-anywhere)).
 
 The last device of the `owner` profile but `local` cannot be revoked from a browser, so no
 browser locks the others out.

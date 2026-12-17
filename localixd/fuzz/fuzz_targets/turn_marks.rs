@@ -21,11 +21,18 @@ fn marks() -> TurnMarks {
     TurnMarks {
         began: vec![Mark {
             all: vec![field(&["type"], &["user"]), field(&["side"], &["false"])],
-            not: vec![field(&["message", "content", "0", "type"], &["tool_result"])],
+            not: vec![field(
+                &["message", "content", "0", "type"],
+                &["tool_result"],
+            )],
             turn: turn.clone(),
         }],
         ended: vec![(
-            Mark { all: vec![field(&["type"], &["done", "1", "true"])], not: Vec::new(), turn },
+            Mark {
+                all: vec![field(&["type"], &["done", "1", "true"])],
+                not: Vec::new(),
+                turn,
+            },
             TurnStop::EndTurn,
         )],
     }
@@ -35,7 +42,10 @@ fuzz_target!(|data: &[u8]| {
     let line = String::from_utf8_lossy(data);
     let seen = marks().seen(&line);
     if seen.is_some() {
-        assert!(line.trim_start().starts_with('{'), "only an object says anything: {line}");
+        assert!(
+            line.trim_start().starts_with('{'),
+            "only an object says anything: {line}"
+        );
     }
     if let Some(Seen::Began(Some(turn)) | Seen::Ended(_, Some(turn))) = seen {
         assert!(!turn.is_empty());

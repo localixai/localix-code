@@ -29,6 +29,8 @@ mod seen;
 
 #[path = "learned/kit.rs"]
 mod kit;
+#[path = "learned/path.rs"]
+mod path;
 
 use kit::{HOME, asking, boot, ended, groups, learning, offered, picked, started, strings};
 use localixd_contracts::frame::{AskId, Inbound, ReqId};

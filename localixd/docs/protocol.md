@@ -777,6 +777,7 @@ A call refused for want of a capability is `-32003`, its `data` the capability a
 | `nobody-to-ask` | the grant says ask, and no device that manages devices is connected |
 | `revoked`       | the device was revoked while the call waited                        |
 | `no-role`       | a device of the account this machine has given no role yet          |
+| `not-here`      | only a client on the computer itself may do it, whatever the grant  |
 
 A device of the account's trust log that `access.toml` does not list has no role on the machine
 unless `[defaults] account_profile` gives the account's devices one: it connects, `initialize`
@@ -1427,7 +1428,12 @@ The machine's sign-in to a Localix Account, which the daemon alone holds
 the issuer gave) or `needsLogin` (with `account` and `reason`, `refreshRefused` or
 `issuerChanged`); `ended` is the last attempt that ended without a sign-in and why (`cancelled`,
 `replaced`, `expired`, `denied`, `failed`), until another begins; `problem` is what the person
-should know is wrong (the account could not be kept on disk, or its profile read). Free; the
+should know is wrong (the account could not be kept on disk, or its profile read); while the
+relay is on, `remote` says whether remote access is on (`on`, `off`) and `link` what the link
+to the relay is doing (`connected`, `connecting`, `offline`, or `accountUnsupported`: up, but
+behind a relay that never says whose a stream is, so a machine that admits by account lets nobody
+in by account, [link.md](link.md#whose-a-stream-is)), told again when either changes
+([link.md](link.md#remote-access)); a value a client does not know reads as off and offline. Free; the
 `attempt` (its `url` and `userCode`) is answered and told only to a device allowed
 `account.manage`, since whoever opens it signs the machine in: any other device reads
 `signingIn` with no `attempt`.
@@ -1452,10 +1458,25 @@ issuer could not be told. `begin`, `cancel` and `signOut` need `account.manage`.
 A daemon that is not the folder's `serve` (`acp --embedded`) keeps no sign-in: each of the four
 is `-32603` with the reason `this daemon keeps no sign-in: run localixd serve`.
 
+### `_ai.localix/remote/set`
+
+Turns this machine's remote access on (`{"on": true}`) or off ([link.md](link.md#remote-access)):
+on, the machine links to the relay while it is signed in; off, it tells the relay, then closes
+the link, and everything on the machine works as before. The answer is empty; the change comes as
+`_ai.localix/auth/changed` with `remote` and `link`. Only a client on this machine may, the
+socket's `local` or the embedded bridge: any other device is refused `-32003` with the reason
+`not-here`, whatever its grant (turning it off from afar would end its own way in), and it needs
+`account.manage`. With the relay off it is `-32600`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":49,"method":"_ai.localix/remote/set","params":{"on":true}}
+{"jsonrpc":"2.0","id":49,"result":{}}
+```
+
 ### `_ai.localix/machines/list`
 
-The account's other machines that hold a link now and are devices of the account's trust log as
-this machine holds it ([link.md](link.md#connecting-to-a-machine)), this one left out, in the
+The account's other machines that hold a link now (by the log, only the devices of the account's
+trust log as this machine holds it; [link.md](link.md#connecting-to-a-machine)), this one left out, in the
 relay's order: each one's `device` id, `name`, `hostname`, `version` and `since` (when the relay
 said). Read with the account's own token, so it needs `account.manage`; from then on `localixd acp
 --machine <device>` reaches one.
@@ -1471,7 +1492,9 @@ refused the account's token. An embedded daemon answers `-32603` as it does the 
 ### `_ai.localix/trust/*`
 
 The account's trust log as this machine holds it ([trust.md](trust.md)): `state` reads it, free
-to every device; the rest need `devices.manage`. Each call that changes the log answers its new
+to every device; the rest need `devices.manage`. A machine that admits by account
+([trust.md](trust.md#by-account)) answers every call but `state` `-32600`, saying that it lets in
+every device of its account and that `[relay] admission = "log"` asks for approvals. Each call that changes the log answers its new
 state, the same every `_ai.localix/trust/changed` carries ([below](#notifications-of-the-extension)).
 
 - `state`: `standing` is `unknown` (signed out, or no log read yet; with `problem` when the

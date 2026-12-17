@@ -8,7 +8,9 @@ use libfuzzer_sys::fuzz_target;
 use localixd_git::parse_status;
 
 fuzz_target!(|data: &[u8]| {
-    let (cap, output) = data.split_first().map_or((0, data), |(cap, rest)| (*cap, rest));
+    let (cap, output) = data
+        .split_first()
+        .map_or((0, data), |(cap, rest)| (*cap, rest));
     let cap = usize::from(cap % 16);
     let whole = parse_status(output, usize::MAX, |_| true);
     let capped = parse_status(output, cap, |_| true);

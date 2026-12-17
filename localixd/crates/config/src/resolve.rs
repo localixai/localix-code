@@ -9,7 +9,7 @@
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
-use localixd_harness::definition::{HarnessDefinition, Version};
+use localixd_harness::definition::{Argv, HarnessDefinition, Version};
 
 use crate::environment::harness_environment;
 use crate::error::MergeError;
@@ -94,19 +94,13 @@ pub fn resolve_harness(definition: &HarnessDefinition, machine: &Machine) -> Res
     for (name, value) in definition.env.iter().flatten() {
         set_env.insert(name.to_string(), value.clone());
     }
-    let mut state = HarnessState::Ready;
-    for (variable, command) in definition.bind.iter().flatten() {
-        match machine.found.get(command.as_str()) {
-            None => {
-                state = HarnessState::Missing {
-                    command: command.to_string(),
-                };
-            }
-            Some(path) => {
-                set_env.insert(variable.to_string(), path.clone());
-            }
-        }
-    }
+    let binding = bind(definition, machine, &mut set_env);
+    let mut state = match &binding {
+        Binding::Missing(command) => HarnessState::Missing {
+            command: command.clone(),
+        },
+        Binding::Bound | Binding::Unbound => HarnessState::Ready,
+    };
     env.extend(set_env.clone());
     let mut found: BTreeMap<&str, &Version> = BTreeMap::new();
     for need in definition.requires.iter().flatten() {
@@ -153,7 +147,11 @@ pub fn resolve_harness(definition: &HarnessDefinition, machine: &Machine) -> Res
         checked,
         state,
         argv: definition.argv.clone(),
-        terminal: definition.terminal.clone(),
+        terminal: if binding == Binding::Unbound {
+            own_terminal(definition)
+        } else {
+            definition.terminal.clone()
+        },
         env,
         set_env,
         source: None,
@@ -168,6 +166,43 @@ pub fn resolve_harness(definition: &HarnessDefinition, machine: &Machine) -> Res
             .map(|modes| modes.items().to_vec()),
         sessions_dir: sessions_dir(definition, &machine.env, machine.home.as_ref()),
     }
+}
+
+/// How the commands a harness binds stand on this machine.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Binding {
+    /// Each is found, and its variable set (or it binds none).
+    Bound,
+    /// One is not found, and the harness runs the copy it carries (`own`), unbound.
+    Unbound,
+    /// This one is not found, and the harness carries no copy.
+    Missing(String),
+}
+
+/// Sets each variable `definition` binds to its command's path in `set_env`, and says how they
+/// stand: a command not found leaves the harness unbound when it carries its own copy, else
+/// missing.
+fn bind(
+    definition: &HarnessDefinition,
+    machine: &Machine,
+    set_env: &mut BTreeMap<String, String>,
+) -> Binding {
+    let mut binding = Binding::Bound;
+    for (variable, command) in definition.bind.iter().flatten() {
+        match machine.found.get(command.as_str()) {
+            Some(path) => drop(set_env.insert(variable.to_string(), path.clone())),
+            None if definition.own.is_some() => binding = Binding::Unbound,
+            None => return Binding::Missing(command.to_string()),
+        }
+    }
+    binding
+}
+
+/// The terminal of a harness that runs the copy it carries: its argv with `own` after it.
+fn own_terminal(definition: &HarnessDefinition) -> Option<Argv> {
+    let own = definition.own.as_deref().unwrap_or_default();
+    let argv: Vec<_> = definition.argv.args().iter().chain(own).cloned().collect();
+    Argv::try_from(argv).ok()
 }
 
 /// The command that decided the state (the one missing or too old, else the first needed), with

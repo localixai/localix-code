@@ -278,6 +278,10 @@ const OWN: &[(&str, Support)] = &[
     ("_ai.localix/auth/cancel", done("ended `cancelled`")),
     ("_ai.localix/auth/signOut", done("RFC 7009, then forgotten")),
     ("_ai.localix/machines/list", done("trusted, self out")),
+    (
+        "_ai.localix/remote/set",
+        done("local only; the relay told, then the link"),
+    ),
     ("_ai.localix/trust/state", done("kept in `trust/`")),
     ("_ai.localix/trust/requests", done("held, shown")),
     ("_ai.localix/trust/approve", done("code, then add")),

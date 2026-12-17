@@ -135,6 +135,11 @@ impl World {
                     9 if self.dice.chance(20) => {
                         self.at(at, Input::Control(dial, Control::Closed(4403)));
                     }
+                    // A token the relay refuses: the account renews it, or its refresh does.
+                    9 if self.dice.chance(25) => {
+                        let refused = Control::Failed(DialFailure::Status(401));
+                        self.at(at, Input::Control(dial, refused));
+                    }
                     // Never answers: the dial timeout must give it up.
                     _ => {}
                 }
@@ -165,6 +170,10 @@ impl World {
             Effect::Adopt { key, .. } => {
                 let at = now + self.dice.below(120_000);
                 self.at(at, Input::Stream(*key, StreamEvent::Ended));
+            }
+            Effect::RenewToken => {
+                let at = now + 50 + self.dice.below(2000);
+                self.at(at, Input::Token);
             }
             Effect::Report(_) | Effect::DropControl(_) | Effect::CloseStream(_) => {}
         }

@@ -169,6 +169,8 @@ fn adapter() -> Adapter {
         subagents: None,
         turns: None,
         bind: None,
+        own: None,
+        url: None,
     }
 }
 

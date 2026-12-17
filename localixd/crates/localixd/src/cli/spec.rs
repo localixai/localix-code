@@ -10,7 +10,7 @@ pub(super) mod serve;
 use super::given::Given;
 use super::{Command, Harness};
 use crate::link_command::LinkCommand;
-use account::{ACCOUNT, LOGIN, LOGOUT, MACHINES};
+use account::{ACCOUNT, LOGIN, LOGOUT, MACHINES, REMOTE};
 use devices::DEVICES;
 use serve::SERVE;
 
@@ -235,29 +235,9 @@ pub(crate) const ROOT: Spec = Spec {
         HARNESS,
         DEVICES,
         leaf(
-            "pair",
-            "pair a phone or another device: a QR code to scan and a one-time code to type, held \
-             by the running localixd ten minutes",
-            &[arg(
-                "name",
-                false,
-                "what to call it (absent, the name it gives itself)",
-            )],
-            &[valued(
-                "--profile <profile>",
-                "--profile",
-                "what it may do: full (absent), owner, chat, approver, viewer, or one of yours",
-            )],
-            |given| {
-                Command::Pair(crate::pair_command::PairCommand {
-                    name: given.arg(0),
-                    profile: given.value("--profile"),
-                })
-            },
-        ),
-        leaf(
             "link",
-            "the link to the relay, up while this machine is signed in (localixd login)",
+            "the link to the relay, up while this machine is signed in (localixd login) with \
+             remote access on (localixd remote on)",
             &[],
             &[flag(
                 "--status",
@@ -281,6 +261,7 @@ pub(crate) const ROOT: Spec = Spec {
         LOGIN,
         LOGOUT,
         ACCOUNT,
+        REMOTE,
         leaf(
             "licenses",
             "the licences and notices of the third-party code this executable holds",

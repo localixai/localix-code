@@ -4,6 +4,7 @@
 //!
 //! Every function here is blocking (files): an async caller runs it with `spawn_blocking`.
 
+mod by_account;
 mod change;
 mod edit;
 mod grants;
@@ -33,6 +34,8 @@ use localixd_config::json::DevicesFile;
 use localixd_contracts::time::Timestamp;
 use localixd_fs::builds::{Unpacked, replace_private};
 
+pub use by_account::admit_by_account;
+pub(crate) use by_account::is_by_account;
 pub use change::{add_browser, revoke_device};
 pub use edit::{Added, add_device, set_device};
 pub(crate) use hex::base64url;
@@ -86,6 +89,20 @@ pub enum DevicesError {
     /// A value of the files that the wire's types do not take (a bug, or a file edited by hand).
     #[error("a device's row: {0}")]
     Row(#[from] localixd_contracts::wire::WireError),
+}
+
+impl DevicesError {
+    /// Its kind and its cause, without the file's path: what a log line may hold (S7), as the
+    /// path names the person's home.
+    pub(crate) fn unpathed(&self) -> (&'static str, String) {
+        match self {
+            Self::Read { source, .. } => ("read", source.to_string()),
+            Self::Config { source, .. } => ("config", source.to_string()),
+            Self::Write { source, .. } => ("write", source.to_string()),
+            Self::Refused(said) => ("refused", said.clone()),
+            Self::Row(error) => ("row", error.to_string()),
+        }
+    }
 }
 
 /// A file's text; an absent file is the empty text.
