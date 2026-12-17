@@ -4,6 +4,7 @@
 
 ## 0.14.4
 
+- The phone's own server installs localixd 0.11.3 (pinned with its digest and size).
 - Antigravity replaces Gemini CLI everywhere: the deprecated `gemini` agent is no longer listed,
   detected or offered, and Antigravity ranks with Claude Code and Codex, signing in by pasting its
   code.
