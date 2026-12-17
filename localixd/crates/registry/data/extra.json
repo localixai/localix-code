@@ -1,4 +1,7 @@
 {
+  "ignored": [
+    "gemini"
+  ],
   "agents": [
     {
       "id": "localix-cli",

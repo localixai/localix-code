@@ -64,6 +64,7 @@ impl RegistryCache {
         if raw.icons.values().any(|icon| !within(&icon.svg, 0, 16_384)) {
             return None;
         }
+        let omit = crate::extra::ignored();
         Some(Self {
             url: raw.url,
             fetched_at: raw.fetched_at,
@@ -71,6 +72,7 @@ impl RegistryCache {
                 .entries
                 .iter()
                 .filter_map(|entry| parse_entry(entry).ok())
+                .filter(|entry| !omit.contains(&entry.id))
                 .collect(),
             icons: raw.icons,
         })
@@ -91,8 +93,10 @@ impl RegistryCache {
         before: Option<&Self>,
         url: &str,
         fetched_at: String,
-        entries: Vec<Entry>,
+        mut entries: Vec<Entry>,
     ) -> Self {
+        let omit = crate::extra::ignored();
+        entries.retain(|entry| !omit.contains(&entry.id));
         let mut icons = BTreeMap::new();
         for entry in &entries {
             let kept = before.and_then(|cache| cache.icons.get(&entry.id));

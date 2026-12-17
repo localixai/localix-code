@@ -64,19 +64,36 @@ pub(crate) fn client_request(params: &Value) -> Result<(Value, ClientCaps), Erro
 }
 
 /// The daemon's v2 `initialize` for a harness, said so that a v1 harness reads it too: one
-/// request goes before the version is known (D3), and a v1 agent reads its client's
-/// capabilities under `clientCapabilities`, where v2's `capabilities` means nothing to it. So the
-/// client capability table read backwards for what a harness may gate on: `auth.terminal` `{}`
-/// → `true`, and a v1 harness lists its terminal sign-in methods as a v2 one does. The v2 schema
-/// leaves other properties open, and a v2 harness ignores the key.
+/// request goes before the version is known (D3), and a v1 agent reads its client's identity and
+/// capabilities under `clientInfo` and `clientCapabilities`, where v2's `info` and `capabilities`
+/// mean nothing to it. So the client capability table read backwards for what a harness may gate
+/// on: `auth.terminal` `{}` → `true`, `elicitation` kept, and the v2 baseline features the
+/// translator reads upwards (`plan`, `subagents`, `session.configOptions.boolean`,
+/// `session.notices`, `session.compaction`) marked when capabilities are advertised. The v2 schema
+/// leaves other properties open, and a v2 harness ignores the v1 keys.
 pub(crate) fn harness_request(request: &InitializeRequest) -> Result<Value, serde_json::Error> {
     let mut params = serde_json::to_value(request)?;
+    if let Some(info) = params.get("info").cloned() {
+        params["clientInfo"] = info;
+    }
     let caps = params.get("capabilities").cloned().unwrap_or_default();
-    if json::get(&caps, "auth")
-        .and_then(|auth| json::get(auth, "terminal"))
-        .is_some()
-    {
-        params["clientCapabilities"] = json!({ "auth": { "terminal": true } });
+    if caps.as_object().is_some_and(|map| !map.is_empty()) {
+        let mut v1 = Object::new();
+        if json::get(&caps, "auth")
+            .and_then(|auth| json::get(auth, "terminal"))
+            .is_some()
+        {
+            v1.insert("auth".into(), json!({ "terminal": true }));
+        }
+        json::carry(&caps, &mut v1, "elicitation");
+        v1.insert("plan".into(), mark());
+        v1.insert("subagents".into(), mark());
+        v1.insert(
+            "session".into(),
+            json!({ "configOptions": { "boolean": {} }, "notices": {}, "compaction": {} }),
+        );
+        json::carry(&caps, &mut v1, "_meta");
+        params["clientCapabilities"] = Value::Object(v1);
     }
     Ok(params)
 }

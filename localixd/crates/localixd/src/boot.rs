@@ -209,7 +209,14 @@ pub async fn harnesses_with(
     let adapters = localixd_registry::adapters::built_in();
     // An adapter runs the copy of its agent it carries where this system has builds of it.
     let carried = crate::registry::this_platform().is_some();
-    let installed = localixd_registry::adapters::ruled(&adapters, installed.definitions(), carried);
+    let ignored = localixd_registry::extra::ignored();
+    let kept: Vec<_> = installed
+        .definitions()
+        .iter()
+        .filter(|definition| !ignored.iter().any(|id| id == definition.id.as_str()))
+        .cloned()
+        .collect();
+    let installed = localixd_registry::adapters::ruled(&adapters, &kept, carried);
     // And how each signs in in a terminal (`signIn`), from the built-in data likewise.
     let sign_ins = localixd_registry::sign_in::built_in();
     let installed = localixd_registry::sign_in::ruled(&sign_ins, &installed);

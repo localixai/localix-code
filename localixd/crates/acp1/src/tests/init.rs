@@ -253,8 +253,18 @@ fn the_harness_initialize_says_terminal_sign_ins_to_a_v1_harness_too() {
     let said = crate::harness_initialize(&terminal).unwrap();
     assert_eq!(said["capabilities"]["auth"], json!({ "terminal": {} }));
     assert_eq!(
-        said["clientCapabilities"],
-        json!({ "auth": { "terminal": true } })
+        said["clientInfo"],
+        json!({ "name": "localixd", "version": "0" })
+    );
+    assert_eq!(
+        said["clientCapabilities"]["auth"],
+        json!({ "terminal": true })
+    );
+    assert_eq!(said["clientCapabilities"]["plan"], json!({}));
+    assert_eq!(said["clientCapabilities"]["subagents"], json!({}));
+    assert_eq!(
+        said["clientCapabilities"]["session"]["configOptions"]["boolean"],
+        json!({})
     );
     let as_v1: v1::InitializeRequest = serde_json::from_value(said.clone()).unwrap();
     assert!(as_v1.client_capabilities.auth.terminal);

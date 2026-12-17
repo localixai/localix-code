@@ -111,7 +111,7 @@ fn base64(bytes: &[u8]) -> String {
     out
 }
 
-fn integrity(pinned: &[u8]) -> String {
+pub(crate) fn integrity(pinned: &[u8]) -> String {
     format!("sha512-{}", base64(&Sha512::digest(pinned)))
 }
 

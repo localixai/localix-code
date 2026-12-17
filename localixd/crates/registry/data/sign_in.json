@@ -21,5 +21,14 @@
         "variants": [{ "flow": "device", "args": ["--device-auth"] }]
       }
     ]
+  },
+  {
+    "harness": "antigravity-acp",
+    "signIn": [
+      {
+        "method": "terminal-login",
+        "flow": "paste"
+      }
+    ]
   }
 ]
