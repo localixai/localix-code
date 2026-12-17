@@ -228,6 +228,9 @@ describe('a failed reply', () => {
     driver.fail('session/prompt', -32603, 'The agent stopped')
     const last = driver.view.open[SID]?.items.at(-1)
     expect(last).toMatchObject({ kind: 'notice', level: 'error', retry: text('list the files') })
+    expect(driver.of('refused')).toEqual([
+      { kind: 'refused', method: 'session/prompt', code: -32603 },
+    ])
   })
 
   test('a chat its agent cannot open again says so and offers no Retry', () => {

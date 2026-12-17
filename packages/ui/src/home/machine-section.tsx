@@ -2,7 +2,7 @@
  * localixd itself on its panel: at the top, its name and version, its state and uptime, and one
  * action, Restart (the daemon restarts itself, `daemon.restart`, where it can; else the host's own
  * restart, if it has one). What it says of itself (its folder, program, who updates it, where it
- * listens, its store, its link to Remote) is `factsOf`'s, read on About This Computer.
+ * listens, its store) is `factsOf`'s, read on About This Computer.
  */
 import type { MachineView, ViewState } from '@localix-code/contracts'
 
@@ -27,24 +27,15 @@ export function sizeOf(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
-/** The link's states in words; one the daemon names that is not here is shown as it came. */
-const LINK_WORDS: Readonly<Record<string, string>> = {
-  off: 'Not linked',
-  up: 'Linked',
-  down: 'Linking again',
-}
-
-/** The About page's facts, each a name and its value; what the daemon did not say is left out. */
+/** The About page's facts, each a name and its value; what the daemon did not say is left out.
+ *  Remote access is not among them: the switch over the page says it, from the one model the
+ *  composer's switch reads (`machines/remote-access.tsx`), never the engine's own device link. */
 export function factsOf(machine: MachineView): ReadonlyArray<readonly [string, string]> {
   const listens = [machine.socket, machine.tcp].filter((at): at is string => at !== null)
-  const said = machine.link ? (LINK_WORDS[machine.link.state] ?? machine.link.state) : 'Not linked'
-  const remote =
-    machine.link?.url && said !== LINK_WORDS['off'] ? `${said}, ${machine.link.url}` : said
   const facts: Array<readonly [string, string]> = [
     ['Version', machine.version],
     ['Protocol', String(machine.protocol)],
     ['Updates', machine.program.place === 'own' ? 'By itself' : 'By its installer'],
-    ['Remote', remote],
     ['Folder', machine.folder],
     ['Program', machine.program.path],
     ['Listens on', listens.join(', ')],

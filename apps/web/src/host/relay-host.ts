@@ -37,6 +37,7 @@ import type { DocsStore, WebPages } from '@localix-code/ui'
 
 import type { PageReading } from './page-reader.ts'
 import { pageList, pageReader } from './page-reader.ts'
+import { tellRefused } from './page-errors.ts'
 import { pickFiles } from './pick-files.ts'
 
 /** The SDK's transport, as the relay's and the loopback port's both are. */
@@ -217,7 +218,12 @@ export function machineHost(deps: MachineHostDeps): PageClient {
     connect: deps.connect,
     client: { name: 'localix-web', title: 'Localix', version: deps.version },
     view: VIEW,
-    ...(work ? { folder: work.folder, ports: workspacePorts(work.folder, work.ask) } : {}),
+    ...(work ? { folder: work.folder } : {}),
+    // A refusal shown to the person is told to the page's report by its method and code alone.
+    ports: {
+      ...(work ? workspacePorts(work.folder, work.ask) : {}),
+      refused: tellRefused,
+    },
     answers: (parts) =>
       pageIntents(
         {

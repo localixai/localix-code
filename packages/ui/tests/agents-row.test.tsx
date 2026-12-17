@@ -163,6 +163,8 @@ test('an agent not installed says so on the computer, with the line that install
   })
   const { node } = await drawn(missing)
   expect(row(node)).toContain('Not installed')
-  expect(row(node)).toContain('Google Antigravity is not installed on this computer.')
+  expect(row(node)).toContain(
+    'Google Antigravity needs agy, which is not installed on this computer.',
+  )
   expect(row(node)).toContain('brew install agy')
 })

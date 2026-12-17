@@ -129,3 +129,24 @@ test('an adapter of the registry that cannot run is offered Reinstall', async ()
   await act(async () => again?.click())
   expect(posted).toContainEqual({ type: 'agent.add', id: CODEX, force: true })
 })
+
+test('a program it needs that is not the agent itself is named in the daemon’s words, with its page', async () => {
+  const harness = codex({
+    command: 'node',
+    install: 'install Node.js from https://nodejs.org',
+    url: 'https://nodejs.org',
+  })
+  const { node } = await drawn({ kind: 'not-installed', harness }, STUDIO)
+  expect(node.textContent).toContain('Codex needs node, which is not installed on Studio.')
+  expect(node.textContent).toContain('install Node.js from https://nodejs.org')
+  const link = node.querySelector('a')
+  expect(link?.textContent).toBe('How to Install node')
+  expect(link?.getAttribute('href')).toBe('https://nodejs.org')
+})
+
+test('the agent’s own program, by its path, is the agent itself', async () => {
+  const harness = codex({ command: '/opt/homebrew/bin/codex', url: 'https://example.com/codex' })
+  const { node } = await drawn({ kind: 'not-installed', harness }, STUDIO)
+  expect(node.textContent).toContain('Codex is not installed on Studio.')
+  expect(node.querySelector('a')?.textContent).toBe('How to Install Codex')
+})

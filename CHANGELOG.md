@@ -21,6 +21,18 @@
   stays in the list and says so ("Remote access is off · Turn it on in Localix Code on Studio.",
   "Studio is offline · Open Localix Code on Studio. Last seen 2 h ago.", "Studio needs an
   update"), and the window connects by itself once it is back.
+- A terminal closed on purpose (a sign-in you cancelled) goes quietly: no "Ended with code 129"
+  in the Event Center. An agent that needs a program it does not have names it ("Codex needs
+  node, which is not installed on Studio.") with its install line and How to Install from the
+  daemon's address. A new chat that does not start says so ("Could not start the chat: …") with
+  Retry, and a refusal shown to you is reported to the page's error report by its request's
+  method and code alone.
+- While an agent's sign-in is under way, the composer says it is not signed in and that it is
+  waiting for you to finish there, never a refusal of a message sent meanwhile; a chat that fails
+  while an agent's sign-in is not known asks the agent how it stands, so a sign-in it needs is
+  offered. About This Computer no longer repeats remote access under the switch over it. A
+  window holds one request for the account's computers at a time, whatever events come while it
+  is held.
 - Opening Localix Code with no place in the address opens the computer you used last while it
   can be reached, else one that is ready, never an offline one while another is ready. When the
   window's computer cannot answer and another can, it offers that one by name ("Use okak's

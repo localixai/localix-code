@@ -251,6 +251,7 @@ export function DraftScreen({ state }: { readonly state: ViewState }) {
             settings={state.settings}
             harnesses={state.connection.harnesses}
             signedIn={state.agents.signedIn}
+            busy={state.agents.busy}
             alert={launchAlert(first, canStartChat(state.connection.harnesses), showAgents)}
             limits={limitsFor(state, harness?.id ?? null)}
             draft={{ loading: state.draft.loading }}

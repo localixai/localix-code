@@ -94,7 +94,13 @@ export default defineConfig(({ mode }) => ({
     // names it in `VITE_SENTRY_DSN` (`app/.env.production`, or the build's own environment); none,
     // nothing is sent. The release's policy lets the page reach that project's origin alone
     // (`nginx.conf`, held to it by `tests/page-errors.test.ts`).
-    LOCALIX_SENTRY_DSN: JSON.stringify(loadEnv(mode, here, 'VITE_')['VITE_SENTRY_DSN'] ?? ''),
+    // A build for the platform run on this computer (`LOCALIX_ACCOUNT=local`: the stand, a twin's
+    // walk) names none: a test person's failures are not the product's.
+    LOCALIX_SENTRY_DSN: JSON.stringify(
+      process.env['LOCALIX_ACCOUNT'] === 'local'
+        ? ''
+        : (loadEnv(mode, here, 'VITE_')['VITE_SENTRY_DSN'] ?? ''),
+    ),
     LOCALIX_RELEASE: JSON.stringify(RELEASE),
   },
   server: { port: 5314, strictPort: true, host: '127.0.0.1' },

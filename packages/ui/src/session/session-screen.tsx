@@ -107,6 +107,7 @@ export function SessionScreen({
             settings={state.settings}
             harnesses={state.connection.harnesses}
             signedIn={state.agents.signedIn}
+            busy={state.agents.busy}
             limits={limitsFor(state, harness?.id ?? null)}
           />
         </SubagentsProvider>

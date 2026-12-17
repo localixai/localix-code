@@ -6,8 +6,10 @@
  * computer whose remote access is turned on again is noticed with no reload. Nothing is timed
  * (LS-EVT-1): a `304` at the relay's bound asks again at once; a refusal, `429`, `5xx` or no
  * network stops the watch until the page's next event, which reads the list anew. Hidden or
- * signed out (`stop`), the held request is cancelled. Only the newest ask's answer is taken: a
- * new read cancels the one before, so a late answer never puts an older list back.
+ * signed out (`stop`), the held request is cancelled. One list holds one request at a time: an
+ * event while one is held (the page focused, a connection's end) waits for its answer, since it
+ * answers as soon as the list changes; only an answer of the list's current run is taken, so a
+ * late one never puts an older list back.
  *
  * Each list read is told to every listener, and the entries are made again when what the page
  * knows of them changes (this device's request to the log). A connection to a computer that is
@@ -30,7 +32,8 @@ export interface ComputerListDeps {
 }
 
 export interface ComputerList extends MachineSource {
-  /** Reads the list now, then, while the window is shown, holds it; resolves once it is read. */
+  /** Reads the list now, then, while the window is shown, holds it; resolves once it is read (or,
+   *  while a request is held, at its next answer). */
   readonly refresh: () => Promise<void>
   /** The window hidden or signed out: the held request is cancelled, nothing more asked. */
   readonly stop: () => void
@@ -60,6 +63,8 @@ interface Run {
   readonly cancel: AbortController
   /** The read under way, which a second event joins rather than asking again. */
   reading: Promise<void> | null
+  /** Events that came while a request was held: told at its next answer, or as the run ends. */
+  readonly heard: (() => void)[]
 }
 
 /** The rows as last read, told to every listener; and the connections waiting on a computer
@@ -108,6 +113,10 @@ export function computerList(deps: ComputerListDeps): ComputerList {
   const live = (mine: Run) => run === mine && !mine.cancel.signal.aborted
   const end = (mine: Run) => {
     if (run === mine) run = null
+    told(mine)
+  }
+  const told = (mine: Run) => {
+    for (const go of mine.heard.splice(0)) go()
   }
   /** Takes an answer; the revision to hold the list at next, or null to stop. */
   const take = (answer: Watched, asked: string | null): string | null => {
@@ -126,13 +135,17 @@ export function computerList(deps: ComputerListDeps): ComputerList {
       const answer = await deps.ask(asked, mine.cancel.signal).catch(() => null)
       if (answer === null || !live(mine)) break
       wait = take(answer, asked)
+      told(mine)
     }
     end(mine)
   }
   const refresh = (): Promise<void> => {
     if (run?.reading) return run.reading
-    run?.cancel.abort()
-    const mine: Run = { cancel: new AbortController(), reading: null }
+    // A request held already answers as soon as the list changes: the event waits for it, and
+    // no second one is asked (the relay holds a few per account; one more is refused).
+    const holding = run
+    if (holding !== null) return new Promise((go) => holding.heard.push(go))
+    const mine: Run = { cancel: new AbortController(), reading: null, heard: [] }
     run = mine
     mine.reading = deps.ask(null, mine.cancel.signal).then(
       (answer) => {
@@ -155,8 +168,10 @@ export function computerList(deps: ComputerListDeps): ComputerList {
     subscribe: held.subscribe,
     refresh,
     stop: () => {
+      const stopped = run
       run?.cancel.abort()
       run = null
+      if (stopped !== null) told(stopped)
     },
     online: held.online,
     changed: held.tell,

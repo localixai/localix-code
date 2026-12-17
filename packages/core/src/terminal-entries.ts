@@ -125,3 +125,11 @@ export function onTerminalFolder(tx: Tx, params: TerminalsFolderNotification): v
 export function onTerminalStatus(tx: Tx, params: TerminalsStatusNotification): void {
   changeEntry(tx, params.terminalId, { state: stateOf(params.status) })
 }
+
+/** A terminal that is gone (a client closed it): its row taken off the list, nothing of its end
+ *  kept, so nothing says it ended. */
+export function dropEntry(tx: Tx, id: string): void {
+  const list = tx.state.view.terminals.list
+  if (list === null || !list.some((entry) => entry.id === id)) return
+  emit(tx, { op: 'terminals.list', list: list.filter((entry) => entry.id !== id) })
+}

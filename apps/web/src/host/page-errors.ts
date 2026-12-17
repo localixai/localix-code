@@ -3,7 +3,10 @@
  * the account cabinet's build takes it; `app/vite.config.ts` puts it in `LOCALIX_SENTRY_DSN`):
  * uncaught errors and unhandled rejections (the SDK's own handlers), with the page's release; and
  * one message each time the way in stops where a person is stuck (the gate stopped for good, or
- * this device refused, which is a computer that did not let it in), carrying its kind alone.
+ * this device refused, which is a computer that did not let it in), carrying its kind alone; and
+ * one each time a refusal the daemon gave is shown to a person as a line of its own (a chat that
+ * did not start, a message not sent), carrying the request's method and code alone, once per pair
+ * in a page's life: never its params, a path, a prompt or a reply.
  * Nothing that names a person goes: no user, cookies, headers, bodies, query or breadcrumbs of what
  * was typed or pressed (the SDK's data collection all off: its version of no default PII), the
  * page's place cut from its address, and an address, a home folder's path or a token cut from
@@ -126,3 +129,25 @@ export function followStuck(gate: Followed, tell: (kind: Stuck) => void = tellSt
     was = now
   })
 }
+
+/** Tells `send` of each method and code a refusal shown to a person came from, once per pair. */
+export function refusalTeller(
+  send: (method: string, code: number) => void,
+): (method: string, code: number) => void {
+  const told = new Set<string>()
+  return (method, code) => {
+    const pair = `${method} ${code}`
+    if (told.has(pair)) return
+    told.add(pair)
+    send(method, code)
+  }
+}
+
+/** Tells Sentry of a refusal a person was shown, by its method and code alone. */
+export const tellRefused = refusalTeller((method, code) => {
+  if (started)
+    Sentry.captureMessage('A request was refused', {
+      level: 'warning',
+      tags: { method, code: String(code) },
+    })
+})

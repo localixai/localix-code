@@ -20,6 +20,7 @@ import { closeLocal, freshView } from './open.ts'
 import { commandsOf, optionsOf } from './options.ts'
 import { onPrompt } from './prompts.ts'
 import { harnessOf } from './session-meta.ts'
+import { wantsSignIn } from './sign-in.ts'
 import type { Tag } from './state.ts'
 import { newLive } from './state.ts'
 import type { Tx } from './tx.ts'
@@ -89,7 +90,11 @@ export function onCreated(tx: Tx, tag: Extract<Tag, { kind: 'new' }>, result: un
 
 /** `session/new` was refused: a launch hears why, a plain one is told as before. */
 export function onCreateFailed(tx: Tx, tag: Extract<Tag, { kind: 'new' }>, error: CallError): void {
-  if (tag.launch) return launchFailed(tx, tag, describe(error), error.code)
+  if (tag.launch) {
+    if (!wantsSignIn(tx, tx.state.view.draft.harness, error.code))
+      effect(tx, { kind: 'refused', method: 'session/new', code: error.code })
+    return launchFailed(tx, tag, `Could not start the chat: ${describe(error)}`, error.code)
+  }
   onSessionCallFailed(tx, 'new', null, error)
 }
 

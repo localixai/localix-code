@@ -10,7 +10,14 @@ import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import type { GateView } from '../src/host/account-gate.ts'
-import { followStuck, ingestOf, scrub, scrubbed, stuckOf } from '../src/host/page-errors.ts'
+import {
+  followStuck,
+  ingestOf,
+  refusalTeller,
+  scrub,
+  scrubbed,
+  stuckOf,
+} from '../src/host/page-errors.ts'
 
 test('only a stop where a person is stuck is told, by its kind', () => {
   expect(stuckOf({ at: 'stopped', why: 'The account did not answer.' })).toBe('stopped')
@@ -91,4 +98,18 @@ test('the ingest origin is the project address’s, without its key', () => {
   )
   expect(ingestOf('')).toBeNull()
   expect(ingestOf('not an address')).toBeNull()
+})
+
+test('a refusal shown to a person is told once for each method and code, by those alone', () => {
+  const told: (readonly [string, number])[] = []
+  const tell = refusalTeller((method, code) => told.push([method, code]))
+  tell('session/new', -32602)
+  tell('session/new', -32602)
+  tell('session/prompt', -32602)
+  tell('session/new', -32603)
+  expect(told).toEqual([
+    ['session/new', -32602],
+    ['session/prompt', -32602],
+    ['session/new', -32603],
+  ])
 })

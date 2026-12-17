@@ -8,6 +8,7 @@
  * place, and so does the opened subagent's panel, as a subagent takes no messages. The composer is keyed by session, so its draft is the session's own.
  */
 import type {
+  AgentsView,
   HarnessId,
   HarnessView,
   PlanUsage,
@@ -44,6 +45,8 @@ export interface DockProps {
   readonly limits: readonly PlanUsage[]
   /** Each agent's sign-in as it last said it, for the offer over the composer. */
   readonly signedIn: Readonly<Record<HarnessId, SignInState>>
+  /** What is being done to each agent: a sign-in under way is said over the composer. */
+  readonly busy?: AgentsView['busy']
   /** The page's own word over the composer (a chat that did not start). */
   readonly alert?: Alert | null
   /** The workspace: its Git for the chips over the composer. */
@@ -87,6 +90,7 @@ export function Dock(props: DockProps) {
     harness: session.harness,
     harnesses,
     signedIn,
+    ...(props.busy ? { busy: props.busy } : {}),
     chat: draft ? null : { id: session.id, items: mainItems(session.items) },
     idle,
     limits,

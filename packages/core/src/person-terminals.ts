@@ -25,7 +25,7 @@ import { blankScreen, MAIN_PANE, shownId } from '@localix-code/contracts'
 import type { CallError } from './link.ts'
 import type { TermAction } from './state.ts'
 import { onTerminalExited, onTerminalFrame } from './sign-in-terminal.ts'
-import { changeEntry, titleOf } from './terminal-entries.ts'
+import { changeEntry, dropEntry, titleOf } from './terminal-entries.ts'
 import { ask, letGo, panesOf, show, showing, shownOf } from './terminal-panes.ts'
 import { typedIn } from './terminal-told.ts'
 import { frameOf, keyOf } from './terminal-wire.ts'
@@ -257,6 +257,13 @@ export function onAnyTerminalFrame(tx: Tx, params: TerminalsFrameNotification): 
 }
 
 export function onAnyTerminalExited(tx: Tx, params: TerminalsExitedNotification): void {
+  // Closed by a client, the end was asked for: the terminal goes quietly, its pane let go, and
+  // no end is recorded (its program's echo of the hang-up is not news).
+  if (params.closed === true) {
+    for (const pane of showing(tx, params.terminalId)) show(tx, pane, null)
+    dropEntry(tx, params.terminalId)
+    return onTerminalExited(tx, params)
+  }
   const end = { code: params.code ?? null, signal: params.signal ?? null }
   changeEntry(tx, params.terminalId, { end })
   const live = showing(tx, params.terminalId).filter((pane) => {

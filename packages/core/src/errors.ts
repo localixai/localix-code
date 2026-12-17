@@ -106,6 +106,8 @@ export function failedPrompt(
   log(tx, 'warn', `The prompt was not sent: ${describe(error)} [${error.code}]`)
   const harness = tx.state.view.open[session]?.harness?.id ?? null
   if (wantsSignIn(tx, harness, error.code)) return
+  // A raw refusal is reported by its method and code; the words for a chat gone are our own.
+  if (!gone) effect(tx, { kind: 'refused', method: 'session/prompt', code: error.code })
   if (!tx.state.view.open[session])
     return effect(tx, { kind: 'notify', level: 'error', text, session })
   const id = makeId(tx, 'notice')

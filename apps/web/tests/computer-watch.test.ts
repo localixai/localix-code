@@ -49,21 +49,27 @@ async function settle(run: () => void): Promise<void> {
 /** A relay that holds every request until the test answers it. */
 function fakeRelay() {
   const asked: Held[] = []
+  const answered = new Set<Held>()
   const ask = (wait: string | null, signal: AbortSignal) =>
     new Promise<Watched>((resolve, reject) => {
-      asked.push({
+      const held: Held = {
         wait,
         signal,
-        answer: (watched) => settle(() => resolve(watched)),
-        fail: (why) => settle(() => reject(why)),
-      })
+        answer: (watched) => settle(() => (answered.add(held), resolve(watched))),
+        fail: (why) => settle(() => (answered.add(held), reject(why))),
+      }
+      // A request cancelled ends there, as the browser's own does.
+      signal.addEventListener('abort', () => reject(new Error('cancelled')))
+      asked.push(held)
     })
+  /** The requests still held open: asked, neither answered nor cancelled. */
+  const open = () => asked.filter((held) => !answered.has(held) && !held.signal.aborted)
   const last = (): Held => {
     const held = asked.at(-1)
     if (held === undefined) throw new Error('nothing asked')
     return held
   }
-  return { asked, ask, last }
+  return { asked, ask, last, open }
 }
 
 const listed = (rows: readonly Computer[], revision: string | null): Watched => ({
@@ -147,16 +153,46 @@ test('hidden, the held request is cancelled and nothing more is asked; shown aga
 
 test('a late answer of an older ask never puts an older list over a newer one', async () => {
   const relay = fakeRelay()
-  const list = listOf(relay)
+  let shown = true
+  const list = listOf(relay, () => shown)
   void list.refresh()
   await relay.last().answer(listed([OFF], 'r1'))
   const old = relay.last()
-  // A connection ends: the list is read anew, and that read answers first.
+  // Hidden and shown again: the held request is cancelled, and the list read anew.
+  shown = false
+  list.stop()
+  shown = true
   void list.refresh()
   expect(old.signal.aborted).toBe(true)
   await relay.last().answer(listed([ON], 'r2'))
   await old.answer(listed([OFF], 'r0'))
   expect(list.now()[0]?.state).toEqual({ kind: 'ready' })
+})
+
+test('one request is held per list, whatever events come while it is held', async () => {
+  const relay = fakeRelay()
+  let shown = true
+  const list = listOf(relay, () => shown)
+  void list.refresh()
+  await relay.last().answer(listed([ON], 'r1'))
+  expect(relay.open()).toHaveLength(1)
+  // The page focused again, a connection ends: the request already held answers for both.
+  void list.refresh()
+  const ended = list.refresh()
+  expect(relay.asked).toHaveLength(2)
+  expect(relay.open()).toHaveLength(1)
+  // The list changes: the held request answers, the event's read with it, and one more is held.
+  await relay.last().answer(listed([OFF], 'r2'))
+  await ended
+  expect(list.now()[0]?.state).toEqual({ kind: 'remote_off' })
+  expect(relay.open().map((held) => held.wait)).toEqual(['r2'])
+  // Hidden, or signed out: none.
+  shown = false
+  list.stop()
+  expect(relay.open()).toHaveLength(0)
+  void list.refresh()
+  await relay.last().answer(listed([OFF], 'r2'))
+  expect(relay.open()).toHaveLength(0)
 })
 
 test('two events at once read the list once', () => {

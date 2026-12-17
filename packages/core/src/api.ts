@@ -166,6 +166,7 @@ export const EFFECT_KINDS = [
   'status',
   'persist',
   'log',
+  'refused',
 ] as const
 export type EffectKind = (typeof EFFECT_KINDS)[number]
 
@@ -269,6 +270,12 @@ export type Effect =
   | { readonly kind: 'served'; readonly key: string; readonly chat: SessionId }
   | { readonly kind: 'persist'; readonly persisted: Persisted }
   | { readonly kind: 'log'; readonly level: LogLevel; readonly text: string }
+  /**
+   * A request the daemon refused, its refusal shown to the person as a line of its own: which
+   * method it was and the code alone, never its params or answer, so the host can say so where it
+   * reports failures (the page's Sentry).
+   */
+  | { readonly kind: 'refused'; readonly method: string; readonly code: number }
 
 export interface Stepped<S> {
   readonly state: S
