@@ -6,6 +6,27 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+## [0.11.2] - 2026-12-17
+
+### Security
+- Rejected Windows drive-prefix path traversal in relative/entry paths and enforced containment and
+  byte limits on Windows symlink copies with RAII cleanup of partial files.
+- Bounded concurrent listener/MCP handshakes with semaphores, 10 s Slowloris timeouts, and accept
+  error backoff.
+- Hardened SSRF checks (`file://` fail-closed, HTTP-only scheme enforcement, RFC 8215 / 6to4 IPv6
+  private ranges) and git commands (`--no-textconv`, `--end-of-options`, case-insensitive env
+  filtering).
+- Stored DPoP signing keys in zeroized `DeviceKey`, expanded log secret redaction (`dpop`, `psk`,
+  `password`, `secret`), and used constant-time comparisons for ticket and device token verification.
+
+### Fixed & Improved
+- Eliminated shell/store/watch channel deadlocks, bounded slow harness writes, reaped finished
+  `JoinSet` tasks, enforced `MAX_STREAMS` and handshake/close timeouts with priority revocation
+  closes, and added SQLite `busy_timeout`, `foreign_keys`, and graceful store flush on shutdown.
+- Optimized terminal frame serialization and scroll-move scratch reuse, bounded `vt` frame buffers
+  and grapheme cluster handling, zero-alloc natural sorting, cached work transactions, and
+  offloaded platform TLS verifier initialization off the async executor.
+
 ## [0.11.1] - 2026-12-17
 
 ### Fixed

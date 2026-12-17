@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+## 0.14.3
+
+- Polished UI kit, motion, typography, and platform-native ergonomics across macOS, Web, Android,
+  VS Code, and Chrome: critically damped bounce-free transitions, full focus trapping and keyboard
+  navigation across dialogs/drawers/menus/popovers/steppers, unified z-index layers, Web PWA
+  manifest and icons with dynamic `theme-color`, badge notifications and Web Share, live chat
+  haptics, and macOS Dock badge and solid/vibrancy alignment.
+- Fast zero-reset switching across Computers, Projects, Sessions, Files, Git, and open tabs with
+  bounded LRU memory caches preserving scroll position, expanded activity/subagent details, file
+  tree folders, CodeMirror editor undo/scroll state, diffs, composer drafts, and warm machine
+  windows.
+- Redesigned Settings › Computers as a calm responsive card gallery on desktop and tablet with OS
+  glyphs, semantic status indicators, live project/working counts, and direct Switch / Manage
+  actions, keeping the native hairline list on phones.
+- Security hardening across desktop, mobile, web, and extensions: safe macOS default-app file
+  opening (`open_safe_path`, blocking scripts/executables/bundles), strict hex server ID validation
+  on Android, macOS Finder drop symlink protection, strict `http:`/`https:` URL scheme validation
+  across elicitation/page refs/links, workspace-confined VS Code MCP paths, private temporary
+  directories, CSP without reflected `$host`, and cryptographic Noise IK verification in local
+  machine detection.
+- Upgraded product landing pages, documentation, OpenGraph metadata, and WebP visual assets.
+
 ## 0.14.2
 
 - Remote terminals are smoother and easier to use on desktop, web, and mobile: scroll and resize
