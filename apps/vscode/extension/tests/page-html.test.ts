@@ -4,7 +4,12 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import { contentSecurityPolicy, escapeAttribute, pageHtml } from '../src/webview/page-html.ts'
+import {
+  contentSecurityPolicy,
+  escapeAttribute,
+  pageHtml,
+  waitPageHtml,
+} from '../src/webview/page-html.ts'
 
 const SOURCES = {
   cspSource: 'https://file+.vscode-resource.vscode-cdn.net',
@@ -46,5 +51,25 @@ describe('pageHtml', () => {
     const evil = pageHtml({ ...SOURCES, script: 'x" onload="alert(1)' })
     expect(evil).not.toContain('" onload="')
     expect(escapeAttribute(`<a href="x">'&`)).toBe('&lt;a href=&quot;x&quot;&gt;&#39;&amp;')
+  })
+})
+
+describe('waitPageHtml', () => {
+  const words = { line: 'Works in a <trusted> folder.', action: 'Trust This Folder…' }
+  const html = waitPageHtml(SOURCES, words)
+
+  test('one quiet line and one ink button, its words made safe', () => {
+    expect(html).toContain('<p class="lx-wait-hint">Works in a &lt;trusted&gt; folder.</p>')
+    expect(html).toContain(
+      '<button type="button" class="lx-button lx-button-ink">Trust This Folder…</button>',
+    )
+    expect(html.match(/<button/g)?.length).toBe(1)
+  })
+
+  test("takes the ui's sheet under the same policy, and none of the chat's bundle", () => {
+    expect(html).toContain(`<link rel="stylesheet" href="${SOURCES.style}" />`)
+    expect(html).toContain(`<script nonce="${SOURCES.nonce}">`)
+    expect(html).not.toContain(SOURCES.script)
+    expect(html.match(/<script/g)?.length).toBe(1)
   })
 })

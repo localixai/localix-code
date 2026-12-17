@@ -25,7 +25,13 @@ const message =
     return Promise.resolve(pressed)
   }
 
+// Every name another test's stand-in for `vscode` gives (restricted-mode.test.ts): the test files
+// share one process, and a later mock of a module made already changes only the names it had.
 void mock.module('vscode', () => ({
+  Disposable: undefined,
+  Uri: undefined,
+  commands: undefined,
+  workspace: undefined,
   ProgressLocation: { Notification: 15, Window: 10, SourceControl: 1 },
   window: {
     showInformationMessage: message('info'),

@@ -345,57 +345,57 @@
       "view/title": [
         {
           "command": "localix.newChat",
-          "when": "view == localix.chat",
+          "when": "view == localix.chat && isWorkspaceTrusted",
           "group": "navigation@1"
         },
         {
           "command": "localix.history",
-          "when": "view == localix.chat",
+          "when": "view == localix.chat && isWorkspaceTrusted",
           "group": "navigation@2"
         },
         {
           "command": "localix.settings",
-          "when": "view == localix.chat",
+          "when": "view == localix.chat && isWorkspaceTrusted",
           "group": "navigation@3"
         },
         {
           "command": "localix.openChatInEditor",
-          "when": "view == localix.chat",
+          "when": "view == localix.chat && isWorkspaceTrusted",
           "group": "navigation@4"
         },
         {
           "command": "localix.renameChat",
-          "when": "view == localix.chat && localix.chat.route == session && localix.canRename",
+          "when": "view == localix.chat && isWorkspaceTrusted && localix.chat.route == session && localix.canRename",
           "group": "1_chat@1"
         },
         {
           "command": "localix.deleteChat",
-          "when": "view == localix.chat && localix.chat.route == session && localix.canDelete",
+          "when": "view == localix.chat && isWorkspaceTrusted && localix.chat.route == session && localix.canDelete",
           "group": "1_chat@2"
         },
         {
           "command": "localix.daemon",
-          "when": "view == localix.chat",
+          "when": "view == localix.chat && isWorkspaceTrusted",
           "group": "2_more@0"
         },
         {
           "command": "localix.agents",
-          "when": "view == localix.chat",
+          "when": "view == localix.chat && isWorkspaceTrusted",
           "group": "2_more@1"
         },
         {
           "command": "localix.showLogs",
-          "when": "view == localix.chat",
+          "when": "view == localix.chat && isWorkspaceTrusted",
           "group": "3_logs@1"
         },
         {
           "command": "localix.openDaemonSettings",
-          "when": "view == localix.chat",
+          "when": "view == localix.chat && isWorkspaceTrusted",
           "group": "3_logs@2"
         },
         {
           "command": "localix.support",
-          "when": "view == localix.chat",
+          "when": "view == localix.chat && isWorkspaceTrusted",
           "group": "navigation@5"
         },
         {
@@ -790,8 +790,16 @@
   },
   "capabilities": {
     "untrustedWorkspaces": {
-      "supported": false,
-      "description": "Agents read, edit and run commands in the workspace, so Localix Code works only in a folder you trust."
+      "supported": "limited",
+      "description": "Agents read, edit and run commands in the workspace, so in a folder you have not trusted Localix Code only says so and offers Trust This Folder…: it starts no engine and no agent until you trust the folder.",
+      "restrictedConfigurations": [
+        "localix.daemonPath",
+        "localix.autoInstall",
+        "localix.editorTools",
+        "localix.commitMessage.instructions",
+        "localix.location",
+        "localix.openInEditorOnStart"
+      ]
     },
     "virtualWorkspaces": {
       "supported": false,

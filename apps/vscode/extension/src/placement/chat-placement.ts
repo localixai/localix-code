@@ -10,9 +10,9 @@ import type { Log } from '@localix-code/runtime'
 import { describeError } from '@localix-code/runtime'
 import type { Location } from './placement-plan.ts'
 import { asLocation, CONTAINER_OF, placementPlan } from './placement-plan.ts'
+import { CHAT_VIEW } from '../webview/chat-view.ts'
 
 const PLACED_AT = 'localix.placedAt'
-const CHAT_VIEW = 'localix.chat'
 
 const config = (): vscode.WorkspaceConfiguration => vscode.workspace.getConfiguration('localix')
 
