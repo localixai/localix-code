@@ -32,12 +32,14 @@ export interface TreeManage {
   readonly ways?: TreeWays
 }
 
-/** The host's own ways with an entry, each given its absolute path. */
+/** The host's own ways with an entry, each given its absolute path (except `download`: project path). */
 export interface TreeWays {
   readonly openProject?: (path: string) => void
   readonly newTerminal?: (path: string) => void
   readonly reveal?: (path: string) => void
   readonly openOutside?: (path: string) => void
+  /** Downloads a remote file to this device; given the entry's path in the project. */
+  readonly download?: (path: string) => void
   /** Types the path at the terminal in sight; null while none is (its item is greyed). */
   readonly give?: ((path: string) => void) | null
 }
@@ -47,6 +49,7 @@ const WAYS: { readonly [A in HostAct]: keyof TreeWays } = {
   'new-terminal': 'newTerminal',
   reveal: 'reveal',
   'open-outside': 'openOutside',
+  download: 'download',
   give: 'give',
 }
 
@@ -69,6 +72,7 @@ function hostWays(
     'new-terminal': run('new-terminal'),
     reveal: run('reveal'),
     'open-outside': run('open-outside'),
+    download: (path) => ways?.download?.(path),
     give: run('give'),
   }
 }

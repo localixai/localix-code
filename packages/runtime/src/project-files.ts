@@ -12,6 +12,10 @@ import { describeError } from './log.ts'
 
 /** localixd's code for a write whose base is no longer the file's. */
 const CONFLICT = -32010
+/** Chunk size (2 MiB) when streaming a file larger than localixd's 4 MiB whole-read limit. */
+const DOWNLOAD_CHUNK_BYTES = 2 * 1024 * 1024
+/** Upper bound (128 MiB) on remote browser downloads held in memory before handing to a Blob. */
+const MAX_DOWNLOAD_BYTES = 128 * 1024 * 1024
 
 /** A file opened: its text and hash, gone from the disk, or why it has no text to show. */
 export type Opened =
@@ -89,6 +93,36 @@ export function fileTarget(
   return { root: slash <= 0 ? '/' : clean.slice(0, slash), path: clean.slice(slash + 1) }
 }
 
+/** Reads a file larger than localixd's 4 MiB whole-read cap in slices, failing cleanly if the
+ *  file changes mid-download. */
+async function readSlices(
+  request: Request,
+  target: { readonly root: string; readonly path: string },
+  size: number,
+  modified: number,
+): Promise<Bytes> {
+  const out = new Uint8Array(size)
+  let offset = 0
+  while (offset < size) {
+    const length = Math.min(DOWNLOAD_CHUNK_BYTES, size - offset)
+    const slice = await request('_ai.localix/files/read', {
+      ...target,
+      bytes: true,
+      offset,
+      length,
+    })
+    if (slice.size !== size || slice.modified !== modified) {
+      return { note: 'This file changed while downloading. Try again.' }
+    }
+    if (slice.data === undefined) return { note: NOTES.binary }
+    const chunk = decoded(slice.data)
+    if (chunk.length === 0) break
+    out.set(chunk.subarray(0, size - offset), offset)
+    offset += chunk.length
+  }
+  return { data: out }
+}
+
 export function filesOf(request: Request, root: string) {
   return {
     open: async (path: string): Promise<Opened> => {
@@ -112,6 +146,19 @@ export function filesOf(request: Request, root: string) {
         })
         if (read.data !== undefined) return { data: decoded(read.data) }
         return read.tooLarge ? { tooLarge: read.size } : { note: NOTES.binary }
+      } catch (error) {
+        if (kindOf(error) === 'missing') return { gone: true }
+        return { note: `This file could not be read: ${sayWhy(error)}` }
+      }
+    },
+    download: async (path: string): Promise<Bytes> => {
+      try {
+        const target = fileTarget(root, path)
+        const read = await request('_ai.localix/files/read', { ...target, bytes: true })
+        if (read.data !== undefined) return { data: decoded(read.data) }
+        if (!read.tooLarge) return { note: NOTES.binary }
+        if (read.size > MAX_DOWNLOAD_BYTES) return { tooLarge: read.size }
+        return await readSlices(request, target, read.size, read.modified)
       } catch (error) {
         if (kindOf(error) === 'missing') return { gone: true }
         return { note: `This file could not be read: ${sayWhy(error)}` }

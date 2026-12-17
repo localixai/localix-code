@@ -15,6 +15,7 @@ import { docKey, pathOf } from './docs.ts'
 
 const TAB_ACTS = [
   'new-terminal',
+  'download',
   'reveal',
   'split-view',
   'pane-out',
@@ -26,6 +27,7 @@ export type TabAct = (typeof TAB_ACTS)[number]
 
 const WORDS: { readonly [A in TabAct]: string } = {
   'new-terminal': 'New Terminal Here',
+  download: 'Download',
   reveal: 'Show in Finder',
   'split-view': 'Open in Split View',
   'pane-out': 'Move Pane to New Tab',
@@ -38,6 +40,7 @@ const WORDS: { readonly [A in TabAct]: string } = {
 export interface TabWays {
   readonly folder: string
   readonly addIn: (cwd: string) => void
+  readonly download?: ((path: string) => void) | undefined
   readonly reveal?: ((path: string) => void) | undefined
   /** Open in Split View: the tab `key` beside the pane in front. */
   readonly splitView?: ((key: string) => void) | undefined
@@ -56,11 +59,15 @@ export type TabSplit = 'beside' | 'in' | null
 export function tabMenu(
   keys: readonly string[],
   key: string,
-  reveals: boolean,
+  offers: boolean | { readonly reveal?: boolean; readonly download?: boolean },
   split: TabSplit = null,
 ): readonly (readonly TabAct[])[] {
+  const reveals = typeof offers === 'boolean' ? offers : offers.reveal === true
+  const downloads = typeof offers === 'boolean' ? false : offers.download === true
   const at = keys.indexOf(key)
-  const place: TabAct[] = reveals ? ['new-terminal', 'reveal'] : ['new-terminal']
+  const place: TabAct[] = ['new-terminal']
+  if (downloads) place.push('download')
+  if (reveals) place.push('reveal')
   const close: TabAct[] = ['close']
   if (keys.length > 1) close.push('close-others')
   if (at >= 0 && at < keys.length - 1) close.push('close-right')
@@ -96,6 +103,7 @@ export function TabMenu(props: {
   const folder = path === null ? ways.folder : under(ways.folder, parentOf(path))
   const does: { readonly [A in TabAct]: () => void } = {
     'new-terminal': () => ways.addIn(folder),
+    download: () => (path === null ? undefined : ways.download?.(path)),
     reveal: () => ways.reveal?.(place),
     'split-view': () => ways.splitView?.(key),
     'pane-out': () => ways.paneOut?.(key),
@@ -103,8 +111,13 @@ export function TabMenu(props: {
     'close-others': () => keys.filter((each) => each !== key).forEach(props.close),
     'close-right': () => keys.slice(keys.indexOf(key) + 1).forEach(props.close),
   }
-  const entries = tabMenu(keys, key, ways.reveal !== undefined, props.split ?? null).flatMap(
-    (group) => group.map((act, index) => ({ id: act, label: WORDS[act], divided: index === 0 })),
+  const entries = tabMenu(
+    keys,
+    key,
+    { reveal: ways.reveal !== undefined, download: ways.download !== undefined && path !== null },
+    props.split ?? null,
+  ).flatMap((group) =>
+    group.map((act, index) => ({ id: act, label: WORDS[act], divided: index === 0 })),
   )
   return (
     <Menu

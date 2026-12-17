@@ -181,3 +181,57 @@ describe('a file’s bytes, for a picture, a film or a sound drawn in a tab', ()
     ])
   })
 })
+
+describe('downloading files in one call or slices', () => {
+  test('downloads small files in one call and streams larger files in slices', async () => {
+    const small = daemon({ read: read({ data: btoa('hello'), size: 5 }) })
+    expect(await small.files.download('a.txt')).toEqual({
+      data: new TextEncoder().encode('hello'),
+    })
+
+    const total = 5_000_000
+    const payload = new Uint8Array(total)
+    payload[0] = 0x50
+    payload[2 * 1024 * 1024] = 0x4b
+    payload[total - 1] = 0x7f
+    const sliced = daemon({
+      read: ({ offset, length }) => {
+        if (offset === undefined) {
+          return { size: total, modified: 42, binary: true, tooLarge: true }
+        }
+        const start = offset as number
+        const end = Math.min(total, start + (length as number))
+        const slice = payload.subarray(start, end)
+        let bin = ''
+        for (let i = 0; i < slice.length; i += 0x8000) {
+          bin += String.fromCharCode(...slice.subarray(i, i + 0x8000))
+        }
+        return { size: total, modified: 42, binary: true, tooLarge: false, data: btoa(bin) }
+      },
+    })
+    const got = await sliced.files.download('build/app.apk')
+    expect('data' in got).toBe(true)
+    if ('data' in got) {
+      expect(got.data.length).toBe(total)
+      expect(got.data[0]).toBe(0x50)
+      expect(got.data[2 * 1024 * 1024]).toBe(0x4b)
+      expect(got.data[total - 1]).toBe(0x7f)
+    }
+    expect(sliced.asked.length).toBe(4)
+
+    const changed = daemon({
+      read: ({ offset }) =>
+        offset === undefined
+          ? { size: total, modified: 42, binary: true, tooLarge: true }
+          : { size: total, modified: 99, binary: true, tooLarge: false, data: btoa('x') },
+    })
+    expect(await changed.files.download('changing.bin')).toEqual({
+      note: 'This file changed while downloading. Try again.',
+    })
+
+    const huge = daemon({
+      read: read({ size: 200 * 1024 * 1024, tooLarge: true }),
+    })
+    expect(await huge.files.download('huge.iso')).toEqual({ tooLarge: 200 * 1024 * 1024 })
+  })
+})

@@ -228,7 +228,13 @@ export function Center(props: CenterProps) {
           />
           {chat === undefined ? null : <ChatTabButton tab={chat} />}
         </div>
-        {frontFile === null ? null : <FileActions files={readers.files} path={frontFile} />}
+        {frontFile === null ? null : (
+          <FileActions
+            files={readers.files}
+            path={frontFile}
+            canDownload={props.tabWays?.download !== undefined}
+          />
+        )}
       </div>
       <div
         ref={pane}

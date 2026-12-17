@@ -5,6 +5,8 @@
  * machine is this computer, `OnDisk`), and its path typed into the terminal in sight, greyed while
  * none is.
  */
+import type { FilesPort } from '../files/files-port.ts'
+import { remoteDownloader } from '../files/download-file.ts'
 import type { TreeWays } from '../files/tree-manage.tsx'
 import { shellQuoted } from '../drag/rules.ts'
 import type { PageStore } from '../page/store.ts'
@@ -25,6 +27,7 @@ export interface OnDisk {
 
 export function treeWays(of: {
   readonly store: PageStore
+  readonly files: FilesPort
   readonly docs: WorkDocs
   /** The chat covers the documents (one pane, the chat in front): no terminal is in sight. */
   readonly chatFront: boolean
@@ -34,6 +37,7 @@ export function treeWays(of: {
 }): TreeWays {
   const front = frontOf(of.docs)
   const inSight = !of.chatFront && front !== null && terminalOf(front) !== null
+  const download = remoteDownloader(of.files, of.onDisk)
   return {
     newTerminal: of.addIn,
     give: inSight
@@ -45,5 +49,6 @@ export function treeWays(of: {
       : null,
     ...(of.openProject ? { openProject: of.openProject } : {}),
     ...(of.onDisk ? { reveal: of.onDisk.reveal, openOutside: of.onDisk.open } : {}),
+    ...(download ? { download } : {}),
   }
 }

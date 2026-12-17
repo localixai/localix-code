@@ -32,3 +32,7 @@ test('a tab beside the one in front opens in Split View; a split tab gives up it
   ])
   expect(tabMenu(KEYS, 'file:a.ts', false, 'in')[1]).toEqual(['pane-out'])
 })
+
+test('a remote file tab offers Download in its first group', () => {
+  expect(tabMenu(KEYS, 'file:a.ts', { download: true })[0]).toEqual(['new-terminal', 'download'])
+})

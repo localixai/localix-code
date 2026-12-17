@@ -37,6 +37,8 @@ export interface FilesPort {
   readonly open: (path: string) => Promise<Opened>
   /** The file's bytes; absent where the host cannot read them, and a picture is then its note. */
   readonly bytes?: (path: string) => Promise<Bytes>
+  /** Reads the file's full bytes (chunked past the 4 MiB preview cap) for downloading. */
+  readonly download?: (path: string) => Promise<Bytes>
   /** Writes `text` over the version `base` names; null base: the file must not exist. */
   readonly save: (path: string, text: string, base: string | null) => Promise<Saved>
   /** A new empty file or a folder; null once made, else why not. */

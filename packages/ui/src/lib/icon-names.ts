@@ -15,6 +15,7 @@ export const ICON_NAMES = [
   'copy',
   'cross',
   'dots',
+  'download',
   'edit',
   'file',
   'folder',

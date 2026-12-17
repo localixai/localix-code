@@ -7,9 +7,10 @@
  * the editor keeps the whole height for the text.
  */
 import { dirty } from '@localix-code/view/draft'
-import { useSyncExternalStore } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 
 import { Button, IconButton } from '../controls/button.tsx'
+import { canDownloadFiles, downloadFile } from '../files/download-file.ts'
 import type { FilesPort } from '../files/files-port.ts'
 import { touchFirst } from '../lib/caret.ts'
 import { draftOf, draftsOf } from './drafts.ts'
@@ -43,15 +44,44 @@ function SaveWord({ files, path }: { readonly files: FilesPort; readonly path: s
   )
 }
 
+/** Downloads a remote file to this device, disabled while the transfer is in progress. */
+function DownloadButton({ files, path }: { readonly files: FilesPort; readonly path: string }) {
+  const [busy, setBusy] = useState(false)
+  return (
+    <IconButton
+      icon="download"
+      label={busy ? 'Downloading…' : 'Download'}
+      title={busy ? 'Downloading…' : 'Download'}
+      size="sm"
+      disabled={busy}
+      onClick={() => {
+        if (busy) return
+        setBusy(true)
+        void downloadFile(files, path).finally(() => setBusy(false))
+      }}
+    />
+  )
+}
+
 /** The actions of the file at `path`; nothing when it has none now. */
-export function FileActions({ files, path }: { readonly files: FilesPort; readonly path: string }) {
+export function FileActions({
+  files,
+  path,
+  canDownload = false,
+}: {
+  readonly files: FilesPort
+  readonly path: string
+  readonly canDownload?: boolean | undefined
+}) {
   const drawn = isDrawn(path)
   const keyless = touchFirst()
-  if (!drawn && !keyless) return null
+  const downloadable = canDownload && canDownloadFiles(files)
+  if (!drawn && !keyless && !downloadable) return null
   return (
     <span className="lx-file-actions">
       {keyless ? <SaveWord files={files} path={path} /> : null}
       {drawn ? <Turn path={path} /> : null}
+      {downloadable ? <DownloadButton files={files} path={path} /> : null}
     </span>
   )
 }
