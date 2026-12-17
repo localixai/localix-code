@@ -12,7 +12,7 @@ Localix Code for Chrome puts a chat beside the page you are on, in Chrome's side
 
    The installer lets every Chromium browser on this computer start localixd (`localixd browsers`).
 
-2. Build the extension from [the repository](https://github.com/localixai/localix-code): `bun install`, then `bun run --cwd apps/chrome build`. Open `chrome://extensions`, turn on Developer mode and choose Load unpacked with `apps/chrome/dist`. A Chrome Web Store listing is not public yet.
+2. Install from the [Chrome Web Store](https://chromewebstore.google.com/detail/nnpccconldndckkkfgjhnininfjmapfp), or build from [the repository](https://github.com/localixai/localix-code): `bun install`, then `bun run --cwd apps/chrome build`, open `chrome://extensions`, turn on Developer mode and choose Load unpacked with `apps/chrome/dist`.
 
 It needs Chrome 123 or later.
 

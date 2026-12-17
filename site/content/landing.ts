@@ -21,8 +21,10 @@ const SHOTS = {
     'Localix Code in Chrome’s side panel beside a booking form: the agent filled in the form, picked the destination from its list, submitted it, and reports the confirmation the page shows',
   phone: 'Localix Code on an Android phone: the same chat, with the agent’s edits, the test run and the two changed files',
   vscode: 'The same chat in VS Code: the explorer on the left, cart.ts with the agent’s edit in the centre, and the Localix Code chat in the Secondary Side Bar after it edited two files and ran the tests',
+  computers:
+    'The Computers gallery in Localix Code: connected, offline and remote-access-off machines as cards with live project counts and quick Manage actions',
 };
-const shot = (name: keyof typeof SHOTS): Media => ({ kind: 'image', src: `/shots/${name}.jpg`, alt: SHOTS[name], ...SHOT });
+const shot = (name: keyof typeof SHOTS): Media => ({ kind: 'image', src: `/shots/${name}.webp`, alt: SHOTS[name], ...SHOT });
 
 const CARDS: Card[] = [
   {
@@ -78,9 +80,12 @@ const landing: LandingContent = {
     title: { rest: 'Your coding agents on your machines' },
     lede: 'Run Claude Code, Codex or any ACP agent on your own computer, and work with them from the Mac, a browser, Android, VS Code or Chrome. Your code stays on your machine.',
     under: 'Free and open source, MIT',
-    links: [{ label: 'Get started', href: `${DOCS}/getting-started` }],
+    links: [
+      { label: 'Get started', href: `${DOCS}/getting-started` },
+      { label: 'Open in a browser', href: 'https://code.localix.ai' },
+    ],
     picture: {
-      src: '/shots/places.jpg',
+      src: '/shots/places.webp',
       alt: 'Localix Code on the Mac, in VS Code and on an Android phone, on the same shop’s project, where the agent added a promo code, edited two files and ran the tests, and in Chrome beside a booking form the agent filled in',
       width: 2400,
       height: 1500,
@@ -90,10 +95,11 @@ const landing: LandingContent = {
     title: 'Where you can work',
     aside: 'Each talks to localixd on the machine that runs your agents',
     items: [
-      { name: 'Mac', text: 'Agents, terminals, files, Git and web pages in one window.', label: 'Download', href: '#start', image: { src: '/shots/window.jpg', alt: SHOTS.window, ...SHOT } },
-      { name: 'VS Code', text: 'An agent beside your code, your selection and a failed test.', label: 'Localix Code for VS Code', href: `${DOCS}/vscode`, image: { src: '/shots/vscode.jpg', alt: SHOTS.vscode, ...PLACE } },
-      { name: 'Chrome', text: 'Ask about the page you are on, and let an agent work in it.', label: 'Localix Code for Chrome', href: `${DOCS}/chrome`, image: { src: '/shots/chrome.jpg', alt: SHOTS.chrome, ...PLACE } },
-      { name: 'Android', text: 'Agents running on the phone itself, in Ubuntu inside the app.', label: 'Your Android as a server', href: `${DOCS}/android-server`, image: { src: '/shots/phone.jpg', alt: SHOTS.phone, ...SHOT } },
+      { name: 'Mac', text: 'Agents, terminals, files, Git and web pages in one window.', label: 'Download', href: '#start', image: { src: '/shots/window.webp', alt: SHOTS.window, ...SHOT } },
+      { name: 'Web', text: 'The same window in any browser, connected to your computers.', label: 'Open code.localix.ai', href: 'https://code.localix.ai', image: { src: '/shots/computers.webp', alt: SHOTS.computers, ...SHOT } },
+      { name: 'VS Code', text: 'An agent beside your code, your selection and a failed test.', label: 'Localix Code for VS Code', href: `${DOCS}/vscode`, image: { src: '/shots/vscode.webp', alt: SHOTS.vscode, ...PLACE } },
+      { name: 'Chrome', text: 'Ask about the page you are on, and let an agent work in it.', label: 'Localix Code for Chrome', href: `${DOCS}/chrome`, image: { src: '/shots/chrome.webp', alt: SHOTS.chrome, ...PLACE } },
+      { name: 'Android', text: 'Agents running on the phone itself, in Ubuntu inside the app.', label: 'Your Android as a server', href: `${DOCS}/android-server`, image: { src: '/shots/phone.webp', alt: SHOTS.phone, ...SHOT } },
     ],
   },
   loop: {

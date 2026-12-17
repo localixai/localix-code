@@ -43,7 +43,7 @@ jobs:
   gate:
     if: github.ref_type == 'tag'
     runs-on: localix
-    timeout-minutes: 30
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -68,10 +68,10 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
-      packages: write
+      packages: write # publishes the release images to GHCR
       # The build provenance attestation: a token to sign it with, and where it is kept.
-      id-token: write
-      attestations: write
+      id-token: write # mints OIDC token for provenance attestation
+      attestations: write # records OCI image provenance attestations
     strategy:
       fail-fast: false
       matrix:
@@ -104,12 +104,12 @@ jobs:
       # The Web's files, built before its image (apps/web/Dockerfile copies dist-app/). A release
       # restores no cache another run could have written.
       - if: matrix.name == 'web'
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
           no-cache: true
       - if: matrix.name == 'web'
-        run: bun install --frozen-lockfile
+        run: bun install --frozen-lockfile --ignore-scripts && bun run --cwd localixd/sdk build
       - if: matrix.name == 'web'
         # Stamped: the page asks for its script and stylesheet by their digests, so the edge's
         # hours-long browser lifetime for a `.js` cannot keep a release from a person.

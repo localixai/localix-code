@@ -11,7 +11,7 @@ On the first screen choose On this phone, pick the agents to put in the server (
 | Ubuntu 24.04 | Ubuntu Base 24.04.5 for arm64, checked against its published SHA-256. |
 | System tools | apt installs git, curl, less, CA certificates and libatomic1. |
 | Node.js 26 | Node.js 26.14.0 for linux-arm64, its SHA-256 pinned. |
-| localixd | localixd 0.8.0 for linux-arm64 from dl.localix.ai, its SHA-256 pinned. |
+| localixd | localixd 0.11.0 for linux-arm64 from dl.localix.ai, its SHA-256 pinned. |
 | Settings and access | The network's resolvers, the phone's trusted certificates and this app's device token. |
 | The agents chosen | Each with the ACP adapter localixd runs it through. |
 | Agents ready | localixd must be able to run every agent chosen, or the install stops and says which and why. |

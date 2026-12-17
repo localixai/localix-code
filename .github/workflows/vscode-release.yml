@@ -6,7 +6,7 @@
 # for (scripts/daemon-released.sh --wait: the daemon comes first), so a `localixd-v*` tag pushed at
 # the same moment is waited for instead of failing the run, and the build never waits for it.
 # Nothing is published before both: `marketplace` publishes that one file to the VS Code
-# Marketplace and `openvsx` to Open VSX (Cursor, Windsurf, VSCodium), never a rebuild, side by
+# Marketplace and `openvsx` to Open VSX, never a rebuild, side by
 # side, each in the `publish` environment with a token the run obtains itself (Trusted Publishing:
 # OIDC, no stored secret) and each skipping a version it already holds; then each reads the
 # version back from outside (scripts/is-listed.sh). `release` is the GitHub release, made or
@@ -46,8 +46,8 @@ jobs:
     permissions:
       contents: read
       # The build provenance attestation: a token to sign it with, and where it is kept.
-      id-token: write
-      attestations: write
+      id-token: write # mints OIDC token for VSIX provenance attestation
+      attestations: write # records VSIX provenance attestation
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,20 +55,18 @@ jobs:
           persist-credentials: false
       - name: the tag is on main
         run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          # A job that publishes restores no cache another run wrote.
-          no-cache: true
-          bun-version-file: package.json
-      # On our runner Bun's package cache is a folder on the CI server's disk, kept between jobs.
-      - run: echo "BUN_INSTALL_CACHE_DIR=/cache/bun" >> "$GITHUB_ENV"
-      - run: bun install --frozen-lockfile
       - name: the tag names the extension's version
         id: version
         run: |
           version="$(jq -r .version apps/vscode/extension/package.json)"
           test "vscode-v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME, extension $version"; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          # A job that publishes restores no cache another run wrote.
+          no-cache: true
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile --ignore-scripts && bun run --cwd localixd/sdk build
       - run: bun run package
       - name: stage the file and the notes
         env:
@@ -103,6 +101,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          sparse-checkout: |
+            apps/vscode/extension/scripts
+            localixd/sdk/package.json
       - name: the localixd it is built for is released
         run: apps/vscode/extension/scripts/daemon-released.sh --wait 90 localixd/sdk/package.json
 
@@ -120,12 +121,12 @@ jobs:
     permissions:
       contents: read
       # The token the Marketplace trades for its own (`vsce publish --oidc`).
-      id-token: write
+      id-token: write # Marketplace OIDC Trusted Publishing
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           # A job that publishes restores no cache another run wrote.
           no-cache: true
@@ -148,7 +149,7 @@ jobs:
           LISTED_TRIES: '60'
         run: apps/vscode/extension/scripts/is-listed.sh marketplace "$VERSION"
 
-  # Open VSX, which Cursor, Windsurf and VSCodium read. Off until OPENVSX_ENABLED is `true`.
+  # Open VSX, for VS Code-compatible editors. Off until OPENVSX_ENABLED is `true`.
   openvsx:
     needs: [build, daemon]
     if: ${{ vars.OPENVSX_ENABLED == 'true' }}
@@ -159,12 +160,12 @@ jobs:
     permissions:
       contents: read
       # The token Open VSX trades for its own (`ovsx publish --trusted-publishing`).
-      id-token: write
+      id-token: write # Open VSX OIDC Trusted Publishing
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           # A job that publishes restores no cache another run wrote.
           no-cache: true
@@ -192,7 +193,7 @@ jobs:
     runs-on: localix
     timeout-minutes: 10
     permissions:
-      contents: write
+      contents: write # creates or edits the GitHub release and uploads the VSIX
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

@@ -18,6 +18,7 @@
 
 <p align="center">
   <a href="https://github.com/localixai/localix-code/releases/latest"><img src="https://img.shields.io/github/v/release/localixai/localix-code?color=black&label=release" alt="Latest release"></a>
+  <a href="https://localix.ai/code"><img src="https://img.shields.io/badge/platforms-Mac%20%C2%B7%20Web%20%C2%B7%20Android%20%C2%B7%20VS%20Code%20%C2%B7%20Chrome-black" alt="Platforms: Mac, Web, Android, VS Code, Chrome"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-black" alt="MIT License"></a>
   <a href="https://buymeacoffee.com/localix"><img src="https://img.shields.io/badge/Buy%20us%20a%20coffee-black?logo=buymeacoffee&logoColor=white" alt="Buy us a coffee"></a>
 </p>
@@ -68,14 +69,11 @@ While it works, give the next task its own session (⌥⌘N) and switch between 
 | VS Code | An agent beside your code, your selection and a failed test | [VS Code](https://localix.ai/code/docs/vscode) |
 | Chrome | Ask about the page you are on, and let an agent work in it | [Chrome](https://localix.ai/code/docs/chrome) |
 
-To continue on another device, sign in there with the same Localix Account and choose the
-computer: no code, nothing to approve. A computer is reached while its Remote Access is on: a
-switch on the computer itself, off until you turn it on (the Mac app asks once after you sign in;
-it is also at the top of Settings › Computers › your computer and at the right end of the
-composer's row). One that is off, asleep or out of date stays in the list and says so, with where
-to fix it, and a browser on that same computer offers Open Localix Code. The agent keeps working where it runs, and the device you
-open catches up with what it missed. Computers set up before this, or set to let devices in only
-by approval, still ask for the six-digit code once.
+To continue on another device, sign in with the same Localix Account and choose the computer ([Connect another device](https://localix.ai/code/docs/devices)):
+
+- **No pairing code:** turn on Remote Access on the computer itself (Settings › Computers or the composer's globe); every device signed in to your account reaches it, and off/asleep/out-of-date machines say where to fix them.
+- **Keep working where it runs:** the agent keeps going on the machine while you switch devices, and the device you open catches up with what it missed.
+- **Approval mode:** computers set to approve each device still ask for a six-digit code once.
 
 ## How it works
 
@@ -119,3 +117,5 @@ built is in [docs/client-architecture.md](docs/client-architecture.md). The daem
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+<sub>Made by [Localix Lab](https://localix.ai)</sub>
