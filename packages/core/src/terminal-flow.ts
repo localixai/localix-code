@@ -42,6 +42,17 @@ export function dropTermFlow(tx: Tx, id: string): void {
   tx.state = { ...tx.state, termFlow: without(tx.state.termFlow, id) }
 }
 
+/**
+ * Syncs `sentSize` when an incoming frame reports a different PTY size (e.g. another device
+ * resized the same terminal), so a subsequent local refit to our previous size is not skipped.
+ */
+export function onFrameSize(tx: Tx, id: string, size: CellSize): void {
+  const flow = tx.state.termFlow[id]
+  if (flow === undefined || flow.resizing || flow.sentSize === null) return
+  if (flow.sentSize.cols === size.cols && flow.sentSize.rows === size.rows) return
+  setFlow(tx, id, { ...flow, sentSize: null })
+}
+
 const clampScroll = (rows: number): number =>
   Math.max(-MAX_PENDING_SCROLL, Math.min(MAX_PENDING_SCROLL, rows))
 

@@ -28,6 +28,7 @@ import { onTerminalExited, onTerminalFrame } from './sign-in-terminal.ts'
 import { changeEntry, dropEntry, titleOf } from './terminal-entries.ts'
 import {
   dropTermFlow,
+  onFrameSize,
   onResizeSettled,
   onScrollSettled,
   queueResize,
@@ -261,6 +262,7 @@ export function onAnyTerminalFrame(tx: Tx, params: TerminalsFrameNotification): 
   const panes = showing(tx, params.terminalId)
   if (panes.length === 0) return onTerminalFrame(tx, params)
   const frame = frameOf(params)
+  onFrameSize(tx, params.terminalId, { cols: frame.cols, rows: frame.rows })
   emit(tx, { op: 'terminal.frame', frame })
   // The whole screen after an attach again: the terminal is reached, and takes keys once more.
   // Read after the frame, so the screen it drew stays.

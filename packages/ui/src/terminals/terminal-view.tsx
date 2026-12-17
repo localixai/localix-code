@@ -4,35 +4,32 @@
  * the hidden field that takes the phone's keyboard (`terminal-field.tsx`) laid over the screen so a
  * tap brings the keyboard up, and the keys the keyboard lacks under it (`terminal-keys-bar.tsx`).
  * The wheel or a trackpad moves through its history, or goes to a full-screen program
- * (`terminal-wheel.ts`); scrolled back into the history, a button goes back to the screen. While the program reads a
- * password, a line says what is typed is not shown. Back stops showing it here; the program goes
- * on. One that ended says how, and Close lets it go on every device. In a pane (`frame: 'pane'`,
- * a workspace's tab that names it) it fills its place instead of the screen, with no head; its key
- * bar shows only where the main pointer is a finger, a device with no keyboard of its own
- * (`keysShown`). Find (⌘F, or the head's Find on a phone) opens a
- * row under the screen (`terminal-find.tsx`) that searches the screen and its history. While it is
- * drawn, an agent's screenshot of it is a picture of it as drawn (`terminal-shot.ts`).
+ * (`terminal-wheel.ts`); scrolled back into the history, a button goes back to the screen. When
+ * another device resized the same PTY, interacting with this terminal (or pressing Fit) reclaims
+ * this viewport's dimensions without fighting passive viewers.
  */
 import type { Intent, ShownTerminal, TerminalEntry, TerminalKey } from '@localix-code/contracts'
 import type { RefObject } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { Button, IconButton } from '../controls/button.tsx'
 import { TerminalScreen } from '../controls/terminal-screen.tsx'
 import { useCoarse } from '../lib/screen.ts'
-import { ShimmerText } from '../motion/shimmer-text.tsx'
+import { endedText, TerminalFloating, TerminalHead, TerminalSaid } from './terminal-chrome.tsx'
 import { TerminalField } from './terminal-field.tsx'
 import { TerminalFind } from './terminal-find.tsx'
 import type { TerminalLinksConfig } from './terminal-interact.ts'
 import { useBodyFocus, useTerminalClipboard, useTerminalLinks } from './terminal-interact.ts'
 import { TerminalKeysBar } from './terminal-keys-bar.tsx'
 import { terminalName } from './terminal-name.ts'
-import { usePad } from './terminal-pad.ts'
+import type { PadState } from './terminal-pad.ts'
+import { isSizeMismatch, usePad } from './terminal-pad.ts'
 import { useShotSource } from './terminal-shot.ts'
 import { useTerminalFind } from './use-terminal-find.ts'
 import { useTerminalWheel } from './terminal-wheel.ts'
 import type { Held } from './typed.ts'
 import { NONE_HELD } from './typed.ts'
+
+export { endedText }
 
 export interface TerminalViewProps {
   readonly shown: ShownTerminal
@@ -43,102 +40,23 @@ export interface TerminalViewProps {
   readonly frame?: 'screen' | 'pane'
 }
 
-/** How a program ended, in words. */
-export function endedText(end: { readonly code: number | null; readonly signal: number | null }) {
-  if (end.signal !== null) return `Ended by signal ${end.signal}`
-  return end.code === 0 || end.code === null ? 'Ended' : `Ended with code ${end.code}`
-}
-
-/** The line under the screen: starting, reconnecting, ended, failed, or reading a password. */
-function Said({ shown, close }: { readonly shown: ShownTerminal; readonly close: () => void }) {
-  const { state } = shown
-  if (state.at === 'opening')
-    return (
-      <p className="lx-tty-said">
-        <ShimmerText>
-          {state.asked
-            ? 'Waiting for a yes on the computer: Localix Code there asks to allow a terminal for this device…'
-            : 'Starting the shell…'}
-        </ShimmerText>
-      </p>
-    )
-  if (state.at === 'recovering')
-    return (
-      <p className="lx-tty-said">
-        <ShimmerText>Reconnecting to the terminal…</ShimmerText>
-      </p>
-    )
-  if (state.at === 'failed') return <p className="lx-tty-said lx-tty-said-bad">{state.why}</p>
-  if (state.at === 'ended') {
-    return (
-      <div className="lx-tty-said lx-tty-said-end">
-        <span>{endedText(state.end)}</span>
-        <Button look="ink" onClick={close}>
-          Close
-        </Button>
-      </div>
-    )
-  }
-  if (!shown.secret) return null
-  return <p className="lx-tty-said">The program reads a password: what you type is not shown.</p>
-}
-
-/** Scrolled back into the history: back to the screen. */
-function Latest({ post }: { readonly post: (intent: Intent) => void }) {
-  return (
-    <Button
-      className="lx-tty-latest"
-      icon="chevron-down"
-      onClick={() => post({ type: 'term.scroll', by: null })}
-    >
-      Latest
-    </Button>
-  )
-}
-
-/** Over the phone's terminal: Back, its title and folder, and Find. */
-function Head(props: {
-  readonly title: string
-  readonly place: string | null
-  readonly back: () => void
-  readonly finding: boolean
-  readonly toggleFind: () => void
-}) {
-  const { title, place } = props
-  return (
-    <header className="lx-tty-head">
-      <IconButton icon="back" label="Back to the chat" onClick={props.back} />
-      <span className="lx-tty-titles">
-        <span className="lx-tty-title">{title}</span>
-        {place ? <span className="lx-tty-place">{`\u200e${place}\u200e`}</span> : null}
-      </span>
-      <IconButton
-        icon="search"
-        label="Find"
-        aria-pressed={props.finding}
-        onClick={props.toggleFind}
-      />
-    </header>
-  )
-}
-
 /** Whether the keys a phone's keyboard lacks show under a running terminal: always on the
  * screen, and in a pane only where the main pointer is a finger. */
 export function keysShown(running: boolean, frame: 'screen' | 'pane', finger: boolean): boolean {
   return running && (frame === 'screen' || finger)
 }
 
-/** The font the screen's place fits, its size sent as the place changes; a finger's drag and the
- *  wheel move through it, or go to its program (`terminal-pad.ts`, `terminal-wheel.ts`). */
+/** The font and fitted cell size for `body`, its size sent on change, and a refit callback for
+ *  reclaiming the PTY dimensions when another device resized it (`terminal-pad.ts`). */
 function useScreenPlace(
   body: RefObject<HTMLDivElement | null>,
   shown: ShownTerminal,
   post: (intent: Intent) => void,
   type: ((keys: readonly TerminalKey[]) => void) | null,
-): number {
+): PadState {
   const scroll = useCallback((by: number) => post({ type: 'term.scroll', by }), [post])
   const bounds = { back: shown.back, history: shown.history, rows: shown.screen.rows }
-  const font = usePad({
+  const pad = usePad({
     place: body,
     resize: (cols, rows) => post({ type: 'term.size', cols, rows }),
     scroll,
@@ -148,17 +66,31 @@ function useScreenPlace(
   })
   useTerminalWheel({
     place: body,
-    font,
+    font: pad.font,
     size: shown.screen,
     screen: { alternate: shown.screen.alternate, mouse: shown.mouse },
     type,
     scroll,
     bounds,
   })
-  return font
+  return pad
 }
 
-/** The interactive terminal screen body: rendered screen, hidden typing field, and Latest button. */
+/** Delays showing the Fit button slightly so normal local resizes never flicker it. */
+function useSettledMismatch(active: boolean): boolean {
+  const [shown, setShown] = useState(false)
+  useEffect(() => {
+    if (!active) {
+      setShown(false)
+      return undefined
+    }
+    const timer = window.setTimeout(() => setShown(true), 250)
+    return () => clearTimeout(timer)
+  }, [active])
+  return active && shown
+}
+
+/** The interactive terminal screen body: rendered screen, hidden typing field, and floating acts. */
 function TerminalBody(props: {
   readonly body: RefObject<HTMLDivElement | null>
   readonly field: RefObject<HTMLTextAreaElement | null>
@@ -173,6 +105,9 @@ function TerminalBody(props: {
   readonly paste: () => void
   readonly post: (intent: Intent) => void
   readonly links: TerminalLinksConfig
+  readonly mismatched: boolean
+  readonly refit: () => void
+  readonly onFocusBack: () => void
 }) {
   const focus = useBodyFocus(props.body, props.field, props.running)
   return (
@@ -181,7 +116,10 @@ function TerminalBody(props: {
     <div
       className="lx-tty-body"
       ref={props.body}
-      onClick={focus.onClick}
+      onClick={(event) => {
+        focus.onClick(event)
+        if (!event.defaultPrevented) props.onFocusBack()
+      }}
       onTouchStart={focus.onTouchStart}
       onTouchEnd={focus.onTouchEnd}
     >
@@ -205,9 +143,43 @@ function TerminalBody(props: {
           pasteClipboard={props.paste}
         />
       ) : null}
-      {props.shown.back > 0 ? <Latest post={props.post} /> : null}
+      <TerminalFloating
+        back={props.shown.back > 0}
+        mismatched={props.mismatched}
+        post={props.post}
+        refit={props.refit}
+      />
     </div>
   )
+}
+
+/** Coordinates active-viewer size reclamation and keystroke forwarding for a running terminal. */
+function useTerminalInput(
+  body: RefObject<HTMLDivElement | null>,
+  shown: ShownTerminal,
+  post: (intent: Intent) => void,
+  running: boolean,
+) {
+  const refitRef = useRef<() => void>(() => undefined)
+  const staleSize = useRef(false)
+  const reclaimIfStale = useCallback(() => {
+    if (staleSize.current) refitRef.current()
+  }, [])
+  const type = useCallback(
+    (keys: readonly TerminalKey[]) => {
+      reclaimIfStale()
+      post({ type: 'term.keys', keys })
+    },
+    [post, reclaimIfStale],
+  )
+  const pad = useScreenPlace(body, shown, post, running ? type : null)
+  refitRef.current = pad.refit
+  staleSize.current =
+    running &&
+    pad.fitted !== null &&
+    (shown.screen.cols !== pad.fitted.cols || shown.screen.rows !== pad.fitted.rows)
+  const mismatched = useSettledMismatch(running && isSizeMismatch(shown.screen, pad.fitted))
+  return { pad, type, mismatched, reclaimIfStale }
 }
 
 export function TerminalView({ shown, entry, post, frame = 'screen' }: TerminalViewProps) {
@@ -217,11 +189,7 @@ export function TerminalView({ shown, entry, post, frame = 'screen' }: TerminalV
   const running = shown.state.at === 'running'
   const finger = useCoarse()
   const id = 'id' in shown.state ? shown.state.id : null
-  const type = useCallback(
-    (keys: readonly TerminalKey[]) => post({ type: 'term.keys', keys }),
-    [post],
-  )
-  const font = useScreenPlace(body, shown, post, running ? type : null)
+  const { pad, type, mismatched, reclaimIfStale } = useTerminalInput(body, shown, post, running)
   const clip = useTerminalClipboard(shown, body, running, type)
   const links = useTerminalLinks(entry, shown.mouse, post)
   useEffect(() => {
@@ -240,7 +208,7 @@ export function TerminalView({ shown, entry, post, frame = 'screen' }: TerminalV
       onKeyDownCapture={find.onKeyDownCapture}
     >
       {frame === 'pane' ? null : (
-        <Head
+        <TerminalHead
           title={title}
           place={entry?.cwd ?? null}
           back={() => post({ type: 'term.hide' })}
@@ -254,7 +222,7 @@ export function TerminalView({ shown, entry, post, frame = 'screen' }: TerminalV
         shown={shown}
         title={title}
         running={running}
-        font={font}
+        font={pad.font}
         held={held}
         type={type}
         release={release}
@@ -262,6 +230,9 @@ export function TerminalView({ shown, entry, post, frame = 'screen' }: TerminalV
         paste={clip.paste}
         post={post}
         links={links}
+        mismatched={mismatched}
+        refit={pad.refit}
+        onFocusBack={reclaimIfStale}
       />
       {find.open ? (
         <TerminalFind
@@ -271,7 +242,7 @@ export function TerminalView({ shown, entry, post, frame = 'screen' }: TerminalV
           field={find.field}
         />
       ) : null}
-      <Said shown={shown} close={() => id !== null && post({ type: 'term.close', id })} />
+      <TerminalSaid shown={shown} close={() => id !== null && post({ type: 'term.close', id })} />
       {keysShown(running, frame, finger) ? (
         <TerminalKeysBar
           type={type}

@@ -1,12 +1,10 @@
 /**
  * The phone drawer's lists: the project's sessions by day, narrowed by the foot's search; and the
- * active session's terminals (excluding terminals owned by other sessions, with unattached
- * computer terminals listed separately for remote pickup), one opening as the sheet over the chat.
+ * active session's terminals, one opening as the sheet over the chat.
  */
 import type { TerminalEntry } from '@localix-code/contracts'
 import { useSyncExternalStore } from 'react'
 
-import { Icon } from '../icons/icon.tsx'
 import type { PageStore } from '../page/store.ts'
 import { SessionList } from '../home/session-list.tsx'
 import { useSessionManage } from '../home/session-manage.tsx'
@@ -22,34 +20,16 @@ import { sessionOf } from './route.ts'
 import { usePageSnapshot } from './snapshot.ts'
 import { useTabNames } from './tab-names.ts'
 
-export interface ScopedTerminals {
-  /** Terminals owned by the active session; null while the daemon's list is loading. */
-  readonly own: readonly TerminalEntry[] | null
-  /** Unattached terminals on this computer (not owned by any session in docs). */
-  readonly computer: readonly TerminalEntry[]
-}
-
-/** Splits daemon terminals into the active session's own and unattached computer terminals,
- *  excluding terminals owned by other sessions so sessions never leak across each other. */
+/** Filters daemon terminals to the active session's own terminals only, matching desktop tabs. */
 export function scopeDrawerTerminals(
   list: readonly TerminalEntry[] | null,
   activeDocs: WorkDocs,
-  allDocs: readonly WorkDocs[],
-): ScopedTerminals {
-  if (list === null) return { own: null, computer: [] }
+): readonly TerminalEntry[] | null {
+  if (list === null) return null
   const activeIds = new Set(
     activeDocs.docs.map(terminalOf).filter((id): id is string => id !== null),
   )
-  const ownedIds = new Set<string>()
-  for (const work of allDocs)
-    for (const doc of work.docs) {
-      const id = terminalOf(doc)
-      if (id !== null) ownedIds.add(id)
-    }
-  return {
-    own: list.filter((entry) => activeIds.has(entry.id)),
-    computer: list.filter((entry) => !ownedIds.has(entry.id)),
-  }
+  return list.filter((entry) => activeIds.has(entry.id))
 }
 
 export function DrawerChats(props: {
@@ -127,37 +107,7 @@ export function DrawerTerminals(props: {
 }) {
   const { view, route } = usePageSnapshot(props.store)
   const session = sessionOf(route)
-  const allDocs = useSyncExternalStore(props.docs.subscribe, props.docs.every)
-  const activeDocs = props.docs.get(session)
-  const { own, computer } = scopeDrawerTerminals(view.terminals.list, activeDocs, allDocs)
-  const { terminals } = props
-  if (own === null || computer.length === 0) {
-    return <TerminalList list={own} open={terminals.open} start={terminals.add} />
-  }
-  return (
-    <>
-      {own.length > 0 ? (
-        <TerminalList list={own} open={terminals.open} start={terminals.add} />
-      ) : (
-        <section className="lx-sessions" aria-label="Session terminals">
-          <ul className="lx-session-rows">
-            <li className="lx-session-row">
-              <button type="button" className="lx-session-button" onClick={terminals.add}>
-                <span className="lx-row-lead">
-                  <Icon name="plus" />
-                </span>
-                <span className="lx-row-body">
-                  <span className="lx-row-title">New Terminal</span>
-                </span>
-              </button>
-            </li>
-          </ul>
-        </section>
-      )}
-      <div className="lx-session-group">
-        <h2 className="lx-group-label">On this computer</h2>
-        <TerminalList list={computer} open={terminals.open} start={null} />
-      </div>
-    </>
-  )
+  const activeDocs = useSyncExternalStore(props.docs.subscribe, () => props.docs.get(session))
+  const own = scopeDrawerTerminals(view.terminals.list, activeDocs)
+  return <TerminalList list={own} open={props.terminals.open} start={props.terminals.add} />
 }

@@ -90,10 +90,17 @@
   pointer-events: none;
 }
 
-.lx-tty-latest {
+.lx-tty-floating {
   position: absolute;
   right: var(--lx-space-2);
   bottom: var(--lx-space-2);
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+}
+
+.lx-tty-latest,
+.lx-tty-fit {
   background: var(--lx-popover-bg);
   -webkit-backdrop-filter: var(--lx-popover-backdrop, none);
   backdrop-filter: var(--lx-popover-backdrop, none);
