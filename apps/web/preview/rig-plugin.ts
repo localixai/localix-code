@@ -14,7 +14,7 @@ import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import type { Plugin } from 'vite'
 
-import { isDevice } from '../src/host/account-machines.ts'
+import { isDevice } from '../src/host/account-computers.ts'
 
 const DAEMON_DIR = resolve(import.meta.dirname, '../../../localixd')
 

@@ -4,11 +4,14 @@
  * middle. Why one did not start is said over the composer, with its Retry (`dock/alerts.ts`).
  */
 import { OpeningLog } from '../session/opening-log.tsx'
+import { MachineWait } from './machine-wait.tsx'
 
 export function LaunchState() {
   return (
     <div className="lx-draft-body" aria-busy="true" aria-label="Starting the chat">
-      <OpeningLog />
+      <MachineWait>
+        <OpeningLog />
+      </MachineWait>
     </div>
   )
 }

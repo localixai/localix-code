@@ -2,14 +2,16 @@
  * What the picker shows beside the rail for the tab chosen, when nothing is searched: the models,
  * or what the agent needs first, each in its pane. First match wins: the Add tab; an agent being
  * installed (also before localixd lists it); one signing in or signed out, or whose sign-in failed
- * (its sign-in, `AgentSignIn`); one that cannot run (its state, and Reinstall where the registry
- * added it); one whose models this chat cannot take (no entry in the select: a new chat with it);
+ * (its sign-in, `AgentSignIn`); one whose own program is not on the computer (not installed:
+ * how to get it, and Check Again); one that cannot run otherwise (its state, and Reinstall where
+ * the registry added it); one whose models this chat cannot take (no entry in the select: a new chat with it);
  * else its models. An agent whose sign-in is not known yet shows its models: a chat that then
  * needs a sign-in says so, and the pane follows. Pure.
  */
 import type { AgentAction, AgentsView, HarnessView, SignInState } from '@localix-code/contracts'
 import { busyWith, harnessId } from '@localix-code/contracts'
 
+import { notInstalled } from '../../home/harness-state.ts'
 import { FAVOURITES } from './model-rows.ts'
 
 /** The rail's last tab: adding an agent. */
@@ -20,6 +22,7 @@ export type Pane =
   | { readonly kind: 'add' }
   | { readonly kind: 'installing'; readonly id: string }
   | { readonly kind: 'signin'; readonly harness: HarnessView }
+  | { readonly kind: 'not-installed'; readonly harness: HarnessView }
   | { readonly kind: 'unavailable'; readonly harness: HarnessView }
   | { readonly kind: 'new-chat'; readonly harness: HarnessView }
 
@@ -52,6 +55,7 @@ export interface PaneInput {
 
 /** An agent on the machine, past its own change: what it needs before its models, or them. */
 function agentPane(harness: HarnessView, agents: AgentsView, models: number): Pane {
+  if (notInstalled(harness.state)) return { kind: 'not-installed', harness }
   if (!RUNS.has(harness.state)) return { kind: 'unavailable', harness }
   if (SIGNED_OUT[agents.signedIn[harness.id] ?? 'unknown'] || agents.failed?.id === harness.id)
     return { kind: 'signin', harness }

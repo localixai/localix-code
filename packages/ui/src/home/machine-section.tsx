@@ -53,20 +53,13 @@ export function factsOf(machine: MachineView): ReadonlyArray<readonly [string, s
   return facts.filter(([, value]) => value !== '' && value !== '0')
 }
 
-/** localixd's version, and how long it is up while the link is ready. */
+/** How long the engine is up while the link is ready; its version is under Advanced alone
+ *  (About This Computer), never on the state's line (TERM-150). */
 function upLine(state: ViewState): string {
-  const { phase, daemon } = state.connection
   const { machine } = state
-  const version = machine?.version ?? daemon?.version
   const started = machine ? Date.parse(machine.startedAt) : Number.NaN
-  return [
-    version ? `localixd ${version}` : 'localixd',
-    phase === 'ready' && !Number.isNaN(started)
-      ? `up ${spanOf((Date.now() - started) / 1000)}`
-      : null,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  if (state.connection.phase !== 'ready' || Number.isNaN(started)) return ''
+  return `Up ${spanOf((Date.now() - started) / 1000)}`
 }
 
 export function Status(props: {
@@ -87,7 +80,7 @@ export function Status(props: {
   // One glyph, named for what it does: localixd restarted where it can be, else the link tried
   // again. Nothing while the machine waits on another device: no press here moves that.
   const again = machine?.restartable
-    ? { label: 'Restart localixd', run: () => host.post({ type: 'daemon.restart' }) }
+    ? { label: 'Restart', run: () => host.post({ type: 'daemon.restart' }) }
     : offered.includes('retry') && !words.waits
       ? { label: 'Try Again', run: () => host.post({ type: 'daemon', action: 'retry' }) }
       : null

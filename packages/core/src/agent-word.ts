@@ -73,6 +73,12 @@ export function askAgentsAnew(tx: Tx): void {
   }
 }
 
+/** The model picker opened: the machine checks every agent again now (commands on its PATH,
+ *  their versions) and answers the list, taken as `harnesses/list`'s is. */
+export function onAgentsRefresh(tx: Tx): void {
+  call(tx, '_ai.localix/harnesses/refresh', {}, { kind: 'harnesses' })
+}
+
 /** The person asks one agent again: its ways, and how it stands. */
 export function onAgentCheck(tx: Tx, id: HarnessId): void {
   askHarnesses(tx)

@@ -33,13 +33,13 @@ export function machineEntries(
       ...(group === '' ? {} : { group }),
     })),
     ...(props.manageServer
-      ? [{ id: MANAGE_ONE, label: 'Manage Machine…', lead: <Icon name="gear" />, group }]
+      ? [{ id: MANAGE_ONE, label: 'Manage Computer…', lead: <Icon name="gear" />, group }]
       : []),
     ...(props.addServer
-      ? [{ id: ADD, label: 'Add Machine…', lead: <Icon name="plus" />, group }]
+      ? [{ id: ADD, label: 'Add Computer…', lead: <Icon name="plus" />, group }]
       : []),
     ...(machines
-      ? [{ id: MANAGE, label: 'Machines…', lead: <Icon name="computer" />, group }]
+      ? [{ id: MANAGE, label: 'Computers…', lead: <Icon name="computer" />, group }]
       : []),
   ]
 }
@@ -102,7 +102,7 @@ export function projectEntries(menu: ProjectMenu, group = ''): ListEntry[] {
       ? [{ id: CLOSE_PROJECT, label: 'Close Project', divided: true, ...grouped }]
       : []),
     ...(menu.addServer
-      ? [{ id: ADD, label: 'Add Machine…', lead: <Icon name="plus" />, divided: true }]
+      ? [{ id: ADD, label: 'Add Computer…', lead: <Icon name="plus" />, divided: true }]
       : []),
   ]
 }

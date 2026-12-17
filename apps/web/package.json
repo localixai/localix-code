@@ -22,6 +22,7 @@
     "@localix-code/transport-relay": "workspace:*",
     "@localix-code/ui": "workspace:*",
     "@localix-code/view": "workspace:*",
+    "@sentry/react": "11.26.0",
     "@tauri-apps/api": "2.13.0",
     "@tauri-apps/plugin-deep-link": "2.6.3",
     "@tauri-apps/plugin-haptics": "2.4.2",

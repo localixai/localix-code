@@ -1,8 +1,10 @@
 /**
  * The picker's panes beside the rail (`pane.ts` says which): the models; adding an agent, the same
  * catalog as the agents panel's, with a way there to manage the agents; an agent being installed,
- * with its progress; its sign-in (`AgentSignIn`), stoppable at any stage; an agent that cannot
- * run, said in words, with Reinstall where the registry added it; a chat with an agent whose models
+ * with its progress; its sign-in (`AgentSignIn`), stoppable at any stage; an agent whose own
+ * program is not on the computer (`AgentMissing`: how to get it, Check Again); one that cannot run
+ * otherwise, said in words, with Reinstall where the registry added it (a newer adapter may speak
+ * what this one cannot); a chat with an agent whose models
  * this chat cannot take, started from here. Each pane keeps the picker's size and scrolls inside.
  */
 import type { HarnessSource, HarnessView } from '@localix-code/contracts'
@@ -14,6 +16,7 @@ import { Button } from '../../controls/button.tsx'
 import { HarnessIcon } from '../../controls/harness-icon.tsx'
 import { useHost } from '../../host.tsx'
 import { AgentCatalog } from '../../home/agent-catalog.tsx'
+import { AgentMissing } from '../../home/agent-missing.tsx'
 import { InstallRow } from '../../home/agent-install.tsx'
 import { AgentSignIn } from '../../home/agent-sign-in.tsx'
 import { useShowAgents } from '../../home/history.tsx'
@@ -102,6 +105,16 @@ function SignIn({ pane }: PaneProps<'signin'>) {
   )
 }
 
+function NotInstalled({ pane }: PaneProps<'not-installed'>) {
+  const { harness } = pane
+  return (
+    <div className="lx-model-pane">
+      <Head name={harness.name} icon={harness.icon} />
+      <AgentMissing harness={harness} />
+    </div>
+  )
+}
+
 function Unavailable({ pane }: PaneProps<'unavailable'>) {
   const host = useHost()
   const { harness } = pane
@@ -148,6 +161,7 @@ export const PANES: { readonly [K in Pane['kind']]: FC<PaneProps<K>> } = {
   add: Add,
   installing: Installing,
   signin: SignIn,
+  'not-installed': NotInstalled,
   unavailable: Unavailable,
   'new-chat': NewChat,
 }

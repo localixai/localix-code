@@ -16,6 +16,7 @@ import { COLLAPSIBLE_MOTION } from '../kit/motion.ts'
 import { gitStateLook } from './git-states.ts'
 import type { GitState } from './shapes.ts'
 import type { EntryRow, NoteRow, TreeNote } from './tree-rows.ts'
+import { MachineWait } from '../home/machine-wait.tsx'
 
 const INDENT = 12
 const BASE = 8
@@ -169,7 +170,9 @@ export function TreeNoteRow({ row }: { readonly row: NoteRow }) {
       <Guides depth={row.depth} />
       {view.busy ? (
         <>
-          <SkeletonBar width="5rem" height={8} />
+          <MachineWait say="nothing">
+            <SkeletonBar width="5rem" height={8} />
+          </MachineWait>
           <span className="sr-only">{view.label}</span>
         </>
       ) : (

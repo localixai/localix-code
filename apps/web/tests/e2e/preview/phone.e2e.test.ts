@@ -219,10 +219,10 @@ test('Machines on a phone’s screen: the list, the machine’s facts, and no pa
   await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible({ timeout: 20000 })
   await page.getByRole('button', { name: 'Show the sidebar', exact: true }).click()
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  await page.getByRole('button', { name: /^Machines/ }).click()
+  await page.getByRole('button', { name: /^Computers/ }).click()
   // The page takes the screen under the top line, which names it and leads Back.
-  await expect(page.locator('.lx-title-line .lx-line-name')).toHaveText('Machines')
-  const list = page.getByRole('region', { name: 'Machines' })
+  await expect(page.locator('.lx-title-line .lx-line-name')).toHaveText('Computers')
+  const list = page.getByRole('region', { name: 'Computers' })
   // The list, the one in use marked, each row a finger's size.
   await expect(list.getByRole('button', { name: /^Test machine/ })).toBeVisible()
   expect(await page.evaluate(SMALL)).toEqual([])

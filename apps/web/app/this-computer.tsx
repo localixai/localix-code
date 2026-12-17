@@ -1,24 +1,29 @@
 /**
- * The Web's start in a browser (TERM-122): sign-in first (`account-steps.tsx`), then one list of
- * machines, the account's (`src/host/machine-list.ts`), each reached through the relay. The one
- * whose key answers on this computer's loopback port is This Computer, found with no code
- * (`src/host/this-computer.ts`), first in the list and opened when the address names none. An
- * account with no machine yet opens the window with none, its new chat the one command that
- * installs localixd on a computer.
+ * The Web's start in a browser (TERM-122, TERM-150): sign-in first (`account-steps.tsx`), then
+ * one list, the account's computers (`src/host/computer-list.ts`), on their link or away, each
+ * reached through the relay once it is on (`src/host/computer-reach.ts`): by the account with no
+ * code, or by the log once this browser joined it. The one whose key answers on this computer's
+ * loopback port is This Computer, found with no code (`src/host/this-computer.ts`), first in the
+ * list and opened when the address names none. An account with no computer opens the window with
+ * none, its new chat Add Your Computer.
  */
-import { AddMachine, InstallFirst } from '@localix-code/ui'
+import type { Joining } from '@localix-code/contracts'
+import { AddComputer } from '@localix-code/ui'
 import type { ReactNode } from 'react'
-import { useState } from 'react'
+import { useEffect } from 'react'
 
-import type { Opened } from '../src/host/account-gate.ts'
+import type { GateView, Opened } from '../src/host/account-gate.ts'
 import { WEB_ACCOUNT } from '../src/host/account-place.ts'
-import { followNetwork } from '../src/host/lifecycle.ts'
-import { accountList, readAgain } from '../src/host/machine-list.ts'
+import type { ComputerList } from '../src/host/computer-list.ts'
+import { computerList, sessionRead } from '../src/host/computer-list.ts'
+import { computerReach } from '../src/host/computer-reach.ts'
+import { followNetwork, followWake } from '../src/host/lifecycle.ts'
+import { accountList } from '../src/host/machine-list.ts'
 import { Machines } from '../src/host/machines.ts'
 import type { PageAccount } from '../src/host/page-account.ts'
 import type { Platform } from '../src/host/platform/port.ts'
-import { relayConnect } from '../src/host/relay-host.ts'
 import { addressOf, findHere } from '../src/host/this-computer.ts'
+import { showJoin } from '../src/window/join-step.tsx'
 import { webAccount } from '../src/host/web-account.ts'
 import { SignInFirst } from './account-steps.tsx'
 import { NoMachine, noneParts } from './no-machine.tsx'
@@ -28,40 +33,62 @@ import { thisComputerWindow } from './this-computer-window.tsx'
 /** What this page's device is called in the account's log. */
 const deviceName = (): string => `Localix Code at ${location.host}`
 
-/** A new connection to the account's machine `id` at each call: this computer's own port
- *  first, should the machine be this computer, else the relay. Each waits until this browser is
- *  in the account's log (`joined`): a machine talks only to the devices its log holds, so asked
- *  sooner it would refuse this one for good. */
-const reachOf = (account: PageAccount, opened: Opened, local: string) => (id: string) => {
-  const connect = relayConnect({
-    reach: opened.session.reach,
-    scope: opened.session.scope,
-    machine: id,
-    local,
-    opened: opened.session.opened,
+/** Where this browser's request to the account's log stands, as a computer that admits by the
+ *  log is told it: asked, refused, or none out. */
+const JOINING: { readonly [At in GateView['at']]: Joining } = {
+  sign_in: null,
+  working: null,
+  checking: null,
+  enrol: 'asking',
+  refused: 'refused',
+  stopped: null,
+  open: null,
+}
+
+/** The account's computers as the window lists them: read again on the page's events (shown
+ *  again, the network back, a connection's end), each one's state with this browser's request,
+ *  the one here (`here`) first as This Computer. */
+function computersOf(account: PageAccount, opened: Opened, here: string | null) {
+  const facts = () => ({ joining: JOINING[account.gate.view().at], tooOld: false })
+  const list = computerList({
+    first: opened.computers,
+    read: sessionRead(opened),
+    entries: (rows) => accountList(rows, here, 'This Computer', facts),
   })
-  return () => account.gate.joined.then(connect)
+  account.gate.subscribe(list.changed)
+  followWake(window, () => void list.refresh())
+  return list
 }
 
-/** The window of an account with no machine on: its new chat says so, and Add Machine opens the
- *  line another computer runs (no key: no machine of the account is in use to make one). */
-function NoMachineYet(props: {
+/** A computer taken off the account's list; the window reads the list again, and with none left
+ *  it opens anew on Add Your Computer. */
+const removeOf = (opened: Opened, list: ComputerList) => async (id: string) => {
+  const done = await opened.session.forget(id)
+  await list.refresh()
+  if (list.rows().length === 0) location.reload()
+  return done
+}
+
+/** The window of an account with no computer: Add Your Computer in its new chat. Shown again,
+ *  the list is read, and a computer that came opens the page anew onto it. */
+function NoComputerYet(props: {
   readonly parts: ReturnType<typeof noneParts>
-  readonly offline: readonly string[]
+  readonly opened: Opened
 }) {
-  const [adding, setAdding] = useState(false)
-  const add = () => setAdding(true)
-  return (
-    <NoMachine
-      parts={props.parts}
-      ways={<InstallFirst offline={props.offline} add={add} />}
-      add={add}
-      over={<AddMachine open={adding} close={() => setAdding(false)} />}
-    />
+  useEffect(
+    () =>
+      followWake(window, () => {
+        void props.opened.session.computers().then(
+          (found) => found !== 'ended' && found.length > 0 && location.reload(),
+          () => undefined,
+        )
+      }),
+    [props.opened],
   )
+  return <NoMachine parts={props.parts} ways={<AddComputer />} />
 }
 
-/** The window the account opened onto: its machines, This Computer first where one is here. */
+/** The window the account opened onto: its computers, This Computer first where one is here. */
 async function openedWindow(
   platform: Platform,
   account: PageAccount,
@@ -69,35 +96,31 @@ async function openedWindow(
   machines: Machines,
 ): Promise<ReactNode> {
   const local = addressOf(location.search)
-  if (opened.machines.length === 0) {
-    const parts = noneParts(account)
-    return <NoMachineYet parts={parts} offline={opened.offline} />
-  }
+  if (opened.computers.length === 0)
+    return <NoComputerYet parts={noneParts(account)} opened={opened} />
   const { session } = opened
   const reach = { reach: session.reach(), scope: session.scope }
-  const here = await findHere(reach, local, opened.machines)
-  // Read again when a computer joins the account (Add Another Computer hears it), as the session
-  // asks then: the list the relay has of the account's machines online.
-  const listed = (found: Parameters<typeof accountList>[0]) =>
-    accountList(found, here, 'This Computer')
-  const others = readAgain(listed(opened.machines), () =>
-    session.machines().then((found) => {
-      // The session is gone: the gate says so; the list stays as it was.
-      if (found === 'ended') throw new Error('the session ended')
-      return listed(found)
-    }),
-  )
+  const here = await findHere(reach, local, opened.computers)
+  const list = computersOf(account, opened, here)
   const web: WebSide = {
     account,
-    others,
-    reach: reachOf(account, opened, local),
+    others: list,
+    reach: computerReach({
+      opened,
+      row: list.online,
+      joined: account.gate.joined,
+      local,
+      ended: () => void list.refresh(),
+    }),
     left: () => location.reload(),
     machines,
-    scope: opened.session.scope,
+    scope: session.scope,
+    join: showJoin,
+    remove: removeOf(opened, list),
   }
   return thisComputerWindow(platform, {
     machine: null,
-    named: { name: 'This Computer', detail: 'localixd on this computer', self: 'This browser' },
+    named: { name: 'This Computer', detail: 'Localix Code on this computer', self: 'This browser' },
     web,
   })
 }

@@ -12,10 +12,10 @@ import type {
   Intent,
   OptionalHostIntent,
   SessionId,
-  TaskIntent,
   ViewId,
 } from '@localix-code/contracts'
 import {
+  ACCOUNT_INTENT_NAMES,
   ACTIONS,
   HOST_SHOWN_INTENTS,
   OPTIONAL_HOST_INTENTS,
@@ -101,14 +101,13 @@ function optional(host: HostIntents): Pick<IntentHandlers, OptionalHostIntent> {
   return table as Pick<IntentHandlers, OptionalHostIntent>
 }
 
-/** The tasks' intents: each is the core's (TERM-118 E6). */
-function tasksToCore(
+/** A part's intents that are each the core's: the tasks' (TERM-118 E6), the account's and its
+ *  computer's remote access (TERM-150). */
+function allToCore<N extends Intent['type']>(
+  names: readonly N[],
   toCore: (view: ViewId, intent: CoreIntent) => void,
-): Pick<IntentHandlers, TaskIntent['type']> {
-  return Object.fromEntries(TASK_INTENT_NAMES.map((name) => [name, toCore])) as Pick<
-    IntentHandlers,
-    TaskIntent['type']
-  >
+): Pick<IntentHandlers, N> {
+  return Object.fromEntries(names.map((name) => [name, toCore])) as Pick<IntentHandlers, N>
 }
 
 export function intentHandlers(
@@ -155,13 +154,8 @@ export function intentHandlers(
     'devices.role': toCore,
     'devices.shell': toCore,
     'devices.answer': toCore,
-    'account.signin': toCore,
-    'account.signout': toCore,
-    'device.approve': toCore,
-    'device.deny': toCore,
-    'device.remove': toCore,
-    'device.rename': toCore,
-    ...tasksToCore(toCore),
+    ...allToCore(ACCOUNT_INTENT_NAMES, toCore),
+    ...allToCore(TASK_INTENT_NAMES, toCore),
     'agents.catalog': toCore,
     'agents.status': toCore,
     'agent.signin.keys': toCore,
@@ -180,6 +174,7 @@ export function intentHandlers(
     'agent.define': toCore,
     'agent.remove': toCore,
     'agent.check': toCore,
+    'agents.refresh': toCore,
     'agent.signin': toCore,
     'agent.signout': toCore,
     'agent.switch': toCore,

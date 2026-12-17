@@ -56,6 +56,7 @@ interface History {
   readonly toggle: () => void
   readonly showUsage: () => void
   readonly showAgents: () => void
+  readonly showComputer: () => void
 }
 
 const HistoryContext = createContext<History | null>(null)
@@ -79,6 +80,12 @@ export function useShowUsage(): (() => void) | null {
 /** Opens the agents panel; none where no panels are drawn (a part drawn alone). */
 export function useShowAgents(): (() => void) | null {
   return useContext(HistoryContext)?.showAgents ?? null
+}
+
+/** Opens Settings on the page of the computer the window runs on (This Computer); none where no
+ *  panels are drawn (a workspace, whose Settings follows the window's route alone). */
+export function useShowThisComputer(): (() => void) | null {
+  return useContext(HistoryContext)?.showComputer ?? null
 }
 
 interface PanelProps {
@@ -251,6 +258,7 @@ export function HistoryProvider(props: {
   }, [places])
   const showUsage = useCallback(() => setShown(SHOWN_FOR.usage()), [setShown])
   const showAgents = useCallback(() => setShown(SHOWN_FOR.agents()), [setShown])
+  const showComputer = useCallback(() => setShown(SHOWN_FOR.daemon()), [setShown])
   // The host's actions (VS Code's title bar and commands, the app's menu) ask for one by `show`.
   useEffect(
     () =>
@@ -259,7 +267,10 @@ export function HistoryProvider(props: {
       ),
     [host, setShown],
   )
-  const value = useMemo(() => ({ toggle, showUsage, showAgents }), [toggle, showUsage, showAgents])
+  const value = useMemo(
+    () => ({ toggle, showUsage, showAgents, showComputer }),
+    [toggle, showUsage, showAgents, showComputer],
+  )
   return (
     <HistoryContext.Provider value={value}>
       {props.children}

@@ -282,7 +282,7 @@ const BODY: Readonly<Record<AccountState, (shown: Shown) => ReactNode>> = {
     ) : (
       <SignIn said={OUT_SAID} />
     ),
-  needsLogin: () => <SignIn said="The account asks localixd to sign in again." />,
+  needsLogin: () => <SignIn said="The account asks this computer to sign in again." />,
   signedOut: () => <SignIn said={OUT_SAID} />,
 }
 

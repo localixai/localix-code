@@ -13,6 +13,7 @@ import { harnessId, sessionId } from '@localix-code/contracts'
 import { EMPTY_STATE } from '@localix-code/view'
 
 import { AgentsProvider } from '../src/agents-context.tsx'
+import { ModelChip } from '../src/composer/model/model-chip.tsx'
 import { ModelPanel } from '../src/composer/model/model-panel.tsx'
 import { toolbarPlan } from '../src/composer/picker-face.ts'
 import { HostProvider } from '../src/host.tsx'
@@ -152,4 +153,41 @@ test('the chat’s own agent picks as before, and says nothing of a new chat', (
   expect(root.textContent).not.toContain('starts a new chat')
   act(() => (row('opus') as HTMLElement | undefined)?.click())
   expect(posted).toEqual([])
+})
+
+test('each opening of the picker asks the machine once to check its agents again', () => {
+  const posted: Intent[] = []
+  const root = document.createElement('div')
+  document.body.append(root)
+  const harnesses = [CLAUDE, CODEX]
+  const face = must(toolbarPlan([CHAT], { harnesses, own: null }).model)
+  const mounted = createRoot(root)
+  const draw = (open: boolean) =>
+    act(() =>
+      mounted.render(
+        <HostProvider value={recording(posted)}>
+          <AgentsProvider
+            agents={EMPTY_STATE.agents}
+            harnesses={harnesses}
+            draftModel={DRAFT}
+            favourites={[]}
+          >
+            <ModelChip
+              session={SESSION}
+              face={face}
+              favourites={[]}
+              recents={[]}
+              form="full"
+              open={open}
+              setOpen={() => undefined}
+              restore={() => undefined}
+            />
+          </AgentsProvider>
+        </HostProvider>,
+      ),
+    )
+  draw(false)
+  expect(posted.filter((intent) => intent.type === 'agents.refresh')).toHaveLength(0)
+  draw(true)
+  expect(posted.filter((intent) => intent.type === 'agents.refresh')).toHaveLength(1)
 })

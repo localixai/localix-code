@@ -147,7 +147,7 @@ test('the catalog has a tab per harness, greyed when it cannot run, and finds th
     ['codex', false],
     ['opencode', true],
   ])
-  expect(catalog.tabs[1]?.hint).toBe('Codex is missing')
+  expect(catalog.tabs[1]?.hint).toBe('Codex is not installed')
   expect(catalog.current).toMatchObject({ value: 'claude/sonnet', short: 'Sonnet 5.5' })
   const own = catalogOf(select('model', 'model', ['a']), HARNESSES, {
     id: must(harnessId('claude')),

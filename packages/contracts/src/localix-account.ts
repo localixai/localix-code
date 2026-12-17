@@ -19,6 +19,7 @@ export const TRUST_STANDINGS = [
 export type TrustStanding = (typeof TRUST_STANDINGS)[number]
 
 import type { DeviceRole, ShellRule } from './machine.ts'
+import type { RemoteAccessView } from './remote-access.ts'
 
 /** One device of the account's trust log. */
 export interface AccountDeviceView {
@@ -74,6 +75,9 @@ export interface LocalixAccountView {
   readonly joining: { readonly code: string | null } | null
   /** What went wrong, in localixd's words (a sign-in ended, a conflict, a split, a log not read). */
   readonly problem: string | null
+  /** This computer's remote access (TERM-150); null where localixd does not say it (its relay is
+   *  off, or it predates the switch). */
+  readonly remote: RemoteAccessView | null
 }
 
 /** Before localixd has said anything of the account. */
@@ -91,6 +95,7 @@ export const NO_ACCOUNT: LocalixAccountView = {
   requests: [],
   joining: null,
   problem: null,
+  remote: null,
 }
 
 /** The person's acts on the account and its devices, by their type. */
@@ -101,6 +106,7 @@ export const ACCOUNT_INTENT_NAMES = [
   'device.deny',
   'device.remove',
   'device.rename',
+  'remote.set',
 ] as const
 
 export type AccountIntent =
@@ -124,3 +130,6 @@ export type AccountIntent =
   /** Take a device out of the account, or name it anew (`trust/remove`, `trust/rename`). */
   | { readonly type: 'device.remove'; readonly device: string }
   | { readonly type: 'device.rename'; readonly device: string; readonly name: string }
+  /** Turn this computer's remote access on or off (`_ai.localix/remote/set`): only a client on
+   *  the computer itself may; its new state comes back on the account's snapshot. */
+  | { readonly type: 'remote.set'; readonly on: boolean }

@@ -3,7 +3,7 @@
  * (`editor/title`, the `.editor` ids, acting on the tab in front): a new chat, the history, and
  * on a session, Rename (a native input box, then the core's `session.rename`) and Delete (a modal
  * confirm, then `session.delete`, and the page goes home); the gear opens the one Settings on its
- * list, and Machines… and Agents… open it on their sections. Show Logs and the daemon's own
+ * list, and Computers… and Agents… open it on their sections. Show Logs and the daemon's own
  * settings file are the existing commands.
  */
 import type { CoreIntent, HostMessage, ViewId } from '@localix-code/contracts'

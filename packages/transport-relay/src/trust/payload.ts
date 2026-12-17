@@ -50,3 +50,27 @@ export function readAnswer(payload: Uint8Array): Head | null {
   if (!fields || Object.keys(fields).length !== 1) return null
   return readHead(objectOf(fields['trust']))
 }
+
+/** How a device opens to a machine that admits by the account (TERM-150), and reads its answer. */
+export interface ByAccount {
+  readonly first: Uint8Array
+  /** The machine's head from message 2's payload (none said: `NO_HEAD`), or null when it is not
+   *  the answer this opening asks for. */
+  readonly answer: (payload: Uint8Array) => Head | null
+}
+
+/**
+ * The opening to a machine that admits every device of its account (localixd `docs/link.md`,
+ * "Opening: IK"): a device its log holds (`head`, where this device's copy stands) opens as every
+ * device of the log does, the machine reading its head; one the log does not hold (`null`) opens
+ * alone, its `initialize` as it is, the way a device of the machine's own does, and message 2
+ * carries nothing.
+ */
+export function byAccount(head: Head | null, initialize: string): ByAccount {
+  if (head !== null) return { first: opening(head, initialize), answer: readAnswer }
+  if (!objectOf(parsed(initialize))) throw new Error('the initialize is not a JSON object')
+  return {
+    first: utf8(initialize),
+    answer: (payload) => (payload.length === 0 ? NO_HEAD : null),
+  }
+}

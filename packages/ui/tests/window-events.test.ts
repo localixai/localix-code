@@ -76,7 +76,7 @@ test('each thing is in its section, what wants the person first', () => {
     ['Programs Say', 'claude 2'],
     ['Programs Ended', 'claude 3'],
     ['Programs Finished', 'claude'],
-    ['In Progress', 'Installing localixd 0.9.0…'],
+    ['In Progress', 'Updating…'],
   ])
   expect(events[0]?.lead).toEqual({ to: 'chat', id: id('b') })
   expect(events[2]?.lead).toEqual({ to: 'terminal', id: 't2' })
@@ -232,13 +232,13 @@ test('the app’s update at work rings the bell; one that failed or was refused 
   expect(eventsOf({ ...quiet, update: appUpdate({ state: 'current' }) })).toEqual([])
 })
 
-test("an older localixd kept for its work offers a restart, quietly, in localixd's panel", () => {
+test("an older engine kept for its work offers a restart, quietly, on This Computer's page", () => {
   const busy = eventsOf({ ...quiet, outdated: { serve: '0.8.0', acp: '0.9.0', idle: 'no' } })
   expect(busy).toEqual([
     {
       key: 'daemon:outdated:0.8.0:0.9.0:no',
       kind: 'update',
-      title: 'localixd 0.9.0 is ready',
+      title: 'An update is ready',
       detail: 'You have 0.8.0, which runs work now. Restart it when that is done.',
       lead: { to: 'daemon' },
     },

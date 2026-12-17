@@ -112,7 +112,7 @@ const SCREENS: ReadonlyArray<readonly [string, (page: Page) => Promise<void>]> =
     },
   ],
   ['Settings', (page) => settings(page)],
-  ...['General', 'Appearance', 'Machines', 'Agents'].map(
+  ...['General', 'Appearance', 'Computers', 'Agents'].map(
     (section) => [section, (page: Page) => settings(page, section)] as const,
   ),
 ]

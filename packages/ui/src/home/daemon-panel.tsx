@@ -1,8 +1,11 @@
 /**
- * A machine's page in Settings' Machines (TERM-121): what is the machine's own and nothing else.
- * At its top localixd's state with Restart (`Status`); the host's own rows for this machine (its
- * update, its server's sheet, Forget); then its devices (what may reach it), About This Machine
- * (its system and localixd's own facts) and its log, each one step away with Back. The agents,
+ * A computer's page in Settings' Computers (TERM-121, TERM-150): what is the computer's own and
+ * nothing else. First, on the computer the window runs on, the host's own section
+ * (`ThisComputerSection`); then its state with Restart (`Status`); the host's own rows for it (its
+ * update, its server's sheet, Forget); then, under a closed Advanced, About This Computer (its
+ * system and the engine's own facts), its log, and its devices (what may reach it) only for a
+ * computer that admits by the account's log: one that admits by the account has no roles to give.
+ * Each is one step away with Back. The agents,
  * the usage, the chat's settings and the account each have their own section of Settings, never
  * a second copy here. Everything shown is localixd's word, read by the core.
  */
@@ -17,6 +20,8 @@ import { DeviceAccess } from '../machines/device-access.tsx'
 import type { DeviceAct } from '../machines/device-roles.ts'
 import type { MachineEntry, StatusLine } from '../machines/machine-list.ts'
 import { FAR_WAYS } from '../machines/machine-list.ts'
+import { ThisComputerSection } from '../machines/this-computer-section.tsx'
+import { Fold } from '../controls/fold.tsx'
 import { useSlots } from '../slots.tsx'
 import { DaemonLog } from './daemon-log.tsx'
 import { Group, Page, Row } from './daemon-rows.tsx'
@@ -104,7 +109,9 @@ function MainRows(props: {
   const host = useHost()
   const offered = useDaemonActions()
   const ready = state.connection.phase === 'ready'
-  const devices = ready && !state.connection.denied.includes('devices.manage')
+  // A computer let in by the account gives no roles: every device of the account may do all.
+  const devices =
+    ready && !state.connection.denied.includes('devices.manage') && entry.admission !== 'account'
   const log =
     state.machine && ready
       ? () => show('log')
@@ -116,29 +123,32 @@ function MainRows(props: {
   )
   return (
     <>
+      <ThisComputerSection />
       {props.status ? props.status(status) : status()}
       {props.own}
-      <Group>
-        {devices ? (
+      <Fold summary="Advanced">
+        <Group>
+          {devices ? (
+            <Row
+              name="Devices"
+              value={state.devices.read ? String(state.devices.devices.length) : ''}
+              open={() => show('devices')}
+            />
+          ) : null}
           <Row
-            name="Devices"
-            value={state.devices.read ? String(state.devices.devices.length) : ''}
-            open={() => show('devices')}
+            name="About This Computer"
+            value={systemSaid(state, entry)}
+            open={() => show('about')}
           />
-        ) : null}
-        <Row
-          name="About This Machine"
-          value={systemSaid(state, entry)}
-          open={() => show('about')}
-        />
-        {log ? <Row name="Log" open={log} /> : null}
-        {offered.includes('settings') ? (
-          <Row
-            name="More Settings"
-            open={() => host.post({ type: 'daemon', action: 'settings' })}
-          />
-        ) : null}
-      </Group>
+          {log ? <Row name="Log" open={log} /> : null}
+          {offered.includes('settings') ? (
+            <Row
+              name="More Settings"
+              open={() => host.post({ type: 'daemon', action: 'settings' })}
+            />
+          ) : null}
+        </Group>
+      </Fold>
       {props.end}
     </>
   )

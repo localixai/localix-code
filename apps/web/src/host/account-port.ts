@@ -5,10 +5,10 @@
  * session service holds them (`service-account.ts`, the Web in a browser, the server's
  * `docs/SESSION.md`). Neither the gate nor a host asks which one it has.
  */
+import type { Computer } from '@localix-code/contracts'
 import type { Reach, Scope } from '@localix-code/transport-relay'
 
 import type { Way } from './account-config.ts'
-import type { AccountMachine } from './account-machines.ts'
 import type { Profile } from './profile.ts'
 
 /** A session that is signed in. */
@@ -20,9 +20,12 @@ export interface SignedIn {
   /** How what needs the account is asked of the relay, as it is now (a bearer read now, or the
    *  session service's asks). */
   readonly reach: () => Reach
-  /** The account's machines on their link now; `'ended'` when the session is gone. Out of
-   *  reach, it throws. */
-  readonly machines: () => Promise<readonly AccountMachine[] | 'ended'>
+  /** The account's computers, on their link or away (TERM-150); `'ended'` when the session is
+   *  gone. Out of reach, it throws. */
+  readonly computers: () => Promise<readonly Computer[] | 'ended'>
+  /** Takes a computer that is not connected off the account's list: `removed`, or `linked` while
+   *  it holds its link. Out of reach, it throws. */
+  readonly forget: (device: string) => Promise<'removed' | 'linked'>
   /** Asks the account anew where the way holds a token (the token refreshed now); else nothing. */
   readonly refresh: () => Promise<void>
   /** A socket to a machine opened: held open until the returned call, so the session keeps its

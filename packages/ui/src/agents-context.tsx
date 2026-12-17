@@ -18,6 +18,8 @@ export interface AgentsFacts {
   readonly draftModel: OptionView | null
   /** The models starred, as localixd keeps them for every client (`ViewState.favourites`). */
   readonly favourites: readonly string[]
+  /** The computer's own name for itself (`ViewState.system`), for a host that lists no computers. */
+  readonly computer?: string | null
 }
 
 const AgentsContext = createContext<AgentsFacts>({
@@ -25,13 +27,15 @@ const AgentsContext = createContext<AgentsFacts>({
   harnesses: [],
   draftModel: null,
   favourites: [],
+  computer: null,
 })
 
 export function AgentsProvider(props: AgentsFacts & { readonly children: ReactNode }) {
   const { agents, harnesses, draftModel, favourites, children } = props
+  const computer = props.computer ?? null
   const value = useMemo(
-    () => ({ agents, harnesses, draftModel, favourites }),
-    [agents, harnesses, draftModel, favourites],
+    () => ({ agents, harnesses, draftModel, favourites, computer }),
+    [agents, harnesses, draftModel, favourites, computer],
   )
   return <AgentsContext.Provider value={value}>{children}</AgentsContext.Provider>
 }

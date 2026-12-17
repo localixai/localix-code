@@ -12,6 +12,7 @@ import type { Intent, OptionalHostIntent, ProjectRow } from '@localix-code/contr
 
 import { AbilitiesProvider } from '../src/abilities.tsx'
 import type { Reach } from '../src/home/no-folder.tsx'
+import { MachineWaitProvider } from '../src/home/machine-wait.tsx'
 import { NoFolder } from '../src/home/no-folder.tsx'
 import { HostProvider } from '../src/host.tsx'
 import type { UiHost } from '../src/host.tsx'
@@ -126,5 +127,40 @@ test('while the machine is reached the chooser stands as it will: Open Folder…
   expect(root.querySelectorAll('.lx-start[data-waiting] .lx-skeleton').length).toBeGreaterThan(0)
   // Not reachable at all is an answer, said in words.
   const none = await draw(['folder.open'], [], [], 'none')
-  expect(none.textContent).toContain('No machine is in use.')
+  expect(none.textContent).toContain('No computer is in use.')
+})
+
+test('a computer that cannot answer leads with why, and offers nothing that would not open', async () => {
+  const root = page.document.createElement('div')
+  page.document.body.append(root)
+  const host = {
+    intents: ['folder.open' as const],
+    context: [],
+    bindings: {},
+    dropHint: null,
+    daemon: [],
+  }
+  const away = {
+    at: 'quiet',
+    title: 'Remote access is off',
+    hint: 'Turn it on in Localix Code on Studio.',
+  } as const
+  await act(async () => {
+    createRoot(root as unknown as Element).render(
+      <HostProvider value={recording([])}>
+        <AbilitiesProvider value={host}>
+          <SlotsProvider value={{}}>
+            <MachineWaitProvider value={away}>
+              <NoFolder projects={[]} reach="starting" machine="Studio" />
+            </MachineWaitProvider>
+          </SlotsProvider>
+        </AbilitiesProvider>
+      </HostProvider>,
+    )
+  })
+  expect(root.textContent).toContain('Remote access is off')
+  expect(root.textContent).toContain('Turn it on in Localix Code on Studio.')
+  expect(root.textContent).not.toContain('Open Folder…')
+  expect(root.textContent).not.toContain('Open a Project')
+  root.remove()
 })

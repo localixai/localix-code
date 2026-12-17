@@ -20,7 +20,8 @@ import { firstRun, keepLater } from '../src/host/phone/first-run.ts'
 import type { FirstRun } from '../src/host/phone/first-run.ts'
 import type { PhoneHost, ServersShell } from '../src/host/phone/servers.ts'
 import { createPhoneHost } from '../src/host/phone/servers.ts'
-import { followNetwork } from '../src/host/lifecycle.ts'
+import { followNetwork, followWake } from '../src/host/lifecycle.ts'
+import { phoneComputers } from '../src/host/phone/computers.ts'
 import { Machines } from '../src/host/machines.ts'
 import { appSettings } from './app-settings.ts'
 import { SignInFirst } from './account-steps.tsx'
@@ -123,11 +124,15 @@ export async function phoneWindow(deps: PhoneDeps): Promise<ReactNode> {
   const scope = () => account?.opened()?.session.scope ?? null
   // Signed in first (TERM-122): the window is made once the account opened.
   const build = async (): Promise<ReactNode> => {
-    const reaches: Reaches = { servers, account }
+    // The account's computers, read again each time the app comes back to the front.
+    const opened = account?.opened() ?? null
+    const computers =
+      opened === null ? null : phoneComputers(opened, (again) => void followWake(window, again))
+    const reaches: Reaches = { servers, account, computers }
     const list = machinesNow(reaches)
     const run = firstRun({
       phone: servers.snapshot().servers,
-      account: account?.opened()?.machines.length ?? 0,
+      account: account?.opened()?.computers.length ?? 0,
       storage: localStorage,
     })
     const shown = firstShown(run, reaches)

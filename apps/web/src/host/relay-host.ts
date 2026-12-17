@@ -54,10 +54,19 @@ export interface MachineTarget {
   readonly local: string | null
   /** Told that a socket opened, until the returned call (`SignedIn.opened`); none, not told. */
   readonly opened?: () => () => void
+  /** The machine admits every device of its account (TERM-150): the Noise key the relay's list
+   *  of computers gives it; none, it admits by the log. */
+  readonly byAccount?: { readonly noise: string }
+  /** Told as each connection ends (the account's computers are read again then); none, not told. */
+  readonly ended?: () => void
 }
 
-/** `transport`, the account told while it is open: from its first message to its end. */
-function told(transport: Transport, opened: () => () => void): Transport {
+/** Told of nothing: a socket opened where the account keeps none alive. */
+const quiet = () => () => undefined
+
+/** `transport`, the account told while it is open: from its first message to its end, and the
+ *  host told of the end. */
+function told(transport: Transport, opened: () => () => void, ended: () => void): Transport {
   let release: (() => void) | null = null
   let used = false
   const done = () => {
@@ -71,6 +80,7 @@ function told(transport: Transport, opened: () => () => void): Transport {
         end: (reason) => {
           listener.end(reason)
           done()
+          ended()
         },
       }),
     send: (text) => {
@@ -98,8 +108,12 @@ export function relayConnect(
       scope: target.scope,
       machine: target.machine,
       local: target.local,
+      ...(target.byAccount ? { byAccount: target.byAccount } : {}),
     })
-    return Promise.resolve(target.opened ? told(transport, target.opened) : transport)
+    const { opened, ended } = target
+    return Promise.resolve(
+      opened || ended ? told(transport, opened ?? quiet, ended ?? (() => undefined)) : transport,
+    )
   }
 }
 

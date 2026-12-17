@@ -12,6 +12,7 @@ import { Icon } from '../icons/icon.tsx'
 import { dirname, folderName } from '../lib/paths.ts'
 import type { PageStore } from '../page/store.ts'
 import { usePageSnapshot } from './snapshot.ts'
+import { MachineWait } from '../home/machine-wait.tsx'
 
 /** Whether the machine's lists are still on their way: it has not answered, or its chats are
  *  being listed, and the projects come with them. */
@@ -27,10 +28,13 @@ export function RecentProjects(props: {
   // Still being read with the chats: the group's rows wait at their places, as the chats' do.
   if (projects.length === 0 && listsYet(view))
     return (
-      <div className="lx-session-group" aria-busy="true">
-        <h2 className="lx-group-label">Recent Projects</h2>
-        <SkeletonRows count={3} lines={2} />
-      </div>
+      // The chats under it say why the computer has nothing yet: this group says it once with them.
+      <MachineWait say="nothing">
+        <div className="lx-session-group" aria-busy="true">
+          <h2 className="lx-group-label">Recent Projects</h2>
+          <SkeletonRows count={3} lines={2} />
+        </div>
+      </MachineWait>
     )
   if (projects.length === 0) return null
   return (

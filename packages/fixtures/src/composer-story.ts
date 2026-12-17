@@ -1,7 +1,8 @@
 /**
  * The composer's stories: a session whose agent offers what a real harness does (a mode, a model
  * with a long name among seventy, an effort, two toggles that are on, an agent), and commands
- * with argument hints, so the toolbar's folding, the Options menu and the popups can be seen. `composer-chips` starts
+ * with argument hints, so the toolbar's folding, the Options menu and the popups can be seen; the
+ * model picker on an agent signed out, signing in, failed, or not installed. `composer-chips` starts
  * with a draft of every chip kind.
  */
 import type { AgentsView, CommandView, HarnessView, PageSeen } from '@localix-code/contracts'
@@ -149,6 +150,30 @@ function signInStory(now: number, agents: Partial<AgentsView>): Story {
   }
 }
 
+/** The composer with Localix CLI on the rail and its program not on the computer: what the picker
+ *  says of an agent not installed, with its own page to read how to install it. */
+function notInstalledStory(now: number): Story {
+  const base = signInStory(now, {})
+  const { connection } = base.state
+  const missing: HarnessView = {
+    ...LOCALIX_CLI,
+    state: 'missing',
+    signIn: [],
+    command: 'llx',
+    url: 'https://cli.localix.ai',
+  }
+  return {
+    ...base,
+    state: {
+      ...base.state,
+      connection: {
+        ...connection,
+        harnesses: connection.harnesses.map((one) => (one.id === LLX ? missing : one)),
+      },
+    },
+  }
+}
+
 export const COMPOSER_STORIES: Readonly<Record<string, (now: number) => Story>> = {
   composer: (now) => composerStory(now, null),
   'picker-signin': (now) => signInStory(now, {}),
@@ -161,6 +186,7 @@ export const COMPOSER_STORIES: Readonly<Record<string, (now: number) => Story>> 
     signInStory(now, {
       failed: { id: LLX, action: 'signin', message: 'The browser did not come back in time' },
     }),
+  'picker-not-installed': (now) => notInstalledStory(now),
   'composer-chips': (now) => composerStory(now, CHIPS),
   'draft-loading': (now) => ({
     state: {

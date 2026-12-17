@@ -86,7 +86,7 @@ export const WORKSPACE_KEYS = [
   { id: 'events', title: 'Event Center', group: 'Window', keys: 'cmd+shift+e' },
   { id: 'history', title: 'Tab History', group: 'Window', keys: 'cmd+y', kept: true },
   // Every machine the window can reach, and the one it is on (`machines/machines-page.tsx`).
-  { id: 'machines', title: 'Machines…', group: 'Window', keys: 'ctrl+cmd+m' },
+  { id: 'machines', title: 'Computers…', group: 'Window', keys: 'ctrl+cmd+m' },
   // The app's own window and process: the shell does these itself (a browser keeps both keys).
   { id: 'collapse', title: 'Minimize', group: 'Window', keys: 'cmd+m', kept: true },
   { id: 'settings', title: 'Settings…', group: 'Localix Code', keys: 'cmd+,' },

@@ -21,7 +21,7 @@ export interface WhereChoiceProps {
 
 /** One way, as a row: its glyph, what it is, and what it means in one sentence. Every
  *  first screen's choice is drawn with it (a new chat with no project: its projects too). */
-export function Way(props: {
+function Way(props: {
   /** Its glyph. */
   readonly icon: IconName
   readonly title: string

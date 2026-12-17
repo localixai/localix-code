@@ -1,7 +1,7 @@
 /**
  * The place a window shows, named by its address's fragment the same in a browser and in the
  * app's web view: the machine, the project open on it, the chat in front, and Settings over it
- * with its section and, in Machines, a machine's page. One type, one reader and one writer; the
+ * with its section and, in Computers, a computer's page. One type, one reader and one writer; the
  * grammar is in `docs/windows.md` (Addresses):
  *
  *   #/machines/<machine>/projects/<project>/chats/<chat>/settings/<section>/<machine | this>
@@ -18,7 +18,7 @@ import { sessionId } from './brand.ts'
 /** Settings' sections, in the order its list shows them. */
 export const SETTINGS_SECTIONS = [
   'account',
-  'machines',
+  'computers',
   'agents',
   'usage',
   'general',
@@ -29,7 +29,7 @@ export const SETTINGS_SECTIONS = [
 ] as const
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]
 
-/** Settings over the window: its section (null: its list) and, in Machines, whose page: the
+/** Settings over the window: its section (null: its list) and, in Computers, whose page: the
  *  machine with this id, or the machine in use's (`here`). */
 export interface SettingsRoute {
   readonly section: SettingsSection | null
@@ -53,19 +53,26 @@ const ID = /^[A-Za-z0-9_-]{1,128}$/
 /** Whether `text` can be an id or a key in an address. */
 export const isRouteId = (text: string): boolean => ID.test(text)
 
-/** The machine in use's page in Machines. */
+/** The machine in use's page in Computers. */
 const HERE = 'this'
 const PARTS = ['machines', 'projects', 'chats'] as const
 
-const isSection = (value: string | undefined): value is SettingsSection =>
-  (SETTINGS_SECTIONS as readonly (string | undefined)[]).includes(value)
+/** A section's name before it was renamed, read as the section it is now: an address kept from
+ *  then (a bookmark, a window's kept place) still opens, and is written anew in the new name. */
+const RENAMED: Readonly<Record<string, SettingsSection>> = { machines: 'computers' }
+
+const sectionOf = (value: string | undefined): SettingsSection | null => {
+  if (value === undefined) return null
+  if ((SETTINGS_SECTIONS as readonly string[]).includes(value)) return value as SettingsSection
+  return RENAMED[value] ?? null
+}
 
 /** Settings from the parts after `settings`; null where they do not read. */
 function settingsOf(rest: readonly string[]): SettingsRoute | null {
   const [named, page, ...more] = rest
   if (more.length > 0 || (page !== undefined && !ID.test(page))) return null
-  const section = isSection(named) ? named : null
-  if (section !== 'machines' || page === undefined) return { section, machine: null, here: false }
+  const section = sectionOf(named)
+  if (section !== 'computers' || page === undefined) return { section, machine: null, here: false }
   return page === HERE
     ? { section, machine: null, here: true }
     : { section, machine: page, here: false }

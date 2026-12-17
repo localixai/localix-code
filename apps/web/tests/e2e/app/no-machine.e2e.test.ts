@@ -40,9 +40,9 @@ test.describe('a wide window', () => {
     await page.getByRole('contentinfo', { name: 'Status' }).getByLabel('Settings').click()
     await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
     await page.getByRole('button', { name: /^No Machine/ }).click()
-    await page.getByRole('menuitem', { name: 'Machines…' }).click()
+    await page.getByRole('menuitem', { name: 'Computers…' }).click()
     await expect(
-      page.getByRole('heading', { name: 'Machines', exact: true, level: 1 }),
+      page.getByRole('heading', { name: 'Computers', exact: true, level: 1 }),
     ).toBeVisible()
   })
 })
@@ -63,9 +63,9 @@ test.describe('a phone', () => {
       .locator('.lx-nav-drawer')
       .getByRole('button', { name: /^No Machine/ })
       .click()
-    await page.getByRole('menuitem', { name: 'Machines…' }).click()
+    await page.getByRole('menuitem', { name: 'Computers…' }).click()
     await expect(
-      page.getByRole('heading', { name: 'Machines', exact: true, level: 1 }),
+      page.getByRole('heading', { name: 'Computers', exact: true, level: 1 }),
     ).toBeVisible()
   })
 })

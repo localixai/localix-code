@@ -24,7 +24,14 @@ const LISTED = {
       state: 'ready',
       authMethods: [{ id: 'claude-login', name: 'Claude Subscription', kind: 'terminal' }],
     },
-    { id: 'codex-acp', name: 'Codex', state: 'missing', command: 'codex', install: 'npm i -g x' },
+    {
+      id: 'codex-acp',
+      name: 'Codex',
+      state: 'missing',
+      command: 'codex',
+      install: 'npm i -g x',
+      url: 'https://example.com/codex',
+    },
     // One the device was not given in `initialize` stays out of its list.
     { id: 'hidden-agent', name: 'Hidden', state: 'ready' },
   ],
@@ -45,7 +52,12 @@ describe('the ways an agent signs in by', () => {
     const [claude, codex, ...rest] = driver.view.connection.harnesses
     expect(rest).toEqual([])
     expect(claude?.signIn.map((way) => way.id)).toEqual(['claude-login'])
-    expect(codex).toMatchObject({ state: 'missing', command: 'codex', install: 'npm i -g x' })
+    expect(codex).toMatchObject({
+      state: 'missing',
+      command: 'codex',
+      install: 'npm i -g x',
+      url: 'https://example.com/codex',
+    })
   })
 
   test('a daemon that restarted is asked again, and every agent how it stands', () => {
@@ -118,5 +130,20 @@ describe('how an agent stands', () => {
     expect(driver.view.agents.signInEnded?.agent).toBe('said')
     driver.intent({ type: 'agent.signin', id: CLAUDE, method: 'browser' })
     expect(driver.view.agents.signInEnded).toBeNull()
+  })
+})
+
+describe('the model picker opened', () => {
+  test('asks the machine to check its agents again, once, and takes the list it answers', () => {
+    const driver = new Driver().ready()
+    driver.intent({ type: 'agents.refresh' })
+    expect(driver.count('_ai.localix/harnesses/refresh')).toBe(1)
+    const [first] = driver.view.connection.harnesses
+    if (first === undefined) throw new Error('no harness')
+    driver.answer('_ai.localix/harnesses/refresh', {
+      harnesses: [{ id: first.id, name: first.name, state: 'missing' }],
+      changed: [first.id],
+    })
+    expect(driver.view.connection.harnesses[0]?.state).toBe('missing')
   })
 })

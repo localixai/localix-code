@@ -8,6 +8,7 @@ it lays itself out, in the layers of `docs/client-architecture.md`.
 
 ```text
 machine                          a localixd: the Mac's own, a server of the phone, the account's
+                                 computers (listed on their link or away, TERM-150)
 └─ project                       a folder on it (docs/projects.md)
    └─ work session               a chat and what it has open beside it: a row of the side's Sessions
       ├─ chat                    the session's conversation, beside the documents
@@ -108,6 +109,12 @@ the workspace when that is less (`panes.ts`). Put away (its button, ⌃⌘S, or 
 its least), it slides out to the left while the panes glide into its place (`side-frame.tsx`),
 at once under Reduce Motion; shut, a narrow rail stands where it was (`shut-side.tsx`), with a
 tile for the chat and for each open tab, and its edge pulled brings the side back.
+
+A window whose machine cannot answer (its remote access off, offline, an older engine, this
+device not let in yet) says so in each place that would wait on it, from the host's list of the
+account's computers (`home/machine-wait.tsx`, docs/ui.md, Waiting): never a skeleton that waits
+for nothing. A computer away is not dialled; the list is read again on the page's own events (the
+page shown, the network back, a connection's end) and the window connects once it is on.
 
 Before the account and the machine have answered, the window's first frame is its own frame at
 its final geometry (`window-skeleton.tsx`): the bar naming the machine and project it last showed
@@ -247,8 +254,10 @@ fragment, the same in a browser and in the app's web view:
 
 Each part is optional, in that order: `#/machines/m1` is a machine at its last project,
 `#/machines/m1/projects/p2/chats/s9` a chat in front, `…/settings` Settings on its list,
-`…/settings/agents` a section, `…/settings/machines/m7` a machine's page in Machines and
-`…/settings/machines/this` the page of the machine in use. A project is named by the opaque key
+`…/settings/agents` a section, `…/settings/computers/m7` a computer's page in Computers and
+`…/settings/computers/this` the page of the computer in use (an old `…/settings/machines/…` reads
+as Computers and is written anew). On the Mac, `ai.localix.code://settings/remote` opens the
+window there, on This Computer (TERM-150). A project is named by the opaque key
 the browser minted for it, never its folder, so no path of the person's is in an address; a key
 another browser minted is dropped and the machine opens at its start (`machine-location.ts`).
 The query keeps only what configures the window, not a place: its name (`?window=`), a tab

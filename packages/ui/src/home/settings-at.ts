@@ -44,12 +44,12 @@ export const PLACE_WORDS: { readonly [P in SettingsPlace]: PlaceWords } = {
     group: 'Account',
     words: 'sign in out email profile',
   },
-  machines: {
-    label: 'Machines',
+  computers: {
+    label: 'Computers',
     icon: 'computer',
-    lead: 'The computers and servers your agents run on.',
+    lead: 'The computers your agents run on, and how each one stands.',
     group: 'Account',
-    words: 'localixd computer server device restart log add',
+    words: 'computer machine server device remote access restart log add remove',
   },
   agents: {
     label: 'Agents',
@@ -107,8 +107,8 @@ const PLACE_FOR: { readonly [P in AppPage]: SettingsPlace | null } = {
   settings: null,
   usage: 'usage',
   agents: 'agents',
-  machines: 'machines',
-  daemon: 'machines',
+  machines: 'computers',
+  daemon: 'computers',
 }
 
 /** The section Settings shows, whether Machines opens on the machine in use or on another by its
@@ -175,7 +175,7 @@ function openAt(target: SettingsRoute): void {
 
 /** Shows `place` in Settings (`here`: the machine in use's page, where the place is Machines). */
 export function askSettings(place: SettingsPlace, here = false): void {
-  openAt({ section: place, machine: null, here: place === 'machines' && here })
+  openAt({ section: place, machine: null, here: place === 'computers' && here })
 }
 
 /** Narrow, back from the section's page to Settings' list (`false`); `true` shows the section. */
@@ -192,7 +192,7 @@ export function leaveMachinePage(): void {
   const now = routeNow()
   const shown = now.settings
   if (shown === null || (shown.machine === null && !shown.here)) return
-  goUp({ ...now, settings: { section: 'machines', machine: null, here: false } })
+  goUp({ ...now, settings: { section: 'computers', machine: null, here: false } })
 }
 
 /** Puts the way down the section's pages, as its head claims it; [] as the section shows itself. */
@@ -204,7 +204,7 @@ export function putSectionPath(next: readonly PanelHead[]): void {
 
 /** Shows a machine's own page in Settings' Machines, by its id. */
 export function askMachine(id: string): void {
-  openAt({ section: 'machines', machine: id, here: false })
+  openAt({ section: 'computers', machine: id, here: false })
 }
 
 /** Asks Settings for what an older way in (`page`) leads to: Settings itself opens on its list

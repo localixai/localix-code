@@ -1,28 +1,24 @@
 /**
  * What stands under an agent's row in the agents panel besides a sign-in under way
  * (`SignInUnderWay`), so that a row never stands with nothing a person can do: an agent not
- * installed names the program to install where it runs, with the line that installs it when the
- * daemon has one; a sign-in the agent refused says why; and the agent's own sign-in (a way it
- * does itself) that it answered says what came of it: still signed out, or nothing at all from an
- * agent that cannot say, with the way's own hint (some ways only say to run a command) and Try
- * Again. An agent signed in after it shows nothing here: its row says the account.
+ * installed says so on its computer, with how to get it (`AgentMissing`); a sign-in the agent
+ * refused says why; and the agent's own sign-in (a way it does itself) that it answered says
+ * what came of it: still signed out, or nothing at all from an agent that cannot say, with the
+ * way's own hint (some ways only say to run a command) and Try Again. An agent signed in after it shows nothing here: its row says the account.
  */
 import type { AgentsView, HarnessView, SignInAsked } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
 
 import { useAgents } from '../agents-context.tsx'
 import { Button } from '../controls/button.tsx'
-import { CopyCommand } from '../controls/copy-command.tsx'
 import { useHost } from '../host.tsx'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { SignInUnderWay } from './agent-sign-in.tsx'
 import { signInStage } from './sign-in-stage.ts'
-import { useFarMachine } from './sign-in-run.tsx'
+import { AgentMissing } from './agent-missing.tsx'
+import { notInstalled } from './harness-state.ts'
 
 type Ended = NonNullable<AgentsView['signInEnded']>
-
-/** The daemon's states of an agent whose program is not on the machine. */
-const MISSING: readonly string[] = ['missing']
 
 /** What the agent said after its own sign-in, by what it was asked (S5). */
 const ENDED: { readonly [A in SignInAsked]: (name: string) => ReactNode } = {
@@ -82,23 +78,10 @@ function Refused({ why }: { readonly why: string }) {
   )
 }
 
-/** An agent whose program is not on the machine: which one, and the line that installs it. */
-function InstallNeeded({ harness }: { readonly harness: HarnessView }) {
-  const machine = useFarMachine() ?? 'this machine'
-  return (
-    <div className="lx-agents-ask">
-      <p className="lx-agents-ask-say">{`Install ${harness.command ?? harness.name} on ${machine}.`}</p>
-      {harness.install ? (
-        <CopyCommand command={harness.install} label="Copy the install line" />
-      ) : null}
-    </div>
-  )
-}
-
 /** Everything under an agent's row: what it needs, what came of its sign-in, or the one under way. */
 export function HarnessUnder({ harness }: { readonly harness: HarnessView }) {
   const { agents } = useAgents()
-  if (MISSING.includes(harness.state)) return <InstallNeeded harness={harness} />
+  if (notInstalled(harness.state)) return <AgentMissing harness={harness} />
   const stage = signInStage(agents, harness.id)
   const own = agents.terminal?.id === harness.id
   if (stage.at === 'ways' && !own) {

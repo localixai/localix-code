@@ -33,7 +33,7 @@ export function MachineAbout(props: {
         ))}
       </Group>
       {state.machine ? (
-        <Group head="localixd">
+        <Group head="Engine">
           {factsOf(state.machine).map(([name, value]) => (
             <FactRow key={name} name={name} value={value} />
           ))}

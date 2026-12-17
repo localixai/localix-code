@@ -1,11 +1,13 @@
 /**
  * The way into the Web, as plain values a screen draws (`GateView`) and the few things a person
  * does there (`start`, `retry`, `signOut`): signed in to the account (one click per way the
- * issuer offers), the account's machines listed through the relay, and the window opens onto them
- * at once (`ready`): signed in, nothing else holds it. This browser joins the account's trust log
+ * issuer offers), the account's computers listed through the relay (on their link or away,
+ * TERM-150), and the window opens onto them at once (`ready`): signed in, nothing else holds it.
+ * A computer that admits by the account is reached as it is: no code, no request. Only where a
+ * computer that admits by the account's trust log is on its link does this browser join that log,
  * behind the window (`enrol`, its code shown while a machine is asked, `null` before), once; the
- * window draws that as it goes, and the gate is `open` when it joined. An account with no machine
- * yet opens with none: there is nothing to enrol in, and nothing waits.
+ * window draws that as it goes, and the gate is `open` when it joined. With no such computer the
+ * gate is open at once: there is nothing to enrol in, and nothing waits.
  * A step that does not go says why in a sentence a person reads, and waits for Try Again or Sign
  * Out. Out of reach, it also goes again on the page's own events that may bring the account back
  * (`wake`: the network back, the page shown again), never on a timer (LS-EVT-1); so does a sign-in
@@ -14,10 +16,11 @@
  * holds is the ways in again, said so, never "out of reach". The screens are the product's; this
  * file draws nothing.
  */
+import type { Computer } from '@localix-code/contracts'
+import { admitsByLog } from '@localix-code/contracts'
 import type { Enrolled, Reach, Scope } from '@localix-code/transport-relay'
 
 import type { Way } from './account-config.ts'
-import type { AccountMachine } from './account-machines.ts'
 import type { AccountWay, SignedIn } from './account-port.ts'
 import { SignInError } from './account-port.ts'
 import { FORGED } from './sign-in.ts'
@@ -60,10 +63,8 @@ export type GateView =
 /** What the gate opens onto. */
 export interface Opened {
   readonly session: SignedIn
-  /** The account's machines on their link now. */
-  readonly machines: readonly AccountMachine[]
-  /** With none on, the names of the machines its log holds: they are off, not missing. */
-  readonly offline: readonly string[]
+  /** The account's computers, on their link or away, as the relay listed them then. */
+  readonly computers: readonly Computer[]
 }
 
 export interface GateDeps {
@@ -93,8 +94,6 @@ export interface GateDeps {
     readonly conflicts: (error: unknown) => boolean
     readonly startOver: (scope: Scope) => Promise<void>
   }
-  /** The names of the machines the account's log holds, read when none is on; none, not read. */
-  readonly offline?: (reach: Reach, scope: Scope) => Promise<readonly string[]>
   /** Whether the account service answers, asked before the page leaves for it, so a sign-in that
    *  could not go stops here in words rather than on a browser's error page; none, not asked. */
   readonly probe?: () => Promise<boolean>
@@ -173,8 +172,8 @@ export class AccountGate {
   private asleep: (() => void) | null = null
   /** Signed in and the machines listed: the window is made from this. */
   readonly ready: Promise<Opened>
-  /** This device is in the account's log too: what a machine's connection waits for, since a
-   *  machine talks only to the devices its log holds. */
+  /** This device is in the account's log too, or no computer asks it: what a connection to a
+   *  computer that admits by the log waits for, since it talks only to the devices its log holds. */
   readonly joined: Promise<Opened>
 
   constructor(private readonly deps: GateDeps) {
@@ -255,23 +254,24 @@ export class AccountGate {
     if (session === null) return
     // Signed in: this browser is known from here, whether or not a machine has let it in yet.
     this.deps.silent?.known(true)
-    const machines = await session.machines().catch(() => null)
-    if (machines === 'ended') return this.signedOut(ENDED)
-    if (machines === null) return this.outOfReach()
-    // No machine yet: nothing can let this device in, and nothing holds it either. The window
-    // opens with none; the page joins the account's log the next time it opens with one.
-    if (machines.length === 0) {
-      const off = this.deps.offline?.(session.reach(), session.scope) ?? Promise.resolve([])
-      const offline = await off.catch((): readonly string[] => [])
-      return this.opens({ session, machines, offline })
-    }
+    const computers = await session.computers().catch(() => null)
+    if (computers === 'ended') return this.signedOut(ENDED)
+    if (computers === null) return this.outOfReach()
+    // Only a computer on its link that admits by the log can let this device into it; every
+    // other one is reached by the account alone, or waits until it is on. With none, nothing
+    // holds the window: the page joins the log the next time it opens with one.
+    const byLog = computers.filter((computer) => computer.online && admitsByLog(computer))
+    const opened = { session, computers }
+    if (byLog.length === 0) return this.opens(opened)
     // The window is the person's from here; joining the account goes on behind it. Nothing is
     // asked of them until the log is read and a request really goes out.
-    this.opened({ session, machines, offline: [] })
+    this.opened(opened)
     this.show({ at: 'checking' })
-    const on = machines.map((machine) => machine.name)
-    const ended = await this.joins(session, on)
-    if (ended === 'joined') this.opens({ session, machines, offline: [] })
+    const ended = await this.joins(
+      session,
+      byLog.map((computer) => computer.name),
+    )
+    if (ended === 'joined') this.opens(opened)
     // The session ended meanwhile (an ask answered that it is gone): the ways in show already.
     else if (ended !== null && this.session === session) this.show(ended)
   }

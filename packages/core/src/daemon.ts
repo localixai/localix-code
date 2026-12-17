@@ -60,10 +60,17 @@ interface DaemonInfo {
 }
 
 /** A field the daemon may leave out, kept only when it says it. */
-function said<K extends 'command' | 'install'>(entry: Obj, key: K): Partial<Record<K, string>> {
+function said<K extends 'command' | 'install' | 'url'>(
+  entry: Obj,
+  key: K,
+): Partial<Record<K, string>> {
   const value = str(entry, key)
   return value === null ? {} : ({ [key]: value } as Partial<Record<K, string>>)
 }
+
+/** The agent's own page, where the daemon names one on the web (`https:` alone: it is opened). */
+const pageOf = (entry: Obj): { readonly url?: string } =>
+  str(entry, 'url')?.startsWith('https://') === true ? said(entry, 'url') : {}
 
 export function harnessViews(entries: readonly Obj[]): HarnessView[] {
   return entries.flatMap((entry) => {
@@ -80,6 +87,7 @@ export function harnessViews(entries: readonly Obj[]): HarnessView[] {
         signIn: signInOf(entry),
         ...said(entry, 'command'),
         ...said(entry, 'install'),
+        ...pageOf(entry),
       },
     ]
   })

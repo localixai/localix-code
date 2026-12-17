@@ -123,6 +123,9 @@ module.exports = {
       // The bottom sheet under a finger: its drag, its stops and its release (controls/drawer.tsx),
       // and the dialog it is built on, taken at the drag's own version so the two share one.
       'vaul',
+      // The QR code of the address a phone opens (machines/address-code.tsx): the matrix alone,
+      // drawn in the ui's own ink; no dependency of its own.
+      'uqr',
       '@radix-ui/react-dialog',
       '@types/react',
       '@types/react-dom',
@@ -204,6 +207,8 @@ module.exports = {
       '@tauri-apps/plugin-opener',
       '@tauri-apps/plugin-deep-link',
       '@tauri-apps/cli',
+      // The page's errors to Sentry, where its build names a project (`src/host/page-errors.ts`).
+      '@sentry/react',
       // The page's end-to-end tests (`tests/e2e`, `playwright.config.ts`).
       '@playwright/test',
       // A DOM for the shell's page scripts run as a page's web view runs them (tests/ only).

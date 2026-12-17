@@ -33,7 +33,7 @@ async function draw(asked: string[]) {
         git={{ repository: false, branch: null, files: [] }}
         showGit={nothing}
         terminal={nothing}
-        daemon={{ version: '0.4.0', open: () => void asked.push('daemon') }}
+        daemon={{ name: 'Studio', open: () => void asked.push('daemon') }}
         settings={() => void asked.push('settings')}
         support={() => void asked.push('support')}
         work={{ item: null, show: nothing }}
@@ -47,20 +47,21 @@ const sides = (node: HTMLElement) => [...node.querySelectorAll('footer > .st-sid
 const names = (side: Element | undefined) =>
   [...(side?.querySelectorAll('button') ?? [])].map((each) => each.getAttribute('aria-label'))
 
-test('the cup and Settings open the foot, localixd stays on the right', async () => {
+test('the cup and Settings open the foot, the computer stays on the right, by its name', async () => {
   const node = await draw([])
   const [start, end] = sides(node)
   expect(names(start).slice(0, 2)).toEqual(['Buy Us a Coffee', 'Settings'])
   expect(names(start)).not.toContain('Manage localixd')
-  expect(names(end)).toContain('localixd 0.4.0')
+  expect(names(end)).toContain('Studio')
+  expect(node.textContent).not.toContain('localixd')
 })
 
-test('a press on the cup asks for the tip page, and localixd’s item still opens its place', async () => {
+test('a press on the cup asks for the tip page, and the computer’s item still opens its place', async () => {
   const asked: string[] = []
   const node = await draw(asked)
   const [start, end] = sides(node)
   const cup = start?.querySelector<HTMLButtonElement>('[aria-label="Buy Us a Coffee"]')
-  const daemon = end?.querySelector<HTMLButtonElement>('[aria-label="localixd 0.4.0"]')
+  const daemon = end?.querySelector<HTMLButtonElement>('[aria-label="Studio"]')
   await act(async () => cup?.click())
   await act(async () => daemon?.click())
   expect(asked).toEqual(['support', 'daemon'])

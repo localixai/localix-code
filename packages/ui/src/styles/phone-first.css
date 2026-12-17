@@ -149,6 +149,10 @@
 /* A way one step away (another way to install, what the system said): a quiet summary, its ring
    a step clear of the words, which keep the column's edge; what it opens under it. */
 .lx-first-more > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-1);
+  list-style: none;
   width: fit-content;
   margin-inline: auto;
   padding-inline: var(--lx-space-1);
@@ -166,6 +170,26 @@
 
 .lx-first-more[open] > summary {
   margin-bottom: var(--lx-space-2);
+}
+
+/* The summary's own glyph in place of the browser's triangle: the ui's chevron, turned down while
+   open, as a fold's line turns its own. */
+.lx-first-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.lx-first-more-mark {
+  transition: rotate var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+.lx-first-more[open] > summary > .lx-first-more-mark {
+  rotate: 90deg;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-first-more-mark {
+    transition: none;
+  }
 }
 
 .lx-first-more[data-said] p {

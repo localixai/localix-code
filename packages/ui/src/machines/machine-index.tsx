@@ -1,7 +1,7 @@
 /**
- * The account's machines, the list a person manages them from (TERM-121): a search field once
- * there are more than a handful, then one row per machine (its name, and in use, online or
- * offline with the way to it), each opening that machine's own page; Add Machine… is the list's
+ * The account's computers, the list a person manages them from (TERM-121, TERM-150): a search
+ * field once there are more than a handful, then one row per computer (its name and its state in
+ * words), each opening that computer's own page; Add Computer… is the list's
  * last row, or on a phone the top line's + (`title-bar.tsx`). Any number of machines: the query narrows the list,
  * nothing is cut.
  */
@@ -56,19 +56,19 @@ export function MachineIndex(props: {
   return (
     <>
       {props.rows.length >= SEARCH_FROM ? (
-        <SearchField query={query} set={setQuery} label="Search machines" />
+        <SearchField query={query} set={setQuery} label="Search computers" />
       ) : null}
       <Group>
         {shown.length === 0 ? (
           <p className="lx-quiet lx-panel-empty">
-            {query ? 'No machine matches.' : 'No machines yet.'}
+            {query ? 'No Matching Computers' : 'No Computers'}
           </p>
         ) : (
           shown.map((row) => (
             <Row
               key={row.id}
               name={row.name}
-              detail={row.said}
+              {...(row.said === '' ? {} : { detail: row.said })}
               value={row.word}
               lead={
                 <span className="lx-strip-dot" data-phase={DOTS[row.status]} aria-hidden="true" />
@@ -77,7 +77,7 @@ export function MachineIndex(props: {
             />
           ))
         )}
-        {add ? <Row name="Add Machine…" open={add} /> : null}
+        {add ? <Row name="Add Computer…" open={add} /> : null}
       </Group>
     </>
   )

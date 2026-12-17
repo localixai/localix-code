@@ -21,6 +21,7 @@ import { useSaidOnce } from '../toast/said-once.ts'
 import { showToast } from '../toast/store.ts'
 import { GitView, type PickerProps } from './git-view.tsx'
 import { commitOf, useGitEditing } from './git-view.tsx'
+import { MachineWait } from '../home/machine-wait.tsx'
 
 function Picker({ entries, css, children, off, label, title, openAsk }: PickerProps) {
   let divider = false
@@ -132,12 +133,14 @@ const toastOf = (failure: Failure): string =>
 /** The panel while Git is first read: its branch's band and its changes' rows, as skeletons. */
 function GitWaiting() {
   return (
-    <div aria-busy="true" aria-label="Git">
-      <div className="side-band">
-        <SkeletonBar width="40%" height={10} />
+    <MachineWait>
+      <div aria-busy="true" aria-label="Git">
+        <div className="side-band">
+          <SkeletonBar width="40%" height={10} />
+        </div>
+        <SkeletonRows count={4} lines={1} />
       </div>
-      <SkeletonRows count={4} lines={1} />
-    </div>
+    </MachineWait>
   )
 }
 

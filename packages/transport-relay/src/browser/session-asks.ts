@@ -1,8 +1,8 @@
 /**
  * What a page asks of its account through Localix Code's session service, which holds the
  * account's token so the page holds none (the server's `docs/SESSION.md`, "What the page asks"):
- * who is signed in, the account's machines, the trust log's pages, a ticket for one socket, the
- * deadline of its sockets moved (`keep`) and the sign-out; same-origin, the session's cookie
+ * who is signed in, the account's computers (and one taken off the list), the trust
+ * log's pages, a ticket for one socket, the deadline of its sockets moved (`keep`) and the sign-out; same-origin, the session's cookie
  * carried by the browser. A change is marked as the page's own (`X-Localix-Code: 1`), which no
  * cross-site form can add. A ticket comes with the digest of the token it was asked with: the
  * device's proof is signed over it, as the relay's contract has it. A refusal is read as the
@@ -28,8 +28,11 @@ export interface SessionDeps {
 export interface SessionAsks extends AccountAsks {
   /** `GET /auth/session`: who is signed in, as its text. */
   readonly session: () => Promise<string>
-  /** `GET /auth/machines`: the relay's list, as its text. */
-  readonly machines: () => Promise<string>
+  /** `GET /auth/computers`: the account's computers, on their link or away, as its text. */
+  readonly computers: () => Promise<string>
+  /** `DELETE /auth/computers/<device>`: the computer off the account's list, or `linked` while it
+   *  holds its link (turned off or signed out there first). */
+  readonly forget: (device: string) => Promise<'removed' | 'linked'>
   /** `POST /auth/keep` for the page's own `device`: the new deadline, in unix seconds. */
   readonly keep: (device: string) => Promise<number>
   /** `POST /auth/signout`: the session ended at the service and its grant at the issuer. */
@@ -90,6 +93,15 @@ export function sessionAsks(deps: SessionDeps): SessionAsks {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       })
       .then(answered)
+  const remove = (path: string): Promise<string> =>
+    deps
+      .fetch(`${deps.base}${path}`, {
+        method: 'DELETE',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { ...OWN },
+      })
+      .then(answered)
   return {
     log: (after) => get(`/log?after=${after}`),
     ticket: async (purpose: Purpose) => {
@@ -99,7 +111,15 @@ export function sessionAsks(deps: SessionDeps): SessionAsks {
       return read.given
     },
     session: () => get('/session'),
-    machines: () => get('/machines'),
+    computers: () => get('/computers'),
+    forget: (device) =>
+      remove(`/computers/${device}`).then(
+        () => 'removed' as const,
+        (error: unknown) => {
+          if (error instanceof RelayError && error.status === 409) return 'linked' as const
+          throw error
+        },
+      ),
     keep: async (device) => {
       const deadline = deadlineOf(fieldsOf(await post('/keep', { device }))?.['deadline'])
       if (deadline === null) throw new RelayError(200, 'not a deadline')

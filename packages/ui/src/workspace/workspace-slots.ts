@@ -45,8 +45,8 @@ export function supportOf(app: AppSettings | undefined): void {
   else window.open(SUPPORT_URL, '_blank', 'noopener,noreferrer')
 }
 
-/** localixd in the foot: its version once it said it; pressed, Settings on the machine in use. */
+/** The computer in the foot, by its name; pressed, Settings on the machine in use. */
 export const daemonOf = (store: PageStore, view: ViewState) => ({
-  version: view.machine?.version ?? view.connection.daemon?.version ?? null,
+  name: view.system?.name ?? 'This Computer',
   open: () => store.receive({ type: 'show', screen: 'daemon' }),
 })

@@ -170,11 +170,11 @@ every change of focus).
     ↓ to pull), which shows the side's Git, and, while anything is uncommitted, the count of
     changes (each file once, as the chat's changes chip counts them; its name says "N changed
     files"), which opens Git Diff. A folder that is no repository shows neither;
-  - on the right, what runs for the whole app out of sight, one item each: localixd, where the
-    host's app keeps it (`Slots.keeper`), its version ("localixd 0.4.0", the daemon glyph), "Installing localixd 0.5.0…"
-    with the working ring while an install or an update runs, its dot `--orange` while an
-    update failed, each opening Settings; it shows from the app's start, once the copy chats
-    will use is found (looked for off the window's thread, never installed or started). Then
+  - on the right, what runs for the whole app out of sight, one item each: the computer, where
+    the host's app keeps its engine (`Slots.keeper`) nothing at rest, "Updating…" with the
+    working ring while an update runs, "Update Failed" with its dot `--orange`, each opening
+    Settings; elsewhere the computer's name, opening its page. Never the engine's name or
+    version (TERM-150: the version is under the computer's Advanced). Then
     the project's sessions at work ("2 working") or waiting on the person ("1 waiting", its
     dot `--orange`, these first), which shows the first of them, and Terminal, which shows the
     session's terminal as ⌃` does, or opens one where it has none.
@@ -659,7 +659,7 @@ press, a pointer or typing away names them (`press=`, `point=`, the story's `key
 
 ### A place gone to
 
-Whatever takes the person somewhere (the status bar's localixd to its section of Settings,
+Whatever takes the person somewhere (the status bar's computer to its section of Settings,
 Check for Updates to Updates, a notice, the search or a chat to a tab, a chat to a file's line
 or to its entry in the tree) shows the place itself, not only the page it is on: the place is
 brought to the middle of what scrolls it and lit for 1.6 s with a ring and a tint of the text's
@@ -843,7 +843,9 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
 - **The first exception is the window with no tab to show**: none left, or the project shown has
   none open, whatever the other projects hold out of sight. The whole pages' part is empty, so it
   offers what opens a tab, as a menu does: New Work Session, New Terminal, Board, Open Folder…, each with
-  its key as Settings sets it, quiet until pointed at.
+  its key as Settings sets it, quiet until pointed at. A phone's window shows no key on any start
+  row (`StartList`): it has no keyboard to press it on. A computer that cannot answer leads the
+  window's middle with why and its one thing to do, never Open Folder… above it.
 - **The second is a new chat with nothing in it.** Its conversation offers what to start with:
   the lab's mark (the product's file, as it is, 64 pt), and 20 pt under it a column of 248 pt
   of 28 pt rows, each a 16 pt glyph in `--lx-fg-soft`, its words and, at the trailing side in
@@ -868,9 +870,24 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   **Removed**; a profile of the person's own file is said as the file names it.
 - **A terminal's rule** for a device is **Ask**, **Always** or **Never**; the ask itself is
   answered **Once**, **For Now** (while the device stays connected) or **Always**.
-- **Where a device stands in the account**: **In your account**, **Waiting for approval**,
-  **Not allowed** (with why, and Ask Again). An account that does not answer says so and says
-  nothing of the device.
+- **Where a device stands in the account**: signed in is in (TERM-150): a computer that lets
+  the account's devices in by the account asks nothing. Only one that lets them in by approval
+  (the log) says **Waiting for approval** or **Not allowed** (with why, and Ask Again). An account
+  that does not answer says so and says nothing of the device.
+- **A computer's state, in the same words everywhere** (`machine-words.ts` `STATE_WORD`):
+  **Online**, **In use**, **Remote access off**, **Offline** (with "Last seen 2 h ago"), **Needs an
+  update**, **Waiting for approval**, **Not allowed**. No way to it ("Through the relay"), no
+  engine's version and no id on an ordinary row: the version is under a computer's Advanced, and
+  `localixd` is named only under Add Your Computer's Without the App, and in a command a person
+  runs (Terminals Are Off's line, a computer that lets devices in by approval).
+- **A place on that very computer** (a browser reaching it by its loopback port, way `local`)
+  whose computer is off or closed adds Open Localix Code under the words
+  (`ai.localix.code://settings/remote`, the Mac app's own scheme, which opens it on This
+  Computer); on another device the words alone.
+- **An agent whose own program the computer does not find is not installed**, said the same in
+  the picker and in Agents: "<Agent> is not installed on <computer>.", the daemon's install line to
+  copy where it has one, How to Install <Agent> where the agent has a page, and Check Again;
+  Reinstall only where a newer adapter may help.
 - **An agent's sign-in** is a step, never a terminal to read: where to continue ("Continue on
   github.com."), the code to type there on a line with its copy, the page opened by a button
   (Open Sign-In Page), the program itself one step away (Show the Program). Only a program that
@@ -889,6 +906,17 @@ What waits is drawn at its final geometry first, and its content comes after, in
   Motion at once.
 - **A skeleton waits one entrance before it shows** (`--lx-t-in`, `lx-waiting`), so a thing that
   comes within a frame or two never flashes one; content here at the first paint is drawn at once.
+- **A skeleton stands only while an answer is on its way** (TERM-150): the connection starting,
+  or mending a drop by itself. Why a place that reads the computer has nothing yet has one owner,
+  `home/machine-wait.tsx` (`MachineWait` around the place's skeleton, worked out once in the ui's
+  scope from the connection and the host's word for the computer); `machine-wait-owner.test.ts`
+  holds every file that draws a skeleton to it, or names what else it waits on. When the computer
+  cannot answer, the place says so in its stead, one quiet line and the one thing to do under it
+  (`machine-words.ts` `WAIT_WORDS`): "Remote access is off" · "Turn it on in Localix Code on
+  Studio."; "Studio is offline" · "Open Localix Code on Studio. Last seen 2 h ago."; "Studio needs
+  an update" · "Update Localix Code on Studio."; "Waiting for Studio" · "Allow this browser in
+  Localix Code on Studio." with Show Request; a connection stopped for good, its own reason. The
+  composer's foot and a list that repeats the middle say nothing then.
 - **No sentence and no spinner where a list, a page or a pane will stand.** A sentence stays only
   where the person must act (finish a sign-in in their browser, let a device in) or where the
   thing truly failed. An answer is never said early: "No agent yet." is the machine's answer, not
@@ -1098,6 +1126,33 @@ The tokens set the timings (the kit's `tokens.css`); a component never picks its
   row's right ends its words on the column's edge, where a value's end. A page of a stream or a
   table (a machine's Log) is wide: it takes the place's whole width and height and scrolls on its
   own.
+- **Computers** (TERM-150): one row per computer, its state in words; a computer's page holds,
+  for the computer the window runs on, the host's own section first (`ThisComputerSection`), then
+  its state with the one thing to do, Remove from Account for one that is not connected, and under
+  a closed Advanced (the ui's `Fold`) About This Computer, the log and, only for a computer that
+  lets devices in by approval, Devices. The engine's state is plain words (Running, Setting Up…,
+  Updating…), its uptime under it; its name and version only under Advanced.
+- **This Computer** (TERM-150, `machines/this-computer-section.tsx`): where the host runs the
+  computer itself (the Mac app, the editor's panel, a phone's own server; `RUNS_HERE`) and the
+  engine says it, the Remote Access switch (the ui's `SwitchRow`) with one sentence of what it does
+  while off and what its link is doing while on, and, while on, Open on Your Phone… (the ui's one
+  dialog with the address and its QR code, `address-code.tsx`, which holds the address alone). A
+  browser on that computer, or any device from afar, has an empty section: only the computer can
+  turn it on. The one model and its words are `machines/remote-access.tsx` (`REMOTE_WORDS`); the
+  composer's quick switch, the turn's hint and the desktop's first run read it too, no fourth copy.
+- **The quick switch** sits at the right end of the composer's row, after the pickers and before
+  the usage ring (`composer/remote-switch.tsx`): an `IconButton` with the globe glyph, the soft
+  ink while off ("Remote Access Is Off"), the text's ink while on (`lit`, "Remote Access Is On"),
+  never the accent. Its menu (the ui's one) opens above it: a sentence as its head (what it does,
+  or what the link is doing), then Turn On; or Open on Your Phone…, Turn Off and, over a
+  hairline, Settings….
+- **Asked once, at the moment** (TERM-150): a turn past a minute on a computer whose remote access
+  is off shows one quiet line under the turn's time, "Turn on Remote Access to follow this from
+  your phone.", Turn On and the close glyph (`session/remote-hint.tsx`, keyed off the turn line's
+  own clock); the Mac's window asks once after sign-in, as a story dialog (the phone's picture,
+  Turn On over Not Now; turned on, the address and its code; `first-run/remote-step.tsx`, drawn
+  by the window's foot with its other asks, `workspace/window-asks.tsx`). Each is kept answered
+  by a page flag (`remote-access.hint-done`, `remote-access.asked`) on every client.
 - **A page inside a section takes the section's head**: "Machines › This Mac › Log" in place of
   the title and its line, each step above the last a way back and Back one step up
   (`section-head.tsx`, `StepScope`); no page draws a second head under it.

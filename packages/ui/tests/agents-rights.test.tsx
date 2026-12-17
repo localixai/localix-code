@@ -128,7 +128,7 @@ test('a device that may do neither has no menu, and one line says where that cha
   expect(text).not.toContain('This device may not add agents.')
   expect(text).not.toContain('Add from the ACP Registry')
   expect(text).toContain('This device can use the agents here.')
-  expect(text).toContain('Settings › Machines › this machine › Devices')
+  expect(text).toContain('Settings › Computers › this computer › Advanced › Devices')
   await flow.end()
 })
 

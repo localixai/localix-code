@@ -9,7 +9,7 @@
  */
 import type { PageStore } from '@localix-code/ui'
 
-import { isDevice } from './account-machines.ts'
+import { isDevice } from './account-computers.ts'
 import type { Listed } from './machine-list.ts'
 import { entryOf } from './machine-list.ts'
 

@@ -128,7 +128,7 @@ editor, the terminal and other clients share the same sessions.
 - **Settings** (the gear in the chat's title bar) holds the account, the machines with the
   daemon every client speaks to (its version and state with Restart, Logs and its settings
   file), its agents, the plans' usage and the chat's own settings; the title bar's More opens it
-  straight on Machines… or Agents…. Starred models, recent models and the chat's
+  straight on Computers… or Agents…. Starred models, recent models and the chat's
   settings are kept by localixd, so they are the same in every client of it: VS Code, the app,
   Chrome and the phone.
 - The agent works this window through the `window` tool the app's agents have: it lists the

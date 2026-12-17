@@ -22,6 +22,10 @@ the page never asks which system it is on.
   `nginx.conf`): a path that is no file is the page, every response `no-cache` (the files have
   fixed names), `/index.html` the readiness probe. Released to GHCR with the relay's by a
   `server-v<version>` tag (CONTRIBUTING.md, "Releasing").
+- Errors: set `VITE_SENTRY_DSN` in `app/.env.production` to send the page's uncaught errors and a
+  sign-in stuck where a person cannot go on (its kind alone) to Sentry, and add its ingest origin
+  to `nginx.conf`'s `connect-src` (`src/host/page-errors.ts`; `tests/page-errors.test.ts` holds
+  the two together). No variable, no client: nothing is started or sent.
 - Android: `bun run tauri android build --debug --apk --target aarch64` (`JAVA_HOME` a JDK 21,
   `ANDROID_HOME` and `NDK_HOME` set). The shell's checks: `cargo fmt --check`,
   `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` in
@@ -108,12 +112,18 @@ The app on the Mac and the phone signs in itself instead and holds its own token
 (`src/host/app-account.ts`, `src/host/session.ts`); the gate is written against one port both
 ways give (`src/host/account-port.ts`).
 
-Once the way in opens (this browser in the account's trust log, its code approved on a machine:
-`localixd devices approve`; the request is kept beside the device's keys while it is under way, so
-a reload asks again with the same request and its code stays the same; the app on the Mac is let
-in the same way, by its code), the account's machines join the crumbs' menu and Machines
-(`src/host/machine-list.ts`), kept for the tab so a reload names them at once, and are reached
-through the relay, this computer's own port tried first. This computer stays first; the same
+Once signed in, the account's computers (`GET /auth/computers`, or the relay's `/v1/computers`
+for the app: every machine of the account, on its link or away, TERM-150) join the crumbs' menu
+and Settings › Computers (`src/host/computer-list.ts`, `src/host/machine-list.ts`), each with its
+state, read again on the page's own events (shown again, the network back, a connection's end).
+A computer that lets the account's devices in by the account is reached as it is, sealed to the
+Noise key the list gives (`src/host/computer-reach.ts`, the transport's `byAccount`): no code, no
+request. Only a computer that lets them in by the account's trust log asks this browser to join it
+(its code approved there: the request is kept beside the device's keys while it is under way, so
+a reload asks again with the same request and its code stays the same; Hide puts it away until
+Show Request in the window brings it back). A computer away is not dialled until a read finds it
+on; each is reached through the relay, this computer's own port tried first. With no computer at
+all the window opens on Add Your Computer. This computer stays first; the same
 computer as a machine of the account is found by its key in the trust log and left out. Signed in
 from a window with no machine, the account's first machine opens. `LOCALIX_ACCOUNT=local` builds
 for the platform on this computer (http://localhost:8787, whose `localix-web` client admits
@@ -308,6 +318,12 @@ handshake is the admission. No relay, token or account is involved.
   `web-<8 hex>` in `localixd devices list`, with the owner's profile; a terminal also needs
   `localixd devices allow <web-…> terminals.shell`, since no profile grants a shell.
 
+The computer found here is listed as This Computer with the way `local` (`src/host/machine-list.ts`):
+the page reaches it by its port but does not run it, so it has no Remote Access switch; when that
+computer's remote access is off or its app is closed, its waiting places add Open Localix Code
+(`ai.localix.code://settings/remote`, which the Mac shell opens on Settings › This Computer,
+`src/host/app-links.ts`).
+
 `?localixd=<port>` names a daemon of this computer on another loopback port (one with
 `[listen] tcp` set). `lab-local up` in the workspace serves this page from the tree at
 `http://127.0.0.1:5311/`, beside the local platform.
@@ -398,7 +414,7 @@ sent, with its note, block, result and history (`runtime` `mentions/board-level.
 ## Windows
 
 A window's place is its address, in the fragment: `#/machines/<id>/projects/<key>/chats/<id>`
-and Settings after it (`/settings/agents`, `/settings/machines/<id>`), so a reload, a copied
+and Settings after it (`/settings/agents`, `/settings/computers/<id>`), so a reload, a copied
 link, Back and Forward come back to it (`src/host/machine-location.ts`, `src/host/window-route.ts`;
 the grammar in docs/windows.md, Addresses). An address in the old form (`?machine=…&project=…`)
 is read once and written anew.
@@ -503,7 +519,8 @@ nothing travels: a column that comes fades in. The timings are the kit's tokens 
 
 On the left the cup (Buy Us a Coffee: the lab's tip page, opened outside the app, in the
 browser's own tab where there is no app) and Settings, then the project's branch and its
-changes; on the right localixd's item, the project's work and Terminal.
+changes; on the right the computer (its name; on the Mac only an update at work or one that
+failed), the project's work and Terminal. The engine's version is under the computer's Advanced.
 
 ## The sheet under a finger
 

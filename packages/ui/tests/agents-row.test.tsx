@@ -153,7 +153,7 @@ test('its own sign-in answered with no word after says so, with the way’s hint
   expect(posted).toContainEqual({ type: 'agent.signin.cancel', id: AGY })
 })
 
-test('an agent not installed names the program to install and the line that does', async () => {
+test('an agent not installed says so on the computer, with the line that installs it', async () => {
   pointer(false)
   const missing = agent({
     state: 'missing',
@@ -163,6 +163,6 @@ test('an agent not installed names the program to install and the line that does
   })
   const { node } = await drawn(missing)
   expect(row(node)).toContain('Not installed')
-  expect(row(node)).toContain('Install agy on this machine')
+  expect(row(node)).toContain('Google Antigravity is not installed on this computer.')
   expect(row(node)).toContain('brew install agy')
 })

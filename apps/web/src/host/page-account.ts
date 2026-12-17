@@ -18,7 +18,7 @@ import { AccountGate } from './account-gate.ts'
 import type { AccountWay, WayHooks } from './account-port.ts'
 import { accountViewOf } from './account-view.ts'
 import { followWake } from './lifecycle.ts'
-import { logMachines } from './log-machines.ts'
+import { followStuck } from './page-errors.ts'
 
 export interface PageAccountDeps {
   readonly config: AccountConfig
@@ -94,7 +94,6 @@ export function pageAccount(deps: PageAccountDeps): PageAccount {
         ...(deps.platform === undefined ? {} : { platform: deps.platform }),
       }),
     kept: { conflicts: (error) => error instanceof Conflict, startOver: forgetLog },
-    offline: logMachines,
     ...(deps.probe ? { probe: deps.probe } : {}),
     ...(deps.silent ? { silent: deps.silent } : {}),
     // Out of reach, the gate goes again as the page may reach the account again.
@@ -106,6 +105,8 @@ export function pageAccount(deps: PageAccountDeps): PageAccount {
     tell()
   })
   gate.subscribe(tell)
+  // Where a person is stuck on the way in, Sentry hears its kind (where the build names a project).
+  followStuck(gate)
   let answered = false
   deps.returns((url) => {
     // An address already read (Android keeps the one the app was last opened by) is nothing new.

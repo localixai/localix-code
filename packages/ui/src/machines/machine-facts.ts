@@ -55,7 +55,7 @@ export function machineFacts(
       'Hardware',
       system && system.cpus > 0 ? `${system.cpus} cores · ${memorySaid(system.memory)}` : '',
     ],
-    ['localixd', version === '' ? '' : `${version}${up}`],
+    ['Version', version === '' ? '' : `${version}${up}`],
     ['Projects', projectsSaid(state.projects.map((project) => project.name))],
     ['Agents', connection.harnesses.map((harness) => harness.name).join(', ')],
   ]

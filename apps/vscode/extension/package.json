@@ -127,13 +127,13 @@
       },
       {
         "command": "localix.daemon",
-        "title": "Machines…",
+        "title": "Computers…",
         "category": "Localix Code",
         "icon": "$(server-process)"
       },
       {
         "command": "localix.daemon.editor",
-        "title": "Machines…",
+        "title": "Computers…",
         "category": "Localix Code",
         "icon": "$(server-process)"
       },

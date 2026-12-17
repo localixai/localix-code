@@ -233,6 +233,11 @@
   height: var(--lx-control-sm);
 }
 
+/* A state that is on, at rest (remote access on): the glyph in the text's ink, no fill. */
+.lx-icon-button[data-lit='true'] {
+  color: var(--lx-fg);
+}
+
 /* Open (its menu) or on (a find row, a page's size): the veil it has pointed at, kept. */
 .lx-icon-button[aria-expanded='true'],
 .lx-icon-button[aria-pressed='true'] {
@@ -974,6 +979,16 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   padding: var(--lx-space-1) 0 var(--lx-space-2) var(--lx-space-2);
   border-bottom: 1px solid var(--lx-line-soft);
   margin-bottom: var(--lx-space-1);
+}
+
+/* A sentence as a menu's head (the quick switch's: what remote access does, or what its link is
+   doing): the second line's size in the soft ink, wrapped to the menu's width. */
+.lx-menu-said {
+  margin: 0;
+  padding-right: var(--lx-space-2);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-type-second, var(--lx-text-sm));
+  line-height: var(--lx-leading-hint);
 }
 
 .lx-menu-scroll {

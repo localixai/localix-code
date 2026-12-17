@@ -2,10 +2,12 @@
  * A short column of things to start, as the app's empty places offer them: a new chat's (with
  * its glyphs and keycaps) and the empty window's (its words and the chord after them, as the
  * app's window says it). Each row is a button; ↑ and ↓ move between them, Enter presses one.
- * While the rows are on their way, their places wait as skeletons (`StartListWaiting`).
+ * While the rows are on their way, their places wait as skeletons (`StartListWaiting`). In a
+ * phone's window no row shows a key: a phone has no keyboard to press it on (TERM-150).
  */
 import type { KeyboardEvent, ReactNode } from 'react'
 
+import { usePhoneWindow } from '../lib/screen.ts'
 import { SkeletonBar } from './skeleton.tsx'
 
 export interface Start {
@@ -55,6 +57,7 @@ export function StartList(props: {
   readonly quiet?: boolean
 }) {
   const { quiet } = props
+  const keys = !usePhoneWindow()
   return (
     <ul
       className="lx-start"
@@ -83,8 +86,8 @@ export function StartList(props: {
               </span>
             )}
             {start.aside ? <span className="lx-start-chord">{start.aside}</span> : null}
-            {start.keys && start.keys.length > 0 ? <Keycaps keys={start.keys} /> : null}
-            {start.chord ? <span className="lx-start-chord">{start.chord}</span> : null}
+            {keys && start.keys && start.keys.length > 0 ? <Keycaps keys={start.keys} /> : null}
+            {keys && start.chord ? <span className="lx-start-chord">{start.chord}</span> : null}
           </button>
         </li>
       ))}

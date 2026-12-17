@@ -42,7 +42,7 @@ const row = (over: Partial<MachineRow>): MachineRow => ({
   ...over,
 })
 
-test('a machine’s line says its state first, then the way to it', () => {
+test('a machine’s line says its state in words, never the way to it or its version', () => {
   const phone = row({
     status: 'here',
     entry: { id: 'm', name: 'M', detail: 'Stopped', way: 'phone' },
@@ -52,7 +52,7 @@ test('a machine’s line says its state first, then the way to it', () => {
   const far = row({
     entry: { id: 'm', name: 'M', detail: 'relay', way: 'relay', version: '0.9.0' },
   })
-  expect(rowLine(far)).toBe('Online · Through the relay · localixd 0.9.0')
+  expect(rowLine(far)).toBe('Online')
   expect(isOwn(far)).toBe(false)
   const gone = row({ status: 'offline' })
   expect(rowLine(gone)).toBe('Offline')

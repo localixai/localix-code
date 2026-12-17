@@ -10,6 +10,7 @@
  * joining is let in, as every device's is, by a person typing its code. Signing out brings the
  * ways in back.
  */
+import { admitsByLog } from '@localix-code/contracts'
 import { AccountGate as GateScreen, WindowSkeleton } from '@localix-code/ui'
 import type { ReactNode } from 'react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
@@ -87,7 +88,11 @@ export function SignInFirst(props: {
         <JoinStep
           view={view}
           gate={account.gate}
-          on={opened?.machines.map((machine) => machine.name) ?? []}
+          on={
+            opened?.computers
+              .filter((computer) => computer.online && admitsByLog(computer))
+              .map((computer) => computer.name) ?? []
+          }
           self={props.self}
         />
       </>

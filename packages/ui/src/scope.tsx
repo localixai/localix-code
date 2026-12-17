@@ -3,7 +3,9 @@
  * slots, the agents, the page's flags, the file icon theme and the person's reduced motion. The
  * chat (`App`) stands in it, and so does any part of the ui a host draws outside the chat (a
  * workspace's side with the session and terminal lists), so the two read one host and one state.
- * The page's one toaster stands in the first scope drawn (`toast/toaster.tsx`).
+ * The page's one toaster stands in the first scope drawn (`toast/toaster.tsx`). Why the places
+ * that read the computer have nothing yet is worked out here once (`home/machine-wait.tsx`), and
+ * so is the remote access of the computer the host runs (`machines/remote-access.tsx`).
  */
 import type { ViewState } from '@localix-code/contracts'
 import { MotionConfig } from 'motion/react'
@@ -13,9 +15,11 @@ import { AbilitiesProvider } from './abilities.tsx'
 import { AgentsProvider } from './agents-context.tsx'
 import { IconThemeProvider } from './controls/file-icon.tsx'
 import { FlagsProvider } from './flags.tsx'
+import { MachineWaitProvider, waitingOf } from './home/machine-wait.tsx'
 import type { Place, UiHost } from './host.tsx'
 import { HostProvider, PlaceProvider } from './host.tsx'
 import { placeOptions } from './lib/session-facts.ts'
+import { RemoteAccessProvider, remoteIn } from './machines/remote-access.tsx'
 import type { Slots } from './slots.tsx'
 import { SlotsProvider } from './slots.tsx'
 import { Toasts } from './toast/toaster.tsx'
@@ -26,6 +30,19 @@ export interface UiScopeProps {
   readonly place: Place
   readonly slots?: Slots
   readonly children: ReactNode
+}
+
+/** Why the window's places have nothing yet, from the connection and the host's word for the
+ *  computer it is on (`home/machine-wait.tsx`). */
+function waitingIn(state: ViewState, slots: Slots) {
+  const machines = slots.machines
+  return waitingOf({
+    connection: state.connection,
+    entry: machines?.list.find((entry) => entry.id === machines.current),
+    self: machines?.self ?? 'This device',
+    now: Date.now(),
+    ...(machines?.join ? { join: machines.join } : {}),
+  })
 }
 
 export function UiScope({ state, host, place, slots = {}, children }: UiScopeProps) {
@@ -41,12 +58,17 @@ export function UiScope({ state, host, place, slots = {}, children }: UiScopePro
                 harnesses={state.connection.harnesses}
                 draftModel={draftModel}
                 favourites={state.favourites}
+                computer={state.system?.name ?? null}
               >
                 <FlagsProvider value={state.flags}>
-                  <IconThemeProvider>
-                    {children}
-                    <Toasts />
-                  </IconThemeProvider>
+                  <MachineWaitProvider value={waitingIn(state, slots)}>
+                    <RemoteAccessProvider value={remoteIn(state, slots)}>
+                      <IconThemeProvider>
+                        {children}
+                        <Toasts />
+                      </IconThemeProvider>
+                    </RemoteAccessProvider>
+                  </MachineWaitProvider>
                 </FlagsProvider>
               </AgentsProvider>
             </SlotsProvider>

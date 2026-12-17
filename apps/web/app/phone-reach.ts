@@ -2,22 +2,27 @@
  * How the phone app reaches one machine of its list, by its kind (`src/host/phone/machines.ts`),
  * the one owner of the phone's connecting (a list of machines calls `reachOf` and nothing else):
  * a server of this phone by the port and this app's device token the shell gives at each attempt
- * (started first when it stands stopped; neither is ever shown to a person); an account's machine
- * through the relay with the session's token as it is at each attempt (`relayConnect`), once this
- * app joined the account's log (`joined`). Each attempt is a new transport; nothing here keeps a token.
+ * (started first when it stands stopped; neither is ever shown to a person); an account's computer
+ * through the relay as every host reaches one (`computerReach`: by the account with no code, by
+ * the log once this app joined it), its row as the account opened onto it. Each attempt is a new
+ * transport; nothing here keeps a token.
  */
 import { connectDaemon, pageNet } from '@localix-code/runtime'
 
+import type { ComputerList } from '../src/host/computer-list.ts'
+import { computerReach } from '../src/host/computer-reach.ts'
 import type { PageAccount } from '../src/host/page-account.ts'
 import type { ListedMachine } from '../src/host/phone/machines.ts'
 import type { PhoneHost } from '../src/host/phone/servers.ts'
 import type { Transport } from '../src/host/platform/port.ts'
-import { relayConnect } from '../src/host/relay-host.ts'
 
 /** Where each kind of machine is reached from. */
 export interface Reaches {
   readonly servers: PhoneHost
   readonly account: PageAccount | null
+  /** The account's computers, read again as the app comes back to the front
+   *  (`phone/computers.ts`); none until the account opened. */
+  readonly computers: ComputerList | null
 }
 
 /** Why a machine of the list cannot be reached, said as the chat says a failed connection. */
@@ -34,18 +39,16 @@ const KINDS: { readonly [K in ListedMachine['kind']]: Reach } = {
     return connectDaemon({ port, token }, pageNet, origin())
   },
   account: (machine, reaches) => async () => {
-    // A machine talks only to the devices the account's log holds: this one, once it joined.
-    const opened = await reaches.account?.gate.joined
-    if (opened === undefined || reaches.account === null)
+    const account = reaches.account
+    const opened = await account?.gate.ready
+    if (opened === undefined || account === null)
       throw new UnreachableError('This app has no Localix Account.')
-    const { session } = opened
-    return relayConnect({
-      reach: session.reach,
-      scope: session.scope,
-      machine: machine.own,
-      local: null,
-      opened: session.opened,
-    })()
+    // A computer away is said by its entry, and reached once a read of the list finds it on
+    // its link (the app back in front).
+    const list = reaches.computers
+    const row = (device: string) =>
+      list === null ? new Promise<never>(() => undefined) : list.online(device)
+    return computerReach({ opened, row, joined: account.gate.joined, local: null })(machine.own)()
   },
 }
 

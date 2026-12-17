@@ -125,8 +125,8 @@ function useSettingsLine() {
   const add = useSlots().machines?.add
   if (over && deep !== undefined)
     return { title: deep.title, place: PLACE_WORDS[place].label, back: deep.back }
-  // Machines adds one from its top line's +, as a phone's list of devices does.
-  const act = place === 'machines' && add ? { label: 'Add Machine', run: add } : undefined
+  // Computers adds one from its top line's +, as a phone's list of devices does.
+  const act = place === 'computers' && add ? { label: 'Add Computer', run: add } : undefined
   return over
     ? { title: PLACE_WORDS[place].label, place: '', back: () => putSectionOver(false), act }
     : { title: 'Settings', place: '', back: popSide }
@@ -191,7 +191,7 @@ export function TitleBar(props: TitleBarProps) {
               { label: 'Show Chat', run: front.showChat },
               { label: 'Chat History', run: find.chats },
               { label: 'Settings', run: () => places.page('settings') },
-              { label: 'Machines', run: () => places.page('machines') },
+              { label: 'Computers', run: () => places.page('machines') },
               { label: 'Agents', run: () => places.page('agents') },
               { label: 'Plan Usage', run: () => places.page('usage') },
             ]}

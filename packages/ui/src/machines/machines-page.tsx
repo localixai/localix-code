@@ -1,11 +1,11 @@
 /**
- * The machines screen, one for every host (a tab where the window is wide, the phone's sheet
- * where it is narrow): the account's machines as one list with Add Machine…, and each machine's
- * page one press away. The machine in use opens its own page (`DaemonPanel`: localixd with
- * Restart, its devices, About This Machine, the log),
- * with the host's own rows for it (its update, its server's sheet, Forget); another machine opens
- * its status with Open in This Window, Rename… and Remove from Account…. It is Settings' Machines
- * section, which titles it; which of its pages shows is Settings' place in the window's route. What the machine's grant denies this device is left out. A host that gives no list (`Slots.machines`) shows the one machine it is on.
+ * The computers screen, one for every host (a tab where the window is wide, the phone's sheet
+ * where it is narrow): the account's computers as one list with Add Computer…, and each one's
+ * page one press away (TERM-150). The computer in use opens its own page (`DaemonPanel`: its state
+ * with Restart, and under Advanced About This Computer, the log and, for one that admits by the
+ * log, its devices), with the host's own rows for it (its update, its server's sheet, Forget);
+ * another opens its state and what to do there, Open in This Window and Remove from Account. It
+ * is Settings' Computers section, which titles it; which of its pages shows is Settings' place in the window's route. What the machine's grant denies this device is left out. A host that gives no list (`Slots.machines`) shows the one machine it is on.
  */
 import type { ViewState } from '@localix-code/contracts'
 import { SettingsItemRow, SettingsSection } from '@localix-code/ui-kit'
@@ -113,6 +113,7 @@ export function MachinesPage(props: { readonly state: ViewState }) {
           back={list}
           open={row.entry ? () => slot.pick(row.id) : null}
           manages={ready && !state.connection.denied.includes('devices.manage')}
+          {...(slot.remove ? { remove: slot.remove } : {})}
         />
       </div>
     )

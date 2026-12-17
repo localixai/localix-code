@@ -41,6 +41,7 @@ import { useFirstPrompt } from './use-first-prompt.ts'
 import type { Alert } from '../dock/alert.ts'
 import { NEW_CHAT_DRAFT, blankDraft } from '../workspace/new-work.ts'
 import { ComposerWaiting } from '../workspace/window-skeleton.tsx'
+import { MachineWait } from './machine-wait.tsx'
 
 /** The draft's own id: it keeps the unsent text across a reload, and is never sent. */
 const DRAFT = sessionId(NEW_CHAT_DRAFT)
@@ -114,10 +115,12 @@ function Starting() {
   // The new chat stands as it will, its mark over its rows' places, while localixd starts.
   return (
     <div className="lx-draft-body" aria-busy="true" aria-label="Starting localixd">
-      <div className="lx-empty-draft">
-        <span className="lx-empty-mark" aria-hidden="true" />
-        <StartListWaiting count={4} />
-      </div>
+      <MachineWait>
+        <div className="lx-empty-draft">
+          <span className="lx-empty-mark" aria-hidden="true" />
+          <StartListWaiting count={4} />
+        </div>
+      </MachineWait>
     </div>
   )
 }
@@ -206,7 +209,13 @@ function useDraftView(
 /** The composer's place while localixd starts, where a chat may be started: drawn as the
  *  window's first frame drew it, so the foot never stands empty before the composer comes. */
 function WaitingFoot(props: { readonly starting: boolean; readonly allowed: boolean }) {
-  return props.starting && props.allowed ? <ComposerWaiting /> : null
+  if (!props.starting || !props.allowed) return null
+  // While the middle says why the computer cannot answer, the composer's place stands empty.
+  return (
+    <MachineWait say="nothing">
+      <ComposerWaiting />
+    </MachineWait>
+  )
 }
 
 export function DraftScreen({ state }: { readonly state: ViewState }) {

@@ -7,7 +7,8 @@
  * opened with one press. A search field stands over them once there are more than a few. With no
  * machine in use there is nothing to open a folder on: it says so and offers the machines (and
  * adding one, where the host can); while the machine is reached the chooser stands as it will,
- * its recent rows waiting as skeletons (`docs/ui.md`, Waiting: structure first).
+ * its recent rows waiting as skeletons (`docs/ui.md`, Waiting: structure first). A machine that
+ * cannot answer (remote access off, offline) leads with that state and its one thing to do.
  */
 import type { ProjectRow } from '@localix-code/contracts'
 import { useState } from 'react'
@@ -21,6 +22,7 @@ import { useSlots } from '../slots.tsx'
 import { keyWords } from '../workspace/keys.ts'
 import { ago } from './app-updates.ts'
 import { SearchField } from '../controls/fields.tsx'
+import { MachineWait, useComputerAway } from './machine-wait.tsx'
 
 /** From how many projects the list offers its search. */
 const SEARCH_FROM = 7
@@ -57,22 +59,22 @@ function NoMachine() {
       ? [
           {
             id: 'machines',
-            label: 'Choose a Machine…',
+            label: 'Choose a Computer…',
             glyph: glyph('folder'),
             run: () => places.page('machines'),
           },
         ]
       : []),
     ...(machines?.add
-      ? [{ id: 'add', label: 'Add a Machine…', glyph: glyph('new-folder'), run: machines.add }]
+      ? [{ id: 'add', label: 'Add a Computer…', glyph: glyph('new-folder'), run: machines.add }]
       : []),
   ]
   return (
     <>
       <p className="lx-quiet lx-project-chooser-none">
-        No machine is in use. A project opens on a machine.
+        No computer is in use. A project opens on a computer.
       </p>
-      {starts.length > 0 ? <StartList label="Choose a machine" starts={starts} /> : null}
+      {starts.length > 0 ? <StartList label="Choose a computer" starts={starts} /> : null}
     </>
   )
 }
@@ -135,6 +137,7 @@ export function NoFolder(props: {
     chord: keyWords('open-folder'),
     run: () => host.post({ type: 'folder.open' }),
   }
+  const away = useComputerAway()
   const recent = openProject !== undefined && props.projects.length > 0
   const reach = props.reach ?? 'ready'
   if (reach === 'none')
@@ -145,16 +148,29 @@ export function NoFolder(props: {
       </div>
     )
   const waiting = reach === 'starting'
+  // A computer that cannot answer leads with why, and the one thing to do there: nothing here
+  // would open, so nothing is offered above it.
+  if (waiting && away)
+    return (
+      <div className="lx-project-chooser">
+        <header className="lx-project-chooser-head">
+          <span className="lx-empty-mark" aria-hidden="true" />
+        </header>
+        <MachineWait>{null}</MachineWait>
+      </div>
+    )
   return (
     <div className="lx-project-chooser" aria-busy={waiting || undefined}>
       <Head machine={props.machine} />
       {opens ? <StartList label="Open a folder" starts={[open]} /> : null}
       {waiting ? (
         // The machine's recent projects on their way: their rows' places, never a sentence.
-        <section className="lx-project-chooser-recent" aria-label="Recent projects">
-          <h2 className="lx-project-chooser-label">Recent</h2>
-          <StartListWaiting count={3} two />
-        </section>
+        <MachineWait>
+          <section className="lx-project-chooser-recent" aria-label="Recent projects">
+            <h2 className="lx-project-chooser-label">Recent</h2>
+            <StartListWaiting count={3} two />
+          </section>
+        </MachineWait>
       ) : recent ? (
         <Recent projects={props.projects} home={props.home ?? null} />
       ) : (

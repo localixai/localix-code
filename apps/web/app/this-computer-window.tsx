@@ -9,16 +9,19 @@
  * its own tabs and panes, and opens with a tab torn out of another (`window-place.ts`). Where the shell takes the
  * app's own updates, Settings shows them and About (`app-settings.ts`). The account's other
  * machines are reached through this Mac's localixd and switched to in the crumbs, the machines
- * screen and its key (`this-computer-list.tsx`); each window keeps the one it opened on.
+ * screen and its key (`this-computer-list.tsx`); each window keeps the one it opened on. The
+ * app's own link (`ai.localix.code://settings/remote`, `app-links.ts`) opens the first window on
+ * Settings › This Computer.
  */
 import type { Intent } from '@localix-code/contracts'
 import type { PageClient } from '@localix-code/runtime'
 import { consoleLog } from '@localix-code/runtime'
-import { followEvents } from '@localix-code/ui'
+import { followEvents, goTo, routeNow } from '@localix-code/ui'
 import type { AppSettings, PageStore } from '@localix-code/ui'
 import type { Scope } from '@localix-code/transport-relay'
 import type { ReactNode } from 'react'
 
+import { followAppLinks } from '../src/host/app-links.ts'
 import { machineLocation } from '../src/host/machine-location.ts'
 import { machineWindow } from '../src/host/machine-window.ts'
 import type { Machines } from '../src/host/machines.ts'
@@ -66,6 +69,10 @@ export interface WebSide {
   /** The page's machines, which hear the network and, under `scope`, the account's tokens. */
   readonly machines: Machines
   readonly scope: Scope
+  /** Brings this browser's request to be let in back on screen (`MachinesSlot.join`). */
+  readonly join: () => void
+  /** Takes a computer off the account's list (`MachinesSlot.remove`). */
+  readonly remove: (id: string) => Promise<'removed' | 'linked'>
 }
 
 /** How the window reaches the machine it shows. */
@@ -145,11 +152,22 @@ const pageDeps = (web: WebSide | undefined) =>
     ? { acts: web.account, shown: web.account, hub: { machines: web.machines, scope: web.scope } }
     : { acts: null }
 
+/** What a browser's page does to the account's computers from the list: its request to the log
+ *  brought back, a computer taken off. The app's does neither. */
+const webActs = (web: WebSide | undefined) => (web ? { join: web.join, remove: web.remove } : {})
+
 /** A key a new machine joins the account with, made by the machine in use. */
 const enrollKeyOf = (request: PageClient['request']) => () =>
   request('_ai.localix/trust/enrollKey', { label: 'Added from Localix Code' }).then(
     (made) => (made as { readonly key: string }).key,
   )
+
+/** The app's own link (a browser's Open Localix Code, `app-links.ts`) opens Settings in the first
+ *  window of this Mac's own machine, which the shell brings to the front; another window stays. */
+function followLinks(platform: Platform, machine: ThisMachine | null): void {
+  if (machine === null || platform.returns === null || windowOf(location.search) !== null) return
+  followAppLinks(platform.returns, (settings) => goTo({ ...routeNow(), settings }, 'step'))
+}
 
 /** The window of this computer's machine, once its home is known. A machine whose home cannot be
  *  known (a browser's) starts with no project open, its projects listed. A browser that has not
@@ -173,6 +191,7 @@ export async function thisComputerWindow(platform: Platform, side: ThisSide): Pr
   })
   const { store, host } = built
   if (platform.notices !== null) followEvents(store, platform.notices)
+  followLinks(platform, machine)
   const over = followSigned(side.signed, store, host.act, browseOf(platform))
   // This Mac's localixd lists the account's other machines each time it links, and again when
   // a computer joins (`refresh`).
@@ -208,6 +227,7 @@ export async function thisComputerWindow(platform: Platform, side: ThisSide): Pr
     self: named.self,
     others: others !== null && refresh !== undefined ? { ...others, refresh } : others,
     account: web !== undefined,
+    ...webActs(web),
   }
   return <ThisComputerApp parts={parts} own={mine} />
 }

@@ -104,8 +104,8 @@ const accountEvents = (account: LocalixAccountView, phase: Phase): WindowEvent[]
     events.push({
       key: 'connection',
       kind: 'waiting',
-      title: 'Check the connection to localixd',
-      detail: 'localixd',
+      title: 'Check the connection to the computer',
+      detail: 'This Computer',
       lead: daemon,
     })
   return events
@@ -119,8 +119,8 @@ const keeperEvents = (told: KeeperTold | null): WindowEvent[] => {
       {
         key: `keeper:installing:${told.installing}`,
         kind: 'working',
-        title: `Installing localixd ${told.installing}…`,
-        detail: 'localixd',
+        title: 'Updating…',
+        detail: 'This Computer',
         lead: settings,
       },
     ]
@@ -130,7 +130,7 @@ const keeperEvents = (told: KeeperTold | null): WindowEvent[] => {
         key: `keeper:failed:${told.failed}`,
         kind: 'unupdated',
         title: told.failed,
-        detail: 'localixd',
+        detail: 'This Computer',
         lead: settings,
       },
     ]
@@ -159,7 +159,7 @@ const outdatedEvents = (outdated: OutdatedView | null): WindowEvent[] =>
         {
           key: `daemon:outdated:${outdated.serve ?? ''}:${outdated.acp}:${outdated.idle}`,
           kind: 'update',
-          title: `localixd ${outdated.acp} is ready`,
+          title: 'An update is ready',
           detail: RESTART_WORDS[outdated.idle](outdated.serve, outdated.acp),
           lead: { to: 'daemon' },
         },

@@ -1,15 +1,16 @@
 /**
- * One machine list on every host (TERM-122): what a window's list holds, and an account's machine
- * as one entry of it however the host learned of it (the relay's list in a browser, this Mac's
- * localixd in the app, the phone's account). In a browser the account's machines are each reached
+ * One machine list on every host (TERM-122, TERM-150): what a window's list holds, and an
+ * account's machine as one entry of it however the host learned of it (the relay's list of the
+ * account's computers in a browser, with each one's state; this Mac's localixd in the app; the
+ * phone's account). In a browser the account's machines are each reached
  * through the relay (or this computer's own port, which the connection tries first for a machine
  * that may be here); the one whose key answers on this computer's port (`machineHere`, an `IK`
  * knock with no code) is This Computer: first, by its own id, its own name kept beside the place.
  * There is no other way onto the list.
  */
+import type { Computer, ComputerFacts } from '@localix-code/contracts'
+import { computerState } from '@localix-code/contracts'
 import type { MachineEntry } from '@localix-code/ui'
-
-import type { AccountMachine } from './account-machines.ts'
 
 /** A machine of the window's list, with the folder its projects start in (none for another). */
 export type Listed = MachineEntry & { readonly root: string }
@@ -43,20 +44,32 @@ export const entryOf = (machine: Known, detail: string): Listed => ({
   ...(Number.isNaN(machine.seen) ? {} : { seen: machine.seen }),
 })
 
-/** A machine the relay lists, as an entry: where it is by its hostname. */
-export const relayEntry = (machine: AccountMachine): Listed =>
-  entryOf({ ...machine, seen: machine.since * 1000 }, machine.hostname)
+/** What the page knows of each computer beyond its row (this device's request to the log). */
+export type FactsOf = (computer: Computer) => ComputerFacts
 
-/** The account's machines, the one on this computer (`here`) first and named `named`. */
+/** A computer of the account as an entry: where it is by its hostname, when it came (or was last
+ *  seen, away), and its state. */
+export const relayEntry = (computer: Computer, facts: ComputerFacts): Listed => ({
+  ...entryOf({ ...computer, seen: (computer.since ?? computer.seen) * 1000 }, computer.hostname),
+  state: computerState(computer, facts),
+  admission: computer.admission,
+  ...(computer.platform === null ? {} : { platform: computer.platform }),
+})
+
+/** The account's computers, the one on this computer (`here`) first and named `named`. */
 export function accountList(
-  machines: readonly AccountMachine[],
+  computers: readonly Computer[],
   here: string | null,
   named: string,
+  facts: FactsOf,
 ): readonly Listed[] {
-  const mine = machines.find((machine) => machine.device === here)
-  const rest = machines.filter((machine) => machine !== mine).map(relayEntry)
+  const mine = computers.find((computer) => computer.device === here)
+  const rest = computers
+    .filter((computer) => computer !== mine)
+    .map((computer) => relayEntry(computer, facts(computer)))
   if (mine === undefined) return rest
-  return [{ ...relayEntry(mine), name: named, detail: mine.name, way: 'this' }, ...rest]
+  const own = relayEntry(mine, facts(mine))
+  return [{ ...own, name: named, detail: mine.name, way: 'local' }, ...rest]
 }
 
 /** A list that stays as it was made: the account's machines, read once the way in opened. */
@@ -64,33 +77,6 @@ const listOf = (list: readonly Listed[]): MachineSource => ({
   now: () => list,
   subscribe: () => () => undefined,
 })
-
-/** A list read again on an event: the first read given, each later one by `read`, told to every
- *  listener as it comes. A read that fails keeps the list as it was. */
-export function readAgain(
-  first: readonly Listed[],
-  read: () => Promise<readonly Listed[]>,
-): MachineSource {
-  let list = first
-  const heard = new Set<() => void>()
-  return {
-    now: () => list,
-    subscribe: (listener) => {
-      heard.add(listener)
-      return () => {
-        heard.delete(listener)
-      }
-    },
-    refresh: () =>
-      read().then(
-        (next) => {
-          list = next
-          for (const listener of heard) listener()
-        },
-        () => undefined,
-      ),
-  }
-}
 
 /** A list with no machine, for a window that lists none. */
 export const NO_MACHINES: MachineSource = listOf([])

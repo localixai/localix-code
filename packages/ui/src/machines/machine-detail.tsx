@@ -1,18 +1,72 @@
 /**
- * A machine of the account that this window is not on, as its own page (TERM-121): whether it is
- * online and how it is reached, Open in This Window while it is online, and, where this device
- * may manage the account's devices, Rename… and Remove from Account… through the machine in use
- * (`device.rename`, `device.remove`: its localixd writes the account's trust log). The machine in
- * use has the fuller page (`machines-page.tsx`, `InUse`).
+ * A computer of the account that this window is not on, as its own page (TERM-121, TERM-150): its
+ * state, and where it cannot be reached the one thing to do there (the words every waiting place
+ * says, `home/machine-words.ts`); Open in This Window while it can be; Remove from Account for one
+ * that is not connected (the host's `remove`: a connected one is turned off or signed out there
+ * first); and under a closed Advanced its version. A host that lists the machines its own engine
+ * knows (no `remove`) keeps Rename… and Remove from Account… through the machine in use, where this
+ * device may manage the account's devices (`device.rename`, `device.remove`: its log). The machine
+ * in use has the fuller page (`machines-page.tsx`, `InUse`).
  */
 import { useState } from 'react'
 
 import { Dialog } from '../controls/dialog.tsx'
+import { Fold } from '../controls/fold.tsx'
 import { FactRow, Group, Page, Row } from '../home/daemon-rows.tsx'
+import { ago } from '../home/app-updates.ts'
+import { WAIT_WORDS } from '../home/machine-words.ts'
 import { useHost } from '../host.tsx'
+import type { MachinesSlot } from './machine-list.ts'
 import type { MachineRow } from './machine-rows.ts'
+import { REACHED } from './machine-rows.ts'
 
 type Asked = 'rename' | 'remove' | null
+
+/** How a connected computer leaves the account: from itself. */
+const CONNECTED = 'To remove it, turn off its remote access or sign out of Localix Code there.'
+
+/** The one thing to do about a computer that cannot answer, as every waiting place says it. */
+function hintOf(row: MachineRow, now: number): string | null {
+  const state = row.entry?.state
+  const words = state === undefined ? null : WAIT_WORDS[state.kind]
+  if (words === null || state === undefined) return null
+  const seen = 'seen' in state && state.seen !== null ? ago(state.seen, now) : null
+  return words(row.name, 'this device', seen).hint
+}
+
+/** Where a computer leaves the account from here: the host's list, while it is not connected. */
+function RemoveRows(props: {
+  readonly row: MachineRow
+  readonly remove: NonNullable<MachinesSlot['remove']>
+  readonly removed: () => void
+}) {
+  const { row } = props
+  // A computer that came on while asked is told under its state (`linked`), not removed.
+  const [asked, ask] = useState(false)
+  const [linked, setLinked] = useState(false)
+  if (REACHED[row.status] || linked) return null
+  return (
+    <Group>
+      <Row name="Remove from Account…" danger open={() => ask(true)} />
+      <Dialog
+        open={asked}
+        tone="danger"
+        icon="trash"
+        title={`Remove ${row.name}?`}
+        detail="It leaves the list on every device. Signing in to Localix Code there adds it again."
+        yes="Remove"
+        onYes={() => {
+          ask(false)
+          void props.remove(row.id).then(
+            (done) => (done === 'linked' ? setLinked(true) : props.removed()),
+            () => undefined,
+          )
+        }}
+        onClose={() => ask(false)}
+      />
+    </Group>
+  )
+}
 
 export function MachineDetail(props: {
   readonly row: MachineRow
@@ -21,28 +75,42 @@ export function MachineDetail(props: {
   readonly open: (() => void) | null
   /** This device may change the account's devices. */
   readonly manages: boolean
+  /** Takes a computer off the account's list, where the host can (`MachinesSlot.remove`). */
+  readonly remove?: MachinesSlot['remove']
 }) {
-  const { row, manages } = props
+  const { row, manages, remove } = props
   const host = useHost()
   const [asked, ask] = useState<Asked>(null)
+  // What to do there, or for a connected computer how it leaves the account.
+  const hint = hintOf(row, Date.now()) ?? (remove && REACHED[row.status] ? CONNECTED : null)
+  const version = row.entry?.version
   return (
     <Page title={row.name} back={props.back}>
       <Group>
-        <FactRow name="Status" value={row.word} />
-        <FactRow name="Connection" value={row.said} />
-        {props.open ? <Row name="Open in This Window" open={props.open} /> : null}
+        <FactRow name="Status" value={row.word} {...(hint === null ? {} : { detail: hint })} />
+        {props.open && REACHED[row.status] ? (
+          <Row name="Open in This Window" open={props.open} />
+        ) : null}
       </Group>
-      {manages ? (
+      {remove ? <RemoveRows row={row} remove={remove} removed={props.back} /> : null}
+      {!remove && manages ? (
         <Group>
           <Row name="Rename…" open={() => ask('rename')} />
           <Row name="Remove from Account…" open={() => ask('remove')} />
         </Group>
       ) : null}
+      {version === undefined ? null : (
+        <Fold summary="Advanced">
+          <Group>
+            <FactRow name="Version" value={version} />
+          </Group>
+        </Fold>
+      )}
       <Dialog
         open={asked === 'rename'}
         tone="neutral"
         icon="edit"
-        title="Rename Machine"
+        title="Rename Computer"
         detail="The name every device of your account shows for it."
         yes="Save"
         field={{ label: 'Name', value: row.name, maxLength: 64 }}
@@ -65,8 +133,8 @@ export function MachineDetail(props: {
   )
 }
 
-/** Asks before a machine leaves the account, in the ui's one dialog; it is removed through the
- *  machine in use, whose localixd writes the account's trust log. */
+/** Asks before a machine leaves the account's log, in the ui's one dialog; it is removed through
+ *  the machine in use, whose engine writes the account's trust log. */
 export function RemoveMachine(props: {
   readonly row: MachineRow
   readonly open: boolean

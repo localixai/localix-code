@@ -124,8 +124,8 @@ function Page(props: CrumbsProps & { readonly view: ViewState | null }) {
     <div className="lx-places-page" onKeyDown={escapeBack}>
       <PlacesHead
         back={{ label: 'Back', run: () => putPlacesOver(false) }}
-        title="Machines"
-        add={props.addServer ? { label: 'Add Machine', run: props.addServer } : undefined}
+        title="Computers"
+        add={props.addServer ? { label: 'Add Computer', run: props.addServer } : undefined}
       />
       <div className="lx-places-body">
         {rows.length >= FIELD_FROM ? (

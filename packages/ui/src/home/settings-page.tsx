@@ -72,7 +72,7 @@ const BODIES: {
   }) => ReactNode
 } = {
   account: ({ state }) => <AccountPlace state={state} />,
-  machines: ({ state, n }) => <MachinesPage key={n} state={state} />,
+  computers: ({ state, n }) => <MachinesPage key={n} state={state} />,
   agents: ({ state }) => <AgentsPanel state={state} />,
   usage: ({ state }) => <Usage state={state} />,
   general: ({ state }) => <GeneralSection state={state} />,

@@ -58,12 +58,8 @@ const said = (one: Asked): string | null =>
 function CopyHint({ told }: { readonly told: KeeperTold }) {
   const used = told.used
   if (used === null)
-    return told.looking ? null : <>Localix Code installs the signed release into ~/.localixd.</>
-  return (
-    <>
-      {capital(used.from)}: <span className="lx-pref-path">{used.shown}</span>
-    </>
-  )
+    return told.looking ? null : <>Localix Code sets up what runs your agents by itself.</>
+  return <>{capital(used.from)}</>
 }
 
 export function KeeperRows(props: { readonly keeper: Keeper; readonly told: KeeperTold }) {
@@ -82,18 +78,18 @@ export function KeeperRows(props: { readonly keeper: Keeper; readonly told: Keep
             <IconButton icon="folder" label="Show in Finder" onClick={() => void keeper.reveal()} />
             <IconButton
               icon="retry"
-              label="Restart localixd"
+              label="Restart"
               disabled={working}
-              onClick={() => ask('Restarting localixd…', () => keeper.restart().then(() => null))}
+              onClick={() => ask('Restarting…', () => keeper.restart().then(() => null))}
             />
           </span>
         ) : (
           <Button
             look="ink"
             disabled={working || told.looking}
-            onClick={() => ask('Installing localixd…', () => keeper.install().then(() => null))}
+            onClick={() => ask('Setting Up…', () => keeper.install().then(() => null))}
           >
-            Install localixd
+            Set Up
           </Button>
         )}
       </SettingsRow>

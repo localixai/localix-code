@@ -10,6 +10,7 @@ import type { Item, SessionView } from '@localix-code/contracts'
 import { CWD, listState, session, terminal, text, tool, user } from './fixtures.ts'
 import { planLimits, silentLimits } from './fake-usage.ts'
 import { longTurn } from './long-turn.ts'
+import { REMOTE_STORIES } from './remote-stories.ts'
 import { subagentSessionTurn } from './subagent-session-story.ts'
 import { subagentTurn } from './subagents-story.ts'
 import { editBody, TEST_OUTPUT } from './scenes.ts'
@@ -149,6 +150,9 @@ function nearLimit(now: number): Story {
 }
 
 export const TRANSCRIPT_STORIES: Readonly<Record<string, (now: number) => Story>> = {
+  // A long turn on a computer whose remote access this window turns on: the composer's quick
+  // switch, and the turn's hint past a minute (TERM-150).
+  ...REMOTE_STORIES,
   'usage-warning': nearLimit,
   'plan-silent': (now) => ({
     state: { ...listState(now), limits: silentLimits(now) },

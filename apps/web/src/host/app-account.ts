@@ -10,7 +10,7 @@
  */
 import type { DevicePlatform } from '@localix-code/transport-relay'
 import type { AccountConfig } from './account-config.ts'
-import { accountMachines } from './account-machines.ts'
+import { accountComputers, forgetComputer } from './account-computers.ts'
 import type { PageAccount } from './page-account.ts'
 import { pageAccount } from './page-account.ts'
 import { pageSessionDeps } from './page-session.ts'
@@ -61,9 +61,10 @@ export function appAccount(deps: AppAccountDeps): PageAccount {
     config: deps.config,
     // The app holds its own tokens: the session of `session.ts`, kept in the host's store.
     way: (hooks) =>
-      tokenWay(pageSessionDeps(deps.config, hooks, deps.store), APP_SCHEME, (relay, token) =>
-        accountMachines(relay, token),
-      ),
+      tokenWay(pageSessionDeps(deps.config, hooks, deps.store), APP_SCHEME, {
+        list: (relay, token) => accountComputers(relay, token),
+        forget: (relay, token, device) => forgetComputer(relay, token, device),
+      }),
     go: (address) =>
       void deps.browse(address).catch((error: unknown) => {
         deps.warn(`opening the sign-in: ${String(error)}`)

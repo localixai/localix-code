@@ -9,12 +9,12 @@
  * keeps it, for the gate's and the connection's own ways of trying again. While a socket to a
  * machine is open, its deadline is kept (`service-keep.ts`).
  */
+import type { Computer } from '@localix-code/contracts'
+import { readComputers } from '@localix-code/contracts'
 import type { Scope, SessionAsks } from '@localix-code/transport-relay'
 import { RelayError, sessionAsks } from '@localix-code/transport-relay'
 
 import type { Way } from './account-config.ts'
-import type { AccountMachine } from './account-machines.ts'
-import { readMachines } from './account-machines.ts'
 import type { AccountWay, SignedIn, WayHooks } from './account-port.ts'
 import { SignInError } from './account-port.ts'
 import type { Profile } from './profile.ts'
@@ -100,7 +100,8 @@ class ServiceSession {
       scope: this.scope,
       relay,
       reach: () => ({ relay, account }),
-      machines: () => this.machines(),
+      computers: () => this.computers(),
+      forget: (device) => this.watched(asks.forget(device)),
       refresh: () => Promise.resolve(),
       opened: () => this.keeper.opened(),
       // Asked first: only the service's answer ends the session here. One that does not come
@@ -114,17 +115,17 @@ class ServiceSession {
     }
   }
 
-  /** The account's machines; a 401 is the session gone, told as any ask's is (a list read again
-   *  after the gate opened hears it there alone). */
-  private async machines(): Promise<readonly AccountMachine[] | 'ended'> {
-    const text = await this.watched(this.asks.machines()).catch((error: unknown) => {
+  /** The account's computers; a 401 is the session gone, told as any ask's is (a list read
+   *  again after the gate opened hears it there alone). */
+  private async computers(): Promise<readonly Computer[] | 'ended'> {
+    const text = await this.watched(this.asks.computers()).catch((error: unknown) => {
       if (signedOut(error)) return 'ended' as const
       throw error
     })
     if (text === 'ended') return text
-    const machines = readMachines(text)
-    if (machines === null) throw new Unreadable()
-    return machines
+    const computers = readComputers(text)
+    if (computers === null) throw new Unreadable()
+    return computers
   }
 }
 

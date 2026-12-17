@@ -5,6 +5,18 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+### Added
+
+- Remote Access: Settings › Computers › this computer has the switch that lets your phone and
+  other browsers signed in to the same account reach this computer (off until you turn it on),
+  with Open on Your Phone… while it is on; the same switch is a globe at the right end of the
+  composer's row. A chat running over a minute with it off offers it once.
+
+### Changed
+
+- Machines… is Computers…, and the engine's name and version are no longer on a computer's state
+  line (they are under its Advanced).
+
 ## [0.10.1] - 2026-12-16
 
 ### Changed

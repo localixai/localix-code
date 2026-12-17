@@ -86,9 +86,9 @@ function ReadMore({ link }: { readonly link: ProblemLink }) {
 }
 
 const MISSING: Problem = {
-  title: 'Install the Localix daemon',
+  title: 'Set Up Localix Code on This Computer',
   detail:
-    'Localix runs your coding agents through localixd, a small daemon on this machine. Install it in a terminal, then retry.',
+    'Localix Code runs your agents through a small program on this computer. Install it in a terminal, then try again.',
   actions: ['retry'],
 }
 

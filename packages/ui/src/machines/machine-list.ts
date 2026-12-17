@@ -4,17 +4,29 @@
  * link came); the machine in use says the rest itself (`ViewState.system`, `machine`, `devices`).
  * A host lists them in its own order, this computer (or this phone's own server) first.
  */
+import type { Admission, ComputerPlatform, ComputerState } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
 
 import { ago } from '../home/app-updates.ts'
 
 /**
- * How the window reaches a machine: this computer's own localixd (`this`, over its socket or
- * loopback port), a server this phone runs (`phone`), a daemon on this computer's loopback port
- * (`local`), straight at its address (`direct`), or through the account's relay (`relay`).
+ * How the window reaches a machine: the localixd this host runs itself (`this`: the app's, the
+ * editor's, over its socket), a server this phone runs (`phone`), a localixd on this computer the
+ * page reaches by its loopback port (`local`: a browser on it), straight at its address
+ * (`direct`), or through the account's relay (`relay`).
  */
 const MACHINE_WAYS = ['this', 'phone', 'local', 'direct', 'relay'] as const
 export type MachineWay = (typeof MACHINE_WAYS)[number]
+
+/** The ways to a computer the host runs itself: only there may its remote access be turned on
+ *  and off (localixd takes that from a client on the computer alone), TERM-150. */
+export const RUNS_HERE: { readonly [W in MachineWay]: boolean } = {
+  this: true,
+  phone: true,
+  local: false,
+  direct: false,
+  relay: false,
+}
 
 /** The ways that reach a machine from afar; the rest are a localixd of this device. */
 export const FAR_WAYS: { readonly [W in MachineWay]: boolean } = {
@@ -36,6 +48,13 @@ export interface MachineEntry {
   readonly version?: string
   /** When its link came or it was last seen (ms since the epoch), where the host knows it. */
   readonly seen?: number
+  /** Its state as the account's list of computers says it (TERM-150), where the host has that
+   *  list: what every place that waits on it says while it cannot answer (`home/machine-wait`). */
+  readonly state?: ComputerState
+  /** How it lets the account's devices in, where the list says. */
+  readonly admission?: Admission
+  /** What it runs on, where it said. */
+  readonly platform?: ComputerPlatform
 }
 
 /** localixd's own line on a machine's page, under `word` where its host knows the machine's
@@ -81,6 +100,13 @@ export interface MachinesSlot {
    * the machine's own account row is left out, so one account is shown, not two.
    */
   readonly account?: true
+  /** Brings this device's request to be let in by the account's log back on screen, after the
+   *  person hid it; none where no request is out. */
+  readonly join?: () => void
+  /** Takes a computer that is not connected off the account's list (TERM-150): `removed`, or
+   *  `linked` when it holds its link (turned off or signed out there first). None where the host
+   *  cannot. */
+  readonly remove?: (id: string) => Promise<'removed' | 'linked'>
 }
 
 /** How each way reads in a machine's line. */
@@ -89,16 +115,11 @@ export const WAY_WORDS: { readonly [W in MachineWay]: string } = {
   phone: 'On this phone',
   local: 'On this computer',
   direct: 'Direct',
-  relay: 'Through the relay',
+  relay: 'Through your account',
 }
 
-/** A machine's line under its name: the way to it, its localixd and when it was seen. */
+/** A machine's line under its name: when its link came, where the host knows it; never the way
+ *  to it or its engine's version (TERM-150: those are under its Advanced). */
 export function entrySaid(entry: MachineEntry, now: number): string {
-  return [
-    WAY_WORDS[entry.way],
-    entry.version === undefined ? null : `localixd ${entry.version}`,
-    entry.seen === undefined ? null : `since ${ago(entry.seen, now)}`,
-  ]
-    .filter((part) => part !== null)
-    .join(' · ')
+  return entry.seen === undefined ? '' : `Since ${ago(entry.seen, now)}`
 }

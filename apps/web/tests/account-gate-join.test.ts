@@ -8,7 +8,7 @@
 import { expect, test } from 'bun:test'
 
 import { AccountGate } from '../src/host/account-gate.ts'
-import { MachinesError } from '../src/host/account-machines.ts'
+import { ComputersError } from '../src/host/account-computers.ts'
 import type { Made } from './support/gate.ts'
 import { DESK, PATHS, setUp, UNREACHABLE } from './support/gate.ts'
 
@@ -148,7 +148,7 @@ for (const { name, made } of PATHS)
   for (const [title, run] of Object.entries(SHARED)) test(`${name}: ${title}`, () => run(made))
 
 test('a fresh token the relay still refuses is out of reach, never a sign-out', async () => {
-  const s = setUp(() => Promise.reject(new MachinesError(401)))
+  const s = setUp(() => Promise.reject(new ComputersError(401)))
   await s.gate.start('github')
   s.back()
   await s.gate.open()

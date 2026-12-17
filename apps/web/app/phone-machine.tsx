@@ -31,14 +31,15 @@ export function machinesNow(reaches: Reaches): ListedMachine[] {
   const { servers } = reaches.servers.snapshot()
   return listMachines({
     phone: servers.map((each) => ({ id: each.id, name: each.name, status: statusOf(each) })),
-    account: reaches.account?.opened()?.machines ?? [],
+    account: reaches.computers?.rows() ?? [],
   })
 }
 
-/** The list, kept in step with this phone's servers and the account. */
+/** The list, kept in step with this phone's servers and the account's computers. */
 function useMachines(reaches: Reaches): ListedMachine[] {
   useSyncExternalStore(reaches.servers.subscribe, reaches.servers.snapshot)
   useSyncExternalStore(reaches.account?.subscribe ?? none, reaches.account?.opened ?? nothing)
+  useSyncExternalStore(reaches.computers?.subscribe ?? none, reaches.computers?.rows ?? nothing)
   return machinesNow(reaches)
 }
 

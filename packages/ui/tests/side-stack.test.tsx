@@ -158,8 +158,8 @@ test("on a phone the system's Back takes the section off, then the app's page, a
   await act(async () => root.render(<Phone />))
   await act(async () => openSettings('machines'))
   expect(element.querySelector('.top')?.textContent).toBe('settings')
-  // Machines… asked for its section: Settings' list is one step, the section's page another.
-  expect(tab.addresses()).toEqual(['', '#/settings', '#/settings/machines'])
+  // Computers… asked for its section: Settings' list is one step, the section's page another.
+  expect(tab.addresses()).toEqual(['', '#/settings', '#/settings/computers'])
   expect(over).toBe(true)
   await act(async () => tab.arrive(-1))
   expect(over).toBe(false)
@@ -174,5 +174,5 @@ test('a machine’s page in Machines is a step at any width: Back goes to Machin
   startRoute(tab.port, NO_PLACE)
   openSettings('machines')
   askMachine('m7')
-  expect(tab.addresses()).toEqual(['', '#/settings/machines', '#/settings/machines/m7'])
+  expect(tab.addresses()).toEqual(['', '#/settings/computers', '#/settings/computers/m7'])
 })

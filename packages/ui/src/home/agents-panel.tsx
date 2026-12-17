@@ -93,7 +93,7 @@ export function harnessSaid(harness: HarnessView, agents: AgentsView): string {
 /** Said where this device may use the agents but neither add nor sign them in. */
 const READ_ONLY =
   'This device can use the agents here. Adding them and signing them in takes the role Manage, ' +
-  'given from a device that has it: Settings › Machines › this machine › Devices.'
+  'given from a device that has it: Settings › Computers › this computer › Advanced › Devices.'
 
 /**
  * Asks the row's ways to open once its agent is signed out (a switch of account with several):
@@ -182,7 +182,13 @@ export function AgentsPanel({ state }: { readonly state: ViewState }) {
   // The panel is drawn outside the app's tree too (a phone's server sheet): it gives its rows the
   // agents it was given, so the sign-in under way under a row reads the same state as the row.
   return (
-    <AgentsProvider agents={agents} harnesses={harnesses} draftModel={null} favourites={[]}>
+    <AgentsProvider
+      agents={agents}
+      harnesses={harnesses}
+      draftModel={null}
+      favourites={[]}
+      computer={state.system?.name ?? null}
+    >
       <div className="lx-settings-stack">
         <Group head="On This Machine">
           {harnesses.length === 0 && !adding ? (
