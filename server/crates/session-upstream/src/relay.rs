@@ -1,13 +1,19 @@
 //! The relay as the session service asks it for a page (docs/RELAY.md, "Pages"): with the account's
 //! token as the bearer, the page's origin in `Origin` for a ticket, and nothing of the page's own
-//! request (no cookie, no header of its) ever passed on.
+//! request (no cookie, no header of its) ever passed on. A request for the computers that waits
+//! for them to change is given as long as the relay holds it.
 
 use crate::trail;
+use reqwest::StatusCode;
 use reqwest::{Client, RequestBuilder};
-use session_application::{Relay, Relayed, UpstreamCall};
+use session_application::{Listed, Relay, Relayed, UpstreamCall};
 use session_domain::{DeviceId, Purpose};
 use session_wire::{read_renewed, read_ticket, renew_body, ticket_ask_body};
 use std::time::Duration;
+
+/// How much longer than the deadline a request for the computers that waits may last: past the
+/// longest the relay holds one (25 s by default, docs/RELAY.md "Computers").
+const HELD: Duration = Duration::from_secs(60);
 
 /// The relay over HTTPS.
 #[derive(Clone, Debug)]
@@ -15,6 +21,7 @@ pub struct HttpRelay {
     http: Client,
     base: String,
     origin: String,
+    deadline: Duration,
 }
 
 impl HttpRelay {
@@ -31,6 +38,7 @@ impl HttpRelay {
             http,
             base: base.trim_end_matches('/').to_owned(),
             origin: origin.to_owned(),
+            deadline,
         })
     }
 
@@ -47,6 +55,41 @@ impl HttpRelay {
         }
         match response.bytes().await {
             Ok(body) => Relayed::Answer(body.to_vec()),
+            Err(error) => {
+                trail::relay_broke(&error);
+                Relayed::Unreachable
+            }
+        }
+    }
+
+    /// The relay's answer to a request for the computers: `200` with its revision and body, `304`
+    /// with its revision alone, another status, or none.
+    async fn listed(request: RequestBuilder, token: &str) -> Relayed<Listed> {
+        let sent = request.bearer_auth(token).send().await;
+        let Ok(response) = sent.map_err(|error| trail::relay_silent(&error)) else {
+            return Relayed::Unreachable;
+        };
+        let status = response.status();
+        let revision = response
+            .headers()
+            .get("revision")
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_owned);
+        if status == StatusCode::NOT_MODIFIED {
+            return Relayed::Answer(Listed {
+                revision,
+                body: None,
+            });
+        }
+        if !status.is_success() {
+            trail::relay_refused(status.as_u16());
+            return Relayed::Refused(status.as_u16());
+        }
+        match response.bytes().await {
+            Ok(body) => Relayed::Answer(Listed {
+                revision,
+                body: Some(body.to_vec()),
+            }),
             Err(error) => {
                 trail::relay_broke(&error);
                 Relayed::Unreachable
@@ -102,11 +145,20 @@ impl Relay for HttpRelay {
         Box::pin(async move { read(Self::asked(request, token).await, read_renewed) })
     }
 
-    fn computers<'a>(&'a self, token: &'a str) -> UpstreamCall<'a, Relayed<Vec<u8>>> {
-        Box::pin(Self::asked(
-            self.http.get(format!("{}/v1/computers", self.base)),
-            token,
-        ))
+    fn computers<'a>(
+        &'a self,
+        token: &'a str,
+        wait: Option<&'a str>,
+    ) -> UpstreamCall<'a, Relayed<Listed>> {
+        let mut request = self.http.get(format!("{}/v1/computers", self.base));
+        if let Some(wait) = wait {
+            // Held by the relay up to its bound: this call may last as long, and the deadline of
+            // every other call after it.
+            request = request
+                .query(&[("wait", wait)])
+                .timeout(self.deadline.saturating_add(HELD));
+        }
+        Box::pin(Self::listed(request, token))
     }
 
     fn forget<'a>(&'a self, token: &'a str, device: &'a DeviceId) -> UpstreamCall<'a, Relayed<()>> {

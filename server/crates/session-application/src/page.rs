@@ -5,7 +5,7 @@
 
 use crate::service::{Refusal, SessionService};
 use crate::tokens::{Audience, Held};
-use crate::upstream::{Relayed, TokenFailure};
+use crate::upstream::{Listed, Relayed, TokenFailure};
 use session_domain::{Account, DeviceId, Profile, Purpose, Seconds, Session};
 
 /// How long before its end a held relay token is replaced for a request.
@@ -120,13 +120,18 @@ impl SessionService {
         relayed(self.ports.relay.log(&held.token, after).await)
     }
 
-    /// The account's computers, the relay's body as it came.
+    /// The account's computers, the relay's answer as it came; with `wait`, held as long as the
+    /// relay holds it, until the list's revision is another.
     ///
     /// # Errors
     /// `SignedOut`, `Unavailable`, or `Relay` when the relay refused.
-    pub async fn computers(&self, secret: Option<&str>) -> Result<Vec<u8>, Refusal> {
+    pub async fn computers(
+        &self,
+        secret: Option<&str>,
+        wait: Option<&str>,
+    ) -> Result<Listed, Refusal> {
         let held = self.relay_token(secret, MARGIN).await?;
-        relayed(self.ports.relay.computers(&held.token).await)
+        relayed(self.ports.relay.computers(&held.token, wait).await)
     }
 
     /// Takes `device` off the account's computers.

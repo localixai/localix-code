@@ -3,7 +3,7 @@
 
 use crate::Refusal;
 use crate::testkit::{now_of, service, signed_in, tokens};
-use crate::upstream::{Relayed, UserInfo};
+use crate::upstream::{Listed, Relayed, UserInfo};
 use session_domain::{DeviceId, Profile, Purpose};
 
 #[test]
@@ -108,15 +108,30 @@ fn a_keep_asks_a_fresh_token_within_five_minutes() {
 #[test]
 fn the_computers_are_the_relays_body_as_it_came() {
     let (s, fakes) = service();
-    assert_eq!(now_of(s.computers(None)), Err(Refusal::SignedOut));
+    assert_eq!(now_of(s.computers(None, None)), Err(Refusal::SignedOut));
     let cookie = signed_in(&s, &fakes);
     fakes
         .refresh
         .lock()
         .unwrap()
         .push(tokens("relay-1", "rt-1", 1000));
-    assert_eq!(now_of(s.computers(Some(&cookie))), Ok(b"[]".to_vec()));
-    assert_eq!(fakes.asked("computers"), ["computers relay-1"]);
+    let listed = Listed {
+        revision: Some(String::from("r1")),
+        body: Some(b"[]".to_vec()),
+    };
+    assert_eq!(now_of(s.computers(Some(&cookie), None)), Ok(listed));
+    let unchanged = Listed {
+        revision: Some(String::from("r1")),
+        body: None,
+    };
+    assert_eq!(
+        now_of(s.computers(Some(&cookie), Some("r1"))),
+        Ok(unchanged)
+    );
+    assert_eq!(
+        fakes.asked("computers"),
+        ["computers relay-1 -", "computers relay-1 r1"]
+    );
 }
 
 #[test]

@@ -9,8 +9,8 @@ use crate::guard::same_origin;
 use crate::{App, trail};
 use axum::body::{Body, to_bytes};
 use axum::extract::{Path, RawQuery, State};
-use axum::http::{HeaderMap, Response, StatusCode};
-use session_application::Refusal;
+use axum::http::{HeaderMap, HeaderValue, Response, StatusCode};
+use session_application::{Listed, Refusal};
 use session_domain::DeviceId;
 use session_wire as wire;
 use std::sync::Arc;
@@ -54,11 +54,38 @@ pub(crate) async fn machines(State(app): State<Arc<App>>, headers: HeaderMap) ->
     counted(&app, "machines", answer)
 }
 
-/// `GET /auth/computers`.
-pub(crate) async fn computers(State(app): State<Arc<App>>, headers: HeaderMap) -> Response<Body> {
-    let secret = cookies::read(&headers, cookies::SESSION);
-    let answer = passed(app.service.computers(secret.as_deref()).await);
+/// `GET /auth/computers`, or `?wait=<revision>` held as long as the relay holds it: the relay's
+/// list and its revision (`Revision`), `304` with the revision when unchanged.
+pub(crate) async fn computers(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    RawQuery(query): RawQuery,
+) -> Response<Body> {
+    let answer = match wire::read_wait(query.as_deref()) {
+        Ok(wait) => {
+            let secret = cookies::read(&headers, cookies::SESSION);
+            let listed = app
+                .service
+                .computers(secret.as_deref(), wait.as_deref())
+                .await;
+            listed.map_or_else(refused, listed_answer)
+        }
+        Err(wire::BadWait) => refusal(StatusCode::BAD_REQUEST, "malformed"),
+    };
     counted(&app, "computers", answer)
+}
+
+/// The relay's list as it came with its revision, or `304` with the revision alone.
+fn listed_answer(listed: Listed) -> Response<Body> {
+    let mut answer = match listed.body {
+        Some(body) => json(StatusCode::OK, body),
+        None => json(StatusCode::NOT_MODIFIED, Vec::new()),
+    };
+    let value = listed.revision.and_then(|r| HeaderValue::from_str(&r).ok());
+    if let Some(value) = value {
+        answer.headers_mut().insert("revision", value);
+    }
+    answer
 }
 
 /// `DELETE /auth/computers/<device>`: a change, so the same-origin check first; `204`, `409`

@@ -9,6 +9,7 @@ use crate::metrics::Metrics;
 use crate::page_enroll::PageSockets;
 use crate::routes;
 use crate::socket::Ws;
+use crate::watches::Watches;
 use axum::Router;
 use relay_application::Clock;
 use relay_application::{
@@ -39,6 +40,26 @@ pub struct Settings {
     pub connections: usize,
     /// Enrollment's request life, windows and limits.
     pub enroll: EnrollRules,
+}
+
+/// How the account's computers are watched (docs/RELAY.md, "Computers"): how long a request
+/// waiting for the list to change is held at most, and how many an account may hold at once.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WatchSettings {
+    /// The longest a request is held.
+    pub wait: Span,
+    /// The most requests an account holds at once.
+    pub per_account: usize,
+}
+
+impl Default for WatchSettings {
+    /// 25 seconds, under the idle limit of the proxies in front; 8 an account.
+    fn default() -> Self {
+        Self {
+            wait: Span::from_secs(25),
+            per_account: 8,
+        }
+    }
 }
 
 /// What the relay is built from.
@@ -115,6 +136,10 @@ pub struct Relay {
     pub(crate) enrolling: Enrolling,
     /// The account's computers, a row per machine that outlives its link.
     pub(crate) computers: Computers,
+    /// The requests held until the account's computers change.
+    pub(crate) watches: Watches,
+    /// The longest one is held.
+    pub(crate) wait: Span,
     pub(crate) pages: Pages,
     /// The enrolment sockets of pages, by device: where the steps for a page go.
     pub(crate) page_sockets: PageSockets,
@@ -128,9 +153,15 @@ pub struct Relay {
 }
 
 impl Relay {
-    /// A relay with `settings` over `ports`.
+    /// A relay with `settings` over `ports`, its computers watched by the defaults.
     #[must_use]
     pub fn new(settings: Settings, ports: RelayPorts) -> Arc<Self> {
+        Self::watched(settings, ports, WatchSettings::default())
+    }
+
+    /// A relay with `settings` over `ports`, its computers watched by `watch`.
+    #[must_use]
+    pub fn watched(settings: Settings, ports: RelayPorts, watch: WatchSettings) -> Arc<Self> {
         let presence = Presence::new(
             settings.limits,
             settings.rate,
@@ -153,6 +184,8 @@ impl Relay {
             trust: ports.trust,
             enrolling,
             computers,
+            watches: Watches::new(watch.per_account),
+            wait: watch.wait,
             pages: ports.pages,
             page_sockets: PageSockets::default(),
             fates: Fates::default(),

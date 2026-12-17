@@ -80,7 +80,9 @@ pub(crate) fn not_found() -> Response<Body> {
 pub(crate) fn metrics(relay: Arc<Relay>) -> Router {
     let render = |State(relay): Shared| async move {
         let mut response = Response::new(Body::from(
-            relay.metrics.render(relay.presence.machine_count()),
+            relay
+                .metrics
+                .render(relay.presence.machine_count(), relay.watches.held()),
         ));
         let kind = HeaderValue::from_static("text/plain; version=0.0.4");
         response.headers_mut().insert(header::CONTENT_TYPE, kind);

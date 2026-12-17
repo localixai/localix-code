@@ -61,5 +61,10 @@ fn preflight_answer() -> Response<Body> {
 /// The served origin named in the answer, which differs by origin.
 fn name(headers: &mut HeaderMap, origin: HeaderValue) {
     headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+    // A page reads the computers' revision (docs/RELAY.md, "Computers").
+    headers.insert(
+        header::ACCESS_CONTROL_EXPOSE_HEADERS,
+        HeaderValue::from_static("revision"),
+    );
     headers.append(header::VARY, HeaderValue::from_static("origin"));
 }

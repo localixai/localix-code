@@ -65,6 +65,7 @@ async fn ended(relay: &Relay, ws: Ws, (who, conn): (&Who, ConnId), why: Close) {
     if relay.computers.left(account, device).await.is_err() {
         trail::computer_unwritten(device, "seen");
     }
+    relay.watches.changed(account);
     trail::link_ended(device, why);
     close(ws, why).await;
 }
@@ -82,10 +83,12 @@ async fn listed(relay: &Relay, who: &Who, hello: &Hello) -> Result<(), Close> {
         .collect();
     let grant = who.admitted.grant.clone();
     let written = relay.computers.linked(account, device, hello, grant, &held);
-    written.await.map_err(|_down| {
+    let listed = written.await.map_err(|_down| {
         trail::computer_unwritten(device, "linked");
         Close::Unavailable
-    })
+    });
+    relay.watches.changed(account);
+    listed
 }
 
 /// The link's place in presence: the device's older link is told it was replaced.

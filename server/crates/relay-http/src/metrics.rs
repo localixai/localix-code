@@ -66,8 +66,8 @@ impl Metrics {
         self.replacements.fetch_add(1, Ordering::Relaxed);
     }
 
-    /// The text format, with `machines` on the link now.
-    pub(crate) fn render(&self, machines: usize) -> String {
+    /// The text format, with `machines` on the link now and `held` requests for the computers.
+    pub(crate) fn render(&self, machines: usize, held: usize) -> String {
         let mut out = String::new();
         let load = |a: &AtomicU64| a.load(Ordering::Relaxed);
         let mut line = |name: &str, kind: &str, help: &str, values: &[(String, u64)]| {
@@ -136,6 +136,12 @@ impl Metrics {
             "gauge",
             "Machines on the link.",
             &[(String::new(), machines)],
+        );
+        line(
+            "relay_computers_held",
+            "gauge",
+            "Requests for the account's computers held until they change.",
+            &[(String::new(), u64::try_from(held).unwrap_or(u64::MAX))],
         );
         out
     }

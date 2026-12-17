@@ -135,7 +135,13 @@ A `POST`'s body is read only once the same-origin check passed.
 - `GET /auth/machines` is the relay's `GET /v1/machines` for the account, its body passed as it
   came (`200`), or the relay's refusal as `502 {"error":"relay"}`.
 - `GET /auth/computers` is the relay's `GET /v1/computers` for the account, its body passed as
-  it came (`200`), or the relay's refusal as `502 {"error":"relay"}`.
+  it came (`200`) with the relay's `Revision` header, or the relay's refusal as
+  `502 {"error":"relay"}`. `GET /auth/computers?wait=<revision>` asks the relay's held request
+  with that `wait` and is held as long as the relay holds it (the call is given a minute past the
+  service's own `upstream` deadline): it answers the relay's `200` with the new list and its
+  `Revision`, or the relay's `304` as `304` with the same `Revision` and no body. A `wait` that is
+  not 1 to 64 letters and digits, or given twice, is `400 {"error":"malformed"}`, the relay not
+  asked.
 - `DELETE /auth/computers/<device>` asks the relay's `DELETE /v1/computers/<device>` and answers
   `204` once the computer is off the list; the relay's `409` (the computer holds its link) is
   `409 {"error":"linked"}`, any other refusal `502 {"error":"relay"}`. A `<device>` that is not 32

@@ -421,7 +421,19 @@ A request with the bearer alone carries no proof, so a machine is known by its t
   no-store`, `application/json`: `[{"device","name","hostname","platform","version","admission",
   "remote":bool,"online":bool,"seen":N,"noise"?,"since"?}]`, every row of the account, in no
   order; `platform` is null when the machine did not say; `online` is true while its link is
-  held, and only then are `noise` and `since` (as in `/v1/machines`) present.
+  held, and only then are `noise` and `since` (as in `/v1/machines`) present. The answer names
+  the list's revision in the header `Revision`: an opaque word (16 hexadecimal characters) that
+  changes whenever the list would, rows in the order of their device ids.
+- `GET /v1/computers?wait=<revision>` (a revision is 1 to 64 letters and digits; another `wait`,
+  or two, is `400`) answers at once, as above, when the list's revision is another. Otherwise the
+  request is held until the list changes, then answered `200` with the list and its new revision;
+  or, when `computers_wait` seconds pass first, or its token's `exp` comes first, `304` with the
+  same revision and no body. A change wakes the account's held requests from where it is made: a
+  link of the account that opens or ends, `PUT /v1/machines/self`, `DELETE /v1/machines/self`
+  and `DELETE /v1/computers/<device>`; nothing else wakes one but its own deadline, and another
+  account's change never does. An account holds at most `computers_held` requests at once; one
+  more is `429`. `/metrics` counts the requests held (`relay_computers_held`). A page's answer
+  from a served origin exposes `Revision` (`Access-Control-Expose-Headers: revision`).
 
 Each answers `503` while the store cannot be reached.
 
@@ -488,12 +500,14 @@ seconds, what is left is closed `1012` and the process exits 0.
 
 | Code | Reason | When |
 | --- | --- | --- |
-| HTTP 400 | | an entry refused, `{"error"}`; a body of `PUT /v1/machines/self` that is not `{"remote":bool}` |
+| HTTP 304 | | `GET /v1/computers?wait=` whose list did not change before its deadline |
+| HTTP 400 | | an entry refused, `{"error"}`; a body of `PUT /v1/machines/self` that is not `{"remote":bool}`; a `wait` that is not one revision |
 | HTTP 401 | | no token, or one refused; a page's ticket unknown, used or expired; a device's token where the pages' is asked |
 | HTTP 403 | | an origin not served; a page's token writing the log; a ticket for another purpose, machine or origin, or for a machine the log does not hold |
 | HTTP 404 | | an unknown path, an id that is not 32 hex; `PUT /v1/machines/self` with no row of the token's grant |
 | HTTP 409 | | an entry built on a stale tip; `DELETE /v1/computers/<device>` of a machine on its link |
 | HTTP 426 | | not a WebSocket upgrade offering `localix-relay.v1` |
+| HTTP 429 | | past `computers_held` requests for the computers held at once |
 | HTTP 503 | | the issuer's keys not read yet, `connections` reached, a drain, the store down |
 | 1000 | | the other end of a stream went; a spare replaced, let go or sent data |
 | 1000, 4000–4999 | as sent | the other end of a stream closed with this code and reason, passed on |
@@ -579,6 +593,7 @@ connections = 10000
 enroll_requests = 10
 enroll_requests_per_device = 5
 enroll_refusals = 3
+computers_held = 8                      # requests for the computers an account holds at once
 
 [timing]                                # optional; the defaults
 proof = 10
@@ -594,6 +609,7 @@ enroll_window = 600
 enroll_block = 3600
 enroll_reveal = 60
 enroll_outcome = 600
+computers_wait = 25                     # the longest a request for the computers is held
 ```
 
 With `kind = "postgres"` the relay reads `RELAY_SERVER_DATABASE_URL`, the runtime role `code_app`

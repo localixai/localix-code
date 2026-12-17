@@ -24,5 +24,6 @@ pub use service::{Ports, Refusal, SessionService, Settings};
 pub use signin::{CallbackAsk, Landing, Started};
 pub use tokens::Audience;
 pub use upstream::{
-    AuthorizeAsk, Issuer, Refreshed, Relay, Relayed, TokenFailure, Tokens, UpstreamCall, UserInfo,
+    AuthorizeAsk, Issuer, Listed, Refreshed, Relay, Relayed, TokenFailure, Tokens, UpstreamCall,
+    UserInfo,
 };

@@ -33,7 +33,8 @@ mod ticket;
 mod trail;
 mod trust;
 mod upgrade;
+mod watches;
 
 pub use guest::Peer;
-pub use relay::{Phase, Relay, RelayPorts, Settings};
+pub use relay::{Phase, Relay, RelayPorts, Settings, WatchSettings};
 pub use serve::connection;
