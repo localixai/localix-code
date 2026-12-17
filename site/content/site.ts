@@ -5,7 +5,7 @@ import type { SiteConfig } from '@/shared/config';
 const GITHUB = 'https://github.com/localixai/localix-code';
 const RELEASE = `${GITHUB}/releases/latest/download`;
 const DESCRIPTION =
-  'Your coding agents on your machines: run Claude Code, Codex or any ACP agent on your own computer, from the Mac, a browser, Android, VS Code or Chrome. Free, MIT.';
+  'Your coding agents on your machines: run Claude Code, Codex or any ACP agent locally from Mac, Web, Android, VS Code or Chrome. Free, MIT.';
 
 const site: SiteConfig = {
   name: 'Localix Code',
@@ -47,7 +47,12 @@ const site: SiteConfig = {
   jsonLd: {
     '@type': 'SoftwareApplication',
     applicationCategory: 'DeveloperApplication',
-    operatingSystem: 'macOS',
+    operatingSystem: 'macOS, Android, Linux, Web',
+    softwareVersion: '0.14.2',
+    downloadUrl: `${RELEASE}/Localix-Code-macos.dmg`,
+    sameAs: GITHUB,
+    screenshot: 'https://localix.ai/code/shots/places.webp',
+    publisher: { '@type': 'Organization', name: 'Localix Lab', url: 'https://localix.ai' },
     license: 'https://opensource.org/licenses/MIT',
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
   },

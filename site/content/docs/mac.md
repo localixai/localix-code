@@ -12,7 +12,7 @@ Take [`Localix-Code-macos.dmg`](https://github.com/localixai/localix-code/releas
 curl -fsSL https://raw.githubusercontent.com/localixai/localix-code/main/install.sh | sh
 ```
 
-The script takes the latest release, checks it against the release's `SHA256SUMS` before it writes anything, and puts Localix Code.app in `~/Applications`. `LOCALIX_CODE_VERSION=0.10.0` picks a release. Builds for other systems are not made yet, and the script says so.
+The script takes the latest release, checks it against the release's `SHA256SUMS` before it writes anything, and puts Localix Code.app in `~/Applications`. `LOCALIX_CODE_VERSION=0.14.2` picks a release. Builds for other systems are not made yet, and the script says so.
 
 ## localixd on this Mac
 

@@ -10,7 +10,7 @@ Settings (⌘,) is one page on every device. Most of it is kept in that device's
 
 | Variable | Read by | Meaning |
 | --- | --- | --- |
-| `LOCALIX_CODE_VERSION` | The install script | The release to install, such as `0.10.0`. |
+| `LOCALIX_CODE_VERSION` | The install script | The release to install, such as `0.14.2`. |
 | `LOCALIX_CODE_LOCALIXD` | The Mac app | The localixd to use instead of the one it finds. |
 | `LOCALIXD_HOME` | localixd | localixd's folder, `~/.localixd` when unset. |
 

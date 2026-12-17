@@ -13,7 +13,7 @@ must match its SHA-256 and print its version before anything is placed; details 
 need". `localix.autoInstall` turns the download off. macOS and Linux (arm64 and x64); Windows is
 not supported yet.
 
-It works in VS Code 1.96 and later and in editors built on it (Cursor, Windsurf, VSCodium).
+It works in VS Code 1.96 and later and in VS Code-compatible editors via Open VSX.
 
 ![VS Code with cart.ts open and the Localix Code chat on the right, after the agent edited two files and ran the tests](https://raw.githubusercontent.com/localixai/localix-code/main/assets/vscode-dark.png)
 
@@ -23,13 +23,13 @@ It works in VS Code 1.96 and later and in editors built on it (Cursor, Windsurf,
 
 - **VS Code:** [Localix Code on the Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=localix.localix-code),
   or `ext install localix.localix-code` in Quick Open (Ctrl+P, Cmd+P on macOS).
-- **Cursor, Windsurf, VSCodium:** [Localix Code on Open VSX](https://open-vsx.org/extension/localix/localix-code),
+- **VS Code-compatible editors:** [Localix Code on Open VSX](https://open-vsx.org/extension/localix/localix-code),
   or search for Localix Code in the Extensions view.
 - **A `.vsix`:** take `localix-code-<version>.vsix` from the newest `vscode-v` release on
   [GitHub](https://github.com/localixai/localix-code/releases?q=vscode-v&expanded=true), then
   **Extensions: Install from VSIX…** in the command palette, or `code --install-extension` with
-  the file (`cursor` or `windsurf` for those editors). An extension installed from a `.vsix` never
-  updates itself: install it from a marketplace once, and it updates there.
+  the file. An extension installed from a `.vsix` never updates itself: install it from a
+  marketplace once, and it updates there.
 
 In a Remote-SSH, WSL, Dev Containers or Codespaces window the extension and the daemon run on
 the remote machine, where the folder is; `localixd` is installed there.
@@ -164,8 +164,9 @@ editor, the terminal and other clients share the same sessions.
 
 | Command                                   | What it does                                                                 |
 | ----------------------------------------- | ---------------------------------------------------------------------------- |
-| Localix Code: New Chat                    | Opens the chat on a new session                                              |
+| Localix Code: New Session                 | Opens the chat on a new session                                              |
 | Localix Code: Open Chat in Editor         | Opens a chat in an editor tab                                                |
+| Localix Code: Session History             | Opens the list of sessions on this machine                                   |
 | Localix Code: Add Selection to Chat       | Puts the selected lines into the composer                                    |
 | Localix Code: Explain                     | The selection and "explain this code" into the composer                      |
 | Localix Code: Review                      | The selection and "review this code" into the composer                       |
@@ -177,7 +178,9 @@ editor, the terminal and other clients share the same sessions.
 | Localix Code: Add Problems to Chat        | Puts the workspace's problems into the composer                              |
 | Localix Code: Focus Chat                  | `Ctrl+Cmd+L` on macOS, `Ctrl+Shift+Alt+L` elsewhere                          |
 | Localix Code: Move Chat…                  | Moves the chat to the right, the left or the panel (sets `localix.location`) |
-| Localix Code: Manage localixd             | The daemon, its agents, the starred models and the chat's settings           |
+| Localix Code: Settings                    | Opens Settings (account, computers, agents, plan usage and chat settings)    |
+| Localix Code: Computers…                  | Opens Settings directly on Computers and localixd                            |
+| Localix Code: Agents…                     | Opens Settings directly on Agents                                            |
 | Localix Code: Restart Daemon              | Restarts the daemon every window shares; asks first while chats are running  |
 | Localix Code: Install localixd            | Downloads the latest `localixd`, checks its signature, installs it           |
 | Localix Code: Show Logs                   | The "Localix" output: the daemon's messages and the extension's              |
@@ -204,8 +207,9 @@ machine, with these exceptions. It downloads `localixd` from dl.localix.ai when 
 And one you start yourself: when you open GitHub in the `@` list, it uses
 the editor's own GitHub sign-in to read issues and pull requests from api.github.com. The token
 stays in the editor, is never logged and never reaches an agent; only the text of an issue or
-pull request you attach does. It has no telemetry and no account. What reaches an agent's provider is up to the agent
-and the daemon you configured; the extension adds nothing to it.
+pull request you attach does. It has no telemetry; a Localix Account is optional and used only
+when you turn on Remote Access. What reaches an agent's provider is up to the agent and the daemon
+you configured; the extension adds nothing to it.
 
 ## Support
 

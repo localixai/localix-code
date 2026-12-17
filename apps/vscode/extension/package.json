@@ -16,13 +16,15 @@
     "claude code",
     "codex",
     "coding agent",
-    "cursor",
     "gemini cli",
+    "local-first",
     "localixd",
     "mcp",
-    "windsurf"
+    "multi-agent",
+    "open-vsx",
+    "remote-access"
   ],
-  "homepage": "https://github.com/localixai/localix-code/tree/main/apps/vscode/extension#readme",
+  "homepage": "https://localix.ai/code/docs/vscode",
   "bugs": {
     "url": "https://github.com/localixai/localix-code/issues"
   },

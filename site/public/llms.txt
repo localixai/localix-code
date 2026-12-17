@@ -7,4 +7,4 @@ nothing is installed into them, and Localix Code has no model of its own. A mach
 localixd runs and the projects live; a device is where you open Localix Code. A project is a
 folder on one machine, and its work sessions, terminals, files and board stay there. Devices on
 the same computer reach localixd directly; reaching a machine from another device goes through a
-Localix Account and an end-to-end encrypted relay, which is not hosted yet.
+Localix Account and the end-to-end encrypted relay at https://code.localix.ai/relay.
