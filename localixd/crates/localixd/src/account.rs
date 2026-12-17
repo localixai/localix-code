@@ -190,6 +190,11 @@ impl AccountKeeper {
     }
 }
 
+/// Whether `home` holds a sign-in (`account.json` reads as one), however it stands now.
+pub(crate) fn holds_sign_in(home: &Path) -> bool {
+    matches!(read(&home.join(ACCOUNT_FILE)), Ok(Some(_)))
+}
+
 /// What `account.json` holds: nothing when there is no file, or why it could not be read.
 fn read(path: &Path) -> Result<Option<Stored>, String> {
     match std::fs::read(path) {

@@ -201,3 +201,67 @@ async fn signed_out_or_on_the_relay_is_told_nothing_at_the_start() {
     assert_eq!(started.handle.set(true).await, AccountAnswer::Done);
     assert!(told.try_recv().is_err(), "told with remote access on");
 }
+
+/// A sign-in kept in `account.json`, as a machine signed in under an earlier version holds one.
+const SIGNED_IN: &str = r#"{
+  "version": 2,
+  "issuer": "https://id.localix.ai",
+  "subject": "person-1",
+  "email": "person@example.com",
+  "refreshToken": "refresh-2",
+  "dpopKey": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc"
+}
+"#;
+
+/// A home as an earlier `serve` left it: signed in or not, and its link's record when it held one.
+fn left(signed_in: bool, linked: bool) -> tempfile::TempDir {
+    let home = home();
+    if signed_in {
+        std::fs::write(home.path().join(crate::account::ACCOUNT_FILE), SIGNED_IN).unwrap();
+    }
+    if linked {
+        std::fs::write(home.path().join("link.status.json"), "{}\n").unwrap();
+    }
+    home
+}
+
+/// "Upgrading: a computer that was reachable stays reachable": its first start with no
+/// `remote.json`, signed in and linked before, is on and says so in the file; the second start
+/// keeps the file's word.
+#[tokio::test]
+async fn a_machine_reachable_before_this_version_starts_with_remote_access_on() {
+    let home = left(true, true);
+    let (started, _token) = started(home.path()).await;
+    assert!(started.handle.now().borrow().on);
+    assert_eq!(read(home.path()), Ok(true), "written");
+    save(home.path(), false).unwrap();
+    let (again, _token) = started_at(
+        home.path(),
+        RelayUrl::try_from("http://127.0.0.1:9".to_owned()).unwrap(),
+        true,
+    )
+    .await;
+    assert!(
+        !again.handle.now().borrow().on,
+        "the file's word, once there is one"
+    );
+}
+
+/// A machine not signed in at its first start (a fresh install signs in after it) writes off, and
+/// a sign-in after leaves it off; one signed in by `localixd login` before any `serve` ran never
+/// held a link, so it is a fresh install too.
+#[tokio::test]
+async fn a_fresh_machine_starts_with_remote_access_off_and_a_sign_in_leaves_it_off() {
+    for (signed_in, linked) in [(false, false), (false, true), (true, false)] {
+        let home = left(signed_in, linked);
+        let (first, _token) = started(home.path()).await;
+        assert!(!first.handle.now().borrow().on, "{signed_in} {linked}");
+        assert_eq!(read(home.path()), Ok(false), "written");
+        std::fs::write(home.path().join(crate::account::ACCOUNT_FILE), SIGNED_IN).unwrap();
+        let (again, _token) = started(home.path()).await;
+        assert!(
+            !again.handle.now().borrow().on,
+            "{signed_in} {linked}: still off"
+        );
+    }
+}

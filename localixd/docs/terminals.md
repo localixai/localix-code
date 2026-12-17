@@ -448,7 +448,10 @@ opening it needed, read anew on each call and before each frame is sent.
 When the program ends, every attached connection hears `_ai.localix/terminals/exited` with its
 exit `code`, or the `signal` that ended it, after its last frame. The terminal stays, ended, so
 its last screen can still be seen, until a client closes it. `close` on a running terminal ends its program and every
-process it started (SIGHUP, then SIGKILL after 3 s); the terminal goes once the program is gone.
+process it started (SIGHUP, then SIGKILL after 3 s); the terminal goes once the program is gone,
+and `exited` then says `closed: true` with no code or signal: the end was asked for, so the
+program's code (the signal's echo, such as 129) is not news (a sign-in the person cancelled is
+closed so).
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","method":"_ai.localix/terminals/exited","params":{"terminalId":"5f1c2a9e0b7d4c31-1","code":0}}

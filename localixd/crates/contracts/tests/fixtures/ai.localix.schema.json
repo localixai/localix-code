@@ -6214,6 +6214,11 @@
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991
+        },
+        "closed": {
+          "type": "boolean",
+          "const": true,
+          "description": "`true` when it ended because a client closed it (`terminals/close`): the end was asked for, so neither a code nor a signal is told, and it is gone. Absent otherwise."
         }
       },
       "required": ["terminalId"],

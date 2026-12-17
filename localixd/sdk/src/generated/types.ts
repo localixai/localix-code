@@ -9448,6 +9448,8 @@ export type TerminalsExitedNotification = {
   terminalId: string;
   code?: number;
   signal?: number;
+  /** `true` when it ended because a client closed it (`terminals/close`): the end was asked for, so neither a code nor a signal is told, and it is gone. Absent otherwise. */
+  closed?: true;
   [key: string]: unknown;
 };
 

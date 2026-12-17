@@ -106,25 +106,33 @@ pub fn ruled(
 }
 
 /// `definition` given what of its agent `adapter` carries: its `own` where this system has its
-/// builds; else, when the adapter binds its agent, the agent's command required with its page.
-/// A definition's own `own` or `requires` is kept.
+/// builds; else, when the adapter binds its agent, the agent's command required beside what the
+/// definition requires already (an npm build's `node`, the path it was found at), with its page.
+/// A definition's own `own`, and a requirement of the agent's command it has, are kept.
 fn carries(definition: &mut HarnessDefinition, adapter: &Adapter, carried: bool) {
-    if definition.own.is_some() || definition.requires.is_some() {
+    if definition.own.is_some() {
         return;
     }
     if carried && adapter.own.is_some() {
         definition.own.clone_from(&adapter.own);
-    } else if let (Some(_), Ok(command)) =
-        (&definition.bind, Filled::try_from(adapter.command.as_str()))
-    {
-        definition.requires = Some(vec![Requirement {
+        return;
+    }
+    let Ok(command) = Filled::try_from(adapter.command.as_str()) else {
+        return;
+    };
+    if definition.bind.is_none() {
+        return;
+    }
+    let requires = definition.requires.get_or_insert_with(Vec::new);
+    if requires.iter().all(|need| need.command != command) {
+        requires.push(Requirement {
             command,
             version_args: None,
             tested: None,
             install: None,
             upgrade: None,
             url: adapter.url.clone(),
-        }]);
+        });
     }
 }
 

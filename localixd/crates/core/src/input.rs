@@ -217,6 +217,16 @@ pub struct Ended {
     pub stopped: bool,
 }
 
+impl Ended {
+    /// A terminal's program ended by its close, which the daemon carried out for a client: no
+    /// code or signal is news of it.
+    pub(crate) const CLOSED: Self = Self {
+        code: None,
+        signal: None,
+        stopped: true,
+    };
+}
+
 /// The store's answer, one per [`StoreCall`](crate::StoreCall) kind.
 #[derive(Debug, Clone, PartialEq)]
 pub enum StoreAnswer {

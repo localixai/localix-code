@@ -314,7 +314,8 @@ pub struct TerminalsScrollParams {
     pub meta: Option<Meta>,
 }
 
-/// `_ai.localix/terminals/exited`: a terminal's program ended, to each connection attached.
+/// `_ai.localix/terminals/exited`: a terminal's program ended, to each connection attached; one a
+/// client closed is told `closed`, with no code or signal.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
 pub struct TerminalExited {
@@ -335,6 +336,14 @@ pub struct TerminalExited {
         skip_serializing_if = "Option::is_none"
     )]
     pub signal: Option<SafeInt>,
+    /// `true` when it ended because a client closed it (`terminals/close`): the end was asked
+    /// for, so neither a code nor a signal is told, and it is gone. Absent otherwise.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub closed: Option<True>,
 }
 
 /// `_ai.localix/terminals/ofProcess`'s params.

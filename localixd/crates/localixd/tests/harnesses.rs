@@ -15,6 +15,7 @@
 use std::path::Path;
 use std::time::Duration;
 
+use localixd_conformance::serve::Acp;
 use localixd_conformance::{Failure, Home, fake_agent, golden};
 use serde_json::Value;
 use tokio::process::Command;
@@ -192,7 +193,7 @@ fn top_keys(report: &str) -> Vec<&str> {
 
 /// A harness that binds a command not on PATH and carries its own copy of it (`own`) runs
 /// unbound: ready, and a check starts it (docs/harnesses.md, "Adapters installed on their own");
-/// the same harness carrying none is missing that command.
+/// the same harness carrying none is missing that command, its row with the command's page.
 #[tokio::test]
 async fn a_harness_with_its_own_copy_is_ready_unbound_with_no_command_on_path() {
     let home = Home::new();
@@ -201,7 +202,8 @@ async fn a_harness_with_its_own_copy_is_ready_unbound_with_no_command_on_path() 
         "[[harness]]\nid = \"carried\"\nname = \"Carried\"\nargv = [{fake}]\n\
          bind = {{ FAKE_AGENT_BOUND = \"localixd-test-absent\" }}\nown = [\"--own\"]\n\n\
          [[harness]]\nid = \"bare\"\nname = \"Bare\"\nargv = [{fake}]\n\
-         bind = {{ FAKE_AGENT_BOUND = \"localixd-test-absent\" }}\n"
+         bind = {{ FAKE_AGENT_BOUND = \"localixd-test-absent\" }}\n\
+         requires = [{{ command = \"localixd-test-absent\", url = \"https://example.com/install\" }}]\n"
     );
     std::fs::write(home.path().join("harnesses.toml"), harnesses).unwrap();
     let listed = ran(&home, &["harnesses", "--json"]).await;
@@ -219,6 +221,15 @@ async fn a_harness_with_its_own_copy_is_ready_unbound_with_no_command_on_path() 
         state("bare"),
         serde_json::json!({ "kind": "missing", "command": "localixd-test-absent" })
     );
+    // Where it is still missing, the row a client reads carries the command's install page.
+    let binary = Path::new(env!("CARGO_BIN_EXE_localixd"));
+    let mut client = Acp::start(binary, &home, &["acp", "--embedded"]).unwrap();
+    let rows = client
+        .request("_ai.localix/harnesses/list", &serde_json::json!({}))
+        .unwrap();
+    let rows = rows["result"]["harnesses"].as_array().cloned().unwrap();
+    let bare = rows.iter().find(|one| one["id"] == "bare").unwrap();
+    assert_eq!(bare["url"], "https://example.com/install", "{bare}");
     let checked = ran(&home, &["harness", "check", "carried"]).await;
     assert_eq!(checked.code, 0, "{checked:?}");
 }

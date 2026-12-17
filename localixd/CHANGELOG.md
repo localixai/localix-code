@@ -37,6 +37,12 @@ Every change a person who runs localixd would notice. The format is
   daemon with it and says "running" only when it is.
 
 ### Changed
+- Upgrading: a computer that was reachable stays reachable, and now admits by account. A machine
+  signed in and linked under 0.10 starts this version with remote access on (`remote.json` is
+  written once, and said in the log), so it does not drop out of reach before its app, which has
+  the switch, is updated. Every device signed in to the account now reaches it; set
+  `[relay] admission = "log"` in `daemon.toml` to keep the device log and its approvals. A new
+  install, or a machine not signed in at that first start, starts with remote access off.
 - `localixd login` ends with one line: whether the account's other devices reach the machine now,
   or that `localixd remote on` lets them. On a machine that admits by account it asks to join
   nothing; by the log it joins as before, then says the same line. `install.sh` says
@@ -56,6 +62,9 @@ Every change a person who runs localixd would notice. The format is
   list, is found and can run, and that folder is followed for later installs.
 
 ### Fixed
+- A terminal a client closes is told `exited` with `closed: true` and no code: a sign-in the
+  person cancelled no longer reads as a program that failed ("Ended with code 129", the hang-up's
+  echo). A program that ends of itself still says its code or signal.
 - An agent added on a computer without its own program runs: `claude-acp` and `codex-acp` run the
   copy of their agent they carry, unbound, where `claude` or `codex` is not found, and are bound
   to the person's program once it is (`own` in `adapters.json` and in a harness definition).

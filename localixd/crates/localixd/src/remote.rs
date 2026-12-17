@@ -11,6 +11,7 @@
 //! snapshot ([`RemoteNow`]). `localixd remote on|off` with no `serve` writes the file, and a
 //! `serve` hears it change (its folder's watch) and follows it.
 
+mod first;
 mod relay;
 
 use std::path::{Path, PathBuf};
@@ -120,8 +121,8 @@ pub struct Started {
 
 /// Starts the switch's task, from what `remote.json` holds now.
 pub async fn start(setup: RemoteSetup) -> Started {
-    let home = setup.home.clone();
-    let on = match tokio::task::spawn_blocking(move || read(&home)).await {
+    let (home, log) = (setup.home.clone(), setup.log);
+    let on = match tokio::task::spawn_blocking(move || first::kept_or_first(&home, log)).await {
         Ok(Ok(on)) => on,
         Ok(Err(why)) => unreadable(setup.log, &why),
         Err(error) => unreadable(setup.log, &error.to_string()),
@@ -275,18 +276,7 @@ impl Keeper {
 /// # Errors
 /// A file that cannot be read, or does not say `{"on": true|false}`.
 pub fn read(home: &Path) -> Result<bool, String> {
-    let path = home.join(REMOTE_FILE);
-    let text = match std::fs::read_to_string(&path) {
-        Ok(text) => text,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
-        Err(error) => return Err(format!("{}: {error}", path.display())),
-    };
-    let value: serde_json::Value =
-        serde_json::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))?;
-    value
-        .get("on")
-        .and_then(serde_json::Value::as_bool)
-        .ok_or_else(|| format!("{}: no \"on\": true or false", path.display()))
+    first::kept(home).map(|on| on.unwrap_or(false))
 }
 
 /// Writes `remote.json` in `home` private and whole (S4; blocking).

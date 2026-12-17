@@ -52,8 +52,13 @@ The link's credential is the account's own, so nothing of the link is written to
 
 ### Remote access
 
-Remote access is a switch on the machine itself, kept in `remote.json` in the daemon's folder and
-off until the person turns it on: `localixd remote on`, or a client on this machine
+Remote access is a switch on the machine itself, kept in `remote.json` in the daemon's folder.
+The first `serve` of this version with no `remote.json` writes it: on for a machine that was
+reachable before (signed in, with an earlier `serve`'s `link.status.json`), so an upgrade that
+comes before the app with the switch leaves no computer out of reach; off for any other, so a
+fresh install, which signs in after its first start, stays off until the person turns it on, as
+does a sign-in after. Said once in the log (`remote.first_start`); later starts read the file.
+It is turned on and off by `localixd remote on`, or a client on this machine
 (`_ai.localix/remote/set`, from the socket or the embedded bridge; a device that came through the
 relay is refused, since turning it off would end its own way in). Off, a signed-in machine holds
 no link and everything on the machine works as before. Turning it off tells the relay first,

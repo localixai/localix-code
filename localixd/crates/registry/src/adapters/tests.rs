@@ -134,6 +134,29 @@ fn json<T: serde::Serialize>(value: &T) -> serde_json::Value {
     serde_json::to_value(value).unwrap()
 }
 
+/// Codex as the daemon installs it: an npm build run with node, so its definition requires
+/// `node` already (or the path it was found at). It is given its own copy all the same, and where
+/// the system has none, the agent's command is required beside node, with its install page.
+#[test]
+fn an_adapter_that_already_requires_a_command_is_given_its_copy_too() {
+    let value = serde_json::json!({
+        "id": "codex-acp", "name": "Codex", "argv": ["node", "/agents/codex-acp/index.js"],
+        "requires": [{ "command": "node", "url": "https://nodejs.org" }],
+    });
+    let given = [serde_json::from_value::<super::HarnessDefinition>(value).unwrap()];
+    let here = super::ruled(&built_in(), &given, true);
+    assert_eq!(json(&here[0].own), serde_json::json!(["cli"]));
+    assert_eq!(here[0].requires, given[0].requires, "nothing more required");
+    let bare = super::ruled(&built_in(), &given, false);
+    assert_eq!(
+        json(&bare[0].requires),
+        serde_json::json!([
+            { "command": "node", "url": "https://nodejs.org" },
+            { "command": "codex", "url": "https://learn.chatgpt.com/docs/codex/cli" },
+        ])
+    );
+}
+
 #[test]
 fn every_adapter_names_its_agents_install_page() {
     for adapter in built_in() {

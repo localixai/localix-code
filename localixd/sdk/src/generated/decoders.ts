@@ -6361,6 +6361,11 @@ function TerminalsExitedNotification$(v: unknown): unknown {
     if (x3 < -9007199254740991) return new Fail("/signal", "expected at least -9007199254740991")
     if (x3 > 9007199254740991) return new Fail("/signal", "expected at most 9007199254740991")
   }
+  const x4 = v["closed"]
+  if (x4 !== undefined) {
+    if (!(typeof x4 === 'boolean')) return new Fail("/closed", "expected boolean")
+    if (x4 !== true) return new Fail("/closed", "expected true")
+  }
   return v
 }
 
