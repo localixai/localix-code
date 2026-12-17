@@ -10,10 +10,14 @@
  * address over the ways it opens, owner 2026-12-15: "not as a command, a small line"). Copying goes through
  * `copy` when the host owns the clipboard (a webview posts it to its host), else the browser's.
  */
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
+import { feelTouch } from '../lib/feel.ts'
 import { useEdges } from '../lib/use-edges.ts'
 import { IconButton } from './button.tsx'
+
+/** How long the copied check stays visible before returning to Copy. */
+const COPIED_MS = 2000
 
 export interface CopyCommandProps {
   readonly command: string
@@ -42,14 +46,27 @@ export function CopyButton(props: {
   readonly copy: ((text: string) => void) | undefined
 }) {
   const [copied, setCopied] = useState(false)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(
+    () => () => {
+      if (timer.current !== null) clearTimeout(timer.current)
+    },
+    [],
+  )
+  const markCopied = () => {
+    feelTouch('choice')
+    setCopied(true)
+    if (timer.current !== null) clearTimeout(timer.current)
+    timer.current = setTimeout(() => setCopied(false), COPIED_MS)
+  }
   const press = () => {
     if (props.copy) {
       props.copy(props.text)
-      setCopied(true)
+      markCopied()
       return
     }
     clipboard(props.text).then(
-      () => setCopied(true),
+      () => markCopied(),
       () => setCopied(false),
     )
   }
@@ -62,7 +79,6 @@ export function CopyButton(props: {
         // The check lands as the line is copied (`lx-pop`), the answer to the press.
         data-done={copied ? '' : undefined}
         onClick={press}
-        onBlur={() => setCopied(false)}
       />
       <span className="lx-sr" role="status">
         {copied ? 'Copied' : ''}

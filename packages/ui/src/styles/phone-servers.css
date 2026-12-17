@@ -12,7 +12,7 @@
 }
 
 .lx-server-sheet {
-  padding: var(--lx-space-3) var(--lx-space-5) var(--lx-space-8);
+  padding: var(--lx-space-3) var(--lx-space-5) max(var(--lx-space-8), env(safe-area-inset-bottom));
 }
 
 .lx-server-power {

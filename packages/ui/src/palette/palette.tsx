@@ -10,6 +10,7 @@
 import type { KeyboardEvent, RefObject } from 'react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 
+import { IconButton } from '../controls/button.tsx'
 import { FileIcon } from '../controls/file-icon.tsx'
 import { listKey } from '../controls/list-keys.ts'
 import type { ListEntry } from '../controls/option-list.tsx'
@@ -140,28 +141,49 @@ function Field(props: {
         onChange={(event) => props.type(event.target.value)}
         onKeyDown={props.onKeyDown}
       />
-      {/* Esc closes it from a keyboard; a touch screen has none to press. */}
-      {useCoarse() ? null : <kbd>esc</kbd>}
+      {/* Clear button while typed; Esc hint on desktop when empty. */}
+      {props.query !== '' ? (
+        <IconButton
+          icon="cross"
+          size="sm"
+          label="Clear search"
+          onClick={() => {
+            props.type('')
+            props.field.current?.focus({ preventScroll: true })
+          }}
+        />
+      ) : useCoarse() ? null : (
+        <kbd>esc</kbd>
+      )}
     </div>
   )
 }
 
-function Body(props: PaletteProps) {
-  const [query, setQuery] = useState('')
-  const [scope, setScope] = useState<Scope>(props.scope ?? 'All')
-  const [active, setActive] = useState(0)
-  const prefix = useId()
-  const field = useRef<HTMLInputElement>(null)
-  useEffect(() => field.current?.focus({ preventScroll: true }), [])
+function usePaletteList(props: PaletteProps, query: string, scope: Scope) {
   const all = useMemo(() => syncEntries(props.sources), [props.sources])
   const files = fileEntries(props.sources, useMatches(props.search, query))
   const counts = paletteCounts(all, files, query)
   const sections = paletteSections(all, files, query, scope)
   const picks = sections.flatMap((section) => section.entries)
   const shown = sections.flatMap((section) => section.entries.map((e) => listed(e, section.title)))
+  return { counts, picks, shown }
+}
+
+function Body(props: PaletteProps) {
+  const [query, setQuery] = useState('')
+  const [scope, setScope] = useState<Scope>(props.scope ?? 'All')
+  const [active, setActive] = useState(0)
+  const [shaking, setShaking] = useState(false)
+  const prefix = useId()
+  const field = useRef<HTMLInputElement>(null)
+  useEffect(() => field.current?.focus({ preventScroll: true }), [])
+  const { counts, picks, shown } = usePaletteList(props, query, scope)
   const pick = (index: number) => {
     const entry = picks[index]
-    if (entry === undefined) return
+    if (entry === undefined) {
+      if (query.trim() !== '') setShaking(true)
+      return
+    }
     props.close()
     entry.run()
   }
@@ -172,27 +194,32 @@ function Body(props: PaletteProps) {
   }
   const hands: KeyHands = {
     scopeBy: (by) => choose(stepScope(SCOPES, scope, by)),
-    clear: () => {
-      setQuery('')
-      setActive(0)
-    },
+    clear: () => (setQuery(''), setActive(0)),
     close: props.close,
   }
-  const keys = { count: shown.length, active, setActive, pick, close: props.close }
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     const own = paletteKeyOf(pressOf(event), query !== '')
     if (own !== null) KEY_DOES[own](hands)
-    if (own !== null || listKey(event, keys)) event.preventDefault()
+    else if (event.key === 'Enter' && shown.length === 0 && query.trim() !== '') {
+      event.preventDefault()
+      setShaking(true)
+      return
+    }
+    if (
+      own !== null ||
+      listKey(event, { count: shown.length, active, setActive, pick, close: props.close })
+    )
+      event.preventDefault()
   }
   return (
-    <div className="lx-menu-panel">
+    <div
+      className={shaking ? 'lx-menu-panel lx-shake' : 'lx-menu-panel'}
+      onAnimationEnd={() => setShaking(false)}
+    >
       <Field
         field={field}
         query={query}
-        type={(next) => {
-          setQuery(next)
-          setActive(0)
-        }}
+        type={(next) => (setQuery(next), setActive(0))}
         list={`${prefix}-list`}
         active={shown.length > 0 ? entryId(prefix, active) : undefined}
         onKeyDown={onKeyDown}

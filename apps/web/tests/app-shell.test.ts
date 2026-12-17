@@ -32,12 +32,14 @@ describe('what the platform has', () => {
     expect(tauriPlatform(capabilitiesOf(['updates'])).updates).not.toBeNull()
   })
 
-  test('a browser has no window around the page, only new windows, link menu, and resume relayout', () => {
-    const { newWindow, resume, links, ...rest } = browserPlatform
+  test('a browser has no window around the page, only new windows, link menu, resume relayout, ground and notices', () => {
+    const { newWindow, resume, links, ground, notices, ...rest } = browserPlatform
     expect(Object.values(rest).every((one) => one === null)).toBe(true)
     expect(newWindow).not.toBeNull()
     expect(resume).not.toBeNull()
     expect(links).not.toBeNull()
+    expect(ground).not.toBeNull()
+    expect(notices).not.toBeNull()
     expect(tauriPlatform(capabilitiesOf([])).newWindow).toBeNull()
     expect(tauriPlatform(capabilitiesOf(['windows'])).newWindow).not.toBeNull()
   })

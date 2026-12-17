@@ -11,14 +11,6 @@
     "core:window:allow-set-title",
     "opener:allow-reveal-item-in-dir",
     {
-      "identifier": "opener:allow-open-path",
-      "allow": [
-        {
-          "path": "**"
-        }
-      ]
-    },
-    {
       "identifier": "opener:allow-open-url",
       "allow": [
         {

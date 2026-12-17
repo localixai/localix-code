@@ -21,7 +21,9 @@
   font-family: var(--lx-font);
   font-size: var(--lx-text-base);
   line-height: var(--lx-leading);
+  font-synthesis: none;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 /*

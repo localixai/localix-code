@@ -228,6 +228,7 @@
   color: var(--lx-fg-soft);
   font-family: var(--lx-font);
   font-size: var(--lx-text-xs);
+  font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 
@@ -244,7 +245,7 @@
 .lx-down {
   position: absolute;
   inset: 0;
-  z-index: 30;
+  z-index: var(--lx-z-overlay);
   display: flex;
   flex-direction: column;
   background: var(--lx-bg);
@@ -258,7 +259,7 @@
   --lx-history-column: 40rem;
   position: absolute;
   inset: 0;
-  z-index: 30;
+  z-index: var(--lx-z-overlay);
   display: flex;
   flex-direction: column;
   background: var(--lx-bg);
@@ -562,9 +563,9 @@ img.lx-file-icon {
 
 .lx-acct[data-size='bar'] .lx-acct-pic,
 .lx-acct[data-size='bar'] .lx-acct-glyph {
-  width: 16px;
-  height: 16px;
-  font-size: 9px;
+  width: var(--lx-space-5);
+  height: var(--lx-space-5);
+  font-size: var(--lx-text-xs);
 }
 
 .lx-acct-menu:has(> .lx-acct[data-size='bar']),

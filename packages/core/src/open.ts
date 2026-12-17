@@ -22,6 +22,39 @@ import { dropSignInTerminal } from './sign-in-terminal.ts'
 
 /** How many turns a cold open shows, and a page of older history holds. */
 const TAIL_TURNS = 20
+/** Maximum number of hot open sessions kept in memory before evicting oldest idle unpinned ones. */
+const MAX_OPEN_SESSIONS = 8
+
+function touchOpen(tx: Tx, id: SessionId): void {
+  const next = tx.state.openOrder.filter((entry) => entry !== id)
+  next.push(id)
+  tx.state = { ...tx.state, openOrder: next }
+}
+
+const PINNED_TURN: Readonly<Record<SessionView['turn']['state'], boolean>> = {
+  idle: false,
+  running: true,
+  waiting: true,
+}
+
+function isPinned(tx: Tx, id: SessionId): boolean {
+  for (const route of Object.values(tx.state.routes)) {
+    if ('session' in route && route.session === id) return true
+  }
+  const live = tx.state.live[id]
+  if (live?.inFlight || (live && live.background.length > 0)) return true
+  const view = tx.state.view.open[id]
+  if (!view) return false
+  return PINNED_TURN[view.turn.state] || view.asks.length > 0
+}
+
+function evictOverflow(tx: Tx): void {
+  while (Object.keys(tx.state.live).length > MAX_OPEN_SESSIONS) {
+    const victim = tx.state.openOrder.find((id) => id in tx.state.live && !isPinned(tx, id))
+    if (!victim) return
+    closeLocal(tx, victim)
+  }
+}
 
 type Place = Pick<SessionRow, 'title' | 'cwd' | 'harness'> & { readonly turn?: SessionRow['turn'] }
 
@@ -71,7 +104,12 @@ function resume(tx: Tx, id: SessionId): void {
 
 /** Opens a session in the view and resumes it now, or once the daemon has answered. */
 export function openSession(tx: Tx, id: SessionId, cwd: string | null): void {
-  if (liveOf(tx, id)) return
+  const existing = liveOf(tx, id)
+  if (existing) {
+    touchOpen(tx, id)
+    if (!existing.resumed && tx.state.conn.greeted) resume(tx, id)
+    return
+  }
   const row = tx.state.view.sessions.find((entry) => entry.id === id)
   // A chat not listed yet (the list comes after the connection) opens in the workspace's folder
   // when it has one: the app's tab is one folder, and so is an editor's single-folder window.
@@ -81,7 +119,9 @@ export function openSession(tx: Tx, id: SessionId, cwd: string | null): void {
   if (folder === null) return log(tx, 'warn', `session ${id} is not listed; it cannot be opened`)
   const place = row ?? { title: '', cwd: folder, harness: null }
   tx.state = { ...tx.state, live: { ...tx.state.live, [id]: newLive(folder) } }
+  touchOpen(tx, id)
   emit(tx, { op: 'session.open', session: freshView(id, place, 'opening') })
+  evictOverflow(tx)
   askSignIn(tx, place.harness?.id ?? null)
   if (tx.state.conn.greeted) resume(tx, id)
 }
@@ -141,7 +181,12 @@ export function closeLocal(tx: Tx, id: SessionId): void {
   const asks = Object.fromEntries(
     Object.entries(tx.state.asks).filter(([, ask]) => ask.session !== id),
   ) as typeof tx.state.asks
-  tx.state = { ...tx.state, live: without(tx.state.live, id), asks }
+  tx.state = {
+    ...tx.state,
+    live: without(tx.state.live, id),
+    openOrder: tx.state.openOrder.filter((entry) => entry !== id),
+    asks,
+  }
 }
 
 /** The daemon's process ended: questions are gone, every session opens again on the next one. */

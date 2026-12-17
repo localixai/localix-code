@@ -577,7 +577,7 @@
 .lx-model-group {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: var(--lx-z-sticky);
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -589,7 +589,7 @@
   color: var(--lx-fg-faint);
   font-size: var(--lx-text-xs);
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--lx-track-caps);
   text-transform: uppercase;
 }
 

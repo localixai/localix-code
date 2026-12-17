@@ -32,7 +32,6 @@
 
 .lx-blur-word {
   display: inline-block;
-  will-change: transform, filter;
 }
 
 .lx-spinner {
@@ -116,20 +115,23 @@
   text-align: center;
 }
 
-/* A body that opens by its height: rows from 0fr to 1fr, the content settling down into place a
-   moment after the room opens (no blur: only transform and opacity move). */
+/* A body that opens by its height: rows from 0fr to 1fr, closing faster than it opens so a
+   dismissed disclosure never lingers (no blur: only transform and opacity move). */
 .lx-collapse {
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
   transition:
-    grid-template-rows var(--lx-duration-item) var(--lx-ease-soft),
-    opacity var(--lx-duration-micro) var(--lx-ease-standard);
+    grid-template-rows var(--lx-t-out) var(--lx-ease-exit),
+    opacity var(--lx-t-in) var(--lx-ease-exit);
 }
 
 .lx-collapse[data-open] {
   grid-template-rows: 1fr;
   opacity: 1;
+  transition:
+    grid-template-rows var(--lx-duration-item) var(--lx-ease-soft),
+    opacity var(--lx-duration-micro) var(--lx-ease-standard);
 }
 
 .lx-collapse-inner {
@@ -139,12 +141,12 @@
 
 .lx-collapse-inner > * {
   transform: translateY(-4px);
-  transition: transform var(--lx-duration-section) var(--lx-ease-soft);
+  transition: transform var(--lx-t-out) var(--lx-ease-exit);
 }
 
 .lx-collapse[data-open] > .lx-collapse-inner > * {
   transform: none;
-  transition-delay: 60ms;
+  transition: transform var(--lx-duration-section) var(--lx-ease-soft) 40ms;
 }
 
 @keyframes lx-rise {
@@ -222,27 +224,26 @@
     background: none;
     color: var(--lx-fg-soft);
   }
-  .lx-spinner {
+  .lx-spinner,
+  .lx-skeleton,
+  .lx-shake,
+  .lx-drawn {
     animation: none;
   }
-  .lx-skeleton,
+  /* Cross-fades stay at `--lx-t-fade` (150ms) because fading opacity is not vestibular motion;
+     only movement and continuous loops stop. */
   .lx-skeleton-rows,
   .lx-waiting,
   .lx-arrive {
-    animation: none;
+    animation-name: lx-fade;
+    animation-duration: var(--lx-t-fade);
   }
-  .lx-collapse,
-  .lx-collapse-inner > * {
-    transition: none;
+  .lx-collapse {
+    transition: opacity var(--lx-t-fade) var(--lx-ease-standard);
   }
   .lx-collapse-inner > * {
     transform: none;
-  }
-  :where(.lx-app, .lx-ground) *,
-  :where(.lx-app, .lx-ground) *::before,
-  :where(.lx-app, .lx-ground) *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
+    transition: none;
   }
 }
 

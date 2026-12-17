@@ -173,10 +173,9 @@ describe("the Web's image", () => {
     expect(directives['base-uri']).toEqual(["'self'"])
     expect(directives['form-action']).toEqual(["'self'"])
     expect(directives['frame-ancestors']).toEqual(["'none'"])
-    // Requests go to this origin (the session service, the relay) and to this computer's daemon.
+    // Requests go to this origin (the session service, the relay — `'self'` covers same-origin wss: in CSP3) and to this computer's daemon.
     expect(directives['connect-src']).toEqual([
       "'self'",
-      'wss://$host',
       'ws://127.0.0.1:*',
       'ws://localhost:*',
       // The page's errors (`app/.env.production` names the project; `page-errors.test.ts`).

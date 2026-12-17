@@ -81,13 +81,14 @@
   margin-left: var(--lx-space-1);
   color: var(--lx-fg-faint);
   font-size: var(--lx-text-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 .lx-agents-said,
 .lx-agents-about,
 .lx-agents-how {
   font-size: var(--lx-text-sm);
-  line-height: 18px;
+  line-height: var(--lx-leading-hint);
   overflow-wrap: anywhere;
   /* No word left alone on a last line. */
   text-wrap: pretty;

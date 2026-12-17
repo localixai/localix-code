@@ -187,6 +187,7 @@
   flex: none;
   min-width: 8ch;
   color: var(--lx-fg-faint);
+  font-variant-numeric: tabular-nums;
 }
 
 /* The mark stands by the line's first row: a wrapped line keeps it beside its clock and event. */

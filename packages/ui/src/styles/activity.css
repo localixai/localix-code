@@ -137,6 +137,7 @@ button.lx-activity-line:focus-visible > .lx-activity-chevron {
   padding: 0 var(--lx-space-2);
   background: var(--lx-code-bg);
   color: var(--lx-fg-faint);
+  font-variant-numeric: tabular-nums;
   text-align: right;
   user-select: none;
 }

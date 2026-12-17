@@ -17,7 +17,8 @@ import { CopyCommand } from '../controls/copy-command.tsx'
 import { Menu } from '../controls/menu.tsx'
 import type { MenuAsk } from '../controls/menu.tsx'
 import type { ListEntry } from '../controls/option-list.tsx'
-import { tappedLink } from '../lib/outside-link.ts'
+import { outsideLink, tappedLink } from '../lib/outside-link.ts'
+import { useCoarse } from '../lib/screen.ts'
 import { openInside } from '../web/in-app.ts'
 import { webAddress } from '../web/page-address.ts'
 
@@ -59,20 +60,24 @@ let pressed: Element | null = null
 
 /** The address a chip, terminal or chat gives, asked about as a tapped link is; a browser opens a tab. */
 export function askAboutLink(url: string, at?: Element | LinkBox | null): void {
+  const safe = outsideLink(url)
+  if (safe === null) return
   if (ask !== null) {
     const anchor = at !== undefined ? at : pressed?.isConnected === true ? pressed : null
-    ask(url, anchor)
-  } else void globalThis.open?.(url, '_blank', 'noopener,noreferrer')
+    ask(safe, anchor)
+  } else void globalThis.open?.(safe, '_blank', 'noopener,noreferrer')
 }
 
-/** The rows: in Localix Code first where it can be, then the browser. */
-const linkEntries = (inside: boolean): readonly ListEntry[] =>
-  inside
+/** The rows: in Localix Code first where it can be, then the browser, and Share on touch web. */
+const linkEntries = (inside: boolean, canShare: boolean): readonly ListEntry[] => [
+  ...(inside
     ? [
         { id: 'inside', label: 'Open in Localix Code' },
         { id: 'outside', label: 'Open in Browser' },
       ]
-    : [{ id: 'outside', label: 'Open' }]
+    : [{ id: 'outside', label: 'Open' }]),
+  ...(canShare ? [{ id: 'share', label: 'Share…' }] : []),
+]
 
 /** The box the menu stands by: a direct box, the line of the link the press was on (a link may
  *  wrap), the pressed element's, or the window's top middle with none. */
@@ -97,6 +102,9 @@ export function LinkMenu(props: {
   readonly copy: (text: string) => void
 }) {
   const { at, url } = props.asked
+  const coarse = useCoarse()
+  const canShare =
+    coarse && typeof navigator !== 'undefined' && typeof navigator.share === 'function'
   return (
     <div
       className="lx-link-anchor"
@@ -104,7 +112,7 @@ export function LinkMenu(props: {
     >
       <Menu
         label="Open Link"
-        entries={linkEntries(props.asked.inside !== null)}
+        entries={linkEntries(props.asked.inside !== null, canShare)}
         pick={(entry) => props.pick(entry.id)}
         openAsk={props.asked.ask}
         fixed
@@ -153,6 +161,12 @@ function LinkLayer({ actions }: { readonly actions: LinkActions }) {
   if (asked === null) return null
   const pick = (id: string) => {
     if (id === 'inside' && asked.inside !== null) asked.inside(asked.url)
+    else if (
+      id === 'share' &&
+      typeof navigator !== 'undefined' &&
+      typeof navigator.share === 'function'
+    )
+      void navigator.share({ url: asked.url }).catch(() => undefined)
     else void run(actions, 'opening', actions.open, asked.url)
   }
   const copy = (text: string) => void run(actions, 'copying', actions.copy, text)

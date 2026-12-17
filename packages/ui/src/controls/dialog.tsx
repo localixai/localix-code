@@ -13,16 +13,22 @@
  * the picture over its title and sentence, all centred, the buttons centred under them, and no
  * head row (Escape and its buttons close it).
  */
-import { useEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent, ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
 
 import { Icon } from '../icons/icon.tsx'
-import { CodeCells } from './code-cells.tsx'
-import { SwitchMark } from './switch.tsx'
+import { feelTouch } from '../lib/feel.ts'
 import type { IconName } from '../lib/icon-names.ts'
 import { usePhoneWindow } from '../lib/screen.ts'
+import { MOTION } from '../motion/transitions.ts'
 import { useSlots } from '../slots.tsx'
+import { CodeCells } from './code-cells.tsx'
+import { noLayer, useEscape, useFirstFocus } from './dialog-hooks.ts'
+import { SwitchMark } from './switch.tsx'
+
+export { useEscape }
 
 /**
  * A field the dialog asks to fill: its name for assistive tools and what it holds at first; with
@@ -73,45 +79,19 @@ export interface DialogProps {
   readonly onClose: () => void
 }
 
-/** A host with no layer stack: nothing to tell. */
-export function noLayer(): void {}
-
 export function Dialog(props: DialogProps) {
   const slots = useSlots()
   const useLayer = slots.useLayer ?? noLayer
   useLayer(props.open, props.onClose)
-  if (!props.open || typeof document === 'undefined') return null
-  const card = <Card {...props} />
-  if (slots.frameDialog) return slots.frameDialog(card, props.onClose)
-  return createPortal(card, document.body)
-}
-
-/**
- * The field takes the keys first; else the act, but a dangerous act never: there Cancel, so a
- * stray Return does not delete. While it is open the keys stay in it: what is under it is out of
- * reach, so a screen that takes the keys as it opens beneath the dialog gives them back. On close
- * the keys go back where they were.
- */
-export function useFirstFocus(
-  card: RefObject<HTMLElement | null>,
-  first: RefObject<HTMLElement | null>,
-  input: RefObject<HTMLInputElement | null>,
-): void {
-  useEffect(() => {
-    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const take = () => (input.current ?? first.current)?.focus({ preventScroll: true })
-    take()
-    input.current?.select()
-    const keep = (event: FocusEvent) => {
-      if (event.target instanceof Node && card.current?.contains(event.target)) return
-      take()
-    }
-    document.addEventListener('focusin', keep)
-    return () => {
-      document.removeEventListener('focusin', keep)
-      before?.focus({ preventScroll: true })
-    }
-  }, [card, first, input])
+  if (typeof document === 'undefined') return null
+  if (slots.frameDialog) {
+    if (!props.open) return null
+    return slots.frameDialog(<Card {...props} />, props.onClose)
+  }
+  return createPortal(
+    <AnimatePresence>{props.open ? <Card key="dialog" {...props} /> : null}</AnimatePresence>,
+    document.body,
+  )
 }
 
 /** What the dialog asks to fill: a code in cells, or one line of text. */
@@ -154,7 +134,10 @@ function OptionRow({ option }: { readonly option: DialogOption }) {
       role="switch"
       aria-checked={option.on}
       className="lx-dialog-option"
-      onClick={() => option.set(!option.on)}
+      onClick={() => {
+        feelTouch('toggle')
+        option.set(!option.on)
+      }}
     >
       <span>{option.label}</span>
       <SwitchMark on={option.on} />
@@ -164,6 +147,7 @@ function OptionRow({ option }: { readonly option: DialogOption }) {
 
 /** The head: its glyph, the question, and Close at the right. */
 function Head(props: {
+  readonly titleId: string
   readonly icon: IconName
   readonly title: string
   readonly close: () => void
@@ -173,7 +157,7 @@ function Head(props: {
       <span className="lx-dialog-mark" aria-hidden="true">
         <Icon name={props.icon} size={16} />
       </span>
-      <h2 id="lx-dialog-title" className="lx-dialog-title">
+      <h2 id={props.titleId} className="lx-dialog-title">
         {props.title}
       </h2>
       <button
@@ -190,13 +174,18 @@ function Head(props: {
 }
 
 /** What a dialog that asks holds: the head, then the body between two hairlines. */
-function Asked(props: { readonly dialog: DialogProps; readonly inner: ReactNode }) {
+function Asked(props: {
+  readonly titleId: string
+  readonly detailId: string
+  readonly dialog: DialogProps
+  readonly inner: ReactNode
+}) {
   const { icon, title, detail, onClose } = props.dialog
   return (
     <>
-      <Head icon={icon} title={title} close={onClose} />
+      <Head titleId={props.titleId} icon={icon} title={title} close={onClose} />
       <div className="lx-dialog-body">
-        <p id="lx-dialog-detail" className="lx-dialog-detail">
+        <p id={props.detailId} className="lx-dialog-detail">
           {detail}
         </p>
         {props.inner}
@@ -206,15 +195,20 @@ function Asked(props: { readonly dialog: DialogProps; readonly inner: ReactNode 
 }
 
 /** What a story dialog holds: its picture, its title and sentence, and what it asks, centred. */
-function Story(props: { readonly dialog: DialogProps; readonly inner: ReactNode }) {
+function Story(props: {
+  readonly titleId: string
+  readonly detailId: string
+  readonly dialog: DialogProps
+  readonly inner: ReactNode
+}) {
   const { picture, title, detail } = props.dialog
   return (
     <div className="lx-dialog-story">
       <div className="lx-dialog-picture">{picture}</div>
-      <h2 id="lx-dialog-title" className="lx-dialog-title">
+      <h2 id={props.titleId} className="lx-dialog-title">
         {title}
       </h2>
-      <p id="lx-dialog-detail" className="lx-dialog-detail">
+      <p id={props.detailId} className="lx-dialog-detail">
         {detail}
       </p>
       {props.inner}
@@ -254,18 +248,12 @@ function Acts(props: {
   )
 }
 
-/** Escape closes the dialog, before anything under it hears the key. */
-export function useEscape(close: () => void): void {
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      event.stopPropagation()
-      close()
-    }
-    document.addEventListener('keydown', onKey, true)
-    return () => document.removeEventListener('keydown', onKey, true)
-  }, [close])
+function cardMotion(still: boolean, phone: boolean) {
+  return {
+    initial: still ? { opacity: 0 } : { opacity: 0, y: phone ? 16 : -4, scale: phone ? 1 : 0.98 },
+    animate: { opacity: 1, y: 0, scale: 1, transition: still ? MOTION.fade : MOTION.in },
+    exit: { opacity: 0, transition: MOTION.out },
+  }
 }
 
 function Card(props: DialogProps) {
@@ -275,15 +263,22 @@ function Card(props: DialogProps) {
   const act = useRef<HTMLButtonElement>(null)
   const cancel = useRef<HTMLButtonElement>(null)
   const form = useRef<HTMLFormElement>(null)
+  const id = useId()
+  const titleId = `${id}-title`
+  const detailId = `${id}-detail`
+  const phone = usePhoneWindow()
+  const motionProps = cardMotion(useReducedMotion() ?? false, phone)
   useFirstFocus(form, tone === 'danger' ? cancel : act, input)
   useEscape(props.onClose)
+  useEffect(() => {
+    if (tone === 'danger') feelTouch('warning')
+  }, [tone])
   const empty = field !== undefined && (field.code ? text.length < field.code : text.trim() === '')
+  const off = busy === true || props.off === true || empty
   const submit = (event: FormEvent) => {
-    // React carries an event from a portal up its own tree: the form the dialog was opened from
-    // must not take this one as its own.
     event.preventDefault()
     event.stopPropagation()
-    if (busy || props.off || empty) return
+    if (off) return
     onYes(field ? text.trim() : undefined)
   }
   const inner = (
@@ -294,34 +289,35 @@ function Card(props: DialogProps) {
     </>
   )
   const story = props.picture !== undefined
-  // In a phone's window the dialog is a sheet from the screen's foot (`phone-dialog.css`).
-  const phone = usePhoneWindow()
   return (
-    <div
+    <motion.div
       className="lx-dialog lx-ground"
       data-phone={phone || undefined}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1, transition: MOTION.in }}
+      exit={{ opacity: 0, transition: MOTION.out }}
       onPointerDown={(event) => event.stopPropagation()}
     >
-      <form
+      <motion.form
         ref={form}
         className="lx-dialog-card"
         data-tone={tone}
         data-story={story ? '' : undefined}
         role="alertdialog"
         aria-modal="true"
-        aria-labelledby="lx-dialog-title"
-        aria-describedby="lx-dialog-detail"
+        aria-labelledby={titleId}
+        aria-describedby={detailId}
+        {...motionProps}
         onSubmit={submit}
         noValidate
       >
-        {story ? <Story dialog={props} inner={inner} /> : <Asked dialog={props} inner={inner} />}
-        <Acts
-          dialog={props}
-          off={busy === true || props.off === true || empty}
-          cancel={cancel}
-          act={act}
-        />
-      </form>
-    </div>
+        {story ? (
+          <Story titleId={titleId} detailId={detailId} dialog={props} inner={inner} />
+        ) : (
+          <Asked titleId={titleId} detailId={detailId} dialog={props} inner={inner} />
+        )}
+        <Acts dialog={props} off={off} cancel={cancel} act={act} />
+      </motion.form>
+    </motion.div>
   )
 }

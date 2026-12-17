@@ -11,6 +11,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { Draft } from '../host.tsx'
 import { useHost } from '../host.tsx'
 import { withCommand, withMention } from '../lib/composer-text.ts'
+import { feelTouch } from '../lib/feel.ts'
 import { BUSY } from '../lib/session-facts.ts'
 import { addParts, draftParts, dropLast, insertParts } from './draft-parts.ts'
 import { keyHandler } from './composer-keys.ts'
@@ -77,6 +78,7 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
   const send = () => {
     const key = newPromptKey()
     if (!ready || !key) return
+    feelTouch('send')
     host.post({ type: 'prompt', session: session.id, key, parts })
     setSent((value) => value + 1)
     clear()
@@ -84,7 +86,6 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
     suggest.close()
   }
   const stop = () => host.post({ type: 'cancel', session: session.id })
-  const press = () => (stops ? stop() : send())
   const { pick, toLevel } = useRowPicks(suggest, draft, edit)
   const onKeyDown = keyHandler({
     suggest,
@@ -94,30 +95,11 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
     send,
     openModel: options.openModel,
     enterSends: options.enterSends,
-    takeChip: () => {
-      if (draft.parts.length === 0) return false
-      update(dropLast)
-      return true
-    },
+    takeChip: () => (draft.parts.length === 0 ? false : (update(dropLast), true)),
     stops,
     stop,
   })
-  const type = (text: string, at: number, composing: boolean) => {
-    update((now) => ({ ...now, text }))
-    if (!composing) suggest.refresh(text, at)
-  }
   const { attach, restore, detach } = draftEdits(update, input)
-  /** Writes `@` at the caret and opens the popup, from the + menu. */
-  const mention = () => {
-    input.current?.focus()
-    const at = input.current?.selectionStart ?? draft.text.length
-    edit({ ...withMention(draft.text, at), parts: draft.parts })
-  }
-  /** Writes `/` at the start and opens the commands, from the + menu. */
-  const command = () => {
-    input.current?.focus()
-    edit({ ...withCommand(draft.text), parts: draft.parts })
-  }
   return {
     input,
     draft,
@@ -127,16 +109,26 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
     ready,
     stops,
     sent,
-    press,
+    press: () => (stops ? stop() : send()),
     pick,
     /** Back to a crumb's level (null: the top), from the breadcrumb. */
     jump: (scope: string | null) => toLevel({ type: 'jump', scope }),
     onKeyDown,
-    type,
+    type: (text: string, at: number, composing: boolean) => {
+      update((now) => ({ ...now, text }))
+      if (!composing) suggest.refresh(text, at)
+    },
     attach,
     restore,
     detach,
-    mention,
-    command,
+    mention: () => {
+      input.current?.focus()
+      const at = input.current?.selectionStart ?? draft.text.length
+      edit({ ...withMention(draft.text, at), parts: draft.parts })
+    },
+    command: () => {
+      input.current?.focus()
+      edit({ ...withCommand(draft.text), parts: draft.parts })
+    },
   }
 }

@@ -24,7 +24,9 @@ body {
   font-family: var(--lx-font);
   font-size: var(--lx-text-base);
   line-height: var(--lx-leading);
+  font-synthesis: none;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 #root {
@@ -35,7 +37,7 @@ body {
    catalogue scene): the view's whole height, a row the workspace fills. Everything inside is the
    workspace's own. */
 .lx-viewport {
-  height: 100dvh;
+  height: var(--viewport-height, 100dvh);
   display: flex;
 }
 

@@ -9,7 +9,7 @@
  */
 import type { Route } from '@localix-code/contracts'
 import { sessionId } from '@localix-code/contracts'
-import type { KeptPlace } from '@localix-code/ui'
+import type { Draft, KeptPlace } from '@localix-code/ui'
 
 const KEY = 'localix.web.place'
 
@@ -60,5 +60,36 @@ export function keptChat(storage: Keeping, key: string): Route | null {
     return chat === null ? null : { kind: 'session', session: chat }
   } catch {
     return null
+  }
+}
+
+/** Keeps non-empty composer drafts for this project so switching or reloading never drops text. */
+export function keepDrafts(
+  storage: Keeping,
+  key: string,
+  drafts: Readonly<Record<string, Draft>>,
+): void {
+  try {
+    storage.setItem(key, JSON.stringify(drafts))
+  } catch {
+    // Storage quota full or unavailable: ignore gracefully.
+  }
+}
+
+/** Reads previously saved composer drafts for this project; empty record if missing or invalid. */
+export function keptDrafts(storage: Keeping, key: string): Readonly<Record<string, Draft>> {
+  try {
+    const raw = JSON.parse(storage.getItem(key) ?? 'null') as Record<string, unknown> | null
+    if (raw === null || typeof raw !== 'object') return {}
+    const out: Record<string, Draft> = {}
+    for (const [id, entry] of Object.entries(raw)) {
+      if (entry === null || typeof entry !== 'object') continue
+      const item = entry as Record<string, unknown>
+      if (typeof item['text'] !== 'string' || !Array.isArray(item['parts'])) continue
+      out[id] = { text: item['text'], parts: item['parts'] as Draft['parts'] }
+    }
+    return out
+  } catch {
+    return {}
   }
 }

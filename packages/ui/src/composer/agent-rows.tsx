@@ -11,6 +11,7 @@ import type { OptionView, SessionId } from '@localix-code/contracts'
 import { SwitchMark } from '../controls/switch.tsx'
 import { useHost } from '../host.tsx'
 import { Codicon } from '../icons/icon.tsx'
+import { feelTouch } from '../lib/feel.ts'
 import { effortOption, valueName } from './model/model-catalog.ts'
 
 type Select = Extract<OptionView, { kind: 'select' }>
@@ -26,7 +27,10 @@ function SwitchRow(props: { readonly option: OptionView; readonly set: (on: bool
       aria-checked={on}
       className="lx-setting"
       onMouseDown={(event) => event.preventDefault()}
-      onClick={() => props.set(!on)}
+      onClick={() => {
+        feelTouch('toggle')
+        props.set(!on)
+      }}
     >
       <span className="lx-setting-name">{props.option.name}</span>
       <SwitchMark on={on} />

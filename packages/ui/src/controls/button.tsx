@@ -8,8 +8,8 @@
  * opens in the person's browser. `IconButton` is a square
  * glyph button whose name is its label, said to screen readers and shown on hover.
  */
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
-import { forwardRef } from 'react'
+import type { ButtonHTMLAttributes, KeyboardEvent, MouseEvent, ReactNode } from 'react'
+import { forwardRef, useEffect, useRef, useState } from 'react'
 
 import { Icon } from '../icons/icon.tsx'
 import type { IconName } from '../lib/icon-names.ts'
@@ -44,9 +44,56 @@ export interface ButtonProps extends Native {
   readonly small?: boolean | undefined
   /** Sends the form it is in; every other button is `type="button"`, so none sends one by chance. */
   readonly submit?: boolean | undefined
+  /** Busy with an async action: keeps focus via `aria-busy`/`aria-disabled`, blocks double-submit. */
+  readonly loading?: boolean | undefined
   /** Presses itself after `seconds`, a draining ring at its end (a flow's Continue). */
   readonly countdown?: Countdown | undefined
   readonly children: ReactNode
+}
+
+const PRESS_MS = 120
+
+/** Gives Enter/Space keyboard activation the same tactile press state as pointer clicks. */
+function useKeyPress(
+  disabled: boolean,
+  onKeyDown?: ButtonProps['onKeyDown'],
+  onKeyUp?: ButtonProps['onKeyUp'],
+) {
+  const [pressed, setPressed] = useState(false)
+  const release = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(
+    () => () => {
+      if (release.current !== null) clearTimeout(release.current)
+    },
+    [],
+  )
+  return {
+    pressed,
+    onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => {
+      if ((event.key === 'Enter' || event.key === ' ') && !event.repeat && !disabled) {
+        if (release.current !== null) clearTimeout(release.current)
+        setPressed(true)
+      }
+      onKeyDown?.(event)
+    },
+    onKeyUp: (event: KeyboardEvent<HTMLButtonElement>) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        if (release.current !== null) clearTimeout(release.current)
+        release.current = setTimeout(() => setPressed(false), PRESS_MS)
+      }
+      onKeyUp?.(event)
+    },
+  }
+}
+
+function ButtonLead(props: {
+  readonly loading: boolean | undefined
+  readonly icon: IconName | undefined
+  readonly mark: ReactNode
+}) {
+  if (props.loading) return <span className="lx-spinner" aria-hidden="true" />
+  if (props.icon) return <Icon name={props.icon} />
+  return props.mark ?? null
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
@@ -59,13 +106,25 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     block,
     small,
     submit,
+    loading,
     countdown,
     children,
     className,
+    onClick,
+    onKeyDown,
+    onKeyUp,
     ...rest
   },
   ref,
 ) {
+  const keyPress = useKeyPress(Boolean(loading || rest.disabled), onKeyDown, onKeyUp)
+  const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
+    if (loading) {
+      event.preventDefault()
+      return
+    }
+    onClick?.(event)
+  }
   const classes = [
     LOOK_CLASS[look],
     block ? 'lx-button-block' : null,
@@ -76,8 +135,19 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     .filter(Boolean)
     .join(' ')
   return (
-    <button ref={ref} type={submit ? 'submit' : 'button'} className={classes} {...rest}>
-      {icon ? <Icon name={icon} /> : (mark ?? null)}
+    <button
+      ref={ref}
+      type={submit ? 'submit' : 'button'}
+      className={classes}
+      aria-busy={loading || undefined}
+      aria-disabled={loading || rest['aria-disabled'] || undefined}
+      data-pressed={keyPress.pressed || undefined}
+      onClick={handleClick}
+      onKeyDown={keyPress.onKeyDown}
+      onKeyUp={keyPress.onKeyUp}
+      {...rest}
+    >
+      <ButtonLead loading={loading} icon={icon} mark={mark} />
       <span className="lx-button-label">
         {/* Words that change (Add → Adding…) roll into place; anything else stands as given. */}
         {typeof children === 'string' ? <RollingWords>{children}</RollingWords> : children}

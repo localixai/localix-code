@@ -156,7 +156,7 @@ export function Transcript(props: { readonly session: SessionView; readonly icon
   // The live failure is said over the composer, with what can be done about it.
   const failure = liveError(items, !running && session.asks.length === 0)
   const face = emptyFace(rows.length, session.history, session.open, running)
-  const activity = useActivityHost()
+  const activity = useActivityHost(session.id)
   return (
     <ActivityProvider value={activity}>
       <div className="lx-transcript">

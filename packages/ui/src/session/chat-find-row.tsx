@@ -31,7 +31,12 @@ function bringIn(chat: RefObject<HTMLElement | null>, range: Range): void {
 }
 
 /** Looks for the matches again as the conversation changes under the open row. */
-function useAgain(chat: RefObject<HTMLElement | null>, open: boolean, again: () => void): void {
+function useAgain(
+  chat: RefObject<HTMLElement | null>,
+  open: boolean,
+  session: string | undefined,
+  again: () => void,
+): void {
   const latest = useRef(again)
   latest.current = again
   useEffect(() => {
@@ -50,11 +55,17 @@ function useAgain(chat: RefObject<HTMLElement | null>, open: boolean, again: () 
       watch.disconnect()
       cancelAnimationFrame(frame)
     }
-  }, [chat, open])
+  }, [chat, open, session])
 }
 
 /** The row over the chat `chat` holds, while it is open; the window's find keys reach it. */
-export function ChatFindRow({ chat }: { readonly chat: RefObject<HTMLElement | null> }) {
+export function ChatFindRow({
+  chat,
+  session,
+}: {
+  readonly chat: RefObject<HTMLElement | null>
+  readonly session?: string | undefined
+}) {
   const [open, setOpen] = useState(false)
   const [found, setFound] = useState(NOTHING)
   const field = useRef<HTMLInputElement>(null)
@@ -90,7 +101,11 @@ export function ChatFindRow({ chat }: { readonly chat: RefObject<HTMLElement | n
     open: show,
     step: (back) => (open ? setFound(find.step(null, back)) : undefined),
   })
-  useAgain(chat, open, () => setFound(find.again()))
+  useEffect(() => {
+    if (!open) return
+    setFound(find.again())
+  }, [session, open, find])
+  useAgain(chat, open, session, () => setFound(find.again()))
   // The row's `next` is the match above, as a terminal's newest first is.
   const steps: StepTable = {
     query: (asked) => find.step({ text: asked.text, matchCase: asked.case }),

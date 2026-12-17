@@ -5,7 +5,7 @@
  * switches among all of them as one, the address keeps which is open, and the window knows how to
  * reach it. Pure: the lists come in.
  */
-import type { Computer, ComputerState } from '@localix-code/contracts'
+import type { Computer, ComputerPlatform, ComputerState } from '@localix-code/contracts'
 
 import { relayEntry } from '../machine-list.ts'
 
@@ -25,6 +25,10 @@ export interface ListedMachine {
   readonly root: string
   /** An account's computer's state (TERM-150); none for a server of this phone. */
   readonly state?: ComputerState
+  readonly platform?: ComputerPlatform
+  readonly version?: string
+  readonly seen?: number
+  readonly admission?: 'account' | 'log'
 }
 
 /** Where new chats start on a server of this phone: its system's home. */
@@ -72,6 +76,10 @@ export function listMachines({ phone, account }: MachineSources): ListedMachine[
         detail,
         root,
         ...(entry.state ? { state: entry.state } : {}),
+        ...(entry.platform !== undefined ? { platform: entry.platform } : {}),
+        ...(entry.version !== undefined ? { version: entry.version } : {}),
+        ...(entry.seen !== undefined ? { seen: entry.seen } : {}),
+        ...(entry.admission !== undefined ? { admission: entry.admission } : {}),
       })
     }),
   ]

@@ -370,7 +370,7 @@ button.lx-chip-main:focus-visible {
   position: absolute;
   bottom: calc(100% + 6px);
   left: 0;
-  z-index: 30;
+  z-index: var(--lx-z-popover);
   display: none;
   padding: var(--lx-space-1);
   border: 1px solid var(--lx-popover-border);

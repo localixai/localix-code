@@ -210,6 +210,7 @@ export function machineHost(deps: MachineHostDeps): PageClient {
   const { log } = deps
   const work = deps.workspace
   const served = deps.window
+  let liveFolder: string | null = work?.folder ?? null
   // The client's requests, once it is made: a call comes only after it is.
   const forwarded = ((method: string, params: unknown) =>
     (client.request as Forward)(method, params)) as unknown as PageClient['request']
@@ -252,7 +253,7 @@ export function machineHost(deps: MachineHostDeps): PageClient {
               ? workspaceAnswers({
                   request: parts.request,
                   post: deps.post,
-                  root: work.folder,
+                  root: liveFolder ?? work.folder,
                   ask: work.ask,
                   log,
                 })
@@ -276,9 +277,13 @@ export function machineHost(deps: MachineHostDeps): PageClient {
         : { log: (text) => log.debug(text) },
     daemonActions: pageActions(deps.actions),
     log,
-    ...(served === undefined
-      ? {}
-      : { mcp: windowServer(served, forwarded, () => work?.folder ?? null) }),
+    ...(served === undefined ? {} : { mcp: windowServer(served, forwarded, () => liveFolder) }),
   })
-  return client
+  return {
+    ...client,
+    setFolder: (folder) => {
+      liveFolder = folder
+      client.setFolder(folder)
+    },
+  }
 }

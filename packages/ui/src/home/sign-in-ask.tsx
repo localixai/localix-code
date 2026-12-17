@@ -10,6 +10,7 @@ import { useId, useState } from 'react'
 import { Button } from '../controls/button.tsx'
 import { complete, FIELDS, initialValues } from '../dock/form-fields.tsx'
 import { useHost } from '../host.tsx'
+import { outsideLink } from '../lib/outside-link.ts'
 import { sendable } from '../lib/question-steps.ts'
 
 type Values = Record<string, FieldValue>
@@ -43,7 +44,7 @@ function LinkAsked({ id, ask }: AskedProps<'link'>) {
         </Button>
         <a
           className="lx-button lx-button-ink"
-          href={ask.url}
+          href={outsideLink(ask.url) ?? undefined}
           target="_blank"
           rel="noreferrer"
           data-lx-asked=""

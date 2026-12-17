@@ -146,6 +146,16 @@ export function onPermission(tx: Tx, rpc: RpcId, params: unknown): void {
 
 type Make = (tx: Tx, id: AskId, body: NonNullable<ReturnType<typeof obj>>) => Ask | null
 
+function webUrlOf(raw: string | null): string | null {
+  if (raw === null) return null
+  try {
+    const { protocol } = new URL(raw)
+    return protocol === 'http:' || protocol === 'https:' ? raw : null
+  } catch {
+    return null
+  }
+}
+
 const MODES: { readonly [K in KnownCreateElicitationRequest['mode']]: Make } = {
   form: (tx, id, body) => {
     const { fields, skipped } = fieldsOf(child(body, 'requestedSchema'))
@@ -153,7 +163,7 @@ const MODES: { readonly [K in KnownCreateElicitationRequest['mode']]: Make } = {
     return { kind: 'form', id, message: str(body, 'message') ?? '', fields }
   },
   url: (_tx, id, body) => {
-    const url = str(body, 'url')
+    const url = webUrlOf(str(body, 'url'))
     return url === null ? null : { kind: 'link', id, message: str(body, 'message') ?? '', url }
   },
 }

@@ -26,7 +26,9 @@ export const browseOf =
     platform.links === null ? Promise.reject(new Error('no browser')) : platform.links.open(url)
 
 /** Starts each capability `platform` has; the chats' cues once a store is there. */
-export function startPlatform(platform: Platform): { readonly cues: (store: PageStore) => void } {
+export function startPlatform(platform: Platform): {
+  readonly cues: (store: PageStore) => () => void
+} {
   const { haptics, links, backKey, ground, resume, look, keeper } = platform
   if (haptics !== null) setTouchPlayer(haptics)
   if (links !== null) watchLinks(links)
@@ -38,5 +40,7 @@ export function startPlatform(platform: Platform): { readonly cues: (store: Page
   platform.followTitle?.()
   if (platform.computerFiles !== null) setComputerFiles(platform.computerFiles)
   setDevicePages(platform.pages)
-  return { cues: (store) => (haptics === null ? undefined : void watchCues(store)) }
+  return {
+    cues: (store) => (haptics === null ? () => undefined : watchCues(store)),
+  }
 }

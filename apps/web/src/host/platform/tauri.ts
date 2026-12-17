@@ -10,7 +10,7 @@ import { eventFired, openInside } from '@localix-code/ui'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
-import { openPath, openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
+import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
 
 import type { UpdatesShell } from '../app-updates.ts'
 import type { Platform } from './port.ts'
@@ -33,9 +33,21 @@ import { followTitle, openAppWindow } from './tauri-windows.ts'
 
 const warn = (text: string) => consoleLog.warn(text)
 
+/** Whether the window is currently opaque (Glass Off / Reduce Transparency / Increase Contrast). */
+function isSolidWindow(): boolean {
+  if (typeof document === 'undefined') return false
+  const { dataset } = document.documentElement
+  return (
+    dataset['level'] === 'off' ||
+    dataset['reduced'] !== undefined ||
+    dataset['contrast'] !== undefined ||
+    dataset['full'] !== undefined
+  )
+}
+
 /** The window's material under a light page or a dark one (`src-tauri`, macOS's `look`). */
 const lookWindow = (light: boolean): void =>
-  void invoke('look', { light }).catch((error: unknown) =>
+  void invoke('look', { light, solid: isSolidWindow() }).catch((error: unknown) =>
     warn(`the window's look: ${String(error)}`),
   )
 
@@ -59,7 +71,9 @@ const onDisk: OnDisk = {
   reveal: (path) =>
     void revealItemInDir(path).catch((error: unknown) => warn(`Show in Finder: ${String(error)}`)),
   open: (path) =>
-    void openPath(path).catch((error: unknown) => warn(`Open in Default App: ${String(error)}`)),
+    void invoke('open_safe_path', { path }).catch((error: unknown) =>
+      warn(`Open in Default App: ${String(error)}`),
+    ),
   // The macOS shell's `pick_folder`: the system's open panel, folders only.
   chooseFolder: (message) => invoke<string | null>('pick_folder', { title: message }),
 }

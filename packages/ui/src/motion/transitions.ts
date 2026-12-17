@@ -9,6 +9,7 @@ const EASE = {
   standard: [0.2, 0.9, 0.32, 1],
   emphasized: [0.16, 1, 0.3, 1],
   soft: [0.22, 1, 0.36, 1],
+  exit: [0.4, 0, 1, 1],
 } as const
 
 export const MOTION = {
@@ -17,9 +18,15 @@ export const MOTION = {
   item: { duration: 0.22, ease: EASE.standard },
   micro: { duration: 0.16, ease: EASE.standard },
   soft: { duration: 0.45, ease: EASE.soft },
-  /** A small thing snapping to a state: a toggle, a badge, a press released. */
-  pop: { type: 'spring', stiffness: 520, damping: 30 },
-  /** A larger thing coming to rest: a panel, a digit that rolled. */
-  settle: { type: 'spring', stiffness: 420, damping: 34 },
+  /** An overlay arriving from its anchor (popover, dialog, menu): crisp, zero bounce. */
+  in: { duration: 0.16, ease: EASE.soft },
+  /** An overlay leaving: faster than arrival, fade-only, never lingering after dismissal. */
+  out: { duration: 0.12, ease: EASE.exit },
+  /** A pure opacity cross-fade, used under reduced motion and for in-place transitions. */
+  fade: { duration: 0.15, ease: EASE.standard },
+  /** A small thing snapping to a state (toggle, badge, press release): bounce-0 critical damping. */
+  pop: { type: 'spring', stiffness: 520, damping: 44 },
+  /** A larger thing coming to rest (panel, chosen mark, toast): bounce-0 critical damping. */
+  settle: { type: 'spring', stiffness: 420, damping: 39 },
   roll: { type: 'spring', stiffness: 280, damping: 26, mass: 0.8 },
 } as const satisfies Record<string, Transition>

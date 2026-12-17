@@ -89,5 +89,7 @@ fn a_folder_is_walked_folders_first_and_a_file_is_read_whole_or_refused() {
     assert_eq!(read(&dir.join("README.md"), 25).unwrap(), "aGk=");
     let refused = read(&dir.join("src/lib/a.rs"), 4).unwrap_err();
     assert!(refused.ends_with("is over 25 MB"), "{refused}");
+    let link_refused = read(&dir.join("away"), 1024).unwrap_err();
+    assert!(link_refused.ends_with("is not a regular file"), "{link_refused}");
     std::fs::remove_dir_all(&dir).unwrap();
 }

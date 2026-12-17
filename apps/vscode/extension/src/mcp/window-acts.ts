@@ -10,7 +10,7 @@ import * as vscode from 'vscode'
 import type { WindowAct } from '@localix-code/runtime'
 import { lineOf, MOST_INPUT, textOf, typed, waitOf } from '@localix-code/runtime'
 import type { TerminalCapture } from '../context/terminal-capture.ts'
-import { relativePath, uriOf } from '../workspace-path.ts'
+import { relativePath, workspaceUriOf } from '../workspace-path.ts'
 import { waitFor } from './window-parts.ts'
 import type { WindowTabs } from './window-tabs.ts'
 
@@ -49,7 +49,7 @@ export class WindowActs {
   private async openFile(input: Input): Promise<string> {
     const path = textOf(input, 'path')
     if (path === null) throw new Error('`path` is needed to open a file')
-    return this.show(uriOf(path), lineOf(input))
+    return this.show(workspaceUriOf(path), lineOf(input))
   }
 
   private async openTerminal(input: Input): Promise<string> {
@@ -57,7 +57,7 @@ export class WindowActs {
     const workdir = textOf(input, 'workdir')
     const terminal = vscode.window.createTerminal({
       name: command ?? 'Terminal',
-      ...(workdir === null ? {} : { cwd: uriOf(workdir) }),
+      ...(workdir === null ? {} : { cwd: workspaceUriOf(workdir) }),
     })
     terminal.show(true)
     const key = this.tabs.terminalKey(terminal)

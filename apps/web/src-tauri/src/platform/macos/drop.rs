@@ -128,8 +128,20 @@ pub(super) fn allowed(roots: &[PathBuf], path: &Path) -> bool {
 fn checked(held: &State<'_, Dropped>, path: &str) -> Result<PathBuf, String> {
     let path = PathBuf::from(path);
     let roots = held.0.lock().unwrap_or_else(PoisonError::into_inner);
-    match allowed(&roots, &path) {
-        true => Ok(path),
+    if !allowed(&roots, &path) {
+        return Err(format!("{} was not dropped here", path.display()));
+    }
+    let meta = std::fs::symlink_metadata(&path).map_err(|why| format!("{}: {why}", path.display()))?;
+    if meta.file_type().is_symlink() {
+        return Err(format!("{} is a symbolic link", path.display()));
+    }
+    let canon = std::fs::canonicalize(&path).map_err(|why| format!("{}: {why}", path.display()))?;
+    let within = roots
+        .iter()
+        .filter_map(|root| std::fs::canonicalize(root).ok())
+        .any(|root| canon.starts_with(&root));
+    match within {
+        true => Ok(canon),
         false => Err(format!("{} was not dropped here", path.display())),
     }
 }

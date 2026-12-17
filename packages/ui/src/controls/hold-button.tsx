@@ -10,6 +10,7 @@
 import type { KeyboardEvent, TransitionEvent } from 'react'
 import { useState } from 'react'
 
+import { feelTouch } from '../lib/feel.ts'
 import { DrawnCheck } from './drawn-check.tsx'
 
 const HOLD_KEYS = new Set([' ', 'Enter'])
@@ -21,18 +22,23 @@ export function HoldButton(props: {
   readonly done: string
   /** `danger` for what cannot be undone; the fill takes its colour. */
   readonly look?: 'danger' | 'ink'
+  readonly disabled?: boolean
   readonly confirm: () => void
 }) {
   const [holding, setHolding] = useState(false)
   const [done, setDone] = useState(false)
+  const off = done || props.disabled === true
   const hold = () => {
-    if (!done) setHolding(true)
+    if (off) return
+    feelTouch('threshold')
+    setHolding(true)
   }
   const release = () => setHolding(false)
   const filled = (event: TransitionEvent<HTMLSpanElement>) => {
-    if (!holding || done || event.propertyName !== 'transform') return
+    if (!holding || off || event.propertyName !== 'transform') return
     setHolding(false)
     setDone(true)
+    feelTouch('done')
     props.confirm()
   }
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -50,14 +56,17 @@ export function HoldButton(props: {
       className={`lx-button lx-button-quiet lx-hold lx-hold-${look}`}
       data-holding={holding ? '' : undefined}
       data-done={done ? '' : undefined}
-      aria-disabled={done}
+      disabled={props.disabled}
+      aria-disabled={off || undefined}
       onPointerDown={(event) => {
+        if (off) return
         event.currentTarget.setPointerCapture(event.pointerId)
         hold()
       }}
       onPointerUp={release}
       onPointerCancel={release}
       onLostPointerCapture={release}
+      onBlur={release}
       onKeyDown={onKeyDown}
       onKeyUp={onKeyUp}
     >

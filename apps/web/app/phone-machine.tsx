@@ -8,12 +8,13 @@
  */
 import type { Scope } from '@localix-code/transport-relay'
 import { feelTouch, PhoneAgentsOffer, statusOf, StoppedCover } from '@localix-code/ui'
-import type { AppSettings, MachinesSlot, MachineWay } from '@localix-code/ui'
-import { useEffect, useSyncExternalStore } from 'react'
+import type { AppSettings, MachinesSlot, MachineWay, PageStore } from '@localix-code/ui'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
-import { machineLocation } from '../src/host/machine-location.ts'
+import { inPlaceHere, machineLocation } from '../src/host/machine-location.ts'
 import { machineWindow } from '../src/host/machine-window.ts'
 import type { Machines } from '../src/host/machines.ts'
+import { inPlaceRoutePort, WarmWindowPool } from '../src/host/window-pool.ts'
 import type { ListedMachine, MachineKind } from '../src/host/phone/machines.ts'
 import { listMachines } from '../src/host/phone/machines.ts'
 import { AGENT_MARKS } from '../src/host/phone/marks.ts'
@@ -44,37 +45,54 @@ function useMachines(reaches: Reaches): ListedMachine[] {
   return machinesNow(reaches)
 }
 
-/** The window of the machine the address names, built once (`machine-window.ts`): its store,
- *  its chat, its workspace, its host among the phone's `machines`, which hear the network and,
- *  under the account's `scope`, its fresh tokens. */
-export function machineParts(
-  reaches: Reaches,
-  list: readonly ListedMachine[],
-  hub: { readonly machines: Machines; readonly scope: Scope | null },
-) {
-  const location = machineLocation(list)
+export function LivePhoneMachine(props: {
+  readonly reaches: Reaches
+  readonly hub: { readonly machines: Machines; readonly scope: Scope | null }
+  readonly app: AppSettings
+  readonly cues?: ((store: PageStore) => () => void) | undefined
+}) {
+  const { reaches, hub, app, cues } = props
+  const list = useMachines(reaches)
+  const poolRef = useRef<WarmWindowPool | null>(null)
+  if (poolRef.current === null) poolRef.current = new WarmWindowPool()
+  const [, setTick] = useState(0)
+  const reroute = useCallback(() => setTick((n) => n + 1), [])
+  const location = machineLocation(list, inPlaceHere(reroute))
   const { machine, folder, kept, closed } = location
-  // A server of this phone whose localixd is too old takes a newer one from the app, then the
-  // chat connects again.
-  const retry = () => built.host.act({ type: 'daemon', action: 'retry' })
-  const install = () =>
-    void updateLocalixd(reaches.servers, machine.own, retry).catch(() => undefined)
-  const built = machineWindow({
-    at: { id: machine.id, name: machine.name, folder, kept, closed },
+  const port = inPlaceRoutePort(reroute)
+  const at = { id: machine.id, name: machine.name, folder, kept, closed }
+  const built = poolRef.current.acquire({
+    at,
     route: location.route,
-    connect: reachOf(machine, reaches),
-    ...(machine.kind === 'phone' ? { actions: { install } } : {}),
-    signOut: () =>
-      void reaches.account?.gate.signOut().then(() => globalThis.location.assign('./')),
-    // The page signs in itself: its account's acts never sign the machine out.
-    acts: reaches.account,
-    missed: () => feelTouch('error'),
-    hub,
+    port,
+    windowName: null,
+    create: () => {
+      const retry = () => made.host.act({ type: 'daemon', action: 'retry' })
+      const install = () =>
+        void updateLocalixd(reaches.servers, machine.own, retry).catch(() => undefined)
+      const made = machineWindow({
+        at,
+        route: { ...location.route, port },
+        connect: reachOf(machine, reaches),
+        ...(machine.kind === 'phone' ? { actions: { install } } : {}),
+        signOut: () =>
+          void reaches.account?.gate.signOut().then(() => globalThis.location.assign('./')),
+        acts: reaches.account,
+        missed: () => feelTouch('error'),
+        hub,
+      })
+      return made
+    },
   })
-  return { ...built, machine, location, chat: built.host }
+  const parts = { ...built, machine, location, chat: built.host }
+  return <Machine reaches={reaches} parts={parts} app={app} cues={cues} />
 }
 
-type Parts = ReturnType<typeof machineParts>
+type Parts = ReturnType<typeof machineWindow> & {
+  readonly machine: ListedMachine
+  readonly location: ReturnType<typeof machineLocation<ListedMachine>>
+  readonly chat: ReturnType<typeof machineWindow>['host']
+}
 
 /** How each kind of the phone's machines is reached, as the machines screen says it. */
 const WAYS: { readonly [K in MachineKind]: MachineWay } = { phone: 'phone', account: 'relay' }
@@ -105,17 +123,20 @@ function machinesOf(
   }
 }
 
-export function Machine(props: {
+function Machine(props: {
   readonly reaches: Reaches
   readonly parts: Parts
   /** What the app adds to Settings of its own: its updates, the hand's touches, About. */
   readonly app: AppSettings
+  /** Watches the active store for reply/done/ask haptic cues. */
+  readonly cues?: ((store: PageStore) => () => void) | undefined
 }) {
-  const { reaches, parts } = props
+  const { reaches, parts, cues } = props
   const list = useMachines(reaches)
   const { servers } = useSyncExternalStore(reaches.servers.subscribe, reaches.servers.snapshot)
   const { view } = useSyncExternalStore(parts.store.subscribe, parts.store.snapshot)
   const { machine, location, store, chat } = parts
+  useEffect(() => cues?.(store), [cues, store])
   const server =
     machine.kind === 'phone' ? servers.find((each) => each.id === machine.own) : undefined
   const sheets = useSheets(reaches, server !== undefined && !server.installed ? server.id : null)

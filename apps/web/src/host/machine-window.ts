@@ -43,7 +43,7 @@ import type { Transport } from './platform/port.ts'
 import type { PageReading } from './page-reader.ts'
 import type { PageProbes } from './platform/port.ts'
 import { machineHost } from './relay-host.ts'
-import { keepChat, keepPlace, keptChat } from './kept-place.ts'
+import { keepChat, keepDrafts, keepPlace, keptChat, keptDrafts } from './kept-place.ts'
 import { keyed, openCarried, routeOf } from './window-place.ts'
 import { memoryPort, openWindowRoute } from './window-route.ts'
 
@@ -51,7 +51,7 @@ import { memoryPort, openWindowRoute } from './window-route.ts'
 export const APP_VERSION: string = version
 
 /** Where the window stands (`machine-location.ts`): its machine, its project, its keys' prefix. */
-interface WindowAt {
+export interface WindowAt {
   readonly id: string
   readonly name: string
   readonly folder: string
@@ -110,6 +110,8 @@ export interface MachineWindow {
   readonly walk: { open: () => void }
   /** The window ends: what it set for the whole page (the pages' stop) is let go. */
   readonly dispose: () => void
+  /** Stops the window's active title & route bindings while it stays warm in the background. */
+  readonly pause?: () => void
   /** The device's pages, which the window reads a page chip from; null where it has none. */
   readonly pages: WebPages | null
 }
@@ -155,17 +157,21 @@ export function machineWindow(deps: MachineWindowDeps): MachineWindow {
   const pages = devicePages()
   // The store's intents reach the host once it is made, just below.
   const intents: { act: (intent: Intent) => void } = { act: () => undefined }
-  // The chat in front is kept for this window of this project, as its tabs are.
+  // The chat in front and unsent composer drafts are kept for this window of this project.
   const chatKey = keyed(`${at.kept}.route.${at.folder}`, name)
+  const draftsKey = keyed(`${at.kept}.drafts.${at.folder}`, name)
   // Read before the host is made: what it says on its start is kept over it.
   const kept = keptChat(storage, chatKey)
+  const drafts = keptDrafts(storage, draftsKey)
   const store = createPageStore({
     post: (intent) => intents.act(intent),
-    saved: null,
-    save: (saved) => keepChat(storage, chatKey, saved.route),
+    saved: { route: kept ?? { kind: 'home' }, drafts },
+    save: (saved) => {
+      keepChat(storage, chatKey, saved.route)
+      keepDrafts(storage, draftsKey, saved.drafts)
+    },
   })
   const lens = deps.shown ? accountLens(deps.shown, (message) => store.receive(message)) : null
-  followWindowTitle(store, at.closed ? null : at.folder, at.name)
   const asks = createWorkspaceAsks()
   const docsKey = at.closed ? `${at.kept}.docs` : `${at.kept}.docs.${at.folder}`
   const docs = createDocsStore(storage, keyed(docsKey, name), warn)
@@ -174,6 +180,8 @@ export function machineWindow(deps: MachineWindowDeps): MachineWindow {
   // Each host made for the window serves its agents the window; each one's hold on the page is
   // let go as the window ends.
   const releases: (() => void)[] = []
+  const stopTitle = followWindowTitle(store, at.closed ? null : at.folder, at.name)
+  releases.push(stopTitle)
   const served = () => {
     const window = agentWindow(
       { store, docs, act: (intent) => intents.act(intent) },
@@ -205,7 +213,8 @@ export function machineWindow(deps: MachineWindowDeps): MachineWindow {
   lens?.tell()
   const layout = createLayoutStore(storage, keyed(`${at.kept}.layout.${at.folder}`, name))
   keepWhere(storage, at, layout)
-  releases.push(openWindowRoute({ ...routeParts(deps), store, carried: routeOf(carry), kept }))
+  const stopRoute = openWindowRoute({ ...routeParts(deps), store, carried: routeOf(carry), kept })
+  releases.push(stopRoute)
   return {
     store,
     asks,
@@ -217,6 +226,10 @@ export function machineWindow(deps: MachineWindowDeps): MachineWindow {
     walk,
     dispose: () => {
       for (const release of releases.splice(0)) release()
+    },
+    pause: () => {
+      stopTitle()
+      stopRoute()
     },
     pages,
   }

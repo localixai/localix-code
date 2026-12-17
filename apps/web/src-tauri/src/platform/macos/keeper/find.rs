@@ -153,7 +153,26 @@ pub(crate) fn first(
 pub(crate) fn asked(program: &Path, home: Option<&Path>) -> Result<String, String> {
     let out = std::env::temp_dir().join(format!("localix-code-localixd-says-{}", token()));
     let failed = |why: std::io::Error| format!("{}: {why}", out.display());
-    let file = std::fs::File::create(&out).map_err(failed)?;
+    let file = {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt as _;
+            std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .mode(0o600)
+                .open(&out)
+                .map_err(failed)?
+        }
+        #[cfg(not(unix))]
+        {
+            std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&out)
+                .map_err(failed)?
+        }
+    };
     let mut command = Command::new(program);
     command.arg("--version");
     if let Some(home) = home {

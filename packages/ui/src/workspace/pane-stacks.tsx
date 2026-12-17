@@ -165,7 +165,14 @@ function ChatStack(props: {
             <ChatTabButton tab={props.tab} />
           </div>
         )}
-        <ChatFindRow chat={chatStack} />
+        <ChatFindRow
+          chat={chatStack}
+          session={
+            'session' in props.store.snapshot().route
+              ? (props.store.snapshot().route as { readonly session: string }).session
+              : undefined
+          }
+        />
         <Page store={props.store} place={placeOf(document.documentElement)} slots={props.slots} />
       </div>
       {beside ? (

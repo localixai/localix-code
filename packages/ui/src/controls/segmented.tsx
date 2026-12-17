@@ -8,8 +8,9 @@
  * (docs/ui.md "Frequent things don't animate"); under Reduce Motion it jumps too.
  */
 import type { KeyboardEvent } from 'react'
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 
+import { feelTouch } from '../lib/feel.ts'
 import { ChosenMark } from '../motion/chosen-mark.tsx'
 
 export interface SegmentedProps<T extends string> {
@@ -41,19 +42,26 @@ export function Segmented<T extends string>(props: SegmentedProps<T>) {
   // One mark per row: its id names it for the shared layout.
   const mark = useId()
   const [byPointer, setByPointer] = useState(false)
+  const buttons = useRef<(HTMLButtonElement | null)[]>([])
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const step = STEP[event.key]
-    if (step === undefined || choices.length === 0) return
+    if (choices.length === 0) return
+    let targetIndex: number | null = null
+    if (event.key === 'Home') targetIndex = 0
+    else if (event.key === 'End') targetIndex = choices.length - 1
+    else {
+      const step = STEP[event.key]
+      if (step === undefined) return
+      const at = Math.max(
+        0,
+        choices.findIndex((choice) => choice.value === value),
+      )
+      targetIndex = (at + step + choices.length) % choices.length
+    }
     setByPointer(false)
     event.preventDefault()
-    const at = Math.max(
-      0,
-      choices.findIndex((choice) => choice.value === value),
-    )
-    const next = choices[(at + step + choices.length) % choices.length]
+    const next = choices[targetIndex]
     if (next) pick(next.value)
-    const row = event.currentTarget
-    requestAnimationFrame(() => row.querySelector<HTMLElement>('[tabindex="0"]')?.focus())
+    buttons.current[targetIndex]?.focus()
   }
   return (
     <div
@@ -65,18 +73,24 @@ export function Segmented<T extends string>(props: SegmentedProps<T>) {
       onKeyDown={onKeyDown}
       onPointerDown={() => setByPointer(true)}
     >
-      {choices.map((choice) => {
+      {choices.map((choice, index) => {
         const on = choice.value === value
         return (
           <button
             key={choice.value}
+            ref={(node) => {
+              buttons.current[index] = node
+            }}
             type="button"
             role={tabs ? 'tab' : 'radio'}
             aria-selected={tabs ? on : undefined}
             aria-checked={tabs ? undefined : on}
             tabIndex={on || (value === null && choice === choices[0]) ? 0 : -1}
             className="lx-segment"
-            onClick={() => pick(choice.value)}
+            onClick={() => {
+              if (!on) feelTouch('choice')
+              pick(choice.value)
+            }}
           >
             {on ? <ChosenMark group={mark} className="lx-segment-mark" still={!byPointer} /> : null}
             <span className="lx-segment-words">

@@ -76,21 +76,16 @@ function ToastCard(props: {
         data-look={toast.look}
         initial={still ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.94 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        // It leaves quicker than it came, a little down and smaller, as a card put away.
+        // It leaves quicker than it came, fade-only so dismissal feels crisp.
         exit={
-          still
-            ? { opacity: 0, transition: { duration: 0.15 } }
-            : {
-                opacity: 0,
-                y: 10,
-                scale: 0.92,
-                transition: { duration: 0.22, ease: [0.4, 0, 1, 1] },
-              }
+          still ? { opacity: 0, transition: MOTION.fade } : { opacity: 0, transition: MOTION.out }
         }
-        transition={still ? { duration: 0.15 } : MOTION.settle}
+        transition={still ? MOTION.fade : MOTION.settle}
         onPointerEnter={() => hold(true)}
         onPointerLeave={() => hold(false)}
-        onFocus={() => hold(true)}
+        onFocus={(event) => {
+          if (event.target.matches(':focus-visible')) hold(true)
+        }}
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget)) hold(false)
         }}
@@ -100,11 +95,8 @@ function ToastCard(props: {
           <Icon name={look.icon} size={15} />
         </span>
         <span className="lx-toast-text">{toast.text}</span>
-        {look.ms === undefined ? (
-          <CloseToast id={toast.id} />
-        ) : (
-          <ToastLine ms={look.ms} held={props.held} />
-        )}
+        <CloseToast id={toast.id} />
+        {look.ms === undefined ? null : <ToastLine ms={look.ms} held={props.held} />}
       </motion.div>
     </div>
   )
@@ -122,7 +114,13 @@ function Toaster() {
   useLeaveAfter(toast?.id, look?.ms, () => toast && dismissToast(toast.id), held)
   const place = useToastPlace(toast?.id)
   return createPortal(
-    <output aria-live="polite" data-toaster="" style={place} className="lx-toaster">
+    <div
+      role={toast?.look === 'error' ? 'alert' : 'status'}
+      aria-live={toast?.look === 'error' ? 'assertive' : 'polite'}
+      data-toaster=""
+      style={place}
+      className="lx-toaster"
+    >
       <AnimatePresence initial={false}>
         {toast && look ? (
           <ToastCard
@@ -134,7 +132,7 @@ function Toaster() {
           />
         ) : null}
       </AnimatePresence>
-    </output>,
+    </div>,
     document.body,
   )
 }

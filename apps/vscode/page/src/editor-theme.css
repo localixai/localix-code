@@ -16,6 +16,7 @@
   --lx-text-xl: calc(var(--vscode-font-size, 13px) + 3px);
   --lx-editor-text: var(--vscode-editor-font-size, 13px);
   --lx-bg: var(--vscode-sideBar-background, var(--vscode-editor-background, #0b0b0b));
+  --lx-ground: var(--vscode-sideBar-background, var(--vscode-editor-background, #0b0b0b));
   --lx-fg: var(--vscode-foreground, #f4f4f2);
   --lx-fg-soft: var(--vscode-descriptionForeground, #b0b0ad);
   --lx-icon-fg: var(--vscode-icon-foreground, var(--lx-fg-soft));
@@ -34,6 +35,7 @@
     color-mix(in srgb, var(--lx-fg) 36%, transparent)
   );
   --lx-popover-bg: var(--vscode-editorWidget-background, #161615);
+  --lx-raised: var(--vscode-editorWidget-background, #161615);
   --lx-popover-fg: var(--vscode-editorWidget-foreground, var(--lx-fg));
   --lx-popover-border: var(--vscode-editorWidget-border, var(--lx-line-strong));
   --lx-shadow-color: var(--vscode-widget-shadow, rgb(0 0 0 / 0.45));
@@ -124,6 +126,7 @@
 
 :root[data-place='editor'] {
   --lx-bg: var(--vscode-editor-background, #0b0b0b);
+  --lx-ground: var(--vscode-editor-background, #0b0b0b);
 }
 
 :root[data-place='panel'] {
@@ -131,4 +134,36 @@
     --vscode-panel-background,
     var(--vscode-sideBar-background, var(--vscode-editor-background, #0b0b0b))
   );
+  --lx-ground: var(
+    --vscode-panel-background,
+    var(--vscode-sideBar-background, var(--vscode-editor-background, #0b0b0b))
+  );
+}
+
+/* Light VS Code themes need slightly firmer veils and a lighter modal scrim than dark themes. */
+body.vscode-light,
+body.vscode-high-contrast-light {
+  --lx-veil-1: var(
+    --vscode-toolbar-hoverBackground,
+    color-mix(in srgb, var(--lx-fg) 5%, transparent)
+  );
+  --lx-veil-2: var(--vscode-list-hoverBackground, color-mix(in srgb, var(--lx-fg) 9%, transparent));
+  --lx-veil-3: var(
+    --vscode-list-inactiveSelectionBackground,
+    color-mix(in srgb, var(--lx-fg) 14%, transparent)
+  );
+  --lx-veil-4: var(
+    --vscode-list-activeSelectionBackground,
+    color-mix(in srgb, var(--lx-fg) 20%, transparent)
+  );
+  --lx-scrim: var(--vscode-widget-shadow, rgb(0 0 0 / 0.24));
+}
+
+/* High-contrast VS Code themes: honour the editor's contrast borders and sharper focus ring. */
+body.vscode-high-contrast,
+body.vscode-high-contrast-light {
+  --lx-line: var(--vscode-contrastBorder, var(--lx-fg));
+  --lx-line-soft: var(--vscode-contrastBorder, color-mix(in srgb, var(--lx-fg) 45%, transparent));
+  --lx-line-strong: var(--vscode-contrastBorder, var(--lx-fg));
+  --lx-focus: var(--vscode-contrastActiveBorder, var(--vscode-focusBorder, var(--lx-fg)));
 }

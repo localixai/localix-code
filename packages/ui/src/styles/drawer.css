@@ -525,7 +525,7 @@ button.lx-places-title:active {
   left: 0;
   height: var(--lx-space-0);
   background: var(--lx-fg);
-  will-change: transform, width;
+  will-change: transform;
 }
 
 /* The pages side by side: the row scrolls sideways and snaps to a page, each page scrolls down

@@ -64,7 +64,8 @@ const releasePolicy = (): Plugin => ({
     const policy = /Content-Security-Policy "([^"]+)"/.exec(nginx)?.[1]
     if (policy === undefined) throw new Error('nginx.conf names no Content-Security-Policy')
     server.middlewares.use((request, response, next) => {
-      const host = request.headers.host ?? 'localhost'
+      const rawHost = request.headers.host ?? 'localhost'
+      const host = /^[a-zA-Z0-9.-]+(?::\d+)?$/.test(rawHost) ? rawHost : 'localhost'
       response.setHeader('Content-Security-Policy', policy.replaceAll('$host', host))
       next()
     })

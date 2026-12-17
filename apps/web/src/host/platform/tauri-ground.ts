@@ -16,8 +16,7 @@ export function isLight(appearance: string | undefined, systemLight: boolean): b
   return systemLight
 }
 
-/** Tells `tell` the page's ground now and at each change of either scheme, and, `sized`, of the
- *  window's size too (a phone's ground is not a wider window's: a Fold opened or shut). */
+/** Tells `tell` the page's ground now and at each change of either scheme, glass state, or size. */
 export function followGround(tell: (light: boolean) => void, sized = false): void {
   const media = matchMedia('(prefers-color-scheme: light)')
   const root = document.documentElement
@@ -26,7 +25,13 @@ export function followGround(tell: (light: boolean) => void, sized = false): voi
   if (sized) addEventListener('resize', say)
   new MutationObserver(say).observe(root, {
     attributes: true,
-    attributeFilter: ['data-appearance'],
+    attributeFilter: [
+      'data-appearance',
+      'data-level',
+      'data-reduced',
+      'data-contrast',
+      'data-full',
+    ],
   })
   say()
 }

@@ -15,6 +15,7 @@ import { useAgents } from '../agents-context.tsx'
 import { Button } from '../controls/button.tsx'
 import { useHost } from '../host.tsx'
 import { Icon } from '../icons/icon.tsx'
+import { outsideLink } from '../lib/outside-link.ts'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { SignInAsk } from './sign-in-ask.tsx'
 import { RunDetails, SignInRunning, screenText, useFarMachine } from './sign-in-run.tsx'
@@ -205,7 +206,7 @@ const UNDER_WAY: Draw = {
       action={
         <a
           className="lx-button lx-button-ink"
-          href={stage.url}
+          href={outsideLink(stage.url) ?? undefined}
           target="_blank"
           rel="noreferrer"
           data-lx-asked=""

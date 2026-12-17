@@ -18,17 +18,34 @@ interface Held {
   readonly host: PageClient
 }
 
+/** Maximum number of warm machine connections kept simultaneously in the LRU pool. */
+const MAX_WARM_MACHINES = 3
+
 export class Machines {
   private readonly held = new Map<string, Held>()
+
+  constructor(private readonly maxWarm: number = MAX_WARM_MACHINES) {}
 
   /** The host of `machine` in `scope`'s account (null: none): the one held, or one `open` makes. */
   host(scope: Scope | null, machine: string, open: () => PageClient): PageClient {
     const account = accountKey(scope)
     const key = `${account}\u0000${machine}`
     const held = this.held.get(key)
-    if (held) return held.host
+    if (held) {
+      // Touch for MRU ordering so frequently switched machines stay warm.
+      this.held.delete(key)
+      this.held.set(key, held)
+      return held.host
+    }
     const host = open()
     this.held.set(key, { account, host })
+    while (this.held.size > this.maxWarm) {
+      const oldestKey = this.held.keys().next().value
+      if (oldestKey === undefined || oldestKey === key) break
+      const evicted = this.held.get(oldestKey)
+      this.held.delete(oldestKey)
+      if (evicted) void evicted.host.close().catch(() => undefined)
+    }
     return host
   }
 

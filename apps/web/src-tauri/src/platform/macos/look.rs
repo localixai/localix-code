@@ -27,6 +27,17 @@ pub(super) fn effects(light: bool) -> WindowEffectsConfig {
     }
 }
 
+/// Empty effects config used when vibrancy is disabled (Glass Off / Reduce Transparency).
+pub(super) fn solid_effects() -> WindowEffectsConfig {
+    WindowEffectsConfig {
+        effects: vec![],
+        state: None,
+        radius: None,
+        color: None,
+        interactive: false,
+    }
+}
+
 /// Aligns a window's initial vibrancy material to its current system theme before first paint.
 pub(super) fn apply_initial(window: &WebviewWindow) {
     let is_light = matches!(window.theme(), Ok(Theme::Light));
@@ -35,14 +46,20 @@ pub(super) fn apply_initial(window: &WebviewWindow) {
     }
 }
 
-/// The page says whether it is light: the window takes that appearance and its material.
+/// The page says whether it is light (and optionally solid): the window takes that appearance and
+/// either its vibrancy material or clears vibrancy when the page is opaque.
 #[tauri::command]
-pub(crate) fn look(window: WebviewWindow, light: bool) {
+pub(crate) fn look(window: WebviewWindow, light: bool, solid: Option<bool>) {
     let theme = if light { Theme::Light } else { Theme::Dark };
     if let Err(error) = window.set_theme(Some(theme)) {
         eprintln!("the window's appearance was not set: {error}");
     }
-    if let Err(error) = window.set_effects(effects(light)) {
+    let config = if solid.unwrap_or(false) {
+        solid_effects()
+    } else {
+        effects(light)
+    };
+    if let Err(error) = window.set_effects(config) {
         eprintln!("the window's material was not set: {error}");
     }
 }

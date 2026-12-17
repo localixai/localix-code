@@ -26,8 +26,22 @@ function showTerminal(name: string): Thenable<unknown> {
   return Promise.resolve()
 }
 
+const REPO_SLUG = /^[\w.-]+\/[\w.-]+$/
+
+function openWebUrl(raw: string): Thenable<unknown> {
+  try {
+    const parsed = new URL(raw)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return Promise.resolve()
+    return vscode.env.openExternal(vscode.Uri.parse(parsed.toString()))
+  } catch {
+    return Promise.resolve()
+  }
+}
+
 const github = (repo: string, path: string, number: number) =>
-  vscode.env.openExternal(vscode.Uri.parse(`https://github.com/${repo}/${path}/${number}`))
+  REPO_SLUG.test(repo) && Number.isInteger(number) && number > 0
+    ? vscode.env.openExternal(vscode.Uri.parse(`https://github.com/${repo}/${path}/${number}`))
+    : Promise.resolve()
 
 const SHOWS: Shows = {
   file: (ref) => openFile(ref.path, ref.lines, false),
@@ -46,9 +60,9 @@ const SHOWS: Shows = {
   issue: (ref) => github(ref.repo, 'issues', ref.number),
   pull: (ref) => github(ref.repo, 'pull', ref.number),
   // A browser tab's chip comes only from a chat beside a browser; here its address opens.
-  page: (ref) => vscode.env.openExternal(vscode.Uri.parse(ref.url)),
+  page: (ref) => openWebUrl(ref.url),
   // A comment on a page's element comes from the app's own pages; here its page's address opens.
-  element: (ref) => vscode.env.openExternal(vscode.Uri.parse(ref.page.url)),
+  element: (ref) => openWebUrl(ref.page.url),
   // A card's chip comes only from the app's chat; the editor has no board to show.
   card: () => Promise.resolve(),
 }

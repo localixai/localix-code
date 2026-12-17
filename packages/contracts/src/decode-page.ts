@@ -20,10 +20,21 @@ const target = tagged<'kind', PageTarget>('kind', {
   chrome: fields({ kind: literal('chrome'), tab: number }),
 })
 
+/** An `http:` or `https:` URL of bounded length; rejects other schemes such as `file:` or `javascript:`. */
+const webUrl: Decoder<string> = (input) => {
+  if (typeof input !== 'string' || input.length > 8192) return null
+  try {
+    const { protocol } = new URL(input)
+    return protocol === 'http:' || protocol === 'https:' ? input : null
+  } catch {
+    return null
+  }
+}
+
 /** A page as the person saw it (`PageSeen`), the fields a `page` ref and an element's page share. */
 export const pageSeen = {
   target: orNull(target),
-  url: string,
+  url: webUrl,
   label: string,
   epoch: orNull(string),
 }
