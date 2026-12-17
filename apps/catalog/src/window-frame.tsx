@@ -9,7 +9,8 @@
  * its side put away into the rail (where it stands beside the panes; a phone's drawer is shut
  * already); `remote-off`, `offline`, `needs-update` and `not-let-in` the window while the
  * account's list says its computer cannot answer, each place saying why (TERM-150,
- * `home/machine-wait.tsx`); `computers` a window whose host lists the account's computers, for
+ * `home/machine-wait.tsx`), and `offline-offer` the same with another computer ready, offered
+ * by name; `computers` a window whose host lists the account's computers, for
  * Settings › Computers; `this-off` and `this-on` the Mac app's own computer with remote access
  * off and on (Settings › This Computer, the composer's quick switch), `first-run` the same before
  * its first-run step was answered (TERM-150); `project-…` and `chat-…` a project's new chat and an
@@ -68,6 +69,8 @@ const AWAY: Readonly<Record<string, ComputerState>> = {
   offline: { kind: 'offline', seen: Date.now() - 2 * HOUR },
   'needs-update': { kind: 'needs_update' },
   'not-let-in': { kind: 'joining' },
+  // Another computer of the account is ready: the window offers it by name.
+  'offline-offer': { kind: 'offline', seen: Date.now() - 21 * 60_000 },
 }
 
 /** The frames of the computer the host runs itself (the Mac app's): its remote access, and whether
@@ -105,7 +108,8 @@ const slotOf = (name: string): MachinesSlot | undefined => {
   if (name === 'computers') return computersSlot({ kind: 'ready' })
   if (name in HERE) return thisSlot()
   const away = AWAY[name]
-  return away === undefined ? undefined : computersSlot(away)
+  if (away === undefined) return undefined
+  return name === 'offline-offer' ? computersSlot(away, { kind: 'ready' }) : computersSlot(away)
 }
 
 function NoProject({
@@ -169,6 +173,7 @@ export type WindowState =
   | 'offline'
   | 'needs-update'
   | 'not-let-in'
+  | 'offline-offer'
   | 'computers'
   | 'this-off'
   | 'this-on'

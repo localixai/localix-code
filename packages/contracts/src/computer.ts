@@ -103,6 +103,21 @@ export type ComputerState =
   /** A machine that admits by the log: this device was not let in. */
   | { readonly kind: 'not_let_in' }
 
+/** Whether a computer in each state answers now: only a ready one can be used. */
+const ANSWERS: { readonly [K in ComputerStateKind]: boolean } = {
+  ready: true,
+  remote_off: false,
+  offline: false,
+  needs_update: false,
+  joining: false,
+  not_let_in: false,
+}
+
+/** Whether a computer in `state` can be used now; a machine with no state (one the page reaches
+ *  by itself, not through the account's list) answers for itself. */
+export const answersNow = (state: ComputerState | undefined): boolean =>
+  state === undefined || ANSWERS[state.kind]
+
 /** Where this device's own request to be let in by the account's log stands; null: none out. */
 export type Joining = 'asking' | 'refused' | null
 

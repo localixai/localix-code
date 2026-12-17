@@ -21,6 +21,7 @@ export const WINDOWS: readonly (readonly [Address, readonly string[], string])[]
   ['offline', [], 'A computer offline'],
   ['needs-update', [], 'A computer that needs an update'],
   ['not-let-in', [], 'A computer that has not let this device in'],
+  ['offline-offer', [], 'A computer offline, another ready offered'],
   ['project-remote-off', [], 'A project’s new chat, remote access off'],
   ['project-offline', [], 'A project’s new chat, its computer offline'],
   ['project-needs-update', [], 'A project’s new chat, its computer needs an update'],

@@ -42,6 +42,7 @@ function waitingIn(state: ViewState, slots: Slots) {
     self: machines?.self ?? 'This device',
     now: Date.now(),
     ...(machines?.join ? { join: machines.join } : {}),
+    ...(machines ? { others: { list: machines.list, pick: machines.pick } } : {}),
   })
 }
 

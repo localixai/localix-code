@@ -10,9 +10,22 @@
  * opens. Choosing another machine or project goes to an address that names it, which loads the
  * page anew there, the place inside the window left behind; a chat chosen with no project open
  * goes with its project's address.
+ *
+ * An address that names no machine opens the one this device used last while it can be reached;
+ * else one that is ready; one that cannot be reached only when none is (then the one used last,
+ * so what the window says is about the computer the person knows). A machine the address names
+ * is opened as it is, reachable or not: its window says why it waits, and offers one that is
+ * ready (`home/machine-wait.tsx`).
  */
-import type { WindowRoute } from '@localix-code/contracts'
-import { isRouteId, NO_PLACE, readRoute, sessionId, writeRoute } from '@localix-code/contracts'
+import type { ComputerState, WindowRoute } from '@localix-code/contracts'
+import {
+  answersNow,
+  isRouteId,
+  NO_PLACE,
+  readRoute,
+  sessionId,
+  writeRoute,
+} from '@localix-code/contracts'
 
 /** The old address's parts that named a place, read once and written in the fragment. */
 const OLD_PARTS = ['machine', 'project', 'chat'] as const
@@ -67,7 +80,31 @@ const pageHere = (): Here => ({
   mint: () => crypto.randomUUID(),
 })
 
-type Machine = { readonly id: string; readonly root: string }
+type Machine = {
+  readonly id: string
+  readonly root: string
+  /** An account's computer's state; none for a machine the page reaches by itself. */
+  readonly state?: ComputerState
+}
+
+/** The machine a window opens when its address names none, by the rule above; `last` is the id
+ *  this device used last, if any. */
+function startOf<T extends Machine>(machines: readonly T[], first: T, last: string | null): T {
+  const used = machines.find((item) => item.id === last)
+  if (used && answersNow(used.state)) return used
+  return machines.find((item) => answersNow(item.state)) ?? used ?? first
+}
+
+/** The machine this device used last: kept under the key of the list's first machine as the
+ *  page has always kept it, else under any machine's, since the account's list comes in no order
+ *  and its first may be another this time. */
+function lastUsed(machines: readonly Machine[], storage: Here['storage']): string | null {
+  for (const item of machines) {
+    const kept = storage.getItem(`${KEPT}.active.${item.id}`)
+    if (kept !== null) return kept
+  }
+  return null
+}
 
 export function machineLocation<T extends Machine>(
   machines: readonly T[],
@@ -79,8 +116,9 @@ export function machineLocation<T extends Machine>(
   const active = `${KEPT}.active.${first.id}`
   const url = new URL(here.href)
   const named = namedIn(url)
-  const target = named?.machine ?? storage.getItem(active)
-  const machine = machines.find((item) => item.id === target) ?? first
+  const asked = machines.find((item) => item.id === named?.machine)
+  const machine =
+    asked ?? startOf(machines, first, storage.getItem(active) ?? lastUsed(machines, storage))
   const kept = `${KEPT}.project.${machine.id}`
   const pathKey = (id: string) => `${kept}.ref.${id}`
   const last = storage.getItem(pathKey(projectOf(named))) ?? storage.getItem(kept) ?? machine.root

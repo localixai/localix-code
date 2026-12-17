@@ -43,8 +43,12 @@ export const READERS: WorkspaceReaders = {
   diff: never,
 }
 
-/** The account's computers as a browser lists them, the one the window is on in `state`. */
-export function computersSlot(state: ComputerState): MachinesSlot {
+/** The account's computers as a browser lists them, the one the window is on in `state`, another
+ *  (Build box) in `box`. */
+export function computersSlot(
+  state: ComputerState,
+  box: ComputerState = { kind: 'offline', seen: Date.now() - 26 * HOUR },
+): MachinesSlot {
   return {
     list: [
       {
@@ -62,7 +66,7 @@ export function computersSlot(state: ComputerState): MachinesSlot {
         detail: 'box.local',
         way: 'relay',
         version: '0.11.0',
-        state: { kind: 'offline', seen: Date.now() - 26 * HOUR },
+        state: box,
         admission: 'account',
       },
       {

@@ -6,6 +6,7 @@
  * stay on the account's page. Any number of machines: the list is filtered by a query, never cut.
  */
 import type { AccountDeviceView, ComputerStateKind } from '@localix-code/contracts'
+import { answersNow } from '@localix-code/contracts'
 
 import { ago } from '../home/app-updates.ts'
 import { STATE_WORD } from '../home/machine-words.ts'
@@ -42,16 +43,6 @@ export const REACHED: { readonly [S in MachineStatus]: boolean } = {
   offline: false,
 }
 
-/** Whether a computer in each state answers: only one that does is In use (TERM-150). */
-const ANSWERS: { readonly [K in ComputerStateKind]: boolean } = {
-  ready: true,
-  remote_off: false,
-  offline: false,
-  needs_update: false,
-  joining: false,
-  not_let_in: false,
-}
-
 /** Whether a computer in each state can be reached now (TERM-150). */
 const STATE_STATUS: { readonly [K in ComputerStateKind]: MachineStatus } = {
   ready: 'online',
@@ -69,7 +60,7 @@ function computerRow(entry: MachineEntry, current: string, now: number): Machine
   if (state === undefined) return null
   // "In use" is for the computer in use that answers; one that cannot says its state, as the
   // window does.
-  const here = entry.id === current && ANSWERS[state.kind]
+  const here = entry.id === current && answersNow(state)
   const seen = 'seen' in state && state.seen !== null ? `Last seen ${ago(state.seen, now)}` : ''
   return {
     id: entry.id,

@@ -216,3 +216,46 @@ test('the link is drawn as a button that opens the app', () => {
   act(() => root.unmount())
   element.remove()
 })
+
+test('a computer that cannot answer while another is ready offers that one by name', () => {
+  const picked: string[] = []
+  const mac: MachineEntry = {
+    id: 'mac',
+    name: 'okak’s MacBook Pro',
+    detail: '',
+    way: 'relay',
+    state: { kind: 'ready' },
+  }
+  const vm = studio({ kind: 'offline', seen: NOW - 21 * 60_000 })
+  const offered = waitingOf({
+    connection: connection('starting'),
+    entry: vm,
+    self: 'This browser',
+    now: NOW,
+    others: { list: [vm, mac], pick: (id) => picked.push(id) },
+  })
+  expect(offered).toMatchObject({
+    title: 'Studio is offline',
+    act: { label: 'Use okak’s MacBook Pro' },
+  })
+  if (offered.at === 'quiet') offered.act?.run()
+  expect(picked).toEqual(['mac'])
+  // None ready: nothing is offered; a request to be let in keeps its own press.
+  const alone = waitingOf({
+    connection: connection('starting'),
+    entry: vm,
+    self: 'This browser',
+    now: NOW,
+    others: { list: [vm, { ...mac, state: { kind: 'remote_off' } }], pick: () => undefined },
+  })
+  expect(alone).not.toHaveProperty('act')
+  const asking = waitingOf({
+    connection: connection('starting'),
+    entry: studio({ kind: 'joining' }),
+    self: 'This browser',
+    now: NOW,
+    join,
+    others: { list: [mac], pick: () => undefined },
+  })
+  expect(asking).toMatchObject({ act: { label: 'Show Request' } })
+})

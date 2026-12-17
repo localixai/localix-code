@@ -21,6 +21,10 @@
   stays in the list and says so ("Remote access is off · Turn it on in Localix Code on Studio.",
   "Studio is offline · Open Localix Code on Studio. Last seen 2 h ago.", "Studio needs an
   update"), and the window connects by itself once it is back.
+- Opening Localix Code with no place in the address opens the computer you used last while it
+  can be reached, else one that is ready, never an offline one while another is ready. When the
+  window's computer cannot answer and another can, it offers that one by name ("Use okak's
+  MacBook Pro"); a link to a chat on an offline computer still opens there and offers the same.
 - A computer that comes back is noticed at once. While the window is in front it keeps one
   request open that the relay answers as soon as the account's computers change, so remote access
   turned on again, or a computer woken, shows in the window, Settings › Computers and the head,

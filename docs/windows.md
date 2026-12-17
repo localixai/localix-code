@@ -119,6 +119,12 @@ as each is answered, so a computer turned on again is noticed with no reload; hi
 held, and the list is read again on the page's own events (the page shown, the network back, a
 connection's end). The window connects once the computer is on.
 
+An address that names no computer opens the one this device used last while it can be reached,
+else one that is ready, and one that cannot be reached only when none is (then the one used
+last, so the words are about the computer the person knows; `machine-location.ts`). A computer
+the address names opens as it is. While the window's computer cannot answer and another is
+ready, its waiting words offer that one by name (Use okak's MacBook Pro), the crumbs' own switch.
+
 Before the account and the machine have answered, the window's first frame is its own frame at
 its final geometry (`window-skeleton.tsx`): the bar naming the machine and project it last showed
 (kept as the window is made, `kept-place.ts`), the side at the width it had, the panes and the

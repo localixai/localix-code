@@ -7,7 +7,8 @@
  * (its remote access off, offline, an older version, this device not let in), or the connection
  * stopped for good, the place says what is true and the one thing to do, quietly, in the words of
  * `machine-words.ts`; on a browser on that very computer, Open Localix Code under them, the app's
- * own link to its Remote Access. The value is worked out once, where the ui's scope has the state
+ * own link to its Remote Access; and where the host has another computer that is ready, Use
+ * <its name>, the host's own switch to it. The value is worked out once, where the ui's scope has the state
  * and the host's machines (`scope.tsx`), and every place takes it from the context.
  */
 import type {
@@ -16,7 +17,7 @@ import type {
   ConnectionView,
   Phase,
 } from '@localix-code/contracts'
-import { APP_REMOTE_LINK } from '@localix-code/contracts'
+import { answersNow, APP_REMOTE_LINK } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
 import { createContext, useContext } from 'react'
 
@@ -50,6 +51,12 @@ export interface WaitingFacts {
   readonly now: number
   /** Brings this device's request to be let in back on screen, where the host has one. */
   readonly join?: () => void
+  /** The host's other computers and its way to switch to one (`MachinesSlot.pick`): one that is
+   *  ready is offered by name while this one cannot answer. */
+  readonly others?: {
+    readonly list: readonly MachineEntry[]
+    readonly pick: (id: string) => void
+  }
 }
 
 /** Whether a phase waits on an answer still to come (`starting`), or has one (`ready`). */
@@ -84,6 +91,17 @@ const ON_IT: { readonly [W in MachineWay]: boolean } = {
 
 const OPEN_APP = { label: 'Open Localix Code', href: APP_REMOTE_LINK } as const
 
+/** The press a quiet place offers: this device's request brought back where the state has one,
+ *  else another computer of the host's that is ready, by its name. */
+function actOf(facts: WaitingFacts, said: { readonly act?: string }) {
+  const { join, others, entry } = facts
+  if (said.act && join) return { label: said.act, run: join }
+  const ready = others?.list.find(
+    (other) => other.id !== entry?.id && other.state !== undefined && answersNow(other.state),
+  )
+  return ready && others ? { label: `Use ${ready.name}`, run: () => others.pick(ready.id) } : null
+}
+
 /** The host's word for the computer, when it says the computer cannot answer now. */
 function listed(facts: WaitingFacts, state: ComputerState | undefined): Waiting | null {
   if (state === undefined || facts.entry === undefined) return null
@@ -91,13 +109,13 @@ function listed(facts: WaitingFacts, state: ComputerState | undefined): Waiting 
   if (words === null) return null
   const seen = 'seen' in state && state.seen !== null ? ago(state.seen, facts.now) : null
   const said = words(facts.entry.name, facts.self.toLowerCase(), seen)
-  const { join } = facts
+  const act = actOf(facts, said)
   const opens = IN_THE_APP[state.kind] && ON_IT[facts.entry.way]
   return {
     at: 'quiet',
     title: said.title,
     hint: said.hint,
-    ...(said.act && join ? { act: { label: said.act, run: join } } : {}),
+    ...(act ? { act } : {}),
     ...(opens ? { link: OPEN_APP } : {}),
     listed: true,
   }
