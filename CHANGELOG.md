@@ -13,6 +13,11 @@
   Turn On… and Settings…. The offer under a long turn waits until you are signed in.
 - The page of one computer in Settings is headed by that computer's name, without the list's
   sentence under it; Settings › Computers keeps its own title and sentence.
+- VS Code's chat takes every change the extension sends it: a change to the account, the
+  engine, the projects, the starred models or the page's flags after the chat had opened was
+  dropped whole by the chat's reader, so a chat opened before localixd answered (the first start,
+  with the engine downloaded) kept the state of its opening; it now shows each at once. The list
+  of changes it reads is held to the full set by the compiler (`packages/contracts/src/ops.ts`).
 
 ## 0.14.0
 

@@ -89,6 +89,28 @@ describe('decodeIntent', () => {
   })
 })
 
+// A page that took its snapshot before localixd answered got the account, the machine and the
+// rest only as ops: one the decoder did not name dropped its whole batch, so the editor's page
+// never saw remote access while signed out (TERM-150).
+test('takes every op the host posts after the snapshot', () => {
+  const later = [
+    'flags',
+    'favourites',
+    'projects',
+    'machine',
+    'system',
+    'devices',
+    'account',
+    'log',
+  ]
+  for (const name of later) {
+    expect([name, decodeHostMessage({ type: 'ops', ops: [{ op: name }] })]).not.toEqual([
+      name,
+      null,
+    ])
+  }
+})
+
 describe('decodeHostMessage', () => {
   test('takes ops with known names and refuses an unknown one', () => {
     expect(decodeHostMessage({ type: 'ops', ops: [{ op: 'row.remove', id: 's' }] })).not.toBeNull()

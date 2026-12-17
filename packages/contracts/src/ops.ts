@@ -26,34 +26,46 @@ import type { DevicesView, LogView, MachineView, SystemView } from './machine.ts
 import type { LocalixAccountView } from './localix-account.ts'
 import type { TaskView, TasksStatus, TasksView } from './tasks.ts'
 
-export const OP_NAMES = [
-  'snapshot',
-  'connection',
-  'sessions',
-  'row',
-  'row.remove',
-  'session.open',
-  'session.close',
-  'session.meta',
-  'item.put',
-  'item.append',
-  'items.prepend',
-  'limits',
-  'workspace',
-  'settings',
-  'draft',
-  'agents',
-  'signin.terminal',
-  'terminal.frame',
-  'terminals.list',
-  'terminal.shown',
-  'host',
-  'tasks',
-  'task',
-  'task.remove',
-  'tasks.status',
-] as const
-export type OpName = (typeof OP_NAMES)[number]
+/** Every op by its name: the compiler holds it to the `ViewOp` union, so a new op is named here
+ *  or the build fails, and the page's decoder (`decode-host.ts`) never drops a batch that holds
+ *  one it was not told of. */
+const OP_KNOWN: { readonly [Name in ViewOp['op']]: true } = {
+  snapshot: true,
+  connection: true,
+  sessions: true,
+  row: true,
+  'row.remove': true,
+  'session.open': true,
+  'session.close': true,
+  'session.meta': true,
+  'item.put': true,
+  'item.append': true,
+  'items.prepend': true,
+  limits: true,
+  workspace: true,
+  host: true,
+  settings: true,
+  flags: true,
+  favourites: true,
+  projects: true,
+  machine: true,
+  system: true,
+  devices: true,
+  account: true,
+  tasks: true,
+  task: true,
+  'task.remove': true,
+  'tasks.status': true,
+  log: true,
+  draft: true,
+  agents: true,
+  'signin.terminal': true,
+  'terminal.frame': true,
+  'terminals.list': true,
+  'terminal.shown': true,
+}
+
+export const OP_NAMES = Object.keys(OP_KNOWN) as readonly ViewOp['op'][]
 
 export type ViewOp =
   | { readonly op: 'snapshot'; readonly state: ViewState }

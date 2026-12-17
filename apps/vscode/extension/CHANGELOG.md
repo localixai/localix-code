@@ -19,6 +19,10 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
   with Sign In…, and the globe in the chat's input offers Sign In to Turn On…. Before, nothing
   said that Remote Access exists until you had signed in.
 - This Computer's page is headed This Computer, not Computers.
+- What changed after the chat had opened (your Localix Account, the engine's state and version,
+  the projects, the starred models, the page's flags) did not reach the chat when the chat was
+  open before the engine answered, as on the first start, when localixd is downloaded: the chat
+  kept what it had at its opening until it was reopened. Each change now shows at once.
 
 ## [0.12.0] - 2026-12-17
 
