@@ -67,7 +67,7 @@
   margin: var(--lx-space-2) var(--lx-space-2) var(--lx-space-1);
   overflow: hidden;
   cursor: text;
-  touch-action: none;
+  touch-action: manipulation;
 }
 
 /* Hidden typing input: pointer-transparent so clicks, drag-selections, right-clicks and mobile

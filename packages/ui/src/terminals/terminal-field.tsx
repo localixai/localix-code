@@ -26,8 +26,12 @@ export interface TerminalFieldProps {
   /** What the key bar holds for the next key; `release` lets it go once that key is sent. */
   readonly held: Held
   readonly release: () => void
+  /** Whether the terminal screen currently holds a non-empty text selection. */
+  readonly hasSelection?: () => boolean
   /** Copies any active terminal screen selection, returning the copied text or null. */
   readonly copy?: () => string | null
+  /** Selects all visible text in the terminal screen (for ⌘A). */
+  readonly selectAll?: () => boolean
   /** Reads and pastes clipboard text (for Ctrl+Shift+V). */
   readonly pasteClipboard?: () => void
 }
@@ -54,7 +58,10 @@ function withHeld(key: TerminalKey, held: Held): TerminalKey {
 }
 
 export const TerminalField = forwardRef<HTMLTextAreaElement, TerminalFieldProps>(
-  function TerminalField({ label, secret, type, held, release, copy, pasteClipboard }, ref) {
+  function TerminalField(
+    { label, secret, type, held, release, hasSelection, copy, selectAll, pasteClipboard },
+    ref,
+  ) {
     const last = useRef(GUARD)
     const composing = useRef(false)
     const send = (keys: readonly TerminalKey[]) => {
@@ -84,9 +91,10 @@ export const TerminalField = forwardRef<HTMLTextAreaElement, TerminalFieldProps>
     const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
       if (event.nativeEvent.isComposing || event.key === 'Unidentified') return
       const handled = handleClipboardShortcut(event, {
-        selected: false,
+        selected: hasSelection?.() ?? false,
         copy: () => copy?.() ?? null,
         paste: pasteClipboard ?? null,
+        ...(selectAll ? { selectAll } : {}),
       })
       if (handled) return
       const modded = event.ctrlKey || event.altKey || event.metaKey

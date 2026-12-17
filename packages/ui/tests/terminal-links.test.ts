@@ -5,6 +5,7 @@
 import type { TerminalScreen } from '@localix-code/contracts'
 import { describe, expect, test } from 'bun:test'
 
+import { externalFileTarget } from '../src/session/links/path-link.tsx'
 import { findTerminalLink, scanLineLinks } from '../src/terminals/terminal-links.ts'
 
 const screenOf = (
@@ -60,5 +61,25 @@ describe('terminal link scanning', () => {
         { y: 1, from: 0, to: 10 },
       ],
     })
+  })
+
+  test('chat externalFileTarget makes explicit out-of-repo file paths clickable without probing', () => {
+    expect(externalFileTarget('/Users/ana/notes.md:12', '/Users/ana/repo')).toEqual({
+      path: '/Users/ana/notes.md',
+      lines: { start: 12, end: 12 },
+      folder: false,
+    })
+    expect(externalFileTarget('~/todo.txt', '/Users/ana/repo')).toEqual({
+      path: '/Users/ana/todo.txt',
+      lines: null,
+      folder: false,
+    })
+    expect(externalFileTarget('/etc/hosts', '/Users/ana/repo')).toEqual({
+      path: '/etc/hosts',
+      lines: null,
+      folder: false,
+    })
+    expect(externalFileTarget('/Users/ana/repo/src/a.ts', '/Users/ana/repo')).toBeNull()
+    expect(externalFileTarget('src/a.ts', '/Users/ana/repo')).toBeNull()
   })
 })

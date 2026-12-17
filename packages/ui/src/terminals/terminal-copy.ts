@@ -92,6 +92,19 @@ export function selectedTerminalText(
   return joined === '' ? null : joined
 }
 
+/** Selects all visible text rows inside `container` (for ⌘A in a terminal). */
+export function selectAllIn(
+  container: HTMLElement | null,
+  selection: Selection | null = typeof window === 'undefined' ? null : window.getSelection(),
+): boolean {
+  if (container === null || selection === null) return false
+  const range = document.createRange()
+  range.selectNodeContents(container)
+  selection.removeAllRanges()
+  selection.addRange(range)
+  return true
+}
+
 /** Writes the currently selected terminal text to the system clipboard, returning it if copied. */
 export function copyTerminalSelection(
   screen: Pick<TerminalScreen, 'wrapped'>,

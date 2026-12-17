@@ -25,17 +25,42 @@ const TAP = { ms: 400, px: 10 }
 const onControl = (target: EventTarget | null): boolean =>
   target instanceof Element && target.closest('button') !== null
 
-/** Focuses the hidden typing field on a plain tap/click without disrupting text selection drags. */
+/** Checks whether `point` hits a clickable link or file path inside `body`'s terminal screen
+ *  and opens it immediately; returns true when a link was opened. */
+export function openTerminalLinkAt(
+  body: HTMLElement | null,
+  screen: TerminalScreen,
+  links: TerminalLinksConfig | undefined,
+  point: { readonly x: number; readonly y: number },
+): boolean {
+  if (body === null || links === undefined) return false
+  const pre = body.querySelector<HTMLElement>('.lx-signin-screen')
+  const measure = body.querySelector<HTMLElement>('.lx-term-measure')
+  const cell = cellAtPointer(pre, measure, screen, point)
+  if (cell === null) return false
+  const hit = findTerminalLink(screen, cell, links.cwd)
+  if (hit === null) return false
+  const first = hit.marks[0]
+  const box = first ? markBox(pre, measure, first) : null
+  links.open(hit.target, box, false)
+  return true
+}
+
+/** Focuses the hidden typing field on a plain tap/click without disrupting text selection drags
+ *  or taps on terminal links/file paths. */
 export function useBodyFocus(
   body: RefObject<HTMLDivElement | null>,
   field: RefObject<HTMLTextAreaElement | null>,
   running: boolean,
-  onEngage?: () => void,
+  opts?: {
+    readonly onEngage?: () => void
+    readonly onTapAt?: (point: { readonly x: number; readonly y: number }) => boolean
+  },
 ) {
   const touch = useRef<{ x: number; y: number; at: number } | null>(null)
   const onClick = (event: MouseEvent<HTMLDivElement>) => {
     if (!running || onControl(event.target) || hasSelectionIn(body.current)) return
-    onEngage?.()
+    opts?.onEngage?.()
     field.current?.focus({ preventScroll: true })
   }
   const onTouchStart = (event: TouchEvent<HTMLDivElement>) => {
@@ -49,14 +74,20 @@ export function useBodyFocus(
     const began = touch.current
     const one = event.changedTouches[0]
     touch.current = null
-    if (!running || began === null || one === undefined || onControl(event.target)) return
+    if (began === null || one === undefined || onControl(event.target)) return
     const still = Math.hypot(one.clientX - began.x, one.clientY - began.y) < TAP.px
     if (!still || event.timeStamp - began.at > TAP.ms) return
     if (hasSelectionIn(body.current)) return
+    // Open tapped URLs/file paths before focusing the keyboard (preventDefault would drop click).
+    if (opts?.onTapAt?.({ x: one.clientX, y: one.clientY })) {
+      event.preventDefault()
+      return
+    }
+    if (!running) return
     const input = field.current
     if (input === null) return
     event.preventDefault()
-    onEngage?.()
+    opts?.onEngage?.()
     if (document.activeElement === input) input.blur()
     input.focus({ preventScroll: true })
   }
@@ -129,7 +160,6 @@ export function useScreenLinks(
   useEffect(() => setHovered(null), [screen.lines])
   const hitAt = (event: MouseEvent): TerminalLink | null => {
     if (links === undefined) return null
-    if (links.mouse && !event.metaKey && !event.ctrlKey) return null
     const cell = cellAtPointer(pre.current, measure.current, screen, {
       x: event.clientX,
       y: event.clientY,

@@ -19,6 +19,7 @@ import { memo, useRef } from 'react'
 import {
   copyTerminalSelection,
   hasSelectionIn,
+  selectAllIn,
   selectedTerminalText,
 } from '../terminals/terminal-copy.ts'
 import type { TerminalLinksConfig } from '../terminals/terminal-interact.ts'
@@ -240,6 +241,7 @@ export function TerminalScreen({
       selected: hasSelectionIn(pre.current),
       copy: () => copyTerminalSelection(screen, pre.current),
       paste: type === null ? null : () => pasteFromClipboard(type),
+      selectAll: () => selectAllIn(pre.current),
     })
     if (handled || (tabMoves && event.key === 'Tab')) return
     const key = type ? keyOf(event) : null

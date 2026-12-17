@@ -17,8 +17,14 @@ import { useCoarse } from '../lib/screen.ts'
 import { endedText, TerminalFloating, TerminalHead, TerminalSaid } from './terminal-chrome.tsx'
 import { TerminalField } from './terminal-field.tsx'
 import { TerminalFind } from './terminal-find.tsx'
+import { hasSelectionIn, selectAllIn } from './terminal-copy.ts'
 import type { TerminalLinksConfig } from './terminal-interact.ts'
-import { useBodyFocus, useTerminalClipboard, useTerminalLinks } from './terminal-interact.ts'
+import {
+  openTerminalLinkAt,
+  useBodyFocus,
+  useTerminalClipboard,
+  useTerminalLinks,
+} from './terminal-interact.ts'
 import { TerminalKeysBar } from './terminal-keys-bar.tsx'
 import { terminalName } from './terminal-name.ts'
 import type { PadState } from './terminal-pad.ts'
@@ -109,7 +115,11 @@ function TerminalBody(props: {
   readonly refit: () => void
   readonly onFocusBack: () => void
 }) {
-  const focus = useBodyFocus(props.body, props.field, props.running)
+  const focus = useBodyFocus(props.body, props.field, props.running, {
+    onTapAt: (point) =>
+      openTerminalLinkAt(props.body.current, props.shown.screen, props.links, point),
+  })
+  const screenEl = () => props.body.current?.querySelector<HTMLElement>('.lx-signin-screen') ?? null
   return (
     /* Plain taps/clicks focus the hidden typing field; drags and long-presses select text. */
     /* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */
@@ -139,7 +149,9 @@ function TerminalBody(props: {
           type={props.type}
           held={props.held}
           release={props.release}
+          hasSelection={() => hasSelectionIn(screenEl())}
           copy={props.copy}
+          selectAll={() => selectAllIn(screenEl())}
           pasteClipboard={props.paste}
         />
       ) : null}

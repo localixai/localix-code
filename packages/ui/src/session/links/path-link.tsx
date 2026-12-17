@@ -9,9 +9,35 @@ import type { ReactNode } from 'react'
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
 
 import { useHost } from '../../host.tsx'
-import { bareSpans } from '../../lib/linkify.ts'
+import { bareSpans, splitLines } from '../../lib/linkify.ts'
 import { useMaybeSessionScope } from '../session-context.tsx'
 import { FileAnchor } from './file-anchor.tsx'
+
+const HOME_DIR = /^(\/(?:Users|home)\/[^/]+)/
+const EXT_RE = /\.[a-zA-Z]\w{0,11}$/
+const EXTERNAL_ROOT = /^\/(?:Users|home|tmp|etc|var|opt|private)\/\S+/
+
+const resolveExternal = (raw: string, base: string | null): string | null => {
+  if (raw.length < 3 || raw.startsWith('//') || raw.endsWith('/')) return null
+  if (raw.startsWith('/')) return raw
+  if (!raw.startsWith('~/') || base === null) return null
+  const home = HOME_DIR.exec(base)?.[1]
+  return home ? `${home}/${raw.slice(2)}` : null
+}
+
+/** Resolves an explicit absolute or `~/...` file path outside `base` without background directory
+ *  probing (avoids macOS folder permission prompts while keeping external files clickable). */
+export function externalFileTarget(
+  text: string,
+  base: string | null,
+): { readonly path: string; readonly lines: LinkHit['lines']; readonly folder: false } | null {
+  const { path: raw, lines } = splitLines(text.trim())
+  const resolved = resolveExternal(raw, base)
+  if (resolved === null) return null
+  if (base !== null && resolved.startsWith(`${base.replace(/\/+$/, '')}/`)) return null
+  if (!EXT_RE.test(resolved) && lines === null && !EXTERNAL_ROOT.test(resolved)) return null
+  return { path: resolved, lines, folder: false }
+}
 
 /** The host's answer for a written path: undefined while asked, a hit with `path` null for none. */
 function useLinkHit(text: string): LinkHit | undefined {
@@ -32,9 +58,13 @@ export interface PathLinkProps {
 }
 
 export function PathLink({ text, children, label, code = false }: PathLinkProps) {
+  const base = useMaybeSessionScope()?.cwd ?? null
   const hit = useLinkHit(text)
-  if (!hit || hit.path === null) return children
-  const target = { path: hit.path, lines: hit.lines, folder: hit.folder }
+  const target =
+    hit && hit.path !== null
+      ? { path: hit.path, lines: hit.lines, folder: hit.folder }
+      : externalFileTarget(text, base)
+  if (target === null) return children
   return label === undefined ? (
     <FileAnchor target={target} code={code} />
   ) : (

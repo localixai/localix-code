@@ -4,7 +4,15 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import { charCount, charsOf, isCopyChord, isPasteChord } from '../src/controls/terminal-keys.ts'
+import type { KeyboardEvent } from 'react'
+
+import {
+  charCount,
+  charsOf,
+  isCopyChord,
+  isPasteChord,
+  keyOf,
+} from '../src/controls/terminal-keys.ts'
 import { joinSelectedRows } from '../src/terminals/terminal-copy.ts'
 import {
   flingStep,
@@ -47,6 +55,17 @@ const chord = (
   ...mods,
 })
 
+const macMetaEvent = (key: string, code: string) =>
+  ({
+    key,
+    code,
+    metaKey: true,
+    ctrlKey: false,
+    altKey: false,
+    shiftKey: false,
+    nativeEvent: { isComposing: false },
+  }) as unknown as KeyboardEvent
+
 describe('terminal clipboard chords and fast ASCII char counting', () => {
   test('recognizes Cmd+C/V on Mac and Ctrl+Shift+C/V everywhere without hijacking Ctrl+C', () => {
     expect(isCopyChord(chord('KeyC', { meta: true }), true)).toBe(true)
@@ -56,6 +75,40 @@ describe('terminal clipboard chords and fast ASCII char counting', () => {
     expect(isCopyChord(chord('KeyC', { ctrl: true }), false)).toBe(false)
     expect(isPasteChord(chord('KeyV', { meta: true }), true)).toBe(true)
     expect(isPasteChord(chord('KeyV', { ctrl: true, shift: true }), false)).toBe(true)
+  })
+
+  test('maps macOS Cmd+Backspace and Cmd+Left/Right to Ctrl+U / Ctrl+A / Ctrl+E', () => {
+    const prev = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: { platform: 'MacIntel', userAgent: 'Macintosh' },
+    })
+    try {
+      expect(keyOf(macMetaEvent('Backspace', 'Backspace'))).toEqual({
+        type: 'key',
+        code: 'KeyU',
+        text: null,
+        mods: { shift: false, ctrl: true, alt: false, meta: false },
+        optionMeta: false,
+      })
+      expect(keyOf(macMetaEvent('ArrowLeft', 'ArrowLeft'))).toEqual({
+        type: 'key',
+        code: 'KeyA',
+        text: null,
+        mods: { shift: false, ctrl: true, alt: false, meta: false },
+        optionMeta: false,
+      })
+      expect(keyOf(macMetaEvent('ArrowRight', 'ArrowRight'))).toEqual({
+        type: 'key',
+        code: 'KeyE',
+        text: null,
+        mods: { shift: false, ctrl: true, alt: false, meta: false },
+        optionMeta: false,
+      })
+    } finally {
+      if (prev) Object.defineProperty(globalThis, 'navigator', prev)
+      else Reflect.deleteProperty(globalThis, 'navigator')
+    }
   })
 
   test('counts plain ASCII and multi-codepoint graphemes accurately', () => {
