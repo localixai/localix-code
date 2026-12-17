@@ -2,14 +2,18 @@
  * The page's state and its side of the bridge, apart from where messages come from: the view
  * state (kept by the same reducer as the host's), the route, composer drafts, and the signals the
  * ui listens to. The host's messages are applied as they come, and the page is told at most once
- * a frame, so a fast stream of `item.append` costs one render per frame. `main.tsx` connects it
- * to the editor; the dev page connects it to a fake host.
+ * a frame, so a fast stream of `item.append` costs one render per frame; a window that draws no
+ * frame (hidden, or behind other windows) is told all the same (`nextFrame`), since not every
+ * listener draws: the system's notices, the window's title and the Mac's engine following the
+ * app's account hear the store with the window behind. `main.tsx` connects it to the editor; the
+ * dev page connects it to a fake host.
  */
 import type { HostMessage, Intent, Route, ViewState } from '@localix-code/contracts'
 import type { AskedScreen, Draft, UiHost } from '../host.tsx'
 import { EMPTY_DRAFT } from '../host.tsx'
 import { applyAll, EMPTY_STATE } from '@localix-code/view'
 
+import { nextFrame } from '../lib/next-frame.ts'
 import { createLinkCache } from './links.ts'
 import { createSignals } from './signals.ts'
 
@@ -50,14 +54,15 @@ export function createPageStore({ post, saved, save }: StoreOptions): PageStore 
   let drafts: Record<string, Draft> = { ...saved?.drafts }
   const listeners = new Set<() => void>()
   const signals = createSignals()
-  let frame: number | null = null
+  let due = false
   let saving: ReturnType<typeof setTimeout> | undefined
   const links = createLinkCache(post)
 
   const notify = () => {
-    if (frame !== null) return
-    frame = requestAnimationFrame(() => {
-      frame = null
+    if (due) return
+    due = true
+    nextFrame(() => {
+      due = false
       for (const listener of listeners) listener()
     })
   }

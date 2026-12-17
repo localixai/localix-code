@@ -1,11 +1,13 @@
 /**
  * The page's side of `links`: which paths written in the transcript are files. A path is asked
  * once per folder; the paths first read in one frame go to the host as one `links` intent per
- * folder, and its answer is remembered and told to the anchors waiting on it. A path the host did
- * not answer stays unasked-for-again and draws as written.
+ * folder, sent in a window that draws no frame too (`nextFrame`), since a path read is marked
+ * asked and never asked again. Its answer is remembered and told to the anchors waiting on it. A
+ * path the host did not answer stays unasked-for-again and draws as written.
  */
 import type { HostMessage, Intent, LinkHit } from '@localix-code/contracts'
 import type { LinkSource } from '../host.tsx'
+import { nextFrame } from '../lib/next-frame.ts'
 
 /** Remembered answers, at most; past it the oldest go (a long session writes many paths). */
 const MAX_REMEMBERED = 4000
@@ -20,10 +22,10 @@ export function createLinkCache(post: (intent: Intent) => void): LinkCache {
   const known = new Map<string, LinkHit | null>()
   const waiting = new Map<string | null, Set<string>>()
   const listeners = new Set<() => void>()
-  let frame: number | null = null
+  let due = false
 
   const flush = () => {
-    frame = null
+    due = false
     for (const [base, texts] of waiting) post({ type: 'links', base, candidates: [...texts] })
     waiting.clear()
   }
@@ -32,7 +34,9 @@ export function createLinkCache(post: (intent: Intent) => void): LinkCache {
     const texts = waiting.get(base) ?? new Set<string>()
     texts.add(text)
     waiting.set(base, texts)
-    frame ??= requestAnimationFrame(flush)
+    if (due) return
+    due = true
+    nextFrame(flush)
   }
   const forget = () => {
     for (const key of known.keys()) {
