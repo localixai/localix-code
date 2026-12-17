@@ -1,6 +1,6 @@
 /**
- * The chat's webviews: the sidebar view (`localix.chat`) and editor tabs, each a page with its
- * own `ViewId` in the `ViewHub`. Every page loads the built bundle under the strict CSP, reads
+ * The chat's webviews: the sidebar view (`localix.chat`, handed over by `ChatView`) and editor
+ * tabs, each a page with its own `ViewId` in the `ViewHub`. Every page loads the built bundle under the strict CSP, reads
  * only `dist/webview`, `media` and the icon theme extensions' folders, and keeps its state while hidden. What a page sends is handed
  * on raw, to be parsed by the caller (S18); a page closed is reported once.
  */
@@ -11,11 +11,11 @@ import { viewId } from '@localix-code/contracts'
 import * as vscode from 'vscode'
 
 import { iconThemeRoots } from '../icons/icon-themes.ts'
+import { CHAT_VIEW } from './chat-view.ts'
 import type { Place } from './page-html.ts'
 import { pageHtml } from './page-html.ts'
 import type { ViewHub } from './view-hub.ts'
 
-const CHAT_VIEW = 'localix.chat'
 const PANEL_TYPE = 'localix.panel'
 
 function makeViewId(raw: string): ViewId {
@@ -32,7 +32,7 @@ export interface PageEvents {
   readonly closed: (view: ViewId, returns: boolean) => void
 }
 
-export class ChatPages implements vscode.WebviewViewProvider {
+export class ChatPages {
   private panels = 0
   /** Editor tabs by view, and the one the person used last, for where a command's parts go. */
   private readonly open = new Map<ViewId, vscode.WebviewPanel>()
@@ -58,16 +58,11 @@ export class ChatPages implements vscode.WebviewViewProvider {
   ) {}
 
   register(): vscode.Disposable {
-    return vscode.Disposable.from(
-      vscode.window.registerWebviewViewProvider(CHAT_VIEW, this, {
-        webviewOptions: { retainContextWhenHidden: true },
-      }),
-      this.panelChanged,
-      this.shown,
-    )
+    return vscode.Disposable.from(this.panelChanged, this.shown)
   }
 
-  resolveWebviewView(view: vscode.WebviewView): void {
+  /** Draws the chat into the sidebar's view, whatever was in its webview before. */
+  takeView(view: vscode.WebviewView): void {
     this.sidebarView = view
     view.badge = this.badged
     view.onDidChangeVisibility(() => this.shown.fire())

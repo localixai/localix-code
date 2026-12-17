@@ -23,7 +23,7 @@ export function RemoteStep() {
   const remote = useRemoteAccess()
   const asked = usePageFlag(REMOTE_FLAGS.step)
   const [stage, setStage] = useState<Stage>('ask')
-  const asks = remote !== null && !remote.on && !remote.phone && asked.known && !asked.on
+  const asks = remote?.account === 'in' && !remote.on && !remote.phone && asked.known && !asked.on
   if (stage === 'on')
     return (
       <Dialog

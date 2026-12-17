@@ -523,6 +523,10 @@ weight goes no further than 500 on a control and 600 on a title.
   and its × on Send: the clock in `--orange` (`--red` from 95%), `Approaching weekly usage limit`
   (`Weekly usage limit reached` when full), dim `Resets Mon, Dec 7, 9:00 PM`, Details (opens the
   usage panel) and ×, which hides it until the figure changes.
+- **The line over the composer** (`dock/alert-line.tsx`: a sign-in wanted, a chat that did not
+  start, a limit near) says all of itself in any width: its words wrap to as many lines as they
+  need, never cut, faded or scrolled away, and its action and × stay whole at its end
+  (`apps/catalog/tests/alert-wrap.e2e.test.ts`). What says what is wrong is read whole.
 - **The chat's corner** has New Conversation and History, both icon buttons. History is the
   window's menu under its button: the project's chats newest first, up to 30, one item each
   with its title and, as its second line, the agent and when it changed ("Working" while it
@@ -1146,6 +1150,12 @@ The tokens set the timings (the kit's `tokens.css`); a component never picks its
   browser on that computer, or any device from afar, has an empty section: only the computer can
   turn it on. The one model and its words are `machines/remote-access.tsx` (`REMOTE_WORDS`); the
   composer's quick switch, the turn's hint and the desktop's first run read it too, no fourth copy.
+  Signed out of the Localix Account (`signedOut`, `needsLogin`), the row is Remote Access with
+  "Sign in to your Localix Account to use this computer's agents from your phone or another
+  browser." and Sign In…, a push button that starts the account's own sign-in
+  (`home/sign-in-page.ts`); while signing in, "Signing in…" and no button. Signed out, the quick
+  switch stays, quiet, its menu headed "Remote Access Is Off" with Sign In to Turn On… and
+  Settings…; the turn's hint and the first run wait until the account is signed in.
 - **The quick switch** sits at the right end of the composer's row, after the pickers and before
   the usage ring (`composer/remote-switch.tsx`): an `IconButton` with the globe glyph, the soft
   ink while off ("Remote Access Is Off"), the text's ink while on (`lit`, "Remote Access Is On"),
@@ -1161,7 +1171,9 @@ The tokens set the timings (the kit's `tokens.css`); a component never picks its
   by a page flag (`remote-access.hint-done`, `remote-access.asked`) on every client.
 - **A page inside a section takes the section's head**: "Machines › This Mac › Log" in place of
   the title and its line, each step above the last a way back and Back one step up
-  (`section-head.tsx`, `StepScope`); no page draws a second head under it.
+  (`section-head.tsx`, `StepScope`); no page draws a second head under it. Where the panel's own
+  head holds the way (a narrow panel, the editor's), the section under it is headed by the page
+  it stands on, a computer's page by that computer's name, never the list's title and its line.
 - **A log is a console in the page** (`home/daemon-log.tsx`): no frame round it; one bar of
   Filter, Wrap Lines, Copy Lines and Follow over a hairline; each line its quiet time, a glyph for
   a warning or an error (in their colours), its event and its soft fields; unwrapped, a long line

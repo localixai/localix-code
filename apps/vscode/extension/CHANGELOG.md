@@ -5,6 +5,29 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-17
+
+### Fixed
+
+- In a folder you have not trusted (Restricted Mode) the extension was off without a word: no
+  icon, no chat. Its chat is now there and says why it waits, "Localix Code works in a folder you
+  trust: its agents read, edit and run commands here.", with Trust This Folder…, the editor's own
+  trust editor; every command says the same. Nothing else runs there: localixd is neither looked
+  for, downloaded nor started, no agent runs, and no setting of the folder is read. Once you trust
+  the folder, the chat starts in the same window, with no reload.
+- The line over the chat's input ("No coding agent runs on this computer yet.") wraps in a narrow
+  panel instead of being cut, and Add Agent… stays whole.
+- Signed out of your Localix Account, Settings › Computers › This Computer shows Remote Access
+  with Sign In…, and the globe in the chat's input offers Sign In to Turn On…. Before, nothing
+  said that Remote Access exists until you had signed in.
+- This Computer's page is headed This Computer, not Computers.
+- What changed after the chat had opened (your Localix Account, the engine's state and version,
+  the projects, the starred models, the page's flags) did not reach the chat when the chat was
+  open before the engine answered, as on the first start, when localixd is downloaded: the chat
+  kept what it had at its opening until it was reopened. Each change now shows at once.
+- While the chat's panel is closed or hidden it still takes what the engine sends, so it is up
+  to date the moment you open it.
+
 ## [0.12.0] - 2026-12-17
 
 ### Added

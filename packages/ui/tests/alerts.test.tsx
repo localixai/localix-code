@@ -1,8 +1,8 @@
 /**
  * The one line over the composer: an agent that is not signed in is offered its sign-in from its
  * state, before anything is sent, and the offer goes once it says it is signed in; a live failure
- * says its reason with Retry; the sign-in comes first; words longer than the line stay on one line
- * that scrolls sideways.
+ * says its reason with Retry; the sign-in comes first; words longer than the line stay whole, wrapped
+ * (their layout is held in the catalogue, `alert-wrap.e2e.test.ts`).
  */
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { Window } from 'happy-dom'
@@ -206,7 +206,7 @@ test('the sign-in comes before a failure', async () => {
   expect(words(root)).toBe('Claude Code is not signed in')
 })
 
-test('words longer than the line stay whole, on one line that scrolls', async () => {
+test('words longer than the line stay whole, wrapped in the line', async () => {
   const long = 'x'.repeat(400)
   const { root, show } = await shown(null)
   await show(inputs({ items: [failed(long)] }))

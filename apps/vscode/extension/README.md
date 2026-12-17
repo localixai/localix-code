@@ -34,6 +34,12 @@ It works in VS Code 1.96 and later and in editors built on it (Cursor, Windsurf,
 In a Remote-SSH, WSL, Dev Containers or Codespaces window the extension and the daemon run on
 the remote machine, where the folder is; `localixd` is installed there.
 
+Agents read, edit and run commands in the folder, so the extension works in a folder you trust.
+In one you have not (the editor's Restricted Mode) the chat says so and offers **Trust This
+Folder…**, and every command says the same; it does nothing else there: `localixd` is neither
+looked for, downloaded nor started, and no setting of the folder is read. Once you trust the
+folder the chat starts in the same window.
+
 ## What you need
 
 `localixd`, the local daemon, on the same machine (macOS or Linux). On first run, when none is

@@ -162,20 +162,6 @@
   --lx-glyph: initial;
 }
 
-/* A notice over the composer says all of itself on a phone: its words wrap, never scroll away. */
-.lx-window[data-phone] .lx-alert-words {
-  flex-wrap: wrap;
-  overflow-x: visible;
-  white-space: normal;
-  mask-image: none;
-}
-
-.lx-window[data-phone] .lx-alert-words > * {
-  flex: 0 1 auto;
-  min-width: 0;
-  white-space: normal;
-}
-
 .lx-window[data-phone] .lx-window-page {
   padding-bottom: env(safe-area-inset-bottom);
 }

@@ -190,56 +190,31 @@
 }
 
 .lx-quota-warning-text {
-  flex: none;
-  white-space: nowrap;
+  min-width: 0;
 }
 
-/* Whatever says it (a sign-in the agent wants, a live failure, a limit near), one line: its words
-   never wrap and never cut, they scroll sideways, an edge with more past it fading; the action
-   and × keep their size at its end. */
+/* Whatever says it (a sign-in the agent wants, a live failure, a limit near), all of it: its words
+   wrap to as many lines as they need in any width, never cut, faded or scrolled away (what says
+   what is wrong is read whole); the action and × keep their size at its end, centred on the words. */
 .lx-alert-words {
   display: flex;
   flex: 1;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--lx-space-2);
+  column-gap: var(--lx-space-2);
   min-width: 0;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-  white-space: nowrap;
-}
-
-.lx-alert-words::-webkit-scrollbar {
-  display: none;
+  overflow-wrap: anywhere;
 }
 
 .lx-alert-words > * {
-  flex: none;
-}
-
-.lx-alert-words[data-fade-start] {
-  mask-image: linear-gradient(to right, transparent, black var(--lx-space-4));
-}
-
-.lx-alert-words[data-fade-end] {
-  mask-image: linear-gradient(to left, transparent, black var(--lx-space-4));
-}
-
-.lx-alert-words[data-fade-start][data-fade-end] {
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    black var(--lx-space-4),
-    black calc(100% - var(--lx-space-4)),
-    transparent
-  );
+  min-width: 0;
 }
 
 .lx-alert-aside {
   color: var(--lx-fg-faint);
 }
 
-.lx-alert > button {
+.lx-alert > :is(button, a) {
   flex: none;
 }
 

@@ -40,6 +40,7 @@ import type { SafeLog } from './safe-log.ts'
 import { describeError } from '@localix-code/runtime'
 import { createStatusBar } from './status/status-bar.ts'
 import { ChatPages } from './webview/chat-pages.ts'
+import type { ChatView } from './webview/chat-view.ts'
 import { ViewHub } from './webview/view-hub.ts'
 
 const FOCUS_COMMAND = 'localix.focus'
@@ -166,6 +167,10 @@ function effectTable(adapters: Adapters, diff: DiffView): ReturnType<typeof effe
   })
 }
 
+/**
+ * The chat's pages, which take the chat view at once: a page already on screen loads now, and its
+ * `ready` comes only after this synchronous start has wired the loop and `route.intents`.
+ */
 function pagesOf(
   context: vscode.ExtensionContext,
   hub: ViewHub,
@@ -174,8 +179,9 @@ function pagesOf(
     readonly log: SafeLog
     readonly feed: (event: HostEvent) => void
   },
+  chatView: ChatView,
 ): ChatPages {
-  return new ChatPages(context.extensionUri, hub, {
+  const pages = new ChatPages(context.extensionUri, hub, {
     message: (view, raw) => {
       const intent = decodeIntent(raw)
       if (intent === null) route.log.warn('a page sent a message that is not an intent; dropped')
@@ -186,6 +192,8 @@ function pagesOf(
     },
     closed: (view, returns) => route.feed({ kind: 'view.closed', view, returns }),
   })
+  chatView.serve((view) => pages.takeView(view))
+  return pages
 }
 
 /** The editor's own answers to its pages' intents, over the parts `startHost` made. */
@@ -223,7 +231,12 @@ function editorAnswers(parts: {
   })
 }
 
-export function startHost(context: vscode.ExtensionContext, log: SafeLog): CommandDeps {
+/** Starts everything in a trusted folder; the chat's pages take the chat view (`chatView`). */
+export function startHost(
+  context: vscode.ExtensionContext,
+  log: SafeLog,
+  chatView: ChatView,
+): CommandDeps {
   const queue: { feed: (event: HostEvent) => void } = { feed: () => undefined }
   const feed = (event: HostEvent): void => queue.feed(event)
   const hub = new ViewHub()
@@ -244,7 +257,7 @@ export function startHost(context: vscode.ExtensionContext, log: SafeLog): Comma
     log,
     feed,
   }
-  const pages = pagesOf(context, hub, route)
+  const pages = pagesOf(context, hub, route, chatView)
   const { picks, icons } = pagePorts({ context, hub, pages, features, feed, log })
   chatPlacement({ context, log, pages })
   titlesOf({ context, hub, pages, features, feed })

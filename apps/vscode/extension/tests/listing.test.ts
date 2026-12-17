@@ -27,6 +27,7 @@ interface Manifest {
     readonly untrustedWorkspaces: {
       readonly supported: boolean | string
       readonly description: string
+      readonly restrictedConfigurations?: readonly string[]
     }
     readonly virtualWorkspaces: {
       readonly supported: boolean | string
@@ -77,12 +78,28 @@ describe('the manifest', () => {
     expect(manifest.extensionKind).toEqual(['workspace'])
   })
 
-  test('agents run code in the folder and every path is a local file: no untrusted or virtual workspace', () => {
-    const { untrustedWorkspaces, virtualWorkspaces } = manifest.capabilities
-    expect(untrustedWorkspaces.supported).toBe(false)
+  test('every path is a local file: no virtual workspace', () => {
+    const { virtualWorkspaces } = manifest.capabilities
     expect(virtualWorkspaces.supported).toBe(false)
-    expect(untrustedWorkspaces.description.length).toBeGreaterThan(10)
     expect(virtualWorkspaces.description.length).toBeGreaterThan(10)
+  })
+
+  test('a folder not trusted is supported in part: the extension says why it waits', () => {
+    const { untrustedWorkspaces } = manifest.capabilities
+    expect(untrustedWorkspaces.supported).toBe('limited')
+    expect(untrustedWorkspaces.description).toContain('Trust This Folder…')
+  })
+
+  test("a folder's own value of a setting is never read before it is trusted", () => {
+    const { untrustedWorkspaces } = manifest.capabilities
+    expect(untrustedWorkspaces.restrictedConfigurations?.toSorted()).toEqual([
+      'localix.autoInstall',
+      'localix.commitMessage.instructions',
+      'localix.daemonPath',
+      'localix.editorTools',
+      'localix.location',
+      'localix.openInEditorOnStart',
+    ])
   })
 
   test('the description says what it is and that it downloads a daemon', () => {

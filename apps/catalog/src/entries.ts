@@ -11,6 +11,8 @@ import { STORY_NAMES, TERMINAL_STATE_NAMES } from '@localix-code/fixtures'
 import { CONTROLS } from './control-frame.tsx'
 import { FOUNDATIONS } from './foundation-frame.tsx'
 import { PAGE_STATES } from './page-frame.tsx'
+import type { Shown } from './shown-entries.ts'
+import { SHOWN } from './shown-entries.ts'
 import { WINDOWS } from './window-entries.ts'
 
 /** How a frame is laid out: specimens down a page, one window, or a screen at several widths. */
@@ -88,7 +90,7 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
   ],
   Questions: ['questions', 'permission', 'form', 'subagent-ask', 'run-ask', 'link-ask'],
   'Model picker': ['picker-signin', 'picker-waiting', 'picker-failed', 'picker-not-installed'],
-  'Remote access': ['remote-off', 'remote-on', 'remote-hint'],
+  'Remote access': ['remote-off', 'remote-on', 'remote-signed-out', 'remote-hint'],
   Sessions: [
     'list',
     'list-empty',
@@ -139,65 +141,6 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
     'agents-signin-unsaid',
     'agents-signin-unknown',
   ],
-}
-
-/** How a frame shows its state once drawn (`frame.tsx`): the controls it presses in turn, each by
- *  the start of its name, and the one it points at. */
-interface Shown {
-  readonly label?: string
-  readonly press?: readonly string[]
-  readonly point?: string
-}
-
-/** The account's own section of Settings, where a story of the account shows it. */
-const ACCOUNT: readonly string[] = ['Settings', 'Localix Account']
-/** The model picker on Localix CLI, the agent the sign-in stories leave signed out. */
-const ON_LOCALIX_CLI: readonly string[] = ['Model:', 'Localix CLI']
-
-/** A story whose name alone would not show its state (owner 2026-12-14: «провалидировать
- *  полностью»: a frame showed its neighbour's state), or whose name reads badly as words. */
-const SHOWN: Readonly<Record<string, Shown>> = {
-  'picker-signin': { label: 'Signed out', press: ON_LOCALIX_CLI },
-  'picker-waiting': { label: 'Signing in', press: ON_LOCALIX_CLI },
-  'picker-failed': { label: 'Sign-in failed', press: ON_LOCALIX_CLI },
-  'picker-not-installed': { label: 'Agent not installed', press: ON_LOCALIX_CLI },
-  'remote-off': { label: 'Quick switch, off, its menu', press: ['Remote Access Is Off'] },
-  'remote-on': { label: 'Quick switch, on, its menu', press: ['Remote Access Is On'] },
-  list: { label: 'Home' },
-  'list-empty': { label: 'Home, nothing to review' },
-  many: { label: 'Chats, a thousand', press: ['Chat history'] },
-  'chats-empty': { label: 'Chats, empty workspace' },
-  'chats-no-match': { label: 'Chats, no match' },
-  'chats-others': { label: 'Chats, other sessions open', press: ['3 Other Sessions'] },
-  'plan-silent': { press: ['Usage'] },
-  account: { press: ACCOUNT },
-  'account-signed-out': { label: 'Account, signed out', press: ACCOUNT },
-  'account-signing-in': { label: 'Account, signing in', press: ACCOUNT },
-  'account-request': { label: 'Account, a device asks' },
-  'agents-work': { label: 'Agents, a device with the role Work' },
-  'account-request-waiting': { label: 'Account, a device about to ask' },
-  'chats-account': { label: 'Chats, account' },
-  'chats-account-initial': { label: 'Chats, account without a picture' },
-  'chats-signed-out': { label: 'Chats, signed out' },
-  'chats-signing-in': { label: 'Chats, signing in' },
-  'agents-signin-page': { label: 'A page to open, back to the machine' },
-  'agents-signin-code': { label: 'A device code' },
-  'agents-signin-menu': { label: 'A program that asks on its screen' },
-  'agents-signin-checking': { label: 'Ended, the agent is asked' },
-  'agents-signin-silent': { label: 'Ended, the agent cannot say' },
-  'agents-signin-out': { label: 'Ended, still signed out' },
-  'agents-registry-long': { label: 'Agents, the whole registry' },
-  'agents-signin-refused': { label: 'The agent refused the sign-in' },
-  'agents-signin-unsaid': { label: 'Its own sign-in answered, the agent cannot say' },
-  'agents-signin-unknown': { label: 'Ways not told yet, cannot say' },
-  'daemon-log': { label: 'Daemon, its log', press: ['Advanced', 'Log'] },
-  'daemon-log-long': { label: 'Daemon, a long log over midnight', press: ['Advanced', 'Log'] },
-  'daemon-log-reading': { label: 'Daemon, its log being read', press: ['Advanced', 'Log'] },
-  'daemon-log-empty': { label: 'Daemon, an empty log', press: ['Advanced', 'Log'] },
-  'daemon-log-missed': {
-    label: 'Daemon, a log with earlier lines not kept',
-    press: ['Advanced', 'Log'],
-  },
 }
 
 /** What a control opens, drawn open (owner 2026-12-14: the model picker's rows were crooked where

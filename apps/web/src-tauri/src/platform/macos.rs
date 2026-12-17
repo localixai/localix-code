@@ -2,7 +2,8 @@
 //! (`tauri.macos.conf.json`: the overlay title bar, the buttons placed in the page's 38 pt bar,
 //! `hudWindow` in dark and `sidebar` in light, always active), and the page told the window's
 //! state as docs/ui.md says (`told.rs`); this Mac's localixd reached as the `local` device
-//! (`machine.rs`), the copy of localixd it starts found, installed and kept up to date by the
+//! (`machine.rs`), installed and started as the app opens, before anyone signs in; the copy of
+//! localixd it starts found, installed and kept up to date by the
 //! one keeper the app holds (`keeper.rs`); the app's menu bar made from the page's shortcut table
 //! (`menu.rs`); files dropped from the Finder given to the page with their real places
 //! (`drop.rs`); what waits for the person told as the system's notices and the Dock's count
@@ -58,6 +59,8 @@ impl Platform for Macos {
                 // The keeper's first look, on a thread of its own: it installs and starts nothing.
                 let kept = app.state::<Arc<keeper::Keeper>>();
                 keeper::commands::begin(app.handle(), &kept);
+                // This Mac's localixd installed and running from the start, whoever is signed in.
+                machine::begin(&kept);
                 // The app's own updater and its first look, on a thread of its own.
                 let updater = Arc::new(update::commands::of_this_app(app.handle()));
                 update::commands::begin(app.handle(), &updater);

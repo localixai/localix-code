@@ -3,7 +3,10 @@
  * runs on is reachable from the account's other devices, and the one intent that turns it on and
  * off (`remote.set`). It exists only where the host runs that computer itself (the Mac app, the
  * editor's panel, a phone's own server: `RUNS_HERE`) and localixd says it (`account.remote`); a
- * device that reached the computer from afar has none, since it could not turn it on. Settings ›
+ * device that reached the computer from afar has none, since it could not turn it on. Signed out
+ * of the Localix Account it is still there, as a thing that needs the account (`account`): every
+ * place says so and offers the account's own sign-in (`sign-in-page.ts`), never a switch that
+ * cannot be turned. Settings ›
  * This Computer (`this-computer-section.tsx`), the composer's quick switch (`composer/
  * remote-switch.tsx`), the turn's hint (`session/remote-hint.tsx`) and the desktop's first run
  * (`first-run/remote-step.tsx`) all read it here, worked out once in the ui's scope, and every
@@ -13,6 +16,7 @@ import type { AccountState, RemoteLink, ViewState } from '@localix-code/contract
 import type { ReactNode } from 'react'
 import { createContext, useContext } from 'react'
 
+import { beginSignIn } from '../home/sign-in-page.ts'
 import { useHost } from '../host.tsx'
 import type { Slots } from '../slots.tsx'
 import type { MachineWay } from './machine-list.ts'
@@ -27,11 +31,19 @@ export interface RemoteModel {
   /** Where another device opens the account's computers, as the host's account names it
    *  (`MachinesSlot.opensAt`); null where the host names none. */
   readonly address: string | null
+  /** Where the account stands: signed in (`in`, the switch can be turned), signing in, or out. */
+  readonly account: RemoteAccount
+  /** The page of a sign-in under way, opened by the place it was asked from; null for none. */
+  readonly signInPage: string | null
 }
 
-/** Remote access with the way to change it. */
+/** Where the Localix Account stands, as remote access needs it. */
+type RemoteAccount = 'in' | 'signing' | 'out'
+
+/** Remote access with the way to change it, and the account's sign-in it needs. */
 export interface RemoteAccess extends RemoteModel {
   readonly set: (on: boolean) => void
+  readonly signIn: () => void
 }
 
 /** The computer the window is on, as its host lists it, or as the host with no list is. */
@@ -41,23 +53,29 @@ function wayOf(slots: Slots): MachineWay {
   return machines.list.find((entry) => entry.id === machines.current)?.way ?? 'this'
 }
 
-/** Which sign-in states let the computer be reached at all: only a signed-in one links. */
-const LINKS: { readonly [S in AccountState]: boolean } = {
-  signedOut: false,
-  signingIn: false,
-  signedIn: true,
-  needsLogin: false,
+/** Each sign-in state as remote access needs it: only a signed-in account links. */
+const ACCOUNT: { readonly [S in AccountState]: RemoteAccount } = {
+  signedOut: 'out',
+  signingIn: 'signing',
+  signedIn: 'in',
+  needsLogin: 'out',
 }
 
-/** Remote access where the host runs the computer, it is signed in and localixd says it; null
- *  elsewhere. */
+/** Remote access where the host runs the computer and localixd says it, with where the account
+ *  stands; null elsewhere. */
 export function remoteIn(state: ViewState, slots: Slots): RemoteModel | null {
-  const remote = state.account.remote
+  const { remote } = state.account
   const way = wayOf(slots)
-  const ready = state.connection.phase === 'ready' && LINKS[state.account.state]
-  if (remote === null || !RUNS_HERE[way] || !ready) return null
+  if (remote === null || !RUNS_HERE[way] || state.connection.phase !== 'ready') return null
   const address = slots.machines?.opensAt ?? null
-  return { on: remote.on, link: remote.link, phone: way === 'phone', address }
+  return {
+    on: remote.on,
+    link: remote.link,
+    phone: way === 'phone',
+    address,
+    account: ACCOUNT[state.account.state],
+    signInPage: state.account.attempt?.url ?? null,
+  }
 }
 
 const RemoteContext = createContext<RemoteModel | null>(null)
@@ -74,7 +92,11 @@ export function useRemoteAccess(): RemoteAccess | null {
   const model = useContext(RemoteContext)
   const host = useHost()
   if (model === null) return null
-  return { ...model, set: (on) => host.post({ type: 'remote.set', on }) }
+  return {
+    ...model,
+    set: (on) => host.post({ type: 'remote.set', on }),
+    signIn: () => beginSignIn(host, 'browser'),
+  }
 }
 
 /** What the link is doing while remote access is on, in a person's words. */
@@ -97,6 +119,11 @@ export const REMOTE_WORDS = {
   phone: 'Open on Your Phone…',
   settings: 'Settings…',
   hint: 'Turn on Remote Access to follow this from your phone.',
+  needsAccount:
+    'Sign in to your Localix Account to use this computer’s agents from your phone or another browser.',
+  signingIn: 'Signing in…',
+  signIn: 'Sign In…',
+  signInToTurnOn: 'Sign In to Turn On…',
   link: (link: RemoteLink): string => LINK_SAID[link],
 } as const
 

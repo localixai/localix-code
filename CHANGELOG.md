@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.14.1
+
+- The Mac app sets up its engine as it opens, whoever is signed in: localixd is installed when
+  there is none and started at once, where it used to wait until you had signed in to your Localix
+  Account and a window asked for it. A Mac whose Remote Access is on is reachable again as soon as
+  the app is open, with its window still on the sign-in screen or behind other windows.
+- The line over the composer (No coding agent runs on this computer yet, a plan's limit, an offer)
+  wraps to as many lines as it needs in any width, where it used to be cut with an ellipsis in a
+  narrow panel; its action (Add Agent…, Sign In, Details) and its × stay whole at the line's end.
+- Remote Access says what it needs while you are signed out (TERM-150). On a computer the window
+  runs itself (the Mac app, VS Code's panel), Settings › Computers › This Computer shows Remote
+  Access with "Sign in to your Localix Account to use this computer's agents from your phone or
+  another browser." and Sign In…, the account's own sign-in, and "Signing in…" while it is under
+  way. The composer's globe stays, quiet; its menu says Remote Access Is Off and offers Sign In to
+  Turn On… and Settings…. The offer under a long turn waits until you are signed in.
+- The page of one computer in Settings is headed by that computer's name, without the list's
+  sentence under it; Settings › Computers keeps its own title and sentence.
+- VS Code's chat takes every change the extension sends it: a change to the account, the
+  engine, the projects, the starred models or the page's flags after the chat had opened was
+  dropped whole by the chat's reader, so a chat opened before localixd answered (the first start,
+  with the engine downloaded) kept the state of its opening; it now shows each at once. The list
+  of changes it reads is held to the full set by the compiler (`packages/contracts/src/ops.ts`).
+
+- The page hears what its computer sends while its window draws nothing (hidden, behind other
+  windows, a background tab, a closed panel): the system's notices, the window's title and what
+  follows the account no longer wait for the window to be shown. Before, every update waited for
+  the next drawn frame, and a window that draws none got none.
+
 ## 0.14.0
 
 - Signing in is all it takes to reach your computers (TERM-150). A browser or a phone signed in to

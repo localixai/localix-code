@@ -12,7 +12,8 @@
  * `home/machine-wait.tsx`), and `offline-offer` the same with another computer ready, offered
  * by name; `computers` a window whose host lists the account's computers, for
  * Settings › Computers; `this-off` and `this-on` the Mac app's own computer with remote access
- * off and on (Settings › This Computer, the composer's quick switch), `first-run` the same before
+ * off and on (Settings › This Computer, the composer's quick switch), `this-signed-out` and
+ * `this-signing-in` the same with its Localix Account signed out and signing in, `first-run` the same before
  * its first-run step was answered (TERM-150); `project-…` and `chat-…` a project's new chat and an
  * open chat while their computer cannot answer (`away-frame.tsx`); `&story=<name>` takes a story's state into the window. Presses go nowhere; what a frame presses is named in its address (`press=`), as a
  * story's are (`frame.tsx`).
@@ -73,11 +74,22 @@ const AWAY: Readonly<Record<string, ComputerState>> = {
   'offline-offer': { kind: 'offline', seen: Date.now() - 21 * 60_000 },
 }
 
-/** The frames of the computer the host runs itself (the Mac app's): its remote access, and whether
- *  its first-run step was answered. */
-const HERE: Readonly<Record<string, { readonly on: boolean; readonly asked: boolean }>> = {
+/** The frames of the computer the host runs itself (the Mac app's, VS Code's panel): its remote
+ *  access, whether its first-run step was answered, and where its Localix Account stands. */
+const HERE: Readonly<
+  Record<
+    string,
+    {
+      readonly on: boolean
+      readonly asked: boolean
+      readonly account?: ViewState['account']['state']
+    }
+  >
+> = {
   'this-off': { on: false, asked: true },
   'this-on': { on: true, asked: true },
+  'this-signed-out': { on: false, asked: true, account: 'signedOut' },
+  'this-signing-in': { on: false, asked: true, account: 'signingIn' },
   'first-run': { on: false, asked: false },
 }
 
@@ -88,7 +100,8 @@ function remoteOf(name: string): Partial<ViewState> {
   const remote = here.on
     ? { on: true, link: 'connected' as const }
     : { on: false, link: 'offline' as const }
-  const signed = { state: 'signedIn' as const, email: 'ana@example.com', remote }
+  const state = here.account ?? 'signedIn'
+  const signed = { state, email: state === 'signedIn' ? 'ana@example.com' : null, remote }
   const flags = here.asked ? { 'remote-access.asked': true as const } : {}
   return { account: { ...listState(0).account, ...signed }, flags }
 }
@@ -177,6 +190,8 @@ export type WindowState =
   | 'computers'
   | 'this-off'
   | 'this-on'
+  | 'this-signed-out'
+  | 'this-signing-in'
   | 'first-run'
   | AwayName
 

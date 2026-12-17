@@ -64,6 +64,8 @@ test('remote access is the host’s own computer’s alone, where localixd says 
     link: 'offline',
     phone: false,
     address: null,
+    account: 'in',
+    signInPage: null,
   })
   expect(remoteIn(stateOf(ON), { machines: slotOf('this') })?.on).toBe(true)
   expect(remoteIn(stateOf(ON), { machines: slotOf('this') })?.address).toBe(STAND)
