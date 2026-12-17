@@ -12,6 +12,10 @@ use crate::url::StreamId;
 /// minute.
 pub const LINK_SILENCE: Duration = Duration::from_secs(60);
 
+/// How long one dial of the link (the upgrade and the admission) may take by default: also how
+/// long `localixd remote on` waits for the first outcome of the link it asked for.
+pub const DIAL_TIMEOUT: Duration = Duration::from_secs(10);
+
 /// What the link is opened with.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Settings {
@@ -41,7 +45,7 @@ impl Settings {
             spare: true,
             retry_first: Duration::from_secs(1),
             retry_max: Duration::from_secs(30),
-            dial_timeout: Duration::from_secs(10),
+            dial_timeout: DIAL_TIMEOUT,
             silence: LINK_SILENCE,
             seed,
         }

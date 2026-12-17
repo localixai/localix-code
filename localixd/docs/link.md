@@ -60,7 +60,11 @@ no link and everything on the machine works as before. Turning it off tells the 
 `PUT /v1/machines/self` with `{"remote":false}` and the account's bearer token, then closes the
 link; turning it on tells the relay `{"remote":true}`, then dials (a `404`, no row yet, is
 nothing: the hello makes one). A sign-out takes the machine's row away first,
-`DELETE /v1/machines/self`, while the token still holds. So the account's other devices list a
+`DELETE /v1/machines/self`, while the token still holds. A machine signed in with remote access
+off says `{"remote":false}` once as `serve` starts and once when a sign-in is taken up (a renewed
+token is the same sign-in), by the same call and with no link dialled: a row an older daemon left
+on, which never links again to correct it, reads off. A `404` is nothing to correct; a failure is
+logged and not retried on a period. So the account's other devices list a
 machine whose remote access is off, or which is offline, as such rather than losing it. Where the
 switch and the link stand rides on the sign-in's snapshot (`remote`: `on`, `off`; `link`:
 `connected`, `connecting`, `offline`; [protocol.md](protocol.md)). `localixd remote on` with no

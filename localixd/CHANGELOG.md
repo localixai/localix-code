@@ -64,6 +64,9 @@ Every change a person who runs localixd would notice. The format is
 - A sign-in made while a `serve` starts reaches it: `localixd login` that found no `serve` signs in
   with a keeper of its own, and a `serve` that started meanwhile hears `account.json` change and
   takes the sign-in up, where it stayed signed out until it was restarted.
+- A machine updated from 0.10, signed in with remote access off (the default), no longer shows
+  as offline in the account's list: it tells the relay remote access is off once as `serve`
+  starts and once at a sign-in, so its row reads off and the hint says how to turn it on.
 - `localixd login` by the log no longer waits out its six minutes when the request to join ends
   before it asks where the machine stands (asked to join too often, say): what `serve` told
   while the command waited for an answer is kept for the wait after it (of the states told so,

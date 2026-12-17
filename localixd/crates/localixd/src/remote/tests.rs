@@ -1,6 +1,9 @@
 //! The switch (`docs/link.md`, "Remote access"): off until turned on, kept in `remote.json`; the
 //! link is given the account's token only while it is on; a change written by
-//! `localixd remote on` with no `serve` is followed once the folder's watch says so.
+//! `localixd remote on` with no `serve` is followed once the folder's watch says so. A machine
+//! signed in with it off says so to the relay once as it starts and once when a sign-in is taken
+//! up, so a row a machine before 0.11 left `remote: true` reads off (a relay of the test's own
+//! records what it is told).
 
 #![allow(
     clippy::unwrap_used,
@@ -14,6 +17,8 @@ use localixd_account::secrets::Secret;
 use localixd_contracts::ext::remote::LinkState;
 use localixd_contracts::relay::RelayUrl;
 use localixd_core::AccountAnswer;
+use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+use tokio::net::TcpListener;
 use tokio::sync::{mpsc, watch};
 
 use super::*;
@@ -84,4 +89,115 @@ async fn a_switch_written_by_the_command_is_followed() {
     let on = tokio::time::timeout(Duration::from_secs(5), gated.wait_for(Option::is_some));
     on.await.unwrap().unwrap();
     assert!(started.handle.now().borrow().on);
+}
+
+/// A relay that records each request as `METHOD path body` and answers `status`.
+async fn relay_answering(status: &'static str) -> (RelayUrl, mpsc::Receiver<String>) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let (recorder, told) = mpsc::channel(16);
+    tokio::spawn(async move {
+        while let Ok((mut socket, _)) = listener.accept().await {
+            let mut read = Vec::new();
+            let mut chunk = [0_u8; 4096];
+            let (head, body) = loop {
+                let got = socket.read(&mut chunk).await.unwrap_or(0);
+                if got == 0 {
+                    break (String::from_utf8_lossy(&read).to_string(), String::new());
+                }
+                read.extend_from_slice(&chunk[..got]);
+                let text = String::from_utf8_lossy(&read).to_string();
+                if let Some((head, body)) = text.split_once("\r\n\r\n") {
+                    let length = head
+                        .lines()
+                        .find_map(|line| {
+                            line.to_ascii_lowercase()
+                                .strip_prefix("content-length:")
+                                .map(|n| n.trim().parse::<usize>().unwrap())
+                        })
+                        .unwrap_or(0);
+                    if body.len() >= length {
+                        break (head.to_owned(), body.to_owned());
+                    }
+                }
+            };
+            let line = head.lines().next().unwrap_or_default();
+            let mut words = line.split(' ');
+            let said = format!("{} {} {body}", words.next().unwrap(), words.next().unwrap());
+            recorder.send(said).await.unwrap();
+            let answer =
+                format!("HTTP/1.1 {status}\r\ncontent-length: 0\r\nconnection: close\r\n\r\n");
+            socket.write_all(answer.as_bytes()).await.unwrap();
+        }
+    });
+    (RelayUrl::try_from(url).unwrap(), told)
+}
+
+async fn started_at(
+    home: &Path,
+    relay: RelayUrl,
+    signed_in: bool,
+) -> (Started, watch::Sender<Option<Secret>>) {
+    let first = signed_in.then(|| Secret::new("t.e.st".to_owned()));
+    let (token_told, token) = watch::channel(first);
+    let (renew, _refused) = mpsc::channel(4);
+    let setup = RemoteSetup {
+        home: home.to_owned(),
+        log: Logger::from_env(None),
+        relay,
+        token,
+        renew: Renewer::new(renew),
+    };
+    (start(setup).await, token_told)
+}
+
+const OFF: &str = r#"PUT /v1/machines/self {"remote":false}"#;
+
+/// What the relay was told next, within five seconds.
+async fn next(told: &mut mpsc::Receiver<String>) -> Option<String> {
+    tokio::time::timeout(Duration::from_secs(5), told.recv())
+        .await
+        .ok()
+        .flatten()
+}
+
+/// "a machine that is signed in and whose remote access is off tells the relay so once when it
+/// starts"; a renewed token is the same sign-in, and says nothing again.
+#[tokio::test]
+async fn signed_in_with_remote_access_off_the_relay_is_told_once_at_the_start() {
+    let home = home();
+    let (relay, mut told) = relay_answering("204 No Content").await;
+    let (started, token) = started_at(home.path(), relay, true).await;
+    assert_eq!(next(&mut told).await.as_deref().unwrap_or_default(), OFF);
+    token.send_replace(Some(Secret::new("t.e.st.renewed".to_owned())));
+    // Room for a tell, were one coming: the keeper takes the token at once.
+    assert_eq!(
+        tokio::time::timeout(Duration::from_millis(300), told.recv())
+            .await
+            .ok(),
+        None,
+        "said again for a renewed token"
+    );
+    assert!(
+        started.gated.borrow().is_none(),
+        "no link is dialled for it"
+    );
+}
+
+/// Signed out at the start, nothing is told until a sign-in is taken up, then once; on,
+/// nothing is told (the link's hello says it); a 404 (no row) is harmless.
+#[tokio::test]
+async fn signed_out_or_on_the_relay_is_told_nothing_at_the_start() {
+    let home = home();
+    let (relay, mut told) = relay_answering("404 Not Found").await;
+    let (started, token) = started_at(home.path(), relay.clone(), false).await;
+    assert_eq!(started.handle.set(false).await, AccountAnswer::Done);
+    assert!(told.try_recv().is_err(), "told while signed out");
+    token.send_replace(Some(Secret::new("t.e.st".to_owned())));
+    assert_eq!(next(&mut told).await.as_deref().unwrap_or_default(), OFF);
+    let on = tempfile::tempdir().unwrap();
+    save(on.path(), true).unwrap();
+    let (started, _token) = started_at(on.path(), relay, true).await;
+    assert_eq!(started.handle.set(true).await, AccountAnswer::Done);
+    assert!(told.try_recv().is_err(), "told with remote access on");
 }

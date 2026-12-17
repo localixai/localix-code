@@ -4,7 +4,10 @@
 //! machine signed in with remote access off holds no link and everything local works. Turning it
 //! off tells the relay first (`PUT /v1/machines/self {"remote":false}`), then the link closes;
 //! turning it on tells the relay, then the link dials; a sign-out takes this machine's row away
-//! (`DELETE /v1/machines/self`). What the switch and the link stand at rides on the sign-in's
+//! (`DELETE /v1/machines/self`). A machine signed in with it off says so once as `serve` starts
+//! and once when a sign-in is taken up, by the same call, so a row an older daemon left on reads
+//! off; nothing dials for it, and a failure is logged, never retried on a period. What the switch
+//! and the link stand at rides on the sign-in's
 //! snapshot ([`RemoteNow`]). `localixd remote on|off` with no `serve` writes the file, and a
 //! `serve` hears it change (its folder's watch) and follows it.
 
@@ -134,6 +137,7 @@ pub async fn start(setup: RemoteSetup) -> Started {
     });
     let keeper = Keeper {
         on,
+        signed_in: false,
         relay: relay::Teller::new(setup.relay, setup.renew, setup.log),
         home: setup.home,
         log: setup.log,
@@ -159,6 +163,9 @@ fn unreadable(log: Logger, why: &str) -> bool {
 /// The task's own state.
 struct Keeper {
     on: bool,
+    /// Whether the account held a token when the keeper last looked: a sign-in taken up is the
+    /// token coming after none.
+    signed_in: bool,
     relay: relay::Teller,
     home: PathBuf,
     log: Logger,
@@ -170,6 +177,7 @@ struct Keeper {
 
 impl Keeper {
     async fn run(mut self, mut asks: mpsc::Receiver<Ask>) {
+        self.signed_in_now().await;
         loop {
             tokio::select! {
                 ask = asks.recv() => match ask {
@@ -182,7 +190,12 @@ impl Keeper {
                     Some(Ask::Changed) => self.reread().await,
                     None => return,
                 },
-                changed = self.token.changed() => if changed.is_err() { return },
+                changed = self.token.changed() => {
+                    if changed.is_err() {
+                        return;
+                    }
+                    self.signed_in_now().await;
+                }
                 changed = self.link.changed() => if changed.is_err() { return },
             }
             self.publish();
@@ -216,6 +229,18 @@ impl Keeper {
             .write(&Log::new(Level::Info, "remote.changed").with("remote", state));
         self.publish();
         AccountAnswer::Done
+    }
+
+    /// Tells the relay remote access is off when the machine is signed in now and was not when
+    /// the keeper last looked (its start, or a sign-in taken up): a row an older daemon left on,
+    /// or one a sign-in made, reads off at once. A renewed token is the same sign-in.
+    async fn signed_in_now(&mut self) {
+        let token = self.token.borrow_and_update().clone();
+        let taken_up = token.is_some() && !self.signed_in;
+        self.signed_in = token.is_some();
+        if taken_up && !self.on {
+            self.relay.remote(token, false).await;
+        }
     }
 
     /// `remote.json` read again after it changed on disk, and followed.
