@@ -5,6 +5,22 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+## [0.12.3] - 2026-12-17
+
+### Security
+
+- Confined all VS Code window and language-server MCP file/terminal operations to open workspace
+  folders using canonicalized paths (`workspaceUriOf`).
+- Enforced strict `http:`/`https:` scheme validation before opening external page/element links,
+  private per-user temporary directories (`0700`/`0600`), and `MAX_FILE_BYTES` bounds on dropped
+  files.
+
+### Changed
+
+- Polished UI controls, motion, focus trapping, VS Code light/high-contrast theme tokens, and
+  bounded LRU hierarchy caching across sessions, files, and editors.
+- Updated Marketplace metadata, README commands/privacy documentation, and homepage link.
+
 ## [0.12.2] - 2026-12-17
 
 ### Changed
