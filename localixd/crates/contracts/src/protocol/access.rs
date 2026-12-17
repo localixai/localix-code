@@ -22,6 +22,9 @@ const fn needs(capability: crate::access::Capability, target: Target) -> MethodA
     MethodAccess::Needs(capability, target)
 }
 
+/// What the owner of the account's sign-in may do: `account.manage`, of no target.
+const ACCOUNT: MethodAccess = needs(AccountManage, Target::Nothing);
+
 const ONLY_STOPS: MethodAccess = MethodAccess::Free("only stops what this connection receives");
 
 const OPEN_TERMINAL: MethodAccess = MethodAccess::Free(
@@ -262,24 +265,16 @@ pub const EXTENSION_ACCESS: &[(&str, MethodAccess)] = &[
         "_ai.localix/auth/status",
         MethodAccess::Free("where the sign-in stands; its waiting attempt to account.manage"),
     ),
-    (
-        "_ai.localix/auth/begin",
-        needs(AccountManage, Target::Nothing),
-    ),
-    (
-        "_ai.localix/auth/cancel",
-        needs(AccountManage, Target::Nothing),
-    ),
-    (
-        "_ai.localix/auth/signOut",
-        needs(AccountManage, Target::Nothing),
-    ),
+    ("_ai.localix/auth/begin", ACCOUNT),
+    ("_ai.localix/auth/cancel", ACCOUNT),
+    ("_ai.localix/auth/signOut", ACCOUNT),
     // The account's machines are reached with the account's own token, so who lists them is
     // who manages the account (S1).
-    (
-        "_ai.localix/machines/list",
-        needs(AccountManage, Target::Nothing),
-    ),
+    ("_ai.localix/machines/list", ACCOUNT),
+    // Remote access is the machine's own way in from the account's devices: turning it on or off
+    // is who manages the account, and only from this machine (the core refuses a device that came
+    // another way: turning it off from afar ends the caller's own connection).
+    ("_ai.localix/remote/set", ACCOUNT),
     // The account's trust log decides which devices reach which: reading it, approving a device,
     // removing one and making an enrolment key are who manages devices (S1). Starting over after
     // a conflict throws away what this machine kept, so only the person at it may.

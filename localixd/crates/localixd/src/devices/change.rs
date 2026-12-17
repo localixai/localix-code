@@ -46,6 +46,23 @@ pub(super) fn add_browser_at(
     profile: &str,
     created: Timestamp,
 ) -> Result<DeviceId, DevicesError> {
+    add_key_at(
+        home,
+        (public_key, name, profile),
+        created,
+        browser_device_id,
+    )
+}
+
+/// A key made a device: its id `id_of` the key's hash and a length (one more character on a
+/// clash), its entry with `profile`, then its key in `devices.json`. A key already held keeps its
+/// device and grant.
+pub(super) fn add_key_at(
+    home: &Path,
+    (public_key, name, profile): (&[u8; 32], &str, &str),
+    created: Timestamp,
+    id_of: fn(&str, usize) -> String,
+) -> Result<DeviceId, DevicesError> {
     let hash = hex::key_hash(public_key);
     let mut file = read_devices(home)?;
     if let Some(held) = file.keys.iter().find(|(at, _)| at.as_str() == hash) {
@@ -53,7 +70,7 @@ pub(super) fn add_browser_at(
     }
     let (text, config) = read_access(home)?;
     check_profile(&config, profile)?;
-    let id = free_id(&config, &hash)?;
+    let id = free_id(&config, &hash, id_of)?;
     let entry = Device {
         name: Some(DeviceName::try_from(name.to_owned()).map_err(|error| refused(&error))?),
         profile: AccessProfile::try_from(profile.to_owned()).map_err(|error| refused(&error))?,
@@ -80,11 +97,15 @@ pub(super) fn add_browser_at(
     Ok(id)
 }
 
-/// The first `web-<hex>` id, from 8 characters of the key's hash on, that `access.toml` does
+/// The first id `id_of` makes, from 8 characters of the key's hash on, that `access.toml` does
 /// not list.
-fn free_id(config: &AccessConfig, hash: &str) -> Result<DeviceId, DevicesError> {
+fn free_id(
+    config: &AccessConfig,
+    hash: &str,
+    id_of: fn(&str, usize) -> String,
+) -> Result<DeviceId, DevicesError> {
     for length in 8..=hash.len() {
-        let id = DeviceId::try_from(browser_device_id(hash, length))?;
+        let id = DeviceId::try_from(id_of(hash, length))?;
         if !config.devices.contains_key(&id) {
             return Ok(id);
         }
@@ -146,9 +167,15 @@ pub fn revoke_device(home: &Path, id: &DeviceId) -> Result<usize, DevicesError> 
     if tokens + keys == 0 && listed.is_none() && account.is_none() {
         return Err(DevicesError::Refused(format!("no device {id}")));
     }
-    let kept = account.map(|each| Device {
+    // A device a machine let in by account would be let in again at its next connection with no
+    // key held: its key stays, under a revoked entry, so it is refused as revoked (S1).
+    let by_account = super::by_account::is_by_account(id);
+    let named = account
+        .map(|each| each.name)
+        .or_else(|| by_account.then(|| super::by_account::NAME.to_owned()));
+    let kept = named.map(|name| Device {
         name: (listed.and_then(|entry| entry.name.clone()))
-            .or_else(|| DeviceName::try_from(each.name).ok()),
+            .or_else(|| DeviceName::try_from(name).ok()),
         profile: AccessProfile::revoked(),
         allow: None,
         ask: None,
@@ -158,7 +185,9 @@ pub fn revoke_device(home: &Path, id: &DeviceId) -> Result<usize, DevicesError> 
         expires: None,
     });
     file.tokens.retain(|_, each| &each.device != id);
-    file.keys.retain(|_, each| &each.device != id);
+    if !by_account {
+        file.keys.retain(|_, each| &each.device != id);
+    }
     write_devices(home, &file)?;
     if listed.is_some() || kept.is_some() {
         let edited = edit(home, &text, |config| match kept {

@@ -317,6 +317,10 @@ pub enum RefusalReason {
     Revoked,
     /// The device has no role on this machine yet: a manager gives it one.
     NoRole,
+    /// Only a client on the computer itself may do it (the socket's or the embedded bridge's
+    /// `local`), whatever a device's grant: turning remote access off from a device that came
+    /// through the relay would end its own way in.
+    NotHere,
 }
 
 impl Variant for RefusalReason {}

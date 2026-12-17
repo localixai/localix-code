@@ -1,7 +1,8 @@
 //! The link itself as a machine: dialled at the start and again after every drop on the backoff,
 //! each dial given up after the dial timeout, an open link watched until it ends or is silent too
 //! long. The relay's close codes are read here (`docs/link.md`, "Closes"): a restart (1012) is
-//! dialled again when the relay said, a newer link of this device (4409) is left to it. Client
+//! dialled again when the relay said, a newer link of this device (4409) is left to it, a refused
+//! token (a 401, a 4401) is never dialled again: a fresh one is asked for and waited for. Client
 //! streams and the spare are in `streams.rs`; they outlive a drop of the link.
 
 use std::collections::BTreeMap;
@@ -39,6 +40,8 @@ enum Line {
     Up { dial: DialId, silent_at: Now },
     /// A newer link of this device took the relay: not dialled again.
     Replaced,
+    /// The relay refused the token: dialled again only with a fresh one (`Input::Token`).
+    Refused,
     /// Stopped for good.
     Stopped,
 }
@@ -55,6 +58,9 @@ pub struct Link {
     refused_said: bool,
     /// When the relay said it restarts, how long it asked to wait before dialling again.
     restart_in: Option<Duration>,
+    /// Whether a fresh token was asked for since the link was last up: a fresh token refused as
+    /// well is not asked for again, the next comes with the account's own refresh.
+    renewed: bool,
     pub(crate) keys: u64,
     pub(crate) streams: BTreeMap<crate::io::StreamKey, Stream>,
     pub(crate) spare: Spare,
@@ -100,6 +106,7 @@ impl Link {
             backoff,
             refused_said: false,
             restart_in: None,
+            renewed: false,
             keys: 0,
             streams: BTreeMap::new(),
             spare: Spare::default(),
@@ -122,6 +129,11 @@ impl Link {
             Input::Control(dial, event) => self.on_control(now, dial, event, out),
             Input::Stream(key, event) => self.on_stream(now, key, event, out),
             Input::Due => self.on_due(now, out),
+            Input::Token => {
+                if self.line == Line::Refused {
+                    self.dial(now, out);
+                }
+            }
             Input::Stop => self.stop(out),
         }
     }
@@ -134,7 +146,7 @@ impl Link {
             Line::Waiting { at } => Some(at),
             Line::Dialling { give_up, .. } => Some(give_up),
             Line::Up { silent_at, .. } => Some(silent_at),
-            Line::Idle | Line::Replaced | Line::Stopped => None,
+            Line::Idle | Line::Replaced | Line::Refused | Line::Stopped => None,
         };
         line.into_iter().chain(self.stream_deadlines()).min()
     }
@@ -155,6 +167,7 @@ impl Link {
             | Line::Waiting { .. }
             | Line::Dialling { .. }
             | Line::Replaced
+            | Line::Refused
             | Line::Stopped => None,
         }
     }
@@ -163,6 +176,13 @@ impl Link {
     #[must_use]
     pub fn is_stopped(&self) -> bool {
         self.line == Line::Stopped
+    }
+
+    /// Whether the relay refused the token and the link waits for a fresh one
+    /// ([`Input::Token`](crate::Input::Token)) before it dials again.
+    #[must_use]
+    pub fn waits_for_token(&self) -> bool {
+        self.line == Line::Refused
     }
 
     /// Whether a newer link of this device took the relay: this one is not dialled again.
@@ -188,6 +208,9 @@ impl Link {
         match self.line {
             Line::Dialling { dial: current, .. } if current == dial => match event {
                 Control::Opened => self.hold(now, dial, out),
+                Control::Failed(DialFailure::Status(401)) => {
+                    self.refused(control_failure(DialFailure::Status(401)), out);
+                }
                 Control::Failed(failure) => self.again(now, control_failure(failure), out),
                 Control::Closed(code) => self.closed(now, code, out),
                 Control::Ended(reason) => self.again(now, reason, out),
@@ -212,6 +235,7 @@ impl Link {
             | Line::Dialling { .. }
             | Line::Up { .. }
             | Line::Replaced
+            | Line::Refused
             | Line::Stopped => {}
         }
     }
@@ -247,7 +271,20 @@ impl Link {
                 let delay = delay.unwrap_or_else(|| self.backoff.next_delay());
                 self.down(now, RESTARTING.to_owned(), delay, out);
             }
+            close::TOKEN => self.refused(closed_reason(code), out),
             code => self.again(now, closed_reason(code), out),
+        }
+    }
+
+    /// The relay refused the token: the spare closed, nothing dialled until a fresh token comes,
+    /// a fresh one asked for once since the last up (E5: the wait is for an event, not a period).
+    fn refused(&mut self, reason: String, out: &mut Vec<Effect>) {
+        self.drop_spare(out);
+        self.restart_in = None;
+        self.line = Line::Refused;
+        out.push(Effect::Report(Report::TokenRefused { reason }));
+        if !std::mem::replace(&mut self.renewed, true) {
+            out.push(Effect::RenewToken);
         }
     }
 
@@ -259,6 +296,7 @@ impl Link {
         };
         self.backoff.reset();
         self.refused_said = false;
+        self.renewed = false;
         out.push(Effect::Report(Report::Up));
         if self.settings.spare {
             self.spare.wanted = true;
@@ -314,6 +352,7 @@ impl Link {
             | Line::Dialling { .. }
             | Line::Up { .. }
             | Line::Replaced
+            | Line::Refused
             | Line::Stopped => {}
         }
         self.give_up_streams(now, out);
@@ -326,7 +365,7 @@ impl Link {
             Line::Dialling { dial, .. } | Line::Up { dial, .. } => {
                 out.push(Effect::DropControl(dial));
             }
-            Line::Idle | Line::Waiting { .. } | Line::Replaced | Line::Stopped => {}
+            Line::Idle | Line::Waiting { .. } | Line::Replaced | Line::Refused | Line::Stopped => {}
         }
         self.line = Line::Stopped;
         self.close_streams(out);

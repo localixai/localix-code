@@ -133,14 +133,19 @@ fn a_refused_proof_or_too_many_machines_is_down_with_its_reason() {
 }
 
 #[test]
-fn a_spent_token_a_removal_and_a_store_down_are_down_with_their_reason() {
+fn a_spent_token_waits_for_a_fresh_one_a_removal_and_a_store_down_are_down_with_their_reason() {
     let (mut run, _) = Run::start(settings());
     let out = run.control(1, Control::Closed(4401));
     assert_eq!(
-        downs(&out)[0].0,
-        "the relay refused the account's token: it ran out (4401)"
+        out,
+        [
+            Effect::Report(Report::TokenRefused {
+                reason: "the relay refused the account's token: it ran out (4401)".to_owned()
+            }),
+            Effect::RenewToken,
+        ]
     );
-    run.next();
+    run.on(localixd_link::Input::Token);
     run.control(2, Control::Opened);
     let out = run.control(2, Control::Closed(4410));
     assert_eq!(

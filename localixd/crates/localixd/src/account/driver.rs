@@ -21,8 +21,8 @@ use crate::log::Logger;
 const INBOX: usize = 32;
 
 /// What a machines call is told by a keeper with no relay client beside it.
-const NO_RELAY: &str =
-    "the account's machines and devices are reached through localixd serve: start it";
+const NO_RELAY: &str = "the account's machines, devices and remote access are reached \
+     through localixd serve: start it";
 
 /// A call of the keeper, and where its answer goes.
 #[derive(Debug)]
@@ -95,14 +95,27 @@ struct Desk {
     log: Logger,
 }
 
+/// What the keeper hears besides its wire: the calls, the relay's refusals of its token, and
+/// `account.json` changed on disk.
+pub(super) struct Heard {
+    pub(super) asks: mpsc::Receiver<Ask>,
+    pub(super) refused: mpsc::Receiver<Secret>,
+    pub(super) changed: mpsc::Receiver<()>,
+}
+
 /// Runs the keeper until every handle on it is dropped; then its ports close.
 pub(super) async fn run(
     mut account: Account,
     mut wire: impl Wire,
-    mut asks: mpsc::Receiver<Ask>,
+    heard: Heard,
     told: Told,
     (clock, log): (Clock, Logger),
 ) {
+    let Heard {
+        mut asks,
+        mut refused,
+        mut changed,
+    } = heard;
     let (back, mut inbox) = mpsc::channel(INBOX);
     let mut desk = Desk {
         calls: BTreeMap::new(),
@@ -125,6 +138,8 @@ pub(super) async fn run(
                 }
             }
             Some(mail) = inbox.recv() => desk.mailed(mail),
+            Some(token) = refused.recv() => Input::RelayRefused(token),
+            Some(()) = changed.recv() => Input::Kept(wire.load().await),
             () = sleep_until(due) => Input::Due,
         };
         desk.feed(&mut account, &mut wire, &back, &told, input)
@@ -167,10 +182,10 @@ impl Desk {
             }
             AccountAsk::Cancel(attempt) => Input::Cancel { call, attempt },
             AccountAsk::SignOut => Input::SignOut(call),
-            // The machines and the trust log are reached by `serve` (`crate::relay`,
-            // `crate::trust`), never by the sign-in's keeper; a keeper asked is one a command
+            // The machines, remote access and the trust log are reached by `serve`
+            // (`crate::relay`, `crate::remote`, `crate::trust`), never by the sign-in's keeper; a keeper asked is one a command
             // started alone.
-            AccountAsk::Machines | AccountAsk::Trust(_) => {
+            AccountAsk::Machines | AccountAsk::Trust(_) | AccountAsk::Remote(_) => {
                 drop(ask.reply.send(AccountAnswer::Refused(NO_RELAY.to_owned())));
                 return None;
             }

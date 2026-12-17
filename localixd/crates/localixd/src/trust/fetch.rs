@@ -106,7 +106,8 @@ impl Keeper {
 
     /// The reading [`Self::sync`] does.
     async fn read_all(&mut self) -> Result<(), String> {
-        if self.kept.problem.is_some() || self.subject.is_none() {
+        // By account the log is nobody's business here: never read, never begun, never joined.
+        if !self.by_log || self.kept.problem.is_some() || self.subject.is_none() {
             return Ok(());
         }
         let token = self.token_now().ok_or_else(|| SIGNED_OUT.to_owned())?;
@@ -164,7 +165,10 @@ impl Keeper {
         let (status, body) = answered.map_err(|error| format!("the relay: {error}"))?;
         match status {
             200 => read_page(&body).ok_or_else(|| "the relay's log does not read".to_owned()),
-            401 => Err("the relay refused the account's token (401)".to_owned()),
+            401 => {
+                self.renew.refused(token.expose());
+                Err("the relay refused the account's token (401)".to_owned())
+            }
             503 => Err(STORE_DOWN.to_owned()),
             status => Err(format!("the relay answered {status}")),
         }
@@ -273,7 +277,10 @@ impl Keeper {
             400 => Ok(Posted::Refused(
                 read_error(&answer).unwrap_or_else(|| "no reason given".to_owned()),
             )),
-            401 => Err("the relay refused the account's token (401)".to_owned()),
+            401 => {
+                self.renew.refused(token.expose());
+                Err("the relay refused the account's token (401)".to_owned())
+            }
             503 => Err(STORE_DOWN.to_owned()),
             status => Err(format!("the relay answered {status}")),
         }

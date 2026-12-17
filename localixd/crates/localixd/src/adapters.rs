@@ -204,9 +204,9 @@ impl Adapters {
     pub fn serve_account(
         &mut self,
         keeper: crate::account::AccountKeeper,
-        machines: Option<(crate::relay::Machines, crate::trust::TrustHandle)>,
+        relay: Option<crate::account::RelayParts>,
     ) {
-        self.account.serve(keeper, machines, &mut self.tasks);
+        self.account.serve(keeper, relay, &mut self.tasks);
     }
 
     /// Keeps each harness's process group with `groups` from now on (`crate::groups`).
@@ -367,6 +367,7 @@ impl Executor for Adapters {
             | Input::Shutdown
             | Input::Retire
             | Input::Started { .. }
+            | Input::Path { .. }
             | Input::Preparing(_)
             | Input::Mcp(_)
             | Input::Logged { .. } => {}

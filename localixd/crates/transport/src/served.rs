@@ -290,6 +290,6 @@ where
             Some(config),
         )
         .await;
-        Ok(StreamSocket::new(socket))
+        Ok(StreamSocket::new(socket, crate::wss::stream::Words::None))
     }
 }

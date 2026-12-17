@@ -43,8 +43,9 @@
 curl -fsSL https://dl.localix.ai/install.sh | sh
 ```
 
-It starts the daemon and signs the computer in to your Localix Account in the same run
-([Running](docs/running.md#install)). Or with Node 18 or newer, the same executable from npm:
+It starts the daemon (`localixd serve --detach`, which returns once the daemon answers), signs the
+computer in to your Localix Account in the same run, and says how to turn remote access on
+(`localixd remote on`) ([Running](docs/running.md#install)). Or with Node 18 or newer, the same executable from npm:
 
 ```sh
 npx localixd --version   # runs it without installing
@@ -96,16 +97,17 @@ An agent's process starts as a client opens a new chat in it and stops after ten
 update ends it once no turn is running, and the next client starts the new version, which
 carries the daemon's file forward to its format and keeps a copy of the old one beside it
 ([running](docs/running.md#the-stores-format)). To reach the machine from a phone, a browser or another machine of yours, sign it in to
-your Localix Account and keep `serve` running: it links to the relay while signed in. Your
-machines trust each other by the account's trust log, which they sign and the relay only stores:
-another machine that signs in shows a six-digit code, which you type on this one once; then
-speak ACP to it:
+your Localix Account, turn remote access on and keep `serve` running: it links to the relay while
+signed in. Every device signed in to the same account reaches it, with no code and no approval;
+remote access off, the machine stays in the account's list, shown as off. A machine that should
+let in only the devices a person approved says `[relay] admission = "log"` and uses the account's
+trust log, which the devices sign and the relay only stores ([trust log](docs/trust.md)):
 
 ```sh
-tmux new -d -s localixd localixd serve
+localixd serve --detach
 localixd login
-# on the other machine, its serve running too
-localixd login                     # prints the code; on this machine: localixd devices approve <code>
+localixd remote on
+# on the other machine, the same three; then from either:
 localixd machines
 localixd acp --machine <device>
 ```
@@ -122,8 +124,10 @@ localixd acp --machine <device>
 - **Access per device.** Each device has a grant of its own: the folders and agents it may see,
   what it may do and what it must ask for. A grant is read on every call, and a revoked device
   loses its connections at once, with nothing that waited for them still sent. A device of your
-  account gets nothing on a machine until that machine gives it a role, at approval or later,
-  from any client that manages devices; one revoked there stays out until you allow it again. A client that
+  account that the machine lets in by account has the owner's role and a terminal, narrowed from
+  any client that manages devices; only a client the relay says signed in to your account is let
+  in so, never a guest that only knows the machine's id; by the log it gets nothing until that machine gives it a role,
+  at approval or later. One revoked there stays out until you allow it again. A client that
   stops reading is closed once it falls a bounded way behind, so it neither holds the others nor
   grows the daemon's memory.
 - **Terminals that follow you.** An agent's own interactive program, its terminal sign-in, or
@@ -148,7 +152,7 @@ localixd acp --machine <device>
 | -------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | an editor or any ACP client here | `localixd acp` speaks ACP on stdin and stdout, through the one `serve`, started when none runs | [Running](docs/running.md#running-it)                                                 |
 | Chrome on this machine           | Localix Code for Chrome starts `localixd` itself: `install.sh` runs `localixd browsers`, which lets each Chromium browser here start it (native messaging, the device `local`) | [Protocol](docs/protocol.md#a-browser-on-this-machine) |
-| a phone, a browser or another machine, anywhere | `localixd login` signs the machine in, `localixd serve` keeps its link to the relay open; a phone pairs once by `localixd pair`'s QR code (on the network door, `[listen] door`, or through the relay), a browser by a code, another machine joins the account's trust log by one, `localixd acp --machine` reaches it | [Link](docs/link.md#commands), [Pairing a phone](docs/link.md#pairing-a-phone), [Trust log](docs/trust.md), [Devices](docs/devices.md#another-machine-of-yours) |
+| a phone, a browser or another machine, anywhere | `localixd login` signs the machine in and `localixd remote on` lets the account's devices reach it, `localixd serve` keeps its link to the relay open; by the log a phone or a browser pairs once by a code from `localixd devices add` (on the network door, `[listen] door`, or through the relay), another machine joins the account's trust log by one, `localixd acp --machine` reaches it | [Link](docs/link.md#commands), [Pairing from anywhere](docs/link.md#pairing-from-anywhere), [Trust log](docs/trust.md), [Devices](docs/devices.md#another-machine-of-yours) |
 | a program on your network        | `localixd serve --listen 0.0.0.0:7787 --allow 192.168.1.0/24 --insecure`: a TCP port for the addresses you name (tokens in plain `ws://` until the encrypted password login comes) | [Running](docs/running.md#where-serve-listens) |
 | your own client or relay         | ACP v2 or v1 with the `_ai.localix/*` extension; a relay carries sealed frames it cannot open  | [Quick start](docs/quickstart.md), [Protocol](docs/protocol.md), [Link](docs/link.md) |
 | a client in TypeScript           | `@localix-ai/localixd-sdk`: the protocol typed and checked, over stdio, the socket or your own transport | [SDK](docs/sdk.md), [sdk/README.md](sdk/README.md) |

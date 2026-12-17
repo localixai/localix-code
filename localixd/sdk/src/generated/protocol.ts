@@ -675,6 +675,10 @@ export interface AgentRequests {
    */
   "_ai.localix/machines/list": { params?: T.MachinesListParams; result: T.MachinesListResult };
   /**
+   * Turns this machine's remote access on or off. On: the machine links to the relay while it is signed in. Off: it tells the relay so, then closes its link; everything on this machine works as before. The new state comes as `_ai.localix/auth/changed` (`remote`, `link`). Only a client on this machine may (the socket, or the embedded bridge): -32600 from a device that came another way. Needs account.manage (the owner profile).
+   */
+  "_ai.localix/remote/set": { params: T.RemoteSetParams; result: T.RemoteSetResult };
+  /**
    * The account's trust log as this machine holds it (`docs/trust.md`): where this machine stands, the log's id, last place, head and fingerprint, its devices, its enrolment keys not used yet, this machine's own request to join while it waits, and a `problem` in words. The devices of the log are the account's machines that may reach each other through the relay; the relay keeps the log but cannot write it. Needs devices.manage (the owner profile).
    */
   "_ai.localix/trust/state": { params?: T.TrustStateParams; result: T.TrustStateResult };

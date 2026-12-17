@@ -181,6 +181,7 @@ impl Core {
             Input::Watch(WatchEvent::Files(change)) => self.files.watched(&mut self.world, &change),
             Input::Watch(WatchEvent::Install { place }) => self.host.installed(&place),
             Input::Started { path } => self.host.started(path),
+            Input::Path { path } => self.host.path_read(path),
             Input::Preparing(preparing) => self.host.preparing(&mut self.world, preparing),
             Input::Watch(event) => {
                 self.sessions.watched(&mut self.world, &event);

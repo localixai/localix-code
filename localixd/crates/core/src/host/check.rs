@@ -43,11 +43,17 @@ impl Host {
     /// The daemon started: the `PATH` folders kept to follow, and the machine checked by the
     /// check due, even with no client listening, so the first one finds the harnesses ready.
     pub(crate) fn started(&mut self, path: Vec<String>) {
+        self.path_read(path);
+        self.machine_check();
+    }
+
+    /// The daemon's `PATH` read again: its absolute folders kept to follow from the step's end
+    /// (`settle`), and no check made of it.
+    pub(crate) fn path_read(&mut self, path: Vec<String>) {
         self.path = path
             .into_iter()
             .filter(|folder| self.paths.is_absolute(folder))
             .collect();
-        self.machine_check();
     }
 
     /// The machine alone checked by the check due (one already due takes it).

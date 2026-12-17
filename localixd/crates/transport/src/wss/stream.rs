@@ -1,6 +1,9 @@
 //! A stream the link opened: opaque binary frames, one
 //! frame one message, each at most `most` bytes. A text frame closes it `1003 binary frames only`,
-//! a frame over the bound `1008 message too large`; pings are answered and never surface.
+//! but for the relay's one word on a stream the link dialled: a text frame of at most
+//! [`WORD_MOST`] bytes before any binary frame, kept apart ([`StreamFrames::word`]), never a frame
+//! (`docs/link.md`, "Whose a stream is"). A frame over the bound is `1008 message too
+//! large`; pings are answered and never surface.
 //!
 //! One task owns the socket, so reading and writing never wait on each other's half: frames in
 //! go to [`StreamFrames`] through a channel of one (a reader that does not read stops the task
@@ -28,6 +31,18 @@ pub const MOST_BUFFERED: usize = 4 * 1024 * 1024;
 const TEXT_CLOSE: u16 = 1003;
 /// Close code for a frame past the bound.
 const POLICY_CLOSE: u16 = 1008;
+
+/// The most a word of the relay's before a stream's first frame may be.
+pub const WORD_MOST: usize = 256;
+
+/// Whether a stream takes the relay's one word before its first frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Words {
+    /// One the link dialled at the relay: one text frame may come before the first binary one.
+    OneFirst,
+    /// One a page opened on this machine's port: no text frame at all.
+    None,
+}
 
 /// How a stream ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -65,6 +80,8 @@ enum Out {
 /// What the task hands the reader.
 enum In {
     Frame(Vec<u8>),
+    /// The relay's word before the first frame.
+    Word(String),
     End(StreamEnd),
 }
 
@@ -78,13 +95,13 @@ pub struct StreamSocket {
 impl StreamSocket {
     /// Starts the stream's task on an upgraded socket: one the link dialled, or one a page opened
     /// on the TCP port ([`crate::Request::upgrade_stream`]).
-    pub(crate) fn new<T>(socket: WebSocketStream<T>) -> Self
+    pub(crate) fn new<T>(socket: WebSocketStream<T>, words: Words) -> Self
     where
         T: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     {
         let (out, commands) = mpsc::channel(8);
         let (heard, incoming) = mpsc::channel(1);
-        tokio::spawn(run(socket, commands, heard));
+        tokio::spawn(run(socket, commands, heard, words));
         Self {
             sender: StreamSender {
                 out,
@@ -93,6 +110,7 @@ impl StreamSocket {
             frames: StreamFrames {
                 incoming,
                 ended: None,
+                word: None,
             },
         }
     }
@@ -141,6 +159,7 @@ impl StreamSender {
 pub struct StreamFrames {
     incoming: mpsc::Receiver<In>,
     ended: Option<StreamEnd>,
+    word: Option<String>,
 }
 
 impl StreamFrames {
@@ -150,17 +169,27 @@ impl StreamFrames {
         if self.ended.is_some() {
             return None;
         }
-        match self.incoming.recv().await {
-            Some(In::Frame(frame)) => Some(frame),
-            Some(In::End(end)) => {
-                self.ended = Some(end);
-                None
-            }
-            None => {
-                self.ended = Some(StreamEnd::Failed);
-                None
+        loop {
+            match self.incoming.recv().await {
+                Some(In::Frame(frame)) => return Some(frame),
+                Some(In::Word(word)) => self.word = Some(word),
+                Some(In::End(end)) => {
+                    self.ended = Some(end);
+                    return None;
+                }
+                None => {
+                    self.ended = Some(StreamEnd::Failed);
+                    return None;
+                }
             }
         }
+    }
+
+    /// The relay's word before the stream's first frame, once it was read (it comes before the
+    /// first frame [`StreamFrames::next`] answers); `None` when it said none.
+    #[must_use]
+    pub fn word(&self) -> Option<&str> {
+        self.word.as_deref()
     }
 
     /// How the stream ended, once [`StreamFrames::next`] said it did.
@@ -173,11 +202,17 @@ impl StreamFrames {
 /// The stream's one task: frames out as they are sent, frames in as the reader makes room. The
 /// socket is read only while a place for the next frame is reserved, so a reader that does not
 /// read stops the reading here, never the writing.
-async fn run<T>(socket: WebSocketStream<T>, commands: mpsc::Receiver<Out>, heard: mpsc::Sender<In>)
-where
+async fn run<T>(
+    socket: WebSocketStream<T>,
+    commands: mpsc::Receiver<Out>,
+    heard: mpsc::Sender<In>,
+    words: Words,
+) where
     T: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
     let (mut sink, mut source) = socket.split();
+    // The relay's one word may come only first.
+    let mut may_word = words == Words::OneFirst;
     let mut commands = Some(commands);
     let mut reading = true;
     let mut slot = None;
@@ -204,8 +239,15 @@ where
             },
             message = source.next(), if slot.is_some() => match message {
                 Some(Ok(Message::Binary(frame))) => {
+                    may_word = false;
                     if let Some(slot) = slot.take() {
                         slot.send(In::Frame(frame.into()));
+                    }
+                }
+                Some(Ok(Message::Text(word))) if may_word && word.len() <= WORD_MOST => {
+                    may_word = false;
+                    if let Some(slot) = slot.take() {
+                        slot.send(In::Word(word.as_str().to_owned()));
                     }
                 }
                 Some(Ok(Message::Ping(_) | Message::Pong(_) | Message::Frame(_))) => {}

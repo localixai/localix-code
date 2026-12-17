@@ -59,7 +59,9 @@ release() {
     [ "$name" != "$skip" ] || continue
     # The stand-in's own $1, not this script's: kept literal on purpose.
     # shellcheck disable=SC2016
-    printf '#!/bin/sh\nif [ "$1" = --version ]; then echo %s; else echo %s; fi\n' \
+    # `serve --detach` fails where the case put `serve-fails` in its HOME; `login` ends with the
+    # line about remote access, as the daemon's does.
+    printf '#!/bin/sh\nif [ "$1" = --version ]; then echo %s\nelif [ "$1 $2" = "serve --detach" ] && [ -e "$HOME/serve-fails" ]; then echo "localixd: serve did not start: no socket" >&2; exit 1\nelif [ "$1" = login ]; then echo "Remote access is off: localixd remote on lets your other devices reach this computer."\nelse echo %s; fi\n' \
       "$version" "$name" | gzip -n -c >"$folder/$name"
   done
   # `<sha256>  <name>` for every build, in byte order of the names, as localixd-release.yml
@@ -117,7 +119,30 @@ check [ "$status" = 0 ] &&
   check [ "$(installed "$home" which)" = "localixd-1.2.3-$here.gz" ] &&
   check [ "$(readlink "$home/.local/bin/localixd")" = "$home/.localixd/bin/localixd-1.2.3" ] &&
   check grep -qF "localixd serve is running in the background" "$home.err" &&
+  check grep -qF "Signing this computer in to your Localix Account" "$home.err" &&
+  check grep -qF "Remote access is off: localixd remote on" "$home.err" &&
+  check not_said "approve" "$home.err" && done_case
+
+# 1c
+start "says when serve did not start, and signs in all the same"
+mirror=$(new_dir mirror) && release "$mirror" 1.2.3
+home=$(new_dir home) && touch "$home/serve-fails" && install "$mirror" "$home"
+check [ "$status" = 0 ] &&
+  check grep -qF "localixd: serve did not start: no socket" "$home.err" &&
+  check not_said "running in the background" "$home.err" &&
   check grep -qF "Signing this computer in to your Localix Account" "$home.err" && done_case
+
+# 1d
+start "installing the version installed leaves its file alone, so a running serve stays"
+mirror=$(new_dir mirror) && release "$mirror" 1.2.3
+home=$(new_dir home) && install "$mirror" "$home"
+file="$home/.localixd/bin/localixd-1.2.3"
+# A file written again is newer than this mark; the one left alone is not.
+touch "$home.mark"
+install "$mirror" "$home"
+check [ "$status" = 0 ] && check [ -z "$(find "$file" -newer "$home.mark")" ] &&
+  check [ "$(installed "$home" --version)" = 1.2.3 ] &&
+  check grep -qF "localixd 1.2.3 is installed already" "$home.err" && done_case
 
 # 1b
 start "--no-login installs and says what to run next, starting nothing"

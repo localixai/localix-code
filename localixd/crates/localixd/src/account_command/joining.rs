@@ -187,3 +187,12 @@ fn ended(note: &TrustRequestNote) -> Result<(), String> {
         "the request ended: {why} (localixd devices join asks again)"
     ))
 }
+
+#[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "test code: a broken run is the test's failure"
+)]
+mod tests;

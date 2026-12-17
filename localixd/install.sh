@@ -12,17 +12,19 @@
 # checks the signature against the release key below with `ssh-keygen -Y verify`, the executable
 # against SHA256SUMS, and refuses on any mismatch. The executable goes to
 # ~/.localixd/bin/localixd-<version> (the one in use before is kept, for a rollback, and no
-# other), and ~/.local/bin/localixd links to it. Run again, it installs the same version again or
-# a newer one beside it; a `localixd serve` already running keeps its version until it is
-# started again.
+# other), and ~/.local/bin/localixd links to it. Run again, it leaves the same file of the same
+# version as it is (a running `localixd serve` follows its file and would retire if it were
+# replaced), or installs a newer one beside it, which a running serve moves to.
 #
 # Then the computer is made ready in the same run, so a person pastes one line and nothing more:
-# `localixd serve` is started in the background (one already running is joined, not doubled), and,
-# unless it is signed in already, `localixd login` runs: with an enrolment key (--enroll-key= or
+# `localixd serve --detach` starts the daemon and returns once it answers (one already running is
+# kept, not doubled; one that does not start is said with its log's last lines), and, unless it is
+# signed in already, `localixd login` runs: with an enrolment key (--enroll-key= or
 # LOCALIXD_ENROLL_KEY, made by Add Machine on a device of the account) it joins at once; on a
 # desktop it opens the sign-in page in the browser; elsewhere it prints a code to type on any
-# device. A machine of an account that has devices then waits for one of them to approve it, which
-# Localix Code asks on each. --no-login (or LOCALIXD_NO_LOGIN=1) installs and stops there.
+# device. `login` then says that remote access is off and that `localixd remote on` turns it on
+# (for a computer signed in already, `localixd remote status` says where it stands).
+# --no-login (or LOCALIXD_NO_LOGIN=1) installs and stops there.
 #
 # LOCALIXD_VERSION (or --version=) picks a version, else `latest` names it; LOCALIXD_RELEASE_URL
 # moves where releases are read from (an https:// or file:// address).
@@ -147,17 +149,26 @@ chmod 700 "$home"
 link="$HOME/.local/bin/localixd"
 previous="$(readlink "$link" 2>/dev/null || true)"
 
-# Moved into place whole, so a running daemon keeps the file it started from.
-mv -f "$work/localixd" "$bins/.localixd-$version.$$"
-mv -f "$bins/.localixd-$version.$$" "$bins/localixd-$version"
+# The same file installed already stays as it is: a `localixd serve` follows the file it started
+# from and retires when it is replaced, so a repeat of the install line would end it. Another file
+# is moved into place whole, so a running daemon keeps the file it started from until then.
+if [ -f "$bins/localixd-$version" ] &&
+  [ "$(sha256 "$bins/localixd-$version")" = "$(sha256 "$work/localixd")" ]; then
+  say "localixd $version is installed already: its file is left as it is"
+else
+  mv -f "$work/localixd" "$bins/.localixd-$version.$$"
+  mv -f "$bins/.localixd-$version.$$" "$bins/localixd-$version"
+fi
 for old in "$bins"/localixd-*; do
   [ -e "$old" ] || continue
   case "$old" in "$bins/localixd-$version" | "$previous") ;; *) rm -f "$old" ;; esac
 done
 
 mkdir -p "${link%/*}"
-ln -sfn "$bins/localixd-$version" "$link.new"
-mv -f "$link.new" "$link"
+if [ "$previous" != "$bins/localixd-$version" ]; then
+  ln -sfn "$bins/localixd-$version" "$link.new"
+  mv -f "$link.new" "$link"
+fi
 say "Installed localixd $version: $link -> $bins/localixd-$version"
 # Localix Code for Chrome starts localixd itself in each Chromium browser this writes a file for.
 "$link" browsers >&2 || say "Localix Code for Chrome: run localixd browsers to let a browser start it"
@@ -193,12 +204,20 @@ if [ -n "$no_login" ]; then
   exit 0
 fi
 
-# Running from now on: a serve already running is joined, not started twice.
-nohup "$link" serve >/dev/null 2>&1 &
-say "localixd serve is running in the background."
+# Running from now on: `serve --detach` returns once the daemon answers (a serve already running
+# is kept, not started twice), or says why it did not start with its log's last lines. The
+# sign-in goes on either way: a serve started later takes it up.
+if "$link" serve --detach >/dev/null; then
+  say "localixd serve is running in the background."
+else
+  say "localixd serve is not running: localixd serve --detach starts it."
+fi
 
+# Remote access is a switch on this computer, off until its person turns it on: `login` ends
+# by saying where it stands, and so does this for a computer signed in already.
 if "$link" account 2>/dev/null | grep -q '^Signed in as'; then
   say "$("$link" account 2>/dev/null)"
+  "$link" remote status >&2 || true
   exit 0
 fi
 say "Signing this computer in to your Localix Account..."

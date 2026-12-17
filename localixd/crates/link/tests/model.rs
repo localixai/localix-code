@@ -33,6 +33,7 @@ enum Op {
     Control(usize, ControlOp),
     Stream(usize, StreamOp),
     Stop,
+    Token,
 }
 
 #[derive(Debug, Clone)]
@@ -68,7 +69,7 @@ fn op() -> impl Strategy<Value = Op> {
         1 => Just(ControlOp::Junk),
         2 => Just(ControlOp::Heard),
         2 => Just(ControlOp::Ended),
-        2 => prop_oneof![Just(1000_u16), Just(1012), Just(4403), Just(4409), Just(4429)]
+        2 => prop_oneof![Just(1000_u16), Just(1012), Just(4401), Just(4403), Just(4409), Just(4429)]
             .prop_map(ControlOp::Closed),
         1 => (0_u32..200_000).prop_map(ControlOp::Restarting),
         1 => Just(ControlOp::Throttled),
@@ -86,6 +87,7 @@ fn op() -> impl Strategy<Value = Op> {
         8 => (any::<usize>(), control).prop_map(|(pick, op)| Op::Control(pick, op)),
         6 => (any::<usize>(), stream).prop_map(|(pick, op)| Op::Stream(pick, op)),
         1 => Just(Op::Stop),
+        2 => Just(Op::Token),
     ]
 }
 
@@ -178,6 +180,7 @@ fn run(settings: Settings, ops: &[Op]) -> Result<(), String> {
                 Input::Stream(key, stream(op))
             }
             Op::Stop => Input::Stop,
+            Op::Token => Input::Token,
         };
         let was_up = link.is_up();
         out.clear();

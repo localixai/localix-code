@@ -215,3 +215,59 @@ async fn a_client_leaving_closes_its_bridge_cleanly() {
     let log = daemon_log(&home);
     assert!(!log.contains("client.connection_failed"), "{log}");
 }
+
+/// `localixd serve --detach` (an install's one line): it returns once the `serve` it started
+/// answers on its socket, saying so; asked again while one runs, it says which and starts none.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn serve_detach_returns_once_serve_answers_and_starts_no_second() {
+    let home = Home::new();
+    let _serve = Stopper(&home);
+    let started = localixd(&home, &["serve", "--detach"])
+        .output()
+        .await
+        .unwrap();
+    assert!(started.status.success(), "{started:?}");
+    let socket = home.path().join("daemon.sock");
+    let said = String::from_utf8_lossy(&started.stdout);
+    assert!(
+        said.starts_with(&format!("localixd: serving on {}", socket.display())),
+        "{said}"
+    );
+    let pid = serve_pid(&home).expect("serve wrote its pid");
+    // It answers now, with no wait of the client's own.
+    let mut client = Client::start(localixd(&home, &["acp"]), &home, "acp");
+    client.initialize().await;
+    assert_eq!(serve_pid(&home), Some(pid), "acp joined the detached serve");
+    assert!(client.leave().await.success());
+
+    let again = localixd(&home, &["serve", "--detach"])
+        .output()
+        .await
+        .unwrap();
+    assert!(again.status.success(), "{again:?}");
+    let said = format!(
+        "localixd: already running on {} (pid {pid})\n",
+        socket.display()
+    );
+    assert_eq!(String::from_utf8_lossy(&again.stdout), said);
+}
+
+/// A `serve` that cannot start: `serve --detach` fails and says why with its log's last lines.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn serve_detach_that_fails_says_why_with_the_logs_last_lines() {
+    let home = Home::new();
+    let _serve = Stopper(&home);
+    std::fs::write(home.path().join("daemon.toml"), "[listen\n").unwrap();
+    let started = localixd(&home, &["serve", "--detach"])
+        .output()
+        .await
+        .unwrap();
+    assert_eq!(started.status.code(), Some(1), "{started:?}");
+    let said = String::from_utf8_lossy(&started.stderr);
+    assert!(
+        said.starts_with("localixd: serve did not start: "),
+        "{said}"
+    );
+    assert!(said.contains("daemon.toml"), "the log's last lines: {said}");
+    assert!(!home.path().join("daemon.sock").exists());
+}

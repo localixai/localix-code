@@ -16,11 +16,13 @@
 //! trust.
 
 mod control;
-mod stream;
+pub(crate) mod stream;
 mod tls;
 
 pub use control::{ControlEvent, ControlSocket};
-pub use stream::{Gone, MOST_BUFFERED, StreamEnd, StreamFrames, StreamSender, StreamSocket};
+pub use stream::{
+    Gone, MOST_BUFFERED, StreamEnd, StreamFrames, StreamSender, StreamSocket, WORD_MOST,
+};
 
 use futures::{SinkExt as _, StreamExt as _};
 use tokio::net::TcpStream;
@@ -106,7 +108,7 @@ pub async fn dial_control(to: DialTo<'_>) -> Result<ControlSocket, DialError> {
 /// As [`dial_control`].
 pub async fn dial_stream(to: DialTo<'_>) -> Result<StreamSocket, DialError> {
     let socket = Box::pin(dial(&to)).await?;
-    Ok(StreamSocket::new(socket))
+    Ok(StreamSocket::new(socket, stream::Words::OneFirst))
 }
 
 fn failed(to: &DialTo<'_>, said: &dyn std::fmt::Display) -> DialError {

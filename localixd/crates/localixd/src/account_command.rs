@@ -10,6 +10,7 @@
 mod approval;
 mod joining;
 mod machines;
+mod remote;
 pub mod trust;
 mod way;
 
@@ -27,6 +28,7 @@ use localixd_contracts::wire::Open;
 use localixd_core::AccountAsk;
 use localixd_os::{Machine as _, Native, Places as _};
 
+pub use remote::RemoteCommand;
 use way::Way;
 
 /// What the command line asked of the account.
@@ -49,6 +51,8 @@ pub enum AccountCommand {
         /// As JSON.
         json: bool,
     },
+    /// `remote on|off|status`.
+    Remote(RemoteCommand),
     /// `devices` and its trust log's commands.
     Trust(trust::TrustCommand),
 }
@@ -82,6 +86,7 @@ pub fn run(command: AccountCommand) -> ExitCode {
                 AccountCommand::Logout => logout(&home).await,
                 AccountCommand::Show => show(&home).await,
                 AccountCommand::Machines { json } => machines::list(&home, json).await,
+                AccountCommand::Remote(command) => remote::run(&home, command).await,
                 AccountCommand::Trust(command) => trust::run(&home, command).await,
             }
         })
@@ -161,9 +166,18 @@ async fn login(home: &Path, code: bool, enroll_key: Option<String>) -> Result<()
     }
     if !way.through_serve() {
         say("No localixd serve runs: it takes the sign-in up when it starts.");
-        return Ok(());
     }
-    joining::after_login(&mut way, enroll_key).await
+    let settings = crate::boot::daemon_settings(home).map_err(|error| error.to_string())?;
+    // By account there is nothing to join. By the log, it asks to join and waits for an approval,
+    // as before.
+    if settings.relay.admission() == localixd_contracts::relay::Admission::Log
+        && way.through_serve()
+    {
+        joining::after_login(&mut way, enroll_key).await?;
+    }
+    // Either way the machine is reached only once remote access is on: said in one line.
+    remote::after_login(home, &mut way).await;
+    Ok(())
 }
 
 /// Waits for `attempt` to end: the snapshot signed in, or why it did not.

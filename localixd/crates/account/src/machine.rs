@@ -106,6 +106,22 @@ impl Account {
         }
     }
 
+    /// A sign-in another process kept, taken up while nobody is signed in here and no attempt
+    /// waits; a file with no grant, or one that does not read, changes nothing.
+    fn taken_up(&mut self, now: Now, loaded: Result<Option<Stored>, String>) {
+        let out = matches!(&self.state, State::Out { attempt: None, .. });
+        if let (true, Ok(Some(stored))) = (out, loaded)
+            && stored.grant().is_some()
+        {
+            let kept = Self::kept(&self.settings, &stored, now);
+            if matches!(kept, State::In(_)) {
+                self.state = kept;
+                self.ended = None;
+                self.problem = None;
+            }
+        }
+    }
+
     /// `input` handled at `now`; what the shell must do is pushed to `out`.
     pub fn on(&mut self, now: Now, input: Input, out: &mut Vec<Effect>) {
         self.at = now;
@@ -131,6 +147,8 @@ impl Account {
                 self.problem = Some(format!("account.json could not be written: {error}"));
             }
             Input::Due => self.due(now, out),
+            Input::RelayRefused(token) => self.relay_refused(now, &token),
+            Input::Kept(loaded) => self.taken_up(now, loaded),
         }
         let snapshot = self.snapshot();
         if snapshot != self.told {
@@ -227,6 +245,9 @@ impl Account {
                 State::In(session) => session.unread.clone(),
                 State::Out { .. } => None,
             }),
+            // Remote access and the link are the shell's to say (`localixd`'s `crate::remote`).
+            remote: None,
+            link: None,
         }
     }
 

@@ -69,6 +69,7 @@ impl Dialing {
             log: self.log,
             trust: self.trust.clone(),
             via: Via::Link,
+            link: Some(self.generation),
         }
     }
 }

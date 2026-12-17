@@ -10,7 +10,10 @@ use localixd_git::parse_branches;
 fuzz_target!(|data: &[u8]| {
     let text = String::from_utf8_lossy(data);
     let branches = parse_branches(&text);
-    assert_eq!(branches.len(), text.split('\n').filter(|line| !line.is_empty()).count());
+    assert_eq!(
+        branches.len(),
+        text.split('\n').filter(|line| !line.is_empty()).count()
+    );
     for branch in branches {
         assert!(branch.ahead.get() <= MAX_SAFE && branch.behind.get() <= MAX_SAFE);
     }

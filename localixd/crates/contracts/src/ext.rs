@@ -33,6 +33,7 @@ pub mod notifications;
 mod paths;
 pub mod prefs;
 pub mod projects;
+pub mod remote;
 pub mod roles;
 mod search;
 pub mod sessions;

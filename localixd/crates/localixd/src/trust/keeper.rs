@@ -61,6 +61,11 @@ pub struct TrustSetup {
     pub link: LinkHandle,
     /// Access, read again after the log changed.
     pub follow: AccessFollow,
+    /// How the machine admits: by account it neither writes the log's first entry nor asks to
+    /// join, and a log the account has from before is left alone.
+    pub admission: localixd_contracts::relay::Admission,
+    /// Where a token the relay refused is said, so the account renews it.
+    pub renew: crate::account::Renewer,
 }
 
 /// This machine asking to join, with what it shows.
@@ -104,6 +109,9 @@ pub(super) struct Keeper {
     pub(super) answered: VecDeque<Rid>,
     /// When the relay takes this machine's request again, after one ended `limited`.
     pub(super) join_retry_at: Option<Timestamp>,
+    /// Whether the machine admits by the log: only then is the relay's log read and joined.
+    pub(super) by_log: bool,
+    pub(super) renew: crate::account::Renewer,
 }
 
 /// Starts the keeper on a task of its own.
@@ -155,6 +163,8 @@ pub fn start(setup: TrustSetup) -> JoinHandle<()> {
             approvers: BTreeMap::new(),
             answered: VecDeque::new(),
             join_retry_at: None,
+            by_log: setup.admission == localixd_contracts::relay::Admission::Log,
+            renew: setup.renew,
         };
         keeper.run(mail, setup.account).await;
     })
@@ -251,6 +261,11 @@ impl Keeper {
             self.publish().await;
             return;
         };
+        // By account the log is nobody's business here: nothing kept, nothing read.
+        if !self.by_log {
+            self.publish().await;
+            return;
+        }
         if self.kept.account != subject {
             self.kept = Kept {
                 account: subject,

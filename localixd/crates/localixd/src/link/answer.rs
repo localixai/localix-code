@@ -13,6 +13,7 @@ use localixd_core::{Level, Log};
 use localixd_e2e::respond::{self, First};
 use localixd_e2e::wire::Close;
 use localixd_e2e::{FrameChannel, FrameOptions, KeyPair, Psk};
+use localixd_link::frames::{self, Client};
 use localixd_transport::{StreamFrames, StreamSender};
 use localixd_trust::{Standing, payload};
 use tokio::sync::{mpsc, oneshot};
@@ -41,6 +42,9 @@ pub(super) struct Responder {
     pub trust: Option<TrustHandle>,
     /// How the stream came, as `access.log` says it.
     pub via: Via,
+    /// The link of a stream the relay brought; `None` for a page's own stream, which carries no
+    /// word of the relay's.
+    pub link: Option<u64>,
 }
 
 /// A stream whose browser proved its key: the device's grant and the sealed channel.
@@ -74,11 +78,12 @@ pub(super) async fn handshake(
     held: &mut Held,
 ) -> Option<Served> {
     let frame = next(frames, held).await?;
+    let client = whose(dialing, frames).await;
     let refused = match respond::first(&dialing.identity, &frame) {
         Err(close) => close,
         Ok(First::Open(verdict)) => {
             let key = *verdict.key().as_bytes();
-            match ask(dialing, |reply| Ask::Identify { key, reply }).await? {
+            match ask(dialing, |reply| Ask::Identify { key, client, reply }).await? {
                 Err(KeyRefusal::UnknownKey) => Close::UnknownKey,
                 Err(KeyRefusal::Revoked) => Close::Revoked,
                 Ok(grant) => match admit(dialing, verdict, &key).await {
@@ -113,6 +118,22 @@ pub(super) async fn handshake(
     };
     refuse(dialing, sender, refused).await;
     None
+}
+
+/// Whose the stream is, by the relay's word before its first frame, read once that frame came
+/// (`docs/link.md`, "Whose a stream is"). A relayed stream with no word tells the keeper, whose
+/// account state then says the relay admits nobody by account; a page's own stream has none.
+async fn whose(dialing: &Responder, frames: &StreamFrames) -> Client {
+    let client = frames::client(frames.word());
+    if let (Some(generation), Client::Unmarked) = (dialing.link, client) {
+        drop(
+            dialing
+                .keeper
+                .send(KeeperMail::Unmarked { generation })
+                .await,
+        );
+    }
+    client
 }
 
 /// Lets an open in: a browser as it is; a machine of the account only once its trust log and

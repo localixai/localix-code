@@ -19,6 +19,8 @@ mod alive;
 mod anywhere;
 #[path = "link/browser.rs"]
 mod browser;
+#[path = "link/by_account.rs"]
+mod by_account;
 #[path = "link/declined.rs"]
 mod declined;
 #[path = "link/granted.rs"]
@@ -43,6 +45,8 @@ mod own;
 mod pairing;
 #[path = "link/remote.rs"]
 mod remote;
+#[path = "link/remote_set.rs"]
+mod remote_set;
 #[path = "link/removed.rs"]
 mod removed;
 #[path = "link/rig.rs"]
@@ -64,13 +68,21 @@ use std::path::Path;
 
 /// The cases whose opened ACP is compared with its recording: the rest assert
 /// outcomes only (a random canary, session ids, refusals with no ACP at all).
-const TRACED: &[&str] = &["link_pair_then_open", "link_reopen_with_ik"];
+const TRACED: &[&str] = &[
+    "link_pair_then_open",
+    "link_reopen_with_ik",
+    "link_remote_set_on_the_machine_alone",
+];
 
 /// What of a traced case is an id: the browser's device, named from its random key.
 const IDS: &[&str] = &["/result/_meta/ai.localix~1daemon/access/device"];
 
-/// What is the run's own and so noise: the machine's device id, of a key made for this run.
-const NOISE: &[&str] = &["/result/_meta/ai.localix~1daemon/machine"];
+/// What is the run's own and so noise: the machine's device id, of a key made for this run, and
+/// the issuer the rig started on a port of its own.
+const NOISE: &[&str] = &[
+    "/result/_meta/ai.localix~1daemon/machine",
+    "/result/account/issuer",
+];
 
 fn here() -> &'static Path {
     Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/link"))
@@ -110,7 +122,6 @@ cases!(
     anywhere::link_pair_from_anywhere_by_the_nameplate,
     anywhere::link_pairing_said_again_when_the_link_comes_up,
     anywhere::link_door_pairs_and_reopens_with_no_relay,
-    anywhere::link_pair_command_shows_what_a_phone_needs,
     pairing::link_revoked_then_opened_at_once,
     pairing::link_access_log,
     tamper::link_swapped_static_key,
@@ -154,4 +165,9 @@ cases!(
     local::link_local_revoked_then_opened_at_once,
     local::link_local_another_machines_key_is_a_mismatch,
     local::link_local_needs_the_relays_subprotocol,
+    by_account::link_by_account_machines_reach_each_other_unapproved,
+    by_account::link_by_account_remote_off_closes_and_on_links_again,
+    by_account::link_by_account_a_guests_fresh_key_is_refused,
+    by_account::link_by_account_a_members_key_as_a_guest_is_refused,
+    remote_set::link_remote_set_on_the_machine_alone,
 );

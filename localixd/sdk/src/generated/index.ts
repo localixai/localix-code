@@ -543,6 +543,8 @@ export type {
   AccountMachine,
   MachinesListParams,
   MachinesListResult,
+  RemoteSetParams,
+  RemoteSetResult,
   TrustDevice,
   TrustEnrollKey,
   TrustJoining,

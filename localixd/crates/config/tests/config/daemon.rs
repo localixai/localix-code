@@ -70,6 +70,19 @@ fn a_relay_is_set_turned_off_and_written_back_as_said() {
 }
 
 #[test]
+fn a_machine_admits_by_account_unless_it_says_log() {
+    use localixd_contracts::relay::Admission;
+    assert_eq!(parse("").relay.admission(), Admission::Account);
+    let log = parse("[relay]\nadmission = \"log\"\n");
+    assert_eq!(log.relay.admission(), Admission::Log);
+    assert_eq!(parse(&log.print().unwrap()), log);
+    let account = parse("[relay]\nadmission = \"account\"\n");
+    assert_eq!(account.relay.admission(), Admission::Account);
+    let bad = "[relay]\nadmission = \"anyone\"\n";
+    assert!(DaemonSettings::parse(bad).is_err());
+}
+
+#[test]
 fn a_relay_is_https_or_http_to_this_machine_with_a_path_or_none() {
     for good in [
         "https://relay.example",

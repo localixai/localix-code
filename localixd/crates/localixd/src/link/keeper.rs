@@ -20,7 +20,7 @@ use localixd_core::{Level, Log};
 use localixd_e2e::KeyPair;
 use localixd_e2e::device::DeviceKey;
 use localixd_link::status::LinkStatus;
-use localixd_link::{Control, DialId, Input, Link, Settings, StreamEvent, StreamKey};
+use localixd_link::{Control, DialId, Input, Link, StreamEvent, StreamKey};
 use tokio::sync::{mpsc, watch};
 use tokio::task::{AbortHandle, JoinHandle};
 use tokio::time::Instant;
@@ -58,6 +58,12 @@ pub struct Setup {
     /// The account's trust log, told the link's frames about it; `None` in the keeper's
     /// simulation.
     pub trust: Option<TrustHandle>,
+    /// How the machine admits the account's devices, said in its hello.
+    pub admits: localixd_contracts::relay::Admission,
+    /// Where the relay's refusal of the token is said, so the account renews it.
+    pub renew: Option<crate::account::Renewer>,
+    /// Where what the link is doing is published (`crate::remote`).
+    pub state: Option<watch::Sender<localixd_contracts::ext::remote::LinkState>>,
 }
 
 /// The link as it runs now.
@@ -71,6 +77,8 @@ pub(super) struct Current {
     /// Where each dial takes the frames the daemon says, once its socket is open.
     pub(super) says: BTreeMap<DialId, mpsc::Sender<String>>,
     pub(super) streams: BTreeMap<StreamKey, mpsc::Sender<Order>>,
+    /// Whether a stream on this link came with no word of whose it is (an older relay).
+    pub(super) unmarked: bool,
 }
 
 pub(super) struct Keeper {
@@ -91,6 +99,9 @@ pub(super) struct Keeper {
     pub(super) seed: u64,
     pub(super) stopped: bool,
     pub(super) trust: Option<TrustHandle>,
+    pub(super) admits: localixd_contracts::relay::Admission,
+    pub(super) renew: Option<crate::account::Renewer>,
+    pub(super) state: Option<watch::Sender<localixd_contracts::ext::remote::LinkState>>,
     /// Where dials go and the status file is written.
     pub(super) wire: Box<dyn Wire>,
 }
@@ -141,6 +152,9 @@ pub(super) async fn start_on(
         seed: setup.seed,
         stopped: false,
         trust: setup.trust,
+        admits: setup.admits,
+        renew: setup.renew,
+        state: setup.state,
         wire,
     };
     // The status file is written once at the start: off, or the link begun.
@@ -237,6 +251,12 @@ impl Keeper {
                 }
             }
             KeeperMail::Ask(ask) => self.answer(ask),
+            KeeperMail::Unmarked { generation } => {
+                if let Some(current) = self.current_of(generation) {
+                    current.unmarked = true;
+                }
+                self.publish_state();
+            }
             KeeperMail::Say(text) => self.say(text),
             KeeperMail::Local(socket, via) => {
                 let responder = super::answer::Responder {
@@ -246,6 +266,7 @@ impl Keeper {
                     log: self.log,
                     trust: self.trust.clone(),
                     via,
+                    link: None,
                 };
                 tokio::spawn(super::local::serve(socket, responder));
             }
@@ -281,69 +302,6 @@ impl Keeper {
         let up = current.link.up_dial();
         if let Some(says) = up.and_then(|dial| current.says.get(&dial)) {
             drop(says.try_send(text));
-        }
-    }
-
-    /// Follows the account's token: a refresh is the token the next dial carries (a link a newer
-    /// one replaced stays so), and is said on the link that is up, which the relay holds to it
-    /// (`{"auth": …}`); a sign-in starts a link; a sign-out stops it.
-    async fn follow(&mut self, token: Option<Secret>) {
-        match (token, self.current.as_mut()) {
-            (Some(token), Some(current)) => {
-                current.token = token.expose().into();
-                self.say(localixd_trust::relay::auth_frame(token.expose()));
-            }
-            (Some(token), None) => self.begin(token.expose().into()).await,
-            (None, Some(_)) => {
-                self.stop_current().await;
-                if let Some(at) = files::wall() {
-                    self.status.linked(None, at);
-                    self.write_status().await;
-                }
-                self.log
-                    .write(&Log::new(Level::Info, "link.changed").with("link", "off"));
-            }
-            (None, None) => {}
-        }
-    }
-
-    /// Starts a link with `token`.
-    async fn begin(&mut self, token: Arc<str>) {
-        let origin = self.relay.address();
-        if let Some(at) = files::wall() {
-            self.status.linked(Some(&origin), at);
-            self.write_status().await;
-        }
-        self.log
-            .write(&Log::new(Level::Info, "link.changed").with("link", files::host_of(&origin)));
-        self.generation = self.generation.wrapping_add(1);
-        let settings = Settings::new(self.relay.clone(), self.seed ^ self.generation);
-        let mut link = Link::new(settings);
-        let mut out = Vec::with_capacity(2);
-        link.start(self.now(), &mut out);
-        self.current = Some(Current {
-            generation: self.generation,
-            link,
-            identity: Arc::clone(&self.identity),
-            admission: self.admission.clone(),
-            token,
-            controls: BTreeMap::new(),
-            says: BTreeMap::new(),
-            streams: BTreeMap::new(),
-        });
-        self.carry(out).await;
-    }
-
-    /// Stops the link that runs: no more dials, its socket dropped, its streams closed.
-    async fn stop_current(&mut self) {
-        self.step(Input::Stop).await;
-        if let Some(current) = self.current.take() {
-            for (_, control) in current.controls {
-                control.abort();
-            }
-            for (_, orders) in current.streams {
-                let _ended = orders.send(Order::Close).await;
-            }
         }
     }
 

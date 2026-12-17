@@ -141,7 +141,8 @@ pub fn run(binary: &Path, home: &Home, args: &[&str]) -> Result<Ran, Failure> {
 }
 
 /// Writes `daemon.toml` for a daemon that signs in at `issuer` and links to `relay` while
-/// signed in, its socket kept on.
+/// signed in, its socket kept on, admitting by the account's trust log (`[relay] admission =
+/// "log"`, what every link case here proves), with remote access on (`remote.json`).
 ///
 /// # Errors
 /// A [`Failure`] when the file could not be written.
@@ -163,10 +164,32 @@ pub fn write_relay_on(
 ) -> Result<(), Failure> {
     let tcp = port.map_or_else(String::new, |port| format!("tcp = \"127.0.0.1:{port}\"\n"));
     let toml = format!(
-        "[listen]\nsocket = true\n{tcp}\n[account]\nissuer = \"{issuer}\"\n\n[relay]\nurl = \"{relay}\"\n"
+        "[listen]\nsocket = true\n{tcp}\n[account]\nissuer = \"{issuer}\"\n\n[relay]\nurl = \"{relay}\"\n{LOG}"
     );
-    home.settings(&toml)
-        .map_err(|error| Failure(format!("daemon.toml: {error}")))
+    settled(home, &toml)
+}
+
+/// As [`write_relay`], the machine admitting every device of its account (`[relay] admission =
+/// "account"`, `docs/link.md`, "Admission by account or by the log"), remote access on.
+///
+/// # Errors
+/// A [`Failure`] when a file could not be written.
+pub fn write_relay_by_account(home: &Home, issuer: &str, relay: &str) -> Result<(), Failure> {
+    let toml = format!(
+        "[listen]\nsocket = true\n\n[account]\nissuer = \"{issuer}\"\n\n[relay]\nurl = \"{relay}\"\nadmission = \"account\"\n"
+    );
+    settled(home, &toml)
+}
+
+/// How the link cases' machines admit: by the account's trust log.
+const LOG: &str = "admission = \"log\"\n";
+
+/// `daemon.toml` as `toml`, and remote access on, so a signed-in daemon links.
+fn settled(home: &Home, toml: &str) -> Result<(), Failure> {
+    home.settings(toml)
+        .map_err(|error| Failure(format!("daemon.toml: {error}")))?;
+    std::fs::write(home.path().join("remote.json"), "{\"on\":true}\n")
+        .map_err(|error| Failure(format!("remote.json: {error}")))
 }
 
 /// As [`write_relay`], with the network door (`[listen] door`) on the loopback `port`: devices'
@@ -176,10 +199,9 @@ pub fn write_relay_on(
 /// A [`Failure`] when the file could not be written.
 pub fn write_relay_door(home: &Home, issuer: &str, relay: &str, port: u16) -> Result<(), Failure> {
     let toml = format!(
-        "[listen]\nsocket = true\ndoor = \"127.0.0.1:{port}\"\n\n[account]\nissuer = \"{issuer}\"\n\n[relay]\nurl = \"{relay}\"\n"
+        "[listen]\nsocket = true\ndoor = \"127.0.0.1:{port}\"\n\n[account]\nissuer = \"{issuer}\"\n\n[relay]\nurl = \"{relay}\"\n{LOG}"
     );
-    home.settings(&toml)
-        .map_err(|error| Failure(format!("daemon.toml: {error}")))
+    settled(home, &toml)
 }
 
 /// A loopback TCP port free a moment ago, for a daemon to listen on.

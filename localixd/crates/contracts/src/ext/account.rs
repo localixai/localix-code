@@ -7,6 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::ext::remote::{LinkState, RemoteState};
 use crate::time::Timestamp;
 use crate::wire::{Meta, Open, Variant, present, text};
 
@@ -237,6 +238,21 @@ pub struct AuthSnapshot {
         skip_serializing_if = "Option::is_none"
     )]
     pub problem: Option<String>,
+    /// Whether remote access is on (`docs/link.md`, "Remote access"); absent from a daemon whose
+    /// relay is off, and from one before it.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub remote: Option<Open<RemoteState>>,
+    /// What the link to the relay is doing now; absent where `remote` is.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub link: Option<Open<LinkState>>,
 }
 
 impl AuthSnapshot {
@@ -250,6 +266,8 @@ impl AuthSnapshot {
             reason: None,
             ended: None,
             problem: None,
+            remote: None,
+            link: None,
         }
     }
 }

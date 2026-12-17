@@ -21,7 +21,7 @@ members = ["crates/*", "benches"]
 exclude = ["fuzz"]
 
 [workspace.package]
-version = "0.10.0"
+version = "0.11.0"
 edition = "2024"
 # The toolchain is pinned in rust-toolchain.toml; MSRV is that toolchain (D7: fresh, exact).
 rust-version = "1.100"
@@ -129,11 +129,6 @@ rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled
 aes = { version = "=0.9.4", default-features = false, features = ["zeroize"] }
 aes-gcm = { version = "=0.11.1", default-features = false, features = ["zeroize"] }
 sha2 = { version = "=0.11.3", default-features = false }
-# The QR code `localixd pair` draws in the terminal (TERM-111, 2026-12-13): the reference
-# encoder, no dependencies, no image or SVG renderers we would not use; the terminal's text is
-# drawn by `pair_command`. Lost: qrcode 0.15 (renderers behind features, a wider API for one
-# matrix), writing an encoder of our own (Reed-Solomon and masks: a library's tested work).
-qrcodegen = "=1.8.0"
 hkdf = { version = "=0.13.0", default-features = false }
 pbkdf2 = { version = "=0.13.0", default-features = false, features = ["hmac"] }
 zeroize = { version = "=1.9.2", default-features = false }

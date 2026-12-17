@@ -1,21 +1,43 @@
 //! How a command reaches the sign-in: the running `serve` of the folder over its socket (as the
 //! device `local`, which may manage the account), its changes heard as
 //! `_ai.localix/auth/changed`; or, with no `serve` running, a keeper the command starts itself,
-//! which keeps `account.json` the same way while the command runs.
+//! which keeps `account.json` the same way while the command runs. A notification the command
+//! follows that comes while it waits for an answer is held for the wait after it, in order: a
+//! `serve` writes both on one socket, and a request that ends before the command asks where it
+//! stands is told before that answer. Of the whole states held so only the last is kept: it is
+//! never older than the answer after it, since `serve` tells each state as it takes it and answers
+//! from it a step later, and it may be newer, told while the answer was on its way.
 
+use std::collections::VecDeque;
 use std::path::Path;
 
-use futures::StreamExt as _;
+use futures::{SinkExt as _, StreamExt as _};
 use localixd_contracts::ext::account::AuthSnapshot;
-use localixd_contracts::ext::notifications::{AuthChangedNote, Notify as _};
+use localixd_contracts::ext::notifications::{
+    AuthChangedNote, Notify as _, TrustChangedNote, TrustRequestNoteOf,
+};
 use localixd_core::{AccountAnswer, AccountAsk, TrustAsk};
 use localixd_transport::{LineSink, LineStream};
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
 use crate::account::AccountKeeper;
-use crate::invite_serve::{connect, request};
+use crate::invite_serve::connect;
 use crate::log::Logger;
+
+/// The notifications a command waits for: one read on the way to an answer is held.
+const FOLLOWED: [&str; 3] = [
+    AuthChangedNote::NAME,
+    TrustChangedNote::NAME,
+    TrustRequestNoteOf::NAME,
+];
+
+/// The notifications that each say a whole state, so a later one makes an earlier one old.
+const WHOLE: [&str; 2] = [AuthChangedNote::NAME, TrustChangedNote::NAME];
+
+/// The most notifications held between two waits (S6); past it the oldest goes. A command waits
+/// again after each answer, and holds one state of each kind and a request's few steps.
+const HELD_MOST: usize = 64;
 
 /// The way in.
 pub(super) enum Way {
@@ -24,6 +46,8 @@ pub(super) enum Way {
         sink: LineSink,
         stream: LineStream,
         next: u64,
+        /// Followed notifications read while an answer was awaited, oldest first.
+        held: VecDeque<(String, Value)>,
     },
     /// A keeper of the command's own.
     Here {
@@ -57,11 +81,14 @@ impl Way {
             "info": { "name": "localixd", "version": env!("CARGO_PKG_VERSION") },
             "capabilities": { "_meta": localixd_contracts::meta::advertisement() },
         });
-        request(&mut sink, &mut stream, 1, "initialize", hello).await?;
+        let mut held = VecDeque::new();
+        let ends = (&mut sink, &mut stream, &mut held);
+        request(ends, 1, "initialize", hello).await?;
         Ok(Some(Self::Serve {
             sink,
             stream,
             next: 1,
+            held,
         }))
     }
 
@@ -73,10 +100,15 @@ impl Way {
     /// Asks `call`; its result as the wire carries it, or the error's words.
     pub(super) async fn call(&mut self, call: AccountAsk) -> Result<Value, String> {
         match self {
-            Self::Serve { sink, stream, next } => {
+            Self::Serve {
+                sink,
+                stream,
+                next,
+                held,
+            } => {
                 *next += 1;
                 let (method, params) = method(&call);
-                request(sink, stream, *next, method, params).await
+                request((sink, stream, held), *next, method, params).await
             }
             Self::Here { keeper, .. } => answered(keeper.ask(call).await),
         }
@@ -84,10 +116,17 @@ impl Way {
 
     /// The next notification of `serve` named one of `names`, its method and params; none once
     /// the way is closed, or for a keeper of the command's own, which sends none.
+    /// One held since the last wait comes first; those before it were passed over, as lines
+    /// read now are.
     pub(super) async fn notified(&mut self, names: &[&str]) -> Option<(String, Value)> {
-        let Self::Serve { stream, .. } = self else {
+        let Self::Serve { stream, held, .. } = self else {
             return None;
         };
+        while let Some((method, params)) = held.pop_front() {
+            if names.contains(&method.as_str()) {
+                return Some((method, params));
+            }
+        }
         while let Some(Ok(line)) = stream.next().await {
             let Ok(message) = serde_json::from_str::<Value>(&line) else {
                 continue;
@@ -104,26 +143,69 @@ impl Way {
     /// The next change of the sign-in; none once the way is closed.
     pub(super) async fn changed(&mut self) -> Option<AuthSnapshot> {
         match self {
-            Self::Serve { stream, .. } => {
-                while let Some(Ok(line)) = stream.next().await {
-                    let Ok(message) = serde_json::from_str::<Value>(&line) else {
-                        continue;
-                    };
-                    if message.get("method") == Some(&json!(AuthChangedNote::NAME)) {
-                        let params = message.get("params").cloned().unwrap_or_default();
-                        if let Ok(snapshot) = serde_json::from_value(params) {
-                            return Some(snapshot);
-                        }
-                    }
+            Self::Serve { .. } => loop {
+                let (_method, params) = self.notified(&[AuthChangedNote::NAME]).await?;
+                if let Ok(snapshot) = serde_json::from_value(params) {
+                    return Some(snapshot);
                 }
-                None
-            }
+            },
             Self::Here { changes, .. } => {
                 changes.changed().await.ok()?;
                 Some(changes.borrow_and_update().clone())
             }
         }
     }
+}
+
+/// Sends one request and reads lines until its answer: the result, or the error's message. A
+/// followed notification read before it is held (a whole state in place of the one before it,
+/// at most [`HELD_MOST`] in all); any other line that is not the answer is passed over.
+async fn request(
+    (sink, stream, held): (
+        &mut LineSink,
+        &mut LineStream,
+        &mut VecDeque<(String, Value)>,
+    ),
+    id: u64,
+    method: &str,
+    params: Value,
+) -> Result<Value, String> {
+    let frame = json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params });
+    sink.send(frame.to_string())
+        .await
+        .map_err(|error| error.to_string())?;
+    while let Some(line) = stream.next().await {
+        let line = line.map_err(|error| error.to_string())?;
+        let Ok(mut message) = serde_json::from_str::<Value>(&line) else {
+            continue;
+        };
+        let note = message
+            .get("method")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        if let Some(note) = note {
+            if FOLLOWED.contains(&note.as_str()) && message.get("id").is_none() {
+                if WHOLE.contains(&note.as_str()) {
+                    held.retain(|(older, _)| *older != note);
+                }
+                if held.len() >= HELD_MOST {
+                    held.pop_front();
+                }
+                let params = message.get_mut("params").map(Value::take);
+                held.push_back((note, params.unwrap_or_default()));
+            }
+            continue;
+        }
+        if message.get("id") != Some(&json!(id)) {
+            continue;
+        }
+        if let Some(error) = message.get("error") {
+            let said = error.get("message").and_then(Value::as_str);
+            return Err(said.unwrap_or("an error").to_owned());
+        }
+        return Ok(message.get("result").cloned().unwrap_or(Value::Null));
+    }
+    Err("the connection closed before the answer".to_owned())
 }
 
 /// The method and params of `call`.
@@ -134,6 +216,7 @@ fn method(call: &AccountAsk) -> (&'static str, Value) {
         AccountAsk::Cancel(attempt) => ("_ai.localix/auth/cancel", json!({ "attemptId": attempt })),
         AccountAsk::SignOut => ("_ai.localix/auth/signOut", json!({})),
         AccountAsk::Machines => ("_ai.localix/machines/list", json!({})),
+        AccountAsk::Remote(on) => ("_ai.localix/remote/set", json!({ "on": on })),
         AccountAsk::Trust(ask) => trust_method(ask),
     }
 }

@@ -19,7 +19,11 @@ fuzz_target!(|data: &[u8]| {
     let Ok(text) = std::str::from_utf8(data) else {
         return;
     };
-    let calls = vec![call("initialize", false), call("initialized", true), call("read", false)];
+    let calls = vec![
+        call("initialize", false),
+        call("initialized", true),
+        call("read", false),
+    ];
     let (mut conversation, _first) = Conversation::begin(calls);
     let mut requests = 1;
     for (at, line) in text.lines().enumerate() {
@@ -27,7 +31,10 @@ fuzz_target!(|data: &[u8]| {
             Heard::Write(lines) => requests += lines.len() - 1,
             Heard::Wait => {}
             Heard::Answered(_) => {
-                assert!(requests >= 2, "answered before the last request was written");
+                assert!(
+                    requests >= 2,
+                    "answered before the last request was written"
+                );
                 return;
             }
             Heard::Failed(_) => return,

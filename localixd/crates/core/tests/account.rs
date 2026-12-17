@@ -28,6 +28,8 @@ use serde_json::{Value, json};
 mod machines;
 #[path = "account/pending.rs"]
 mod pending;
+#[path = "account/remote.rs"]
+mod remote;
 #[path = "account/trust.rs"]
 mod trust;
 
@@ -165,6 +167,7 @@ impl Rig {
             }),
             (Keeper::SignedIn, AccountAsk::Trust(ask)) => trust::keep(ask),
             (keeper, AccountAsk::Machines | AccountAsk::Trust(_)) => machines::keep(keeper, call),
+            (_, AccountAsk::Remote(_)) => AccountAnswer::Done,
         }
     }
 

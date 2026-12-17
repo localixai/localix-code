@@ -3,7 +3,8 @@
 //! account's trust log holds for it, message 1 carrying where this machine's log stands and the
 //! client's `initialize`, message 2 where the other's does; two logs that are not one history
 //! stop it (a split). Then each line sealed into one frame and each frame opened into one line,
-//! both ways, until either side ends.
+//! both ways, until either side ends. By account (`docs/link.md`, "Admission by account or by the
+//! log") message 1 carries the `initialize` alone, as a browser's does, to the key the relay lists.
 //! What cannot be reached is answered to the client's `initialize` as an error, so its client
 //! says why rather than a closed connection.
 
@@ -36,16 +37,22 @@ pub(crate) fn refusal(first: &str, words: &str) -> String {
 /// Opens with `IK` to `key` as `identity`, where this machine's log stands and `first` (the
 /// client's `initialize`) in message 1: the channel once the machine answered with a log of the
 /// same history, or why it did not.
+/// By account (`trust` is `None`), message 1 carries the client's `initialize` alone, as a
+/// browser's does, and the answer is taken as it is: the relay vouched for the other machine's
+/// account and listed its key.
 pub(crate) async fn open(
     (sender, frames): (&mut StreamSender, &mut StreamFrames),
     (identity, key): (&KeyPair, &PublicKey),
-    (first, trust): (&str, &TrustHandle),
+    (first, trust): (&str, Option<&TrustHandle>),
     device: &MachineId,
 ) -> Result<FrameChannel, String> {
     let header = Header::Open;
     let prologue = header.prologue();
-    let said = payload::opening(&trust.now().log.head(), first)
-        .map_err(|_unwritten| "the client's first message is not JSON".to_owned())?;
+    let said = match trust {
+        Some(trust) => payload::opening(&trust.now().log.head(), first)
+            .map_err(|_unwritten| "the client's first message is not JSON".to_owned())?,
+        None => first.as_bytes().to_vec(),
+    };
     let opened = IkInitiator::new(Start::new(identity, &prologue), key)
         .and_then(|start| start.write_first(&said));
     let (awaiting, message) = opened.map_err(|error| format!("e2e: {error}"))?;
@@ -58,6 +65,9 @@ pub(crate) async fn open(
     let (session, theirs) = awaiting
         .read_answer(&answer)
         .map_err(|error| format!("e2e: {error}"))?;
+    let Some(trust) = trust else {
+        return Ok(session.into_channel(FrameOptions::default()));
+    };
     let theirs = payload::read_answer(&theirs).ok_or_else(|| {
         format!("machine {device} did not say where its trust log stands: update localixd on it")
     })?;

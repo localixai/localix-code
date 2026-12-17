@@ -2,7 +2,8 @@
 //! told, as every device's grant, to the core, which closes the connections of a device no longer
 //! let in. A new connection does not wait for it: its handshake reads the files anew (S1). A file is replaced by a
 //! rename from `<name>.<random>.tmp`, so either name may be told: names are matched by their start.
-//! No names at all means anything may have changed.
+//! No names at all means anything may have changed. A change to `account.json` or `remote.json`
+//! is told to `serve`'s keepers of them ([`KeptFiles`]), which read the file again.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -27,6 +28,33 @@ pub struct AccessFollow {
     /// `serve`: a `local` not let in any more has its listeners' connections closed; stdio's
     /// `local` (`acp --embedded`) stays, every call refused.
     pub serve: bool,
+    /// Who hears that `account.json` or `remote.json` changed: `serve`'s keepers, so a sign-in
+    /// or a switch written by a command with no `serve` to hand it to reaches the one that runs.
+    pub kept: Option<KeptFiles>,
+}
+
+/// The keepers of the daemon's own files besides access's.
+#[derive(Debug, Clone)]
+pub struct KeptFiles {
+    /// The sign-in's keeper (`account.json`).
+    pub account: crate::account::AccountKeeper,
+    /// The remote access switch (`remote.json`), while the relay is on.
+    pub remote: Option<crate::remote::RemoteHandle>,
+}
+
+impl AccessFollow {
+    /// Tells the keepers whose files may be among `names` (none: anything may have changed).
+    pub(super) fn kept_changed(&self, names: Option<&[String]>) {
+        let Some(kept) = &self.kept else { return };
+        if names_any(names, &[crate::account::ACCOUNT_FILE]) {
+            kept.account.kept_changed();
+        }
+        if let Some(remote) = &kept.remote
+            && names_any(names, &[crate::remote::REMOTE_FILE])
+        {
+            remote.file_changed();
+        }
+    }
 }
 
 /// Whether `names` may include one of `files`.

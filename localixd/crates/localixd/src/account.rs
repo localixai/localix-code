@@ -7,7 +7,9 @@
 //! moment (E5). A secret is never logged (S7): what is logged is where the sign-in stands.
 //!
 //! The keeper is reached through an [`AccountKeeper`]: `serve` hands one to the adapters
-//! ([`AccountLink`]); `localixd login` with no `serve` running starts its own in the command.
+//! ([`AccountLink`]); `localixd login` with no `serve` running starts its own in the command, and
+//! a `serve` that starts meanwhile hears `account.json` change (its folder's watch) and takes the
+//! sign-in up. The relay's refusal of its token ([`Renewer`]) renews it at once.
 
 mod callback;
 mod driver;
@@ -32,7 +34,7 @@ use localixd_contracts::relay::RelayUrl;
 use localixd_core::{AccountAnswer, AccountAsk};
 use tokio::sync::{mpsc, oneshot, watch};
 
-pub use link::AccountLink;
+pub use link::{AccountLink, RelayParts};
 
 use crate::log::Logger;
 use driver::{Ask, Clock, Told};
@@ -46,13 +48,38 @@ const GONE: &str = "the sign-in's keeper has stopped";
 /// The calls waiting for the keeper at once: more wait for room (S6).
 const ASKS: usize = 16;
 
-/// A handle on the running keeper: its calls, where the sign-in stands as it changes, and the
-/// relay's token as it is refreshed.
+/// How many words about a refused relay token wait for the keeper: one refusal asks one refresh,
+/// so more than a few are the same word again and are dropped (S6).
+const REFUSALS: usize = 4;
+
+/// A handle on the running keeper: its calls, where the sign-in stands as it changes, the
+/// relay's token as it is refreshed, the word that the relay refused it, and the word that
+/// `account.json` changed on disk.
 #[derive(Debug, Clone)]
 pub struct AccountKeeper {
     asks: mpsc::Sender<Ask>,
     changes: watch::Receiver<AuthSnapshot>,
     relay: watch::Receiver<Option<Secret>>,
+    renew: Renewer,
+    reread: mpsc::Sender<()>,
+}
+
+/// Where the relay's refusal of its token is said: the link's 401 or 4401, a 401 of the relay's
+/// list or log. The keeper renews the token at once (`docs/link.md`, "The token"), so nothing
+/// sends the refused one again.
+#[derive(Debug, Clone)]
+pub struct Renewer(mpsc::Sender<Secret>);
+
+impl Renewer {
+    /// A renewer whose words go to `sender` (the keeper's own, or a test's).
+    pub(crate) const fn new(sender: mpsc::Sender<Secret>) -> Self {
+        Self(sender)
+    }
+
+    /// Says the relay refused `token`. A full queue already holds the same word: dropped.
+    pub fn refused(&self, token: &str) {
+        drop(self.0.try_send(Secret::new(token.to_owned())));
+    }
 }
 
 impl AccountKeeper {
@@ -102,18 +129,40 @@ impl AccountKeeper {
     /// The keeper on `wire`, from `account` (the simulation's own wire, V2).
     fn run(account: Account, wire: impl wire::Wire, clock: Clock, log: Logger) -> Self {
         let (asks, taken) = mpsc::channel(ASKS);
+        let (renew, refused) = mpsc::channel(REFUSALS);
+        let (reread, on_disk) = mpsc::channel(1);
         let (snapshot, changes) = watch::channel(account.snapshot());
         let (relay_told, relay) = watch::channel(None);
         let told = Told {
             snapshot,
             relay: relay_told,
         };
-        tokio::spawn(driver::run(account, wire, taken, told, (clock, log)));
+        let heard = driver::Heard {
+            asks: taken,
+            refused,
+            changed: on_disk,
+        };
+        tokio::spawn(driver::run(account, wire, heard, told, (clock, log)));
         Self {
             asks,
             changes,
             relay,
+            renew: Renewer::new(renew),
+            reread,
         }
+    }
+
+    /// Where the relay's refusal of the token is said.
+    #[must_use]
+    pub fn renewer(&self) -> Renewer {
+        self.renew.clone()
+    }
+
+    /// Says `account.json` changed on disk: the keeper reads it again, and takes up a sign-in
+    /// another process kept while nobody is signed in here (`localixd login` that found no
+    /// `serve`). One word waiting is enough: a full queue drops the next.
+    pub fn kept_changed(&self) {
+        let _full = self.reread.try_send(());
     }
 
     /// Asks the keeper `call` and waits for its answer.

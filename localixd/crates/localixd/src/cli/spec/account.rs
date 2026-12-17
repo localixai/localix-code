@@ -1,13 +1,15 @@
-//! The account's commands: `login`, `logout`, `account`, `machines` (`crate::account_command`).
+//! The account's commands: `login`, `logout`, `account`, `machines`, `remote`
+//! (`crate::account_command`).
 
 use super::super::Command;
 use super::{Spec, flag, leaf, valued};
-use crate::account_command::AccountCommand;
+use crate::account_command::{AccountCommand, RemoteCommand};
 
 pub(super) const LOGIN: Spec = leaf(
     "login",
     "sign in to your Localix Account: in a browser on this machine, or with --code on any device; \
-     then this machine joins the account's devices, approved on one of them by the code it shows",
+     your other devices signed in to it then reach this machine once remote access is on \
+     (localixd remote on)",
     &[],
     &[
         flag(
@@ -47,8 +49,8 @@ pub(super) const ACCOUNT: Spec = leaf(
 
 pub(super) const MACHINES: Spec = leaf(
     "machines",
-    "the other machines of your Localix Account that are online and in its trust log; \
-     localixd acp --machine <id> reaches one",
+    "the other machines of your Localix Account that are online (by the log: those in its \
+     trust log); localixd acp --machine <id> reaches one",
     &[],
     &[flag("--json", "as JSON")],
     |given| {
@@ -57,3 +59,37 @@ pub(super) const MACHINES: Spec = leaf(
         })
     },
 );
+
+/// `remote on|off|status`: remote access on this machine (`docs/link.md`, "Remote access").
+pub(super) const REMOTE: Spec = Spec {
+    name: "remote",
+    description: "remote access: whether your other devices signed in to your account reach this \
+                  machine through the relay",
+    args: &[],
+    options: &[],
+    commands: &[
+        leaf(
+            "on",
+            "turn remote access on: this machine links to the relay while it is signed in",
+            &[],
+            &[],
+            |_| Command::Account(AccountCommand::Remote(RemoteCommand::On)),
+        ),
+        leaf(
+            "off",
+            "turn remote access off: the relay is told, the link closes; this machine stays in \
+             your account's list, shown as off",
+            &[],
+            &[],
+            |_| Command::Account(AccountCommand::Remote(RemoteCommand::Off)),
+        ),
+        leaf(
+            "status",
+            "whether remote access is on, and what the link is doing",
+            &[],
+            &[],
+            |_| Command::Account(AccountCommand::Remote(RemoteCommand::Status)),
+        ),
+    ],
+    run: None,
+};
