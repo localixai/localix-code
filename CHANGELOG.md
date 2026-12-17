@@ -27,6 +27,7 @@
   computer's page with what to do there, Remove from Account for one that is not connected, and
   its version, log and (only for a computer that lets devices in by approval) its devices under
   Advanced.
+- The phone's own server installs localixd 0.11.0 (pinned with its digest and size; it was 0.10.0).
 - Add a Coding Agent… on a new chat, Add Agent… beside "No coding agent runs on this machine yet."
   and the other ways into a section of Settings (Plan Usage, This Computer) open Settings on that
   section again; before, in a window with a side they opened it and shut it at once.
