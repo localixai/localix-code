@@ -5,6 +5,8 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-17
+
 ### Added
 
 - Remote Access: Settings › Computers › this computer has the switch that lets your phone and

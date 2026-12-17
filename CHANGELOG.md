@@ -1,7 +1,32 @@
 # Changelog
 
-## Unreleased
+## 0.14.0
 
+- Signing in is all it takes to reach your computers (TERM-150). A browser or a phone signed in to
+  the same Localix Account lists the account's computers at once and connects to one with no code
+  and no approval; "Allow This Browser" and its six digits are asked only by a computer that still
+  lets devices in by approval. A computer whose remote access is off, or that is asleep or closed,
+  stays in the list and says so ("Remote access is off · Turn it on in Localix Code on Studio.",
+  "Studio is offline · Open Localix Code on Studio. Last seen 2 h ago.", "Studio needs an
+  update"), and the window connects by itself once it is back.
+- Remote Access is a switch on the computer itself (TERM-150). It starts off. On the Mac, Settings
+  › Computers › your computer has it at the top, with a sentence of what it does, what the
+  connection is doing while it is on, and Open on Your Phone… (the address and a QR code of it).
+  The same switch sits at the right end of the composer's row, beside the model: quiet while off,
+  in the text's colour while on, with Turn On, Turn Off, Open on Your Phone… and Settings… in its
+  menu. VS Code's panel and the phone's own server have both too; a device that reached the
+  computer from somewhere else has neither, since only the computer can turn it on.
+- The Mac app asks once, after you sign in: Remote Access, Turn On or Not Now. Turned on, it shows
+  the address and its QR code. When a chat has been working for over a minute with Remote Access
+  off, one quiet line under its time offers Turn On; close it or turn it on and it doesn't come
+  back.
+- An account with no computer opens on Add Your Computer: Download for Mac, Localix Code for VS
+  Code, and under Without the App the three lines for a server or the command line, each with
+  Copy.
+- Settings › Machines is Settings › Computers: one row per computer with its state in words, and a
+  computer's page with what to do there, Remove from Account for one that is not connected, and
+  its version, log and (only for a computer that lets devices in by approval) its devices under
+  Advanced.
 - Add a Coding Agent… on a new chat, Add Agent… beside "No coding agent runs on this machine yet."
   and the other ways into a section of Settings (Plan Usage, This Computer) open Settings on that
   section again; before, in a window with a side they opened it and shut it at once.
@@ -14,13 +39,6 @@
   the Mac's own computer too (it showed there, since the Mac's own row says nothing of how it
   admits; its engine's place in the account's log now decides).
 
-- Signing in is all it takes to reach your computers (TERM-150). A browser or a phone signed in to
-  the same Localix Account lists the account's computers at once and connects to one with no code
-  and no approval; "Allow This Browser" and its six digits are asked only by a computer that still
-  lets devices in by approval. A computer whose remote access is off, or that is asleep or closed,
-  stays in the list and says so ("Remote access is off · Turn it on in Localix Code on Studio.",
-  "Studio is offline · Open Localix Code on Studio. Last seen 2 h ago.", "Studio needs an
-  update"), and the window connects by itself once it is back.
 - A terminal closed on purpose (a sign-in you cancelled) goes quietly: no "Ended with code 129"
   in the Event Center. An agent that needs a program it does not have names it ("Codex needs
   node, which is not installed on Studio.") with its install line and How to Install from the
@@ -57,26 +75,8 @@
   its connection ends, without a reload.
 - A chat's tab keeps its close button's cross in the button's middle, and the window bar's chat
   name ends in an ellipsis instead of being scrolled.
-- An account with no computer opens on Add Your Computer: Download for Mac, Localix Code for VS
-  Code, and under Without the App the three lines for a server or the command line, each with
-  Copy.
-- Settings › Machines is Settings › Computers: one row per computer with its state in words, and a
-  computer's page with what to do there, Remove from Account for one that is not connected, and
-  its version, log and (only for a computer that lets devices in by approval) its devices under
-  Advanced.
 - Opening the model picker asks the computer to check its agents again, so one installed a moment
   ago shows at once.
-- Remote Access is a switch on the computer itself (TERM-150). It starts off. On the Mac, Settings
-  › Computers › your computer has it at the top, with a sentence of what it does, what the
-  connection is doing while it is on, and Open on Your Phone… (the address and a QR code of it).
-  The same switch sits at the right end of the composer's row, beside the model: quiet while off,
-  in the text's colour while on, with Turn On, Turn Off, Open on Your Phone… and Settings… in its
-  menu. VS Code's panel and the phone's own server have both too; a device that reached the
-  computer from somewhere else has neither, since only the computer can turn it on.
-- The Mac app asks once, after you sign in: Remote Access, Turn On or Not Now. Turned on, it shows
-  the address and its QR code. When a chat has been working for over a minute with Remote Access
-  off, one quiet line under its time offers Turn On; close it or turn it on and it doesn't come
-  back.
 - A browser on the same computer whose remote access is off, or whose app is closed, shows Open
   Localix Code, which opens the app on Remote Access. On another device the words stay as they
   were.
