@@ -25,8 +25,12 @@ export function ThisComputerSection() {
             on={remote.on}
             toggle={() => remote.set(!remote.on)}
           />
-          {remote.on ? <Row name={REMOTE_WORDS.phone} open={() => setPhone(true)} /> : null}
-          <PhoneOpen open={phone} close={() => setPhone(false)} />
+          {remote.on && remote.address !== null ? (
+            <>
+              <Row name={REMOTE_WORDS.phone} open={() => setPhone(true)} />
+              <PhoneOpen open={phone} close={() => setPhone(false)} address={remote.address} />
+            </>
+          ) : null}
         </Group>
       )}
     </section>

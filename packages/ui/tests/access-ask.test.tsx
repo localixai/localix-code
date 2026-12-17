@@ -1,5 +1,5 @@
 /**
- * A device asking this machine's owner, as the person on the machine sees it: the ui's one
+ * A device asking this computer's owner, as the person on the machine sees it: the ui's one
  * dialog naming the device and what it asks, for how long Allow holds (once unless the person
  * chooses the connection or for good) and Deny; closing it refuses nothing (the question is put
  * away and the next one shows; the Event Center's row brings it back); one ask at a time, none

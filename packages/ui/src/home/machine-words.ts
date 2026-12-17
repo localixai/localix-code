@@ -1,6 +1,6 @@
 /**
  * How a machine's link reads, in one vocabulary for every screen that says it (the machine's
- * page, About This Machine): one word and one line under it, from the connection's phase, the
+ * page, About This Computer): one word and one line under it, from the connection's phase, the
  * way to the machine and where this device's joining of the account stands. A machine reached
  * from afar is "Connecting…", never "Starting…" (that is a localixd of this computer coming up);
  * a device not yet let in waits for approval, and one refused says why. A machine that answers
@@ -56,7 +56,7 @@ const IN: { readonly [S in AccountState]: boolean } = {
 }
 
 const NO_ROLE = 'Not allowed yet'
-const NO_ROLE_SAID = 'A device that manages this machine gives this one its role, in its Devices.'
+const NO_ROLE_SAID = 'A device that manages this computer gives this one its role, in its Devices.'
 
 export function machineSaid(state: ViewState, far: boolean): MachineSaid {
   const { phase } = state.connection
@@ -74,7 +74,7 @@ export function machineSaid(state: ViewState, far: boolean): MachineSaid {
     const name = 'Waiting for approval'
     return {
       name,
-      said: 'Allow this device in Localix Code on that machine',
+      said: 'Allow this device in Localix Code on that computer',
       link: name,
       waits: true,
     }

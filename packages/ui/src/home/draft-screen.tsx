@@ -146,7 +146,7 @@ function launchAlert(
     return {
       tone: 'error',
       icon: 'warn',
-      text: 'No coding agent runs on this machine yet.',
+      text: 'No coding agent runs on this computer yet.',
       aside: null,
       action: showAgents ? { label: 'Add Agent…', run: showAgents } : null,
       hide: null,

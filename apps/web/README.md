@@ -115,7 +115,9 @@ ways give (`src/host/account-port.ts`).
 Once signed in, the account's computers (`GET /auth/computers`, or the relay's `/v1/computers`
 for the app: every machine of the account, on its link or away, TERM-150) join the crumbs' menu
 and Settings › Computers (`src/host/computer-list.ts`, `src/host/machine-list.ts`), each with its
-state, read again on the page's own events (shown again, the network back, a connection's end).
+state, watched while the page is shown (one request the relay holds until the list changes,
+`?wait=<revision>`) and read again on the page's own events (shown again, the network back, a
+connection's end); hidden or signed out, nothing is held.
 A computer that lets the account's devices in by the account is reached as it is, sealed to the
 Noise key the list gives (`src/host/computer-reach.ts`, the transport's `byAccount`): no code, no
 request. Only a computer that lets them in by the account's trust log asks this browser to join it

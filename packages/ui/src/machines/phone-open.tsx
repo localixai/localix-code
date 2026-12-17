@@ -6,7 +6,12 @@
 import { Dialog } from '../controls/dialog.tsx'
 import { AddressCode } from './address-code.tsx'
 
-export function PhoneOpen(props: { readonly open: boolean; readonly close: () => void }) {
+export function PhoneOpen(props: {
+  readonly open: boolean
+  readonly close: () => void
+  /** The host's account's address (`RemoteModel.address`). */
+  readonly address: string
+}) {
   return (
     <Dialog
       open={props.open}
@@ -16,7 +21,7 @@ export function PhoneOpen(props: { readonly open: boolean; readonly close: () =>
       detail="Point your phone’s camera at the code, or open the address, and sign in with this account."
       yes="Done"
       solo
-      body={<AddressCode />}
+      body={<AddressCode address={props.address} />}
       onYes={props.close}
       onClose={props.close}
     />

@@ -56,7 +56,7 @@ const press = (element: { querySelectorAll: (q: string) => ArrayLike<unknown> },
       ?.click(),
   )
 
-test('signed out: Sign In, and the machine’s own account row is not shown twice', () => {
+test('signed out: Sign In, and the computer’s own account row is not shown twice', () => {
   const { element, posted, done } = draw(OWN({ state: 'signedOut' }))
   expect(element.querySelector('.lx-prefs-title')?.textContent).toBe('Localix Account')
   expect(element.textContent).toContain('Sign in to see your account’s machines here.')
@@ -75,7 +75,7 @@ test('signed in, the row names who and signs out; a code to approve is said whil
   signedIn.done()
   const joining = draw(OWN({ state: 'signedIn', name: 'Ana', joining: { code: '482 913' } }))
   expect(joining.element.textContent).toContain(
-    'Allow it on one of your machines when it shows 482 913.',
+    'Allow it on one of your computers when it shows 482 913.',
   )
   joining.done()
 })

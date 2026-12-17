@@ -25,7 +25,7 @@ type EntryId = (typeof ENTRY_IDS)[number]
 const entriesOf = (remote: RemoteAccess): readonly ListEntry[] =>
   remote.on
     ? [
-        { id: 'phone', label: REMOTE_WORDS.phone },
+        ...(remote.address === null ? [] : [{ id: 'phone', label: REMOTE_WORDS.phone }]),
         { id: 'off', label: REMOTE_WORDS.turnOff },
         { id: 'settings', label: REMOTE_WORDS.settings, divided: true },
       ]
@@ -68,7 +68,9 @@ export function RemoteSwitch() {
           />
         )}
       />
-      <PhoneOpen open={phone} close={() => setPhone(false)} />
+      {remote.address === null ? null : (
+        <PhoneOpen open={phone} close={() => setPhone(false)} address={remote.address} />
+      )}
     </>
   )
 }

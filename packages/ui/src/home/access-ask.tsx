@@ -57,7 +57,7 @@ const helds = (device: string, machine: string): readonly Choice<Held>[] => [
   {
     value: 'always',
     label: 'Always',
-    said: `Kept on ${machine} until you take it back in Settings, under the machine’s devices.`,
+    said: `Kept on ${machine} until you take it back in Settings, under the computer’s devices.`,
   },
 ]
 

@@ -45,14 +45,20 @@ function waitingIn(state: ViewState, slots: Slots) {
   })
 }
 
+/** What a scope drawn inside another keeps of the scope around it when it names none of its
+ *  own: the window's computers, and its stack of layers (a phone's Back). */
+const WINDOW_WIDE = ['machines', 'useLayer'] as const
+
 /**
- * A scope's slots with the window's computers: a scope drawn inside another (the chat's pane in
- * the workspace's, whose own slots name its places) keeps the list of the scope around it, so
- * every place of one window reads one word for its computer, never none.
+ * A scope's slots with the window's own: a scope drawn inside another (the chat's pane in the
+ * workspace's, whose own slots name its places) keeps the computers and the layers of the scope
+ * around it, so every place of one window reads one word for its computer, never none, and every
+ * sheet of it is a step of the one Back.
  */
 function withWindow(slots: Slots, around: Slots): Slots {
-  if (slots.machines !== undefined || around.machines === undefined) return slots
-  return { ...slots, machines: around.machines }
+  const kept = WINDOW_WIDE.filter((key) => slots[key] === undefined && around[key] !== undefined)
+  if (kept.length === 0) return slots
+  return { ...slots, ...Object.fromEntries(kept.map((key) => [key, around[key]])) }
 }
 
 export function UiScope({ state, host, place, slots: own = {}, children }: UiScopeProps) {

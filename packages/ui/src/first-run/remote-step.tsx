@@ -31,10 +31,14 @@ export function RemoteStep() {
         tone="neutral"
         icon="phone"
         title="Remote Access Is On"
-        detail="Open the address on your phone, or point its camera at the code, and sign in with this account."
+        detail={
+          remote?.address
+            ? 'Open the address on your phone, or point its camera at the code, and sign in with this account.'
+            : 'Sign in with this account on your phone to reach this computer.'
+        }
         yes="Done"
         solo
-        body={<AddressCode />}
+        {...(remote?.address ? { body: <AddressCode address={remote.address} /> } : {})}
         onYes={() => setStage('done')}
         onClose={() => setStage('done')}
       />

@@ -1,8 +1,9 @@
 /**
  * What the page hears of its surroundings (TERM-118 E5.4): the window's `online` and `offline`,
  * handed to its machines, so a machine that dropped while away waits for the network rather than
- * a timer; and the moments something out of reach may be in reach again (`followWake`). Each
- * returns how to stop listening.
+ * a timer; the moments something out of reach may be in reach again (`followWake`); and the page
+ * hidden (`followHidden`), when what it holds open for a person looking is let go. Each returns
+ * how to stop listening.
  */
 import type { Machines } from './machines.ts'
 
@@ -34,4 +35,16 @@ export function followWake(window: Window, again: () => void): () => void {
     window.removeEventListener('focus', again)
     window.document.removeEventListener('visibilitychange', shown)
   }
+}
+
+/** Whether the page is shown to the person now. */
+export const pageShown = (window: Window): boolean => window.document.visibilityState === 'visible'
+
+/** Calls `hidden` each time the page is hidden (another tab, the app behind the others). */
+export function followHidden(window: Window, hidden: () => void): () => void {
+  const changed = () => {
+    if (!pageShown(window)) hidden()
+  }
+  window.document.addEventListener('visibilitychange', changed)
+  return () => window.document.removeEventListener('visibilitychange', changed)
 }

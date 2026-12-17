@@ -1,25 +1,39 @@
 /**
  * The account's computers as a window's list (TERM-150): the relay's rows as the gate read them,
  * read again on the page's events (the page shown or the network back, a connection's end, a
- * computer taken off), each told to every listener as it comes, and the entries made again when
- * what the page knows of them changes (this device's request to the log). A connection to a
- * computer that is away waits until a read finds it on its link (`online`): nothing is tried
- * meanwhile and nothing is timed (LS-EVT-1); the window says where it stands from the entry.
+ * computer taken off), and watched while the window is shown: one request the relay holds until
+ * the list changes from the revision last read (`?wait=`), asked again as each is answered, so a
+ * computer whose remote access is turned on again is noticed with no reload. Nothing is timed
+ * (LS-EVT-1): a `304` at the relay's bound asks again at once; a refusal, `429`, `5xx` or no
+ * network stops the watch until the page's next event, which reads the list anew. Hidden or
+ * signed out (`stop`), the held request is cancelled. Only the newest ask's answer is taken: a
+ * new read cancels the one before, so a late answer never puts an older list back.
+ *
+ * Each list read is told to every listener, and the entries are made again when what the page
+ * knows of them changes (this device's request to the log). A connection to a computer that is
+ * away waits until a read finds it on its link (`online`): nothing is tried meanwhile, and the
+ * window says where it stands from the entry.
  */
 import type { Computer } from '@localix-code/contracts'
 
+import type { Watched } from './account-port.ts'
 import type { Listed, MachineSource } from './machine-list.ts'
 
 export interface ComputerListDeps {
   readonly first: readonly Computer[]
-  /** Reads the account's computers again; a read that fails keeps the list as it was. */
-  readonly read: () => Promise<readonly Computer[]>
+  /** The account's computers, read now or held until they change (`SignedIn.watch`). */
+  readonly ask: (wait: string | null, signal: AbortSignal) => Promise<Watched>
+  /** Whether the window is shown, so a read goes on to hold the list. */
+  readonly shown: () => boolean
   /** The window's entries of the computers, as they stand now. */
   readonly entries: (computers: readonly Computer[]) => readonly Listed[]
 }
 
 export interface ComputerList extends MachineSource {
+  /** Reads the list now, then, while the window is shown, holds it; resolves once it is read. */
   readonly refresh: () => Promise<void>
+  /** The window hidden or signed out: the held request is cancelled, nothing more asked. */
+  readonly stop: () => void
   /** The rows as last read. */
   readonly rows: () => readonly Computer[]
   /** The row of `device` once a read finds it on its link: now, or at that read. */
@@ -30,20 +44,27 @@ export interface ComputerList extends MachineSource {
 
 const on = (row: Computer | undefined): row is Computer => row?.online === true
 
-/** What the account opened onto reads its computers again through: its session. */
+/** What the account opened onto watches its computers through: its session. */
 interface OpenedSession {
-  readonly session: { readonly computers: () => Promise<readonly Computer[] | 'ended'> }
+  readonly session: { readonly watch: ComputerListDeps['ask'] }
 }
 
-/** Reads the account's computers again through the session it opened onto; a session that ended
- *  fails the read, so the list stays as it was and the gate says so. */
-export const sessionRead = (opened: OpenedSession) => (): Promise<readonly Computer[]> =>
-  opened.session.computers().then((found) => {
-    if (found === 'ended') throw new Error('the session ended')
-    return found
-  })
+/** Watches the account's computers through the session it opened onto. */
+export const sessionAsk =
+  (opened: OpenedSession): ComputerListDeps['ask'] =>
+  (wait, signal) =>
+    opened.session.watch(wait, signal)
 
-export function computerList(deps: ComputerListDeps): ComputerList {
+/** One run of asks: the read and the requests held after it, cancelled together. */
+interface Run {
+  readonly cancel: AbortController
+  /** The read under way, which a second event joins rather than asking again. */
+  reading: Promise<void> | null
+}
+
+/** The rows as last read, told to every listener; and the connections waiting on a computer
+ *  that is away, each let go once a read finds it on its link. */
+function heldRows(deps: ComputerListDeps) {
   let rows = deps.first
   let entries = deps.entries(rows)
   const heard = new Set<() => void>()
@@ -52,38 +73,92 @@ export function computerList(deps: ComputerListDeps): ComputerList {
     entries = deps.entries(rows)
     for (const listener of heard) listener()
   }
-  /** Each connection waiting on a computer the last read found on is let go. */
-  const release = () => {
-    for (const [device, waiters] of waiting) {
-      const row = rows.find((each) => each.device === device)
-      if (!on(row)) continue
-      waiting.delete(device)
-      for (const go of waiters) go(row)
-    }
-  }
   return {
     now: () => entries,
     rows: () => rows,
-    subscribe: (listener) => {
+    tell,
+    subscribe: (listener: () => void) => {
       heard.add(listener)
       return () => {
         heard.delete(listener)
       }
     },
-    refresh: () =>
-      deps.read().then(
-        (next) => {
-          rows = next
-          tell()
-          release()
-        },
-        () => undefined,
-      ),
-    online: (device) => {
+    /** A read's rows: told, and each connection waiting on one it found on let go. */
+    put: (next: readonly Computer[]) => {
+      rows = next
+      tell()
+      for (const [device, waiters] of waiting) {
+        const row = rows.find((each) => each.device === device)
+        if (!on(row)) continue
+        waiting.delete(device)
+        for (const go of waiters) go(row)
+      }
+    },
+    online: (device: string): Promise<Computer> => {
       const row = rows.find((each) => each.device === device)
       if (on(row)) return Promise.resolve(row)
       return new Promise((go) => waiting.set(device, [...(waiting.get(device) ?? []), go]))
     },
-    changed: tell,
+  }
+}
+
+export function computerList(deps: ComputerListDeps): ComputerList {
+  const held = heldRows(deps)
+  let run: Run | null = null
+  const live = (mine: Run) => run === mine && !mine.cancel.signal.aborted
+  const end = (mine: Run) => {
+    if (run === mine) run = null
+  }
+  /** Takes an answer; the revision to hold the list at next, or null to stop. */
+  const take = (answer: Watched, asked: string | null): string | null => {
+    if (answer === 'ended') return null
+    if (answer.computers === null) return answer.revision
+    held.put(answer.computers)
+    // A relay that names no revision cannot hold the list; one that answers the revision it
+    // was asked to wait on would be asked again at once, so it is not.
+    return answer.revision === asked ? null : answer.revision
+  }
+  /** Holds the list at `revision` while the window is shown, each answer taken in turn. */
+  const hold = async (mine: Run, revision: string) => {
+    let wait: string | null = revision
+    while (wait !== null && live(mine) && deps.shown()) {
+      const asked: string = wait
+      const answer = await deps.ask(asked, mine.cancel.signal).catch(() => null)
+      if (answer === null || !live(mine)) break
+      wait = take(answer, asked)
+    }
+    end(mine)
+  }
+  const refresh = (): Promise<void> => {
+    if (run?.reading) return run.reading
+    run?.cancel.abort()
+    const mine: Run = { cancel: new AbortController(), reading: null }
+    run = mine
+    mine.reading = deps.ask(null, mine.cancel.signal).then(
+      (answer) => {
+        mine.reading = null
+        if (!live(mine)) return
+        const next = take(answer, null)
+        if (next === null || !deps.shown()) end(mine)
+        else void hold(mine, next)
+      },
+      () => {
+        mine.reading = null
+        end(mine)
+      },
+    )
+    return mine.reading
+  }
+  return {
+    now: held.now,
+    rows: held.rows,
+    subscribe: held.subscribe,
+    refresh,
+    stop: () => {
+      run?.cancel.abort()
+      run = null
+    },
+    online: held.online,
+    changed: held.tell,
   }
 }

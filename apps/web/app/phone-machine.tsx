@@ -18,6 +18,7 @@ import type { ListedMachine, MachineKind } from '../src/host/phone/machines.ts'
 import { listMachines } from '../src/host/phone/machines.ts'
 import { AGENT_MARKS } from '../src/host/phone/marks.ts'
 import { NO_NEWER, tooOldWay, updateLocalixd } from '../src/host/phone/too-old.ts'
+import { OPENS_AT } from '../src/host/account-place.ts'
 import { MachineApp } from '../src/window/machine-app.tsx'
 import type { Reaches } from './phone-reach.ts'
 import { reachOf } from './phone-reach.ts'
@@ -100,6 +101,7 @@ function machinesOf(
       return found?.kind === 'phone' ? own(found.own) : null
     },
     self: 'This phone',
+    opensAt: OPENS_AT,
   }
 }
 

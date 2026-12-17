@@ -83,7 +83,8 @@ test('a read on an event tells every listener, and a computer away is waited for
   let rows: readonly Computer[] = [DESK, AWAY]
   const list = computerList({
     first: rows,
-    read: () => Promise.resolve(rows),
+    ask: () => Promise.resolve({ computers: rows, revision: null }),
+    shown: () => false,
     entries: (found) => accountList(found, null, 'This Computer', quiet),
   })
   let told = 0
@@ -105,7 +106,8 @@ test('a read that fails keeps the list, and a change of the facts tells the list
   const log = computer('e', 'old', { admission: 'log' })
   const list = computerList({
     first: [log],
-    read: () => Promise.reject(new Error('away')),
+    ask: () => Promise.reject(new Error('away')),
+    shown: () => true,
     entries: (found) =>
       accountList(found, null, 'This Computer', () => ({ joining: facts, tooOld: false })),
   })

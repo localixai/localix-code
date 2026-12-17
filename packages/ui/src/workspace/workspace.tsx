@@ -147,7 +147,7 @@ function useWindow(props: WorkspaceProps) {
   const sideFold = useSideFold({ fits, phone, over, resize: laidOut.sideResize })
   const { toggle } = sideFold
   const { changed, git } = useChanged(readers, view.sessions, side)
-  const phonePage = usePhoneWork({
+  const phoneWork = usePhoneWork({
     phone,
     drawer: over,
     front,
@@ -205,7 +205,8 @@ function useWindow(props: WorkspaceProps) {
     find,
     places,
     phone,
-    phonePage,
+    phonePage: phoneWork.page,
+    useLayer: phoneWork.useLayer,
   }
 }
 /** The window bar's parts: the host's lead, the side's place, the phone's top line. */
@@ -280,7 +281,7 @@ export function Workspace(props: WorkspaceProps) {
   // The window always holds its side, a project open or not (docs/windows.md, The side).
   const project = props.folder !== ''
   return (
-    <WindowScope store={store} docs={props.docs} slots={offerSlots(props)}>
+    <WindowScope store={store} docs={props.docs} slots={offerSlots(props, data.useLayer)}>
       <div className="lx-ground lx-window" data-phone={data.phone || undefined}>
         <TitleBar {...titleOf(data, props)} />
         <div className="lx-window-body">

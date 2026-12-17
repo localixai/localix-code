@@ -97,7 +97,7 @@ function ServerStep(props: CrumbsProps & { readonly last: boolean }) {
   const machines = places ? () => places.page('machines') : props.manageServers
   return (
     <Step
-      label={current?.name ?? 'No Machine'}
+      label={current?.name ?? 'No Computer'}
       title={current === undefined ? undefined : `${current.name} on ${current.detail}`}
       entries={machineEntries(props, machines)}
       pick={(id) => pickMachine(props, machines, id)}

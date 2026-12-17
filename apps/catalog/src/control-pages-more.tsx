@@ -138,7 +138,7 @@ export function SettingsRows() {
     <Specimens>
       <Specimen name="A section of rows: a control, a fact, an item with its act, a notice">
         <div className="catalog-wide">
-          <SettingsSection title="This Machine" description="localixd on this computer.">
+          <SettingsSection title="This Computer" description="localixd on this computer.">
             <SettingsRow label="Name" hint="Every device of your account shows it.">
               <input className="lx-input" defaultValue="okak’s MacBook Pro" aria-label="Name" />
             </SettingsRow>

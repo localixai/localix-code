@@ -43,12 +43,16 @@ const KINDS: { readonly [K in ListedMachine['kind']]: Reach } = {
     const opened = await account?.gate.ready
     if (opened === undefined || account === null)
       throw new UnreachableError('This app has no Localix Account.')
-    // A computer away is said by its entry, and reached once a read of the list finds it on
-    // its link (the app back in front).
+    // A computer away is said by its entry, and reached once the list finds it on its link (its
+    // watch while the app is in front, or a read as it comes back); a connection's end has the
+    // list read again, as the browser's does.
     const list = reaches.computers
     const row = (device: string) =>
       list === null ? new Promise<never>(() => undefined) : list.online(device)
-    return computerReach({ opened, row, joined: account.gate.joined, local: null })(machine.own)()
+    const ended = () => void list?.refresh()
+    return computerReach({ opened, row, joined: account.gate.joined, local: null, ended })(
+      machine.own,
+    )()
   },
 }
 

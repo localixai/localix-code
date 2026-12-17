@@ -90,8 +90,8 @@ export function App({ state, route, asked = null, host, place, slots = {} }: App
         <HistoryProvider state={state} route={route} asked={asked}>
           <Screen state={state} route={route} />
         </HistoryProvider>
-        <JoinAsks account={state.account} machine={state.system?.name ?? 'this machine'} />
-        <AccessAsks devices={state.devices} machine={state.system?.name ?? 'this machine'} />
+        <JoinAsks account={state.account} machine={state.system?.name ?? 'this computer'} />
+        <AccessAsks devices={state.devices} machine={state.system?.name ?? 'this computer'} />
       </div>
     </UiScope>
   )

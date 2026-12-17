@@ -96,6 +96,7 @@ export function issuerDeps(
       relay: 'http://localhost:8787/relay',
       clientId: 'localix-web',
       ways: ['github'],
+      page: 'http://localhost:8787/code',
     },
     fetch: fetcher,
     store,

@@ -10,6 +10,7 @@
  * a second copy here. Everything shown is localixd's word, read by the core.
  */
 import type { Intent, ViewState } from '@localix-code/contracts'
+import { admitsByLog } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 
@@ -44,7 +45,7 @@ function useEntry(state: ViewState): MachineEntry {
   const slot = useSlots().machines
   const listed = slot?.list.find((each) => each.id === slot.current)
   return (
-    listed ?? { id: 'this', name: state.system?.name ?? 'This Machine', detail: '', way: 'this' }
+    listed ?? { id: 'this', name: state.system?.name ?? 'This Computer', detail: '', way: 'this' }
   )
 }
 
@@ -96,12 +97,22 @@ function Devices(props: {
   )
 }
 
+/** Whether the account's log decides who reaches the computer, so its devices have roles to
+ *  give: as the account's list says it, or, for a computer its host lists from its own engine
+ *  (the Mac app's, which no row of the account's list stands beside), where that engine stands in
+ *  the log. A computer let in by the account gives no roles: every device of it may do all. */
+function byLog(state: ViewState, entry: MachineEntry): boolean {
+  if (entry.admission !== undefined) return admitsByLog({ admission: entry.admission })
+  return state.account.standing === 'member'
+}
+
 /** The main page's rows: localixd's state, the host's own rows, and the machine's pages. */
 function MainRows(props: {
   readonly state: ViewState
   readonly entry: MachineEntry
   readonly own: ReactNode
   readonly end: ReactNode
+  readonly advanced: ReactNode
   readonly status: ((link: StatusLine) => ReactNode) | undefined
   readonly show: (sub: Sub) => void
 }) {
@@ -109,9 +120,8 @@ function MainRows(props: {
   const host = useHost()
   const offered = useDaemonActions()
   const ready = state.connection.phase === 'ready'
-  // A computer let in by the account gives no roles: every device of the account may do all.
   const devices =
-    ready && !state.connection.denied.includes('devices.manage') && entry.admission !== 'account'
+    ready && !state.connection.denied.includes('devices.manage') && byLog(state, entry)
   const log =
     state.machine && ready
       ? () => show('log')
@@ -128,6 +138,7 @@ function MainRows(props: {
       {props.own}
       <Fold summary="Advanced">
         <Group>
+          {props.advanced}
           {devices ? (
             <Row
               name="Devices"
@@ -162,6 +173,8 @@ export function DaemonPanel(props: {
   readonly own?: ReactNode
   /** The host's own rows after the machine's pages: what is done to it, what removes it last. */
   readonly end?: ReactNode
+  /** The host's own rows under Advanced, first: the copy of the engine its app keeps. */
+  readonly advanced?: ReactNode
   /** Draws the page's first line in place of localixd's own state, given localixd's line to
    *  show under the host's word while the machine runs. */
   readonly status?: (link: StatusLine) => ReactNode
@@ -191,6 +204,7 @@ export function DaemonPanel(props: {
       entry={entry}
       own={props.own ?? null}
       end={props.end ?? null}
+      advanced={props.advanced ?? null}
       status={props.status}
       show={show}
     />

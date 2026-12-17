@@ -31,7 +31,11 @@ import { createRoot } from 'react-dom/client'
 import { LOCAL_STACK } from '../../src/host/account-config.ts'
 import type { GateView, Opened } from '../../src/host/account-gate.ts'
 import { AccountGate } from '../../src/host/account-gate.ts'
-import { accountComputers, forgetComputer } from '../../src/host/account-computers.ts'
+import {
+  accountComputers,
+  forgetComputer,
+  seenComputers,
+} from '../../src/host/account-computers.ts'
 import { computerReach } from '../../src/host/computer-reach.ts'
 import { followNetwork } from '../../src/host/lifecycle.ts'
 import { machineLocation } from '../../src/host/machine-location.ts'
@@ -70,6 +74,7 @@ const gate = new AccountGate({
   // The preview signs in itself, as the app does, holding its tokens in the tab.
   account: tokenWay(session, location.origin, {
     list: (relay, token) => accountComputers(relay, token),
+    watch: (relay, token, wait, signal) => seenComputers(relay, token, { wait, signal }),
     forget: (relay, token, device) => forgetComputer(relay, token, device),
   }),
   href: () => location.href,

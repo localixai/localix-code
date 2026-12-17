@@ -190,7 +190,7 @@ export function AgentsPanel({ state }: { readonly state: ViewState }) {
       computer={state.system?.name ?? null}
     >
       <div className="lx-settings-stack">
-        <Group head="On This Machine">
+        <Group head="On This Computer">
           {harnesses.length === 0 && !adding ? (
             <p className="lx-quiet lx-panel-empty">No agent yet.</p>
           ) : (

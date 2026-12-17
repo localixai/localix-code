@@ -19,6 +19,7 @@ import {
   otherEntry,
 } from '../src/host/this-machine-others.ts'
 import type { Listed, MachineSource } from '../src/host/machine-list.ts'
+import { OPENS_AT } from '../src/host/account-place.ts'
 import { NO_MACHINES } from '../src/host/machine-list.ts'
 import type { MachineAppParts } from '../src/window/machine-app.tsx'
 import { MachineApp } from '../src/window/machine-app.tsx'
@@ -121,6 +122,7 @@ export function ThisComputerApp(props: {
     ...(own.account ? { account: true as const } : {}),
     ...(own.join ? { join: own.join } : {}),
     ...(own.remove ? { remove: own.remove } : {}),
+    opensAt: OPENS_AT,
   }
   return <MachineApp parts={{ ...props.parts, list, machines }} />
 }

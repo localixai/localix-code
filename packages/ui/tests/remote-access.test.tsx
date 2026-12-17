@@ -5,6 +5,8 @@
  * with the address and its QR code; and the composer's quick switch, quiet while off (Remote
  * Access Is Off, its menu a sentence and Turn On), the text's ink while on (its menu Open on Your
  * Phone…, Turn Off, Settings…). Both send the one intent; neither names the engine or the relay.
+ * The address a phone opens is the host's account's (`MachinesSlot.opensAt`): a build for the local
+ * stand shows the stand's, and a host that names none offers no Open on Your Phone….
  */
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { MotionGlobalConfig } from 'motion/react'
@@ -46,15 +48,25 @@ function stateOf(remote: RemoteAccessView | null): ViewState {
   }
 }
 
+/** Where the stand's page is opened from another device, as its host names it. */
+const STAND = 'http://localhost:8787/code'
+
 const slotOf = (way: 'this' | 'local' | 'relay' | 'phone'): MachinesSlot => ({
   list: [{ id: 'm', name: 'Studio', detail: '', way }],
   current: 'm',
   pick: () => undefined,
+  opensAt: STAND,
 })
 
 test('remote access is the host’s own computer’s alone, where localixd says it', () => {
-  expect(remoteIn(stateOf(OFF), {})).toEqual({ on: false, link: 'offline', phone: false })
+  expect(remoteIn(stateOf(OFF), {})).toEqual({
+    on: false,
+    link: 'offline',
+    phone: false,
+    address: null,
+  })
   expect(remoteIn(stateOf(ON), { machines: slotOf('this') })?.on).toBe(true)
+  expect(remoteIn(stateOf(ON), { machines: slotOf('this') })?.address).toBe(STAND)
   expect(remoteIn(stateOf(ON), { machines: slotOf('phone') })?.phone).toBe(true)
   // A browser on that computer, or any device from afar, cannot turn it on: there is none.
   expect(remoteIn(stateOf(ON), { machines: slotOf('local') })).toBeNull()
@@ -63,7 +75,11 @@ test('remote access is the host’s own computer’s alone, where localixd says 
   expect(remoteIn(stateOf(null), {})).toBeNull()
 })
 
-function draw(remote: RemoteAccessView | null, node: ReactNode) {
+function draw(
+  remote: RemoteAccessView | null,
+  node: ReactNode,
+  machines: MachinesSlot | null = slotOf('this'),
+) {
   const posted: Intent[] = []
   const host = { post: (intent: Intent) => posted.push(intent) } as unknown as UiHost
   const element = page.document.createElement('div')
@@ -73,7 +89,9 @@ function draw(remote: RemoteAccessView | null, node: ReactNode) {
     root.render(
       <HostProvider value={host}>
         <SlotsProvider value={{}}>
-          <RemoteAccessProvider value={remoteIn(stateOf(remote), {})}>{node}</RemoteAccessProvider>
+          <RemoteAccessProvider value={remoteIn(stateOf(remote), machines ? { machines } : {})}>
+            {node}
+          </RemoteAccessProvider>
         </SlotsProvider>
       </HostProvider>,
     ),
@@ -116,13 +134,27 @@ test('This Computer: on, it says what the link is doing and opens on a phone', (
   act(() => named('Open on Your Phone…')?.click())
   const code = page.document.body.querySelector('.lx-address-code')
   expect(code?.querySelector('svg path')?.getAttribute('d')).toMatch(/^M\d/)
-  expect(code?.textContent).toContain('code.localix.ai')
+  // The host's account's address, never one the ui holds.
+  expect(code?.textContent).toBe('localhost:8787/code')
+  expect(code?.querySelector('svg')?.getAttribute('aria-label')).toBe(`QR code of ${STAND}`)
   act(() => named('Done')?.click())
   act(() => (element.querySelector('[role="switch"]') as unknown as HTMLButtonElement).click())
   expect(posted).toEqual([{ type: 'remote.set', on: false }])
   for (const word of ['localixd', 'relay', 'daemon'])
     expect(element.textContent).not.toContain(word)
   done()
+})
+
+test('a host that names no address offers no Open on Your Phone…', async () => {
+  const section = draw(ON, <ThisComputerSection />, null)
+  expect(section.element.querySelector('[role="switch"]')).not.toBeNull()
+  expect(named('Open on Your Phone…')).toBeUndefined()
+  section.done()
+  const quick = draw(ON, <RemoteSwitch />, null)
+  await act(async () => (quick.element.querySelector('button') as unknown as HTMLElement).click())
+  expect(entry('Open on Your Phone…')).toBeUndefined()
+  expect(entry('Turn Off')).toBeDefined()
+  quick.done()
 })
 
 test('This Computer stands empty where the window cannot turn it on', () => {

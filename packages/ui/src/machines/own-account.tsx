@@ -47,8 +47,8 @@ function standingOf(account: LocalixAccountView): Standing {
       word: 'Waiting for approval',
       said:
         joining.code === null
-          ? 'Allow it in Localix Code on one of your machines.'
-          : `Allow it on one of your machines when it shows ${joining.code}.`,
+          ? 'Allow it in Localix Code on one of your computers.'
+          : `Allow it on one of your computers when it shows ${joining.code}.`,
       again: null,
     }
   if (problem && KEPT_OUT[account.standing])
@@ -112,7 +112,7 @@ function DeviceRow(props: { readonly standing: Standing; readonly self: string }
 }
 
 const MANAGE_SAID = 'Your profile and the ways you sign in.'
-const OUT_SAID = 'Your machines keep running.'
+const OUT_SAID = 'Your computers keep running.'
 
 /** The account's own page and Sign Out: with a pointer, each a row with its button; under a
  *  finger the row itself is the button (Sign Out in the error tone), so nothing is said twice. */

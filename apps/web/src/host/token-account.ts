@@ -7,7 +7,7 @@
  */
 import type { Computer } from '@localix-code/contracts'
 
-import type { AccountWay, SignedIn } from './account-port.ts'
+import type { AccountWay, SignedIn, Watched } from './account-port.ts'
 import { ComputersError } from './account-computers.ts'
 import type { SessionDeps } from './session.ts'
 import { AccountSession, forgetSession, keptProfile, signIn, signInUnderWay } from './session.ts'
@@ -15,6 +15,13 @@ import { AccountSession, forgetSession, keptProfile, signIn, signInUnderWay } fr
 /** What a page that holds its token asks the relay of the account's computers, with a bearer. */
 export interface ComputersOf {
   readonly list: (relay: string, token: string) => Promise<readonly Computer[]>
+  /** The list read now or held until it changes (`account-computers.ts`, `seenComputers`). */
+  readonly watch: (
+    relay: string,
+    token: string,
+    wait: string | null,
+    signal: AbortSignal,
+  ) => Promise<Watched>
   readonly forget: (relay: string, token: string, device: string) => Promise<'removed' | 'linked'>
 }
 
@@ -31,6 +38,9 @@ function signedOf(session: AccountSession, deps: SessionDeps, of: ComputersOf): 
     relay,
     reach: () => ({ relay, token: session.token() }),
     forget: (device) => of.forget(relay, session.token(), device),
+    // A refused token stops the watch like any refusal; the page's next event reads the list
+    // through `computers`, which asks the token anew.
+    watch: (wait, signal) => of.watch(relay, session.token(), wait, signal),
     computers: async () => {
       // Out of reach throws as it came; a refused token is asked anew once.
       const first = await ask().catch((error: unknown) => {

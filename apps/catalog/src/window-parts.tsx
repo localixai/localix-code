@@ -5,7 +5,13 @@
  */
 import type { listState } from '@localix-code/fixtures'
 import { CWD } from '@localix-code/fixtures'
-import type { MachineEntry, MachinesSlot, WorkspaceReaders } from '@localix-code/ui'
+import type {
+  Keeper,
+  KeeperTold,
+  MachineEntry,
+  MachinesSlot,
+  WorkspaceReaders,
+} from '@localix-code/ui'
 import { createDocsStore, createLayoutStore, createPageStore } from '@localix-code/ui'
 
 type ViewState = ReturnType<typeof listState>
@@ -93,4 +99,28 @@ export function partsOf(state: ViewState) {
     docs: createDocsStore(keeping, 'docs', none),
     layout: createLayoutStore(keeping, 'layout'),
   }
+}
+
+/** What the Mac app's keeper tells in a frame: the copy it keeps, found and up to date. */
+const KEPT_TOLD: KeeperTold = {
+  used: {
+    program: '/Users/ana/.localixd/bin/localixd',
+    shown: '~/.localixd/bin/localixd',
+    version: '0.11.0',
+    from: 'kept up to date by Localix Code',
+    kept: true,
+  },
+  installing: null,
+  failed: null,
+  looking: false,
+}
+
+/** The Mac app's keeper of its engine, in the frames of its own computer. */
+export const KEEPER: Keeper = {
+  told: () => Promise.resolve(KEPT_TOLD),
+  watch: () => none,
+  install: () => Promise.resolve(KEPT_TOLD),
+  update: () => Promise.resolve({ newest: '0.11.0' }),
+  restart: () => Promise.resolve(),
+  reveal: () => Promise.resolve(),
 }

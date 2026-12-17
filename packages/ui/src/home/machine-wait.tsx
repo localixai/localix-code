@@ -37,6 +37,8 @@ export type Waiting =
       readonly act?: { readonly label: string; readonly run: () => void }
       /** A page of this very computer opens Localix Code on it, at Settings › This Computer. */
       readonly link?: { readonly label: string; readonly href: string }
+      /** The words are the computer's state as the host's list says it, not the connection's. */
+      readonly listed?: true
     }
 
 export interface WaitingFacts {
@@ -97,6 +99,7 @@ function listed(facts: WaitingFacts, state: ComputerState | undefined): Waiting 
     hint: said.hint,
     ...(said.act && join ? { act: { label: said.act, run: join } } : {}),
     ...(opens ? { link: OPEN_APP } : {}),
+    listed: true,
   }
 }
 
@@ -119,6 +122,13 @@ export const MachineWaitProvider = WaitContext.Provider
 /** Why the places of the window have nothing yet, as the scope worked it out. */
 function useMachineWait(): Waiting {
   return useContext(WaitContext)
+}
+
+/** The computer's state in words where the host's list says it cannot answer now, for a place
+ *  that says the computer's state itself (its page in Settings › Computers); null otherwise. */
+export function useListedWait(): { readonly title: string; readonly hint: string } | null {
+  const waiting = useMachineWait()
+  return waiting.at === 'quiet' && waiting.listed === true ? waiting : null
 }
 
 /** Whether each kind of waiting would wait for nothing: the computer cannot answer now. */

@@ -874,8 +874,11 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   the account's devices in by the account asks nothing. Only one that lets them in by approval
   (the log) says **Waiting for approval** or **Not allowed** (with why, and Ask Again). An account
   that does not answer says so and says nothing of the device.
-- **A computer's state, in the same words everywhere** (`machine-words.ts` `STATE_WORD`):
-  **Online**, **In use**, **Remote access off**, **Offline** (with "Last seen 2 h ago"), **Needs an
+- **A computer is a computer** in every word a person reads (About This Computer, Other
+  computers, Remove from This Computer); "machine" stays in the code's names alone.
+- **A computer's state, in the same words everywhere** (`machine-words.ts` `STATE_WORD`), one
+  state for its row, its page and the window's waiting words: **Online**, **In use** (only while
+  the computer in use answers), **Remote access off**, **Offline** (with "Last seen 2 h ago"), **Needs an
   update**, **Waiting for approval**, **Not allowed**. No way to it ("Through the relay"), no
   engine's version and no id on an ordinary row: the version is under a computer's Advanced, and
   `localixd` is named only under Add Your Computer's Without the App, and in a command a person
@@ -1130,13 +1133,16 @@ The tokens set the timings (the kit's `tokens.css`); a component never picks its
   for the computer the window runs on, the host's own section first (`ThisComputerSection`), then
   its state with the one thing to do, Remove from Account for one that is not connected, and under
   a closed Advanced (the ui's `Fold`) About This Computer, the log and, only for a computer that
-  lets devices in by approval, Devices. The engine's state is plain words (Running, Setting Up…,
-  Updating…), its uptime under it; its name and version only under Advanced.
+  lets devices in by approval, Devices (the Mac's own computer, which its row does not say how it
+  admits, by its engine standing in the account's log). The engine's state is plain words
+  (Running, Setting Up…, Updating…), its uptime under it, said once; the copy the app keeps (Show
+  Copy in Finder) and the engine's name and version only under Advanced.
 - **This Computer** (TERM-150, `machines/this-computer-section.tsx`): where the host runs the
   computer itself (the Mac app, the editor's panel, a phone's own server; `RUNS_HERE`) and the
   engine says it, the Remote Access switch (the ui's `SwitchRow`) with one sentence of what it does
   while off and what its link is doing while on, and, while on, Open on Your Phone… (the ui's one
-  dialog with the address and its QR code, `address-code.tsx`, which holds the address alone). A
+  dialog with the address and its QR code, `address-code.tsx`, which holds the address alone: the
+  page of the account the host signs in to, `MachinesSlot.opensAt`; none offered without it). A
   browser on that computer, or any device from afar, has an empty section: only the computer can
   turn it on. The one model and its words are `machines/remote-access.tsx` (`REMOTE_WORDS`); the
   composer's quick switch, the turn's hint and the desktop's first run read it too, no fourth copy.

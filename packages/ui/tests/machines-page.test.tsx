@@ -27,6 +27,8 @@ afterAll(() => page.happyDOM.close())
 const READY = {
   ...EMPTY_STATE,
   connection: { ...EMPTY_STATE.connection, phase: 'ready', device: 'web-aaaa0000' },
+  // A machine of the account's log: its devices have roles to give (`daemon-panel.tsx`, `byLog`).
+  account: { ...EMPTY_STATE.account, standing: 'member' },
   system: {
     name: 'Studio',
     hostname: 'studio.local',
@@ -44,7 +46,7 @@ const READY = {
     devices: [
       {
         id: 'local',
-        name: 'This machine',
+        name: 'This computer',
         profile: 'owner',
         shell: 'allow',
         here: false,
@@ -142,6 +144,8 @@ test('the machine in use opens its whole page: its system one step away, its dev
   openAdvanced(element)
   openRow(element, 'About This Computer')
   const text = element.textContent ?? ''
+  // The page is titled as its row names it.
+  expect(element.querySelector('h1, h2')?.textContent).toBe('About This Computer')
   expect(text).toContain('macOS 26.1 · arm64')
   expect(text).toContain('12 cores · 32 GB')
   expect(text).toContain('shop')
@@ -151,9 +155,9 @@ test('the machine in use opens its whole page: its system one step away, its dev
   openAdvanced(element)
   openRow(element, 'Devices')
   // The machine's own device only says what it is; the phone's row says its role and opens.
-  expect(element.textContent).toContain('The person at this machine')
+  expect(element.textContent).toContain('The person at this computer')
   openRow(element, 'Phone')
-  const remove = buttons(element, 'Remove from This Machine')
+  const remove = buttons(element, 'Remove from This Computer')
   expect(remove).toHaveLength(1)
   act(() => remove[0]?.click())
   expect(posted.some((intent) => intent.type === 'devices.revoke')).toBe(false)

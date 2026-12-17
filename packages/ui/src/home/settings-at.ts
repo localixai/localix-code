@@ -40,7 +40,7 @@ export const PLACE_WORDS: { readonly [P in SettingsPlace]: PlaceWords } = {
   account: {
     label: 'Localix Account',
     icon: 'person',
-    lead: 'The account your machines and devices belong to.',
+    lead: 'The account your computers and devices belong to.',
     group: 'Account',
     words: 'sign in out email profile',
   },
@@ -54,7 +54,7 @@ export const PLACE_WORDS: { readonly [P in SettingsPlace]: PlaceWords } = {
   agents: {
     label: 'Agents',
     icon: 'sparkle',
-    lead: 'The agents chats can run on the machine in use, and where to add more.',
+    lead: 'The agents chats can run on the computer in use, and where to add more.',
     group: 'Account',
     words: 'harness registry sign in claude codex model',
   },
@@ -68,7 +68,7 @@ export const PLACE_WORDS: { readonly [P in SettingsPlace]: PlaceWords } = {
   general: {
     label: 'General',
     icon: 'gear',
-    lead: 'How chats behave, kept by the machine for every device.',
+    lead: 'How chats behave, kept by the computer for every device.',
     group: 'App',
     words: 'chat enter thoughts context commit starred models agent access finished commands',
   },

@@ -10,7 +10,7 @@
  */
 import type { DevicePlatform } from '@localix-code/transport-relay'
 import type { AccountConfig } from './account-config.ts'
-import { accountComputers, forgetComputer } from './account-computers.ts'
+import { accountComputers, forgetComputer, seenComputers } from './account-computers.ts'
 import type { PageAccount } from './page-account.ts'
 import { pageAccount } from './page-account.ts'
 import { pageSessionDeps } from './page-session.ts'
@@ -63,6 +63,7 @@ export function appAccount(deps: AppAccountDeps): PageAccount {
     way: (hooks) =>
       tokenWay(pageSessionDeps(deps.config, hooks, deps.store), APP_SCHEME, {
         list: (relay, token) => accountComputers(relay, token),
+        watch: (relay, token, wait, signal) => seenComputers(relay, token, { wait, signal }),
         forget: (relay, token, device) => forgetComputer(relay, token, device),
       }),
     go: (address) =>

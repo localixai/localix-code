@@ -20,7 +20,7 @@ export function WindowAsks(props: {
   return (
     <>
       <ShellOffFor close={props.shellOff} view={view} />
-      <AccessAsks devices={view.devices} machine={view.system?.name ?? 'this machine'} />
+      <AccessAsks devices={view.devices} machine={view.system?.name ?? 'this computer'} />
       <RemoteStep />
     </>
   )

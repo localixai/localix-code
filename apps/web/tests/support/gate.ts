@@ -63,6 +63,8 @@ function bearerWay(machines: Machines): Way {
     way: (hooks) =>
       tokenWay({ ...issuerDeps(issuer, store, { now: 0, due: null }, []), ...hooks }, ORIGIN, {
         list: () => machines(),
+        // An old relay's answer: the list, with no revision to hold it at.
+        watch: async () => ({ computers: await machines(), revision: null }),
         forget: () => Promise.resolve('removed'),
       }),
     back: (went) => `${ORIGIN}/?code=c1&state=${stateOf(went)}`,

@@ -15,7 +15,7 @@ function Switch(props: CrumbsProps) {
   if (props.work === null || current === undefined)
     return (
       <PlaceSwitch
-        label={current?.name ?? 'Add a machine'}
+        label={current?.name ?? 'Add a computer'}
         title={current === undefined ? undefined : `${current.name} on ${current.detail}`}
       />
     )

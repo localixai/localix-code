@@ -47,7 +47,7 @@ export function ShellOffFor(props: {
   return (
     <ShellOff
       device={view.connection.device ?? null}
-      machine={view.system?.name ?? 'This machine'}
+      machine={view.system?.name ?? 'This computer'}
       close={props.close}
     />
   )

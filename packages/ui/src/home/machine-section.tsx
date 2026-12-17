@@ -2,13 +2,14 @@
  * localixd itself on its panel: at the top, its name and version, its state and uptime, and one
  * action, Restart (the daemon restarts itself, `daemon.restart`, where it can; else the host's own
  * restart, if it has one). What it says of itself (its folder, program, who updates it, where it
- * listens, its store, its link to Remote) is `factsOf`'s, read on About This Machine.
+ * listens, its store, its link to Remote) is `factsOf`'s, read on About This Computer.
  */
 import type { MachineView, ViewState } from '@localix-code/contracts'
 
 import { useDaemonActions } from '../abilities.tsx'
 import { IconButton } from '../controls/button.tsx'
 import { useHost } from '../host.tsx'
+import { useListedWait } from './machine-wait.tsx'
 import { machineSaid } from './machine-words.ts'
 
 /** A span of seconds as it reads: `40 s`, `12 min`, `3 h`, `2 d`. */
@@ -76,7 +77,13 @@ export function Status(props: {
   const { phase, problem } = state.connection
   const { machine } = state
   const said = upLine(state)
-  const words = machineSaid(state, props.far === true)
+  // The computer's state as the window says it, where the host's list says it cannot answer:
+  // the page, its row and the window read one state (TERM-150).
+  const away = useListedWait()
+  const words =
+    away === null
+      ? machineSaid(state, props.far === true)
+      : { name: away.title, said: away.hint, waits: true }
   // One glyph, named for what it does: localixd restarted where it can be, else the link tried
   // again. Nothing while the machine waits on another device: no press here moves that.
   const again = machine?.restartable
@@ -90,7 +97,7 @@ export function Status(props: {
         <span
           className="lx-dstatus-name"
           role="status"
-          data-phase={props.word === undefined ? phase : undefined}
+          data-phase={props.word === undefined && away === null ? phase : undefined}
         >
           {props.word ?? words.name}
         </span>

@@ -129,14 +129,14 @@ function Page(props: CrumbsProps & { readonly view: ViewState | null }) {
       />
       <div className="lx-places-body">
         {rows.length >= FIELD_FROM ? (
-          <PlacesFind label="Find a machine" query={query} set={setQuery} />
+          <PlacesFind label="Find a computer" query={query} set={setQuery} />
         ) : null}
         {found.total === 0 ? (
-          <p className="lx-places-none">{query ? 'No machine matches.' : 'No machines yet.'}</p>
+          <p className="lx-places-none">{query ? 'No computer matches.' : 'No computers yet.'}</p>
         ) : null}
         {own.length > 0 ? <PlacesGroup name="This device">{own.map(draw)}</PlacesGroup> : null}
         {others.length > 0 ? (
-          <PlacesGroup name="Other machines" bare={own.length === 0}>
+          <PlacesGroup name="Other computers" bare={own.length === 0}>
             {others.map(draw)}
           </PlacesGroup>
         ) : null}

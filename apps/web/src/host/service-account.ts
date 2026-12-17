@@ -15,7 +15,7 @@ import type { Scope, SessionAsks } from '@localix-code/transport-relay'
 import { RelayError, sessionAsks } from '@localix-code/transport-relay'
 
 import type { Way } from './account-config.ts'
-import type { AccountWay, SignedIn, WayHooks } from './account-port.ts'
+import type { AccountWay, SignedIn, Watched, WayHooks } from './account-port.ts'
 import { SignInError } from './account-port.ts'
 import type { Profile } from './profile.ts'
 import { Keeper } from './service-keep.ts'
@@ -101,6 +101,7 @@ class ServiceSession {
       relay,
       reach: () => ({ relay, account }),
       computers: () => this.computers(),
+      watch: (wait, signal) => this.watch(wait, signal),
       forget: (device) => this.watched(asks.forget(device)),
       refresh: () => Promise.resolve(),
       opened: () => this.keeper.opened(),
@@ -113,6 +114,20 @@ class ServiceSession {
         this.end(false)
       },
     }
+  }
+
+  /** The account's computers read now or held until they change; a 401 is the session gone,
+   *  told as any ask's is. */
+  private async watch(wait: string | null, signal: AbortSignal): Promise<Watched> {
+    const seen = await this.watched(this.asks.seen(wait, signal)).catch((error: unknown) => {
+      if (signedOut(error)) return 'ended' as const
+      throw error
+    })
+    if (seen === 'ended') return seen
+    if (seen.text === null) return { computers: null, revision: seen.revision }
+    const computers = readComputers(seen.text)
+    if (computers === null) throw new Unreadable()
+    return { computers, revision: seen.revision }
   }
 
   /** The account's computers; a 401 is the session gone, told as any ask's is (a list read

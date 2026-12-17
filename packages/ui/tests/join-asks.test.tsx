@@ -2,7 +2,7 @@
  * A device asking to join, asked over the screen: Deny refuses it, while Escape or the dialog's
  * close only puts the question away (nothing is sent, the request stays waiting) until the
  * Event Center's row shows it again; a request that becomes ready asks afresh. Under its code the
- * dialog says the device may do everything on this machine; Limit this device… opens its role and
+ * dialog says the device may do everything on this computer; Limit this device… opens its role and
  * its terminal rule, Manage and Always until the person chooses less.
  */
 import type { Intent, LocalixAccountView } from '@localix-code/contracts'
@@ -100,7 +100,7 @@ const shown = (label: string) =>
   page.document.querySelector(`[aria-label="${label}"] [role="radio"][aria-checked="true"]`)
     ?.textContent ?? null
 
-test('the new device may do everything on this machine unless limited', async () => {
+test('the new device may do everything on this computer unless limited', async () => {
   const flow = await render()
   await flow.draw(account(true))
   expect(text()).toContain('It will be able to do everything on okak’s MacBook Pro')

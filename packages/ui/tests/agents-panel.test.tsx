@@ -114,7 +114,7 @@ function stateWith(agents: Partial<AgentsView>): ViewState {
           version: '2.0.0',
           description: null,
           icon: null,
-          install: 'a build for this machine',
+          install: 'a build for this computer',
           unavailable: null,
           added: true,
         },
@@ -228,7 +228,7 @@ test('what is being done is said; what failed is the page’s toast, not a line 
   expect(toastNow()).toMatchObject({ text: 'its build could not be fetched', look: 'error' })
   dismissToast(toastNow()?.id ?? 0)
   expect(text.indexOf('Restart the chat to use it.')).toBeGreaterThan(
-    text.indexOf('On This Machine'),
+    text.indexOf('On This Computer'),
   )
   await act(async () => failed.root.unmount())
 })
@@ -316,7 +316,7 @@ test("the host's own way of adding agents stands after those on the machine, bef
     agentsOffer: <section>Add to this phone</section>,
   })
   const text = element.textContent ?? ''
-  expect(text.indexOf('Add to this phone')).toBeGreaterThan(text.indexOf('On This Machine'))
+  expect(text.indexOf('Add to this phone')).toBeGreaterThan(text.indexOf('On This Computer'))
   expect(text.indexOf('Add to this phone')).toBeLessThan(text.indexOf('Add from the ACP Registry'))
   await act(async () => root.unmount())
 })

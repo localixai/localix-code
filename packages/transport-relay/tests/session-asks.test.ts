@@ -170,6 +170,35 @@ test('the account’s computers are asked as a plain GET, their text passed as i
   expect(one?.init.credentials).toBe('same-origin')
 })
 
+/** An answer naming the list's revision. */
+const revision = (status: number, body: string | null): Response =>
+  new Response(body, { status, headers: { revision: '00ff00ff00ff00ff' } })
+
+test('the computers are watched: read with their revision, then held at it until they change', async () => {
+  const read = service(() => revision(200, '[]'))
+  const cancel = new AbortController()
+  expect(await read.asks.seen(null, cancel.signal)).toEqual({
+    text: '[]',
+    revision: '00ff00ff00ff00ff',
+  })
+  expect(read.asked[0]?.url).toBe('/code/auth/computers')
+  expect(read.asked[0]?.init.signal).toBe(cancel.signal)
+  expect(read.asked[0]?.init.credentials).toBe('same-origin')
+  const held = service(() => revision(304, null))
+  expect(await held.asks.seen('00ff00ff00ff00ff', cancel.signal)).toEqual({
+    text: null,
+    revision: '00ff00ff00ff00ff',
+  })
+  expect(held.asked[0]?.url).toBe('/code/auth/computers?wait=00ff00ff00ff00ff')
+  // An old relay names no revision: the list, which cannot be held.
+  const old = service(() => json([]))
+  expect(await old.asks.seen(null, cancel.signal)).toEqual({ text: '[]', revision: null })
+  const busy = service(() => json({ error: 'too_many' }, 429))
+  const error = await busy.asks.seen('ab', cancel.signal).catch((thrown: unknown) => thrown)
+  expect(error).toBeInstanceOf(RelayError)
+  expect((error as RelayError).status).toBe(429)
+})
+
 test('a computer is taken off the list as the page’s own DELETE; one on its link is refused', async () => {
   const device = 'ab'.repeat(16)
   const gone = service(() => new Response(null, { status: 204 }))

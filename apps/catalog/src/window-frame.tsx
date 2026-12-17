@@ -17,7 +17,7 @@
  * story's are (`frame.tsx`).
  */
 import { CWD, listState, story } from '@localix-code/fixtures'
-import type { MachinesSlot } from '@localix-code/ui'
+import type { Keeper, MachinesSlot } from '@localix-code/ui'
 import { Crumbs, WindowSkeleton, Workspace } from '@localix-code/ui'
 import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -26,7 +26,7 @@ import type { AwayName } from './away-frame.tsx'
 import { AwayWindow, isAway } from './away-frame.tsx'
 import { play } from './frame.tsx'
 import type { ComputerState } from './window-parts.tsx'
-import { computersSlot, HOUR, none, partsOf, READERS } from './window-parts.tsx'
+import { computersSlot, HOUR, KEEPER, none, partsOf, READERS } from './window-parts.tsx'
 
 type ViewState = ReturnType<typeof listState>
 type ProjectRow = ViewState['projects'][number]
@@ -96,6 +96,8 @@ const thisSlot = (): MachinesSlot => ({
   current: 'm1',
   pick: none,
   self: 'This Mac',
+  // Where the host's account opens its computers from another device, as a release names it.
+  opensAt: 'https://code.localix.ai',
 })
 
 /** The host's list in a frame that has one: the computers' frames, else none. */
@@ -109,9 +111,12 @@ const slotOf = (name: string): MachinesSlot | undefined => {
 function NoProject({
   state,
   machines,
+  keeper,
 }: {
   readonly state: ViewState
   readonly machines?: MachinesSlot
+  /** The Mac app's keeper of its engine, in the frames of its own computer. */
+  readonly keeper?: Keeper | undefined
 }) {
   const [{ store, docs, layout }] = useState(() => partsOf(state))
   const work = { store, folder: '', openProject: none, closeProject: none }
@@ -127,6 +132,7 @@ function NoProject({
       openProject={none}
       machine={name}
       {...(machines ? { machines } : {})}
+      {...(keeper ? { keeper } : {})}
       lead={
         <Crumbs
           servers={[{ id: 'm1', name, detail: '' }]}
@@ -144,7 +150,12 @@ function NoProject({
 function Framed(props: { readonly name: string; readonly query: URLSearchParams }) {
   const state = stateOf(props.name, Date.now(), props.query.get('story'))
   const machines = slotOf(props.name)
-  return machines ? <NoProject state={state} machines={machines} /> : <NoProject state={state} />
+  const keeper = props.name in HERE ? KEEPER : undefined
+  return machines ? (
+    <NoProject state={state} machines={machines} keeper={keeper} />
+  ) : (
+    <NoProject state={state} />
+  )
 }
 
 /** The window's states a frame draws (its address's `window=`). */

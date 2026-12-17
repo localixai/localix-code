@@ -199,8 +199,8 @@ function SigningIn(props: { readonly attempt: NonNullable<LocalixAccountView['at
 /** What a machine joining the account waits for, said in its row. */
 const joinSaid = (code: string | null | undefined) =>
   code
-    ? `Type ${code} on a device of your account to let this machine in.`
-    : 'This machine asked to join your account. A device of the account will show its code.'
+    ? `Type ${code} on a device of your account to let this computer in.`
+    : 'This computer asked to join your account. A device of the account will show its code.'
 
 /** Signed in: who, the machine joining where it is, the account's own page (its name, password
  *  and devices are kept there) and Sign Out, each a row with its words and its button; under a
@@ -236,8 +236,8 @@ function SignedIn(props: { readonly account: LocalixAccountView }) {
       ) : null}
       {phone ? (
         <Row
-          name="Sign This Machine Out"
-          detail="Your other devices stop reaching this machine. What is on it stays."
+          name="Sign This Computer Out"
+          detail="Your other devices stop reaching this computer. What is on it stays."
           danger
           open={signOut}
         />
@@ -258,10 +258,10 @@ function SignedIn(props: { readonly account: LocalixAccountView }) {
         <SettingsRow
           inline
           label="Sign out"
-          hint="Your other devices stop reaching this machine. What is on it stays."
+          hint="Your other devices stop reaching this computer. What is on it stays."
         >
           <Button look="quiet" onClick={signOut}>
-            Sign This Machine Out
+            Sign This Computer Out
           </Button>
         </SettingsRow>
       )}
@@ -271,7 +271,7 @@ function SignedIn(props: { readonly account: LocalixAccountView }) {
 
 type Shown = { readonly account: LocalixAccountView }
 
-const OUT_SAID = 'Sign in to reach this machine from your other devices.'
+const OUT_SAID = 'Sign in to reach this computer from your other devices.'
 
 /** What the account's page holds, by where the sign-in stands. */
 const BODY: Readonly<Record<AccountState, (shown: Shown) => ReactNode>> = {

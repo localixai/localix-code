@@ -26,12 +26,12 @@ const NOT_IN: readonly (string | null)[] = [null, 'revoked']
 
 /** What is said under the roles while none is chosen. */
 const NONE_SAID: Readonly<Record<string, string>> = {
-  revoked: 'Removed from this machine. Choose what it may do to let it in again.',
+  revoked: 'Removed from this computer. Choose what it may do to let it in again.',
 }
 
 function noneSaid(role: string | null): string {
-  if (role === null) return 'Not allowed on this machine yet. Choose what it may do.'
-  return NONE_SAID[role] ?? `It has the profile ${role} of this machine’s own file.`
+  if (role === null) return 'Not allowed on this computer yet. Choose what it may do.'
+  return NONE_SAID[role] ?? `It has the profile ${role} of this computer’s own file.`
 }
 
 /** The device's facts, each a row; what the machine did not say is left out. */
@@ -62,13 +62,13 @@ const ASKS: {
   remove: {
     title: (device, machine) => `Remove ${device} from ${machine}?`,
     detail:
-      'Its connections to this machine close now. It stays in your account, and comes back here only when you give it a role again.',
+      'Its connections to this computer close now. It stays in your account, and comes back here only when you give it a role again.',
     yes: 'Remove',
   },
   lower: {
     title: (_device, machine) => `Stop Managing ${machine} from This Device?`,
     detail:
-      'This device will no longer change the machine’s devices, account or updates. Another device that manages it, or the machine itself, can give that back.',
+      'This device will no longer change the computer’s devices, account or updates. Another device that manages it, or the computer itself, can give that back.',
     yes: 'Stop Managing',
   },
 }
@@ -145,7 +145,7 @@ export function DevicePage(props: {
       <Facts device={device} now={props.now} />
       {self || NOT_IN.includes(device.profile) ? null : (
         <Group>
-          <Row name="Remove from This Machine" danger open={() => ask({ kind: 'remove' })} />
+          <Row name="Remove from This Computer" danger open={() => ask({ kind: 'remove' })} />
         </Group>
       )}
       {asked ? (

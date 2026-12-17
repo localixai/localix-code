@@ -54,7 +54,7 @@ const ASKS = {
     tone: 'danger' as const,
     icon: 'trash' as const,
     title: `Remove ${name}?`,
-    detail: 'Its install leaves this machine. Its chats stay; adding it again brings it back.',
+    detail: 'Its install leaves this computer. Its chats stay; adding it again brings it back.',
     yes: 'Remove',
   }),
 }

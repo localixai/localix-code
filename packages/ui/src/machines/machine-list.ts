@@ -107,6 +107,10 @@ export interface MachinesSlot {
    *  `linked` when it holds its link (turned off or signed out there first). None where the host
    *  cannot. */
   readonly remove?: (id: string) => Promise<'removed' | 'linked'>
+  /** Where a person opens the account's computers on another device (Open on Your Phone…'s
+   *  address and QR code): the page of the account the host signs in to. None where the host
+   *  names no account place; no address is offered then. */
+  readonly opensAt?: string
 }
 
 /** How each way reads in a machine's line. */

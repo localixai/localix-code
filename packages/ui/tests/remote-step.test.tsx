@@ -32,7 +32,12 @@ beforeAll(() => {
 })
 afterAll(() => page.happyDOM.close())
 
-const OFF: RemoteModel = { on: false, link: 'offline', phone: false }
+const OFF: RemoteModel = {
+  on: false,
+  link: 'offline',
+  phone: false,
+  address: 'https://code.localix.ai',
+}
 const ASKED = 'remote-access.asked'
 
 function draw(remote: RemoteModel | null, flags: PageFlags | null = {}) {

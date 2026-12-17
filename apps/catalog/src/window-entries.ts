@@ -30,6 +30,12 @@ export const WINDOWS: readonly (readonly [Address, readonly string[], string])[]
   ['computers', ['Settings', 'Computers'], 'Computers'],
   ['computers', ['Settings', 'Computers', 'Build box'], 'Computers, one offline'],
   ['computers', ['Settings', 'Computers', 'StudioIn use'], 'Computers, the one in use'],
+  ['remote-off', ['Settings', 'Computers'], 'Computers, the one in use with remote access off'],
+  [
+    'remote-off',
+    ['Settings', 'Computers', 'StudioRemote access off'],
+    'The computer in use, remote access off',
+  ],
   ['this-off', ['Settings', 'Computers', 'StudioIn use'], 'This Computer, remote access off'],
   ['this-on', ['Settings', 'Computers', 'StudioIn use'], 'This Computer, remote access on'],
   [

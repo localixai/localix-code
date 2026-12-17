@@ -21,6 +21,9 @@ export interface AccountConfig {
   readonly clientId: string
   /** The ways the issuer offers to sign in, each one click (`provider`). */
   readonly ways: readonly Way[]
+  /** Localix Code's page of this account, no slash at its end: where a person opens their
+   *  computers from another device (Open on Your Phone…'s address and QR code). */
+  readonly page: string
 }
 
 /** The Web's client id, the same at every issuer. */
@@ -32,6 +35,7 @@ export const LOCAL_STACK: AccountConfig = {
   relay: 'http://localhost:8787/relay',
   clientId: WEB_CLIENT,
   ways: WAYS,
+  page: 'http://localhost:8787/code',
 }
 
 /** The lab's platform, id.localix.ai: the account every build signs in to by default. */
@@ -40,6 +44,7 @@ export const PLATFORM: AccountConfig = {
   relay: 'https://code.localix.ai/relay',
   clientId: WEB_CLIENT,
   ways: WAYS,
+  page: 'https://code.localix.ai',
 }
 
 /** A request as the account's code makes one: `fetch`, narrowed to what it uses. */

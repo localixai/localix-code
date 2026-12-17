@@ -69,6 +69,7 @@ test('remote access off says where to turn it on', () => {
     at: 'quiet',
     title: 'Remote access is off',
     hint: 'Turn it on in Localix Code on Studio.',
+    listed: true,
   })
 })
 
@@ -78,6 +79,7 @@ test('offline says where to open it and when it was last seen', () => {
     at: 'quiet',
     title: 'Studio is offline',
     hint: 'Open Localix Code on Studio. Last seen 2 h ago.',
+    listed: true,
   })
   expect(said('starting', { kind: 'offline', seen: null })).toMatchObject({
     hint: 'Open Localix Code on Studio.',
@@ -89,6 +91,7 @@ test('an older computer needs an update, from its list or from its connection', 
     at: 'quiet',
     title: 'Studio needs an update',
     hint: 'Update Localix Code on Studio.',
+    listed: true,
   } as const
   expect(said('starting', { kind: 'needs_update' })).toEqual(update)
   const tooOld = {
@@ -113,6 +116,7 @@ test('a device not let in yet keeps its request one press away, never lost', () 
     at: 'quiet',
     title: 'Waiting for Studio',
     hint: 'Allow this browser in Localix Code on Studio.',
+    listed: true,
     act: { label: 'Show Request', run: join },
   })
   const refused = waitingOf({

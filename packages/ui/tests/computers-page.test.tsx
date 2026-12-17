@@ -13,6 +13,8 @@ import { createRoot } from 'react-dom/client'
 import type { ViewState } from '@localix-code/contracts'
 import { EMPTY_STATE } from '@localix-code/view'
 
+import type { Keeper } from '../src/home/keeper.ts'
+import { NOTHING_TOLD } from '../src/home/keeper.ts'
 import { HostProvider } from '../src/host.tsx'
 import type { UiHost } from '../src/host.tsx'
 import type { MachinesSlot } from '../src/machines/machine-list.ts'
@@ -169,4 +171,88 @@ test('the page of the computer the window runs on holds the host’s own section
   expect(element.querySelector('[data-section="this-computer"]')).not.toBeNull()
   press(element, 'Back')
   done()
+})
+
+/** The Mac app's own computer as its host lists it: from its own engine, no row of the account's
+ *  list beside it, so no admission said; its engine's standing in the account's log tells. */
+function ownSlot(): MachinesSlot {
+  return {
+    list: [{ id: 'this', name: 'This Mac', detail: '', way: 'this', version: '0.11.0' }],
+    current: 'this',
+    pick: () => undefined,
+  }
+}
+
+const standing = (where: ViewState['account']['standing']): ViewState => ({
+  ...READY,
+  account: { ...READY.account, standing: where },
+})
+
+test('the Mac’s own computer, in no log, has no Devices under Advanced', () => {
+  const { element, done } = draw(standing('outside'), ownSlot())
+  press(element, 'This Mac')
+  act(() => (element.querySelector('.lx-fold-line') as unknown as HTMLElement).click())
+  expect(element.textContent).toContain('About This Computer')
+  expect(element.textContent).not.toContain('Devices')
+  done()
+})
+
+test('the Mac’s own computer, a member of the account’s log, keeps its Devices', () => {
+  const { element, done } = draw(standing('member'), ownSlot())
+  press(element, 'This Mac')
+  act(() => (element.querySelector('.lx-fold-line') as unknown as HTMLElement).click())
+  expect(element.textContent).toContain('Devices')
+  done()
+})
+
+/** The engine the Mac app keeps, as its keeper tells it: found, kept up to date by the app. */
+const KEEPER: Keeper = {
+  told: () =>
+    Promise.resolve({
+      ...NOTHING_TOLD,
+      looking: false,
+      used: {
+        program: '/h/.localixd/bin/localixd',
+        shown: '~/.localixd/bin/localixd',
+        version: '0.11.0',
+        from: 'kept up to date by Localix Code',
+        kept: true,
+      },
+    }),
+  watch: () => () => undefined,
+  install: () => Promise.resolve(NOTHING_TOLD),
+  update: () => Promise.resolve({ newest: '0.11.0' }),
+  restart: () => Promise.resolve(),
+  reveal: () => Promise.resolve(),
+}
+
+test('This Mac says its engine’s state once; the copy it keeps is a row under Advanced', async () => {
+  const host = { post: () => undefined } as unknown as UiHost
+  const element = page.document.createElement('div')
+  page.document.body.append(element)
+  const root = createRoot(element as unknown as HTMLElement)
+  const running: ViewState = {
+    ...READY,
+    machine: { ...READY.machine, restartable: true, startedAt: new Date().toISOString() },
+  } as ViewState
+  await act(async () =>
+    root.render(
+      <HostProvider value={host}>
+        <SlotsProvider value={{ machines: ownSlot(), keeper: KEEPER }}>
+          <MachinesPage state={running} />
+        </SlotsProvider>
+      </HostProvider>,
+    ),
+  )
+  press(element, 'This Mac')
+  await act(async () => new Promise((settled) => setTimeout(settled, 0)))
+  const text = () => element.textContent ?? ''
+  expect(text().split('Running').length - 1).toBe(1)
+  expect(element.querySelectorAll('[aria-label="Restart"]').length).toBe(1)
+  expect(text()).toContain('Check for Updates')
+  expect(text()).not.toContain('Show Copy in Finder')
+  act(() => (element.querySelector('.lx-fold-line') as unknown as HTMLElement).click())
+  expect(text()).toContain('Show Copy in Finder')
+  expect(text()).toContain('Kept up to date by Localix Code')
+  act(() => root.unmount())
 })

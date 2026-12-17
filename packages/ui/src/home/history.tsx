@@ -30,17 +30,23 @@ import type { AppPage, HostPlaces } from '../slots.tsx'
 /** Which panel is over the screen: the chat history, or Settings on the section asked for. */
 type Shown = 'chats' | 'settings'
 
-/** The panel each screen a host asks for opens, Settings asked for the screen's section first. */
-const SHOWN_FOR: { readonly [S in Screen]: () => Shown } = {
-  history: () => 'chats',
-  settings: () => settingsOn('settings'),
-  agents: () => settingsOn('agents'),
-  usage: () => settingsOn('usage'),
-  daemon: () => settingsOn('daemon'),
+/** What each screen a host asks for is: the chats, or Settings on the section it names. */
+const ASKED_FOR: { readonly [S in Screen]: Asked } = {
+  history: 'chats',
+  settings: 'settings',
+  agents: 'agents',
+  usage: 'usage',
+  daemon: 'daemon',
 }
 
-function settingsOn(page: AppPage): Shown {
-  askSettingsFor(page)
+/** A way in: the chats, or one of the app's pages. */
+type Asked = 'chats' | AppPage
+
+/** The panel a way in opens over the screen, Settings asked for its section first. Asked once:
+ *  a second ask of Settings would take the first's step back (`settings-at.ts`). */
+function panelFor(asked: Asked): Shown {
+  if (asked === 'chats') return 'chats'
+  askSettingsFor(asked)
   return 'settings'
 }
 
@@ -219,11 +225,11 @@ function Panels(props: {
   )
 }
 
-/** `shown` sent to the host's own place for it, when it has one: true when it went there. */
-function elsewhere(places: HostPlaces | null, shown: Shown): boolean {
+/** `asked` sent to the host's own place for it, when it has one: true when it went there. */
+function elsewhere(places: HostPlaces | null, asked: Asked): boolean {
   if (places === null) return false
-  if (shown === 'chats') places.chats()
-  else places.page(shown)
+  if (asked === 'chats') places.chats()
+  else places.page(asked)
   return true
 }
 
@@ -240,30 +246,31 @@ export function HistoryProvider(props: {
   const places = useSlots().places ?? null
   // The panel over the screen.
   const [shown, set] = useState<Shown | null>(null)
+  // A way in goes to the host's place for it, else opens its panel; each asks Settings once.
   const setShown = useCallback(
-    (next: Shown | null) => {
-      if (next === null || !elsewhere(places, next)) set(next)
+    (asked: Asked) => {
+      if (!elsewhere(places, asked)) set(panelFor(asked))
     },
     [places],
   )
-  const close = useCallback(() => setShown(null), [setShown])
+  const close = useCallback(() => set(null), [])
   useEffect(close, [props.route, close])
   // After the route's close, in the same pass: the ask that came with it stands.
   const asked = props.asked ?? null
   useEffect(() => {
-    if (asked !== null) setShown(SHOWN_FOR[asked.screen]())
+    if (asked !== null) setShown(ASKED_FOR[asked.screen])
   }, [asked?.n, asked?.screen, setShown])
   const toggle = useCallback(() => {
     if (!elsewhere(places, 'chats')) set((now) => (now === 'chats' ? null : 'chats'))
   }, [places])
-  const showUsage = useCallback(() => setShown(SHOWN_FOR.usage()), [setShown])
-  const showAgents = useCallback(() => setShown(SHOWN_FOR.agents()), [setShown])
-  const showComputer = useCallback(() => setShown(SHOWN_FOR.daemon()), [setShown])
+  const showUsage = useCallback(() => setShown('usage'), [setShown])
+  const showAgents = useCallback(() => setShown('agents'), [setShown])
+  const showComputer = useCallback(() => setShown('daemon'), [setShown])
   // The host's actions (VS Code's title bar and commands, the app's menu) ask for one by `show`.
   useEffect(
     () =>
       host.listen((signal) =>
-        'screen' in signal ? setShown(SHOWN_FOR[signal.screen]()) : undefined,
+        'screen' in signal ? setShown(ASKED_FOR[signal.screen]) : undefined,
       ),
     [host, setShown],
   )

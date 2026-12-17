@@ -39,7 +39,7 @@ export function MachineIndex(props: {
     // words (its state, the way to it), as the drawer's Machines page lists them.
     const groups = [
       { head: 'This device', rows: shown.filter(isOwn) },
-      { head: 'Other machines', rows: shown.filter((row) => !isOwn(row)) },
+      { head: 'Other computers', rows: shown.filter((row) => !isOwn(row)) },
     ].filter((group) => group.rows.length > 0)
     return (
       <>

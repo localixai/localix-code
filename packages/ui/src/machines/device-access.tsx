@@ -63,7 +63,7 @@ export function DeviceAccess(props: {
       />
     )
   return (
-    <Group note="What may reach this machine, and what each may do here.">
+    <Group note="What may reach this computer, and what each may do here.">
       {/* Until the list is read, its rows' places wait as skeletons: no sentence, no empty list. */}
       {props.read ? null : (
         <MachineWait say="title">
@@ -81,7 +81,7 @@ export function DeviceAccess(props: {
           <FactRow
             key={device.id}
             name={device.name}
-            detail="The person at this machine"
+            detail="The person at this computer"
             value="Everything"
           />
         ) : (

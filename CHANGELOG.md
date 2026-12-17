@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Add a Coding Agent… on a new chat, Add Agent… beside "No coding agent runs on this machine yet."
+  and the other ways into a section of Settings (Plan Usage, This Computer) open Settings on that
+  section again; before, in a window with a side they opened it and shut it at once.
+- Open on Your Phone… shows the address of the account the app signs in to (the local stand's on a
+  stand build), not always code.localix.ai. Where the host names no account place (VS Code's
+  panel) it is not offered.
+- This Computer says its engine's state once ("Running · Up 1 min", with Restart). The copy Localix
+  Code keeps moved under Advanced as Show Copy in Finder; Check for Updates stays on the page.
+- A computer that lets the account's devices in by the account has no Devices page under Advanced,
+  the Mac's own computer too (it showed there, since the Mac's own row says nothing of how it
+  admits; its engine's place in the account's log now decides).
+
 - Signing in is all it takes to reach your computers (TERM-150). A browser or a phone signed in to
   the same Localix Account lists the account's computers at once and connects to one with no code
   and no approval; "Allow This Browser" and its six digits are asked only by a computer that still
@@ -9,6 +21,18 @@
   stays in the list and says so ("Remote access is off · Turn it on in Localix Code on Studio.",
   "Studio is offline · Open Localix Code on Studio. Last seen 2 h ago.", "Studio needs an
   update"), and the window connects by itself once it is back.
+- A computer that comes back is noticed at once. While the window is in front it keeps one
+  request open that the relay answers as soon as the account's computers change, so remote access
+  turned on again, or a computer woken, shows in the window, Settings › Computers and the head,
+  and is connected to, with no reload. Nothing is asked while the window is behind; brought to
+  the front, the list is read once and watched again.
+- Settings › Computers says the state of the computer in use as the window does: "In use" only
+  while it answers, else "Remote access off" (or Offline, Needs an update) on its row, and on its
+  page the same words and the one thing to do, never "Connecting…" for a computer that cannot
+  answer. Its system's page is About This Computer, as its row says.
+- On a phone, Back takes off what is on top first, as Escape does: a menu or a question opened
+  over the drawer (the account's menu with Sign Out) shuts before the drawer, and shuts with the
+  drawer when the drawer goes, so nothing of it is left over the chat.
 - A window never ends on grey blocks. The new chat, the side's chats and projects, the composer,
   a chat's history and Settings' sections show their skeleton only while an answer is coming;
   when the computer cannot answer they say why, quietly, with the one thing to do. A hidden

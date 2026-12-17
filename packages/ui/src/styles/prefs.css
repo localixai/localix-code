@@ -618,12 +618,8 @@ html[data-ligatures='off'] :is(.lx-signin-term, .lx-pref-sample, pre, code) {
   font-variant-ligatures: none;
 }
 
-/* Settings' localixd where the app keeps it (`home/settings-keeper.tsx`): its icon actions side by
-   side, and an update that failed said in the warning's tone. */
-.lx-keeper-acts {
-  display: flex;
-  gap: var(--lx-space-1);
-}
+/* Settings' localixd where the app keeps it (`home/settings-keeper.tsx`): an update that failed
+   said in the warning's tone. */
 .lx-pref-failed {
   color: var(--lx-warning);
 }

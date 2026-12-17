@@ -48,7 +48,7 @@ async function render() {
     act(async () =>
       root.render(
         <HostProvider value={ui}>
-          <JoinAsks account={account} machine="this machine" />
+          <JoinAsks account={account} machine="this computer" />
           <AddMachine
             open
             close={() => undefined}

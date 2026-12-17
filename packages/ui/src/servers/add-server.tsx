@@ -26,7 +26,7 @@ export interface AddServerProps {
 type Place = 'choose' | 'phone' | 'computer'
 
 const TITLES: { readonly [P in Place]: string } = {
-  choose: 'Add Machine',
+  choose: 'Add Computer',
   phone: 'On this phone',
   computer: 'On your computer',
 }

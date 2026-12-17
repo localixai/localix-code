@@ -1,11 +1,11 @@
 /**
- * The address a person opens on their phone to reach their computers (`REMOTE_ADDRESS`), as words
+ * The address a person opens on their phone to reach their computers (the host's account's,
+ * `RemoteModel.address`), as words
  * and as a QR code of it (TERM-150). The code holds the address alone, nothing of the account or
  * the computer: a phone's camera opens the page, and the person signs in there. Its squares are
  * drawn in the text's own ink on the page's ground (the theme's, light or dark), with a quiet
  * border of its own, so it follows the window as every glyph does.
  */
-import { REMOTE_ADDRESS } from '@localix-code/contracts'
 import { useMemo } from 'react'
 import { encode } from 'uqr'
 
@@ -24,15 +24,19 @@ function modulesOf(text: string): { readonly path: string; readonly size: number
   return { path: parts.join(''), size: code.size + BORDER * 2 }
 }
 
-/** The address's QR code, `side` CSS pixels square. */
-export function AddressCode(props: { readonly side?: number }) {
-  const { path, size } = useMemo(() => modulesOf(REMOTE_ADDRESS), [])
+/** The address's words as a person reads them: no scheme. */
+const shownOf = (address: string): string => address.replace(/^https?:\/\//, '')
+
+/** `address` and its QR code, `side` CSS pixels square. */
+export function AddressCode(props: { readonly address: string; readonly side?: number }) {
+  const { address } = props
+  const { path, size } = useMemo(() => modulesOf(address), [address])
   const side = props.side ?? 144
   return (
     <figure className="lx-address-code">
       <svg
         role="img"
-        aria-label={`QR code of ${REMOTE_ADDRESS}`}
+        aria-label={`QR code of ${address}`}
         viewBox={`0 0 ${size} ${size}`}
         width={side}
         height={side}
@@ -40,7 +44,7 @@ export function AddressCode(props: { readonly side?: number }) {
       >
         <path d={path} fill="currentColor" />
       </svg>
-      <figcaption>{REMOTE_ADDRESS.replace('https://', '')}</figcaption>
+      <figcaption>{shownOf(address)}</figcaption>
     </figure>
   )
 }

@@ -54,7 +54,7 @@ test('signing in offers each way the host has, and says why the last one stopped
   expect(host.querySelector('h1')?.textContent).toBe('Localix Code')
   expect(host.querySelector('.lx-first-top > .lx-empty-mark')).not.toBeNull()
   // The sentence says what the product is; the rows say what to do.
-  expect(lead(host)).toBe('Your coding agents on your machines')
+  expect(lead(host)).toBe('Your coding agents on your computers')
   // The ways are equal, as they are to a person: rows of one kind, none the primary, and no
   // sentence repeated under each.
   const ways = [...host.querySelectorAll('.lx-gate-ways > button')]
@@ -86,7 +86,7 @@ test('a stop says why and offers Try Again and Sign Out', async () => {
   const done: string[] = []
   const host = await draw({
     kind: 'stopped',
-    why: 'Start localixd on a machine of your account, then try again.',
+    why: 'Start localixd on a computer of your account, then try again.',
     retry: () => done.push('retry'),
     signOut: () => done.push('out'),
   })

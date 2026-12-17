@@ -1,7 +1,7 @@
 /**
  * What a page asks of its account through Localix Code's session service, which holds the
  * account's token so the page holds none (the server's `docs/SESSION.md`, "What the page asks"):
- * who is signed in, the account's computers (and one taken off the list), the trust
+ * who is signed in, the account's computers (watched, and one taken off the list), the trust
  * log's pages, a ticket for one socket, the deadline of its sockets moved (`keep`) and the sign-out; same-origin, the session's cookie
  * carried by the browser. A change is marked as the page's own (`X-Localix-Code: 1`), which no
  * cross-site form can add. A ticket comes with the digest of the token it was asked with: the
@@ -12,6 +12,8 @@
 import type { Purpose } from '../protocol/admission.ts'
 import { readTicket } from '../protocol/admission.ts'
 import { unbase64url } from '../protocol/bytes.ts'
+import type { Seen } from './computers-seen.ts'
+import { seenOf, watchQuery } from './computers-seen.ts'
 import type { AccountAsks, Given } from './relay.ts'
 import { RelayError, answered } from './relay.ts'
 
@@ -30,6 +32,9 @@ export interface SessionAsks extends AccountAsks {
   readonly session: () => Promise<string>
   /** `GET /auth/computers`: the account's computers, on their link or away, as its text. */
   readonly computers: () => Promise<string>
+  /** `GET /auth/computers[?wait=<revision>]`: the computers read now with their revision, or held
+   *  until they change from `wait`; cancelled by `signal`. */
+  readonly seen: (wait: string | null, signal: AbortSignal) => Promise<Seen>
   /** `DELETE /auth/computers/<device>`: the computer off the account's list, or `linked` while it
    *  holds its link (turned off or signed out there first). */
   readonly forget: (device: string) => Promise<'removed' | 'linked'>
@@ -112,6 +117,15 @@ export function sessionAsks(deps: SessionDeps): SessionAsks {
     },
     session: () => get('/session'),
     computers: () => get('/computers'),
+    seen: async (wait, signal) =>
+      seenOf(
+        await deps.fetch(`${deps.base}/computers${watchQuery(wait)}`, {
+          credentials: 'same-origin',
+          cache: 'no-store',
+          signal,
+        }),
+        wait,
+      ),
     forget: (device) =>
       remove(`/computers/${device}`).then(
         () => 'removed' as const,

@@ -31,7 +31,7 @@ afterAll(() => {
 })
 
 const NOW = 1_800_000_000_000
-const OFF: RemoteModel = { on: false, link: 'offline', phone: false }
+const OFF: RemoteModel = { on: false, link: 'offline', phone: false, address: null }
 const HINT = 'Turn on Remote Access to follow this from your phone.'
 
 function draw(since: number, remote: RemoteModel | null, flags: PageFlags = {}) {

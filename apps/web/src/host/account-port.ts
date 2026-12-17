@@ -11,6 +11,13 @@ import type { Reach, Scope } from '@localix-code/transport-relay'
 import type { Way } from './account-config.ts'
 import type { Profile } from './profile.ts'
 
+/** One answer of the account's computers watched (TERM-150): the list (null: unchanged at the
+ *  relay's bound) with its revision (none from a relay that names none, which cannot be held),
+ *  or the session gone. */
+export type Watched =
+  | 'ended'
+  | { readonly computers: readonly Computer[] | null; readonly revision: string | null }
+
 /** A session that is signed in. */
 export interface SignedIn {
   /** Whose it is: the issuer, the account, the relay and the client, keying every kept thing. */
@@ -23,6 +30,10 @@ export interface SignedIn {
   /** The account's computers, on their link or away (TERM-150); `'ended'` when the session is
    *  gone. Out of reach, it throws. */
   readonly computers: () => Promise<readonly Computer[] | 'ended'>
+  /** The account's computers read now (`wait` null), or held by the relay until they change from
+   *  the revision `wait` (the server's `docs/RELAY.md`, "Computers"); cancelled by `signal`. A
+   *  refusal, the relay's `429`, a `5xx` or no network throws. */
+  readonly watch: (wait: string | null, signal: AbortSignal) => Promise<Watched>
   /** Takes a computer that is not connected off the account's list: `removed`, or `linked` while
    *  it holds its link. Out of reach, it throws. */
   readonly forget: (device: string) => Promise<'removed' | 'linked'>

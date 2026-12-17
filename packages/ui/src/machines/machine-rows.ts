@@ -42,6 +42,16 @@ export const REACHED: { readonly [S in MachineStatus]: boolean } = {
   offline: false,
 }
 
+/** Whether a computer in each state answers: only one that does is In use (TERM-150). */
+const ANSWERS: { readonly [K in ComputerStateKind]: boolean } = {
+  ready: true,
+  remote_off: false,
+  offline: false,
+  needs_update: false,
+  joining: false,
+  not_let_in: false,
+}
+
 /** Whether a computer in each state can be reached now (TERM-150). */
 const STATE_STATUS: { readonly [K in ComputerStateKind]: MachineStatus } = {
   ready: 'online',
@@ -57,7 +67,9 @@ const STATE_STATUS: { readonly [K in ComputerStateKind]: MachineStatus } = {
 function computerRow(entry: MachineEntry, current: string, now: number): MachineRow | null {
   const { state } = entry
   if (state === undefined) return null
-  const here = entry.id === current
+  // "In use" is for the computer in use that answers; one that cannot says its state, as the
+  // window does.
+  const here = entry.id === current && ANSWERS[state.kind]
   const seen = 'seen' in state && state.seen !== null ? `Last seen ${ago(state.seen, now)}` : ''
   return {
     id: entry.id,

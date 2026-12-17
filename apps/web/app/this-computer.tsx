@@ -15,9 +15,9 @@ import { useEffect } from 'react'
 import type { GateView, Opened } from '../src/host/account-gate.ts'
 import { WEB_ACCOUNT } from '../src/host/account-place.ts'
 import type { ComputerList } from '../src/host/computer-list.ts'
-import { computerList, sessionRead } from '../src/host/computer-list.ts'
+import { computerList, sessionAsk } from '../src/host/computer-list.ts'
 import { computerReach } from '../src/host/computer-reach.ts'
-import { followNetwork, followWake } from '../src/host/lifecycle.ts'
+import { followHidden, followNetwork, followWake, pageShown } from '../src/host/lifecycle.ts'
 import { accountList } from '../src/host/machine-list.ts'
 import { Machines } from '../src/host/machines.ts'
 import type { PageAccount } from '../src/host/page-account.ts'
@@ -45,18 +45,25 @@ const JOINING: { readonly [At in GateView['at']]: Joining } = {
   open: null,
 }
 
-/** The account's computers as the window lists them: read again on the page's events (shown
- *  again, the network back, a connection's end), each one's state with this browser's request,
- *  the one here (`here`) first as This Computer. */
+/** The account's computers as the window lists them: watched while the page is shown, read
+ *  again on its events (shown again, the network back, a connection's end), let go while hidden
+ *  or signed out; each one's state with this browser's request, the one here (`here`) first as
+ *  This Computer. */
 function computersOf(account: PageAccount, opened: Opened, here: string | null) {
   const facts = () => ({ joining: JOINING[account.gate.view().at], tooOld: false })
   const list = computerList({
     first: opened.computers,
-    read: sessionRead(opened),
+    ask: sessionAsk(opened),
+    shown: () => pageShown(window),
     entries: (rows) => accountList(rows, here, 'This Computer', facts),
   })
-  account.gate.subscribe(list.changed)
+  account.gate.subscribe(() => {
+    if (account.gate.view().at === 'sign_in') list.stop()
+    list.changed()
+  })
   followWake(window, () => void list.refresh())
+  followHidden(window, list.stop)
+  if (pageShown(window)) void list.refresh()
   return list
 }
 

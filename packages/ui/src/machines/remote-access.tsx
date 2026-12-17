@@ -24,6 +24,9 @@ export interface RemoteModel {
   readonly link: RemoteLink
   /** The computer is a phone's own server: nothing on it asks to be followed "from your phone". */
   readonly phone: boolean
+  /** Where another device opens the account's computers, as the host's account names it
+   *  (`MachinesSlot.opensAt`); null where the host names none. */
+  readonly address: string | null
 }
 
 /** Remote access with the way to change it. */
@@ -53,7 +56,8 @@ export function remoteIn(state: ViewState, slots: Slots): RemoteModel | null {
   const way = wayOf(slots)
   const ready = state.connection.phase === 'ready' && LINKS[state.account.state]
   if (remote === null || !RUNS_HERE[way] || !ready) return null
-  return { on: remote.on, link: remote.link, phone: way === 'phone' }
+  const address = slots.machines?.opensAt ?? null
+  return { on: remote.on, link: remote.link, phone: way === 'phone', address }
 }
 
 const RemoteContext = createContext<RemoteModel | null>(null)

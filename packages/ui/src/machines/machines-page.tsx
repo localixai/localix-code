@@ -14,7 +14,7 @@ import { Button } from '../controls/button.tsx'
 import { DaemonPanel } from '../home/daemon-panel.tsx'
 import { Row } from '../home/daemon-rows.tsx'
 import { askMachine, leaveMachinePage, useSettingsAt } from '../home/settings-at.ts'
-import { KeeperRows } from '../home/settings-keeper.tsx'
+import { KeeperRows, KeptCopyRow } from '../home/settings-keeper.tsx'
 import { useKeeper } from '../home/use-keeper.ts'
 import { useSlots } from '../slots.tsx'
 import { MachineDetail } from './machine-detail.tsx'
@@ -25,7 +25,7 @@ import type { MachineEntry, MachinesSlot } from './machine-list.ts'
 
 /** The one machine a host with no list is on, named as it names itself. */
 function aloneOf(state: ViewState): MachinesSlot {
-  const name = state.system?.name ?? 'This Machine'
+  const name = state.system?.name ?? 'This Computer'
   return { list: [{ id: 'this', name, detail: '', way: 'this' }], current: 'this', pick: () => {} }
 }
 
@@ -45,7 +45,7 @@ function OwnRows(props: { readonly entry: MachineEntry; readonly slot: MachinesS
       ) : null}
       {manage ? <Row name="Manage This Server" open={manage} /> : null}
       {forget ? (
-        <SettingsItemRow title="Forget This Machine" detail="Pairing again needs a new code.">
+        <SettingsItemRow title="Forget This Computer" detail="Pairing again needs a new code.">
           <Button look="danger" onClick={() => void forget(entry.id)}>
             Forget
           </Button>
@@ -70,6 +70,7 @@ function InUse(props: {
   const { slot, row } = props
   const entry = row.entry ?? slot.list[0]
   const own = entry ? (slot.own?.(entry.id) ?? null) : null
+  const kept = useKeeper()
   return (
     <DaemonPanel
       state={props.state}
@@ -81,6 +82,11 @@ function InUse(props: {
         </>
       }
       end={own?.end ?? null}
+      advanced={
+        kept !== null && entry?.way === 'this' ? (
+          <KeptCopyRow keeper={kept.keeper} told={kept.told} />
+        ) : null
+      }
       {...(own?.status ? { status: own.status } : {})}
     />
   )

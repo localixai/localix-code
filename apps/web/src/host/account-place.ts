@@ -21,3 +21,7 @@ export const WEB_ACCOUNT: AccountConfig = chosen === 'local' ? LOCAL_STACK : PLA
 
 /** The account the app signs in to (the phone's and the Mac's, by the app's own scheme). */
 export const APP_ACCOUNT: AccountConfig = chosen === 'local' ? LOCAL_STACK : PLATFORM
+
+/** Where another device opens the computers of the account this build signs in to (Open on Your
+ *  Phone…): the browser's and the app's account are one place, so one page. */
+export const OPENS_AT: string = APP_ACCOUNT.page
