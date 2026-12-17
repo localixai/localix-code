@@ -131,6 +131,21 @@ struct Ways {
 async fn write(sender: &mut StreamSender, mut ways: Ways, log: &Logger) {
     loop {
         tokio::select! {
+            // In this order, never by chance: the reading way says a frame did not open and
+            // then ends, which lets the core go and so ends `from_core` too. Both can be ready
+            // at once, and the failure is the cause: it closes `4400`, never the plain `1000`.
+            biased;
+            failed = &mut ways.failure => {
+                // `Ok`: a frame did not open. `Err`: the reading way ended, the browser gone.
+                if failed.is_ok() {
+                    close(sender, Close::Failed, log).await;
+                }
+                return;
+            }
+            order = ways.orders.recv() => match order {
+                Some(Order::Adopt) => {}
+                Some(Order::Close) | None => return sender.close(1000, "").await,
+            },
             line = ways.from_core.recv() => {
                 let Some(text) = line else {
                     // The core let the connection go: revoked if the adapters said so first.
@@ -150,17 +165,6 @@ async fn write(sender: &mut StreamSender, mut ways: Ways, log: &Logger) {
                     return;
                 }
             }
-            failed = &mut ways.failure => {
-                // `Ok`: a frame did not open. `Err`: the reading way ended, the browser gone.
-                if failed.is_ok() {
-                    close(sender, Close::Failed, log).await;
-                }
-                return;
-            }
-            order = ways.orders.recv() => match order {
-                Some(Order::Adopt) => {}
-                Some(Order::Close) | None => return sender.close(1000, "").await,
-            },
         }
     }
 }

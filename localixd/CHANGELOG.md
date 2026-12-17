@@ -85,6 +85,9 @@ Every change a person who runs localixd would notice. The format is
   before it asks where the machine stands (asked to join too often, say): what `serve` told
   while the command waited for an answer is kept for the wait after it (of the states told so,
   the last), so neither an ended request nor a state newer than the answer is lost.
+- A frame from the relay that does not open always closes its stream `4400 e2e_failed`. On a
+  busy machine it could close `1000` instead, as a plain goodbye: the core let the connection go
+  in the same moment, and which of the two ended the stream was left to chance.
 
 ### Removed
 - `localixd pair` and its QR code (`localix://pair`): no client reads it. A phone or a browser
