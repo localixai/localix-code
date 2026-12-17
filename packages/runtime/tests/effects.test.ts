@@ -45,6 +45,7 @@ const SAMPLES: { readonly [K in EffectKind]: Extract<Effect, { readonly kind: K 
   },
   persist: { kind: 'persist', persisted: { routes: {}, open: [] } },
   log: { kind: 'log', level: 'info', text: 'hello' },
+  refused: { kind: 'refused', method: 'session/new', code: -32602 },
 }
 
 function recordingPorts(): { ports: EffectPorts; calls: string[]; events: HostEvent[] } {
@@ -81,6 +82,7 @@ function recordingPorts(): { ports: EffectPorts; calls: string[]; events: HostEv
     status: mark('status'),
     persist: mark('persist'),
     log: { debug: mark('log'), info: mark('log'), warn: mark('log'), error: mark('log') },
+    refused: mark('refused'),
   }
   return { ports, calls, events }
 }

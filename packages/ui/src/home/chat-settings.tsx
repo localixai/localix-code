@@ -53,7 +53,7 @@ export function ChatSettings(props: { readonly state: ViewState }) {
 }
 
 const RULES_NOTE =
-  'How the agent writes commit messages on this machine. A project’s own rules come first.'
+  'How the agent writes commit messages on this computer. A project’s own rules come first.'
 const RULES_HINT = 'Conventional Commits, in English'
 
 /** The rules for commit messages: a field on the page, or a row that opens it on a phone. */

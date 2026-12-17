@@ -71,7 +71,7 @@ test('a first run opens with the picture of the product it is in', async () => {
   const picture = root.querySelector('svg.lx-pic-hero')
   expect(picture).not.toBeNull()
   expect(picture?.getAttribute('aria-hidden')).toBe('true')
-  expect(root.textContent).toContain('Install the Localix daemon')
+  expect(root.textContent).toContain('Set Up Localix Code on This Computer')
 })
 
 test('a problem after the first run keeps its quiet mark', async () => {

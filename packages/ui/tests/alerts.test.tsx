@@ -80,16 +80,32 @@ const failed = (text: string): Item => ({
   retry: [{ kind: 'text', text: 'Hi' }],
 })
 
-function inputs(over: { signedIn?: SignInState; items?: readonly Item[] }): AlertInputs {
+function inputs(over: {
+  signedIn?: SignInState
+  items?: readonly Item[]
+  signing?: boolean
+  page?: AlertInputs['page']
+}): AlertInputs {
   return {
     harness: { id: CLAUDE, name: 'Claude Code' },
     harnesses: [harness],
     signedIn: over.signedIn ? { [CLAUDE]: over.signedIn } : {},
+    busy: over.signing ? { [CLAUDE]: 'signin' } : {},
     chat: { id: SID, items: over.items ?? [] },
     idle: true,
     limits: [],
-    page: null,
+    page: over.page ?? null,
   }
+}
+
+/** A chat that did not start, as the new chat says it over the composer. */
+const REFUSED: AlertInputs['page'] = {
+  tone: 'error',
+  icon: 'warn',
+  text: 'Refused: Invalid params',
+  aside: null,
+  action: { label: 'Retry', run: () => undefined },
+  hide: null,
 }
 
 function Probe({ of }: { readonly of: AlertInputs }) {
@@ -197,4 +213,18 @@ test('words longer than the line stay whole, on one line that scrolls', async ()
   const line = root.querySelector('.lx-alert-words')
   expect(line?.textContent).toBe(long)
   expect(line?.children.length).toBe(1)
+})
+
+test('an agent signing in says so, never a refusal of what was sent meanwhile', async () => {
+  const { root, show } = await shown(() => undefined)
+  await show(inputs({ signing: true, page: REFUSED, items: [failed('Refused: Invalid params')] }))
+  expect(words(root)).toBe('Claude Code is not signed inWaiting for you to finish there…')
+  expect(buttons(root)).toEqual([])
+})
+
+test('a failure of an agent whose sign-in is not known asks it how it stands, once', async () => {
+  const { posted, show } = await shown(() => undefined)
+  await show(inputs({ signedIn: 'unknown', page: REFUSED }))
+  await show(inputs({ signedIn: 'unknown', page: REFUSED }))
+  expect(posted).toEqual([{ type: 'agent.check', id: CLAUDE }])
 })

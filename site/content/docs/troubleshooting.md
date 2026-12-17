@@ -5,9 +5,9 @@ Fixes for the problems people meet most: a machine that does not show, a connect
 ## A machine is missing
 
 - On the same computer, check that localixd is installed: `localixd --version`. The Mac app installs it when it finds none, and Settings › localixd shows its state.
-- In a browser, This Computer shows only when its localixd is signed in to the same account (`localixd login`) and the browser was approved. The page looks for it on `127.0.0.1:7787`; one that listens elsewhere is named with `?localixd=<port>`.
-- A machine on another device appears once it is signed in to the same Localix Account and approved ([Connect another device](devices.md#approve-a-device)). `localixd devices` shows whether it is in the trust log.
-- After the update to Localix Code 0.13.0, a browser that was already in your account signs in and asks to join once more, with a new code. Approve it as you did the first time.
+- In a browser, This Computer shows only when Localix Code on it is signed in to the same account. The page looks for it on `127.0.0.1:7787`; one that listens elsewhere is named with `?localixd=<port>`.
+- A computer appears on another device once both are signed in to the same Localix Account, and opens once its Remote Access is on ([Connect another device](devices.md#remote-access)); `localixd remote status` says where it stands.
+- After the update to Localix Code 0.14.0, a computer that was already linked keeps Remote Access on, and the account's devices reach it with no code. A computer still on an earlier version asks a browser for its six-digit code as before, until it is updated.
 
 ## The connection dropped
 

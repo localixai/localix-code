@@ -12,8 +12,8 @@ import { expect, test } from 'bun:test'
 
 import type { Enrolled } from '@localix-code/transport-relay'
 
-import type { AccountMachine } from '../src/host/account-machines.ts'
-import { MachinesError } from '../src/host/account-machines.ts'
+import type { Computer } from '@localix-code/contracts'
+import { ComputersError } from '../src/host/account-computers.ts'
 import { AccountGate } from '../src/host/account-gate.ts'
 import type { Made } from './support/gate.ts'
 import { DESK, ENDED, PATHS, setUp, UNREACHABLE } from './support/gate.ts'
@@ -68,7 +68,7 @@ const SHARED: Readonly<Record<string, (made: Made) => Promise<void>>> = {
       'open',
     ])
     const opened = await s.gate.ready
-    expect(opened.machines).toEqual([DESK])
+    expect(opened.computers).toEqual([DESK])
     expect(opened.session.scope[1]).toBe('person-1')
   },
 
@@ -87,7 +87,7 @@ const SHARED: Readonly<Record<string, (made: Made) => Promise<void>>> = {
     const pass = gate.open()
     // The machines are the window's before any device let this one in.
     const opened = await gate.ready
-    expect(opened.machines).toEqual([DESK])
+    expect(opened.computers).toEqual([DESK])
     expect(gate.view()).toEqual({ at: 'enrol', code: 482_913, on: ['desk'] })
     // A machine's connection waits for this device to be in the log.
     let inLog = false
@@ -117,26 +117,54 @@ const SHARED: Readonly<Record<string, (made: Made) => Promise<void>>> = {
     s.back()
     await gate.open()
     expect(gate.view()).toEqual({ at: 'open' })
-    expect((await gate.ready).machines).toEqual([])
+    expect((await gate.ready).computers).toEqual([])
     expect(enrolled).toBe(0)
   },
 
-  'an account whose machines are all off says which, from its log': async (made) => {
-    const s = setUp(() => Promise.resolve([]), 'joined', made)
+  'a computer that admits by the account is reached as it is: no code, no request': async (
+    made,
+  ) => {
+    let enrolled = 0
+    const studio = { ...DESK, admission: 'account' as const }
+    const s = setUp(() => Promise.resolve([studio]), 'joined', made)
     const gate = new AccountGate({
       ...s.deps,
-      offline: () => Promise.resolve(["okak's MacBook Pro"]),
+      enroll: () => {
+        enrolled += 1
+        return Promise.resolve('joined')
+      },
     })
     await gate.start('github')
     s.back()
     await gate.open()
-    const opened = await gate.ready
-    expect(opened.machines).toEqual([])
-    expect(opened.offline).toEqual(["okak's MacBook Pro"])
+    expect(gate.view()).toEqual({ at: 'open' })
+    expect((await gate.ready).computers).toEqual([studio])
+    expect(enrolled).toBe(0)
   },
 
+  'computers away, even ones that admit by the log, ask nothing: they are listed, said away':
+    async (made) => {
+      let enrolled = 0
+      const away = { ...DESK, online: false, noise: null, since: null }
+      const s = setUp(() => Promise.resolve([away]), 'joined', made)
+      const gate = new AccountGate({
+        ...s.deps,
+        enroll: () => {
+          enrolled += 1
+          return Promise.resolve('joined')
+        },
+      })
+      await gate.start('github')
+      s.back()
+      await gate.open()
+      const opened = await gate.ready
+      expect(opened.computers).toEqual([away])
+      expect(gate.view()).toEqual({ at: 'open' })
+      expect(enrolled).toBe(0)
+    },
+
   'a step that does not go stops with a sentence; Try Again goes on from there': async (made) => {
-    let listed: readonly AccountMachine[] | null = null
+    let listed: readonly Computer[] | null = null
     const s = setUp(
       () => (listed === null ? Promise.reject(new Error('down')) : Promise.resolve(listed)),
       'joined',
@@ -238,7 +266,7 @@ for (const { name, made } of PATHS)
 test('a token the relay refuses is asked anew, not called out of reach', async () => {
   let calls = 0
   const s = setUp(() =>
-    calls++ === 0 ? Promise.reject(new MachinesError(401)) : Promise.resolve([DESK]),
+    calls++ === 0 ? Promise.reject(new ComputersError(401)) : Promise.resolve([DESK]),
   )
   await s.gate.start('github')
   s.back()
@@ -251,7 +279,7 @@ test('a session the account no longer holds goes back to the ways in, saying so'
   const s = setUp(() => {
     // The relay refuses the token, and the issuer the session it would be asked anew with.
     s.issuer?.answers.push({ status: 400, body: { error: 'invalid_grant' } })
-    return Promise.reject(new MachinesError(401))
+    return Promise.reject(new ComputersError(401))
   })
   await s.gate.start('github')
   s.back()

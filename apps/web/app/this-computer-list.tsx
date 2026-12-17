@@ -19,6 +19,7 @@ import {
   otherEntry,
 } from '../src/host/this-machine-others.ts'
 import type { Listed, MachineSource } from '../src/host/machine-list.ts'
+import { OPENS_AT } from '../src/host/account-place.ts'
 import { NO_MACHINES } from '../src/host/machine-list.ts'
 import type { MachineAppParts } from '../src/window/machine-app.tsx'
 import { MachineApp } from '../src/window/machine-app.tsx'
@@ -95,6 +96,10 @@ export interface Own {
   readonly others: MachineSource | null
   /** The window's Localix Account is the page's own, shown with the list (a browser). */
   readonly account: boolean
+  /** Brings this device's request to be let in back on screen; none where none goes out. */
+  readonly join?: () => void
+  /** Takes a computer off the account's list; none where the host cannot. */
+  readonly remove?: (id: string) => Promise<'removed' | 'linked'>
 }
 
 /** The window with the list as it is now. */
@@ -115,6 +120,9 @@ export function ThisComputerApp(props: {
     ...(others.refresh ? { refresh: others.refresh } : {}),
     ...(forget && own.current === THIS ? { forget: () => forget() } : {}),
     ...(own.account ? { account: true as const } : {}),
+    ...(own.join ? { join: own.join } : {}),
+    ...(own.remove ? { remove: own.remove } : {}),
+    opensAt: OPENS_AT,
   }
   return <MachineApp parts={{ ...props.parts, list, machines }} />
 }

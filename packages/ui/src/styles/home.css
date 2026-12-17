@@ -397,3 +397,23 @@
 .lx-page-doc-body {
   height: 100%;
 }
+
+/* Why a place that reads the computer has nothing yet (TERM-150, `home/machine-wait.tsx`): its
+   title one quiet line, the one thing to do under it in the soft ink, a press where this device
+   can act; centred in the place, a hint kept to a reading width. No glyph, frame or motion. */
+.lx-wait-why {
+  display: grid;
+  justify-items: center;
+  gap: var(--lx-space-2);
+  padding: var(--lx-space-4) var(--lx-space-3);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.lx-wait-hint {
+  max-width: 35rem;
+  margin: 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-type-second, var(--lx-text-sm));
+  line-height: var(--lx-leading-hint);
+}

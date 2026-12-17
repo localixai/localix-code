@@ -178,7 +178,7 @@ test('nothing of a session, a ticket or its digest is kept or said by the page',
   await s.ticket()
   s.session.opened()
   await s.fire()
-  await s.session.machines()
+  await s.session.computers()
   await s.session.signOut()
   for (const store of stored) expect([...store.items.keys()]).toEqual([])
   for (const spy of said) expect(spy).not.toHaveBeenCalled()

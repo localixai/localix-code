@@ -12,7 +12,6 @@
 import { useMemo, useRef } from 'react'
 import type { ReactNode } from 'react'
 
-import { AccessAsks } from '../home/access-ask.tsx'
 import type { Keeper } from '../home/keeper.ts'
 import type { AppSettings } from '../home/settings-app.tsx'
 import { useReached } from '../home/use-reached.ts'
@@ -41,7 +40,7 @@ import { phoneTitleOf, treeOrder, usePhoneWork } from './phone-work.ts'
 import type { WorkspaceReaders } from './readers.ts'
 import { useGitStatus, useProjectTick } from './readers.ts'
 import { chatOf, sessionOf } from './route.ts'
-import { ShellOffFor } from './shell-off.tsx'
+import { WindowAsks } from './window-asks.tsx'
 import { ShutSide } from './shut-side.tsx'
 import { useSideFold } from './side-fold.ts'
 import { LayerMain, openSettings } from './side-stack.tsx'
@@ -148,7 +147,7 @@ function useWindow(props: WorkspaceProps) {
   const sideFold = useSideFold({ fits, phone, over, resize: laidOut.sideResize })
   const { toggle } = sideFold
   const { changed, git } = useChanged(readers, view.sessions, side)
-  const phonePage = usePhoneWork({
+  const phoneWork = usePhoneWork({
     phone,
     drawer: over,
     front,
@@ -206,7 +205,8 @@ function useWindow(props: WorkspaceProps) {
     find,
     places,
     phone,
-    phonePage,
+    phonePage: phoneWork.page,
+    useLayer: phoneWork.useLayer,
   }
 }
 /** The window bar's parts: the host's lead, the side's place, the phone's top line. */
@@ -234,7 +234,7 @@ const tabWaysOf = (data: ReturnType<typeof useWindow>, props: WorkspaceProps) =>
   ...windowWays(data.work, sessionOf(data.route), props.newWindow),
 })
 
-/** The window's foot: the project's Git, localixd, its work at the moment, and Terminal. */
+/** The window's foot: the project's Git, the computer, its work at the moment, and Terminal. */
 function WorkFoot(props: {
   readonly data: ReturnType<typeof useWindow>
   readonly app: AppSettings | undefined
@@ -248,8 +248,7 @@ function WorkFoot(props: {
   const item = workOf(data.view.sessions, data.view.terminals.list, data.folder)
   return (
     <>
-      <ShellOffFor close={data.terminal.shellOff} view={data.view} />
-      <AccessAsks devices={data.view.devices} machine={data.view.system?.name ?? 'this machine'} />
+      <WindowAsks view={data.view} shellOff={data.terminal.shellOff} />
       <StatusBar
         git={project ? data.git : { ...data.git, repository: false }}
         showGit={() => data.showSide('git')}
@@ -282,7 +281,7 @@ export function Workspace(props: WorkspaceProps) {
   // The window always holds its side, a project open or not (docs/windows.md, The side).
   const project = props.folder !== ''
   return (
-    <WindowScope store={store} docs={props.docs} slots={offerSlots(props)}>
+    <WindowScope store={store} docs={props.docs} slots={offerSlots(props, data.useLayer)}>
       <div className="lx-ground lx-window" data-phone={data.phone || undefined}>
         <TitleBar {...titleOf(data, props)} />
         <div className="lx-window-body">

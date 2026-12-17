@@ -15,6 +15,7 @@ import { FactRow, Group, Row } from '../home/daemon-rows.tsx'
 import { DevicePage } from './device-page.tsx'
 import type { DeviceAct } from './device-roles.ts'
 import { agoOf, isOwn, roleSaid } from './device-roles.ts'
+import { MachineWait } from '../home/machine-wait.tsx'
 
 /** A device's second line: which one it is here (this device, or the start of its id where
  *  another shares its name), and when it last came. */
@@ -62,23 +63,25 @@ export function DeviceAccess(props: {
       />
     )
   return (
-    <Group note="What may reach this machine, and what each may do here.">
+    <Group note="What may reach this computer, and what each may do here.">
       {/* Until the list is read, its rows' places wait as skeletons: no sentence, no empty list. */}
-      {props.read
-        ? null
-        : [0, 1].map((index) => (
+      {props.read ? null : (
+        <MachineWait say="title">
+          {[0, 1].map((index) => (
             <SettingsItemRow
               key={index}
               title={<SkeletonBar width={index === 0 ? '40%' : '28%'} height={11} />}
               detail={<SkeletonBar width="56%" height={8} />}
             />
           ))}
+        </MachineWait>
+      )}
       {props.devices.map((device) =>
         isOwn(device) ? (
           <FactRow
             key={device.id}
             name={device.name}
-            detail="The person at this machine"
+            detail="The person at this computer"
             value="Everything"
           />
         ) : (

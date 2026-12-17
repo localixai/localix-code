@@ -280,6 +280,25 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The hint under a long turn's time (TERM-150, `session/remote-hint.tsx`): one quiet line, its
+   words in the soft ink, Turn On and the close glyph at its end; no fill, frame or glyph of its
+   own. Its words wrap before the buttons move off the line. */
+.lx-remote-hint {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-height: var(--lx-control-sm);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-type-second, var(--lx-text-sm));
+  animation: lx-fade var(--lx-duration-item) var(--lx-ease-soft) both;
+}
+
+.lx-remote-hint-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: var(--lx-leading-hint);
+}
+
 .lx-turn-end {
   display: flex;
   align-items: center;

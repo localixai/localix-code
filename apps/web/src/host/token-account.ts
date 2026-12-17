@@ -5,28 +5,43 @@
  * refuses is asked anew once, and the session is over only when the issuer says the grant is
  * gone.
  */
-import type { AccountWay, SignedIn } from './account-port.ts'
-import type { AccountMachine } from './account-machines.ts'
-import { MachinesError } from './account-machines.ts'
+import type { Computer } from '@localix-code/contracts'
+
+import type { AccountWay, SignedIn, Watched } from './account-port.ts'
+import { ComputersError } from './account-computers.ts'
 import type { SessionDeps } from './session.ts'
 import { AccountSession, forgetSession, keptProfile, signIn, signInUnderWay } from './session.ts'
 
-/** The relay's list of the account's machines, asked with a bearer. */
-export type MachinesOf = (relay: string, token: string) => Promise<readonly AccountMachine[]>
+/** What a page that holds its token asks the relay of the account's computers, with a bearer. */
+export interface ComputersOf {
+  readonly list: (relay: string, token: string) => Promise<readonly Computer[]>
+  /** The list read now or held until it changes (`account-computers.ts`, `seenComputers`). */
+  readonly watch: (
+    relay: string,
+    token: string,
+    wait: string | null,
+    signal: AbortSignal,
+  ) => Promise<Watched>
+  readonly forget: (relay: string, token: string, device: string) => Promise<'removed' | 'linked'>
+}
 
 /** Whether the relay refused the token itself, rather than being out of reach. */
 const refusedToken = (error: unknown): boolean =>
-  error instanceof MachinesError && (error.status === 401 || error.status === 403)
+  error instanceof ComputersError && (error.status === 401 || error.status === 403)
 
 /** The signed-in port over a session that holds its token. */
-function signedOf(session: AccountSession, deps: SessionDeps, of: MachinesOf): SignedIn {
+function signedOf(session: AccountSession, deps: SessionDeps, of: ComputersOf): SignedIn {
   const { relay } = deps.config
-  const ask = () => of(relay, session.token())
+  const ask = () => of.list(relay, session.token())
   return {
     scope: session.scope,
     relay,
     reach: () => ({ relay, token: session.token() }),
-    machines: async () => {
+    forget: (device) => of.forget(relay, session.token(), device),
+    // A refused token stops the watch like any refusal; the page's next event reads the list
+    // through `computers`, which asks the token anew.
+    watch: (wait, signal) => of.watch(relay, session.token(), wait, signal),
+    computers: async () => {
       // Out of reach throws as it came; a refused token is asked anew once.
       const first = await ask().catch((error: unknown) => {
         if (refusedToken(error)) return 'refused' as const
@@ -47,14 +62,14 @@ function signedOf(session: AccountSession, deps: SessionDeps, of: MachinesOf): S
 }
 
 /** The way in of a page that signs in itself, sent back to `origin` (its address, or the app's
- *  scheme), the account's machines asked of the relay by `machines`. */
-export function tokenWay(deps: SessionDeps, origin: string, machines: MachinesOf): AccountWay {
+ *  scheme), the account's computers asked of the relay by `computers`. */
+export function tokenWay(deps: SessionDeps, origin: string, computers: ComputersOf): AccountWay {
   return {
     ways: deps.config.ways,
     signIn: (how) => signIn(deps, origin, how),
     returned: async (href) => {
       const session = await AccountSession.returned(deps, href)
-      return session === null ? null : signedOf(session, deps, machines)
+      return session === null ? null : signedOf(session, deps, computers)
     },
     underWay: () => signInUnderWay(deps),
     profile: () => keptProfile(deps),

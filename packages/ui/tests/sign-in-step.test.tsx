@@ -118,7 +118,7 @@ test('a page that comes back to the machine itself says so where the machine is 
   const lines = [AUTHORIZE, 'Waiting for authorization...']
   const far = await draw(program(lines, RUNNING))
   expect(page.document.querySelector('[role="note"]')?.textContent).toBe(
-    'This way finishes on okak’s MacBook Pro itself: open the page in a browser on that machine.',
+    'This way finishes on okak’s MacBook Pro itself: open the page in a browser on that computer.',
   )
   await far.end()
   const here = await draw(program(lines, RUNNING), HERE)

@@ -10,13 +10,20 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { Plugin } from 'vite'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 
 import { probeBuild } from '@localix-code/hands/build'
 
 import { stampedPage } from '../src/host/page-stamp.ts'
 
 const here = import.meta.dirname
+
+/** The page's release, the package's version: what Sentry files each error under. */
+const RELEASE = (
+  JSON.parse(readFileSync(resolve(here, '../package.json'), 'utf8')) as {
+    version: string
+  }
+).version
 
 /** The page's files a release must reach at once. */
 const STAMPED = ['index.js', 'index.css']
@@ -64,7 +71,7 @@ const releasePolicy = (): Plugin => ({
   },
 })
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   root: here,
   publicDir: resolve(here, '../preview/public'),
   // The agents' hands' probe, by the hands' own build: its text the shell puts into the Mac's pages.
@@ -83,6 +90,18 @@ export default defineConfig({
     // platform run on this computer; none, id.localix.ai in a browser and no account in the
     // phone app, until the platform has the app's client.
     LOCALIX_ACCOUNT: JSON.stringify(process.env['LOCALIX_ACCOUNT'] ?? ''),
+    // The Sentry project the page sends its errors to (`src/host/page-errors.ts`), as the build
+    // names it in `VITE_SENTRY_DSN` (`app/.env.production`, or the build's own environment); none,
+    // nothing is sent. The release's policy lets the page reach that project's origin alone
+    // (`nginx.conf`, held to it by `tests/page-errors.test.ts`).
+    // A build for the platform run on this computer (`LOCALIX_ACCOUNT=local`: the stand, a twin's
+    // walk) names none: a test person's failures are not the product's.
+    LOCALIX_SENTRY_DSN: JSON.stringify(
+      process.env['LOCALIX_ACCOUNT'] === 'local'
+        ? ''
+        : (loadEnv(mode, here, 'VITE_')['VITE_SENTRY_DSN'] ?? ''),
+    ),
+    LOCALIX_RELEASE: JSON.stringify(RELEASE),
   },
   server: { port: 5314, strictPort: true, host: '127.0.0.1' },
   build: {
@@ -106,4 +125,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))

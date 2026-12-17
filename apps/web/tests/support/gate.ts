@@ -8,7 +8,8 @@ import type { Enrolled } from '@localix-code/transport-relay'
 
 import type { GateDeps, GateView } from '../../src/host/account-gate.ts'
 import { AccountGate } from '../../src/host/account-gate.ts'
-import type { AccountMachine } from '../../src/host/account-machines.ts'
+import type { Computer } from '@localix-code/contracts'
+
 import type { AccountWay, WayHooks } from '../../src/host/account-port.ts'
 import { serviceWay } from '../../src/host/service-account.ts'
 import { tokenWay } from '../../src/host/token-account.ts'
@@ -20,15 +21,22 @@ import { BASE, fakeService } from './session-service.ts'
 const ORIGIN = 'http://127.0.0.1:5312'
 export const UNREACHABLE = 'Your Localix Account can’t be reached right now.'
 export const ENDED = 'Your sign-in has ended. Sign in again.'
-export const DESK: AccountMachine = {
+/** A computer on its link that admits by the account's log: this device joins the log for it. */
+export const DESK: Computer = {
   device: 'a'.repeat(32),
   name: 'desk',
   hostname: 'd',
+  platform: 'macos',
   version: '1',
+  admission: 'log',
+  remote: true,
+  online: true,
+  seen: 1,
+  noise: 'n'.repeat(43),
   since: 1,
 }
 
-type Machines = () => Promise<readonly AccountMachine[]>
+type Machines = () => Promise<readonly Computer[]>
 
 /** How a path is set up: its way to the account and how the person's browser comes back. */
 interface Way {
@@ -53,9 +61,12 @@ function bearerWay(machines: Machines): Way {
   const store = memoryStore()
   return {
     way: (hooks) =>
-      tokenWay({ ...issuerDeps(issuer, store, { now: 0, due: null }, []), ...hooks }, ORIGIN, () =>
-        machines(),
-      ),
+      tokenWay({ ...issuerDeps(issuer, store, { now: 0, due: null }, []), ...hooks }, ORIGIN, {
+        list: () => machines(),
+        // An old relay's answer: the list, with no revision to hold it at.
+        watch: async () => ({ computers: await machines(), revision: null }),
+        forget: () => Promise.resolve('removed'),
+      }),
     back: (went) => `${ORIGIN}/?code=c1&state=${stateOf(went)}`,
     forged: `${ORIGIN}/?code=c1&state=not-this-one`,
     refused: (went, code) => `${ORIGIN}/?error=${code}&state=${stateOf(went)}`,

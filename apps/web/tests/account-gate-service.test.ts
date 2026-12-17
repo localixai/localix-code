@@ -11,7 +11,7 @@ import type { Reach } from '@localix-code/transport-relay'
 import { RelayError } from '@localix-code/transport-relay'
 
 import { AccountGate } from '../src/host/account-gate.ts'
-import { MachinesError } from '../src/host/account-machines.ts'
+import { ComputersError } from '../src/host/account-computers.ts'
 import { DESK, ENDED, PATHS, setUp, UNREACHABLE } from './support/gate.ts'
 import type { FakeService } from './support/session-service.ts'
 
@@ -30,7 +30,7 @@ const service = (s: ReturnType<typeof setUp>): FakeService => {
 }
 
 test('a session the service says is gone goes back to the ways in, saying so', async () => {
-  const s = await signedIn(() => Promise.reject(new MachinesError(401)))
+  const s = await signedIn(() => Promise.reject(new ComputersError(401)))
   await s.gate.open()
   expect(s.gate.view()).toEqual({ at: 'sign_in', ways: ['github'], refused: ENDED })
   expect(s.deps.account.profile()).toBeNull()
@@ -40,7 +40,7 @@ for (const status of [502, 503]) {
   test(`the relay or the service out of reach (${status}) keeps the session and stops`, async () => {
     let calls = 0
     const s = await signedIn(() =>
-      calls++ === 0 ? Promise.reject(new MachinesError(status)) : Promise.resolve([DESK]),
+      calls++ === 0 ? Promise.reject(new ComputersError(status)) : Promise.resolve([DESK]),
     )
     await s.gate.open()
     expect(s.gate.view()).toEqual({ at: 'stopped', why: UNREACHABLE })

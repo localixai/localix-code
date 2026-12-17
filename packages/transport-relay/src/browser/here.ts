@@ -6,12 +6,14 @@
  * (its message 2, or a refusal of this page's key, which only that key's holder can say) means it
  * is the one. Nothing answering on the port means none is. The socket is closed right after, and
  * a machine found not to be here is remembered as such (`notHere`), so its streams go straight
- * through the relay.
+ * through the relay. A machine that admits every device of its account (TERM-150) is knocked on
+ * with the key the relay lists for it, opening alone as its streams do, with no log read.
  */
 import type { Crypto } from '../crypto/port.ts'
 import { IK_HEADER, beginIk, ikPrologue } from '../noise/ik.ts'
-import { concat } from '../protocol/bytes.ts'
-import { opening } from '../trust/payload.ts'
+import { concat, unbase64url } from '../protocol/bytes.ts'
+import type { Log } from '../trust/log.ts'
+import { byAccount, opening } from '../trust/payload.ts'
 import { KEY_MISMATCH, notHere, reachLocal } from './local.ts'
 import { syncLog } from './log-sync.ts'
 import type { Reach } from './relay.ts'
@@ -33,6 +35,9 @@ export interface HereAsk {
   readonly address: string
   /** The account's machines, by device id, in the order to try them. */
   readonly machines: readonly string[]
+  /** The Noise keys (base64url) the relay lists for the machines that admit by the account, by
+   *  device id; the rest are knocked on with the log's. */
+  readonly listed?: Readonly<Record<string, string>>
 }
 
 /** What one knock on this computer's port says of a machine: nothing answers there, another
@@ -54,22 +59,35 @@ export async function firstHere(
 }
 
 /** The device id of the machine on this computer's port, or null when none of `machines` is. */
+/** The key a machine is knocked on with and what message 1 carries; null when there is none. */
+function knockWith(id: string, ask: HereAsk, log: Log | null) {
+  const listed = ask.listed?.[id]
+  if (listed !== undefined) {
+    const noise = unbase64url(listed)
+    return noise?.length === 32 ? { noise, first: byAccount(null, INITIALIZE).first } : null
+  }
+  const machine = log?.state?.devices.get(id)
+  // Not a device of the log as this page holds it: nothing to knock with.
+  if (log === null || machine === undefined) return null
+  return { noise: machine.record.noise, first: opening(log.head, INITIALIZE) }
+}
+
 export async function machineHere(crypto: Crypto, ask: HereAsk): Promise<string | null> {
   const keys = await deviceKeys(crypto, ask.scope)
-  const log = await syncLog(crypto, ask.reach, ask.scope)
+  const byLog = ask.machines.some((id) => ask.listed?.[id] === undefined)
+  const log = byLog ? await syncLog(crypto, ask.reach, ask.scope) : null
   return firstHere(ask.machines, async (id): Promise<Knock | null> => {
-    const machine = log.state?.devices.get(id)
-    // Not a device of the log as this page holds it: nothing to knock with.
-    if (machine === undefined) return null
+    const knock = knockWith(id, ask, log)
+    if (knock === null) return null
     const frames = await reachLocal(ask.address)
     if (frames === null) return 'absent'
     const start = {
       local: keys.agreement,
-      remote: machine.record.noise,
+      remote: knock.noise,
       ephemeral: await crypto.agreementKey(),
       prologue: ikPrologue(),
     }
-    const { first } = await beginIk(crypto, start, opening(log.head, INITIALIZE))
+    const { first } = await beginIk(crypto, start, knock.first)
     frames.socket.send(concat(Uint8Array.of(IK_HEADER), first).slice())
     const reply = await frames.next()
     frames.socket.close(1000)

@@ -25,7 +25,7 @@ test('a machine that gave this device no role says so, and where one is given', 
   const said = machineSaid(at({ phase: 'ready', noRole: true }), true)
   expect(said.name).toBe('Not allowed yet')
   expect(said.said).toBe(
-    'A device that manages this machine gives this one its role, in its Devices.',
+    'A device that manages this computer gives this one its role, in its Devices.',
   )
   expect(said.waits).toBe(true)
   // The same on the machine's own computer: the role is the machine's word, not the link's.

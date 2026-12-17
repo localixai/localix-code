@@ -26,14 +26,14 @@ export function MachineAbout(props: {
   // The agents have a page of their own; the rest of the machine's facts read here.
   const facts = machineFacts(state, entry, Date.now()).filter(([name]) => name !== 'Agents')
   return (
-    <Page title="About This Machine" back={props.back}>
+    <Page title="About This Computer" back={props.back}>
       <Group>
         {facts.map(([name, value]) => (
           <FactRow key={name} name={name} value={value} />
         ))}
       </Group>
       {state.machine ? (
-        <Group head="localixd">
+        <Group head="Engine">
           {factsOf(state.machine).map(([name, value]) => (
             <FactRow key={name} name={name} value={value} />
           ))}

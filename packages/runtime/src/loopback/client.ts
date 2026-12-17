@@ -79,8 +79,9 @@ export interface PageClientDeps {
    * chat whose agent calls (its id). Each chat is granted its own: `tools` decides what it holds.
    */
   readonly mcp?: { readonly server: McpServerAcp; readonly tools: (chat: string) => Toolbox }
-  /** Where a change is shown (a turn's diff, its Review all); none: the chat offers neither. */
-  readonly ports?: Pick<EffectPorts, 'diff' | 'changes'>
+  /** Where a change is shown (a turn's diff, its Review all; none: the chat offers neither), and
+   *  where a refusal shown to the person is reported (`refused`). */
+  readonly ports?: Pick<EffectPorts, 'diff' | 'changes' | 'refused'>
 }
 
 export interface PageClient {

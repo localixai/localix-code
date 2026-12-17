@@ -25,6 +25,7 @@ import type { SessionManage } from './session-manage.tsx'
 import type { WorkSessions } from './session-work.tsx'
 import { WorkBand } from './session-work.tsx'
 import { SearchField } from '../controls/fields.tsx'
+import { MachineWait } from './machine-wait.tsx'
 
 /** The page preference that shows chats of every folder. */
 const ALL_FOLDERS = 'sessions.all-folders'
@@ -264,7 +265,11 @@ export function SessionList(props: SessionListProps) {
       {
         // Under the new chat's row, where the chats come: the row keeps its place as they do. In
         // a workspace a row is one line, so its placeholders are one bar each.
-        loading ? <SkeletonRows count={6} lines={work ? 1 : 2} /> : null
+        loading ? (
+          <MachineWait>
+            <SkeletonRows count={6} lines={work ? 1 : 2} />
+          </MachineWait>
+        ) : null
       }
       <SessionGroups {...shared} groups={groups} />
       {own.length > limit ? (

@@ -20,6 +20,7 @@ import type { BoardActs } from './board-acts.ts'
 import { BoardCard } from './board-card.tsx'
 import type { CardOpen } from './card-menu.ts'
 import { COLUMN_EMPTY, movedTo, operationOf } from './lanes.ts'
+import { MachineWait } from '../home/machine-wait.tsx'
 
 /** The card the pointer at `y` would land before in `list`, the dragged one aside; null: the end. */
 function beforeAt(list: HTMLElement | null, y: number, dragged: string | null): string | null {
@@ -105,14 +106,14 @@ export interface LaneProps {
 /** A column's cards while the folder's tasks are read: two cards' places, as skeletons. */
 function CardsWaiting() {
   return (
-    <>
+    <MachineWait say="nothing">
       {['72%', '54%'].map((width) => (
         <div key={width} className="lx-board-card lx-waiting" data-waiting="" aria-hidden="true">
           <SkeletonBar width={width} height={11} />
           <SkeletonBar width="38%" height={8} />
         </div>
       ))}
-    </>
+    </MachineWait>
   )
 }
 
@@ -200,7 +201,7 @@ export function BoardLane(props: LaneProps) {
         {cards.length === 0 && !over && props.waiting === true ? <CardsWaiting /> : null}
         {cards.length === 0 && !over && props.waiting !== true ? (
           <p className="lx-board-empty">
-            {known === null ? 'Cards of a newer localixd' : COLUMN_EMPTY[known]}
+            {known === null ? 'Cards of a newer Localix Code' : COLUMN_EMPTY[known]}
           </p>
         ) : null}
       </div>

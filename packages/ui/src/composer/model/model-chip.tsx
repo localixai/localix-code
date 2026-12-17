@@ -2,14 +2,16 @@
  * The model in the composer's toolbar: its harness's mark, its short name and the effort dimmed,
  * in the form the row has room for (`toolbar-fit.ts`: with the effort, or without; past that the
  * name is cut, never the mark). A press, a tag, or Cmd/Ctrl+. in the field opens the picker in the
- * drawer from the bottom (`model-panel.tsx`); a right press opens the recent models instead (`recent-menu.tsx`).
+ * drawer from the bottom (`model-panel.tsx`), asking the machine once to check its agents again; a
+ * right press opens the recent models instead (`recent-menu.tsx`).
  */
 import type { SessionId } from '@localix-code/contracts'
 import type { FC } from 'react'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { HarnessIcon } from '../../controls/harness-icon.tsx'
 import { Popover } from '../../controls/popover.tsx'
+import { useHost } from '../../host.tsx'
 import { Icon } from '../../icons/icon.tsx'
 import type { ModelFace } from '../picker-face.ts'
 import type { Form } from '../toolbar-fit.ts'
@@ -48,6 +50,11 @@ export interface ModelChipProps {
 
 export function ModelChip(props: ModelChipProps) {
   const { session, face, favourites, recents, form, open, setOpen, restore } = props
+  const host = useHost()
+  // Each opening asks the machine to check its agents again (one just installed shows at once).
+  useEffect(() => {
+    if (open) host.post({ type: 'agents.refresh' })
+  }, [open, host])
   const root = useRef<HTMLDivElement>(null)
   const [recent, setRecent] = useState(false)
   const close = useCallback(() => {

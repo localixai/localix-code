@@ -130,7 +130,8 @@ test('where the host has its own places, the chats and the usage go there, nothi
   )
   await act(async () => press(element, '.chats'))
   await act(async () => press(element, '.lx-usage-button'))
-  expect(went).toEqual(['chats', 'settings'])
+  // The host is told the page itself, once: Settings is asked for it by the host's place alone.
+  expect(went).toEqual(['chats', 'usage'])
   expect(dialog('Chat history')).toBeNull()
   expect(dialog('Settings')).toBeNull()
   await act(async () => root.unmount())

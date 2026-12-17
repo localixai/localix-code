@@ -61,7 +61,7 @@ const SIGN_IN = [
   ['sign-in', 'Sign in'],
   ['waiting', 'Finishing in the browser'],
   ['stopped', 'Stopped'],
-  ['offline', 'No machine yet'],
+  ['add-computer', 'Add Your Computer'],
 ] as const
 
 /** The screens' groups, each the fixtures' stories that show it. */
@@ -87,7 +87,8 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
     'subagent-session',
   ],
   Questions: ['questions', 'permission', 'form', 'subagent-ask', 'run-ask', 'link-ask'],
-  'Model picker': ['picker-signin', 'picker-waiting', 'picker-failed'],
+  'Model picker': ['picker-signin', 'picker-waiting', 'picker-failed', 'picker-not-installed'],
+  'Remote access': ['remote-off', 'remote-on', 'remote-hint'],
   Sessions: [
     'list',
     'list-empty',
@@ -159,6 +160,9 @@ const SHOWN: Readonly<Record<string, Shown>> = {
   'picker-signin': { label: 'Signed out', press: ON_LOCALIX_CLI },
   'picker-waiting': { label: 'Signing in', press: ON_LOCALIX_CLI },
   'picker-failed': { label: 'Sign-in failed', press: ON_LOCALIX_CLI },
+  'picker-not-installed': { label: 'Agent not installed', press: ON_LOCALIX_CLI },
+  'remote-off': { label: 'Quick switch, off, its menu', press: ['Remote Access Is Off'] },
+  'remote-on': { label: 'Quick switch, on, its menu', press: ['Remote Access Is On'] },
   list: { label: 'Home' },
   'list-empty': { label: 'Home, nothing to review' },
   many: { label: 'Chats, a thousand', press: ['Chat history'] },
@@ -186,11 +190,14 @@ const SHOWN: Readonly<Record<string, Shown>> = {
   'agents-signin-refused': { label: 'The agent refused the sign-in' },
   'agents-signin-unsaid': { label: 'Its own sign-in answered, the agent cannot say' },
   'agents-signin-unknown': { label: 'Ways not told yet, cannot say' },
-  'daemon-log': { label: 'Daemon, its log', press: ['Log'] },
-  'daemon-log-long': { label: 'Daemon, a long log over midnight', press: ['Log'] },
-  'daemon-log-reading': { label: 'Daemon, its log being read', press: ['Log'] },
-  'daemon-log-empty': { label: 'Daemon, an empty log', press: ['Log'] },
-  'daemon-log-missed': { label: 'Daemon, a log with earlier lines not kept', press: ['Log'] },
+  'daemon-log': { label: 'Daemon, its log', press: ['Advanced', 'Log'] },
+  'daemon-log-long': { label: 'Daemon, a long log over midnight', press: ['Advanced', 'Log'] },
+  'daemon-log-reading': { label: 'Daemon, its log being read', press: ['Advanced', 'Log'] },
+  'daemon-log-empty': { label: 'Daemon, an empty log', press: ['Advanced', 'Log'] },
+  'daemon-log-missed': {
+    label: 'Daemon, a log with earlier lines not kept',
+    press: ['Advanced', 'Log'],
+  },
 }
 
 /** What a control opens, drawn open (owner 2026-12-14: the model picker's rows were crooked where

@@ -122,7 +122,7 @@ test('every agent is reached, the one that cannot be installed last, saying why 
   expect(all.at(-1)).toBe('Agent 2')
   const why = node.querySelector('.lx-agents-registry li:last-child .lx-agents-how')
   expect(why?.textContent).toBe(
-    'Can’t be installed here: its build for this machine (darwin-aarch64) has no checksum to ' +
+    'Can’t be installed here: its build for this computer (darwin-aarch64) has no checksum to ' +
       'verify it, and it has no npm package.',
   )
 })

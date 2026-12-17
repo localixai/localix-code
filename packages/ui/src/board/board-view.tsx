@@ -89,7 +89,7 @@ function BoardBar(props: {
 /** What the board says above its columns: a list that could not be read, or a change's problem. */
 function problemOf(read: ReturnType<typeof readOf>, problem: string | null): string | null {
   if (read === 'failed')
-    return 'The tasks could not be read. They are read again as localixd reconnects.'
+    return 'The tasks could not be read. They are read again as the computer reconnects.'
   return problem
 }
 

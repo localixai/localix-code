@@ -18,6 +18,10 @@ On first run, when no localixd is found, the extension downloads it from dl.loca
 
 Every window shares one localixd, so a chat keeps running when its window closes, and the Mac app, the terminal and VS Code on that machine see the same sessions.
 
+## Remote Access
+
+Remote Access lets your phone and other browsers signed in to the same account reach this computer. It starts off. Turn it on in Settings › Computers › this computer, or with the globe at the right end of the composer's row; while it is on, Open on Your Phone… shows the address to open there and its QR code. Turning it off ends those connections and leaves the editor's own chat as it was.
+
 ## The editor as context
 
 - The focused editor and its selection are offered as the message's context.

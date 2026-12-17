@@ -8,6 +8,7 @@ it lays itself out, in the layers of `docs/client-architecture.md`.
 
 ```text
 machine                          a localixd: the Mac's own, a server of the phone, the account's
+                                 computers (listed on their link or away, TERM-150)
 └─ project                       a folder on it (docs/projects.md)
    └─ work session               a chat and what it has open beside it: a row of the side's Sessions
       ├─ chat                    the session's conversation, beside the documents
@@ -108,6 +109,21 @@ the workspace when that is less (`panes.ts`). Put away (its button, ⌃⌘S, or 
 its least), it slides out to the left while the panes glide into its place (`side-frame.tsx`),
 at once under Reduce Motion; shut, a narrow rail stands where it was (`shut-side.tsx`), with a
 tile for the chat and for each open tab, and its edge pulled brings the side back.
+
+A window whose machine cannot answer (its remote access off, offline, an older engine, this
+device not let in yet) says so in each place that would wait on it, from the host's list of the
+account's computers (`home/machine-wait.tsx`, docs/ui.md, Waiting): never a skeleton that waits
+for nothing. A computer away is not dialled. While the page is shown the list is watched: one
+request the relay holds until the account's computers change (`?wait=<revision>`), asked again
+as each is answered, so a computer turned on again is noticed with no reload; hidden, nothing is
+held, and the list is read again on the page's own events (the page shown, the network back, a
+connection's end). The window connects once the computer is on.
+
+An address that names no computer opens the one this device used last while it can be reached,
+else one that is ready, and one that cannot be reached only when none is (then the one used
+last, so the words are about the computer the person knows; `machine-location.ts`). A computer
+the address names opens as it is. While the window's computer cannot answer and another is
+ready, its waiting words offer that one by name (Use okak's MacBook Pro), the crumbs' own switch.
 
 Before the account and the machine have answered, the window's first frame is its own frame at
 its final geometry (`window-skeleton.tsx`): the bar naming the machine and project it last showed
@@ -247,8 +263,10 @@ fragment, the same in a browser and in the app's web view:
 
 Each part is optional, in that order: `#/machines/m1` is a machine at its last project,
 `#/machines/m1/projects/p2/chats/s9` a chat in front, `…/settings` Settings on its list,
-`…/settings/agents` a section, `…/settings/machines/m7` a machine's page in Machines and
-`…/settings/machines/this` the page of the machine in use. A project is named by the opaque key
+`…/settings/agents` a section, `…/settings/computers/m7` a computer's page in Computers and
+`…/settings/computers/this` the page of the computer in use (an old `…/settings/machines/…` reads
+as Computers and is written anew). On the Mac, `ai.localix.code://settings/remote` opens the
+window there, on This Computer (TERM-150). A project is named by the opaque key
 the browser minted for it, never its folder, so no path of the person's is in an address; a key
 another browser minted is dropped and the machine opens at its start (`machine-location.ts`).
 The query keeps only what configures the window, not a place: its name (`?window=`), a tab
@@ -263,8 +281,10 @@ carried in (`?carry=`), the loopback port (`?localixd=`).
 - **Another machine or project** in an entry is another window: the page loads it anew.
 - **Going up** from a step (Settings' ‹, Escape) is the tab's own Back where this load of the page
   made the step; one from before a reload is written over instead, so Back never leaves the page
-  by an entry it did not make. The phone's own layers (the drawer, a document's sheet) are steps
-  of `phone-back.ts`, which counts only the entries this load made.
+  by an entry it did not make. The phone's own layers (the drawer, a document's sheet, and every
+  sheet or dialog of the ui opened over them, `phone-layers.ts`) are steps of `phone-back.ts`,
+  which counts only the entries this load made: Back takes off the topmost first, as Escape
+  does, and a sheet goes with the layer it was opened over.
 - **Outside input.** The fragment is read strictly: at most 640 characters, the known parts in
   their order, each id of letters, digits, `_` and `-`. Anything else is no place: the window
   opens where it would with none and the address is written anew. A section that does not exist

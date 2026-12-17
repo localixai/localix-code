@@ -91,6 +91,7 @@ const ACCOUNT: LocalixAccountView = {
   requests: [],
   joining: null,
   problem: null,
+  remote: { on: true, link: 'connected' },
 }
 
 function withAccount(now: number, account: LocalixAccountView): Story {

@@ -22,6 +22,7 @@ import { textShown, useGoTo, useTextAsked } from './go-to.ts'
 import type { DraftEntry, Drafts } from './drafts.ts'
 import { draftOf, draftsOf } from './drafts.ts'
 import { isDrawn, showAs, turn, TURN_KEYS, useFileView } from './file-view.ts'
+import { MachineWait } from '../home/machine-wait.tsx'
 
 const ACTION_WORDS: Readonly<Record<NoticeAction, string>> = {
   reload: 'Reload',
@@ -73,9 +74,11 @@ function FileBody(props: {
   }
   if (entry === undefined || 'loading' in entry) {
     return (
-      <div className="px-3 py-3">
-        <SkeletonRows count={8} />
-      </div>
+      <MachineWait>
+        <div className="px-3 py-3">
+          <SkeletonRows count={8} />
+        </div>
+      </MachineWait>
     )
   }
   if ('note' in entry) return <p className="px-4 py-3 text-sm text-text-faint">{entry.note}</p>

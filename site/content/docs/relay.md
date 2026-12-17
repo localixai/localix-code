@@ -1,6 +1,6 @@
 # How the relay works
 
-The relay joins your devices to your machines when they are not on the same computer. It passes encrypted frames between them and keeps your account's trust log. The hosted relay runs at code.localix.ai.
+The relay joins your devices to your machines when they are not on the same computer. It passes encrypted frames between them, keeps the list of your account's computers, and stores the account's trust log where one is used. The hosted relay runs at code.localix.ai.
 
 ## The connection
 
@@ -9,7 +9,7 @@ device ── wss ── relay ── wss, dialled by the machine ── localix
    └──────── Noise handshake, then sealed frames, end to end ────────┘
 ```
 
-While a machine is signed in to your Localix Account, its localixd dials out to the relay and keeps the connection open, so the machine needs no open port. Another device of the same account asks the relay for that machine, and the relay joins the two. The device and the machine then run a Noise handshake to the key the trust log holds for the machine, and every frame after it is sealed.
+While a machine is signed in to your Localix Account, its localixd dials out to the relay and keeps the connection open, so the machine needs no open port. Another device of the same account asks the relay for that machine, and the relay joins the two, telling the machine that the device is of its account. The device and the machine then run a Noise handshake to the machine's key, and every frame after it is sealed.
 
 localixd's relay address is `https://code.localix.ai/relay` unless `daemon.toml` names another:
 
@@ -27,9 +27,10 @@ enabled = true
 - Each machine's name, host name, version and public key.
 - When each stream opens and closes, and why.
 - The size and timing of every frame.
-- The trust log: your devices, their public keys and names, signed by your devices.
+- Your account's computers: each one's name, whether its Remote Access is on, and when it was last seen.
+- The trust log, where one is used: your devices, their public keys and names, signed by your devices.
 
-It cannot read a message or learn a device's private key, and a frame it changes, drops, repeats or reorders breaks the stream. It cannot add a device to your log, since only your devices can sign an entry. It can always refuse to carry a stream.
+It cannot read a message or learn a device's private key, and a frame it changes, drops, repeats or reorders breaks the stream. It cannot add a device to a trust log, since only your devices can sign an entry. A computer that admits by account takes the relay's word that a device is of the account ([Security and privacy](security.md#device-trust)). It can always refuse to carry a stream.
 
 ## When the relay is not needed
 

@@ -11,6 +11,7 @@ import { SkeletonRows } from '../controls/skeleton.tsx'
 import { DiffHunks } from '../files/diff-hunks.tsx'
 import { compareOf } from './compares.ts'
 import type { WorkspaceReaders } from './readers.ts'
+import { MachineWait } from '../home/machine-wait.tsx'
 
 /** What `read` answers for `key`, read again when `key` or `when` changes; null while it reads. */
 function useRead<T>(read: () => Promise<T>, key: string, when: unknown): T | null {
@@ -58,7 +59,11 @@ export function DiffDoc(props: {
   const note = read === null ? null : diffNote(read)
   return (
     <div className="absolute inset-0 overflow-auto px-3 py-3">
-      {read === null ? <SkeletonRows count={8} /> : null}
+      {read === null ? (
+        <MachineWait>
+          <SkeletonRows count={8} />
+        </MachineWait>
+      ) : null}
       {note !== null ? <p className="text-sm text-text-faint">{note}</p> : null}
       {read !== null && 'diff' in read && read.diff !== null && note === null ? (
         <DiffHunks file={read.diff} whole />

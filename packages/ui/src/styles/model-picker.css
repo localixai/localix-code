@@ -372,6 +372,11 @@
   margin: 0;
 }
 
+/* In the picker's pane a block's actions start under its words, as the pane's own do. */
+.lx-model-pane .lx-agents-ask-actions {
+  justify-content: flex-start;
+}
+
 /* The picker's head: the search across the drawer. */
 .lx-model-head {
   display: flex;

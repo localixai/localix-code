@@ -4,7 +4,9 @@
  * taken from it, never from the relay's list; the admission's effects (`admit.ts`); `0x01 ||
  * message 1` carrying the page's head and the SDK's `initialize`; the answer finished once and
  * the machine's head held to the log (a page behind catches up; another history is a conflict,
- * kept); then one sealed frame per message each way. With a local address, this computer's own
+ * kept); then one sealed frame per message each way. A machine that admits every device of its
+ * account (`byAccount`, TERM-150) holds no log of its own: its key is the relay's row's, the
+ * page opens alone (`payload.ts` `byAccount`) and nothing is held to a log. With a local address, this computer's own
  * port is tried first (`local.ts`), the same handshake run there with no ticket or admission;
  * the machine decides when to leave it for the relay. The machine owns the state; this file only
  * does what it says and tells it what came of it.
@@ -20,10 +22,10 @@ import type { Crypto } from '../crypto/port.ts'
 import { Opener, Sealer } from '../noise/frames.ts'
 import type { IkAwaiting } from '../noise/ik.ts'
 import { IK_HEADER, beginIk, ikPrologue } from '../noise/ik.ts'
-import { concat, utf8 } from '../protocol/bytes.ts'
+import { concat, unbase64url, utf8 } from '../protocol/bytes.ts'
 import type { Head, Log } from '../trust/log.ts'
 import { Conflict } from '../trust/log.ts'
-import { opening, readAnswer } from '../trust/payload.ts'
+import { byAccount, opening, readAnswer } from '../trust/payload.ts'
 import { holdsKeys } from '../trust/state.ts'
 import { AdmissionCarrier } from './admit.ts'
 import { StorageError } from './idb.ts'
@@ -43,6 +45,9 @@ export interface Target {
   readonly machine: string
   /** This computer's own port to try before the relay (`LOCAL_ADDRESS`), or none. */
   readonly local: string | null
+  /** The machine admits every device of its account (TERM-150): its Noise key (base64url) as
+   *  the relay's list of computers gives it, never the log's; none: it admits by the log. */
+  readonly byAccount?: { readonly noise: string }
 }
 
 /** How a connection through the relay ended, as its transport says it: the reason the SDK's
@@ -154,8 +159,11 @@ export class BrowserConnection {
   private async checkTrust(attempt: number): Promise<void> {
     try {
       const keys = await deviceKeys(this.crypto, this.target.scope)
-      const log = await syncLog(this.crypto, this.target.reach, this.target.scope)
-      const known = log.state?.devices.has(this.target.machine) ?? false
+      // By the account, the machine's key is the relay's and no log is read: none decides.
+      const log = this.target.byAccount
+        ? null
+        : await syncLog(this.crypto, this.target.reach, this.target.scope)
+      const known = log === null || (log.state?.devices.has(this.target.machine) ?? false)
       const ask = {
         path: `/v1/connect/${this.target.machine}`,
         purpose: { purpose: 'connect', device: this.target.machine } as const,
@@ -164,7 +172,7 @@ export class BrowserConnection {
       const carrier = new AdmissionCarrier(this.crypto, this.target.reach, ask, (event) =>
         this.tell({ kind: 'admission', attempt, event }),
       )
-      this.held = { keys, log, carrier }
+      this.held = { keys, carrier, ...(log === null ? {} : { log }) }
       this.tell({
         kind: 'trust_checked',
         attempt,
@@ -192,23 +200,35 @@ export class BrowserConnection {
     return route === 'local' ? this.held.local : (this.held.carrier?.frames ?? undefined)
   }
 
+  /** The machine's key and how the page opens to it: by the log, with its head; by the account,
+   *  alone, to the key the relay listed. Null when the attempt holds neither. */
+  private opening(initialize: string) {
+    const { log } = this.held
+    const by = this.target.byAccount
+    const noise = by ? unbase64url(by.noise) : null
+    if (by) return noise?.length === 32 ? { noise, ...byAccount(null, initialize) } : null
+    const machine = log?.state?.devices.get(this.target.machine)
+    if (!log || !machine) return null
+    return { noise: machine.record.noise, first: opening(log.head, initialize), answer: readAnswer }
+  }
+
   private async handshake(attempt: number): Promise<void> {
     const { route } = this.state
-    const { keys, log } = this.held
+    const { keys } = this.held
     const frames = this.frames(route)
-    const machine = log?.state?.devices.get(this.target.machine)
-    if (!keys || !log || !frames || !machine)
+    // Kept until answered: a handshake left for the relay sends it again there.
+    const initialize = this.waiting[0] ?? ''
+    const open = keys && frames ? this.opening(initialize) : null
+    if (!keys || !frames || !open)
       return this.tell({ kind: 'handshake_failed', attempt, detail: 'no attempt held', route })
     try {
       const start = {
         local: keys.agreement,
-        remote: machine.record.noise,
+        remote: open.noise,
         ephemeral: await this.crypto.agreementKey(),
         prologue: ikPrologue(),
       }
-      // Kept until answered: a handshake left for the relay sends it again there.
-      const initialize = this.waiting[0] ?? ''
-      const { first, awaiting } = await beginIk(this.crypto, start, opening(log.head, initialize))
+      const { first, awaiting } = await beginIk(this.crypto, start, open.first)
       frames.socket.send(concat(Uint8Array.of(IK_HEADER), first).slice())
       const reply = await frames.next()
       if (reply === null) {
@@ -219,7 +239,7 @@ export class BrowserConnection {
       if (typeof reply === 'string')
         return this.tell({ kind: 'handshake_failed', attempt, detail: 'a text answer', route })
       const finished = await awaiting.finish(reply)
-      const machineHead = readAnswer(finished.payload)
+      const machineHead = open.answer(finished.payload)
       if (!machineHead)
         return this.tell({
           kind: 'handshake_failed',
@@ -252,6 +272,9 @@ export class BrowserConnection {
     const refuse = (kind: FailureKind, detail: string) =>
       this.tell({ kind: 'peer_checked', attempt, failure: { kind, detail } })
     if (!keys || !machineHead) return refuse('protocol', 'no answer held')
+    // By the account no log vouches for either end: the relay admitted both tokens of the
+    // account, and the handshake sealed the stream to the key it listed.
+    if (this.target.byAccount) return this.tell({ kind: 'peer_checked', attempt, failure: null })
     try {
       const ours = await syncLog(this.crypto, this.target.reach, this.target.scope)
       if (ours.standing(machineHead) === 'split') {

@@ -19,6 +19,7 @@ const CONFIG: AccountConfig = {
   relay: 'http://localhost:8787/relay',
   clientId: 'localix-web',
   ways: ['github'],
+  page: 'http://localhost:8787/code',
 }
 const KNOWN = 'localix.web.known'
 const GLOBALS = ['window', 'document', 'location', 'history', 'localStorage', 'sessionStorage']

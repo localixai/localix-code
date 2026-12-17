@@ -1,5 +1,5 @@
 /**
- * The agents page held to what this device may do on the machine: no act the machine would
+ * The agents page held to what this device may do on the computer: no act the machine would
  * refuse is offered (Remove… without managing the machine, Sign In, Sign Out… or Switch Account…
  * without signing agents in), and a device that may do neither is told so in one line, with
  * where that is changed. Switch Account… signs the agent out and opens its sign-in again: one way
@@ -128,7 +128,7 @@ test('a device that may do neither has no menu, and one line says where that cha
   expect(text).not.toContain('This device may not add agents.')
   expect(text).not.toContain('Add from the ACP Registry')
   expect(text).toContain('This device can use the agents here.')
-  expect(text).toContain('Settings › Machines › this machine › Devices')
+  expect(text).toContain('Settings › Computers › this computer › Advanced › Devices')
   await flow.end()
 })
 

@@ -132,8 +132,8 @@ function Page(props: CrumbsProps & { readonly view: ViewState | null }) {
   return (
     <div className="lx-places-page" onKeyDown={escapeBack}>
       <PlacesHead
-        back={{ label: 'Machines', run: () => showPlaces('machines') }}
-        title={machine?.name ?? 'No machine'}
+        back={{ label: 'Computers', run: () => showPlaces('machines') }}
+        title={machine?.name ?? 'No computer'}
         under={machine ? rowLine(machine) : 'Add one to open its projects'}
         open={machine ? () => details(machine, true) : undefined}
         add={openFolder ? { label: 'Open Folder', run: openFolder } : undefined}

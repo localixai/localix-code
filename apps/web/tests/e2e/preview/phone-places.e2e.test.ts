@@ -39,15 +39,15 @@ test('the switch opens the machine’s projects; ‹ goes up to Machines, Back t
   // The pages under it are out of reach while it stands over them.
   await expect(page.getByRole('tab', { name: 'Files' })).toBeHidden()
   // ‹ goes one step up: the account's machines, the one in use checked.
-  await placesPage(page).getByRole('button', { name: 'Machines', exact: true }).click()
-  await expect(placesPage(page).locator('.lx-places-title-name')).toHaveText('Machines')
+  await placesPage(page).getByRole('button', { name: 'Computers', exact: true }).click()
+  await expect(placesPage(page).locator('.lx-places-title-name')).toHaveText('Computers')
   const machine = placesPage(page).locator('.lx-places-row')
   await expect(machine.locator('.lx-places-name')).toHaveText(['Test machine'])
   await expect(machine).toHaveAttribute('aria-current', 'true')
   // Back shows the page before; the machine in use pressed shows its projects too.
   await page.goBack()
   await expect(placesPage(page).locator('.lx-places-title-name')).toHaveText('Test machine')
-  await placesPage(page).getByRole('button', { name: 'Machines', exact: true }).click()
+  await placesPage(page).getByRole('button', { name: 'Computers', exact: true }).click()
   await machine.click()
   await expect(projects(page).locator('.lx-places-name')).toHaveText(['alpha', 'beta'])
   // Back takes the page off and leaves the drawer open, on Files.
@@ -57,7 +57,7 @@ test('the switch opens the machine’s projects; ‹ goes up to Machines, Back t
   await expect(page.getByRole('tab', { name: 'Files' })).toHaveAttribute('aria-selected', 'true')
   // The machines' own ‹ leaves the pages of places.
   await page.getByRole('button', { name: 'alpha, Test machine' }).click()
-  await placesPage(page).getByRole('button', { name: 'Machines', exact: true }).click()
+  await placesPage(page).getByRole('button', { name: 'Computers', exact: true }).click()
   await placesPage(page).getByRole('button', { name: 'Back' }).click()
   await expect(placesPage(page)).toHaveCount(0)
 })

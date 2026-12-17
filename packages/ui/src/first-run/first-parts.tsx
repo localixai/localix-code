@@ -6,6 +6,7 @@
  */
 import type { ReactNode } from 'react'
 
+import { Icon } from '../icons/icon.tsx'
 import { ProductPicture } from '../welcome/pictures.tsx'
 import type { Product } from '../welcome/products.ts'
 
@@ -47,7 +48,8 @@ export function FirstHow(props: { readonly label?: string; readonly children: Re
 }
 
 /** A step more, behind its summary: another way, or (`said`) what a program said, in its own
- *  letters, for whoever helps. */
+ *  letters, for whoever helps. Its summary carries the ui's own disclosure glyph, which turns as
+ *  it opens, never the browser's text triangle. */
 export function FirstMore(props: {
   readonly summary: string
   readonly said?: boolean
@@ -55,7 +57,10 @@ export function FirstMore(props: {
 }) {
   return (
     <details className="lx-first-more" data-said={props.said ? '' : undefined}>
-      <summary>{props.summary}</summary>
+      <summary>
+        {props.summary}
+        <Icon name="chevron-right" size={12} className="lx-first-more-mark" />
+      </summary>
       {props.children}
     </details>
   )

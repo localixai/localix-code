@@ -2,11 +2,10 @@
  * One status line spans the whole window, including the project sidebar. On its left, the cup (Buy
  * Us a Coffee: the lab's tip page, the one place in the window that asks for support) and
  * Settings, as docs/ui.md "The frame" has them; then the project's branch and its changes. On its
- * right, localixd:
- * where the host's app keeps it (`Slots.keeper`), the item docs/ui.md "The frame" draws (its
- * version, "Installing localixd 0.5.0…" with the working ring while an install or an update
- * runs, its dot orange while an update failed, each opening Settings); elsewhere its version as
- * the connection said it, opening its panel. Then the project's sessions at work ("2 working") or
+ * right, the computer the window is on: where the host's app keeps its engine (`Slots.keeper`),
+ * the item docs/ui.md "The frame" draws ("Updating…" with the working ring while an update runs,
+ * "Update Failed" with its dot orange, nothing at rest, each opening Settings); elsewhere the
+ * computer's name, opening its page. No engine's name or version (TERM-150). Then the project's sessions at work ("2 working") or
  * waiting on the person ("1 waiting", its dot orange; these first), a press showing the first of
  * them, and Terminal.
  */
@@ -23,7 +22,9 @@ export function StatusBar(props: {
   readonly showGit: () => void
   /** Shows the terminal; none with no project open (a terminal runs in the project's folder). */
   readonly terminal: (() => void) | null
-  readonly daemon: { readonly version: string | null; readonly open: () => void }
+  /** The computer the window is on, by its name, opening its page (This Computer's where the host
+   *  runs it); its engine's version is under that page's Advanced alone (TERM-150). */
+  readonly daemon: { readonly name: string; readonly open: () => void }
   readonly settings: () => void
   /** Opens the lab's tip page outside the app. */
   readonly support: () => void
@@ -32,7 +33,6 @@ export function StatusBar(props: {
 }) {
   const { git, showGit, daemon } = props
   const count = git.files.length
-  const version = daemon.version ? `localixd ${daemon.version}` : 'localixd'
   return (
     <footer className="lx-work-foot" aria-label="Status">
       <StatusGroups
@@ -67,7 +67,7 @@ export function StatusBar(props: {
         }
         end={
           <>
-            <DaemonItem version={version} open={daemon.open} settings={props.settings} />
+            <DaemonItem name={daemon.name} open={daemon.open} settings={props.settings} />
             {props.work ? <WorkButton {...props.work} /> : null}
             {props.terminal ? (
               <button
@@ -87,18 +87,19 @@ export function StatusBar(props: {
   )
 }
 
-/** localixd's item: the keeper's where the host keeps localixd, else the connection's version. */
+/** The computer's item: the keeper's where the host keeps its engine (an update at work or
+ *  failed, else nothing), else the computer's name. */
 function DaemonItem(props: {
-  readonly version: string
+  readonly name: string
   readonly open: () => void
   readonly settings: () => void
 }) {
   const kept = useKeeper()
   if (kept === null)
     return (
-      <button type="button" title={props.version} aria-label={props.version} onClick={props.open}>
+      <button type="button" title={props.name} aria-label={props.name} onClick={props.open}>
         <Icon name="server" />
-        <span>{props.version}</span>
+        <span>{props.name}</span>
       </button>
     )
   const item = keeperItem(kept.told)

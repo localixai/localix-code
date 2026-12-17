@@ -55,7 +55,7 @@ function Said({ shown, close }: { readonly shown: ShownTerminal; readonly close:
       <p className="lx-tty-said">
         <ShimmerText>
           {state.asked
-            ? 'Waiting for a yes on the machine: Localix Code there asks to allow a terminal for this device…'
+            ? 'Waiting for a yes on the computer: Localix Code there asks to allow a terminal for this device…'
             : 'Starting the shell…'}
         </ShimmerText>
       </p>

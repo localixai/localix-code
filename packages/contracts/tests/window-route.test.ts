@@ -21,17 +21,17 @@ const settings = fc.oneof(
   fc.constant(null),
   fc.record({ section: fc.constant(null), machine: fc.constant(null), here: fc.constant(false) }),
   fc.record({
-    section: fc.constantFrom(...SETTINGS_SECTIONS.filter((section) => section !== 'machines')),
+    section: fc.constantFrom(...SETTINGS_SECTIONS.filter((section) => section !== 'computers')),
     machine: fc.constant(null),
     here: fc.constant(false),
   }),
   fc.record({
-    section: fc.constant('machines' as const),
+    section: fc.constant('computers' as const),
     machine: fc.option(id),
     here: fc.constant(false),
   }),
   fc.record({
-    section: fc.constant('machines' as const),
+    section: fc.constant('computers' as const),
     machine: fc.constant(null),
     here: fc.constant(true),
   }),
@@ -66,8 +66,8 @@ test('the address reads as a person would write it', () => {
     '#/settings',
   )
   expect(
-    writeRoute({ ...NO_PLACE, settings: { section: 'machines', machine: null, here: true } }),
-  ).toBe('#/settings/machines/this')
+    writeRoute({ ...NO_PLACE, settings: { section: 'computers', machine: null, here: true } }),
+  ).toBe('#/settings/computers/this')
   expect(writeRoute(NO_PLACE)).toBe('')
 })
 
@@ -110,4 +110,15 @@ test('an address not ours, too long, out of order or with what no id holds is re
 test('an id holds letters, digits, `_` and `-` alone', () => {
   expect(['d41d8e68', 'af6e199a-080c', 'a_b'].every(isRouteId)).toBe(true)
   expect(['', 'a/b', 'x/chats/y', '%2F', 'a b', '<x>'].some(isRouteId)).toBe(false)
+})
+
+test('an address of the old Machines section opens Computers, and is written anew', () => {
+  const old = readRoute('#/settings/machines/this')
+  expect(old?.settings).toEqual({ section: 'computers', machine: null, here: true })
+  expect(old === null ? '' : writeRoute(old)).toBe('#/settings/computers/this')
+  expect(readRoute('#/settings/machines/m1')?.settings).toEqual({
+    section: 'computers',
+    machine: 'm1',
+    here: false,
+  })
 })

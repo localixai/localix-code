@@ -1,11 +1,12 @@
 /**
  * A fake of Localix Code's session service for the Web's account tests, speaking the server's
- * `docs/SESSION.md` over a `fetch`: who is signed in, the account's machines, a ticket, keep and
+ * `docs/SESSION.md` over a `fetch`: who is signed in, the account's computers, a ticket, keep and
  * sign-out under `/code/auth`, each answer or refusal as the contract states it, and every request
  * kept as it was asked.
  */
-import type { AccountMachine } from '../../src/host/account-machines.ts'
-import { MachinesError } from '../../src/host/account-machines.ts'
+import type { Computer } from '@localix-code/contracts'
+
+import { ComputersError } from '../../src/host/account-computers.ts'
 
 export const BASE = '/code/auth'
 const RELAY = 'http://localhost:8787/relay'
@@ -30,8 +31,8 @@ export interface FakeService {
   /** False: every request fails as a network does. */
   reachable: boolean
   profile: Record<string, unknown>
-  /** The account's machines; a `MachinesError` is answered with its status as a refusal. */
-  machines: () => Promise<readonly AccountMachine[]>
+  /** The account's computers; a `ComputersError` is answered with its status as a refusal. */
+  machines: () => Promise<readonly Computer[]>
   /** The next answers of a path (`/session`, `/ticket`, …), before its own. */
   readonly next: Map<string, Answer[]>
   readonly asked: Asked[]
@@ -65,7 +66,7 @@ async function machinesAnswer(service: FakeService): Promise<Answer> {
   try {
     return { status: 200, body: await service.machines() }
   } catch (error) {
-    if (error instanceof MachinesError) return refusal(error.status)
+    if (error instanceof ComputersError) return refusal(error.status)
     throw error
   }
 }
@@ -84,7 +85,7 @@ const OWN: Readonly<Record<string, (service: FakeService) => Answer | Promise<An
         }
       : { signedIn: false },
   }),
-  '/machines': machinesAnswer,
+  '/computers': machinesAnswer,
   '/ticket': (service) =>
     service.signedIn
       ? {
@@ -100,7 +101,7 @@ const OWN: Readonly<Record<string, (service: FakeService) => Answer | Promise<An
   },
 }
 
-export function fakeService(machines: () => Promise<readonly AccountMachine[]>): FakeService {
+export function fakeService(machines: () => Promise<readonly Computer[]>): FakeService {
   const service: FakeService = {
     signedIn: false,
     reachable: true,

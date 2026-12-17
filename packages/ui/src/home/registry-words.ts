@@ -12,12 +12,12 @@ const LEAD = /^\S+ cannot be installed here: /
 const PLAIN: readonly (readonly [RegExp, string])[] = [
   [
     /^its (\S+) build has no checksum, so it is not used, and no npm package$/,
-    'its build for this machine ($1) has no checksum to verify it, and it has no npm package.',
+    'its build for this computer ($1) has no checksum to verify it, and it has no npm package.',
   ],
   [/^it has no build for (\S+), and no npm package$/, 'it has no build for $1 and no npm package.'],
   [
     /^it has no musl build, and a glibc build may not run here, and no npm package$/,
-    'its only build for this machine may not run here, and it has no npm package.',
+    'its only build for this computer may not run here, and it has no npm package.',
   ],
 ]
 

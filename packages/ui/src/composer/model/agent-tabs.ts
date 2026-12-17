@@ -14,6 +14,7 @@ import type {
 } from '@localix-code/contracts'
 import { busyWith } from '@localix-code/contracts'
 
+import { notInstalled, stateSaid } from '../../home/harness-state.ts'
 import type { Catalog, HarnessTab } from './model-catalog.ts'
 
 /** The states a harness runs in. */
@@ -37,6 +38,7 @@ const SIGNED_OUT: { readonly [S in SignInState]: boolean } = {
 function needOf(harness: HarnessView, agents: AgentsView): string | null {
   const action = busyWith(agents, harness.id)
   if (action !== null) return DOING[action]
+  if (notInstalled(harness.state)) return stateSaid(harness.state)
   if (!RUNS.has(harness.state)) return `is ${harness.state}`
   if (SIGNED_OUT[agents.signedIn[harness.id] ?? 'unknown']) return 'sign in to choose a model'
   return null

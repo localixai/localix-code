@@ -1,7 +1,7 @@
 /**
  * What the workspace hands its own pages of the host's (`Slots`): the offer of agents, the keeper,
- * the app's Settings, the agents' window, the machines and what a new chat shows with no machine; and the lab's tip page, opened the
- * app's way.
+ * the app's Settings, the agents' window, the machines, what a new chat shows with no machine and
+ * the window's stack of layers; and the lab's tip page, opened the app's way.
  */
 import type { ViewState } from '@localix-code/contracts'
 
@@ -25,8 +25,11 @@ interface Offered {
   readonly openProject?: ((path: string) => void) | undefined
 }
 
-/** The workspace's own pages' slots: the host's offer of agents and its keeper, where it has them. */
-export const offerSlots = (props: Offered): Slots => ({
+/** The workspace's own pages' slots: the host's offer of agents and its keeper, where it has them,
+ *  and the window's stack of layers its sheets and dialogs report themselves to (a phone's Back,
+ *  `phone-layers.ts`). */
+export const offerSlots = (props: Offered, useLayer: Slots['useLayer']): Slots => ({
+  ...(useLayer ? { useLayer } : {}),
   ...(props.agentsOffer ? { agentsOffer: props.agentsOffer } : {}),
   ...(props.keeper ? { keeper: props.keeper } : {}),
   ...(props.app ? { app: props.app } : {}),
@@ -45,8 +48,8 @@ export function supportOf(app: AppSettings | undefined): void {
   else window.open(SUPPORT_URL, '_blank', 'noopener,noreferrer')
 }
 
-/** localixd in the foot: its version once it said it; pressed, Settings on the machine in use. */
+/** The computer in the foot, by its name; pressed, Settings on the machine in use. */
 export const daemonOf = (store: PageStore, view: ViewState) => ({
-  version: view.machine?.version ?? view.connection.daemon?.version ?? null,
+  name: view.system?.name ?? 'This Computer',
   open: () => store.receive({ type: 'show', screen: 'daemon' }),
 })

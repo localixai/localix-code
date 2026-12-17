@@ -1,6 +1,6 @@
 /**
  * A machine's devices and what each may do on it, as a person sees them: every device on one row
- * with its role in words (one not let in on this machine yet says so, a revoked one too), the
+ * with its role in words (one not let in on this computer yet says so, a revoked one too), the
  * machine's own and this device marked; a device's page gives its role and its terminal's rule,
  * each with a line of what it means, and removes it only after the ui's dialog is answered. A
  * device that manages the machine is asked before it gives that up for itself.
@@ -109,11 +109,11 @@ test('every device is one row that says its role in words', async () => {
   await shown.end()
 })
 
-test('the machine’s own device only says what it is: nothing opens from it', async () => {
+test('the computer’s own device only says what it is: nothing opens from it', async () => {
   const shown = await draw()
   const own = row('okak’s MacBook Pro')
   expect(own?.tagName).not.toBe('BUTTON')
-  expect(own?.textContent).toContain('The person at this machine')
+  expect(own?.textContent).toContain('The person at this computer')
   await shown.end()
 })
 
@@ -130,7 +130,7 @@ test('a device not let in yet has no role chosen, and choosing one lets it in', 
   const shown = await draw()
   await open('Pixel 9')
   expect(chosen('On okak’s MacBook Pro')).toBeNull()
-  expect(text()).toContain('Not allowed on this machine yet.')
+  expect(text()).toContain('Not allowed on this computer yet.')
   await press('Work')
   expect(shown.acts).toEqual([{ type: 'role', device: 'pixel', role: 'work', self: false }])
   await shown.end()
@@ -152,7 +152,7 @@ test('the terminal’s rule is chosen beside the role, but not for a device that
 test('removing a device is asked first, and only Remove does it', async () => {
   const shown = await draw()
   await open('Ana’s iPhone')
-  await press('Remove from This Machine')
+  await press('Remove from This Computer')
   expect(shown.acts).toEqual([])
   expect(text()).toContain('Remove Ana’s iPhone from okak’s MacBook Pro?')
   await act(async () => confirm('Remove'))
@@ -163,7 +163,7 @@ test('removing a device is asked first, and only Remove does it', async () => {
 test('this device is asked before it gives up managing the machine, and cannot remove itself', async () => {
   const shown = await draw()
   await open('Chrome on a Mac')
-  expect(buttons().some((each) => each.textContent === 'Remove from This Machine')).toBe(false)
+  expect(buttons().some((each) => each.textContent === 'Remove from This Computer')).toBe(false)
   await press('Work')
   expect(shown.acts).toEqual([])
   expect(text()).toContain('Stop Managing okak’s MacBook Pro from This Device?')
@@ -172,7 +172,7 @@ test('this device is asked before it gives up managing the machine, and cannot r
   await shown.end()
 })
 
-test('until the machine’s list is read, its rows wait at their places as skeletons', async () => {
+test('until the computer’s list is read, its rows wait at their places as skeletons', async () => {
   page.document.body.innerHTML = ''
   const node = page.document.createElement('div')
   page.document.body.append(node)

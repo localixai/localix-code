@@ -42,7 +42,7 @@
 | **Your machines** | Agents run where your code is. Your projects, terminals and the agents' sign-ins stay on that machine: Localix Code has no model of its own and keeps no copy of your code. |
 | **The agents you already use** | Claude Code, Codex or any ACP agent, on the plan you already pay for. |
 | **A session per task** | Each task gets its own chat beside its terminals, files and changes. Run several at once; their questions and finished work collect under one bell. |
-| **Every device** | Start on the Mac, look in from a browser or your phone. A new device joins by a code you approve, and what passes between your devices is end-to-end encrypted. |
+| **Every device** | Start on the Mac, look in from a browser or your phone. Sign in with the same account and your computers are there, and what passes between your devices is end-to-end encrypted. |
 | **Free and open** | MIT-licensed, from a small lab without investors. |
 
 ## Start
@@ -68,9 +68,14 @@ While it works, give the next task its own session (⌥⌘N) and switch between 
 | VS Code | An agent beside your code, your selection and a failed test | [VS Code](https://localix.ai/code/docs/vscode) |
 | Chrome | Ask about the page you are on, and let an agent work in it | [Chrome](https://localix.ai/code/docs/chrome) |
 
-To continue on another device, sign in there with the same Localix Account, approve it with the
-six-digit code it shows, and choose the machine. The agent keeps working where it runs, and the
-device you open catches up with what it missed.
+To continue on another device, sign in there with the same Localix Account and choose the
+computer: no code, nothing to approve. A computer is reached while its Remote Access is on: a
+switch on the computer itself, off until you turn it on (the Mac app asks once after you sign in;
+it is also at the top of Settings › Computers › your computer and at the right end of the
+composer's row). One that is off, asleep or out of date stays in the list and says so, with where
+to fix it, and a browser on that same computer offers Open Localix Code. The agent keeps working where it runs, and the device you
+open catches up with what it missed. Computers set up before this, or set to let devices in only
+by approval, still ask for the six-digit code once.
 
 ## How it works
 

@@ -8,7 +8,6 @@ import type { SignInRunIntent } from './terminal.ts'
 import { MODULE_INTENT_NAMES, type ModuleIntent } from './module-intents.ts'
 import type { AskId, HarnessId, ItemId, PromptKey, SessionId } from './brand.ts'
 import type { ViewOp } from './ops.ts'
-import type { CommandWords } from './own-agent.ts'
 import type { Action, Route } from './state.ts'
 import type {
   ActiveEditor,
@@ -165,13 +164,6 @@ export const INTENTS = [
   'text.show',
   'history.older',
   'usage.refresh',
-  'agents.catalog',
-  'agents.status',
-  'agent.add',
-  'agent.define',
-  'agent.remove',
-  'agent.check',
-  'agent.signin',
   'agent.signin.keys',
   'agent.signin.cancel',
   'mentions',
@@ -322,29 +314,6 @@ export type Intent =
   | { readonly type: 'history.older'; readonly session: SessionId }
   /** Read every harness's plan windows again now, not when the daemon next reads them. */
   | { readonly type: 'usage.refresh' }
-  /** Fetch the ACP registry's list of agents for the agents panel (`ViewState.agents`). */
-  | { readonly type: 'agents.catalog' }
-  /** Ask each running agent whose sign-in is not known yet how it stands (`agents.signedIn`). */
-  | { readonly type: 'agents.status' }
-  /** Install one of the registry's agents as a harness; `force` installs it again. */
-  | { readonly type: 'agent.add'; readonly id: HarnessId; readonly force: boolean }
-  /** Add an agent the registry does not list by the command that starts it (`commandWords`). */
-  | {
-      readonly type: 'agent.define'
-      readonly id: HarnessId
-      readonly name: string
-      readonly argv: CommandWords
-    }
-  /** Take away a harness added from the registry or by its command. */
-  | { readonly type: 'agent.remove'; readonly id: HarnessId }
-  /** Ask one agent again how it signs in and how it stands: the person's press on its row. */
-  | { readonly type: 'agent.check'; readonly id: HarnessId }
-  /**
-   * Sign a harness in by one of its ways (`HarnessView.signIn`): one the agent does itself is
-   * asked of it; its own program (a `terminal` way) the daemon runs on a terminal of its own,
-   * whose screen the view keeps (`AgentsView.terminal`).
-   */
-  | { readonly type: 'agent.signin'; readonly id: HarnessId; readonly method: string }
   | SignInRunIntent
   /** The `@` rows for `text` at `scope` (null: the top); answered by `mentions`, same number. */
   | {

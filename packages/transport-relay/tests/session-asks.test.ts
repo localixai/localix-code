@@ -100,14 +100,9 @@ test('an answer past its bound is not read', async () => {
   expect(error).toBeInstanceOf(RelayError)
 })
 
-test('the machines are read by a GET, passed as the relay gave them', async () => {
-  const list = '[{"device":"' + 'ab'.repeat(16) + '","name":"desk"}]'
-  const { asked, asks } = service(() => new Response(list, { status: 200 }))
-  expect(await asks.machines()).toBe(list)
-  expect(asked[0]?.url).toBe('/code/auth/machines')
-  expect(asked[0]?.init.method ?? 'GET').toBe('GET')
+test('a refusal of the computers is read as the relay’s, its status kept', async () => {
   const refused = service(() => json({ error: 'relay' }, 502))
-  const error = await refused.asks.machines().catch((thrown: unknown) => thrown)
+  const error = await refused.asks.computers().catch((thrown: unknown) => thrown)
   expect((error as RelayError).status).toBe(502)
 })
 
@@ -164,4 +159,57 @@ test('who is signed in is a GET read as text; sign-out is a POST of the page’s
   expect(new Headers(asked[1]?.init.headers).get('x-localix-code')).toBe('1')
   const refused = service(() => json({ error: 'cross_site' }, 403))
   expect(await refused.asks.signOut().catch((e: unknown) => e)).toBeInstanceOf(RelayError)
+})
+
+test('the account’s computers are asked as a plain GET, their text passed as it came', async () => {
+  const { asked, asks } = service(() => json([]))
+  expect(await asks.computers()).toBe('[]')
+  const [one] = asked
+  expect(one?.url).toBe('/code/auth/computers')
+  expect(one?.init.method ?? 'GET').toBe('GET')
+  expect(one?.init.credentials).toBe('same-origin')
+})
+
+/** An answer naming the list's revision. */
+const revision = (status: number, body: string | null): Response =>
+  new Response(body, { status, headers: { revision: '00ff00ff00ff00ff' } })
+
+test('the computers are watched: read with their revision, then held at it until they change', async () => {
+  const read = service(() => revision(200, '[]'))
+  const cancel = new AbortController()
+  expect(await read.asks.seen(null, cancel.signal)).toEqual({
+    text: '[]',
+    revision: '00ff00ff00ff00ff',
+  })
+  expect(read.asked[0]?.url).toBe('/code/auth/computers')
+  expect(read.asked[0]?.init.signal).toBe(cancel.signal)
+  expect(read.asked[0]?.init.credentials).toBe('same-origin')
+  const held = service(() => revision(304, null))
+  expect(await held.asks.seen('00ff00ff00ff00ff', cancel.signal)).toEqual({
+    text: null,
+    revision: '00ff00ff00ff00ff',
+  })
+  expect(held.asked[0]?.url).toBe('/code/auth/computers?wait=00ff00ff00ff00ff')
+  // An old relay names no revision: the list, which cannot be held.
+  const old = service(() => json([]))
+  expect(await old.asks.seen(null, cancel.signal)).toEqual({ text: '[]', revision: null })
+  const busy = service(() => json({ error: 'too_many' }, 429))
+  const error = await busy.asks.seen('ab', cancel.signal).catch((thrown: unknown) => thrown)
+  expect(error).toBeInstanceOf(RelayError)
+  expect((error as RelayError).status).toBe(429)
+})
+
+test('a computer is taken off the list as the page’s own DELETE; one on its link is refused', async () => {
+  const device = 'ab'.repeat(16)
+  const gone = service(() => new Response(null, { status: 204 }))
+  expect(await gone.asks.forget(device)).toBe('removed')
+  const [one] = gone.asked
+  expect(one?.url).toBe(`/code/auth/computers/${device}`)
+  expect(one?.init.method).toBe('DELETE')
+  const headers = one?.init.headers as Record<string, string> | undefined
+  expect(headers?.['x-localix-code']).toBe('1')
+  const linked = service(() => json({ error: 'linked' }, 409))
+  expect(await linked.asks.forget(device)).toBe('linked')
+  const down = service(() => json({ error: 'relay' }, 502))
+  expect(down.asks.forget(device)).rejects.toBeInstanceOf(RelayError)
 })

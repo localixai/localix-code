@@ -68,11 +68,19 @@ export function offCentre(scope: string): string[] {
     return box.width > 0 && box.height > 0 && getComputedStyle(node).visibility !== 'hidden'
   }
   const range = document.createRange()
-  /** The boxes of what the control holds in its flow, and whether any of it is words. */
+  /** The boxes of what the control holds in its flow, and whether any of it is words. A child
+   *  that lays out no box of its own (`display: contents`: a row's two lines made cells of the
+   *  row's grid) is looked through, its own children held in its place. */
   const held = (control: Element) => {
     const parts: DOMRect[] = []
     let words = false
-    for (const child of Array.from(control.childNodes)) {
+    const flow = (node: Element): ChildNode[] =>
+      Array.from(node.childNodes).flatMap((child) =>
+        child instanceof Element && getComputedStyle(child).display === 'contents'
+          ? flow(child)
+          : [child],
+      )
+    for (const child of flow(control)) {
       const text = (child.textContent ?? '').trim() !== ''
       if (child.nodeType === Node.TEXT_NODE && text) {
         range.selectNodeContents(child)

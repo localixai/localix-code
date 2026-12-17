@@ -2,9 +2,9 @@
  * The localixd a computer's app keeps for the person (the macOS shell's keeper, TERM-120): which
  * copy the chats use and where it is from, an install or an update while it runs, the last update
  * that failed. A host that keeps none (a browser, a phone) gives no keeper, and nothing of it
- * shows. The status bar's localixd item is worded here from what the keeper tells: its version at
- * rest, "Installing localixd 0.5.0…" with the working ring, its dot orange while an update failed;
- * each opens Settings. Pure.
+ * shows. The status bar's item is worded here from what the keeper tells: nothing at rest (the
+ * version is under This Computer's Advanced), "Updating…" with the working ring, "Update Failed"
+ * with its dot orange; each opens Settings. Pure.
  */
 
 /** The copy the chats use. */
@@ -69,34 +69,29 @@ export interface KeeperItem {
 
 /** The item for what the keeper told; null until it has found a copy and installs none. */
 export function keeperItem(told: KeeperTold): KeeperItem | null {
-  if (told.installing !== null) {
-    return {
-      words: `Installing localixd ${told.installing}…`,
-      said: `localixd ${told.installing} is being installed: open Settings`,
-      tone: 'busy',
-    }
-  }
-  const used = told.used
-  if (used === null) return null
-  const words = used.version === null ? 'localixd' : `localixd ${used.version}`
-  if (told.failed !== null) return { words, said: `${told.failed}: open Settings`, tone: 'warn' }
-  return { words, said: `${words}, ${used.from}: open Settings`, tone: 'quiet' }
+  if (told.installing !== null)
+    return { words: 'Updating…', said: 'Localix Code is updating: open Settings', tone: 'busy' }
+  if (told.used === null) return null
+  // At rest the foot says nothing of it: its version is under This Computer's Advanced alone.
+  if (told.failed !== null)
+    return { words: 'Update Failed', said: `${told.failed}: open Settings`, tone: 'warn' }
+  return null
 }
 
 /** What an update asked for came to, as Settings says it under the copy. */
 export function updatedWords(updated: KeeperUpdated): string {
-  if ('installed' in updated) return `localixd ${updated.installed} installed: new chats use it.`
-  if ('newest' in updated) return `localixd ${updated.newest} is the newest.`
+  if ('installed' in updated) return 'Updated: new chats use it.'
+  if ('newest' in updated) return 'Up to date.'
   if ('failed' in updated) return updated.failed
   return 'No copy Localix Code installed is here to update: it updates only its own.'
 }
 
-/** Settings' first line: which localixd, or why there is none yet. */
+/** Settings' first line: the engine's state in plain words (TERM-150), never its name or
+ *  version. */
 export function keeperTitle(told: KeeperTold): string {
-  if (told.installing !== null) return `Installing localixd ${told.installing}…`
-  if (told.used === null)
-    return told.looking ? 'Looking for localixd…' : 'localixd is not installed'
-  return told.used.version === null ? 'localixd' : `localixd ${told.used.version}`
+  if (told.installing !== null) return 'Updating…'
+  if (told.used === null) return told.looking ? 'Setting Up…' : 'Not Set Up'
+  return 'Running'
 }
 
 /** A sentence's first letter in upper case ("Kept up to date by Localix Code"). */

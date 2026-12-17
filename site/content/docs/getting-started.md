@@ -1,22 +1,22 @@
 # Getting started
 
-Choose where your agents run, open a folder as a project and give an agent its first task. Your coding agents run on your own machines, and Localix Code is where you work with them.
+Get the app, sign in, turn on Remote Access, and give an agent its first task. Your coding agents run on your own computers, and Localix Code is where you work with them.
 
-## Two words
+## Three words
 
-A machine is a computer or a phone where localixd runs, your projects live and agents do their work. A device is where you open Localix Code. Your Mac is often both.
+A computer is where your projects live and agents do their work. It shows up in your account as soon as you sign in to Localix Code on it. A device is where you open Localix Code: a phone, a browser, an editor. Your Mac is often both. Remote Access is a switch on the computer: while it is on, your other devices signed in to the same account can reach it.
 
 ## Choose where to work
 
 | Place | What it needs today |
 | --- | --- |
-| [Mac](mac.md) | An Apple silicon Mac and a Localix Account. The app finds or installs localixd itself. |
-| [VS Code](vscode.md) | localixd on the same machine, which the extension installs. |
-| [Chrome](chrome.md) | localixd on the same computer. |
-| [Android](phone.md) | A 64-bit ARM phone and a Localix Account. Agents run in a Linux system on the phone itself, or on a machine of the account. |
-| [Web](web.md) | A browser and a Localix Account, with a machine of the account that runs localixd. |
+| [Mac](mac.md) | An Apple silicon Mac and a Localix Account. The app sets up everything it needs itself. |
+| [VS Code](vscode.md) | VS Code. The extension sets up what it needs on the same computer; a Localix Account is for Remote Access. |
+| [Chrome](chrome.md) | Localix Code on the same computer. |
+| [Android](phone.md) | A 64-bit ARM phone and a Localix Account. Agents run on the phone itself, or on a computer of the account. |
+| [Web](web.md) | A browser and a Localix Account, with a computer of the account whose Remote Access is on. |
 
-The Mac app, the Android app and the Web sign in to your Localix Account first, with GitHub or Google. Each place but the Web then starts on the machine it sits on. Reaching another machine goes through the account and the relay, which [Connect another device](devices.md) describes.
+The Mac app, the Android app and the Web sign in to your Localix Account first, with GitHub or Google. Each place but the Web then starts on the computer it sits on. Reaching another computer goes through your account, which [Connect another device](devices.md) describes.
 
 ## Install on a Mac
 
@@ -28,13 +28,29 @@ curl -fsSL https://raw.githubusercontent.com/localixai/localix-code/main/install
 
 [Mac](mac.md) has the details: what the script checks, updates and building from source.
 
+## Sign in and turn on Remote Access
+
+Open the app and sign in with GitHub or Google. Once it is set up, it asks once about Remote Access: Turn On lets your phone and other browsers reach this Mac, and shows the address to open there, code.localix.ai, with a QR code of it. Not Now keeps it off; you can turn it on later in Settings › Computers › your Mac, or with the globe at the right end of the composer's row. On your phone, open code.localix.ai, sign in with the same account and pick the Mac. There is no code to type and nothing to approve.
+
+## On a server, or without the app
+
+A computer without the desktop app (a Linux server, a Mac you only reach over SSH) gets the same thing from three lines:
+
+```sh
+curl -fsSL https://dl.localix.ai/install.sh | sh
+localixd login
+localixd remote on
+```
+
+`localixd login` signs the computer in to your account and `localixd remote on` turns Remote Access on; `localixd remote off` and `localixd remote status` do what they say.
+
 ## Open a project
 
 Open Folder… (⌘O) opens a folder as a project. A project you come back to opens as you left it. [Projects and work sessions](projects.md) says what a project holds.
 
 ## Connect an agent
 
-Start a work session with New Work Session (⌥⌘N). Its agent is one that localixd runs on the machine, and you pick it and its model in the composer. An agent that is not installed yet is added from Settings › Agents, without a terminal. [Connecting agents](agents.md) has the rest.
+Start a work session with New Work Session (⌥⌘N). Its agent is one that runs on the computer, and you pick it and its model in the composer. An agent that is not installed yet is added from Settings › Agents, without a terminal. [Connecting agents](agents.md) has the rest.
 
 ## Finish one task
 

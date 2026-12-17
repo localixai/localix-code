@@ -166,6 +166,16 @@ describe('the shown terminal', () => {
     })
   })
 
+  test('a terminal a client closed goes quietly: no end is kept, and its pane is let go', () => {
+    const driver = new Driver().ready()
+    driver.answer('_ai.localix/terminals/list', listed)
+    driver.intent({ type: 'term.show', id: 'mac-1', cols: 44, rows: 20 })
+    // A sign-in the person cancelled: the program's echo of the hang-up (129) is not news.
+    driver.line(note('_ai.localix/terminals/exited', { terminalId: 'mac-1', closed: true }))
+    expect(driver.view.terminals.list?.map((entry) => entry.id)).toEqual(['mac-2'])
+    expect(shownIn(driver.view.terminals, MAIN_PANE)).toBeNull()
+  })
+
   test('closing ends the program on every device and lists again', () => {
     const driver = new Driver().ready()
     driver.intent({ type: 'term.show', id: 'mac-2', cols: 44, rows: 20 })

@@ -23,6 +23,7 @@ import { createRoot } from 'react-dom/client'
 import { APP_ACCOUNT } from '../src/host/account-place.ts'
 import { appAccount, MAC_PAGE } from '../src/host/app-account.ts'
 import type { PageAccount } from '../src/host/page-account.ts'
+import { startErrors } from '../src/host/page-errors.ts'
 import { browseOf, currentPlatform, startPlatform } from '../src/host/platform/index.ts'
 import { SignInFirst } from './account-steps.tsx'
 import { NoMachine, noneParts } from './no-machine.tsx'
@@ -36,6 +37,8 @@ const element = (): HTMLElement => {
   return found
 }
 
+// First, so an error of anything after reaches Sentry where the build names a project.
+startErrors()
 applyPreferences()
 followOtherWindows()
 const platform = currentPlatform()
@@ -45,7 +48,7 @@ const show = (window: ReactNode) => root.render(<StrictMode>{window}</StrictMode
 /** The window with no machine yet, when the platform's own machines could not be read. */
 const fallBack = (what: string) => (error: unknown) => {
   consoleLog.warn(`${what}: ${String(error)}`)
-  show(<NoMachine parts={noneParts(null)} ways={<p className="lx-quiet">No Machines</p>} />)
+  show(<NoMachine parts={noneParts(null)} ways={<p className="lx-quiet">No Computers</p>} />)
 }
 /** The account the Mac app signs in to itself, by its own scheme; none where the shell hears no
  *  address the app is opened by. */

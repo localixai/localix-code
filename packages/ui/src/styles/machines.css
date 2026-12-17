@@ -1,6 +1,6 @@
 /*
  * The machines' own pieces that are not the machines screen's rows (`machines/`): Add a Machine's
- * dialog body.
+ * dialog body, and the address a phone opens with its QR code (`address-code.tsx`).
  */
 /* Add a Machine's dialog (`machines/add-machine.tsx`): the Mac's download, then the one line for
    any other computer, then what the line's key allows, a step apart, as the dialog's own body. */
@@ -27,4 +27,21 @@
 
 .lx-first .lx-add-machine > .lx-command {
   text-align: left;
+}
+
+/* The address a phone opens and its QR code (TERM-150, `machines/address-code.tsx`): the code in
+   the text's ink on the page's ground, its words under it in the soft ink, centred in what holds
+   it (Open on Your Phone's dialog, the desktop's first-run step). No frame or fill of its own. */
+.lx-address-code {
+  display: grid;
+  justify-items: center;
+  gap: var(--lx-space-2);
+  margin: var(--lx-space-3) 0 0;
+  color: var(--lx-fg);
+}
+
+.lx-address-code > figcaption {
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-type-second, var(--lx-text-sm));
+  user-select: text;
 }

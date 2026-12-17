@@ -89,18 +89,28 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   )
 })
 
-/** A quiet button that opens `href` in the person's browser: the host takes the link. */
+/** A button that opens `href` in the person's browser, the host taking the link, or an app by
+ *  its own address (Open Localix Code): quiet, or a screen's one primary where that is a page to
+ *  go to (`ink`, `block`: Download for Mac). */
 export function LinkButton({
   href,
   icon,
+  look = 'quiet',
+  block,
   children,
 }: {
   readonly href: string
   readonly icon?: IconName | undefined
+  readonly look?: ButtonLook
+  readonly block?: boolean
   readonly children: ReactNode
 }) {
+  const classes = block ? `${LOOK_CLASS[look]} lx-button-block` : LOOK_CLASS[look]
+  // A web page opens beside this one; an app's own address (Localix Code's) hands over in place,
+  // with no empty tab left behind.
+  const web = /^https?:/.test(href)
   return (
-    <a className={LOOK_CLASS.quiet} href={href} target="_blank" rel="noreferrer">
+    <a className={classes} href={href} {...(web ? { target: '_blank', rel: 'noreferrer' } : {})}>
       {icon ? <Icon name={icon} /> : null}
       <span className="lx-button-label">{children}</span>
     </a>
@@ -124,10 +134,13 @@ export interface IconButtonProps extends Native {
   readonly icon: IconName
   readonly label: string
   readonly size?: 'sm' | 'md'
+  /** A state that is on, said by the glyph in the text's ink at rest rather than the soft one
+   *  (remote access on): never the accent, and no fill, which stays for pointed at and open. */
+  readonly lit?: boolean
 }
 
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
-  { icon, label, size = 'md', className, ...rest },
+  { icon, label, size = 'md', lit, className, ...rest },
   ref,
 ) {
   const base = `lx-icon-button lx-icon-button-${size}`
@@ -138,6 +151,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       aria-label={label}
       title={label}
       className={className ? `${base} ${className}` : base}
+      data-lit={lit ? 'true' : undefined}
       {...rest}
     >
       <Icon name={icon} />

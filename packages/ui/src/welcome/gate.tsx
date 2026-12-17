@@ -93,7 +93,7 @@ export const spacedCode = (code: number): string => {
 /** Names as a sentence lists them: `desk`, `desk or box`, `desk, box or studio`. */
 export const either = (names: readonly string[]): string =>
   names.length < 2
-    ? (names[0] ?? 'a machine of your account')
+    ? (names[0] ?? 'a computer of your account')
     : `${names.slice(0, -1).join(', ')} or ${names.at(-1) ?? ''}`
 
 function SignInStep({ stage }: { readonly stage: Of<'sign-in'> }) {
@@ -102,7 +102,7 @@ function SignInStep({ stage }: { readonly stage: Of<'sign-in'> }) {
   // one under another with a line between, none filled and none the primary. What signing in
   // shares is said once under them, in the account service's own words, never under each way.
   return (
-    <FirstLook lead="Your coding agents on your machines">
+    <FirstLook lead="Your coding agents on your computers">
       <div className="lx-gate-ways">
         {ways.map((way) => (
           <button

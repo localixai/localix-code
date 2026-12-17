@@ -29,7 +29,7 @@ function Crumbs({ at }: { readonly at: KeptPlace | null }) {
     )
   const names = [at.machine, at.project ?? 'No Project']
   return (
-    <nav className="lx-across lx-skeleton-crumbs" aria-label="Where you are">
+    <nav className="lx-across lx-skeleton-crumbs" aria-label="Where you are" data-gives-way>
       {names.map((name, index) => (
         <span key={index} className="lx-bar-step" data-here={index === 1 || undefined}>
           <span className="lx-bar-step-name">{name}</span>

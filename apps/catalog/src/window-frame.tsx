@@ -7,43 +7,32 @@
  * machine that answered (its side: the recent projects and every project's chats under its
  * name, two found by localixd under Other Sessions), `no-project-connecting` the same while the machine is reached, `no-project-folded` with
  * its side put away into the rail (where it stands beside the panes; a phone's drawer is shut
- * already); `&story=<name>` takes a story's state into the window. Presses go nowhere; what a frame presses is named in its address (`press=`), as a
+ * already); `remote-off`, `offline`, `needs-update` and `not-let-in` the window while the
+ * account's list says its computer cannot answer, each place saying why (TERM-150,
+ * `home/machine-wait.tsx`), and `offline-offer` the same with another computer ready, offered
+ * by name; `computers` a window whose host lists the account's computers, for
+ * Settings › Computers; `this-off` and `this-on` the Mac app's own computer with remote access
+ * off and on (Settings › This Computer, the composer's quick switch), `first-run` the same before
+ * its first-run step was answered (TERM-150); `project-…` and `chat-…` a project's new chat and an
+ * open chat while their computer cannot answer (`away-frame.tsx`); `&story=<name>` takes a story's state into the window. Presses go nowhere; what a frame presses is named in its address (`press=`), as a
  * story's are (`frame.tsx`).
  */
 import { CWD, listState, story } from '@localix-code/fixtures'
-import type { WorkspaceReaders } from '@localix-code/ui'
-import {
-  createDocsStore,
-  createLayoutStore,
-  createPageStore,
-  Crumbs,
-  WindowSkeleton,
-  Workspace,
-} from '@localix-code/ui'
+import type { Keeper, MachinesSlot } from '@localix-code/ui'
+import { Crumbs, WindowSkeleton, Workspace } from '@localix-code/ui'
 import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
+import type { AwayName } from './away-frame.tsx'
+import { AwayWindow, isAway } from './away-frame.tsx'
 import { play } from './frame.tsx'
+import type { ComputerState } from './window-parts.tsx'
+import { computersSlot, HOUR, KEEPER, none, partsOf, READERS } from './window-parts.tsx'
 
 type ViewState = ReturnType<typeof listState>
 type ProjectRow = ViewState['projects'][number]
 
 const MACHINE = 'okak’s MacBook Pro'
-const none = () => undefined
-/** A read the machine never answers: the window waits on it. */
-const never = () => new Promise<never>(() => undefined)
-
-/** Every read of a machine that never answers; its project's changes never come. */
-const READERS: WorkspaceReaders = {
-  list: never,
-  changes: never,
-  git: new Proxy({}, { get: () => never }) as WorkspaceReaders['git'],
-  files: new Proxy({}, { get: () => never }) as WorkspaceReaders['files'],
-  watch: () => none,
-  status: never,
-  diff: never,
-}
-
 const project = (name: string, days: number, now: number): ProjectRow => ({
   path: `/Users/dev/code/${name}`,
   name,
@@ -62,9 +51,9 @@ function stateOf(name: string, now: number, of: string | null): ViewState {
   const sessions = kept.sessions.map((row) =>
     found.has(row.id) ? { ...row, origin: 'found' as const } : row,
   )
-  const listed = { ...kept, sessions }
+  const listed = { ...kept, sessions, ...remoteOf(name) }
   const projects = [project('atlas', 0, now), project('site', 1, now), project('infra', 12, now)]
-  if (name !== 'no-project-connecting') return { ...listed, projects }
+  if (!(name === 'no-project-connecting' || name in AWAY)) return { ...listed, projects }
   return {
     ...listed,
     connection: { ...listed.connection, phase: 'starting' },
@@ -74,27 +63,69 @@ function stateOf(name: string, now: number, of: string | null): ViewState {
   }
 }
 
-/** A memory the window keeps its tabs and layout in, for the frame alone. */
-function memory() {
-  const kept = new Map<string, string>()
-  return { getItem: (key: string) => kept.get(key) ?? null, setItem: kept.set.bind(kept) }
+/** The computer's state in each frame where the account's list says it cannot answer. */
+const AWAY: Readonly<Record<string, ComputerState>> = {
+  'remote-off': { kind: 'remote_off' },
+  offline: { kind: 'offline', seen: Date.now() - 2 * HOUR },
+  'needs-update': { kind: 'needs_update' },
+  'not-let-in': { kind: 'joining' },
+  // Another computer of the account is ready: the window offers it by name.
+  'offline-offer': { kind: 'offline', seen: Date.now() - 21 * 60_000 },
 }
 
-/** The window's parts, made once for the frame. */
-function partsOf(state: ViewState) {
-  const store = createPageStore({ post: none, saved: null, save: none })
-  store.receive({ type: 'ops', ops: [{ op: 'snapshot', state }] })
-  const keeping = memory()
-  return {
-    store,
-    docs: createDocsStore(keeping, 'docs', none),
-    layout: createLayoutStore(keeping, 'layout'),
-  }
+/** The frames of the computer the host runs itself (the Mac app's): its remote access, and whether
+ *  its first-run step was answered. */
+const HERE: Readonly<Record<string, { readonly on: boolean; readonly asked: boolean }>> = {
+  'this-off': { on: false, asked: true },
+  'this-on': { on: true, asked: true },
+  'first-run': { on: false, asked: false },
 }
 
-function NoProject({ state }: { readonly state: ViewState }) {
+/** What a frame of the host's own computer adds to the state: signed in, its remote access. */
+function remoteOf(name: string): Partial<ViewState> {
+  const here = HERE[name]
+  if (here === undefined) return {}
+  const remote = here.on
+    ? { on: true, link: 'connected' as const }
+    : { on: false, link: 'offline' as const }
+  const signed = { state: 'signedIn' as const, email: 'ana@example.com', remote }
+  const flags = here.asked ? { 'remote-access.asked': true as const } : {}
+  return { account: { ...listState(0).account, ...signed }, flags }
+}
+
+/** The Mac app's own computer, as its window lists it: this computer, by its own socket. */
+const thisSlot = (): MachinesSlot => ({
+  list: [{ id: 'm1', name: 'Studio', detail: '', way: 'this', version: '0.11.0' }],
+  current: 'm1',
+  pick: none,
+  self: 'This Mac',
+  // Where the host's account opens its computers from another device, as a release names it.
+  opensAt: 'https://code.localix.ai',
+})
+
+/** The host's list in a frame that has one: the computers' frames, else none. */
+const slotOf = (name: string): MachinesSlot | undefined => {
+  if (name === 'computers') return computersSlot({ kind: 'ready' })
+  if (name in HERE) return thisSlot()
+  const away = AWAY[name]
+  if (away === undefined) return undefined
+  return name === 'offline-offer' ? computersSlot(away, { kind: 'ready' }) : computersSlot(away)
+}
+
+function NoProject({
+  state,
+  machines,
+  keeper,
+}: {
+  readonly state: ViewState
+  readonly machines?: MachinesSlot
+  /** The Mac app's keeper of its engine, in the frames of its own computer. */
+  readonly keeper?: Keeper | undefined
+}) {
   const [{ store, docs, layout }] = useState(() => partsOf(state))
   const work = { store, folder: '', openProject: none, closeProject: none }
+  // The computer the window is on, named as the host's list names it where the frame has one.
+  const name = machines?.list[0]?.name ?? MACHINE
   return (
     <Workspace
       store={store}
@@ -103,10 +134,12 @@ function NoProject({ state }: { readonly state: ViewState }) {
       docs={docs}
       layout={layout}
       openProject={none}
-      machine={MACHINE}
+      machine={name}
+      {...(machines ? { machines } : {})}
+      {...(keeper ? { keeper } : {})}
       lead={
         <Crumbs
-          servers={[{ id: 'm1', name: MACHINE, detail: 'localixd' }]}
+          servers={[{ id: 'm1', name, detail: '' }]}
           server="m1"
           pickServer={none}
           addServer={none}
@@ -117,6 +150,18 @@ function NoProject({ state }: { readonly state: ViewState }) {
   )
 }
 
+/** The window with no project open, with the host's list where the frame has one. */
+function Framed(props: { readonly name: string; readonly query: URLSearchParams }) {
+  const state = stateOf(props.name, Date.now(), props.query.get('story'))
+  const machines = slotOf(props.name)
+  const keeper = props.name in HERE ? KEEPER : undefined
+  return machines ? (
+    <NoProject state={state} machines={machines} keeper={keeper} />
+  ) : (
+    <NoProject state={state} />
+  )
+}
+
 /** The window's states a frame draws (its address's `window=`). */
 export type WindowState =
   | 'skeleton'
@@ -124,6 +169,16 @@ export type WindowState =
   | 'no-project'
   | 'no-project-connecting'
   | 'no-project-folded'
+  | 'remote-off'
+  | 'offline'
+  | 'needs-update'
+  | 'not-let-in'
+  | 'offline-offer'
+  | 'computers'
+  | 'this-off'
+  | 'this-on'
+  | 'first-run'
+  | AwayName
 
 export function drawWindow(root: HTMLElement, name: string, query: URLSearchParams): void {
   root.className = 'lx-ground lx-viewport'
@@ -132,8 +187,10 @@ export function drawWindow(root: HTMLElement, name: string, query: URLSearchPara
       <WindowSkeleton />
     ) : name === 'skeleton-kept' ? (
       <WindowSkeleton at={{ machine: MACHINE, project: CWD.split('/').at(-1) ?? null }} />
+    ) : isAway(name) ? (
+      <AwayWindow name={name} />
     ) : (
-      <NoProject state={stateOf(name, Date.now(), query.get('story'))} />
+      <Framed name={name} query={query} />
     )
   createRoot(root).render(drawn)
   void (name === 'no-project-folded' ? foldSide() : Promise.resolve()).then(() => play(query, []))

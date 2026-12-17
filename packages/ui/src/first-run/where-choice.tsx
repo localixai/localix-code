@@ -21,15 +21,13 @@ export interface WhereChoiceProps {
 
 /** One way, as a row: its glyph, what it is, and what it means in one sentence. Every
  *  first screen's choice is drawn with it (a new chat with no project: its projects too). */
-export function Way(props: {
+function Way(props: {
   /** Its glyph. */
   readonly icon: IconName
   readonly title: string
   readonly about: string
-  /** What a press does; none, the card only says something (a machine that comes by itself). */
-  readonly choose?: () => void
-  /** Something is awaited of it: its glyph breathes softly, still under reduced motion. */
-  readonly waiting?: boolean
+  /** What a press does. */
+  readonly choose: () => void
 }) {
   const { icon, title, about, choose } = props
   const face = (
@@ -41,12 +39,6 @@ export function Way(props: {
       <span className="lx-where-way-about">{about}</span>
     </>
   )
-  if (choose === undefined)
-    return (
-      <div className="lx-where-way" role="status" data-waiting={props.waiting ? '' : undefined}>
-        {face}
-      </div>
-    )
   return (
     <button
       type="button"

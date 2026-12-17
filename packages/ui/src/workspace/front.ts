@@ -139,7 +139,7 @@ export function useTerminals(
   )
   const ask = (cwd: string, placed: Placed) => {
     if (shellOff) return explain(true)
-    if (!ready) return showToast('The machine is not connected yet', 'error')
+    if (!ready) return showToast('The computer is not connected yet', 'error')
     const size = fitTerminal(800, 480, terminalFont())
     asked.ask(placed, (pane) => host.post({ type: 'term.new', pane, cwd, ...size }))
   }

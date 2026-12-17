@@ -8,6 +8,8 @@
  */
 import type { HarnessRef, HarnessView, OptionView } from '@localix-code/contracts'
 
+import { stateSaid } from '../../home/harness-state.ts'
+
 export interface HarnessTab {
   readonly id: string
   readonly name: string
@@ -79,7 +81,7 @@ function tabOf(
     name,
     icon: harness?.icon ?? null,
     available,
-    hint: available ? null : `${name} is ${harness?.state ?? 'unavailable'}`,
+    hint: available ? null : `${name} is ${stateSaid(harness?.state ?? 'unavailable')}`,
   }
 }
 

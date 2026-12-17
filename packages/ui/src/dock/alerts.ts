@@ -1,12 +1,16 @@
 /**
  * Where what is said over the composer comes from, first that has something: the agent wants a
- * sign-in (read from its state, `view.agents.signedIn`, so it is offered before anything is sent
- * and goes by itself once the agent says it is signed in), the page's own (a chat that did not
+ * sign-in, or one is under way (read from its state, `view.agents.signedIn` and `busy`, so it is
+ * offered before anything is sent, never worded by a refusal of what was sent meanwhile, and goes
+ * by itself once the agent says it is signed in; a failure of an agent whose sign-in is not known
+ * asks it how it stands), the page's own (a chat that did not
  * start), the chat's live failure (Retry when its message can be sent again), a plan limit near
  * (Details, and × until the figure changes). Each decides its words, its tone and its action; the
  * line draws them alike (`alert-line.tsx`).
  */
 import type {
+  AgentAction,
+  AgentsView,
   HarnessId,
   HarnessView,
   Item,
@@ -16,7 +20,7 @@ import type {
 } from '@localix-code/contracts'
 import type { Level } from '@localix-code/view'
 import { level, warningWindow, warningWords } from '@localix-code/view'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { useShowUsage } from '../home/history.tsx'
 import { useHost } from '../host.tsx'
@@ -24,6 +28,25 @@ import { liveError } from '../lib/live-error.ts'
 import { newPromptKey } from '../lib/prompt-key.ts'
 import { useSignIn } from '../session/items/use-sign-in.ts'
 import type { Alert, AlertTone } from './alert.ts'
+
+/** What an agent's own change says of its sign-in: one under way. */
+const SIGNING: { readonly [A in AgentAction]: boolean } = {
+  add: false,
+  remove: false,
+  signin: true,
+  signout: false,
+}
+
+/** Which sign-in states the page does not know an agent's sign-in by: a failure then asks. */
+const UNKNOWN: { readonly [S in SignInState]: boolean } = {
+  authenticated: false,
+  unauthenticated: false,
+  not_required: false,
+  unknown: true,
+}
+
+/** Said while the agent's sign-in is under way, as its row says it. */
+const FINISHING = 'Waiting for you to finish there…'
 
 /** Which sign-in states the composer offers a sign-in for. */
 const OFFERS: { readonly [S in SignInState]: boolean } = {
@@ -45,6 +68,8 @@ export interface AlertInputs {
   readonly harness: { readonly id: HarnessId; readonly name: string } | null
   readonly harnesses: readonly HarnessView[]
   readonly signedIn: Readonly<Record<HarnessId, SignInState>>
+  /** What is being done to each agent (`AgentsView.busy`): a sign-in under way is said as such. */
+  readonly busy?: AgentsView['busy']
   /** The chat whose failure may be live, with its own items; null for a new chat. */
   readonly chat: { readonly id: SessionId; readonly items: readonly Item[] } | null
   /** No turn runs and nothing asks. */
@@ -54,20 +79,42 @@ export interface AlertInputs {
   readonly page: Alert | null
 }
 
+/** The agent's sign-in as the page holds it, never as a refusal words it: not signed in, or
+ *  signing in (the sign-in alert says either before anything else); else none. */
 function useSignInAlert(inputs: AlertInputs): Alert | null {
   const { harness, harnesses, signedIn } = inputs
   const signable = harnesses.some((each) => each.id === harness?.id && each.signIn.length > 0)
   const signIn = useSignIn(signable)
   const state = harness ? signedIn[harness.id] : undefined
-  if (!harness || state === undefined || !OFFERS[state]) return null
+  const doing = harness ? inputs.busy?.[harness.id] : undefined
+  const signing = doing !== undefined && SIGNING[doing]
+  if (!harness || (!signing && (state === undefined || !OFFERS[state]))) return null
+  const aside = signing ? FINISHING : signIn ? null : 'sign in where it runs'
   return {
     tone: 'offer',
     icon: 'shield',
     text: `${harness.name} is not signed in`,
-    aside: signIn ? null : 'sign in where it runs',
-    action: signIn ? { label: 'Sign In', run: signIn } : null,
+    aside,
+    action: signIn && !signing ? { label: 'Sign In', run: signIn } : null,
     hide: null,
   }
+}
+
+/** A failure of an agent whose sign-in the page does not know: the agent is asked how it stands
+ *  (`agent.check`), once for each failure, so a sign-in it needs is said from its state. */
+function useAskOnFailure(inputs: AlertInputs, failed: Alert | null): void {
+  const host = useHost()
+  const asked = useRef<string | null>(null)
+  const { harness } = inputs
+  // Only an agent that signs in at all can need one.
+  const signs = inputs.harnesses.some((each) => each.id === harness?.id && each.signIn.length > 0)
+  const unknown = harness !== null && UNKNOWN[inputs.signedIn[harness.id] ?? 'unknown']
+  const key = harness !== null && signs && unknown && failed ? `${harness.id}|${failed.text}` : null
+  useEffect(() => {
+    if (key === null || harness === null || asked.current === key) return
+    asked.current = key
+    host.post({ type: 'agent.check', id: harness.id })
+  })
 }
 
 function useFailureAlert(inputs: AlertInputs): Alert | null {
@@ -119,5 +166,6 @@ export function useAlert(inputs: AlertInputs): Alert | null {
   const signIn = useSignInAlert(inputs)
   const failure = useFailureAlert(inputs)
   const plan = usePlanAlert(inputs.limits)
+  useAskOnFailure(inputs, inputs.page ?? failure)
   return signIn ?? inputs.page ?? failure ?? plan
 }

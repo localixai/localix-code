@@ -5,7 +5,8 @@
  * switches among all of them as one, the address keeps which is open, and the window knows how to
  * reach it. Pure: the lists come in.
  */
-import type { AccountMachine } from '../account-machines.ts'
+import type { Computer, ComputerState } from '@localix-code/contracts'
+
 import { relayEntry } from '../machine-list.ts'
 
 const MACHINE_KINDS = ['phone', 'account'] as const
@@ -22,6 +23,8 @@ export interface ListedMachine {
   readonly detail: string
   /** Where its projects start; empty where the machine says (an account's machine). */
   readonly root: string
+  /** An account's computer's state (TERM-150); none for a server of this phone. */
+  readonly state?: ComputerState
 }
 
 /** Where new chats start on a server of this phone: its system's home. */
@@ -40,7 +43,7 @@ export function keyOf(key: string): { readonly kind: MachineKind; readonly own: 
 /** What the list is made of: each kind's own, a phone server with its state said. */
 export interface MachineSources {
   readonly phone: readonly { readonly id: string; readonly name: string; readonly status: string }[]
-  readonly account: readonly AccountMachine[]
+  readonly account: readonly Computer[]
 }
 
 /** The one list: this phone's servers first, then the account's machines. */
@@ -59,11 +62,17 @@ export function listMachines({ phone, account }: MachineSources): ListedMachine[
     ...phone.map((each) =>
       row('phone', each.id, { name: each.name, detail: each.status, root: PHONE_HOME }),
     ),
-    // The one entry of an account's machine (`machine-list.ts`): its name, where it is and its
-    // folder; the phone's rows say neither its version nor when it was seen.
+    // The one entry of an account's computer (`machine-list.ts`): its name, where it is, its
+    // folder and its state; the phone's rows say neither its version nor when it was seen.
     ...account.map((each) => {
-      const { name, detail, root } = relayEntry(each)
-      return row('account', each.device, { name, detail, root })
+      const entry = relayEntry(each, { joining: null, tooOld: false })
+      const { name, detail, root } = entry
+      return row('account', each.device, {
+        name,
+        detail,
+        root,
+        ...(entry.state ? { state: entry.state } : {}),
+      })
     }),
   ]
 }

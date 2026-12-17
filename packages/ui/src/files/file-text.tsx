@@ -10,6 +10,7 @@ import { SkeletonRows } from '../controls/skeleton.tsx'
 import { fileCode } from '../lib/code-text.ts'
 import { CodeView } from '../session/tools/code-view.tsx'
 import { Markdown } from '../session/items/markdown.tsx'
+import { MachineWait } from '../home/machine-wait.tsx'
 
 /** A file to show: its text, or one line on why there is none; null while it is read. */
 export type FileShown = { readonly text: string } | { readonly note: string } | null
@@ -31,9 +32,11 @@ export function FileText({ path, shown, view = 'preview' }: FileTextProps) {
   // While the file is read, its lines wait as the editor's do.
   if (shown === null)
     return (
-      <div className="px-3 py-3">
-        <SkeletonRows count={8} />
-      </div>
+      <MachineWait>
+        <div className="px-3 py-3">
+          <SkeletonRows count={8} />
+        </div>
+      </MachineWait>
     )
   if ('note' in shown) return <p className="px-4 py-3 text-sm text-text-faint">{shown.note}</p>
   if (view === 'preview' && isMarkdown(path)) {

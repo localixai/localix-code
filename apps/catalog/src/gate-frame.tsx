@@ -2,11 +2,11 @@
  * The sign-in-first steps alone (`?gate=<step>`, TERM-122), as a host shows them before its
  * window: each place of the account gate (`AccountGate`: the ways in, the wait, a stop), the
  * join's dialog the window shows over itself as this device is let in (`JoinAsk`: before and after
- * its code, and stopped), and the new chat of an account with no machine yet (`InstallFirst`),
+ * its code, and stopped), and the new chat of an account with no computer (`AddComputer`),
  * over the whole frame. Presses go nowhere.
  */
 import type { GateStage, JoinStage } from '@localix-code/ui'
-import { AccountGate, InstallFirst, JoinAsk } from '@localix-code/ui'
+import { AccountGate, AddComputer, JoinAsk } from '@localix-code/ui'
 import { createRoot } from 'react-dom/client'
 
 const none = () => undefined
@@ -57,8 +57,7 @@ function drawn(step: string) {
   if (stage) return <AccountGate stage={stage} />
   const join = JOINS[step]
   if (join) return <JoinAsk stage={join} self="this browser" hide={none} />
-  const offline = step === 'offline' ? ['okak’s MacBook Pro'] : []
-  return <InstallFirst offline={offline} add={none} />
+  return <AddComputer />
 }
 
 export function drawGate(root: HTMLElement, step: string): void {

@@ -179,6 +179,8 @@ describe("the Web's image", () => {
       'wss://$host',
       'ws://127.0.0.1:*',
       'ws://localhost:*',
+      // The page's errors (`app/.env.production` names the project; `page-errors.test.ts`).
+      'https://o4512579280371712.ingest.de.sentry.io',
     ])
   })
 })

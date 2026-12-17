@@ -32,6 +32,8 @@ import { UsageRing } from './usage-ring.tsx'
 import { useToolbarFit } from './use-toolbar-fit.ts'
 import { newPromptKey } from '../lib/prompt-key.ts'
 import { usePhoneWindow } from '../lib/screen.ts'
+import { MachineWait } from '../home/machine-wait.tsx'
+import { RemoteSwitch } from './remote-switch.tsx'
 
 /** What the toolbar knows of a new chat beyond its options. */
 export interface DraftSlot {
@@ -149,7 +151,9 @@ export function Toolbar(props: ToolbarProps) {
             role="status"
             aria-label="Loading models"
           >
-            <SkeletonBar width="5.5rem" height={10} />
+            <MachineWait say="nothing">
+              <SkeletonBar width="5.5rem" height={10} />
+            </MachineWait>
           </span>
         ) : null}
         {plan.mode ? (
@@ -183,6 +187,7 @@ export function Toolbar(props: ToolbarProps) {
         ) : null}
         <Tags plan={plan} forms={form} open={() => setTuning(true)} />
       </div>
+      <RemoteSwitch />
       <UsageRing usage={session.usage} compact={draft ? null : compact} />
       <SendButton {...send} />
       <RowMeasure ref={fit.measure} plan={plan} />

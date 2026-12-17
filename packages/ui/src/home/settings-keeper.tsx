@@ -1,14 +1,15 @@
 /**
- * Settings' localixd where the host's app keeps it (`Slots.keeper`): which copy the chats speak to,
- * where it is from and its path, the last update that failed, Show in Finder and Restart localixd
- * (its shared daemon stopped, so the next connection starts it anew: the repair); when there is
- * none, Install localixd; and Check for Updates with what it came to. A secondary action is an icon
- * alone, its words its tooltip.
+ * Settings' localixd where the host's app keeps it (`Slots.keeper`), on This Computer's page: Check
+ * for Updates with what it came to and the last update that failed; while there is no copy, its
+ * setting up (Set Up). The engine's state and its Restart are the page's own first line
+ * (`machine-section.tsx`), said once; the copy the chats use, where it is from, is a row under
+ * Advanced (`KeptCopyRow`) that shows it in the Finder.
  */
 import { SettingsRow } from '@localix-code/ui-kit'
 import { useState, useSyncExternalStore } from 'react'
 
-import { Button, IconButton } from '../controls/button.tsx'
+import { Button } from '../controls/button.tsx'
+import { Row } from './daemon-rows.tsx'
 import type { Keeper, KeeperTold } from './keeper.ts'
 import { capital, keeperTitle, updatedWords } from './keeper.ts'
 
@@ -54,15 +55,17 @@ export function checkForUpdates(keeper: Keeper): void {
 const said = (one: Asked): string | null =>
   one === null ? null : 'busy' in one ? one.busy : one.said
 
-/** The copy's line under the title: where it is from and its path, or what to do with none. */
-function CopyHint({ told }: { readonly told: KeeperTold }) {
-  const used = told.used
-  if (used === null)
-    return told.looking ? null : <>Localix Code installs the signed release into ~/.localixd.</>
+/** The copy the chats use, under This Computer's Advanced: where it is from, shown in the
+ *  Finder; nothing while there is none. */
+export function KeptCopyRow(props: { readonly keeper: Keeper; readonly told: KeeperTold }) {
+  const used = props.told.used
+  if (used === null) return null
   return (
-    <>
-      {capital(used.from)}: <span className="lx-pref-path">{used.shown}</span>
-    </>
+    <Row
+      name="Show Copy in Finder"
+      detail={capital(used.from)}
+      open={() => void props.keeper.reveal()}
+    />
   )
 }
 
@@ -76,27 +79,21 @@ export function KeeperRows(props: { readonly keeper: Keeper; readonly told: Keep
   const line = said(asked) ?? said(check) ?? told.failed
   return (
     <>
-      <SettingsRow label={keeperTitle(told)} hint={<CopyHint told={told} />} inline>
-        {found ? (
-          <span className="lx-keeper-acts">
-            <IconButton icon="folder" label="Show in Finder" onClick={() => void keeper.reveal()} />
-            <IconButton
-              icon="retry"
-              label="Restart localixd"
-              disabled={working}
-              onClick={() => ask('Restarting localixd…', () => keeper.restart().then(() => null))}
-            />
-          </span>
-        ) : (
+      {found ? null : (
+        <SettingsRow
+          label={keeperTitle(told)}
+          hint={told.looking ? null : 'Localix Code sets up what runs your agents by itself.'}
+          inline
+        >
           <Button
             look="ink"
             disabled={working || told.looking}
-            onClick={() => ask('Installing localixd…', () => keeper.install().then(() => null))}
+            onClick={() => ask('Setting Up…', () => keeper.install().then(() => null))}
           >
-            Install localixd
+            Set Up
           </Button>
-        )}
-      </SettingsRow>
+        </SettingsRow>
+      )}
       {found ? (
         <SettingsRow
           label="Updates"
@@ -107,7 +104,10 @@ export function KeeperRows(props: { readonly keeper: Keeper; readonly told: Keep
                 told.failed !== null && line === told.failed ? 'lx-pref-failed' : undefined
               }
             >
-              {line ?? 'Localix Code keeps the copy it installed up to date.'}
+              {line ??
+                (told.installing === null
+                  ? 'Localix Code keeps the copy it installed up to date.'
+                  : 'Updating…')}
             </span>
           }
           inline

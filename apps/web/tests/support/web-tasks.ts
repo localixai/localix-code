@@ -24,7 +24,7 @@ export interface Seen {
   tasks: Record<string, { title: string; revision: number }>
   taskViews: Record<string, { links: unknown[]; chat: string | null; title: string }>
   taskStatus: {
-    opened: { task: string; epoch: number } | null
+    opened: { task: string; epoch: number; resource: { kind: string } | null } | null
     problem: string | null
     catchingUp: boolean
   } | null

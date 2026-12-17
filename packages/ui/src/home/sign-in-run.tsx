@@ -147,7 +147,7 @@ function LoopbackNote({ page }: { readonly page: SignInPage }) {
   if (!page.loopback || machine === null) return null
   return (
     <p className="lx-signin-note" role="note">
-      This way finishes on {machine} itself: open the page in a browser on that machine.
+      This way finishes on {machine} itself: open the page in a browser on that computer.
     </p>
   )
 }

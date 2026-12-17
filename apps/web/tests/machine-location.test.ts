@@ -160,3 +160,46 @@ test('an old address whose parts are not ids is no place, never read into one', 
   expect(machineLocation(MACHINES, page.at).route.named).toBe(false)
   expect(page.shown()).toBe('https://code.test/#/machines/m1/projects/p1')
 })
+
+/** The account's computers as the window lists them: each with its state. */
+const ready = { kind: 'ready' } as const
+const offline = { kind: 'offline', seen: 1 } as const
+const COMPUTERS = [
+  { id: 'vm', root: '', state: offline },
+  { id: 'mac', root: '', state: ready },
+  { id: 'box', root: '', state: { kind: 'remote_off' } as const },
+]
+
+test('with no place named, a computer that is ready is opened over one that is not', () => {
+  const where = machineLocation(COMPUTERS, here('https://code.test/').at)
+  expect(where.machine.id).toBe('mac')
+})
+
+test('the computer this device used last is opened while it can be reached', () => {
+  const two = [...COMPUTERS, { id: 'desk', root: '', state: ready }]
+  const kept = { 'localix.preview.active.vm': 'desk' }
+  expect(machineLocation(two, here('https://code.test/', kept).at).machine.id).toBe('desk')
+})
+
+test('the computer used last that cannot be reached gives way to one that is ready', () => {
+  const kept = { 'localix.preview.active.vm': 'box' }
+  expect(machineLocation(COMPUTERS, here('https://code.test/', kept).at).machine.id).toBe('mac')
+})
+
+test('with none ready, the computer used last is opened, so its words are about the one known', () => {
+  const none = COMPUTERS.map((each) => ({ ...each, state: offline }))
+  const kept = { 'localix.preview.active.vm': 'box' }
+  expect(machineLocation(none, here('https://code.test/', kept).at).machine.id).toBe('box')
+  expect(machineLocation(none, here('https://code.test/').at).machine.id).toBe('vm')
+})
+
+test('the computer used last is found however the list is ordered this time', () => {
+  const kept = { 'localix.preview.active.mac': 'box' }
+  const none = COMPUTERS.map((each) => ({ ...each, state: offline }))
+  expect(machineLocation(none, here('https://code.test/', kept).at).machine.id).toBe('box')
+})
+
+test('a computer the address names is opened as it is, reachable or not', () => {
+  const where = machineLocation(COMPUTERS, here('https://code.test/#/machines/vm').at)
+  expect(where.machine.id).toBe('vm')
+})

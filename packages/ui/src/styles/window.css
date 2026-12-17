@@ -43,7 +43,7 @@
 .lx-window-action,
 .lx-work-foot button,
 .lx-chat-tab,
-.lx-chat-tab button,
+.lx-chat-tab > [role='tab'],
 .lx-files-band,
 .lx-work-side .btn {
   display: flex;
@@ -276,7 +276,8 @@
   }
 }
 
-.lx-window :where(.lx-window-search, .lx-window-action, .lx-work-foot button, .lx-chat-tab button) {
+.lx-window
+  :where(.lx-window-search, .lx-window-action, .lx-work-foot button, .lx-chat-tab > [role='tab']) {
   appearance: none;
   border: 0;
   background: transparent;

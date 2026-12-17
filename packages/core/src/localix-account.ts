@@ -17,6 +17,7 @@ import type {
 import { ACCOUNT_STATES, TRUST_STANDINGS } from '@localix-code/contracts'
 
 import { onShellIntent } from './devices.ts'
+import { onRemoteSet, remoteOf } from './remote-access.ts'
 import { refused } from './errors.ts'
 import type { Answers } from './answers.ts'
 import type { CallError } from './link.ts'
@@ -76,6 +77,7 @@ function authOf(payload: unknown): Partial<LocalixAccountView> {
     issuer: str(account, 'issuer'),
     attempt: begun,
     problem,
+    remote: remoteOf(body),
   }
 }
 
@@ -290,6 +292,7 @@ const ACTS: Acts = {
       { device: intent.device, name: intent.name },
       { kind: 'trust', what: 'The device could not be renamed', rid: null },
     ),
+  'remote.set': (tx, intent) => onRemoteSet(tx, intent.on),
 }
 
 export function onAccountIntent(tx: Tx, intent: AccountIntent): void {

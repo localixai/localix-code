@@ -5,9 +5,12 @@
  * order, then the offline ones; browsers and phones are the account's devices, not machines, and
  * stay on the account's page. Any number of machines: the list is filtered by a query, never cut.
  */
-import type { AccountDeviceView } from '@localix-code/contracts'
+import type { AccountDeviceView, ComputerStateKind } from '@localix-code/contracts'
+import { answersNow } from '@localix-code/contracts'
 
-import { entrySaid, WAY_WORDS } from './machine-list.ts'
+import { ago } from '../home/app-updates.ts'
+import { STATE_WORD } from '../home/machine-words.ts'
+import { entrySaid } from './machine-list.ts'
 import type { MachineEntry } from './machine-list.ts'
 
 /** Devices that run no localixd of their own: the account's, not machines. */
@@ -40,6 +43,35 @@ export const REACHED: { readonly [S in MachineStatus]: boolean } = {
   offline: false,
 }
 
+/** Whether a computer in each state can be reached now (TERM-150). */
+const STATE_STATUS: { readonly [K in ComputerStateKind]: MachineStatus } = {
+  ready: 'online',
+  remote_off: 'offline',
+  offline: 'offline',
+  needs_update: 'online',
+  joining: 'online',
+  not_let_in: 'online',
+}
+
+/** A computer of the account's list as a row: its state in words, and when it was last seen
+ *  while away; never the way to it or its version. */
+function computerRow(entry: MachineEntry, current: string, now: number): MachineRow | null {
+  const { state } = entry
+  if (state === undefined) return null
+  // "In use" is for the computer in use that answers; one that cannot says its state, as the
+  // window does.
+  const here = entry.id === current && answersNow(state)
+  const seen = 'seen' in state && state.seen !== null ? `Last seen ${ago(state.seen, now)}` : ''
+  return {
+    id: entry.id,
+    name: entry.name,
+    status: here ? 'here' : STATE_STATUS[state.kind],
+    word: here ? STATUS_WORDS.here : STATE_WORD[state.kind],
+    said: seen,
+    entry,
+  }
+}
+
 /** Whether a status is the machine in use's. */
 export const IN_USE: { readonly [S in MachineStatus]: boolean } = {
   here: true,
@@ -53,6 +85,14 @@ export function machineRows(
   current: string,
   now: number,
 ): readonly MachineRow[] {
+  // The account's computers say their own state; nothing of the log is added beside them.
+  if (list.length > 0 && list.every((entry) => entry.state !== undefined)) {
+    const rows = list.flatMap((entry) => computerRow(entry, current, now) ?? [])
+    return [
+      ...rows.filter((row) => row.id === current),
+      ...rows.filter((row) => row.id !== current),
+    ]
+  }
   const reached = list.map((entry): MachineRow => {
     const status: MachineStatus = entry.id === current ? 'here' : 'online'
     return {
@@ -95,19 +135,15 @@ export const isOwn = (row: MachineRow): boolean =>
   row.entry !== undefined && row.entry.way !== 'relay' && row.entry.way !== 'direct'
 
 /**
- * A machine's one line under its name on a phone's list, in words: its state first (a phone's
- * own server says its own: Running, Stopped, Installing 40%), then for a machine reached from
- * afar the way to it and its localixd.
+ * A machine's one line under its name on a list, in words: its state (a phone's own server says
+ * its own: Running, Stopped, Installing 40%), never the way to it, an engine's version or an id
+ * (TERM-150: those are under a computer's Advanced).
  */
 export function rowLine(row: MachineRow): string {
   const entry = row.entry
   if (entry === undefined) return STATUS_WORDS.offline
+  // A computer of the account's list says its state, and when it was last seen while away.
+  if (entry.state !== undefined) return [row.word, row.said].filter(Boolean).join(' · ')
   if (entry.way === 'phone') return entry.detail || STATUS_WORDS.online
-  return [
-    STATUS_WORDS.online,
-    WAY_WORDS[entry.way],
-    entry.version === undefined ? null : `localixd ${entry.version}`,
-  ]
-    .filter((part) => part !== null)
-    .join(' · ')
+  return row.word
 }

@@ -134,6 +134,8 @@ impl Platform for Macos {
         match event {
             // The app's icon pressed: the windows put away come back, others in sight or not.
             RunEvent::Reopen { .. } => presence::reopened(app),
+            // The app's own link pressed (a browser's Open Localix Code): its window in front.
+            RunEvent::Opened { urls } => presence::opened(app, urls),
             RunEvent::ExitRequested { .. } => placement::keep_all(app),
             _ => {}
         }

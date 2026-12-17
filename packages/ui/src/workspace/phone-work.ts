@@ -12,10 +12,11 @@
 import { chatName } from './window-title.ts'
 import type { Route, ViewState } from '@localix-code/contracts'
 
+import type { Slots } from '../slots.tsx'
 import type { Doc } from './docs.ts'
 import { byKind, docKey, frontOf } from './docs.ts'
 import type { Front, Work } from './front.ts'
-import { usePhoneBack } from './phone-back.ts'
+import { usePhoneLayers } from './phone-layers.ts'
 import { backPlaces, usePlacesOver } from './places-over.ts'
 import { leavesOf } from './pane-tree.ts'
 import { frontSplit, paneStepped } from './splits.ts'
@@ -88,7 +89,8 @@ export function stepOf(
 export const pageDoc = (work: Work['docs'], chatFront: boolean): Doc | null =>
   chatFront ? null : frontOf(work)
 
-/** The phone's sheet over the chat and its Back, with the drawer's and the history's steps. */
+/** The phone's sheet over the chat, and the hook every sheet and dialog of the window reports
+ *  itself through (`Slots.useLayer`), each layer a step of Back. */
 export function usePhoneWork(at: {
   readonly phone: boolean
   readonly drawer: Drawer
@@ -98,24 +100,24 @@ export function usePhoneWork(at: {
   readonly changed: readonly string[]
   /** One of the app's pages (Settings) stands over the chat as the side's layer. */
   readonly layer: boolean
-}): PhonePage | null {
+}): { readonly page: PhonePage | null; readonly useLayer: Slots['useLayer'] } {
   const { phone, drawer, front } = at
   const placesOver = usePlacesOver()
   const doc = phone ? pageDoc(at.work.docs, front.chatFront) : null
-  // The sheet stands over the drawer it was opened from, so Back shuts the sheet first and leaves
-  // the drawer as it was (on Git, where the person was).
+  // The document's sheet stands over the drawer it was opened from: it is one of the window's
+  // sheets (`phone-layers.ts`), so Back shuts it first and leaves the drawer as it was (on Git,
+  // where the person was). The app's page (Settings, its section) is a step of the window's
+  // route, under these: Back takes the sheets and the drawer off first, then goes where the
+  // entry before names.
   const back = front.toChat
-  // The app's page (Settings, its section) is a step of the window's route, under these: Back
-  // takes the drawer and the sheet off first, then goes where the entry before names.
-  usePhoneBack(phone, [
+  const useLayer = usePhoneLayers(phone, [
     { open: drawer.open, close: () => drawer.set(false) },
     // A page of places over the drawer's pages: Back shows the one before it, then the drawer.
     { open: drawer.open && placesOver, close: backPlaces },
-    { open: doc !== null, close: back },
   ])
-  if (doc === null) return null
+  if (doc === null) return { page: null, useLayer }
   const steps = paneStepsOf(at.work) ?? diffStepsOf(doc, at.changed, at.front, at.work)
-  return { doc, back, steps }
+  return { page: { doc, back, steps }, useLayer }
 }
 
 /** A split's pane on its page: its place among the split's panes, and the step to the next. */

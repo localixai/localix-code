@@ -4,10 +4,12 @@
 //! into the Dock WebKit would stop its page, and a chat's or a terminal's work in it with it; with
 //! no window left in sight the keys go back to the app the person was in. Only the app's icon
 //! (the Dock, the Finder) brings the windows put away back: an agent's work in a window never
-//! shows it or brings the app forward. Quit (⌘Q, the table's `quit`) ends the app, each window's
-//! place kept first (`placement.rs`).
+//! shows it or brings the app forward, and so does the app's own link that opens a place in it
+//! (`ai.localix.code://settings/…`, a browser's Open Localix Code), which the person pressed: the
+//! page shows the place (`app-links.ts`). Quit (⌘Q, the table's `quit`) ends the app, each
+//! window's place kept first (`placement.rs`).
 
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, Url};
 
 use super::placement;
 use super::windows::in_front;
@@ -16,6 +18,32 @@ use super::windows::in_front;
 pub(super) const COLLAPSE: &str = "collapse";
 /// The shortcut table's Quit.
 pub(super) const QUIT: &str = "quit";
+
+/// The app's scheme, which a sign-in also comes back by (`tauri.macos.conf.json`).
+const SCHEME: &str = "ai.localix.code";
+/// The first part of the app's own links that open a place in its window.
+const PLACE: &str = "settings";
+
+/// Whether `url` is the app's own link to a place in its window, not a sign-in coming back.
+pub(super) fn opens_place(url: &Url) -> bool {
+    url.scheme() == SCHEME && url.host_str() == Some(PLACE)
+}
+
+/// The app opened by `urls`: a link to a place in it brings the windows put away back and the
+/// first window in front, where its page shows the place. Any other address (a sign-in coming
+/// back) moves no window.
+pub(super) fn opened(app: &AppHandle, urls: &[Url]) {
+    if !urls.iter().any(opens_place) {
+        return;
+    }
+    reopened(app);
+    let Some(main) = app.get_webview_window("main") else {
+        return;
+    };
+    if let Err(why) = main.show().and_then(|()| main.set_focus()) {
+        eprintln!("Localix Code: the window did not come in front: {why}");
+    }
+}
 
 /// Does the shell's own item `id`; answers whether it was one of them.
 pub(super) fn fired(app: &AppHandle, id: &str) -> bool {
@@ -67,5 +95,32 @@ pub(super) fn reopened(app: &AppHandle) {
     }
     if let Some(Err(why)) = first.map(|window| window.set_focus()) {
         eprintln!("Localix Code: the window did not come in front: {why}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    type Checked = Result<(), Box<dyn std::error::Error>>;
+
+    #[test]
+    fn the_remote_access_link_opens_a_place() -> Checked {
+        assert!(opens_place(&Url::parse(
+            "ai.localix.code://settings/remote"
+        )?));
+        Ok(())
+    }
+
+    #[test]
+    fn a_sign_in_coming_back_or_another_scheme_opens_none() -> Checked {
+        for text in [
+            "ai.localix.code://sign-in?code=1&state=2",
+            "https://settings/remote",
+            "ai.localix.code:settings",
+        ] {
+            assert!(!opens_place(&Url::parse(text)?), "{text}");
+        }
+        Ok(())
     }
 }

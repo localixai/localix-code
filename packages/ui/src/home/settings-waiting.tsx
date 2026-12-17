@@ -12,15 +12,25 @@ import type { ReactNode } from 'react'
 import { SkeletonBar, useArrives } from '../controls/skeleton.tsx'
 import { accountRead } from './account-foot.tsx'
 import type { SettingsPlace } from './settings-at.ts'
+import { MachineWait } from './machine-wait.tsx'
 
 /** Each row's label, of a length a label has: a bar's width in the text's own measure. */
 const WIDTHS = ['9rem', '6.5rem', '11rem', '8rem']
 
 export function SettingsWaiting(props: { readonly rows?: number }) {
   return (
+    <MachineWait>
+      <SettingsRowsWaiting rows={props.rows ?? 3} />
+    </MachineWait>
+  )
+}
+
+/** The section's rows at their height, each part a skeleton. */
+function SettingsRowsWaiting(props: { readonly rows: number }) {
+  return (
     <div className="lx-waiting" aria-busy="true">
       <SettingsSection>
-        {Array.from({ length: props.rows ?? 3 }, (_, index) => (
+        {Array.from({ length: props.rows }, (_, index) => (
           <SettingsRow
             key={index}
             label={<SkeletonBar width={WIDTHS[index % WIDTHS.length] ?? '8rem'} height={11} />}

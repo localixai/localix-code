@@ -60,10 +60,12 @@ describe('a chat started by its first prompt', () => {
         type: 'launch',
         key: KEY,
         session: null,
-        error: 'Refused: Invalid params (no such harness)',
+        error: 'Could not start the chat: Refused: Invalid params (no such harness)',
         signIn: false,
       },
     ])
+    // The host is told which request was refused and how, nothing of what it carried.
+    expect(driver.of('refused')).toEqual([{ kind: 'refused', method: 'session/new', code: -32602 }])
   })
 
   test('a session/new refused for want of a sign-in says so with the reason', () => {

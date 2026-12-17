@@ -1,6 +1,6 @@
 /**
- * While the host sets up localixd (installs, updates or starts it), what it is doing: "Setting up
- * localixd…", the step dim under it, and the ui's one progress bar, running without a measure. The step comes
+ * While the host sets up localixd (installs, updates or starts it), what it is doing: "Setting
+ * Up…" (no engine's name, TERM-150), the step dim under it, and the ui's one progress bar, running without a measure. The step comes
  * from the host's `setup` signal; null when nothing is being set up.
  */
 import { useEffect, useState } from 'react'
@@ -20,9 +20,9 @@ export function useSetupStep(): string | null {
 export function SetupProgress({ step }: { readonly step: string }) {
   return (
     <section className="lx-setup" role="status" aria-live="polite">
-      <p className="lx-setup-title">Setting up localixd…</p>
+      <p className="lx-setup-title">Setting Up…</p>
       <p className="lx-setup-step">{step}</p>
-      <ProgressBar share={null} label="Setting up localixd" />
+      <ProgressBar share={null} label="Setting up" />
     </section>
   )
 }

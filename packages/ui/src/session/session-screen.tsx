@@ -20,13 +20,16 @@ import { SessionScopeProvider } from './session-context.tsx'
 import { SubagentsProvider } from './subagents/subagents-context.tsx'
 import { steadyItems } from './steady-items.ts'
 import { Transcript } from './transcript.tsx'
+import { MachineWait } from '../home/machine-wait.tsx'
 
 /** Placeholders where the chat will stand. No head: the open chat has none (the host's title bar
  *  names it), so the screen does not lose a line as the chat arrives. */
 function Opening({ title }: { readonly title: string }) {
   return (
     <section className="lx-session lx-session-opening" aria-busy="true" aria-label={title}>
-      <OpeningLog />
+      <MachineWait>
+        <OpeningLog />
+      </MachineWait>
     </section>
   )
 }
@@ -104,6 +107,7 @@ export function SessionScreen({
             settings={state.settings}
             harnesses={state.connection.harnesses}
             signedIn={state.agents.signedIn}
+            busy={state.agents.busy}
             limits={limitsFor(state, harness?.id ?? null)}
           />
         </SubagentsProvider>

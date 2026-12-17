@@ -82,10 +82,10 @@ test('this device says where it stands in the account', async () => {
 test('a device waiting to be let in says so, with the code once there is one', async () => {
   const waiting = await draw({ ...IN, joining: { code: null } })
   expect(row('This browser')?.textContent).toContain('Waiting for approval')
-  expect(text()).toContain('Allow it in Localix Code on one of your machines.')
+  expect(text()).toContain('Allow it in Localix Code on one of your computers.')
   await waiting.end()
   const coded = await draw({ ...IN, joining: { code: '048 213' } })
-  expect(text()).toContain('Allow it on one of your machines when it shows 048 213.')
+  expect(text()).toContain('Allow it on one of your computers when it shows 048 213.')
   await coded.end()
 })
 

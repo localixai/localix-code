@@ -1,12 +1,12 @@
 /**
  * How a machine's link reads, in one vocabulary for every screen that says it (the machine's
- * page, About This Machine): one word and one line under it, from the connection's phase, the
+ * page, About This Computer): one word and one line under it, from the connection's phase, the
  * way to the machine and where this device's joining of the account stands. A machine reached
  * from afar is "Connecting…", never "Starting…" (that is a localixd of this computer coming up);
  * a device not yet let in waits for approval, and one refused says why. A machine that answers
  * and gave this device no role says so, and where a role is given.
  */
-import type { AccountState, Phase, ViewState } from '@localix-code/contracts'
+import type { AccountState, ComputerStateKind, Phase, ViewState } from '@localix-code/contracts'
 
 export interface MachineSaid {
   /** The state in a word or two. */
@@ -56,7 +56,7 @@ const IN: { readonly [S in AccountState]: boolean } = {
 }
 
 const NO_ROLE = 'Not allowed yet'
-const NO_ROLE_SAID = 'A device that manages this machine gives this one its role, in its Devices.'
+const NO_ROLE_SAID = 'A device that manages this computer gives this one its role, in its Devices.'
 
 export function machineSaid(state: ViewState, far: boolean): MachineSaid {
   const { phase } = state.connection
@@ -74,7 +74,7 @@ export function machineSaid(state: ViewState, far: boolean): MachineSaid {
     const name = 'Waiting for approval'
     return {
       name,
-      said: 'Allow this device in Localix Code on that machine',
+      said: 'Allow this device in Localix Code on that computer',
       link: name,
       waits: true,
     }
@@ -82,4 +82,52 @@ export function machineSaid(state: ViewState, far: boolean): MachineSaid {
   if (IN[account.state] && account.problem !== null)
     return { name: 'Not allowed yet', said: account.problem, link: 'Not allowed yet', waits: false }
   return plain
+}
+
+/** What a computer's state says in a place that has nothing of it yet: a title, the one thing to
+ *  do there (`name` is the computer's, `self` this device's: "this browser"), and the press that
+ *  does it where this device can (its request to join brought back). TERM-150. */
+interface Quiet {
+  readonly title: string
+  readonly hint: string
+  readonly act?: 'Show Request' | 'Ask Again'
+}
+
+type Said = (name: string, self: string, seen: string | null) => Quiet
+
+/** Each state's words; `ready` has none, since the place draws itself. */
+export const WAIT_WORDS: { readonly [K in ComputerStateKind]: Said | null } = {
+  ready: null,
+  remote_off: (name) => ({
+    title: 'Remote access is off',
+    hint: `Turn it on in Localix Code on ${name}.`,
+  }),
+  offline: (name, _self, seen) => ({
+    title: `${name} is offline`,
+    hint: `Open Localix Code on ${name}.${seen === null ? '' : ` Last seen ${seen}.`}`,
+  }),
+  needs_update: (name) => ({
+    title: `${name} needs an update`,
+    hint: `Update Localix Code on ${name}.`,
+  }),
+  joining: (name, self) => ({
+    title: `Waiting for ${name}`,
+    hint: `Allow ${self} in Localix Code on ${name}.`,
+    act: 'Show Request',
+  }),
+  not_let_in: (name, self) => ({
+    title: `${name} did not let ${self} in`,
+    hint: 'Ask again, and allow it there.',
+    act: 'Ask Again',
+  }),
+}
+
+/** A computer's state in a word or two, as its row in Settings › Computers says it. */
+export const STATE_WORD: { readonly [K in ComputerStateKind]: string } = {
+  ready: 'Online',
+  remote_off: 'Remote access off',
+  offline: 'Offline',
+  needs_update: 'Needs an update',
+  joining: 'Waiting for approval',
+  not_let_in: 'Not allowed',
 }

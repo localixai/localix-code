@@ -23,7 +23,7 @@ export const ROLES: readonly Choice<DeviceRole>[] = [
   {
     value: 'owner',
     label: 'Manage',
-    said: 'Everything in Work, plus a terminal, devices, agent sign-ins, this machine’s account and updates.',
+    said: 'Everything in Work, plus a terminal, devices, agent sign-ins, this computer’s account and updates.',
   },
 ]
 
@@ -38,14 +38,14 @@ export const SHELLS: readonly Choice<ShellRule>[] = [
   {
     value: 'ask',
     label: 'Ask',
-    said: 'Each terminal needs a yes from a device that manages this machine.',
+    said: 'Each terminal needs a yes from a device that manages this computer.',
   },
   {
     value: 'allow',
     label: 'Always',
     said: 'Opens a terminal without asking. It runs any command here, as you.',
   },
-  { value: 'deny', label: 'Never', said: 'Cannot open a terminal on this machine.' },
+  { value: 'deny', label: 'Never', said: 'Cannot open a terminal on this computer.' },
 ]
 
 /** A profile that is no role, in a row's words: let in by nobody yet, removed, or a profile of

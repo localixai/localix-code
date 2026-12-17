@@ -74,7 +74,7 @@ function Asking(props: FaceProps<'asking'>) {
     code === null ? 'localixd devices requests' : `localixd devices approve ${typedCode(code)}`
   const detail =
     code === null
-      ? `Your machines talk only to devices you allowed. Open Localix Code on ${where} to allow ${props.self}, or run this there.`
+      ? `Your computers talk only to devices you allowed. Open Localix Code on ${where} to allow ${props.self}, or run this there.`
       : `Allow it in Localix Code on ${where} when it shows this code, or run this there.`
   return (
     <Dialog

@@ -82,6 +82,14 @@ describe('the pane beside the rail', () => {
     )
   })
 
+  test('one whose own program is missing is not installed, which no reinstall mends', () => {
+    const missing = harness('codex-acp', 'Codex', 'missing')
+    expect(pane(CODEX, agents(), 3, [cli, missing])).toBe('not-installed')
+    expect(pane(CODEX, agents({ signedIn: { [CODEX]: 'unauthenticated' } }), 3, [missing])).toBe(
+      'not-installed',
+    )
+  })
+
   test('ready, signed in, with no model this chat can take: a chat with it', () => {
     expect(pane(CODEX, agents({ signedIn: { [CODEX]: 'authenticated' } }), 0)).toBe('new-chat')
   })
@@ -135,6 +143,10 @@ describe('the rail', () => {
   test('an agent not ready is greyed by its state; one signing in by that', () => {
     const broken = harness('localix-cli', 'Localix CLI', 'broken')
     expect(withAgents(named, agents(), [broken], null).tabs[0]?.hint).toBe('Localix CLI: is broken')
+    const missing = harness('localix-cli', 'Localix CLI', 'missing')
+    expect(withAgents(named, agents(), [missing], null).tabs[0]?.hint).toBe(
+      'Localix CLI: not installed',
+    )
     const signing = agents({ busy: { [CLI]: 'signin' } })
     expect(withAgents(named, signing, [cli], null).tabs[0]?.hint).toBe('Localix CLI: signing in')
   })

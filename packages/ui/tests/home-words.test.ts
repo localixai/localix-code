@@ -47,7 +47,6 @@ test('a log line shows its clock time and its fields after the event', () => {
 
 test('the facts leave out what the daemon did not say', () => {
   const facts = Object.fromEntries(factsOf(machine))
-  expect(facts['Remote']).toBe('Not linked')
   expect(facts['Updates']).toBe('By itself')
   expect(facts['Store']).toBe('Format 7, 2.5 MB')
   expect(facts['Listens on']).toBe('/Users/me/.localixd/daemon.sock')
@@ -55,14 +54,14 @@ test('the facts leave out what the daemon did not say', () => {
   expect(Object.fromEntries(factsOf({ ...machine, pid: 0 }))['Process']).toBeUndefined()
 })
 
-const remote = (state: string, url: string | null) =>
-  Object.fromEntries(factsOf({ ...machine, link: { state, url } }))['Remote']
-
-test('the link reads in words, with where to, and an unknown state as it came', () => {
-  expect(remote('up', 'https://r.example')).toBe('Linked, https://r.example')
-  expect(remote('down', null)).toBe('Linking again')
-  expect(remote('off', 'https://r.example')).toBe('Not linked')
-  expect(remote('paused', null)).toBe('paused')
+test('the facts say nothing of remote access: the switch over them says it, from the one model', () => {
+  // The engine's own link of the device log is not remote access (TERM-150): a computer that
+  // admits by the account reads "Not linked" there while its remote access is on.
+  for (const state of ['up', 'down', 'off'])
+    expect(
+      Object.fromEntries(factsOf({ ...machine, link: { state, url: 'https://r.example' } })),
+    ).not.toHaveProperty('Remote')
+  expect(Object.fromEntries(factsOf(machine))).not.toHaveProperty('Remote')
 })
 
 test('the agents read as two names and how many more', () => {

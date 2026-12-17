@@ -8,4 +8,4 @@ export { FirstHint, FirstHow, FirstMore, FirstPage, FirstStarting } from './firs
 export { FirstLook, FirstScreen } from './first-screen.tsx'
 export type { FirstScreenProps, OnThisPhone } from './first-screen.tsx'
 export type { FirstStep } from './first-steps.tsx'
-export { InstallFirst } from './install-first.tsx'
+export { AddComputer } from './add-computer.tsx'

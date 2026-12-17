@@ -18,6 +18,7 @@ import type { ListedMachine, MachineKind } from '../src/host/phone/machines.ts'
 import { listMachines } from '../src/host/phone/machines.ts'
 import { AGENT_MARKS } from '../src/host/phone/marks.ts'
 import { NO_NEWER, tooOldWay, updateLocalixd } from '../src/host/phone/too-old.ts'
+import { OPENS_AT } from '../src/host/account-place.ts'
 import { MachineApp } from '../src/window/machine-app.tsx'
 import type { Reaches } from './phone-reach.ts'
 import { reachOf } from './phone-reach.ts'
@@ -31,14 +32,15 @@ export function machinesNow(reaches: Reaches): ListedMachine[] {
   const { servers } = reaches.servers.snapshot()
   return listMachines({
     phone: servers.map((each) => ({ id: each.id, name: each.name, status: statusOf(each) })),
-    account: reaches.account?.opened()?.machines ?? [],
+    account: reaches.computers?.rows() ?? [],
   })
 }
 
-/** The list, kept in step with this phone's servers and the account. */
+/** The list, kept in step with this phone's servers and the account's computers. */
 function useMachines(reaches: Reaches): ListedMachine[] {
   useSyncExternalStore(reaches.servers.subscribe, reaches.servers.snapshot)
   useSyncExternalStore(reaches.account?.subscribe ?? none, reaches.account?.opened ?? nothing)
+  useSyncExternalStore(reaches.computers?.subscribe ?? none, reaches.computers?.rows ?? nothing)
   return machinesNow(reaches)
 }
 
@@ -99,6 +101,7 @@ function machinesOf(
       return found?.kind === 'phone' ? own(found.own) : null
     },
     self: 'This phone',
+    opensAt: OPENS_AT,
   }
 }
 

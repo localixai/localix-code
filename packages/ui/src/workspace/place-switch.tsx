@@ -17,7 +17,7 @@ export function PlaceSwitch(props: {
       type="button"
       title={props.title}
       aria-label={props.under === undefined ? props.label : `${props.label}, ${props.under}`}
-      aria-description="Projects and machines"
+      aria-description="Projects and computers"
       className="lx-nav-place"
       onClick={() => putPlacesOver(true)}
     >

@@ -38,14 +38,14 @@ test('the crumbs, the Git view and the machine menu share one window', async ({ 
   await expect(button('beta')).toBeVisible({ timeout: 12000 })
   await page.goBack()
   await expect(chat).toBeVisible({ timeout: 12000 })
-  // One machine is not named: Add Machine… is then the project's. Two are the crumbs' first
+  // One machine is not named: Add Computer… is then the project's. Two are the crumbs' first
   // step, whose menu lists them.
   if (await button('Test machine').count()) {
     await button('Test machine').click()
     await page.getByRole('menuitem', { name: /^Second test machine/ }).click()
   } else {
     await button('alpha').click()
-    await menu('Add Machine…').click()
+    await menu('Add Computer…').click()
   }
   await expect(button('Second test machine')).toBeVisible({ timeout: 15000 })
   await expect(chat).toBeVisible()

@@ -5,11 +5,18 @@
  * session service holds them (`service-account.ts`, the Web in a browser, the server's
  * `docs/SESSION.md`). Neither the gate nor a host asks which one it has.
  */
+import type { Computer } from '@localix-code/contracts'
 import type { Reach, Scope } from '@localix-code/transport-relay'
 
 import type { Way } from './account-config.ts'
-import type { AccountMachine } from './account-machines.ts'
 import type { Profile } from './profile.ts'
+
+/** One answer of the account's computers watched (TERM-150): the list (null: unchanged at the
+ *  relay's bound) with its revision (none from a relay that names none, which cannot be held),
+ *  or the session gone. */
+export type Watched =
+  | 'ended'
+  | { readonly computers: readonly Computer[] | null; readonly revision: string | null }
 
 /** A session that is signed in. */
 export interface SignedIn {
@@ -20,9 +27,16 @@ export interface SignedIn {
   /** How what needs the account is asked of the relay, as it is now (a bearer read now, or the
    *  session service's asks). */
   readonly reach: () => Reach
-  /** The account's machines on their link now; `'ended'` when the session is gone. Out of
-   *  reach, it throws. */
-  readonly machines: () => Promise<readonly AccountMachine[] | 'ended'>
+  /** The account's computers, on their link or away (TERM-150); `'ended'` when the session is
+   *  gone. Out of reach, it throws. */
+  readonly computers: () => Promise<readonly Computer[] | 'ended'>
+  /** The account's computers read now (`wait` null), or held by the relay until they change from
+   *  the revision `wait` (the server's `docs/RELAY.md`, "Computers"); cancelled by `signal`. A
+   *  refusal, the relay's `429`, a `5xx` or no network throws. */
+  readonly watch: (wait: string | null, signal: AbortSignal) => Promise<Watched>
+  /** Takes a computer that is not connected off the account's list: `removed`, or `linked` while
+   *  it holds its link. Out of reach, it throws. */
+  readonly forget: (device: string) => Promise<'removed' | 'linked'>
   /** Asks the account anew where the way holds a token (the token refreshed now); else nothing. */
   readonly refresh: () => Promise<void>
   /** A socket to a machine opened: held open until the returned call, so the session keeps its

@@ -27,6 +27,8 @@ afterAll(() => page.happyDOM.close())
 const READY = {
   ...EMPTY_STATE,
   connection: { ...EMPTY_STATE.connection, phase: 'ready', device: 'web-aaaa0000' },
+  // A machine of the account's log: its devices have roles to give (`daemon-panel.tsx`, `byLog`).
+  account: { ...EMPTY_STATE.account, standing: 'member' },
   system: {
     name: 'Studio',
     hostname: 'studio.local',
@@ -44,7 +46,7 @@ const READY = {
     devices: [
       {
         id: 'local',
-        name: 'This machine',
+        name: 'This computer',
         profile: 'owner',
         shell: 'allow',
         here: false,
@@ -103,6 +105,10 @@ const SLOT = (picked: string[]): MachinesSlot => ({
   pick: (id) => picked.push(id),
 })
 
+/** Opens the page's Advanced, where its system, log and devices wait. */
+const openAdvanced = (element: { querySelector: (q: string) => unknown }) =>
+  act(() => (element.querySelector('.lx-fold-line') as HTMLElement | null)?.click())
+
 /** Opens the page of the machine named `name` from the list. */
 const openRow = (element: { querySelectorAll: (q: string) => ArrayLike<unknown> }, name: string) =>
   act(() =>
@@ -120,9 +126,10 @@ test('every machine is a row of the list; another opens its page, and from there
   const { element, done } = draw(READY, SLOT(picked))
   const text = element.textContent ?? ''
   expect(text).toContain('In use')
-  expect(text).toContain('This computer')
   expect(text).toContain('Online')
-  expect(text).toContain('Through the relay · localixd 0.8.0')
+  // A row is its name and its state: never the way to it or its engine's version (TERM-150).
+  for (const word of ['Through the relay', 'localixd', 'This computer'])
+    expect(text).not.toContain(word)
   openRow(element, 'Build box')
   openRow(element, 'Open in This Window')
   expect(picked).toEqual(['box'])
@@ -133,20 +140,24 @@ test('the machine in use opens its whole page: its system one step away, its dev
   const { element, posted, done } = draw(READY, SLOT([]))
   openRow(element, 'This Mac')
   expect(posted).toContainEqual({ type: 'devices.read' })
-  // Its system waits one step away, on About This Machine; its devices on their own page.
-  openRow(element, 'About This Machine')
+  // Its system waits under Advanced, on About This Computer; its devices on their own page.
+  openAdvanced(element)
+  openRow(element, 'About This Computer')
   const text = element.textContent ?? ''
+  // The page is titled as its row names it.
+  expect(element.querySelector('h1, h2')?.textContent).toBe('About This Computer')
   expect(text).toContain('macOS 26.1 · arm64')
   expect(text).toContain('12 cores · 32 GB')
   expect(text).toContain('shop')
   act(() =>
     (element.querySelector('[aria-label="Back"]') as unknown as HTMLElement | null)?.click(),
   )
+  openAdvanced(element)
   openRow(element, 'Devices')
   // The machine's own device only says what it is; the phone's row says its role and opens.
-  expect(element.textContent).toContain('The person at this machine')
+  expect(element.textContent).toContain('The person at this computer')
   openRow(element, 'Phone')
-  const remove = buttons(element, 'Remove from This Machine')
+  const remove = buttons(element, 'Remove from This Computer')
   expect(remove).toHaveLength(1)
   act(() => remove[0]?.click())
   expect(posted.some((intent) => intent.type === 'devices.revoke')).toBe(false)
@@ -165,6 +176,7 @@ test('no code is made here for a new device: it joins through the account', () =
 test('a role given on a device’s page is asked of the machine', () => {
   const { element, posted, done } = draw(READY, SLOT([]))
   openRow(element, 'This Mac')
+  openAdvanced(element)
   openRow(element, 'Devices')
   openRow(element, 'Phone')
   act(() => buttons(element, 'View')[0]?.click())
@@ -196,8 +208,8 @@ test('with no machine the list says so in one quiet line, and offers to add one'
   const none: MachinesSlot = { list: [], current: 'none', pick: () => undefined }
   const { element, done } = draw(EMPTY_STATE, { ...none, add: () => added.push('add') })
   const text = element.textContent ?? ''
-  expect(text).toContain('No machines yet.')
-  act(() => buttons(element, 'Add Machine…')[0]?.click())
+  expect(text).toContain('No Computers')
+  act(() => buttons(element, 'Add Computer…')[0]?.click())
   expect(added).toEqual(['add'])
   done()
 })

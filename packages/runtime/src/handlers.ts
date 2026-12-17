@@ -50,6 +50,9 @@ export interface EffectPorts {
   readonly served?: (key: string, chat: SessionId) => void
   readonly persist: (persisted: Persisted) => void
   readonly log: Log
+  /** A request refused, its refusal shown to the person: its method and code alone, for the
+   *  host's report of failures; a host that reports none leaves it out. */
+  readonly refused?: (method: string, code: number) => void
 }
 
 /** A result the host cannot show: no control asked for it, so it is refused, never dropped. */
@@ -103,5 +106,6 @@ export function effectHandlers(ports: EffectPorts): EffectHandlers {
     served: (effect) => ports.served?.(effect.key, effect.chat),
     persist: (effect) => ports.persist(effect.persisted),
     log: (effect) => logAt[effect.level](effect.text),
+    refused: (effect) => ports.refused?.(effect.method, effect.code),
   }
 }

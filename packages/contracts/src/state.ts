@@ -110,6 +110,8 @@ export interface HarnessView {
   readonly command?: string
   /** A line that installs that program, for the person to copy; the daemon never runs it. */
   readonly install?: string
+  /** The agent's own page that says more (how to install its program), an `https:` address. */
+  readonly url?: string
 }
 
 /** One agent the ACP registry lists (`_ai.localix/harnesses/available`). */

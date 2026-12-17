@@ -1,6 +1,102 @@
 # Changelog
 
-## Unreleased
+## 0.14.0
+
+- Signing in is all it takes to reach your computers (TERM-150). A browser or a phone signed in to
+  the same Localix Account lists the account's computers at once and connects to one with no code
+  and no approval; "Allow This Browser" and its six digits are asked only by a computer that still
+  lets devices in by approval. A computer whose remote access is off, or that is asleep or closed,
+  stays in the list and says so ("Remote access is off · Turn it on in Localix Code on Studio.",
+  "Studio is offline · Open Localix Code on Studio. Last seen 2 h ago.", "Studio needs an
+  update"), and the window connects by itself once it is back.
+- Remote Access is a switch on the computer itself (TERM-150). It starts off. On the Mac, Settings
+  › Computers › your computer has it at the top, with a sentence of what it does, what the
+  connection is doing while it is on, and Open on Your Phone… (the address and a QR code of it).
+  The same switch sits at the right end of the composer's row, beside the model: quiet while off,
+  in the text's colour while on, with Turn On, Turn Off, Open on Your Phone… and Settings… in its
+  menu. VS Code's panel and the phone's own server have both too; a device that reached the
+  computer from somewhere else has neither, since only the computer can turn it on.
+- The Mac app asks once, after you sign in: Remote Access, Turn On or Not Now. Turned on, it shows
+  the address and its QR code. When a chat has been working for over a minute with Remote Access
+  off, one quiet line under its time offers Turn On; close it or turn it on and it doesn't come
+  back.
+- An account with no computer opens on Add Your Computer: Download for Mac, Localix Code for VS
+  Code, and under Without the App the three lines for a server or the command line, each with
+  Copy.
+- Settings › Machines is Settings › Computers: one row per computer with its state in words, and a
+  computer's page with what to do there, Remove from Account for one that is not connected, and
+  its version, log and (only for a computer that lets devices in by approval) its devices under
+  Advanced.
+- Add a Coding Agent… on a new chat, Add Agent… beside "No coding agent runs on this machine yet."
+  and the other ways into a section of Settings (Plan Usage, This Computer) open Settings on that
+  section again; before, in a window with a side they opened it and shut it at once.
+- Open on Your Phone… shows the address of the account the app signs in to (the local stand's on a
+  stand build), not always code.localix.ai. Where the host names no account place (VS Code's
+  panel) it is not offered.
+- This Computer says its engine's state once ("Running · Up 1 min", with Restart). The copy Localix
+  Code keeps moved under Advanced as Show Copy in Finder; Check for Updates stays on the page.
+- A computer that lets the account's devices in by the account has no Devices page under Advanced,
+  the Mac's own computer too (it showed there, since the Mac's own row says nothing of how it
+  admits; its engine's place in the account's log now decides).
+
+- A terminal closed on purpose (a sign-in you cancelled) goes quietly: no "Ended with code 129"
+  in the Event Center. An agent that needs a program it does not have names it ("Codex needs
+  node, which is not installed on Studio.") with its install line and How to Install from the
+  daemon's address. A new chat that does not start says so ("Could not start the chat: …") with
+  Retry, and a refusal shown to you is reported to the page's error report by its request's
+  method and code alone.
+- While an agent's sign-in is under way, the composer says it is not signed in and that it is
+  waiting for you to finish there, never a refusal of a message sent meanwhile; a chat that fails
+  while an agent's sign-in is not known asks the agent how it stands, so a sign-in it needs is
+  offered. About This Computer no longer repeats remote access under the switch over it. A
+  window holds one request for the account's computers at a time, whatever events come while it
+  is held.
+- Opening Localix Code with no place in the address opens the computer you used last while it
+  can be reached, else one that is ready, never an offline one while another is ready. When the
+  window's computer cannot answer and another can, it offers that one by name ("Use okak's
+  MacBook Pro"); a link to a chat on an offline computer still opens there and offers the same.
+- A computer that comes back is noticed at once. While the window is in front it keeps one
+  request open that the relay answers as soon as the account's computers change, so remote access
+  turned on again, or a computer woken, shows in the window, Settings › Computers and the head,
+  and is connected to, with no reload. Nothing is asked while the window is behind; brought to
+  the front, the list is read once and watched again.
+- Settings › Computers says the state of the computer in use as the window does: "In use" only
+  while it answers, else "Remote access off" (or Offline, Needs an update) on its row, and on its
+  page the same words and the one thing to do, never "Connecting…" for a computer that cannot
+  answer. Its system's page is About This Computer, as its row says.
+- On a phone, Back takes off what is on top first, as Escape does: a menu or a question opened
+  over the drawer (the account's menu with Sign Out) shuts before the drawer, and shuts with the
+  drawer when the drawer goes, so nothing of it is left over the chat.
+- A window never ends on grey blocks. The new chat, the side's chats and projects, the composer,
+  a chat's history and Settings' sections show their skeleton only while an answer is coming;
+  when the computer cannot answer they say why, quietly, with the one thing to do. A hidden
+  request to be let in is one press away again (Show Request). A chat in a project, an open chat
+  and one opened from the address say so too, and move to the computer's real state the moment
+  its connection ends, without a reload.
+- A chat's tab keeps its close button's cross in the button's middle, and the window bar's chat
+  name ends in an ellipsis instead of being scrolled.
+- Opening the model picker asks the computer to check its agents again, so one installed a moment
+  ago shows at once.
+- A browser on the same computer whose remote access is off, or whose app is closed, shows Open
+  Localix Code, which opens the app on Remote Access. On another device the words stay as they
+  were.
+- When an agent's program isn't on your computer, the model picker now says so plainly ("Codex is
+  not installed on Studio."), links to the agent's own install page where it has one, and offers
+  Check Again instead of a Reinstall that couldn't help.
+- "Machines" is "Computers" everywhere you read it: the crumbs, the menus, the key list
+  (Computers…), VS Code's commands and the address (`#/settings/computers`; an old
+  `#/settings/machines` link still opens). The engine's name and version are gone from the status
+  bar and from a computer's state: the bar shows the computer's name (on the Mac, only an update
+  at work or one that failed), and the version is under the computer's Advanced. Setting up says
+  "Setting Up…".
+- A window whose computer can't be reached leads with why ("Remote access is off · Turn it on in
+  Localix Code on Studio.") instead of offering Open Folder above it, and a phone's window never
+  shows a keyboard shortcut. Without the App opens with the app's own chevron.
+- On the phone, a computer that comes back online shows when you return to the app, without
+  restarting it.
+- The page reports its own crashes (uncaught errors, and a sign-in that gets stuck, by its kind
+  alone) to the lab's error tracker where the build names a project. Nothing that names you, your
+  files, prompts or replies is sent.
 
 - Add from the ACP Registry on Settings › Agents holds every agent of the registry, drawn a part
   at a time as you reach its end. With a mouse it scrolls inside a region of its own, its search
