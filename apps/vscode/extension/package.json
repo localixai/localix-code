@@ -1,7 +1,7 @@
 {
   "name": "localix-code",
   "displayName": "Localix Code for VS Code",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "description": "Claude Code, Codex or any ACP agent in a chat beside your code. Downloads localixd, our open-source daemon, to run them.",
   "categories": [
     "AI",

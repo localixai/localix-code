@@ -5,6 +5,8 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-17
+
 ### Fixed
 
 - In a folder you have not trusted (Restricted Mode) the extension was off without a word: no
