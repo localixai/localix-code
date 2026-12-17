@@ -5,6 +5,15 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+## [0.12.4] - 2026-12-18
+
+### Changed
+
+- Antigravity replaces Gemini CLI in the agent list and keywords; agent sign-in takes a pasted
+  link, code or key in place.
+- Steadier sessions and calmer UI: no jump while scrolling a chat, Escape closes the top layer only,
+  a part that fails to draw says so in place.
+
 ## [0.12.3] - 2026-12-17
 
 ### Security

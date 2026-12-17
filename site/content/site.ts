@@ -5,7 +5,7 @@ import type { SiteConfig } from '@/shared/config';
 const GITHUB = 'https://github.com/localixai/localix-code';
 const RELEASE = `${GITHUB}/releases/latest/download`;
 const DESCRIPTION =
-  'Your coding agents on your machines: run Claude Code, Codex or any ACP agent locally from Mac, Web, Android, VS Code or Chrome. Free, MIT.';
+  'Your coding agents on your machines: run Claude Code, Codex, Antigravity or any ACP agent from Mac, Web, Android, VS Code or Chrome. Free, MIT.';
 
 const site: SiteConfig = {
   name: 'Localix Code',
@@ -48,7 +48,7 @@ const site: SiteConfig = {
     '@type': 'SoftwareApplication',
     applicationCategory: 'DeveloperApplication',
     operatingSystem: 'macOS, Android, Linux, Web',
-    softwareVersion: '0.14.3',
+    softwareVersion: '0.14.4',
     downloadUrl: `${RELEASE}/Localix-Code-macos.dmg`,
     sameAs: GITHUB,
     screenshot: 'https://localix.ai/code/shots/places.webp',
@@ -64,7 +64,7 @@ const site: SiteConfig = {
   },
   // IndexNow: the lab's one key, on every site (lab-seo indexnow announces their pages).
   indexnow: '11254c49281269eef603b4537b75fb4c',
-  llms: '> Localix Code gives each task a work session: a coding agent’s chat (Claude Code, Codex or any ACP agent) beside the terminals, files, changes and web pages it opens, run by localixd on the person’s own machine. Sessions belong to a project and come back as they were left. It is a Mac app, a page in a browser, an Android app that can run agents on the phone itself, and extensions for VS Code and Chrome.',
+  llms: '> Localix Code gives each task a work session: a coding agent’s chat (Claude Code, Codex, Antigravity, GitHub Copilot, OpenCode or any ACP agent) beside the terminals, files, diffs, Git and board cards of the project, run by localixd on the person’s own machine. Sessions belong to a project and come back as they were left. It is a Mac app, a page in a browser, an Android app that can run agents on the phone itself, and extensions for VS Code and Chrome.',
 };
 
 export default site;
