@@ -3,7 +3,8 @@
 //! and to the token), which machines of an account are on the link, how a client's stream is
 //! paired with a machine's, when a socket is due a ping or is silent, and how fast a device may
 //! send; which devices an account's trust log holds and how an entry joins it; a page's tickets;
-//! the invites a machine holds for guests.
+//! the invites a machine holds for guests; how a machine admits its clients, and the account's
+//! computers kept beside its links.
 //! Time comes in as a `Moment` of the relay's own clock, or a `Timestamp` of the wall clock a
 //! token is judged by; randomness as bytes (LS-CORE-3).
 //! The relay carries ciphertext only: nothing here reads a stream's frames.
@@ -15,6 +16,7 @@ mod account;
 mod admission;
 mod bucket;
 mod close;
+mod computer;
 mod crypto;
 mod enroll;
 mod enroll_bounds;
@@ -33,6 +35,7 @@ pub use account::{ClientId, Sub, Timestamp};
 pub use admission::{Address, KeyRefresh, Policy, Refusal, TokenClaims};
 pub use bucket::{Bucket, Pace, Rate};
 pub use close::{Close, Passed, restart_delay};
+pub use computer::{Admission, ClientWord, Computer, Platform, gives_way};
 pub use crypto::Crypto;
 pub use enroll::{CancelReason, Ending, EnrollRules, Enrollment, Rid, Stage, StepRefused, later};
 pub use enroll_bounds::Bounds;

@@ -1,15 +1,17 @@
-//! What the page asks (docs/SESSION.md): who is signed in, the machines, the trust log, a ticket,
-//! a renewal and sign-out. `GET`s need the session's cookie; `POST`s also pass the same-origin
-//! check first, and a refused one changes nothing.
+//! What the page asks (docs/SESSION.md): who is signed in, the machines, the account's computers
+//! (one taken off), the trust log, a ticket, a renewal and sign-out. `GET`s need the session's
+//! cookie; a change (`POST`, `DELETE`) also passes the same-origin check first, and a refused one
+//! changes nothing.
 
 use crate::answer::{counted, json, refusal, refused, unavailable, with_cookie};
 use crate::cookies::{self, Cookie};
 use crate::guard::same_origin;
 use crate::{App, trail};
 use axum::body::{Body, to_bytes};
-use axum::extract::{RawQuery, State};
-use axum::http::{HeaderMap, Response, StatusCode};
-use session_application::Refusal;
+use axum::extract::{Path, RawQuery, State};
+use axum::http::{HeaderMap, HeaderValue, Response, StatusCode};
+use session_application::{Listed, Refusal};
+use session_domain::DeviceId;
 use session_wire as wire;
 use std::sync::Arc;
 
@@ -50,6 +52,66 @@ pub(crate) async fn machines(State(app): State<Arc<App>>, headers: HeaderMap) ->
     let secret = cookies::read(&headers, cookies::SESSION);
     let answer = passed(app.service.machines(secret.as_deref()).await);
     counted(&app, "machines", answer)
+}
+
+/// `GET /auth/computers`, or `?wait=<revision>` held as long as the relay holds it: the relay's
+/// list and its revision (`Revision`), `304` with the revision when unchanged.
+pub(crate) async fn computers(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    RawQuery(query): RawQuery,
+) -> Response<Body> {
+    let answer = match wire::read_wait(query.as_deref()) {
+        Ok(wait) => {
+            let secret = cookies::read(&headers, cookies::SESSION);
+            let listed = app
+                .service
+                .computers(secret.as_deref(), wait.as_deref())
+                .await;
+            listed.map_or_else(refused, listed_answer)
+        }
+        Err(wire::BadWait) => refusal(StatusCode::BAD_REQUEST, "malformed"),
+    };
+    counted(&app, "computers", answer)
+}
+
+/// The relay's list as it came with its revision, or `304` with the revision alone.
+fn listed_answer(listed: Listed) -> Response<Body> {
+    let mut answer = match listed.body {
+        Some(body) => json(StatusCode::OK, body),
+        None => json(StatusCode::NOT_MODIFIED, Vec::new()),
+    };
+    let value = listed.revision.and_then(|r| HeaderValue::from_str(&r).ok());
+    if let Some(value) = value {
+        answer.headers_mut().insert("revision", value);
+    }
+    answer
+}
+
+/// `DELETE /auth/computers/<device>`: a change, so the same-origin check first; `204`, `409`
+/// while its link is held; an id that is not 32 hex is outside the table, `404`.
+pub(crate) async fn forget_computer(
+    State(app): State<Arc<App>>,
+    Path(device): Path<String>,
+    headers: HeaderMap,
+) -> Response<Body> {
+    let answer = if same_origin(&headers, &app.origin) {
+        match DeviceId::parse(&device) {
+            Some(device) => {
+                let secret = cookies::read(&headers, cookies::SESSION);
+                let forgot = app
+                    .service
+                    .forget_computer(secret.as_deref(), &device)
+                    .await;
+                forgot.map_or_else(refused, |()| json(StatusCode::NO_CONTENT, Vec::new()))
+            }
+            None => refusal(StatusCode::NOT_FOUND, "not_found"),
+        }
+    } else {
+        trail::cross_site("page");
+        refusal(StatusCode::FORBIDDEN, "cross_site")
+    };
+    counted(&app, "computers", answer)
 }
 
 /// `GET /auth/log?after=<seq>`: `after` a number (absent: 0), else `400`.

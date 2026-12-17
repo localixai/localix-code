@@ -17,7 +17,7 @@ mod trail;
 pub use serve::connection;
 
 use axum::Router;
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 use metrics::Metrics;
 use session_application::SessionService;
 use std::sync::Arc;
@@ -49,6 +49,11 @@ pub fn router(app: &Arc<App>, path: &str) -> Router {
         .route(&at("/callback"), get(signin_routes::callback))
         .route(&at("/session"), get(page_routes::session))
         .route(&at("/machines"), get(page_routes::machines))
+        .route(&at("/computers"), get(page_routes::computers))
+        .route(
+            &at("/computers/{device}"),
+            delete(page_routes::forget_computer),
+        )
         .route(&at("/log"), get(page_routes::log))
         .route(&at("/ticket"), post(page_routes::ticket))
         .route(&at("/keep"), post(page_routes::keep))

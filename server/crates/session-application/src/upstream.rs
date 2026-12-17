@@ -94,6 +94,16 @@ pub enum Relayed<T> {
     Unreachable,
 }
 
+/// The account's computers as the relay answered them: their revision, and the list unless it
+/// was unchanged since the revision asked for (`304`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Listed {
+    /// The list's revision, as the relay named it.
+    pub revision: Option<String>,
+    /// The list, as it came; none when it did not change.
+    pub body: Option<Vec<u8>>,
+}
+
 /// The relay, asked with the account's token for it and the page's origin.
 pub trait Relay: Send + Sync {
     /// `GET /v1/machines`: its body as it came.
@@ -108,4 +118,13 @@ pub trait Relay: Send + Sync {
     ) -> UpstreamCall<'a, Relayed<(String, u64)>>;
     /// `POST /v1/renew` for `device`: the deadline its sockets now have.
     fn renew<'a>(&'a self, token: &'a str, device: &'a DeviceId) -> UpstreamCall<'a, Relayed<u64>>;
+    /// `GET /v1/computers`, or `?wait=<revision>` held until the list changes: its revision and
+    /// its body as it came, or no body when unchanged.
+    fn computers<'a>(
+        &'a self,
+        token: &'a str,
+        wait: Option<&'a str>,
+    ) -> UpstreamCall<'a, Relayed<Listed>>;
+    /// `DELETE /v1/computers/<device>`: taken off (`204`), or the relay's other status.
+    fn forget<'a>(&'a self, token: &'a str, device: &'a DeviceId) -> UpstreamCall<'a, Relayed<()>>;
 }

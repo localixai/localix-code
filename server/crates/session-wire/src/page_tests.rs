@@ -1,7 +1,7 @@
 //! Unit tests of the page's wire: the two asks read strictly, the answers written as the contract
 //! names their members.
 
-use super::{read_keep, read_ticket_ask, session_body, ticket_body};
+use super::{BadWait, read_keep, read_ticket_ask, read_wait, session_body, ticket_body};
 use session_domain::{DeviceId, Profile, Purpose};
 
 const DEVICE: &str = "0123456789abcdef0123456789abcdef";
@@ -58,5 +58,19 @@ fn the_answers_carry_the_contracts_members() {
     assert_eq!(
         ticket,
         serde_json::json!({"ticket":"t","tokenDigest":"d","expiresIn":30,"deadline":99})
+    );
+}
+
+#[test]
+fn a_wait_is_one_revision_of_letters_and_digits_or_none() {
+    assert_eq!(read_wait(None), Ok(None));
+    assert_eq!(read_wait(Some("x=1")), Ok(None));
+    assert_eq!(read_wait(Some("wait=00ff")), Ok(Some("00ff".into())));
+    for bad in ["wait=", "wait=a-b", "wait=a&wait=b"] {
+        assert_eq!(read_wait(Some(bad)), Err(BadWait), "{bad}");
+    }
+    assert_eq!(
+        read_wait(Some(&format!("wait={}", "a".repeat(65)))),
+        Err(BadWait)
     );
 }

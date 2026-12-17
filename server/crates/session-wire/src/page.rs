@@ -90,6 +90,35 @@ pub fn keep_body(deadline: u64) -> Vec<u8> {
     json!({ "deadline": deadline }).to_string().into_bytes()
 }
 
+/// A `wait` that is not one revision.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BadWait;
+
+/// The `wait` of `GET /auth/computers`: none when absent, a revision of 1 to 64 letters and
+/// digits; given twice or of another form, refused.
+///
+/// # Errors
+/// When `wait` is empty, of another form, or given twice.
+pub fn read_wait(query: Option<&str>) -> Result<Option<String>, BadWait> {
+    let mut found = None;
+    for pair in query
+        .unwrap_or_default()
+        .split('&')
+        .filter(|p| !p.is_empty())
+    {
+        let Some(value) = pair.strip_prefix("wait=") else {
+            continue;
+        };
+        let word =
+            (1..=64).contains(&value.len()) && value.bytes().all(|b| b.is_ascii_alphanumeric());
+        if found.is_some() || !word {
+            return Err(BadWait);
+        }
+        found = Some(value.to_owned());
+    }
+    Ok(found)
+}
+
 /// A refusal: `{"error":"<code>"}`.
 #[must_use]
 pub fn error_body(code: &str) -> Vec<u8> {

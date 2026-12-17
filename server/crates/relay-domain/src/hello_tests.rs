@@ -43,3 +43,18 @@ fn an_empty_or_control_character_field_is_refused() {
         Err(BadHello::Hostname)
     );
 }
+
+#[test]
+fn a_hello_says_its_admission_only_when_it_named_one() {
+    let silent = Hello::new("n", "h", "v", [0; 32])
+        .unwrap()
+        .running(Some(crate::Platform::Linux));
+    assert!(!silent.says_admission());
+    assert_eq!(silent.admission(), crate::Admission::Log);
+    assert_eq!(silent.platform(), Some(crate::Platform::Linux));
+    let said = Hello::new("n", "h", "v", [0; 32])
+        .unwrap()
+        .admitting(crate::Admission::Log, None);
+    assert!(said.says_admission());
+    assert_eq!(said.admission(), crate::Admission::Log);
+}

@@ -7,8 +7,9 @@
 
 use crate::Sub;
 use crate::pairing::Held;
-use crate::{ConnId, DeviceId, Hello, Nameplate, Refused, StreamId};
+use crate::{Admission, ClientWord, ConnId, DeviceId, Hello, Nameplate, Refused, StreamId};
 use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::string::String;
 use alloc::vec::Vec;
 
 /// The adapter's handles the registry keeps.
@@ -53,6 +54,8 @@ pub struct Arrival<L> {
     pub hello: Hello,
     /// Now, in Unix seconds.
     pub since: u64,
+    /// The grant (`gid`) of the token it opened with, when the token names one.
+    pub grant: Option<String>,
     /// What reaches it.
     pub link: L,
 }
@@ -76,6 +79,7 @@ pub(crate) struct Machine<H: Handles> {
     pub(crate) conn: ConnId,
     pub(crate) hello: Hello,
     pub(crate) since: u64,
+    pub(crate) grant: Option<String>,
     pub(crate) link: H::Link,
     pub(crate) spare: Option<(ConnId, H::Spare)>,
     pub(crate) pending: BTreeMap<StreamId, H::Deliver>,
@@ -128,6 +132,7 @@ impl<H: Handles> Registry<H> {
             conn: arrival.conn,
             hello: arrival.hello,
             since: arrival.since,
+            grant: arrival.grant,
             link: arrival.link,
             spare: None,
             pending: BTreeMap::new(),
@@ -154,6 +159,46 @@ impl<H: Handles> Registry<H> {
             })
         };
         devices.filter_map(view).collect()
+    }
+
+    /// How `device` admits its clients, while it holds a link of `account`.
+    #[must_use]
+    pub fn admission_of(&self, account: &Sub, device: &DeviceId) -> Option<Admission> {
+        let machine = self.machines.get(device)?;
+        (machine.account == *account).then(|| machine.hello.admission())
+    }
+
+    /// The word `device`, on a link of `account`, is told of a stream's client (`member` or a
+    /// guest): none while it holds no such link, since then it cannot be decided.
+    #[must_use]
+    pub fn client_word(
+        &self,
+        account: &Sub,
+        device: &DeviceId,
+        member: bool,
+    ) -> Option<ClientWord> {
+        let machine = self
+            .machines
+            .get(device)
+            .filter(|m| m.account == *account)?;
+        Some(match (machine.hello.says_admission(), member) {
+            (false, _) => ClientWord::Unsaid,
+            (true, true) => ClientWord::Member,
+            (true, false) => ClientWord::Guest,
+        })
+    }
+
+    /// The machine of `account` whose link opened with a token of `grant`, while it holds it.
+    #[must_use]
+    pub fn device_of_grant(&self, account: &Sub, grant: &str) -> Option<DeviceId> {
+        let devices = self.accounts.get(account)?;
+        devices
+            .iter()
+            .find(|d| {
+                let machine = self.machines.get(*d);
+                machine.is_some_and(|m| m.grant.as_deref() == Some(grant))
+            })
+            .cloned()
     }
 
     /// A spare stream `conn` of `device` waits for a client. The spare it replaces is handed back

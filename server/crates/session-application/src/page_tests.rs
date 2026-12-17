@@ -3,7 +3,7 @@
 
 use crate::Refusal;
 use crate::testkit::{now_of, service, signed_in, tokens};
-use crate::upstream::{Relayed, UserInfo};
+use crate::upstream::{Listed, Relayed, UserInfo};
 use session_domain::{DeviceId, Profile, Purpose};
 
 #[test]
@@ -103,4 +103,66 @@ fn a_keep_asks_a_fresh_token_within_five_minutes() {
         fakes.asked("renew").last().map(String::as_str),
         Some("renew relay-2 0123456789abcdef0123456789abcdef")
     );
+}
+
+#[test]
+fn the_computers_are_the_relays_body_as_it_came() {
+    let (s, fakes) = service();
+    assert_eq!(now_of(s.computers(None, None)), Err(Refusal::SignedOut));
+    let cookie = signed_in(&s, &fakes);
+    fakes
+        .refresh
+        .lock()
+        .unwrap()
+        .push(tokens("relay-1", "rt-1", 1000));
+    let listed = Listed {
+        revision: Some(String::from("r1")),
+        body: Some(b"[]".to_vec()),
+    };
+    assert_eq!(now_of(s.computers(Some(&cookie), None)), Ok(listed));
+    let unchanged = Listed {
+        revision: Some(String::from("r1")),
+        body: None,
+    };
+    assert_eq!(
+        now_of(s.computers(Some(&cookie), Some("r1"))),
+        Ok(unchanged)
+    );
+    assert_eq!(
+        fakes.asked("computers"),
+        ["computers relay-1 -", "computers relay-1 r1"]
+    );
+}
+
+#[test]
+fn a_computer_is_taken_off_and_one_on_its_link_is_refused_linked() {
+    let (s, fakes) = service();
+    let device = DeviceId::parse(&"a".repeat(32)).unwrap();
+    assert_eq!(
+        now_of(s.forget_computer(None, &device)),
+        Err(Refusal::SignedOut)
+    );
+    let cookie = signed_in(&s, &fakes);
+    fakes
+        .refresh
+        .lock()
+        .unwrap()
+        .push(tokens("relay-1", "rt-1", 1000));
+    assert_eq!(now_of(s.forget_computer(Some(&cookie), &device)), Ok(()));
+    *fakes.forget.lock().unwrap() = Some(Relayed::Refused(409));
+    assert_eq!(
+        now_of(s.forget_computer(Some(&cookie), &device)),
+        Err(Refusal::Linked)
+    );
+    *fakes.forget.lock().unwrap() = Some(Relayed::Refused(401));
+    assert_eq!(
+        now_of(s.forget_computer(Some(&cookie), &device)),
+        Err(Refusal::Relay)
+    );
+    *fakes.forget.lock().unwrap() = Some(Relayed::Unreachable);
+    assert_eq!(
+        now_of(s.forget_computer(Some(&cookie), &device)),
+        Err(Refusal::Unavailable)
+    );
+    assert_eq!(fakes.asked("forget").len(), 4);
 }

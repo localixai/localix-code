@@ -1,7 +1,8 @@
 //! The relay's routes (docs/RELAY.md, "Endpoints"): each WebSocket endpoint passes the HTTP half
-//! of admission, then its task proves the device and serves the socket; `GET /v1/machines` and
-//! `GET`/`POST /v1/log` take the bearer token alone. `/v1/machines` lists only the machines the
-//! account's trust log holds. A page's token (docs/RELAY.md, "Pages") is taken for `GET
+//! of admission, then its task proves the device and serves the socket; `GET /v1/machines`,
+//! `GET`/`POST /v1/log` and the account's computers (`computers.rs`) take the bearer token
+//! alone. `/v1/machines` lists the machines the account's trust log holds and those that admit
+//! by the account. A page's token (docs/RELAY.md, "Pages") is taken for `GET
 //! /v1/machines`, `GET /v1/log` and `POST /v1/ticket` alone; its sockets, `/v1/connect/<device>`
 //! and `/v1/enroll`, carry a ticket instead; a guest's, `/v1/pair/<nameplate>` and
 //! `/v1/reach/<device>`, carry nothing (`guest.rs`). `GET /v1/ready` is `200` while the trust store answers, `503` while
@@ -9,19 +10,21 @@
 //! `404` before anything else.
 
 use crate::admit::prove;
+use crate::bearer::admit_either;
 use crate::guest::{self, Asked};
 use crate::log::json;
 use crate::metrics::ENDPOINTS;
 use crate::relay::{Relay, Who};
 use crate::socket::{Ws, close};
-use crate::upgrade::{Admission, accept, admit_either, status, switch};
-use crate::{link, log, page_enroll, renew, spare, stream, ticket, trail};
+use crate::upgrade::{Admission, accept, status, switch};
+use crate::{computers, link, log, page_enroll, renew, spare, stream, ticket, trail};
 use axum::Router;
 use axum::body::Body;
 use axum::extract::{Path, State};
 use axum::http::{HeaderValue, Request, Response, StatusCode, header};
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post, put};
 use relay_application::Admitted;
+use relay_domain::Admission as Admits;
 use relay_domain::{DeviceId, Nameplate, Purpose, StreamId};
 use relay_wire::machines_json;
 use std::future::Future;
@@ -34,6 +37,17 @@ pub(crate) fn public(relay: Arc<Relay>) -> Router {
     Router::new()
         .route("/v1/ready", get(ready))
         .route("/v1/machines", get(machines))
+        .route(
+            "/v1/machines/self",
+            put(|State(relay): Shared, req| computers::switch(relay, req)).merge(delete(
+                |State(relay): Shared, req| computers::leave(relay, req),
+            )),
+        )
+        .route(
+            "/v1/computers",
+            get(|State(relay): Shared, req| computers::list(relay, req)),
+        )
+        .route("/v1/computers/{device}", delete(forget_computer))
         .route(
             "/v1/log",
             get(|State(relay): Shared, req| log::read(relay, req))
@@ -66,7 +80,9 @@ pub(crate) fn not_found() -> Response<Body> {
 pub(crate) fn metrics(relay: Arc<Relay>) -> Router {
     let render = |State(relay): Shared| async move {
         let mut response = Response::new(Body::from(
-            relay.metrics.render(relay.presence.machine_count()),
+            relay
+                .metrics
+                .render(relay.presence.machine_count(), relay.watches.held()),
         ));
         let kind = HeaderValue::from_static("text/plain; version=0.0.4");
         response.headers_mut().insert(header::CONTENT_TYPE, kind);
@@ -85,16 +101,32 @@ async fn ready(State(relay): Shared) -> Response<Body> {
 }
 
 async fn machines(State(relay): Shared, req: Request<Body>) -> Response<Body> {
-    let admitted = match admit_either(&relay, req.headers()).await {
+    let admitted = match admit_either(&relay, "machines", req.headers()).await {
         Ok((admitted, _page)) => admitted,
         Err(turned) => return turned.answer(),
     };
-    let Ok(state) = relay.trust.state(&admitted.account).await else {
-        return status(StatusCode::SERVICE_UNAVAILABLE);
-    };
     let mut list = relay.presence.machines(&admitted.account);
-    list.retain(|machine| state.trusts(&machine.device));
+    // A machine that admits by the account is listed for every token of it; the log is read only
+    // for the others.
+    if list.iter().any(|m| m.hello.admission() == Admits::Log) {
+        let Ok(state) = relay.trust.state(&admitted.account).await else {
+            return status(StatusCode::SERVICE_UNAVAILABLE);
+        };
+        list.retain(|m| m.hello.admission() == Admits::Account || state.trusts(&m.device));
+    }
     json(StatusCode::OK, machines_json(&list))
+}
+
+/// `DELETE /v1/computers/<device>`; an id that cannot be one is `404`.
+async fn forget_computer(
+    State(relay): Shared,
+    Path(device): Path<String>,
+    req: Request<Body>,
+) -> Response<Body> {
+    match DeviceId::parse(&device) {
+        Some(device) => computers::forget(relay, device, req).await,
+        None => status(StatusCode::NOT_FOUND),
+    }
 }
 
 async fn link_socket(State(relay): Shared, req: Request<Body>) -> Response<Body> {
@@ -184,7 +216,8 @@ where
     S: FnOnce(Arc<Relay>, Ws, Who) -> F + Send + 'static,
     F: Future<Output = ()> + Send + 'static,
 {
-    let accepted = match accept(&relay, &mut req, how).await {
+    let name = ENDPOINTS.get(endpoint).copied().unwrap_or("?");
+    let accepted = match accept(&relay, &mut req, (name, how)).await {
         Ok(accepted) => accepted,
         Err(turned) => return turned.answer(),
     };

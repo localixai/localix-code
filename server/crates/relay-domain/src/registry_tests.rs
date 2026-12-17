@@ -3,7 +3,7 @@
 
 use super::{Arrival, Handles, Limits, Registry};
 use crate::Sub;
-use crate::{ConnId, DeviceId, Hello, Refused};
+use crate::{ClientWord, ConnId, DeviceId, Hello, Refused};
 use alloc::vec::Vec;
 
 /// Handles as plain numbers: the connection each belongs to.
@@ -27,6 +27,7 @@ fn device(n: u8) -> DeviceId {
 fn arrival(account: &str, n: u8, conn: u64) -> Arrival<u64> {
     let hello = Hello::new("name", "host", "1.0.0", [n; 32]).unwrap();
     Arrival {
+        grant: None,
         account: Sub::new(account),
         device: device(n),
         conn: ConnId::new(conn),
@@ -124,4 +125,63 @@ fn a_device_s_link_is_found_while_it_holds_one() {
     assert_eq!(registry.link_of(&device(1)), None);
     registry.link(arrival("a", 1, 5)).unwrap();
     assert_eq!(registry.link_of(&device(1)), Some(&5));
+}
+
+#[test]
+fn a_machine_on_its_link_admits_as_its_hello_says_for_its_own_account_alone() {
+    let mut registry = Registry::<Plain>::new(LIMITS);
+    assert_eq!(registry.admission_of(&Sub::new("a"), &device(1)), None);
+    let mut on = arrival("a", 1, 1);
+    on.hello = on
+        .hello
+        .admitting(crate::Admission::Account, Some(crate::Platform::Linux));
+    assert!(registry.link(on).is_ok());
+    assert!(registry.link(arrival("a", 2, 2)).is_ok());
+    assert_eq!(
+        registry.admission_of(&Sub::new("a"), &device(1)),
+        Some(crate::Admission::Account)
+    );
+    assert_eq!(
+        registry.admission_of(&Sub::new("a"), &device(2)),
+        Some(crate::Admission::Log)
+    );
+    assert_eq!(registry.admission_of(&Sub::new("b"), &device(1)), None);
+}
+
+#[test]
+fn a_link_is_found_by_the_grant_it_opened_with_and_says_whether_it_reads_the_clients_word() {
+    let mut registry = Registry::<Plain>::new(LIMITS);
+    let mut said = arrival("a", 1, 1);
+    said.grant = Some("g1".into());
+    said.hello = said.hello.admitting(crate::Admission::Log, None);
+    assert!(registry.link(said).is_ok());
+    assert!(registry.link(arrival("a", 2, 2)).is_ok());
+    let a = Sub::new("a");
+    assert_eq!(registry.device_of_grant(&a, "g1"), Some(device(1)));
+    assert_eq!(registry.device_of_grant(&a, "g2"), None);
+    assert_eq!(registry.device_of_grant(&Sub::new("b"), "g1"), None);
+    let words: Vec<_> = [(&a, 1, true), (&a, 1, false), (&a, 2, true)]
+        .into_iter()
+        .map(|(account, n, member)| registry.client_word(account, &device(n), member))
+        .collect();
+    assert_eq!(
+        words,
+        [
+            Some(ClientWord::Member),
+            Some(ClientWord::Guest),
+            Some(ClientWord::Unsaid)
+        ]
+    );
+}
+
+#[test]
+fn a_machine_off_its_link_or_another_accounts_has_no_word_that_can_be_decided() {
+    let mut registry = Registry::<Plain>::new(LIMITS);
+    let mut said = arrival("a", 1, 1);
+    said.hello = said.hello.admitting(crate::Admission::Account, None);
+    assert!(registry.link(said).is_ok());
+    assert_eq!(registry.client_word(&Sub::new("b"), &device(1), true), None);
+    assert_eq!(registry.client_word(&Sub::new("a"), &device(3), true), None);
+    drop(registry.unlink(&device(1), ConnId::new(1)));
+    assert_eq!(registry.client_word(&Sub::new("a"), &device(1), true), None);
 }

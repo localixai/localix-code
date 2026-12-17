@@ -1,5 +1,5 @@
 //! The relay's shared state: the gate, presence with the adapter's handles, the trust logs,
-//! enrollment, the pages' origins, tickets and enrolment sockets, the devices' fates, the settings, the clocks, the counters, the bound on open
+//! enrollment, the account's computers, the pages' origins, tickets and enrolment sockets, the devices' fates, the settings, the clocks, the counters, the bound on open
 //! sockets, and the phase a shutdown moves through. A
 //! shutdown first drains (links are told `restarting` and closed `1012`, spares closed, new
 //! sockets refused `503`, streams left to end), then closes what is left `1012`.
@@ -9,9 +9,12 @@ use crate::metrics::Metrics;
 use crate::page_enroll::PageSockets;
 use crate::routes;
 use crate::socket::Ws;
+use crate::watches::Watches;
 use axum::Router;
 use relay_application::Clock;
-use relay_application::{Admitted, Enrolling, Entropy, Gate, Pages, Presence, Ticks, TrustLog};
+use relay_application::{
+    Admitted, Computers, Enrolling, Entropy, Gate, Pages, Presence, Ticks, TrustLog,
+};
 use relay_domain::{DeviceId, EnrollRules, Handles, Limits, Proven, Rate, Span, StreamId, Timing};
 use std::sync::Arc;
 use tokio::sync::{Semaphore, mpsc, oneshot, watch};
@@ -37,6 +40,26 @@ pub struct Settings {
     pub connections: usize,
     /// Enrollment's request life, windows and limits.
     pub enroll: EnrollRules,
+}
+
+/// How the account's computers are watched (docs/RELAY.md, "Computers"): how long a request
+/// waiting for the list to change is held at most, and how many an account may hold at once.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WatchSettings {
+    /// The longest a request is held.
+    pub wait: Span,
+    /// The most requests an account holds at once.
+    pub per_account: usize,
+}
+
+impl Default for WatchSettings {
+    /// 25 seconds, under the idle limit of the proxies in front; 8 an account.
+    fn default() -> Self {
+        Self {
+            wait: Span::from_secs(25),
+            per_account: 8,
+        }
+    }
 }
 
 /// What the relay is built from.
@@ -86,11 +109,14 @@ pub(crate) struct Who {
     pub(crate) admitted: Admitted,
 }
 
-/// A client's socket handed to the machine's spare, with the `exp` of the token it came by.
+/// A client's socket handed to the machine's spare, with the `exp` of the token it came by and
+/// the relay's word on it, decided when the stream was paired.
 pub(crate) struct Joining {
     pub(crate) socket: Ws,
     pub(crate) client: DeviceId,
     pub(crate) exp: u64,
+    /// What the machine is told of the client before any of its bytes.
+    pub(crate) word: relay_domain::ClientWord,
 }
 
 /// The adapter's handles in the registry.
@@ -108,6 +134,12 @@ pub struct Relay {
     pub(crate) presence: Presence<Sockets>,
     pub(crate) trust: TrustLog,
     pub(crate) enrolling: Enrolling,
+    /// The account's computers, a row per machine that outlives its link.
+    pub(crate) computers: Computers,
+    /// The requests held until the account's computers change.
+    pub(crate) watches: Watches,
+    /// The longest one is held.
+    pub(crate) wait: Span,
     pub(crate) pages: Pages,
     /// The enrolment sockets of pages, by device: where the steps for a page go.
     pub(crate) page_sockets: PageSockets,
@@ -121,9 +153,15 @@ pub struct Relay {
 }
 
 impl Relay {
-    /// A relay with `settings` over `ports`.
+    /// A relay with `settings` over `ports`, its computers watched by the defaults.
     #[must_use]
     pub fn new(settings: Settings, ports: RelayPorts) -> Arc<Self> {
+        Self::watched(settings, ports, WatchSettings::default())
+    }
+
+    /// A relay with `settings` over `ports`, its computers watched by `watch`.
+    #[must_use]
+    pub fn watched(settings: Settings, ports: RelayPorts, watch: WatchSettings) -> Arc<Self> {
         let presence = Presence::new(
             settings.limits,
             settings.rate,
@@ -135,11 +173,19 @@ impl Relay {
             ports.trust.store(),
             Arc::clone(&ports.clock),
         );
+        let computers = Computers::new(
+            ports.trust.store(),
+            Arc::clone(&ports.clock),
+            settings.limits.machines_per_account,
+        );
         Arc::new(Self {
             gate: ports.gate,
             presence,
             trust: ports.trust,
             enrolling,
+            computers,
+            watches: Watches::new(watch.per_account),
+            wait: watch.wait,
             pages: ports.pages,
             page_sockets: PageSockets::default(),
             fates: Fates::default(),

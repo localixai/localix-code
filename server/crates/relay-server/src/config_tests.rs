@@ -52,6 +52,21 @@ fn a_minimal_file_takes_the_enrollment_defaults_and_its_store() {
     );
     assert_eq!((t.enroll_reveal, t.enroll_outcome), (60, 600));
     assert_eq!(config.limits.enroll_requests_per_device, 5);
+    assert_eq!((t.computers_wait, config.limits.computers_held), (25, 8));
+}
+
+#[test]
+fn a_held_request_for_the_computers_is_bounded_above_zero() {
+    let zero = MINIMAL.replace(
+        "store = { kind = \"memory\" }\n",
+        "store = { kind = \"memory\" }\n[timing]\ncomputers_wait = 0\n",
+    );
+    assert!(parsed(&zero).is_err());
+    let none = MINIMAL.replace(
+        "store = { kind = \"memory\" }\n",
+        "store = { kind = \"memory\" }\n[limits]\ncomputers_held = 0\n",
+    );
+    assert!(parsed(&none).is_err());
 }
 
 #[test]

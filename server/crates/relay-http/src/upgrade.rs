@@ -1,6 +1,6 @@
 //! The HTTP half of a WebSocket's admission (docs/RELAY.md, "Admission"): a WebSocket request that
 //! offers `localix-relay.v1`, or `426`; a bearer access token the gate admits, or `401` (`503`
-//! while the issuer's keys are not known yet); a place among the open sockets and a relay that is
+//! while the issuer's keys are not known yet; `bearer.rs`); a place among the open sockets and a relay that is
 //! serving, or `503`. A page's socket carries a ticket in its address instead of a bearer
 //! (docs/RELAY.md, "Pages"): taken out at once, `401` when unknown, used or expired, `403` when
 //! for another purpose, machine or origin. A guest's socket carries neither (docs/RELAY.md,
@@ -15,8 +15,8 @@ use axum::http::{HeaderMap, HeaderValue, Request, Response, StatusCode, header};
 use hyper::upgrade::OnUpgrade;
 use hyper_util::rt::TokioIo;
 use relay_application::Admitted;
-use relay_domain::{Purpose, Refusal, TicketRefusal};
-use relay_wire::{SUBPROTOCOL, bearer, offers_subprotocol, read_ticket};
+use relay_domain::{Purpose, TicketRefusal};
+use relay_wire::{SUBPROTOCOL, offers_subprotocol, read_ticket};
 use std::future::Future;
 use std::sync::Arc;
 use tokio::sync::OwnedSemaphorePermit;
@@ -68,11 +68,12 @@ impl Turned {
     }
 }
 
-/// Checks `req`, admitted as `how`, and takes its upgrade, or why it is turned away.
+/// Checks `req` of `endpoint`, admitted as `how`, and takes its upgrade, or why it is turned
+/// away.
 pub(crate) async fn accept(
     relay: &Relay,
     req: &mut Request<Body>,
-    how: Admission,
+    (endpoint, how): (&'static str, Admission),
 ) -> Result<Accepted, Turned> {
     let Some(key) = websocket_key(req.headers()).map(String::from) else {
         relay.metrics.refused("subprotocol");
@@ -83,7 +84,7 @@ pub(crate) async fn accept(
         return Err(Turned::Unavailable);
     }
     let admitted = match how {
-        Admission::Bearer => admit(relay, req.headers()).await?,
+        Admission::Bearer => crate::bearer::admit(relay, endpoint, req.headers()).await?,
         Admission::Ticket(purpose) => redeem(relay, req, &purpose)?,
     };
     take(relay, req, &key, admitted)
@@ -133,79 +134,22 @@ fn redeem(relay: &Relay, req: &Request<Body>, purpose: &Purpose) -> Result<Admit
         .get(header::ORIGIN)
         .and_then(|v| v.to_str().ok());
     let redeemed = ticket.map(|t| relay.pages.redeem(&t, purpose, origin));
+    let endpoint = match purpose {
+        Purpose::Connect(_) => "connect",
+        Purpose::Enroll => "enroll",
+    };
     match redeemed {
         Some(Ok(admitted)) => Ok(admitted),
         Some(Err(TicketRefusal::Mismatch)) => {
             relay.metrics.refused("ticket");
+            trail::turned_away(endpoint, "ticket_mismatch");
             Err(Turned::Forbidden)
         }
         Some(Err(TicketRefusal::Unknown)) | None => {
             relay.metrics.refused("ticket");
+            trail::turned_away(endpoint, "ticket_unknown");
             Err(Turned::Unauthorized("Ticket"))
         }
-    }
-}
-
-/// The request's bearer token, when it has one.
-fn token_of(headers: &HeaderMap) -> Option<&str> {
-    headers
-        .get(header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-        .and_then(bearer)
-}
-
-/// The account of the request's bearer token, a device's, or the answer that refuses it.
-pub(crate) async fn admit(relay: &Relay, headers: &HeaderMap) -> Result<Admitted, Turned> {
-    let refusal = match token_of(headers) {
-        Some(token) => match relay.gate.admit(token).await {
-            Ok(admitted) => return Ok(admitted),
-            Err(refusal) => refusal,
-        },
-        None => Refusal::NoToken,
-    };
-    Err(turned(relay, refusal))
-}
-
-/// The account of the request's bearer token, a device's or a page's (`true`), or the answer that
-/// refuses it.
-pub(crate) async fn admit_either(
-    relay: &Relay,
-    headers: &HeaderMap,
-) -> Result<(Admitted, bool), Turned> {
-    let Some(token) = token_of(headers) else {
-        return Err(turned(relay, Refusal::NoToken));
-    };
-    let refusal = match relay.gate.admit(token).await {
-        Ok(admitted) => return Ok((admitted, false)),
-        Err(Refusal::OtherClient) => match relay.gate.admit_page(token).await {
-            Ok(admitted) => {
-                let origin = headers.get(header::ORIGIN).and_then(|v| v.to_str().ok());
-                if origin.is_some_and(|o| !relay.pages.serves_for(&admitted.client, o)) {
-                    relay.metrics.refused("origin");
-                    return Err(Turned::Forbidden);
-                }
-                return Ok((admitted, true));
-            }
-            Err(refusal) => refusal,
-        },
-        Err(refusal) => refusal,
-    };
-    Err(turned(relay, refusal))
-}
-
-/// The answer to a refused token, counted and logged by its reason.
-fn turned(relay: &Relay, refusal: Refusal) -> Turned {
-    relay.metrics.refused(refusal.label());
-    trail::refused(refusal.label());
-    match refusal {
-        Refusal::KeysUnavailable => Turned::Unavailable,
-        Refusal::NoToken => Turned::Unauthorized("Bearer"),
-        Refusal::BadToken
-        | Refusal::UnknownKey
-        | Refusal::Expired
-        | Refusal::OtherIssuer
-        | Refusal::OtherAudience
-        | Refusal::OtherClient => Turned::Unauthorized("Bearer error=\"invalid_token\""),
     }
 }
 

@@ -105,6 +105,8 @@ pub(crate) struct Limits {
     pub(crate) enroll_requests_per_device: usize,
     /// Refusals in `timing.enroll_window` that block an account's requests.
     pub(crate) enroll_refusals: usize,
+    /// Requests for its computers an account may have held at once.
+    pub(crate) computers_held: usize,
 }
 
 impl Default for Limits {
@@ -119,6 +121,7 @@ impl Default for Limits {
             enroll_requests: 10,
             enroll_requests_per_device: 5,
             enroll_refusals: 3,
+            computers_held: 8,
         }
     }
 }
@@ -147,6 +150,8 @@ pub(crate) struct Timing {
     pub(crate) enroll_reveal: u64,
     /// How long an ended enrollment's outcome is kept for a device that comes back.
     pub(crate) enroll_outcome: u64,
+    /// The longest a request for the account's computers is held until they change.
+    pub(crate) computers_wait: u64,
 }
 
 impl Default for Timing {
@@ -165,6 +170,7 @@ impl Default for Timing {
             enroll_block: 3600,
             enroll_reveal: 60,
             enroll_outcome: 600,
+            computers_wait: 25,
         }
     }
 }
@@ -302,6 +308,10 @@ impl Config {
                     && t.enroll_reveal > 0
                     && t.enroll_outcome > 0,
                 "timing: enrollment request, window, block, reveal and outcome above zero",
+            ),
+            (
+                t.computers_wait > 0 && l.computers_held > 0,
+                "timing and limits: computers_wait and computers_held above zero",
             ),
         ];
         rules

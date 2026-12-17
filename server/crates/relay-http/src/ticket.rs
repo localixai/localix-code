@@ -1,13 +1,14 @@
 //! `POST /v1/ticket` (docs/RELAY.md, "Pages"): a page, with its bearer (the pages' client) and
 //! from an origin the relay serves, asks a ticket to open one socket, `{"purpose":"enroll"}` or
 //! `{"purpose":"connect","device":"<id>"}`, and is answered `{"ticket","expires_in"}`. A machine
-//! the account's log does not hold is `403`, and so is a request with no origin; a device's token
+//! the account's log does not hold, and that does not admit by the account, is `403`, and so is a request with no origin; a device's token
 //! is `401`. A ticket is never logged.
 
+use crate::bearer::admit_either;
 use crate::log::json;
 use crate::relay::Relay;
 use crate::trust;
-use crate::upgrade::{admit_either, status};
+use crate::upgrade::status;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, Response, StatusCode, header};
 use relay_application::NoTicket;
@@ -17,7 +18,7 @@ use std::sync::Arc;
 
 /// `POST /v1/ticket`.
 pub(crate) async fn issue(relay: Arc<Relay>, req: Request<Body>) -> Response<Body> {
-    let (admitted, page) = match admit_either(&relay, req.headers()).await {
+    let (admitted, page) = match admit_either(&relay, "ticket", req.headers()).await {
         Ok(admitted) => admitted,
         Err(turned) => return turned.answer(),
     };
@@ -39,8 +40,8 @@ pub(crate) async fn issue(relay: Arc<Relay>, req: Request<Body>) -> Response<Bod
         return status(StatusCode::BAD_REQUEST);
     };
     if let Purpose::Connect(machine) = &purpose {
-        match trust::admits(&relay, &admitted.account, &[machine]).await {
-            Ok(()) => {}
+        match trust::reaches(&relay, &admitted.account, machine, None).await {
+            Ok(_admission) => {}
             Err(Close::Unavailable) => return status(StatusCode::SERVICE_UNAVAILABLE),
             Err(_untrusted) => return status(StatusCode::FORBIDDEN),
         }

@@ -28,6 +28,10 @@ or http on a loopback host.
 | `GET /v1/stream/spare` | WebSocket | a machine: a stream dialled ahead for its next client |
 | `GET /v1/connect/<device>` | WebSocket | a client: a stream to that machine |
 | `GET /v1/machines` | HTTP, bearer only | a client: the account's machines on their link |
+| `GET /v1/computers` | HTTP, bearer only | a client: the account's computers, on their link or away ([Computers](#computers)) |
+| `DELETE /v1/computers/<device>` | HTTP, bearer only | a client: that computer taken off the account's list |
+| `PUT /v1/machines/self` | HTTP, bearer only | a machine: its remote access turned off or on |
+| `DELETE /v1/machines/self` | HTTP, bearer only | a machine: it signed out, its row goes |
 | `GET /v1/log?after=<seq>` | HTTP, bearer only | any device: the account's trust log, a page at a time |
 | `POST /v1/log` | HTTP, bearer only | any device: one entry for the account's trust log |
 | `POST /v1/ticket` | HTTP, the pages' bearer | for a page: a ticket for one socket ([Pages](#pages)) |
@@ -68,7 +72,8 @@ an id of another form, is `404`.
 
 The socket's account is the token's `sub`; its device is the key's id: the lowercase hex of the
 first 16 bytes of SHA-256 of the 32-byte public key. Whether the device may do more than hold a
-link is the account's trust log's to say ("Admission by the log").
+link is the account's trust log's to say ("Admission by the log"), unless the machine at the other
+end admits by the account ("Admission by the account").
 
 ## Trust log
 
@@ -105,7 +110,9 @@ The head of an empty log is 64 zeros wherever a head is sent.
 
 ## Admission by the log
 
-A device the account's log holds is **trusted**; any other, not yet added or removed, is
+This is how a machine whose hello says `admission: "log"`, or says nothing of it (every machine
+released before the word), admits; a machine in `account` admission is below. A device the
+account's log holds is **trusted**; any other, not yet added or removed, is
 **pending**. A pending device may hold its link (to enroll, or to post the genesis of an empty
 log) and use `/v1/log`; every stream it would be an end of closes `4403 untrusted`:
 `/v1/stream/<id>`, `/v1/stream/spare`, and `/v1/connect/<device>` from it or to a machine the
@@ -116,13 +123,46 @@ then on, with no new socket; when an entry removes a device, each of its sockets
 spares and streams included, closes `4410 removed` (the other end of a stream `1000`). While the
 store cannot be read, a socket that needs the log closes `1013 unavailable`.
 
+## Admission by the account
+
+A machine whose hello says `admission: "account"` admits every client whose token is of its own
+account. The relay then asks the log nothing about it or its clients:
+
+- `/v1/connect/<device>` from any device of the account, or a page's socket by a ticket for it,
+  reaches the machine whether or not the log holds either end; away, it is `4404 offline`, told
+  by its row in the account's computers ([Computers](#computers)), never `4403`.
+- Its own `/v1/stream/<id>` and `/v1/stream/spare` are taken as a trusted machine's.
+- Every stream it is brought begins with the relay's word on the client ([Streams](#streams)):
+  `{"client":"member"}` for a client of its account, `{"client":"guest"}` for a guest. A guest
+  holds no token, so only a stream that says `member` may let in a key the machine does not
+  know.
+- `/v1/machines` and `/v1/computers` list it for every token of the account, and `POST
+  /v1/ticket` issues a ticket for it.
+- Its link is held as trusted without the log. It neither posts a genesis nor asks to join, and a
+  log the account has from before is left alone; an entry that removes it, or a client of one of
+  its streams, ends none of those sockets (a removal ends only what the log let in).
+
+Every close code and limit stays. The trust given up, plainly: the relay vouches for the account
+of each end, since it admitted both tokens, so a relay that lied could attach a device of its own
+to such a machine. The stream is still sealed end to end between the device and the machine
+(Noise, as for every stream), with the machine's static key taken from the relay's answer
+(`noise`). Binding the device's account inside the handshake is a later hardening, not part of
+this contract. A person keeps a device off such a machine by signing that device out of the
+account, not by the log.
+
 ## The link
 
 After the proof the machine sends one text frame, at most 8 KiB:
-`{"hello":{"name","hostname","version","noise":"<base64url X25519 public key, 32 bytes>"}}`.
+`{"hello":{"name","hostname","version","noise":"<base64url X25519 public key, 32 bytes>",
+"admission"?,"platform"?}}`.
 `name` and `hostname` are 1 to 255 characters and `version` 1 to 64, trimmed, without control
-characters; other keys inside `hello` are ignored. A hello that is missing after `hello`
-seconds, unreadable or too long closes `1007 bad hello`. A new link of the device replaces the
+characters. `admission` is `"account"` or `"log"` ("Admission by the account"); absent or null is
+`"log"`, any other value a bad hello. `platform` is `"macos"`, `"linux"`, `"windows"` or
+`"android"`, what the machine runs on; absent, null or another word is not said. Other keys inside
+`hello` are ignored. A hello that is missing after `hello` seconds, unreadable or too long closes
+`1007 bad hello`. Once placed, the link's row in the account's computers is written from the
+hello with remote access on ([Computers](#computers)); a store that cannot write it closes the
+link `1013 unavailable`. A new link of the device replaces the
 old one, which is closed `4409 replaced`; a link past the account's machines closes
 `4429 limited`. Then the relay sends, as text:
 
@@ -251,8 +291,9 @@ could not ask with no `Origin` at all).
 
 - **Its token** is the issuer's for a pages' client, with the relay's address as `aud`. The Web's
   page never holds it: Localix Code's session service does ([SESSION.md](SESSION.md)), and asks
-  the relay for the page; the app holds its own. The token is taken for `GET /v1/machines`, `GET /v1/log`,
-  `POST /v1/ticket` and `POST /v1/renew`, and nothing else: `/v1/link` and `/v1/stream/*` answer
+  the relay for the page; the app holds its own. The token is taken for `GET /v1/machines`, `GET
+  /v1/computers`, `DELETE /v1/computers/<device>`, `GET /v1/log`, `POST /v1/ticket` and `POST
+  /v1/renew`, and nothing else (`PUT` and `DELETE /v1/machines/self` are a machine's, `401`): `/v1/link` and `/v1/stream/*` answer
   `401`, `POST /v1/log` `403` (a page's entry is written by the device that approves it). A
   device's token at `POST /v1/ticket` or `/v1/renew` is `401`.
 - **Its origin.** A request that carries `Origin` is answered only when the relay serves that
@@ -260,14 +301,14 @@ could not ask with no `Origin` at all).
   for the client it is listed under alone: a page's token from an origin listed under another
   pages' client is `403` on every endpoint, its ticket included. An answer to a served
   one names it in `Access-Control-Allow-Origin` (never `*`) with `Vary: origin`; a preflight
-  (`OPTIONS`) is `204` with `Access-Control-Allow-Methods: GET, POST`,
+  (`OPTIONS`) is `204` with `Access-Control-Allow-Methods: GET, POST, PUT, DELETE`,
   `Access-Control-Allow-Headers: authorization, content-type` and a max age of 600 s. A request
   with no `Origin` (a daemon's) passes as before.
 - **A ticket.** A browser's WebSocket cannot carry `Authorization`, so a page's socket carries a
   ticket in its address. `POST /v1/ticket` with a pages' bearer, naming an origin served for its
   client in `Origin` (the page's own, which the session service passes on; none is `403`), asks `{"purpose":"connect","device":"<id>"}` or `{"purpose":"enroll"}` (anything else,
   or over 1 KiB, `400`) and is answered `200 {"ticket":"<base64url of 32 bytes>","expires_in":30}`.
-  A machine the account's log does not hold is `403`. The relay keeps only the ticket's SHA-256,
+  A machine the account's log does not hold is `403`, unless it admits by the account. The relay keeps only the ticket's SHA-256,
   with the account, the SHA-256 of the bearer, its client and `gid`, the purpose, the machine and
   the origin that asked, so a ticket of one client never opens a socket as another's;
   it lives 30 s or to the bearer's `exp`, whichever is first; at most 4096 are held (past that,
@@ -277,8 +318,8 @@ could not ask with no `Origin` at all).
   it, so it opens one socket: unknown, used or past its life is `401`; issued for another purpose,
   machine or origin `403`. Then the challenge and the proof are the admission's, the signature
   over the SHA-256 of the bearer the ticket was issued for. Whether the page and the machine are
-  in the log is read after the proof (`4403 untrusted`), and a page's stream to a machine is a
-  client's stream as below.
+  in the log is read after the proof (`4403 untrusted`; nothing is read for a machine that admits
+  by the account), and a page's stream to a machine is a client's stream as below.
 - **`/v1/enroll`** carries the page's own enrollment and nothing else: the page sends `req`, then
   `rev` once a device accepted, or `cancel`; the relay sends it `acc`, `done` or `cancel`, passed
   as for a pending link. A step that is not the page's, not for its own request, or out of turn, a
@@ -339,7 +380,8 @@ proof; the relay sends it no challenge:
 - `GET /v1/reach/<device>` is routed to that machine while it holds its link, else `4404 offline`.
 
 Either is then a client's stream to the machine as in [Streams](#streams): its spare, or `open` on
-its link and its dial, and the machine's end is held to the log as any. The machine's own
+its link and its dial, and the machine's end is held to the log as any. A machine whose hello
+named an admission is told first that the client is `{"client":"guest"}`. The machine's own
 handshake is the guest's whole admission: it lets in only a key it holds a device for, or a
 pairing that proves the code. The relay learns the nameplate and nothing of the code. A guest's
 streams and bytes count under its address (the connection's peer, an IPv4 address mapped into
@@ -349,17 +391,71 @@ IPv6), as a device's under its key, so `streams_per_device` and the byte budget 
 
 `GET /v1/machines` with the bearer token (no proof; a device's or a page's) answers `200`, `Cache-Control: no-store`,
 `application/json`: `[{"device","name","hostname","version","noise","since"}]`, the account's
-machines on their link, `since` the unix seconds the link came, `noise` base64url. A refused token
-is `401` as above.
+machines on their link that the log holds or that admit by the account, `since` the unix seconds
+the link came, `noise` base64url. A refused token is `401` as above.
+
+## Computers
+
+The relay keeps, per account, a row per machine that outlives its link: `device`, `name`,
+`hostname`, `platform`, `version`, `admission`, `remote` (whether its remote access is on, as it
+last said) and `seen` (the unix seconds its link was last held), in `[store]` (`relay.computers`
+in Postgres). A link that opens upserts its row from the hello with `remote` true; a link that
+ends leaves the row, `seen` set then. Both are events of the link's own life: nothing sweeps the
+rows. An account holds at most `machines_per_account` rows; a new machine past that takes the
+place of the row away longest (the oldest `seen` of a machine not on its link).
+
+A request with the bearer alone carries no proof, so a machine is known by its token's grant (the
+`gid` claim, "Its grant" under [Pages](#pages)): the grant of the token its link opened with.
+
+- `PUT /v1/machines/self`, the machine's bearer (a device's token), body `{"remote":false}` or
+  `{"remote":true}`, at most 1 KiB: `204`. The machine says its remote access was turned off (it
+  then closes its link itself) or on (before it dials; the hello turns it on again anyway). `401`
+  for a refused token, a page's included; `404` when no row is of the token's grant; `400` for
+  another body.
+- `DELETE /v1/machines/self`, the machine's bearer: the row of the token's grant goes (the machine
+  signed out, or its person removed it): `204`, also when there was none.
+- `DELETE /v1/computers/<device>`, the bearer of any device or page of the account: the person
+  takes a computer off the list from another device: `204`, also when there was none; a machine
+  on its link is refused `409` (turn it off or sign it out there).
+- `GET /v1/computers`, the bearer alone (a device's or a page's): `200`, `Cache-Control:
+  no-store`, `application/json`: `[{"device","name","hostname","platform","version","admission",
+  "remote":bool,"online":bool,"seen":N,"noise"?,"since"?}]`, every row of the account, in no
+  order; `platform` is null when the machine did not say; `online` is true while its link is
+  held, and only then are `noise` and `since` (as in `/v1/machines`) present. The answer names
+  the list's revision in the header `Revision`: an opaque word (16 hexadecimal characters) that
+  changes whenever the list would, rows in the order of their device ids.
+- `GET /v1/computers?wait=<revision>` (a revision is 1 to 64 letters and digits; another `wait`,
+  or two, is `400`) answers at once, as above, when the list's revision is another. Otherwise the
+  request is held until the list changes, then answered `200` with the list and its new revision;
+  or, when `computers_wait` seconds pass first, or its token's `exp` comes first, `304` with the
+  same revision and no body. A change wakes the account's held requests from where it is made: a
+  link of the account that opens or ends, `PUT /v1/machines/self`, `DELETE /v1/machines/self`
+  and `DELETE /v1/computers/<device>`; nothing else wakes one but its own deadline, and another
+  account's change never does. An account holds at most `computers_held` requests at once; one
+  more is `429`. `/metrics` counts the requests held (`relay_computers_held`). A page's answer
+  from a served origin exposes `Revision` (`Access-Control-Expose-Headers: revision`).
+
+Each answers `503` while the store cannot be reached.
 
 ## Streams
 
 `/v1/connect/<device>` from a client, once proven: a device the account's log does not hold,
 another account's included, is `4403 untrusted`, and so is a client the log does not hold; a
-trusted machine not on its link is `4404 offline`. If the machine holds a spare, the client is
+trusted machine not on its link is `4404 offline`. A machine that admits by the account is
+reached by every client of its account, and away is `4404 offline` ("Admission by the
+account"). If the machine holds a spare, the client is
 paired with it at once and the link hears nothing; otherwise the link is sent `open` and the
 client waits up to `pairing` seconds for the machine to dial `/v1/stream/<id>` with the same
 device, else `4404 offline`. A dial of an id the device was not sent is `4404 offline` too.
+
+**The relay's word on the client.** When the machine's hello named an `admission` (either word:
+that is how a machine says it reads this), the relay's first frame to the machine's end of every
+stream it pairs, before any binary frame, is one text frame: `{"client":"member"}` when the
+client was admitted by a bearer token or a page's ticket of the machine's own account,
+`{"client":"guest"}` for `/v1/pair` and `/v1/reach`. It goes on the stream's own socket, for a
+spare taken and for a dialled stream alike, and nothing of the client is read before it is sent,
+so bytes the client sent before the machine's end was there follow it. A machine whose hello
+named no `admission` is sent no such frame.
 
 `/v1/stream/spare` needs the device's link (`4404 offline` without one). The newest spare of a
 device is kept; an older one is closed `1000`, as is a spare whose link goes, and a spare that
@@ -383,7 +479,8 @@ frame closes `1001 silent`. A stream's two ends are watched apart.
 
 - `streams_per_device` (32): streams a device is an end of, a stream waiting for its machine
   included; one more closes the new socket `4429 limited`. The machine and the client both count.
-- `machines_per_account` (16): links of one account; one more closes `4429 limited`.
+- `machines_per_account` (16): links of one account; one more closes `4429 limited`. It also
+  bounds the account's computers' rows ([Computers](#computers)).
 - `bytes_per_second` (8 MiB) and `burst_bytes` (32 MiB): a token bucket per device over the bytes
   it sends on its streams. A frame always passes whole; one the bucket cannot cover leaves the
   device in debt, and the relay reads none of its streams again until the debt is paid. The first
@@ -403,12 +500,14 @@ seconds, what is left is closed `1012` and the process exits 0.
 
 | Code | Reason | When |
 | --- | --- | --- |
-| HTTP 400 | | an entry refused, `{"error"}` |
+| HTTP 304 | | `GET /v1/computers?wait=` whose list did not change before its deadline |
+| HTTP 400 | | an entry refused, `{"error"}`; a body of `PUT /v1/machines/self` that is not `{"remote":bool}`; a `wait` that is not one revision |
 | HTTP 401 | | no token, or one refused; a page's ticket unknown, used or expired; a device's token where the pages' is asked |
 | HTTP 403 | | an origin not served; a page's token writing the log; a ticket for another purpose, machine or origin, or for a machine the log does not hold |
-| HTTP 404 | | an unknown path, an id that is not 32 hex |
-| HTTP 409 | | an entry built on a stale tip |
+| HTTP 404 | | an unknown path, an id that is not 32 hex; `PUT /v1/machines/self` with no row of the token's grant |
+| HTTP 409 | | an entry built on a stale tip; `DELETE /v1/computers/<device>` of a machine on its link |
 | HTTP 426 | | not a WebSocket upgrade offering `localix-relay.v1` |
+| HTTP 429 | | past `computers_held` requests for the computers held at once |
 | HTTP 503 | | the issuer's keys not read yet, `connections` reached, a drain, the store down |
 | 1000 | | the other end of a stream went; a spare replaced, let go or sent data |
 | 1000, 4000–4999 | as sent | the other end of a stream closed with this code and reason, passed on |
@@ -422,7 +521,7 @@ seconds, what is left is closed `1012` and the process exits 0.
 | 4401 | `token` | a renewing token refused |
 | 4401 | `expired` | the deadline of the device's latest token passed |
 | 4403 | `proof` | the proof is wrong or late |
-| 4403 | `untrusted` | a stream of a device the log does not hold |
+| 4403 | `untrusted` | a stream of a device the log does not hold, to a machine that does not admit by the account |
 | 4404 | `offline` | a trusted machine away; an id not this device's; a guest's machine not on its link |
 | 4404 | `no_pairing` | no link holds a guest's nameplate now |
 | 4410 | `removed` | the log removed the device |
@@ -439,9 +538,22 @@ its side of the connection and drains the bytes until the peer ends its own, wit
 ## What the relay sees and logs
 
 It sees the account, device ids, public keys, the hello's names, the trust log (signed entries
-naming devices, keys and their names), the enrollment steps (never the code), frame sizes and
-times, and IP addresses; never what a stream carries. Logs carry the first 8 characters of an id, close codes
-and refusal reasons, never a hello, a token, a ticket or a frame. `/metrics` counts sockets by endpoint,
+naming devices, keys and their names), the enrollment steps (never the code), the account's
+computers and the grant (`gid`) each machine's link opened with, frame sizes and times, and IP
+addresses; never what a stream carries. Logs carry the endpoint, the first 8 characters of an id,
+close codes and refusal reasons, never a hello, a token, a ticket or a frame. A bearer token
+refused names the endpoint and the reason, and, when a key the relay holds signed it (an expired
+token, another client's), the client it was issued to and the device whose link is up under its
+grant, as the relay holds it in memory (no device when none is up): a refused request never costs
+a read of the store. A refusal or an end a person meets as a failure (a token refused, a proof that failed, no
+stream, a link ended by its token or the log) is a `warn`; a request with no token at all and an
+end as it should be (a client left, a link replaced, a restart) are `info`; the store or the
+issuer failing is an `error`.
+
+With `RELAY_SENTRY_DSN` set, the log's `error` events, a panic and the error the relay stopped on
+go to that Sentry project (release `relay-server@<version>`), nothing below `error`, with no
+default personal data (`send_default_pii` off) and no request attached; unset or empty, no client
+is made, and a value that is not a DSN stops the start. `/metrics` counts sockets by endpoint,
 open sockets, refusals by reason, bytes, streams paired and open, replacements and machines on
 their link, with no id.
 
@@ -481,6 +593,7 @@ connections = 10000
 enroll_requests = 10
 enroll_requests_per_device = 5
 enroll_refusals = 3
+computers_held = 8                      # requests for the computers an account holds at once
 
 [timing]                                # optional; the defaults
 proof = 10
@@ -496,11 +609,13 @@ enroll_window = 600
 enroll_block = 3600
 enroll_reveal = 60
 enroll_outcome = 600
+computers_wait = 25                     # the longest a request for the computers is held
 ```
 
 With `kind = "postgres"` the relay reads `RELAY_SERVER_DATABASE_URL`, the runtime role `code_app`
 of Localix Code's database `code`: it reads and writes the trust logs (`relay.trust_entries`),
-the enrollments and their bounds (`relay.enrollments`, `relay.enroll_bounds`) and nothing else,
+the enrollments and their bounds (`relay.enrollments`, `relay.enroll_bounds`), the account's
+computers (`relay.computers`) and nothing else,
 and serving never migrates. `relay-server migrate` applies the migrations this binary
 embeds (`crates/relay-postgres/migrations`, AGENTS.md "Migrations") as the database's owner; a
 schema other than the one the binary was built for stops the start. The log is cached in the
@@ -573,3 +688,11 @@ Where the protocol note left a point open, the relay does this:
 - The store down closes a socket that needs the log `1013 unavailable`, and `/v1/log` is `503`.
 - An `acc` for a `rid` unknown or past its time is answered `cancel timeout`; requests waiting
   are passed again to a device trusted later.
+- A hello's `admission` of another word is a bad hello, since it decides who reaches the machine;
+  a `platform` of another word is read as not said, since it only picks a picture.
+- A bearer with no proof is known as a machine by its grant (`gid`), the grant its link opened
+  with; a token without one is no machine's (`PUT /v1/machines/self` `404`).
+- A stream's first frame to a machine that named an admission is the relay's word on its client;
+  a machine that named none would close on a text frame, so it is sent none.
+- A computer is `online` while its link is held on this relay; its row's `seen` is written when
+  the link opens and when it ends, never on a timer.

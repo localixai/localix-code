@@ -5,7 +5,8 @@ use crate::ports::Clock;
 use crate::service::{Ports, SessionService, Settings};
 use crate::testkit::{Fake, Fakes, now_of};
 use crate::upstream::{
-    AuthorizeAsk, Issuer, Refreshed, Relay, Relayed, TokenFailure, Tokens, UpstreamCall, UserInfo,
+    AuthorizeAsk, Issuer, Listed, Refreshed, Relay, Relayed, TokenFailure, Tokens, UpstreamCall,
+    UserInfo,
 };
 use session_domain::{DeviceId, IdClaims, Life, LogoutClaims, Profile, Purpose, Seconds};
 use std::future::ready;
@@ -98,6 +99,25 @@ impl Relay for Fake {
     fn renew<'a>(&'a self, token: &'a str, device: &'a DeviceId) -> UpstreamCall<'a, Relayed<u64>> {
         self.0.note(format!("renew {token} {}", device.as_str()));
         now_call(Relayed::Answer(4242))
+    }
+    /// The list at revision `r1`; asked to wait on `r1`, unchanged.
+    fn computers<'a>(
+        &'a self,
+        token: &'a str,
+        wait: Option<&'a str>,
+    ) -> UpstreamCall<'a, Relayed<Listed>> {
+        self.0
+            .note(format!("computers {token} {}", wait.unwrap_or("-")));
+        let body = (wait != Some("r1")).then(|| b"[]".to_vec());
+        now_call(Relayed::Answer(Listed {
+            revision: Some(String::from("r1")),
+            body,
+        }))
+    }
+    fn forget<'a>(&'a self, token: &'a str, device: &'a DeviceId) -> UpstreamCall<'a, Relayed<()>> {
+        self.0.note(format!("forget {token} {}", device.as_str()));
+        let set = self.0.forget.lock().unwrap().clone();
+        now_call(set.unwrap_or(Relayed::Answer(())))
     }
 }
 

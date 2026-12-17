@@ -24,7 +24,7 @@ pub(crate) fn bounded<'a, T: Send + 'a>(
         tokio::time::timeout(limit, call)
             .await
             .unwrap_or_else(|_elapsed| {
-                tracing::warn!(
+                tracing::error!(
                     ?limit,
                     "a store call took too long; answered as unavailable"
                 );
@@ -39,7 +39,7 @@ pub(crate) fn bounded<'a, T: Send + 'a>(
     reason = "`map_err` hands the error by value; it is logged, then dropped"
 )]
 pub(crate) fn down(error: sqlx::Error) -> StoreDown {
-    tracing::warn!(%error, "the store failed; answered as unavailable");
+    tracing::error!(%error, "the store failed; answered as unavailable");
     StoreDown
 }
 

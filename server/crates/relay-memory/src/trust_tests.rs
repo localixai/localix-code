@@ -56,3 +56,39 @@ fn reads_back(store: &MemoryTrust, one: &Sub) {
         [] as [Vec<u8>; 0]
     );
 }
+
+fn computer(n: u8, seen: u64) -> relay_domain::Computer {
+    let hello = relay_domain::Hello::new("box", "box.local", "1.0.0", [n; 32]).unwrap();
+    relay_domain::Computer::linked(relay_domain::DeviceId::of_id(&[n; 16]), &hello, None, seen)
+}
+
+#[test]
+fn a_computer_is_written_over_its_row_and_the_rows_giving_way_go_with_it() {
+    let store = MemoryTrust::default();
+    let (one, two) = (Sub::new("one"), Sub::new("two"));
+    now_of(store.put_computer(&one, &computer(1, 10), &[])).unwrap();
+    now_of(store.put_computer(&two, &computer(1, 10), &[])).unwrap();
+    now_of(store.put_computer(&one, &computer(1, 20), &[])).unwrap();
+    let gone = [computer(1, 0).device];
+    now_of(store.put_computer(&one, &computer(2, 30), &gone)).unwrap();
+    let rows = now_of(store.computers(&one)).unwrap();
+    assert_eq!(rows, [computer(2, 30)]);
+    assert_eq!(now_of(store.computers(&two)).unwrap(), [computer(1, 10)]);
+}
+
+#[test]
+fn a_computers_seen_and_remote_change_on_its_row_alone_and_it_can_be_dropped() {
+    let store = MemoryTrust::default();
+    let one = Sub::new("one");
+    let device = computer(1, 0).device;
+    assert!(!now_of(store.remote_computer(&one, &device, false)).unwrap());
+    now_of(store.seen_computer(&one, &device, 5)).unwrap();
+    assert_eq!(now_of(store.computers(&one)).unwrap().len(), 0);
+    now_of(store.put_computer(&one, &computer(1, 10), &[])).unwrap();
+    assert!(now_of(store.remote_computer(&one, &device, false)).unwrap());
+    now_of(store.seen_computer(&one, &device, 40)).unwrap();
+    let row = now_of(store.computers(&one)).unwrap().remove(0);
+    assert_eq!((row.remote, row.seen), (false, 40));
+    now_of(store.drop_computer(&one, &device)).unwrap();
+    assert_eq!(now_of(store.computers(&one)).unwrap().len(), 0);
+}

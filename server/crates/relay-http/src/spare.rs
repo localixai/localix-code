@@ -2,8 +2,9 @@
 //! for the next client of that machine. It needs the machine's link (`4404` without one); a newer
 //! spare ends it `1000`, as does its link going away; until a client takes it, it is pinged and
 //! ends after the silence limit. A data frame before a client ends it `1000`: nothing waits to
-//! read it. A machine outside its account's trust log is `4403`; one the log removes while it
-//! waits ends `4410`, and one past its deadline `4401` (docs/RELAY.md, "Admission by the log").
+//! read it. A machine outside its account's trust log is `4403`, unless its link says it admits
+//! by the account; one the log removes while it waits ends `4410` (not one that admits by the
+//! account), and one past its deadline `4401` (docs/RELAY.md, "Admission by the log").
 //! Taken, it is one client's stream until either end goes.
 
 use crate::fate::Watch;
@@ -22,14 +23,15 @@ use tokio_tungstenite::tungstenite::error::Error;
 
 /// Serves a proven spare.
 pub(crate) async fn serve(relay: Arc<Relay>, ws: Ws, who: Who) {
-    let offered = match trust::admits(&relay, &who.proven.account, &[&who.proven.device]).await {
-        Ok(()) => offer(&relay, &who.proven.device),
+    let offered = match trust::holds(&relay, &who.proven.account, &who.proven.device).await {
+        Ok(admission) => offer(&relay, &who.proven.device).map(|held| (held, admission)),
         Err(why) => Err(why),
     };
     match offered {
-        Ok(held) => hold(relay, ws, who, held).await,
+        Ok((held, admission)) => hold(relay, ws, who, held, admission.heeds_log()).await,
         Err(why) => {
             relay.metrics.refused(why.reason());
+            crate::trail::socket_refused("spare", &who.proven.device, why);
             close(ws, why).await;
         }
     }
@@ -54,10 +56,12 @@ async fn hold(
     mut ws: Ws,
     who: Who,
     (conn, mut rx): (ConnId, oneshot::Receiver<Joining>),
+    heeds_log: bool,
 ) {
     let Who { proven, admitted } = who;
     let device = proven.device;
-    let mut fate = relay.fates.watch(&proven.account, &device, admitted.exp);
+    let fate = relay.fates.watch(&proven.account, &device, admitted.exp);
+    let mut fate = fate.heeding(heeds_log);
     match wait(&relay, &mut ws, (&mut rx, &mut fate)).await {
         Ok(joining) => {
             let machine = End {
@@ -70,7 +74,7 @@ async fn hold(
                 device: joining.client,
                 exp: joining.exp,
             };
-            pump(relay, &proven.account, client, machine).await;
+            pump(relay, (&proven.account, joining.word), client, machine).await;
         }
         Err(why) => {
             drop(relay.presence.drop_spare(&device, conn));

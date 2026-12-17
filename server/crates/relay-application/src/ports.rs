@@ -1,10 +1,13 @@
 //! The ports the relay's use cases take (LS-CORE-4): the wall clock and the relay's own clock,
 //! randomness, the reading of an access token against a key set, the issuer's published keys,
-//! which are fetched (a boxed future, as the store answers), and the store of the trust logs and
-//! of the enrollments kept beside them. The cryptography is the domain's own port,
+//! which are fetched (a boxed future, as the store answers), and the store of the trust logs, of
+//! the enrollments kept beside them and of the account's computers. The cryptography is the
+//! domain's own port,
 //! `relay_domain::Crypto`.
 
-use relay_domain::{Bounds, Enrollment, Moment, Rid, Sub, Timestamp, TokenClaims};
+use relay_domain::{
+    Bounds, Computer, DeviceId, Enrollment, Moment, Rid, Sub, Timestamp, TokenClaims,
+};
 use std::future::Future;
 use std::pin::Pin;
 
@@ -86,11 +89,12 @@ pub enum Appended {
     Taken,
 }
 
-/// The trust logs, one per account (docs/RELAY.md, "Trust log"), and the enrollments kept beside
-/// them ("Enrollment"). The store keeps the entries' bytes and their hashes, each request as the
-/// domain's record and each account's bounds; the rules are the domain's, run before a write. A
-/// request or bounds is written only when the store holds the revision before it (none before the
-/// first), so of two writers one is written and the other told `Taken`.
+/// The trust logs, one per account (docs/RELAY.md, "Trust log"), the enrollments kept beside
+/// them ("Enrollment") and the account's computers ("Computers"). The store keeps the entries'
+/// bytes and their hashes, each request as the domain's record, each account's bounds and a row
+/// per computer; the rules are the domain's, run before a write. A request or bounds is written
+/// only when the store holds the revision before it (none before the first), so of two writers
+/// one is written and the other told `Taken`. A computer's row is the last write's.
 pub trait TrustStore: Send + Sync {
     /// The entries of `account` after `after`, in order, at most `most`.
     fn entries(&self, account: &Sub, after: u64, most: usize) -> StoreCall<'_, Vec<Vec<u8>>>;
@@ -135,6 +139,37 @@ pub trait TrustStore: Send + Sync {
         entry: &'a [u8],
         settled: &'a Enrollment,
     ) -> StoreCall<'a, Appended>;
+
+    /// The computers of `account`, in no order.
+    fn computers<'a>(&'a self, account: &'a Sub) -> StoreCall<'a, Vec<Computer>>;
+
+    /// Writes `computer` of `account`, over its row when it has one, and takes the rows of
+    /// `giving_way` out, in one transaction.
+    fn put_computer<'a>(
+        &'a self,
+        account: &'a Sub,
+        computer: &'a Computer,
+        giving_way: &'a [DeviceId],
+    ) -> StoreCall<'a, ()>;
+
+    /// Sets `seen` of `device`'s row, when it has one.
+    fn seen_computer<'a>(
+        &'a self,
+        account: &'a Sub,
+        device: &'a DeviceId,
+        seen: u64,
+    ) -> StoreCall<'a, ()>;
+
+    /// Sets `remote` of `device`'s row; whether it has one.
+    fn remote_computer<'a>(
+        &'a self,
+        account: &'a Sub,
+        device: &'a DeviceId,
+        remote: bool,
+    ) -> StoreCall<'a, bool>;
+
+    /// Takes `device`'s row out, when it has one.
+    fn drop_computer<'a>(&'a self, account: &'a Sub, device: &'a DeviceId) -> StoreCall<'a, ()>;
 }
 
 /// Where an entry goes: its `seq`, the hash of the entry it follows, its own hash.

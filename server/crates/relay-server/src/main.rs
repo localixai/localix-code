@@ -2,25 +2,53 @@
 //! (docs/RELAY.md, "Configuration"), wires the adapters, serves the endpoints and the metrics,
 //! and on SIGTERM or SIGINT drains and stops; `relay-server migrate` brings the Postgres store to
 //! head with the owner's URL and stops. It is the composition root: the one place that reads the
-//! arguments, the environment and the file, and starts the runtime.
+//! arguments, the environment and the file, starts the runtime, and sends errors to Sentry when
+//! the deployment names a project (`errors.rs`).
 
 mod config;
+mod errors;
 mod serve;
 mod store;
 mod trail;
 mod wiring;
 
 use std::process::ExitCode;
+use tracing_subscriber::Layer as _;
+use tracing_subscriber::layer::SubscriberExt as _;
+use tracing_subscriber::util::SubscriberInitExt as _;
 
 fn main() -> ExitCode {
-    tracing_subscriber::fmt()
-        .with_writer(std::io::stderr)
-        .with_ansi(false)
+    // The client lives until main returns, so what it queued is sent before the process ends.
+    let sentry = match errors::start(sentry_dsn()) {
+        Ok(client) => client,
+        Err(e) => return report(&e),
+    };
+    tracing_subscriber::registry()
+        .with(
+            tracing_subscriber::fmt::layer()
+                .with_writer(std::io::stderr)
+                .with_ansi(false)
+                .with_filter(tracing_subscriber::filter::LevelFilter::INFO),
+        )
+        .with(sentry.as_ref().map(|_| errors::log_layer()))
         .init();
     match run() {
         Ok(()) => ExitCode::SUCCESS,
-        Err(e) => report(e.as_ref()),
+        Err(e) => {
+            if sentry.is_some() {
+                errors::stopped(e.as_ref());
+            }
+            report(e.as_ref())
+        }
     }
+}
+
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the composition root reads where errors go, once, before anything else"
+)]
+fn sentry_dsn() -> Option<String> {
+    std::env::var(errors::DSN_VAR).ok()
 }
 
 #[expect(

@@ -33,7 +33,8 @@ function binary() {
 }
 
 // The stand-in relay at `/relay`: every request recorded ({ method, path, query, headers, body }),
-// and `answers[path]` ({ status, body }, or 'drop' to close without an answer) its reply.
+// and `answers[path]` ({ status, body, headers?, delayMs? }, or 'drop' to close without an answer)
+// its reply, after `delayMs` when given.
 async function startRelay() {
   const port = await freePort()
   const relay = { base: `http://127.0.0.1:${port}/relay`, seen: [], answers: {} }
@@ -52,8 +53,10 @@ async function startRelay() {
       relay.seen.push({ method: req.method, path, query: url.search, headers: req.headers, body: Buffer.concat(chunks).toString('utf8') })
       const answer = relay.answers[path] ?? defaults[path] ?? { status: 404, body: '{"error":"not_found"}' }
       if (answer === 'drop') return req.socket.destroy()
-      res.writeHead(answer.status, { 'content-type': 'application/json' })
-      res.end(answer.body)
+      setTimeout(() => {
+        res.writeHead(answer.status, { 'content-type': 'application/json', ...(answer.headers ?? {}) })
+        res.end(answer.body)
+      }, answer.delayMs ?? 0)
     })
   })
   await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve))

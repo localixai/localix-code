@@ -13,7 +13,7 @@ pub use issuer::{
 };
 pub use jwt::{id_claims, logout_claims, payload_exp};
 pub use page::{
-    MAX_ASK, error_body, keep_body, read_keep, read_ticket_ask, session_body, signed_out_body,
-    ticket_body,
+    BadWait, MAX_ASK, error_body, keep_body, read_keep, read_ticket_ask, read_wait, session_body,
+    signed_out_body, ticket_body,
 };
 pub use relay::{read_renewed, read_ticket, renew_body, ticket_ask_body};
