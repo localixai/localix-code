@@ -140,9 +140,12 @@ jobs:
         env:
           VERSION: ${{ needs.build.outputs.version }}
         run: bun run --cwd apps/vscode/extension publish:marketplace "$GITHUB_WORKSPACE/release/localix-code-$VERSION.vsix"
+      # The Marketplace validates a version before it lists it, and 0.12.0 took over the five
+      # minutes the script waits by default: fifteen here, so a listed version is not a red job.
       - name: the Marketplace lists it
         env:
           VERSION: ${{ needs.build.outputs.version }}
+          LISTED_TRIES: '60'
         run: apps/vscode/extension/scripts/is-listed.sh marketplace "$VERSION"
 
   # Open VSX, which Cursor, Windsurf and VSCodium read. Off until OPENVSX_ENABLED is `true`.
