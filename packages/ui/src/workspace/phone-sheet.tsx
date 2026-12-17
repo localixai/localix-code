@@ -79,6 +79,8 @@ export interface PhoneSheetProps {
   readonly store: PageStore
   readonly readers: WorkspaceReaders
   readonly changed: unknown
+  /** Offers Download in the sheet's header when viewing files on a remote computer. */
+  readonly canDownload?: boolean | undefined
 }
 
 function noClose(): void {}
@@ -98,7 +100,7 @@ export function PhoneSheet(props: PhoneSheetProps) {
     steps !== null ? (
       <Steps steps={steps} />
     ) : file === null ? null : (
-      <FileActions files={readers.files} path={file} />
+      <FileActions files={readers.files} path={file} canDownload={props.canDownload} />
     )
   return (
     <Drawer

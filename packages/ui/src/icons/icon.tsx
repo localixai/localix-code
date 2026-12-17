@@ -23,6 +23,7 @@ const CODICONS: { readonly [N in IconName]: string } = {
   copy: 'copy',
   cross: 'close',
   dots: 'ellipsis',
+  download: 'download',
   edit: 'edit',
   file: 'file',
   folder: 'folder',

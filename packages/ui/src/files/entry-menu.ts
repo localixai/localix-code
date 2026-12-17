@@ -14,6 +14,7 @@ export type EntryAct =
   | 'new-folder'
   | 'open'
   | 'open-text'
+  | 'download'
   | 'open-outside'
   | 'open-project'
   | 'new-terminal'
@@ -27,7 +28,7 @@ export type EntryAct =
 /** The acts a host gives or not; the rest every tree that may change its files has. */
 export type HostAct = Extract<
   EntryAct,
-  'open-outside' | 'open-project' | 'new-terminal' | 'reveal' | 'give'
+  'download' | 'open-outside' | 'open-project' | 'new-terminal' | 'reveal' | 'give'
 >
 
 export const MENU_WORDS: Readonly<Record<EntryAct, string>> = {
@@ -35,6 +36,7 @@ export const MENU_WORDS: Readonly<Record<EntryAct, string>> = {
   'new-folder': 'New Folder…',
   open: 'Open',
   'open-text': 'Open as Text',
+  download: 'Download',
   'open-outside': 'Open in Default App',
   'open-project': 'Open as Project',
   'new-terminal': 'New Terminal Here',
@@ -61,7 +63,7 @@ export function entryMenu(
   const text: Group = hasTextWay(path) ? ['open-text'] : []
   const ways: Group = folder
     ? ['new-file', 'new-folder']
-    : ['open', ...text, ...has('open-outside')]
+    : ['open', ...text, ...has('download'), ...has('open-outside')]
   const opens: Group = folder ? [...(root ? [] : has('open-project')), ...has('new-terminal')] : []
   const place: Group = [...has('reveal'), ...(root ? [] : (['rename', 'trash'] as const))]
   const copy: Group = root ? ['copy-path'] : ['copy-path', 'copy-relative']

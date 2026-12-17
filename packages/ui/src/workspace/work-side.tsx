@@ -94,6 +94,7 @@ export function WorkSide(props: WorkSideProps) {
     renamed: useRenamed(parts.docs, readers),
     ways: treeWays({
       store,
+      files: readers.files,
       docs: props.work.docs,
       chatFront: props.covered,
       addIn: props.addIn,

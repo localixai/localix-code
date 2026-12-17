@@ -12,6 +12,7 @@
 import { useMemo, useRef } from 'react'
 import type { ReactNode } from 'react'
 
+import { remoteDownloader } from '../files/download-file.ts'
 import type { Keeper } from '../home/keeper.ts'
 import type { AppSettings } from '../home/settings-app.tsx'
 import { useReached } from '../home/use-reached.ts'
@@ -21,10 +22,8 @@ import { useGlide } from '../motion/glide.ts'
 import type { PageStore } from '../page/store.ts'
 import type { HostPlaces } from '../slots.tsx'
 import { useSaidOnce } from '../toast/said-once.ts'
-import type { WorkspaceAsks } from './asks.ts'
-import { useWorkspaceAsks } from './asks.ts'
-import type { DocsStore } from './docs-store.ts'
-import { useWorkDocs } from './docs-store.ts'
+import { type WorkspaceAsks, useWorkspaceAsks } from './asks.ts'
+import { type DocsStore, useWorkDocs } from './docs-store.ts'
 import { frontOf } from './docs.ts'
 import { startsOf } from './empty-window.tsx'
 import type { OpenProject } from './chat-project.ts'
@@ -226,10 +225,11 @@ const titleOf = (data: ReturnType<typeof useWindow>, props: WorkspaceProps) => (
   layer: data.top === null ? null : 'Settings',
 })
 
-/** What a tab's menu does beyond closing: a terminal in its place, the Finder, a split. */
+/** What a tab's menu does beyond closing: a terminal in its place, download, the Finder, a split. */
 const tabWaysOf = (data: ReturnType<typeof useWindow>, props: WorkspaceProps) => ({
   folder: data.folder,
   addIn: data.terminal.addIn,
+  download: remoteDownloader(props.readers.files, props.onDisk),
   reveal: props.onDisk?.reveal,
   ...splitWays(data.work, data.front),
   ...windowWays(data.work, sessionOf(data.route), props.newWindow),
@@ -345,6 +345,7 @@ export function Workspace(props: WorkspaceProps) {
           <PhoneSheet
             key={sessionOf(data.route)}
             page={data.phonePage}
+            canDownload={props.onDisk === undefined}
             {...{ store, readers, changed }}
           />
         ) : null}

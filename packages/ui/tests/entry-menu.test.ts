@@ -78,4 +78,16 @@ describe('an entry’s menu where the host gives more: Finder, another app, a te
       ['Copy Path'],
     ])
   })
+
+  test('remote files offer Download while folders do not', () => {
+    const remote = new Set(['download', 'new-terminal'] as const)
+    expect(
+      entryMenu('build/app.apk', false, remote).map((group) =>
+        group.map((item) => MENU_WORDS[item]),
+      )[0],
+    ).toEqual(['Open', 'Download'])
+    expect(
+      entryMenu('build', true, remote).map((group) => group.map((item) => MENU_WORDS[item]))[0],
+    ).toEqual(['New File…', 'New Folder…'])
+  })
 })
