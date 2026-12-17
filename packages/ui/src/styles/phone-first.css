@@ -315,18 +315,6 @@
   line-height: 1.35;
 }
 
-/* A card that only says something awaited (a machine that shows by itself once on): its glyph
-   breathes, as a skeleton does; still under reduced motion. */
-.lx-where-way[data-waiting] .lx-where-way-icon {
-  animation: lx-breathe 1.6s var(--lx-ease-standard) infinite alternate;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .lx-where-way[data-waiting] .lx-where-way-icon {
-    animation: none;
-  }
-}
-
 /* This phone's agents: the note, the card of rows, and Set up at the thumb. */
 .lx-first-new {
   display: flex;

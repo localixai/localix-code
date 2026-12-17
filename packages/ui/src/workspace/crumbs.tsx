@@ -4,9 +4,10 @@
  * Each step is a switch to its siblings, a menu of them, so going to another server, project or
  * chat is one click and a few letters; the last step is where they are, bright. A step the person
  * is not under yet (no project on the connections' page) is left out; the place given (`place`)
- * stands last instead. A line wider than its place scrolls sideways, never wraps or cuts
- * (`.lx-across`): an edge with more past it fades, the last step is kept in sight, and a step's
- * menu stands outside the row so it is never clipped. In the phone's drawer they are one switch
+ * stands last instead. A line narrower than its steps never wraps: the step where the person is
+ * gives way first, its name ending in an ellipsis (`.lx-across[data-gives-way]`); an edge with
+ * more past it fades, the last step is kept in sight, and a step's menu stands outside the row so
+ * it is never clipped. In the phone's drawer they are one switch
  * instead (`place-rows.tsx`): the project over its machine, one sheet of both. Both faces build
  * their menus from `place-entries.tsx`.
  */
@@ -184,7 +185,8 @@ function WorkSteps(props: {
   )
 }
 
-/** The crumbs as the head's one line, scrolling sideways where it is wider than its place. */
+/** The crumbs as the head's one line: where it is narrower than its steps, the step where the
+ *  person is gives way first, its name ending in an ellipsis. */
 function CrumbLine(props: CrumbsProps) {
   const row = useRef<HTMLElement>(null)
   const edges = useEdges(row)
@@ -201,6 +203,7 @@ function CrumbLine(props: CrumbsProps) {
       ref={row}
       aria-label="Where you are"
       className="lx-across min-w-0 flex-1 gap-0.5"
+      data-gives-way
       data-fade-start={edges.start || undefined}
       data-fade-end={edges.end || undefined}
     >

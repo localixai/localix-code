@@ -1633,6 +1633,13 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   white-space: nowrap;
 }
 
+/* A line whose last part gives way instead (the window bar's crumbs, the step where the person is
+   ending in an ellipsis) clips rather than scrolls: a scroller never squeezes what it holds, and
+   what the part gave up is not scrolled back to. */
+.lx-across[data-gives-way] {
+  overflow-x: hidden;
+}
+
 .lx-across::-webkit-scrollbar {
   display: none;
 }

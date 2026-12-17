@@ -12,7 +12,11 @@
 - A window never ends on grey blocks. The new chat, the side's chats and projects, the composer,
   a chat's history and Settings' sections show their skeleton only while an answer is coming;
   when the computer cannot answer they say why, quietly, with the one thing to do. A hidden
-  request to be let in is one press away again (Show Request).
+  request to be let in is one press away again (Show Request). A chat in a project, an open chat
+  and one opened from the address say so too, and move to the computer's real state the moment
+  its connection ends, without a reload.
+- A chat's tab keeps its close button's cross in the button's middle, and the window bar's chat
+  name ends in an ellipsis instead of being scrolled.
 - An account with no computer opens on Add Your Computer: Download for Mac, Localix Code for VS
   Code, and under Without the App the three lines for a server or the command line, each with
   Copy.

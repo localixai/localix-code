@@ -26,10 +26,8 @@ function Way(props: {
   readonly icon: IconName
   readonly title: string
   readonly about: string
-  /** What a press does; none, the card only says something (a machine that comes by itself). */
-  readonly choose?: () => void
-  /** Something is awaited of it: its glyph breathes softly, still under reduced motion. */
-  readonly waiting?: boolean
+  /** What a press does. */
+  readonly choose: () => void
 }) {
   const { icon, title, about, choose } = props
   const face = (
@@ -41,12 +39,6 @@ function Way(props: {
       <span className="lx-where-way-about">{about}</span>
     </>
   )
-  if (choose === undefined)
-    return (
-      <div className="lx-where-way" role="status" data-waiting={props.waiting ? '' : undefined}>
-        {face}
-      </div>
-    )
   return (
     <button
       type="button"

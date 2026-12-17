@@ -21,7 +21,7 @@ import { HostProvider, PlaceProvider } from './host.tsx'
 import { placeOptions } from './lib/session-facts.ts'
 import { RemoteAccessProvider, remoteIn } from './machines/remote-access.tsx'
 import type { Slots } from './slots.tsx'
-import { SlotsProvider } from './slots.tsx'
+import { SlotsProvider, useSlots } from './slots.tsx'
 import { Toasts } from './toast/toaster.tsx'
 
 export interface UiScopeProps {
@@ -45,7 +45,18 @@ function waitingIn(state: ViewState, slots: Slots) {
   })
 }
 
-export function UiScope({ state, host, place, slots = {}, children }: UiScopeProps) {
+/**
+ * A scope's slots with the window's computers: a scope drawn inside another (the chat's pane in
+ * the workspace's, whose own slots name its places) keeps the list of the scope around it, so
+ * every place of one window reads one word for its computer, never none.
+ */
+function withWindow(slots: Slots, around: Slots): Slots {
+  if (slots.machines !== undefined || around.machines === undefined) return slots
+  return { ...slots, machines: around.machines }
+}
+
+export function UiScope({ state, host, place, slots: own = {}, children }: UiScopeProps) {
+  const slots = withWindow(own, useSlots())
   const draftModel = placeOptions(state.draft.options).model
   return (
     <MotionConfig reducedMotion="user">

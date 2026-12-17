@@ -12,43 +12,26 @@
  * `home/machine-wait.tsx`); `computers` a window whose host lists the account's computers, for
  * Settings › Computers; `this-off` and `this-on` the Mac app's own computer with remote access
  * off and on (Settings › This Computer, the composer's quick switch), `first-run` the same before
- * its first-run step was answered (TERM-150); `&story=<name>` takes a story's state into the window. Presses go nowhere; what a frame presses is named in its address (`press=`), as a
+ * its first-run step was answered (TERM-150); `project-…` and `chat-…` a project's new chat and an
+ * open chat while their computer cannot answer (`away-frame.tsx`); `&story=<name>` takes a story's state into the window. Presses go nowhere; what a frame presses is named in its address (`press=`), as a
  * story's are (`frame.tsx`).
  */
 import { CWD, listState, story } from '@localix-code/fixtures'
-import type { MachineEntry, MachinesSlot, WorkspaceReaders } from '@localix-code/ui'
-import {
-  createDocsStore,
-  createLayoutStore,
-  createPageStore,
-  Crumbs,
-  WindowSkeleton,
-  Workspace,
-} from '@localix-code/ui'
+import type { MachinesSlot } from '@localix-code/ui'
+import { Crumbs, WindowSkeleton, Workspace } from '@localix-code/ui'
 import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
+import type { AwayName } from './away-frame.tsx'
+import { AwayWindow, isAway } from './away-frame.tsx'
 import { play } from './frame.tsx'
+import type { ComputerState } from './window-parts.tsx'
+import { computersSlot, HOUR, none, partsOf, READERS } from './window-parts.tsx'
 
 type ViewState = ReturnType<typeof listState>
 type ProjectRow = ViewState['projects'][number]
 
 const MACHINE = 'okak’s MacBook Pro'
-const none = () => undefined
-/** A read the machine never answers: the window waits on it. */
-const never = () => new Promise<never>(() => undefined)
-
-/** Every read of a machine that never answers; its project's changes never come. */
-const READERS: WorkspaceReaders = {
-  list: never,
-  changes: never,
-  git: new Proxy({}, { get: () => never }) as WorkspaceReaders['git'],
-  files: new Proxy({}, { get: () => never }) as WorkspaceReaders['files'],
-  watch: () => none,
-  status: never,
-  diff: never,
-}
-
 const project = (name: string, days: number, now: number): ProjectRow => ({
   path: `/Users/dev/code/${name}`,
   name,
@@ -79,57 +62,12 @@ function stateOf(name: string, now: number, of: string | null): ViewState {
   }
 }
 
-const HOUR = 3_600_000
-
-/** A computer's state, as the host's list gives it. */
-type ComputerState = NonNullable<MachineEntry['state']>
-
 /** The computer's state in each frame where the account's list says it cannot answer. */
 const AWAY: Readonly<Record<string, ComputerState>> = {
   'remote-off': { kind: 'remote_off' },
   offline: { kind: 'offline', seen: Date.now() - 2 * HOUR },
   'needs-update': { kind: 'needs_update' },
   'not-let-in': { kind: 'joining' },
-}
-
-/** The account's computers as a browser lists them, the one the window is on in `state`. */
-function computersSlot(state: ComputerState): MachinesSlot {
-  return {
-    list: [
-      {
-        id: 'm1',
-        name: 'Studio',
-        detail: 'studio.local',
-        way: 'relay',
-        version: '0.11.0',
-        state,
-        admission: 'account',
-      },
-      {
-        id: 'm2',
-        name: 'Build box',
-        detail: 'box.local',
-        way: 'relay',
-        version: '0.11.0',
-        state: { kind: 'offline', seen: Date.now() - 26 * HOUR },
-        admission: 'account',
-      },
-      {
-        id: 'm3',
-        name: 'Laptop',
-        detail: 'laptop.local',
-        way: 'relay',
-        state: { kind: 'remote_off' },
-        admission: 'account',
-      },
-    ],
-    current: 'm1',
-    pick: none,
-    self: 'This browser',
-    account: true,
-    join: none,
-    remove: () => Promise.resolve('removed'),
-  }
 }
 
 /** The frames of the computer the host runs itself (the Mac app's): its remote access, and whether
@@ -166,24 +104,6 @@ const slotOf = (name: string): MachinesSlot | undefined => {
   if (name in HERE) return thisSlot()
   const away = AWAY[name]
   return away === undefined ? undefined : computersSlot(away)
-}
-
-/** A memory the window keeps its tabs and layout in, for the frame alone. */
-function memory() {
-  const kept = new Map<string, string>()
-  return { getItem: (key: string) => kept.get(key) ?? null, setItem: kept.set.bind(kept) }
-}
-
-/** The window's parts, made once for the frame. */
-function partsOf(state: ViewState) {
-  const store = createPageStore({ post: none, saved: null, save: none })
-  store.receive({ type: 'ops', ops: [{ op: 'snapshot', state }] })
-  const keeping = memory()
-  return {
-    store,
-    docs: createDocsStore(keeping, 'docs', none),
-    layout: createLayoutStore(keeping, 'layout'),
-  }
 }
 
 function NoProject({
@@ -242,6 +162,7 @@ export type WindowState =
   | 'this-off'
   | 'this-on'
   | 'first-run'
+  | AwayName
 
 export function drawWindow(root: HTMLElement, name: string, query: URLSearchParams): void {
   root.className = 'lx-ground lx-viewport'
@@ -250,6 +171,8 @@ export function drawWindow(root: HTMLElement, name: string, query: URLSearchPara
       <WindowSkeleton />
     ) : name === 'skeleton-kept' ? (
       <WindowSkeleton at={{ machine: MACHINE, project: CWD.split('/').at(-1) ?? null }} />
+    ) : isAway(name) ? (
+      <AwayWindow name={name} />
     ) : (
       <Framed name={name} query={query} />
     )

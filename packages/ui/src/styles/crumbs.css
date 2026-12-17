@@ -49,8 +49,10 @@
 }
 
 /* In a narrow bar the step where the person is gives way first (it and the menu holding it): its
-   name ends in an ellipsis, so the steps never run under the search or the window's buttons. */
-:is(.lx-across > .lx-menu:has(> .lx-bar-step[data-here]), .lx-bar-step[data-here]) {
+   name ends in an ellipsis, so the steps never run under the search or the window's buttons; the
+   row is a line that gives way (`.lx-across[data-gives-way]`), not a scroller. */
+.lx-across[data-gives-way] > :is(.lx-menu:has(> .lx-bar-step[data-here]), .lx-bar-step[data-here]),
+.lx-across[data-gives-way] > .lx-menu > .lx-bar-step[data-here] {
   display: flex;
   flex-shrink: 1;
   min-width: 0;
