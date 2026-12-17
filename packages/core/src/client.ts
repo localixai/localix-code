@@ -15,6 +15,7 @@ import {
   onRefused,
   onSpawned,
 } from './connection.ts'
+import { onWake } from './alive.ts'
 import { onDue, onExited, onNetwork, onRetry, onToken } from './ended.ts'
 import { onWorkspace } from './draft.ts'
 import { onFile, onWritten } from './files.ts'
@@ -53,6 +54,7 @@ const EVENTS: Events = {
   retry: (tx) => onRetry(tx),
   network: (tx, event) => onNetwork(tx, event),
   token: (tx) => onToken(tx),
+  wake: (tx) => onWake(tx),
   intent: (tx, event) => onIntent(tx, event.view, event.intent),
   'view.opened': (tx, event) => onViewOpened(tx, event.view, event.route),
   'view.closed': (tx, event) => onViewClosed(tx, event.view, event.returns),
@@ -88,6 +90,7 @@ export function init(persisted: Persisted | null, now: number): Stepped<CoreStat
       climbed: 0,
       awaiting: null,
       online: true,
+      doubted: null,
     },
     live: {},
     asks: {},

@@ -53,6 +53,8 @@ export type Tag =
   | { readonly kind: 'pref' }
   /** The daemon's own facts, restart and log (`machine.ts`). */
   | { readonly kind: 'machine' }
+  /** A doubted connection asked to prove it is alive (`alive.ts`). */
+  | { readonly kind: 'alive' }
   | { readonly kind: 'restart' }
   | { readonly kind: 'logs' }
   | { readonly kind: 'follow' }
@@ -263,6 +265,8 @@ export interface Conn {
   readonly awaiting: 'network' | 'token' | null
   /** Whether the host says the network is there. */
   readonly online: boolean
+  /** When a doubted connection must have answered (`alive.ts`), or null while none is. */
+  readonly doubted: number | null
 }
 
 /** Some tools' changes to one file: the tools as asked, put in order when used. */

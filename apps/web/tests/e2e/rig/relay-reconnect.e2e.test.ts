@@ -3,7 +3,8 @@
  * on the relay's transport): a relay that drops every socket is reconnected to without a person,
  * the core says it is recovering until it caught up and then is ready; a page removed while it
  * was away stops for good, tried no more; a token the relay refused waits for a fresh one, and
- * connects once it comes.
+ * connects once it comes; a stream gone dead with no close (a phone's browser put to sleep) is
+ * found when the page is shown again and made anew, the list read again, with no reload.
  */
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
@@ -116,4 +117,54 @@ test('a token the relay refused waits for a fresh one, then connects', async ({ 
   const fresh = (await rig.ask({ token: {} }))['token'] as string
   await page.evaluate((token) => (globalThis as unknown as Web).webToken(token), fresh)
   await reaches(page, 'ready', before)
+})
+
+/** The page's view of itself: hidden, then shown again, as a person leaves the browser and comes
+ *  back to it. */
+const showing = (page: Page, state: 'hidden' | 'visible') =>
+  page.evaluate((now) => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => now })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, state)
+
+const hiddenThenShown = async (page: Page) => {
+  await showing(page, 'hidden')
+  await showing(page, 'visible')
+}
+
+test('a stream gone dead with no close is made anew once the page is shown again', async ({
+  page,
+}) => {
+  // Every stream to the machine passes here; one gone dead passes nothing more either way and
+  // closes nothing, as a phone's sleeping network does. A stream made after it passes again.
+  const open: { dead: boolean }[] = []
+  await page.routeWebSocket(/\/v1\/connect\//, (socket) => {
+    const relay = socket.connectToServer()
+    const stream = { dead: false }
+    open.push(stream)
+    socket.onMessage((message) => {
+      if (!stream.dead) relay.send(message)
+    })
+    relay.onMessage((message) => {
+      if (!stream.dead) socket.send(message)
+    })
+  })
+  await joinedAndOpen(page)
+  await page.waitForFunction(() => ((globalThis as unknown as Web).webSeen()?.listed ?? 0) > 0)
+  const before = await seen(page)
+  for (const stream of open) stream.dead = true
+  await hiddenThenShown(page)
+  await reaches(page, 'ready', before?.phases.length ?? 0)
+  await page.waitForFunction(
+    (listed) => ((globalThis as unknown as Web).webSeen()?.listed ?? 0) > listed,
+    before?.listed ?? 0,
+  )
+})
+
+test('a stream that answers when doubted is left as it is', async ({ page }) => {
+  await joinedAndOpen(page)
+  const before = await seen(page)
+  await hiddenThenShown(page)
+  await page.waitForTimeout(10_000)
+  expect((await seen(page))?.phases).toEqual(before?.phases)
 })

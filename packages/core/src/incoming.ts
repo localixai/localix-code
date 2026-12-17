@@ -18,6 +18,7 @@ import {
   onSignIn,
 } from './agents.ts'
 import { AGENT_WORD_ANSWERS, onSignInChanged } from './agent-word.ts'
+import { ALIVE_ANSWERS } from './alive.ts'
 import { onSessionUpdate } from './fold.ts'
 import { onTerminalFailed, onTerminalOpened } from './sign-in-terminal.ts'
 import {
@@ -137,6 +138,7 @@ const ANSWERS: Answers = {
   },
   follow: { ok: () => undefined, fail: (tx, _tag, error) => onLogFailed(tx, error) },
   ...ACCOUNT_ANSWERS,
+  ...ALIVE_ANSWERS,
   ...AGENT_WORD_ANSWERS,
   ...DEVICE_ANSWERS,
   ...TASK_ANSWERS,

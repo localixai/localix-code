@@ -54,7 +54,7 @@ export function onSpawned(tx: Tx): void {
   dropHandovers(tx)
   forgetCalls(tx)
   tasksLost(tx)
-  setConn(tx, { greeted: false, restarting: false, alive: true, replacing: false })
+  setConn(tx, { greeted: false, restarting: false, alive: true, replacing: false, doubted: null })
   setConnection(tx, { phase: 'starting', problem: null })
 }
 

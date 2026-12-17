@@ -2,8 +2,9 @@
  * What the page hears of its surroundings (TERM-118 E5.4): the window's `online` and `offline`,
  * handed to its machines, so a machine that dropped while away waits for the network rather than
  * a timer; the moments something out of reach may be in reach again (`followWake`); and the page
- * hidden (`followHidden`), when what it holds open for a person looking is let go. Each returns
- * how to stop listening.
+ * hidden (`followHidden`), when what it holds open for a person looking is let go; and the
+ * moments a stream may have gone dead with no close (`followDoubt`). Each returns how to stop
+ * listening.
  */
 import type { Machines } from './machines.ts'
 
@@ -47,4 +48,30 @@ export function followHidden(window: Window, hidden: () => void): () => void {
   }
   window.document.addEventListener('visibilitychange', changed)
   return () => window.document.removeEventListener('visibilitychange', changed)
+}
+
+/**
+ * Tells `machines` each moment a connection may have gone dead without a close: the page shown
+ * again, the network back, the page thawed or brought back from the browser's cache (a phone's
+ * browser put to sleep). Each connection then proves it is alive (the core's `alive.ts`). Events
+ * only, never a period (LS-EVT-1).
+ */
+export function followDoubt(window: Window, machines: Pick<Machines, 'wake'>): () => void {
+  const doubt = () => machines.wake()
+  const shown = () => {
+    if (pageShown(window)) doubt()
+  }
+  const back = (event: PageTransitionEvent) => {
+    if (event.persisted) doubt()
+  }
+  window.addEventListener('online', doubt)
+  window.addEventListener('pageshow', back)
+  window.document.addEventListener('visibilitychange', shown)
+  window.document.addEventListener('resume', doubt)
+  return () => {
+    window.removeEventListener('online', doubt)
+    window.removeEventListener('pageshow', back)
+    window.document.removeEventListener('visibilitychange', shown)
+    window.document.removeEventListener('resume', doubt)
+  }
 }

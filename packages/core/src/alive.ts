@@ -1,0 +1,51 @@
+/**
+ * Whether a connection that has a reason to be doubted is alive (TERM-150, finding 21). A stream
+ * can go dead with no close: a phone's browser put to sleep, a network that changed under it. The
+ * page cannot tell until it asks, and asks only when it has a reason (the page shown again, the
+ * network back, the page thawed: the host's `wake`), never on a period (S9). It asks once:
+ * `_ai.localix/daemon/info`, which localixd answers every connection (a refusal for a device that
+ * does not manage the machine is an answer too), with one `timer` for its one due moment. An
+ * answer leaves the connection as it is. None by then: the stream is treated as closed and goes
+ * the way a close goes, made again at once (`replacing`), the chats and the list read anew.
+ */
+import { setConnection } from './connection.ts'
+import type { Answers } from './answers.ts'
+import type { Tx } from './tx.ts'
+import { call, effect, log, setConn } from './tx.ts'
+
+/** How long a doubted connection has to answer: a round trip through the relay on a poor network,
+ *  and no longer, since a person is looking at the window while it runs. One answered late only
+ *  costs a reconnect. */
+export const ALIVE_MS = 4_000
+
+/** The host has a reason to doubt the connection: a live one is asked to answer. */
+export function onWake(tx: Tx): void {
+  const { conn } = tx.state
+  if (!conn.greeted || !conn.alive || conn.doubted !== null) return
+  call(tx, '_ai.localix/daemon/info', {}, { kind: 'alive' })
+  setConn(tx, { doubted: tx.now + ALIVE_MS })
+  effect(tx, { kind: 'timer', at: tx.now + ALIVE_MS })
+}
+
+/** The connection answered: no longer doubted. */
+function answered(tx: Tx): void {
+  if (tx.state.conn.doubted === null) return
+  setConn(tx, { doubted: null })
+  effect(tx, { kind: 'timer', at: null })
+}
+
+export const ALIVE_ANSWERS: Pick<Answers, 'alive'> = {
+  alive: { ok: (tx) => answered(tx), fail: (tx) => answered(tx) },
+}
+
+/** The due moment came: a doubted connection that did not answer is closed and made again.
+ *  Whether the moment was the doubt's. */
+export function aliveDue(tx: Tx): boolean {
+  const { doubted, greeted } = tx.state.conn
+  if (doubted === null || !greeted || tx.now < doubted) return false
+  log(tx, 'warn', 'the machine did not answer; connecting again')
+  setConn(tx, { doubted: null, replacing: true })
+  setConnection(tx, { phase: 'starting', problem: null })
+  effect(tx, { kind: 'kill' })
+  return true
+}
