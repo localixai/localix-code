@@ -4,6 +4,8 @@
     "command": "claude",
     "package": "@agentclientprotocol/claude-agent-acp",
     "bind": { "CLAUDE_CODE_EXECUTABLE": "claude" },
+    "own": ["--cli"],
+    "url": "https://code.claude.com/docs/en/setup",
     "limits": {
       "at": ["_meta", "_claude/rateLimit"],
       "each": ["unifiedWindows"],
@@ -80,6 +82,8 @@
     "command": "codex",
     "package": "@agentclientprotocol/codex-acp",
     "bind": { "CODEX_PATH": "codex" },
+    "own": ["cli"],
+    "url": "https://learn.chatgpt.com/docs/codex/cli",
     "turns": {
       "began": [
         {
@@ -124,5 +128,5 @@
       }
     }
   },
-  { "harness": "amp-acp", "command": "amp", "package": "amp-acp" }
+  { "harness": "amp-acp", "command": "amp", "package": "amp-acp", "url": "https://ampcode.com/docs/cli" }
 ]

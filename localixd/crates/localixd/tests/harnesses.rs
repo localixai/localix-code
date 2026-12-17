@@ -189,3 +189,36 @@ fn top_keys(report: &str) -> Vec<&str> {
         })
         .collect()
 }
+
+/// A harness that binds a command not on PATH and carries its own copy of it (`own`) runs
+/// unbound: ready, and a check starts it (docs/harnesses.md, "Adapters installed on their own");
+/// the same harness carrying none is missing that command.
+#[tokio::test]
+async fn a_harness_with_its_own_copy_is_ready_unbound_with_no_command_on_path() {
+    let home = Home::new();
+    let fake = serde_json::to_string(&fake_agent().display().to_string()).unwrap();
+    let harnesses = format!(
+        "[[harness]]\nid = \"carried\"\nname = \"Carried\"\nargv = [{fake}]\n\
+         bind = {{ FAKE_AGENT_BOUND = \"localixd-test-absent\" }}\nown = [\"--own\"]\n\n\
+         [[harness]]\nid = \"bare\"\nname = \"Bare\"\nargv = [{fake}]\n\
+         bind = {{ FAKE_AGENT_BOUND = \"localixd-test-absent\" }}\n"
+    );
+    std::fs::write(home.path().join("harnesses.toml"), harnesses).unwrap();
+    let listed = ran(&home, &["harnesses", "--json"]).await;
+    let listed: Value = serde_json::from_str(&listed.stdout).unwrap();
+    let state = |id: &str| {
+        let harness = listed
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|one| one["id"] == id);
+        harness.map_or(Value::Null, |one| one["state"].clone())
+    };
+    assert_eq!(state("carried"), serde_json::json!({ "kind": "ready" }));
+    assert_eq!(
+        state("bare"),
+        serde_json::json!({ "kind": "missing", "command": "localixd-test-absent" })
+    );
+    let checked = ran(&home, &["harness", "check", "carried"]).await;
+    assert_eq!(checked.code, 0, "{checked:?}");
+}

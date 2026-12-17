@@ -56,6 +56,11 @@ Every change a person who runs localixd would notice. The format is
   list, is found and can run, and that folder is followed for later installs.
 
 ### Fixed
+- An agent added on a computer without its own program runs: `claude-acp` and `codex-acp` run the
+  copy of their agent they carry, unbound, where `claude` or `codex` is not found, and are bound
+  to the person's program once it is (`own` in `adapters.json` and in a harness definition).
+  Their terminal and terminal sign-in run that copy. Where a harness is still `missing` (Android,
+  which gets no copy), its definition names the agent's own install page for a client to link to.
 - A token the relay refuses (a 401 at the link's dial or of its list or log, a `4401` close) is
   never sent again: the link waits for a fresh one, which the account asks for at once, and a
   refresh the account server refuses ends the sign-in as `needsLogin` (`refreshRefused`) and stops

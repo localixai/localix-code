@@ -22,6 +22,8 @@ fn adapter(harness: &str, command: &str) -> Adapter {
         subagents: None,
         turns: None,
         bind: None,
+        own: None,
+        url: None,
     }
 }
 
