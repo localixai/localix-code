@@ -40,7 +40,7 @@ pub(crate) async fn admit(
 }
 
 /// The account of the request's bearer token on `endpoint`, a device's or a page's (`true`), or
-/// the answer that refuses it.
+/// the answer that refuses it. Verifies the token's signature once.
 pub(crate) async fn admit_either(
     relay: &Relay,
     endpoint: &'static str,
@@ -49,23 +49,19 @@ pub(crate) async fn admit_either(
     let Some(token) = token_of(headers) else {
         return Err(turned(relay, endpoint, None, Refusal::NoToken));
     };
-    let refusal = match relay.gate.admit(token).await {
-        Ok(admitted) => return Ok((admitted, false)),
-        Err(Refusal::OtherClient) => match relay.gate.admit_page(token).await {
-            Ok(admitted) => {
-                let origin = headers.get(header::ORIGIN).and_then(|v| v.to_str().ok());
-                if origin.is_some_and(|o| !relay.pages.serves_for(&admitted.client, o)) {
-                    relay.metrics.refused("origin");
-                    trail::turned_away(endpoint, "origin");
-                    return Err(Turned::Forbidden);
-                }
-                return Ok((admitted, true));
+    match relay.gate.admit_either(token).await {
+        Ok((admitted, false)) => Ok((admitted, false)),
+        Ok((admitted, true)) => {
+            let origin = headers.get(header::ORIGIN).and_then(|v| v.to_str().ok());
+            if origin.is_some_and(|o| !relay.pages.serves_for(&admitted.client, o)) {
+                relay.metrics.refused("origin");
+                trail::turned_away(endpoint, "origin");
+                return Err(Turned::Forbidden);
             }
-            Err(refusal) => refusal,
-        },
-        Err(refusal) => refusal,
-    };
-    Err(turned(relay, endpoint, Some(token), refusal))
+            Ok((admitted, true))
+        }
+        Err(refusal) => Err(turned(relay, endpoint, Some(token), refusal)),
+    }
 }
 
 /// The answer to a refused `token`, counted and logged by its reason.

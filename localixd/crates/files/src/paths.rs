@@ -28,14 +28,31 @@ pub fn inside(path: &Path, root: &Path) -> bool {
     })
 }
 
+/// Whether `part` begins with an ASCII Windows drive prefix such as `C:` or `c:foo`.
+fn is_drive_prefix(part: &str) -> bool {
+    let bytes = part.as_bytes();
+    bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':'
+}
+
+/// Whether `name` is one plain entry segment: no path separators, NUL, or Windows drive prefix,
+/// and parsed as a single [`Component::Normal`].
+#[must_use]
+pub fn is_entry_name(name: &str) -> bool {
+    if name.contains(['/', '\\', '\0']) || is_drive_prefix(name) {
+        return false;
+    }
+    let mut parts = Path::new(name).components();
+    matches!(parts.next(), Some(Component::Normal(_))) && parts.next().is_none()
+}
+
 /// `path` (relative, `/`-separated) joined to `root`, `""` and `.` segments dropped as Node's
 /// `join` drops them.
 ///
 /// # Errors
 /// [`FilesErrorKind::Outside`] for a `..` that would climb above the root (the contract refuses
-/// `..` already; this holds without it) and for a NUL, which no file name holds.
+/// `..` already; this holds without it), a drive prefix, `\` or a NUL.
 pub fn joined(root: &Path, path: &str) -> Result<PathBuf, FilesErrorKind> {
-    if path.contains('\0') {
+    if path.contains(['\\', '\0']) {
         return Err(FilesErrorKind::Outside);
     }
     let mut out = root.to_path_buf();
@@ -48,10 +65,16 @@ pub fn joined(root: &Path, path: &str) -> Result<PathBuf, FilesErrorKind> {
                 out.pop();
             }
             name => {
+                if !is_entry_name(name) {
+                    return Err(FilesErrorKind::Outside);
+                }
                 out.push(name);
                 depth = depth.saturating_add(1);
             }
         }
+    }
+    if !inside(&out, root) {
+        return Err(FilesErrorKind::Outside);
     }
     Ok(out)
 }

@@ -47,10 +47,10 @@ fn covers(world: &World, conn: ConnId, folder: &str, harness: &HarnessId) -> boo
 }
 
 /// Sends a client a kept update as it was kept, its picker as the client's device may use it
-/// (`picker::note_for`) in the session's `folder`.
+/// (`picker::narrow_note`) in the session's `folder`.
 fn send_kept(world: &mut World, conn: ConnId, folder: &str, json: &str) {
-    if let Ok(note) = serde_json::from_str::<Value>(json) {
-        let note = super::picker::note_for(world, conn, folder, &note);
+    if let Ok(mut note) = serde_json::from_str::<Value>(json) {
+        super::picker::narrow_note(world, conn, folder, &mut note);
         world.notify(conn, UPDATE, note);
     }
 }
@@ -248,24 +248,40 @@ impl Sessions {
             .peers
             .iter()
             .copied()
-            .filter(|conn| Some(*conn) != except)
+            .filter(|&conn| {
+                // A watcher's grant covers the session (`narrowed` leaves one it no longer does);
+                // checked again here, so no update ever goes past it (S1).
+                Some(conn) != except
+                    && covers(world, conn, &folder, &harness)
+                    && self
+                        .watching
+                        .get(&conn)
+                        .is_some_and(|sessions| sessions.contains_key(id))
+            })
             .collect();
-        for conn in peers {
-            // A watcher's grant covers the session (`narrowed` leaves one it no longer does);
-            // checked again here, so no update ever goes past it (S1).
-            if !covers(world, conn, &folder, &harness) {
-                continue;
-            }
-            let Some(seq) = self
+        let Some((&last, rest)) = peers.split_last() else {
+            return;
+        };
+        for &conn in rest {
+            if let Some(seq) = self
                 .watching
                 .get_mut(&conn)
                 .and_then(|sessions| sessions.get_mut(id))
-            else {
-                continue;
-            };
-            *seq = numbered.seq;
+            {
+                *seq = numbered.seq;
+            }
             let note = super::picker::note_for(world, conn, &folder, &numbered.note);
             world.notify(conn, UPDATE, note);
         }
+        if let Some(seq) = self
+            .watching
+            .get_mut(&last)
+            .and_then(|sessions| sessions.get_mut(id))
+        {
+            *seq = numbered.seq;
+        }
+        let mut note = numbered.note;
+        super::picker::narrow_note(world, last, &folder, &mut note);
+        world.notify(last, UPDATE, note);
     }
 }

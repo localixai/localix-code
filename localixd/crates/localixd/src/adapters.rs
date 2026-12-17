@@ -219,6 +219,7 @@ impl Adapters {
     /// daemon exits, D3).
     pub async fn flush(&mut self) {
         client::flush(self.clients.values(), &mut self.connections).await;
+        self.store.close().await;
     }
 }
 
@@ -333,6 +334,8 @@ impl Executor for Adapters {
     fn settled(&mut self) {
         self.revocations.settle(self.log);
         self.wires.settled();
+        client::reap(&mut self.tasks, self.log);
+        client::reap(&mut self.connections, self.log);
     }
 
     fn heard(&mut self, input: &Input) {

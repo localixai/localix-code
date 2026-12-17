@@ -144,7 +144,7 @@ async fn dial(to: &DialTo<'_>) -> Result<Socket, DialError> {
     // Frames go out as they are sent: nothing waits in a buffer of ours for more to come.
     let _nodelay = tcp.set_nodelay(true);
     let connector = if secure {
-        Connector::Rustls(tls::client_config().map_err(|error| failed(&error))?)
+        Connector::Rustls(tls::load_client_config().await.map_err(DialError::Failed)?)
     } else {
         Connector::Plain
     };

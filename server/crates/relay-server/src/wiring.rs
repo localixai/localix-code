@@ -8,7 +8,7 @@ use relay_application::{Gate, GateConfig, GatePorts, Pages, TrustLog, TrustStore
 use relay_crypto::{AccessTokenReader, Ed25519Sha256, MonotonicTicks, OsEntropy, SystemClock};
 use relay_domain::ClientId;
 use relay_domain::{Address, EnrollRules, Limits, Policy, Rate, Span, Timing};
-use relay_http::{Relay, RelayPorts, Settings, WatchSettings};
+use relay_http::{Relay, RelayPorts, Settings, TrustedProxies, WatchSettings};
 use relay_issuer::IssuerJwks;
 use std::sync::Arc;
 
@@ -93,7 +93,9 @@ pub(crate) fn relay(
         trust: TrustLog::new(store, Arc::new(Ed25519Sha256), Arc::new(SystemClock)),
         pages,
     };
-    Ok(Relay::watched(settings, ports, watch(config)))
+    let proxies = TrustedProxies::parse(&config.trusted_proxies)
+        .map_err(|why| format!("trusted_proxies were checked when read: {why}"))?;
+    Ok(Relay::configured(settings, ports, watch(config), proxies))
 }
 
 /// How the account's computers are watched: `[timing] computers_wait`, `[limits] computers_held`.

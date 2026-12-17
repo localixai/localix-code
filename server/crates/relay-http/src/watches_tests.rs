@@ -49,8 +49,11 @@ fn a_change_with_nobody_holding_keeps_nothing() {
 
 #[test]
 fn the_revision_is_a_word_of_the_answer_alone() {
-    assert_eq!(revision(b"[]"), revision(b"[]"));
-    assert_ne!(revision(b"[]"), revision(b"[{}]"));
-    assert_eq!(revision(b"[]").len(), 16);
-    assert!(revision(b"[]").bytes().all(|b| b.is_ascii_hexdigit()));
+    use relay_crypto::Ed25519Sha256;
+    use relay_domain::Crypto as _;
+    let hash = |b: &[u8]| revision(Ed25519Sha256.sha256(b));
+    assert_eq!(hash(b"[]"), hash(b"[]"));
+    assert_ne!(hash(b"[]"), hash(b"[{}]"));
+    assert_eq!(hash(b"[]").len(), 16);
+    assert!(hash(b"[]").bytes().all(|b| b.is_ascii_hexdigit()));
 }

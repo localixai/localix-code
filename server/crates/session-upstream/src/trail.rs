@@ -37,7 +37,17 @@ pub(crate) fn relay_refused(status: u16) {
     tracing::info!(status, "the relay refused");
 }
 
+/// The issuer's answer exceeded the byte cap.
+pub(crate) fn issuer_too_large() {
+    tracing::error!("the issuer's answer exceeded the size cap");
+}
+
 /// The relay's answer broke off.
 pub(crate) fn relay_broke(error: &reqwest::Error) {
     tracing::error!(%error, "the relay's answer broke off");
+}
+
+/// The relay's answer exceeded the byte cap.
+pub(crate) fn relay_too_large() {
+    tracing::error!("the relay's answer exceeded the size cap");
 }

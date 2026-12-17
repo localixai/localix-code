@@ -6,20 +6,22 @@
 //! deleted as a link and never followed.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use localixd_contracts::ext::files::{
-    FILE_READ_BYTES, FilesListResult, FilesWriteResult, LIST_ENTRIES,
+    FILE_READ_BYTES, FilesErrorKind, FilesListResult, FilesWriteResult, LIST_ENTRIES,
 };
 use localixd_contracts::wire::{Count, SafeInt};
 use localixd_core::{FileRead, FilesDone, FilesFailure, ReadSlice};
 use localixd_files::entries::{kept, order};
-use localixd_files::paths::{folder_of, resolve_inside};
+use localixd_files::paths::{folder_of, inside, is_entry_name, resolve_inside};
 use localixd_files::read::{ReadFile, SNIFF_BYTES, answer, answer_slice};
 use localixd_fs::{entries, tree, write};
 use localixd_os::{Native, Places as _};
 
-use super::failure::{failed, told, unresolved};
+use super::failure::{failed, refused, told, unresolved};
 
 /// `work` run off the async threads, given up on after `deadline` (`localixd_fs::bounded`).
 ///
@@ -31,6 +33,21 @@ where
     F: FnOnce() -> Result<T, FilesFailure> + Send + 'static,
 {
     match localixd_fs::bounded(deadline, move || Ok(work())).await {
+        Ok(done) => done,
+        Err(error) => Err(failed(&error)),
+    }
+}
+
+/// Like [`blocking`], passing a stop flag set when `deadline` fires or the caller cancels.
+///
+/// # Errors
+/// What `work` failed with; the machine's failure when it was late or stopped.
+pub async fn blocking_stop<T, F>(deadline: Duration, work: F) -> Result<T, FilesFailure>
+where
+    T: Send + 'static,
+    F: FnOnce(Arc<AtomicBool>) -> Result<T, FilesFailure> + Send + 'static,
+{
+    match localixd_fs::bounded_stop(deadline, move |stop| Ok(work(stop))).await {
         Ok(done) => done,
         Err(error) => Err(failed(&error)),
     }
@@ -49,7 +66,14 @@ pub fn resolve(root: &Path, path: &str) -> Result<PathBuf, FilesFailure> {
 fn entry_inside(root: &Path, path: &str) -> Result<PathBuf, FilesFailure> {
     let folder = folder_of(path);
     let name = path.rsplit_once('/').map_or(path, |(_, name)| name);
-    Ok(resolve(root, folder)?.join(name))
+    if !is_entry_name(name) {
+        return Err(refused(FilesErrorKind::Outside, path));
+    }
+    let joined = resolve(root, folder)?.join(name);
+    if !inside(&joined, root) {
+        return Err(refused(FilesErrorKind::Outside, path));
+    }
+    Ok(joined)
 }
 
 /// `files/list`: one folder's entries, folders first, at most `LIST_ENTRIES`.
@@ -81,6 +105,19 @@ pub fn list(root: &str, path: &str) -> Result<FilesDone, FilesFailure> {
 /// # Errors
 /// `outside`, `missing`, `not-a-file` about `path`; the machine's failure.
 pub fn read(root: &str, path: &str, read: FileRead) -> Result<FilesDone, FilesFailure> {
+    read_until(root, path, read, &AtomicBool::new(false))
+}
+
+/// Like [`read`], stopping early when `stop` becomes true.
+///
+/// # Errors
+/// `outside`, `missing`, `not-a-file` about `path`; the machine's failure.
+pub fn read_until(
+    root: &str,
+    path: &str,
+    read: FileRead,
+    stop: &AtomicBool,
+) -> Result<FilesDone, FilesFailure> {
     let root = Path::new(root);
     let file = resolve(root, path)?;
     let bytes = match read {
@@ -89,8 +126,8 @@ pub fn read(root: &str, path: &str, read: FileRead) -> Result<FilesDone, FilesFa
             return slice(root, &file, offset, length.get());
         }
     };
-    let content =
-        tree::read(&file, FILE_READ_BYTES, SNIFF_BYTES).map_err(|error| told(root, &error))?;
+    let content = tree::read_until(&file, FILE_READ_BYTES, SNIFF_BYTES, stop)
+        .map_err(|error| told(root, &error))?;
     let read = ReadFile {
         size: content.size,
         hash: content.hash,
@@ -168,11 +205,25 @@ pub fn rename(root: &str, from: &str, to: &str) -> Result<FilesDone, FilesFailur
 /// `outside` (a folder out of the root, or a folder into itself), `missing`, `exists`,
 /// `not-a-folder`; the machine's failure.
 pub fn copy(root: &str, from: &str, to: &str) -> Result<FilesDone, FilesFailure> {
+    copy_until(root, from, to, &AtomicBool::new(false))
+}
+
+/// Like [`copy`], stopping early when `stop` becomes true.
+///
+/// # Errors
+/// `outside` (a folder out of the root, or a folder into itself), `missing`, `exists`,
+/// `not-a-folder`; the machine's failure.
+pub fn copy_until(
+    root: &str,
+    from: &str,
+    to: &str,
+    stop: &AtomicBool,
+) -> Result<FilesDone, FilesFailure> {
     let root = Path::new(root);
     let source = entry_inside(root, from)?;
     entries::entry(&source).map_err(|error| told(root, &error))?;
     let target = entry_inside(root, to)?;
-    entries::copy_entry(&source, &target).map_err(|error| told(root, &error))?;
+    entries::copy_entry_until(root, &source, &target, stop).map_err(|error| told(root, &error))?;
     Ok(FilesDone::Changed)
 }
 
@@ -196,4 +247,33 @@ pub fn delete(
     };
     gone.map_err(|error| told(root, &error))?;
     Ok(FilesDone::Changed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::entry_inside;
+    use localixd_contracts::ext::files::FilesErrorKind;
+    use localixd_core::FilesFailure;
+    use localixd_os::{Native, Places as _};
+
+    #[test]
+    fn entry_inside_refuses_drive_prefix_and_traversals() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = Native::real(dir.path()).unwrap();
+        for bad in ["C:secret", "sub/D:secret", "..", ".", "a\\b", ""] {
+            let err = entry_inside(&root, bad).unwrap_err();
+            assert!(
+                matches!(
+                    err,
+                    FilesFailure::Refused {
+                        kind: FilesErrorKind::Outside,
+                        ..
+                    }
+                ),
+                "{bad}: {err:?}"
+            );
+        }
+        let ok = entry_inside(&root, "2026-12-17T12:00:00.log").unwrap();
+        assert_eq!(ok, root.join("2026-12-17T12:00:00.log"));
+    }
 }

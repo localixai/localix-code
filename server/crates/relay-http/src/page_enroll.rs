@@ -3,25 +3,25 @@
 //! `req`, then `rev` once a device accepted, or `cancel`; the relay sends it `acc`, `done` or
 //! `cancel`, passed as a new machine's are (`enroll.rs`). A step that is not the page's, not for
 //! its own request, or out of turn, a second request, a binary frame or any other frame closes
-//! it `4400 enroll`. The request is the store's, not the socket's: a socket that goes cancels
-//! nothing, and a new one with the same `req` is told `held` and the step it missed. The socket
-//! waits for the request's deadline as `held` and the `acc` tell it, one timer on that moment
-//! (LS-EVT-1); when it comes, the store judges it, and a request that lapsed is told `cancel
-//! timeout` on both sides. A `done` or a `cancel` closes it `1000`.
+//! it `4400 enroll`; a frame past `max_frame` closes `1008`; silence ends it `1001`; drain ends
+//! it `1012`; a store outage closes `1013`.
 
 use crate::enroll::pass;
 use crate::fate::Watch;
-use crate::relay::{LinkCmd, Relay, Who};
-use crate::socket::{Step as Act, Ws, act, close, until};
+use crate::held::HeldWs;
+use crate::link::due as liveness_due;
+use crate::relay::{LinkCmd, Phase, Relay, Who};
+use crate::socket::{Step as Act, Ws, act, until};
 use crate::trail;
 use futures_util::StreamExt as _;
 use relay_application::Changed;
-use relay_domain::{Close, ConnId, DeviceId, Moment, Rid, Span};
+use relay_domain::{Close, ConnId, DeviceId, Liveness, Moment, Rid, Span};
 use relay_wire::{LinkFrame, Step, read_held, read_link_frame};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
+use tokio_tungstenite::tungstenite::error::CapacityError;
 use tokio_tungstenite::tungstenite::{Error as WsError, Message};
 
 /// How many frames may wait for one page.
@@ -82,25 +82,27 @@ impl Turn {
 }
 
 /// Serves a page's proven enrolment socket.
-pub(crate) async fn serve(relay: Arc<Relay>, mut ws: Ws, who: Who) {
+pub(crate) async fn serve(relay: Arc<Relay>, mut ws: HeldWs, who: Who) {
     let (tx, mut rx) = mpsc::channel(QUEUE);
     let conn = relay.presence.conn();
     let device = &who.proven.device;
     relay.page_sockets.hold(device, conn, tx);
     let mut turn = Turn::default();
-    let why = run(&relay, &mut ws, &who, (&mut rx, &mut turn)).await;
+    let why = run(&relay, &mut ws.ws, &who, (&mut rx, &mut turn)).await;
     relay.page_sockets.leave(device, conn);
     trail::page_enrol_ended(device, why);
-    close(ws, why).await;
+    ws.close(why).await;
 }
 
 /// What came next on a page's socket.
 enum Event {
+    /// Relay phase changed.
+    Phase,
     /// The page sent something, or its socket ended.
     Said(Option<Result<Message, WsError>>),
     /// The relay passes a frame.
     Told(Option<LinkCmd>),
-    /// The request's deadline came.
+    /// The request's deadline or a liveness moment came.
     Due,
     /// The device was removed, or its token ended.
     Fate(Close),
@@ -115,24 +117,45 @@ async fn run(
 ) -> Close {
     let within = Duration::from_millis(relay.settings.hello.millis());
     let (account, device) = (&who.proven.account, &who.proven.device);
-    let mut fate = relay.fates.watch(account, device, who.admitted.exp);
+    let mut fate = relay.fates.watch(account, device, Some(who.admitted.exp));
+    let mut live = Liveness::new(relay.settings.liveness, relay.ticks.now());
+    let mut phase = relay.phase.subscribe();
     loop {
-        let why = match next(relay, ws, (rx, &mut fate), turn.due).await {
-            Event::Said(said) => {
-                let step = page_message(relay, who, turn, said).await;
-                let ended = act(ws, step, within).await;
-                ended.or_else(|| turn.ended.then_some(Close::Normal))
-            }
-            Event::Told(Some(LinkCmd::Text(frame))) => {
-                relay_said(relay, ws, turn, frame, within).await
-            }
-            Event::Told(_) => None,
-            Event::Due => due(relay, who, turn).await,
-            Event::Fate(why) => Some(why),
-        };
-        if let Some(why) = why {
+        if *phase.borrow_and_update() != Phase::Serving {
+            return Close::Restarting;
+        }
+        let wake = turn
+            .due
+            .map_or_else(|| live.next_due(), |d| d.min(live.next_due()));
+        let event = next(relay, ws, (rx, &mut fate, &mut phase), wake).await;
+        if let Some(why) = handle_event(relay, ws, who, (turn, &mut live), event, within).await {
             return why;
         }
+    }
+}
+
+async fn handle_event(
+    relay: &Relay,
+    ws: &mut Ws,
+    who: &Who,
+    (turn, live): (&mut Turn, &mut Liveness),
+    event: Event,
+    within: Duration,
+) -> Option<Close> {
+    match event {
+        Event::Said(said) => {
+            if matches!(said, Some(Ok(_))) {
+                live.heard(relay.ticks.now());
+            }
+            let step = page_message(relay, who, turn, said).await;
+            act(ws, step, within)
+                .await
+                .or_else(|| turn.ended.then_some(Close::Normal))
+        }
+        Event::Told(Some(LinkCmd::Text(frame))) => relay_said(relay, ws, turn, frame, within).await,
+        Event::Phase | Event::Told(_) => None,
+        Event::Due => on_due(relay, ws, who, turn, live, within).await,
+        Event::Fate(why) => Some(why),
     }
 }
 
@@ -140,25 +163,43 @@ async fn run(
 async fn next(
     relay: &Relay,
     ws: &mut Ws,
-    (rx, fate): (&mut mpsc::Receiver<LinkCmd>, &mut Watch),
-    due: Option<Moment>,
+    (rx, fate, phase): (
+        &mut mpsc::Receiver<LinkCmd>,
+        &mut Watch,
+        &mut watch::Receiver<Phase>,
+    ),
+    wake: Moment,
 ) -> Event {
-    let wait = async {
-        match due {
-            Some(due) => until(relay.ticks.as_ref(), due).await,
-            None => std::future::pending().await,
-        }
-    };
     tokio::select! {
+        _ = phase.changed() => Event::Phase,
         said = ws.next() => Event::Said(said),
         told = rx.recv() => Event::Told(told),
-        () = wait => Event::Due,
+        () = until(relay.ticks.as_ref(), wake) => Event::Due,
         why = fate.ended(relay) => Event::Fate(why),
     }
 }
 
-/// What the socket does about what the page sent: a text frame is its step, a binary one or
-/// anything else `4400`, a ping is answered, a close or an error ends the socket.
+/// Checks both the enrolment request deadline and socket liveness.
+async fn on_due(
+    relay: &Relay,
+    ws: &mut Ws,
+    who: &Who,
+    turn: &mut Turn,
+    live: &mut Liveness,
+    within: Duration,
+) -> Option<Close> {
+    let now = relay.ticks.now();
+    if turn.due.is_some_and(|d| d.has_passed(now))
+        && let Some(why) = due(relay, who, turn).await
+    {
+        return Some(why);
+    }
+    let step = liveness_due(relay, live);
+    act(ws, step, within).await
+}
+
+/// What the socket does about what the page sent: a text frame is its step, a binary one `4400`,
+/// a frame over `max_frame` `1008`, a ping is answered, a close or other error ends the socket.
 async fn page_message(
     relay: &Relay,
     who: &Who,
@@ -167,15 +208,17 @@ async fn page_message(
 ) -> Act {
     let step = match said {
         Some(Ok(Message::Text(text))) => page_said(relay, who, turn, &text).await,
-        Some(Ok(Message::Ping(_) | Message::Pong(_) | Message::Frame(_))) => Ok(Act::Flush),
+        Some(Ok(Message::Ping(_))) => Ok(Act::Flush),
+        Some(Ok(Message::Pong(_) | Message::Frame(_))) => Ok(Act::Nothing),
         Some(Ok(Message::Binary(_))) => Err(Close::Enroll),
+        Some(Err(WsError::Capacity(CapacityError::MessageTooLong { .. }))) => Err(Close::TooLarge),
         Some(Ok(Message::Close(_)) | Err(_)) | None => Err(Close::Normal),
     };
     step.unwrap_or_else(Act::End)
 }
 
 /// The request's deadline came: the store judges it; a request that lapsed is told to both sides
-/// (the page's `cancel timeout` comes through its queue), one that lives on waits for its moment.
+/// (the page's `cancel timeout` comes through its queue); a store outage closes `1013`.
 async fn due(relay: &Relay, who: &Who, turn: &mut Turn) -> Option<Close> {
     turn.due = None;
     let rid = turn.rid?;
@@ -183,11 +226,13 @@ async fn due(relay: &Relay, who: &Who, turn: &mut Turn) -> Option<Close> {
         .enrolling
         .change(&who.proven.account, &rid, |_, _, _| Ok(()));
     match judged.await {
-        Ok(Changed::Lapsed(e)) => {
-            let state = crate::trust::state(relay, &who.proven.account).await.ok()?;
-            crate::enroll_tell::tell_end(relay, &state, &who.proven.account, &e, None);
-            None
-        }
+        Ok(Changed::Lapsed(e)) => match crate::trust::state(relay, &who.proven.account).await {
+            Ok(state) => {
+                crate::enroll_tell::tell_end(relay, &state, &who.proven.account, &e, None);
+                None
+            }
+            Err(why) => Some(why),
+        },
         Ok(Changed::Taken(e) | Changed::Refused(_, e)) => {
             let left = crate::enroll_tell::left_ms(&e, relay.enrolling.now());
             turn.due = (e.ending.is_none())

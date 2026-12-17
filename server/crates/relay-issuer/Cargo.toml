@@ -17,5 +17,7 @@ relay-application.workspace = true
 # The fetch of discovery and the JWKS, with a deadline, over rustls with the platform's roots.
 reqwest.workspace = true
 serde = { workspace = true, features = ["std"] }
+# Bounded decoding of discovery and JWKS bodies.
+serde_json = { workspace = true, features = ["std"] }
 # Why a fetch failed, in the log.
 tracing.workspace = true

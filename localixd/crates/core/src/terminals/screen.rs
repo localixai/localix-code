@@ -7,7 +7,9 @@
 //! several code points are spans of their own, a palette colour says its entry
 //! (`looks.rs`). The engine knows nothing of the wire.
 
-use std::collections::{BTreeSet, HashMap};
+mod moved;
+
+use std::collections::BTreeSet;
 
 use localixd_contracts::ext::terminal_frame::{
     CellAt, TerminalColors, TerminalColumns, TerminalFound, TerminalFrame, TerminalLine,
@@ -18,6 +20,7 @@ use localixd_contracts::ids::TerminalId;
 use localixd_contracts::wire::{Count, True};
 use localixd_vt::{Colors, Cursor, Frame, Row, RowId, Scrollbar, Span, Style, Wide};
 
+use self::moved::MoveScratch;
 use super::looks::{self, Styles};
 
 /// One span as kept: its first column, its text, its look, whether it is one wide character,
@@ -95,6 +98,7 @@ pub(super) struct Screen {
     colors: Colors,
     /// `colors` as the wire says them, made when they change.
     wire_colors: Option<TerminalColors>,
+    scratch: MoveScratch,
 }
 
 impl Screen {
@@ -109,7 +113,7 @@ impl Screen {
             changed.rest = true;
             changed.size = true;
         }
-        let mut moved = take_moved(&mut self.rows, &frame.rows);
+        self.scratch.take_moved(&mut self.rows, &frame.rows);
         for row in &frame.rows {
             let Some(kept) = self.rows.get_mut(usize::from(row.y)) else {
                 continue;
@@ -128,11 +132,15 @@ impl Screen {
                 }
                 continue;
             }
-            let mut next = moved.remove(&row.id).unwrap_or_else(|| KeptRow {
-                engine: row.id,
-                id: ids.fresh(),
-                ..KeptRow::default()
-            });
+            let mut next = self
+                .scratch
+                .taken
+                .remove(&row.id)
+                .unwrap_or_else(|| KeptRow {
+                    engine: row.id,
+                    id: ids.fresh(),
+                    ..KeptRow::default()
+                });
             (next.wrapped, next.selected) = (row.wrapped, row.selected);
             if let Some(drawn) = drawn {
                 next.spans = drawn;
@@ -140,6 +148,7 @@ impl Screen {
             *kept = next;
             changed.rows.insert(row.y);
         }
+        self.scratch.taken.clear();
         let rest = Rest {
             cursor: frame.cursor,
             scroll: frame.scroll,
@@ -213,47 +222,6 @@ impl Screen {
             ended: ended.filter(|_| full),
         })
     }
-}
-
-/// Extracts rows from `rows` whose engine id appears at another `y` in `incoming` in O(rows),
-/// moving out of overwritten slots with zero clones; returns an empty map when no row moved.
-fn take_moved(rows: &mut [KeptRow], incoming: &[Row]) -> HashMap<RowId, KeptRow> {
-    let any_moved = incoming.iter().any(|row| {
-        rows.get(usize::from(row.y))
-            .is_none_or(|k| k.engine != row.id)
-    });
-    if !any_moved {
-        return HashMap::new();
-    }
-    let mut by_engine: HashMap<RowId, usize> = HashMap::with_capacity(rows.len());
-    for (idx, kept) in rows.iter().enumerate() {
-        if kept.id != 0 {
-            by_engine.insert(kept.engine, idx);
-        }
-    }
-    let mut overwritten = vec![false; rows.len()];
-    for row in incoming {
-        let y = usize::from(row.y);
-        if rows.get(y).is_some_and(|k| k.engine != row.id) {
-            overwritten[y] = true;
-        }
-    }
-    let mut taken: HashMap<RowId, KeptRow> = HashMap::with_capacity(incoming.len());
-    for row in incoming {
-        let y = usize::from(row.y);
-        if rows.get(y).is_some_and(|k| k.engine == row.id) || taken.contains_key(&row.id) {
-            continue;
-        }
-        if let Some(&old_idx) = by_engine.get(&row.id) {
-            let kept = if overwritten[old_idx] {
-                std::mem::take(&mut rows[old_idx])
-            } else {
-                rows[old_idx].clone()
-            };
-            taken.insert(row.id, kept);
-        }
-    }
-    taken
 }
 
 /// A drawn row as spans: a wide character, and a cell of several code points, a span of its own;

@@ -43,7 +43,7 @@ pub mod view;
 pub mod watch;
 pub mod write;
 
-pub use bounded::bounded;
+pub use bounded::{bounded, bounded_stop};
 pub use copy::{COPY_BYTES, COPY_DEPTH, COPY_ENTRIES};
 pub use error::Error;
 

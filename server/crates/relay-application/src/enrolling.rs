@@ -83,7 +83,11 @@ impl Enrolling {
         for _ in 0..TRIES {
             let now = self.now();
             if let Some((owner, mut kept)) = self.store.enrollment(&rid).await? {
-                if owner != *account || kept.from != *from || kept.request != request {
+                if kept.kept_until.has_passed(now)
+                    || owner != *account
+                    || kept.from != *from
+                    || kept.request != request
+                {
                     return Ok(Asked::Dropped);
                 }
                 if kept.lapse(&self.rules, now) && !self.write(account, &mut kept, None).await? {
@@ -120,7 +124,7 @@ impl Enrolling {
             let Some((owner, mut kept)) = self.store.enrollment(rid).await? else {
                 return Ok(Changed::Unknown);
             };
-            if owner != *account {
+            if owner != *account || kept.kept_until.has_passed(now) {
                 return Ok(Changed::Unknown);
             }
             if kept.lapse(&self.rules, now) {
@@ -166,7 +170,10 @@ impl Enrolling {
         Ok(all
             .into_iter()
             .filter(|e| {
-                e.ending.is_none() && e.stage == Stage::Waiting && !e.deadline().has_passed(now)
+                !e.kept_until.has_passed(now)
+                    && e.ending.is_none()
+                    && e.stage == Stage::Waiting
+                    && !e.deadline().has_passed(now)
             })
             .filter(|e| e.from != *to && !e.declined.contains(to))
             .collect())
@@ -185,7 +192,11 @@ impl Enrolling {
         let all = self.store.enrollments(account, now).await?;
         Ok(all
             .into_iter()
-            .filter(|e| e.finishable_by(by) && !e.deadline().has_passed(now))
+            .filter(|e| {
+                !e.kept_until.has_passed(now)
+                    && e.finishable_by(by)
+                    && !e.deadline().has_passed(now)
+            })
             .collect())
     }
 
@@ -201,7 +212,10 @@ impl Enrolling {
         let now = self.now();
         let mut ended = Vec::new();
         for kept in self.store.enrollments(account, now).await? {
-            if kept.ending.is_some() || kept.accepter() != Some(removed) {
+            if kept.kept_until.has_passed(now)
+                || kept.ending.is_some()
+                || kept.accepter() != Some(removed)
+            {
                 continue;
             }
             let gone = |e: &mut Enrollment, rules: &EnrollRules, now| {

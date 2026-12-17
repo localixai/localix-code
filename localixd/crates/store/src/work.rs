@@ -49,6 +49,18 @@ fn place(at: usize) -> i64 {
     i64::try_from(at).unwrap_or(i64::MAX)
 }
 
+/// Executes a cached SQL statement in `tx`.
+fn exec(
+    tx: &Transaction<'_>,
+    sql: &'static str,
+    params: impl rusqlite::Params,
+    op: &'static str,
+) -> Result<(), Error> {
+    let mut stmt = tx.prepare_cached(sql).map_err(Error::sqlite(op))?;
+    stmt.execute(params).map_err(Error::sqlite(op))?;
+    Ok(())
+}
+
 impl SqliteStore {
     /// Everything kept of the work, the damaged rows left out.
     ///
@@ -115,28 +127,37 @@ impl SqliteStore {
         match &write.change {
             WorkChange::Keep { work, renumbered } => {
                 keep(&tx, work)?;
-                for moved in renumbered {
-                    let row = params![
-                        moved.id.as_str(),
-                        stored(moved.order),
-                        stored(moved.revision),
-                        stored(moved.updated)
-                    ];
-                    tx.execute(PLACE, row)
+                if !renumbered.is_empty() {
+                    let mut stmt = tx
+                        .prepare_cached(PLACE)
                         .map_err(Error::sqlite("renumber a task"))?;
+                    for moved in renumbered {
+                        let row = params![
+                            moved.id.as_str(),
+                            stored(moved.order),
+                            stored(moved.revision),
+                            stored(moved.updated)
+                        ];
+                        stmt.execute(row)
+                            .map_err(Error::sqlite("renumber a task"))?;
+                    }
                 }
             }
             WorkChange::Delete(work) => {
                 for sql in [UNLINK, UNSTEP, DELETE] {
-                    tx.execute(sql, params![work.id.as_str()])
-                        .map_err(Error::sqlite("delete a task"))?;
+                    exec(&tx, sql, params![work.id.as_str()], "delete a task")?;
                 }
             }
             WorkChange::Project(project) => save_project(&tx, project)?,
         }
-        for (device, operation) in &write.forget {
-            tx.execute(FORGET, params![device.as_str(), operation])
+        if !write.forget.is_empty() {
+            let mut stmt = tx
+                .prepare_cached(FORGET)
                 .map_err(Error::sqlite("forget a receipt"))?;
+            for (device, operation) in &write.forget {
+                stmt.execute(params![device.as_str(), operation])
+                    .map_err(Error::sqlite("forget a receipt"))?;
+            }
         }
         let receipt = &write.receipt;
         let row = params![
@@ -146,8 +167,7 @@ impl SqliteStore {
             receipt.answer,
             stored(receipt.kept_until),
         ];
-        tx.execute(RECEIPT, row)
-            .map_err(Error::sqlite("save a receipt"))?;
+        exec(&tx, RECEIPT, row, "save a receipt")?;
         tx.commit().map_err(Error::sqlite("commit work"))
     }
 }
@@ -160,15 +180,14 @@ fn save_project(tx: &Transaction<'_>, project: &ProjectIdentity) -> Result<(), E
         stored(project.made),
         stored(project.doing_limit.get())
     ];
-    tx.execute(PROJECT, row)
-        .map_err(Error::sqlite("save a project id"))?;
-    Ok(())
+    exec(tx, PROJECT, row, "save a project id")
 }
 
 /// A task kept over what was kept of it, its links and steps written again whole.
 fn keep(tx: &Transaction<'_>, work: &WorkRecord) -> Result<(), Error> {
     let id = work.id.as_str();
-    tx.execute(
+    exec(
+        tx,
         SAVE,
         params![
             id,
@@ -187,32 +206,40 @@ fn keep(tx: &Transaction<'_>, work: &WorkRecord) -> Result<(), Error> {
             work.blocked,
             work.result,
         ],
-    )
-    .map_err(Error::sqlite("save a task"))?;
-    tx.execute(UNLINK, params![id])
-        .map_err(Error::sqlite("take a task's links off"))?;
-    for (at, link) in work.resources.iter().enumerate() {
-        let (kind, target, branch) = row_of(link);
-        tx.execute(LINK, params![id, place(at), kind, target, branch])
+        "save a task",
+    )?;
+    exec(tx, UNLINK, params![id], "take a task's links off")?;
+    if !work.resources.is_empty() {
+        let mut stmt = tx
+            .prepare_cached(LINK)
             .map_err(Error::sqlite("save a task's link"))?;
+        for (at, link) in work.resources.iter().enumerate() {
+            let (kind, target, branch) = row_of(link);
+            stmt.execute(params![id, place(at), kind, target, branch])
+                .map_err(Error::sqlite("save a task's link"))?;
+        }
     }
-    tx.execute(UNSTEP, params![id])
-        .map_err(Error::sqlite("take a task's steps off"))?;
+    exec(tx, UNSTEP, params![id], "take a task's steps off")?;
     let first = work.steps.len().saturating_sub(STEPS_KEPT);
-    for (at, step) in work.steps.iter().enumerate().skip(first) {
-        let (kind, name) = actor_row(&step.by);
-        let row = params![
-            id,
-            place(at),
-            stored(step.at),
-            kind,
-            name,
-            step.device.as_str(),
-            step.to.map(WorkColumn::name),
-            step.text,
-        ];
-        tx.execute(STEP, row)
+    if first < work.steps.len() {
+        let mut stmt = tx
+            .prepare_cached(STEP)
             .map_err(Error::sqlite("save a task's step"))?;
+        for (at, step) in work.steps.iter().enumerate().skip(first) {
+            let (kind, name) = actor_row(&step.by);
+            let row = params![
+                id,
+                place(at),
+                stored(step.at),
+                kind,
+                name,
+                step.device.as_str(),
+                step.to.map(WorkColumn::name),
+                step.text,
+            ];
+            stmt.execute(row)
+                .map_err(Error::sqlite("save a task's step"))?;
+        }
     }
     Ok(())
 }

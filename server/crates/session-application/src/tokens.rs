@@ -10,6 +10,9 @@ use crate::upstream::TokenFailure;
 use session_domain::{Seconds, SessionId, Timestamp};
 use std::sync::PoisonError;
 
+/// The most cached access tokens held at once; expired entries go first, then the earliest `exp`.
+const HELD_MAX: usize = 16_384;
+
 /// Whose audience an access token is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Audience {
@@ -36,10 +39,23 @@ impl SessionService {
             .cloned()
     }
 
-    /// Holds `token` for `id` and `audience` until `exp`.
+    /// Holds `token` for `id` and `audience` until `exp`, evicting expired entries and keeping
+    /// the cache bounded.
     pub(crate) fn hold(&self, id: &SessionId, audience: Audience, token: String, exp: Timestamp) {
+        let now = self.now();
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
-        held.insert((id.clone(), audience), Held { token, exp });
+        held.retain(|_, h| !h.exp.has_passed(now));
+        let key = (id.clone(), audience);
+        if !held.contains_key(&key)
+            && held.len() >= HELD_MAX
+            && let Some(oldest) = held
+                .iter()
+                .min_by_key(|(_, h)| h.exp)
+                .map(|(k, _)| k.clone())
+        {
+            held.remove(&oldest);
+        }
+        held.insert(key, Held { token, exp });
     }
 
     /// A token for `audience` of the session `id` lasting more than `margin`: the one held, or
@@ -99,10 +115,15 @@ impl SessionService {
         };
         let next = tokens.refresh.as_deref().unwrap_or(&refresh);
         let sealed = self.ports.sealer.seal(id, next);
-        let committed = lease.commit(sealed).await;
-        committed.map_err(|_down| TokenFailure::Unavailable)?;
         let exp = self.exp_of(tokens.exp, tokens.expires_in);
+        // Cache before committing/releasing the lease so a waiter unblocked by `commit` sees the
+        // fresh token at once instead of starting a second refresh.
         self.hold(id, audience, tokens.access.clone(), exp);
+        if lease.commit(sealed).await.is_err() {
+            let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+            held.remove(&(id.clone(), audience));
+            return Err(TokenFailure::Unavailable);
+        }
         Ok(Held {
             token: tokens.access,
             exp,

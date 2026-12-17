@@ -7,12 +7,21 @@ fn root(text: &str) -> Option<&str> {
     chars_within(text, 1, 4096).then_some(text)
 }
 
-/// Relative, `/`-separated, without `.` or `..` segments, no `\` or NUL; `""` is the root.
+/// Whether `part` begins with an ASCII Windows drive prefix such as `C:` or `c:foo`.
+fn is_drive_prefix(part: &str) -> bool {
+    let bytes = part.as_bytes();
+    bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':'
+}
+
+/// Relative, `/`-separated, without `.` or `..` segments, Windows drive prefixes, `\` or NUL;
+/// `""` is the root.
 fn relative(text: &str) -> Option<&str> {
     let inside = text.is_empty()
         || (!text.starts_with('/')
             && !text.contains(['\\', '\0'])
-            && text.split('/').all(|part| !matches!(part, "" | "." | "..")));
+            && text
+                .split('/')
+                .all(|part| !matches!(part, "" | "." | "..") && !is_drive_prefix(part)));
     (inside && chars_within(text, 0, 4096)).then_some(text)
 }
 
@@ -47,5 +56,27 @@ impl RelativePath {
     #[must_use]
     pub fn root() -> Self {
         Self(String::new())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{EntryPath, RelativePath};
+
+    #[test]
+    fn drive_prefixes_are_refused_while_unix_colons_stay() {
+        for bad in ["C:", "c:foo", "D:../secret", "a/C:foo", "a/z:bar/c"] {
+            assert!(RelativePath::try_from(bad.to_owned()).is_err(), "{bad}");
+            assert!(EntryPath::try_from(bad.to_owned()).is_err(), "{bad}");
+        }
+        for good in [
+            "2026-12-17T12:00:00.log",
+            "logs/2026-12-17T12:00:00.log",
+            "foo:bar",
+            ":leading",
+        ] {
+            assert!(RelativePath::try_from(good.to_owned()).is_ok(), "{good}");
+            assert!(EntryPath::try_from(good.to_owned()).is_ok(), "{good}");
+        }
     }
 }

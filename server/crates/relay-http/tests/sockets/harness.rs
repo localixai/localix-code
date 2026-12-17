@@ -188,6 +188,25 @@ impl Lab {
         self.token_with(sub, |_| {})
     }
 
+    /// A page access token for `sub` bound to the grant `gid`.
+    pub(crate) fn page_token_grant(&self, sub: &str, gid: &str) -> String {
+        let now = SystemClock.now().secs();
+        self.issuer.sign(
+            "at+jwt",
+            &serde_json::json!({
+                "iss": ISSUER,
+                "aud": self.origin,
+                "scope": "openid",
+                "sub": sub,
+                "client_id": "code-web",
+                "gid": gid,
+                "iat": now,
+                "exp": now + 600,
+                "jti": gid,
+            }),
+        )
+    }
+
     /// Dials `path` under the relay's address with the subprotocol `protocol` and the bearer
     /// `token`; the HTTP status when the upgrade is refused.
     pub(crate) async fn dial(

@@ -1,56 +1,43 @@
 //! A paired stream (docs/RELAY.md, "Streams"): binary frames pass both ways unchanged and in
-//! order; a text frame closes its sender `1003` and the other end `1000`; a frame past the limit
-//! closes its sender `1008`; an end that closes with `1000` or a code of `4000` to `4999` closes the
-//! other with the same code and reason, and one that closes otherwise or goes closes the other
-//! `1000`; either end silent
-//! past the limit closes both `1001`; a restart's last phase closes both `1012`. Each frame counts
-//! against its sender's byte budget: over it, the frame passes and the sender is not read again
-//! until the debt is paid, and its link (if it has one) is told once. An end whose device the
-//! trust log removes closes `4410` (not on a stream to a machine that admits by the account), one
-//! past its deadline `4401`, the other end `1000`. The
-//! pairing is released when the stream ends, however it ended. A machine whose hello named an
-//! admission hears first, before any byte, whether the client is a member or a guest.
+//! order over split full-duplex WebSockets (`pump_io.rs`) so a slow consumer in one direction
+//! cannot head-of-line block the reverse direction, pings, `4410`/`4401` events, or
+//! `Phase::Closing`. Each sender paces against its own per-device `Arc<Mutex<Bucket>>`, and both
+//! ends keep their `HeldWs` guards alive until the closing handshake finishes.
 
-use crate::fate::Watch;
-use crate::link::{due, heard};
-use crate::relay::{LinkCmd, Phase, Relay};
-use crate::socket::{Step, Ws, act, close, close_as, send, until};
+use crate::held::HeldWs;
+use crate::pump_io::{Ctrl, Outbound, Side, read_loop, signal_stop};
+use crate::relay::Relay;
+use crate::socket::{Ws, close, close_as, send, write_raced};
 use crate::trail;
-use futures_util::StreamExt as _;
-use relay_domain::Sub;
-use relay_domain::{Admission, ClientWord, Close, DeviceId, Liveness, Moment, Pace, Passed};
+use futures_util::stream::SplitSink;
+use futures_util::{SinkExt as _, StreamExt as _};
+use relay_domain::{Admission, ClientWord, Close, DeviceId, Liveness, Passed, Sub};
 use relay_wire::client_frame;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::watch;
-use tokio_tungstenite::tungstenite::Message;
-use tokio_tungstenite::tungstenite::error::Error;
+use tokio::sync::{mpsc, watch};
+use tokio_tungstenite::tungstenite::{Bytes, Message};
 
-/// One end of a stream: its socket, its device, and the `exp` of the token it was admitted by.
+/// How many binary frames may queue toward one sink before backpressure pauses the peer reader.
+const OUTBOUND_QUEUE: usize = 32;
+/// How many control frames (pings/flushes) may queue toward one sink independently of data.
+const CTRL_QUEUE: usize = 4;
+
+/// One end of a stream: its guarded socket, its device, and its token `exp` (`None` for guests).
 pub(crate) struct End {
-    pub(crate) socket: Ws,
+    pub(crate) socket: HeldWs,
     pub(crate) device: DeviceId,
-    pub(crate) exp: u64,
-}
-
-/// One end while the stream runs.
-struct Side {
-    end: End,
-    fate: Watch,
-    live: Liveness,
-    /// While over budget, the end is not read until this moment.
-    paused: Option<Moment>,
+    pub(crate) exp: Option<u64>,
 }
 
 /// How an end is closed: for the relay's reason, or with the close the other end sent.
 #[derive(Clone, Copy)]
-enum Bye {
+pub(crate) enum Bye {
     Relay(Close),
     Passed(Passed),
 }
 
 impl Bye {
-    /// Closes `ws` so.
     async fn close(self, ws: Ws) {
         match self {
             Self::Relay(why) => close(ws, why).await,
@@ -58,7 +45,6 @@ impl Bye {
         }
     }
 
-    /// The relay's reason, for its trail: a close passed on is the other end's going.
     const fn why(self) -> Close {
         match self {
             Self::Relay(why) => why,
@@ -68,10 +54,10 @@ impl Bye {
 }
 
 /// How a stream ended, for each end: (client, machine).
-type Ends = (Bye, Bye);
+pub(crate) type Ends = (Bye, Bye);
 
 /// Both ends closed for the relay's reasons.
-const fn ends(a: Close, b: Close) -> Ends {
+pub(crate) const fn ends(a: Close, b: Close) -> Ends {
     (Bye::Relay(a), Bye::Relay(b))
 }
 
@@ -85,6 +71,8 @@ pub(crate) async fn pump(
 ) {
     let told = mark(&relay, &mut machine, word).await;
     relay.metrics.stream(true);
+    let (ws_a, guard_a) = client.socket.into_parts();
+    let (ws_b, guard_b) = machine.socket.into_parts();
     let now = relay.ticks.now();
     // A stream to a machine that admits by the account was not let in by the log: a removal
     // from the log ends neither end (docs/RELAY.md, "Admission by the account").
@@ -92,33 +80,65 @@ pub(crate) async fn pump(
         .presence
         .admission_of(account, &machine.device)
         .is_none_or(Admission::heeds_log);
-    let side = |end: End| Side {
-        fate: relay
-            .fates
-            .watch(account, &end.device, end.exp)
-            .heeding(heeds),
-        end,
-        live: Liveness::new(relay.settings.liveness, now),
-        paused: None,
-    };
-    let (mut a, mut b) = (side(client), side(machine));
-    let (why_a, why_b) = if told {
-        run(&relay, &mut a, &mut b).await
+    let side_a = make_side(
+        &relay,
+        account,
+        (client.device, client.exp),
+        (heeds, now),
+        true,
+    );
+    let side_b = make_side(
+        &relay,
+        account,
+        (machine.device, machine.exp),
+        (heeds, now),
+        false,
+    );
+    let (dev_a, dev_b) = (side_a.device.clone(), side_b.device.clone());
+    let ((why_a, why_b), ws_a, ws_b) = if told {
+        run(&relay, (ws_a, side_a), (ws_b, side_b)).await
     } else {
-        ends(Close::Normal, Close::Normal)
+        (ends(Close::Normal, Close::Normal), Some(ws_a), Some(ws_b))
     };
-    relay.presence.release(&b.end.device, &a.end.device);
+    relay.presence.release(&dev_b, &dev_a);
     relay.metrics.stream(false);
-    trail::stream_ended(&a.end.device, &b.end.device, why_a.why());
-    tokio::join!(why_a.close(a.end.socket), why_b.close(b.end.socket));
+    trail::stream_ended(&dev_a, &dev_b, why_a.why());
+    close_both((ws_a, why_a), (ws_b, why_b)).await;
+    drop((guard_a, guard_b));
 }
 
-/// The relay's word on the client, `{"client":"member"}` or `{"client":"guest"}`, sent on the
-/// machine's end before anything else, when its hello named an admission (docs/RELAY.md,
-/// "Streams"). The word was decided when the stream was paired, under presence's lock, so it
-/// never hangs on a link that went since. Nothing is read from the client before the pump runs,
-/// so no byte of it can pass this word; whether the machine's end took it (a word that could not
-/// be written closes both ends, never leaves the stream unmarked).
+fn make_side(
+    relay: &Relay,
+    account: &Sub,
+    (device, exp): (DeviceId, Option<u64>),
+    (heeds, now): (bool, relay_domain::Moment),
+    is_a: bool,
+) -> Side {
+    Side {
+        fate: relay.fates.watch(account, &device, exp).heeding(heeds),
+        bucket: relay.presence.bucket(&device),
+        device,
+        live: Liveness::new(relay.settings.liveness, now),
+        paused: None,
+        is_a,
+    }
+}
+
+async fn close_both((ws_a, why_a): (Option<Ws>, Bye), (ws_b, why_b): (Option<Ws>, Bye)) {
+    let a = async {
+        if let Some(ws) = ws_a {
+            why_a.close(ws).await;
+        }
+    };
+    let b = async {
+        if let Some(ws) = ws_b {
+            why_b.close(ws).await;
+        }
+    };
+    tokio::join!(a, b);
+}
+
+/// Sends the relay's `{"client":"member"|"guest"}` word before any client byte is read.
 async fn mark(relay: &Relay, machine: &mut End, word: ClientWord) -> bool {
     let member = match word {
         ClientWord::Unsaid => return true,
@@ -127,126 +147,146 @@ async fn mark(relay: &Relay, machine: &mut End, word: ClientWord) -> bool {
     };
     let frame = Message::text(client_frame(member));
     let write = Duration::from_millis(relay.settings.liveness.silence.millis());
-    send(&mut machine.socket, frame, write).await
+    send(&mut machine.socket.ws, frame, write).await
 }
 
-/// What woke the pump.
-enum Event {
-    Phase,
-    A(Option<Result<Message, Error>>),
-    B(Option<Result<Message, Error>>),
-    Due,
-    FateA(Close),
-    FateB(Close),
-}
-
-async fn run(relay: &Relay, a: &mut Side, b: &mut Side) -> Ends {
-    let mut phase = relay.phase.subscribe();
-    loop {
-        if *phase.borrow_and_update() == Phase::Closing {
-            return ends(Close::Restarting, Close::Restarting);
-        }
-        let ended = match next(relay, &mut phase, a, b).await {
-            Event::Phase => None,
-            Event::A(read) => carry(relay, a, b, read).await,
-            Event::B(read) => carry(relay, b, a, read).await.map(|(from, to)| (to, from)),
-            Event::Due => tick(relay, a, b).await,
-            Event::FateA(why) => Some(ends(why, Close::Normal)),
-            Event::FateB(why) => Some(ends(Close::Normal, why)),
-        };
-        if let Some(ends) = ended {
-            return ends;
-        }
-    }
-}
-
-/// Waits for the next thing on either end; an end over its budget is not read.
-async fn next(
+/// Runs both reader and writer halves concurrently, then reunites the WebSockets to close cleanly.
+async fn run(
     relay: &Relay,
-    phase: &mut watch::Receiver<Phase>,
-    a: &mut Side,
-    b: &mut Side,
-) -> Event {
-    let due = next_due(a).min(next_due(b));
-    let (read_a, read_b) = (a.paused.is_none(), b.paused.is_none());
+    (ws_a, side_a): (Ws, Side),
+    (ws_b, side_b): (Ws, Side),
+) -> (Ends, Option<Ws>, Option<Ws>) {
+    let write_deadline = Duration::from_millis(relay.settings.liveness.silence.millis());
+    let (sink_a, stream_a) = ws_a.split();
+    let (sink_b, stream_b) = ws_b.split();
+    let (tx_data_b, rx_data_b) = mpsc::channel(OUTBOUND_QUEUE);
+    let (tx_data_a, rx_data_a) = mpsc::channel(OUTBOUND_QUEUE);
+    let (tx_ctrl_a, rx_ctrl_a) = mpsc::channel(CTRL_QUEUE);
+    let (tx_ctrl_b, rx_ctrl_b) = mpsc::channel(CTRL_QUEUE);
+    let (stop_tx, stop_rx) = watch::channel(None);
+    let (stream_a, stream_b, sink_a, sink_b) = tokio::join!(
+        read_loop(
+            relay,
+            stream_a,
+            side_a,
+            (tx_data_b, tx_ctrl_a),
+            (&stop_tx, stop_rx.clone())
+        ),
+        read_loop(
+            relay,
+            stream_b,
+            side_b,
+            (tx_data_a, tx_ctrl_b),
+            (&stop_tx, stop_rx.clone())
+        ),
+        write_loop(
+            sink_a,
+            (rx_data_a, rx_ctrl_a),
+            write_deadline,
+            (&stop_tx, stop_rx.clone())
+        ),
+        write_loop(
+            sink_b,
+            (rx_data_b, rx_ctrl_b),
+            write_deadline,
+            (&stop_tx, stop_rx.clone())
+        ),
+    );
+    let why = (*stop_rx.borrow()).unwrap_or_else(|| ends(Close::Normal, Close::Normal));
+    (
+        why,
+        sink_a.reunite(stream_a).ok(),
+        sink_b.reunite(stream_b).ok(),
+    )
+}
+
+/// What woke one sink writer.
+enum WriteWake {
+    Stopped,
+    Ctrl(Option<Ctrl>),
+    Out(Option<Outbound>),
+}
+
+/// Drains control and data frames to one sink, racing every write against `stop_rx` and `deadline`.
+async fn write_loop(
+    mut sink: SplitSink<Ws, Message>,
+    (mut rx_data, mut rx_ctrl): (mpsc::Receiver<Outbound>, mpsc::Receiver<Ctrl>),
+    deadline: Duration,
+    (stop_tx, mut stop_rx): (&watch::Sender<Option<Ends>>, watch::Receiver<Option<Ends>>),
+) -> SplitSink<Ws, Message> {
+    let (mut ctrl_open, mut data_open) = (true, true);
+    while stop_rx.borrow_and_update().is_none() && (ctrl_open || data_open) {
+        let wake = next_write(
+            &mut stop_rx,
+            (&mut rx_ctrl, ctrl_open),
+            (&mut rx_data, data_open),
+        )
+        .await;
+        match wake {
+            WriteWake::Stopped => break,
+            WriteWake::Ctrl(None) => ctrl_open = false,
+            WriteWake::Out(None) => data_open = false,
+            WriteWake::Ctrl(Some(ctrl)) => {
+                if !write_ctrl(&mut sink, ctrl, deadline, &mut stop_rx).await {
+                    signal_stop(stop_tx, ends(Close::Normal, Close::Normal));
+                    break;
+                }
+            }
+            WriteWake::Out(Some(out)) => {
+                if !write_out(&mut sink, out, deadline, (stop_tx, &mut stop_rx)).await {
+                    break;
+                }
+            }
+        }
+    }
+    sink
+}
+
+async fn next_write(
+    stop_rx: &mut watch::Receiver<Option<Ends>>,
+    (rx_ctrl, ctrl_open): (&mut mpsc::Receiver<Ctrl>, bool),
+    (rx_data, data_open): (&mut mpsc::Receiver<Outbound>, bool),
+) -> WriteWake {
     tokio::select! {
-        _ = phase.changed() => Event::Phase,
-        read = a.end.socket.next(), if read_a => Event::A(read),
-        read = b.end.socket.next(), if read_b => Event::B(read),
-        () = until(relay.ticks.as_ref(), due) => Event::Due,
-        event = fated(relay, &mut a.fate, &mut b.fate) => event,
+        biased;
+        _ = stop_rx.changed() => WriteWake::Stopped,
+        ctrl = rx_ctrl.recv(), if ctrl_open => WriteWake::Ctrl(ctrl),
+        out = rx_data.recv(), if data_open => WriteWake::Out(out),
     }
 }
 
-/// Resolves when either end's device is removed or reaches its deadline.
-async fn fated(relay: &Relay, a: &mut Watch, b: &mut Watch) -> Event {
-    tokio::select! {
-        why = a.ended(relay) => Event::FateA(why),
-        why = b.ended(relay) => Event::FateB(why),
+async fn write_ctrl(
+    sink: &mut SplitSink<Ws, Message>,
+    ctrl: Ctrl,
+    deadline: Duration,
+    stop_rx: &mut watch::Receiver<Option<Ends>>,
+) -> bool {
+    match ctrl {
+        Ctrl::Ping => write_raced(sink.send(Message::Ping(Bytes::new())), deadline, stop_rx).await,
+        Ctrl::Flush => write_raced(sink.flush(), deadline, stop_rx).await,
     }
 }
 
-/// The next moment `side` needs the pump: its liveness, or the end of its pause.
-fn next_due(side: &Side) -> Moment {
-    side.paused
-        .map_or_else(|| side.live.next_due(), |p| p.min(side.live.next_due()))
-}
-
-/// A frame read from `from`: carried to `to`, or how the stream ends, as (from, to).
-async fn carry(
-    relay: &Relay,
-    from: &mut Side,
-    to: &mut Side,
-    read: Option<Result<Message, Error>>,
-) -> Option<Ends> {
-    let write = Duration::from_millis(relay.settings.liveness.silence.millis());
-    let data = match read {
-        Some(Ok(Message::Binary(data))) => data,
-        Some(Ok(Message::Text(_))) => return Some(ends(Close::BinaryOnly, Close::Normal)),
-        Some(Ok(Message::Close(Some(frame))))
-            if let Some(passed) = Passed::new(u16::from(frame.code), &frame.reason) =>
-        {
-            return Some((Bye::Relay(Close::Normal), Bye::Passed(passed)));
+async fn write_out(
+    sink: &mut SplitSink<Ws, Message>,
+    out: Outbound,
+    deadline: Duration,
+    (stop_tx, stop_rx): (
+        &watch::Sender<Option<Ends>>,
+        &mut watch::Receiver<Option<Ends>>,
+    ),
+) -> bool {
+    match out {
+        Outbound::Binary(data) => {
+            if !write_raced(sink.send(Message::Binary(data)), deadline, stop_rx).await {
+                signal_stop(stop_tx, ends(Close::Normal, Close::Normal));
+                return false;
+            }
+            true
         }
-        other => {
-            let step = heard(&mut from.live, relay, other);
-            return act(&mut from.end.socket, step, write)
-                .await
-                .map(|why| ends(why, Close::Normal));
-        }
-    };
-    from.live.heard(relay.ticks.now());
-    let length = data.len();
-    let pace = relay.presence.pace(&from.end.device, length);
-    if !send(&mut to.end.socket, Message::Binary(data), write).await {
-        return Some(ends(Close::Normal, Close::Normal));
-    }
-    relay.metrics.carried(length);
-    if let Pace::Wait { span, notice } = pace {
-        from.paused = Some(relay.ticks.now().after(span));
-        if notice && let Some(link) = relay.presence.link_of(&from.end.device) {
-            let _told = link.try_send(LinkCmd::Throttled(span));
+        Outbound::Finish(why) => {
+            signal_stop(stop_tx, *why);
+            false
         }
     }
-    None
-}
-
-/// What is due on either end now.
-async fn tick(relay: &Relay, a: &mut Side, b: &mut Side) -> Option<Ends> {
-    let now = relay.ticks.now();
-    let write = Duration::from_millis(relay.settings.liveness.silence.millis());
-    for side in [&mut *a, &mut *b] {
-        if side.paused.is_some_and(|p| p.has_passed(now)) {
-            side.paused = None;
-        }
-    }
-    let (step_a, step_b) = (due(relay, &mut a.live), due(relay, &mut b.live));
-    if matches!(step_a, Step::End(_)) || matches!(step_b, Step::End(_)) {
-        return Some(ends(Close::Silent, Close::Silent));
-    }
-    let gone_a = act(&mut a.end.socket, step_a, write).await;
-    let gone_b = act(&mut b.end.socket, step_b, write).await;
-    gone_a
-        .or(gone_b)
-        .map(|_gone| ends(Close::Normal, Close::Normal))
 }

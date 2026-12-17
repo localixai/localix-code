@@ -7,9 +7,9 @@
 //! unless the machine admits by the account: then every client of its account reaches it
 //! ("Admission by the account").
 
+use crate::held::HeldWs;
 use crate::pump::{End, pump};
 use crate::relay::{Joining, LinkCmd, Relay, Who};
-use crate::socket::{Ws, close};
 use crate::{trail, trust};
 use relay_domain::{Close, DeviceId, Refused, Route, Sub};
 use std::sync::Arc;
@@ -22,20 +22,20 @@ const TRIES: usize = 2;
 
 /// A machine dialled the stream `id`. Only a machine its clients may reach is sent `open`; the log
 /// is read again for one removed since, unless the machine admits by the account.
-pub(crate) async fn dialled(relay: Arc<Relay>, ws: Ws, who: Who, id: relay_domain::StreamId) {
+pub(crate) async fn dialled(relay: Arc<Relay>, ws: HeldWs, who: Who, id: relay_domain::StreamId) {
     let proven = &who.proven;
     if let Err(why) = trust::holds(&relay, &proven.account, &proven.device).await {
         drop(relay.presence.claim(&proven.device, &id));
         relay.metrics.refused(why.reason());
         trail::socket_refused("stream", &proven.device, why);
-        return close(ws, why).await;
+        return ws.close(why).await;
     }
     let Some(deliver) = relay.presence.claim(&proven.device, &id) else {
         relay.metrics.refused("offline");
-        return close(ws, Close::Offline).await;
+        return ws.close(Close::Offline).await;
     };
     if let Err((ws, _exp)) = deliver.send((ws, who.admitted.exp)) {
-        close(ws, Close::Offline).await;
+        ws.close(Close::Offline).await;
     }
 }
 
@@ -44,9 +44,9 @@ enum Tried {
     /// The stream ran and ended, or the spare took the socket.
     Done,
     /// The spare ended as it was taken: try again with the socket.
-    Again(Ws),
+    Again(HeldWs),
     /// Refused, with the socket to close.
-    Refused(Ws, Close),
+    Refused(HeldWs, Close),
 }
 
 /// Who asks for a stream: a device of the account, or a guest counted under the key of its
@@ -60,16 +60,16 @@ pub(crate) enum Asker {
 }
 
 /// A client of a stream: its account (a guest's is the machine's), its key, the `exp` of what
-/// admitted it (a guest's never comes), and what it is.
+/// admitted it (`None` for a guest), and what it is.
 pub(crate) struct Client {
     pub(crate) account: Sub,
     pub(crate) device: DeviceId,
-    pub(crate) exp: u64,
+    pub(crate) exp: Option<u64>,
     pub(crate) asker: Asker,
 }
 
 /// A client asks for a stream to `machine`.
-pub(crate) async fn connect(relay: Arc<Relay>, ws: Ws, who: Who, machine: DeviceId) {
+pub(crate) async fn connect(relay: Arc<Relay>, ws: HeldWs, who: Who, machine: DeviceId) {
     let client = &who.proven.device;
     let account = &who.proven.account;
     if let Err(why) = trust::reaches(&relay, account, &machine, Some(client)).await {
@@ -78,7 +78,7 @@ pub(crate) async fn connect(relay: Arc<Relay>, ws: Ws, who: Who, machine: Device
     let client = Client {
         account: who.proven.account,
         device: who.proven.device,
-        exp: who.admitted.exp,
+        exp: Some(who.admitted.exp),
         asker: Asker::Device,
     };
     route(relay, ws, client, machine).await;
@@ -86,7 +86,7 @@ pub(crate) async fn connect(relay: Arc<Relay>, ws: Ws, who: Who, machine: Device
 
 /// The stream of `client` to `machine`: its spare, or `open` on its link and the machine's dial,
 /// tried again once when a spare ended as it was taken.
-pub(crate) async fn route(relay: Arc<Relay>, ws: Ws, client: Client, machine: DeviceId) {
+pub(crate) async fn route(relay: Arc<Relay>, ws: HeldWs, client: Client, machine: DeviceId) {
     let mut ws = ws;
     for _ in 0..TRIES {
         ws = match attempt(&relay, ws, &client, &machine).await {
@@ -99,7 +99,7 @@ pub(crate) async fn route(relay: Arc<Relay>, ws: Ws, client: Client, machine: De
 }
 
 /// One try: the spare, or `open` on the link and the wait for the machine's dial.
-async fn attempt(relay: &Arc<Relay>, ws: Ws, client: &Client, machine: &DeviceId) -> Tried {
+async fn attempt(relay: &Arc<Relay>, ws: HeldWs, client: &Client, machine: &DeviceId) -> Tried {
     let me = &client.device;
     let id = relay.presence.stream_id();
     let (tx, rx) = oneshot::channel();
@@ -146,7 +146,7 @@ async fn attempt(relay: &Arc<Relay>, ws: Ws, client: &Client, machine: &DeviceId
             End {
                 socket,
                 device: machine.clone(),
-                exp: machine_exp,
+                exp: Some(machine_exp),
             },
         );
         pump(Arc::clone(relay), (&client.account, word), ends.0, ends.1).await;
@@ -158,8 +158,8 @@ async fn attempt(relay: &Arc<Relay>, ws: Ws, client: &Client, machine: &DeviceId
 }
 
 /// Closes a client's socket that got no stream.
-pub(crate) async fn refuse(relay: &Relay, ws: Ws, client: &DeviceId, why: Close) {
+pub(crate) async fn refuse(relay: &Relay, ws: HeldWs, client: &DeviceId, why: Close) {
     relay.metrics.refused(why.reason());
     trail::no_stream(client, why);
-    close(ws, why).await;
+    ws.close(why).await;
 }

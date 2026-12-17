@@ -4,6 +4,7 @@
 //! file was migrated, and where the copy of it as it was is kept (AGENTS.md M6).
 
 use std::path::Path;
+use std::time::Duration;
 
 use localixd_contracts::ext::models::ModelValue;
 use localixd_contracts::ext::prefs::Prefs;
@@ -19,6 +20,8 @@ use crate::shell::Mail;
 
 /// How many calls wait for the store before the shell waits to send another.
 const QUEUE: usize = 256;
+/// Bound on waiting for pending SQLite writes and `store.close()` during shutdown.
+const CLOSE_WITHIN: Duration = Duration::from_secs(2);
 
 /// The store at `path`, made or migrated as it needs. A migration is logged at `warn`, the level
 /// a default log keeps: the person's file changed format, and the copy to go back to is named.
@@ -37,32 +40,54 @@ pub(crate) fn open(path: &Path, log: Logger) -> Result<SqliteStore, Error> {
     Ok(store)
 }
 
-/// The store's end the executor sends to.
+/// The store's end the executor sends to, and its thread's handle for clean close on shutdown.
 #[derive(Debug)]
-pub struct StoreLink(mpsc::Sender<(AskId, StoreCall)>);
+pub struct StoreLink {
+    send: Option<mpsc::Sender<(AskId, StoreCall)>>,
+    task: Option<tokio::task::JoinHandle<()>>,
+}
 
 impl StoreLink {
     /// Starts the store's thread over `store`, answering into `mailbox`.
     #[must_use]
     pub fn start(mut store: SqliteStore, mailbox: Mailbox) -> Self {
         let (send, mut calls) = mpsc::channel::<(AskId, StoreCall)>(QUEUE);
-        tokio::task::spawn_blocking(move || {
+        let runtime = tokio::runtime::Handle::current();
+        let task = tokio::task::spawn_blocking(move || {
             while let Some((ask, call)) = calls.blocking_recv() {
                 let answer = answer(&mut store, call);
-                if mailbox
-                    .blocking_send(Mail::Input(Input::Store(ask, answer)))
-                    .is_err()
-                {
-                    break;
+                let mail = Mail::Input(Input::Store(ask, answer));
+                // Avoid blocking the SQLite thread when `mailbox` is full so the shell cannot
+                // deadlock waiting on `calls` (P2).
+                if let Err(mpsc::error::TrySendError::Full(mail)) = mailbox.try_send(mail) {
+                    let mailbox = mailbox.clone();
+                    runtime.spawn(async move {
+                        drop(mailbox.send(mail).await);
+                    });
                 }
             }
+            drop(store.close());
         });
-        Self(send)
+        Self {
+            send: Some(send),
+            task: Some(task),
+        }
     }
 
     /// Hands the store one call; a store gone answers nothing, and the shell is ending then.
     pub async fn call(&self, ask: AskId, call: StoreCall) {
-        drop(self.0.send((ask, call)).await);
+        if let Some(send) = &self.send {
+            drop(send.send((ask, call)).await);
+        }
+    }
+
+    /// Closes the store channel and waits up to [`CLOSE_WITHIN`] for queued writes and
+    /// `SqliteStore::close` to finish before the runtime shuts down.
+    pub async fn close(&mut self) {
+        self.send.take();
+        if let Some(task) = self.task.take() {
+            drop(tokio::time::timeout(CLOSE_WITHIN, task).await);
+        }
     }
 }
 

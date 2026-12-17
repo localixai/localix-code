@@ -200,9 +200,9 @@ fn a_link_inside_a_folder_reads_as_its_file_after_the_folder_moves_and_takes_no_
     fs::create_dir(folder.join("bin")).unwrap();
     fs::write(folder.join("lib").join("cli.js"), b"the script").unwrap();
     let at = folder.join("bin").join("cli");
-    let wrote = Native::link_inside(Path::new("../lib/cli.js"), &at).unwrap();
+    let wrote = Native::link_inside(Path::new("../lib/cli.js"), &at, &folder, 1024).unwrap();
     assert!(wrote == 0 || wrote == 10, "a link, or a copy of the file");
-    assert!(Native::link_inside(Path::new("../lib/cli.js"), &at).is_err());
+    assert!(Native::link_inside(Path::new("../lib/cli.js"), &at, &folder, 1024).is_err());
     let moved = dir.path().join("moved");
     fs::rename(&folder, &moved).unwrap();
     assert_eq!(

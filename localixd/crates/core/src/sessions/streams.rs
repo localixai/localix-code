@@ -137,9 +137,14 @@ impl Streams {
                 return;
             };
             let target = largest.bytes() / 4 * 3;
+            let mut progressed = false;
             while largest.bytes() > target {
                 let Some(freed) = largest.shed() else { break };
                 self.total = self.total.saturating_sub(freed);
+                progressed = true;
+            }
+            if !progressed {
+                return;
             }
         }
     }

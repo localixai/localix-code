@@ -1,6 +1,6 @@
 //! `SessionStore` in Postgres: flows and sessions by the digest of their cookie in schema
 //! `session`; a flow taken out by one `DELETE … RETURNING`, so a state is good once however many
-//! callbacks present it; ended rows purged by the writes of their kind.
+//! callbacks present it; ended rows purged in bounded batches by the writes of their kind.
 
 use crate::lease::PgLease;
 use crate::row::{
@@ -9,23 +9,50 @@ use crate::row::{
 use session_application::{Lease, SessionStore, StoreCall, StoreDown};
 use session_domain::{Flow, Profile, ReturnPath, Session, SessionId, Sid, Sub, Timestamp};
 use sqlx::PgPool;
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex as StdMutex, PoisonError, Weak};
+use tokio::sync::Mutex as AsyncMutex;
+
+/// When the per-session single-flight map grows past this, dead weak entries are swept.
+const LOCKS_SWEEP_AT: usize = 256;
+
+type Locks = Arc<StdMutex<BTreeMap<String, Weak<AsyncMutex<()>>>>>;
 
 /// The store on the runtime role's pool.
 #[derive(Clone, Debug)]
-pub struct PgStore(PgPool);
+pub struct PgStore {
+    pool: PgPool,
+    locks: Locks,
+}
 
 impl PgStore {
     /// The store on `pool`.
     #[must_use]
-    pub const fn new(pool: PgPool) -> Self {
-        Self(pool)
+    pub fn new(pool: PgPool) -> Self {
+        Self {
+            pool,
+            locks: Arc::default(),
+        }
     }
 
     fn call<'a, T: Send + 'a>(
         &self,
         f: impl Future<Output = Result<T, StoreDown>> + Send + 'a,
     ) -> StoreCall<'a, T> {
-        bounded(&self.0, CALL_BUDGET, f)
+        bounded(&self.pool, CALL_BUDGET, f)
+    }
+
+    fn session_lock(&self, id: &str) -> Arc<AsyncMutex<()>> {
+        let mut locks = self.locks.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(lock) = locks.get(id).and_then(Weak::upgrade) {
+            return lock;
+        }
+        if locks.len() >= LOCKS_SWEEP_AT {
+            locks.retain(|_, weak| weak.strong_count() > 0);
+        }
+        let lock = Arc::new(AsyncMutex::new(()));
+        locks.insert(id.to_owned(), Arc::downgrade(&lock));
+        lock
     }
 
     async fn ended(
@@ -37,28 +64,29 @@ impl PgStore {
         let ids: Vec<String> = sqlx::query_scalar(sql)
             .bind(a)
             .bind(b)
-            .fetch_all(&self.0)
+            .fetch_all(&self.pool)
             .await
             .map_err(down)?;
         Ok(ids.into_iter().map(SessionId::restore).collect())
     }
 
     async fn leased(&self, id: &SessionId) -> Result<Option<Box<dyn Lease>>, StoreDown> {
-        let mut tx = self.0.begin().await.map_err(down)?;
+        let lock = self.session_lock(id.as_str());
+        let guard = lock.lock_owned().await;
         let sealed: Option<Vec<u8>> =
-            sqlx::query_scalar("SELECT sealed FROM session.sessions WHERE id = $1 FOR UPDATE")
+            sqlx::query_scalar("SELECT sealed FROM session.sessions WHERE id = $1")
                 .bind(id.as_str())
-                .fetch_optional(&mut *tx)
+                .fetch_optional(&self.pool)
                 .await
                 .map_err(down)?;
         let Some(sealed) = sealed else {
-            tx.rollback().await.map_err(down)?;
             return Ok(None);
         };
         Ok(Some(Box::new(PgLease {
-            tx,
+            pool: self.pool.clone(),
             id: id.as_str().to_owned(),
             sealed,
+            guard,
         })))
     }
 }
@@ -80,9 +108,17 @@ fn flow(row: FlowRow) -> Flow {
 
 impl SessionStore for PgStore {
     fn put_flow(&self, digest: [u8; 32], flow: Flow, cutoff: Timestamp) -> StoreCall<'_, ()> {
-        let pool = &self.0;
+        let pool = &self.pool;
         self.call(async move {
-            sqlx::query("DELETE FROM session.flows WHERE began < $1").bind(stored(cutoff)).execute(pool).await.map_err(down)?;
+            sqlx::query(
+                "DELETE FROM session.flows WHERE digest IN ( \
+                     SELECT digest FROM session.flows WHERE began < $1 \
+                     LIMIT 100 FOR UPDATE SKIP LOCKED)",
+            )
+            .bind(stored(cutoff))
+            .execute(pool)
+            .await
+            .map_err(down)?;
             sqlx::query("INSERT INTO session.flows (digest, state, nonce, verifier, back, quiet, began) VALUES ($1, $2, $3, $4, $5, $6, $7)")
                 .bind(digest.as_slice())
                 .bind(&flow.state)
@@ -99,7 +135,7 @@ impl SessionStore for PgStore {
     }
 
     fn take_flow(&self, digest: [u8; 32]) -> StoreCall<'_, Option<Flow>> {
-        let pool = &self.0;
+        let pool = &self.pool;
         self.call(async move {
             let row: Option<FlowRow> = sqlx::query_as("DELETE FROM session.flows WHERE digest = $1 RETURNING state, nonce, verifier, back, quiet, began")
                 .bind(digest.as_slice())
@@ -116,15 +152,19 @@ impl SessionStore for PgStore {
         s: Session,
         cutoffs: (Timestamp, Timestamp),
     ) -> StoreCall<'_, ()> {
-        let pool = &self.0;
+        let pool = &self.pool;
         self.call(async move {
             let (idle, max) = cutoffs;
-            sqlx::query("DELETE FROM session.sessions WHERE used < $1 OR began < $2")
-                .bind(stored(idle))
-                .bind(stored(max))
-                .execute(pool)
-                .await
-                .map_err(down)?;
+            sqlx::query(
+                "DELETE FROM session.sessions WHERE id IN ( \
+                     SELECT id FROM session.sessions WHERE used < $1 OR began < $2 \
+                     LIMIT 100 FOR UPDATE SKIP LOCKED)",
+            )
+            .bind(stored(idle))
+            .bind(stored(max))
+            .execute(pool)
+            .await
+            .map_err(down)?;
             let p = &s.profile;
             sqlx::query("INSERT INTO session.sessions (id, digest, issuer, sub, sid, sealed, name, email, login, picture, began, used, profiled) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)")
                 .bind(s.id.as_str()).bind(digest.as_slice()).bind(&s.account.issuer).bind(s.account.sub.as_str())
@@ -138,7 +178,7 @@ impl SessionStore for PgStore {
     }
 
     fn session(&self, digest: [u8; 32]) -> StoreCall<'_, Option<Session>> {
-        let pool = &self.0;
+        let pool = &self.pool;
         self.call(async move {
             let sql = format!("SELECT {SESSION_COLUMNS} FROM session.sessions WHERE digest = $1");
             let row: Option<SessionRow> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
@@ -151,7 +191,7 @@ impl SessionStore for PgStore {
     }
 
     fn touch<'a>(&'a self, id: &'a SessionId, at: Timestamp) -> StoreCall<'a, ()> {
-        let pool = &self.0;
+        let pool = &self.pool;
         self.call(async move {
             sqlx::query("UPDATE session.sessions SET used = $2 WHERE id = $1")
                 .bind(id.as_str())
@@ -164,7 +204,7 @@ impl SessionStore for PgStore {
     }
 
     fn profiled<'a>(&'a self, id: &'a SessionId, p: Profile, at: Timestamp) -> StoreCall<'a, ()> {
-        let pool = &self.0;
+        let pool = &self.pool;
         self.call(async move {
             sqlx::query("UPDATE session.sessions SET name = $2, email = $3, login = $4, picture = $5, profiled = $6 WHERE id = $1")
                 .bind(id.as_str()).bind(&p.name).bind(&p.email).bind(&p.login).bind(&p.picture).bind(stored(at))
@@ -176,7 +216,7 @@ impl SessionStore for PgStore {
     }
 
     fn end<'a>(&'a self, id: &'a SessionId) -> StoreCall<'a, ()> {
-        let pool = &self.0;
+        let pool = &self.pool;
         self.call(async move {
             sqlx::query("DELETE FROM session.sessions WHERE id = $1")
                 .bind(id.as_str())
@@ -204,11 +244,11 @@ impl SessionStore for PgStore {
     }
 
     fn lease<'a>(&'a self, id: &'a SessionId) -> StoreCall<'a, Option<Box<dyn Lease>>> {
-        bounded(&self.0, LEASE_BUDGET, self.leased(id))
+        bounded(&self.pool, LEASE_BUDGET, self.leased(id))
     }
 
     fn ready(&self) -> StoreCall<'_, ()> {
-        let pool = &self.0;
+        let pool = &self.pool;
         self.call(async move {
             sqlx::query("SELECT 1")
                 .execute(pool)

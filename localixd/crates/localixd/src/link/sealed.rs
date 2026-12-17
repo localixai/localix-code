@@ -11,6 +11,7 @@
 //! `4403 revoked`; the keeper closing the link, `1000`. Nothing a frame holds is ever logged.
 
 use std::io;
+use std::time::Duration;
 
 use futures::{Sink, Stream};
 use localixd_core::{Level, Log};
@@ -28,6 +29,8 @@ use crate::shell::Mail;
 
 /// How many messages wait each way before their sender waits (S6).
 const LINES: usize = 64;
+/// Bound on sending a graceful close frame on a stream whose peer stopped reading (S6).
+const CLOSE_WITHIN: Duration = Duration::from_secs(2);
 
 /// Where a served stream goes.
 pub(super) struct To {
@@ -129,6 +132,7 @@ struct Ways {
 
 /// The core's messages sealed, in order, to the browser, until something ends the stream.
 async fn write(sender: &mut StreamSender, mut ways: Ways, log: &Logger) {
+    let mut revoked_open = true;
     loop {
         tokio::select! {
             // In this order, never by chance: the reading way says a frame did not open and
@@ -138,28 +142,45 @@ async fn write(sender: &mut StreamSender, mut ways: Ways, log: &Logger) {
             failed = &mut ways.failure => {
                 // `Ok`: a frame did not open. `Err`: the reading way ended, the browser gone.
                 if failed.is_ok() {
-                    close(sender, Close::Failed, log).await;
+                    close_now(sender, Close::Failed, log);
                 }
                 return;
             }
+            revoked = &mut ways.revoked, if revoked_open => {
+                if revoked.is_ok() {
+                    log.access(&AccessEvent::Revoked {
+                        device: ways.device,
+                        reason: "link stream closed".to_owned(),
+                    });
+                    close_now(sender, Close::Revoked, log);
+                    return;
+                }
+                revoked_open = false;
+            }
             order = ways.orders.recv() => match order {
                 Some(Order::Adopt) => {}
-                Some(Order::Close) | None => return sender.close(1000, "").await,
+                Some(Order::Close) | None => {
+                    sender.close_now(1000, "");
+                    return;
+                }
             },
             line = ways.from_core.recv() => {
                 let Some(text) = line else {
                     // The core let the connection go: revoked if the adapters said so first.
-                    if ways.revoked.try_recv().is_ok() {
+                    if revoked_open && ways.revoked.try_recv().is_ok() {
                         log.access(&AccessEvent::Revoked {
                             device: ways.device,
                             reason: "link stream closed".to_owned(),
                         });
-                        return close(sender, Close::Revoked, log).await;
+                        close_now(sender, Close::Revoked, log);
+                        return;
                     }
-                    return sender.close(1000, "").await;
+                    drop(tokio::time::timeout(CLOSE_WITHIN, sender.close(1000, "")).await);
+                    return;
                 };
                 let Ok(frame) = ways.sealer.seal(text.as_bytes()) else {
-                    return close(sender, Close::Failed, log).await;
+                    close_now(sender, Close::Failed, log);
+                    return;
                 };
                 if sender.send(frame).await.is_err() {
                     return;
@@ -174,7 +195,15 @@ async fn close(sender: &mut StreamSender, close: Close, log: &Logger) {
         .with("code", close.code())
         .with("reason", close.reason());
     log.write(&said);
-    sender.close(close.code(), close.reason()).await;
+    drop(tokio::time::timeout(CLOSE_WITHIN, sender.close(close.code(), close.reason())).await);
+}
+
+fn close_now(sender: &mut StreamSender, close: Close, log: &Logger) {
+    let said = Log::new(Level::Info, "link.stream_closed")
+        .with("code", close.code())
+        .with("reason", close.reason());
+    log.write(&said);
+    sender.close_now(close.code(), close.reason());
 }
 
 /// The core's side of the outgoing way: each message the connection writes.

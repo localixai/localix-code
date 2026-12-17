@@ -29,7 +29,11 @@ pub(crate) async fn renew(relay: Arc<Relay>, req: Request<Body>) -> Response<Bod
     let Some(device) = read_renew_ask(&body) else {
         return status(StatusCode::BAD_REQUEST);
     };
-    let renewal = (admitted.exp, admitted.grant.as_deref());
+    let grant = admitted
+        .grant
+        .as_deref()
+        .map(|g| relay.gate.sha256(g.as_bytes()));
+    let renewal = (admitted.exp, grant);
     match relay.fates.renewed(&admitted.account, &device, renewal) {
         Ok(_open) => json(StatusCode::OK, renew_json(admitted.exp)),
         Err(crate::fate::OtherGrant) => {

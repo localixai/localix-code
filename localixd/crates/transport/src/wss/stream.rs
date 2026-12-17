@@ -12,9 +12,10 @@
 //! peer (a semaphore of bytes released as each frame is written). The task ends with the socket, or once both halves are dropped.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use futures::{SinkExt as _, StreamExt as _};
-use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot};
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use tokio_tungstenite::tungstenite::{Error, Message};
@@ -26,6 +27,8 @@ use super::control::ended_by;
 
 /// The most a stream holds toward its peer before a send waits.
 pub const MOST_BUFFERED: usize = 4 * 1024 * 1024;
+/// Bound on sending a close frame or delivering the terminal end event (S6).
+const CLOSE_WITHIN: Duration = Duration::from_secs(2);
 
 /// Close code for a text frame: link streams carry binary frames only.
 const TEXT_CLOSE: u16 = 1003;
@@ -101,10 +104,12 @@ impl StreamSocket {
     {
         let (out, commands) = mpsc::channel(8);
         let (heard, incoming) = mpsc::channel(1);
-        tokio::spawn(run(socket, commands, heard, words));
+        let (close_tx, close_rx) = oneshot::channel();
+        tokio::spawn(run(socket, commands, close_rx, heard, words));
         Self {
             sender: StreamSender {
                 out,
+                close_now: Some(close_tx),
                 room: Arc::new(Semaphore::new(MOST_BUFFERED)),
             },
             frames: StreamFrames {
@@ -126,6 +131,7 @@ impl StreamSocket {
 #[derive(Debug)]
 pub struct StreamSender {
     out: mpsc::Sender<Out>,
+    close_now: Option<oneshot::Sender<(u16, String)>>,
     room: Arc<Semaphore>,
 }
 
@@ -151,6 +157,14 @@ impl StreamSender {
     /// already gone needs nothing.
     pub async fn close(&mut self, code: u16, reason: &str) {
         let _gone = self.out.send(Out::Close(code, reason.to_owned())).await;
+    }
+
+    /// Closes the stream immediately with `code` and `reason`, discarding any queued outbound
+    /// frames (S1, S6).
+    pub fn close_now(&mut self, code: u16, reason: &str) {
+        if let Some(tx) = self.close_now.take() {
+            let _gone = tx.send((code, reason.to_owned()));
+        }
     }
 }
 
@@ -205,6 +219,7 @@ impl StreamFrames {
 async fn run<T>(
     socket: WebSocketStream<T>,
     commands: mpsc::Receiver<Out>,
+    close_rx: oneshot::Receiver<(u16, String)>,
     heard: mpsc::Sender<In>,
     words: Words,
 ) where
@@ -214,14 +229,20 @@ async fn run<T>(
     // The relay's one word may come only first.
     let mut may_word = words == Words::OneFirst;
     let mut commands = Some(commands);
+    let mut close_now = Some(close_rx);
     let mut reading = true;
     let mut slot = None;
     let end = loop {
-        if commands.is_none() && !reading {
+        if commands.is_none() && !reading && close_now.is_none() {
             // Both halves are dropped: nobody needs the stream.
             return;
         }
         tokio::select! {
+            biased;
+            urgent = next_close(&mut close_now) => match urgent {
+                Some((code, reason)) => break close(&mut sink, code, reason).await,
+                None => close_now = None,
+            },
             command = next_command(&mut commands) => match command {
                 Some(Out::Frame(frame, permit)) => {
                     let sent = sink.send(Message::Binary(frame.into())).await;
@@ -268,10 +289,20 @@ async fn run<T>(
             },
         }
     };
+    // Drop `commands` before notifying the reader so any waiting sender unblocks immediately.
+    drop(commands);
     match slot {
         Some(slot) => slot.send(In::End(end)),
-        // The reader may be gone; then nobody is left to tell.
-        None => drop(heard.send(In::End(end)).await),
+        // The reader may be gone or stalled; bound the wait so this task cannot hang.
+        None => drop(tokio::time::timeout(CLOSE_WITHIN, heard.send(In::End(end))).await),
+    }
+}
+
+/// Priority close signal; never wakes once the sender dropped without closing.
+async fn next_close(close: &mut Option<oneshot::Receiver<(u16, String)>>) -> Option<(u16, String)> {
+    match close {
+        Some(rx) => rx.await.ok(),
+        None => std::future::pending().await,
     }
 }
 
@@ -283,7 +314,7 @@ async fn next_command(commands: &mut Option<mpsc::Receiver<Out>>) -> Option<Out>
     }
 }
 
-/// The close frame sent, best effort: the stream ends here either way.
+/// The close frame sent, best effort and time-bounded: the stream ends here either way.
 async fn close<S>(sink: &mut S, code: u16, reason: String) -> StreamEnd
 where
     S: futures::Sink<Message> + Unpin,
@@ -292,7 +323,7 @@ where
         code: code.into(),
         reason: reason.as_str().into(),
     };
-    let _sent = sink.send(Message::Close(Some(frame))).await;
+    let _sent = tokio::time::timeout(CLOSE_WITHIN, sink.send(Message::Close(Some(frame)))).await;
     StreamEnd::Here { code, reason }
 }
 

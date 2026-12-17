@@ -125,7 +125,7 @@ impl PrivateFiles for Unix {
         std::os::unix::fs::symlink(to, at)
     }
 
-    fn link_inside(target: &Path, at: &Path) -> io::Result<u64> {
+    fn link_inside(target: &Path, at: &Path, _root: &Path, _limit: u64) -> io::Result<u64> {
         std::os::unix::fs::symlink(target, at).map(|()| 0)
     }
 

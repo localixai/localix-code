@@ -82,6 +82,9 @@ pub(super) fn read(
     }
 }
 
+/// Maximum grapheme cluster bytes read into one cell (S6).
+const MAX_CLUSTER_BYTES: usize = 1024;
+
 /// The text of a cell of several codepoints, as the library writes it out.
 fn cluster(cells: vt::RenderStateRowCells, text: &mut String) {
     let mut bytes = [0u8; 64];
@@ -94,9 +97,32 @@ fn cluster(cells: vt::RenderStateRowCells, text: &mut String) {
     let data = vt::RenderStateRowCellsData::GRAPHEMES_UTF8;
     // SAFETY: the buffer points to `bytes`, its room said; the iterator is at a cell.
     let read = unsafe { vt::ghostty_render_state_row_cells_get(cells, data, out.cast()) };
-    let written = bytes.get(..buffer.len.min(bytes.len())).unwrap_or_default();
     if read == vt::Result::SUCCESS {
+        let written = bytes.get(..buffer.len.min(bytes.len())).unwrap_or_default();
         text.push_str(&String::from_utf8_lossy(written));
+        return;
+    }
+    if read != vt::Result::OUT_OF_SPACE {
+        return;
+    }
+    let need = buffer.len.min(MAX_CLUSTER_BYTES);
+    if need <= bytes.len() {
+        return;
+    }
+    let mut wide = vec![0u8; need];
+    let mut buffer = vt::Buffer {
+        ptr: wide.as_mut_ptr(),
+        cap: wide.len(),
+        len: 0,
+    };
+    let out: *mut vt::Buffer = &raw mut buffer;
+    // SAFETY: `wide` holds `need` writable bytes; the iterator is at the same cell.
+    let read = unsafe { vt::ghostty_render_state_row_cells_get(cells, data, out.cast()) };
+    if read == vt::Result::SUCCESS {
+        let written = wide.get(..buffer.len.min(wide.len())).unwrap_or_default();
+        text.push_str(&String::from_utf8_lossy(written));
+    } else if read == vt::Result::OUT_OF_SPACE {
+        text.push(char::REPLACEMENT_CHARACTER);
     }
 }
 

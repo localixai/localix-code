@@ -17,7 +17,7 @@
 
 <p align="center">
   <a href="https://www.npmjs.com/package/localixd"><img src="https://img.shields.io/npm/v/localixd?color=black&label=npm" alt="npm version"></a>
-  <a href="https://www.npmjs.com/package/localixd"><img src="https://img.shields.io/npm/v/localixd?color=black&label=release" alt="Latest release"></a>
+  <a href="https://github.com/localixai/localix-code/releases?q=localixd-v&expanded=true"><img src="https://img.shields.io/badge/releases-GitHub-black" alt="GitHub releases"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-black" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux-black" alt="macOS and Linux">
   <a href="https://buymeacoffee.com/localix"><img src="https://img.shields.io/badge/Buy%20us%20a%20coffee-black?logo=buymeacoffee&logoColor=white" alt="Buy us a coffee"></a>

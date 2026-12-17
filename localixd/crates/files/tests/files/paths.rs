@@ -83,6 +83,14 @@ fn segments_that_climb_out_are_refused_and_empty_ones_dropped() {
     // A name that starts with two dots is a name, not a way out of the root: segments are
     // compared whole.
     assert_eq!(joined(root, "..name"), Ok(PathBuf::from("/r/..name")));
+    // Windows drive prefixes and backslashes are refused; Unix colons stay.
+    assert_eq!(joined(root, "C:secret"), Err(FilesErrorKind::Outside));
+    assert_eq!(joined(root, "a/d:secret"), Err(FilesErrorKind::Outside));
+    assert_eq!(joined(root, r"a\b"), Err(FilesErrorKind::Outside));
+    assert_eq!(
+        joined(root, "2026-12-17T12:00:00.log"),
+        Ok(PathBuf::from("/r/2026-12-17T12:00:00.log"))
+    );
 }
 
 #[test]

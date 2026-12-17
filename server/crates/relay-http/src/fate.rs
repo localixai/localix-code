@@ -25,14 +25,8 @@ struct Fate {
     link: Option<(ConnId, u64)>,
     /// The `exp` a renewal moved the device's link-less sockets to (a page's).
     renewed: Option<u64>,
-    /// The grant a page's sockets of the device were opened under, as its fingerprint.
-    grant: Option<u64>,
-}
-
-/// The fingerprint of a grant's name: equal names, equal fingerprints, in this process.
-fn fingerprint(grant: &str) -> u64 {
-    use std::hash::{BuildHasher as _, BuildHasherDefault, DefaultHasher};
-    BuildHasherDefault::<DefaultHasher>::default().hash_one(grant)
+    /// The grant a page's sockets of the device were opened under, as its SHA-256 digest.
+    grant: Option<[u8; 32]>,
 }
 
 /// A renewal by a token of a grant other than the device's sockets'.
@@ -41,11 +35,17 @@ pub(crate) struct OtherGrant;
 
 impl Fate {
     /// When a socket admitted by a token ending at `own_exp` ends: with the link's latest token
-    /// while the device holds one, else at the later of its own token's end and a renewal's.
-    fn deadline(self, own_exp: u64) -> u64 {
+    /// while the device holds one, else at the later of its own token's end and a renewal's;
+    /// `None` for a guest socket with no token expiry.
+    fn deadline(self, own_exp: Option<u64>) -> Option<u64> {
         self.link.map_or_else(
-            || self.renewed.map_or(own_exp, |exp| exp.max(own_exp)),
-            |(_, exp)| exp,
+            || match (self.renewed, own_exp) {
+                (Some(r), Some(o)) => Some(r.max(o)),
+                (Some(r), None) => Some(r),
+                (None, Some(o)) => Some(o),
+                (None, None) => None,
+            },
+            |(_, exp)| Some(exp),
         )
     }
 }
@@ -57,8 +57,9 @@ type Key = (Sub, DeviceId);
 pub(crate) struct Fates(Arc<Mutex<BTreeMap<Key, watch::Sender<Fate>>>>);
 
 impl Fates {
-    /// A watch on `device`'s fate for a socket admitted by a token expiring at `own_exp`.
-    pub(crate) fn watch(&self, account: &Sub, device: &DeviceId, own_exp: u64) -> Watch {
+    /// A watch on `device`'s fate for a socket admitted by a token expiring at `own_exp` (`None`
+    /// for a guest with no token expiry).
+    pub(crate) fn watch(&self, account: &Sub, device: &DeviceId, own_exp: Option<u64>) -> Watch {
         let key = (account.clone(), device.clone());
         let mut all = self.all();
         let sender = all
@@ -83,8 +84,8 @@ impl Fates {
         }
     }
 
-    /// A renewal for `device` by a token of `grant` expiring at `exp`: its sockets that hold no
-    /// link end then. Whether any socket of it is open now.
+    /// A renewal for `device` by a token of `grant` (SHA-256 digest) expiring at `exp`: its
+    /// sockets that hold no link end then. Whether any socket of it is open now.
     ///
     /// # Errors
     /// `OtherGrant` when its sockets were opened under another grant: nothing moves.
@@ -92,31 +93,31 @@ impl Fates {
         &self,
         account: &Sub,
         device: &DeviceId,
-        (exp, grant): (u64, Option<&str>),
+        (exp, grant): (u64, Option<[u8; 32]>),
     ) -> Result<bool, OtherGrant> {
         let all = self.all();
         let Some(sender) = all.get(&(account.clone(), device.clone())) else {
             return Ok(false);
         };
         let held = sender.borrow().grant;
-        if held.is_some() && held != grant.map(fingerprint) {
+        if held.is_some() && held != grant {
             return Err(OtherGrant);
         }
         sender.send_modify(|fate| fate.renewed = Some(exp));
         Ok(true)
     }
 
-    /// A page's socket of `device` opened under `grant`, admitted by a token expiring at
-    /// `own_exp`: a watch held while it lives, and the grant its renewals must be of.
+    /// A page's socket of `device` opened under `grant` (SHA-256 digest), admitted by a token
+    /// expiring at `own_exp`: a watch held while it lives, and the grant its renewals must be of.
     pub(crate) fn granted(
         &self,
         account: &Sub,
         device: &DeviceId,
-        (own_exp, grant): (u64, &str),
+        (own_exp, grant): (u64, [u8; 32]),
     ) -> Watch {
-        let watch = self.watch(account, device, own_exp);
+        let watch = self.watch(account, device, Some(own_exp));
         if let Some(sender) = self.all().get(&watch.key) {
-            sender.send_modify(|fate| fate.grant = Some(fingerprint(grant)));
+            sender.send_modify(|fate| fate.grant = Some(grant));
         }
         watch
     }
@@ -157,7 +158,7 @@ pub(crate) struct Watch {
     /// Whether a removal from the trust log ends the socket: not for a socket of a machine that
     /// admits by the account, nor of a stream to one (docs/RELAY.md, "Admission by the account").
     heeds_log: bool,
-    own_exp: u64,
+    own_exp: Option<u64>,
     key: Key,
     fates: Arc<Mutex<BTreeMap<Key, watch::Sender<Fate>>>>,
 }
@@ -178,17 +179,16 @@ impl Watch {
             if self.heeds_log && fate.removals != self.removals {
                 return Close::Removed;
             }
-            let exp = fate.deadline(self.own_exp);
-            let deadline = moment_of(relay, exp);
+            let deadline = fate.deadline(self.own_exp).map(|exp| moment_of(relay, exp));
             tokio::select! {
                 changed = self.rx.changed() => {
                     // The fate outlives every watch; were it gone, only the deadline is left.
                     if changed.is_err() {
-                        until(relay.ticks.as_ref(), deadline).await;
+                        wait_deadline(relay, deadline).await;
                         return Close::Expired;
                     }
                 }
-                () = until(relay.ticks.as_ref(), deadline) => return Close::Expired,
+                () = wait_deadline(relay, deadline) => return Close::Expired,
             }
         }
     }
@@ -210,6 +210,14 @@ impl Drop for Watch {
         {
             all.remove(&self.key);
         }
+    }
+}
+
+/// Waits for `deadline`, or forever when there is no token deadline (a guest).
+async fn wait_deadline(relay: &Relay, deadline: Option<Moment>) {
+    match deadline {
+        Some(moment) => until(relay.ticks.as_ref(), moment).await,
+        None => std::future::pending().await,
     }
 }
 

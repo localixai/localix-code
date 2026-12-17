@@ -150,3 +150,12 @@ async fn a_rev_not_sent_in_time_is_cancel_timeout_on_both_sides() {
     assert_eq!(closed(&mut ws).await, (1000, String::new()));
     assert_eq!(step(&mut link, "cancel").await["reason"], "timeout");
 }
+
+#[tokio::test]
+async fn a_drain_closes_a_page_enrolment_socket_1012() {
+    let lab = Lab::start().await;
+    let page = Device::new(5);
+    let (_link, mut ws) = both(&lab, &page).await;
+    lab.relay.enter(relay_http::Phase::Draining);
+    assert_eq!(closed(&mut ws).await, (1012, "restarting".into()));
+}

@@ -230,3 +230,32 @@ async fn a_page_s_socket_never_renewed_ends_4401_expired() {
     let _stream = dialled(&lab, &mut link, &machine).await;
     assert_eq!(closed(&mut left).await, (4401, "expired".into()));
 }
+
+#[tokio::test]
+async fn a_spare_paired_page_stream_keeps_its_grant_enforcement() {
+    let lab = Lab::start().await;
+    let (machine, browser) = (Device::new(1), Device::new(2));
+    let _link = lab.link("a", &machine, "desk").await;
+    lab.trust("a", &browser).await;
+    let mut spare = lab.proven("/v1/stream/spare", "a", &machine).await;
+    let token_g1 = lab.page_token_grant("a", "grant-1");
+    let token_g2 = lab.page_token_grant("a", "grant-2");
+    let path = format!("/v1/connect/{}", machine.id());
+    let mut page_ws = lab
+        .page_socket((&path, &connect_to(&machine)), &token_g1, &browser, PAGE)
+        .await;
+    // Confirm the spare-paired stream is live and flowing.
+    page_ws.send(Message::binary(vec![42])).await.unwrap();
+    assert_eq!(next_binary(&mut spare).await, vec![42]);
+    // Renewal with a different grant MUST be rejected 403 even though the stream paired via spare.
+    let body = format!(r#"{{"device":"{}"}}"#, browser.id());
+    let wrong = lab
+        .page_call(("POST", "/v1/renew"), Some(&token_g2), None, &body)
+        .await;
+    assert_eq!(wrong.status, 403, "{}", wrong.head);
+    // Renewal with the matching grant succeeds.
+    let ok = lab
+        .page_call(("POST", "/v1/renew"), Some(&token_g1), None, &body)
+        .await;
+    assert_eq!(ok.status, 200, "{}", ok.head);
+}

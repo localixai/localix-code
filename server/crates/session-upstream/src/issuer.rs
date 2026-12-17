@@ -6,6 +6,7 @@
 use crate::jws::parse;
 use crate::keys::{Keys, read_jwks};
 use crate::trail;
+use reqwest::redirect::Policy;
 use reqwest::{Client, RequestBuilder, StatusCode, Url};
 use session_application::{
     AuthorizeAsk, Issuer, Refreshed, TokenFailure, Tokens, UpstreamCall, UserInfo,
@@ -14,6 +15,11 @@ use session_domain::{IdClaims, LogoutClaims};
 use session_wire::{Discovery, read_discovery, read_token_error, read_tokens, read_userinfo};
 use std::time::Duration;
 use tokio::sync::Mutex;
+
+/// How long establishing a TCP/TLS connection to the issuer may take.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+/// The largest body accepted from the issuer (discovery, JWKS, token, UserInfo).
+const MAX_BODY: usize = 256 * 1024;
 
 /// What the issuer adapter is told.
 #[derive(Clone)]
@@ -56,6 +62,8 @@ impl HttpIssuer {
     /// When the HTTP client cannot be built.
     pub fn new(config: IssuerConfig) -> Result<Self, reqwest::Error> {
         let http = Client::builder()
+            .redirect(Policy::none())
+            .connect_timeout(CONNECT_TIMEOUT)
             .timeout(config.deadline)
             .user_agent("localix-code-session")
             .build()?;
@@ -75,7 +83,7 @@ impl HttpIssuer {
             let read = self
                 .body(self.http.get(url))
                 .await
-                .and_then(|(_, b)| read_discovery(&b));
+                .and_then(|(status, b)| status.is_success().then(|| read_discovery(&b)).flatten());
             match read {
                 Some(d) if d.issuer == self.config.issuer => *kept = Some(d),
                 Some(d) => trail::other_issuer(&d.issuer),
@@ -85,17 +93,34 @@ impl HttpIssuer {
         kept.clone()
     }
 
-    /// The status and body of `request`; none when it did not answer.
+    /// The status and bounded body of `request`; none when it did not answer or exceeded the cap.
     async fn body(&self, request: RequestBuilder) -> Option<(StatusCode, Vec<u8>)> {
         let answer = request.send().await;
-        let response = answer.map_err(|error| trail::issuer_silent(&error)).ok()?;
+        let mut response = answer.map_err(|error| trail::issuer_silent(&error)).ok()?;
         let status = response.status();
-        let bytes = response
-            .bytes()
-            .await
-            .map_err(|error| trail::issuer_broke(&error))
-            .ok()?;
-        Some((status, bytes.to_vec()))
+        if response.content_length().is_some_and(|n| {
+            usize::try_from(n).is_ok_and(|n| n > MAX_BODY) || usize::try_from(n).is_err()
+        }) {
+            trail::issuer_too_large();
+            return None;
+        }
+        let mut out = Vec::new();
+        loop {
+            match response.chunk().await {
+                Ok(Some(chunk)) => {
+                    if out.len().saturating_add(chunk.len()) > MAX_BODY {
+                        trail::issuer_too_large();
+                        return None;
+                    }
+                    out.extend_from_slice(&chunk);
+                }
+                Ok(None) => return Some((status, out)),
+                Err(error) => {
+                    trail::issuer_broke(&error);
+                    return None;
+                }
+            }
+        }
     }
 
     /// The token endpoint asked with `form` as this client.

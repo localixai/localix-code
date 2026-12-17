@@ -30,6 +30,9 @@ pub(crate) struct Config {
     /// (docs/RELAY.md, "Pages").
     #[serde(default)]
     pub(crate) pages: Vec<PagesConfig>,
+    /// Reverse-proxy IPs or CIDRs whose `X-Forwarded-For` header is trusted for guest IP limits.
+    #[serde(default)]
+    pub(crate) trusted_proxies: Vec<String>,
     #[serde(default)]
     pub(crate) limits: Limits,
     #[serde(default)]
@@ -234,6 +237,31 @@ pub(crate) fn command_from(args: impl Iterator<Item = String>) -> Result<Command
     }
 }
 
+/// Whether `raw` is a valid issuer URL: `https://host[:port][/path]`, or `http://` on a loopback
+/// host (`localhost`, `127.0.0.1`, `[::1]`), with no query, fragment, userinfo or trailing slash.
+fn valid_issuer(raw: &str) -> bool {
+    if Address::parse(raw).is_some() {
+        return true;
+    }
+    let Some(rest) = raw.strip_prefix("https://") else {
+        return false;
+    };
+    if rest.contains(['?', '#', '@', '\\', ' ']) {
+        return false;
+    }
+    let (authority, path) = rest.find('/').map_or((rest, ""), |at| rest.split_at(at));
+    let host_ok = Address::parse(&format!("https://{authority}")).is_some();
+    let path_ok = path.is_empty()
+        || path.strip_prefix('/').is_some_and(|segs| {
+            segs.split('/').all(|s| {
+                !matches!(s, "" | "." | "..")
+                    && s.bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b"-._~".contains(&b))
+            })
+        });
+    host_ok && path_ok
+}
+
 impl Config {
     /// Reads and checks the file at `path`.
     pub(crate) fn read(path: &PathBuf) -> Result<Self, ConfigError> {
@@ -254,11 +282,15 @@ impl Config {
                 Address::parse(&self.url).is_some(),
                 "url: https://host[:port][/path], or http on a loopback host",
             ),
-            (
-                Address::parse(&self.issuer).is_some() || self.issuer.starts_with("https://"),
-                "issuer: https, or http on a loopback host",
-            ),
             (!self.issuer.ends_with('/'), "the issuer ends with a slash"),
+            (
+                valid_issuer(&self.issuer),
+                "issuer: https://host[:port][/path], or http on a loopback host",
+            ),
+            (
+                relay_http::TrustedProxies::parse(&self.trusted_proxies).is_ok(),
+                "trusted_proxies: IP addresses or CIDRs only",
+            ),
             (
                 self.metrics_bind.ip().is_loopback(),
                 "metrics_bind: a loopback address only",

@@ -35,8 +35,10 @@ use request::{Refusal, Target};
 const MOST_BODY_BYTES: usize = 4 << 20;
 /// The most connections served at once: the next one waits to be accepted (S6).
 const MOST_CONNECTIONS: usize = 64;
-/// How long a connection may take to send its head and body.
+/// How long a connection may take to send its head and body, or receive its response.
 const READ_WITHIN: Duration = Duration::from_secs(10);
+/// Short pause after an accept error (for example `EMFILE`) to avoid a tight CPU spin (S6).
+const ACCEPT_PAUSE: Duration = Duration::from_millis(50);
 /// How long a connection waits for the core's reply: past the core's own deadline for the
 /// client's answer, so the core's error is what a harness reads; this one only stands in when
 /// the daemon is ending.
@@ -116,8 +118,10 @@ async fn accept(tcp: Tcp, serving: Serving) {
                 });
             }
             Err(error) => {
+                drop(permit);
                 let said = Log::new(Level::Warn, "mcp.accept_failed").with("error", error);
                 serving.log.write(&said);
+                tokio::time::sleep(ACCEPT_PAUSE).await;
             }
         }
     }
@@ -155,24 +159,24 @@ async fn serve_one(stream: TcpStream, id: McpCallId, serving: Serving) {
         }
         Err(refusal) => refusal.response(),
     };
-    drop(request.respond(&response).await);
+    drop(tokio::time::timeout(READ_WITHIN, request.respond(&response)).await);
 }
 
 /// The core's reply to `call`, as the harness reads it.
 async fn carried(serving: &Serving, call: McpCall) -> Response {
+    let id = call.id;
     let (told, reply) = oneshot::channel();
     // The wait is kept before the core hears of the call, so its reply always finds it.
+    if serving.keeping.send(Keep::Wait(id, told)).await.is_err() {
+        return Response::text(503, "localixd is ending");
+    }
     if serving
-        .keeping
-        .send(Keep::Wait(call.id, told))
+        .mailbox
+        .send(Mail::Input(Input::Mcp(call)))
         .await
         .is_err()
-        || serving
-            .mailbox
-            .send(Mail::Input(Input::Mcp(call)))
-            .await
-            .is_err()
     {
+        drop(serving.keeping.send(Keep::Drop(id)).await);
         return Response::text(503, "localixd is ending");
     }
     match tokio::time::timeout(REPLY_WITHIN, reply).await {
@@ -181,7 +185,10 @@ async fn carried(serving: &Serving, call: McpCall) -> Response {
         Ok(Ok(McpReply::Unknown)) => Refusal::Unknown.response(),
         Ok(Ok(McpReply::Invalid(response))) => Response::json(400, response.to_string()),
         Ok(Err(_)) => Response::text(503, "localixd is ending"),
-        Err(_) => Response::text(504, "no reply in time"),
+        Err(_) => {
+            drop(serving.keeping.send(Keep::Drop(id)).await);
+            Response::text(504, "no reply in time")
+        }
     }
 }
 

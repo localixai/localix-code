@@ -10,6 +10,7 @@ mod bound;
 mod gate;
 mod machine;
 mod owner;
+mod serve;
 mod tickets;
 
 pub use bound::bind;
@@ -18,27 +19,30 @@ pub use owner::owner_token;
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
 
 use localixd_config::daemon::Port;
 use localixd_core::{Level, Log};
-use localixd_transport::{
-    CLIENT_MESSAGE_BYTES, Head, Request, Response, Socket, Tcp, read_request,
-};
-use tokio::io::{AsyncRead, AsyncWrite};
-use tokio::sync::{mpsc, oneshot};
+use localixd_transport::{Head, Socket, Tcp};
+use tokio::sync::{Semaphore, mpsc, oneshot};
 use tokio::task::JoinSet;
 use tokio::time::Instant;
 
 use crate::access_log::{AccessEvent, Via};
-use crate::adapters::{Accepted, Mailbox};
+use crate::adapters::Mailbox;
 use crate::devices::AccessView;
 use crate::log::Logger;
-use crate::shell::Mail;
-use gate::{Decision, Gate, Way};
+use gate::{Decision, Gate, Way, needs_view};
+use serve::serve_one;
 use tickets::Tickets;
 
 /// Requests waiting for the gate before a listener waits to send one more (S6).
 const GATE_QUEUE: usize = 64;
+/// Most concurrent listener connections being read, decided, or upgraded at once (S6).
+const MOST_CONNECTIONS: usize = 128;
+/// Short pause after an accept error (for example `EMFILE`) to avoid a tight CPU spin (S6).
+const ACCEPT_PAUSE: Duration = Duration::from_millis(50);
 
 /// What the listeners need.
 #[derive(Debug, Clone)]
@@ -77,153 +81,38 @@ fn random_text() -> Option<String> {
     Some(crate::devices::base64url(&bytes))
 }
 
-/// A connection's id, a random UUID (v4), sent as `acp-connection-id` on its `101`.
-fn connection_id() -> String {
-    let mut bytes = [0_u8; 16];
-    if localixd_e2e::random(&mut bytes).is_err() {
-        return String::new();
-    }
-    let [a, b] = [6, 8];
-    if let Some(byte) = bytes.get_mut(a) {
-        *byte = (*byte & 0x0f) | 0x40;
-    }
-    if let Some(byte) = bytes.get_mut(b) {
-        *byte = (*byte & 0x3f) | 0x80;
-    }
-    let hex = crate::devices::encode_hex(&bytes);
-    let part = |from: usize, to: usize| hex.get(from..to).unwrap_or_default().to_owned();
-    format!(
-        "{}-{}-{}-{}-{}",
-        part(0, 8),
-        part(8, 12),
-        part(12, 16),
-        part(16, 20),
-        part(20, 32)
-    )
-}
-
 /// The gate's task: each request decided as the files say now, the tickets its own.
 async fn keep_gate(setup: ListenSetup, mut asks: mpsc::Receiver<Ask>) {
     let started = Instant::now();
     let mut tickets = Tickets::default();
+    let empty_view = AccessView::default();
     while let Some(ask) = asks.recv().await {
-        let (home, env) = (setup.home.clone(), setup.env.clone());
-        let read = tokio::task::spawn_blocking(move || crate::devices::read_view(&home, &env));
-        // A file that does not read lets nobody in (every grant missing), and is said.
-        let view = match read.await {
-            Ok(Ok(view)) => view,
-            Ok(Err(error)) => {
-                let said = Log::new(Level::Warn, "access.unreadable").with("error", error);
-                setup.log.write(&said);
-                AccessView::default()
+        let loaded = if needs_view(ask.way, &ask.head, &setup.allowed) {
+            let (home, env) = (setup.home.clone(), setup.env.clone());
+            let read = tokio::task::spawn_blocking(move || crate::devices::read_view(&home, &env));
+            // A file that does not read lets nobody in (every grant missing), and is said.
+            match read.await {
+                Ok(Ok(view)) => Some(view),
+                Ok(Err(error)) => {
+                    let said = Log::new(Level::Warn, "access.unreadable").with("error", error);
+                    setup.log.write(&said);
+                    None
+                }
+                Err(_) => None,
             }
-            Err(_) => AccessView::default(),
+        } else {
+            None
         };
+        let view = loaded.as_ref().unwrap_or(&empty_view);
         let gate = Gate {
             way: ask.way,
             allowed: &setup.allowed,
-            view: &view,
+            view,
             owner: &setup.owner,
         };
         let now = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
         let decision = gate.decide(&ask.head, &mut tickets, now, &mut random_text);
         drop(ask.reply.send(decision));
-    }
-}
-
-/// One accepted connection: its request read, decided, then answered or let in.
-async fn serve_one<S>(stream: S, way: Way, gate: mpsc::Sender<Ask>, setup: ListenSetup)
-where
-    S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
-{
-    let via = match way {
-        Way::Socket => Via::Socket,
-        Way::Tcp { .. } | Way::Pages => Via::Tcp,
-        Way::Door => Via::Door,
-    };
-    let Ok(request): Result<Request<S>, _> = read_request(stream).await else {
-        return;
-    };
-    let (reply, decided) = oneshot::channel();
-    let head = request.head().clone();
-    if gate.send(Ask { way, head, reply }).await.is_err() {
-        return;
-    }
-    let Ok(decision) = decided.await else {
-        return;
-    };
-    let grant = match decision {
-        Decision::Answer(response) => return drop(request.respond(&response).await),
-        Decision::Refused {
-            response,
-            status,
-            reason,
-        } => {
-            setup.log.access(&AccessEvent::Refused {
-                via,
-                status: Some(status),
-                reason: reason.to_owned(),
-            });
-            return drop(request.respond(&response).await);
-        }
-        Decision::Upgrade(grant) => grant,
-        Decision::Machine(device) => return machine::carry(request, device, &setup).await,
-        Decision::Local => {
-            let stream_via = if way == Way::Door {
-                Via::Door
-            } else {
-                Via::Local
-            };
-            return local(request, &setup, stream_via).await;
-        }
-    };
-    let (revoke, revoked) = oneshot::channel();
-    let id = connection_id();
-    let headers = [("acp-connection-id", id.as_str())];
-    let lines = match request
-        .upgrade(CLIENT_MESSAGE_BYTES, &headers, Some(revoked))
-        .await
-    {
-        Ok(lines) => lines,
-        Err(error) => {
-            let said = Log::new(Level::Warn, "listen.upgrade_failed").with("error", error);
-            return setup.log.write(&said);
-        }
-    };
-    setup.log.access(&AccessEvent::Connect {
-        device: grant.device.to_string(),
-        via,
-    });
-    let accepted = Accepted {
-        lines,
-        grant,
-        ends_daemon: false,
-        revoke: Some(revoke),
-        listener: true,
-    };
-    drop(setup.mailbox.send(Mail::Open(accepted)).await);
-}
-
-/// A page's own stream (`/v1/local`): upgraded and handed to the link's keeper, which answers its
-/// handshake; while the relay is off there are no account's devices to know it by.
-async fn local<S>(request: Request<S>, setup: &ListenSetup, via: Via)
-where
-    S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
-{
-    let Some(link) = &setup.link else {
-        let off = Response::text(
-            503,
-            "the relay is off ([relay] enabled = false in daemon.toml)",
-        );
-        return drop(request.respond(&off).await);
-    };
-    let protocol = localixd_contracts::relay::PROTOCOL;
-    match request.upgrade_stream(CLIENT_MESSAGE_BYTES, protocol).await {
-        Ok(socket) => link.local(socket, via).await,
-        Err(error) => {
-            let said = Log::new(Level::Warn, "listen.upgrade_failed").with("error", error);
-            setup.log.write(&said);
-        }
     }
 }
 
@@ -280,18 +169,27 @@ fn accept(
     way: Way,
     gate: mpsc::Sender<Ask>,
     setup: ListenSetup,
+    room: Arc<Semaphore>,
 ) -> impl Future<Output = ()> + Send {
     let log = setup.log;
     async move {
         loop {
+            let Ok(permit) = Arc::clone(&room).acquire_owned().await else {
+                return;
+            };
             match tcp.accept().await {
-                Ok((_, peer)) if !decided.admits(peer.ip()) => turned_away(log, peer),
+                Ok((_, peer)) if !decided.admits(peer.ip()) => {
+                    drop(permit);
+                    turned_away(log, peer);
+                }
                 Ok((stream, _)) => {
-                    tokio::spawn(serve_one(stream, way, gate.clone(), setup.clone()));
+                    tokio::spawn(serve_one(stream, way, gate.clone(), setup.clone(), permit));
                 }
                 Err(error) => {
+                    drop(permit);
                     let said = Log::new(Level::Warn, "tcp.accept_failed").with("error", error);
                     log.write(&said);
+                    tokio::time::sleep(ACCEPT_PAUSE).await;
                 }
             }
         }
@@ -310,19 +208,25 @@ fn start(
 ) -> Listening {
     let mut tasks = JoinSet::new();
     let path = socket.path().to_owned();
+    let room = Arc::new(Semaphore::new(MOST_CONNECTIONS));
     let (gate, asks) = mpsc::channel(GATE_QUEUE);
     tasks.spawn(keep_gate(setup.clone(), asks));
-    let (on_socket, log) = (gate.clone(), setup.log);
+    let (on_socket, log, socket_room) = (gate.clone(), setup.log, Arc::clone(&room));
     let socket_setup = setup.clone();
     tasks.spawn(async move {
         loop {
+            let Ok(permit) = Arc::clone(&socket_room).acquire_owned().await else {
+                return;
+            };
             match socket.accept().await {
                 Ok(stream) => {
                     let (gate, setup) = (on_socket.clone(), socket_setup.clone());
-                    tokio::spawn(serve_one(stream, Way::Socket, gate, setup));
+                    tokio::spawn(serve_one(stream, Way::Socket, gate, setup, permit));
                 }
                 Err(error) => {
+                    drop(permit);
                     log.write(&Log::new(Level::Warn, "socket.accept_failed").with("error", error));
+                    tokio::time::sleep(ACCEPT_PAUSE).await;
                 }
             }
         }
@@ -334,10 +238,24 @@ fn start(
         let loopback = matches!(decided, Port::Loopback(_));
         address = Some(String::from(localixd_config::daemon::Tcp { host, port }));
         let way = Way::Tcp { port, loopback };
-        tasks.spawn(accept(tcp, decided, way, gate.clone(), setup.clone()));
+        tasks.spawn(accept(
+            tcp,
+            decided,
+            way,
+            gate.clone(),
+            setup.clone(),
+            Arc::clone(&room),
+        ));
     }
     for (tcp, decided, way) in pages {
-        tasks.spawn(accept(tcp, decided, way, gate.clone(), setup.clone()));
+        tasks.spawn(accept(
+            tcp,
+            decided,
+            way,
+            gate.clone(),
+            setup.clone(),
+            Arc::clone(&room),
+        ));
     }
     Listening {
         tasks,

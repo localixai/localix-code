@@ -10,7 +10,7 @@ use localixd_contracts::ids::{BROWSER_DEVICE, DeviceId};
 use localixd_transport::{Head, Response};
 use sha2::{Digest as _, Sha256};
 
-use super::tickets::{TICKET_SECONDS, Tickets};
+use super::tickets::{TICKET_SECONDS, Tickets, ct_eq};
 use crate::devices::AccessView;
 
 /// The one path of the wire.
@@ -137,6 +137,18 @@ fn local(head: &Head, way: Way) -> Decision {
     }
 }
 
+/// Whether deciding `head` on `way` needs the daemon's `AccessView` from disk.
+pub(super) fn needs_view(way: Way, head: &Head, allowed: &[String]) -> bool {
+    if head.path() == LOCAL_PATH || matches!(way, Way::Pages | Way::Door) {
+        return false;
+    }
+    if !origin_allowed(head.header("origin"), way, allowed) {
+        return false;
+    }
+    head.path() == ACP_PATH
+        || (head.path() == "/ticket" && matches!(way, Way::Tcp { .. }) && head.method() == "POST")
+}
+
 /// The headers that let an allowed page of another origin call `POST /ticket`.
 fn cors(origin: Option<&str>) -> Vec<(&'static str, String)> {
     let Some(origin) = origin else {
@@ -156,14 +168,16 @@ impl Gate<'_> {
     fn by_token(&self, head: &Head) -> Result<DeviceGrant, (u16, &'static str)> {
         let token = bearer(head).ok_or((401, "a bearer token is needed"))?;
         let hash = token_hash(token);
-        let device = if hash == self.owner {
+        let device = if ct_eq(hash.as_bytes(), self.owner.as_bytes()) {
             DeviceId::local()
         } else {
-            self.view
-                .tokens
-                .get(&hash)
-                .cloned()
-                .ok_or((401, "unknown token"))?
+            let mut matched = None;
+            for (stored, device) in &self.view.tokens {
+                if ct_eq(hash.as_bytes(), stored.as_bytes()) {
+                    matched = Some(device.clone());
+                }
+            }
+            matched.ok_or((401, "unknown token"))?
         };
         self.view
             .admitted(&device)

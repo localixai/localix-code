@@ -142,3 +142,19 @@ fn a_guest_s_streams_count_on_the_machine_and_on_the_guest() {
     );
     assert_eq!(registry.account_of(&device(1)), Some(&Sub::new("a")));
 }
+
+#[test]
+fn another_device_cannot_overwrite_a_live_nameplate_but_can_take_an_expired_one() {
+    let mut registry = linked(&[1, 2]);
+    assert!(registry.hold(&device(1), plate(7), (at(1000), at(0))));
+    // While live, device 2 cannot hijack device 1's nameplate.
+    assert!(!registry.hold(&device(2), plate(7), (at(2000), at(500))));
+    assert_eq!(registry.take_nameplate(&plate(7), at(500)), Some(device(1)));
+    // Once expired, device 2 may claim the same nameplate cleanly.
+    assert!(registry.hold(&device(1), plate(8), (at(1000), at(0))));
+    assert!(registry.hold(&device(2), plate(8), (at(2000), at(1000))));
+    assert_eq!(
+        registry.take_nameplate(&plate(8), at(1500)),
+        Some(device(2))
+    );
+}

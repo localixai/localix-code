@@ -46,6 +46,7 @@ pub fn id_claims(token: &str) -> Option<IdClaims> {
     Some(IdClaims {
         iss: text(&c, "iss"),
         aud: audience(&c),
+        azp: text(&c, "azp"),
         sub: text(&c, "sub"),
         sid: text(&c, "sid"),
         nonce: text(&c, "nonce"),

@@ -13,6 +13,18 @@ pub(super) const TICKET_SECONDS: u64 = 30;
 /// Outstanding tickets at most; past it the oldest go first (S6).
 const MOST_TICKETS: usize = 1024;
 
+/// Constant-time equality over two byte slices (S7).
+pub(super) fn ct_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0_u8;
+    for (x, y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
 /// The tickets issued and not used, oldest first.
 #[derive(Debug, Default)]
 pub(super) struct Tickets {
@@ -38,7 +50,12 @@ impl Tickets {
 
     /// The device `ticket` was issued to, once: used or expired, it is gone.
     pub(super) fn redeem(&mut self, ticket: &str, now: u64) -> Option<DeviceId> {
-        let at = self.open.iter().position(|(each, _, _)| each == ticket);
+        let mut at = None;
+        for (idx, (each, _, _)) in self.open.iter().enumerate() {
+            if ct_eq(each.as_bytes(), ticket.as_bytes()) {
+                at = Some(idx);
+            }
+        }
         let found = at.and_then(|at| self.open.remove(at));
         self.sweep(now);
         found.and_then(|(_, device, expires)| (expires > now).then_some(device))

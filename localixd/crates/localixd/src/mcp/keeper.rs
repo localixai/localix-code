@@ -19,6 +19,8 @@ pub(super) enum Keep {
     Wait(McpCallId, oneshot::Sender<McpReply>),
     /// The core's reply to a call.
     Reply(McpCallId, McpReply),
+    /// A connection gave up waiting (timed out or mailbox closed): drop its waiter entry.
+    Drop(McpCallId),
 }
 
 /// Where the core's replies are carried to the connections that wait for them.
@@ -59,6 +61,9 @@ async fn keep(mut heard: mpsc::Receiver<Keep>) {
                 if let Some(told) = waiting.remove(&id) {
                     drop(told.send(reply));
                 }
+            }
+            Keep::Drop(id) => {
+                waiting.remove(&id);
             }
         }
     }

@@ -24,6 +24,19 @@ pub(super) fn client_config() -> Result<Arc<ClientConfig>, rustls::Error> {
     Ok(Arc::new(config))
 }
 
+/// Loads [`client_config`] on Tokio's blocking pool so platform certificate verifier initialization
+/// never blocks async worker threads (async-spawn-blocking).
+///
+/// # Errors
+/// Returns a description if the blocking task failed or rustls/platform verifier initialization
+/// errored.
+pub(super) async fn load_client_config() -> Result<Arc<ClientConfig>, String> {
+    tokio::task::spawn_blocking(client_config)
+        .await
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())
+}
+
 /// This machine, as an address names it (`localhost`, `127.x.x.x`, `[::1]`): the only hosts a
 /// plain `ws://` is dialled to.
 pub(super) fn loopback(host: &str) -> bool {

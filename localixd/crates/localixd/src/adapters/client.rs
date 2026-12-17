@@ -116,3 +116,14 @@ pub(super) async fn flush<'a>(
         connections.abort_all();
     }
 }
+
+/// Drains finished tasks from `set` without waiting, logging any task panic at `warn` (S6).
+pub(super) fn reap(set: &mut JoinSet<()>, log: Logger) {
+    while let Some(res) = set.try_join_next() {
+        if let Err(error) = res
+            && error.is_panic()
+        {
+            log.write(&Log::new(Level::Warn, "task.panicked").with("error", error));
+        }
+    }
+}

@@ -5,10 +5,11 @@
 //! sockets refused `503`, streams left to end), then closes what is left `1012`.
 
 use crate::fate::Fates;
+use crate::held::HeldWs;
 use crate::metrics::Metrics;
 use crate::page_enroll::PageSockets;
+use crate::proxy::TrustedProxies;
 use crate::routes;
-use crate::socket::Ws;
 use crate::watches::Watches;
 use axum::Router;
 use relay_application::Clock;
@@ -109,12 +110,12 @@ pub(crate) struct Who {
     pub(crate) admitted: Admitted,
 }
 
-/// A client's socket handed to the machine's spare, with the `exp` of the token it came by and
-/// the relay's word on it, decided when the stream was paired.
+/// A client's socket handed to the machine's spare, with the `exp` of the token it came by (`None`
+/// for a guest) and the relay's word on it, decided when the stream was paired.
 pub(crate) struct Joining {
-    pub(crate) socket: Ws,
+    pub(crate) socket: HeldWs,
     pub(crate) client: DeviceId,
-    pub(crate) exp: u64,
+    pub(crate) exp: Option<u64>,
     /// What the machine is told of the client before any of its bytes.
     pub(crate) word: relay_domain::ClientWord,
 }
@@ -125,7 +126,7 @@ pub(crate) struct Sockets;
 impl Handles for Sockets {
     type Link = mpsc::Sender<LinkCmd>;
     type Spare = oneshot::Sender<Joining>;
-    type Deliver = oneshot::Sender<(Ws, u64)>;
+    type Deliver = oneshot::Sender<(HeldWs, u64)>;
 }
 
 /// The relay.
@@ -145,6 +146,7 @@ pub struct Relay {
     pub(crate) page_sockets: PageSockets,
     pub(crate) fates: Fates,
     pub(crate) settings: Settings,
+    pub(crate) trusted_proxies: TrustedProxies,
     pub(crate) clock: Arc<dyn Clock>,
     pub(crate) ticks: Arc<dyn Ticks>,
     pub(crate) metrics: Metrics,
@@ -162,6 +164,17 @@ impl Relay {
     /// A relay with `settings` over `ports`, its computers watched by `watch`.
     #[must_use]
     pub fn watched(settings: Settings, ports: RelayPorts, watch: WatchSettings) -> Arc<Self> {
+        Self::configured(settings, ports, watch, TrustedProxies::default())
+    }
+
+    /// A relay with `settings` over `ports`, `watch`, and `trusted_proxies`.
+    #[must_use]
+    pub fn configured(
+        settings: Settings,
+        ports: RelayPorts,
+        watch: WatchSettings,
+        trusted_proxies: TrustedProxies,
+    ) -> Arc<Self> {
         let presence = Presence::new(
             settings.limits,
             settings.rate,
@@ -190,12 +203,19 @@ impl Relay {
             page_sockets: PageSockets::default(),
             fates: Fates::default(),
             settings,
+            trusted_proxies,
             clock: ports.clock,
             ticks: ports.ticks,
             metrics: Metrics::default(),
             open: Arc::new(Semaphore::new(settings.connections)),
             phase: watch::Sender::new(Phase::Serving),
         })
+    }
+
+    /// The bound on concurrent open WebSockets configured on this relay.
+    #[must_use]
+    pub const fn max_connections(&self) -> usize {
+        self.settings.connections
     }
 
     /// The public endpoints, under the path of the relay's address (`/relay/v1/link`); any

@@ -82,6 +82,15 @@ fn the_local_stand_is_served_over_loopback_http() {
 }
 
 #[test]
+fn ipv6_loopback_addresses_are_parsed_with_or_without_port() {
+    assert!(web_address("http://[::1]", false));
+    assert!(web_address("http://[::1]:8787", false));
+    assert!(web_address("http://[::1]/auth", true));
+    assert!(!web_address("http://[::1]:bad", false));
+    assert!(!web_address("http://[::1", false));
+}
+
+#[test]
 fn the_command_is_serve_or_migrate() {
     let args = |a: &[&str]| {
         a.iter()

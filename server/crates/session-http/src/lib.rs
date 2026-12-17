@@ -14,7 +14,7 @@ mod serve;
 mod signin_routes;
 mod trail;
 
-pub use serve::connection;
+pub use serve::{connection, connection_guarded};
 
 use axum::Router;
 use axum::routing::{delete, get, post};

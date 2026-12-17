@@ -6,6 +6,7 @@
 use std::fs::{self, File, Metadata};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use localixd_os::{Native, Places as _};
 use std::time::UNIX_EPOCH;
@@ -147,6 +148,19 @@ pub struct Content {
 /// # Errors
 /// [`Error::Missing`], [`Error::NotAFile`], or [`Error::Io`].
 pub fn read(path: &Path, whole: u64, head: usize) -> Result<Content, Error> {
+    read_until(path, whole, head, &AtomicBool::new(false))
+}
+
+/// Like [`read`], stopping early with an interrupted error when `stop` becomes true (S6).
+///
+/// # Errors
+/// [`Error::Missing`], [`Error::NotAFile`], or [`Error::Io`].
+pub fn read_until(
+    path: &Path,
+    whole: u64,
+    head: usize,
+    stop: &AtomicBool,
+) -> Result<Content, Error> {
     let meta = fs::symlink_metadata(path).map_err(Error::io("read", path))?;
     if !meta.is_file() {
         return Err(Error::NotAFile {
@@ -156,8 +170,11 @@ pub fn read(path: &Path, whole: u64, head: usize) -> Result<Content, Error> {
     let mut file = File::open(path).map_err(Error::io("open", path))?;
     let mut hasher = Sha256::new();
     let small = meta.len() <= whole;
+    let max_whole = usize::try_from(whole).unwrap_or(usize::MAX);
     let keep = if small {
-        usize::try_from(meta.len()).unwrap_or(usize::MAX)
+        usize::try_from(meta.len())
+            .unwrap_or(max_whole)
+            .min(max_whole)
     } else {
         head
     };
@@ -165,6 +182,13 @@ pub fn read(path: &Path, whole: u64, head: usize) -> Result<Content, Error> {
     let mut chunk = vec![0_u8; CHUNK_BYTES];
     let mut size = 0_u64;
     loop {
+        if stop.load(Ordering::Acquire) {
+            return Err(Error::Io {
+                op: "read",
+                path: path.to_path_buf(),
+                source: std::io::Error::new(std::io::ErrorKind::Interrupted, "read cancelled"),
+            });
+        }
         let read = file.read(&mut chunk).map_err(Error::io("read", path))?;
         let Some(piece) = chunk.get(..read).filter(|piece| !piece.is_empty()) else {
             break;
@@ -172,7 +196,7 @@ pub fn read(path: &Path, whole: u64, head: usize) -> Result<Content, Error> {
         hasher.update(piece);
         size = size.saturating_add(u64::try_from(read).unwrap_or(u64::MAX));
         let room = if small {
-            usize::MAX
+            max_whole.saturating_sub(bytes.len())
         } else {
             head.saturating_sub(bytes.len())
         };

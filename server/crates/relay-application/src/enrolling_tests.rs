@@ -165,3 +165,16 @@ fn a_store_that_does_not_answer_is_told() {
     *store.down.lock().unwrap() = true;
     assert!(now_of(e.request(&account(), ([1; 16], &device(9)), "req")).is_err());
 }
+
+#[test]
+fn an_enrollment_past_kept_until_is_treated_as_forgotten() {
+    let (e, _, wall) = enrolling();
+    let kept = asked(&e, 1);
+    // Advance wall clock past `kept_until` without triggering any store sweep.
+    wall.0.store(kept.kept_until.secs(), Ordering::SeqCst);
+    assert_eq!(
+        now_of(e.request(&account(), ([1; 16], &device(9)), "req")).unwrap(),
+        Asked::Dropped
+    );
+    assert_eq!(accept(&e, 1, 1), Changed::Unknown);
+}

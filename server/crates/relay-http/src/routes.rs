@@ -12,10 +12,10 @@
 use crate::admit::prove;
 use crate::bearer::admit_either;
 use crate::guest::{self, Asked};
+use crate::held::HeldWs;
 use crate::log::json;
 use crate::metrics::ENDPOINTS;
 use crate::relay::{Relay, Who};
-use crate::socket::{Ws, close};
 use crate::upgrade::{Admission, accept, status, switch};
 use crate::{computers, link, log, page_enroll, renew, spare, stream, ticket, trail};
 use axum::Router;
@@ -213,7 +213,7 @@ async fn socket<S, F>(
     serve: S,
 ) -> Response<Body>
 where
-    S: FnOnce(Arc<Relay>, Ws, Who) -> F + Send + 'static,
+    S: FnOnce(Arc<Relay>, HeldWs, Who) -> F + Send + 'static,
     F: Future<Output = ()> + Send + 'static,
 {
     let name = ENDPOINTS.get(endpoint).copied().unwrap_or("?");
@@ -227,27 +227,29 @@ where
     })
 }
 
-async fn run<S, F>(relay: Arc<Relay>, mut ws: Ws, admitted: Admitted, endpoint: usize, serve: S)
+async fn run<S, F>(relay: Arc<Relay>, mut ws: HeldWs, admitted: Admitted, endpoint: usize, serve: S)
 where
-    S: FnOnce(Arc<Relay>, Ws, Who) -> F,
+    S: FnOnce(Arc<Relay>, HeldWs, Who) -> F,
     F: Future<Output = ()>,
 {
-    relay.metrics.connected(endpoint);
+    ws.mark_open(Arc::clone(&relay), endpoint);
     let name = ENDPOINTS.get(endpoint).copied().unwrap_or("?");
-    match prove(&relay, &mut ws, admitted.clone()).await {
+    match prove(&relay, &mut ws.ws, admitted.clone()).await {
         Ok(proven) => {
             trail::proved(name, &proven.device);
             let page = relay.gate.is_page_client(&admitted.client);
             let grant = admitted.grant.as_deref().filter(|_| page);
-            let (account, device) = (&proven.account, &proven.device);
-            let _held = grant.map(|g| relay.fates.granted(account, device, (admitted.exp, g)));
+            if let Some(g) = grant {
+                let digest = relay.gate.sha256(g.as_bytes());
+                let (account, device) = (&proven.account, &proven.device);
+                ws.hold_grant(relay.fates.granted(account, device, (admitted.exp, digest)));
+            }
             serve(Arc::clone(&relay), ws, Who { proven, admitted }).await;
         }
         Err(why) => {
             relay.metrics.refused("proof");
             trail::unproved(name, why);
-            close(ws, why).await;
+            ws.close(why).await;
         }
     }
-    relay.metrics.disconnected();
 }

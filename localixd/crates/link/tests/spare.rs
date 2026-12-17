@@ -122,30 +122,48 @@ fn none_is_dialled_without_spare() {
 }
 
 #[test]
-fn a_spare_landing_after_the_drop_is_closed_and_one_dial_serves_the_next_up() {
+fn reconnect_during_in_flight_spare_dial_closes_stale_and_dials_fresh_spare() {
     let mut run = up();
-    run.control(1, Control::Closed(1000));
+    let dropped = run.control(1, Control::Closed(1000));
     assert_eq!(
-        run.stream(1, StreamEvent::Opened),
-        [Effect::CloseStream(run.key(1))]
+        dropped[0],
+        Effect::CloseStream(run.key(1)),
+        "in-flight spare dial is closed on drop"
     );
-    // Still dialling across a drop and an up: no second dial, the first is held.
-    let mut run = up();
-    run.control(1, Control::Closed(1000));
-    run.next();
-    assert_eq!(
-        stream_dials(&run.control(2, Control::Opened)),
-        Vec::<(String, Target)>::new()
-    );
+    // Late opened event from the cancelled dial is ignored.
     nothing(run.stream(1, StreamEvent::Opened));
-    let out = run.stream(1, StreamEvent::FirstFrame);
+    run.next();
+    let reconnected = run.control(2, Control::Opened);
+    assert_eq!(stream_dials(&reconnected), spare_dial());
+    nothing(run.stream(2, StreamEvent::Opened));
+    let out = run.stream(2, StreamEvent::FirstFrame);
     assert!(matches!(
         out[0],
         Effect::Adopt {
+            key,
             target: Target::Spare,
-            ..
-        }
+        } if key == run.key(2)
     ));
+}
+
+#[test]
+fn open_stream_enforces_max_streams_cap() {
+    let mut s = settings();
+    s.spare = false;
+    let (mut run, _) = Run::start(s);
+    run.control(1, Control::Opened);
+    for idx in 0..256 {
+        let out = run.control(1, Control::Text(format!(r#"{{"open":"stream-{idx:04}"}}"#)));
+        assert_eq!(stream_dials(&out).len(), 1);
+    }
+    let refused = run.control(1, Control::Text(r#"{"open":"stream-over"}"#.to_owned()));
+    assert_eq!(
+        refused,
+        [Effect::Report(Report::Refused {
+            id: "stream-over".to_owned(),
+            reason: "too many open streams".to_owned(),
+        })]
+    );
 }
 
 #[test]
@@ -165,8 +183,8 @@ fn stop_closes_the_ready_spare_and_a_spare_dial_still_out() {
     assert_eq!(
         out,
         [
-            Effect::DropControl(run.dial(1)),
-            Effect::CloseStream(run.key(1))
+            Effect::CloseStream(run.key(1)),
+            Effect::DropControl(run.dial(1))
         ]
     );
     nothing(run.stream(1, StreamEvent::Opened));

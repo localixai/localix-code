@@ -27,6 +27,9 @@ use crate::versions::{ClientWire, HarnessWire};
 /// How long the shell waits for room in a client's full outbox before it cuts that client: the
 /// most one client that stopped reading may hold the others, once.
 pub const SLOW_CLIENT: Duration = Duration::from_millis(250);
+/// How long the shell waits for room in a harness's full outbox before cutting and stopping it
+/// so a wedged harness cannot freeze the daemon (S6, P2).
+const SLOW_HARNESS: Duration = Duration::from_secs(2);
 
 /// Each open connection's wire, and the inputs made for the core in order.
 #[derive(Debug, Default)]
@@ -40,6 +43,11 @@ pub(super) struct Wires {
 }
 
 impl Wires {
+    /// Queues an input made directly on the shell task without sending through the mailbox (P2).
+    pub(super) fn push(&mut self, input: Input) {
+        self.made.push_back(input);
+    }
+
     /// The next input made for the core.
     pub(super) fn made(&mut self) -> Option<Input> {
         self.made.pop_front()
@@ -152,10 +160,37 @@ impl Adapters {
         }
     }
 
-    /// Sends a harness a frame; a process gone drops it, its end comes back as mail.
-    async fn send_harness(&self, conn: HarnessConn, frame: ToHarness) {
-        if let Some(harness) = self.harnesses.get(&conn) {
-            let _gone = harness.outbox.send(frame).await;
+    /// Sends a harness a frame; a process gone drops it, its end comes back as mail. A wedged
+    /// harness whose outbox stays full with no progress past [`SLOW_HARNESS`] is cut and stopped
+    /// so it cannot freeze the daemon (S6, P2).
+    async fn send_harness(&mut self, conn: HarnessConn, mut frame: ToHarness) {
+        let Some(harness) = self.harnesses.get(&conn) else {
+            return;
+        };
+        let mut until = None;
+        loop {
+            frame = match harness.outbox.try_send(frame) {
+                Ok(()) | Err(Busy::Gone) => return,
+                Err(Busy::Full(frame)) => frame,
+            };
+            let deadline = *until.get_or_insert_with(|| Instant::now() + SLOW_HARNESS);
+            let written = harness.outbox.written();
+            match tokio::time::timeout_at(deadline, harness.outbox.room()).await {
+                Ok(Ok(())) => {}
+                Ok(Err(_gone)) => return,
+                Err(_late) if harness.outbox.written() > written => {
+                    until = Some(Instant::now() + SLOW_HARNESS);
+                }
+                Err(_late) => break,
+            }
+        }
+        if let Some(mut harness) = self.harnesses.remove(&conn) {
+            harness.outbox.cut();
+            if let Some(stop) = harness.stop.take() {
+                let _ended = stop.send(());
+            }
+            let slow = Log::new(Level::Warn, "harness.too_slow").with("conn", format!("{conn:?}"));
+            self.log.write(&slow);
         }
     }
 

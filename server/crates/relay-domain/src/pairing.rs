@@ -47,8 +47,9 @@ pub(crate) struct Held {
 
 impl<H: Handles> Registry<H> {
     /// `device`'s link holds an invite under `nameplate` until `until`; whether it is held. A
-    /// device with no link, or one at its most nameplates, holds none; one held already is held
-    /// again with the new moment. What `device` held that has passed at `now` goes first.
+    /// device with no link, one at its most nameplates, or a nameplate already live on another
+    /// device holds none; one held already by `device` is held again with the new moment. What
+    /// `device` held that has passed at `now` goes first in O(`NAMEPLATES_MOST`).
     pub fn hold(
         &mut self,
         device: &DeviceId,
@@ -58,19 +59,57 @@ impl<H: Handles> Registry<H> {
         if !self.machines.contains_key(device) {
             return false;
         }
-        self.nameplates
-            .retain(|_, held| held.device != *device || !held.until.has_passed(now));
-        let mine = self.nameplates.values().filter(|h| h.device == *device);
-        let again = self
-            .nameplates
-            .get(&nameplate)
-            .is_some_and(|h| h.device == *device);
-        if !again && mine.count() >= NAMEPLATES_MOST {
+        self.prune_machine_nameplates(device, now);
+        if let Some(existing) = self.nameplates.get(&nameplate)
+            && existing.device != *device
+        {
+            if !existing.until.has_passed(now) {
+                return false;
+            }
+            let prev = existing.device.clone();
+            if let Some(other) = self.machines.get_mut(&prev) {
+                other.nameplates.remove(&nameplate);
+            }
+            self.nameplates.remove(&nameplate);
+        }
+        let Some(machine) = self.machines.get_mut(device) else {
+            return false;
+        };
+        let again = machine.nameplates.contains_key(&nameplate);
+        if !again && machine.nameplates.len() >= NAMEPLATES_MOST {
             return false;
         }
-        let device = device.clone();
-        self.nameplates.insert(nameplate, Held { device, until });
+        machine.nameplates.insert(nameplate.clone(), until);
+        self.nameplates.insert(
+            nameplate,
+            Held {
+                device: device.clone(),
+                until,
+            },
+        );
         true
+    }
+
+    /// Removes expired nameplates owned by `device` in O(`NAMEPLATES_MOST`).
+    fn prune_machine_nameplates(&mut self, device: &DeviceId, now: Moment) {
+        let expired: alloc::vec::Vec<Nameplate> = self
+            .machines
+            .get(device)
+            .into_iter()
+            .flat_map(|m| m.nameplates.iter())
+            .filter(|(_, until)| until.has_passed(now))
+            .map(|(n, _)| n.clone())
+            .collect();
+        if let Some(machine) = self.machines.get_mut(device) {
+            for n in &expired {
+                machine.nameplates.remove(n);
+            }
+        }
+        for n in &expired {
+            if self.nameplates.get(n).is_some_and(|h| h.device == *device) {
+                self.nameplates.remove(n);
+            }
+        }
     }
 
     /// `device` withdrew the invite under `nameplate`.
@@ -81,6 +120,9 @@ impl<H: Handles> Registry<H> {
             .is_some_and(|h| h.device == *device)
         {
             self.nameplates.remove(nameplate);
+            if let Some(machine) = self.machines.get_mut(device) {
+                machine.nameplates.remove(nameplate);
+            }
         }
     }
 
@@ -88,6 +130,9 @@ impl<H: Handles> Registry<H> {
     /// is routed on it.
     pub fn take_nameplate(&mut self, nameplate: &Nameplate, now: Moment) -> Option<DeviceId> {
         let held = self.nameplates.remove(nameplate)?;
+        if let Some(machine) = self.machines.get_mut(&held.device) {
+            machine.nameplates.remove(nameplate);
+        }
         let live = !held.until.has_passed(now) && self.machines.contains_key(&held.device);
         live.then_some(held.device)
     }
