@@ -147,6 +147,12 @@ pub fn add_agents(manager: &Arc<Manager>, id: &str, agents: &[Agent]) -> io::Res
 
 /// Stops a server and removes it with all it holds; how many bytes that freed.
 pub fn remove(manager: &Manager, id: &str) -> io::Result<u64> {
+    if !super::servers::valid_id(id) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("invalid server id: {id}"),
+        ));
+    }
     let pid = manager.lock().remove(id).and_then(|live| live.pid);
     if let Some(pid) = pid {
         serve::stop(pid);
@@ -164,6 +170,9 @@ pub fn kept_size(manager: &Manager) -> u64 {
 
 /// The bytes a server takes.
 pub fn size(manager: &Manager, id: &str) -> u64 {
+    if manager.shelf.read(id).is_none() {
+        return 0;
+    }
     super::servers::size_of(&manager.shelf.dir(id))
 }
 
@@ -183,6 +192,9 @@ pub fn endpoint(manager: &Manager, id: &str) -> io::Result<(u16, String)> {
 
 /// The names of the keys given to a server's agents (never their values).
 pub fn keys(manager: &Manager, id: &str) -> Vec<String> {
+    if manager.shelf.read(id).is_none() {
+        return Vec::new();
+    }
     read_keys(manager, id).into_keys().collect()
 }
 

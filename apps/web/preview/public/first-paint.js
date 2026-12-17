@@ -8,7 +8,16 @@
 try {
   const kept = JSON.parse(localStorage.getItem('lx-preferences') ?? 'null')
   const theme = kept === null ? null : kept.theme
-  if (theme === 'dark' || theme === 'light') document.documentElement.dataset.appearance = theme
+  if (theme === 'dark' || theme === 'light') {
+    document.documentElement.dataset.appearance = theme
+    const narrow = typeof matchMedia === 'function' && matchMedia('(max-width: 39.99rem)').matches
+    const color = theme === 'light' ? '#f7f7f7' : narrow ? '#000000' : '#070707'
+    const meta = document.createElement('meta')
+    meta.name = 'theme-color'
+    meta.dataset.dynamic = '1'
+    meta.content = color
+    document.head.append(meta)
+  }
   // The glass's level, so a glass window's first frame has the person's coat (index.html).
   const level = kept === null ? null : kept.glass
   if (level === 'low' || level === 'standard' || level === 'high' || level === 'off')

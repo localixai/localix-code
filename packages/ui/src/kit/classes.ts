@@ -51,9 +51,9 @@ export const ROW = {
 /** What a press does to a control: it shrinks, `transform` only, never under reduced motion. */
 export const PRESS = {
   button:
-    'transition-[transform,background-color,color,border-color,box-shadow] active:scale-[0.98] motion-reduce:transform-none',
-  icon: 'transition-[transform,background-color,color] active:scale-[0.92] motion-reduce:transform-none',
-  row: 'transition-[transform,background-color,color] active:scale-[0.98] motion-reduce:transform-none',
+    'transition-[transform,background-color,color,border-color,box-shadow] duration-(--duration-fast) ease-(--ease-soft) active:scale-[0.97] motion-reduce:transform-none',
+  icon: 'transition-[transform,background-color,color] duration-(--duration-fast) ease-(--ease-soft) active:scale-[0.92] motion-reduce:transform-none',
+  row: 'transition-[transform,background-color,color] duration-(--duration-fast) ease-(--ease-soft) active:scale-[0.98] motion-reduce:transform-none',
 } as const
 
 /**
@@ -64,13 +64,13 @@ export const PRESS = {
  */
 export const ICON_BUTTON = {
   look: [
-    'flex shrink-0 items-center justify-center rounded-md text-text-faint outline-none',
+    'flex shrink-0 items-center justify-center rounded-md text-text-soft outline-none',
     // A bare <button> keeps the browser's grey face and outset border: the ui loads no preflight.
     'border-0 bg-transparent p-0',
     'duration-(--duration-fast) ease-(--ease-soft) pointer-fine:hover:text-foreground',
     'focus-visible:ring-2 focus-visible:ring-ring active:bg-[var(--lx-veil-3)]',
-    'aria-expanded:bg-[var(--lx-veil-3)] aria-expanded:text-foreground',
-    'aria-pressed:bg-[var(--lx-veil-3)] aria-pressed:text-foreground',
+    'aria-expanded:bg-[var(--lx-veil-2)] aria-expanded:text-foreground',
+    'aria-pressed:bg-[var(--lx-veil-2)] aria-pressed:text-foreground',
     'disabled:pointer-events-none disabled:opacity-[var(--lx-disabled-opacity)]',
     ROW.hover,
     PRESS.icon,

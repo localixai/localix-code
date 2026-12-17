@@ -328,6 +328,8 @@ export interface CoreState {
   readonly calls: Calls
   readonly conn: Conn
   readonly live: Readonly<Record<SessionId, Live>>
+  /** Recently touched open session IDs (oldest first) for bounded LRU eviction. */
+  readonly openOrder: readonly SessionId[]
   readonly asks: Readonly<Record<AskId, AskRef>>
   /** A device's asks of the machine's owner, by the id the view shows: localixd's request's id. */
   readonly accessAsks: Readonly<Record<string, RpcId>>

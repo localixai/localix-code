@@ -8,6 +8,7 @@ import type { Route } from '@localix-code/contracts'
 import { MAIN_PANE, shownIn } from '@localix-code/contracts'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { LruMap } from '../lib/lru.ts'
 import { initialTerminalSize, keptFont as terminalFont } from '../terminals/terminal-pad.ts'
 import { showToast } from '../toast/store.ts'
 import type { PageStore } from '../page/store.ts'
@@ -37,37 +38,57 @@ export interface Front {
   readonly toChat: () => void
 }
 
+interface FrontState {
+  readonly chatOpen: boolean
+  readonly chatFront: boolean
+}
+
+const DEFAULT_FRONT: FrontState = { chatOpen: true, chatFront: true }
+
 /**
  * What is in front, and how it changes. `shut` puts away the side over the panes; a document that
  * comes in front shuts it too unless `docsOver` (a phone, whose document is a sheet over the
- * drawer it came from). Every chat the window is told to show (`route`: each navigation is a route
- * of its own, the chat already shown picked again too) brings the chat in front, opened.
+ * drawer it came from). Each session remembers its own `{ chatOpen, chatFront }` in a bounded LRU
+ * so returning to a session restores its pane layout instead of resetting it.
  */
 export function useFront(work: Work, route: Route, shut: () => void, docsOver = false): Front {
-  const [chatOpen, setOpen] = useState(true)
-  const [chatFront, setChatFront] = useState(true)
+  const remembered = useRef(new LruMap<string, FrontState>(30))
+  const [state, setState] = useState<FrontState>(DEFAULT_FRONT)
   const [lastRoute, setLastRoute] = useState(route)
-  // Reset synchronously on route change so the next session's sheet never flashes for one frame.
-  const switched = route !== lastRoute
-  if (switched) {
-    setLastRoute(route)
-    setOpen(true)
-    setChatFront(true)
+  const [lastSession, setLastSession] = useState(work.session)
+
+  const commit = (next: FrontState) => {
+    remembered.current.set(work.session, next)
+    setState(next)
   }
+
+  let shown = state
+  const switched = route !== lastRoute || work.session !== lastSession
+  if (switched) {
+    const sameSession = work.session === lastSession
+    // Clicking the already-active session explicitly brings the chat back in front; switching to a
+    // different session restores its remembered pane layout (defaulting to chat open & front).
+    const next = sameSession
+      ? DEFAULT_FRONT
+      : docsOver
+        ? DEFAULT_FRONT
+        : (remembered.current.get(work.session) ?? DEFAULT_FRONT)
+    setLastRoute(route)
+    setLastSession(work.session)
+    setState(next)
+    shown = next
+  }
+
   const toDoc = () => {
-    setChatFront(false)
+    commit({ chatOpen: shown.chatOpen, chatFront: false })
     if (!docsOver) shut()
   }
   return {
-    chatOpen: switched ? true : chatOpen,
-    chatFront: switched ? true : chatFront,
-    closeChat: () => {
-      setOpen(false)
-      setChatFront(false)
-    },
+    chatOpen: shown.chatOpen,
+    chatFront: shown.chatFront,
+    closeChat: () => commit({ chatOpen: false, chatFront: false }),
     showChat: () => {
-      setOpen(true)
-      setChatFront(true)
+      commit({ chatOpen: true, chatFront: true })
       shut()
     },
     open: (doc) => {
@@ -79,10 +100,7 @@ export function useFront(work: Work, route: Route, shut: () => void, docsOver = 
       toDoc()
     },
     toDoc,
-    toChat: () => {
-      setOpen(true)
-      setChatFront(true)
-    },
+    toChat: () => commit({ chatOpen: true, chatFront: true }),
   }
 }
 

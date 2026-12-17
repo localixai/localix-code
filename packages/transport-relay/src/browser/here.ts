@@ -87,10 +87,19 @@ export async function machineHere(crypto: Crypto, ask: HereAsk): Promise<string 
       ephemeral: await crypto.agreementKey(),
       prologue: ikPrologue(),
     }
-    const { first } = await beginIk(crypto, start, knock.first)
+    const { first, awaiting } = await beginIk(crypto, start, knock.first)
     frames.socket.send(concat(Uint8Array.of(IK_HEADER), first).slice())
     const reply = await frames.next()
     frames.socket.close(1000)
-    return reply === null && frames.closed() === KEY_MISMATCH ? 'elsewhere' : 'here'
+    if (reply !== null) {
+      if (!(reply instanceof Uint8Array)) return 'elsewhere'
+      return awaiting.finish(reply).then(
+        () => 'here',
+        () => 'elsewhere',
+      )
+    }
+    const code = frames.closed()
+    if (code === KEY_MISMATCH) return 'elsewhere'
+    return code !== null && code >= 4401 && code < 4500 ? 'here' : 'absent'
   })
 }

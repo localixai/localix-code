@@ -7,6 +7,7 @@
  */
 import { motion } from 'motion/react'
 import type { RefObject } from 'react'
+import { useEffect, useState } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
 import { MOTION } from '../motion/transitions.ts'
@@ -163,36 +164,59 @@ export function SidePages(props: Omit<SideProps, 'fold' | 'sessionSearch' | 'set
   }
 }
 
+/** Remembers visited sidebar tabs per project so switching tabs never unmounts Files or Git. */
+function useVisitedViews(folder: string, view: SideView): ReadonlySet<SideView> {
+  const [seen, setSeen] = useState<{
+    readonly folder: string
+    readonly views: ReadonlySet<SideView>
+  }>(() => ({ folder, views: new Set<SideView>(['sessions', view]) }))
+  useEffect(() => {
+    setSeen((prev) => {
+      if (prev.folder !== folder) return { folder, views: new Set<SideView>(['sessions', view]) }
+      if (prev.views.has(view)) return prev
+      const next = new Set(prev.views)
+      next.add(view)
+      return { folder, views: next }
+    })
+  }, [folder, view])
+  return seen.folder === folder ? seen.views : new Set<SideView>(['sessions', view])
+}
+
 export function Side(props: SideProps) {
   const { store, folder, setView } = props
   const { view: snapshot } = usePageSnapshot(store)
   const offered = sideViews(folder, snapshot.projects)
   const view = shownView(props.view, offered)
   const reached = useReached(snapshot.connection.phase)
+  const visited = useVisitedViews(folder, view)
   // A layer on top of the side (Settings) draws in its place, in the same frame (`side-stack.tsx`).
   const top = useSideTop()
   const back = useSideMovedOff()
-  if (top !== null) return <LayerSide layer={top} fold={props.fold} />
-  const panel = {
-    sessions: ['session-view', 'ss'],
-    files: ['files-view', 'sf'],
-    git: ['git-view', 'sv-git'],
-  }[view]
   const pages = SidePages(props)
+  const showFiles = offered.includes('files') && (view === 'files' || visited.has('files'))
+  const showGit = offered.includes('git') && (view === 'git' || visited.has('git'))
   return (
-    <motion.aside
-      className="lx-work-side"
-      aria-label="Project"
-      initial={back ? SIDE_IN.views : false}
-      animate={SIDE_IN.shown}
-      transition={MOTION.item}
-    >
-      <SideHead
-        views={<SidebarViews offered={offered} active={view} choose={setView} />}
-        fold={<IconButton icon="sidebar" label="Hide the sidebar" onClick={props.fold} />}
-      />
-      <div className="lx-side-content" id={panel[0]} aria-labelledby={panel[1]} role="tabpanel">
-        {view === 'sessions' ? (
+    <>
+      {top !== null ? <LayerSide layer={top} fold={props.fold} /> : null}
+      <motion.aside
+        className="lx-work-side"
+        aria-label="Project"
+        hidden={top !== null}
+        initial={back ? SIDE_IN.views : false}
+        animate={SIDE_IN.shown}
+        transition={MOTION.item}
+      >
+        <SideHead
+          views={<SidebarViews offered={offered} active={view} choose={setView} />}
+          fold={<IconButton icon="sidebar" label="Hide the sidebar" onClick={props.fold} />}
+        />
+        <div
+          className="lx-side-content"
+          id="session-view"
+          aria-labelledby="ss"
+          role="tabpanel"
+          hidden={view !== 'sessions'}
+        >
           <Sessions
             store={store}
             folder={folder}
@@ -200,16 +224,34 @@ export function Side(props: SideProps) {
             add={props.newSession}
             openProject={props.openProject}
           />
+        </div>
+        {showFiles ? (
+          <div
+            className="lx-side-content"
+            id="files-view"
+            aria-labelledby="sf"
+            role="tabpanel"
+            hidden={view !== 'files'}
+          >
+            {pages.files}
+          </div>
         ) : null}
-        {view === 'files' ? pages.files : null}
-        {view === 'git' ? pages.git : null}
-      </div>
-      {/* Once a machine answered, or the host said the account itself (a window with no machine);
-          while the machine is being reached, its skeleton at the row's size. */}
-      {props.account &&
-      (reached || accountRead(snapshot.account) || snapshot.connection.phase === 'starting') ? (
-        <AccountFoot account={snapshot.account} />
-      ) : null}
-    </motion.aside>
+        {showGit ? (
+          <div
+            className="lx-side-content"
+            id="git-view"
+            aria-labelledby="sv-git"
+            role="tabpanel"
+            hidden={view !== 'git'}
+          >
+            {pages.git}
+          </div>
+        ) : null}
+        {props.account &&
+        (reached || accountRead(snapshot.account) || snapshot.connection.phase === 'starting') ? (
+          <AccountFoot account={snapshot.account} />
+        ) : null}
+      </motion.aside>
+    </>
   )
 }

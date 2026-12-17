@@ -132,6 +132,7 @@
 
 .lx-place-line {
   color: var(--lx-fg-faint);
+  font-variant-numeric: tabular-nums;
 }
 
 .lx-tool-raw {
@@ -231,7 +232,7 @@
   overflow: auto;
   font-family: var(--lx-mono);
   font-size: var(--lx-text-xs);
-  line-height: 18px;
+  line-height: var(--lx-leading-hint);
 }
 
 /* A diff that is a document of its own (a tab, the phone's sheet): its whole length, scrolled by
@@ -266,6 +267,7 @@
 .lx-diff-num {
   padding-right: 0.5ch;
   color: var(--lx-fg-faint);
+  font-variant-numeric: tabular-nums;
   text-align: right;
   user-select: none;
   opacity: 0.7;
@@ -329,6 +331,7 @@
 .lx-term-exit {
   flex: none;
   color: var(--lx-error);
+  font-variant-numeric: tabular-nums;
 }
 
 .lx-term-output {

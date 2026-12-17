@@ -14,6 +14,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { IconButton } from '../controls/button.tsx'
 import { SwitchMark } from '../controls/switch.tsx'
 import { Icon } from '../icons/icon.tsx'
+import { feelTouch } from '../lib/feel.ts'
 import { usePanelHead } from './panel-head.tsx'
 
 export function Group(props: {
@@ -98,7 +99,10 @@ export function SwitchRow(props: {
       aria-checked={props.on}
       className="lx-setting"
       data-two={props.detail === undefined ? undefined : true}
-      onClick={props.toggle}
+      onClick={() => {
+        feelTouch('toggle')
+        props.toggle()
+      }}
     >
       <Words name={props.name} detail={props.detail} />
       {props.value ? <span className="lx-setting-value">{props.value}</span> : null}

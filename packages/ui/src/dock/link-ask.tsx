@@ -10,6 +10,7 @@ import { useRef } from 'react'
 import { Button, Key } from '../controls/button.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { useHost } from '../host.tsx'
+import { outsideLink } from '../lib/outside-link.ts'
 import type { AskViewProps } from './ask-frame.tsx'
 import { AskFrame } from './ask-frame.tsx'
 
@@ -36,7 +37,7 @@ export function LinkAskCard({ ask, session, place }: AskViewProps<LinkAsk>) {
           <a
             ref={link}
             className="lx-button lx-button-ink"
-            href={ask.url}
+            href={outsideLink(ask.url) ?? undefined}
             target="_blank"
             rel="noreferrer"
             data-lx-asked=""

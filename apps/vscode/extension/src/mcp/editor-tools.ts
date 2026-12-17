@@ -10,7 +10,7 @@ import type { ToolInfo, Toolbox, ToolOutput } from '@localix-code/runtime'
 import * as vscode from 'vscode'
 
 import { problemsChipText } from '../context/problems.ts'
-import { relativePath, uriOf } from '../workspace-path.ts'
+import { relativePath, workspaceUriOf } from '../workspace-path.ts'
 import type { Located } from './editor-tool-parts.ts'
 import {
   columnOf,
@@ -56,7 +56,12 @@ async function positionOf(
 ): Promise<{ uri: vscode.Uri; at: vscode.Position } | string> {
   const asked = positionInput(input)
   if (typeof asked === 'string') return asked
-  const uri = uriOf(asked.path)
+  let uri: vscode.Uri
+  try {
+    uri = workspaceUriOf(asked.path)
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error)
+  }
   const doc = await vscode.workspace.openTextDocument(uri)
   if (asked.line >= doc.lineCount) return `${asked.path} has ${doc.lineCount} lines`
   const text = doc.lineAt(asked.line).text
@@ -129,7 +134,12 @@ type Input = Readonly<Record<string, unknown>>
 const OWN: Readonly<Record<string, (input: Input) => Promise<ToolOutput>>> = {
   problems: async (input) => {
     const path = input['path']
-    return said(problemsChipText(typeof path === 'string' ? uriOf(path).fsPath : null))
+    if (typeof path !== 'string') return said(problemsChipText(null))
+    try {
+      return said(problemsChipText(workspaceUriOf(path).fsPath))
+    } catch (error) {
+      return said(error instanceof Error ? error.message : String(error), true)
+    }
   },
   definition: (input) => placesOf('vscode.executeDefinitionProvider', input),
   references: (input) => placesOf('vscode.executeReferenceProvider', input),

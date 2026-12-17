@@ -5,11 +5,11 @@
   padding: var(--lx-space-2) 0 var(--lx-space-6);
   border-radius: 0;
   background: transparent;
-  font-size: 13px;
+  font-size: var(--lx-editor-text);
 }
 
 .lx-file-code .lx-codeview-num {
-  background: var(--lx-bg);
+  background: var(--lx-ground);
   box-shadow: inset -1px 0 0 var(--lx-line-soft);
 }
 

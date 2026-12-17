@@ -79,6 +79,9 @@ impl Shelf {
 
     /// One server's record.
     pub fn read(&self, id: &str) -> Option<Record> {
+        if !valid_id(id) {
+            return None;
+        }
         let text = fs::read_to_string(self.dir(id).join("server.json")).ok()?;
         serde_json::from_str::<Record>(&text)
             .ok()
@@ -87,6 +90,9 @@ impl Shelf {
 
     /// Writes a record, its folder made when new.
     pub fn write(&self, record: &Record) -> io::Result<()> {
+        if !valid_id(&record.id) {
+            return Err(invalid_id(&record.id));
+        }
         let dir = self.dir(&record.id);
         fs::create_dir_all(&dir)?;
         let text = serde_json::to_string_pretty(record).map_err(io::Error::other)?;
@@ -131,6 +137,9 @@ impl Shelf {
 
     /// Marks a step taken.
     pub fn mark(&self, id: &str, step: Step) -> io::Result<()> {
+        if !valid_id(id) {
+            return Err(invalid_id(id));
+        }
         let done = self.dir(id).join("done");
         fs::create_dir_all(&done)?;
         fs::write(done.join(step.mark()), step.pin())
@@ -138,11 +147,17 @@ impl Shelf {
 
     /// Takes every mark away, so the next install takes every step again.
     pub fn unmark(&self, id: &str) -> io::Result<()> {
+        if !valid_id(id) {
+            return Err(invalid_id(id));
+        }
         remove_tree(&self.dir(id).join("done"))
     }
 
     /// Removes a server and everything it holds; how many bytes that freed.
     pub fn remove(&self, id: &str) -> io::Result<u64> {
+        if !valid_id(id) {
+            return Err(invalid_id(id));
+        }
         let dir = self.dir(id);
         let size = size_of(&dir);
         remove_tree(&dir)?;
@@ -151,13 +166,31 @@ impl Shelf {
 
     /// A small secret file of a server (its token, its keys): written whole, 0600.
     pub fn put_secret(&self, id: &str, name: &str, bytes: &[u8]) -> io::Result<()> {
+        if !valid_id(id) {
+            return Err(invalid_id(id));
+        }
         write_whole(&self.dir(id).join(name), bytes, true)
     }
 
     /// A secret file's text, when there is one.
     pub fn secret(&self, id: &str, name: &str) -> Option<String> {
+        if !valid_id(id) {
+            return None;
+        }
         fs::read_to_string(self.dir(id).join(name)).ok()
     }
+}
+
+/// Whether `id` has the exact six-character lowercase hex form produced by [`id_of`].
+pub fn valid_id(id: &str) -> bool {
+    id.len() == 6
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+fn invalid_id(id: &str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, format!("invalid server id: {id}"))
 }
 
 /// A six-letter id from a number.

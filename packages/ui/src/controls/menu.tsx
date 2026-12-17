@@ -55,16 +55,54 @@ interface MenuTriggerProps {
   readonly onClick: () => void
 }
 
-const firstActive = (entries: readonly ListEntry[]): number =>
-  Math.max(
-    0,
-    entries.findIndex((entry) => entry.checked),
-  )
+const firstActive = (entries: readonly ListEntry[]): number => {
+  const checked = entries.findIndex((entry) => entry.checked && !entry.disabled)
+  if (checked >= 0) return checked
+  const enabled = entries.findIndex((entry) => !entry.disabled)
+  return enabled >= 0 ? enabled : 0
+}
+
+/** Typeahead window for short menus without a filter field, in milliseconds. */
+const TYPEAHEAD_MS = 1000
+
+function entryLabelText(entry: ListEntry): string {
+  return (typeof entry.label === 'string' ? entry.label : entry.id).toLowerCase()
+}
 
 interface PanelProps {
   readonly props: MenuProps
   readonly choose: (entry: ListEntry) => void
   readonly shut: () => void
+}
+
+function useTypeahead(
+  filtering: boolean,
+  shown: readonly ListEntry[],
+  setActive: (index: number) => void,
+) {
+  const typed = useRef({ text: '', at: 0 })
+  return (event: KeyboardEvent) => {
+    if (
+      filtering ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      event.key.length !== 1 ||
+      event.key.trim() === ''
+    ) {
+      return
+    }
+    const now = Date.now()
+    const prefixText =
+      now - typed.current.at <= TYPEAHEAD_MS
+        ? typed.current.text + event.key.toLowerCase()
+        : event.key.toLowerCase()
+    typed.current = { text: prefixText, at: now }
+    const match = shown.findIndex(
+      (entry) => !entry.disabled && entryLabelText(entry).startsWith(prefixText),
+    )
+    if (match >= 0) setActive(match)
+  }
 }
 
 /** The open panel: the optional filter field, then the list. */
@@ -79,6 +117,7 @@ function MenuPanel({ props, choose, shut }: PanelProps) {
   const field = useRef<HTMLInputElement>(null)
   const prefix = useId()
   const filtering = filter !== undefined && entries.length >= FILTER_FROM
+  const typeahead = useTypeahead(filtering, shown, setActive)
   useEffect(() => {
     if (filtering && !touchFirst()) field.current?.focus({ preventScroll: true })
     else panel.current?.focus({ preventScroll: true })
@@ -87,10 +126,18 @@ function MenuPanel({ props, choose, shut }: PanelProps) {
     const entry = shown[index]
     if (entry && !entry.disabled) choose(entry)
   }
-  const keys = { count: shown.length, active, setActive, pick: pickAt, close: shut }
+  const keys = {
+    count: shown.length,
+    active,
+    setActive,
+    pick: pickAt,
+    close: shut,
+    disabled: (index: number) => Boolean(shown[index]?.disabled),
+  }
   const onKeyDown = (event: KeyboardEvent) => {
     setKeyed(true)
     if (listKey(event, keys)) event.preventDefault()
+    else typeahead(event)
   }
   const activeId = shown.length > 0 ? entryId(prefix, active) : undefined
   return (
@@ -180,6 +227,7 @@ export function Menu(props: MenuProps) {
         <Popover
           open={open}
           close={close}
+          onEscape={shut}
           anchor={root}
           side={side}
           align={align}

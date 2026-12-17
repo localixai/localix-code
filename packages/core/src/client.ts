@@ -93,6 +93,7 @@ export function init(persisted: Persisted | null, now: number): Stepped<CoreStat
       doubted: null,
     },
     live: {},
+    openOrder: [],
     asks: {},
     accessAsks: {},
     routes: persisted?.routes ?? {},
@@ -114,7 +115,11 @@ export function init(persisted: Persisted | null, now: number): Stepped<CoreStat
   }
   const tx = begin(state, now)
   for (const open of persisted?.open ?? []) {
-    tx.state = { ...tx.state, live: { ...tx.state.live, [open.id]: newLive(open.cwd) } }
+    tx.state = {
+      ...tx.state,
+      live: { ...tx.state.live, [open.id]: newLive(open.cwd) },
+      openOrder: [...tx.state.openOrder, open.id],
+    }
     emit(tx, {
       op: 'session.open',
       session: freshView(open.id, { title: '', cwd: open.cwd, harness: null }, 'opening'),

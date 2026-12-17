@@ -76,6 +76,7 @@ pub(crate) async fn window_new(app: AppHandle, carry: String) -> Result<String, 
     let is_light = existing
         .as_ref()
         .is_some_and(|window| matches!(window.theme(), Ok(Theme::Light)));
+    let theme = if is_light { Theme::Light } else { Theme::Dark };
     let effects = look::effects(is_light);
     let mut made = WebviewWindowBuilder::<Wry, _>::new(
         &app,
@@ -83,6 +84,7 @@ pub(crate) async fn window_new(app: AppHandle, carry: String) -> Result<String, 
         WebviewUrl::App(address(&name, &carry).into()),
     )
     .title("Localix Code")
+    .theme(Some(theme))
     .inner_size(1280.0, 820.0)
     .min_inner_size(360.0, 480.0)
     .transparent(true)

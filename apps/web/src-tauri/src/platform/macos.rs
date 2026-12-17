@@ -26,6 +26,7 @@ mod menu;
 mod menu_off;
 mod menu_symbols;
 mod notices;
+mod open;
 mod pages;
 mod pick;
 mod placement;
@@ -99,6 +100,7 @@ impl Platform for Macos {
                 update::commands::update_app,
                 windows::window_new,
                 pick::pick_folder,
+                open::open_safe_path,
                 pages::page_open,
                 pages::page_close,
                 pages::page_place,

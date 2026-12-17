@@ -44,6 +44,26 @@ export interface StoreOptions {
 
 /** How long drafts wait after the last keystroke before they are saved. */
 const SAVE_DELAY = 300
+/** Maximum number of non-empty session drafts retained in memory and persisted storage. */
+const MAX_DRAFTS = 25
+
+function updateDrafts(
+  drafts: Record<string, Draft>,
+  key: string,
+  draft: Draft,
+): Record<string, Draft> {
+  const next: Record<string, Draft> = { ...drafts }
+  delete next[key]
+  if (draft.text !== '' || draft.parts.length > 0) next[key] = draft
+  const keys = Object.keys(next)
+  if (keys.length <= MAX_DRAFTS) return next
+  const trimmed: Record<string, Draft> = {}
+  for (const id of keys.slice(-MAX_DRAFTS)) {
+    const value = next[id]
+    if (value !== undefined) trimmed[id] = value
+  }
+  return trimmed
+}
 
 type Receivers = {
   readonly [K in HostMessage['type']]: (message: Extract<HostMessage, { type: K }>) => void
@@ -109,7 +129,7 @@ export function createPageStore({ post, saved, save }: StoreOptions): PageStore 
     },
     readDraft: (key) => drafts[key] ?? EMPTY_DRAFT,
     writeDraft: (key, draft) => {
-      drafts = { ...drafts, [key]: draft }
+      drafts = updateDrafts(drafts, key, draft)
       clearTimeout(saving)
       saving = setTimeout(persist, SAVE_DELAY)
     },

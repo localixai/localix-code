@@ -67,7 +67,7 @@ export interface Here {
   readonly mint: () => string
 }
 
-/** The page's own address, storage and history. */
+/** The page's own address, storage and history (full reload fallback). */
 const pageHere = (): Here => ({
   href: location.href,
   storage: localStorage,
@@ -76,6 +76,18 @@ const pageHere = (): Here => ({
   go: (url) => {
     location.assign(url)
     location.reload()
+  },
+  mint: () => crypto.randomUUID(),
+})
+
+/** In-place page history: pushes the new fragment without reloading so warm machines stay live. */
+export const inPlaceHere = (onNavigate: () => void): Here => ({
+  href: location.href,
+  storage: localStorage,
+  replace: (url) => history.replaceState(history.state, '', url),
+  go: (url) => {
+    history.pushState(history.state, '', url)
+    onNavigate()
   },
   mint: () => crypto.randomUUID(),
 })

@@ -104,12 +104,26 @@ export function MachinesPage(props: { readonly state: ViewState }) {
   const list = leaveMachinePage
   const rows = machineRows(slot.list, state.account.devices, slot.current, Date.now())
   const row = shown.at === 'machine' ? rows.find((each) => each.id === shown.id) : undefined
-  if (row === undefined)
+  if (row === undefined) {
+    const workingCount = state.sessions.filter(
+      (session) => session.turn === 'running' || session.turn === 'waiting',
+    ).length
     return (
       <div className="lx-prefs">
-        <MachineIndex rows={rows} open={askMachine} add={slot.add} />
+        <MachineIndex
+          rows={rows}
+          open={askMachine}
+          pick={slot.pick}
+          add={slot.add}
+          activeMeta={{
+            projects: state.projects.length,
+            working: workingCount,
+            os: state.system?.os ?? null,
+          }}
+        />
       </div>
     )
+  }
   if (row.id !== slot.current) {
     const ready = state.connection.phase === 'ready'
     return (

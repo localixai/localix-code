@@ -41,6 +41,18 @@ describe('a page ref', () => {
     expect(prompt({ kind: 'page', ...seen, target: { kind: 'tab', id: 1 } })).toBeNull()
     expect(prompt({ kind: 'page', ...seen, url: undefined })).toBeNull()
   })
+
+  test('refuses non-web URL schemes on page and element refs', () => {
+    for (const url of [
+      'file:///etc/passwd',
+      'javascript:alert(1)',
+      'vscode://evil',
+      'smb://host/s',
+    ]) {
+      expect(prompt({ kind: 'page', ...seen, url })).toBeNull()
+      expect(prompt(comment({ page: { ...seen, url } }))).toBeNull()
+    }
+  })
 })
 
 describe('an element ref', () => {

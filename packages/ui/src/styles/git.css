@@ -301,7 +301,8 @@ html[data-inactive] .lx-git .gr .fi {
   background: var(--lx-veil-3);
 }
 :where(.lx-git) .git-tree:focus-visible .gr[data-pick] {
-  box-shadow: inset 0 0 0 var(--git-2) var(--lx-focus);
+  outline: var(--git-2) solid var(--lx-focus);
+  outline-offset: calc(-1 * var(--git-2));
 }
 :where(.lx-git) .gr-more {
   padding-left: var(--git-24);

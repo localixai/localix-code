@@ -32,6 +32,10 @@
   --lx-first-note: var(--lx-text-lg);
   --lx-first-title: calc(var(--lx-text-display) + var(--lx-space-1));
   --lx-leading: 1.55;
+  /* Optical letter-spacing for display, headings, and small uppercase labels; body stays 0. */
+  --lx-track-display: -0.02em;
+  --lx-track-title: -0.015em;
+  --lx-track-caps: 0.04em;
   /* Running text, a chat's answer and the person's words: its size and 8, a whole pixel (21 on the
      desktop's 13, 24 on a phone's 16). */
   --lx-leading-prose: calc(var(--lx-text-md) + var(--lx-space-3));

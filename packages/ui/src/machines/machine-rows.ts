@@ -17,11 +17,18 @@ import type { MachineEntry } from './machine-list.ts'
 const NOT_MACHINES: ReadonlySet<string> = new Set(['browser', 'ios', 'android'])
 
 type MachineStatus = 'here' | 'online' | 'offline'
+type MachineTone = 'ok' | 'warning' | 'error' | 'offline'
 
 export interface MachineRow {
   readonly id: string
   readonly name: string
   readonly status: MachineStatus
+  /** Semantic status dot tone: healthy green, attention warning, refused error, or offline hollow. */
+  readonly tone: MachineTone
+  /** Whether the user can switch directly to this computer right now (reachable and not current). */
+  readonly canSwitch: boolean
+  /** OS platform when known (`macos`, `linux`, `windows`, `android`). */
+  readonly platform?: string | null
   /** Its status in a word: In use, Online, Offline. */
   readonly word: string
   /** Its line under the name: how it is reached, or that it cannot be now. */
@@ -53,6 +60,15 @@ const STATE_STATUS: { readonly [K in ComputerStateKind]: MachineStatus } = {
   not_let_in: 'online',
 }
 
+const STATE_TONE: { readonly [K in ComputerStateKind]: MachineTone } = {
+  ready: 'ok',
+  remote_off: 'offline',
+  offline: 'offline',
+  needs_update: 'warning',
+  joining: 'warning',
+  not_let_in: 'error',
+}
+
 /** A computer of the account's list as a row: its state in words, and when it was last seen
  *  while away; never the way to it or its version. */
 function computerRow(entry: MachineEntry, current: string, now: number): MachineRow | null {
@@ -60,12 +76,16 @@ function computerRow(entry: MachineEntry, current: string, now: number): Machine
   if (state === undefined) return null
   // "In use" is for the computer in use that answers; one that cannot says its state, as the
   // window does.
-  const here = entry.id === current && answersNow(state)
+  const reachable = answersNow(state)
+  const here = entry.id === current && reachable
   const seen = 'seen' in state && state.seen !== null ? `Last seen ${ago(state.seen, now)}` : ''
   return {
     id: entry.id,
     name: entry.name,
     status: here ? 'here' : STATE_STATUS[state.kind],
+    tone: here ? 'ok' : STATE_TONE[state.kind],
+    canSwitch: reachable && entry.id !== current,
+    ...(entry.platform !== undefined ? { platform: entry.platform } : {}),
     word: here ? STATUS_WORDS.here : STATE_WORD[state.kind],
     said: seen,
     entry,
@@ -99,6 +119,9 @@ export function machineRows(
       id: entry.id,
       name: entry.name,
       status,
+      tone: 'ok',
+      canSwitch: entry.id !== current,
+      ...(entry.platform !== undefined ? { platform: entry.platform } : {}),
       word: STATUS_WORDS[status],
       said: entrySaid(entry, now),
       entry,
@@ -113,6 +136,9 @@ export function machineRows(
       id: device.id,
       name: device.name,
       status: 'offline',
+      tone: 'offline',
+      canSwitch: false,
+      platform: device.platform,
       word: STATUS_WORDS.offline,
       said: 'Not reachable now',
     }))

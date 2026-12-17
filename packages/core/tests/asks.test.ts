@@ -161,6 +161,28 @@ describe('questions not served, and questions a turn leaves', () => {
     expect(driver.sent().at(-1)?.error?.code).toBe(-32601)
   })
 
+  test('a URL elicitation with a non-web scheme is declined automatically', () => {
+    const driver = opened(true)
+    for (const [id, url] of [
+      ['q-bad-1', 'javascript:alert(1)'],
+      ['q-bad-2', 'file:///etc/passwd'],
+      ['q-bad-3', 'vscode://evil'],
+    ] as const) {
+      driver.line({
+        jsonrpc: '2.0',
+        id,
+        method: 'elicitation/create',
+        params: { sessionId: S, elicitationId: `el-${id}`, mode: 'url', message: 'Open', url },
+      })
+      expect(driver.sent().at(-1)).toEqual({
+        jsonrpc: '2.0',
+        id,
+        result: { action: 'decline' },
+      })
+    }
+    expect(driver.view.open[SID]?.asks).toEqual([])
+  })
+
   test('the turn ending withdraws its questions', () => {
     const driver = opened(true)
     driver.line(PERMISSION)

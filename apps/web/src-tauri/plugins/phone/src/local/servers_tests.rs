@@ -118,3 +118,26 @@ fn removing_frees_everything_even_read_only_folders() -> io::Result<()> {
     assert!(shelf.list().is_empty());
     Ok(())
 }
+
+#[test]
+fn invalid_or_traversing_ids_are_refused() -> io::Result<()> {
+    let scratch = Scratch::new("traversal")?;
+    let shelf = Shelf::new(scratch.path());
+    let sentinel = scratch.path().join("kept.json");
+    fs::write(&sentinel, "secret")?;
+    for bad in ["../kept.json", "..", "/etc/passwd", "abc", "ABCDEF", "12345g"] {
+        assert!(!valid_id(bad));
+        assert!(shelf.read(bad).is_none());
+        assert!(shelf.secret(bad, "token").is_none());
+        assert_eq!(
+            shelf.remove(bad).unwrap_err().kind(),
+            io::ErrorKind::InvalidInput
+        );
+        assert_eq!(
+            shelf.put_secret(bad, "token", b"x").unwrap_err().kind(),
+            io::ErrorKind::InvalidInput
+        );
+    }
+    assert!(sentinel.exists(), "sentinel file must remain untouched");
+    Ok(())
+}

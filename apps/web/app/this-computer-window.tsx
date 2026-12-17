@@ -20,10 +20,12 @@ import { followEvents, goTo, routeNow } from '@localix-code/ui'
 import type { AppSettings, PageStore } from '@localix-code/ui'
 import type { Scope } from '@localix-code/transport-relay'
 import type { ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { followAppLinks } from '../src/host/app-links.ts'
-import { machineLocation } from '../src/host/machine-location.ts'
+import { inPlaceHere, machineLocation } from '../src/host/machine-location.ts'
 import { machineWindow } from '../src/host/machine-window.ts'
+import { inPlaceRoutePort, WarmWindowPool } from '../src/host/window-pool.ts'
 import type { Machines } from '../src/host/machines.ts'
 import type { PageAccount } from '../src/host/page-account.ts'
 import { browseOf } from '../src/host/platform/index.ts'
@@ -169,35 +171,39 @@ function followLinks(platform: Platform, machine: ThisMachine | null): void {
   followAppLinks(platform.returns, (settings) => goTo({ ...routeNow(), settings }, 'step'))
 }
 
-/** The window of this computer's machine, once its home is known. A machine whose home cannot be
- *  known (a browser's) starts with no project open, its projects listed. A browser that has not
- *  paired with this computer (`machine` null) shows a machine of its account alone. */
-export async function thisComputerWindow(platform: Platform, side: ThisSide): Promise<ReactNode> {
+function buildComputerAppProps(args: {
+  readonly platform: Platform
+  readonly side: ThisSide
+  readonly named: Named
+  readonly app: AppSettings | null
+  readonly own: Listed | null
+  readonly others: ReturnType<typeof listed>['others']
+  readonly shown: Listed
+  readonly folder: string
+  readonly closed: boolean
+  readonly openProject: (path: string, chosen?: string) => void
+  readonly select: (id: string) => void
+  readonly built: ReturnType<typeof machineWindow>
+}) {
+  const {
+    platform,
+    side,
+    named,
+    app,
+    own,
+    others,
+    shown,
+    folder,
+    closed,
+    openProject,
+    select,
+    built,
+  } = args
   const { machine, web } = side
-  const named = side.named ?? MAC
-  const [found, app] = await Promise.all([machine?.home() ?? null, shellSettings(platform)])
-  const { own, others, list } = listed(side, named, found ?? '')
-  const { machine: shown, folder, kept, closed, route, openProject, select } = machineLocation(list)
-  const built = machineWindow({
-    at: { id: shown.id, name: shown.name, folder, kept, closed },
-    route,
-    connect: connectOf(machine, shown.id, web ?? null),
-    signOut: () => undefined,
-    ...pageDeps(web),
-    // This window's own tabs and panes, and a tab torn out of another window, from its address.
-    place: { name: windowOf(location.search), carry: carriedOf(location.search) },
-    walk: true,
-    ...probesOf(platform),
-  })
-  const { store, host } = built
-  if (platform.notices !== null) followEvents(store, platform.notices)
-  followLinks(platform, machine)
+  const { store, host, readers, docs, layout, asks, walk } = built
   const over = followSigned(side.signed, store, host.act, browseOf(platform))
-  // This Mac's localixd lists the account's other machines each time it links, and again when
-  // a computer joins (`refresh`).
   const refresh =
     shown.id === THIS && !web && machine?.other ? followOthers(store, host.request) : undefined
-  const { readers, docs, layout, asks, walk } = built
   const parts = {
     store,
     readers,
@@ -229,5 +235,93 @@ export async function thisComputerWindow(platform: Platform, side: ThisSide): Pr
     account: web !== undefined,
     ...webActs(web),
   }
+  return { parts, mine }
+}
+
+function LiveComputerWindow(props: {
+  readonly platform: Platform
+  readonly side: ThisSide
+  readonly named: Named
+  readonly home: string
+  readonly app: AppSettings | null
+}) {
+  const { platform, side, named, home, app } = props
+  const { machine, web } = side
+  const poolRef = useRef<WarmWindowPool | null>(null)
+  if (poolRef.current === null) poolRef.current = new WarmWindowPool()
+  const [tick, setTick] = useState(0)
+  const reroute = useCallback(() => setTick((n) => n + 1), [])
+  const windowName = windowOf(location.search)
+  const carry = tick === 0 ? carriedOf(location.search) : null
+
+  const { own, others, list } = listed(side, named, home)
+  const {
+    machine: shown,
+    folder,
+    kept,
+    closed,
+    route,
+    openProject,
+    select,
+  } = machineLocation(list, inPlaceHere(reroute))
+  const port = inPlaceRoutePort(reroute)
+  const at = { id: shown.id, name: shown.name, folder, kept, closed }
+  const built = poolRef.current.acquire({
+    at,
+    route,
+    port,
+    windowName,
+    create: () =>
+      machineWindow({
+        at,
+        route: { ...route, port },
+        connect: connectOf(machine, shown.id, web ?? null),
+        signOut: () => undefined,
+        ...pageDeps(web),
+        place: { name: windowName, carry },
+        walk: true,
+        ...probesOf(platform),
+      }),
+  })
+  const { store } = built
+  useEffect(() => {
+    if (platform.notices === null) return undefined
+    return followEvents(store, platform.notices)
+  }, [platform.notices, store])
+  useEffect(() => {
+    followLinks(platform, machine)
+  }, [platform, machine])
+  const { parts, mine } = buildComputerAppProps({
+    platform,
+    side,
+    named,
+    app,
+    own,
+    others,
+    shown,
+    folder,
+    closed,
+    openProject,
+    select,
+    built,
+  })
   return <ThisComputerApp parts={parts} own={mine} />
+}
+
+/** The window of this computer's machine, once its home is known. A machine whose home cannot be
+ *  known (a browser's) starts with no project open, its projects listed. A browser that has not
+ *  paired with this computer (`machine` null) shows a machine of its account alone. */
+export async function thisComputerWindow(platform: Platform, side: ThisSide): Promise<ReactNode> {
+  const { machine } = side
+  const named = side.named ?? MAC
+  const [found, app] = await Promise.all([machine?.home() ?? null, shellSettings(platform)])
+  return (
+    <LiveComputerWindow
+      platform={platform}
+      side={side}
+      named={named}
+      home={found ?? ''}
+      app={app}
+    />
+  )
 }

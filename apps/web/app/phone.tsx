@@ -9,6 +9,7 @@
  */
 import type { PhoneServer } from '@localix-code/contracts'
 import { consoleLog } from '@localix-code/runtime'
+import type { PageStore } from '@localix-code/ui'
 import { cueOf, feelTouch, FirstScreen } from '@localix-code/ui'
 import type { ReactNode } from 'react'
 
@@ -31,7 +32,7 @@ import { phoneComputers } from '../src/host/phone/computers.ts'
 import { Machines } from '../src/host/machines.ts'
 import { appSettings } from './app-settings.ts'
 import { SignInFirst } from './account-steps.tsx'
-import { Machine, machineParts, machinesNow } from './phone-machine.tsx'
+import { LivePhoneMachine, machinesNow } from './phone-machine.tsx'
 import { noneParts } from './no-machine.tsx'
 import { PhoneNoMachine } from './phone-none.tsx'
 import type { Reaches } from './phone-reach.ts'
@@ -96,6 +97,8 @@ export interface PhoneDeps {
   readonly returns: ((heard: (url: string) => void) => void) | null
   /** Whether the shell plays the hand's touches, so Settings may turn them off. */
   readonly haptics: boolean
+  /** Watches an active machine store for reply/done/ask haptic cues. */
+  readonly cues?: (store: PageStore) => () => void
 }
 
 /** The phone's machines, once the shell said which servers it keeps and the account stood still. */
@@ -157,8 +160,16 @@ export async function phoneWindow(deps: PhoneDeps): Promise<ReactNode> {
     })
     if (run.kind === 'none')
       return <PhoneNoMachine reaches={reaches} parts={noneParts(account)} app={app} />
-    const parts = machineParts(reaches, list, { machines, scope: scope() })
-    return <Machine reaches={reaches} parts={parts} app={app} />
+    if (list.length === 0)
+      return <PhoneNoMachine reaches={reaches} parts={noneParts(account)} app={app} />
+    return (
+      <LivePhoneMachine
+        reaches={reaches}
+        hub={{ machines, scope: scope() }}
+        app={app}
+        cues={deps.cues}
+      />
+    )
   }
   return account === null ? (
     build()

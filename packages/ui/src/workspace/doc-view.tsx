@@ -5,34 +5,48 @@
  * (`editor/file-editor.tsx`).
  */
 import type { DiffFile } from '@localix-code/contracts'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { SkeletonRows } from '../controls/skeleton.tsx'
 import { DiffHunks } from '../files/diff-hunks.tsx'
+import { MachineWait } from '../home/machine-wait.tsx'
+import { LruMap } from '../lib/lru.ts'
 import { compareOf } from './compares.ts'
 import type { WorkspaceReaders } from './readers.ts'
-import { MachineWait } from '../home/machine-wait.tsx'
 
-/** What `read` answers for `key`, read again when `key` or `when` changes; null while it reads. */
-function useRead<T>(read: () => Promise<T>, key: string, when: unknown): T | null {
-  const [value, setValue] = useState<{ readonly key: string; readonly value: T } | null>(null)
-  // The reader is made anew each draw; what it reads is named by `key`, so the latest one is used.
+/** A diff read: Git's, none (the file is as committed again), or a read that failed. */
+type DiffRead = { readonly diff: DiffFile | null } | { readonly failed: string }
+
+/** Bounded stale-while-revalidate cache of file diffs and scroll offsets across tab switches. */
+const diffCache = new LruMap<string, DiffRead>(12)
+const diffScroll = new LruMap<string, number>(12)
+
+/** What `read` answers for `key`, starting from cache when warm so tab switches never flash. */
+function useCachedDiff(read: () => Promise<DiffRead>, key: string, when: unknown): DiffRead | null {
+  const [value, setValue] = useState<{ readonly key: string; readonly value: DiffRead } | null>(
+    () => {
+      const warm = diffCache.get(key)
+      return warm ? { key, value: warm } : null
+    },
+  )
   const latest = useRef(read)
   latest.current = read
   useEffect(() => {
     let live = true
+    const warm = diffCache.get(key)
+    if (warm) setValue({ key, value: warm })
     void latest.current().then((next) => {
-      if (live) setValue({ key, value: next })
+      if (!live) return
+      if (!('failed' in next)) diffCache.set(key, next)
+      setValue({ key, value: next })
     })
     return () => {
       live = false
     }
   }, [key, when])
-  return value?.key === key ? value.value : null
+  if (value?.key === key) return value.value
+  return diffCache.peek(key) ?? null
 }
-
-/** A diff read: Git's, none (the file is as committed again), or a read that failed. */
-type DiffRead = { readonly diff: DiffFile | null } | { readonly failed: string }
 
 function diffNote(read: DiffRead): string | null {
   if ('failed' in read) return `This change could not be read: ${read.failed}`
@@ -46,19 +60,29 @@ export function DiffDoc(props: {
   readonly changed: unknown
 }) {
   const { readers, path } = props
-  const read = useRead<DiffRead>(
+  const cacheKey = `${readers.files.root}\u0000${path}`
+  const scroller = useRef<HTMLDivElement>(null)
+  const read = useCachedDiff(
     () =>
       readers.diff(path).then(
         (diff) => ({ diff }),
         (error: unknown) => ({ failed: error instanceof Error ? error.message : String(error) }),
       ),
-    path,
+    cacheKey,
     props.changed,
   )
-  // While Git is read, the text's lines wait as the editor's do.
+  useLayoutEffect(() => {
+    const node = scroller.current
+    const top = diffScroll.get(cacheKey)
+    if (node && top !== undefined) node.scrollTop = top
+  }, [cacheKey, read !== null])
   const note = read === null ? null : diffNote(read)
   return (
-    <div className="absolute inset-0 overflow-auto px-3 py-3">
+    <div
+      ref={scroller}
+      className="absolute inset-0 overflow-auto px-3 py-3"
+      onScroll={(event) => diffScroll.set(cacheKey, event.currentTarget.scrollTop)}
+    >
       {read === null ? (
         <MachineWait>
           <SkeletonRows count={8} />

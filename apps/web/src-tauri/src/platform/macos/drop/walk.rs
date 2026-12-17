@@ -23,7 +23,10 @@ pub(crate) struct Walked {
 /// The file at `path` as base64, when it holds at most `most` bytes.
 pub(super) fn read(path: &Path, most: u64) -> Result<String, String> {
     let shown = path.display();
-    let meta = std::fs::metadata(path).map_err(|why| format!("{shown}: {why}"))?;
+    let meta = std::fs::symlink_metadata(path).map_err(|why| format!("{shown}: {why}"))?;
+    if meta.file_type().is_symlink() || !meta.is_file() {
+        return Err(format!("{shown} is not a regular file"));
+    }
     if meta.len() > most {
         return Err(format!("{shown} is over 25 MB"));
     }

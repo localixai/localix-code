@@ -8,7 +8,7 @@
  * growing code block keeps its fast path; the links arrive with the last word, never one by one.
  */
 import { highlight } from '@localix-ai/flowdown/highlight'
-import { Markdown as Flowdown } from '@localix-ai/flowdown/react'
+import { defaultUrlTransform, Markdown as Flowdown } from '@localix-ai/flowdown/react'
 import { memo } from 'react'
 
 import { useMaybeSessionScope } from '../session-context.tsx'
@@ -33,7 +33,7 @@ export const Markdown = memo(function Markdown({
       smooth={streaming}
       html={false}
       highlight={highlight}
-      urlTransform={urlTransform}
+      urlTransform={linked ? urlTransform : defaultUrlTransform}
       {...(linked ? { components: LINKED_COMPONENTS } : {})}
     >
       {text}

@@ -9,10 +9,21 @@
 import type { RefObject } from 'react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
+import { LruMap } from '../lib/lru.ts'
+
 /** Within this many pixels of the end the transcript counts as at the end. */
 const PINNED_GAP = 48
 /** Beyond this the jump button shows. */
 const AWAY_GAP = 240
+
+interface ScrollMemory {
+  readonly pinned: boolean
+  readonly scrollTop: number
+  readonly fromBottom: number
+}
+
+/** Remembers each session's scroll position across session switches in a bounded LRU. */
+const scrollMemory = new LruMap<string, ScrollMemory>(30)
 
 export interface Follow {
   readonly away: boolean
@@ -47,14 +58,31 @@ export function useFollow(
     lastTop.current = node.scrollTop
     pinned.current = gap < PINNED_GAP || (pinned.current && !up)
     fromBottom.current = node.scrollHeight - node.scrollTop
+    scrollMemory.set(session, {
+      pinned: pinned.current,
+      scrollTop: node.scrollTop,
+      fromBottom: fromBottom.current,
+    })
     setAway(!pinned.current && gap > AWAY_GAP)
-  }, [scroller])
+  }, [scroller, session])
 
   useLayoutEffect(() => {
+    const kept = scrollMemory.get(session)
+    const node = scroller.current
+    if (kept && !kept.pinned && node) {
+      pinned.current = false
+      fromBottom.current = kept.fromBottom
+      node.scrollTop = kept.scrollTop
+      lastTop.current = node.scrollTop
+      const gap = node.scrollHeight - node.scrollTop - node.clientHeight
+      setAway(gap > AWAY_GAP)
+      return
+    }
     pinned.current = true
+    fromBottom.current = 0
     setAway(false)
     toEnd()
-  }, [session, toEnd])
+  }, [session, scroller, toEnd])
 
   // Older items came in on top: keep the same distance from the bottom.
   useLayoutEffect(() => {
@@ -82,9 +110,11 @@ export function useFollow(
     const node = scroller.current
     if (!node) return
     pinned.current = true
+    fromBottom.current = 0
+    scrollMemory.set(session, { pinned: true, scrollTop: node.scrollHeight, fromBottom: 0 })
     setAway(false)
     node.scrollTo({ top: node.scrollHeight, behavior: 'smooth' })
-  }, [scroller])
+  }, [scroller, session])
 
   return { away, onScroll, jump }
 }

@@ -99,7 +99,7 @@ export function SessionScreen({
   return (
     <SessionScopeProvider value={scope}>
       <DropZone slot={slot} className="lx-session">
-        <SubagentsProvider all={subagentsOf(session)} items={session.items}>
+        <SubagentsProvider session={id} all={subagentsOf(session)} items={session.items}>
           <Transcript session={session} icon={icon} />
           <Dock
             workspace={state.workspace}

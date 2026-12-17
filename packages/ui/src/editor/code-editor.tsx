@@ -34,6 +34,7 @@ import { indentOf, languageOf, wraps } from '@localix-code/view/language'
 import { useEffect, useRef } from 'react'
 
 import { cn } from '../kit/cn.ts'
+import { LruMap } from '../lib/lru.ts'
 import { pageDark, preferences, watchPreferences } from '../lib/preferences.ts'
 import type { GoTo } from './go-to.ts'
 import { shown, useGoTo } from './go-to.ts'
@@ -52,6 +53,25 @@ export interface CodeEditorProps {
 }
 
 const DARK = '(prefers-color-scheme: dark)'
+
+interface EditorCallbacks {
+  save: () => void
+  type: (text: string) => void
+  select: (lines: Lines | null) => void
+}
+
+interface KeptEditor {
+  state: EditorState
+  readonly grammar: Compartment
+  readonly scheme: Compartment
+  readonly callbacks: EditorCallbacks
+  scrollTop: number
+  scrollLeft: number
+  languageLoaded: boolean
+}
+
+/** Preserves CodeMirror EditorState (undo stack, selection, search, scroll) across tab switches. */
+const editorCache = new LruMap<string, KeptEditor>(8)
 
 /** What the editor of one file is made with: what a person expects of a code editor, the
  * file's indent and wrapping, and the slots its language and its light or dark are put in. */
@@ -107,6 +127,52 @@ function extensionsFor(
   ]
 }
 
+function acquireEditorEntry(args: {
+  readonly path: string
+  readonly name: string
+  readonly first: string
+  readonly dark: boolean
+  readonly latest: { readonly current: CodeEditorProps }
+}): KeptEditor {
+  const { path, name, first, dark, latest } = args
+  const existing = editorCache.get(path)
+  if (existing) {
+    existing.callbacks.save = () => latest.current.save()
+    existing.callbacks.type = (next) => latest.current.type(next)
+    existing.callbacks.select = (lines) => selected(path, lines)
+    return existing
+  }
+  const language = languageOf(name, first)
+  const grammar = new Compartment()
+  const scheme = new Compartment()
+  const callbacks: EditorCallbacks = {
+    save: () => latest.current.save(),
+    type: (next) => latest.current.type(next),
+    select: (lines) => selected(path, lines),
+  }
+  const extensions = extensionsFor(
+    name,
+    indentOf(first, language),
+    { grammar, scheme, dark },
+    {
+      save: () => callbacks.save(),
+      type: (next) => callbacks.type(next),
+      select: (lines) => callbacks.select(lines),
+    },
+  )
+  const made: KeptEditor = {
+    state: EditorState.create({ doc: first, extensions }),
+    grammar,
+    scheme,
+    callbacks,
+    scrollTop: 0,
+    scrollLeft: 0,
+    languageLoaded: false,
+  }
+  editorCache.set(path, made)
+  return made
+}
+
 export function CodeEditor(props: CodeEditorProps) {
   const { path, text } = props
   const host = useRef<HTMLDivElement>(null)
@@ -117,42 +183,39 @@ export function CodeEditor(props: CodeEditorProps) {
   useEffect(() => {
     const parent = host.current
     if (parent === null) return () => undefined
-    // The editor is made once per file, from the text it has then; later text is followed below.
     const { text: first } = latest.current
     const name = path.split('/').at(-1) ?? path
-    const language = languageOf(name, first)
-    const grammar = new Compartment()
-    const scheme = new Compartment()
-    // Dark as the page is: the person's Appearance, or the system's under System.
     const system = matchMedia(DARK)
     const dark = () => pageDark(preferences(), system.matches)
-    const extensions = extensionsFor(
-      name,
-      indentOf(first, language),
-      { grammar, scheme, dark: dark() },
-      {
-        save: () => latest.current.save(),
-        type: (next) => latest.current.type(next),
-        select: (lines) => selected(path, lines),
-      },
-    )
-    const made = new EditorView({ parent, state: EditorState.create({ doc: first, extensions }) })
+    const kept = acquireEditorEntry({ path, name, first, dark: dark(), latest })
+    const made = new EditorView({ parent, state: kept.state })
     view.current = made
+    const currentText = made.state.doc.toString()
+    if (currentText !== first) made.dispatch({ changes: spliceOf(currentText, first) })
+    made.dispatch({ effects: kept.scheme.reconfigure(EditorView.darkTheme.of(dark())) })
+    made.scrollDOM.scrollTop = kept.scrollTop
+    made.scrollDOM.scrollLeft = kept.scrollLeft
     let live = true
-    void loadLanguage(language).then((extension) => {
-      if (live) made.dispatch({ effects: grammar.reconfigure(extension) })
-    })
+    if (!kept.languageLoaded) {
+      void loadLanguage(languageOf(name, first)).then((extension) => {
+        kept.languageLoaded = true
+        if (live) made.dispatch({ effects: kept.grammar.reconfigure(extension) })
+      })
+    }
     const follow = () =>
-      made.dispatch({ effects: scheme.reconfigure(EditorView.darkTheme.of(dark())) })
+      made.dispatch({ effects: kept.scheme.reconfigure(EditorView.darkTheme.of(dark())) })
     system.addEventListener('change', follow)
     const unwatch = watchPreferences(follow)
     return () => {
       live = false
+      kept.state = made.state
+      kept.scrollTop = made.scrollDOM.scrollTop
+      kept.scrollLeft = made.scrollDOM.scrollLeft
+      editorCache.set(path, kept)
       system.removeEventListener('change', follow)
       unwatch()
       made.destroy()
       view.current = null
-      // An editor that is gone selects nothing: the chat is told of the file alone, or of none.
       selected(path, null)
     }
   }, [path])

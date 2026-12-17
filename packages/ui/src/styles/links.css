@@ -53,6 +53,7 @@
 .lx-file-link-lines {
   flex: none;
   color: var(--lx-fg-faint);
+  font-variant-numeric: tabular-nums;
 }
 
 /* A Markdown link to a file keeps its words and reads as a link. */

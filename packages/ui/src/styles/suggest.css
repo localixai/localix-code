@@ -8,7 +8,7 @@
   left: 0;
   right: 0;
   bottom: calc(100% + 4px);
-  z-index: 30;
+  z-index: var(--lx-z-popover);
   container: lx-sw / inline-size;
   overflow: hidden;
   border: 1px solid var(--lx-suggest-border);

@@ -15,6 +15,11 @@ import {
   useSyncExternalStore,
 } from 'react'
 
+import { LruMap } from '../../lib/lru.ts'
+
+/** Remembers which subagent detail layer was open per session across switches (bounded LRU). */
+const shownBySession = new LruMap<string, string>(30)
+
 export interface Subagents {
   readonly all: readonly SubagentView[]
   readonly byId: ReadonlyMap<string, SubagentView>
@@ -77,13 +82,26 @@ export function useSubagentItems(): readonly Item[] {
 }
 
 export function SubagentsProvider(props: {
+  readonly session?: string
   readonly all: readonly SubagentView[]
   readonly items: readonly Item[]
   readonly children: ReactNode
 }) {
-  const { all, items, children } = props
-  const [shown, setShown] = useState<string | null>(null)
-  const close = useCallback(() => setShown(null), [])
+  const { session, all, items, children } = props
+  const [shown, setShown] = useState<string | null>(() =>
+    session ? (shownBySession.get(session) ?? null) : null,
+  )
+  const open = useCallback(
+    (id: string) => {
+      if (session) shownBySession.set(session, id)
+      setShown(id)
+    },
+    [session],
+  )
+  const close = useCallback(() => {
+    if (session) shownBySession.delete(session)
+    setShown(null)
+  }, [session])
   const [store] = useState(() => itemsStore(items))
   // Readers drawn in this pass read the new items; the ones that were not are told after it.
   store.current = items
@@ -95,10 +113,10 @@ export function SubagentsProvider(props: {
       all,
       byId: new Map(all.map((one) => [one.id, one])),
       shown: shown !== null && all.some((one) => one.id === shown) ? shown : null,
-      open: setShown,
+      open,
       close,
     }),
-    [all, shown, close],
+    [all, shown, open, close],
   )
   return (
     <SubagentsContext.Provider value={value}>

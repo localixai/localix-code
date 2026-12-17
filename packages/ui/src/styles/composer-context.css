@@ -146,8 +146,8 @@
 
 .lx-drop-overlay {
   position: absolute;
-  inset: 6px;
-  z-index: 50;
+  inset: var(--lx-space-2);
+  z-index: var(--lx-z-overlay);
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -230,10 +230,10 @@
 /* A quiet note about dropping, near the top, dismissible. */
 .lx-drop-note {
   position: absolute;
-  top: 44px;
+  top: var(--lx-touch);
   right: var(--lx-gutter);
   left: var(--lx-gutter);
-  z-index: 45;
+  z-index: var(--lx-z-overlay);
   display: flex;
   align-items: center;
   gap: var(--lx-space-2);

@@ -36,13 +36,35 @@ export const draftOf = (entry: DraftEntry | undefined): Draft | null =>
 
 const GONE_NOTE = 'This file was deleted or moved.'
 
+/** Maximum number of clean (unsaved-free) file drafts held in memory per project. */
+const MAX_CLEAN_DRAFTS = 16
+
+function trimCleanDrafts(next: Map<string, DraftEntry>, keepPath: string): void {
+  let clean = 0
+  for (const item of next.values()) {
+    const draft = draftOf(item)
+    if (draft !== null && !dirty(draft)) clean += 1
+  }
+  if (clean <= MAX_CLEAN_DRAFTS) return
+  for (const [key, item] of next) {
+    if (clean <= MAX_CLEAN_DRAFTS) break
+    if (key === keepPath) continue
+    const draft = draftOf(item)
+    if (draft !== null && !dirty(draft)) {
+      next.delete(key)
+      clean -= 1
+    }
+  }
+}
+
 function create(port: FilesPort) {
   let all: ReadonlyMap<string, DraftEntry> = new Map()
   const listeners = new Set<() => void>()
   const set = (path: string, entry: DraftEntry | null) => {
     const next = new Map(all)
-    if (entry === null) next.delete(path)
-    else next.set(path, entry)
+    next.delete(path)
+    if (entry !== null) next.set(path, entry)
+    trimCleanDrafts(next, path)
     all = next
     for (const listener of listeners) listener()
   }

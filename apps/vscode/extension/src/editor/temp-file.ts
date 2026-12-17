@@ -10,26 +10,32 @@ import { join } from 'node:path'
 
 import * as vscode from 'vscode'
 
-/** A file name from a label: letters, digits, dots and dashes, at most 60 of them. */
+/** A file name from a label: letters, digits, dots and dashes, no leading dots, at most 60 chars. */
 export function safeName(label: string): string {
   return (
     label
       .replace(/[^\w.-]+/g, '-')
-      .replace(/^-+|-+$/g, '')
+      .replace(/^[.-]+|-+$/g, '')
       .slice(0, 60) || 'context'
   )
 }
 
-/** Writes `bytes` under the temporary folder as `name` (made unique by its content). */
+/** Per-user temporary root so multi-user `/tmp` hosts keep attachments isolated (0700). */
+function privateRoot(): string {
+  const uid = typeof process.getuid === 'function' ? String(process.getuid()) : 'user'
+  return join(tmpdir(), `localix-acp-${uid}`)
+}
+
+/** Writes `bytes` under the private temporary folder as `name` (made unique by its content). */
 export async function tempFile(
   folder: string,
   name: string,
   bytes: Uint8Array,
 ): Promise<vscode.Uri> {
   const hash = createHash('sha1').update(bytes).digest('hex').slice(0, 8)
-  const dir = join(tmpdir(), 'localix-acp', folder, hash)
-  await mkdir(dir, { recursive: true })
-  const path = join(dir, name)
-  await writeFile(path, bytes)
+  const dir = join(privateRoot(), folder, hash)
+  await mkdir(dir, { recursive: true, mode: 0o700 })
+  const path = join(dir, safeName(name))
+  await writeFile(path, bytes, { mode: 0o600 })
   return vscode.Uri.file(path)
 }

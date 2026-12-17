@@ -13,17 +13,29 @@ export interface ListKeys {
   readonly close: () => void
   /** Tab picks too (the composer's popup); a menu leaves Tab to move focus. */
   readonly tabPicks?: boolean
+  /** Entries that keys skip over (disabled items). */
+  readonly disabled?: (index: number) => boolean
 }
 
 const wrap = (index: number, count: number): number => (index + count) % count
 
+function findEnabled(keys: ListKeys, start: number, step: 1 | -1): number {
+  const { count, disabled } = keys
+  if (!disabled) return wrap(start, count)
+  for (let offset = 0; offset < count; offset += 1) {
+    const candidate = wrap(start + offset * step, count)
+    if (!disabled(candidate)) return candidate
+  }
+  return keys.active
+}
+
 type Move = (keys: ListKeys) => void
 
 const MOVES: Readonly<Record<string, Move>> = {
-  ArrowDown: (keys) => keys.setActive(wrap(keys.active + 1, keys.count)),
-  ArrowUp: (keys) => keys.setActive(wrap(keys.active - 1, keys.count)),
-  Home: (keys) => keys.setActive(0),
-  End: (keys) => keys.setActive(keys.count - 1),
+  ArrowDown: (keys) => keys.setActive(findEnabled(keys, keys.active + 1, 1)),
+  ArrowUp: (keys) => keys.setActive(findEnabled(keys, keys.active - 1, -1)),
+  Home: (keys) => keys.setActive(findEnabled(keys, 0, 1)),
+  End: (keys) => keys.setActive(findEnabled(keys, keys.count - 1, -1)),
   Enter: (keys) => keys.pick(keys.active),
   Escape: (keys) => keys.close(),
 }

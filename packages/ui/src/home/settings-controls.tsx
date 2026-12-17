@@ -12,6 +12,7 @@ import { IconButton } from '../controls/button.tsx'
 import type { Choices } from '../controls/fields.tsx'
 import { PickField, Stepper } from '../controls/fields.tsx'
 import { Icon } from '../icons/icon.tsx'
+import { feelTouch } from '../lib/feel.ts'
 import { usePhoneWindow } from '../lib/screen.ts'
 import type { Preferences } from '../lib/preferences.ts'
 import { setPreference, THEMES } from '../lib/preferences.ts'
@@ -107,7 +108,10 @@ export function ColorMode({ theme }: { readonly theme: Preferences['theme'] }) {
             title={THEME_WORDS[each]}
             className="lx-mode"
             data-mode={each}
-            onClick={() => setPreference('theme', each)}
+            onClick={() => {
+              if (each !== theme) feelTouch('choice')
+              setPreference('theme', each)
+            }}
           >
             <Miniature scheme={each === 'dark' ? 'dark' : 'light'} />
             {each === 'system' ? <Miniature scheme="dark" half /> : null}

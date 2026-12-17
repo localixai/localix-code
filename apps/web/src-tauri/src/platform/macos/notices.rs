@@ -226,6 +226,17 @@ pub(super) fn forget(app: &AppHandle, label: &str) {
     if let Some(center) = center() {
         take(&center, &gone);
     }
+    let count = i64::try_from(after.len()).ok().filter(|count| *count > 0);
+    if let Some(window) = app
+        .webview_windows()
+        .into_values()
+        .find(|each| each.label() != label)
+        .or_else(|| app.webview_windows().into_values().next())
+    {
+        if let Err(error) = window.set_badge_count(count) {
+            eprintln!("the Dock's count was not updated after closing {label}: {error}");
+        }
+    }
 }
 
 #[cfg(test)]

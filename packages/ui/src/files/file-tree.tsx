@@ -12,6 +12,7 @@
 import type { KeyboardEvent, RefObject } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { LruMap } from '../lib/lru.ts'
 import { changeMarks, NO_MARKS } from './git-states.ts'
 import type { ChangeMarks } from './git-states.ts'
 import type { GitFile } from './shapes.ts'
@@ -60,11 +61,16 @@ export interface FileTreeProps extends FileTreeReaders {
 type Folders = Readonly<Record<string, FolderState | undefined>>
 
 const FAILED: FolderState = { entries: undefined, truncated: false, failed: true }
+/** Remembers expanded folders per project across switches in a bounded LRU. */
+const expandedByProject = new LruMap<string, ReadonlySet<string>>(6)
 
-function useTree(readers: FileTreeReaders, changed: unknown) {
+function useTree(project: string | undefined, readers: FileTreeReaders, changed: unknown) {
+  const key = project ?? ''
   const { list, changes } = readers
   const [folders, setFolders] = useState<Folders>({})
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(
+    () => (key ? expandedByProject.get(key) : undefined) ?? new Set(),
+  )
   const [marks, setMarks] = useState<ChangeMarks>(NO_MARKS)
   /** Reads `dir`; `quiet` keeps what it shows until the answer comes, with no Loading. */
   const read = useCallback(
@@ -76,7 +82,13 @@ function useTree(readers: FileTreeReaders, changed: unknown) {
     },
     [list],
   )
-  useEffect(() => read(''), [read])
+  useEffect(() => {
+    read('')
+    const remembered = key ? expandedByProject.get(key) : undefined
+    if (remembered) {
+      for (const dir of remembered) read(dir, true)
+    }
+  }, [read, key])
   useEffect(() => {
     void changes()
       .then((files) => setMarks(changeMarks(files)))
@@ -96,6 +108,7 @@ function useTree(readers: FileTreeReaders, changed: unknown) {
       const next = new Set(was)
       if (next.has(dir)) next.delete(dir)
       else next.add(dir)
+      if (key) expandedByProject.set(key, next)
       return next
     })
   }
@@ -227,7 +240,7 @@ const opener =
 
 export function FileTree(props: FileTreeProps) {
   const { pick: open, chosen = null, changed, className } = props
-  const tree = useTree(props, changed)
+  const tree = useTree(props.project, props, changed)
   const { folders, expanded, marks, toggle } = tree
   const hands = useTreeHands(props.manage, { open: tree.open, reread: tree.reread, pick: open })
   const drop = useTreeDrop(props.manage, { names: tree.names, reread: tree.reread })

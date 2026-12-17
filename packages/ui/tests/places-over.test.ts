@@ -37,6 +37,8 @@ const row = (over: Partial<MachineRow>): MachineRow => ({
   id: 'm',
   name: 'M',
   status: 'online',
+  tone: 'ok',
+  canSwitch: false,
   word: 'Online',
   said: '',
   ...over,

@@ -13,7 +13,7 @@ import { usePhone } from '../lib/screen.ts'
 /** How far, or how fast, a finger throws a toast away. */
 const DISMISS_PX = 64
 const FLICK_PX_PER_MS = 0.5
-const SETTLE = 'transform 200ms var(--ease-soft), opacity 200ms var(--ease-soft)'
+const SETTLE = 'transform 200ms var(--lx-ease-soft), opacity 200ms var(--lx-ease-soft)'
 
 interface Start {
   readonly x: number

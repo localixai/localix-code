@@ -42,7 +42,7 @@ startErrors()
 applyPreferences()
 followOtherWindows()
 const platform = currentPlatform()
-startPlatform(platform)
+const started = startPlatform(platform)
 const root = createRoot(element())
 const show = (window: ReactNode) => root.render(<StrictMode>{window}</StrictMode>)
 /** The window with no machine yet, when the platform's own machines could not be read. */
@@ -95,5 +95,6 @@ if (platform.thisMachine !== null) {
     browse,
     returns: platform.returns,
     haptics: platform.haptics !== null,
+    cues: started.cues,
   }).then(show, fallBack("this phone's machines"))
 else browserWindow(platform).then(show, fallBack('this computer'))
