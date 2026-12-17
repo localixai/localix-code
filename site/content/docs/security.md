@@ -4,7 +4,9 @@ Which devices may reach your machines, what each may do there, and what leaves a
 
 ## Device trust
 
-The devices of your Localix Account trust each other through its trust log, a list of devices and their keys that the devices sign and the relay only stores. A new device joins only when you approve it on one already in the log, by the six-digit code it shows. `localixd devices` shows the log. A browser is a device of the log too, approved by its code like any other.
+A computer lets in the devices signed in to its own Localix Account, while its Remote Access is on. Nothing is typed or approved: the account service signs each device's token, the relay checks it, and the relay tells the computer that the device is of its account. What this rests on, plainly: the account service and the relay vouch for who is in your account. What a device and a computer say to each other stays sealed end to end, but a relay that lied could bring the computer a device that is not yours.
+
+A computer that should not rest on that says `[relay] admission = "log"` in its `daemon.toml`. It then lets in only the devices of the account's trust log, a list of devices and their keys that the devices sign and the relay only stores. A new device joins only when you approve it on one already in the log, by the six-digit code it shows ([Connect another device](devices.md#approve-a-device)). `localixd devices` shows the devices a computer knows.
 
 ## Access grants
 
@@ -14,7 +16,7 @@ No profile grants a shell. A browser that wants a terminal asks, and the machine
 
 ## Encryption
 
-A device reaches a machine through the relay over a Noise handshake to the key the trust log holds for that machine, then sealed frames. The relay passes frames it cannot read, and a frame it changed, dropped or replayed breaks the stream. [How the relay works](relay.md) says what it can see.
+A device reaches a machine through the relay over a Noise handshake to that machine's key (the one the relay lists for it, or the one the trust log holds where the machine admits by the log), then sealed frames. The relay passes frames it cannot read, and a frame it changed, dropped or replayed breaks the stream. [How the relay works](relay.md) says what it can see.
 
 ## What listens on a machine
 
@@ -45,4 +47,4 @@ Each device keeps its layout, drafts and settings in its own storage. On Android
 
 ## Removing a device
 
-`localixd devices remove <id>` takes a device out of the trust log, and every machine closes its connections. `localixd devices revoke <id>` takes away its grant on one machine.
+Turning Remote Access off on a computer ends every connection from other devices at once. `localixd devices revoke <id>` takes away one device's grant on one machine, and it stays out until you allow it again. Where a trust log is used, `localixd devices remove <id>` takes a device out of it, and every machine of the log closes its connections.

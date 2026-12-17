@@ -11,7 +11,7 @@ A computer is where your projects live and agents do their work. It shows up in 
 | Place | What it needs today |
 | --- | --- |
 | [Mac](mac.md) | An Apple silicon Mac and a Localix Account. The app sets up everything it needs itself. |
-| [VS Code](vscode.md) | VS Code and a Localix Account. The extension sets up what it needs on the same computer. |
+| [VS Code](vscode.md) | VS Code. The extension sets up what it needs on the same computer; a Localix Account is for Remote Access. |
 | [Chrome](chrome.md) | Localix Code on the same computer. |
 | [Android](phone.md) | A 64-bit ARM phone and a Localix Account. Agents run on the phone itself, or on a computer of the account. |
 | [Web](web.md) | A browser and a Localix Account, with a computer of the account whose Remote Access is on. |

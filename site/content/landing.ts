@@ -64,7 +64,7 @@ const CARDS: Card[] = [
   {
     tag: 'Devices',
     title: 'Start on the Mac, look in from your phone',
-    text: 'Sign in on another device and choose the machine: the agent keeps working where it runs, and the device you open catches up. A new device joins by a code you approve, and what passes between your devices is end-to-end encrypted.',
+    text: 'Sign in on another device and choose the machine: the agent keeps working where it runs, and the device you open catches up. Turn on Remote Access on the computer and every device signed in to your account reaches it, with no code; what passes between them is end-to-end encrypted.',
     links: [
       { href: `${DOCS}/devices`, label: 'Connect another device' },
       { href: `${DOCS}/sync`, label: 'How devices sync' },
