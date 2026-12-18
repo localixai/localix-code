@@ -6,7 +6,7 @@ The same window in a browser tab: work sessions, terminals, files, Git and the b
 > #### Connect
 > Sign in and choose a computer with Remote Access enabled.
 >
-> [![Computer list with remote access status](../../public/shots/computers.webp)](../../public/shots/computers.webp)
+> [![The Computers page: two computers online, the MacBook Pro in use with its projects](../../public/shots/computers.webp)](../../public/shots/computers.webp)
 > #### Resume
 > Open a project and follow a card back to its work session.
 >
