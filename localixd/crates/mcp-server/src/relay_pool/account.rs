@@ -10,7 +10,8 @@ use serde_json::json;
 use tokio::sync::{mpsc, oneshot};
 
 use crate::relay_dial::{
-    RelayComputer, ServerKeys, dial_computer, format_computers, list_computers, pick_computer,
+    RelayComputer, SETUP_GUIDE, ServerKeys, dial_computer, format_computers, list_computers,
+    pick_computer,
 };
 
 /// Bounded mailbox depth per account pool actor (S6).
@@ -205,8 +206,8 @@ impl RelayPoolState {
                     .map(|c| format!("{} ({})", c.name, c.device))
                     .collect();
                 Err(format!(
-                    "several computers are online; call `list_computers` or pass `computer` \
-                     (or call `use_workspace`): {}",
+                    "several computers are online; call `workspace(action=\"computers\")`, pass \
+                     `computer`, or call `workspace(action=\"use\")`: {}",
                     names.join(", ")
                 ))
             }
@@ -252,18 +253,24 @@ impl RelayPoolState {
 
 fn no_reachable_error(computers: &[RelayComputer]) -> String {
     if computers.is_empty() {
-        return "no computers are linked to this Localix account yet (start `localixd` on your \
-                computer and sign in)"
-            .to_owned();
+        return SETUP_GUIDE.to_owned();
     }
     if computers
         .iter()
         .any(|c| c.online && c.admission != "account")
     {
         return "your online computer uses trust-log admission; set `admission = \"account\"` \
-                under `[relay]` in daemon.toml for remote MCP access"
+                under `[relay]` in ~/.localixd/daemon.toml and restart localixd for remote MCP \
+                access"
             .to_owned();
     }
-    "none of your computers are online right now; start `localixd` on a computer and try again"
+    if computers.iter().any(|c| !c.remote) {
+        return "none of your computers are reachable because Remote Access is turned off; run \
+                `localixd remote on` on your computer (or turn on Remote Access in Localix Code -> \
+                Settings -> Computers), then call `workspace(action=\"computers\")` again"
+            .to_owned();
+    }
+    "none of your linked computers are online right now; open Localix Code or run `localixd \
+     serve` on a computer (check with `localixd remote status`), then try again"
         .to_owned()
 }

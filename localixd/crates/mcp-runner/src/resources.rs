@@ -1,10 +1,11 @@
 //! Implements [`localixd_mcp::Resources`] for [`DaemonTools`]: serves the built-in
-//! `ui://localix/terminal` MCP App view and the `localix://file/{path}` workspace file template.
+//! `ui://localix/terminal` MCP App view when `ToolSet::Full` is active and the
+//! `localix://file/{path}` workspace file template.
 
 use localixd_contracts::ext::files::FilesReadResult;
 use localixd_mcp::{
     Reading, Resource, ResourceContent, ResourceError, ResourceTemplate, Resources,
-    TERMINAL_APP_URI, terminal_app_content, terminal_app_resource,
+    TERMINAL_APP_URI, ToolSet, terminal_app_content, terminal_app_resource,
 };
 use serde_json::json;
 
@@ -16,7 +17,10 @@ const FILE_URI_PREFIX: &str = "localix://file/";
 
 impl<P: ComputerPool> Resources for DaemonTools<P> {
     fn list(&self) -> Vec<Resource> {
-        vec![terminal_app_resource()]
+        match self.tool_set() {
+            ToolSet::Core => Vec::new(),
+            ToolSet::Full => vec![terminal_app_resource()],
+        }
     }
 
     fn templates(&self) -> Vec<ResourceTemplate> {
@@ -38,7 +42,10 @@ impl<P: ComputerPool> Resources for DaemonTools<P> {
 impl<P: ComputerPool> DaemonTools<P> {
     async fn read_resource(&self, uri: String) -> Result<ResourceContent, ResourceError> {
         if uri == TERMINAL_APP_URI {
-            return Ok(terminal_app_content());
+            return match self.tool_set() {
+                ToolSet::Full => Ok(terminal_app_content()),
+                ToolSet::Core => Err(ResourceError::NotFound(uri)),
+            };
         }
         let Some(raw) = uri.strip_prefix(FILE_URI_PREFIX) else {
             return Err(ResourceError::NotFound(uri));
@@ -108,15 +115,17 @@ fn decode_percent(input: &str) -> String {
     let mut out = Vec::with_capacity(bytes.len());
     let mut idx = 0_usize;
     while idx < bytes.len() {
-        if bytes[idx] == b'%'
-            && idx + 2 < bytes.len()
-            && let (Some(hi), Some(lo)) = (hex_val(bytes[idx + 1]), hex_val(bytes[idx + 2]))
+        if bytes.get(idx) == Some(&b'%')
+            && let (Some(&hi_b), Some(&lo_b)) = (bytes.get(idx + 1), bytes.get(idx + 2))
+            && let (Some(hi), Some(lo)) = (hex_val(hi_b), hex_val(lo_b))
         {
             out.push((hi << 4) | lo);
             idx += 3;
             continue;
         }
-        out.push(bytes[idx]);
+        if let Some(&b) = bytes.get(idx) {
+            out.push(b);
+        }
         idx += 1;
     }
     String::from_utf8(out).unwrap_or_else(|_| input.to_owned())

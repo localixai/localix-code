@@ -11,6 +11,28 @@ use serde::Deserialize;
 /// Maximum bytes read from `GET /v1/computers` (S6).
 const LIST_LIMIT_BYTES: u64 = 256 * 1024;
 
+/// Actionable first-time setup instructions returned when an account has no linked computers yet,
+/// so any MCP client agent can guide the user step by step.
+pub(crate) const SETUP_GUIDE: &str = "\
+No computers are linked to this Localix account yet. To connect a computer:
+
+1. macOS (desktop app — Localix Code):
+   - Install: `curl -fsSL https://raw.githubusercontent.com/localixai/localix-code/main/install.sh | sh`
+     or download `Localix-Code-macos.dmg` from https://github.com/localixai/localix-code/releases/latest
+   - Open Localix Code, sign in to the same Localix Account (GitHub or Google), and turn on Remote Access (Settings -> Computers, or the globe icon).
+
+2. Linux server, VPS, or CLI-only Mac (`localixd`):
+   - Install and sign in: `curl -fsSL https://dl.localix.ai/install.sh | sh`
+     (on a headless machine, open the printed link and enter the code; to sign in again later, run `localixd login --code`)
+   - Enable Remote Access: `localixd remote on` (check with `localixd remote status`)
+
+Requirements:
+- Sign in to the same Localix Account used to connect this MCP client.
+- Keep `[relay] admission = \"account\"` in `~/.localixd/daemon.toml` (the default).
+- Docs: localix.ai/code/docs/getting-started and localix.ai/code/docs/mcp
+
+Once setup finishes, call `workspace(action=\"computers\")` again to confirm the computer is online.";
+
 /// One computer entry returned by `GET /v1/computers`.
 #[derive(Clone, Debug)]
 pub(crate) struct RelayComputer {
@@ -105,11 +127,7 @@ pub(crate) fn pick_computer<'a>(
         [one] => Ok(one),
         [] => {
             if computers.is_empty() {
-                return Err(
-                    "no computers are connected to this Localix account yet (start `localixd` on \
-                     your computer and sign in)"
-                        .to_owned(),
-                );
+                return Err(SETUP_GUIDE.to_owned());
             }
             let names: Vec<String> = computers
                 .iter()
@@ -140,9 +158,7 @@ pub(crate) fn format_computers(
     cwds: &BTreeMap<Option<String>, String>,
 ) -> String {
     if computers.is_empty() {
-        return "No computers are linked to this Localix account yet. Install and start `localixd` \
-                on a computer and sign in with `localixd login`."
-            .to_owned();
+        return SETUP_GUIDE.to_owned();
     }
     let mut out = String::new();
     for computer in computers {

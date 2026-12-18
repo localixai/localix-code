@@ -9,7 +9,8 @@ use localixd_mcp::{Calling, Progress, Tool, ToolCall, ToolResult, Tools, Unknown
 
 use crate::client::RpcCallError;
 use crate::pool::{ComputerPool, Target};
-use crate::{files, shell, terminals, workspace};
+use crate::shell::BashRequest;
+use crate::{jobs, patch, shell, terminals, workspace};
 
 /// MCP tool provider backed by any [`ComputerPool`] of `localixd serve` computers.
 pub struct DaemonTools<P> {
@@ -33,6 +34,10 @@ impl<P> DaemonTools<P> {
     pub(crate) const fn pool(&self) -> &P {
         &self.pool
     }
+
+    pub(crate) const fn tool_set(&self) -> ToolSet {
+        self.tools
+    }
 }
 
 impl<P: ComputerPool> DaemonTools<P> {
@@ -46,13 +51,13 @@ impl<P: ComputerPool> DaemonTools<P> {
             Err(Refusal::UnknownTool) => return Err(UnknownTool),
             Err(Refusal::BadArguments(why)) => return Ok(ToolResult::error(why)),
         };
-        if routed.invocation == Invocation::ListComputers {
+        if routed.invocation == Invocation::WorkspaceComputers {
             return Ok(match self.pool.list_computers().await {
                 Ok(text) => ToolResult::text(text),
                 Err(why) => ToolResult::error(why),
             });
         }
-        if let Invocation::UseWorkspace { project, path } = routed.invocation {
+        if let Invocation::WorkspaceUse { project, path } = routed.invocation {
             return Ok(
                 match workspace::use_workspace(&self.pool, routed.computer, project, path).await {
                     Ok(result) => result,
@@ -93,38 +98,61 @@ async fn run_on(
     progress: Option<&Progress<'_>>,
 ) -> Result<ToolResult, RpcCallError> {
     match invocation {
-        Invocation::ListComputers | Invocation::UseWorkspace { .. } => {
+        Invocation::WorkspaceComputers | Invocation::WorkspaceUse { .. } => {
             Ok(ToolResult::error("unexpected workspace dispatch"))
         }
-        Invocation::ListProjects => workspace::list_projects(target).await,
-        Invocation::SearchFiles { query, path, limit } => {
-            files::search(target, &query, path.as_deref(), limit).await
-        }
-        Invocation::SystemInfo => Ok(format_system_info(target)),
-        Invocation::Shell {
+        Invocation::WorkspaceProjects => workspace::list_projects(target).await,
+        Invocation::WorkspaceInfo => Ok(format_system_info(target)),
+        Invocation::Bash {
             command,
-            cwd,
+            workdir,
             timeout_secs,
-        } => shell::run(target, &command, cwd.as_deref(), timeout_secs, progress).await,
-        Invocation::ReadFile {
-            path,
-            offset,
-            limit,
-        } => files::read(target, &path, offset, limit).await,
-        Invocation::WriteFile { path, content } => files::write(target, &path, &content).await,
-        Invocation::EditFile {
-            path,
-            old_text,
-            new_text,
-            replace_all,
-        } => files::edit(target, &path, &old_text, &new_text, replace_all).await,
-        Invocation::ListDirectory { path } => files::list(target, path.as_deref()).await,
+            run_in_background,
+            description,
+        } => {
+            shell::run(
+                target,
+                BashRequest {
+                    command: &command,
+                    workdir: workdir.as_deref(),
+                    timeout_secs,
+                    run_in_background,
+                    description: description.as_deref(),
+                },
+                progress,
+            )
+            .await
+        }
+        Invocation::ApplyPatch { patch: raw } => patch::apply(target, &raw).await,
+        Invocation::JobsList => jobs::list(target).await,
+        Invocation::JobsRead { job_id, lines } => jobs::read(target, &job_id, lines).await,
+        Invocation::JobsWait {
+            job_id,
+            timeout_secs,
+        } => jobs::wait(target, &job_id, timeout_secs, progress).await,
+        Invocation::JobsStop { job_id } => jobs::stop(target, &job_id).await,
+        Invocation::JobsMonitor {
+            command,
+            workdir,
+            every_secs,
+            timeout_secs,
+        } => {
+            jobs::monitor(
+                target,
+                &command,
+                workdir.as_deref(),
+                every_secs,
+                timeout_secs,
+                progress,
+            )
+            .await
+        }
         Invocation::TerminalOpen {
-            cwd,
+            workdir,
             command,
             cols,
             rows,
-        } => terminals::open(target, cwd.as_deref(), command.as_deref(), cols, rows).await,
+        } => terminals::open(target, workdir.as_deref(), command.as_deref(), cols, rows).await,
         Invocation::TerminalInput {
             terminal_id,
             text,

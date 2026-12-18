@@ -9,6 +9,7 @@ pub mod error;
 pub mod instructions;
 pub mod message;
 pub mod output;
+pub mod patch;
 pub mod resource;
 pub mod serve;
 pub mod text;

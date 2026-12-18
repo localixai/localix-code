@@ -95,8 +95,8 @@ pub(super) fn append_entries(out: &mut String, listed: &FilesListResult) {
 
 pub(super) fn format_projects(target: &Target, projects: &[Project]) -> String {
     if projects.is_empty() {
-        return "No projects listed yet on this computer. Pass `path` to `use_workspace` to open \
-                a directory."
+        return "No projects listed yet on this computer. Pass `path` to `workspace(action=\"use\")` \
+                to open a directory."
             .to_owned();
     }
     let active = target.cwd.as_deref();

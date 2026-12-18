@@ -1,30 +1,37 @@
-//! Core MCP tool definitions (`list_computers`, `list_projects`, `use_workspace`, `search_files`,
-//! `list_directory`, `read_file`, `write_file`, `edit_file`, `shell`, `system_info`).
+//! Core MCP tool definitions (`workspace`, `bash`, `apply_patch`, `jobs`).
 
 use serde_json::{Value, json};
 
-use crate::catalog::schemas::{shell_output, system_info_output};
-use crate::catalog::{MAX_SEARCH_LIMIT, MAX_TIMEOUT_SECS};
-use crate::resource::TERMINAL_APP_URI;
-use crate::tool::{Effect, Tool, ToolUi};
+use crate::catalog::schemas::bash_output;
+use crate::catalog::{MAX_MONITOR_EVERY_SECS, MAX_TIMEOUT_SECS};
+use crate::tool::{Effect, Tool};
 
-pub(crate) const BASE_INSTRUCTIONS: &str = "These tools act on a person's own computers through \
-localixd, with their files, programs and credentials. Start by calling `list_projects` or \
-`use_workspace` to select a project or directory: `use_workspace` sets the active working \
-directory for subsequent calls, warms fast file search, and returns the directory layout, git \
-branch summary and any project instruction files (`AGENTS.md`, etc.) from the repository root \
-down to the working directory. Once a workspace is active, pass relative paths to `search_files`, \
-`list_directory`, `read_file`, `write_file`, `edit_file` and `shell` (omitting `cwd` or `path` \
-uses the active working directory; `~` expands to the home directory). Use `search_files` to find \
-files by name; use `shell` for builds, tests, git and content search (`rg`, `grep`). Access \
-follows the computer's `access.toml` grants. Do not delete, overwrite or send anything the person \
-did not ask for.";
+pub(crate) const BASE_INSTRUCTIONS: &str = "These tools act directly on a person's own computers \
+(Mac, Linux, or remote servers) through localixd, with their files, programs and credentials. The \
+tool set is intentionally minimal: start with `workspace` to list computers/projects, check \
+hardware specs, or select an active project/directory (returns directory layout, git branch \
+summary and project instruction files such as `AGENTS.md`). Use `bash` for live system checks \
+(free memory/RAM, disk space, CPU, battery, processes, network), reading files (`cat`, `sed -n`, \
+`head`), searching (`rg`, `grep`, `find`), builds, tests and git; long-running commands can be \
+started with `run_in_background: true` (or move to the background after `timeout_seconds`) and \
+managed via `jobs`. Use `apply_patch` for atomic multi-file creates, edits, moves and deletes \
+(`*** Begin Patch` ... `*** End Patch`). Access follows the computer's `access.toml` grants. Do \
+not delete, overwrite or send anything the person did not ask for.";
 
-pub(crate) const MULTI_INSTRUCTIONS: &str = "Call `list_computers` to see this computer and every \
-other connected computer of the signed-in account. Call `use_workspace(computer=...)` to switch \
-the active computer (each computer remembers its own working directory independently), or pass \
-`computer` on a single call for a one-off lookup without switching. Remote calls travel \
-end-to-end encrypted through the Localix relay.";
+pub(crate) const MULTI_INSTRUCTIONS: &str = "Call `workspace(action=\"computers\")` to see this \
+computer and every other connected computer of the signed-in account. Call \
+`workspace(action=\"use\", computer=...)` to switch the active computer (each computer remembers \
+its own working directory independently), or pass `computer` on a single call for a one-off \
+action without switching. Remote calls travel end-to-end encrypted through the Localix relay. \
+If no computers are linked or online yet, guide the user through first-time setup on the \
+computer they want to reach: on macOS, install Localix Code \
+(`curl -fsSL https://raw.githubusercontent.com/localixai/localix-code/main/install.sh | sh` or \
+download `Localix-Code-macos.dmg` from `https://github.com/localixai/localix-code/releases/latest`), \
+open the app, sign in to the same Localix Account, and turn on Remote Access (Settings -> \
+Computers, or the globe icon); on Linux servers or headless machines, run \
+`curl -fsSL https://dl.localix.ai/install.sh | sh` and `localixd remote on` (signing in with the \
+printed link/code, or `localixd login --code` later). Once online, call \
+`workspace(action=\"computers\")` again to verify.";
 
 pub(crate) fn schema(properties: Value, required: &[&str]) -> Value {
     let mut object = serde_json::Map::new();
@@ -59,215 +66,170 @@ pub(crate) fn plain_tool(
     }
 }
 
-pub(crate) fn list_computers() -> Tool {
-    plain_tool(
-        "list_computers",
-        "List connected computers",
-        "List this computer and the signed-in account's other computers reachable through the \
-         Localix relay, marking `[this]` and `[active]`.",
-        schema(json!({}), &[]),
-        Effect::Reads,
-        false,
-    )
-}
-
-pub(crate) fn definitions() -> Vec<Tool> {
+pub(crate) fn definitions(multi_computer: bool) -> Vec<Tool> {
     vec![
-        list_projects_tool(),
-        use_workspace_tool(),
-        search_files_tool(),
-        list_directory_tool(),
-        read_file_tool(),
-        write_file_tool(),
-        edit_file_tool(),
-        shell_tool(),
-        system_info_tool(),
+        workspace_tool(multi_computer),
+        bash_tool(),
+        apply_patch_tool(),
+        jobs_tool(),
     ]
 }
 
-fn list_projects_tool() -> Tool {
+fn workspace_tool(multi_computer: bool) -> Tool {
+    let actions: &[&str] = if multi_computer {
+        &["computers", "projects", "use", "info"]
+    } else {
+        &["projects", "use", "info"]
+    };
     plain_tool(
-        "list_projects",
-        "List known projects",
-        "List pinned and recent projects known to localixd on the target computer (filtered by \
-         access grants), showing each project's name and path for `use_workspace`.",
-        schema(json!({}), &[]),
-        Effect::Reads,
-        false,
-    )
-}
-
-fn use_workspace_tool() -> Tool {
-    plain_tool(
-        "use_workspace",
-        "Select active workspace",
-        "Switch the active computer, project and/or working directory for subsequent tool calls, \
-         warm fast file search, and return an orientation snapshot (git branch summary, top-level \
-         entries and project instruction files from the repo root to cwd). Call with no arguments \
-         to inspect the current workspace; call with only `computer` to switch machines and list \
-         that machine's projects.",
+        "workspace",
+        "Inspect the user's computers and workspaces",
+        "Access the user's own computers (Mac, Linux, remote servers) connected via Localix. Use \
+         this to see which machines are online, check hardware specs (hostname, OS, CPU count, \
+         total RAM — use `bash` for live free memory, disk space, CPU load, or processes), list \
+         projects, or switch the active computer and working directory. Actions: \
+         `computers` (list reachable computers, marking `[this]` and `[active]`), \
+         `projects` (list pinned and recent projects known to localixd), \
+         `use` (switch active computer, project, and/or working directory; warms file search and \
+         returns git branch summary, top-level entries, and project instruction files), \
+         `info` (describe hostname, OS, architecture, CPUs, total memory, and active working \
+         directory).",
         schema(
             json!({
+                "action": {
+                    "type": "string",
+                    "enum": actions,
+                    "description": "Operation to perform.",
+                },
                 "project": {
                     "type": "string",
-                    "description": "Project name or path from `list_projects`.",
+                    "description": "For `use`: project name or path from `workspace(action=\"projects\")`.",
                 },
-                "path": path(
-                    "Directory path (absolute, `~`, or relative to current/project cwd). \
-                     Combine with `project` to enter a subfolder of that project.",
-                ),
+                "path": path("For `use`: directory path (absolute, `~`, or relative to current/project cwd)."),
             }),
-            &[],
+            &["action"],
         ),
         Effect::Reads,
         false,
     )
 }
 
-fn search_files_tool() -> Tool {
-    plain_tool(
-        "search_files",
-        "Search files by name",
-        "Fast filename search over localixd's warm project index (up to 200,000 files). Pass an \
-         empty `query` to list the shortest paths. Searches the active working directory when \
-         `path` is omitted.",
-        schema(
+fn bash_tool() -> Tool {
+    Tool {
+        name: "bash",
+        title: "Run a command on the user's computer",
+        description: "Run a non-interactive shell command (`sh -c`) directly on the user's own \
+            computer (Mac, Linux, or remote server) via Localix in the active working directory \
+            (or `workdir`). Use this whenever the user asks about or wants to act on their \
+            machine: check live system status (free memory/RAM, disk space, CPU load, battery, \
+            running processes, network), read or search files (`cat`, `sed -n`, `head`, `rg`, \
+            `grep`, `find`), run builds, tests, git, or scripts. Returns exit code, wall time and \
+            rendered output (repeated lines collapsed, long output trimmed to start and end). A \
+            command started with `run_in_background: true` — or still running after \
+            `timeout_seconds` (except `sleep`, which is terminated) — stays alive in `localixd` \
+            and returns a `job_id` managed via `jobs`.",
+        input_schema: schema(
             json!({
-                "query": {
-                    "type": "string",
-                    "description": "Filename substring or fuzzy query (empty lists shortest paths).",
-                },
-                "path": path("Directory to search. Active working directory when absent."),
-                "limit": {
+                "command": { "type": "string", "description": "Shell command line to run." },
+                "workdir": path("Directory to run in. Active working directory when absent."),
+                "timeout_seconds": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": MAX_SEARCH_LIMIT,
-                    "description": "Maximum matches to return. 50 when absent.",
+                    "maximum": MAX_TIMEOUT_SECS,
+                    "description": "Maximum seconds to wait before moving to background. 120 when absent.",
+                },
+                "run_in_background": {
+                    "type": "boolean",
+                    "description": "Start the command in the background immediately and return a `job_id`. False when absent.",
+                },
+                "description": {
+                    "type": "string",
+                    "description": "Optional short label for a background job.",
                 },
             }),
-            &["query"],
+            &["command"],
         ),
-        Effect::Reads,
-        false,
-    )
+        output_schema: Some(bash_output()),
+        effect: Effect::Changes,
+        open_world: true,
+        ui: None,
+    }
 }
 
-fn list_directory_tool() -> Tool {
+fn apply_patch_tool() -> Tool {
     plain_tool(
-        "list_directory",
-        "List a directory",
-        "List what a directory holds: folders end with `/`, files show size in bytes, symbolic \
-         links are marked. Lists the active working directory when `path` is omitted.",
-        schema(
-            json!({ "path": path("Directory to list. Active working directory when absent.") }),
-            &[],
-        ),
-        Effect::Reads,
-        false,
-    )
-}
-
-fn read_file_tool() -> Tool {
-    plain_tool(
-        "read_file",
-        "Read a file",
-        "Read a UTF-8 text file and return its lines prefixed with 1-based line numbers. Relative \
-         paths resolve against the active working directory.",
+        "apply_patch",
+        "Edit files on the user's computer",
+        "Create, update, move, or delete one or more UTF-8 files atomically on the user's own \
+         computer (Mac, Linux, or remote server) via Localix using a patch (`*** Begin Patch` ... \
+         `*** End Patch` with `*** Add File: <path>`, `*** Update File: <path>` + optional \
+         `*** Move to: <new_path>`, and `*** Delete File: <path>`). Every file is validated \
+         before any write happens; if a hunk does not match, no file changes and the nearest file \
+         lines are returned. Relative paths resolve against the active working directory and \
+         follow `access.toml` grants.",
         schema(
             json!({
-                "path": path("File to read (relative to active working directory, `~`, or absolute)."),
-                "offset": { "type": "integer", "minimum": 1, "description": "First 1-based line to return." },
-                "limit": { "type": "integer", "minimum": 1, "description": "Maximum lines to return. 2000 when absent." },
+                "patch": {
+                    "type": "string",
+                    "description": "Patch text starting with `*** Begin Patch` and ending with `*** End Patch`.",
+                },
             }),
-            &["path"],
-        ),
-        Effect::Reads,
-        false,
-    )
-}
-
-fn write_file_tool() -> Tool {
-    plain_tool(
-        "write_file",
-        "Write a file",
-        "Write a file whole: create it (with missing parent directories) or replace its content \
-         atomically. To change part of a file use `edit_file`. Relative paths resolve against the \
-         active working directory.",
-        schema(
-            json!({
-                "path": path("File to write (relative to active working directory, `~`, or absolute)."),
-                "content": { "type": "string", "description": "The file's whole new content." },
-            }),
-            &["path", "content"],
-        ),
-        Effect::Replaces,
-        false,
-    )
-}
-
-fn edit_file_tool() -> Tool {
-    plain_tool(
-        "edit_file",
-        "Edit a file",
-        "Replace `old_text` with `new_text` in a file using optimistic locking. `old_text` must \
-         match exactly and occur once unless `replace_all` is true. On ambiguity or mismatch, \
-         returns the matching or closest line numbers to copy from.",
-        schema(
-            json!({
-                "path": path("File to edit (relative to active working directory, `~`, or absolute)."),
-                "old_text": { "type": "string", "description": "Exact text to find." },
-                "new_text": { "type": "string", "description": "Replacement text." },
-                "replace_all": { "type": "boolean", "description": "Replace every occurrence. False when absent." },
-            }),
-            &["path", "old_text", "new_text"],
+            &["patch"],
         ),
         Effect::Changes,
         false,
     )
 }
 
-fn shell_tool() -> Tool {
-    Tool {
-        name: "shell",
-        title: "Run a shell command",
-        description: "Run a command line in the active working directory (or `cwd`) and return \
-            its exit code, wall time and rendered output (repeated lines collapsed, long output \
-            trimmed to start and end). Use it for builds, tests, git and content search (`rg`, \
-            `grep`). Each call starts a fresh shell. A command still running after \
-            `timeout_seconds` is terminated with its process group.",
-        input_schema: schema(
+fn jobs_tool() -> Tool {
+    plain_tool(
+        "jobs",
+        "Manage background jobs on the user's computer",
+        "Manage background commands started by `bash` and run condition monitors on the user's \
+         own computer (Mac, Linux, or remote server) via Localix. Actions: \
+         `list` (list running and finished jobs on the computer), \
+         `read` (read recent output and status for `job_id`), \
+         `wait` (wait up to `timeout_seconds` for `job_id` to exit and return its output), \
+         `stop` (terminate `job_id` and its process group), \
+         `monitor` (run `command` every `every_seconds` until it exits 0 or `timeout_seconds` elapses).",
+        schema(
             json!({
-                "command": { "type": "string", "description": "The command line to run." },
-                "cwd": path("Directory to run in. Active working directory when absent."),
+                "action": {
+                    "type": "string",
+                    "enum": ["list", "read", "wait", "stop", "monitor"],
+                    "description": "Job operation to perform.",
+                },
+                "job_id": {
+                    "type": "string",
+                    "description": "For `read`, `wait`, `stop`: job id from `bash` or `jobs(action=\"list\")`.",
+                },
+                "lines": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10_000,
+                    "description": "For `read`: maximum history lines to return. 200 when absent.",
+                },
+                "command": {
+                    "type": "string",
+                    "description": "For `monitor`: quick check command repeated until exit code 0.",
+                },
+                "workdir": path("For `monitor`: working directory. Active working directory when absent."),
+                "every_seconds": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": MAX_MONITOR_EVERY_SECS,
+                    "description": "For `monitor`: interval between checks in seconds. 10 when absent.",
+                },
                 "timeout_seconds": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": MAX_TIMEOUT_SECS,
-                    "description": "Maximum seconds to wait. 120 when absent.",
+                    "description": "For `wait` (default 30) or `monitor` (default 300): maximum seconds to wait.",
                 },
             }),
-            &["command"],
+            &["action"],
         ),
-        output_schema: Some(shell_output()),
-        effect: Effect::Changes,
-        open_world: true,
-        ui: Some(ToolUi {
-            resource_uri: TERMINAL_APP_URI,
-            visibility: None,
-        }),
-    }
-}
-
-fn system_info_tool() -> Tool {
-    Tool {
-        name: "system_info",
-        title: "Describe the computer",
-        description: "Return the computer's name, hostname, operating system, architecture, \
-            CPUs, memory, home directory and active working directory.",
-        input_schema: schema(json!({}), &[]),
-        output_schema: Some(system_info_output()),
-        effect: Effect::Reads,
-        open_world: false,
-        ui: None,
-    }
+        Effect::Changes,
+        true,
+    )
 }

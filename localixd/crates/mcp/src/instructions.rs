@@ -89,7 +89,7 @@ pub fn format_instruction_block(path: &str, text: &str, limit: usize) -> Option<
     if omitted > 0 {
         let _infallible = write!(
             block,
-            "\n[{omitted} more bytes not shown: call `read_file` on `{path}` for the rest]"
+            "\n[{omitted} more bytes not shown: read `{path}` with `bash` for the rest]"
         );
     }
     block.push_str("\n</project_instructions>");

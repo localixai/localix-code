@@ -32,8 +32,8 @@ pub(crate) async fn open(
             Some(base) => base.to_owned(),
             None => {
                 return Ok(ToolResult::error(
-                    "no active working directory or home directory: call `use_workspace` or pass \
-                     `cwd` explicitly",
+                    "no active working directory or home directory: call `workspace(action=\"use\")` \
+                     or pass `workdir` explicitly",
                 ));
             }
         },

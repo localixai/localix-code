@@ -43,8 +43,8 @@ pub fn resolve_path(raw: &str, base: Option<&str>, home: Option<&str>) -> Result
             .filter(|dir| !dir.is_empty())
             .or_else(|| home.filter(|dir| !dir.is_empty()))
             .ok_or_else(|| {
-                "no active working directory or home directory: call `use_workspace` or pass an \
-                 absolute path"
+                "no active working directory or home directory: call `workspace(action=\"use\")` \
+                 or pass an absolute path"
                     .to_owned()
             })?;
         format!("{}/{raw}", root.trim_end_matches('/'))

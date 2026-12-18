@@ -261,7 +261,7 @@ async fn check_structured_outputs(http: &HttpClient, resource: &str, token: &str
             "jsonrpc": "2.0",
             "id": 108,
             "method": "tools/call",
-            "params": { "name": "system_info", "arguments": {} }
+            "params": { "name": "workspace", "arguments": { "action": "info" } }
         }),
     )
     .await;
@@ -277,14 +277,15 @@ async fn check_structured_outputs(http: &HttpClient, resource: &str, token: &str
             "jsonrpc": "2.0",
             "id": 109,
             "method": "tools/call",
-            "params": { "name": "shell", "arguments": { "command": "cat hello.txt" } }
+            "params": { "name": "bash", "arguments": { "command": "cat hello.txt" } }
         }),
     )
     .await;
     assert_eq!(status, 200, "{sh}");
     let sc = &sh["result"]["structuredContent"];
-    assert_eq!(sc["kind"], "shell");
+    assert_eq!(sc["kind"], "bash");
+    assert_eq!(sc["status"], "exited");
     assert_eq!(sc["exit_code"], 0);
-    assert_eq!(sc["timed_out"], false);
+    assert!(sc["job_id"].is_null());
     assert!(sc["output"].as_str().unwrap().contains("gamma"));
 }

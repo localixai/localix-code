@@ -1,0 +1,63 @@
+//! Fuzzy line-sequence search for patch hunks: exact match first, then trailing whitespace,
+//! indentation, and Unicode punctuation normalization.
+
+use std::cmp::Reverse;
+
+/// Finds the first index at or after `start` where `lines` matches `pattern`.
+///
+/// When `eof` is true, checks the end of the file first before falling back to scanning from
+/// `start`.
+pub(super) fn seek(lines: &[&str], pattern: &[String], start: usize, eof: bool) -> Option<usize> {
+    if pattern.is_empty() {
+        return Some(start);
+    }
+    let last = lines.len().checked_sub(pattern.len())?;
+    let first = if eof { last.max(start) } else { start };
+    let mut starts = std::iter::once(first).chain((first != start).then_some(start));
+    let comparators: [fn(&str, &str) -> bool; 4] = [
+        |a, b| a == b,
+        |a, b| a.trim_end() == b.trim_end(),
+        |a, b| a.trim() == b.trim(),
+        |a, b| plain(a).eq(plain(b)),
+    ];
+    starts.find_map(|from| {
+        comparators.iter().find_map(|same| {
+            (from..=last).find(|&at| {
+                lines
+                    .get(at..at.saturating_add(pattern.len()))
+                    .is_some_and(|run| run.iter().zip(pattern).all(|(a, b)| same(a, b)))
+            })
+        })
+    })
+}
+
+/// Finds the starting index whose trimmed lines share the highest match count with `pattern`.
+pub(super) fn nearest(lines: &[&str], pattern: &[String]) -> Option<usize> {
+    let span = pattern.len().min(lines.len());
+    if span == 0 {
+        return None;
+    }
+    (0..=lines.len().saturating_sub(span))
+        .map(|at| {
+            let run = lines.get(at..at.saturating_add(span)).unwrap_or_default();
+            let alike = run
+                .iter()
+                .zip(pattern)
+                .filter(|(a, b)| a.trim() == b.trim())
+                .count();
+            (alike, at)
+        })
+        .filter(|&(alike, _)| alike > 0)
+        .max_by_key(|&(alike, at)| (alike, Reverse(at)))
+        .map(|(_, at)| at)
+}
+
+fn plain(line: &str) -> impl Iterator<Item = char> + '_ {
+    line.trim().chars().map(|ch| match ch {
+        '\u{2010}'..='\u{2015}' | '\u{2212}' => '-',
+        '\u{2018}'..='\u{201B}' => '\'',
+        '\u{201C}'..='\u{201F}' => '"',
+        '\u{00A0}' | '\u{2002}'..='\u{200A}' | '\u{202F}' | '\u{205F}' | '\u{3000}' => ' ',
+        other => other,
+    })
+}

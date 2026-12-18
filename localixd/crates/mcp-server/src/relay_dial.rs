@@ -4,7 +4,9 @@
 
 mod list;
 
-pub(crate) use list::{RelayComputer, format_computers, list_computers, pick_computer};
+pub(crate) use list::{
+    RelayComputer, SETUP_GUIDE, format_computers, list_computers, pick_computer,
+};
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -45,7 +47,18 @@ pub(crate) async fn dial_computer(
     computer: &RelayComputer,
 ) -> Result<Target, String> {
     if !computer.online {
-        return Err(format!("computer `{}` is offline", computer.name));
+        if !computer.remote {
+            return Err(format!(
+                "computer `{}` has Remote Access turned off; run `localixd remote on` on that \
+                 machine or enable Remote Access in Localix Code (Settings -> Computers)",
+                computer.name
+            ));
+        }
+        return Err(format!(
+            "computer `{}` is offline; open Localix Code or run `localixd serve` on that machine \
+             (check with `localixd remote status`)",
+            computer.name
+        ));
     }
     let Some(peer_noise) = computer.noise else {
         return Err(format!(

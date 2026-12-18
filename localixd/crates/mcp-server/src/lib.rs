@@ -113,13 +113,17 @@ pub fn build_router(config: Config, device: Arc<DeviceKey>, noise: Arc<KeyPair>)
         http_client,
         ServerKeys { device, noise },
     );
+    let extensions = match config.tools {
+        localixd_mcp::ToolSet::Core => Vec::new(),
+        localixd_mcp::ToolSet::Full => vec![ui_extension()],
+    };
     let info = ServerInfo {
         name: "localix-computer",
         title: "Localix Computer",
         version: env!("CARGO_PKG_VERSION"),
         instructions: catalog::instructions(config.tools, true),
         has_resources: true,
-        extensions: vec![ui_extension()],
+        extensions,
     };
     let path = config.path.clone();
     let metadata_path = config.metadata_path.clone();

@@ -103,13 +103,17 @@ pub async fn serve(
     lines: Lines,
 ) -> Result<(), String> {
     let multi = !config.local_only;
+    let extensions = match config.tools {
+        ToolSet::Core => Vec::new(),
+        ToolSet::Full => vec![ui_extension()],
+    };
     let info = ServerInfo {
         name: "localixd",
         title: "Localix Computers",
         version: env!("CARGO_PKG_VERSION"),
         instructions: catalog::instructions(config.tools, multi),
         has_resources: true,
-        extensions: vec![ui_extension()],
+        extensions,
     };
     let initial = InitialWorkspace {
         machine: config.default_machine,

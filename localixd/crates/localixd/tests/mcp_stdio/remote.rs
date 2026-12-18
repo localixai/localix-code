@@ -1,5 +1,5 @@
 //! Remote E2E through the real in-process Localix Code relay (`Noise_IK`), remote
-//! `use_workspace` context & per-computer `cwd` isolation, live `access.toml` enforcement, and
+//! `workspace` context & per-computer `cwd` isolation, live `access.toml` enforcement, and
 //! automatic `localixd serve` startup on a fresh home folder.
 
 use std::path::Path;
@@ -16,7 +16,7 @@ use crate::harness::McpProc;
 fn autostart_reaches_local_serve_without_prestart() {
     let home = Home::new();
     let mut mcp = McpProc::spawn(home.path(), &[]);
-    let (info, err) = mcp.call_tool("system_info", &json!({}));
+    let (info, err) = mcp.call_tool("workspace", &json!({ "action": "info" }));
     assert!(!err, "{info}");
     assert!(info.contains("localixd:"), "{info}");
     let stop = serve::run(Path::new(env!("CARGO_BIN_EXE_localixd")), &home, &["stop"]).unwrap();
@@ -50,13 +50,14 @@ fn remote_machine_e2e_and_access_control_through_relay() {
     let remote_file = remote_dir.path().join("remote.txt");
 
     let mut mcp = McpProc::spawn(local_home.path(), &[]);
-    let (computers, err) = mcp.call_tool("list_computers", &json!({}));
+    let (computers, err) = mcp.call_tool("workspace", &json!({ "action": "computers" }));
     assert!(!err, "{computers}");
     assert!(computers.contains(&remote_id), "{computers}");
 
     let (ws, err) = mcp.call_tool(
-        "use_workspace",
+        "workspace",
         &json!({
+            "action": "use",
             "computer": remote_id,
             "path": remote_dir.path().display().to_string(),
         }),
@@ -65,16 +66,15 @@ fn remote_machine_e2e_and_access_control_through_relay() {
     assert!(ws.contains("[remote]"), "{ws}");
     assert!(ws.contains("Remote prod rule."), "{ws}");
 
-    // Relative paths and omitted `computer` now execute on `prod-box` inside `remote_dir`.
-    let (written, err) = mcp.call_tool(
-        "write_file",
-        &json!({
-            "path": "remote.txt",
-            "content": "encrypted-over-relay\n",
-        }),
-    );
+    let add = "\
+*** Begin Patch
+*** Add File: remote.txt
++encrypted-over-relay
+*** End Patch
+";
+    let (written, err) = mcp.call_tool("apply_patch", &json!({ "patch": add }));
     assert!(!err, "{written}");
-    assert!(written.contains("to remote.txt on "), "{written}");
+    assert!(written.contains("A remote.txt"), "{written}");
     assert_eq!(
         std::fs::read_to_string(&remote_file).unwrap(),
         "encrypted-over-relay\n"
@@ -82,16 +82,17 @@ fn remote_machine_e2e_and_access_control_through_relay() {
 
     // One-off call on `local` does not switch the active computer or clobber remote cwd.
     let (local_read, err) = mcp.call_tool(
-        "read_file",
+        "bash",
         &json!({
             "computer": "local",
-            "path": local_dir.path().join("local.txt").display().to_string(),
+            "workdir": local_dir.path().display().to_string(),
+            "command": "cat local.txt",
         }),
     );
     assert!(!err, "{local_read}");
     assert!(local_read.contains("local-only"), "{local_read}");
 
-    let (sh, err) = mcp.call_tool("shell", &json!({ "command": "cat remote.txt" }));
+    let (sh, err) = mcp.call_tool("bash", &json!({ "command": "cat remote.txt" }));
     assert!(!err, "{sh}");
     assert!(sh.contains("Exit code: 0"), "{sh}");
     assert!(sh.contains("encrypted-over-relay"), "{sh}");
@@ -122,7 +123,7 @@ fn assert_remote_access_denial(bin: &Path, remote_home: &Home, mcp: &mut McpProc
 
     let refused = serve::eventually(Duration::from_secs(5), || {
         let (_text, err) = mcp.call_tool(
-            "shell",
+            "bash",
             &json!({
                 "computer": remote_id,
                 "command": "echo nope",
@@ -130,15 +131,15 @@ fn assert_remote_access_denial(bin: &Path, remote_home: &Home, mcp: &mut McpProc
         );
         err
     });
-    assert!(refused, "expected access.toml refusal on remote shell");
+    assert!(refused, "expected access.toml refusal on remote bash");
 
-    let (still_read, err) = mcp.call_tool(
-        "read_file",
-        &json!({
-            "computer": remote_id,
-            "path": "remote.txt",
-        }),
+    // File resource read stays allowed when only terminals.shell is denied.
+    let res = mcp.request(
+        "resources/read",
+        &json!({ "uri": "localix://file/remote.txt" }),
     );
-    assert!(!err, "read_file should still work: {still_read}");
-    assert!(still_read.contains("encrypted-over-relay"), "{still_read}");
+    assert_eq!(
+        res["result"]["contents"][0]["text"], "encrypted-over-relay\n",
+        "{res}"
+    );
 }

@@ -11,6 +11,8 @@
 
 #[path = "mcp_server/protocol.rs"]
 mod protocol;
+#[path = "mcp_server/tools.rs"]
+mod tools;
 
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -79,13 +81,21 @@ async fn call_tool(
 async fn wait_for_computer_online(http: &HttpClient, url: &str, token: &str) -> String {
     let deadline = Instant::now() + Duration::from_secs(20);
     loop {
-        let (is_err, text) = call_tool(http, url, token, 10, "list_computers", json!({})).await;
+        let (is_err, text) = call_tool(
+            http,
+            url,
+            token,
+            10,
+            "workspace",
+            json!({ "action": "computers" }),
+        )
+        .await;
         if !is_err && text.contains("online") {
             return text;
         }
         assert!(
             Instant::now() < deadline,
-            "localixd did not appear online via code-mcp list_computers; last: {text}"
+            "localixd did not appear online via code-mcp workspace computers; last: {text}"
         );
         tokio::time::sleep(Duration::from_millis(200)).await;
     }
@@ -171,94 +181,34 @@ async fn check_initialize_and_list(http: &HttpClient, resource: &str, token: &st
     )
     .await;
     assert_eq!(status, 200);
-    let tool_names: Vec<&str> = listed["result"]["tools"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter_map(|t| t["name"].as_str())
-        .collect();
-    assert!(tool_names.contains(&"list_computers"));
-    assert!(tool_names.contains(&"use_workspace"));
-    assert!(tool_names.contains(&"shell"));
+    let tools = listed["result"]["tools"].as_array().unwrap();
+    let tool_names: Vec<&str> = tools.iter().filter_map(|t| t["name"].as_str()).collect();
+    assert_eq!(
+        tool_names,
+        vec![
+            "workspace",
+            "bash",
+            "apply_patch",
+            "jobs",
+            "terminal",
+            "terminal_snapshot",
+        ]
+    );
+    assert!(
+        tools
+            .iter()
+            .find(|t| t["name"] == "bash")
+            .unwrap()
+            .get("_meta")
+            .is_none()
+    );
+    assert_eq!(
+        tools.iter().find(|t| t["name"] == "terminal").unwrap()["_meta"]["ui"]["resourceUri"],
+        "ui://localix/terminal"
+    );
 
     let computers_text = wait_for_computer_online(http, resource, token).await;
     assert!(computers_text.contains("online"), "{computers_text}");
-}
-
-async fn check_workspace_files_and_shell(
-    http: &HttpClient,
-    resource: &str,
-    token: &str,
-) -> tempfile::TempDir {
-    let work = tempfile::tempdir().unwrap();
-    let work_path = work.path().canonicalize().unwrap();
-    std::fs::write(
-        work_path.join("AGENTS.md"),
-        "# Rules\nAlways test remote MCP.\n",
-    )
-    .unwrap();
-
-    let (is_err, ws_text) = call_tool(
-        http,
-        resource,
-        token,
-        20,
-        "use_workspace",
-        json!({ "path": work_path.to_string_lossy() }),
-    )
-    .await;
-    assert!(!is_err, "use_workspace failed: {ws_text}");
-    assert!(ws_text.contains("Always test remote MCP."), "{ws_text}");
-
-    let (is_err, written) = call_tool(
-        http,
-        resource,
-        token,
-        21,
-        "write_file",
-        json!({ "path": "hello.txt", "content": "alpha\nbeta\n" }),
-    )
-    .await;
-    assert!(!is_err, "write_file failed: {written}");
-
-    let (is_err, edited) = call_tool(
-        http,
-        resource,
-        token,
-        22,
-        "edit_file",
-        json!({ "path": "hello.txt", "old_text": "beta", "new_text": "gamma" }),
-    )
-    .await;
-    assert!(!is_err, "edit_file failed: {edited}");
-
-    let (is_err, read_back) = call_tool(
-        http,
-        resource,
-        token,
-        23,
-        "read_file",
-        json!({ "path": "hello.txt" }),
-    )
-    .await;
-    assert!(!is_err, "read_file failed: {read_back}");
-    assert!(read_back.contains("gamma"), "{read_back}");
-
-    let (is_err, sh_out) = call_tool(
-        http,
-        resource,
-        token,
-        24,
-        "shell",
-        json!({ "command": "cat hello.txt" }),
-    )
-    .await;
-    assert!(!is_err, "shell failed: {sh_out}");
-    assert!(
-        sh_out.contains("alpha") && sh_out.contains("gamma"),
-        "{sh_out}"
-    );
-    work
 }
 
 #[test]
@@ -280,6 +230,7 @@ fn remote_http_mcp_reaches_localixd_over_relay_e2e() {
         resource = "{resource}"
         issuer = "{}"
         relay = "{}"
+        tools = "full"
         "#,
         issuer.url(),
         relay.url()
@@ -306,7 +257,7 @@ fn remote_http_mcp_reaches_localixd_over_relay_e2e() {
         check_discovery_and_auth(&http, mcp_port, &resource, issuer.url()).await;
         let token = issuer::mcp_token(issuer.url(), &resource, SUBJECT, "remote-agent", 300, 1);
         check_initialize_and_list(&http, &resource, &token).await;
-        let _work = check_workspace_files_and_shell(&http, &resource, &token).await;
+        let _work = tools::check_workspace_files_and_shell(&http, &resource, &token).await;
         protocol::check_modern_resources_and_structured(&http, mcp_port, &resource, &token).await;
 
         let _ = stop_tx.send(());

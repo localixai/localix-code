@@ -7,6 +7,8 @@ pub mod client;
 mod dispatch;
 mod files;
 mod instructions;
+mod jobs;
+mod patch;
 pub mod pool;
 mod resources;
 mod shell;

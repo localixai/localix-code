@@ -10,13 +10,20 @@ Every change a person who runs localixd would notice. The format is
 - Remote Streamable HTTP MCP server (`code-mcp`, `localixd-mcp-server`) exposing `localixd`
   computers over HTTPS with Localix Account OAuth 2.1 (RFC 9728 Protected Resource Metadata,
   Bearer and DPoP) and end-to-end `Noise_IK` encryption through the relay.
-- MCP Resources (`resources/list`, `resources/templates/list`, `resources/read`) across both
-  `code-mcp` and `localixd mcp`, serving the `localix://file/{path}` workspace file template
-  (enforced by `access.toml`) and the built-in `ui://localix/terminal` MCP App view
-  (`io.modelcontextprotocol/ui`, `text/html;profile=mcp-app`) linked to `shell` and `terminal_*`
-  tools, plus the app-only `terminal_snapshot` tool in `--tools full` / `tools = "full"`.
-- `outputSchema` and `structuredContent` responses for `shell`, `system_info`, and interactive
-  terminal tools (`terminal_open`, `terminal_read`, `terminal_snapshot`) with full text fallbacks.
+- Compact 5-tool MCP catalog across both `code-mcp` and `localixd mcp`: `workspace` (`computers`,
+  `projects`, `use`, `info`), `bash` (foreground and background commands with automatic background
+  handoff on timeout and portable `anyOf` `outputSchema`), `apply_patch` (two-phase atomic
+  multi-file `*** Begin Patch` … `*** End Patch` creates, edits, moves and deletes with fuzzy hunk
+  matching and CAS locking), `jobs` (`list`, `read`, `wait`, `stop`, `monitor` backed statelessly by
+  `localixd`), and — in `--tools full` / `tools = "full"` — interactive PTY `terminal` (`open`,
+  `input`, `wait`, `read`, `list`, `close`) plus the app-only `terminal_snapshot` tool.
+- MCP Resources (`resources/list`, `resources/templates/list`, `resources/read`) serving the
+  `localix://file/{path}` workspace file template (enforced by `access.toml`) and, exclusively in
+  `ToolSet::Full`, the `ui://localix/terminal` MCP App view (`io.modelcontextprotocol/ui`,
+  `text/html;profile=mcp-app`) linked only to `terminal` (not `bash`).
+- Actionable first-time computer setup and Remote Access recovery guidance in `code-mcp`
+  instructions and empty/offline responses so any MCP client agent can walk new users through
+  installing Localix Code or `localixd` and signing in.
 
 ### Changed
 - Updated MCP `2026-07-28` compliance in `localixd-mcp` and `code-mcp`: SEP-2549 `ttlMs`/`cacheScope`

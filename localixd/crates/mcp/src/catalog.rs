@@ -1,5 +1,6 @@
-//! The computer tools catalog: definitions as `tools/list` exposes them, strict argument parsing
-//! into typed [`Invocation`] values, and model instructions.
+//! The compact computer tools catalog (`workspace`, `bash`, `apply_patch`, `jobs`, plus
+//! `terminal` and app-only `terminal_snapshot` in `ToolSet::Full`): definitions as `tools/list`
+//! exposes them, strict argument parsing into typed [`Invocation`] values, and model instructions.
 
 mod arguments;
 mod core_tools;
@@ -13,33 +14,34 @@ use crate::tool::Tool;
 
 pub use parse::invocation;
 
-/// The longest a shell command runs when the call does not specify a timeout, in seconds.
+/// The longest a `bash` command waits before moving to background (or timing out for `sleep`), in seconds.
 pub const DEFAULT_TIMEOUT_SECS: u64 = 120;
-/// The longest a shell command or terminal wait may run, in seconds.
+/// The longest a `bash`, `jobs`, or `terminal` wait may block, in seconds.
 pub const MAX_TIMEOUT_SECS: u64 = 600;
-/// The most lines `read_file` returns when the call does not specify `limit`.
-pub const DEFAULT_READ_LINES: u64 = 2000;
-/// Default number of matches returned by `search_files`.
-pub const DEFAULT_SEARCH_LIMIT: u64 = 50;
-/// Maximum number of matches returned by `search_files`.
-pub const MAX_SEARCH_LIMIT: u64 = 200;
+/// Default interval between `jobs(action="monitor")` checks, in seconds.
+pub const DEFAULT_MONITOR_EVERY_SECS: u64 = 10;
+/// Maximum interval between `jobs(action="monitor")` checks, in seconds.
+pub const MAX_MONITOR_EVERY_SECS: u64 = 300;
+/// Default timeout for `jobs(action="monitor")`, in seconds.
+pub const DEFAULT_MONITOR_TIMEOUT_SECS: u64 = 300;
 /// Default terminal width in cells for interactive terminals.
 pub const DEFAULT_COLS: u64 = 120;
 /// Default terminal height in cells for interactive terminals.
 pub const DEFAULT_ROWS: u64 = 40;
-/// Default history lines read by `terminal_read`.
+/// Default history lines read by `jobs(action="read")` and `terminal(action="read")`.
 pub const DEFAULT_TERMINAL_LINES: u64 = 200;
 
 /// Which set of tools the MCP server exposes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ToolSet {
-    /// Essential computer tools (computers, projects/workspace, file search/read/write/edit, shell, system info).
+    /// Compact core tools (`workspace`, `bash`, `apply_patch`, `jobs`).
     Core,
-    /// Core tools plus persistent interactive terminals managed by `localixd`.
+    /// Core tools plus interactive PTY `terminal` (with MCP App `ui://localix/terminal`) and
+    /// app-only `terminal_snapshot`.
     Full,
 }
 
-/// What a `terminal_wait` call waits for.
+/// What a `terminal(action="wait")` call waits for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum WaitKind {
     /// Wait for the terminal output to settle (or for `text` to appear).
@@ -72,72 +74,72 @@ pub struct RoutedInvocation {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Invocation {
     /// List this computer and the account's other connected computers.
-    ListComputers,
+    WorkspaceComputers,
     /// List pinned and recent projects known to `localixd`.
-    ListProjects,
+    WorkspaceProjects,
     /// Switch active computer/project/working directory and return orientation + instructions.
-    UseWorkspace {
-        /// Optional project name or path from `list_projects`.
+    WorkspaceUse {
+        /// Optional project name or path from `workspace(action="projects")`.
         project: Option<String>,
         /// Optional directory path (absolute, `~`, or relative to current/project cwd).
         path: Option<String>,
     },
-    /// Fast filename search over a directory's warm index.
-    SearchFiles {
-        /// Filename substring/fuzzy query (empty returns shortest paths).
-        query: String,
-        /// Optional root folder; active working directory when absent.
-        path: Option<String>,
-        /// Maximum matches to return.
-        limit: u64,
-    },
-    /// Run a one-shot command in the shell.
-    Shell {
+    /// Describe the computer and its active working directory.
+    WorkspaceInfo,
+    /// Run a non-interactive shell command (foreground or background).
+    Bash {
         /// The command line.
         command: String,
         /// The working directory; the active working directory when absent.
-        cwd: Option<String>,
-        /// Maximum runtime in seconds.
+        workdir: Option<String>,
+        /// Maximum seconds to wait before moving to background (or terminating `sleep`).
+        timeout_secs: u64,
+        /// Start in the background immediately and return a `job_id`.
+        run_in_background: bool,
+        /// Optional human-readable label for a background job.
+        description: Option<String>,
+    },
+    /// Apply a multi-file patch (`*** Begin Patch` … `*** End Patch`).
+    ApplyPatch {
+        /// Patch document text.
+        patch: String,
+    },
+    /// List background jobs / open processes on the target computer.
+    JobsList,
+    /// Read recent output and status of a background job.
+    JobsRead {
+        /// Job id returned by `bash` or `jobs(action="list")`.
+        job_id: String,
+        /// Maximum lines to return.
+        lines: u64,
+    },
+    /// Wait for a background job to finish and return its exit status and output.
+    JobsWait {
+        /// Job id.
+        job_id: String,
+        /// Maximum seconds to wait.
         timeout_secs: u64,
     },
-    /// Read a UTF-8 text file, numbered in line ranges.
-    ReadFile {
-        /// File path (relative to the active working directory when not absolute).
-        path: String,
-        /// First 1-based line to return.
-        offset: u64,
-        /// Maximum number of lines to return.
-        limit: u64,
+    /// Terminate a background job and its process group.
+    JobsStop {
+        /// Job id.
+        job_id: String,
     },
-    /// Write a file whole, creating missing parent directories.
-    WriteFile {
-        /// File path (relative to the active working directory when not absolute).
-        path: String,
-        /// Whole new file content.
-        content: String,
+    /// Repeatedly run a quick check command until it exits 0 or times out.
+    JobsMonitor {
+        /// Check command line.
+        command: String,
+        /// Optional working directory.
+        workdir: Option<String>,
+        /// Seconds between checks.
+        every_secs: u64,
+        /// Total monitor timeout in seconds.
+        timeout_secs: u64,
     },
-    /// Replace exact text in a file.
-    EditFile {
-        /// File path (relative to the active working directory when not absolute).
-        path: String,
-        /// Exact text to find.
-        old_text: String,
-        /// Replacement text.
-        new_text: String,
-        /// Whether to replace every occurrence.
-        replace_all: bool,
-    },
-    /// List entries of a directory.
-    ListDirectory {
-        /// Directory path; active working directory when absent.
-        path: Option<String>,
-    },
-    /// Describe the computer and its active working directory.
-    SystemInfo,
-    /// Open a persistent interactive terminal.
+    /// Open a persistent interactive terminal (`ToolSet::Full`).
     TerminalOpen {
         /// Working directory; active working directory when absent.
-        cwd: Option<String>,
+        workdir: Option<String>,
         /// Optional command to run instead of the login shell.
         command: Option<String>,
         /// Width in cells.
@@ -145,7 +147,7 @@ pub enum Invocation {
         /// Height in cells.
         rows: u64,
     },
-    /// Send text and/or a key press to a terminal.
+    /// Send text and/or a key press to an interactive terminal (`ToolSet::Full`).
     TerminalInput {
         /// Terminal id.
         terminal_id: String,
@@ -156,7 +158,7 @@ pub enum Invocation {
         /// Whether Ctrl is held with `key`.
         ctrl: bool,
     },
-    /// Wait for an event in a terminal.
+    /// Wait for an event in an interactive terminal (`ToolSet::Full`).
     TerminalWait {
         /// Terminal id.
         terminal_id: String,
@@ -165,7 +167,7 @@ pub enum Invocation {
         /// Timeout in seconds.
         timeout_secs: u64,
     },
-    /// Read a terminal's current screen or scrollback history.
+    /// Read an interactive terminal's screen or scrollback history (`ToolSet::Full`).
     TerminalRead {
         /// Terminal id.
         terminal_id: String,
@@ -174,15 +176,15 @@ pub enum Invocation {
         /// Maximum lines when reading history.
         lines: u64,
     },
-    /// Read a styled screen snapshot (`TerminalFrame`) for the MCP App view.
-    TerminalSnapshot {
+    /// List open interactive terminals (`ToolSet::Full`).
+    TerminalList,
+    /// Close an interactive terminal (`ToolSet::Full`).
+    TerminalClose {
         /// Terminal id.
         terminal_id: String,
     },
-    /// List open terminals on the computer.
-    TerminalList,
-    /// Close an open terminal and terminate its process group.
-    TerminalClose {
+    /// Read a styled screen snapshot (`TerminalFrame`) for the MCP App view (`ToolSet::Full`).
+    TerminalSnapshot {
         /// Terminal id.
         terminal_id: String,
     },
@@ -218,10 +220,6 @@ pub fn instructions(tools: ToolSet, multi_computer: bool) -> String {
 /// Every tool definition in the order `tools/list` returns them.
 #[must_use]
 pub fn definitions(tools: ToolSet, multi_computer: bool) -> Vec<Tool> {
-    let mut list = Vec::new();
-    if multi_computer {
-        list.push(core_tools::list_computers());
-    }
     let map_computer = |tool: Tool| {
         if multi_computer {
             with_computer(tool)
@@ -229,7 +227,10 @@ pub fn definitions(tools: ToolSet, multi_computer: bool) -> Vec<Tool> {
             tool
         }
     };
-    list.extend(core_tools::definitions().into_iter().map(map_computer));
+    let mut list: Vec<Tool> = core_tools::definitions(multi_computer)
+        .into_iter()
+        .map(map_computer)
+        .collect();
     match tools {
         ToolSet::Core => {}
         ToolSet::Full => {
@@ -242,7 +243,7 @@ pub fn definitions(tools: ToolSet, multi_computer: bool) -> Vec<Tool> {
 fn with_computer(mut tool: Tool) -> Tool {
     let property = json!({
         "type": "string",
-        "description": "Target computer name or device id from `list_computers`. Omit to use the active computer.",
+        "description": "Target computer name or device id from `workspace(action=\"computers\")`. Omit to use the active computer.",
     });
     if let Some(properties) = tool
         .input_schema

@@ -490,9 +490,9 @@
     if (!state.terminalId || state.busy) return;
     state.busy = true;
     try {
-      const args = Object.assign({ terminal_id: state.terminalId }, payload);
+      const args = Object.assign({ action: "input", terminal_id: state.terminalId }, payload);
       if (state.computer) args.computer = state.computer;
-      await rpcRequest("tools/call", { name: "terminal_input", arguments: args });
+      await rpcRequest("tools/call", { name: "terminal", arguments: args });
       setTimeout(() => { state.busy = false; refreshTerminal(); }, 180);
     } catch (err) {
       state.busy = false;
