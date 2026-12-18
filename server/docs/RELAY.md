@@ -583,6 +583,9 @@ origins = ["https://code.localix.ai"]    # https://host[:port], http on a loopba
 client = "localix-web"                  # the installed app's own sign-in
 origins = ["https://tauri.localhost", "tauri://localhost"]
 
+[mcp]                                   # optional: MCP resource URLs admitted on read/connect endpoints
+resources = ["https://mcp.localix.ai/computer"]
+
 [limits]                                # optional; the defaults
 streams_per_device = 32
 machines_per_account = 16

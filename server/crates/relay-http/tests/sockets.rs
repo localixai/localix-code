@@ -13,6 +13,7 @@ mod sockets {
     mod harness;
     mod limits;
     mod log;
+    mod mcp;
     mod page;
     mod page_enroll;
     mod pages;

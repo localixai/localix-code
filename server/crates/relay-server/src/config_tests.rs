@@ -246,3 +246,20 @@ fn issuer_and_trusted_proxies_are_validated_strictly() {
             .starts_with("trusted_proxies")
     );
 }
+
+#[test]
+fn mcp_resources_are_validated_strictly() {
+    let ok = format!("{MINIMAL}[mcp]\nresources = [\"https://mcp.localix.ai/computer\"]\n");
+    assert_eq!(
+        parsed(&ok).unwrap().mcp.resources,
+        vec!["https://mcp.localix.ai/computer"]
+    );
+    let dup = format!(
+        "{MINIMAL}[mcp]\nresources = [\"https://mcp.localix.ai/computer\", \"https://mcp.localix.ai/computer\"]\n"
+    );
+    assert!(parsed(&dup).unwrap_err().starts_with("mcp.resources"));
+    let same = format!("{MINIMAL}[mcp]\nresources = [\"https://code.localix.ai/relay\"]\n");
+    assert!(parsed(&same).unwrap_err().starts_with("mcp.resources"));
+    let bad = format!("{MINIMAL}[mcp]\nresources = [\"http://mcp.localix.ai/computer\"]\n");
+    assert!(parsed(&bad).unwrap_err().starts_with("mcp.resources"));
+}

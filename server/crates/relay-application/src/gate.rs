@@ -152,14 +152,7 @@ impl Gate {
     pub async fn admit(&self, token: &str) -> Result<Admitted, Refusal> {
         let claims = self.claims(token).await?;
         let account = self.config.policy.admit(&claims, self.clock.now())?;
-        let token_digest = self.crypto.sha256(token.as_bytes());
-        Ok(Admitted {
-            account,
-            token_digest,
-            exp: claims.exp,
-            client: claims.client_id,
-            grant: claims.gid,
-        })
+        Ok(self.admitted(token, account, claims))
     }
 
     /// The account a page's `token` (the pages' client, docs/RELAY.md "Pages") speaks for.
@@ -169,14 +162,7 @@ impl Gate {
     pub async fn admit_page(&self, token: &str) -> Result<Admitted, Refusal> {
         let claims = self.claims(token).await?;
         let account = self.config.policy.admit_page(&claims, self.clock.now())?;
-        let token_digest = self.crypto.sha256(token.as_bytes());
-        Ok(Admitted {
-            account,
-            token_digest,
-            exp: claims.exp,
-            client: claims.client_id,
-            grant: claims.gid,
-        })
+        Ok(self.admitted(token, account, claims))
     }
 
     /// The account a device's or page's (`true`) `token` speaks for, verifying the signature once.
@@ -191,17 +177,56 @@ impl Gate {
             Err(Refusal::OtherClient) => (self.config.policy.admit_page(&claims, now)?, true),
             Err(refusal) => return Err(refusal),
         };
-        let token_digest = self.crypto.sha256(token.as_bytes());
-        Ok((
-            Admitted {
-                account,
-                token_digest,
-                exp: claims.exp,
-                client: claims.client_id,
-                grant: claims.gid,
+        Ok((self.admitted(token, account, claims), page))
+    }
+
+    /// The account a device's or MCP resource's `token` speaks for (used on `/v1/connect`).
+    ///
+    /// # Errors
+    /// Why it is refused; `KeysUnavailable` while no key could be fetched yet.
+    pub async fn admit_client(&self, token: &str) -> Result<Admitted, Refusal> {
+        let claims = self.claims(token).await?;
+        let now = self.clock.now();
+        let account = match self.config.policy.admit(&claims, now) {
+            Ok(account) => account,
+            Err(Refusal::OtherAudience | Refusal::OtherClient) => {
+                self.config.policy.admit_mcp(&claims, now)?
+            }
+            Err(refusal) => return Err(refusal),
+        };
+        Ok(self.admitted(token, account, claims))
+    }
+
+    /// The account a device's, page's (`true`), or MCP resource's `token` speaks for (used on
+    /// `GET /v1/machines` and `GET /v1/computers`).
+    ///
+    /// # Errors
+    /// Why it is refused; `KeysUnavailable` while no key could be fetched yet.
+    pub async fn admit_list(&self, token: &str) -> Result<(Admitted, bool), Refusal> {
+        let claims = self.claims(token).await?;
+        let now = self.clock.now();
+        let (account, page) = match self.config.policy.admit(&claims, now) {
+            Ok(account) => (account, false),
+            Err(Refusal::OtherClient) => match self.config.policy.admit_page(&claims, now) {
+                Ok(account) => (account, true),
+                Err(Refusal::OtherClient) => (self.config.policy.admit_mcp(&claims, now)?, false),
+                Err(refusal) => return Err(refusal),
             },
-            page,
-        ))
+            Err(Refusal::OtherAudience) => (self.config.policy.admit_mcp(&claims, now)?, false),
+            Err(refusal) => return Err(refusal),
+        };
+        Ok((self.admitted(token, account, claims), page))
+    }
+
+    fn admitted(&self, token: &str, account: Sub, claims: TokenClaims) -> Admitted {
+        let token_digest = self.crypto.sha256(token.as_bytes());
+        Admitted {
+            account,
+            token_digest,
+            exp: claims.exp,
+            client: claims.client_id,
+            grant: claims.gid,
+        }
     }
 
     /// SHA-256 of `bytes`, through the relay's crypto port.

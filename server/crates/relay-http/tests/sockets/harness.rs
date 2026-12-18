@@ -108,6 +108,7 @@ impl Lab {
             address: Address::parse(&origin).unwrap(),
             clients: vec![ClientId::new("localixd")],
             pages: vec![ClientId::new("code-web")],
+            mcp_resources: vec![Address::parse("https://mcp.example/computer").unwrap()],
         };
         let ticks = Arc::new(MonotonicTicks::new());
         let ports = GatePorts {

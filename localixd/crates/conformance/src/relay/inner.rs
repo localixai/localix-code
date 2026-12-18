@@ -67,6 +67,7 @@ fn relay(options: &Options, address: &str, store: Arc<MemoryTrust>) -> Result<Ar
         address,
         clients: vec![ClientId::new("localixd")],
         pages: vec![ClientId::new(PAGES)],
+        mcp_resources: Vec::new(),
     };
     let ticks = Arc::new(MonotonicTicks::new());
     let ports = GatePorts {

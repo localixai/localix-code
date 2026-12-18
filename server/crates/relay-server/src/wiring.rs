@@ -12,14 +12,16 @@ use relay_http::{Relay, RelayPorts, Settings, TrustedProxies, WatchSettings};
 use relay_issuer::IssuerJwks;
 use std::sync::Arc;
 
-/// The relay of `config`, its trust logs in `store`.
-pub(crate) fn relay(
-    config: &Config,
-    store: Arc<dyn TrustStore>,
-) -> Result<Arc<Relay>, Box<dyn std::error::Error>> {
+fn policy_of(config: &Config) -> Result<Policy, Box<dyn std::error::Error>> {
     let address = Address::parse(&config.url).ok_or("the url was checked when read")?;
     let clients = config.clients.iter().map(ClientId::new).collect();
-    let policy = Policy {
+    let mcp_resources: Vec<Address> = config
+        .mcp
+        .resources
+        .iter()
+        .map(|r| Address::parse(r).ok_or("mcp.resources was checked when read"))
+        .collect::<Result<_, _>>()?;
+    Ok(Policy {
         issuer: config.issuer.clone(),
         address,
         clients,
@@ -28,7 +30,16 @@ pub(crate) fn relay(
             .iter()
             .map(|p| ClientId::new(&p.client))
             .collect(),
-    };
+        mcp_resources,
+    })
+}
+
+/// The relay of `config`, its trust logs in `store`.
+pub(crate) fn relay(
+    config: &Config,
+    store: Arc<dyn TrustStore>,
+) -> Result<Arc<Relay>, Box<dyn std::error::Error>> {
+    let policy = policy_of(config)?;
     let t = &config.timing;
     let gate_config = GateConfig {
         policy,

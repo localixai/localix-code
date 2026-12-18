@@ -109,6 +109,7 @@ fn gate(kids: Option<Vec<&'static str>>) -> (Gate, Arc<Fakes>) {
         address: Address::parse(ORIGIN).unwrap(),
         clients: vec![ClientId::new("localixd")],
         pages: vec![ClientId::new("localix-web")],
+        mcp_resources: vec![Address::parse("https://mcp.example/computer").unwrap()],
     };
     let config = GateConfig {
         policy,
@@ -297,4 +298,12 @@ fn admit_either_accepts_device_or_page_in_one_pass() {
         now_of(gate.admit_either(&other)).unwrap_err(),
         Refusal::OtherClient
     );
+    let mcp = "k1|https://account|https://mcp.example/computer|dyn-1|2000";
+    assert_eq!(
+        now_of(gate.admit_either(mcp)).unwrap_err(),
+        Refusal::OtherAudience
+    );
+    assert_eq!(now_of(gate.admit_client(mcp)).unwrap().client, "dyn-1");
+    let (listed, is_page) = now_of(gate.admit_list(mcp)).unwrap();
+    assert!(!is_page && listed.client == "dyn-1");
 }
