@@ -5,6 +5,20 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+## [0.12.5] - 2026-12-18
+
+### Changed
+
+- Requires `localixd 0.12.0`: fixes post-sleep sign-in (`invalid_dpop_proof`) and relay disconnects,
+  loads login-shell `PATH` when started outside a shell, sorts sessions by parsed UTC activity
+  timestamp, bounds stalled session opens, adds `localixd mcp`, and hardens stability and
+  performance across all daemon layers.
+
+### Fixed
+
+- Shows a clear message when an agent reports a session is no longer found (`-32002`) instead of
+  hanging while loading.
+
 ## [0.12.4] - 2026-12-18
 
 ### Changed

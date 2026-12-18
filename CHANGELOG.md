@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+## 0.14.5
+
+- Upgrades the bundled daemon to `localixd 0.12.0`:
+  - Adds `localixd mcp` (stdio MCP server over `localixd serve` and the E2E-encrypted relay with
+    per-computer workspace context, project instructions, search, files, shell, and optional
+    interactive terminals).
+  - Fixes sign-in (`invalid_dpop_proof`) and machines getting stuck offline after laptop sleep or
+    hibernate by reading live UTC wall time for DPoP proofs and token expiry.
+  - Loads the user's interactive login-shell `PATH` and environment when started outside a shell
+    (Chrome extension native host, `launchd`, or macOS app), surfaces missing harness runtimes
+    explicitly, bounds stalled `session/load` / `session/resume` opens, and sorts sessions by
+    parsed UTC activity timestamp.
+  - Full-layer reliability, security, and hot-path performance hardening across `localixd`.
+- Shows a clear in-place message when a session no longer exists on the agent (`-32002`) instead of
+  hanging on loading.
+- Closes and removes ended `localixd` Unix-socket connections on macOS so dead descriptors are never
+  leaked.
+
 ## 0.14.4
 
 - The phone's own server installs localixd 0.11.3 (pinned with its digest and size).

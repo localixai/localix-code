@@ -6,6 +6,8 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-18
+
 ### Added
 - `localixd mcp [--machine <machine>] [--project <project>] [--cwd <path>] [--local-only] [--tools <core|full>]`:
   a Model Context Protocol server over stdio (supporting both the stateless `2026-07-28` revision
