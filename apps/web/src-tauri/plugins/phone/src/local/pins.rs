@@ -46,10 +46,10 @@ pub const BUILTIN: Pins = Pins {
         size: 63_136_600,
     },
     localixd: Download {
-        version: Cow::Borrowed("0.11.3"),
-        url: Cow::Borrowed("https://dl.localix.ai/localixd/0.11.3/localixd-0.11.3-linux-arm64.gz"),
-        sha256: Cow::Borrowed("aaec9277e389d14accd0c4ca3b65c0274e497d400cb8acc1157a6a245803ee8c"),
-        size: 9_970_771,
+        version: Cow::Borrowed("0.12.0"),
+        url: Cow::Borrowed("https://dl.localix.ai/localixd/0.12.0/localixd-0.12.0-linux-arm64.gz"),
+        sha256: Cow::Borrowed("de74a3c24332b429fd7018050d179c9613df9a94dc1401f357cb18053ad00077"),
+        size: 10_404_700,
     },
     system: Cow::Borrowed("2"),
 };
@@ -122,7 +122,7 @@ mod tests {
         for download in [&BUILTIN.ubuntu, &BUILTIN.node, &BUILTIN.localixd] {
             assert_eq!(download.fault(false), None);
         }
-        assert_eq!(BUILTIN.localixd.file(), "localixd-0.11.3-linux-arm64.gz");
+        assert_eq!(BUILTIN.localixd.file(), "localixd-0.12.0-linux-arm64.gz");
     }
 
     #[test]
@@ -141,8 +141,8 @@ mod tests {
 
     #[test]
     fn only_newer_layers_are_taken() {
-        let taken = newest(&BUILTIN, &with_localixd("0.11.3"));
-        assert_eq!(taken.localixd.version, "0.11.3");
+        let taken = newest(&BUILTIN, &with_localixd("0.12.0"));
+        assert_eq!(taken.localixd.version, "0.12.0");
         assert_eq!(taken.node, BUILTIN.node);
         let kept = newest(&BUILTIN, &with_localixd("0.5.0"));
         assert_eq!(
