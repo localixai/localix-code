@@ -103,24 +103,41 @@ fn starts_as_svg(icon: &str) -> bool {
             })
 }
 
-/// `/<(script|foreignObject|style|iframe|object|embed)\b/i`, the element as written.
+/// `/<(?:[\w.-]+:)?(script|foreignObject|style|iframe|object|embed|set|animate)\b/i`, the element
+/// as written (including any XML namespace prefix).
 fn element(icon: &str) -> Option<String> {
-    const NAMES: [&str; 6] = [
+    const NAMES: [&str; 8] = [
         "script",
         "foreignObject",
         "style",
         "iframe",
         "object",
         "embed",
+        "set",
+        "animate",
     ];
     icon.match_indices('<').find_map(|(at, _)| {
-        NAMES.iter().find_map(|name| {
-            let end = at + 1 + name.len();
-            let bounded = !icon.as_bytes().get(end).copied().is_some_and(word);
-            (at_word(icon, at + 1, name) && bounded)
-                .then(|| icon.get(at + 1..end).map(str::to_owned))
-                .flatten()
-        })
+        let after = at + 1;
+        let rest = icon.get(after..)?;
+        let matches_at = |name_at: usize| {
+            NAMES.iter().find_map(|name| {
+                let end = name_at + name.len();
+                let bounded = !icon.as_bytes().get(end).copied().is_some_and(word);
+                (at_word(icon, name_at, name) && bounded)
+                    .then(|| icon.get(after..end).map(str::to_owned))
+                    .flatten()
+            })
+        };
+        if let Some(found) = matches_at(after) {
+            return Some(found);
+        }
+        let prefix_len = rest
+            .bytes()
+            .take_while(|byte| word(*byte) || matches!(byte, b'.' | b'-'))
+            .count();
+        (prefix_len > 0 && rest.as_bytes().get(prefix_len) == Some(&b':'))
+            .then(|| matches_at(after + prefix_len + 1))
+            .flatten()
     })
 }
 
@@ -224,7 +241,9 @@ fn outside_href(icon: &str) -> Option<String> {
         if !local(value.trim_matches(js_space)) {
             return Some(name.to_owned());
         }
-        from = end;
+        // Keep the closing quote eligible as the separator for an adjacent attribute
+        // (`href="#ok"href="https://evil"`).
+        from = end.saturating_sub(1).max(from.saturating_add(1));
     }
 }
 

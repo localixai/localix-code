@@ -72,6 +72,9 @@ pub fn read_page(body: &[u8]) -> Option<Page> {
         None => return None,
         Some(log) => {
             let (seq, head) = tip(object)?;
+            if seq == 0 {
+                return None;
+            }
             let log = LogId::parse(log.as_str()?)?;
             Head {
                 log: Some(log),
@@ -146,6 +149,10 @@ mod tests {
         assert_eq!(read_page(br#"{"seq":3,"entries":[]}"#), None);
         assert_eq!(read_page(br#"{"seq":0,"entries":[],"x":1}"#), None);
         assert_eq!(read_page(br#"{"seq":0,"entries":["!"]}"#), None);
+        let head = "ab".repeat(32);
+        let log_id = "cd".repeat(16);
+        let bad = format!(r#"{{"logId":"{log_id}","seq":0,"head":"{head}","entries":[]}}"#);
+        assert_eq!(read_page(bad.as_bytes()), None);
     }
 
     #[test]

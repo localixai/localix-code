@@ -125,10 +125,20 @@ fn argument(arg: &str) -> String {
     escaped(&quoted)
 }
 
+/// Whether `text` holds a character that cannot be safely escaped for `cmd.exe` (a line break
+/// splits commands even after `^`, and NUL truncates the line: CVE-2024-24576 class).
+fn unsafe_for_interpreter(text: &str) -> bool {
+    text.contains(['\r', '\n', '\0'])
+}
+
 /// The command line the interpreter is given after `/d /s /c` to run the batch file `file` with
 /// `args`: the whole in quotes (`/s` takes the outer pair off), the file and each argument escaped.
+/// Returns `None` if `file` or any argument contains `\r`, `\n`, or `\0`.
 #[must_use]
-pub fn interpreter_line(file: &str, args: &[String]) -> String {
+pub fn interpreter_line(file: &str, args: &[String]) -> Option<String> {
+    if unsafe_for_interpreter(file) || args.iter().any(|arg| unsafe_for_interpreter(arg)) {
+        return None;
+    }
     let mut line =
         String::with_capacity(file.len() + args.iter().map(String::len).sum::<usize>() * 2 + 8);
     line.push('"');
@@ -138,7 +148,7 @@ pub fn interpreter_line(file: &str, args: &[String]) -> String {
         line.push_str(&argument(arg));
     }
     line.push('"');
-    line
+    Some(line)
 }
 
 #[cfg(test)]
@@ -209,11 +219,16 @@ mod tests {
         let line = interpreter_line(
             r"C:\a b\x.cmd",
             &["a&calc".to_owned(), r#"say "hi"\"#.to_owned()],
-        );
+        )
+        .unwrap();
         assert_eq!(line, r#""C:\a^ b\x.cmd ^"a^&calc^" ^"say^ \^"hi\^"\\^"""#);
         assert_eq!(
-            interpreter_line("x.cmd", &["%PATH%".to_owned()]),
-            r#""x.cmd ^"^%PATH^%^"""#
+            interpreter_line("x.cmd", &["%PATH%".to_owned()]).as_deref(),
+            Some(r#""x.cmd ^"^%PATH^%^"""#)
         );
+        for bad in ["a\ncalc", "a\rcalc", "a\0calc"] {
+            assert_eq!(interpreter_line("x.cmd", &[bad.to_owned()]), None);
+            assert_eq!(interpreter_line(bad, &[]), None);
+        }
     }
 }

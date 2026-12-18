@@ -104,6 +104,7 @@ fn each_refusal_says_why_and_never_the_text() {
     assert_eq!(decode("Zm9="), Err(Base64Error::Bits));
     let long = "A".repeat(BASE64_CHARS + 4);
     assert_eq!(decode(&long), Err(Base64Error::TooLong));
+    assert_eq!(decode_url(&long), Err(Base64Error::TooLong));
     let said = Base64::try_from("Zm9-".to_owned()).unwrap_err().to_string();
     assert!(!said.contains("Zm9-"), "{said}");
     assert_eq!(BASE64_BYTES, 24 * 1024 * 1024);

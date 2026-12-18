@@ -135,3 +135,20 @@ fn a_name_larger_than_the_bounds_allow_is_refused_before_it_is_read_whole() {
     let said = members(Packing::Tar, &file, small).unwrap_err().to_string();
     assert!(said.contains("more than 1024 bytes"), "{said}");
 }
+
+#[test]
+fn drive_like_member_after_dot_slash_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut builder = tar::Builder::new(Vec::new());
+    let mut header = tar::Header::new_gnu();
+    header.set_size(4);
+    builder
+        .append_data(&mut header, "./C:/evil", &b"nope"[..])
+        .unwrap();
+    let file = dir.path().join("drive.tar");
+    std::fs::write(&file, builder.into_inner().unwrap()).unwrap();
+    let out = dir.path().join("out");
+    std::fs::create_dir(&out).unwrap();
+    let err = unpack(Packing::Tar, &file, &out, WIDE).unwrap_err();
+    assert!(err.to_string().contains("outside its folder"), "{err}");
+}

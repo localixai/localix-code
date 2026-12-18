@@ -36,7 +36,7 @@ fn id(text: &str) -> HarnessId {
 fn other() -> localixd_harness::definition::HarnessDefinition {
     def(json!({
         "id": "other", "name": "Other agent", "argv": ["/opt/other/bin/other", "acp"],
-        "env": { "OTHER_MODE": "acp" },
+        "env": { "OTHER_MODE": "acp" }, "own": ["--own"],
     }))
 }
 

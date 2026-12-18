@@ -11,7 +11,7 @@ mod read;
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, Read};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use localixd_contracts::archive::{Member, MemberKind};
 use localixd_os::{Native, PrivateFiles as _};
@@ -57,18 +57,27 @@ pub fn members(packing: Packing, file: &Path, bounds: Bounds) -> Result<Vec<Memb
 }
 
 /// `name`'s parts as a path under the archive's folder: `.` and empty parts dropped, either
-/// separator; `None` for a name that is absolute or climbs with `..`.
+/// separator; `None` for a name that is absolute, contains drive/NUL parts (`./C:/evil`), or
+/// climbs with `..`.
 fn inside(name: &str) -> Option<Vec<&str>> {
-    let bytes = name.as_bytes();
-    let drive = bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':';
-    if name.starts_with(['/', '\\']) || drive {
+    if name.starts_with(['/', '\\']) || name.contains('\0') {
         return None;
     }
     let parts: Vec<&str> = name
         .split(['/', '\\'])
         .filter(|part| !part.is_empty() && *part != ".")
         .collect();
-    (!parts.contains(&"..")).then_some(parts)
+    for part in &parts {
+        if *part == ".." || part.contains(':') {
+            return None;
+        }
+        let mut components = Path::new(part).components();
+        match (components.next(), components.next()) {
+            (Some(Component::Normal(_)), None) => {}
+            _ => return None,
+        }
+    }
+    Some(parts)
 }
 
 /// Makes each folder of `parts` under `root` that is not there; one there must be a folder, not

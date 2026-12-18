@@ -192,10 +192,8 @@ fn a_refused_refresh_needs_a_login_and_a_changed_issuer_too() {
         Some(Open::Known(NeedsLoginReason::RefreshRefused))
     );
     assert_eq!(world.saved.clone().unwrap().unwrap().refresh_token, None);
-    let elsewhere = Stored {
-        issuer: "https://elsewhere.example".to_owned(),
-        ..stored
-    };
+    let mut elsewhere = stored;
+    elsewhere.issuer = "https://elsewhere.example".to_owned();
     let world = World::new(Ok(Some(elsewhere)));
     let reason = world.account.snapshot().reason;
     assert_eq!(reason, Some(Open::Known(NeedsLoginReason::IssuerChanged)));

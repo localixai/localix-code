@@ -169,6 +169,17 @@ impl Log {
                 }
             }
         }
+        if next.seq() > said.seq {
+            return Err(Conflict::Forked);
+        }
+        if let (Some(ours), Some(theirs)) = (next.head().log, said.log)
+            && ours != theirs
+        {
+            return Err(Conflict::OtherLog);
+        }
+        if next.seq() > 0 && said.log.is_none() {
+            return Err(Conflict::OtherLog);
+        }
         if next.seq() == said.seq && next.head().head != said.head {
             return Err(Conflict::Forked);
         }

@@ -144,9 +144,14 @@ fn copy_file(
             source: error,
         }
     };
-    let mut opened = Native::open_to_read(from)
-        .map_err(Error::io("open", from))?
-        .take(limit);
+    let Some((file, _meta)) =
+        Native::open_regular_nofollow(from).map_err(Error::io("open", from))?
+    else {
+        return Err(Error::NotAFile {
+            path: from.to_path_buf(),
+        });
+    };
+    let mut opened = file.take(limit);
     let mut options = fs::OpenOptions::new();
     options.write(true).create_new(true);
     let written = Native::open_with(&mut options, to, Native::access(meta)).map_err(made)?;

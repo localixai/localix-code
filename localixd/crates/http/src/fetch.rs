@@ -5,123 +5,26 @@ use std::fs::OpenOptions;
 use std::io::{Read, Write};
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use localixd_os::{Native, PrivateFiles as _};
 
-use sha2::{Digest as _, Sha256, Sha512};
 use ureq::Body;
 use ureq::http::Response;
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
 use crate::HttpError;
 use crate::address::{Address, REDIRECTS_MAX};
-
-/// The digest a download must match, pinned before it starts: a build is never downloaded
-/// without one. A build's SHA-256 (the ACP registry's), or an npm tarball's SHA-512 (its
-/// integrity).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Pinned(Digest);
+use crate::digest::Pinned;
 
 /// What a download tells as it goes: the bytes so far and the size the server declared.
 pub type Seen = Arc<dyn Fn(u64, Option<u64>) + Send + Sync>;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum Digest {
-    Sha256([u8; 32]),
-    Sha512([u8; 64]),
-}
-
-impl Pinned {
-    /// A SHA-256 written as 64 hexadecimal digits, in either case.
-    #[must_use]
-    pub fn from_hex(hex: &str) -> Option<Self> {
-        decode(hex).map(|digest| Self(Digest::Sha256(digest)))
-    }
-
-    /// A SHA-512 written as 128 hexadecimal digits, in either case.
-    #[must_use]
-    pub fn sha512_from_hex(hex: &str) -> Option<Self> {
-        decode(hex).map(|digest| Self(Digest::Sha512(digest)))
-    }
-
-    /// The digest in lowercase hexadecimal.
-    #[must_use]
-    pub fn hex(&self) -> String {
-        match &self.0 {
-            Digest::Sha256(digest) => hex(digest),
-            Digest::Sha512(digest) => hex(digest),
-        }
-    }
-
-    /// The algorithm's name, as an error says it.
-    #[must_use]
-    pub const fn algorithm(&self) -> &'static str {
-        match self.0 {
-            Digest::Sha256(_) => "SHA-256",
-            Digest::Sha512(_) => "SHA-512",
-        }
-    }
-
-    fn hasher(&self) -> Hasher {
-        match self.0 {
-            Digest::Sha256(_) => Hasher::Sha256(Sha256::new()),
-            Digest::Sha512(_) => Hasher::Sha512(Sha512::new()),
-        }
-    }
-}
-
-/// `N` bytes written as `2N` hexadecimal digits, in either case.
-fn decode<const N: usize>(hex: &str) -> Option<[u8; N]> {
-    let bytes = hex.as_bytes();
-    if bytes.len() != N.checked_mul(2)? {
-        return None;
-    }
-    let mut digest = [0u8; N];
-    for (slot, [high, low]) in digest.iter_mut().zip(bytes.as_chunks::<2>().0) {
-        let high = char::from(*high).to_digit(16)?;
-        let low = char::from(*low).to_digit(16)?;
-        *slot = u8::try_from(high * 16 + low).ok()?;
-    }
-    Some(digest)
-}
-
-/// A download's digest as it streams, of the pinned kind.
-enum Hasher {
-    Sha256(Sha256),
-    Sha512(Sha512),
-}
-
-impl Hasher {
-    fn update(&mut self, chunk: &[u8]) {
-        match self {
-            Self::Sha256(hasher) => hasher.update(chunk),
-            Self::Sha512(hasher) => hasher.update(chunk),
-        }
-    }
-
-    fn hex(self) -> String {
-        match self {
-            Self::Sha256(hasher) => hex(&hasher.finalize()),
-            Self::Sha512(hasher) => hex(&hasher.finalize()),
-        }
-    }
-}
-
-fn hex(bytes: &[u8]) -> String {
-    const DIGITS: &[u8; 16] = b"0123456789abcdef";
-    let mut out = String::with_capacity(bytes.len().saturating_mul(2));
-    for &byte in bytes {
-        out.push(char::from(DIGITS[usize::from(byte >> 4)]));
-        out.push(char::from(DIGITS[usize::from(byte & 0x0f)]));
-    }
-    out
-}
 
 /// The network, one deadline a request.
 #[derive(Debug, Clone)]
 pub struct Client {
     agent: ureq::Agent,
+    deadline: Duration,
 }
 
 impl Client {
@@ -145,7 +48,7 @@ impl Client {
             .user_agent(concat!("localixd/", env!("CARGO_PKG_VERSION")))
             .build()
             .new_agent();
-        Self { agent }
+        Self { agent, deadline }
     }
 
     pub(crate) const fn agent(&self) -> &ureq::Agent {
@@ -158,10 +61,10 @@ impl Client {
     /// [`HttpError`]: an address that may not be fetched, a redirect away from https, a status
     /// that is not success, a body over the cap, a failed connection or the deadline.
     pub async fn get(&self, url: &str, limit: u64) -> Result<Vec<u8>, HttpError> {
-        let agent = self.agent.clone();
+        let (agent, deadline) = (self.agent.clone(), self.deadline);
         let url = url.to_owned();
         tokio::task::spawn_blocking(move || {
-            let (address, response) = open(&agent, &url)?;
+            let (address, response) = open(&agent, &url, deadline)?;
             let mut bytes = Vec::new();
             read_body(response, &address, limit, |chunk| {
                 bytes.extend_from_slice(chunk);
@@ -203,29 +106,40 @@ impl Client {
         to: &Path,
         seen: Seen,
     ) -> Result<u64, HttpError> {
-        let agent = self.agent.clone();
+        let (agent, deadline) = (self.agent.clone(), self.deadline);
         let (url, pinned, to) = (url.to_owned(), pinned.clone(), to.to_owned());
         tokio::task::spawn_blocking(move || {
-            let written = download(&agent, &url, &pinned, limit, &to, &*seen);
-            if written.is_err() {
-                // What is left of a refused download is removed; one never made needs nothing.
-                let _gone = std::fs::remove_file(&to);
-            }
-            written
+            download(&agent, deadline, &url, &pinned, limit, &to, &*seen)
         })
         .await?
     }
 }
 
+/// Removes a destination file created by this download unless explicitly kept (never touches a
+/// pre-existing file if `create_new` failed or the request never reached file creation).
+struct RemoveOnDrop<'a> {
+    path: &'a Path,
+    keep: bool,
+}
+
+impl Drop for RemoveOnDrop<'_> {
+    fn drop(&mut self) {
+        if !self.keep {
+            let _gone = std::fs::remove_file(self.path);
+        }
+    }
+}
+
 fn download(
     agent: &ureq::Agent,
+    deadline: Duration,
     url: &str,
     pinned: &Pinned,
     limit: u64,
     to: &Path,
     seen: &(dyn Fn(u64, Option<u64>) + Send + Sync),
 ) -> Result<u64, HttpError> {
-    let (address, response) = open(agent, url)?;
+    let (address, response) = open(agent, url, deadline)?;
     let declared = declared_length(&response);
     let mut so_far = 0u64;
     let failed = |source| HttpError::Write {
@@ -235,6 +149,10 @@ fn download(
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     let mut file = Native::open_private(&mut options, to).map_err(failed)?;
+    let mut guard = RemoveOnDrop {
+        path: to,
+        keep: false,
+    };
     let mut hasher = pinned.hasher();
     let total = read_body(response, &address, limit, |chunk| {
         hasher.update(chunk);
@@ -261,21 +179,39 @@ fn download(
             expected: pinned.hex(),
         });
     }
+    guard.keep = true;
     Ok(total)
 }
 
-/// The response at `url`, its redirects followed hop by hop.
-fn open(agent: &ureq::Agent, url: &str) -> Result<(Address, Response<Body>), HttpError> {
+/// The response at `url`, its redirects followed hop by hop under one total `deadline` (S6).
+fn open(
+    agent: &ureq::Agent,
+    url: &str,
+    deadline: Duration,
+) -> Result<(Address, Response<Body>), HttpError> {
     let mut address = Address::parse(url)?;
+    let stop_at = Instant::now().checked_add(deadline);
     for _hop in 0..=REDIRECTS_MAX {
-        let response =
-            agent
-                .get(address.uri().clone())
-                .call()
-                .map_err(|source| HttpError::Transport {
+        let left = match stop_at {
+            Some(at) => at
+                .checked_duration_since(Instant::now())
+                .filter(|left| !left.is_zero())
+                .ok_or_else(|| HttpError::Transport {
                     url: address.as_str().to_owned(),
-                    source: Box::new(source),
-                })?;
+                    source: Box::new(ureq::Error::Timeout(ureq::Timeout::Global)),
+                })?,
+            None => deadline,
+        };
+        let response = agent
+            .get(address.uri().clone())
+            .config()
+            .timeout_global(Some(left))
+            .build()
+            .call()
+            .map_err(|source| HttpError::Transport {
+                url: address.as_str().to_owned(),
+                source: Box::new(source),
+            })?;
         let status = response.status();
         if status.is_success() {
             return Ok((address, response));

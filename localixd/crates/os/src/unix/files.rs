@@ -10,6 +10,9 @@ use std::os::unix::fs::{
 };
 use std::path::Path;
 
+use rustix::fs::{Mode, OFlags, open};
+use rustix::io::Errno;
+
 use super::Unix;
 use crate::files::{FileId, PrivateFiles};
 
@@ -44,6 +47,33 @@ impl PrivateFiles for Unix {
 
     fn open_to_read(path: &Path) -> io::Result<File> {
         File::open(path)
+    }
+
+    fn open_regular_nofollow(path: &Path) -> io::Result<Option<(File, Metadata)>> {
+        let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
+        let fd = match open(path, flags, Mode::empty()) {
+            Ok(fd) => fd,
+            Err(Errno::ISDIR) => return Ok(None),
+            Err(Errno::LOOP | Errno::MLINK) => {
+                if fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink()) {
+                    return Ok(None);
+                }
+                return Err(io::Error::from(Errno::LOOP));
+            }
+            Err(error @ (Errno::NXIO | Errno::OPNOTSUPP)) => {
+                if fs::symlink_metadata(path).is_ok_and(|meta| !meta.is_file()) {
+                    return Ok(None);
+                }
+                return Err(io::Error::from(error));
+            }
+            Err(error) => return Err(io::Error::from(error)),
+        };
+        let file = File::from(fd);
+        let meta = file.metadata()?;
+        if !meta.is_file() {
+            return Ok(None);
+        }
+        Ok(Some((file, meta)))
     }
 
     fn open_private(options: &mut OpenOptions, path: &Path) -> io::Result<File> {

@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 use std::fs::OpenOptions;
 use std::io;
-use std::os::windows::io::{AsRawHandle as _, FromRawHandle as _, OwnedHandle};
+use std::os::windows::io::{AsHandle as _, AsRawHandle as _, FromRawHandle as _, OwnedHandle};
 use std::path::Path;
 use std::ptr;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -23,7 +23,7 @@ use windows_sys::Win32::System::Threading::{
     CREATE_SUSPENDED, CREATE_UNICODE_ENVIRONMENT, CreateProcessW, DeleteProcThreadAttributeList,
     EXTENDED_STARTUPINFO_PRESENT, InitializeProcThreadAttributeList,
     PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, PROCESS_INFORMATION, ResumeThread, STARTF_USESTDHANDLES,
-    STARTUPINFOEXW, UpdateProcThreadAttribute,
+    STARTUPINFOEXW, TerminateProcess, UpdateProcThreadAttribute,
 };
 
 use super::command::{Launch, environment_block};
@@ -200,15 +200,19 @@ impl Console {
                 OwnedHandle::from_raw_handle(started.hThread),
             )
         };
-        let process = Process::started(process, started.dwProcessId);
-        let assigned = job.assign(std::os::windows::io::AsHandle::as_handle(&process));
-        // SAFETY: the thread's handle is open; it runs from here, in its job or killed below.
-        unsafe { ResumeThread(thread.as_raw_handle()) };
-        if let Err(error) = assigned {
+        if let Err(error) = job.assign(process.as_handle()) {
+            // SAFETY: the process is still suspended and its handle is open; end it before it
+            // can run outside the job (S3).
+            unsafe { TerminateProcess(process.as_raw_handle(), 1) };
+            return Err(error);
+        }
+        // SAFETY: the process is in its job and the thread's handle is open.
+        if unsafe { ResumeThread(thread.as_raw_handle()) } == u32::MAX {
+            let error = io::Error::last_os_error();
             drop(job.terminate());
             return Err(error);
         }
-        Ok(process)
+        Ok(Process::started(process, started.dwProcessId))
     }
 }
 

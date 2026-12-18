@@ -165,3 +165,32 @@ fn an_unknown_signer() {
         .sign(&b.key);
     refused(log, entry, Refused::Signer);
 }
+
+#[test]
+fn sync_refuses_entries_past_said_seq_or_mismatched_log_id() {
+    let a = chains::a();
+    let e1 = Log::genesis(chains::LOG, a.record(&chains::LOG)).sign(&a.key);
+    let mut full = Log::default();
+    full.append(e1.clone()).unwrap();
+    let e2 = add_b(&full).sign(&a.key);
+    let mut log = Log::default();
+    // Server claims seq 1 but sends 2 entries: refused as Forked.
+    let short_head = localixd_trust::Head {
+        log: Some(chains::LOG),
+        seq: 1,
+        head: e1.hash(),
+    };
+    assert_eq!(
+        log.sync(short_head, vec![e1.clone(), e2]),
+        Err(Conflict::Forked)
+    );
+    assert_eq!(log.seq(), 0);
+    // Server claims another log id than the entries it sent: refused as OtherLog.
+    let wrong_log = localixd_trust::Head {
+        log: Some(LogId::from_bytes([0xee; 16])),
+        seq: 1,
+        head: e1.hash(),
+    };
+    assert_eq!(log.sync(wrong_log, vec![e1]), Err(Conflict::OtherLog));
+    assert_eq!(log.seq(), 0);
+}

@@ -273,6 +273,7 @@ impl DaemonSettings {
                 "allow",
                 "insecure",
                 "local",
+                "door",
             ],
         )?;
         let mut tables = vec![(vec!["listen".to_owned()], listen)];

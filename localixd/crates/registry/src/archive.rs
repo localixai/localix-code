@@ -68,10 +68,11 @@ const INSTALLERS: [&str; 6] = [".dmg", ".pkg", ".deb", ".rpm", ".msi", ".appimag
 /// The path of an address (`new URL(url).pathname`): after the host, before `?` and `#`.
 fn pathname(url: &str) -> &str {
     let rest = url.split_once("//").map_or(url, |(_, rest)| rest);
-    let path = rest
-        .find(['/', '\\'])
-        .and_then(|at| rest.get(at..))
-        .unwrap_or("/");
+    let cut = rest.find(['/', '\\', '?', '#']).unwrap_or(rest.len());
+    let path = match rest.as_bytes().get(cut) {
+        Some(b'/' | b'\\') => rest.get(cut..).unwrap_or("/"),
+        _ => return "/",
+    };
     let end = path.find(['?', '#']).unwrap_or(path.len());
     path.get(..end).unwrap_or(path)
 }
@@ -148,6 +149,14 @@ mod tests {
         );
         assert!(archive_kind("https://e.example/Agent.dmg").is_err());
         assert_eq!(archive_kind("https://e.example"), Ok(ArchiveKind::Raw));
+        assert_eq!(
+            archive_kind("https://e.example?next=/Agent.dmg"),
+            Ok(ArchiveKind::Raw)
+        );
+        assert_eq!(
+            archive_kind("https://e.example#/foo.tar.gz"),
+            Ok(ArchiveKind::Raw)
+        );
     }
 
     #[test]

@@ -114,6 +114,10 @@ impl ProcessTree for Job {
         self.job.active().is_some_and(|count| count > 0)
     }
 
+    fn disarm(&self) {
+        drop(self.job.disarm());
+    }
+
     fn exit(status: ExitStatus) -> Exit {
         status
             .code()

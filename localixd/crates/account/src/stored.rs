@@ -8,6 +8,7 @@ use std::fmt;
 
 use localixd_contracts::ext::account::LocalixAccount;
 use serde::{Deserialize, Serialize};
+use zeroize::Zeroize as _;
 
 use crate::dpop::DpopKey;
 use crate::secrets::Secret;
@@ -46,6 +47,17 @@ pub struct Stored {
     /// The DPoP key's seed, base64url: the key the refresh token is bound to, with it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dpop_key: Option<String>,
+}
+
+impl Drop for Stored {
+    fn drop(&mut self) {
+        if let Some(token) = &mut self.refresh_token {
+            token.zeroize();
+        }
+        if let Some(key) = &mut self.dpop_key {
+            key.zeroize();
+        }
+    }
 }
 
 impl fmt::Debug for Stored {

@@ -154,3 +154,29 @@ fn no_download_without_a_pinned_digest() {
     let pinned = Pinned::from_hex(&"AB".repeat(32)).unwrap();
     assert_eq!(pinned.hex(), "ab".repeat(32));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failed_download_never_deletes_a_preexisting_file_at_target() {
+    let build = b"new-payload".to_vec();
+    let base = serve([("/ok", ok(build.clone()))].into()).await.base;
+    let folder = tempfile::tempdir().unwrap();
+    let existing = folder.path().join("kept");
+    std::fs::write(&existing, b"original-data").unwrap();
+    // AlreadyExists at target must preserve the original file.
+    let err = client()
+        .download(&format!("{base}/ok"), &digest(&build), 1024, &existing)
+        .await
+        .unwrap_err();
+    assert!(matches!(err, HttpError::Write { .. }), "{err}");
+    assert_eq!(std::fs::read(&existing).unwrap(), b"original-data");
+    // Network/404 failure before opening the target must preserve the original file too.
+    let err = client()
+        .download(&format!("{base}/missing"), &digest(&build), 1024, &existing)
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(err, HttpError::Status { status: 404, .. }),
+        "{err}"
+    );
+    assert_eq!(std::fs::read(&existing).unwrap(), b"original-data");
+}

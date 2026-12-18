@@ -54,6 +54,7 @@ impl Group {
     /// Leaves the tree as it is from now on: its leader ended and nothing must outlive less.
     pub(crate) fn disarm(&mut self) {
         self.armed = false;
+        self.tree.disarm();
     }
 
     /// Stops the tree: every member asked to end, then whatever is left ended as soon as the

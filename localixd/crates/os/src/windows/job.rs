@@ -89,6 +89,25 @@ impl Job {
         check(unsafe { TerminateJobObject(self.handle.as_raw_handle(), KILLED) })
     }
 
+    /// Clears `KILL_ON_JOB_CLOSE` so closing this handle leaves any remaining members running
+    /// (`Group::disarm`, R6).
+    ///
+    /// # Errors
+    /// What the system said.
+    pub fn disarm(&self) -> io::Result<()> {
+        let limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+        let size = u32::try_from(size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>()).unwrap_or(0);
+        // SAFETY: the job's handle is open; `limits` is the class's record with zero limit flags.
+        check(unsafe {
+            SetInformationJobObject(
+                self.handle.as_raw_handle(),
+                JobObjectExtendedLimitInformation,
+                (&raw const limits).cast(),
+                size,
+            )
+        })
+    }
+
     /// How many processes of the job are still there; none when the system will not say.
     #[must_use]
     pub fn active(&self) -> Option<u32> {

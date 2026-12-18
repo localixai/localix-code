@@ -109,9 +109,14 @@ impl Link {
         key
     }
 
-    /// One spare dialled, unless it is not wanted or one is already dialling or ready.
+    /// One spare dialled, unless it is not wanted, one is already dialling or ready, or the
+    /// stream cap [`MAX_STREAMS`] is reached (S6).
     pub(crate) fn fill_spare(&mut self, now: Now, out: &mut Vec<Effect>) {
-        if !self.spare.wanted || self.spare.ready.is_some() || self.spare.dialling.is_some() {
+        if !self.spare.wanted
+            || self.spare.ready.is_some()
+            || self.spare.dialling.is_some()
+            || self.streams.len() >= MAX_STREAMS
+        {
             return;
         }
         let url = self.settings.relay.stream(SPARE_SEGMENT);
@@ -173,6 +178,8 @@ impl Link {
         };
         if self.spare.dialling == Some(key) {
             self.spare.dialling = None;
+            // A refused or failed spare is not dialled again before the next link up.
+            self.spare.wanted = false;
         }
         out.push(Effect::Report(Report::Refused {
             id: said_id(&stream.target),
@@ -209,10 +216,13 @@ impl Link {
             }
             (Phase::Ready, StreamEvent::Ended) => {
                 self.spare.ready = None;
+                // A spare dropped unused is not dialled again before the next link up.
+                self.spare.wanted = false;
                 self.streams.remove(&key);
             }
             (Phase::Adopted, StreamEvent::Ended) => {
                 self.streams.remove(&key);
+                self.fill_spare(now, out);
             }
             (Phase::Dialling { .. } | Phase::Adopted, StreamEvent::FirstFrame)
             | (Phase::Ready | Phase::Adopted, StreamEvent::Opened | StreamEvent::Failed(_)) => {}

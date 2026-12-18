@@ -210,3 +210,41 @@ fn a_link_inside_a_folder_reads_as_its_file_after_the_folder_moves_and_takes_no_
         b"the script"
     );
 }
+
+#[test]
+fn open_regular_nofollow_reads_files_and_refuses_links_and_folders() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("plain.txt");
+    fs::write(&file, b"hello").unwrap();
+    let (mut opened, meta) = Native::open_regular_nofollow(&file).unwrap().unwrap();
+    assert_eq!(meta.len(), 5);
+    let mut text = String::new();
+    opened.read_to_string(&mut text).unwrap();
+    assert_eq!(text, "hello");
+    assert!(Native::open_regular_nofollow(dir.path()).unwrap().is_none());
+    let link = dir.path().join("link.txt");
+    Native::link_folder(dir.path(), &dir.path().join("dir-link")).unwrap();
+    assert!(
+        Native::open_regular_nofollow(&dir.path().join("dir-link"))
+            .unwrap()
+            .is_none()
+    );
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(&file, &link).unwrap();
+        assert!(Native::open_regular_nofollow(&link).unwrap().is_none());
+        let fifo = dir.path().join("pipe");
+        assert!(
+            std::process::Command::new("mkfifo")
+                .arg(&fifo)
+                .status()
+                .unwrap()
+                .success()
+        );
+        assert!(Native::open_regular_nofollow(&fifo).unwrap().is_none());
+    }
+    #[cfg(not(unix))]
+    let _ = link;
+    let missing = Native::open_regular_nofollow(&dir.path().join("missing")).unwrap_err();
+    assert_eq!(missing.kind(), std::io::ErrorKind::NotFound);
+}

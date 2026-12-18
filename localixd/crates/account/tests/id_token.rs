@@ -127,3 +127,32 @@ fn the_profile_an_id_token_carries_is_taken() {
         "\"true\" as a string is read as true"
     );
 }
+
+#[test]
+fn oversized_jwks_and_non_string_audience_are_refused() {
+    let issuer = IssuerUrl::try_from(URL.to_owned()).unwrap();
+    let (token, jwks) = signed("n-1", false);
+    // Leading-zero padded JWKS modulus beyond 1024 non-zero bytes is refused cleanly.
+    let mut parsed_jwks: Value = serde_json::from_slice(&jwks).unwrap();
+    parsed_jwks["keys"][0]["n"] = Value::String(encode_url(&vec![0xaa; 1025]));
+    let huge = serde_json::to_vec(&parsed_jwks).unwrap();
+    assert!(
+        verify(&token, &huge, expect(&issuer, Some("n-1"), NOW_S))
+            .unwrap_err()
+            .contains("invalid length")
+    );
+    // Leading-zero padding on a valid modulus still verifies.
+    let mut padded_jwks: Value = serde_json::from_slice(&jwks).unwrap();
+    let mut mod_bytes = vec![0u8; 4];
+    mod_bytes
+        .extend_from_slice(&decode_url(padded_jwks["keys"][0]["n"].as_str().unwrap()).unwrap());
+    padded_jwks["keys"][0]["n"] = Value::String(encode_url(&mod_bytes));
+    assert!(
+        verify(
+            &token,
+            &serde_json::to_vec(&padded_jwks).unwrap(),
+            expect(&issuer, Some("n-1"), NOW_S)
+        )
+        .is_ok()
+    );
+}

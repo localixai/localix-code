@@ -33,15 +33,26 @@ fn device(part: &str) -> bool {
     matches!(upper.as_str(), "CON" | "PRN" | "AUX" | "NUL") || numbered("COM") || numbered("LPT")
 }
 
+/// Normalizes a member path component for case-insensitive and trailing-dot/space filesystems
+/// (macOS/Windows), so alias names cannot bypass link-collision checks.
+fn alias(part: &str) -> String {
+    part.trim_end_matches(['.', ' ']).to_ascii_lowercase()
+}
+
+/// Normalizes a sequence of path parts using [`alias`].
+fn alias_path(parts: &[&str]) -> Vec<String> {
+    parts.iter().map(|part| alias(part)).collect()
+}
+
 /// Where `target` leads from the folder `from`, every link of the archive on the way followed:
-/// `None` when it leaves the folder, is absolute, or loops.
+/// `None` when it leaves the folder, is absolute, or exhausts `hops` (a loop or symlink DAG).
 fn resolve(
     from: &[String],
     target: &str,
     links: &BTreeMap<Vec<String>, String>,
-    hops: usize,
+    hops: &mut usize,
 ) -> Option<Vec<String>> {
-    if hops == 0 || absolute(target) {
+    if absolute(target) {
         return None;
     }
     let mut at = from.to_vec();
@@ -50,10 +61,14 @@ fn resolve(
             at.pop()?;
             continue;
         }
-        at.push(part.to_owned());
+        at.push(alias(part));
         if let Some(next) = links.get(&at) {
+            if *hops == 0 {
+                return None;
+            }
+            *hops -= 1;
             at.pop();
-            at = resolve(&at, next, links, hops - 1)?;
+            at = resolve(&at, next, links, hops)?;
         }
     }
     Some(at)
@@ -87,7 +102,7 @@ pub fn check_members(members: &[Member], entries: usize, bytes: u64) -> Result<(
                 }
             }
             MemberKind::Link { target } => {
-                let key: Vec<String> = path.iter().map(|part| (*part).to_owned()).collect();
+                let key = alias_path(&path);
                 if links.insert(key, target.clone()).is_some() {
                     return Err(ArchiveError::Through(name.clone()));
                 }
@@ -97,10 +112,7 @@ pub fn check_members(members: &[Member], entries: usize, bytes: u64) -> Result<(
         }
     }
     for member in members {
-        let path: Vec<String> = parts(&member.name)
-            .iter()
-            .map(|part| (*part).to_owned())
-            .collect();
+        let path = alias_path(&parts(&member.name));
         // A member under a link, or another member under a link's own name, is written through it.
         let under = (1..path.len()).any(|end| links.contains_key(&path[..end]));
         let over = links.contains_key(&path) && !matches!(member.kind, MemberKind::Link { .. });
@@ -109,7 +121,8 @@ pub fn check_members(members: &[Member], entries: usize, bytes: u64) -> Result<(
         }
         if let MemberKind::Link { target } = &member.kind {
             let folder = path.get(..path.len().saturating_sub(1)).unwrap_or_default();
-            if resolve(folder, target, &links, MOST_HOPS).is_none() {
+            let mut hops = MOST_HOPS;
+            if resolve(folder, target, &links, &mut hops).is_none() {
                 return Err(ArchiveError::LinkOut(member.name.clone()));
             }
         }
@@ -200,5 +213,19 @@ mod tests {
         assert!(refused(&[link("d", "bin"), file("d", 1)]).contains("through a link"));
         assert!(refused(&[link("d", "bin"), link("d", "lib")]).contains("through a link"));
         assert!(refused(&[file("d/x", 1), link("d", "bin")]).contains("through a link"));
+        // Case-insensitive and trailing-dot/space aliases on macOS/Windows are caught too.
+        assert!(refused(&[link("D", "bin"), file("d/x", 1)]).contains("through a link"));
+        assert!(refused(&[link("d.", "bin"), file("d/x", 1)]).contains("through a link"));
+        assert!(refused(&[link("d ", "bin"), link("D", "lib")]).contains("through a link"));
+    }
+
+    #[test]
+    fn a_symlink_dag_hits_the_hop_budget_without_exponential_blowup() {
+        // Each `l{i}` expands `l{i+1}` twice: a shared budget stops in O(MOST_HOPS), not 2^30.
+        let mut dag: Vec<Member> = (0..30)
+            .map(|i| link(&format!("l{i}"), &format!("l{n}/../l{n}", n = i + 1)))
+            .collect();
+        dag.push(file("l30/x", 1));
+        assert!(refused(&dag).contains("link out"));
     }
 }

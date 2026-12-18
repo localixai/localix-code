@@ -209,6 +209,6 @@ pub fn device_start(response: &Response, issuer: &Issuer) -> Result<DeviceStart,
         user_code: raw.user_code,
         url,
         expires_in: raw.expires_in,
-        interval: raw.interval.unwrap_or(5),
+        interval: raw.interval.unwrap_or(5).max(1),
     })
 }

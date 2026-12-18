@@ -60,12 +60,14 @@ impl Address {
             .uri
             .authority()
             .map_or("", |authority| authority.as_str());
-        let absolute = if location.contains("://") {
+        let absolute = if has_scheme(location) {
             location.to_owned()
         } else if let Some(rest) = location.strip_prefix("//") {
             format!("{scheme}://{rest}")
         } else if location.starts_with('/') {
             format!("{scheme}://{authority}{location}")
+        } else if location.starts_with('?') {
+            format!("{scheme}://{authority}{}{location}", self.uri.path())
         } else {
             let path = self.uri.path();
             let folder = path
@@ -80,6 +82,18 @@ impl Address {
         }
         Ok(next)
     }
+}
+
+/// Whether `text` begins with an RFC 3986 scheme (`ALPHA *( ALPHA / DIGIT / "+" / "-" / "." ) ":"`).
+fn has_scheme(text: &str) -> bool {
+    let Some((scheme, _)) = text.split_once(':') else {
+        return false;
+    };
+    let mut bytes = scheme.bytes();
+    bytes
+        .next()
+        .is_some_and(|first| first.is_ascii_alphabetic())
+        && bytes.all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b'.'))
 }
 
 /// This machine, as an address names it.
@@ -142,5 +156,16 @@ mod tests {
         ));
         let local = Address::parse("http://127.0.0.1:1/a").unwrap();
         assert!(local.redirect("https://cdn.example/a").is_ok());
+        // Relative location containing `://` in its query is resolved relative to `from`.
+        assert_eq!(
+            from.redirect("?next=https://other.example/x")
+                .unwrap()
+                .as_str(),
+            "https://github.example/o/r/releases/download/a.tgz?next=https://other.example/x"
+        );
+        assert!(matches!(
+            from.redirect("javascript:alert(1)"),
+            Err(HttpError::NotFetchable(_))
+        ));
     }
 }

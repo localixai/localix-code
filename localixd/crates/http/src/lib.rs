@@ -9,11 +9,13 @@
 //! ureq is blocking; each request runs on tokio's blocking pool (async-spawn-blocking).
 
 mod address;
+mod digest;
 mod fetch;
 mod post;
 
 pub use address::{Address, REDIRECTS_MAX};
-pub use fetch::{Client, Pinned, Seen};
+pub use digest::Pinned;
+pub use fetch::{Client, Seen};
 
 use std::path::PathBuf;
 

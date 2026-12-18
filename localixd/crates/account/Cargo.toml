@@ -19,6 +19,8 @@ thiserror.workspace = true
 sha2.workspace = true
 # The ID token's RS256 signature (root Cargo.toml, R2).
 rsa.workspace = true
+# Tokens, seeds, and DPoP keys zeroized on drop (S7, R2's pure vendors).
+zeroize.workspace = true
 
 [dev-dependencies]
 # The fake issuer the machine is driven against (V1), test code (R5).

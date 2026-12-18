@@ -83,7 +83,7 @@ impl Core {
     pub(crate) fn found_in_view(&mut self, top: u64, lines: u16) -> (Vec<Span>, Option<Span>) {
         self.refind_if_stale();
         let columns = self.size().1;
-        let bottom = top + u64::from(lines);
+        let bottom = top.saturating_add(u64::from(lines));
         let mut spans = vec![];
         let mut shown = None;
         for (index, (from, to)) in self.found.hits.iter().enumerate() {
@@ -169,7 +169,7 @@ impl Core {
             return;
         };
         let bar: vt::TerminalScrollbar = self.get(vt::TerminalData::SCROLLBAR);
-        if from.0 < bar.offset || from.0 >= bar.offset + bar.len {
+        if from.0 < bar.offset || from.0 >= bar.offset.saturating_add(bar.len) {
             self.scroll_to(ScrollTo::Row(from.0.saturating_sub(bar.len / 2)));
         }
     }
@@ -242,7 +242,9 @@ fn hits_in(line: &[(char, Place)], needle: &[char], fold: bool, hits: &mut Vec<(
         ) {
             // SAFETY: a pure function of the code point.
             let width = unsafe { vt::ghostty_unicode_codepoint_width(u32::from(*c)) };
-            hits.push((*from, (to.0, to.1 + u16::from(width.max(1)) - 1)));
+            let end_col =
+                to.1.saturating_add(u16::from(width.max(1)).saturating_sub(1));
+            hits.push((*from, (to.0, end_col)));
         }
         at += needle.len();
     }

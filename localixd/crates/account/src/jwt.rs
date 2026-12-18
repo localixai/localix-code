@@ -38,6 +38,8 @@ pub struct Expect<'a> {
 
 /// How far the issuer's clock and ours may disagree on `exp`.
 const SKEW_SECONDS: u64 = 60;
+/// Maximum byte length of an RSA modulus/exponent after stripping leading zeros (8192-bit cap, S6).
+const MAX_RSA_BYTES: usize = 1024;
 
 #[derive(Deserialize)]
 struct Header {
@@ -127,9 +129,20 @@ fn key(jwks: &[u8], kid: Option<&str>) -> Result<PublicKey, String> {
     else {
         return Err("no key of the issuer signed the ID token".to_owned());
     };
-    let n = BoxedUint::from_be_slice_vartime(&part(&n, "key's modulus")?);
-    let e = BoxedUint::from_be_slice_vartime(&part(&e, "key's exponent")?);
+    let n = rsa_uint(&part(&n, "key's modulus")?, "modulus")?;
+    let e = rsa_uint(&part(&e, "key's exponent")?, "exponent")?;
     PublicKey::new(n, e).map_err(|error| format!("the issuer's key is not usable: {error}"))
+}
+
+/// Decodes an unsigned big-endian RSA component, stripping leading zeros and bounding its size so
+/// padded JWKS values cannot trigger excessive bigint allocation (S6).
+fn rsa_uint(bytes: &[u8], what: &str) -> Result<BoxedUint, String> {
+    let start = bytes.iter().position(|&b| b != 0).unwrap_or(bytes.len());
+    let trimmed = bytes.get(start..).unwrap_or_default();
+    if trimmed.is_empty() || trimmed.len() > MAX_RSA_BYTES {
+        return Err(format!("the issuer's key {what} has an invalid length"));
+    }
+    Ok(BoxedUint::from_be_slice_vartime(trimmed))
 }
 
 fn claims(body: Body, expect: Expect<'_>) -> Result<Claims, String> {
@@ -138,7 +151,11 @@ fn claims(body: Body, expect: Expect<'_>) -> Result<Claims, String> {
     }
     let audience: Vec<&str> = match &body.aud {
         Value::String(one) => vec![one.as_str()],
-        Value::Array(many) => many.iter().filter_map(Value::as_str).collect(),
+        Value::Array(many) => many
+            .iter()
+            .map(Value::as_str)
+            .collect::<Option<Vec<_>>>()
+            .ok_or_else(|| "the ID token's audience holds a non-string entry".to_owned())?,
         Value::Null | Value::Bool(_) | Value::Number(_) | Value::Object(_) => Vec::new(),
     };
     if !audience.contains(&CLIENT_ID) {
@@ -165,4 +182,37 @@ fn claims(body: Body, expect: Expect<'_>) -> Result<Claims, String> {
         email_verified: crate::profile::verified(body.email_verified.as_ref()),
         name: body.name,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Body, Expect, claims};
+    use localixd_contracts::ext::account::{CLIENT_ID, Issuer};
+    use serde_json::json;
+
+    #[test]
+    fn non_string_audience_entry_is_refused() {
+        let issuer = Issuer::try_from("https://id.example".to_owned()).expect("issuer");
+        let body = Body {
+            iss: issuer.as_str().to_owned(),
+            sub: "sub-1".to_owned(),
+            aud: json!([CLIENT_ID, 42]),
+            exp: 2_000_000_000,
+            azp: Some(CLIENT_ID.to_owned()),
+            nonce: None,
+            email: None,
+            email_verified: None,
+            name: None,
+        };
+        let err = claims(
+            body,
+            Expect {
+                issuer: &issuer,
+                nonce: None,
+                unix_ms: 1_900_000_000_000,
+            },
+        )
+        .expect_err("non-string aud entry must fail");
+        assert!(err.contains("non-string"), "{err}");
+    }
 }

@@ -177,6 +177,9 @@ pub fn encode_url(bytes: &[u8]) -> String {
 /// # Errors
 /// [`Base64Error`]: `+`, `/` or `=` are refused as characters outside this alphabet.
 pub fn decode_url(text: &str) -> Result<Vec<u8>, Base64Error> {
+    if text.len() > BASE64_CHARS {
+        return Err(Base64Error::TooLong);
+    }
     let mut standard = String::with_capacity(text.len() + 2);
     for (at, c) in text.chars().enumerate() {
         standard.push(match c {

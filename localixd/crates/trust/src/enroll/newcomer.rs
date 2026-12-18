@@ -141,7 +141,9 @@ impl Newcomer {
                 },
             ) => self.end(Reason::Timeout),
             (Stage::Asked | Stage::Showing, Frame::Held { left_ms, .. }) => {
-                let left = Duration::from_millis(*left_ms).saturating_add(GRACE);
+                let left = Duration::from_millis(*left_ms)
+                    .min(super::WHOLE)
+                    .saturating_add(GRACE);
                 self.deadlines.whole = now.after(left);
                 self.deadlines.step = None;
                 Vec::new()

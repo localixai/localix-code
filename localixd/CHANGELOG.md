@@ -18,6 +18,21 @@ Every change a person who runs localixd would notice. The format is
   machine's `access.toml`.
 
 ### Fixed
+- Hardened security, FFI soundness, OS/filesystem safety, and cryptographic hygiene across lower
+  crates: archive member extraction now prevents case/trailing-dot alias traversal, exponential
+  symlink DAG resolution, URL query/fragment misparsing, and Windows drive-letter escapes; regular
+  file reads/copies use `O_NOFOLLOW | O_NONBLOCK` (and Windows reparse-point checks) to close
+  symlink/FIFO TOCTOU; Windows process/console/ACL/batch helpers fix wait-handle UAF, reject
+  newlines/NULs in `.cmd` interpreters, fail closed on job assignment/resume errors, and verify
+  owner SID + ACE types; SVG sanitization rejects namespaced elements, SMIL `<set>`/`<animate>`,
+  and adjacent `href` bypasses; HTTP downloads enforce total redirect deadlines, RFC 3986 relative
+  URL resolution, and RAII cleanup that never removes pre-existing files; VT/terminal wrappers cap
+  OSC 52 clipboard and Kitty image buffers, guard FFI slices/arithmetic, signal foreground PTY
+  process groups, and disarm Windows jobs cleanly on release; and account/trust/link/config/wire
+  layers zeroize OAuth/DPoP secrets on drop, bound RSA JWKS components and `aud` types, cap
+  `decode_url` before allocating, reject non-finite `NonNegative` floats, enforce `MAX_STREAMS`
+  and `Held` bounds, validate sync log IDs/sequences, and preserve `door` and `own` on config
+  round-trips.
 - Hardened core state-machine correctness, `S6` deadlines, and `D3` guarantees across `core` and
   `acp1`: access-gate session lookups now fail closed on store errors, never cache nonexistent
   session probes, evict deleted sessions, and cap cached places with an LRU; duplicate

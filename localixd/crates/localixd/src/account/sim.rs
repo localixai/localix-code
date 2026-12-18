@@ -210,14 +210,26 @@ async fn the_token_is_refreshed_at_its_due_moment() {
     let world = World::new();
     let keeper = keeper(&world, None, 0).await;
     sign_in(&world, &keeper).await;
-    let first = saved(&world).await.pop().flatten().unwrap().refresh_token;
+    let first = saved(&world)
+        .await
+        .pop()
+        .flatten()
+        .unwrap()
+        .refresh_token
+        .clone();
     tokio::time::sleep(Duration::from_secs(3_600 - 60 - 5)).await;
     assert_eq!(count(&world, REFRESH_ASK).await, 0);
     tokio::time::sleep(Duration::from_secs(10)).await;
     assert_eq!(count(&world, REFRESH_ASK).await, 1);
     let still = keeper.changes().borrow().clone();
     assert_eq!(still.state, Open::Known(AuthState::SignedIn));
-    let rotated = saved(&world).await.pop().flatten().unwrap().refresh_token;
+    let rotated = saved(&world)
+        .await
+        .pop()
+        .flatten()
+        .unwrap()
+        .refresh_token
+        .clone();
     assert_ne!(rotated, first);
 }
 

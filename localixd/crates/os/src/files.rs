@@ -50,6 +50,14 @@ pub trait PrivateFiles {
     /// What the system said.
     fn open_to_read(path: &Path) -> io::Result<File>;
 
+    /// Opens a regular file at `path` to read without following a trailing link or blocking on a
+    /// named pipe, verifying via handle metadata (`fstat`) that the opened target is a regular
+    /// file (S2). Returns `Ok(None)` when `path` is a link, folder, named pipe, socket, or device.
+    ///
+    /// # Errors
+    /// What the system said (`NotFound`, permission denied, link loop above `path`).
+    fn open_regular_nofollow(path: &Path) -> io::Result<Option<(File, Metadata)>>;
+
     /// Opens `path` with `options`; a file it makes is its owner's alone (S4).
     ///
     /// # Errors

@@ -173,7 +173,7 @@ impl Row {
     pub fn text_of(&self, cell: &Cell) -> &str {
         let from = cell.from as usize;
         self.text
-            .get(from..from + usize::from(cell.len))
+            .get(from..from.saturating_add(usize::from(cell.len)))
             .unwrap_or("")
     }
 }

@@ -85,6 +85,9 @@ pub(crate) trait ProcessTree: Sized + Debug + Send + Sync {
     /// Whether any member is still there.
     fn alive(&self) -> bool;
 
+    /// Releases automatic termination on drop once the tree is intentionally disarmed.
+    fn disarm(&self);
+
     /// How a child ended, as the system's status says it.
     fn exit(status: ExitStatus) -> Exit;
 

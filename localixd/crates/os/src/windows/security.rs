@@ -18,16 +18,12 @@ use windows_sys::Win32::Security::Authorization::{
 use windows_sys::Win32::Security::{
     ACCESS_ALLOWED_ACE, ACE_HEADER, ACL, ACL_SIZE_INFORMATION, AclSizeInformation,
     DACL_SECURITY_INFORMATION, EqualSid, GetAce, GetAclInformation, GetSecurityDescriptorDacl,
-    GetTokenInformation, PROTECTED_DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID,
-    SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER, TokenUser,
+    GetTokenInformation, OWNER_SECURITY_INFORMATION, PROTECTED_DACL_SECURITY_INFORMATION,
+    PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER, TokenUser,
 };
 use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 
 use super::handle::{check, wide, wide_path};
-
-/// The kinds of entry that let someone in: allowed, allowed for an object, allowed with a
-/// condition, and the condition's object form (`ACCESS_ALLOWED_*_ACE_TYPE`).
-const ALLOWING: [u8; 4] = [0x0, 0x5, 0x9, 0xB];
 
 /// What a thing is made: a file's entry, or a folder's, which what is made in it inherits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -264,17 +260,17 @@ fn win32(code: u32) -> io::Result<()> {
     }
 }
 
-/// The access list of the file or folder at `path` with the descriptor that holds it.
-fn read(path: &Path) -> io::Result<(Local, *mut ACL)> {
+/// The owner SID and access list of the file or folder at `path` with the descriptor holding them.
+fn read(path: &Path) -> io::Result<(Local, PSID, *mut ACL)> {
     let name = wide_path(path);
-    let (mut dacl, mut descriptor) = (ptr::null_mut(), ptr::null_mut());
-    // SAFETY: `name` is nul-ended; the list points into the descriptor `Local` frees.
+    let (mut owner, mut dacl, mut descriptor) = (ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
+    // SAFETY: `name` is nul-ended; `owner` and `dacl` point into the descriptor `Local` frees.
     let said = unsafe {
         GetNamedSecurityInfoW(
             name.as_ptr(),
             SE_FILE_OBJECT,
-            DACL_SECURITY_INFORMATION,
-            ptr::null_mut(),
+            OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
+            &raw mut owner,
             ptr::null_mut(),
             &raw mut dacl,
             ptr::null_mut(),
@@ -282,32 +278,31 @@ fn read(path: &Path) -> io::Result<(Local, *mut ACL)> {
         )
     };
     win32(said)?;
-    Ok((Local(descriptor), dacl))
+    Ok((Local(descriptor), owner, dacl))
 }
 
-/// Whether the access list of `path` lets in no one but the user this process runs as: every
-/// entry that allows names them. No list at all lets everyone in.
+/// Whether `path` is owned by the user this process runs as and its access list lets in no one
+/// else (S4): every entry must be a plain allow ACE naming this user, and at least one must exist.
 pub(crate) fn only_mine(path: &Path) -> io::Result<bool> {
     let me = Me::now()?;
-    let (_descriptor, dacl) = read(path)?;
-    if dacl.is_null() {
+    let (_descriptor, owner, dacl) = read(path)?;
+    // SAFETY: `owner` is either null or points into `_descriptor`; `me.sid()` is valid.
+    if owner.is_null() || dacl.is_null() || unsafe { EqualSid(owner, me.sid()) } == 0 {
         return Ok(false);
     }
     let mut size = ACL_SIZE_INFORMATION::default();
     let bytes = u32::try_from(size_of::<ACL_SIZE_INFORMATION>()).unwrap_or(0);
     // SAFETY: `dacl` is valid while the descriptor lives; `size` holds `bytes` bytes.
     check(unsafe { GetAclInformation(dacl, (&raw mut size).cast(), bytes, AclSizeInformation) })?;
+    let mut saw_me = false;
     for index in 0..size.AceCount {
         let mut entry = ptr::null_mut();
         // SAFETY: `index` is below the list's count; the entry points into the list.
         check(unsafe { GetAce(dacl, index, &raw mut entry) })?;
         // SAFETY: every entry starts with its header.
         let header = unsafe { *entry.cast::<ACE_HEADER>() };
-        if !ALLOWING.contains(&header.AceType) {
-            continue;
-        }
-        // The allowing kinds keep their SID where `ACCESS_ALLOWED_ACE` does for the plain one;
-        // the object kinds keep it further on, so anything but the plain kind is not trusted.
+        // Only plain `ACCESS_ALLOWED_ACE_TYPE` (0) entries are accepted; any other ACE type
+        // (compound, object, callback, or unexpected deny/audit) fails closed.
         if header.AceType != 0 {
             return Ok(false);
         }
@@ -317,13 +312,14 @@ pub(crate) fn only_mine(path: &Path) -> io::Result<bool> {
         if unsafe { EqualSid(sid, me.sid()) } == 0 {
             return Ok(false);
         }
+        saw_me = true;
     }
-    Ok(true)
+    Ok(saw_me)
 }
 
 /// The access list of `path` as SDDL, for a message a person reads.
 pub(crate) fn describe(path: &Path) -> io::Result<String> {
-    let (descriptor, _dacl) = read(path)?;
+    let (descriptor, _owner, _dacl) = read(path)?;
     let mut text = ptr::null_mut();
     // SAFETY: the descriptor is valid; the text is freed by `Local`.
     check(unsafe {

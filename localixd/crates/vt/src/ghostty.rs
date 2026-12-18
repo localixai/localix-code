@@ -114,6 +114,13 @@ impl Core {
             kept: frames::Kept::default(),
         };
         core.keep_history(HISTORY_LINES, HISTORY_BYTES)?;
+        // Cap OSC 5522 clipboard accumulation to our plain-text limit and disable unused Kitty
+        // image storage so a single terminal cannot allocate tens of MiB in libghostty-vt (S6).
+        core.set(
+            vt::TerminalOption::CLIPBOARD_WRITE_MAX_BYTES,
+            &clip::COPIED_MAX,
+        )?;
+        core.set_optional(vt::TerminalOption::KITTY_IMAGE_STORAGE_LIMIT, &0_u64)?;
         // Characters of several codepoints take the columns Unicode gives them (mode 2027), as
         // the programs that draw beside them count them; it is the mode a reset comes back to,
         // and a program may still turn it off.
@@ -151,6 +158,17 @@ impl Core {
         // SAFETY: `value` points to the type `option` takes, and is read only during the call.
         let set = unsafe { vt::ghostty_terminal_set(self.term, option, value.cast()) };
         done(set, "an option")
+    }
+
+    /// Sets an optional build-time terminal `option`, accepting `UNSUPPORTED` when omitted.
+    fn set_optional<T>(&self, option: vt::TerminalOption::Type, value: &T) -> Result<(), Refused> {
+        let value: *const T = value;
+        // SAFETY: `value` points to the type `option` takes, and is read only during the call.
+        let set = unsafe { vt::ghostty_terminal_set(self.term, option, value.cast()) };
+        match set {
+            vt::Result::SUCCESS | vt::Result::UNSUPPORTED => Ok(()),
+            _ => Err(Refused { what: "an option" }),
+        }
     }
 
     /// Reads the terminal's `data` as a `T`, the type the library writes for it; the default

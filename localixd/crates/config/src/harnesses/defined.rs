@@ -25,6 +25,7 @@ const ORDER: &[&str] = &[
     "env",
     "passEnv",
     "bind",
+    "own",
     "requires",
     "covers",
     "subagents",

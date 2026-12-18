@@ -15,7 +15,7 @@ use crate::frame::Said;
 
 /// The most a program puts on the pasteboard at once: more than any selection a person makes in
 /// a terminal, and far less than a program could flood the app with.
-const COPIED_MAX: usize = 1 << 20;
+pub(super) const COPIED_MAX: usize = 1 << 20;
 
 /// The text of `content`, when it is plain text no longer than `COPIED_MAX`.
 fn plain(content: &vt::ClipboardContent) -> Option<String> {
@@ -44,9 +44,10 @@ unsafe extern "C" fn copied(
     let Some(write) = (unsafe { write.as_ref() }) else {
         return;
     };
-    let contents = if write.contents.is_null() {
+    let contents = if write.contents.is_null() || write.contents_len == 0 {
         &[][..]
     } else {
+        // SAFETY: `write.contents` is non-null and holds `write.contents_len` items for the callback.
         unsafe { std::slice::from_raw_parts(write.contents, write.contents_len) }
     };
     let text = contents.iter().find_map(plain);

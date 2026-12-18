@@ -197,7 +197,7 @@ impl TryFrom<f64> for NonNegative {
     type Error = WireError;
 
     fn try_from(value: f64) -> Result<Self, Self::Error> {
-        if value >= 0.0 {
+        if value.is_finite() && value >= 0.0 {
             Ok(Self(value))
         } else {
             Err(WireError::new("a number from 0", &value))
@@ -276,3 +276,18 @@ macro_rules! literal {
 }
 literal!(True, true);
 literal!(False, false);
+
+#[cfg(test)]
+mod tests {
+    use super::NonNegative;
+
+    #[test]
+    fn non_negative_rejects_non_finite_and_negative() {
+        assert!(NonNegative::try_from(0.0).is_ok());
+        assert!(NonNegative::try_from(42.5).is_ok());
+        assert!(NonNegative::try_from(-0.1).is_err());
+        assert!(NonNegative::try_from(f64::NAN).is_err());
+        assert!(NonNegative::try_from(f64::INFINITY).is_err());
+        assert!(NonNegative::try_from(f64::NEG_INFINITY).is_err());
+    }
+}

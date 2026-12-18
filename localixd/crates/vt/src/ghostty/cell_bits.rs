@@ -76,9 +76,12 @@ impl Places {
 pub(super) fn places() -> Option<Places> {
     static PLACES: OnceLock<Option<Places>> = OnceLock::new();
     *PLACES.get_or_init(|| {
-        // SAFETY: the library's manifest: never null, a string that lives as long as the process.
+        // SAFETY: the library's manifest: a static nul-terminated string, guarded for null.
         let manifest = unsafe { vt::ghostty_type_json() };
-        // SAFETY: as above, a nul-terminated string that is never freed.
+        if manifest.is_null() {
+            return None;
+        }
+        // SAFETY: `manifest` is non-null and nul-terminated for the lifetime of the process.
         let text = unsafe { std::ffi::CStr::from_ptr(manifest) };
         text.to_str().ok().and_then(from_manifest)
     })

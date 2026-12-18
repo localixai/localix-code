@@ -3,12 +3,12 @@
 //! [`crate::bounded`]. What the answers mean (the order, text or binary, inside the root or not)
 //! is `localixd-files`'s.
 
-use std::fs::{self, File, Metadata};
+use std::fs::{self, Metadata};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use localixd_os::{Native, Places as _};
+use localixd_os::{Native, Places as _, PrivateFiles as _};
 use std::time::UNIX_EPOCH;
 
 use localixd_contracts::ext::files::{FileEntry, FileKind};
@@ -161,13 +161,13 @@ pub fn read_until(
     head: usize,
     stop: &AtomicBool,
 ) -> Result<Content, Error> {
-    let meta = fs::symlink_metadata(path).map_err(Error::io("read", path))?;
-    if !meta.is_file() {
+    let Some((mut file, meta)) =
+        Native::open_regular_nofollow(path).map_err(Error::io("open", path))?
+    else {
         return Err(Error::NotAFile {
             path: path.to_path_buf(),
         });
-    }
-    let mut file = File::open(path).map_err(Error::io("open", path))?;
+    };
     let mut hasher = Sha256::new();
     let small = meta.len() <= whole;
     let max_whole = usize::try_from(whole).unwrap_or(usize::MAX);
@@ -233,12 +233,13 @@ pub struct Slice {
 /// # Errors
 /// [`Error::NotAFile`], [`Error::Missing`], or the system's failure to open or read it.
 pub fn read_slice(path: &Path, offset: u64, length: u64) -> Result<Slice, Error> {
-    let meta = fs::symlink_metadata(path).map_err(Error::io("read", path))?;
-    if !meta.is_file() {
+    let Some((mut file, meta)) =
+        Native::open_regular_nofollow(path).map_err(Error::io("open", path))?
+    else {
         return Err(Error::NotAFile {
             path: path.to_path_buf(),
         });
-    }
+    };
     let modified = modified_ms(&meta).ok_or_else(|| Error::Io {
         op: "stat",
         path: path.to_path_buf(),
@@ -248,7 +249,6 @@ pub fn read_slice(path: &Path, offset: u64, length: u64) -> Result<Slice, Error>
     let wanted = length.min(size.saturating_sub(offset));
     let mut bytes = Vec::with_capacity(usize::try_from(wanted).unwrap_or(0));
     if wanted > 0 {
-        let mut file = File::open(path).map_err(Error::io("open", path))?;
         file.seek(SeekFrom::Start(offset))
             .map_err(Error::io("seek", path))?;
         (&mut file)

@@ -109,7 +109,7 @@ impl Terminal {
                     };
                     let chunk = scratch.get(..filled).filter(|chunk| !chunk.is_empty());
                     if let Some(chunk) = chunk && !hand_on(&mut sink, chunk).await {
-                        hang_up(self.leader, &mut state);
+                        hang_up(self.leader, self.master.get_ref(), &mut state);
                     }
                     if filled > 0 && state.settle.is_none() {
                         state.settle = Instant::now().checked_add(SETTLE);
@@ -122,19 +122,20 @@ impl Terminal {
                     self.control(message, &mut state);
                     // Its channel closed with that word: a stop, as `Close`.
                     if control.is_none() {
-                        hang_up(self.leader, &mut state);
+                        hang_up(self.leader, self.master.get_ref(), &mut state);
                     }
                 }
                 () = sleep_until(settle), if settle.is_some() => {
                     state.settle = None;
                     if !self.look(&mut sink, &mut state, &mut system).await {
-                        hang_up(self.leader, &mut state);
+                        hang_up(self.leader, self.master.get_ref(), &mut state);
                     }
                 }
                 () = sleep_until(deadline), if deadline.is_some() => {
                     state.deadline = None;
                     if state.exited.is_none() {
                         self.group.kill();
+                        signal_front(self.leader, self.master.get_ref(), Signal::KILL);
                         signal_leader(self.leader, Signal::KILL);
                     } else {
                         state.ended = true;
@@ -184,7 +185,7 @@ impl Terminal {
             }
             // A terminal gone is resized to nothing: its end comes as its own event.
             Some(Control::Resize(size)) => drop(master::resize(self.master.get_ref(), size)),
-            Some(Control::Close) => hang_up(self.leader, state),
+            Some(Control::Close) => hang_up(self.leader, self.master.get_ref(), state),
             None => {}
         }
     }
@@ -264,16 +265,28 @@ fn write_ready(ready: io::Result<AsyncFdReadyGuard<'_, OwnedFd>>, pending: &mut 
     }
 }
 
-/// Starts a stop once: SIGHUP to the group, as a terminal closing sends it, and to the leader
-/// should it not have taken its session yet; SIGKILL follows at the grace's end.
-fn hang_up(leader: Option<Pid>, state: &mut State) {
+/// Starts a stop once: SIGHUP to the session leader's group, any distinct foreground job-control
+/// group on the PTY, and the leader itself; SIGKILL follows at the grace's end (S3).
+fn hang_up(leader: Option<Pid>, master: &OwnedFd, state: &mut State) {
     if state.closing || state.exited.is_some() {
         return;
     }
     state.closing = true;
     signal_group(leader, Signal::HUP);
+    signal_front(leader, master, Signal::HUP);
     signal_leader(leader, Signal::HUP);
     state.deadline = Instant::now().checked_add(STOP_GRACE);
+}
+
+/// Signals the PTY's foreground process group when job control placed a child in a separate group.
+fn signal_front(leader: Option<Pid>, master: &OwnedFd, signal: Signal) {
+    if let Some(front) = front_group(master)
+        .and_then(|pgid| i32::try_from(pgid).ok())
+        .and_then(Pid::from_raw)
+        && Some(front) != leader
+    {
+        let _gone = kill_process_group(front, signal);
+    }
 }
 
 /// `signal` to the group the program leads, once it has taken its session (its id is the

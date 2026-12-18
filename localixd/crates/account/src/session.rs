@@ -22,6 +22,10 @@ use crate::stored::Stored;
 /// How long before the access token ends it is refreshed.
 const EARLY_MS: u64 = 60_000;
 
+/// Minimum delay before renewing a freshly issued access token (guards against zero/tiny
+/// `expires_in` triggering a tight refresh loop, S6).
+const MIN_REFRESH_MS: u64 = 10_000;
+
 /// How long an access token lasts when the issuer does not say.
 const UNSAID_MS: u64 = 3_600_000;
 
@@ -162,7 +166,9 @@ pub(crate) fn refresh_at(tokens: &Tokens, now: Now) -> Now {
     let lasts = tokens
         .expires_in
         .map_or(UNSAID_MS, |seconds| seconds.saturating_mul(1000));
-    now.after(Duration::from_millis(lasts.saturating_sub(EARLY_MS)))
+    now.after(Duration::from_millis(
+        lasts.saturating_sub(EARLY_MS).max(MIN_REFRESH_MS),
+    ))
 }
 
 impl Account {

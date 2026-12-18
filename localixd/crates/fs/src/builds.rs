@@ -72,20 +72,33 @@ fn io(path: &Path) -> impl Fn(std::io::Error) -> Unpacked + '_ {
 }
 
 /// `path` with `.` and `..` worked out, as Node's `resolve` leaves it (lexically, no link
-/// followed).
+/// followed), preserving any Windows drive/UNC prefix and root directory.
 #[must_use]
 pub fn lexical(path: &Path) -> PathBuf {
-    let mut out = PathBuf::from("/");
+    let mut out = PathBuf::new();
+    let mut depth = 0_usize;
     for part in path.components() {
         match part {
+            Component::Prefix(prefix) => out.push(prefix.as_os_str()),
+            Component::RootDir => out.push(part.as_os_str()),
+            Component::CurDir => {}
             Component::ParentDir => {
-                out.pop();
+                if depth > 0 {
+                    out.pop();
+                    depth -= 1;
+                }
             }
-            Component::Normal(name) => out.push(name),
-            Component::RootDir | Component::CurDir | Component::Prefix(_) => {}
+            Component::Normal(name) => {
+                out.push(name);
+                depth += 1;
+            }
         }
     }
-    out
+    if out.as_os_str().is_empty() {
+        PathBuf::from("/")
+    } else {
+        out
+    }
 }
 
 /// Whether `path` is `root` or inside it, lexically.
@@ -139,10 +152,17 @@ pub fn contained_in(root: &Path, max_bytes: u64) -> Result<(), Unpacked> {
             };
             if meta.file_type().is_symlink() {
                 let written = fs::read_link(&path).map_err(io(&path))?;
-                let target = lexical(&path.parent().unwrap_or(root).join(written));
-                // A dangling link: where it is written to point is all there is to check.
-                let resolved = fs::canonicalize(&path).unwrap_or_else(|_dangling| target.clone());
-                if !within(root, &target) || !within(&real, &resolved) {
+                let inside = path.strip_prefix(root).unwrap_or(&path);
+                let target = lexical(&path.parent().unwrap_or(root).join(&written));
+                let real_target =
+                    lexical(&real.join(inside).parent().unwrap_or(&real).join(&written));
+                // A dangling link: where it is written to point is checked against both `root` and `real`.
+                let resolved =
+                    fs::canonicalize(&path).unwrap_or_else(|_dangling| real_target.clone());
+                if !within(&lexical(root), &target)
+                    || !within(&real, &real_target)
+                    || !within(&real, &resolved)
+                {
                     return Err(Unpacked::LinkOut(shown()));
                 }
             } else if meta.is_dir() {

@@ -78,3 +78,12 @@ fn the_bell_is_heard_once() {
     assert_eq!(core.said(), [Said::Bell], "two in one breath are one");
     assert!(!rang(&mut core), "taken once");
 }
+
+#[test]
+fn foreign_clipboard_and_kitty_image_buffers_are_bounded() {
+    let core = core();
+    let max_clip: usize = core.get(ghostty_vt_sys::TerminalData::CLIPBOARD_WRITE_MAX_BYTES);
+    assert_eq!(max_clip, COPIED_MAX);
+    let kitty_limit: u64 = core.get(ghostty_vt_sys::TerminalData::KITTY_IMAGE_STORAGE_LIMIT);
+    assert_eq!(kitty_limit, 0);
+}

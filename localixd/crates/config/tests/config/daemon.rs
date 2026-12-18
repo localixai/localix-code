@@ -36,11 +36,16 @@ fn takes_a_port_an_allow_list_and_origins_and_refuses_a_name_to_resolve() {
     );
     // A network address reads; whether it is listened on is protected mode's (`listen.rs`).
     let away = parse(
-        "[listen]\ntcp = \"0.0.0.0:7787\"\nallow = [\"192.168.1.0/24\", \"10.0.0.5\"]\ninsecure = true\n",
+        "[listen]\ntcp = \"0.0.0.0:7787\"\nallow = [\"192.168.1.0/24\", \"10.0.0.5\"]\ninsecure = true\ndoor = \"0.0.0.0:7788\"\n",
     );
     assert!(!away.listen.tcp.unwrap().is_loopback());
     assert_eq!(away.listen.allow.len(), 2);
     assert!(away.listen.insecure);
+    assert_eq!(
+        away.listen.door.as_ref().map(|d| d.port),
+        Some(7788),
+        "door survives print and re-parse"
+    );
     assert_eq!(parse(&away.print().unwrap()), away);
     let named = DaemonSettings::parse("[listen]\ntcp = \"example.com:7787\"\n").unwrap_err();
     assert!(named.to_string().contains("host:port"), "{named}");

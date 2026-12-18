@@ -145,3 +145,33 @@ fn refuses_url_to_anything_but_a_fragment_a_document_type_and_import() {
     assert!(problem(r#"<svg><!DOCTYPE x [<!ENTITY a "b">]></svg>"#).contains("document type"));
     assert!(problem(&svg(r#"<g>@import "x.css"</g>"#, "")).contains("@import"));
 }
+
+#[test]
+fn refuses_adjacent_hrefs_namespaced_elements_and_smil_animation() {
+    assert!(
+        problem(&svg(
+            r##"<use href="#ok"href="https://evil.example/x"/>"##,
+            ""
+        ))
+        .contains("to something other than a #fragment")
+    );
+    assert!(
+        problem(&svg(
+            r"<use href='#ok'xlink:href='https://evil.example/x'/>",
+            ""
+        ))
+        .contains("to something other than a #fragment")
+    );
+    for element in [
+        "s:script",
+        "svg:foreignObject",
+        "x:iframe",
+        "set",
+        "animate",
+        "svg:set",
+        "svg:animate",
+    ] {
+        let found = problem(&svg(&format!("<{element} attributeName=\"href\"/>"), ""));
+        assert_eq!(found, format!("holds a <{element}> element"));
+    }
+}

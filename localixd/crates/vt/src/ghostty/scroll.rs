@@ -11,7 +11,9 @@ impl Core {
     pub(crate) fn scroll(&mut self, rows: isize) {
         self.scroll_viewport(vt::TerminalScrollViewport {
             tag: vt::TerminalScrollViewportTag::DELTA,
-            value: vt::TerminalScrollViewportValue { delta: -rows },
+            value: vt::TerminalScrollViewportValue {
+                delta: rows.saturating_neg(),
+            },
         });
     }
 

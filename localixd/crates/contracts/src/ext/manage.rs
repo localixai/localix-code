@@ -55,7 +55,16 @@ impl TryFrom<Vec<NonEmpty>> for CommandArgv {
             return Err(WireError::new("an argv of at least one argument", &"[]"));
         };
         let command = command.as_str();
-        if command.starts_with('/') || !command.contains('/') {
+        let bytes = command.as_bytes();
+        let drive_abs = bytes.len() >= 3
+            && bytes[0].is_ascii_alphabetic()
+            && bytes[1] == b':'
+            && matches!(bytes[2], b'\\' | b'/');
+        let allowed = command.starts_with('/')
+            || command.starts_with(r"\\")
+            || drive_abs
+            || !command.contains(['/', '\\', ':']);
+        if allowed {
             Ok(Self(args))
         } else {
             Err(WireError::new(

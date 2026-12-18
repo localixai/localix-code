@@ -78,13 +78,16 @@ impl Core {
     fn address_at(&self, column: u16, y: u16) -> Option<Link> {
         let bar: vt::TerminalScrollbar = self.get(vt::TerminalData::SCROLLBAR);
         let total: u64 = self.get::<usize>(vt::TerminalData::TOTAL_ROWS) as u64;
-        let row = bar.offset + u64::from(y);
+        let row = bar.offset.saturating_add(u64::from(y));
         let mut first = row;
         while first > row.saturating_sub(ROWS_MOST) && first > 0 && self.wraps_on(first - 1) {
             first -= 1;
         }
         let mut last = row;
-        while last < row + ROWS_MOST && last + 1 < total && self.wraps_on(last) {
+        while last < row.saturating_add(ROWS_MOST)
+            && last.saturating_add(1) < total
+            && self.wraps_on(last)
+        {
             last += 1;
         }
         let line = self.line_cells(first, last);
@@ -98,12 +101,12 @@ impl Core {
         for (c, (at_row, at)) in line.get(from..to)? {
             let (Some(view), true) = (
                 at_row.checked_sub(bar.offset),
-                *at_row < bar.offset + bar.len,
+                *at_row < bar.offset.saturating_add(bar.len),
             ) else {
                 continue;
             };
             let view = u16::try_from(view).unwrap_or(u16::MAX);
-            let end = at + width(*c).saturating_sub(1);
+            let end = at.saturating_add(width(*c).saturating_sub(1));
             match spans.last_mut() {
                 Some(span) if span.y == view => span.to = end,
                 _ => spans.push(Span {
@@ -156,7 +159,7 @@ fn width(c: char) -> u16 {
 
 /// Whether `c`, at `at`, covers the cell `column`.
 fn covers(c: char, at: u16, column: u16) -> bool {
-    column >= at && column < at + width(c).max(1)
+    column >= at && column < at.saturating_add(width(c).max(1))
 }
 
 #[cfg(test)]

@@ -53,13 +53,13 @@ unsafe extern "C" fn wrote(
     let Some(heard) = (unsafe { heard(userdata) }) else {
         return;
     };
-    if data.is_null() {
+    if data.is_null() || len == 0 {
         return;
     }
     // SAFETY: the library's bytes, `len` of them, valid through the call.
     let bytes = unsafe { std::slice::from_raw_parts(data, len) };
     let mut replies = heard.replies.borrow_mut();
-    if replies.len() + bytes.len() <= REPLIES_MOST {
+    if replies.len().saturating_add(bytes.len()) <= REPLIES_MOST {
         replies.extend_from_slice(bytes);
     }
 }

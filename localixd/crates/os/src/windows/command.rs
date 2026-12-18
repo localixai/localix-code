@@ -76,10 +76,11 @@ pub fn resolve(argv: &[String], env: &BTreeMap<String, String>) -> Option<Launch
         format!(r"{root}\System32\cmd.exe")
     });
     let file = found.to_string_lossy();
+    let raw = super::batch::interpreter_line(&file, rest)?;
     Some(Launch {
         program: interpreter,
         args: ["/d", "/s", "/c"].map(str::to_owned).to_vec(),
-        raw: Some(super::batch::interpreter_line(&file, rest)),
+        raw: Some(raw),
     })
 }
 

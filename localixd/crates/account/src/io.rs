@@ -7,6 +7,7 @@ use std::fmt;
 use localixd_contracts::ext::account::{
     AttemptId, AuthBeginResult, AuthHow, AuthSignOutResult, AuthSnapshot, Issuer,
 };
+use zeroize::Zeroize as _;
 
 use crate::secrets::Secret;
 use crate::stored::Stored;
@@ -46,6 +47,12 @@ pub struct PageId(pub u64);
 /// verifier, `state`, `nonce`) is drawn from them. Its `Debug` shows none of it (S7).
 #[derive(Clone, PartialEq, Eq)]
 pub struct Seed(pub [u8; 32]);
+
+impl Drop for Seed {
+    fn drop(&mut self) {
+        self.0.zeroize();
+    }
+}
 
 impl fmt::Debug for Seed {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

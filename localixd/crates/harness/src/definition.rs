@@ -48,7 +48,7 @@ impl TryFrom<Vec<Arg>> for Argv {
             });
         };
         let command = command.as_str();
-        if command.starts_with('/') || !command.contains('/') {
+        if is_allowed_command(command) {
             Ok(Self(args))
         } else {
             Err(TextError {
@@ -57,6 +57,20 @@ impl TryFrom<Vec<Arg>> for Argv {
             })
         }
     }
+}
+
+/// An absolute Unix path (`/…`), absolute Windows drive/UNC path (`C:\…`, `C:/…`, `\\…`), or bare
+/// command name (no `/`, `\`, or `:`). Rejects relative paths on both POSIX and Windows.
+fn is_allowed_command(command: &str) -> bool {
+    let bytes = command.as_bytes();
+    let drive_abs = bytes.len() >= 3
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && matches!(bytes[2], b'\\' | b'/');
+    command.starts_with('/')
+        || command.starts_with(r"\\")
+        || drive_abs
+        || (!command.contains(['/', '\\', ':']))
 }
 
 impl From<Argv> for Vec<Arg> {
@@ -266,10 +280,26 @@ mod tests {
 
     #[test]
     fn argv_runs_an_absolute_path_or_a_bare_command_never_a_relative_path() {
-        for command in ["/usr/local/bin/agent", "agent", "my-agent.sh"] {
+        for command in [
+            "/usr/local/bin/agent",
+            r"C:\bin\agent.exe",
+            "C:/bin/agent.exe",
+            r"\\server\share\agent.exe",
+            "agent",
+            "my-agent.sh",
+        ] {
             assert!(argv(&[command, "./arg"]).is_ok(), "{command}");
         }
-        for command in ["./agent", "bin/agent", "../agent", "a/"] {
+        for command in [
+            "./agent",
+            "bin/agent",
+            "../agent",
+            "a/",
+            r".\agent.exe",
+            r"bin\agent.exe",
+            r"..\agent.exe",
+            "C:agent.exe",
+        ] {
             let error = argv(&[command]).unwrap_err();
             assert!(
                 error.what.starts_with("argv[0] must be an absolute path"),

@@ -111,13 +111,14 @@ impl TryFrom<String> for HttpsUrl {
     type Error = TextError;
 
     fn try_from(text: String) -> Result<Self, Self::Error> {
-        let kept: String = text
-            .trim()
+        let trimmed = text.trim_matches(|c: char| c <= ' ');
+        let kept: String = trimmed
             .chars()
             .filter(|c| !matches!(c, '\t' | '\n' | '\r'))
             .collect();
-        let https = url::parse(text.trim()).is_some_and(|url| url.scheme == "https");
-        if https && within(&kept, 0, 2000) {
+        let clean = !kept.bytes().any(|b| b < 0x20 || b == 0x7f);
+        let https = url::parse(trimmed).is_some_and(|url| url.scheme == "https");
+        if clean && https && within(&kept, 0, 2000) {
             Ok(Self(kept))
         } else {
             Err(TextError {

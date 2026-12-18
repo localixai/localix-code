@@ -9,6 +9,7 @@ use std::fmt;
 use localixd_contracts::ext::account::AttemptId;
 use localixd_contracts::wire::base64::encode_url;
 use sha2::{Digest, Sha256};
+use zeroize::{Zeroize as _, Zeroizing};
 
 use crate::dpop::DpopKey;
 use crate::io::Seed;
@@ -28,6 +29,12 @@ impl Secret {
     #[must_use]
     pub fn expose(&self) -> &str {
         &self.0
+    }
+}
+
+impl Drop for Secret {
+    fn drop(&mut self) {
+        self.0.zeroize();
     }
 }
 
@@ -52,13 +59,13 @@ pub struct Secrets {
     pub dpop: DpopKey,
 }
 
-fn labelled(label: &str, seed: &Seed) -> [u8; 32] {
+fn labelled(label: &str, seed: &Seed) -> Zeroizing<[u8; 32]> {
     let mut hash = Sha256::new();
     hash.update(b"localixd account ");
     hash.update(label.as_bytes());
     hash.update([0]);
     hash.update(seed.0);
-    hash.finalize().into()
+    Zeroizing::new(hash.finalize().into())
 }
 
 impl Secrets {
@@ -67,12 +74,13 @@ impl Secrets {
     pub fn from_seed(seed: &Seed) -> Self {
         let mut id = [0; 16];
         id.copy_from_slice(&labelled("attempt", seed)[..16]);
+        let dpop = labelled("dpop", seed);
         Self {
             attempt: AttemptId::from_bytes(id),
-            verifier: Secret(encode_url(&labelled("verifier", seed))),
-            state: Secret(encode_url(&labelled("state", seed))),
-            nonce: Secret(encode_url(&labelled("nonce", seed))),
-            dpop: DpopKey::from_seed(labelled("dpop", seed)),
+            verifier: Secret(encode_url(&*labelled("verifier", seed))),
+            state: Secret(encode_url(&*labelled("state", seed))),
+            nonce: Secret(encode_url(&*labelled("nonce", seed))),
+            dpop: DpopKey::from_seed(*dpop),
         }
     }
 }

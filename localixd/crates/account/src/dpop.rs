@@ -12,6 +12,7 @@ use localixd_contracts::wire::base64::{decode_url, encode_url};
 use localixd_e2e::device::DeviceKey;
 use serde_json::json;
 use sha2::{Digest as _, Sha256};
+use zeroize::Zeroizing;
 
 use crate::io::Seed;
 use crate::secrets::Secret;
@@ -53,8 +54,8 @@ impl DpopKey {
     /// The key `account.json` keeps as `text` (its seed, base64url); `None` for anything else.
     #[must_use]
     pub fn from_text(text: &str) -> Option<Self> {
-        let seed = decode_url(text).ok()?;
-        let bytes = <[u8; SEED_BYTES]>::try_from(seed.as_slice()).ok()?;
+        let seed = Zeroizing::new(decode_url(text).ok()?);
+        let bytes = Zeroizing::new(<[u8; SEED_BYTES]>::try_from(seed.as_slice()).ok()?);
         Some(Self(DeviceKey::from_seed(&bytes)))
     }
 

@@ -71,6 +71,8 @@ impl ProcessTree for Group {
         test_kill_process_group(self.id).is_ok()
     }
 
+    fn disarm(&self) {}
+
     fn exit(status: ExitStatus) -> Exit {
         status.code().map_or_else(
             || Exit::Killed(status.signal().map(program::Signal)),

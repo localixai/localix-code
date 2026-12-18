@@ -167,6 +167,33 @@ fn open_stream_enforces_max_streams_cap() {
 }
 
 #[test]
+fn fill_spare_respects_max_streams_and_resumes_when_a_slot_frees() {
+    let mut run = up();
+    nothing(run.stream(1, StreamEvent::Opened));
+    // Fill the remaining 255 slots with opened client streams (total = 256).
+    for idx in 0..255 {
+        let out = run.control(1, Control::Text(format!(r#"{{"open":"stream-{idx:04}"}}"#)));
+        assert_eq!(stream_dials(&out).len(), 1);
+        let key = idx + 2;
+        let adopted = run.stream(key, StreamEvent::Opened);
+        assert!(matches!(adopted.as_slice(), [Effect::Adopt { .. }]));
+    }
+    // Adopting the ready spare at cap must NOT dial a 257th stream.
+    let adopted = run.stream(1, StreamEvent::FirstFrame);
+    assert_eq!(
+        adopted,
+        [Effect::Adopt {
+            key: run.key(1),
+            target: Target::Spare,
+        }]
+    );
+    assert_eq!(stream_dials(&adopted), []);
+    // Ending an adopted stream frees a slot and replenishes the spare.
+    let freed = run.stream(2, StreamEvent::Ended);
+    assert_eq!(stream_dials(&freed), spare_dial());
+}
+
+#[test]
 fn stop_closes_the_ready_spare_and_a_spare_dial_still_out() {
     let mut run = up();
     run.stream(1, StreamEvent::Opened);

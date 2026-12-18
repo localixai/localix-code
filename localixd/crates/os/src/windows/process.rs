@@ -74,16 +74,15 @@ impl Process {
     /// # Errors
     /// What the system said when the wait cannot be armed or its end not read.
     pub fn ended(&self) -> impl Future<Output = io::Result<u32>> + Send + 'static {
-        let armed = Ended::arm(self.handle.as_handle());
-        let handle = self.handle.try_clone();
+        let armed = self.handle.try_clone().and_then(Ended::arm);
         async move {
-            let (handle, mut armed) = (handle?, armed?);
+            let mut armed = armed?;
             if let Some(told) = armed.told.take() {
                 drop(told.await);
             }
             let mut code = 0_u32;
-            // SAFETY: the handle is open; the process has ended.
-            check(unsafe { GetExitCodeProcess(handle.as_raw_handle(), &raw mut code) })?;
+            // SAFETY: `armed.handle` stays open until `armed` drops; the process has ended.
+            check(unsafe { GetExitCodeProcess(armed.handle.as_raw_handle(), &raw mut code) })?;
             Ok(code)
         }
     }
@@ -96,11 +95,14 @@ impl AsHandle for Process {
 }
 
 /// A wait the thread pool keeps for a handle, which tells `told` once it is signalled.
+/// Owns a duplicated `handle` so the waited handle remains valid until `Drop` unregisters the wait.
 struct Ended {
     wait: HANDLE,
     /// Where the callback sends, boxed so its place does not move while the wait is armed.
     sender: *mut Option<oneshot::Sender<()>>,
     told: Option<oneshot::Receiver<()>>,
+    /// Kept open until after `Drop::drop` finishes `UnregisterWaitEx` (fields drop after `Drop`).
+    handle: OwnedHandle,
 }
 
 // SAFETY: the wait's handle and the box are only touched by `Drop`, after the callback can no
@@ -108,14 +110,14 @@ struct Ended {
 unsafe impl Send for Ended {}
 
 impl Ended {
-    /// Arms one wait for `handle`.
-    fn arm(handle: BorrowedHandle<'_>) -> io::Result<Self> {
+    /// Arms one wait for `handle`, keeping `handle` open until the wait is unregistered.
+    fn arm(handle: OwnedHandle) -> io::Result<Self> {
         let (sender, told) = oneshot::channel();
         let sender = Box::into_raw(Box::new(Some(sender)));
         let mut wait = ptr::null_mut();
         // SAFETY: the callback gets `sender`, which lives until `Drop` has unregistered the
-        // wait and waited for any callback running; the handle is open for the call, and the
-        // system keeps its own reference while the wait is armed.
+        // wait and waited for any callback running; `handle` is owned by `Self` and dropped
+        // only after `Drop::drop` unregisters the wait.
         let armed = check(unsafe {
             RegisterWaitForSingleObject(
                 &raw mut wait,
@@ -135,6 +137,7 @@ impl Ended {
             wait,
             sender,
             told: Some(told),
+            handle,
         })
     }
 }

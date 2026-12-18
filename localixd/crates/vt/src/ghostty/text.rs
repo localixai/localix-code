@@ -204,6 +204,9 @@ pub(super) fn format(formatter: vt::Formatter, selection: &vt::Selection) -> Str
     // SAFETY: with no buffer the call only says how much room the text takes.
     let _ =
         unsafe { vt::ghostty_formatter_format_buf(formatter, ptr::null_mut(), 0, &raw mut room) };
+    if room == 0 {
+        return String::new();
+    }
     let mut text = vec![0u8; room];
     let mut written = 0usize;
     // SAFETY: `text` has the room the library asked for, and lives through the call.
