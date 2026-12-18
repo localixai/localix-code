@@ -140,6 +140,11 @@ button.lx-line-title {
   display: none;
 }
 
+/* No tab band above the chat on a phone, so a merged chat still fills from the top line down. */
+.lx-window[data-phone] .lx-merged-chat {
+  top: 0;
+}
+
 /* A new chat on a phone is the lab's mark alone in the middle: the drawer, the composer's @ and /
    already offer what the start rows would. */
 .lx-window[data-phone] .lx-empty-draft .lx-start {
