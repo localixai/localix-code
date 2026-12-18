@@ -66,6 +66,12 @@ pub(crate) fn connect(path: &Path, target: &str) -> std::io::Result<(Reader, Wri
     Ok((Reader::over(from), Writer { to }))
 }
 
+#[cfg(test)]
+pub(crate) fn over_stream(stream: UnixStream) -> std::io::Result<(Reader, Writer)> {
+    let from = BufReader::new(stream.try_clone()?);
+    Ok((Reader::over(from), Writer { to: stream }))
+}
+
 /// The answer's head, up to its blank line.
 fn head(from: &mut BufReader<UnixStream>) -> std::io::Result<String> {
     let mut head = String::new();

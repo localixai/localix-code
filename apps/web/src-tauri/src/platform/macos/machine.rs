@@ -26,10 +26,13 @@ use ws::{Heard, Writer};
 
 use super::keeper::Keeper;
 
+type SharedWriter = Arc<Mutex<Writer>>;
+type OpenLines = Arc<Mutex<HashMap<u32, SharedWriter>>>;
+
 /// The connections open, by the number the page knows each by.
 #[derive(Default)]
 pub(crate) struct Lines {
-    open: Mutex<HashMap<u32, Arc<Mutex<Writer>>>>,
+    open: OpenLines,
     next: AtomicU32,
 }
 
@@ -85,12 +88,29 @@ fn connected(keeper: &Keeper, target: &str) -> Result<(ws::Reader, Writer), Unre
     ws::connect(&socket, target).map_err(|why| Unreached::Socket(why.to_string()))
 }
 
-/// Hands each message the daemon sends to `page`, answers its pings, and says the end.
-fn read(mut reader: ws::Reader, writer: &Arc<Mutex<Writer>>, page: &Channel<Value>) {
+/// Hands each message the daemon sends to `page`, answers its pings, removes `id` from `open`
+/// when the socket closes so dead descriptors are never leaked, and says the end.
+fn read(
+    reader: ws::Reader,
+    writer: &SharedWriter,
+    open: &OpenLines,
+    id: u32,
+    page: &Channel<Value>,
+) {
+    read_loop(reader, writer, open, id, |value| page.send(value).is_ok());
+}
+
+fn read_loop(
+    mut reader: ws::Reader,
+    writer: &SharedWriter,
+    open: &OpenLines,
+    id: u32,
+    mut deliver: impl FnMut(Value) -> bool,
+) {
     loop {
         match reader.next() {
             Heard::Text(text) => {
-                if page.send(json!({ "text": text })).is_err() {
+                if !deliver(json!({ "text": text })) {
                     break;
                 }
             }
@@ -103,7 +123,10 @@ fn read(mut reader: ws::Reader, writer: &Arc<Mutex<Writer>>, page: &Channel<Valu
             Heard::Closed => break,
         }
     }
-    let _ = page.send(json!({ "end": "localixd closed the connection" }));
+    open.lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .remove(&id);
+    let _ = deliver(json!({ "end": "localixd closed the connection" }));
 }
 
 /// Opens a connection to this Mac's localixd, or through it to `machine`, another machine of the
@@ -127,15 +150,21 @@ pub(crate) async fn machine_open(
     keeper.update_soon();
     let writer = Arc::new(Mutex::new(writer));
     let id = lines.next.fetch_add(1, Ordering::Relaxed);
-    lines
-        .open
-        .lock()
+    let open = Arc::clone(&lines.open);
+    open.lock()
         .unwrap_or_else(PoisonError::into_inner)
         .insert(id, Arc::clone(&writer));
-    std::thread::Builder::new()
+    if let Err(why) = std::thread::Builder::new()
         .name(format!("this-machine-{id}"))
-        .spawn(move || read(reader, &writer, &page))
-        .map_err(|why| why.to_string())?;
+        .spawn(move || read(reader, &writer, &open, id, &page))
+    {
+        lines
+            .open
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&id);
+        return Err(why.to_string());
+    }
     Ok(id)
 }
 
@@ -178,8 +207,11 @@ pub(crate) fn machine_home() -> Option<String> {
 #[cfg(test)]
 mod tests {
     use std::cell::Cell;
+    use std::collections::HashMap;
+    use std::os::unix::net::UnixStream;
+    use std::sync::{Arc, Mutex};
 
-    use super::{Unreached, running, target};
+    use super::{OpenLines, Unreached, read_loop, running, target, ws};
 
     #[test]
     fn a_serve_that_listens_is_left_alone_and_one_that_does_not_is_started() {
@@ -221,5 +253,29 @@ mod tests {
         ] {
             assert!(target(Some(wrong)).is_err(), "{wrong:?}");
         }
+    }
+
+    #[test]
+    fn a_closed_socket_is_removed_from_open_lines() -> std::io::Result<()> {
+        let (client, server) = UnixStream::pair()?;
+        let (reader, writer) = ws::over_stream(client)?;
+        let writer = Arc::new(Mutex::new(writer));
+        let open: OpenLines = Arc::new(Mutex::new(HashMap::from([(7, Arc::clone(&writer))])));
+        drop(server);
+
+        let mut sent = Vec::new();
+        read_loop(reader, &writer, &open, 7, |value| {
+            sent.push(value);
+            true
+        });
+
+        assert!(
+            open.lock()
+                .unwrap_or_else(super::PoisonError::into_inner)
+                .is_empty()
+        );
+        assert_eq!(sent.len(), 1);
+        assert!(sent[0].get("end").is_some());
+        Ok(())
     }
 }
