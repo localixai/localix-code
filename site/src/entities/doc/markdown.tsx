@@ -107,7 +107,8 @@ export function read(markdown: string): Read {
   const title = first && /^#\s/.test(first.source) ? extractHeadings(first.source)[0] : undefined;
   if (!first || !title) throw new Error('a doc starts with its title, a # heading');
   const body = markdown.slice(first.offset + first.source.length);
-  const headings = extractHeadings(body);
+  // A tab label becomes a button, so it has no section anchor in the article.
+  const headings = extractHeadings(body.replace(/^> \[!TABS\][^\n]*(?:\n>[^\n]*)*/gm, ''));
   if (headings.some((heading) => heading.id === title.id)) {
     throw new Error(`a section is named as the page is ("${title.text}"): their anchors would be one`);
   }

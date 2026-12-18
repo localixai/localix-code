@@ -2,6 +2,16 @@
 
 Localix Code on an Android phone: the same work sessions, files and terminals, laid out for one hand. Your agents can run in a Linux system on the phone itself.
 
+> [!TABS] Walkthrough
+> #### On the go
+> Check the test result and the two changed files from your phone.
+>
+> [![An agent’s test results and changed files on Android](../../public/shots/phone.webp)](../../public/shots/phone.webp)
+> #### Run locally
+> Choose **On this phone** to set up Ubuntu without a separate computer. See [the setup walkthrough](android-server.md).
+>
+> [![Ubuntu downloading on the phone at step one of nine](../../public/shots/setup-0.webp)](../../public/shots/setup-0.webp)
+
 ## Install
 
 The Android app is not in Google Play yet. To try it, build it from [the repository](https://github.com/localixai/localix-code) as [its README](https://github.com/localixai/localix-code/blob/main/apps/web/README.md#build) describes. It is built for 64-bit ARM phones. Which Android versions it runs well on has not been measured on real phones yet.

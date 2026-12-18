@@ -2,6 +2,16 @@
 
 The project's kanban: Backlog, Todo, Doing, Review, Done and Discarded. You hand cards to agents, and only you accept what they hand in.
 
+> [!TABS] Walkthrough
+> #### Track work
+> Follow a task from the board into the chat where the agent worked on it.
+>
+> [![Project tasks grouped by status beside a chat](../../public/shots/board.webp)](../../public/shots/board.webp)
+> #### Check the diff
+> Inspect the changed lines before moving the card to Done.
+>
+> [![The discount calculation highlighted in the cart diff](../../public/shots/git.webp)](../../public/shots/git.webp)
+
 ## A card's life
 
 A card is taken into Doing, handed in to Review with a note of what was done, and accepted by you into Done. You can also drag cards, comment, edit, or Send Back a card in Review with what is wrong.

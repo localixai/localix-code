@@ -2,6 +2,20 @@
 
 The Mac app is a window for your work sessions, with this Mac's own localixd behind it. It needs a Mac with Apple silicon and macOS 13 or later.
 
+> [!TABS] Walkthrough
+> #### Workspace
+> Open a project and ask Claude Code to add a promo code. Follow its edits beside the chat.
+>
+> [![The cart file and the agent’s test results in the Mac app](../../public/shots/window.webp)](../../public/shots/window.webp)
+> #### Review
+> Select the changed cart file to compare the new discount calculation with the original.
+>
+> [![The discount calculation highlighted in the cart diff](../../public/shots/git.webp)](../../public/shots/git.webp)
+> #### Board
+> Check the project board for tasks waiting for your review.
+>
+> [![Project tasks grouped by status beside a chat](../../public/shots/board.webp)](../../public/shots/board.webp)
+
 ## Download
 
 Take [`Localix-Code-macos.dmg`](https://github.com/localixai/localix-code/releases/latest/download/Localix-Code-macos.dmg), open it and drag the app to Applications. It is signed with a Developer ID and notarized by Apple. It is a regular Mac app with a Dock icon, a menu bar and ⌘Q. The first time it opens, it asks you to sign in to your Localix Account with GitHub or Google, in your browser.
