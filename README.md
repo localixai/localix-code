@@ -8,12 +8,12 @@
 <h1 align="center">Localix Code</h1>
 
 <p align="center">
-  <strong>Your coding agents on your machines</strong>
+  <strong>Start anywhere. Finish anywhere.</strong>
 </p>
 
 <p align="center">
-  Run Claude Code, Codex, Antigravity or any ACP agent on your own computer, and work with them<br>
-  from the Mac, a browser, Android, VS Code or Chrome. Your code stays on your machine.
+  Run Claude Code, Codex, Antigravity or any ACP agent on your own computers. Start a task on your Mac,<br>
+  answer the agent from your phone and review the changes in a browser, VS Code or Chrome.
 </p>
 
 <p align="center">
@@ -32,8 +32,8 @@
 </p>
 
 <p align="center">
-  <img src="assets/places-dark.jpg" width="860" alt="Localix Code on the Mac and Web, in VS Code, in Chrome's side panel and on an Android phone, working on the same project"><br>
-  <sub>One project across Mac, Web, VS Code, Chrome and Android, powered by localixd on your machine</sub>
+  <img src="assets/places-dark.jpg" width="860" alt="Localix Code on the Mac, in VS Code, in Chrome's side panel and on an Android phone"><br>
+  <sub>One project on the Mac, in VS Code, on Android and in Chrome</sub>
 </p>
 
 ## Why Localix Code
@@ -44,6 +44,7 @@
 | **The agents you already use** | Claude Code, Codex, Antigravity, GitHub Copilot, OpenCode or any ACP agent, on the plan you already pay for. |
 | **A session per task** | Each task gets its own chat beside its terminals, files, diffs and board cards. Run several at once; pending questions and active work surface in one place. |
 | **Every device** | Start on the Mac, continue from a browser or your phone. Turn on Remote Access once and your signed-in devices reach your machines over end-to-end encryption. |
+| **All your computers** | Add each computer that runs your agents and switch between them in one window. Each keeps its own projects, sessions and terminals. |
 | **Free and open** | MIT-licensed, from a small lab without investors. |
 
 ## Quick start
@@ -53,11 +54,10 @@
 3. Open a folder (<kbd>⌘</kbd><kbd>O</kbd>) and give the agent a task. Start parallel work sessions with <kbd>⌥</kbd><kbd>⌘</kbd><kbd>N</kbd>.
 
 <details>
-<summary><strong>On Linux, a headless server, or from a terminal</strong></summary>
+<summary><strong>On a VPS, a dedicated server or any Linux machine</strong></summary>
 
 ```sh
-curl -fsSL https://dl.localix.ai/install.sh | sh
-localixd login
+curl -fsSL https://dl.localix.ai/install.sh | sh   # on a server, it signs in with a code
 localixd remote on
 ```
 

@@ -5,11 +5,11 @@ import type { SiteConfig } from '@/shared/config';
 const GITHUB = 'https://github.com/localixai/localix-code';
 const RELEASE = `${GITHUB}/releases/latest/download`;
 const DESCRIPTION =
-  'Your coding agents on your machines: run Claude Code, Codex, Antigravity or any ACP agent from Mac, Web, Android, VS Code or Chrome. Free, MIT.';
+  'Start anywhere, finish anywhere. Run Claude Code, Codex or any ACP agent on your computers and continue from Mac, web, Android, VS Code or Chrome. Free, MIT.';
 
 const site: SiteConfig = {
   name: 'Localix Code',
-  title: 'Localix Code: your coding agents on your machines',
+  title: 'Localix Code: Claude Code and Codex from any device',
   description: DESCRIPTION,
   url: 'https://localix.ai/code',
   github: GITHUB,
@@ -23,7 +23,7 @@ const site: SiteConfig = {
     path: '/og.jpg',
     width: 2400,
     height: 1260,
-    alt: 'Localix Code, your coding agents on your machines: the app’s window on a shop’s project, the files on the left, the agent’s edit in the centre and its chat on the right',
+    alt: 'Localix Code, start anywhere and finish anywhere: the app’s window on a shop’s project, the files on the left, the agent’s edit in the centre and its chat on the right',
   },
   bar: {
     links: [
@@ -64,7 +64,7 @@ const site: SiteConfig = {
   },
   // IndexNow: the lab's one key, on every site (lab-seo indexnow announces their pages).
   indexnow: '11254c49281269eef603b4537b75fb4c',
-  llms: '> Localix Code gives each task a work session: a coding agent’s chat (Claude Code, Codex, Antigravity, GitHub Copilot, OpenCode or any ACP agent) beside the terminals, files, diffs, Git and board cards of the project, run by localixd on the person’s own machine. Sessions belong to a project and come back as they were left. It is a Mac app, a page in a browser, an Android app that can run agents on the phone itself, and extensions for VS Code and Chrome.',
+  llms: '> Localix Code: start anywhere, finish anywhere. It runs coding agents on your own computers and lets you continue the same work from any device, with all your computers in one window. Each task gets a work session: a coding agent’s chat (Claude Code, Codex, Antigravity, GitHub Copilot, OpenCode or any ACP agent) beside the terminals, files, diffs, Git and board cards of the project, run by localixd on the person’s own machine. Sessions belong to a project and come back as they were left. It is a Mac app, a page in a browser, an Android app that can run agents on the phone itself, and extensions for VS Code and Chrome.',
 };
 
 export default site;
