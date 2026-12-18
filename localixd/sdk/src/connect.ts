@@ -91,12 +91,27 @@ export interface Connection {
 export async function connect(options: ConnectOptions): Promise<Connection> {
   const peer = startPeer(options)
   const { promise: end, resolve: ended } = Promise.withResolvers<unknown>()
+  let unsubscribe: (() => void) | null = null
+  const stopSending = (): void => {
+    unsubscribe?.()
+    unsubscribe = null
+  }
   options.transport.start({
     message: (text) => peer.receive(text),
     value: (message) => peer.receiveValue(message),
-    end: (reason) => void peer.end(reason).then(() => ended(reason)),
+    end: (reason) => {
+      stopSending()
+      void peer.end(reason).then(() => ended(reason))
+    },
   })
-  const unsubscribe = peer.subscribe((text) => options.transport.send(text))
+  unsubscribe = peer.subscribe((text) => {
+    try {
+      options.transport.send(text)
+    } catch (reason) {
+      stopSending()
+      void peer.end(reason).then(() => ended(reason))
+    }
+  })
   try {
     const answer = await initialize(peer, options)
     const verdict = checkInitialize(answer)
@@ -110,13 +125,14 @@ export async function connect(options: ConnectOptions): Promise<Connection> {
       agent: answer,
       ended: end,
       close: () => {
+        stopSending()
         peer.close()
         options.transport.close()
       },
     }
   } catch (error) {
     peer.close()
-    unsubscribe()
+    stopSending()
     throw error
   }
 }

@@ -76,6 +76,7 @@ export function stdioTransport(options: StdioOptions = {}): StdioTransport {
   let buffer = EMPTY_LINES
   let detached = false
   let exited = false
+  const kill = killEscalator(child, () => exited || detached)
   stdout.setEncoding('utf8')
   stdout.on('data', (chunk: string) => {
     const read = splitLines(buffer, chunk, MAX_LINE)
@@ -91,6 +92,7 @@ export function stdioTransport(options: StdioOptions = {}): StdioTransport {
     if (child.pid !== undefined) options.onSpawn?.({ pid: child.pid })
   })
   child.on('error', (cause) => {
+    kill.clear()
     inbox.end({ kind: 'failed', message: `localixd acp: ${cause.message}`, cause })
   })
   stdin.on('error', (cause) => {
@@ -98,38 +100,55 @@ export function stdioTransport(options: StdioOptions = {}): StdioTransport {
   })
   child.on('close', (code, signal) => {
     exited = true
+    kill.clear()
     inbox.end({ kind: 'exit', code, signal })
   })
   return {
     send: (text) => {
-      if (!detached) stdin.write(line(text))
+      if (!detached && !exited && !stdin.destroyed && !stdin.writableEnded) stdin.write(line(text))
     },
     start: (listener) => inbox.start(listener),
     close: (closing = {}) => {
       if (detached) return
-      stdin.end()
-      const ms = closing.killAfterMs
-      if (ms === undefined || exited) return
-      const force = closing.forceAfterMs ?? FORCE_AFTER_MS
-      // One timer for each known moment (E5), at most one armed at a time: the next signal is
-      // armed only when the one before was sent, and the armed one is cleared when it exits.
-      let timer = setTimeout(() => {
-        if (exited) return
-        child.kill('SIGTERM')
-        timer = setTimeout(() => {
-          if (!exited) child.kill('SIGKILL')
-        }, force)
-        timer.unref()
-      }, ms)
-      timer.unref()
-      child.once('close', () => clearTimeout(timer))
+      if (!stdin.destroyed && !stdin.writableEnded) stdin.end()
+      if (closing.killAfterMs !== undefined && !exited) {
+        kill.arm(closing.killAfterMs, closing.forceAfterMs ?? FORCE_AFTER_MS)
+      }
     },
     detach: () => {
       if (detached || exited) return
       detached = true
+      kill.clear()
       inbox.end({ kind: 'detached', pid: child.pid ?? null })
       for (const stream of [stdin, stdout, child.stderr]) unref(stream)
       child.unref()
+    },
+  }
+}
+
+/** One timer for each known moment (E5), at most one armed at a time, cleared on exit or detach. */
+function killEscalator(child: ReturnType<typeof spawn>, done: () => boolean) {
+  let timer: ReturnType<typeof setTimeout> | null = null
+  const clear = (): void => {
+    if (timer === null) return
+    clearTimeout(timer)
+    timer = null
+  }
+  return {
+    clear,
+    arm: (ms: number, force: number): void => {
+      clear()
+      timer = setTimeout(() => {
+        timer = null
+        if (done()) return
+        child.kill('SIGTERM')
+        timer = setTimeout(() => {
+          timer = null
+          if (!done()) child.kill('SIGKILL')
+        }, force)
+        timer.unref()
+      }, ms)
+      timer.unref()
     },
   }
 }

@@ -49,10 +49,16 @@ export async function socketTransport(options: SocketOptions = {}): Promise<Tran
 function opened(path: string): Promise<Socket> {
   return new Promise((resolve, reject) => {
     const socket = dial({ path })
-    socket.once('connect', () => resolve(socket))
-    socket.once('error', (cause) => {
+    const onConnect = (): void => {
+      socket.off('error', onError)
+      resolve(socket)
+    }
+    const onError = (cause: Error): void => {
+      socket.off('connect', onConnect)
       reject(new TransportError(`no localixd serve on ${path}: ${cause.message}`, { cause }))
-    })
+    }
+    socket.once('connect', onConnect)
+    socket.once('error', onError)
   })
 }
 
@@ -111,7 +117,9 @@ function over(socket: Socket, rest: Uint8Array): Transport {
   const inbox = new Inbox()
   const reader = new FrameReader(MOST_IN)
   const write = (opcode: number, payload: Uint8Array): void => {
-    if (!socket.destroyed) socket.write(encodeFrame(opcode, payload, randomBytes(4)))
+    if (!socket.destroyed && !socket.writableEnded) {
+      socket.write(encodeFrame(opcode, payload, randomBytes(4)))
+    }
   }
   const read = (chunk: Uint8Array): void => {
     for (const event of reader.push(chunk)) {
