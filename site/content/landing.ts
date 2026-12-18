@@ -20,6 +20,8 @@ const SHOTS = {
   chrome:
     'A travel site’s cancellation rules in Chrome, with the Localix Code side panel explaining that a Suite booked 10 days out can still be cancelled for free and that today is the last day to move the dates for free',
   phone: 'Localix Code on an Android phone: the same work session, with the agent’s edits, the test run and the two changed files',
+  mobile:
+    'Three Android screens of Localix Code: switching to another computer with the projects below, the agent’s finished answer with its tests, and the review of the cart’s changes',
   vscode: 'The same chat in VS Code: the explorer on the left, cart.ts with the agent’s edit in the centre, and the Localix Code chat in the Secondary Side Bar after it edited two files and ran the tests',
   computers:
     'The Computers page of Localix Code: two computers online, the MacBook Pro in use with its projects and a build server to switch to',
@@ -99,7 +101,7 @@ const landing: LandingContent = {
       { name: 'Web', text: 'The same window in any browser, connected to your computers.', label: 'Open code.localix.ai', href: 'https://code.localix.ai', image: { src: '/shots/computers.webp', alt: SHOTS.computers, ...SHOT } },
       { name: 'VS Code', text: 'An agent beside your code, your selection and a failed test.', label: 'Localix Code for VS Code', href: `${DOCS}/vscode`, image: { src: '/shots/vscode.webp', alt: SHOTS.vscode, ...PLACE } },
       { name: 'Chrome', text: 'Ask about the page you are on, and let an agent work in it.', label: 'Localix Code for Chrome', href: `${DOCS}/chrome`, image: { src: '/shots/chrome.webp', alt: SHOTS.chrome, ...SHOT } },
-      { name: 'Android', text: 'Agents running on the phone itself, in Ubuntu inside the app.', label: 'Your Android as a server', href: `${DOCS}/android-server`, image: { src: '/shots/phone.webp', alt: SHOTS.phone, ...SHOT } },
+      { name: 'Android', text: 'Switch computers, answer agents and review changes; or run agents on the phone itself, in Ubuntu inside the app.', label: 'Localix Code on Android', href: `${DOCS}/phone`, image: { src: '/shots/mobile.webp', alt: SHOTS.mobile, ...SHOT } },
     ],
   },
   loop: {

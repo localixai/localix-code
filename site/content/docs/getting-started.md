@@ -10,7 +10,7 @@ Get the app, sign in, turn on Remote Access, and give an agent its first task. Y
 > #### Chrome
 > Ask about a cancellation policy beside the page in Chrome.
 >
-> [![A cancellation policy beside the agent’s explanation in Chrome](../../public/shots/chrome-page.webp)](../../public/shots/chrome-page.webp)
+> [![A travel site’s cancellation rules beside the agent’s explanation in Chrome](../../public/shots/chrome.webp)](../../public/shots/chrome.webp)
 > #### Android
 > Review a project session from your phone.
 >
@@ -54,6 +54,8 @@ A computer without the desktop app (a VPS, a dedicated server, a spare machine a
 curl -fsSL https://dl.localix.ai/install.sh | sh
 localixd remote on
 ```
+
+![A Linux server’s terminal: localixd installed with one line and signing in with a code](../../public/shots/server.webp)
 
 The installer starts localixd and signs the computer in to your account. On a server with no desktop it prints a link and a code: open the link on any device where you are signed in and enter the code. On a desktop it opens the sign-in page instead. To sign in again later, run `localixd login --code`. `localixd remote on` turns Remote Access on; `localixd remote off` and `localixd remote status` do what they say.
 
