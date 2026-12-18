@@ -40,6 +40,11 @@ fn assert_protocol_and_list(mcp: &mut McpProc) {
     let init = mcp.request("initialize", &json!({ "protocolVersion": "2025-11-25" }));
     assert_eq!(init["result"]["protocolVersion"], "2025-11-25");
     assert_eq!(init["result"]["serverInfo"]["name"], "localixd");
+    assert!(init["result"]["capabilities"]["resources"].is_object());
+    assert_eq!(
+        init["result"]["capabilities"]["extensions"]["io.modelcontextprotocol/ui"]["mimeTypes"][0],
+        "text/html;profile=mcp-app"
+    );
 
     let discover = mcp.request(
         "server/discover",
@@ -51,14 +56,11 @@ fn assert_protocol_and_list(mcp: &mut McpProc) {
         }),
     );
     assert_eq!(discover["result"]["resultType"], "complete");
+    assert!(discover["result"]["capabilities"]["resources"].is_object());
 
     let list = mcp.request("tools/list", &json!({}));
-    let names: Vec<&str> = list["result"]["tools"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter_map(|t| t["name"].as_str())
-        .collect();
+    let tools = list["result"]["tools"].as_array().unwrap();
+    let names: Vec<&str> = tools.iter().filter_map(|t| t["name"].as_str()).collect();
     assert_eq!(
         names,
         vec![
@@ -73,6 +75,40 @@ fn assert_protocol_and_list(mcp: &mut McpProc) {
             "shell",
             "system_info",
         ]
+    );
+    let shell_def = tools.iter().find(|t| t["name"] == "shell").unwrap();
+    assert!(shell_def["outputSchema"].is_object());
+    assert_eq!(
+        shell_def["_meta"]["ui"]["resourceUri"],
+        "ui://localix/terminal"
+    );
+
+    let res_list = mcp.request("resources/list", &json!({}));
+    assert_eq!(
+        res_list["result"]["resources"][0]["uri"],
+        "ui://localix/terminal"
+    );
+    let ui = mcp.request("resources/read", &json!({ "uri": "ui://localix/terminal" }));
+    assert!(
+        ui["result"]["contents"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("ui/initialize")
+    );
+    let missing = mcp.request(
+        "resources/read",
+        &json!({
+            "uri": "localix://file/no-such-file.txt",
+            "_meta": {
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientCapabilities": {},
+            }
+        }),
+    );
+    assert_eq!(missing["error"]["code"], -32602);
+    assert_eq!(
+        missing["error"]["data"]["uri"],
+        "localix://file/no-such-file.txt"
     );
 }
 
@@ -229,6 +265,15 @@ fn full_tools_expose_terminals_without_git() {
     let (read, err) = mcp.call_tool("terminal_read", &json!({ "terminal_id": term_id }));
     assert!(!err, "{read}");
     assert!(read.contains("term-ok"), "{read}");
+
+    let snap = mcp.request(
+        "tools/call",
+        &json!({ "name": "terminal_snapshot", "arguments": { "terminal_id": term_id } }),
+    );
+    assert_eq!(snap["result"]["isError"], false, "{snap}");
+    assert_eq!(snap["result"]["structuredContent"]["kind"], "terminal");
+    assert_eq!(snap["result"]["structuredContent"]["exited"], true);
+    assert!(snap["result"]["structuredContent"]["frame"]["lines"].is_array());
 
     let (closed, err) = mcp.call_tool("terminal_close", &json!({ "terminal_id": term_id }));
     assert!(!err, "{closed}");

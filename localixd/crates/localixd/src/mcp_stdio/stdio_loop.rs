@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures::{SinkExt as _, StreamExt as _};
-use localixd_mcp::{Body, Incoming, Server, ServerInfo, Tools, read};
+use localixd_mcp::{Body, Incoming, Resources, Server, ServerInfo, Tools, read};
 use localixd_transport::Lines;
 use serde_json::Value;
 use tokio::sync::mpsc;
@@ -79,18 +79,28 @@ impl InFlight {
     }
 }
 
+struct Handler {
+    info: Arc<ServerInfo>,
+    tools: Arc<dyn Tools>,
+    resources: Arc<dyn Resources>,
+}
+
 /// Runs the stdio JSON-RPC loop until stdin ends and every in-flight request finishes.
 pub(crate) async fn run(
     info: ServerInfo,
     tools: Arc<dyn Tools>,
+    resources: Arc<dyn Resources>,
     (mut sink, mut stream): Lines,
 ) -> std::io::Result<()> {
-    let info = Arc::new(info);
+    let handler = Handler {
+        info: Arc::new(info),
+        tools,
+        resources,
+    };
     let (out_tx, mut out_rx) = mpsc::channel::<Value>(OUT_QUEUE);
     let mut running = InFlight::default();
     let outcome = run_loop(
-        &info,
-        &tools,
+        &handler,
         &mut sink,
         &mut stream,
         &out_tx,
@@ -112,8 +122,7 @@ pub(crate) async fn run(
 }
 
 async fn run_loop(
-    info: &Arc<ServerInfo>,
-    tools: &Arc<dyn Tools>,
+    handler: &Handler,
     sink: &mut localixd_transport::LineSink,
     stream: &mut localixd_transport::LineStream,
     out_tx: &mpsc::Sender<Value>,
@@ -133,7 +142,7 @@ async fn run_loop(
                 None => open = false,
                 Some(line) => {
                     let line = line?;
-                    if let Some(reply) = handle_line(&line, info, tools, out_tx, running) {
+                    if let Some(reply) = handle_line(&line, handler, out_tx, running) {
                         sink.send(reply.to_string()).await?;
                     }
                 }
@@ -147,8 +156,7 @@ async fn run_loop(
 /// directly on `sink` (never awaiting `out_tx` from the `out_rx`-owning task, P2).
 fn handle_line(
     line: &str,
-    info: &Arc<ServerInfo>,
-    tools: &Arc<dyn Tools>,
+    handler: &Handler,
     out_tx: &mpsc::Sender<Value>,
     running: &mut InFlight,
 ) -> Option<Value> {
@@ -188,8 +196,9 @@ fn handle_line(
     running.spawn(
         id,
         answer_request(
-            Arc::clone(info),
-            Arc::clone(tools),
+            Arc::clone(&handler.info),
+            Arc::clone(&handler.tools),
+            Arc::clone(&handler.resources),
             incoming,
             out_tx.clone(),
         ),
@@ -209,6 +218,7 @@ fn cancelled_id(incoming: &Incoming) -> Option<String> {
 async fn answer_request(
     info: Arc<ServerInfo>,
     tools: Arc<dyn Tools>,
+    resources: Arc<dyn Resources>,
     incoming: Incoming,
     out_tx: mpsc::Sender<Value>,
 ) {
@@ -219,6 +229,7 @@ async fn answer_request(
     let server = Server {
         info: &info,
         tools: tools.as_ref(),
+        resources: resources.as_ref(),
     };
     let answer = server.answer(incoming, None, &notify).await;
     match answer.body {
@@ -230,104 +241,5 @@ async fn answer_request(
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::panic, reason = "test code")]
-mod tests {
-    use super::*;
-    use localixd_mcp::{Tool, ToolCall, ToolResult, UnknownTool};
-
-    struct PanicTool;
-
-    impl Tools for PanicTool {
-        fn list(&self) -> Vec<Tool> {
-            Vec::new()
-        }
-
-        fn call<'a>(
-            &'a self,
-            call: ToolCall,
-            _progress: Option<&'a (dyn Fn(&str) + Send + Sync)>,
-        ) -> std::pin::Pin<Box<dyn Future<Output = Result<ToolResult, UnknownTool>> + Send + 'a>>
-        {
-            Box::pin(async move {
-                assert!(call.name != "boom", "simulated tool panic");
-                Ok(ToolResult::text("ok"))
-            })
-        }
-    }
-
-    fn info() -> ServerInfo {
-        ServerInfo {
-            name: "test",
-            title: "Test",
-            version: "0",
-            instructions: String::new(),
-            extensions: Vec::new(),
-        }
-    }
-
-    #[tokio::test]
-    async fn burst_of_malformed_lines_past_out_queue_never_deadlocks() {
-        let count = OUT_QUEUE + 32;
-        let (in_tx, mut in_rx) = mpsc::channel::<std::io::Result<String>>(count);
-        for _ in 0..count {
-            in_tx.send(Ok("{bad json".to_owned())).await.unwrap();
-        }
-        drop(in_tx);
-        let (out_tx, mut out_rx) = mpsc::channel::<String>(count);
-        let sink = futures::sink::unfold(out_tx, |tx, line: String| async move {
-            tx.send(line)
-                .await
-                .map_err(|_closed| std::io::Error::other("closed"))?;
-            Ok::<_, std::io::Error>(tx)
-        });
-        let stream = futures::stream::poll_fn(move |cx| in_rx.poll_recv(cx));
-        tokio::time::timeout(
-            Duration::from_secs(5),
-            run(
-                info(),
-                Arc::new(PanicTool),
-                (Box::pin(sink), Box::pin(stream)),
-            ),
-        )
-        .await
-        .expect("loop deadlocked")
-        .unwrap();
-        let mut replies = 0;
-        while out_rx.try_recv().is_ok() {
-            replies += 1;
-        }
-        assert_eq!(replies, count);
-    }
-
-    #[tokio::test]
-    async fn panicking_tool_task_reaps_cleanly_at_eof() {
-        let (in_tx, mut in_rx) = mpsc::channel::<std::io::Result<String>>(4);
-        in_tx
-            .send(Ok(
-                r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"boom","arguments":{}}}"#
-                    .to_owned(),
-            ))
-            .await
-            .unwrap();
-        drop(in_tx);
-        let (out_tx, _out_rx) = mpsc::channel::<String>(4);
-        let sink = futures::sink::unfold(out_tx, |tx, line: String| async move {
-            tx.send(line)
-                .await
-                .map_err(|_closed| std::io::Error::other("closed"))?;
-            Ok::<_, std::io::Error>(tx)
-        });
-        let stream = futures::stream::poll_fn(move |cx| in_rx.poll_recv(cx));
-        tokio::time::timeout(
-            Duration::from_secs(5),
-            run(
-                info(),
-                Arc::new(PanicTool),
-                (Box::pin(sink), Box::pin(stream)),
-            ),
-        )
-        .await
-        .expect("EOF hung after task panic")
-        .unwrap();
-    }
-}
+#[path = "stdio_loop_tests.rs"]
+mod tests;

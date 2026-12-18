@@ -74,6 +74,7 @@ Then open [code.localix.ai](https://code.localix.ai) or the Android app with the
 | Android | Agents running on the phone itself, or a session on any of your computers | [Android](https://localix.ai/code/docs/phone) |
 | VS Code | An agent beside your editor, active selection and failing tests | [VS Code](https://localix.ai/code/docs/vscode) |
 | Chrome | Ask about the page in front of you, and let an agent work in it | [Chrome](https://localix.ai/code/docs/chrome) |
+| MCP | Reach your online computers' files, search and shell from any MCP client (`https://mcp.localix.ai/computer` or `localixd mcp`) | [MCP](https://localix.ai/code/docs/mcp) |
 
 ## How it works
 
@@ -97,6 +98,7 @@ Every surface speaks to `localixd` on the machine that runs your agents. Devices
 | [Getting started](https://localix.ai/code/docs/getting-started) | First session, Remote Access and headless setup |
 | [Connecting agents](https://localix.ai/code/docs/agents) | Registry agents, sign-in flows and custom ACP commands |
 | [Connect another device](https://localix.ai/code/docs/devices) | Switching machines from Web and Android without pairing codes |
+| [Remote MCP](https://localix.ai/code/docs/mcp) | Reaching your computers from any MCP client over HTTPS or stdio |
 | [Your Android as a server](https://localix.ai/code/docs/android-server) | Running agents directly on the phone in Ubuntu |
 | [Security](https://localix.ai/code/docs/security) | What the app, localixd and the relay can reach |
 

@@ -8,6 +8,7 @@ mod dispatch;
 mod files;
 mod instructions;
 pub mod pool;
+mod resources;
 mod shell;
 mod terminals;
 mod workspace;

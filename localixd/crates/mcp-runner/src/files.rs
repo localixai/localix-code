@@ -274,7 +274,10 @@ fn resolve_dir(target: &Target, raw_path: Option<&str>) -> Result<String, String
     }
 }
 
-fn resolve_entry(target: &Target, raw_path: &str) -> Result<(String, String, String), String> {
+pub(crate) fn resolve_entry(
+    target: &Target,
+    raw_path: &str,
+) -> Result<(String, String, String), String> {
     let abs = resolve_path(raw_path, target.base_dir(), target.info.home.as_deref())?;
     let (parent, name) = split_parent(&abs)
         .ok_or_else(|| format!("`{raw_path}` is a root directory, not a file"))?;

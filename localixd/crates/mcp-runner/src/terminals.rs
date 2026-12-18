@@ -4,7 +4,7 @@
 use std::fmt::Write as _;
 
 use localixd_contracts::ext::terminal_read::{
-    TerminalWaitUntil, TerminalsTextResult, TerminalsWaitResult,
+    TerminalWaitUntil, TerminalsSnapshotResult, TerminalsTextResult, TerminalsWaitResult,
 };
 use localixd_contracts::ext::terminals::{TerminalsListResult, TerminalsOpenResult};
 use localixd_contracts::wire::Open;
@@ -54,10 +54,18 @@ pub(crate) async fn open(
             }),
         )
         .await?;
-    Ok(ToolResult::text(format!(
-        "terminal_id: {}\ncwd: {dir}",
-        opened.terminal_id.as_str()
-    )))
+    let tid = opened.terminal_id.as_str();
+    Ok(
+        ToolResult::text(format!("terminal_id: {tid}\ncwd: {dir}")).with_structured(json!({
+            "kind": "terminal",
+            "terminal_id": tid,
+            "cwd": dir,
+            "computer": target.remote_label(),
+            "title": command.unwrap_or("shell"),
+            "exited": false,
+            "output": "",
+        })),
+    )
 }
 
 pub(crate) async fn input(
@@ -157,7 +165,40 @@ pub(crate) async fn read(
         .client
         .call_typed("_ai.localix/terminals/text", params)
         .await?;
-    Ok(ToolResult::text(truncate_output(&answer.text)))
+    let shown = truncate_output(&answer.text);
+    Ok(ToolResult::text(shown.clone()).with_structured(json!({
+        "kind": "terminal",
+        "terminal_id": terminal_id,
+        "computer": target.remote_label(),
+        "exited": false,
+        "output": shown,
+    })))
+}
+
+pub(crate) async fn snapshot(
+    target: &Target,
+    terminal_id: &str,
+) -> Result<ToolResult, RpcCallError> {
+    let answer: TerminalsSnapshotResult = target
+        .client
+        .call_typed(
+            "_ai.localix/terminals/snapshot",
+            json!({ "terminalId": terminal_id }),
+        )
+        .await?;
+    let frame = serde_json::to_value(&answer.frame).unwrap_or(Value::Null);
+    let summary = format!(
+        "snapshot {terminal_id} ({}x{})",
+        u64::from(answer.frame.cols),
+        u64::from(answer.frame.rows)
+    );
+    Ok(ToolResult::text(summary).with_structured(json!({
+        "kind": "terminal",
+        "terminal_id": terminal_id,
+        "computer": target.remote_label(),
+        "exited": answer.frame.ended.is_some(),
+        "frame": frame,
+    })))
 }
 
 pub(crate) async fn list(target: &Target) -> Result<ToolResult, RpcCallError> {

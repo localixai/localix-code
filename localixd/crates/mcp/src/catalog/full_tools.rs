@@ -1,11 +1,14 @@
 //! Extended MCP tool definitions (`--tools full`): persistent interactive terminals kept by
-//! `localixd`.
+//! `localixd`, linked to the `ui://localix/terminal` MCP App view.
 
 use serde_json::json;
 
 use crate::catalog::MAX_TIMEOUT_SECS;
-use crate::catalog::core_tools::{path, schema};
-use crate::tool::{Effect, Tool};
+use crate::catalog::core_tools::{path, plain_tool, schema};
+use crate::resource::TERMINAL_APP_URI;
+use crate::tool::{Effect, Tool, ToolUi};
+
+const APP_ONLY: &[&str] = &["app"];
 
 pub(crate) const EXTRA_INSTRUCTIONS: &str = "For long-running or interactive programs (REPLs, dev \
 servers, SSH, prompts), use `terminal_open`, `terminal_input`, `terminal_wait`, `terminal_read` \
@@ -18,39 +21,51 @@ pub(crate) fn definitions() -> Vec<Tool> {
         terminal_input_tool(),
         terminal_wait_tool(),
         terminal_read_tool(),
+        terminal_snapshot_tool(),
         terminal_list_tool(),
         terminal_close_tool(),
     ]
 }
 
+fn with_terminal_ui(mut tool: Tool, visibility: Option<&'static [&'static str]>) -> Tool {
+    tool.ui = Some(ToolUi {
+        resource_uri: TERMINAL_APP_URI,
+        visibility,
+    });
+    tool
+}
+
 fn terminal_open_tool() -> Tool {
-    Tool {
-        name: "terminal_open",
-        title: "Open an interactive terminal",
-        description: "Open a persistent PTY terminal managed by localixd (a login shell, or a \
-            specific command). Returns `terminal_id` for `terminal_input`, `terminal_wait`, \
-            `terminal_read` and `terminal_close`.",
-        input_schema: schema(
-            json!({
-                "cwd": path("Working directory. Active working directory when absent."),
-                "command": { "type": "string", "description": "Optional command line to run instead of the login shell." },
-                "cols": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "Width in columns. 120 when absent." },
-                "rows": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "Height in rows. 40 when absent." },
-            }),
-            &[],
+    with_terminal_ui(
+        plain_tool(
+            "terminal_open",
+            "Open an interactive terminal",
+            "Open a persistent PTY terminal managed by localixd (a login shell, or a specific \
+             command). Returns `terminal_id` for `terminal_input`, `terminal_wait`, \
+             `terminal_read` and `terminal_close`.",
+            schema(
+                json!({
+                    "cwd": path("Working directory. Active working directory when absent."),
+                    "command": { "type": "string", "description": "Optional command line to run instead of the login shell." },
+                    "cols": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "Width in columns. 120 when absent." },
+                    "rows": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "Height in rows. 40 when absent." },
+                }),
+                &[],
+            ),
+            Effect::Changes,
+            true,
         ),
-        effect: Effect::Changes,
-        open_world: true,
-    }
+        None,
+    )
 }
 
 fn terminal_input_tool() -> Tool {
-    Tool {
-        name: "terminal_input",
-        title: "Type into a terminal",
-        description: "Send literal text and/or a key press (`Enter`, `Tab`, `Escape`, \
-            `Backspace`, `ArrowUp`, `c` with `ctrl: true`, etc.) to an open terminal.",
-        input_schema: schema(
+    plain_tool(
+        "terminal_input",
+        "Type into a terminal",
+        "Send literal text and/or a key press (`Enter`, `Tab`, `Escape`, `Backspace`, `ArrowUp`, \
+         `c` with `ctrl: true`, etc.) to an open terminal.",
+        schema(
             json!({
                 "terminal_id": { "type": "string", "description": "Terminal id from `terminal_open` or `terminal_list`." },
                 "text": { "type": "string", "description": "Literal text to type." },
@@ -59,18 +74,18 @@ fn terminal_input_tool() -> Tool {
             }),
             &["terminal_id"],
         ),
-        effect: Effect::Changes,
-        open_world: true,
-    }
+        Effect::Changes,
+        true,
+    )
 }
 
 fn terminal_wait_tool() -> Tool {
-    Tool {
-        name: "terminal_wait",
-        title: "Wait for a terminal",
-        description: "Wait for terminal output to settle, match text, finish a command, show \
-            a prompt, or exit, then return why the wait ended.",
-        input_schema: schema(
+    plain_tool(
+        "terminal_wait",
+        "Wait for a terminal",
+        "Wait for terminal output to settle, match text, finish a command, show a prompt, or exit, \
+         then return why the wait ended.",
+        schema(
             json!({
                 "terminal_id": { "type": "string", "description": "Terminal id." },
                 "for": {
@@ -84,51 +99,78 @@ fn terminal_wait_tool() -> Tool {
             }),
             &["terminal_id"],
         ),
-        effect: Effect::Reads,
-        open_world: false,
-    }
+        Effect::Reads,
+        false,
+    )
 }
 
 fn terminal_read_tool() -> Tool {
-    Tool {
-        name: "terminal_read",
-        title: "Read a terminal",
-        description: "Read rendered text from an open terminal's screen or scrollback history.",
-        input_schema: schema(
-            json!({
-                "terminal_id": { "type": "string", "description": "Terminal id." },
-                "from": { "type": "string", "enum": ["history", "screen"], "description": "Read scrollback history + screen or screen only. `history` when absent." },
-                "lines": { "type": "integer", "minimum": 1, "maximum": 10_000, "description": "Maximum trailing lines when `from` is `history`. 200 when absent." },
-            }),
-            &["terminal_id"],
+    with_terminal_ui(
+        plain_tool(
+            "terminal_read",
+            "Read a terminal",
+            "Read rendered text from an open terminal's screen or scrollback history.",
+            schema(
+                json!({
+                    "terminal_id": { "type": "string", "description": "Terminal id." },
+                    "from": { "type": "string", "enum": ["history", "screen"], "description": "Read scrollback history + screen or screen only. `history` when absent." },
+                    "lines": { "type": "integer", "minimum": 1, "maximum": 10_000, "description": "Maximum trailing lines when `from` is `history`. 200 when absent." },
+                }),
+                &["terminal_id"],
+            ),
+            Effect::Reads,
+            false,
         ),
-        effect: Effect::Reads,
-        open_world: false,
-    }
+        None,
+    )
+}
+
+fn terminal_snapshot_tool() -> Tool {
+    with_terminal_ui(
+        plain_tool(
+            "terminal_snapshot",
+            "Read styled terminal frame",
+            "Read the styled screen snapshot (`TerminalFrame`) of an open terminal for the MCP App view.",
+            schema(
+                json!({
+                    "terminal_id": { "type": "string", "description": "Terminal id." },
+                }),
+                &["terminal_id"],
+            ),
+            Effect::Reads,
+            false,
+        ),
+        Some(APP_ONLY),
+    )
 }
 
 fn terminal_list_tool() -> Tool {
-    Tool {
-        name: "terminal_list",
-        title: "List open terminals",
-        description: "List all open terminals on the computer with id, cwd, title, foreground \
-            process and exit state.",
-        input_schema: schema(json!({}), &[]),
-        effect: Effect::Reads,
-        open_world: false,
-    }
+    with_terminal_ui(
+        plain_tool(
+            "terminal_list",
+            "List open terminals",
+            "List all open terminals on the computer with id, cwd, title, foreground process and \
+             exit state.",
+            schema(json!({}), &[]),
+            Effect::Reads,
+            false,
+        ),
+        None,
+    )
 }
 
 fn terminal_close_tool() -> Tool {
-    Tool {
-        name: "terminal_close",
-        title: "Close a terminal",
-        description: "Close an open terminal and terminate its process group.",
-        input_schema: schema(
-            json!({ "terminal_id": { "type": "string", "description": "Terminal id to close." } }),
+    plain_tool(
+        "terminal_close",
+        "Close a terminal",
+        "Close an open terminal and terminate its process group.",
+        schema(
+            json!({
+                "terminal_id": { "type": "string", "description": "Terminal id to close." },
+            }),
             &["terminal_id"],
         ),
-        effect: Effect::Changes,
-        open_world: false,
-    }
+        Effect::Changes,
+        false,
+    )
 }

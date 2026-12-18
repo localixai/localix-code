@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use localixd_mcp::{ServerInfo, ToolSet, catalog};
+use localixd_mcp::{Resources, ServerInfo, ToolSet, Tools, catalog, ui_extension};
 use localixd_mcp_runner::DaemonTools;
 use localixd_os::{Native, Places as _};
 use localixd_transport::{CLIENT_MESSAGE_BYTES, Lines};
@@ -108,7 +108,8 @@ pub async fn serve(
         title: "Localix Computers",
         version: env!("CARGO_PKG_VERSION"),
         instructions: catalog::instructions(config.tools, multi),
-        extensions: Vec::new(),
+        has_resources: true,
+        extensions: vec![ui_extension()],
     };
     let initial = InitialWorkspace {
         machine: config.default_machine,
@@ -116,8 +117,10 @@ pub async fn serve(
         cwd: config.default_cwd,
     };
     let pool = PoolHandle::start(config.home, initial, env, log);
-    let tools = Arc::new(DaemonTools::new(pool, config.tools, multi));
-    stdio_loop::run(info, tools, lines)
+    let provider = Arc::new(DaemonTools::new(pool, config.tools, multi));
+    let tools: Arc<dyn Tools> = Arc::clone(&provider) as Arc<dyn Tools>;
+    let resources: Arc<dyn Resources> = provider as Arc<dyn Resources>;
+    stdio_loop::run(info, tools, resources, lines)
         .await
         .map_err(|error| error.to_string())
 }

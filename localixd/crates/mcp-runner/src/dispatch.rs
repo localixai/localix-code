@@ -29,6 +29,10 @@ impl<P> DaemonTools<P> {
             multi_computer,
         }
     }
+
+    pub(crate) const fn pool(&self) -> &P {
+        &self.pool
+    }
 }
 
 impl<P: ComputerPool> DaemonTools<P> {
@@ -96,7 +100,7 @@ async fn run_on(
         Invocation::SearchFiles { query, path, limit } => {
             files::search(target, &query, path.as_deref(), limit).await
         }
-        Invocation::SystemInfo => Ok(ToolResult::text(format_system_info(target))),
+        Invocation::SystemInfo => Ok(format_system_info(target)),
         Invocation::Shell {
             command,
             cwd,
@@ -137,12 +141,15 @@ async fn run_on(
             history,
             lines,
         } => terminals::read(target, &terminal_id, history, lines).await,
+        Invocation::TerminalSnapshot { terminal_id } => {
+            terminals::snapshot(target, &terminal_id).await
+        }
         Invocation::TerminalList => terminals::list(target).await,
         Invocation::TerminalClose { terminal_id } => terminals::close(target, &terminal_id).await,
     }
 }
 
-fn format_system_info(target: &Target) -> String {
+fn format_system_info(target: &Target) -> ToolResult {
     let info = &target.info;
     let mut out = String::new();
     let _infallible = writeln!(out, "name: {}", info.name.as_str());
@@ -167,5 +174,17 @@ fn format_system_info(target: &Target) -> String {
         let _infallible = writeln!(out, "active_cwd: {cwd}");
     }
     let _infallible = write!(out, "localixd: {}", info.daemon.version);
-    out
+    ToolResult::text(out).with_structured(serde_json::json!({
+        "name": info.name.as_str(),
+        "hostname": info.hostname,
+        "os": info.os,
+        "os_name": info.os_name,
+        "kernel": info.kernel,
+        "arch": info.arch,
+        "cpus": u64::from(info.cpus),
+        "memory_mib": mib,
+        "home": info.home,
+        "active_cwd": target.cwd,
+        "localixd": info.daemon.version,
+    }))
 }

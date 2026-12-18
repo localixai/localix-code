@@ -5,7 +5,9 @@ use std::sync::Arc;
 
 use axum::body::Bytes;
 use axum::extract::State;
-use axum::http::header::{ACCEPT, ACCESS_CONTROL_ALLOW_ORIGIN, ALLOW, CONTENT_TYPE, ORIGIN, VARY};
+use axum::http::header::{
+    ACCEPT, ACCESS_CONTROL_ALLOW_ORIGIN, ALLOW, CONTENT_TYPE, HOST, ORIGIN, VARY,
+};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode};
 use axum::response::Response;
 use localixd_mcp::error::{INVALID_REQUEST, RpcError};
@@ -22,6 +24,64 @@ use crate::{Shared, stream};
 
 const ALLOWED_HEADERS: &str =
     "authorization, content-type, dpop, mcp-protocol-version, mcp-method, mcp-name";
+
+fn parse_host_name(authority: &str) -> Option<&str> {
+    if authority.is_empty() {
+        return None;
+    }
+    if let Some(rest) = authority.strip_prefix('[') {
+        let (host, tail) = rest.split_once(']')?;
+        if !tail.is_empty()
+            && !tail
+                .strip_prefix(':')
+                .is_some_and(|port| !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()))
+        {
+            return None;
+        }
+        return (!host.is_empty()).then_some(host);
+    }
+    let (host, port) = match authority.split_once(':') {
+        Some((h, p)) => (h, Some(p)),
+        None => (authority, None),
+    };
+    if host.is_empty() || host.contains(['/', '@', ' ']) {
+        return None;
+    }
+    if let Some(port) = port
+        && (port.is_empty() || !port.bytes().all(|b| b.is_ascii_digit()))
+    {
+        return None;
+    }
+    Some(host)
+}
+
+fn check_host(shared: &Shared, headers: &HeaderMap) -> Result<(), Box<Response>> {
+    if !shared.config.bind.ip().is_loopback() {
+        return Ok(());
+    }
+    let allowed_resource_host = shared
+        .config
+        .resource_origin
+        .split_once("://")
+        .and_then(|(_, auth)| parse_host_name(auth));
+    let valid = one(headers, HOST.as_str())
+        .and_then(parse_host_name)
+        .is_some_and(|host| {
+            host.eq_ignore_ascii_case("localhost")
+                || host == "127.0.0.1"
+                || host == "::1"
+                || allowed_resource_host.is_some_and(|res| host.eq_ignore_ascii_case(res))
+        });
+    if valid {
+        Ok(())
+    } else {
+        Err(Box::new(refusal(
+            StatusCode::FORBIDDEN,
+            INVALID_REQUEST,
+            "Host header is not permitted for loopback binding",
+        )))
+    }
+}
 
 fn check_origin(
     shared: &Shared,
@@ -63,6 +123,9 @@ pub(crate) async fn not_allowed(
     method: Method,
     headers: HeaderMap,
 ) -> Response {
+    if let Err(refused) = check_host(&shared, &headers) {
+        return *refused;
+    }
     let mut response = empty(StatusCode::METHOD_NOT_ALLOWED);
     response
         .headers_mut()
@@ -96,6 +159,9 @@ pub(crate) async fn post(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
+    if let Err(refused) = check_host(&shared, &headers) {
+        return *refused;
+    }
     let origin = match check_origin(&shared, &headers) {
         Ok(origin) => origin,
         Err(refused) => return *refused,
@@ -160,12 +226,13 @@ async fn handle_message(
     if let Some(fault) = transport_fault(headers, &request, request_era) {
         return json_response(StatusCode::BAD_REQUEST, &fault.reply(Some(&request.id)));
     }
-    let tool = request
+    let target = request
         .params
         .get("name")
+        .or_else(|| request.params.get("uri"))
         .and_then(Value::as_str)
         .unwrap_or_default();
-    shared.log(&format!("{} {} {tool}", caller.account, request.method));
+    shared.log(&format!("{} {} {target}", caller.account, request.method));
     if wants_stream(&request) && accepts_stream(headers) {
         return stream::response(Arc::clone(shared), request, request_era, caller);
     }
@@ -211,6 +278,7 @@ pub(crate) async fn answer(
     let server = Server {
         info: &shared.info,
         tools: &tools,
+        resources: &tools,
     };
     let header_version = (request_era == Era::Modern).then_some(MODERN);
     server

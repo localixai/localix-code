@@ -9,6 +9,9 @@
     reason = "test code: a broken fixture is the test's failure"
 )]
 
+#[path = "mcp_server/protocol.rs"]
+mod protocol;
+
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -182,7 +185,11 @@ async fn check_initialize_and_list(http: &HttpClient, resource: &str, token: &st
     assert!(computers_text.contains("online"), "{computers_text}");
 }
 
-async fn check_workspace_files_and_shell(http: &HttpClient, resource: &str, token: &str) {
+async fn check_workspace_files_and_shell(
+    http: &HttpClient,
+    resource: &str,
+    token: &str,
+) -> tempfile::TempDir {
     let work = tempfile::tempdir().unwrap();
     let work_path = work.path().canonicalize().unwrap();
     std::fs::write(
@@ -251,6 +258,7 @@ async fn check_workspace_files_and_shell(http: &HttpClient, resource: &str, toke
         sh_out.contains("alpha") && sh_out.contains("gamma"),
         "{sh_out}"
     );
+    work
 }
 
 #[test]
@@ -294,10 +302,12 @@ fn remote_http_mcp_reaches_localixd_over_relay_e2e() {
         });
 
         let http = HttpClient::new(Duration::from_secs(15));
+        protocol::check_dns_rebinding(mcp_port).await;
         check_discovery_and_auth(&http, mcp_port, &resource, issuer.url()).await;
         let token = issuer::mcp_token(issuer.url(), &resource, SUBJECT, "remote-agent", 300, 1);
         check_initialize_and_list(&http, &resource, &token).await;
-        check_workspace_files_and_shell(&http, &resource, &token).await;
+        let _work = check_workspace_files_and_shell(&http, &resource, &token).await;
+        protocol::check_modern_resources_and_structured(&http, mcp_port, &resource, &token).await;
 
         let _ = stop_tx.send(());
         server_task.await.unwrap();

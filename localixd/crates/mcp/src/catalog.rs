@@ -5,6 +5,7 @@ mod arguments;
 mod core_tools;
 mod full_tools;
 mod parse;
+mod schemas;
 
 use serde_json::{Value, json};
 
@@ -172,6 +173,11 @@ pub enum Invocation {
         history: bool,
         /// Maximum lines when reading history.
         lines: u64,
+    },
+    /// Read a styled screen snapshot (`TerminalFrame`) for the MCP App view.
+    TerminalSnapshot {
+        /// Terminal id.
+        terminal_id: String,
     },
     /// List open terminals on the computer.
     TerminalList,

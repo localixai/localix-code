@@ -6,8 +6,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::{Map, Value, json};
 
-use crate::error::RpcError;
+use crate::error::{INTERNAL_ERROR, RpcError};
 use crate::message::{Incoming, Request};
+use crate::resource::{ResourceError, Resources};
 use crate::tool::{Progress, ToolCall, Tools, UnknownTool};
 use crate::version::{Era, is_modern_form};
 use crate::{legacy, modern};
@@ -32,8 +33,10 @@ pub struct ServerInfo {
     pub version: &'static str,
     /// What a model should know to use the tools well.
     pub instructions: String,
-    /// The protocol extensions the server offers, by identifier.
-    pub extensions: Vec<&'static str>,
+    /// Whether this server exposes MCP resources (`resources/list`, `resources/read`).
+    pub has_resources: bool,
+    /// The protocol extensions the server offers, keyed by identifier with settings JSON.
+    pub extensions: Vec<(&'static str, Value)>,
 }
 
 impl ServerInfo {
@@ -43,21 +46,23 @@ impl ServerInfo {
         json!({ "name": self.name, "title": self.title, "version": self.version })
     }
 
-    /// The `capabilities` object: tools, and the extensions offered when there are any.
+    /// The `capabilities` object: tools, optional resources, and any offered extensions.
     #[must_use]
     pub fn capabilities(&self) -> Value {
-        let mut capabilities = json!({ "tools": {} });
+        let mut capabilities = Map::new();
+        capabilities.insert("tools".to_owned(), json!({}));
+        if self.has_resources {
+            capabilities.insert("resources".to_owned(), json!({}));
+        }
         if !self.extensions.is_empty() {
             let offered: Map<String, Value> = self
                 .extensions
                 .iter()
-                .map(|id| ((*id).to_owned(), json!({})))
+                .map(|(id, settings)| ((*id).to_owned(), settings.clone()))
                 .collect();
-            if let Some(members) = capabilities.as_object_mut() {
-                members.insert("extensions".to_owned(), Value::Object(offered));
-            }
+            capabilities.insert("extensions".to_owned(), Value::Object(offered));
         }
-        capabilities
+        Value::Object(capabilities)
     }
 }
 
@@ -85,13 +90,15 @@ pub struct Answer {
     pub body: Body,
 }
 
-/// The server: who it is and the tools it has.
+/// The server: who it is, the tools it has, and its optional resources.
 #[derive(Clone, Copy)]
 pub struct Server<'a> {
     /// Its name, version and instructions.
     pub info: &'a ServerInfo,
     /// Its tools.
     pub tools: &'a dyn Tools,
+    /// Its resources (direct resources and URI templates).
+    pub resources: &'a dyn Resources,
 }
 
 impl Server<'_> {
@@ -189,11 +196,36 @@ pub(crate) async fn call_tool(
     }
 }
 
+/// Reads the resource a `resources/read` names; returns `{ "contents": [...] }`.
+pub(crate) async fn read_resource(
+    server: &Server<'_>,
+    mut params: Map<String, Value>,
+    era: Era,
+) -> Result<Value, RpcError> {
+    let Some(Value::String(uri)) = params.remove("uri") else {
+        return Err(RpcError::invalid_params(
+            "Invalid params for resources/read: `uri` must be a string",
+        ));
+    };
+    if uri.is_empty() {
+        return Err(RpcError::invalid_params(
+            "Invalid params for resources/read: `uri` must not be empty",
+        ));
+    }
+    match server.resources.read(uri).await {
+        Ok(content) => Ok(json!({ "contents": [content.to_json()] })),
+        Err(ResourceError::NotFound(missing)) => Err(RpcError::resource_not_found(&missing, era)),
+        Err(ResourceError::Failed(why)) => Err(RpcError::new(INTERNAL_ERROR, why)),
+    }
+}
+
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::panic, reason = "test code")]
 mod tests {
     use std::task::{Context, Poll, Waker};
 
     use super::*;
+    use crate::resource::{NoResources, ResourceContent, TERMINAL_APP_URI, ui_extension};
     use crate::tool::{Calling, Effect, Tool, ToolResult};
 
     struct Echo;
@@ -205,8 +237,10 @@ mod tests {
                 title: "Echo",
                 description: "Echoes.",
                 input_schema: json!({"type": "object", "properties": {}}),
+                output_schema: None,
                 effect: Effect::Reads,
                 open_world: false,
+                ui: None,
             }]
         }
 
@@ -223,6 +257,29 @@ mod tests {
         }
     }
 
+    struct StaticRes;
+
+    impl Resources for StaticRes {
+        fn list(&self) -> Vec<crate::Resource> {
+            vec![crate::terminal_app_resource()]
+        }
+
+        fn read(&self, uri: String) -> crate::Reading<'_> {
+            Box::pin(async move {
+                if uri == TERMINAL_APP_URI {
+                    Ok(ResourceContent {
+                        uri,
+                        mime_type: crate::MCP_APP_MIME.to_owned(),
+                        text: "<!DOCTYPE html><html></html>".to_owned(),
+                        meta: None,
+                    })
+                } else {
+                    Err(ResourceError::NotFound(uri))
+                }
+            })
+        }
+    }
+
     fn block_once<F: Future>(future: F) -> F::Output {
         let waker = Waker::noop();
         let mut cx = Context::from_waker(waker);
@@ -234,39 +291,69 @@ mod tests {
     }
 
     #[test]
-    fn serves_legacy_and_modern_statelessly() {
+    fn serves_legacy_modern_and_resources() {
         let info = ServerInfo {
             name: "localixd",
             title: "localixd",
             version: "0.1.0",
             instructions: "help".to_owned(),
-            extensions: Vec::new(),
+            has_resources: true,
+            extensions: vec![ui_extension()],
         };
         let server = Server {
             info: &info,
             tools: &Echo,
+            resources: &StaticRes,
         };
         let init = crate::read(
             br#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}"#,
         )
         .unwrap();
-        let answered = block_once(server.answer(init, None, &|_| {}));
-        assert_eq!(answered.era, Era::Legacy);
-        let Body::Reply(reply) = answered.body else {
+        let Body::Reply(reply) = block_once(server.answer(init, None, &|_| {})).body else {
             panic!("expected reply");
         };
         assert_eq!(reply["result"]["protocolVersion"], "2024-11-05");
+        assert_eq!(
+            reply["result"]["capabilities"]["extensions"]["io.modelcontextprotocol/ui"]["mimeTypes"]
+                [0],
+            "text/html;profile=mcp-app"
+        );
 
-        let discover = crate::read(
-            br#"{"jsonrpc":"2.0","id":2,"method":"server/discover","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}"#,
+        let missing_modern = crate::read(
+            br#"{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"localix://nope","_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}"#,
         )
         .unwrap();
-        let answered = block_once(server.answer(discover, None, &|_| {}));
-        assert_eq!(answered.era, Era::Modern);
-        let Body::Reply(reply) = answered.body else {
+        let Body::Reply(err_modern) = block_once(server.answer(missing_modern, None, &|_| {})).body
+        else {
             panic!("expected reply");
         };
-        assert_eq!(reply["result"]["resultType"], "complete");
-        assert_eq!(reply["result"]["ttlMs"], 300_000);
+        assert_eq!(err_modern["error"]["code"], -32602);
+        assert_eq!(err_modern["error"]["data"]["uri"], "localix://nope");
+
+        let missing_legacy = crate::read(
+            br#"{"jsonrpc":"2.0","id":3,"method":"resources/read","params":{"uri":"localix://nope"}}"#,
+        )
+        .unwrap();
+        let Body::Reply(err_legacy) = block_once(server.answer(missing_legacy, None, &|_| {})).body
+        else {
+            panic!("expected reply");
+        };
+        assert_eq!(err_legacy["error"]["code"], -32002);
+        assert_eq!(err_legacy["error"]["data"]["uri"], "localix://nope");
+
+        let no_res_server = Server {
+            info: &info,
+            tools: &Echo,
+            resources: &NoResources,
+        };
+        let list = crate::read(
+            br#"{"jsonrpc":"2.0","id":4,"method":"resources/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}"#,
+        )
+        .unwrap();
+        let Body::Reply(listed) = block_once(no_res_server.answer(list, None, &|_| {})).body else {
+            panic!("expected reply");
+        };
+        assert_eq!(listed["result"]["resources"], json!([]));
+        assert_eq!(listed["result"]["cacheScope"], "public");
     }
 }

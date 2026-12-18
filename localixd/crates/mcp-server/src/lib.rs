@@ -26,7 +26,7 @@ use axum::routing::{any, get, post};
 use localixd_e2e::KeyPair;
 use localixd_e2e::device::DeviceKey;
 use localixd_http::Client as HttpClient;
-use localixd_mcp::{ServerInfo, catalog};
+use localixd_mcp::{ServerInfo, catalog, ui_extension};
 use sha2::{Digest as _, Sha256};
 use tokio::net::TcpListener;
 
@@ -118,7 +118,8 @@ pub fn build_router(config: Config, device: Arc<DeviceKey>, noise: Arc<KeyPair>)
         title: "Localix Computer",
         version: env!("CARGO_PKG_VERSION"),
         instructions: catalog::instructions(config.tools, true),
-        extensions: Vec::new(),
+        has_resources: true,
+        extensions: vec![ui_extension()],
     };
     let path = config.path.clone();
     let metadata_path = config.metadata_path.clone();

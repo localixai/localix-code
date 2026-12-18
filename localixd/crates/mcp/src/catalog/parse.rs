@@ -110,6 +110,9 @@ fn parse_full(name: &str, args: &mut Arguments<'_>) -> Result<Option<Invocation>
         "terminal_input" => parse_terminal_input(args)?,
         "terminal_wait" => parse_terminal_wait(args)?,
         "terminal_read" => parse_terminal_read(args)?,
+        "terminal_snapshot" => Invocation::TerminalSnapshot {
+            terminal_id: args.text("terminal_id")?,
+        },
         "terminal_list" => Invocation::TerminalList,
         "terminal_close" => Invocation::TerminalClose {
             terminal_id: args.text("terminal_id")?,

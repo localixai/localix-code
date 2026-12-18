@@ -6,6 +6,24 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Added
+- Remote Streamable HTTP MCP server (`code-mcp`, `localixd-mcp-server`) exposing `localixd`
+  computers over HTTPS with Localix Account OAuth 2.1 (RFC 9728 Protected Resource Metadata,
+  Bearer and DPoP) and end-to-end `Noise_IK` encryption through the relay.
+- MCP Resources (`resources/list`, `resources/templates/list`, `resources/read`) across both
+  `code-mcp` and `localixd mcp`, serving the `localix://file/{path}` workspace file template
+  (enforced by `access.toml`) and the built-in `ui://localix/terminal` MCP App view
+  (`io.modelcontextprotocol/ui`, `text/html;profile=mcp-app`) linked to `shell` and `terminal_*`
+  tools, plus the app-only `terminal_snapshot` tool in `--tools full` / `tools = "full"`.
+- `outputSchema` and `structuredContent` responses for `shell`, `system_info`, and interactive
+  terminal tools (`terminal_open`, `terminal_read`, `terminal_snapshot`) with full text fallbacks.
+
+### Changed
+- Updated MCP `2026-07-28` compliance in `localixd-mcp` and `code-mcp`: SEP-2549 `ttlMs`/`cacheScope`
+  hints on resource lists and reads, SEP-2164 `-32602` (`data.uri`) resource-not-found errors in
+  modern mode (keeping `-32002` in legacy mode), RFC 9110 OWS trimming and `Mcp-Name` validation
+  for `resources/read`, and loopback `Host` header validation in `code-mcp` against DNS rebinding.
+
 ## [0.12.0] - 2026-12-18
 
 ### Added

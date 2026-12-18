@@ -5,9 +5,10 @@ use serde_json::{Value, json};
 
 use crate::error::{RpcError, result};
 use crate::message::Request;
-use crate::serve::{Body, Notify, Server, call_tool};
+use crate::resource::{Resource, ResourceTemplate};
+use crate::serve::{Body, Notify, Server, call_tool, read_resource};
 use crate::tool::Tool;
-use crate::version::{LEGACY, is_legacy};
+use crate::version::{Era, LEGACY, is_legacy};
 
 pub(crate) async fn answer(server: &Server<'_>, request: Request, notify: &Notify<'_>) -> Body {
     let id = request.id;
@@ -21,6 +22,25 @@ pub(crate) async fn answer(server: &Server<'_>, request: Request, notify: &Notif
         "tools/call" => call_tool(server, request.params, notify)
             .await
             .map(Value::Object),
+        "resources/list" => {
+            let resources: Vec<Value> = server
+                .resources
+                .list()
+                .iter()
+                .map(Resource::to_json)
+                .collect();
+            Ok(json!({ "resources": resources }))
+        }
+        "resources/templates/list" => {
+            let templates: Vec<Value> = server
+                .resources
+                .templates()
+                .iter()
+                .map(ResourceTemplate::to_json)
+                .collect();
+            Ok(json!({ "resourceTemplates": templates }))
+        }
+        "resources/read" => read_resource(server, request.params, Era::Legacy).await,
         other => Err(RpcError::method_not_found(other)),
     };
     Body::Reply(match answered {

@@ -17,7 +17,7 @@ const docs: DocsConfig = {
     {
       title: 'Apps and extensions',
       blurb: 'Each place you can open Localix Code, with what it needs and what it can do.',
-      pages: ['mac', 'web', 'phone', 'android-server', 'vscode', 'chrome'],
+      pages: ['mac', 'web', 'phone', 'android-server', 'vscode', 'chrome', 'mcp'],
     },
     {
       title: 'Your work',

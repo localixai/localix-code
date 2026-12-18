@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use localixd_contracts::ext::terminal_read::{TerminalsTextResult, TerminalsWaitResult};
 use localixd_contracts::ext::terminals::TerminalsOpenResult;
-use localixd_mcp::output::format_shell_report;
+use localixd_mcp::output::{format_shell_output, format_shell_report};
 use localixd_mcp::text::{last_non_empty_line, resolve_path, shown_path};
 use localixd_mcp::{Progress, ToolResult};
 use serde_json::json;
@@ -109,13 +109,26 @@ pub(crate) async fn run(
     let shown = shown_path(&dir, target.base_dir());
     let dir_label = match target.remote_label() {
         Some(host) => format!("{shown} (on {host})"),
-        None => shown,
+        None => shown.clone(),
     };
     let report = format_shell_report(wait_outcome, elapsed_ms, &dir_label, &output, timeout_secs);
+    let formatted = format_shell_output(&output, wait_outcome == Some(0));
+    let structured = json!({
+        "kind": "shell",
+        "command": command,
+        "directory": shown,
+        "computer": target.remote_label(),
+        "exit_code": wait_outcome,
+        "timed_out": wait_outcome.is_none(),
+        "elapsed_ms": elapsed_ms,
+        "total_lines": formatted.total_lines,
+        "truncated": formatted.cut,
+        "output": formatted.text,
+    });
     if wait_outcome.is_some() {
-        Ok(ToolResult::text(report))
+        Ok(ToolResult::text(report).with_structured(structured))
     } else {
-        Ok(ToolResult::error(report))
+        Ok(ToolResult::error(report).with_structured(structured))
     }
 }
 

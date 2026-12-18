@@ -9,6 +9,7 @@ pub mod error;
 pub mod instructions;
 pub mod message;
 pub mod output;
+pub mod resource;
 pub mod serve;
 pub mod text;
 pub mod tool;
@@ -20,8 +21,13 @@ mod modern;
 pub use catalog::{Invocation, Refusal, RoutedInvocation, ToolSet};
 pub use error::RpcError;
 pub use message::{Incoming, Request, Unreadable, from_value, read};
+pub use resource::{
+    MCP_APP_MIME, NoResources, Reading, Resource, ResourceContent, ResourceError, ResourceTemplate,
+    Resources, TERMINAL_APP_URI, UI_EXTENSION_ID, terminal_app_content, terminal_app_resource,
+    ui_extension,
+};
 pub use serve::{Answer, Body, Notify, Server, ServerInfo};
 pub use tool::{
-    Calling, Content, Effect, Progress, Tool, ToolCall, ToolResult, Tools, UnknownTool,
+    Calling, Content, Effect, Progress, Tool, ToolCall, ToolResult, ToolUi, Tools, UnknownTool,
 };
 pub use version::Era;

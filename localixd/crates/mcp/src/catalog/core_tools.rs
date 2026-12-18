@@ -3,8 +3,10 @@
 
 use serde_json::{Value, json};
 
+use crate::catalog::schemas::{shell_output, system_info_output};
 use crate::catalog::{MAX_SEARCH_LIMIT, MAX_TIMEOUT_SECS};
-use crate::tool::{Effect, Tool};
+use crate::resource::TERMINAL_APP_URI;
+use crate::tool::{Effect, Tool, ToolUi};
 
 pub(crate) const BASE_INSTRUCTIONS: &str = "These tools act on a person's own computers through \
 localixd, with their files, programs and credentials. Start by calling `list_projects` or \
@@ -37,16 +39,36 @@ pub(crate) fn path(what: &str) -> Value {
     json!({ "type": "string", "description": what })
 }
 
-pub(crate) fn list_computers() -> Tool {
+pub(crate) fn plain_tool(
+    name: &'static str,
+    title: &'static str,
+    description: &'static str,
+    input_schema: Value,
+    effect: Effect,
+    open_world: bool,
+) -> Tool {
     Tool {
-        name: "list_computers",
-        title: "List connected computers",
-        description: "List this computer and the signed-in account's other computers reachable \
-            through the Localix relay, marking `[this]` and `[active]`.",
-        input_schema: schema(json!({}), &[]),
-        effect: Effect::Reads,
-        open_world: false,
+        name,
+        title,
+        description,
+        input_schema,
+        output_schema: None,
+        effect,
+        open_world,
+        ui: None,
     }
+}
+
+pub(crate) fn list_computers() -> Tool {
+    plain_tool(
+        "list_computers",
+        "List connected computers",
+        "List this computer and the signed-in account's other computers reachable through the \
+         Localix relay, marking `[this]` and `[active]`.",
+        schema(json!({}), &[]),
+        Effect::Reads,
+        false,
+    )
 }
 
 pub(crate) fn definitions() -> Vec<Tool> {
@@ -64,27 +86,27 @@ pub(crate) fn definitions() -> Vec<Tool> {
 }
 
 fn list_projects_tool() -> Tool {
-    Tool {
-        name: "list_projects",
-        title: "List known projects",
-        description: "List pinned and recent projects known to localixd on the target computer \
-            (filtered by access grants), showing each project's name and path for `use_workspace`.",
-        input_schema: schema(json!({}), &[]),
-        effect: Effect::Reads,
-        open_world: false,
-    }
+    plain_tool(
+        "list_projects",
+        "List known projects",
+        "List pinned and recent projects known to localixd on the target computer (filtered by \
+         access grants), showing each project's name and path for `use_workspace`.",
+        schema(json!({}), &[]),
+        Effect::Reads,
+        false,
+    )
 }
 
 fn use_workspace_tool() -> Tool {
-    Tool {
-        name: "use_workspace",
-        title: "Select active workspace",
-        description: "Switch the active computer, project and/or working directory for subsequent \
-            tool calls, warm fast file search, and return an orientation snapshot (git branch \
-            summary, top-level entries and project instruction files from the repo root to cwd). \
-            Call with no arguments to inspect the current workspace; call with only `computer` to \
-            switch machines and list that machine's projects.",
-        input_schema: schema(
+    plain_tool(
+        "use_workspace",
+        "Select active workspace",
+        "Switch the active computer, project and/or working directory for subsequent tool calls, \
+         warm fast file search, and return an orientation snapshot (git branch summary, top-level \
+         entries and project instruction files from the repo root to cwd). Call with no arguments \
+         to inspect the current workspace; call with only `computer` to switch machines and list \
+         that machine's projects.",
+        schema(
             json!({
                 "project": {
                     "type": "string",
@@ -97,19 +119,19 @@ fn use_workspace_tool() -> Tool {
             }),
             &[],
         ),
-        effect: Effect::Reads,
-        open_world: false,
-    }
+        Effect::Reads,
+        false,
+    )
 }
 
 fn search_files_tool() -> Tool {
-    Tool {
-        name: "search_files",
-        title: "Search files by name",
-        description: "Fast filename search over localixd's warm project index (up to 200,000 \
-            files). Pass an empty `query` to list the shortest paths. Searches the active working \
-            directory when `path` is omitted.",
-        input_schema: schema(
+    plain_tool(
+        "search_files",
+        "Search files by name",
+        "Fast filename search over localixd's warm project index (up to 200,000 files). Pass an \
+         empty `query` to list the shortest paths. Searches the active working directory when \
+         `path` is omitted.",
+        schema(
             json!({
                 "query": {
                     "type": "string",
@@ -125,34 +147,33 @@ fn search_files_tool() -> Tool {
             }),
             &["query"],
         ),
-        effect: Effect::Reads,
-        open_world: false,
-    }
+        Effect::Reads,
+        false,
+    )
 }
 
 fn list_directory_tool() -> Tool {
-    Tool {
-        name: "list_directory",
-        title: "List a directory",
-        description: "List what a directory holds: folders end with `/`, files show size in \
-            bytes, symbolic links are marked. Lists the active working directory when `path` is \
-            omitted.",
-        input_schema: schema(
+    plain_tool(
+        "list_directory",
+        "List a directory",
+        "List what a directory holds: folders end with `/`, files show size in bytes, symbolic \
+         links are marked. Lists the active working directory when `path` is omitted.",
+        schema(
             json!({ "path": path("Directory to list. Active working directory when absent.") }),
             &[],
         ),
-        effect: Effect::Reads,
-        open_world: false,
-    }
+        Effect::Reads,
+        false,
+    )
 }
 
 fn read_file_tool() -> Tool {
-    Tool {
-        name: "read_file",
-        title: "Read a file",
-        description: "Read a UTF-8 text file and return its lines prefixed with 1-based line \
-            numbers. Relative paths resolve against the active working directory.",
-        input_schema: schema(
+    plain_tool(
+        "read_file",
+        "Read a file",
+        "Read a UTF-8 text file and return its lines prefixed with 1-based line numbers. Relative \
+         paths resolve against the active working directory.",
+        schema(
             json!({
                 "path": path("File to read (relative to active working directory, `~`, or absolute)."),
                 "offset": { "type": "integer", "minimum": 1, "description": "First 1-based line to return." },
@@ -160,38 +181,38 @@ fn read_file_tool() -> Tool {
             }),
             &["path"],
         ),
-        effect: Effect::Reads,
-        open_world: false,
-    }
+        Effect::Reads,
+        false,
+    )
 }
 
 fn write_file_tool() -> Tool {
-    Tool {
-        name: "write_file",
-        title: "Write a file",
-        description: "Write a file whole: create it (with missing parent directories) or replace \
-            its content atomically. To change part of a file use `edit_file`. Relative paths \
-            resolve against the active working directory.",
-        input_schema: schema(
+    plain_tool(
+        "write_file",
+        "Write a file",
+        "Write a file whole: create it (with missing parent directories) or replace its content \
+         atomically. To change part of a file use `edit_file`. Relative paths resolve against the \
+         active working directory.",
+        schema(
             json!({
                 "path": path("File to write (relative to active working directory, `~`, or absolute)."),
                 "content": { "type": "string", "description": "The file's whole new content." },
             }),
             &["path", "content"],
         ),
-        effect: Effect::Replaces,
-        open_world: false,
-    }
+        Effect::Replaces,
+        false,
+    )
 }
 
 fn edit_file_tool() -> Tool {
-    Tool {
-        name: "edit_file",
-        title: "Edit a file",
-        description: "Replace `old_text` with `new_text` in a file using optimistic locking. \
-            `old_text` must match exactly and occur once unless `replace_all` is true. On \
-            ambiguity or mismatch, returns the matching or closest line numbers to copy from.",
-        input_schema: schema(
+    plain_tool(
+        "edit_file",
+        "Edit a file",
+        "Replace `old_text` with `new_text` in a file using optimistic locking. `old_text` must \
+         match exactly and occur once unless `replace_all` is true. On ambiguity or mismatch, \
+         returns the matching or closest line numbers to copy from.",
+        schema(
             json!({
                 "path": path("File to edit (relative to active working directory, `~`, or absolute)."),
                 "old_text": { "type": "string", "description": "Exact text to find." },
@@ -200,9 +221,9 @@ fn edit_file_tool() -> Tool {
             }),
             &["path", "old_text", "new_text"],
         ),
-        effect: Effect::Changes,
-        open_world: false,
-    }
+        Effect::Changes,
+        false,
+    )
 }
 
 fn shell_tool() -> Tool {
@@ -227,8 +248,13 @@ fn shell_tool() -> Tool {
             }),
             &["command"],
         ),
+        output_schema: Some(shell_output()),
         effect: Effect::Changes,
         open_world: true,
+        ui: Some(ToolUi {
+            resource_uri: TERMINAL_APP_URI,
+            visibility: None,
+        }),
     }
 }
 
@@ -239,7 +265,9 @@ fn system_info_tool() -> Tool {
         description: "Return the computer's name, hostname, operating system, architecture, \
             CPUs, memory, home directory and active working directory.",
         input_schema: schema(json!({}), &[]),
+        output_schema: Some(system_info_output()),
         effect: Effect::Reads,
         open_world: false,
+        ui: None,
     }
 }

@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 
-use crate::version::SUPPORTED;
+use crate::version::{Era, SUPPORTED};
 
 /// The JSON text could not be parsed.
 pub const PARSE_ERROR: i64 = -32700;
@@ -15,6 +15,8 @@ pub const METHOD_NOT_FOUND: i64 = -32601;
 pub const INVALID_PARAMS: i64 = -32602;
 /// The server failed.
 pub const INTERNAL_ERROR: i64 = -32603;
+/// Legacy MCP resource not found code (`<= 2025-11-25`); modern (`2026-07-28`, SEP-2164) uses `-32602`.
+pub const RESOURCE_NOT_FOUND: i64 = -32002;
 /// The HTTP headers do not match the body.
 pub const HEADER_MISMATCH: i64 = -32020;
 /// The request's protocol version is not served.
@@ -69,6 +71,20 @@ impl RpcError {
             data: Some(Box::new(
                 json!({ "supported": SUPPORTED, "requested": requested }),
             )),
+        }
+    }
+
+    /// The requested resource URI does not exist (SEP-2164: `-32602` in modern, `-32002` in legacy).
+    #[must_use]
+    pub fn resource_not_found(uri: &str, era: Era) -> Self {
+        let code = match era {
+            Era::Modern => INVALID_PARAMS,
+            Era::Legacy => RESOURCE_NOT_FOUND,
+        };
+        Self {
+            code,
+            message: format!("Resource not found: {uri}"),
+            data: Some(Box::new(json!({ "uri": uri }))),
         }
     }
 
