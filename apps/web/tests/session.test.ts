@@ -215,3 +215,13 @@ test('a session with no name kept asks who signed in again at the next load', as
   await AccountSession.returned(s.deps, `${ORIGIN}/`)
   expect(s.issuer.userinfo.length).toBe(before + 1)
 })
+
+test('signing out while a refresh is in flight never resurrects the stored refresh token', async () => {
+  const s = setUp()
+  const session = await signedIn(s)
+  const refreshing = session.refresh()
+  await session.signOut()
+  await refreshing
+  expect(s.store.items.has('localix.web.refresh')).toBe(false)
+  expect(s.heard).not.toContain('refreshed')
+})

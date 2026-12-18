@@ -78,7 +78,7 @@ export function daemonParts(deps: {
     locate,
     memory: context.globalState,
     restart: async () => {
-      await daemon.stop()
+      await daemon.stopForRestart(false)
       feed({ kind: 'retry' })
     },
   })
@@ -91,8 +91,12 @@ export function daemonParts(deps: {
     extensionId: context.extension.id,
   })
   context.subscriptions.push(
+    { dispose: () => updates.dispose() },
     vscode.window.onDidChangeWindowState((state) => {
-      if (state.focused) updates.focused()
+      if (state.focused) {
+        feed({ kind: 'wake' })
+        updates.focused()
+      }
     }),
   )
   return { daemon, link, notes, installer, updates, guard }

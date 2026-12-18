@@ -15,7 +15,7 @@
 //!
 //! Every command is `async`, so none runs on the main thread, where the Kotlin side answers.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager as _, Wry};
@@ -29,23 +29,33 @@ use crate::update::offer::Choice;
 
 type Answer<T> = Result<T, String>;
 
+/// Serializes first-time creation of [`Manager`] so concurrent commands never spawn duplicate
+/// watchers.
+static MANAGER_INIT: Mutex<()> = Mutex::new(());
+
 /// The servers' manager, made at the first command (the Kotlin side is up by then), with the
 /// update manifest kept on the phone taken first, so every plan follows its pins.
 pub(crate) fn manager(app: &AppHandle<Wry>) -> Answer<Arc<Manager>> {
     if let Some(manager) = app.try_state::<Arc<Manager>>() {
         return Ok(Arc::clone(&manager));
     }
-    let paths = app
-        .state::<bridge::Bridge<Wry>>()
-        .paths()
-        .map_err(|error| error.to_string())?;
+    let _guard = MANAGER_INIT.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(manager) = app.try_state::<Arc<Manager>>() {
+        return Ok(Arc::clone(&manager));
+    }
+    let bridge = app
+        .try_state::<bridge::Bridge<Wry>>()
+        .ok_or_else(|| "the phone plugin is not ready yet".to_owned())?;
+    let paths = bridge.paths().map_err(|error| error.to_string())?;
     crate::update::store::load(&std::path::Path::new(&paths.files).join("u"));
     let made = Arc::new(Manager::new(app.clone(), paths));
     if app.manage(Arc::clone(&made)) {
         lifecycle::watch_stop(Arc::clone(&made));
         return Ok(made);
     }
-    Ok(Arc::clone(&app.state::<Arc<Manager>>()))
+    app.try_state::<Arc<Manager>>()
+        .map(|state| Arc::clone(&state))
+        .ok_or_else(|| "the servers' manager could not be stored".to_owned())
 }
 
 /// Runs `work` off the async threads, since it blocks on files, processes and Kotlin.

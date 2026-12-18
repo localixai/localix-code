@@ -132,7 +132,10 @@ export function workspaceOf(daemon: Request, root: string, project?: ProjectWatc
         }),
         () => kept.watched(false),
       ]
+      let stopped = false
       return () => {
+        if (stopped) return
+        stopped = true
         for (const stop of stops) stop()
       }
     },

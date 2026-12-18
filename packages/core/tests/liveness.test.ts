@@ -8,7 +8,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import type { Effect } from '../src/api.ts'
-import { ALIVE_MS } from '../src/alive.ts'
+import { ALIVE_MS, HANDSHAKE_ALIVE_MS } from '../src/alive.ts'
 import { Driver } from './support/driver.ts'
 import { initResult } from './support/fixtures.ts'
 
@@ -93,16 +93,54 @@ describe('a connection doubted', () => {
     expect(timerAt(woke)).toBeNull()
     expect(driver.view.connection.phase).toBe('starting')
   })
+})
 
+describe('wake edge cases', () => {
   test('waking while stuck mid-handshake bounds the hung connect and replaces it', () => {
     const driver = new Driver()
     driver.event({ kind: 'spawned' })
     const woke = driver.event({ kind: 'wake' })
-    expect(timerAt(woke)).toBe(driver.now + ALIVE_MS)
-    driver.now += ALIVE_MS
+    expect(timerAt(woke)).toBe(driver.now + HANDSHAKE_ALIVE_MS)
+    driver.now += HANDSHAKE_ALIVE_MS
     const due = driver.event({ kind: 'due' })
     expect(has(due, 'kill')).toBe(true)
     const ended = driver.event({ kind: 'exited', code: 0, signal: null, stderr: '' })
     expect(has(ended, 'spawn')).toBe(true)
+  })
+
+  test('waking after a handshake has already stalled past the grace window bounds it to ALIVE_MS', () => {
+    const driver = new Driver()
+    driver.event({ kind: 'spawned' })
+    driver.now += HANDSHAKE_ALIVE_MS
+    const woke = driver.event({ kind: 'wake' })
+    expect(timerAt(woke)).toBe(driver.now + ALIVE_MS)
+  })
+
+  test('waking never disrupts a terminal protocol mismatch screen', () => {
+    const driver = new Driver()
+    driver.event({ kind: 'spawned' })
+    driver.event({
+      kind: 'refused',
+      failure: { kind: 'protocol', sdk: 2, version: '0.1.0', daemon: 1 },
+    })
+    expect(driver.view.connection.phase).toBe('failed')
+    const woke = driver.event({ kind: 'wake' })
+    expect(has(woke, 'timer')).toBe(false)
+    expect(has(woke, 'kill')).toBe(false)
+    expect(has(woke, 'spawn')).toBe(false)
+    expect(driver.view.connection.phase).toBe('failed')
+  })
+
+  test('waking or regaining network recovers from exhausted local restart backoff', () => {
+    const driver = new Driver()
+    for (let i = 0; i < 6; i += 1) {
+      driver.event({ kind: 'spawned' })
+      driver.event({ kind: 'exited', code: 1, signal: null, stderr: 'boom' })
+      if (i < 5) driver.event({ kind: 'due' })
+    }
+    expect(driver.view.connection.phase).toBe('failed')
+    const woke = driver.event({ kind: 'wake' })
+    expect(has(woke, 'spawn')).toBe(true)
+    expect(driver.view.connection.phase).toBe('starting')
   })
 })

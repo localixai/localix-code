@@ -63,21 +63,25 @@ const GAVE_UP = Symbol('gave up')
 
 type Next = Heard | null | typeof DUE | typeof GAVE_UP
 
-function gaveUp(signal: AbortSignal | undefined): Promise<typeof GAVE_UP> | null {
-  if (!signal) return null
-  if (signal.aborted) return Promise.resolve(GAVE_UP)
-  return new Promise((done) =>
-    signal.addEventListener('abort', () => done(GAVE_UP), { once: true }),
-  )
-}
-
-/** The next frame (null once the socket closed), `DUE` once `at` (ms on the page's clock)
- *  passes, or `GAVE_UP` once the person gives up, whichever comes first. */
-function nextOrDue(frames: Frames, at: number | null, signal?: AbortSignal): Promise<Next> {
-  const waits: Promise<Next>[] = [frames.next()]
-  const given = gaveUp(signal)
-  if (given) waits.push(given)
+/** The next frame from `pending` (reused across timer wakes so no waiter is orphaned), `DUE`
+ *  once `at` (ms on the page's clock) passes, or `GAVE_UP` once the person gives up. */
+function nextOrDue(
+  pending: Promise<Heard | null>,
+  at: number | null,
+  signal?: AbortSignal,
+): Promise<Next> {
+  const waits: Promise<Next>[] = [pending]
   let timer: ReturnType<typeof setTimeout> | undefined
+  let onAbort: (() => void) | undefined
+  if (signal !== undefined) {
+    if (signal.aborted) return Promise.resolve(GAVE_UP)
+    waits.push(
+      new Promise<typeof GAVE_UP>((done) => {
+        onAbort = () => done(GAVE_UP)
+        signal.addEventListener('abort', onAbort, { once: true })
+      }),
+    )
+  }
   if (at !== null) {
     waits.push(
       new Promise<typeof DUE>((done) => {
@@ -85,7 +89,10 @@ function nextOrDue(frames: Frames, at: number | null, signal?: AbortSignal): Pro
       }),
     )
   }
-  return Promise.race(waits).finally(() => clearTimeout(timer))
+  return Promise.race(waits).finally(() => {
+    clearTimeout(timer)
+    if (onAbort !== undefined) signal?.removeEventListener('abort', onAbort)
+  })
 }
 
 /** What carrying out an out needs: the socket, and the page's own acts. */
@@ -250,11 +257,16 @@ interface Asking {
  *  request still under way and asking again may go on. */
 async function asked(crypto: Crypto, ask: EnrollAsk, at: Asking): Promise<Enrolled | 'dropped'> {
   const { keys, requests, request } = at
-  const frames = await admitted(crypto, ask.reach, {
-    path: '/v1/enroll',
-    purpose: { purpose: 'enroll' },
-    key: keys.signing,
-  })
+  const frames = await admitted(
+    crypto,
+    ask.reach,
+    {
+      path: '/v1/enroll',
+      purpose: { purpose: 'enroll' },
+      key: keys.signing,
+    },
+    ask.signal,
+  )
   const kept = request.current
   const device = {
     key: keys.signing,
@@ -287,11 +299,14 @@ async function asked(crypto: Crypto, ask: EnrollAsk, at: Asking): Promise<Enroll
   }
   let outs: Out[] = [first]
   let log = at.log
+  let pending: Promise<Heard | null> | null = null
   try {
     for (;;) {
       const ended = await carry(outs, to)
       if (ended !== null) return ended
-      const next = await nextOrDue(frames, newcomer.nextDue, ask.signal)
+      pending ??= frames.next()
+      const next = await nextOrDue(pending, newcomer.nextDue, ask.signal)
+      if (next !== DUE && next !== GAVE_UP) pending = null
       const stepped = await step(crypto, ask, { newcomer, log, next })
       if (stepped === 'closed' && frames.closed() !== REFUSED_CLOSE) return 'dropped'
       if (typeof stepped === 'string') return stepped

@@ -33,6 +33,9 @@ class AppInstaller(private val activity: Activity) {
   /** What followed `asked` before a call waited for it, kept until one does. */
   private var early: JSObject? = null
 
+  /** Whether `receiver` is registered with `activity`. */
+  @Volatile private var registered = false
+
   private val receiver = object : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
       val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
@@ -102,6 +105,19 @@ class AppInstaller(private val activity: Activity) {
       IntentFilter(ACTION),
       ContextCompat.RECEIVER_NOT_EXPORTED,
     )
+    registered = true
+  }
+
+  /** Unregisters the installer receiver when the hosting activity is destroyed. */
+  fun close() {
+    if (!registered) return
+    registered = false
+    runCatching { activity.unregisterReceiver(receiver) }
+    synchronized(this) {
+      waiting = null
+      after = null
+      early = null
+    }
   }
 
   /** Writes the APK at `path` into a new installer session and commits it. */

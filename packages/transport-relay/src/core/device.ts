@@ -161,7 +161,8 @@ const ON: On = {
         }
       : stay(device),
   checked: (device, { checked }) => {
-    if (!CHECKING.has(device.stage)) return stay(device)
+    const canFailLoad = LOADING.has(device.stage) && checked.as === 'storage'
+    if (!CHECKING.has(device.stage) && !canFailLoad) return stay(device)
     const verdict = VERDICT[checked.as] as (device: Device, checked: Checked) => DeviceStep
     return verdict(device, checked)
   },

@@ -68,6 +68,19 @@ export class OutOfReach extends Error {
 /** The first wait before a refresh that did not go is tried again, and the longest. */
 const RETRY_FIRST_MS = 5000
 const RETRY_MOST_MS = 5 * 60_000
+const HTTP_TIMEOUT_MS = 10_000
+
+const timeoutSignal = (): AbortSignal | undefined =>
+  typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+    ? AbortSignal.timeout(HTTP_TIMEOUT_MS)
+    : undefined
+
+/** Bumped whenever a tab signs out so an in-flight refresh can never resurrect REFRESH. */
+const epochs = new WeakMap<TabStore, number>()
+const epochOf = (store: TabStore): number => epochs.get(store) ?? 0
+const bumpEpoch = (store: TabStore): void => {
+  epochs.set(store, epochOf(store) + 1)
+}
 
 const PENDING = 'localix.web.signin'
 const REFRESH = 'localix.web.refresh'
@@ -105,6 +118,7 @@ export const signInUnderWay = (deps: SessionDeps): boolean => keptPending(deps.s
 
 /** Forgets what this tab kept of a session it no longer holds (a sign-out before one resumed). */
 export function forgetSession(deps: SessionDeps): void {
+  bumpEpoch(deps.store)
   deps.store.removeItem(REFRESH)
   deps.store.removeItem(PENDING)
   deps.store.removeItem(PROFILE)
@@ -116,6 +130,7 @@ export const keptProfile = (deps: SessionDeps): Profile | null =>
 
 export class AccountSession {
   private access = ''
+  private live = true
   private cancel: () => void = () => undefined
   /** How many refreshes in a row did not go: each waits longer before the next. */
   private missed = 0
@@ -185,8 +200,10 @@ export class AccountSession {
 
   /** Asks a new token now; the session ends only when the issuer says the grant is gone. */
   async refresh(): Promise<void> {
+    if (!this.live) return
     // An issuer out of reach is an answer of its own: tried again later, the session kept.
     const answer = await relayToken(this.deps).catch((): TokenAnswer => null)
+    if (!this.live) return
     if (gone(answer)) return this.ended(true)
     if (answer === null || 'refused' in answer) return this.retryLater()
     this.missed = 0
@@ -200,9 +217,14 @@ export class AccountSession {
     this.ended(false)
     if (kept === null) return
     const body = new URLSearchParams({ token: kept, client_id: this.deps.config.clientId })
+    const signal = timeoutSignal()
     // A revocation that fails leaves a token no page holds any more; nothing more to do.
     await this.deps
-      .fetch(`${this.deps.config.issuer}/oauth/revoke`, { method: 'POST', body })
+      .fetch(`${this.deps.config.issuer}/oauth/revoke`, {
+        method: 'POST',
+        body,
+        ...(signal === undefined ? {} : { signal }),
+      })
       .catch(() => undefined)
   }
 
@@ -222,6 +244,9 @@ export class AccountSession {
   }
 
   private ended(refused: boolean): void {
+    if (!this.live) return
+    this.live = false
+    bumpEpoch(this.deps.store)
     this.cancel()
     this.access = ''
     this.deps.store.removeItem(REFRESH)
@@ -230,29 +255,37 @@ export class AccountSession {
   }
 }
 
-/**
- * Asks who is signed in again where the tab holds a session and no name for it (UserInfo did not
- * answer at the sign-in): a refresh for the issuer's own token, the one UserInfo takes, then the
- * profile kept. Quiet: whatever does not go leaves the session as it was, for the relay's refresh
- * after it to judge.
- */
+/** Serializes refresh-token rotation per store so profile recovery and relay refreshes never spend
+ *  the same rotating token twice. */
+const flights = new WeakMap<TabStore, Promise<TokenAnswer>>()
+const naming = new WeakMap<TabStore, Promise<void>>()
+
 async function namedAgain(deps: SessionDeps): Promise<void> {
+  const existing = naming.get(deps.store)
+  if (existing) return existing
   const kept = deps.store.getItem(REFRESH)
   if (kept === null || keptOf(deps.store.getItem(PROFILE)) !== null) return
-  const answer = await post(deps, {
-    grant_type: 'refresh_token',
-    refresh_token: kept,
-    client_id: deps.config.clientId,
-  }).catch((): TokenAnswer => null)
-  if (answer === null || 'refused' in answer) return
-  if (answer.tokens.refresh !== null) deps.store.setItem(REFRESH, answer.tokens.refresh)
-  const profile = await askProfile(deps.fetch, deps.config.issuer, answer.tokens.access)
-  if (profile !== null) deps.store.setItem(PROFILE, JSON.stringify(profile))
+  const task = (async () => {
+    const under = flights.get(deps.store)
+    if (under) await under.catch(() => undefined)
+    const epoch = epochOf(deps.store)
+    const current = deps.store.getItem(REFRESH)
+    if (current === null || keptOf(deps.store.getItem(PROFILE)) !== null) return
+    const answer = await post(deps, {
+      grant_type: 'refresh_token',
+      refresh_token: current,
+      client_id: deps.config.clientId,
+    }).catch((): TokenAnswer => null)
+    if (answer === null || 'refused' in answer || epoch !== epochOf(deps.store)) return
+    if (answer.tokens.refresh !== null) deps.store.setItem(REFRESH, answer.tokens.refresh)
+    const profile = await askProfile(deps.fetch, deps.config.issuer, answer.tokens.access)
+    if (profile !== null && epoch === epochOf(deps.store)) {
+      deps.store.setItem(PROFILE, JSON.stringify(profile))
+    }
+  })().finally(() => naming.delete(deps.store))
+  naming.set(deps.store, task)
+  return task
 }
-
-/** The refresh under way for each store: a second ask joins it rather than spend the same
- *  refresh token twice (the issuer answers a spent one by revoking the grant). */
-const flights = new WeakMap<TabStore, Promise<TokenAnswer>>()
 
 /** A refresh naming the relay, with the kept refresh token; none kept is a refusal. One at a
  *  time for a store. */
@@ -265,6 +298,9 @@ function relayToken(deps: SessionDeps): Promise<TokenAnswer> {
 }
 
 async function rotated(deps: SessionDeps): Promise<TokenAnswer> {
+  const waitName = naming.get(deps.store)
+  if (waitName) await waitName.catch(() => undefined)
+  const epoch = epochOf(deps.store)
   const kept = deps.store.getItem(REFRESH)
   if (kept === null) return { refused: 'signed_out' }
   const answer = await post(deps, {
@@ -273,16 +309,18 @@ async function rotated(deps: SessionDeps): Promise<TokenAnswer> {
     client_id: deps.config.clientId,
     resource: deps.config.relay,
   })
-  // The issuer rotates the refresh token: the new one replaces the spent one at once.
+  // The issuer rotates the refresh token: the new one replaces the spent one unless signed out.
   const next = answer && 'tokens' in answer ? answer.tokens.refresh : null
-  if (next !== null) deps.store.setItem(REFRESH, next)
+  if (next !== null && epoch === epochOf(deps.store)) deps.store.setItem(REFRESH, next)
   return answer
 }
 
 async function post(deps: SessionDeps, form: Record<string, string>): Promise<TokenAnswer> {
+  const signal = timeoutSignal()
   const answer = await deps.fetch(`${deps.config.issuer}/oauth/token`, {
     method: 'POST',
     body: new URLSearchParams(form),
+    ...(signal === undefined ? {} : { signal }),
   })
   return readTokenAnswer(answer.status, await answer.text())
 }

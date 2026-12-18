@@ -51,8 +51,20 @@ export function attachAnswers(
     partsOf(made, files).then(attached).catch(logFailure(log, what))
   return {
     attach: (_view, intent) =>
-      void deps.pick(intent.kind ?? undefined).then((files) => attach(files, 'attaching files')),
-    'attach.file': (_view, intent) =>
-      void attach([{ name: intent.name, bytes: bytesOf(intent.data) }], `attaching ${intent.name}`),
+      void deps
+        .pick(intent.kind ?? undefined)
+        .then((files) => attach(files, 'attaching files'))
+        .catch(logFailure(log, 'picking files')),
+    'attach.file': (_view, intent) => {
+      let bytes: Uint8Array
+      try {
+        bytes = bytesOf(intent.data)
+      } catch (error) {
+        logFailure(log, `reading ${intent.name}`)(error)
+        deps.said(`Could not read ${intent.name}.`)
+        return
+      }
+      void attach([{ name: intent.name, bytes }], `attaching ${intent.name}`)
+    },
   }
 }

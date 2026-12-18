@@ -24,6 +24,7 @@ import { blankScreen, MAIN_PANE, shownId } from '@localix-code/contracts'
 
 import type { CallError } from './link.ts'
 import type { TermAction } from './state.ts'
+import { without } from './state.ts'
 import { onTerminalExited, onTerminalFrame } from './sign-in-terminal.ts'
 import { changeEntry, dropEntry, titleOf } from './terminal-entries.ts'
 import {
@@ -35,34 +36,24 @@ import {
   queueScroll,
   resetTermFlow,
 } from './terminal-flow.ts'
-import { ask, letGo, panesOf, show, showing, shownOf } from './terminal-panes.ts'
+import {
+  ask,
+  clearPendingSize,
+  failedWhy,
+  FORBIDDEN,
+  letGo,
+  opening,
+  panesOf,
+  show,
+  showing,
+  shownOf,
+  viewing,
+} from './terminal-panes.ts'
 import { typedIn } from './terminal-told.ts'
 import { frameOf, keyOf } from './terminal-wire.ts'
 import type { Tx } from './tx.ts'
 import { emit, log } from './tx.ts'
 import { obj, str } from './wire.ts'
-
-/** The capability a shell needs of the device's grant. */
-const SHELL = 'terminals.shell'
-
-/** A shell being opened: `asked` where the grant leaves it to the machine's owner, who is asked
- *  on the machine as the call waits. */
-const opening = (tx: Tx): ShownTerminal['state'] =>
-  tx.state.view.connection.asked?.includes(SHELL) === true
-    ? { at: 'opening', asked: true }
-    : { at: 'opening' }
-
-function viewing(id: string | null, cols: number, rows: number): ShownTerminal {
-  return {
-    state: id === null ? { at: 'opening' } : { at: 'running', id },
-    screen: blankScreen(cols, rows),
-    title: null,
-    back: 0,
-    history: 0,
-    secret: false,
-    mouse: false,
-  }
-}
 
 export function listTerminals(tx: Tx): void {
   ask(tx, '_ai.localix/terminals/list', {}, { action: 'list' })
@@ -71,9 +62,15 @@ export function listTerminals(tx: Tx): void {
 export function newTerminal(tx: Tx, pane: string, cwd: string, size: CellSize): void {
   const { cols, rows } = size
   letGo(tx, pane)
+  const openSeq = tx.state.seq
+  tx.state = {
+    ...tx.state,
+    seq: openSeq + 1,
+    paneOpens: { ...tx.state.paneOpens, [pane]: openSeq },
+  }
   show(tx, pane, { ...viewing(null, cols, rows), state: opening(tx) })
   const params = { source: { kind: 'shell' }, cwd, cols, rows }
-  ask(tx, '_ai.localix/terminals/open', params, { action: 'open', pane })
+  ask(tx, '_ai.localix/terminals/open', params, { action: 'open', pane, openSeq })
 }
 
 export function showTerminal(tx: Tx, pane: string, id: string, size: CellSize): void {
@@ -91,9 +88,7 @@ export function showTerminal(tx: Tx, pane: string, id: string, size: CellSize): 
 }
 
 export function hideTerminal(tx: Tx, pane: string): void {
-  const id = shownId(shownOf(tx, pane))
   letGo(tx, pane)
-  if (id !== null && showing(tx, id).length === 0) dropTermFlow(tx, id)
   listTerminals(tx)
 }
 
@@ -116,13 +111,28 @@ export function typeIntoTerminal(tx: Tx, pane: string, keys: readonly TerminalKe
   )
 }
 
+function flushPendingSize(tx: Tx, pane: string): void {
+  const pending = tx.state.panePendingSize[pane]
+  if (pending === undefined) return
+  tx.state = { ...tx.state, panePendingSize: without(tx.state.panePendingSize, pane) }
+  resizeTerminal(tx, pane, pending.cols, pending.rows)
+}
+
 export function resizeTerminal(tx: Tx, pane: string, cols: number, rows: number): void {
-  const running = runningIn(tx, pane)
-  if (running === null) return
-  const { screen } = running.shown
+  const shown = shownOf(tx, pane)
+  if (shown === null) return
+  if (shown.state.at === 'opening' || shown.state.at === 'recovering') {
+    tx.state = {
+      ...tx.state,
+      panePendingSize: { ...tx.state.panePendingSize, [pane]: { cols, rows } },
+    }
+    return
+  }
+  if (shown.state.at !== 'running') return
+  const { screen } = shown
   queueResize(
     tx,
-    { pane, id: running.id },
+    { pane, id: shown.state.id },
     { cols, rows },
     { fallback: { cols: screen.cols, rows: screen.rows } },
   )
@@ -154,58 +164,70 @@ export function findInTerminal(tx: Tx, pane: string, step: TerminalFindStep): vo
 }
 
 export function closeTerminal(tx: Tx, id: string): void {
-  for (const pane of showing(tx, id)) show(tx, pane, null)
+  for (const pane of showing(tx, id)) {
+    show(tx, pane, null)
+    tx.state = { ...tx.state, panePendingSize: without(tx.state.panePendingSize, pane) }
+  }
   dropTermFlow(tx, id)
   ask(tx, '_ai.localix/terminals/close', { terminalId: id }, { action: 'other' })
   listTerminals(tx)
 }
 
-export function onTermOpened(tx: Tx, result: unknown, pane: string = MAIN_PANE): void {
+export function onTermOpened(
+  tx: Tx,
+  result: unknown,
+  pane: string = MAIN_PANE,
+  openSeq?: number,
+): void {
   const id = str(obj(result), 'terminalId')
   const shown = shownOf(tx, pane)
   if (id === null) return log(tx, 'warn', 'a terminal came with no id')
-  if (shown?.state.at !== 'opening') {
+  const currentSeq = tx.state.paneOpens[pane]
+  if ((openSeq !== undefined && currentSeq !== openSeq) || shown?.state.at !== 'opening') {
     ask(tx, '_ai.localix/terminals/close', { terminalId: id }, { action: 'other' })
     return
   }
+  tx.state = { ...tx.state, paneOpens: without(tx.state.paneOpens, pane) }
   show(tx, pane, { ...shown, state: { at: 'running', id } })
+  flushPendingSize(tx, pane)
   listTerminals(tx)
 }
 
-/** The daemon's code for a device whose grant does not reach the terminal. */
-const FORBIDDEN = -32003
-
-/**
- * A shell the machine's owner was asked for and did not give, by the refusal's reason
- * (`AccessRefusal`): said for a person, who answers on the machine itself (the app there asks
- * them), never with a command. Any other refusal keeps localixd's words.
- */
-const NOT_GIVEN: Readonly<Record<string, string>> = {
-  denied: 'The machine’s owner said no to a terminal for this device.',
-  'nobody-to-ask':
-    'A terminal needs a yes on the machine: open Localix Code there, then try again.',
-  timeout: 'Nobody on the machine answered in time. Open Localix Code there, then try again.',
-}
-
-const failedWhy = (error: CallError): string =>
-  (error.code === FORBIDDEN ? NOT_GIVEN[str(obj(error.data), 'reason') ?? ''] : undefined) ??
-  error.message
-
 export function onTermFailed(
   tx: Tx,
-  tag: { readonly action: TermAction; readonly pane?: string; readonly id?: string },
+  tag: {
+    readonly action: TermAction
+    readonly pane?: string
+    readonly id?: string
+    readonly openSeq?: number
+  },
   error: CallError,
 ): void {
   const pane = tag.pane ?? MAIN_PANE
   log(tx, 'warn', `a terminal's ${tag.action} failed: ${error.message}`)
   onTermSettled(tx, tag.action, pane, tag.id)
-  const shown = shownOf(tx, pane)
-  if (shown === null) return
-  if (tag.action === 'attach' && shown.state.at === 'recovering') {
-    return notReached(tx, pane, shown, error)
+  if (tag.action === 'open') {
+    if (tag.openSeq !== undefined && tx.state.paneOpens[pane] !== tag.openSeq) return
+    tx.state = {
+      ...tx.state,
+      paneOpens: without(tx.state.paneOpens, pane),
+      panePendingSize: without(tx.state.panePendingSize, pane),
+    }
+    const shown = shownOf(tx, pane)
+    if (shown?.state.at === 'opening') {
+      show(tx, pane, { ...shown, state: { at: 'failed', why: failedWhy(error) } })
+    }
+    return
   }
-  const lost = (tag.action === 'open' && shown.state.at === 'opening') || tag.action === 'attach'
-  if (lost) show(tx, pane, { ...shown, state: { at: 'failed', why: failedWhy(error) } })
+  if (tag.action !== 'attach') return
+  const targets = tag.id !== undefined ? showing(tx, tag.id) : [pane]
+  for (const each of targets) {
+    const shown = shownOf(tx, each)
+    if (shown === null || (tag.id !== undefined && shownId(shown) !== tag.id)) continue
+    tx.state = { ...tx.state, panePendingSize: without(tx.state.panePendingSize, each) }
+    if (shown.state.at === 'recovering') notReached(tx, each, shown, error)
+    else show(tx, each, { ...shown, state: { at: 'failed', why: failedWhy(error) } })
+  }
 }
 
 /**
@@ -241,6 +263,7 @@ const LIVE: { readonly [A in ShownTerminal['state']['at']]: boolean } = {
  */
 export function terminalsConnected(tx: Tx): void {
   resetTermFlow(tx)
+  tx.state = { ...tx.state, paneOpens: {} }
   ask(tx, '_ai.localix/terminals/follow', {}, { action: 'follow' })
   listTerminals(tx)
   const attached = new Set<string>()
@@ -248,10 +271,12 @@ export function terminalsConnected(tx: Tx): void {
     const id = shownId(shown)
     if (LIVE[shown.state.at] && id !== null) {
       show(tx, pane, { ...shown, state: { at: 'recovering', id } })
-      if (!attached.has(id))
-        ask(tx, '_ai.localix/terminals/attach', { terminalId: id }, { action: 'attach', pane })
+      if (!attached.has(id)) {
+        ask(tx, '_ai.localix/terminals/attach', { terminalId: id }, { action: 'attach', pane, id })
+      }
       attached.add(id)
     } else if (shown.state.at === 'opening') {
+      clearPendingSize(tx, pane)
       const why = 'The connection went while the shell was starting; it may have started.'
       show(tx, pane, { ...shown, state: { at: 'failed', why } })
     }
@@ -270,6 +295,7 @@ export function onAnyTerminalFrame(tx: Tx, params: TerminalsFrameNotification): 
     const drawn = shownOf(tx, pane)
     if (drawn?.state.at === 'recovering' && frame.full) {
       show(tx, pane, { ...drawn, state: { at: 'running', id: drawn.state.id } })
+      flushPendingSize(tx, pane)
     }
   }
 }
@@ -278,19 +304,24 @@ export function onAnyTerminalExited(tx: Tx, params: TerminalsExitedNotification)
   // Closed by a client, the end was asked for: the terminal goes quietly, its pane let go, and
   // no end is recorded (its program's echo of the hang-up is not news).
   if (params.closed === true) {
-    for (const pane of showing(tx, params.terminalId)) show(tx, pane, null)
+    for (const pane of showing(tx, params.terminalId)) {
+      show(tx, pane, null)
+      clearPendingSize(tx, pane)
+    }
     dropTermFlow(tx, params.terminalId)
     dropEntry(tx, params.terminalId)
     return onTerminalExited(tx, params)
   }
   const end = { code: params.code ?? null, signal: params.signal ?? null }
   changeEntry(tx, params.terminalId, { end })
+  dropTermFlow(tx, params.terminalId)
   const live = showing(tx, params.terminalId).filter((pane) => {
     const shown = shownOf(tx, pane)
     return shown !== null && LIVE[shown.state.at]
   })
   if (live.length === 0) return onTerminalExited(tx, params)
   for (const pane of live) {
+    clearPendingSize(tx, pane)
     const shown = shownOf(tx, pane)
     if (shown !== null)
       show(tx, pane, { ...shown, state: { at: 'ended', id: params.terminalId, end } })

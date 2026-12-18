@@ -136,14 +136,14 @@ fn invalid_or_traversing_ids_are_refused() -> io::Result<()> {
         assert!(!valid_id(bad));
         assert!(shelf.read(bad).is_none());
         assert!(shelf.secret(bad, "token").is_none());
-        assert_eq!(
-            shelf.remove(bad).unwrap_err().kind(),
-            io::ErrorKind::InvalidInput
-        );
-        assert_eq!(
-            shelf.put_secret(bad, "token", b"x").unwrap_err().kind(),
-            io::ErrorKind::InvalidInput
-        );
+        assert!(matches!(
+            shelf.remove(bad),
+            Err(err) if err.kind() == io::ErrorKind::InvalidInput
+        ));
+        assert!(matches!(
+            shelf.put_secret(bad, "token", b"x"),
+            Err(err) if err.kind() == io::ErrorKind::InvalidInput
+        ));
     }
     assert!(sentinel.exists(), "sentinel file must remain untouched");
     Ok(())

@@ -19,6 +19,7 @@ interface OnceOptions {
 
 interface OnceConnection {
   request(method: string, params: Record<string, unknown>): Promise<unknown>
+  readonly ended?: Promise<unknown>
   close(): void
 }
 
@@ -108,8 +109,18 @@ export async function askOnce(connect: OnceConnect, ask: OnceAsk): Promise<strin
     }
     const prompt = [{ type: 'text', text: ask.text }]
     const answer = await conn.request('session/prompt', { sessionId: id, prompt })
-    // A daemon that answers the prompt before the turn ends says the end as the state going idle.
-    if (field(answer, 'stopReason') === undefined) await ended
+    // A daemon that answers the prompt before the turn ends says the end as the state going idle;
+    // if the connection drops before idle arrives, fail instead of hanging forever.
+    if (field(answer, 'stopReason') === undefined) {
+      await (conn.ended === undefined
+        ? ended
+        : Promise.race([
+            ended,
+            conn.ended.then(() => {
+              throw new Error('localixd disconnected before finishing the commit message')
+            }),
+          ]))
+    }
     return words
   } finally {
     if (session !== null) {

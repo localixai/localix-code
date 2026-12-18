@@ -8,9 +8,15 @@
 use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use super::super::keeper::Keeper;
+
+/// Cached login shell PATH once successfully resolved, avoiding repeated 5 s shell spawns.
+static CACHED_PATH: Mutex<Option<String>> = Mutex::new(None);
+/// Serializes `start()` calls so `begin()` and concurrent `machine_open()` never race.
+static STARTING: Mutex<()> = Mutex::new(());
 
 /// How long `acp` may take to have its `serve` listening: it waits 20 s itself.
 const START_MOST: Duration = Duration::from_secs(25);
@@ -60,8 +66,15 @@ pub(crate) fn socket() -> Option<PathBuf> {
     socket_in(std::env::var_os("LOCALIXD_HOME"), std::env::var_os("HOME"))
 }
 
-/// The login shell's PATH, or none when it does not say it in time.
+/// The login shell's PATH, cached once resolved, or none when it does not say it in time.
 pub(crate) fn login_path() -> Option<String> {
+    if let Some(cached) = CACHED_PATH
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
+    {
+        return Some(cached);
+    }
     let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
     let mut asked = Command::new(shell);
     asked.args([
@@ -72,7 +85,9 @@ pub(crate) fn login_path() -> Option<String> {
     ]);
     asked.stdin(Stdio::null()).stderr(Stdio::null());
     let out = run_within(asked, ASK_MOST).ok()?;
-    path_in(&out)
+    let found = path_in(&out)?;
+    *CACHED_PATH.lock().unwrap_or_else(PoisonError::into_inner) = Some(found.clone());
+    Some(found)
 }
 
 /// The PATH between the marks in what the shell printed (its own greeting may come first).
@@ -85,6 +100,10 @@ pub(crate) fn path_in(out: &str) -> Option<String> {
 /// Makes `serve` run: `localixd acp` with nothing to say starts it and ends. The copy is the one
 /// the keeper chooses, installed now when there is none.
 pub(crate) fn start(keeper: &Keeper) -> Result<(), Unreached> {
+    let _guard = STARTING.lock().unwrap_or_else(PoisonError::into_inner);
+    if socket().is_some_and(|sock| std::os::unix::net::UnixStream::connect(sock).is_ok()) {
+        return Ok(());
+    }
     let path = login_path();
     let found = keeper
         .ready(path.as_deref().map(OsStr::new))

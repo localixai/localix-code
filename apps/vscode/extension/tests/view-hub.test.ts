@@ -53,4 +53,14 @@ describe('ViewHub', () => {
     expect(a).toEqual([ops])
     expect(b).toEqual([ops])
   })
+
+  test('removing a view drops early host posts queued before it existed', () => {
+    const hub = new ViewHub()
+    const got: HostMessage[] = []
+    hub.postFromHost(id('panel-1'), route)
+    hub.remove(id('panel-1'))
+    hub.add(id('panel-1'), { post: (message) => got.push(message) })
+    hub.markReady(id('panel-1'), () => undefined)
+    expect(got).toEqual([])
+  })
 })

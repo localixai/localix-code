@@ -18,24 +18,42 @@ import { call, effect, log, setConn } from './tx.ts'
  *  costs a reconnect. */
 export const ALIVE_MS = 2_000
 
+/** How long a freshly spawned connection has to finish its handshake before a wake treats it as
+ *  hung: long enough for TLS, OAuth and Noise over a slow mobile link after sleep. */
+export const HANDSHAKE_ALIVE_MS = 8_000
+
 /** The host has a reason to doubt the connection: wakes a sleeping retry immediately, bounds a
  *  stuck mid-connect handshake, or asks a live connection to prove it still answers. */
 export function onWake(tx: Tx): void {
   const { conn } = tx.state
-  if (conn.restarting || (conn.awaiting === 'network' && conn.online)) {
-    setConn(tx, { restarting: false, awaiting: null, attempts: 0, climbed: 0, doubted: null })
+  if (
+    conn.restarting ||
+    (conn.awaiting === 'network' && conn.online) ||
+    (conn.exhausted && conn.online)
+  ) {
+    setConn(tx, {
+      restarting: false,
+      awaiting: null,
+      exhausted: false,
+      attempts: 0,
+      climbed: 0,
+      doubted: null,
+    })
     effect(tx, { kind: 'timer', at: null })
     setConnection(tx, { phase: 'starting', problem: null })
     return effect(tx, { kind: 'spawn' })
   }
-  if (!conn.alive) return
+  if (!conn.alive || tx.state.view.connection.phase === 'failed') return
   if (conn.doubted !== null) {
     if (tx.now >= conn.doubted) aliveDue(tx)
     return
   }
   if (conn.greeted) call(tx, '_ai.localix/daemon/info', {}, { kind: 'alive' })
-  setConn(tx, { doubted: tx.now + ALIVE_MS })
-  effect(tx, { kind: 'timer', at: tx.now + ALIVE_MS })
+  const deadline = conn.greeted
+    ? tx.now + ALIVE_MS
+    : Math.max(tx.now + ALIVE_MS, (conn.spawnedAt ?? tx.now) + HANDSHAKE_ALIVE_MS)
+  setConn(tx, { doubted: deadline })
+  effect(tx, { kind: 'timer', at: deadline })
 }
 
 /** The connection answered: no longer doubted. */
@@ -53,7 +71,14 @@ export const ALIVE_ANSWERS: Pick<Answers, 'alive'> = {
  *  Whether the moment was the doubt's. */
 export function aliveDue(tx: Tx): boolean {
   const { doubted, alive } = tx.state.conn
-  if (doubted === null || !alive || tx.now < doubted) return false
+  if (
+    doubted === null ||
+    !alive ||
+    tx.now < doubted ||
+    tx.state.view.connection.phase === 'failed'
+  ) {
+    return false
+  }
   log(tx, 'warn', 'the machine did not answer; connecting again')
   setConn(tx, { doubted: null, replacing: true })
   setConnection(tx, { phase: 'starting', problem: null })

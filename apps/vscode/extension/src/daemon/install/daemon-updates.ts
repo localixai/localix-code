@@ -57,10 +57,17 @@ export async function foundKind(
 export class DaemonUpdates {
   private seen: string | null = null
   private updating = false
+  private disposed = false
   private readonly gate: RestartGate
 
   constructor(private readonly deps: UpdateDeps) {
     this.gate = new RestartGate(() => void this.deps.restart())
+  }
+
+  /** Stops future checks and pending idle restarts when the extension deactivates. */
+  dispose(): void {
+    this.disposed = true
+    this.gate.dispose()
   }
 
   /** The status bar's running count: an update waiting for its restart watches it. */
@@ -88,19 +95,24 @@ export class DaemonUpdates {
 
   /** An npm-installed daemon speaks an older protocol: update it through npm now. */
   npmForProtocol(path: string): void {
-    void this.throughNpm(path, null).catch((error: unknown) =>
-      this.deps.log.warn(`updating localixd through npm: ${describe(error)}`),
-    )
+    if (this.disposed || this.updating) return
+    this.updating = true
+    void this.throughNpm(path, null)
+      .catch((error: unknown) =>
+        this.deps.log.warn(`updating localixd through npm: ${describe(error)}`),
+      )
+      .finally(() => {
+        this.updating = false
+      })
   }
 
   private check(force: boolean): void {
     const current = this.seen
-    if (current === null || this.updating) return
+    if (this.disposed || current === null || this.updating) return
     const last = this.deps.memory.get(LAST_CHECK)
     const now = Date.now()
     if (!force && !checkDue(typeof last === 'number' ? last : null, now)) return
     this.updating = true
-    void this.deps.memory.update(LAST_CHECK, now).then(undefined, () => undefined)
     void this.update(current)
       .catch((error: unknown) =>
         this.deps.log.warn(`checking for a localixd update: ${describe(error)}`),
@@ -113,9 +125,12 @@ export class DaemonUpdates {
   private async update(current: string): Promise<void> {
     const found = await foundKind(this.deps.locate)
     const route = found === null ? null : this.byKind[found.kind]
-    if (found === null || route === null) return
+    if (this.disposed || found === null || route === null) return
     const latest = await latestRelease()
-    if (latest === null || !isNewer(latest, current)) return
+    if (this.disposed || latest === null) return
+    // Stamp only once the release lookup succeeded so offline checks retry on the next focus.
+    void this.deps.memory.update(LAST_CHECK, Date.now()).then(undefined, () => undefined)
+    if (!isNewer(latest, current)) return
     // An update the person asked for (the button) is a notification with its progress; one that
     // went by itself is quiet work in the status bar.
     let asked = false
@@ -128,7 +143,7 @@ export class DaemonUpdates {
         count: 1,
         actions: [{ id: 'update', label: 'Update' }],
       })
-      if (choice !== 'update') return
+      if (this.disposed || choice !== 'update') return
       asked = true
     }
     await route(found.path, latest, asked)
@@ -184,6 +199,7 @@ export class DaemonUpdates {
 
   /** An update that went by itself is only logged; the status bar showed it, and the daemon restarts when idle. */
   private updated(version: string, path: string, asked: boolean): void {
+    if (this.disposed) return
     this.deps.log.info(`localixd ${version} installed at ${path}; it starts when no turn runs`)
     this.gate.want()
     if (!asked) return

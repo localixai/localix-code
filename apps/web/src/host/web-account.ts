@@ -71,11 +71,20 @@ const silent = {
 }
 
 /** Whether the session service answers at all: who is signed in, asked once more. */
-const answers = (base: string) => (): Promise<boolean> =>
-  fetch(`${base}/session`, { credentials: 'same-origin', cache: 'no-store' }).then(
+const answers = (base: string) => (): Promise<boolean> => {
+  const signal =
+    typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+      ? AbortSignal.timeout(10_000)
+      : undefined
+  return fetch(`${base}/session`, {
+    credentials: 'same-origin',
+    cache: 'no-store',
+    ...(signal === undefined ? {} : { signal }),
+  }).then(
     (answer) => answer.ok,
     () => false,
   )
+}
 
 /** One `setTimeout` for one due moment (ms on `Date.now`'s clock), never a period. */
 const at = (moment: number, run: () => void): (() => void) => {

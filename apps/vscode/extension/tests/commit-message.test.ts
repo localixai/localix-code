@@ -183,3 +183,34 @@ describe('one turn of its own', () => {
     expect(daemon.closed()).toBe(true)
   })
 })
+
+const noop = (): void => undefined
+
+describe('one turn disconnect handling', () => {
+  test('disconnecting before idle fails instead of hanging forever', async () => {
+    let disconnect: () => void = noop
+    let closed = false
+    const connect: OnceConnect = async () => ({
+      ended: new Promise<void>((resolve) => {
+        disconnect = resolve
+      }),
+      request: async (method) => {
+        if (method === 'session/new') return { sessionId: 's1' }
+        if (method === 'session/prompt') {
+          queueMicrotask(disconnect)
+          return {}
+        }
+        return {}
+      },
+      close: () => {
+        closed = true
+      },
+    })
+    const failed = await askOnce(connect, { cwd: '/shop', text: 't' }).then(
+      () => null,
+      (error: unknown) => error,
+    )
+    expect(String(failed)).toContain('disconnected')
+    expect(closed).toBe(true)
+  })
+})

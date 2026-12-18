@@ -247,9 +247,11 @@ pub fn after_end(manager: &Manager, id: &str, then: After) -> bool {
 /// for it, failed when neither (with its last line); what was to follow the end is done. The end
 /// of a serve that is no longer the server's (one a start already gave up on) changes nothing.
 pub fn ended(app: &AppHandle<Wry>, id: &str, pid: u32, last: &str) {
-    let manager = app.state::<Arc<Manager>>();
+    let Some(manager) = app.try_state::<Arc<Manager>>() else {
+        return;
+    };
     let mut then = None;
-    manager.update(id, |live| {
+    let moved = manager.update_quiet(id, |live| {
         if live.pid != Some(pid) {
             return;
         }
@@ -266,16 +268,21 @@ pub fn ended(app: &AppHandle<Wry>, id: &str, pid: u32, last: &str) {
         }
     });
     let manager = Arc::clone(&manager);
-    drop(match then {
-        Some(After::Start) => start(&manager, id),
-        Some(After::Repair) => repair(&manager, id),
+    match then {
+        Some(After::Start) => drop(start(&manager, id)),
+        Some(After::Repair) => drop(repair(&manager, id)),
         Some(After::Update {
             choice,
             manual,
             restart,
-        }) => crate::update::servers::after_end(&manager, id, choice, manual, restart),
-        None => return,
-    });
+        }) => drop(crate::update::servers::after_end(
+            &manager, id, choice, manual, restart,
+        )),
+        None => {}
+    }
+    if moved {
+        manager.keep_alive();
+    }
 }
 
 /// Stops every server each time the person presses Stop in the notification.

@@ -55,15 +55,32 @@ export function openLocal(address: string, told: LocalTold): Frames | null {
   return frames
 }
 
+/** Maximum wait for this computer's own loopback port to accept a WebSocket. */
+const LOCAL_CONNECT_MS = 1_500
+
 /** The port opened: its frames once it opened, or null when it never will. */
-export function reachLocal(address: string): Promise<Frames | null> {
+export function reachLocal(address: string, timeoutMs = LOCAL_CONNECT_MS): Promise<Frames | null> {
   return new Promise((done) => {
+    let settled = false
     let frames: Frames | null = null
+    const finish = (value: Frames | null): void => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      done(value)
+    }
+    const timer = setTimeout(() => {
+      frames?.socket.close(1000)
+      finish(null)
+    }, timeoutMs)
     frames = openLocal(address, {
-      opened: () => done(frames),
-      failed: () => done(null),
+      opened: () => {
+        if (settled) frames?.socket.close(1000)
+        else finish(frames)
+      },
+      failed: () => finish(null),
     })
-    if (frames === null) done(null)
+    if (frames === null) finish(null)
   })
 }
 

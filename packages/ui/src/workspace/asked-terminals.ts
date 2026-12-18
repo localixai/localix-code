@@ -78,7 +78,9 @@ export function useAskedTerminals(
     const next: Asked[] = []
     for (const each of asked) {
       if (each.id !== null) {
-        if (shownElsewhere(terminals, each.pane, each.id)) latest.hide(each.pane)
+        const own = terminals.panes[each.pane] ?? null
+        const gone = own === null || own.state.at === 'ended' || own.state.at === 'failed'
+        if (shownElsewhere(terminals, each.pane, each.id) || gone) latest.hide(each.pane)
         else next.push(each)
         continue
       }

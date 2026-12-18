@@ -169,13 +169,15 @@ export async function commit(scope: Scope, change: Commit): Promise<'committed' 
 
 /** The log stopped for `reason` (a fork, a shorter history, another log): kept on the head so
  *  no tab connects again until a person settles it. */
-export async function markConflict(scope: Scope, reason: string): Promise<void> {
+export async function markConflict(scope: Scope, reason: string, expected?: number): Promise<void> {
   const database = await openDatabase()
   try {
     await within(database, ['heads'], 'readwrite', async (step) => {
       const heads = step.objectStore('heads')
       const kept = (await result(heads.get([...scope]))) as KeptHead | undefined
-      if (kept) heads.put({ ...kept, revision: kept.revision + 1, conflict: reason }, [...scope])
+      if (!kept) return
+      if (expected !== undefined && kept.revision !== expected) return
+      heads.put({ ...kept, revision: kept.revision + 1, conflict: reason }, [...scope])
     })
   } finally {
     database.close()

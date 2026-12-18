@@ -47,6 +47,7 @@ export class ViewHub {
 
   remove(view: ViewId): void {
     this.entries.delete(view)
+    this.early.delete(view)
     this.watcher?.gone(view)
   }
 

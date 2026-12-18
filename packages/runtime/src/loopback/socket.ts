@@ -42,6 +42,8 @@ export interface SocketEnd {
 
 /** A WebSocket's normal closure: either side meant to end it. */
 const NORMAL = 1000
+/** Bound on acquiring a loopback ticket or opening its WebSocket so sleep never hangs it. */
+const CONNECT_TIMEOUT_MS = 10_000
 
 const base = (settings: Loopback): string => `127.0.0.1:${settings.port}`
 
@@ -80,22 +82,32 @@ const silent = (settings: Loopback, origin: string): string =>
 
 /** Trades the device token for a ticket; rejects with words a person can act on. */
 export async function ticketFor(settings: Loopback, net: Net, origin: string): Promise<string> {
+  const stop = new AbortController()
+  const timer = setTimeout(() => stop.abort(), CONNECT_TIMEOUT_MS)
   let response: Response
   try {
     response = await net.fetch(`http://${base(settings)}/ticket`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${settings.token}` },
       cache: 'no-store',
+      signal: stop.signal,
     })
   } catch {
     throw new TicketError('silent', silent(settings, origin))
+  } finally {
+    clearTimeout(timer)
   }
   if (!response.ok)
     throw new TicketError(
       PROBLEM_OF_STATUS[response.status] ?? 'answered',
       refusal(settings, response.status, await response.text()),
     )
-  const body = (await response.json()) as { readonly ticket?: unknown }
+  let body: { readonly ticket?: unknown }
+  try {
+    body = (await response.json()) as { readonly ticket?: unknown }
+  } catch {
+    throw new TicketError('answered', `localixd on ${base(settings)} answered invalid JSON.`)
+  }
   if (typeof body.ticket !== 'string' || body.ticket === '')
     throw new TicketError('answered', `localixd on ${base(settings)} answered no ticket.`)
   return body.ticket
@@ -110,6 +122,11 @@ function transportOf(socket: SocketLike): {
   let listener: TransportListener | null = null
   const early: string[] = []
   let over: SocketEnd | null = null
+  const finish = (end: SocketEnd): void => {
+    if (over !== null) return
+    over = end
+    listener?.end(end)
+  }
   return {
     transport: {
       send: (text) => {
@@ -120,13 +137,18 @@ function transportOf(socket: SocketLike): {
         for (const text of early.splice(0)) heard.message(text)
         if (over !== null) heard.end(over)
       },
-      close: () => socket.close(NORMAL, 'closed by the app'),
+      // End the transport immediately rather than waiting on a TCP close handshake that may never
+      // return on a half-open socket after sleep or network loss.
+      close: () => {
+        finish({ clean: true, words: 'closed by the app' })
+        try {
+          socket.close(NORMAL, 'closed by the app')
+        } catch {
+          // The underlying socket may already be closing or closed.
+        }
+      },
     },
-    ended: (end) => {
-      if (over !== null) return
-      over = end
-      listener?.end(end)
-    },
+    ended: finish,
     arrived: (text) => (listener === null ? early.push(text) : listener.message(text)),
   }
 }
@@ -136,11 +158,22 @@ function openSocket(settings: Loopback, ticket: string, net: Net): Promise<Trans
   const url = `ws://${base(settings)}/acp?ticket=${encodeURIComponent(ticket)}`
   return new Promise((resolve, reject) => {
     let open = false
+    let settled = false
     // The socket's events reach the transport made over it, which exists once it is made.
     const late: { made: ReturnType<typeof transportOf> | null } = { made: null }
     const socket = net.socket(url, {
       open: () => {
+        if (settled) {
+          try {
+            socket.close(NORMAL, 'timed out')
+          } catch {
+            // Already closing.
+          }
+          return
+        }
+        settled = true
         open = true
+        clearTimeout(timer)
         if (late.made !== null) resolve(late.made.transport)
       },
       message: (data) => {
@@ -148,12 +181,26 @@ function openSocket(settings: Loopback, ticket: string, net: Net): Promise<Trans
         if (typeof data === 'string') late.made?.arrived(data)
       },
       close: (code, reason) => {
+        clearTimeout(timer)
         const words = reason || `the socket closed (${code})`
         if (open) late.made?.ended({ clean: code === NORMAL, words })
-        else reject(new Error(`localixd on ${base(settings)} did not open the chat: ${words}.`))
+        else if (!settled) {
+          settled = true
+          reject(new Error(`localixd on ${base(settings)} did not open the chat: ${words}.`))
+        }
       },
     })
     late.made = transportOf(socket)
+    const timer = setTimeout(() => {
+      if (settled) return
+      settled = true
+      try {
+        socket.close(NORMAL, 'timed out')
+      } catch {
+        // Already closing.
+      }
+      reject(new Error(`localixd on ${base(settings)} did not answer in time.`))
+    }, CONNECT_TIMEOUT_MS)
   })
 }
 

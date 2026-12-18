@@ -73,7 +73,7 @@ export async function syncLog(crypto: Crypto, reach: Reach, scope: Scope): Promi
     try {
       candidate = await caughtUp(crypto, reach, accepted)
     } catch (error) {
-      if (error instanceof Conflict) await markConflict(scope, error.kind)
+      if (error instanceof Conflict) await markConflict(scope, error.kind, kept.head.revision)
       throw error
     }
     const fresh = candidate.entries.slice(accepted.entries.length).map((entry) => entry.bytes)

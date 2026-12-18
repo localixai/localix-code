@@ -112,6 +112,8 @@ export interface MachineWindow {
   readonly dispose: () => void
   /** Stops the window's active title & route bindings while it stays warm in the background. */
   readonly pause?: () => void
+  /** Rebinds the active project's docs store when `WarmWindowPool` switches folders in-place. */
+  readonly setDocs?: (next: DocsStore) => void
   /** The device's pages, which the window reads a page chip from; null where it has none. */
   readonly pages: WebPages | null
 }
@@ -155,7 +157,7 @@ function openMachineClient(
     readonly post: Parameters<typeof machineHost>[0]['post']
     readonly asks: ReturnType<typeof createWorkspaceAsks>
     readonly walk: { open: () => void }
-    readonly docs: ReturnType<typeof createDocsStore>
+    readonly docs: DocsStore
     readonly pages: ReturnType<typeof devicePages>
     readonly served: () => ReturnType<typeof agentWindow>
   },
@@ -180,23 +182,67 @@ function openMachineClient(
   return hub ? hub.machines.host(hub.scope, deps.at.id, open) : open()
 }
 
+function liveDocsProxy(initial: DocsStore): {
+  readonly docs: DocsStore
+  readonly set: (next: DocsStore) => void
+  readonly stop: () => void
+} {
+  let current = initial
+  const listeners = new Set<() => void>()
+  const tell = () => {
+    for (const listener of listeners) listener()
+  }
+  let unsub = current.subscribe(tell)
+  return {
+    set: (next) => {
+      if (next === current) return
+      unsub()
+      current = next
+      unsub = current.subscribe(tell)
+      tell()
+    },
+    stop: () => {
+      unsub()
+      listeners.clear()
+    },
+    docs: {
+      subscribe: (listener) => {
+        listeners.add(listener)
+        return () => void listeners.delete(listener)
+      },
+      get: (session) => current.get(session),
+      every: () => current.every(),
+      change: (session, how) => current.change(session, how),
+      changeEvery: (how) => current.changeEvery(how),
+      remove: (session) => current.remove(session),
+      expect: (terminal) => current.expect(terminal),
+      keepTerminals: (session, live) => current.keepTerminals(session, live),
+    },
+  }
+}
+
+function windowMeta(deps: MachineWindowDeps) {
+  const { at } = deps
+  return {
+    storage: deps.storage ?? localStorage,
+    name: deps.place?.name ?? null,
+    carry: deps.place?.carry ?? null,
+    folder: at.closed ? null : at.folder,
+    docsKey: at.closed ? `${at.kept}.docs` : `${at.kept}.docs.${at.folder}`,
+  }
+}
+
 export function machineWindow(deps: MachineWindowDeps): MachineWindow {
   const { at } = deps
-  const storage = deps.storage ?? localStorage
-  const name = deps.place?.name ?? null
-  const carry = deps.place?.carry ?? null
+  const { storage, name, carry, folder, docsKey } = windowMeta(deps)
   const pages = devicePages()
-  // The store's intents reach the host once it is made, just below.
   const intents: { act: (intent: Intent) => void } = { act: () => undefined }
-  // The chat in front and unsent composer drafts are kept for this window of this project.
   const chatKey = keyed(`${at.kept}.route.${at.folder}`, name)
   const draftsKey = keyed(`${at.kept}.drafts.${at.folder}`, name)
-  // Read before the host is made: what it says on its start is kept over it.
   const kept = keptChat(storage, chatKey)
-  const drafts = keptDrafts(storage, draftsKey)
   const store = createPageStore({
     post: (intent) => intents.act(intent),
-    saved: { route: kept ?? { kind: 'home' }, drafts },
+    saved: { route: kept ?? { kind: 'home' }, drafts: keptDrafts(storage, draftsKey) },
     save: (saved) => {
       keepChat(storage, chatKey, saved.route)
       keepDrafts(storage, draftsKey, saved.drafts)
@@ -204,18 +250,16 @@ export function machineWindow(deps: MachineWindowDeps): MachineWindow {
   })
   const lens = deps.shown ? accountLens(deps.shown, (message) => store.receive(message)) : null
   const asks = createWorkspaceAsks()
-  const docsKey = at.closed ? `${at.kept}.docs` : `${at.kept}.docs.${at.folder}`
   const docs = createDocsStore(storage, keyed(docsKey, name), warn)
   openCarried(docs, carry)
+  const live = liveDocsProxy(docs)
   const walk = { open: () => undefined as void }
-  // Each host made for the window serves its agents the window; each one's hold on the page is
-  // let go as the window ends.
-  const releases: (() => void)[] = []
-  const stopTitle = followWindowTitle(store, at.closed ? null : at.folder, at.name)
+  const releases: (() => void)[] = lens === null ? [live.stop] : [live.stop, lens.stop]
+  const stopTitle = followWindowTitle(store, folder, at.name)
   releases.push(stopTitle)
   const served = () => {
     const window = agentWindow(
-      { store, docs, act: (intent) => intents.act(intent) },
+      { store, docs: live.docs, act: (intent) => intents.act(intent) },
       pages && deps.probes ? { pages, probes: deps.probes } : null,
     )
     releases.push(window.release)
@@ -223,9 +267,16 @@ export function machineWindow(deps: MachineWindowDeps): MachineWindow {
   }
   const postTarget =
     lens?.post ?? ((message: Parameters<PageStore['receive']>[0]) => store.receive(message))
-  const host = openMachineClient(deps, { post: postTarget, asks, walk, docs, pages, served })
+  const host = openMachineClient(deps, {
+    post: postTarget,
+    asks,
+    walk,
+    docs: live.docs,
+    pages,
+    served,
+  })
   host.rebindPost?.(postTarget)
-  host.setFolder(at.closed ? null : at.folder)
+  host.setFolder(folder)
   intents.act = actOf(deps.acts, host.act)
   host.act({ type: 'ready' })
   lens?.tell()
@@ -242,6 +293,7 @@ export function machineWindow(deps: MachineWindowDeps): MachineWindow {
     readers: workspaceOf(host.request, at.folder, host.project),
     act: intents.act,
     walk,
+    setDocs: live.set,
     dispose: () => {
       for (const release of releases.splice(0)) release()
     },

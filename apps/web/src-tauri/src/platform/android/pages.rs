@@ -29,6 +29,14 @@ fn queue(window: &WebviewWindow, job: Job) -> Result<(), String> {
     work::send(window.app_handle(), job)
 }
 
+/// Forgets page `id` from `OPENED` once closed, failed to queue, or its renderer ended.
+pub(super) fn forget(id: &str) {
+    OPENED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .remove(id);
+}
+
 /// Starts page `id` at `url` in `window`; a page already live changes nothing.
 #[tauri::command]
 pub(crate) fn page_open(window: WebviewWindow, id: String, url: String) -> Result<(), String> {
@@ -43,16 +51,24 @@ pub(crate) fn page_open(window: WebviewWindow, id: String, url: String) -> Resul
         opened.insert(id.clone());
     }
     let label = window.label().to_owned();
-    queue(&window, Job::Open { label, id, url })
+    let result = queue(
+        &window,
+        Job::Open {
+            label,
+            id: id.clone(),
+            url,
+        },
+    );
+    if result.is_err() {
+        forget(&id);
+    }
+    result
 }
 
 /// Ends page `id`: its view and what it holds go.
 #[tauri::command]
 pub(crate) fn page_close(window: WebviewWindow, id: String) -> Result<(), String> {
-    OPENED
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .remove(&id);
+    forget(&id);
     queue(&window, Job::Close { id })
 }
 

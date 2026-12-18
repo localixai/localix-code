@@ -32,6 +32,8 @@ export interface Platform {
   readonly ground: ((light: boolean) => void) | null
   /** Lays the page out again as the app comes back to the front; null in a browser. */
   readonly resume: (() => void) | null
+  /** Hears shell-level system wake/reopen events (macOS sleep/Dock click); absent in a browser. */
+  readonly wake?: (heard: () => void) => () => void
   /** Tells the window's material whether the page is light (macOS: the dark or the light glass
    *  under it); null where the window has no material. */
   readonly look: ((light: boolean) => void) | null

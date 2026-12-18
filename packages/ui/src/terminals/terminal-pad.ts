@@ -149,16 +149,21 @@ function usePadResize(
       if (timer !== null) clearTimeout(timer)
       timer = window.setTimeout(emit, RESIZE_SETTLE_MS)
     }
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') emit()
+    }
     const observer = new ResizeObserver(schedule)
     observer.observe(element)
     const vv = window.visualViewport
     vv?.addEventListener('resize', schedule)
+    document.addEventListener('visibilitychange', onVisible)
     const stop = onResizeReleased(emit)
     emit()
     return () => {
       if (timer !== null) clearTimeout(timer)
       observer.disconnect()
       vv?.removeEventListener('resize', schedule)
+      document.removeEventListener('visibilitychange', onVisible)
       stop()
     }
   }, [place, font, setFitted, latest])

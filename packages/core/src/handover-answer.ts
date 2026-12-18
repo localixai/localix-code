@@ -11,7 +11,7 @@
 import { isKnownSessionUpdate } from '@localix-ai/localixd-sdk'
 
 import type { CallError } from './link.ts'
-import { describe } from './errors.ts'
+import { describe, failedPrompt } from './errors.ts'
 import { foldApart } from './fold.ts'
 import type { UpdateKind } from './fold-types.ts'
 import { EMPTY_CHAT, unread } from './handover.ts'
@@ -120,8 +120,18 @@ export function onPeekFailed(tx: Tx, chat: SessionId, error: CallError): void {
   failPeek(tx, chat, describe(error))
 }
 
-/** Every chat still being read, unread: the daemon ended before it answered. */
+/** Every chat still being read and held prompt aborted: the daemon ended before they went. */
 export function dropHandovers(tx: Tx): void {
-  for (const chat of Object.keys(tx.state.peeks) as SessionId[])
-    failPeek(tx, chat, 'localixd stopped')
+  if (Object.keys(tx.state.peeks).length > 0) tx.state = { ...tx.state, peeks: {} }
+  const error: CallError = {
+    code: -32603,
+    message: 'localixd stopped before the message was sent.',
+    data: null,
+  }
+  for (const session of Object.keys(tx.state.live) as SessionId[]) {
+    const held = liveOf(tx, session)?.held
+    if (!held) continue
+    setLive(tx, session, () => ({ held: null, inFlight: false }))
+    failedPrompt(tx, session, error, held.parts)
+  }
 }

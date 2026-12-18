@@ -49,7 +49,7 @@ export const simpleLevels: Pick<Levels, 'dir' | 'symbols' | 'terminals' | 'probl
       results: filterLevel(
         text,
         vscode.window.terminals.map((terminal) =>
-          terminalRow(terminal.name, sources.terminals.lastCommand(terminal.name)),
+          terminalRow(terminal.name, sources.terminals.lastCommand(terminal)),
         ),
       ),
       crumbs: crumb('terminals', 'Terminals'),

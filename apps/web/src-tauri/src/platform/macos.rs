@@ -38,7 +38,7 @@ mod windows;
 
 use std::sync::Arc;
 
-use tauri::{AppHandle, Builder, Manager, RunEvent, Wry};
+use tauri::{AppHandle, Builder, Emitter as _, Manager, RunEvent, Wry};
 
 use super::Platform;
 
@@ -76,6 +76,11 @@ impl Platform for Macos {
                 menu::install(app.handle())?;
                 // A press on a notice heard from the start, even the one that opened the app.
                 notices::follow(app.handle());
+                // System sleep/display wake wakes every WebView so daemon streams verify liveness.
+                let wake_app = app.handle().clone();
+                localix_macos::follow_wake(Box::new(move || {
+                    let _ = wake_app.emit("shell://wake", ());
+                }));
                 Ok(())
             })
             .invoke_handler(tauri::generate_handler![
@@ -114,10 +119,11 @@ impl Platform for Macos {
             ])
             .on_menu_event(|app, event| menu::fired(app, event.id().as_ref()))
             .on_window_event(|window, event| {
-                // A window closed: its notices go with it, unless another window lists them.
+                // A window closed: its notices, pages and daemon sockets go with it.
                 if matches!(event, tauri::WindowEvent::Destroyed) {
                     notices::forget(window.app_handle(), window.label());
                     pages::forget(window.label());
+                    machine::forget(window.app_handle(), window.label());
                 }
                 // Behind another or closed: where it is kept for the next launch.
                 if matches!(

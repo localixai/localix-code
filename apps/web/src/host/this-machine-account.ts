@@ -68,7 +68,10 @@ export interface DaemonFollow {
  * began (by itself, or the person's Switch) opens its page in the person's browser, once each:
  * localixd opens none, and the browser's open session at the account brings it straight back.
  */
-export function followDaemonAccount(follow: DaemonFollow): { readonly switch: () => void } {
+export function followDaemonAccount(follow: DaemonFollow): {
+  readonly switch: () => void
+  readonly stop: () => void
+} {
   const { store, page, asked, act, other, open } = follow
   let begun = false
   let opened: string | null = null
@@ -89,12 +92,13 @@ export function followDaemonAccount(follow: DaemonFollow): { readonly switch: ()
     }
     if (step === SIGN_IN && !begun && asked()) begin()
   }
-  store.subscribe(check)
+  const stop = store.subscribe(check)
   check()
   return {
     switch: () => {
       act({ type: 'account.signout' })
       begin()
     },
+    stop,
   }
 }

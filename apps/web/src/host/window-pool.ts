@@ -129,6 +129,7 @@ export class WarmWindowPool {
       existing.activeFolder = targetFolder
     }
     const project = this.projectOf(existing, at, targetFolder ?? '', windowName)
+    existing.base.setDocs?.(project.docs)
     const side = project.layout.get().side
     keepPlace(localStorage, {
       machine: at.name,
@@ -195,6 +196,19 @@ export class WarmWindowPool {
       existing.projects.delete(oldest)
     }
     return made
+  }
+
+  /** Releases every pooled window and its host when the mounting React tree unmounts. */
+  dispose(): void {
+    for (const [id, entry] of this.machines) {
+      entry.stopBinding()
+      entry.bound = false
+      entry.base.dispose()
+      if (entry.hub) entry.hub.machines.evict(entry.hub.scope, id)
+      else void entry.base.host.close().catch(() => undefined)
+    }
+    this.machines.clear()
+    this.activeId = null
   }
 
   private evictOverflow(keepId: string): void {

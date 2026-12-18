@@ -22,6 +22,8 @@ import { createRoot } from 'react-dom/client'
 
 import { APP_ACCOUNT } from '../src/host/account-place.ts'
 import { appAccount, MAC_PAGE } from '../src/host/app-account.ts'
+import { followDoubt, followNetwork, followWake } from '../src/host/lifecycle.ts'
+import { Machines } from '../src/host/machines.ts'
 import type { PageAccount } from '../src/host/page-account.ts'
 import { startErrors } from '../src/host/page-errors.ts'
 import { browseOf, currentPlatform, startPlatform } from '../src/host/platform/index.ts'
@@ -73,19 +75,34 @@ const browse = browseOf(platform)
 // it runs them (with the account's and other machines); in a browser, this computer's localixd
 // on its loopback port, paired by a code (`this-computer.tsx`).
 if (platform.thisMachine !== null) {
-  // Signed in first (TERM-122); then the Mac's window.
+  // Signed in first (TERM-122); then the Mac's window. Wire wake/network/shell-wake to every
+  // local and remote-through-Mac daemon host so minimizing or sleeping recovers immediately.
   const machine = platform.thisMachine
+  const machines = new Machines()
+  followNetwork(window, machines)
+  followDoubt(window, machines)
+  platform.wake?.(() => machines.wake())
   const account = macAccount(platform)
+  if (account !== null) {
+    followWake(
+      window,
+      () =>
+        void account
+          .opened()
+          ?.session.refresh()
+          .catch(() => undefined),
+    )
+  }
   if (account === null)
-    thisComputerWindow(platform, { machine }).then(show, fallBack("this Mac's window"))
+    thisComputerWindow(platform, { machine, machines }).then(show, fallBack("this Mac's window"))
   else
     show(
       <SignInFirst
         account={account}
         self="this Mac"
-        open={() => thisComputerWindow(platform, { machine, signed: account })}
+        open={() => thisComputerWindow(platform, { machine, machines, signed: account })}
         // Its own localixd needs no relay: the window opens once the person is signed in.
-        signedIn={() => thisComputerWindow(platform, { machine, signed: account })}
+        signedIn={() => thisComputerWindow(platform, { machine, machines, signed: account })}
       />,
     )
 } else if (platform.servers !== null && platform.kept !== null)

@@ -84,15 +84,15 @@ function chatOf(parts: Parts): Chat {
     openInEditor: (route) => void pages.openPanel(route),
     restart: async () => {
       if (!(await restartAllowed(updates.running()))) return
-      await daemon.stopShared()
-      await daemon.stop()
+      await daemon.stopForRestart(true)
       feed({ kind: 'retry' })
     },
     showLogs: () => log.show(),
     openSettings,
     dispose: async () => {
-      timer.clear()
-      await daemon.stop()
+      updates.dispose()
+      timer.dispose()
+      await daemon.dispose()
     },
   }
 }
@@ -140,7 +140,10 @@ function effectTable(adapters: Adapters, diff: DiffView): ReturnType<typeof effe
   })
   context.subscriptions.push(
     status.item,
-    pages.onDidChangeVisibility(() => attention.visibility()),
+    pages.onDidChangeVisibility(() => {
+      attention.visibility()
+      if (pages.visible()) feed({ kind: 'wake' })
+    }),
   )
   return effectHandlers({
     feed,

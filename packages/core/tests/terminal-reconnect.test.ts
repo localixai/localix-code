@@ -118,4 +118,27 @@ describe('a terminal being reached again', () => {
     driver.line(frame('mac-1', 'back'))
     expect(shownState(driver)).toEqual({ at: 'running', id: 'mac-1' })
   })
+
+  test('a resize requested while recovering is applied once the full frame arrives', () => {
+    const driver = backAfterDrop()
+    driver.intent({ type: 'term.size', cols: 100, rows: 32 })
+    expect(driver.count('_ai.localix/terminals/resize')).toBe(1)
+    driver.line(frame('mac-1', 'back'))
+    expect(driver.count('_ai.localix/terminals/resize')).toBe(2)
+    expect(driver.last('_ai.localix/terminals/resize')?.params).toEqual({
+      terminalId: 'mac-1',
+      cols: 100,
+      rows: 32,
+    })
+  })
+
+  test('split panes sharing one terminal both transition if re-attach fails', () => {
+    const driver = new Driver().ready()
+    driver.intent({ type: 'term.show', pane: 'left', id: 'shared-1', cols: 44, rows: 20 })
+    driver.intent({ type: 'term.show', pane: 'right', id: 'shared-1', cols: 44, rows: 20 })
+    dropAndReconnect(driver)
+    driver.fail('_ai.localix/terminals/attach', -32602, 'no such terminal')
+    expect(shownIn(driver.replayed().terminals, 'left')?.state.at).toBe('ended')
+    expect(shownIn(driver.replayed().terminals, 'right')?.state.at).toBe('ended')
+  })
 })

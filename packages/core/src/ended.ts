@@ -32,7 +32,14 @@ function handedOver(tx: Tx, event: Exited): boolean {
 
 function reconnect(tx: Tx): void {
   log(tx, 'info', 'localixd handed over; connecting again')
-  setConn(tx, { greeted: false, restarting: false, alive: false })
+  setConn(tx, {
+    greeted: false,
+    greetedAt: null,
+    restarting: false,
+    alive: false,
+    doubted: null,
+    exhausted: false,
+  })
   setConnection(tx, { phase: 'starting', problem: null })
   effect(tx, { kind: 'spawn' })
 }
@@ -46,14 +53,29 @@ function processEnded(tx: Tx, event: Exited): void {
   const wait = LOCAL_BACKOFF[attempts]
   const detail = tail.length > 0 ? tail : `It ended with ${how}.`
   if (wait === undefined) {
-    setConn(tx, { greeted: false, restarting: false, alive: false })
+    setConn(tx, {
+      greeted: false,
+      greetedAt: null,
+      restarting: false,
+      alive: false,
+      doubted: null,
+      exhausted: true,
+    })
     effect(tx, { kind: 'timer', at: null })
     return setConnection(tx, {
       phase: 'failed',
       problem: { title: 'localixd keeps stopping', detail, actions: ['retry', 'logs'] },
     })
   }
-  setConn(tx, { greeted: false, restarting: true, alive: false, attempts: attempts + 1 })
+  setConn(tx, {
+    greeted: false,
+    greetedAt: null,
+    restarting: true,
+    alive: false,
+    doubted: null,
+    exhausted: false,
+    attempts: attempts + 1,
+  })
   effect(tx, { kind: 'timer', at: tx.now + wait * 1000 })
   setConnection(tx, {
     phase: 'stopped',
@@ -79,7 +101,14 @@ function remoteEnded(tx: Tx, event: Exited, ended: Ended): void {
   const attempts = climbed(tx)
   const asked = { attempts, ended, online: tx.state.conn.online, detail }
   const plan = remotePlan(asked)
-  const down = { greeted: false, alive: false, greetedAt: null, attempts } as const
+  const down = {
+    greeted: false,
+    alive: false,
+    greetedAt: null,
+    doubted: null,
+    exhausted: false,
+    attempts,
+  } as const
   const waits: { readonly [K in Plan['kind']]: (plan: Extract<Plan, { kind: K }>) => void } = {
     after: ({ wait }) => {
       setConn(tx, { ...down, restarting: true, awaiting: null, attempts: attempts + 1 })
@@ -96,6 +125,7 @@ function remoteEnded(tx: Tx, event: Exited, ended: Ended): void {
     },
     on_network: () => {
       setConn(tx, { ...down, restarting: false, awaiting: 'network' })
+      effect(tx, { kind: 'timer', at: null })
       setConnection(tx, {
         phase: 'stopped',
         problem: {
@@ -108,6 +138,7 @@ function remoteEnded(tx: Tx, event: Exited, ended: Ended): void {
     },
     on_token: () => {
       setConn(tx, { ...down, restarting: false, awaiting: 'token' })
+      effect(tx, { kind: 'timer', at: null })
       setConnection(tx, {
         phase: 'stopped',
         problem: {
@@ -127,24 +158,37 @@ function remoteEnded(tx: Tx, event: Exited, ended: Ended): void {
 }
 
 export function onExited(tx: Tx, event: Exited): void {
+  const hadDoubt = tx.state.conn.doubted !== null
   dropLaunches(tx, STOPPED)
   dropHandovers(tx)
   forgetCalls(tx)
   tasksLost(tx)
   detachAll(tx)
   setConnection(tx, { recovering: false })
+  if (tx.state.view.listing === 'loading') setConn(tx, { listCursor: null })
   if (tx.state.conn.replacing) {
-    setConn(tx, { greeted: false, alive: false, replacing: false })
+    setConn(tx, {
+      greeted: false,
+      greetedAt: null,
+      alive: false,
+      replacing: false,
+      doubted: null,
+      attempts: climbed(tx),
+    })
+    if (hadDoubt) effect(tx, { kind: 'timer', at: null })
     return effect(tx, { kind: 'spawn' })
   }
   if (event.ended) return remoteEnded(tx, event, event.ended)
-  if (handedOver(tx, event)) return reconnect(tx)
+  if (handedOver(tx, event)) {
+    if (hadDoubt) effect(tx, { kind: 'timer', at: null })
+    return reconnect(tx)
+  }
   processEnded(tx, event)
 }
 
 /** Connects again now: the wait is over, or what it waited for came. */
 function startAgain(tx: Tx): void {
-  setConn(tx, { restarting: false, awaiting: null })
+  setConn(tx, { restarting: false, awaiting: null, exhausted: false })
   setConnection(tx, { phase: 'starting' })
   effect(tx, { kind: 'spawn' })
 }
@@ -157,7 +201,13 @@ export function onDue(tx: Tx): void {
 /** The network went away or came back: a wait for it ends, and a drop while away waits for it. */
 export function onNetwork(tx: Tx, event: Extract<HostEvent, { kind: 'network' }>): void {
   setConn(tx, { online: event.online })
-  if (event.online && tx.state.conn.awaiting === 'network') startAgain(tx)
+  if (!event.online) return
+  if (tx.state.conn.awaiting === 'network') return startAgain(tx)
+  if (tx.state.conn.exhausted) {
+    setConn(tx, { exhausted: false, attempts: 0, climbed: 0 })
+    setConnection(tx, { phase: 'starting', problem: null })
+    effect(tx, { kind: 'spawn' })
+  }
 }
 
 /** A fresh token is there: a connection that waited for one is made again. */
@@ -168,7 +218,15 @@ export function onToken(tx: Tx): void {
 /** The person's retry: a running process is replaced, else one is started. */
 export function onRetry(tx: Tx): void {
   const alive = tx.state.conn.alive
-  setConn(tx, { restarting: false, attempts: 0, climbed: 0, awaiting: null, replacing: alive })
+  setConn(tx, {
+    restarting: false,
+    attempts: 0,
+    climbed: 0,
+    awaiting: null,
+    doubted: null,
+    exhausted: false,
+    replacing: alive,
+  })
   effect(tx, { kind: 'timer', at: null })
   setConnection(tx, { phase: 'starting', problem: null })
   effect(tx, { kind: alive ? 'kill' : 'spawn' })

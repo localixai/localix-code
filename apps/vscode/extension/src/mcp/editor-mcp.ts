@@ -27,6 +27,9 @@ const serverOf = (served: McpHttp): McpServer => ({
   headers: [{ name: 'Authorization', value: `Bearer ${served.token}` }],
 })
 
+const editorToolsEnabled = (): boolean =>
+  vscode.workspace.getConfiguration('localix').get<boolean>(SETTING, true)
+
 export function startEditorMcp(
   context: vscode.ExtensionContext,
   feed: (event: HostEvent) => void,
@@ -34,17 +37,27 @@ export function startEditorMcp(
   window: WindowTool,
 ): void {
   let served: McpHttp | null = null
+  let disposed = false
+  let chain: Promise<void> = Promise.resolve()
   const apply = async (): Promise<void> => {
-    const on = vscode.workspace.getConfiguration('localix').get<boolean>(SETTING, true)
-    if (on && served === null) served = await serveMcp(withWindow(window, editorToolbox))
+    if (disposed) return
+    const on = editorToolsEnabled()
+    if (on && served === null) {
+      const next = await serveMcp(withWindow(window, editorToolbox))
+      if (disposed || !editorToolsEnabled()) {
+        next.close()
+        return
+      }
+      served = next
+    }
     if (!on && served !== null) {
       served.close()
       served = null
     }
-    feed({ kind: 'mcp', servers: served === null ? [] : [serverOf(served)] })
+    if (!disposed) feed({ kind: 'mcp', servers: served === null ? [] : [serverOf(served)] })
   }
   const run = (): void => {
-    apply().catch((error: unknown) => {
+    chain = chain.then(apply).catch((error: unknown) => {
       log.error(`the editor's tools: ${error instanceof Error ? error.message : String(error)}`)
     })
   }
@@ -53,6 +66,12 @@ export function startEditorMcp(
     vscode.workspace.onDidChangeConfiguration((change) => {
       if (change.affectsConfiguration(`localix.${SETTING}`)) run()
     }),
-    { dispose: () => served?.close() },
+    {
+      dispose: () => {
+        disposed = true
+        served?.close()
+        served = null
+      },
+    },
   )
 }

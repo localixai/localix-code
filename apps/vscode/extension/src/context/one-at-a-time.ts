@@ -6,11 +6,13 @@
 export class OneAtATime {
   private running = false
   private again = false
+  private stopped = false
 
   /** `run` says its own failures (the watch logs them) and so never rejects. */
   constructor(private readonly run: () => Promise<void>) {}
 
   ask(): void {
+    if (this.stopped) return
     if (this.running) {
       this.again = true
       return
@@ -18,9 +20,15 @@ export class OneAtATime {
     this.running = true
     void this.run().finally(() => {
       this.running = false
-      if (!this.again) return
+      if (this.stopped || !this.again) return
       this.again = false
       this.ask()
     })
+  }
+
+  /** Prevents any queued follow-up run after disposal. */
+  stop(): void {
+    this.stopped = true
+    this.again = false
   }
 }

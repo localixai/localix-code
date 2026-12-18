@@ -57,6 +57,8 @@ export function LivePhoneMachine(props: {
   if (poolRef.current === null) poolRef.current = new WarmWindowPool()
   const [, setTick] = useState(0)
   const reroute = useCallback(() => setTick((n) => n + 1), [])
+  useEffect(() => () => poolRef.current?.dispose(), [])
+  if (list.length === 0) return null
   const location = machineLocation(list, inPlaceHere(reroute))
   const { machine, folder, kept, closed } = location
   const port = inPlaceRoutePort(reroute)

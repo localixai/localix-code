@@ -31,10 +31,13 @@ export const THIS = 'this-mac'
 const othersNow = (): readonly Listed[] => keptOthers(localStorage).map(otherEntry)
 
 /** Asks this Mac's localixd for the account's machines each time the window links to it and
- *  each time the machine's place in its account changes (`askAtLinks`); returns the same ask,
- *  for a read on an event of its own (a computer just joined). */
-export function followOthers(store: PageStore, request: Request): () => Promise<void> {
-  const ask = () =>
+ *  each time the machine's place in its account changes (`askAtLinks`); returns the ask and how
+ *  to stop listening. */
+export function followOthers(
+  store: PageStore,
+  request: Request,
+): { readonly refresh: () => Promise<void>; readonly stop: () => void } {
+  const refresh = () =>
     request('_ai.localix/machines/list', {}).then(
       (answer) => {
         if (keepOthers(localStorage, answer)) told()
@@ -45,8 +48,8 @@ export function followOthers(store: PageStore, request: Request): () => Promise<
         if (keepOthers(localStorage, null)) told()
       },
     )
-  askAtLinks(store, () => void ask())
-  return ask
+  const stop = askAtLinks(store, () => void refresh())
+  return { refresh, stop }
 }
 
 const heard = new Set<() => void>()

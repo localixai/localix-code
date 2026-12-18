@@ -17,10 +17,12 @@ interface ShellEvents {
 }
 
 export class TerminalCapture {
-  private readonly ring = new TerminalRing()
+  private readonly ring = new TerminalRing<vscode.Terminal>()
   private readonly running = new WeakMap<vscode.TerminalShellExecution, Execution>()
-  private readonly heard = new vscode.EventEmitter<string>()
-  /** A terminal's output grew, or its command ended: the terminal's name. */
+  private readonly closed = new WeakSet<vscode.Terminal>()
+  private readonly heard = new vscode.EventEmitter<vscode.Terminal>()
+  private disposed = false
+  /** A terminal's output grew, or its command ended. */
   readonly onOutput = this.heard.event
 
   constructor(private readonly log: Log) {}
@@ -37,18 +39,25 @@ export class TerminalCapture {
     return [
       start((event) => this.started(event)),
       end((event) => {
+        if (this.disposed || this.closed.has(event.terminal)) return
         const execution = this.running.get(event.execution)
         if (execution !== undefined) this.ring.end(execution, event.exitCode ?? null)
-        this.heard.fire(event.terminal.name)
+        this.heard.fire(event.terminal)
       }),
-      vscode.window.onDidCloseTerminal((terminal) => this.ring.forget(terminal.name)),
-      new vscode.Disposable(() => this.heard.dispose()),
+      vscode.window.onDidCloseTerminal((terminal) => {
+        this.closed.add(terminal)
+        this.ring.forget(terminal)
+      }),
+      new vscode.Disposable(() => {
+        this.disposed = true
+        this.heard.dispose()
+      }),
     ]
   }
 
-  /** The named terminal's last command and its output, or null when none was captured. */
-  lastText(name: string): string | null {
-    const execution = this.ring.last(name)
+  /** The terminal's last command and its output, or null when none was captured. */
+  lastText(target: vscode.Terminal | string): string | null {
+    const execution = this.lastFor(target)
     return execution === null ? null : executionText(execution)
   }
 
@@ -58,30 +67,49 @@ export class TerminalCapture {
     return events.onDidStartTerminalShellExecution !== undefined
   }
 
-  /** The named terminal's last command line, for the `@` list. */
-  lastCommand(name: string): string | null {
-    return this.ring.last(name)?.command ?? null
+  /** The terminal's last command line, for the `@` list. */
+  lastCommand(target: vscode.Terminal | string): string | null {
+    return this.lastFor(target)?.command ?? null
+  }
+
+  private lastFor(target: vscode.Terminal | string): Execution | null {
+    if (typeof target !== 'string') return this.ring.last(target)
+    const active = vscode.window.activeTerminal
+    if (active !== undefined && active.name === target) {
+      const hit = this.ring.last(active)
+      if (hit !== null) return hit
+    }
+    const matching = vscode.window.terminals.filter((terminal) => terminal.name === target)
+    for (let index = matching.length - 1; index >= 0; index -= 1) {
+      const terminal = matching[index]
+      if (terminal === undefined) continue
+      const hit = this.ring.last(terminal)
+      if (hit !== null) return hit
+    }
+    return null
   }
 
   private started(event: vscode.TerminalShellExecutionStartEvent): void {
-    const name = event.terminal.name
-    const execution = this.ring.start(name, event.execution.commandLine.value)
+    if (this.disposed || this.closed.has(event.terminal)) return
+    const { terminal } = event
+    const execution = this.ring.start(terminal, event.execution.commandLine.value)
     this.running.set(event.execution, execution)
-    void this.read(name, execution, event.execution.read()).catch((error: unknown) =>
+    void this.read(terminal, execution, event.execution.read()).catch((error: unknown) =>
       this.log.debug(
-        `reading ${name}'s output: ${error instanceof Error ? error.message : String(error)}`,
+        `reading ${terminal.name}'s output: ${error instanceof Error ? error.message : String(error)}`,
       ),
     )
   }
 
   private async read(
-    name: string,
+    terminal: vscode.Terminal,
     execution: Execution,
     stream: AsyncIterable<string>,
   ): Promise<void> {
     for await (const chunk of stream) {
-      this.ring.append(name, execution, chunk)
-      this.heard.fire(name)
+      if (this.disposed || this.closed.has(terminal)) return
+      this.ring.append(terminal, execution, chunk)
+      this.heard.fire(terminal)
     }
   }
 }

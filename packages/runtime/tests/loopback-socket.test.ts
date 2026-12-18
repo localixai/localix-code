@@ -150,12 +150,16 @@ describe('connectDaemon', () => {
     expect(connecting).rejects.toThrow(/did not open the chat: the socket closed \(1006\)/)
   })
 
-  test('closing from this side asks for a normal closure', async () => {
+  test('closing from this side asks for a normal closure and ends the transport at once', async () => {
     const net = fakeNet(ticketAnswer)
     const connecting = connectDaemon(SETTINGS, net, ORIGIN)
     await settled()
     net.sockets[0]?.events.open()
-    ;(await connecting).close()
+    const transport = await connecting
+    const heard = listener()
+    transport.start(heard)
+    transport.close()
     expect(net.sockets[0]?.closed).toEqual({ code: 1000, reason: 'closed by the app' })
+    expect(heard.heard).toEqual([{ end: { clean: true, words: 'closed by the app' } }])
   })
 })

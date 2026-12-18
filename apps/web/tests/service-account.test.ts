@@ -204,3 +204,17 @@ test('a relay over plain http is taken on this computer alone', () => {
   ])
     expect(relayAt(relay)).toBeNull()
 })
+
+test('an authentication close always triggers refreshed even before the local deadline due time', async () => {
+  const s = await signed()
+  await s.ticket()
+  const close = s.session.opened()
+  // Even with local clock behind server deadline, an explicit 'auth' close triggers recovery.
+  close('auth')
+  expect(s.heard).toEqual(['refreshed'])
+  // A quiet teardown close never triggers recovery even past the deadline.
+  const quietClose = s.session.opened()
+  s.clock.now = 1_900_000_000_000
+  quietClose('quiet')
+  expect(s.heard).toEqual(['refreshed'])
+})

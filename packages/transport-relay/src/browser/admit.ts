@@ -70,9 +70,13 @@ export class AdmissionCarrier {
   }
 
   private open(attempt: number, given: string): void {
-    const frames = framesOf(
-      new WebSocket(socketAddress(this.reach.relay, this.ask.path, given), SUBPROTOCOL),
-    )
+    let socket: WebSocket
+    try {
+      socket = new WebSocket(socketAddress(this.reach.relay, this.ask.path, given), SUBPROTOCOL)
+    } catch {
+      return this.tell({ kind: 'closed', attempt, code: 0 })
+    }
+    const frames = framesOf(socket)
     this.frames = frames
     void frames.next().then((frame) =>
       this.tell(
@@ -86,11 +90,16 @@ export class AdmissionCarrier {
 
   private async prove(attempt: number, challenge: Uint8Array): Promise<void> {
     const tokenHash = this.digests.get(attempt)
+    this.digests.delete(attempt)
     // A challenge with no ticket before it is not this attempt's: nothing is signed.
     if (tokenHash === undefined) return
-    const message = proofMessage(relayAddress(this.reach.relay), challenge, tokenHash)
-    const signature = await this.crypto.sign(this.ask.key, message)
-    this.tell({ kind: 'signed', attempt, proof: proofFrame(this.ask.key.public, signature) })
+    try {
+      const message = proofMessage(relayAddress(this.reach.relay), challenge, tokenHash)
+      const signature = await this.crypto.sign(this.ask.key, message)
+      this.tell({ kind: 'signed', attempt, proof: proofFrame(this.ask.key.public, signature) })
+    } catch {
+      this.tell({ kind: 'closed', attempt, code: 0 })
+    }
   }
 }
 
@@ -99,18 +108,33 @@ const failureStatus = (failure: AdmissionFailure): number =>
 
 /** A socket to `ask.path`, admitted by `ask.key`: the admission machine run to its end alone
  *  (an enrolment's socket; a stream's is the connection machine's). */
-export async function admitted(crypto: Crypto, reach: Reach, ask: AdmissionAsk): Promise<Frames> {
+export async function admitted(
+  crypto: Crypto,
+  reach: Reach,
+  ask: AdmissionAsk,
+  signal?: AbortSignal,
+): Promise<Frames> {
+  if (signal?.aborted) throw new RelayError(0, 'aborted')
   const inbox = new Inbox<AdmissionEvent>()
   const carrier = new AdmissionCarrier(crypto, reach, ask, (event) => inbox.tell(event))
   let state: Admission = IDLE
+  const onAbort = (): void => {
+    carrier.frames?.socket.close(1000)
+    inbox.tell({ kind: 'closed', attempt: 1, code: 0 })
+  }
+  signal?.addEventListener('abort', onAbort, { once: true })
   inbox.tell({ kind: 'start', attempt: 1, purpose: ask.purpose })
-  for (;;) {
-    const event = (await inbox.next(dueOf(state))) ?? { kind: 'due' }
-    const next = step(state, event, performance.now())
-    state = next.state
-    for (const effect of next.effects) carrier.carry(effect)
-    if (state.stage === 'admitted' && carrier.frames) return carrier.frames
-    if (state.stage === 'failed')
-      throw new RelayError(failureStatus(state.failure), state.failure.why)
+  try {
+    for (;;) {
+      const event = (await inbox.next(dueOf(state))) ?? { kind: 'due' }
+      const next = step(state, event, performance.now())
+      state = next.state
+      for (const effect of next.effects) carrier.carry(effect)
+      if (state.stage === 'admitted' && carrier.frames) return carrier.frames
+      if (state.stage === 'failed')
+        throw new RelayError(failureStatus(state.failure), state.failure.why)
+    }
+  } finally {
+    signal?.removeEventListener('abort', onAbort)
   }
 }

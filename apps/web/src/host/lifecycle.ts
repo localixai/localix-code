@@ -56,8 +56,16 @@ export function followHidden(window: Window, hidden: () => void): () => void {
  * browser put to sleep). Each connection then proves it is alive (the core's `alive.ts`). Events
  * only, never a period (LS-EVT-1).
  */
-export function followDoubt(window: Window, machines: Pick<Machines, 'wake'>): () => void {
-  const doubt = () => machines.wake()
+export function followDoubt(
+  window: Window,
+  machines: Pick<Machines, 'wake'> & Partial<Pick<Machines, 'network'>>,
+): () => void {
+  const doubt = () => {
+    if (machines.network && typeof window.navigator?.onLine === 'boolean') {
+      machines.network(window.navigator.onLine)
+    }
+    machines.wake()
+  }
   const shown = () => {
     if (pageShown(window)) doubt()
   }
@@ -65,11 +73,13 @@ export function followDoubt(window: Window, machines: Pick<Machines, 'wake'>): (
     if (event.persisted) doubt()
   }
   window.addEventListener('online', doubt)
+  window.addEventListener('focus', doubt)
   window.addEventListener('pageshow', back)
   window.document.addEventListener('visibilitychange', shown)
   window.document.addEventListener('resume', doubt)
   return () => {
     window.removeEventListener('online', doubt)
+    window.removeEventListener('focus', doubt)
     window.removeEventListener('pageshow', back)
     window.document.removeEventListener('visibilitychange', shown)
     window.document.removeEventListener('resume', doubt)

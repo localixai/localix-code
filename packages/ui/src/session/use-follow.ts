@@ -31,6 +31,11 @@ export interface Follow {
   readonly jump: () => void
 }
 
+function applyKeptScroll(node: HTMLElement, kept: ScrollMemory): boolean {
+  node.scrollTop = kept.scrollTop
+  return node.scrollHeight - node.scrollTop - node.clientHeight > AWAY_GAP
+}
+
 export function useFollow(
   scroller: RefObject<HTMLElement | null>,
   content: RefObject<HTMLElement | null>,
@@ -52,7 +57,7 @@ export function useFollow(
 
   const onScroll = useCallback(() => {
     const node = scroller.current
-    if (!node) return
+    if (!node || node.clientHeight === 0 || node.scrollHeight === 0) return
     const gap = node.scrollHeight - node.scrollTop - node.clientHeight
     const up = node.scrollTop < lastTop.current
     lastTop.current = node.scrollTop
@@ -72,10 +77,8 @@ export function useFollow(
     if (kept && !kept.pinned && node) {
       pinned.current = false
       fromBottom.current = kept.fromBottom
-      node.scrollTop = kept.scrollTop
+      setAway(applyKeptScroll(node, kept))
       lastTop.current = node.scrollTop
-      const gap = node.scrollHeight - node.scrollTop - node.clientHeight
-      setAway(gap > AWAY_GAP)
       return
     }
     pinned.current = true
@@ -99,7 +102,12 @@ export function useFollow(
     const view = scroller.current
     if (!node || !view) return undefined
     const observer = new ResizeObserver(() => {
+      if (view.clientHeight === 0) return
       if (pinned.current) toEnd()
+      else if (lastTop.current > 0 && view.scrollTop === 0 && fromBottom.current > 0) {
+        view.scrollTop = Math.max(0, view.scrollHeight - fromBottom.current)
+        lastTop.current = view.scrollTop
+      }
     })
     observer.observe(node)
     observer.observe(view)

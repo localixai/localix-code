@@ -2,6 +2,40 @@
 
 ## Unreleased
 
+- Fixes background/minimize recovery and full-layer client stability across Web, macOS desktop,
+  Android, Chrome, and VS Code:
+  - **Core & Runtime**: prevents zombie reconnects and stale exit events after window/client
+    teardown; completes half-open loopback socket closes immediately on liveness timeout; bounds
+    ticket/socket handshakes with 10 s timeouts; preserves `HANDSHAKE_ALIVE_MS` grace during fresh
+    reconnects without disrupting protocol-mismatch screens; allows wake/online recovery after local
+    backoff exhaustion; preserves `older` history pagination, resets interrupted `listCursor`,
+    isolates concurrent terminal opens/resizes/scrolls/failures across panes, and clears stale
+    session/agent state cleanly across reconnects.
+  - **Web & Transport-Relay**: eliminates `4401` token-expiry deadlocks after sleep/minimize by
+    delivering `onExited` deterministically after core disconnect handling and refreshing expired
+    tokens regardless of clock skew; adds bounded request timeouts across session/account/profile/
+    computer-list calls; prevents sign-out resurrection races, render-time store subscription leaks,
+    and empty-machine-list crashes; hardens Noise IK/relay admission, IDB storage errors, and local
+    vs. relay fallback ordering.
+  - **Shared UI**: re-fits terminal canvases on `visibilitychange` and keys `<TerminalView>` by
+    terminal id; preserves chat scroll position across hidden/tab switches; cleans up temporary
+    asked-terminal panes and back-gesture sheets reliably.
+  - **macOS Desktop Shell**: emits `shell://wake` on system/screen wake and Dock reopen, pairs
+    `app.show()` with `window.unminimize()`, wires desktop `Machines` wake/network recovery, moves
+    socket send/close off the AppKit main thread with non-blocking shutdown and close-code
+    preservation, cleans up window-owned sockets on close/reload, caches login `PATH`, and
+    serializes `localixd` startup.
+  - **Android Shell**: keeps the foreground service active across chained server stop/restart/
+    update transitions (avoiding Android 12+ background start crashes), guards `startForegroundService`
+    and stop races, cancels `SIGKILL` timers once proot exits, creates serve logs before spawn,
+    unregisters the update `BroadcastReceiver` on destroy, pauses/resumes/destroys in-app `WebView`
+    pages with Activity lifecycle, and clears crashed renderers from the open-page limit.
+  - **VS Code Extension**: prevents `deactivate()` from triggering handover respawns, serializes
+    daemon restarts and editor MCP server toggling, feeds `wake` on window focus and chat
+    visibility, bounds commit-message turns against disconnects, restores persisted chat editor tabs
+    via `WebviewPanelSerializer`, keys terminal capture by terminal reference instead of name, and
+    stops caching timed-out login-shell `PATH` lookups.
+
 ## 0.14.6
 
 - The phone's own server installs `localixd 0.12.0` (pinned with its SHA-256 digest and size).

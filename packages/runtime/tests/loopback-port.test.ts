@@ -112,3 +112,35 @@ describe('daemonPort', () => {
     expect(events.at(-1)).toEqual({ kind: 'exited', code: 1, signal: null, stderr: '' })
   })
 })
+
+describe('daemonPort lifecycle', () => {
+  test('dispose silences the active connection so teardown never feeds a handover exit', async () => {
+    const transport = fakeTransport()
+    const { events, opens, port } = setup(() => Promise.resolve(transport))
+    await port.start()
+    await port.dispose()
+    opens[0]?.()
+    await settled()
+    expect(events).toEqual([{ kind: 'spawned' }])
+  })
+
+  test('onExited runs deterministically after exited is fed to the core', async () => {
+    const transport = fakeTransport()
+    const order: string[] = []
+    const opens: (() => void)[] = []
+    const port = daemonPort({
+      feed: (event) => void order.push(`feed:${event.kind}`),
+      connect: () => Promise.resolve(transport),
+      open: (t) => {
+        t.start({ message: () => undefined, value: () => undefined, end: () => undefined })
+        return new Promise((resolve) => void opens.push(resolve))
+      },
+      onExited: () => void order.push('onExited'),
+    })
+    await port.start()
+    transport.end({ kind: 'authentication', detail: 'expired', retryAfter: null })
+    opens[0]?.()
+    await settled()
+    expect(order).toEqual(['feed:spawned', 'feed:exited', 'onExited'])
+  })
+})

@@ -12,7 +12,24 @@ import type { Transport } from './port.ts'
 type TransportListener = Parameters<Transport['start']>[0]
 
 /** What the shell sends on a connection's channel. */
-type Said = { readonly text: string } | { readonly end: string }
+type Said =
+  | { readonly text: string }
+  | { readonly end: string | { readonly clean: boolean; readonly words: string } }
+
+/** Open native socket ids held by this page so reload/unload closes them cleanly. */
+const openIds = new Set<number>()
+let unloadingHooked = false
+
+function ensurePageHideClose(): void {
+  if (unloadingHooked || typeof window === 'undefined') return
+  unloadingHooked = true
+  window.addEventListener('pagehide', () => {
+    for (const id of openIds) {
+      void invoke('machine_close', { id }).catch(() => undefined)
+    }
+    openIds.clear()
+  })
+}
 
 /** Hands what `said` carries to `listener`; whether the connection goes on. */
 function hand(listener: TransportListener, said: Said): boolean {
@@ -20,25 +37,32 @@ function hand(listener: TransportListener, said: Said): boolean {
     listener.message(said.text)
     return true
   }
-  listener.end(new Error(said.end))
+  const end = typeof said.end === 'string' ? { clean: false, words: said.end } : said.end
+  listener.end(end)
   return false
 }
 
 /** A new connection to this Mac's localixd, its `serve` started when none answers; or through
  *  it to `machine`, another machine of the account by its device id. */
 export async function thisMachineTransport(machine: string | null): Promise<Transport> {
+  ensurePageHideClose()
   const held: Said[] = []
   let listener: TransportListener | null = null
   let open = true
+  let id: number | null = null
   const page = new Channel<Said>((said) => {
     if (!open) return
+    if ('end' in said && id !== null) openIds.delete(id)
     if (listener === null) held.push(said)
     else open = hand(listener, said)
   })
-  const id = await invoke<number>('machine_open', { page, machine })
+  id = await invoke<number>('machine_open', { page, machine })
+  if (open) openIds.add(id)
+  const openedId = id
   return {
     send: (text) =>
-      void invoke('machine_send', { id, text }).catch((error: unknown) => {
+      void invoke('machine_send', { id: openedId, text }).catch((error: unknown) => {
+        openIds.delete(openedId)
         if (open && listener !== null) open = hand(listener, { end: String(error) })
       }),
     start: (heard) => {
@@ -48,8 +72,9 @@ export async function thisMachineTransport(machine: string | null): Promise<Tran
     close: () => {
       if (!open) return
       open = false
-      void invoke('machine_close', { id })
-      listener?.end()
+      openIds.delete(openedId)
+      void invoke('machine_close', { id: openedId }).catch(() => undefined)
+      listener?.end({ clean: true, words: 'closed by the app' })
     },
   }
 }

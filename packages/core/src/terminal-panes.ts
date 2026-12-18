@@ -5,11 +5,55 @@
  * pane's terminal carries the pane, so its answer is read for that pane.
  */
 import type { ShownTerminal } from '@localix-code/contracts'
-import { MAIN_PANE, shownId } from '@localix-code/contracts'
+import { blankScreen, MAIN_PANE, shownId } from '@localix-code/contracts'
 
+import type { CallError } from './link.ts'
 import type { TermAction } from './state.ts'
+import { without } from './state.ts'
 import type { Tx } from './tx.ts'
 import { call, emit } from './tx.ts'
+import { obj, str } from './wire.ts'
+
+/** The capability a shell needs of the device's grant. */
+const SHELL = 'terminals.shell'
+
+/** The daemon's code for a device whose grant does not reach the terminal. */
+export const FORBIDDEN = -32003
+
+const NOT_GIVEN: Readonly<Record<string, string>> = {
+  denied: 'The machine’s owner said no to a terminal for this device.',
+  'nobody-to-ask':
+    'A terminal needs a yes on the machine: open Localix Code there, then try again.',
+  timeout: 'Nobody on the machine answered in time. Open Localix Code there, then try again.',
+}
+
+export const failedWhy = (error: CallError): string =>
+  (error.code === FORBIDDEN ? NOT_GIVEN[str(obj(error.data), 'reason') ?? ''] : undefined) ??
+  error.message
+
+/** A shell being opened: `asked` where the grant leaves it to the machine's owner. */
+export const opening = (tx: Tx): ShownTerminal['state'] =>
+  tx.state.view.connection.asked?.includes(SHELL) === true
+    ? { at: 'opening', asked: true }
+    : { at: 'opening' }
+
+export function viewing(id: string | null, cols: number, rows: number): ShownTerminal {
+  return {
+    state: id === null ? { at: 'opening' } : { at: 'running', id },
+    screen: blankScreen(cols, rows),
+    title: null,
+    back: 0,
+    history: 0,
+    secret: false,
+    mouse: false,
+  }
+}
+
+export function clearPendingSize(tx: Tx, pane: string): void {
+  if (tx.state.panePendingSize[pane] !== undefined) {
+    tx.state = { ...tx.state, panePendingSize: without(tx.state.panePendingSize, pane) }
+  }
+}
 
 /** The pane an intent names; none: the main pane. */
 export const paneOf = (pane: string | null | undefined): string => pane ?? MAIN_PANE
@@ -35,6 +79,7 @@ export interface For {
   readonly action: TermAction
   readonly pane?: string
   readonly id?: string
+  readonly openSeq?: number
 }
 
 /** A call on a terminal, its answer read for the pane it names. */
@@ -44,6 +89,7 @@ export function ask(tx: Tx, method: string, params: object, on: For): void {
     action: on.action,
     pane: on.pane ?? MAIN_PANE,
     ...(on.id === undefined ? {} : { id: on.id }),
+    ...(on.openSeq === undefined ? {} : { openSeq: on.openSeq }),
   })
 }
 
@@ -51,7 +97,17 @@ export function ask(tx: Tx, method: string, params: object, on: For): void {
 export function letGo(tx: Tx, pane: string): void {
   const id = shownId(shownOf(tx, pane))
   if (shownOf(tx, pane) !== null) show(tx, pane, null)
+  if (tx.state.paneOpens[pane] !== undefined || tx.state.panePendingSize[pane] !== undefined) {
+    tx.state = {
+      ...tx.state,
+      paneOpens: without(tx.state.paneOpens, pane),
+      panePendingSize: without(tx.state.panePendingSize, pane),
+    }
+  }
   if (id !== null && showing(tx, id).length === 0) {
+    if (tx.state.termFlow[id] !== undefined) {
+      tx.state = { ...tx.state, termFlow: without(tx.state.termFlow, id) }
+    }
     ask(tx, '_ai.localix/terminals/detach', { terminalId: id }, { action: 'other', pane })
   }
 }

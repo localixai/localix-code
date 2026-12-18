@@ -38,9 +38,16 @@ function signedOf(session: AccountSession, deps: SessionDeps, of: ComputersOf): 
     relay,
     reach: () => ({ relay, token: session.token() }),
     forget: (device) => of.forget(relay, session.token(), device),
-    // A refused token stops the watch like any refusal; the page's next event reads the list
-    // through `computers`, which asks the token anew.
-    watch: (wait, signal) => of.watch(relay, session.token(), wait, signal),
+    watch: async (wait, signal) => {
+      try {
+        return await of.watch(relay, session.token(), wait, signal)
+      } catch (error) {
+        if (!refusedToken(error) || signal.aborted) throw error
+        await session.refresh()
+        if (session.token() === '') return 'ended'
+        return of.watch(relay, session.token(), wait, signal)
+      }
+    },
     computers: async () => {
       // Out of reach throws as it came; a refused token is asked anew once.
       const first = await ask().catch((error: unknown) => {

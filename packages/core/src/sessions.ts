@@ -16,7 +16,7 @@ import type { CallError } from './link.ts'
 import { initialOptions } from './draft.ts'
 import { describe, refused } from './errors.ts'
 import { launched, launchFailed } from './launch.ts'
-import { closeLocal, freshView } from './open.ts'
+import { closeLocal, evictOverflow, freshView, touchOpen } from './open.ts'
 import { commandsOf, optionsOf } from './options.ts'
 import { onPrompt } from './prompts.ts'
 import { harnessOf } from './session-meta.ts'
@@ -79,10 +79,12 @@ export function onCreated(tx: Tx, tag: Extract<Tag, { kind: 'new' }>, result: un
     tx.state = { ...tx.state, live: { ...tx.state.live, [id]: { ...newLive(cwd), resumed: true } } }
     emit(tx, { op: 'session.open', session })
   }
+  touchOpen(tx, id)
   if (view !== null) {
     remember(tx, view, { kind: 'session', session: id })
     post(tx, view, { type: 'route', route: { kind: 'session', session: id } })
   }
+  evictOverflow(tx)
   if (!launch) return
   onPrompt(tx, { type: 'prompt', session: id, key: launch.key, parts: launch.parts })
   launched(tx, view, launch, id)

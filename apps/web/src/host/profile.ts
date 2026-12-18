@@ -69,8 +69,13 @@ export async function askProfile(
   access: string,
 ): Promise<Profile | null> {
   try {
+    const signal =
+      typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+        ? AbortSignal.timeout(10_000)
+        : undefined
     const answer = await fetcher(`${issuer}/oauth/userinfo`, {
       headers: { authorization: `Bearer ${access}` },
+      ...(signal === undefined ? {} : { signal }),
     })
     return answer.ok ? readProfile(await answer.text()) : null
   } catch {

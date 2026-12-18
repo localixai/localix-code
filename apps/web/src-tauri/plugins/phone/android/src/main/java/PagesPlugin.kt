@@ -4,6 +4,7 @@ import android.app.Activity
 import android.view.ViewGroup
 import android.webkit.WebView
 import android.widget.FrameLayout
+import androidx.appcompat.app.AppCompatActivity
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
@@ -95,6 +96,20 @@ class PagesPlugin(private val activity: Activity) : Plugin(activity) {
 
   override fun load(webView: WebView) {
     web = webView
+  }
+
+  override fun onPause(activity: AppCompatActivity) {
+    pages.values.forEach { it.pause() }
+  }
+
+  override fun onResume(activity: AppCompatActivity) {
+    pages.values.forEach { it.resume() }
+  }
+
+  override fun onDestroy(activity: AppCompatActivity) {
+    pages.keys.toList().forEach { forget(it) }
+    web = null
+    events = null
   }
 
   /** Runs `work` on the main thread and answers `invoke` with what it gave, or with why not. */

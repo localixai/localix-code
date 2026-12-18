@@ -115,6 +115,25 @@ const shellProbes = () =>
       import('virtual:localix-hands-probe').then((module: { default: string }) => module.default),
   })
 
+/** Follows shell-level wake/reopen events emitted by the native desktop shell (`shell://wake`). */
+function watchShellWake(heard: () => void): () => void {
+  let active = true
+  let unlisten: (() => void) | null = null
+  void listen('shell://wake', () => {
+    if (active) heard()
+  }).then(
+    (stop) => {
+      if (active) unlisten = stop
+      else stop()
+    },
+    (error: unknown) => warn(`shell wake: ${String(error)}`),
+  )
+  return () => {
+    active = false
+    unlisten?.()
+  }
+}
+
 /** The platform the shell's `capabilities` make. */
 export function tauriPlatform(capabilities: ReadonlySet<ShellCapability>): Platform {
   const has = (one: ShellCapability) => capabilities.has(one)
@@ -132,6 +151,7 @@ export function tauriPlatform(capabilities: ReadonlySet<ShellCapability>): Platf
     backKey: has('back-key') ? watchBackKey : null,
     ground: has('ground') ? windowLight : null,
     resume: watchResume,
+    wake: watchShellWake,
     look: has('window-look') ? lookWindow : null,
     thisMachine: has('this-machine')
       ? {

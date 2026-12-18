@@ -6,6 +6,7 @@
 export class RestartGate {
   private running = 0
   private wanted = false
+  private disposed = false
 
   constructor(private readonly restart: () => void) {}
 
@@ -21,12 +22,19 @@ export class RestartGate {
   }
 
   want(): void {
+    if (this.disposed) return
     this.wanted = true
     this.fire()
   }
 
+  /** Prevents any deferred restart from firing after deactivation. */
+  dispose(): void {
+    this.disposed = true
+    this.wanted = false
+  }
+
   private fire(): void {
-    if (!this.wanted || this.running > 0) return
+    if (this.disposed || !this.wanted || this.running > 0) return
     this.wanted = false
     this.restart()
   }

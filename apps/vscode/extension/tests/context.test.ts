@@ -84,4 +84,15 @@ describe('TerminalRing', () => {
     ring.end(run, 0)
     expect(executionText(run)).toBe('$ echo a; echo b\na\nb\nc\n(exit code 0)')
   })
+
+  test('object keys isolate terminals with identical names when one closes', () => {
+    const first = { name: 'zsh' }
+    const second = { name: 'zsh' }
+    const ring = new TerminalRing<{ readonly name: string }>()
+    ring.start(first, 'npm test')
+    ring.start(second, 'bun build')
+    ring.forget(first)
+    expect(ring.last(first)).toBeNull()
+    expect(ring.last(second)?.command).toBe('bun build')
+  })
 })

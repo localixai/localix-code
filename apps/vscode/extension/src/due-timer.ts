@@ -8,6 +8,7 @@ const MAX_DELAY_MS = 2_147_483_647
 
 export class DueTimer {
   private handle: ReturnType<typeof setTimeout> | null = null
+  private disposed = false
 
   constructor(
     private readonly onDue: () => void,
@@ -16,11 +17,11 @@ export class DueTimer {
 
   set(at: number | null): void {
     this.clear()
-    if (at === null) return
+    if (this.disposed || at === null) return
     this.handle = setTimeout(
       () => {
         this.handle = null
-        this.onDue()
+        if (!this.disposed) this.onDue()
       },
       Math.min(MAX_DELAY_MS, Math.max(0, at - this.clock())),
     )
@@ -29,5 +30,11 @@ export class DueTimer {
   clear(): void {
     if (this.handle !== null) clearTimeout(this.handle)
     this.handle = null
+  }
+
+  /** Stops the timer permanently on deactivation so late callbacks cannot fire into the loop. */
+  dispose(): void {
+    this.disposed = true
+    this.clear()
   }
 }

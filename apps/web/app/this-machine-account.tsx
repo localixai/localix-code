@@ -16,6 +16,7 @@ export interface OtherAccount {
   /** Signs localixd out and in again in the person's browser, its page opened there. */
   readonly switch: () => void
   readonly subscribe: (heard: () => void) => () => void
+  readonly stop: () => void
 }
 
 /** Follows the daemon's account for the window: its sign-in begun when signed out as the person signs
@@ -35,6 +36,7 @@ export function daemonFollower(follow: Omit<DaemonFollow, 'other'>): OtherAccoun
   return {
     now: () => other,
     switch: follower.switch,
+    stop: follower.stop,
     subscribe: (listener) => {
       heard.add(listener)
       return () => heard.delete(listener)

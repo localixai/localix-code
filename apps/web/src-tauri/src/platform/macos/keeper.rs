@@ -153,8 +153,12 @@ impl Keeper {
     /// was looked for within the hour. Updates are always wanted in this app for now: it has no
     /// setting for the person to make them themselves yet.
     pub(crate) fn update_soon(self: &Arc<Self>) {
-        if held(&self.checked).is_some_and(|at| at.elapsed() < LOOK_AGAIN) {
-            return;
+        {
+            let mut checked = held(&self.checked);
+            if checked.is_some_and(|at| at.elapsed() < LOOK_AGAIN) {
+                return;
+            }
+            *checked = Some(Instant::now());
         }
         let keeper = Arc::clone(self);
         let looked = std::thread::Builder::new()

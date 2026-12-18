@@ -27,15 +27,13 @@ import type {
   RpcId,
   Transport,
 } from '@localix-ai/localixd-sdk'
-import { ConnectError, connect, METHOD_PREFIX } from '@localix-ai/localixd-sdk'
+import { ConnectError, connect, METHOD_PREFIX, PeerError } from '@localix-ai/localixd-sdk'
 
 import type { Request } from './daemon-files.ts'
 import type { HostNotes } from './host-notes.ts'
 import type { Log } from './log.ts'
 import type { Toolbox } from './mcp/protocol.ts'
 import { respond } from './mcp/protocol.ts'
-
-const NOTHING = (): void => undefined
 
 /**
  * The transport with its end also told to `ended`: the host hears that the process's connection
@@ -111,7 +109,10 @@ export class DaemonLink {
   open(transport: Transport): Promise<void> {
     const mine = ++this.current
     this.conn = null
+    const replaced = new Error('localixd connection replaced')
+    for (const waiter of this.waiting.values()) waiter.reject(replaced)
     this.waiting.clear()
+    for (const giveUp of this.calls.values()) giveUp.abort()
     this.calls.clear()
     return connect({
       transport,
@@ -202,7 +203,9 @@ export class DaemonLink {
       this.deps.feed({ kind: 'connected', answer: conn.agent })
       this.deps.notes?.connected()
     }
-    return conn.ended.then(NOTHING)
+    return conn.ended.then(() => {
+      if (this.conn === conn) this.conn = null
+    })
   }
 
   private refused(mine: number, error: unknown): void {
@@ -212,6 +215,13 @@ export class DaemonLink {
       return this.deps.feed({ kind: 'refused', failure: error.failure })
     }
     this.deps.log.error(`connecting to localixd: ${describe(error)}`)
+    this.deps.feed({
+      kind: 'refused',
+      failure: {
+        kind: 'peer',
+        error: new PeerError('initialize', { kind: 'cancelled', reason: error }),
+      },
+    })
   }
 
   private take(connection: number, ask: RpcId): Waiting | undefined {

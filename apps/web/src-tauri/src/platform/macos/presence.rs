@@ -9,7 +9,7 @@
 //! page shows the place (`app-links.ts`). Quit (⌘Q, the table's `quit`) ends the app, each
 //! window's place kept first (`placement.rs`).
 
-use tauri::{AppHandle, Manager, Url};
+use tauri::{AppHandle, Emitter as _, Manager, Url};
 
 use super::placement;
 use super::windows::in_front;
@@ -37,10 +37,12 @@ pub(super) fn opened(app: &AppHandle, urls: &[Url]) {
         return;
     }
     reopened(app);
-    let Some(main) = app.get_webview_window("main") else {
+    let windows = app.webview_windows();
+    let Some(target) = windows.get("main").or_else(|| windows.values().next()) else {
         return;
     };
-    if let Err(why) = main.show().and_then(|()| main.set_focus()) {
+    let _ = target.unminimize();
+    if let Err(why) = target.show().and_then(|()| target.set_focus()) {
         eprintln!("Localix Code: the window did not come in front: {why}");
     }
 }
@@ -75,27 +77,33 @@ fn collapse(app: &AppHandle) {
     }
 }
 
-/// The app's icon pressed: each window put away comes back, the first in front, while the others
-/// stay where they are (a window put away is in no Window menu to be picked from). The person's
-/// press alone does this.
+/// The app's icon pressed: unhides the app, restores any hidden or minimized windows, focuses one,
+/// and wakes every WebView so connections verify liveness after being minimized or backgrounded.
 pub(super) fn reopened(app: &AppHandle) {
+    let _ = app.show();
     let windows = app.webview_windows();
     let mut first = None;
     for window in windows.values() {
-        if window.is_visible().unwrap_or(true) {
-            continue;
+        let hidden = !window.is_visible().unwrap_or(true);
+        let minimized = window.is_minimized().unwrap_or(false);
+        if minimized && let Err(why) = window.unminimize() {
+            eprintln!("Localix Code: a minimized window did not come back: {why}");
         }
-        if let Err(why) = window.show() {
+        if hidden && let Err(why) = window.show() {
             eprintln!("Localix Code: a window put away did not come back: {why}");
             continue;
         }
-        if first.is_none() || window.label() == "main" {
+        if (hidden || minimized) && (first.is_none() || window.label() == "main") {
             first = Some(window);
         }
+    }
+    if first.is_none() {
+        first = windows.get("main").or_else(|| windows.values().next());
     }
     if let Some(Err(why)) = first.map(|window| window.set_focus()) {
         eprintln!("Localix Code: the window did not come in front: {why}");
     }
+    let _ = app.emit("shell://wake", ());
 }
 
 #[cfg(test)]

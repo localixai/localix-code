@@ -17,6 +17,16 @@ pub use clicks::follow_clicks;
 #[cfg(target_os = "macos")]
 #[allow(
     unsafe_code,
+    reason = "observing NSWorkspace wake notifications requires unsafe AppKit/Foundation calls"
+)]
+mod wake;
+
+#[cfg(target_os = "macos")]
+pub use wake::follow_wake;
+
+#[cfg(target_os = "macos")]
+#[allow(
+    unsafe_code,
     reason = "registering defaults asks `unsafe` for the property-list values it takes"
 )]
 pub mod defaults;

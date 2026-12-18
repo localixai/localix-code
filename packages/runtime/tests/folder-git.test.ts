@@ -30,14 +30,14 @@ function setup(answer: () => Promise<unknown>) {
     get: () => folder,
     set: (next: string | null) => (next === folder ? false : ((folder = next), true)),
   }
-  const set = folderSetter({
+  const folderControl = folderSetter({
     request: (() => answer()) as never,
     notes,
     chosen,
     feed: (event) => told.push(event.workspace),
     follow: () => Promise.resolve(),
   })
-  return { told, notes, set }
+  return { told, notes, set: folderControl.set, dispose: folderControl.dispose }
 }
 
 const settle = () => new Promise((done) => setTimeout(done, 0))
@@ -77,5 +77,30 @@ describe('the open folder’s Git', () => {
     await settle()
     expect(told.at(-1)?.git).toBeNull()
     expect(told.at(-1)?.changes).toBe(0)
+  })
+
+  test('working-tree file changes refresh Git status and dispose stops listening', async () => {
+    let reads = 0
+    const { notes, set, dispose } = setup(() => {
+      reads += 1
+      return Promise.resolve(STATUS)
+    })
+    set('/work/alpha')
+    await settle()
+    expect(reads).toBe(1)
+    const handlers = notes.handlers(() => true)
+    void handlers['_ai.localix/files/changed']?.(
+      { root: '/work/alpha', dirs: ['src'], git: false },
+      {} as never,
+    )
+    await settle()
+    expect(reads).toBe(2)
+    dispose()
+    void handlers['_ai.localix/files/changed']?.(
+      { root: '/work/alpha', dirs: ['src'], git: true },
+      {} as never,
+    )
+    await settle()
+    expect(reads).toBe(2)
   })
 })

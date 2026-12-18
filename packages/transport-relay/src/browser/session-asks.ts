@@ -85,11 +85,35 @@ function readGiven(text: string): { readonly given: Given; readonly deadline: nu
 
 /** Maximum wait for short session-service HTTP calls so a frozen mobile tab fetch cannot hang. */
 const HTTP_TIMEOUT_MS = 10_000
+/** Maximum wait for a long-poll computers watch (`?wait=`), slightly past the server's own hold. */
+const WATCH_TIMEOUT_MS = 75_000
 
 const timeoutSignal = (): AbortSignal | undefined =>
   typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
     ? AbortSignal.timeout(HTTP_TIMEOUT_MS)
     : undefined
+
+/** Combines a caller's `AbortSignal` with a wall-clock deadline without requiring `AbortSignal.any`. */
+function combineSignal(
+  signal: AbortSignal,
+  timeoutMs: number,
+): { readonly signal: AbortSignal; readonly clear: () => void } {
+  const controller = new AbortController()
+  const onAbort = (): void => controller.abort(signal.reason)
+  if (signal.aborted) {
+    controller.abort(signal.reason)
+    return { signal: controller.signal, clear: () => undefined }
+  }
+  signal.addEventListener('abort', onAbort, { once: true })
+  const timer = setTimeout(() => controller.abort(new Error('timed out')), timeoutMs)
+  return {
+    signal: controller.signal,
+    clear: () => {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', onAbort)
+    },
+  }
+}
 
 const withTimeout = (init: RequestInit): RequestInit => {
   const signal = timeoutSignal()
@@ -136,15 +160,21 @@ export function sessionAsks(deps: SessionDeps): SessionAsks {
     },
     session: () => get('/session'),
     computers: () => get('/computers'),
-    seen: async (wait, signal) =>
-      seenOf(
-        await deps.fetch(`${deps.base}/computers${watchQuery(wait)}`, {
-          credentials: 'same-origin',
-          cache: 'no-store',
-          signal: wait === null ? signal : AbortSignal.any([signal, AbortSignal.timeout(75_000)]),
-        }),
-        wait,
-      ),
+    seen: async (wait, signal) => {
+      const bound = combineSignal(signal, wait === null ? HTTP_TIMEOUT_MS : WATCH_TIMEOUT_MS)
+      try {
+        return seenOf(
+          await deps.fetch(`${deps.base}/computers${watchQuery(wait)}`, {
+            credentials: 'same-origin',
+            cache: 'no-store',
+            signal: bound.signal,
+          }),
+          wait,
+        )
+      } finally {
+        bound.clear()
+      }
+    },
     forget: (device) =>
       remove(`/computers/${device}`).then(
         () => 'removed' as const,

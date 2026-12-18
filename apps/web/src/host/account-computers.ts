@@ -25,15 +25,46 @@ export const isDevice = isDeviceId
 
 const at = (relay: string, path: string): string => `${relay.replace(/\/+$/, '')}${path}`
 
+const HTTP_TIMEOUT_MS = 10_000
+const WATCH_TIMEOUT_MS = 75_000
+
+const timeoutSignal = (): AbortSignal | undefined =>
+  typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+    ? AbortSignal.timeout(HTTP_TIMEOUT_MS)
+    : undefined
+
+function combineSignal(
+  signal: AbortSignal,
+  timeoutMs: number,
+): { readonly signal: AbortSignal; readonly clear: () => void } {
+  const controller = new AbortController()
+  if (signal.aborted) {
+    controller.abort(signal.reason)
+    return { signal: controller.signal, clear: () => undefined }
+  }
+  const onAbort = (): void => controller.abort(signal.reason)
+  signal.addEventListener('abort', onAbort, { once: true })
+  const timer = setTimeout(() => controller.abort(new Error('timed out')), timeoutMs)
+  return {
+    signal: controller.signal,
+    clear: () => {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', onAbort)
+    },
+  }
+}
+
 /** The account's computers, asked of `relay` with `token`. */
 export async function accountComputers(
   relay: string,
   token: string,
   fetcher: Fetch = (url, init) => fetch(url, init),
 ): Promise<readonly Computer[]> {
+  const signal = timeoutSignal()
   const answer = await fetcher(at(relay, '/v1/computers'), {
     headers: { authorization: `Bearer ${token}` },
     cache: 'no-store',
+    ...(signal === undefined ? {} : { signal }),
   })
   const computers = answer.ok ? readComputers(await answer.text()) : null
   if (computers === null) throw new ComputersError(answer.status)
@@ -49,16 +80,21 @@ export async function seenComputers(
   fetcher: Fetch = (url, init) => fetch(url, init),
 ): Promise<Watched> {
   const { wait, signal } = ask
-  const answer = await fetcher(at(relay, `/v1/computers${watchQuery(wait)}`), {
-    headers: { authorization: `Bearer ${token}` },
-    cache: 'no-store',
-    signal: wait === null ? signal : AbortSignal.any([signal, AbortSignal.timeout(75_000)]),
-  })
-  const seen = await seenOf(answer, wait)
-  if (seen.text === null) return { computers: null, revision: seen.revision }
-  const computers = readComputers(seen.text)
-  if (computers === null) throw new ComputersError(answer.status)
-  return { computers, revision: seen.revision }
+  const bound = combineSignal(signal, wait === null ? HTTP_TIMEOUT_MS : WATCH_TIMEOUT_MS)
+  try {
+    const answer = await fetcher(at(relay, `/v1/computers${watchQuery(wait)}`), {
+      headers: { authorization: `Bearer ${token}` },
+      cache: 'no-store',
+      signal: bound.signal,
+    })
+    const seen = await seenOf(answer, wait)
+    if (seen.text === null) return { computers: null, revision: seen.revision }
+    const computers = readComputers(seen.text)
+    if (computers === null) throw new ComputersError(answer.status)
+    return { computers, revision: seen.revision }
+  } finally {
+    bound.clear()
+  }
 }
 
 /** Takes `device` off the account's list: `removed`, or `linked` while it holds its link. */
@@ -68,9 +104,11 @@ export async function forgetComputer(
   device: string,
   fetcher: Fetch = (url, init) => fetch(url, init),
 ): Promise<'removed' | 'linked'> {
+  const signal = timeoutSignal()
   const answer = await fetcher(at(relay, `/v1/computers/${device}`), {
     method: 'DELETE',
     headers: { authorization: `Bearer ${token}` },
+    ...(signal === undefined ? {} : { signal }),
   })
   if (answer.status === 409) return 'linked'
   if (!answer.ok) throw new ComputersError(answer.status)

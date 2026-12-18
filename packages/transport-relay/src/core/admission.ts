@@ -23,7 +23,7 @@ export type Admission =
   | { readonly stage: 'idle' }
   | { readonly stage: 'ticket'; readonly attempt: number }
   | { readonly stage: 'challenge'; readonly attempt: number; readonly due: number }
-  | { readonly stage: 'proving'; readonly attempt: number }
+  | { readonly stage: 'proving'; readonly attempt: number; readonly due: number }
   | { readonly stage: 'admitted'; readonly attempt: number }
   | { readonly stage: 'failed'; readonly attempt: number; readonly failure: AdmissionFailure }
 
@@ -106,11 +106,14 @@ const ON: On = {
     at(state, attempt, TICKET)
       ? failed(attempt, { why: 'ticket', status, retryAfter }, false)
       : stay(state),
-  frame: (state, { attempt, text }) => {
+  frame: (state, { attempt, text }, now) => {
     if (!at(state, attempt, CHALLENGE)) return stay(state)
     const challenge = readChallenge(text)
     if (!challenge) return failed(attempt, { why: 'no_challenge' }, true)
-    return { state: { stage: 'proving', attempt }, effects: [{ kind: 'sign', attempt, challenge }] }
+    return {
+      state: { stage: 'proving', attempt, due: now + CHALLENGE_MS },
+      effects: [{ kind: 'sign', attempt, challenge }],
+    }
   },
   signed: (state, { attempt, proof }) =>
     at(state, attempt, PROVING)

@@ -124,8 +124,8 @@ export class WindowActs {
       {
         read: () => this.output(terminal) ?? '',
         listen: (heard) => {
-          const listening = this.terminals.onOutput((name) => {
-            if (name === terminal.name) heard()
+          const listening = this.terminals.onOutput((changed) => {
+            if (changed === terminal) heard()
           })
           return () => listening.dispose()
         },
@@ -143,6 +143,6 @@ export class WindowActs {
   }
 
   private output(terminal: vscode.Terminal): string | null {
-    return this.terminals.lastText(terminal.name)
+    return this.terminals.lastText(terminal)
   }
 }

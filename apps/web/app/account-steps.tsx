@@ -43,18 +43,29 @@ function useMade(
 ): Made | null {
   const { open, signedIn: early } = props
   const [made, setMade] = useState<Made | null>(null)
-  const started = useRef(false)
-  const due = early ? signedIn(view) : opened !== null
+  const startedFor = useRef<object | boolean | null>(null)
+  const key: object | boolean | null = early ? (signedIn(view) ? true : null) : opened
   useEffect(() => {
-    if (!due || started.current) return
+    if (key === null) {
+      if (startedFor.current !== null) {
+        startedFor.current = null
+        setMade(null)
+      }
+      return
+    }
+    if (startedFor.current === key) return
     const making = early ? early() : opened === null ? null : open(opened)
     if (making === null) return
-    started.current = true
+    startedFor.current = key
     making.then(
-      (window) => setMade({ window }),
-      (error: unknown) => setMade({ failed: String(error) }),
+      (window) => {
+        if (startedFor.current === key) setMade({ window })
+      },
+      (error: unknown) => {
+        if (startedFor.current === key) setMade({ failed: String(error) })
+      },
     )
-  }, [due, early, open, opened])
+  }, [key, early, open, opened])
   return made
 }
 

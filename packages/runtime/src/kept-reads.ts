@@ -73,6 +73,7 @@ export function keptReads(
     watchers > 0 && !deaf && slot.answer !== null && now() - slot.answer.at < MAX_AGE
   const drop = (slot: Slot): void => {
     slot.answer = null
+    slot.flight = null
     slot.turn += 1
   }
   const dropAll = (): void => {
@@ -115,7 +116,7 @@ export function keptReads(
     /** Whether someone watches the project now; with no one, nothing kept is trusted. */
     watched: (on: boolean): void => {
       const before = watchers
-      watchers += on ? 1 : -1
+      watchers = Math.max(0, watchers + (on ? 1 : -1))
       // The first watcher and the last: what was read with no one watching, or is under way as
       // the watch begins or ends, had no one to say it changed.
       if (before === 0 || watchers === 0) dropAll()

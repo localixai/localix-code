@@ -54,7 +54,7 @@ export interface MachineTarget {
   /** This computer's own port to try before the relay (`LOCAL_ADDRESS`), or none. */
   readonly local: string | null
   /** Told that a socket opened, until the returned call (`SignedIn.opened`); none, not told. */
-  readonly opened?: () => () => void
+  readonly opened?: () => (how?: 'auth' | 'quiet') => void
   /** The machine admits every device of its account (TERM-150): the Noise key the relay's list
    *  of computers gives it; none, it admits by the log. */
   readonly byAccount?: { readonly noise: string }
@@ -65,6 +65,10 @@ export interface MachineTarget {
 /** Maximum wait for a connection to recover after a mobile OS file picker backgrounds the tab. */
 const ATTACH_RECONNECT_DEADLINE_MS = 8_000
 
+/** Whether a request failure came from a lost transport rather than a daemon RPC refusal. */
+const isDisconnectError = (error: unknown): boolean =>
+  !(error instanceof Error && error.name === 'RpcError')
+
 function retryAttachRequest(
   request: PageClient['request'],
   onConnected: ((listener: () => void) => () => void) | undefined,
@@ -74,7 +78,7 @@ function retryAttachRequest(
     try {
       return await request(method, ...args)
     } catch (error) {
-      if (!onConnected) throw error
+      if (!onConnected || !isDisconnectError(error)) throw error
       wake()
       await new Promise<void>((resolve, reject) => {
         const limit = setTimeout(() => {
@@ -95,33 +99,37 @@ function retryAttachRequest(
 /** Told of nothing: a socket opened where the account keeps none alive. */
 const quiet = () => () => undefined
 
+const AUTH_END: Readonly<Record<string, boolean>> = { authentication: true }
+
+/** Post-exit callbacks run deterministically right after `daemonPort` feeds `exited` to core. */
+const afterExit = new WeakMap<Transport, (reason: unknown, disposed?: boolean) => void>()
+
+const isAuthEnd = (reason: unknown): boolean => {
+  if (typeof reason !== 'object' || reason === null || !('kind' in reason)) return false
+  const value = (reason as { readonly kind: unknown }).kind
+  return typeof value === 'string' && AUTH_END[value] === true
+}
+
 /** `transport`, the account told while it is open: from its first message to its end, and the
- *  host told of the end. */
-function told(transport: Transport, opened: () => () => void, ended: () => void): Transport {
-  let release: (() => void) | null = null
+ *  host told of the end once `daemonPort` has delivered `exited` to the core. */
+function told(
+  transport: Transport,
+  opened: () => (how?: 'auth' | 'quiet') => void,
+  ended: () => void,
+): Transport {
+  let release: ((how?: 'auth' | 'quiet') => void) | null = null
   let used = false
-  const done = () => {
-    release?.()
+  let settled = false
+  const finish = (reason: unknown, disposed = false): void => {
+    if (settled) return
+    settled = true
+    const how = disposed ? 'quiet' : isAuthEnd(reason) ? 'auth' : undefined
+    release?.(how)
     release = null
+    if (!disposed) ended()
   }
-  return {
-    start: (listener) =>
-      transport.start({
-        ...listener,
-        end: (reason) => {
-          listener.end(reason)
-          // Release the socket's hold after `daemonPort` has delivered `exited` (`opened.done`), so
-          // a deadline lapse's `token` arrives once the core stands in `awaiting: 'token'`.
-          void Promise.resolve()
-            .then(() => undefined)
-            .then(() => undefined)
-            .then(() => undefined)
-            .then(() => {
-              done()
-              ended()
-            })
-        },
-      }),
+  const wrapped: Transport = {
+    start: (listener) => transport.start(listener),
     send: (text) => {
       if (!used) {
         used = true
@@ -131,6 +139,8 @@ function told(transport: Transport, opened: () => () => void, ended: () => void)
     },
     close: () => transport.close(),
   }
+  afterExit.set(wrapped, finish)
+  return wrapped
 }
 
 /**
@@ -259,6 +269,51 @@ function machineReaders(deps: MachineHostDeps, request: PageClient['request']) {
   })
 }
 
+function machineAnswers(
+  deps: MachineHostDeps,
+  parts: Parameters<Parameters<typeof createPageClient>[0]['answers']>[0],
+  forwardPost: (message: HostMessage) => void,
+  folder: () => string | null,
+) {
+  const { log, workspace: work } = deps
+  return pageIntents(
+    {
+      ...parts,
+      post: forwardPost,
+      copy: deps.copy,
+      log,
+      ...(deps.actions ? { actions: deps.actions } : {}),
+      readers: parts.readers,
+      own: () => ({
+        'account.signout': () => deps.signOut(),
+        ...(deps.openFolder ? { 'folder.open': deps.openFolder } : {}),
+        ...attachAnswers({
+          request: retryAttachRequest(parts.request, parts.onConnected, () =>
+            parts.feed({ kind: 'wake' }),
+          ),
+          post: forwardPost,
+          log,
+          pick: pickFiles,
+          said: (text) => {
+            forwardPost({ type: 'said', text })
+            deps.missed?.()
+          },
+        }),
+        ...(work
+          ? workspaceAnswers({
+              request: parts.request,
+              post: forwardPost,
+              root: () => folder() ?? work.folder,
+              ask: work.ask,
+              log,
+            })
+          : {}),
+      }),
+    },
+    VIEW,
+  )
+}
+
 export function machineHost(deps: MachineHostDeps): PageClient {
   const { log } = deps
   let post = deps.post
@@ -266,12 +321,24 @@ export function machineHost(deps: MachineHostDeps): PageClient {
   const work = deps.workspace
   const served = deps.window
   let liveFolder: string | null = work?.folder ?? null
+  let activeTransport: Transport | null = null
+  const connect = async (): Promise<Transport> => {
+    const transport = await deps.connect()
+    activeTransport = transport
+    return transport
+  }
+  const onExited = (reason: unknown): void => {
+    const ended = activeTransport
+    activeTransport = null
+    if (ended !== null) afterExit.get(ended)?.(reason, false)
+  }
   // The client's requests, once it is made: a call comes only after it is.
   const forwarded = ((method: string, params: unknown) =>
     (client.request as Forward)(method, params)) as unknown as PageClient['request']
   const client: PageClient = createPageClient({
     post: forwardPost,
-    connect: deps.connect,
+    connect,
+    onExited,
     client: { name: 'localix-web', title: 'Localix', version: deps.version },
     view: VIEW,
     ...(work ? { folder: work.folder } : {}),
@@ -280,46 +347,7 @@ export function machineHost(deps: MachineHostDeps): PageClient {
       ...(work ? workspacePorts(() => liveFolder ?? work.folder, work.ask) : {}),
       refused: tellRefused,
     },
-    answers: (parts) =>
-      pageIntents(
-        {
-          ...parts,
-          post: forwardPost,
-          copy: deps.copy,
-          log,
-          ...(deps.actions ? { actions: deps.actions } : {}),
-          // The client's one set of readers: a chip the composer offers is one the message reads.
-          readers: parts.readers,
-          own: () => ({
-            'account.signout': () => deps.signOut(),
-            ...(deps.openFolder ? { 'folder.open': deps.openFolder } : {}),
-            // Files of this device, picked with its own chooser, reach the machine's localixd.
-            // On mobile browsers the OS file picker backgrounds the tab briefly; retry once it wakes.
-            ...attachAnswers({
-              request: retryAttachRequest(parts.request, parts.onConnected, () =>
-                parts.feed({ kind: 'wake' }),
-              ),
-              post: forwardPost,
-              log,
-              pick: pickFiles,
-              said: (text) => {
-                forwardPost({ type: 'said', text })
-                deps.missed?.()
-              },
-            }),
-            ...(work
-              ? workspaceAnswers({
-                  request: parts.request,
-                  post: forwardPost,
-                  root: () => liveFolder ?? work.folder,
-                  ask: work.ask,
-                  log,
-                })
-              : {}),
-          }),
-        },
-        VIEW,
-      ),
+    answers: (parts) => machineAnswers(deps, parts, forwardPost, () => liveFolder),
     readers: (parts) => machineReaders(deps, parts.request),
     daemonActions: pageActions(deps.actions),
     log,
@@ -334,6 +362,12 @@ export function machineHost(deps: MachineHostDeps): PageClient {
     setFolder: (folder) => {
       liveFolder = folder
       client.setFolder(folder)
+    },
+    close: async () => {
+      const active = activeTransport
+      activeTransport = null
+      if (active !== null) afterExit.get(active)?.(null, true)
+      await client.close()
     },
   }
 }

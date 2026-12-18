@@ -54,7 +54,15 @@ export function onSpawned(tx: Tx): void {
   dropHandovers(tx)
   forgetCalls(tx)
   tasksLost(tx)
-  setConn(tx, { greeted: false, restarting: false, alive: true, replacing: false, doubted: null })
+  setConn(tx, {
+    greeted: false,
+    restarting: false,
+    alive: true,
+    replacing: false,
+    spawnedAt: tx.now,
+    exhausted: false,
+    doubted: null,
+  })
   setConnection(tx, { phase: 'starting', problem: null })
 }
 
@@ -98,6 +106,8 @@ function mismatch(tx: Tx, version: string | null, protocol: number | null): void
   const said = protocol === null ? 'no protocol number' : `protocol ${protocol}`
   const detail = `This client was built for protocol ${LOCALIX_PROTOCOL} of localixd; ${named(version, false)} speaks ${said}. Update the one that is older.`
   log(tx, 'error', detail)
+  if (tx.state.conn.doubted !== null) effect(tx, { kind: 'timer', at: null })
+  setConn(tx, { doubted: null, exhausted: false })
   const newer = protocol !== null && protocol > LOCALIX_PROTOCOL
   const { title, actions } = mismatchProblem(named(version, true), newer)
   setConnection(tx, {
@@ -123,6 +133,7 @@ export function onConnected(tx: Tx, event: Extract<HostEvent, { kind: 'connected
   setConn(tx, {
     greeted: true,
     doubted: null,
+    exhausted: false,
     attempts: 0,
     greetedAt: tx.now,
     climbed: tx.state.conn.attempts,
@@ -164,6 +175,8 @@ export function onConnected(tx: Tx, event: Extract<HostEvent, { kind: 'connected
 function onGreetFailed(tx: Tx, error: CallError): void {
   const detail = describe(error)
   log(tx, 'error', `initialize was refused: ${detail} [${error.code}]`)
+  if (tx.state.conn.doubted !== null) effect(tx, { kind: 'timer', at: null })
+  setConn(tx, { doubted: null, exhausted: false })
   setConnection(tx, {
     phase: 'failed',
     problem: { title: 'localixd refused this client', detail, actions: ['retry', 'logs'] },
@@ -212,7 +225,13 @@ export function onRefused(tx: Tx, failure: ConnectFailure): void {
 }
 
 export function onMissing(tx: Tx, event: Extract<HostEvent, { kind: 'missing' }>): void {
-  setConn(tx, { restarting: false, alive: false, replacing: false })
+  setConn(tx, {
+    restarting: false,
+    alive: false,
+    replacing: false,
+    doubted: null,
+    exhausted: false,
+  })
   effect(tx, { kind: 'timer', at: null })
   // The folders searched go to the log: on screen they are a dozen system paths to someone who
   // never installed localixd, and the chat is shown under more than one product's name.
@@ -237,7 +256,13 @@ const DAEMON_DOCS = { label: 'About localixd', url: 'https://localixd.localix.ai
  * with nothing to retry and no restart, since nothing here would change the answer.
  */
 export function onUnsupported(tx: Tx, event: Extract<HostEvent, { kind: 'unsupported' }>): void {
-  setConn(tx, { restarting: false, alive: false, replacing: false })
+  setConn(tx, {
+    restarting: false,
+    alive: false,
+    replacing: false,
+    doubted: null,
+    exhausted: false,
+  })
   effect(tx, { kind: 'timer', at: null })
   log(tx, 'info', `localixd has no build for ${event.system}: ${event.systems.join(', ')}`)
   const here = systemWords(event.system)

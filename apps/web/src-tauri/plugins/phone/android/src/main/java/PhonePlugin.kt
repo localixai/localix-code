@@ -137,6 +137,11 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     }
   }
 
+  override fun onDestroy(activity: AppCompatActivity) {
+    installer.close()
+    web = null
+  }
+
   @Command
   fun paths(invoke: Invoke) {
     invoke.resolve(servers.paths())

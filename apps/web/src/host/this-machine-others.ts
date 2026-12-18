@@ -81,10 +81,10 @@ function standing(store: PageStore): string {
  * linked lists machines it could not a moment before, and a list asked only at the link stayed as
  * it was until the app was opened again.
  */
-export function askAtLinks(store: PageStore, ask: () => void): void {
+export function askAtLinks(store: PageStore, ask: () => void): () => void {
   let linked = false
   let stood = ''
-  store.subscribe(() => {
+  return store.subscribe(() => {
     const ready = store.snapshot().view.connection.phase === 'ready'
     const stands = ready ? standing(store) : ''
     if (ready === linked && stands === stood) return

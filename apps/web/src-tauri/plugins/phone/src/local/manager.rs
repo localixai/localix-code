@@ -172,6 +172,15 @@ impl Manager {
     /// Changes one server's live state and tells the page; the service follows when `phase`
     /// changed.
     pub fn update(&self, id: &str, change: impl FnOnce(&mut Live)) {
+        if self.update_quiet(id, change) {
+            self.keep_alive();
+        }
+    }
+
+    /// Changes one server's live state and tells the page without updating the foreground service;
+    /// returns whether `phase` changed so a caller chaining another transition can call
+    /// [`Self::keep_alive`] once the next phase is in place.
+    pub fn update_quiet(&self, id: &str, change: impl FnOnce(&mut Live)) -> bool {
         let moved = {
             let mut live = self.lock();
             let entry = live.entry(id.to_owned()).or_default();
@@ -180,9 +189,7 @@ impl Manager {
             entry.phase != before
         };
         self.tell(id);
-        if moved {
-            self.keep_alive();
-        }
+        moved
     }
 
     /// Tells the page where one server is now.
@@ -192,23 +199,31 @@ impl Manager {
         }
     }
 
-    /// Keeps the foreground service on, with its words, while any server is set up or runs.
+    /// Keeps the foreground service on, with its words, while any server is set up, runs, or stops
+    /// for a chained restart/repair/update (so Android 12+ never sees a stop-then-start while the
+    /// app is in the background).
     pub fn keep_alive(&self) {
-        let (running, installing) = {
+        let (running, installing, restarting) = {
             let live = self.lock();
             let count = |phase: Phase| live.values().filter(|l| l.phase == phase).count();
+            let restarting = live
+                .values()
+                .filter(|l| l.phase == Phase::Stopping && l.then.is_some())
+                .count();
             (
                 count(Phase::Running) + count(Phase::Starting),
                 count(Phase::Installing),
+                restarting,
             )
         };
-        let text = match (running, installing) {
-            (0, 0) => None,
-            (_, 0) => Some(if running == 1 {
+        let text = match (running, installing, restarting) {
+            (0, 0, 0) => None,
+            (_, 0, _) if running > 0 => Some(if running == 1 {
                 "Localix server running".to_owned()
             } else {
                 format!("{running} Localix servers running")
             }),
+            (0, 0, _) => Some("Restarting a Localix server".to_owned()),
             _ => Some("Setting up a Localix server".to_owned()),
         };
         drop(self.bridge().keep(text.as_deref()));

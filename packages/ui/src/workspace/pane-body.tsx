@@ -81,7 +81,7 @@ function PaneTerminal(props: {
     <div ref={box} className="absolute inset-0">
       {shown !== null && shownId(shown) === id ? (
         <TerminalDrop post={post}>
-          <TerminalView shown={shown} entry={entry} post={post} frame="pane" />
+          <TerminalView key={id} shown={shown} entry={entry} post={post} frame="pane" />
         </TerminalDrop>
       ) : null}
     </div>
@@ -97,7 +97,7 @@ function MainTerminal(props: { readonly id: string; readonly store: PageStore })
   const { post } = props.store.host
   return (
     <TerminalDrop post={post}>
-      <TerminalView shown={shown} entry={entry} post={post} frame="pane" />
+      <TerminalView key={props.id} shown={shown} entry={entry} post={post} frame="pane" />
     </TerminalDrop>
   )
 }

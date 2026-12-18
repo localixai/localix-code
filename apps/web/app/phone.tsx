@@ -104,16 +104,12 @@ export interface PhoneDeps {
 /** The phone's machines, once the shell said which servers it keeps and the account stood still. */
 const warn = (text: string) => consoleLog.warn(text)
 
-export async function phoneWindow(deps: PhoneDeps): Promise<ReactNode> {
-  const servers = createPhoneHost(deps.servers)
-  await servers.load()
-  servers.onOpen(({ url }) => void deps.browse(url).catch((error) => warn(`${url}: ${error}`)))
-  feelInstalls(servers)
-  const kept = keptStore(await deps.kept.read(), deps.kept, warn)
-  // The phone's machines hear the network, and the account's machines its fresh tokens.
-  const machines = new Machines()
-  followNetwork(window, machines)
-  followDoubt(window, machines)
+function setupPhoneAccount(
+  deps: PhoneDeps,
+  kept: ReturnType<typeof keptStore>,
+  machines: Machines,
+) {
+  let refreshComputers: (() => void) | null = null
   const account =
     deps.returns === null
       ? null
@@ -125,13 +121,24 @@ export async function phoneWindow(deps: PhoneDeps): Promise<ReactNode> {
           refreshed: () => {
             const now = scope()
             if (now !== null) machines.tokenRefreshed(now)
+            refreshComputers?.()
           },
           warn,
           name: 'Localix Code on a phone',
           platform: 'android',
         })
-  /** The account's scope once it opened: the one its machines are held under. */
   const scope = () => account?.opened()?.session.scope ?? null
+  let activeScope = scope()
+  account?.subscribe(() => {
+    const now = scope()
+    if (now !== null) activeScope = now
+    else if (activeScope !== null && account.gate.view().at === 'sign_in') {
+      const gone = activeScope
+      activeScope = null
+      refreshComputers = null
+      void machines.signedOut(gone)
+    }
+  })
   followWake(
     window,
     () =>
@@ -140,9 +147,26 @@ export async function phoneWindow(deps: PhoneDeps): Promise<ReactNode> {
         ?.session.refresh()
         .catch(() => undefined),
   )
-  // Signed in first (TERM-122): the window is made once the account opened.
+  return {
+    account,
+    scope,
+    setRefresh: (fn: (() => void) | null) => {
+      refreshComputers = fn
+    },
+  }
+}
+
+export async function phoneWindow(deps: PhoneDeps): Promise<ReactNode> {
+  const servers = createPhoneHost(deps.servers)
+  await servers.load()
+  servers.onOpen(({ url }) => void deps.browse(url).catch((error) => warn(`${url}: ${error}`)))
+  feelInstalls(servers)
+  const kept = keptStore(await deps.kept.read(), deps.kept, warn)
+  const machines = new Machines()
+  followNetwork(window, machines)
+  followDoubt(window, machines)
+  const { account, scope, setRefresh } = setupPhoneAccount(deps, kept, machines)
   const build = async (): Promise<ReactNode> => {
-    // The account's computers, watched while the app is in front.
     const opened = account?.opened() ?? null
     const computers =
       opened === null
@@ -152,6 +176,7 @@ export async function phoneWindow(deps: PhoneDeps): Promise<ReactNode> {
             hidden: (stop) => void followHidden(window, stop),
             shown: () => pageShown(window),
           })
+    setRefresh(computers ? () => void computers.refresh() : null)
     const reaches: Reaches = { servers, account, computers }
     const list = machinesNow(reaches)
     const run = firstRun({
@@ -166,9 +191,7 @@ export async function phoneWindow(deps: PhoneDeps): Promise<ReactNode> {
       browse: deps.browse,
       haptics: deps.haptics,
     })
-    if (run.kind === 'none')
-      return <PhoneNoMachine reaches={reaches} parts={noneParts(account)} app={app} />
-    if (list.length === 0)
+    if (run.kind === 'none' || list.length === 0)
       return <PhoneNoMachine reaches={reaches} parts={noneParts(account)} app={app} />
     return (
       <LivePhoneMachine

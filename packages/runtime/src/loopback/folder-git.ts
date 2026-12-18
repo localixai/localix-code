@@ -82,24 +82,40 @@ function followFolderGit(deps: {
   readonly notes: HostNotes
   readonly folder: () => string | null
   readonly tell: (workspace: WorkspaceView) => void
-}): { readonly read: () => void } {
+}): { readonly read: () => void; readonly dispose: () => void } {
+  let seq = 0
+  let disposed = false
   const read = (): void => {
+    if (disposed) return
     const folder = deps.folder()
     if (folder === null) return
+    const mine = ++seq
     deps.request('_ai.localix/git/status', { root: folder, counts: true }).then(
       (status) => {
-        if (deps.folder() === folder) deps.tell(workspaceOf(folder, folderGitOf(status), true))
+        if (!disposed && mine === seq && deps.folder() === folder) {
+          deps.tell(workspaceOf(folder, folderGitOf(status), true))
+        }
       },
       () => {
-        if (deps.folder() === folder) deps.tell(workspaceOf(folder, NO_FOLDER_GIT, true))
+        if (!disposed && mine === seq && deps.folder() === folder) {
+          deps.tell(workspaceOf(folder, NO_FOLDER_GIT, true))
+        }
       },
     )
   }
-  deps.notes.onConnected(read)
-  deps.notes.onFilesChanged((note) => {
-    if (note.git && note.root === deps.folder()) read()
-  })
-  return { read }
+  const stops = [
+    deps.notes.onConnected(read),
+    deps.notes.onFilesChanged((note) => {
+      if (note.root === deps.folder()) read()
+    }),
+  ]
+  return {
+    read,
+    dispose: () => {
+      disposed = true
+      for (const stop of stops.splice(0)) stop()
+    },
+  }
 }
 
 /**
@@ -115,17 +131,20 @@ export function folderSetter(deps: {
   }
   readonly feed: (event: { kind: 'workspace'; workspace: WorkspaceView }) => void
   readonly follow: () => Promise<void>
-}): (next: string | null) => void {
+}): { readonly set: (next: string | null) => void; readonly dispose: () => void } {
   const git = followFolderGit({
     request: deps.request,
     notes: deps.notes,
     folder: deps.chosen.get,
     tell: (workspace) => deps.feed({ kind: 'workspace', workspace }),
   })
-  return (next) => {
-    if (!deps.chosen.set(next)) return
-    deps.feed({ kind: 'workspace', workspace: workspaceOf(next, NO_FOLDER_GIT) })
-    git.read()
-    void deps.follow()
+  return {
+    set: (next) => {
+      if (!deps.chosen.set(next)) return
+      deps.feed({ kind: 'workspace', workspace: workspaceOf(next, NO_FOLDER_GIT) })
+      git.read()
+      void deps.follow()
+    },
+    dispose: git.dispose,
   }
 }

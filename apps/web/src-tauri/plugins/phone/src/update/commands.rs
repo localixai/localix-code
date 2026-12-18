@@ -9,7 +9,8 @@
 //! - `update_app`: downloads the app's update and hands it to Android's installer.
 //! - `update_set_auto { on }`: whether servers bring updates in on their own.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Manager as _, Wry};
 
@@ -22,15 +23,31 @@ use crate::local::manager::Manager;
 
 type Answer<T> = Result<T, String>;
 
+/// Serializes first-time creation of [`Updater`].
+static UPDATER_INIT: Mutex<()> = Mutex::new(());
+
+/// Coalesces paired `RunEvent::Resumed` and `WindowEvent::Resumed` callbacks fired together when
+/// Android brings the activity back to the front.
+static LAST_RESUME: Mutex<Option<Instant>> = Mutex::new(None);
+
+/// Minimum spacing between resume-triggered update checks.
+const RESUME_DEDUP: Duration = Duration::from_secs(2);
+
 /// The updater, made with the servers' manager at the first use.
 fn updater(app: &AppHandle<Wry>) -> Answer<Arc<Updater>> {
+    if let Some(updater) = app.try_state::<Arc<Updater>>() {
+        return Ok(Arc::clone(&updater));
+    }
+    let _guard = UPDATER_INIT.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some(updater) = app.try_state::<Arc<Updater>>() {
         return Ok(Arc::clone(&updater));
     }
     let manager = manager(app)?;
     let made = Arc::new(Updater::new(app.clone(), &manager.paths.files));
     app.manage(Arc::clone(&made));
-    Ok(Arc::clone(&app.state::<Arc<Updater>>()))
+    app.try_state::<Arc<Updater>>()
+        .map(|state| Arc::clone(&state))
+        .ok_or_else(|| "the updater could not be stored".to_owned())
 }
 
 /// Runs `work` off the async threads with the updater and the servers' manager.
@@ -89,6 +106,14 @@ pub(crate) async fn update_set_auto(app: AppHandle<Wry>, on: bool) -> Answer<Upd
 
 /// The app came back to the front (Android's `onResume`): the updater looks when that is due.
 pub(crate) fn resumed(app: &AppHandle<Wry>) {
+    {
+        let mut last = LAST_RESUME.lock().unwrap_or_else(PoisonError::into_inner);
+        let now = Instant::now();
+        if last.is_some_and(|prev| now.saturating_duration_since(prev) < RESUME_DEDUP) {
+            return;
+        }
+        *last = Some(now);
+    }
     // Off the main thread: the Kotlin side answers there.
     let app = app.clone();
     std::thread::spawn(move || {

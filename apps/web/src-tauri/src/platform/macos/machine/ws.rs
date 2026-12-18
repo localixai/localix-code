@@ -6,8 +6,10 @@
 //! Blocking reads and writes: each connection's reader is a thread of its own.
 
 use std::io::{BufRead as _, BufReader, Read, Write};
+use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
+use std::time::Duration;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -17,6 +19,12 @@ use sha1::{Digest as _, Sha1};
 const MOST_IN: usize = 64 << 20;
 /// The longest answer head read before giving up.
 const MOST_HEAD: usize = 16 << 10;
+/// Maximum wait for the local Unix-socket WebSocket upgrade handshake.
+const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
+/// Maximum wait for a single write on the local Unix socket so a stalled peer cannot wedge writes.
+const WRITE_TIMEOUT: Duration = Duration::from_secs(10);
+/// Normal WebSocket closure status code (RFC 6455 7.4.1).
+const NORMAL_CLOSE: u16 = 1000;
 /// RFC 6455's key suffix (1.3).
 const GUID: &str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
@@ -25,13 +33,23 @@ const CLOSE: u8 = 0x8;
 const PING: u8 = 0x9;
 const PONG: u8 = 0xA;
 
+/// Why connecting to the daemon's Unix socket failed: unreachable socket (no `serve` listening) vs
+/// a listening daemon whose HTTP upgrade failed or refused the target.
+pub(crate) enum ConnectError {
+    Unreachable(std::io::Error),
+    Upgrade(std::io::Error),
+}
+
 /// What the server sent.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Heard {
     Text(String),
     Ping(Vec<u8>),
     /// It closed the connection, or the bytes stopped.
-    Closed,
+    Closed {
+        clean: bool,
+        words: String,
+    },
 }
 
 /// The read half of an upgraded connection.
@@ -48,28 +66,38 @@ pub(crate) struct Writer {
 
 /// Opens the socket at `path` and upgrades it to a WebSocket at `target` (`/acp`, or
 /// `/acp?machine=<device>` for another machine of the account through this one).
-pub(crate) fn connect(path: &Path, target: &str) -> std::io::Result<(Reader, Writer)> {
-    let mut to = UnixStream::connect(path)?;
+pub(crate) fn connect(
+    path: &Path,
+    target: &str,
+) -> Result<(Reader, Writer, UnixStream), ConnectError> {
+    let mut to = UnixStream::connect(path).map_err(ConnectError::Unreachable)?;
+    let _ = to.set_read_timeout(Some(HANDSHAKE_TIMEOUT));
+    let _ = to.set_write_timeout(Some(WRITE_TIMEOUT));
     let key = STANDARD.encode(random16());
     let ask = format!(
         "GET {target} HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\
          Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n"
     );
-    to.write_all(ask.as_bytes())?;
-    let mut from = BufReader::new(to.try_clone()?);
-    let head = head(&mut from)?;
+    to.write_all(ask.as_bytes())
+        .map_err(ConnectError::Upgrade)?;
+    let mut from = BufReader::new(to.try_clone().map_err(ConnectError::Upgrade)?);
+    let head = head(&mut from).map_err(ConnectError::Upgrade)?;
     if let Some(problem) = refused(&head, &accept(&key)) {
-        return Err(std::io::Error::other(format!(
+        return Err(ConnectError::Upgrade(std::io::Error::other(format!(
             "localixd's socket: {problem}"
-        )));
+        ))));
     }
-    Ok((Reader::over(from), Writer { to }))
+    // Clear read timeout after upgrade so idle connections stay open until the daemon closes them.
+    let _ = from.get_ref().set_read_timeout(None);
+    let raw = to.try_clone().map_err(ConnectError::Upgrade)?;
+    Ok((Reader::over(from), Writer { to }, raw))
 }
 
 #[cfg(test)]
-pub(crate) fn over_stream(stream: UnixStream) -> std::io::Result<(Reader, Writer)> {
+pub(crate) fn over_stream(stream: UnixStream) -> std::io::Result<(Reader, Writer, UnixStream)> {
     let from = BufReader::new(stream.try_clone()?);
-    Ok((Reader::over(from), Writer { to: stream }))
+    let raw = stream.try_clone()?;
+    Ok((Reader::over(from), Writer { to: stream }, raw))
 }
 
 /// The answer's head, up to its blank line.
@@ -171,7 +199,7 @@ impl Writer {
     /// Says the connection ends, normally (1000), and shuts the socket.
     pub(crate) fn close(&mut self) {
         let _ = self.send(CLOSE, &[0x03, 0xe8]);
-        let _ = self.to.shutdown(std::net::Shutdown::Both);
+        let _ = self.to.shutdown(Shutdown::Both);
     }
 
     fn send(&mut self, opcode: u8, payload: &[u8]) -> std::io::Result<()> {
@@ -193,17 +221,26 @@ impl Reader {
         loop {
             let room = MOST_IN.saturating_sub(self.partial.len());
             let Ok((last, opcode, payload)) = self.one(room) else {
-                return Heard::Closed;
+                return Heard::Closed {
+                    clean: false,
+                    words: "localixd closed the connection".to_owned(),
+                };
             };
             match opcode {
                 PING => return Heard::Ping(payload),
                 PONG => {}
-                CLOSE => return Heard::Closed,
+                CLOSE => return parse_close(&payload),
                 _ => {
                     self.partial.extend_from_slice(&payload);
                     if last {
                         let message = std::mem::take(&mut self.partial);
-                        return String::from_utf8(message).map_or(Heard::Closed, Heard::Text);
+                        return String::from_utf8(message).map_or_else(
+                            |_| Heard::Closed {
+                                clean: false,
+                                words: "localixd sent invalid UTF-8".to_owned(),
+                            },
+                            Heard::Text,
+                        );
                     }
                 }
             }
@@ -246,6 +283,27 @@ impl Reader {
             }
         }
         Ok((last, opcode, payload))
+    }
+}
+
+/// Extracts close code and optional UTF-8 reason from a WebSocket CLOSE frame payload.
+fn parse_close(payload: &[u8]) -> Heard {
+    if payload.len() >= 2 {
+        let code = u16::from_be_bytes([payload[0], payload[1]]);
+        let reason = std::str::from_utf8(&payload[2..]).unwrap_or("").trim();
+        let words = if reason.is_empty() {
+            format!("localixd closed the connection ({code})")
+        } else {
+            reason.to_owned()
+        };
+        return Heard::Closed {
+            clean: code == NORMAL_CLOSE,
+            words,
+        };
+    }
+    Heard::Closed {
+        clean: true,
+        words: "localixd closed the connection".to_owned(),
     }
 }
 

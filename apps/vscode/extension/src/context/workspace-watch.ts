@@ -33,6 +33,7 @@ export class WorkspaceWatch implements vscode.Disposable {
   private counts: Counts = NO_COUNTS
   private sent: string | null = null
   private pending: ReturnType<typeof setTimeout> | undefined
+  private disposed = false
   /** The Git read asked last: an older one answering later is not taken. */
   private readonly disposables: vscode.Disposable[] = []
 
@@ -43,6 +44,7 @@ export class WorkspaceWatch implements vscode.Disposable {
   ) {}
 
   start(): void {
+    if (this.disposed) return
     this.disposables.push(
       vscode.languages.onDidChangeDiagnostics(() => this.settleProblems()),
       vscode.workspace.onDidChangeWorkspaceFolders(() => this.recountProblems()),
@@ -52,31 +54,39 @@ export class WorkspaceWatch implements vscode.Disposable {
   }
 
   dispose(): void {
+    this.disposed = true
+    this.recount.stop()
     clearTimeout(this.pending)
+    this.pending = undefined
     for (const disposable of this.disposables) disposable.dispose()
   }
 
   /** Reads the Git counts again: localixd said something changed, or a connection was made. */
   recountChanges(): void {
-    this.recount.ask()
+    if (!this.disposed) this.recount.ask()
   }
 
   private readonly recount = new OneAtATime(() =>
     this.git().then(
       ({ changes, git }) => {
+        if (this.disposed) return
         this.counts = { ...this.counts, changes, git, gitKnown: true }
         this.publish()
       },
-      (error: unknown) => this.log.debug(`counting the changes: ${describeError(error)}`),
+      (error: unknown) => {
+        if (!this.disposed) this.log.debug(`counting the changes: ${describeError(error)}`)
+      },
     ),
   )
 
   private settleProblems(): void {
+    if (this.disposed) return
     clearTimeout(this.pending)
     this.pending = setTimeout(() => this.recountProblems(), DIAGNOSTICS_SETTLE_MS)
   }
 
   private recountProblems(): void {
+    if (this.disposed) return
     this.counts = { ...this.counts, problems: readProblems() }
     this.publish()
   }
@@ -88,6 +98,7 @@ export class WorkspaceWatch implements vscode.Disposable {
 
   /** Sends the workspace when anything in it changed since the last one sent. */
   publish(): void {
+    if (this.disposed) return
     const workspace = readWorkspace(vscode.workspace.workspaceFolders, this.counts)
     const key = JSON.stringify(workspace)
     if (key === this.sent) return

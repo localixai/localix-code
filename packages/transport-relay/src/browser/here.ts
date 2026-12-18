@@ -58,7 +58,18 @@ export async function firstHere(
   return null
 }
 
-/** The device id of the machine on this computer's port, or null when none of `machines` is. */
+/** How long a loopback knock waits for the daemon's handshake reply before giving up. */
+const ANSWER_MS = 3_000
+
+const nextWithin = <T>(wait: Promise<T>, ms: number): Promise<T | null> => {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  return Promise.race([
+    wait,
+    new Promise<null>((done) => {
+      timer = setTimeout(() => done(null), ms)
+    }),
+  ]).finally(() => clearTimeout(timer))
+}
 /** The key a machine is knocked on with and what message 1 carries; null when there is none. */
 function knockWith(id: string, ask: HereAsk, log: Log | null) {
   const listed = ask.listed?.[id]
@@ -89,7 +100,7 @@ export async function machineHere(crypto: Crypto, ask: HereAsk): Promise<string 
     }
     const { first, awaiting } = await beginIk(crypto, start, knock.first)
     frames.socket.send(concat(Uint8Array.of(IK_HEADER), first).slice())
-    const reply = await frames.next()
+    const reply = await nextWithin(frames.next(), ANSWER_MS)
     frames.socket.close(1000)
     if (reply !== null) {
       if (!(reply instanceof Uint8Array)) return 'elsewhere'

@@ -182,8 +182,13 @@ test('the computers are watched: read with their revision, then held at it until
     revision: '00ff00ff00ff00ff',
   })
   expect(read.asked[0]?.url).toBe('/code/auth/computers')
-  expect(read.asked[0]?.init.signal).toBe(cancel.signal)
+  expect(read.asked[0]?.init.signal).toBeDefined()
   expect(read.asked[0]?.init.credentials).toBe('same-origin')
+  const aborted = new AbortController()
+  aborted.abort()
+  const cancelled = service(() => revision(200, '[]'))
+  await cancelled.asks.seen(null, aborted.signal)
+  expect(cancelled.asked[0]?.init.signal?.aborted).toBe(true)
   const held = service(() => revision(304, null))
   expect(await held.asks.seen('00ff00ff00ff00ff', cancel.signal)).toEqual({
     text: null,

@@ -55,3 +55,21 @@ test('a read that failed, and said so, still lets the next ask run', async () =>
   expect(said).toEqual(['git went away'])
   expect(started).toBe(2)
 })
+
+test('stop cancels queued follow-up reads and ignores later asks', async () => {
+  const finish: (() => void)[] = []
+  let started = 0
+  const reads = new OneAtATime(() => {
+    started += 1
+    return new Promise<void>((done) => {
+      finish.push(done)
+    })
+  })
+  reads.ask()
+  reads.ask()
+  reads.stop()
+  finish.shift()?.()
+  await Bun.sleep(0)
+  reads.ask()
+  expect(started).toBe(1)
+})

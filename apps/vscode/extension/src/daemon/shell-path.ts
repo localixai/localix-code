@@ -26,7 +26,8 @@ export function mergePaths(own: string, shell: string | null, separator: string)
   return [...dirs, ...extra].join(separator)
 }
 
-let cached: Promise<string> | null = null
+let resolved: string | null = null
+let inFlight: Promise<string> | null = null
 
 async function askShell(): Promise<string | null> {
   if (process.platform === 'win32') return null
@@ -35,12 +36,28 @@ async function askShell(): Promise<string | null> {
   return ran.code === 0 ? parseShellPath(ran.stdout) : null
 }
 
-/** The search `PATH`: the editor's, widened by the login shell's (asked once a run). */
+/**
+ * The search `PATH`: the editor's, widened by the login shell's. A successful shell answer is
+ * cached for the run; a timeout or failure returns the editor's `PATH` without caching so a
+ * later locate can retry once the system is less busy.
+ */
 export function searchPath(): Promise<string> {
-  cached ??= askShell()
+  if (resolved !== null) return Promise.resolve(resolved)
+  if (process.platform === 'win32') {
+    resolved = process.env['PATH'] ?? ''
+    return Promise.resolve(resolved)
+  }
+  inFlight ??= askShell()
     .catch(() => null)
-    .then((shell) => mergePaths(process.env['PATH'] ?? '', shell, delimiter))
-  return cached
+    .then((shell) => {
+      const merged = mergePaths(process.env['PATH'] ?? '', shell, delimiter)
+      if (shell !== null) resolved = merged
+      return merged
+    })
+    .finally(() => {
+      inFlight = null
+    })
+  return inFlight
 }
 
 /** The environment a child gets: the editor's, with the search `PATH` (so `node` is found). */

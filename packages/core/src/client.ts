@@ -90,6 +90,8 @@ export function init(persisted: Persisted | null, now: number): Stepped<CoreStat
       climbed: 0,
       awaiting: null,
       online: true,
+      spawnedAt: null,
+      exhausted: false,
       doubted: null,
     },
     live: {},
@@ -111,6 +113,8 @@ export function init(persisted: Persisted | null, now: number): Stepped<CoreStat
     seq: 0,
     looking: true,
     termFlow: {},
+    paneOpens: {},
+    panePendingSize: {},
     said: { status: '', persist: '' },
   }
   const tx = begin(state, now)

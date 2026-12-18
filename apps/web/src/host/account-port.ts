@@ -41,7 +41,7 @@ export interface SignedIn {
   readonly refresh: () => Promise<void>
   /** A socket to a machine opened: held open until the returned call, so the session keeps its
    *  sockets alive while one is open. */
-  readonly opened: () => () => void
+  readonly opened: () => (how?: 'auth' | 'quiet') => void
   /** Signs out: the session ended where it is held, and forgotten here. */
   readonly signOut: () => Promise<void>
 }

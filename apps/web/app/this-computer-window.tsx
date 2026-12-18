@@ -13,16 +13,12 @@
  * app's own link (`ai.localix.code://settings/remote`, `app-links.ts`) opens the first window on
  * Settings › This Computer.
  */
-import type { Intent } from '@localix-code/contracts'
 import type { PageClient } from '@localix-code/runtime'
-import { consoleLog } from '@localix-code/runtime'
-import { followEvents, goTo, routeNow } from '@localix-code/ui'
-import type { AppSettings, PageStore } from '@localix-code/ui'
+import type { AppSettings } from '@localix-code/ui'
 import type { Scope } from '@localix-code/transport-relay'
 import type { ReactNode } from 'react'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
-import { followAppLinks } from '../src/host/app-links.ts'
 import { inPlaceHere, machineLocation } from '../src/host/machine-location.ts'
 import { machineWindow } from '../src/host/machine-window.ts'
 import { inPlaceRoutePort, WarmWindowPool } from '../src/host/window-pool.ts'
@@ -33,9 +29,14 @@ import type { Platform, ThisMachine, Transport } from '../src/host/platform/port
 import type { Listed, MachineSource } from '../src/host/machine-list.ts'
 import { carriedOf, windowOf } from '../src/host/window-place.ts'
 import { appSettings } from './app-settings.ts'
-import { daemonFollower, OtherAccountAsk } from './this-machine-account.tsx'
+import { OtherAccountAsk } from './this-machine-account.tsx'
+import {
+  useOthersFollower,
+  useSignedFollower,
+  useWindowSubscriptions,
+} from './this-computer-hooks.ts'
 import type { Own } from './this-computer-list.tsx'
-import { followOthers, ThisComputerApp, daemonOthers, THIS } from './this-computer-list.tsx'
+import { ThisComputerApp, daemonOthers, THIS } from './this-computer-list.tsx'
 
 /** What the app adds to Settings where the shell takes its updates; none where it takes none. */
 function shellSettings(platform: Platform): Promise<AppSettings | null> {
@@ -98,6 +99,8 @@ export interface ThisSide {
   readonly web?: WebSide
   /** The account the app signed in to itself (the Mac's), whose account its localixd follows. */
   readonly signed?: PageAccount
+  /** Desktop-host machines hub so local windows hear wake/network events like browser windows. */
+  readonly machines?: Machines
 }
 
 /** This computer first where it is here, then the account's other machines: a browser's as its
@@ -128,48 +131,25 @@ function platformParts(platform: Platform, here: boolean, app: AppSettings | nul
 const probesOf = (platform: Platform) =>
   platform.pageProbes === null ? {} : { probes: platform.pageProbes }
 
-/** The Mac's localixd follows the app's account (signed in once, in the run the person signed
- *  the app in; another one said, not switched). Its page joins the account as every device does, by a person typing its code.
- *  Returns the window's ask to switch, where the app has an account. */
-function followSigned(
-  signed: PageAccount | undefined,
-  store: PageStore,
-  act: (intent: Intent) => void,
-  browse: (url: string) => Promise<void>,
-): ReactNode | null {
-  if (signed === undefined) return null
-  const email = () => signed.view().email ?? null
-  // The daemon's sign-in opens its page in the person's browser, where the account is open.
-  const open = (url: string) =>
-    void browse(url).catch((error: unknown) => consoleLog.warn(`${url}: ${String(error)}`))
-  const elsewhere = daemonFollower({ store, page: email, asked: signed.asked, act, open })
-  return <OtherAccountAsk other={elsewhere} page={email() ?? ''} />
+const pageDeps = (side: ThisSide) => {
+  if (side.web) {
+    return {
+      acts: side.web.account,
+      shown: side.web.account,
+      hub: { machines: side.web.machines, scope: side.web.scope },
+    }
+  }
+  return side.machines
+    ? { acts: null, hub: { machines: side.machines, scope: null } }
+    : { acts: null }
 }
 
-/** What a browser's page adds to its window: its own account, whose acts stay its own (they
- *  never sign the machine out) and which the window shows in place of the machine's; and the
- *  page's machines, which hear the network and the account's tokens. The app's adds neither. */
-const pageDeps = (web: WebSide | undefined) =>
-  web
-    ? { acts: web.account, shown: web.account, hub: { machines: web.machines, scope: web.scope } }
-    : { acts: null }
-
-/** What a browser's page does to the account's computers from the list: its request to the log
- *  brought back, a computer taken off. The app's does neither. */
 const webActs = (web: WebSide | undefined) => (web ? { join: web.join, remove: web.remove } : {})
 
-/** A key a new machine joins the account with, made by the machine in use. */
 const enrollKeyOf = (request: PageClient['request']) => () =>
   request('_ai.localix/trust/enrollKey', { label: 'Added from Localix Code' }).then(
     (made) => (made as { readonly key: string }).key,
   )
-
-/** The app's own link (a browser's Open Localix Code, `app-links.ts`) opens Settings in the first
- *  window of this Mac's own machine, which the shell brings to the front; another window stays. */
-function followLinks(platform: Platform, machine: ThisMachine | null): void {
-  if (machine === null || platform.returns === null || windowOf(location.search) !== null) return
-  followAppLinks(platform.returns, (settings) => goTo({ ...routeNow(), settings }, 'step'))
-}
 
 function buildComputerAppProps(args: {
   readonly platform: Platform
@@ -184,26 +164,12 @@ function buildComputerAppProps(args: {
   readonly openProject: (path: string, chosen?: string) => void
   readonly select: (id: string) => void
   readonly built: ReturnType<typeof machineWindow>
+  readonly over: ReactNode | null
+  readonly refresh: (() => Promise<void>) | undefined
 }) {
-  const {
-    platform,
-    side,
-    named,
-    app,
-    own,
-    others,
-    shown,
-    folder,
-    closed,
-    openProject,
-    select,
-    built,
-  } = args
-  const { machine, web } = side
+  const { platform, side, named, app, own, others, shown, folder, closed, built, over, refresh } =
+    args
   const { store, host, readers, docs, layout, asks, walk } = built
-  const over = followSigned(side.signed, store, host.act, browseOf(platform))
-  const refresh =
-    shown.id === THIS && !web && machine?.other ? followOthers(store, host.request) : undefined
   const parts = {
     store,
     readers,
@@ -214,31 +180,96 @@ function buildComputerAppProps(args: {
     agentWindow: true as const,
     folder,
     machine: shown,
-    select,
+    select: args.select,
     closed,
     enrollKey: enrollKeyOf(host.request),
-    closeProject: () => openProject(''),
+    closeProject: () => args.openProject(''),
     request: host.request,
-    openProject,
+    openProject: args.openProject,
     ...platformParts(platform, shown.id === THIS, app),
     ...(over === null ? {} : { over }),
   }
   const mine: Own = {
     entry: own,
     current: shown.id,
-    select,
+    select: args.select,
     request: host.request,
     forget: named.forget ?? null,
     self: named.self,
     others: others !== null && refresh !== undefined ? { ...others, refresh } : others,
-    account: web !== undefined,
-    ...webActs(web),
+    account: side.web !== undefined,
+    ...webActs(side.web),
   }
   return { parts, mine }
 }
 
 const none = () => () => undefined
 const nothing = () => null
+
+function acquireComputer(
+  pool: WarmWindowPool,
+  platform: Platform,
+  side: ThisSide,
+  at: {
+    readonly located: ReturnType<typeof machineLocation<Listed>>
+    readonly port: ReturnType<typeof inPlaceRoutePort>
+    readonly windowName: string | null
+    readonly carry: ReturnType<typeof carriedOf>
+  },
+) {
+  const { located, port, windowName, carry } = at
+  const where = {
+    id: located.machine.id,
+    name: located.machine.name,
+    folder: located.folder,
+    kept: located.kept,
+    closed: located.closed,
+  }
+  const hub = side.web
+    ? { machines: side.web.machines, scope: side.web.scope }
+    : side.machines
+      ? { machines: side.machines, scope: null }
+      : undefined
+  return pool.acquire({
+    at: where,
+    route: located.route,
+    port,
+    windowName,
+    hub,
+    create: () =>
+      machineWindow({
+        at: where,
+        route: { ...located.route, port },
+        connect: connectOf(side.machine, located.machine.id, side.web ?? null),
+        signOut: () => undefined,
+        ...pageDeps(side),
+        place: { name: windowName, carry },
+        walk: true,
+        ...probesOf(platform),
+      }),
+  })
+}
+
+function useWindowPool(): WarmWindowPool {
+  const poolRef = useRef<WarmWindowPool | null>(null)
+  poolRef.current ??= new WarmWindowPool()
+  useEffect(() => () => poolRef.current?.dispose(), [])
+  return poolRef.current
+}
+
+const followsDaemonOthers = (
+  located: ReturnType<typeof machineLocation<Listed>> | null,
+  side: ThisSide,
+): boolean =>
+  located !== null &&
+  located.machine.id === THIS &&
+  side.web === undefined &&
+  Boolean(side.machine?.other)
+
+const builtHandles = (built: ReturnType<typeof machineWindow> | null) =>
+  built === null
+    ? { store: null, act: null, request: null }
+    : { store: built.store, act: built.host.act, request: built.host.request }
 
 function LiveComputerWindow(props: {
   readonly platform: Platform
@@ -248,54 +279,30 @@ function LiveComputerWindow(props: {
   readonly app: AppSettings | null
 }) {
   const { platform, side, named, home, app } = props
-  const { machine, web } = side
-  const poolRef = useRef<WarmWindowPool | null>(null)
-  if (poolRef.current === null) poolRef.current = new WarmWindowPool()
+  const pool = useWindowPool()
   const [tick, setTick] = useState(0)
   const reroute = useCallback(() => setTick((n) => n + 1), [])
   const windowName = windowOf(location.search)
   const carry = tick === 0 ? carriedOf(location.search) : null
-
-  const othersSource = web?.others ?? (machine?.other ? daemonOthers : null)
-  useSyncExternalStore(othersSource?.subscribe ?? none, othersSource?.now ?? nothing)
   const { own, others, list } = listed(side, named, home)
-  const {
-    machine: shown,
-    folder,
-    kept,
-    closed,
-    route,
-    openProject,
-    select,
-  } = machineLocation(list, inPlaceHere(reroute))
-  const port = inPlaceRoutePort(reroute)
-  const at = { id: shown.id, name: shown.name, folder, kept, closed }
-  const built = poolRef.current.acquire({
-    at,
-    route,
-    port,
-    windowName,
-    hub: web ? { machines: web.machines, scope: web.scope } : undefined,
-    create: () =>
-      machineWindow({
-        at,
-        route: { ...route, port },
-        connect: connectOf(machine, shown.id, web ?? null),
-        signOut: () => undefined,
-        ...pageDeps(web),
-        place: { name: windowName, carry },
-        walk: true,
-        ...probesOf(platform),
-      }),
-  })
-  const { store } = built
-  useEffect(() => {
-    if (platform.notices === null) return undefined
-    return followEvents(store, platform.notices)
-  }, [platform.notices, store])
-  useEffect(() => {
-    followLinks(platform, machine)
-  }, [platform, machine])
+  useSyncExternalStore(others?.subscribe ?? none, others?.now ?? nothing)
+  const located = list.length > 0 ? machineLocation(list, inPlaceHere(reroute)) : null
+  const built =
+    located === null
+      ? null
+      : acquireComputer(pool, platform, side, {
+          located,
+          port: inPlaceRoutePort(reroute),
+          windowName,
+          carry,
+        })
+  const { store, act, request } = builtHandles(built)
+  const follower = useSignedFollower(side.signed, store, act, platform)
+  const refresh = useOthersFollower(followsDaemonOthers(located, side), store, request)
+  useWindowSubscriptions(platform, side.machine, store)
+  if (located === null || built === null) return null
+  const email = side.signed?.view().email ?? ''
+  const over = follower === null ? null : <OtherAccountAsk other={follower} page={email} />
   const { parts, mine } = buildComputerAppProps({
     platform,
     side,
@@ -303,12 +310,14 @@ function LiveComputerWindow(props: {
     app,
     own,
     others,
-    shown,
-    folder,
-    closed,
-    openProject,
-    select,
+    shown: located.machine,
+    folder: located.folder,
+    closed: located.closed,
+    openProject: located.openProject,
+    select: located.select,
     built,
+    over,
+    refresh,
   })
   return <ThisComputerApp parts={parts} own={mine} />
 }

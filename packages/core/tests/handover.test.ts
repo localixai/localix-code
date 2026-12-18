@@ -204,4 +204,16 @@ describe('a chat read from the daemon', () => {
     expect(driver.count('session/resume')).toBe(1)
     expect(sentText(driver)).toContain('not in the session list')
   })
+
+  test('a disconnect while reading a handed-over chat surfaces retry instead of sending on a dead link', () => {
+    const driver = opened()
+    listed(driver)
+    prompt(driver, 'k1', [handover(OTHER)])
+    expect(driver.count('session/prompt')).toBe(0)
+    driver.event({ kind: 'exited', code: 1, signal: null, stderr: 'dropped' })
+    expect(driver.count('session/prompt')).toBe(0)
+    const last = driver.view.open[SID]?.items.at(-1)
+    expect(last?.kind).toBe('notice')
+    expect(last && 'retry' in last ? last.retry : null).not.toBeNull()
+  })
 })

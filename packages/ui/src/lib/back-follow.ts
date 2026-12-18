@@ -135,7 +135,20 @@ const FINISH: { readonly [F in Follower]: (at: Following) => void } = {
     setTimeout(() => release(at), SETTLE_MS)
   },
   sheet: (at) => {
-    at.layer.addEventListener('animationend', () => release(at), { once: true })
+    let done = false
+    const finish = () => {
+      if (done) return
+      done = true
+      clearTimeout(fallback)
+      at.layer.removeEventListener('animationend', finish)
+      at.layer.removeEventListener('animationcancel', finish)
+      at.layer.removeEventListener('transitionend', finish)
+      release(at)
+    }
+    const fallback = setTimeout(finish, SETTLE_MS * 2)
+    at.layer.addEventListener('animationend', finish, { once: true })
+    at.layer.addEventListener('animationcancel', finish, { once: true })
+    at.layer.addEventListener('transitionend', finish, { once: true })
   },
 }
 

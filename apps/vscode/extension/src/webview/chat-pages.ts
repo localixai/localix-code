@@ -11,6 +11,7 @@ import { viewId } from '@localix-code/contracts'
 import * as vscode from 'vscode'
 
 import { iconThemeRoots } from '../icons/icon-themes.ts'
+import { decodeRoute } from '../persisted.ts'
 import { CHAT_VIEW } from './chat-view.ts'
 import type { Place } from './page-html.ts'
 import { pageHtml } from './page-html.ts'
@@ -58,7 +59,15 @@ export class ChatPages {
   ) {}
 
   register(): vscode.Disposable {
-    return vscode.Disposable.from(this.panelChanged, this.shown)
+    return vscode.Disposable.from(
+      this.panelChanged,
+      this.shown,
+      vscode.window.registerWebviewPanelSerializer(PANEL_TYPE, {
+        deserializeWebviewPanel: async (panel, state) => {
+          this.restorePanel(panel, decodeRoute(state) ?? { kind: 'home' })
+        },
+      }),
+    )
   }
 
   /** Draws the chat into the sidebar's view, whatever was in its webview before. */
@@ -108,8 +117,6 @@ export class ChatPages {
 
   /** Opens a chat in an editor tab, showing `route` once its page is up (`takeOpening`). */
   openPanel(route: Route, beside = false): ViewId {
-    this.panels += 1
-    const id = makeViewId(`panel-${this.runId}-${this.panels}`)
     const panel = vscode.window.createWebviewPanel(
       PANEL_TYPE,
       'Localix Code',
@@ -119,6 +126,13 @@ export class ChatPages {
       },
       { retainContextWhenHidden: true, ...this.options() },
     )
+    return this.restorePanel(panel, route)
+  }
+
+  /** Wires an editor chat panel (newly created or restored after VS Code restart). */
+  private restorePanel(panel: vscode.WebviewPanel, route: Route): ViewId {
+    this.panels += 1
+    const id = makeViewId(`panel-${this.runId}-${this.panels}`)
     // The lab's bird as localixd draws it: the light one on a dark theme, the dark one on a light.
     const media = vscode.Uri.joinPath(this.extensionUri, 'media')
     panel.iconPath = {
@@ -166,6 +180,7 @@ export class ChatPages {
     })
     panel.onDidDispose(() => {
       this.open.delete(id)
+      this.opening.delete(id)
       this.panelChanged.fire()
       this.shown.fire()
       if (this.lastPanel === id) this.lastPanel = null

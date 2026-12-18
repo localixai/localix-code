@@ -5,6 +5,22 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+### Fixed
+
+- Reconnects reliably after window focus or panel visibility changes by feeding `wake` into the
+  shared core, and fixes daemon restart ordering so `localixd stop` no longer races a premature
+  auto-respawn.
+- Prevents extension deactivation from emitting late `exited` or timer events back into the loop,
+  and stops caching timed-out login-shell `PATH` lookups.
+- Closes commit-message daemon processes cleanly on error and fails fast if the connection drops
+  before the turn finishes.
+- Registers a `WebviewPanelSerializer` for `localix.panel` so persisted chat editor tabs restore
+  cleanly across VS Code reloads, and cleans up disposed panel routes and early queues.
+- Isolates captured terminal output by terminal object reference rather than terminal name so
+  multiple terminals with the same name never overwrite or clear each other.
+- Serializes editor MCP server start/stop transitions on configuration changes and guards workspace
+  and update watchers against firing after disposal.
+
 ## [0.12.5] - 2026-12-18
 
 ### Changed

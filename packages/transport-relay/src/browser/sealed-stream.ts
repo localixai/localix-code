@@ -38,13 +38,15 @@ export function sealedStream(
   let sending: Promise<unknown> = Promise.resolve()
   void (async () => {
     for (let frame = await frames.next(); frame !== null; frame = await frames.next()) {
+      let decoded: string
       try {
         if (typeof frame === 'string') throw new Error('a text frame on a stream')
-        heard.message(UTF8.decode(await opener.open(frame)))
+        decoded = UTF8.decode(await opener.open(frame))
       } catch {
         frames.socket.close(E2E_FAILED, 'e2e_failed')
         return heard.ended(E2E_FAILED)
       }
+      heard.message(decoded)
     }
     heard.ended(frames.closed() ?? 0)
   })()

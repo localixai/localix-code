@@ -27,12 +27,15 @@ export interface DaemonDeps {
   readonly open: (transport: Transport) => Promise<void>
   /** A random draw in [0, 1) for a remote end's wait (`Math.random` when left out). */
   readonly chance?: () => number
+  /** Called right after `exited` has been fed to the core for the active attempt. */
+  readonly onExited?: (reason: unknown) => void
 }
 
-/** The core's daemon port: `start` connects, `stop` closes. */
+/** The core's daemon port: `start` connects, `stop` closes, `dispose` silences teardown. */
 export interface DaemonPort {
   start(): Promise<void>
   stop(): Promise<void>
+  dispose(): Promise<void>
 }
 
 const isEnd = (value: unknown): value is SocketEnd =>
@@ -84,8 +87,10 @@ export function daemonPort(deps: DaemonDeps): DaemonPort {
       try {
         transport = await deps.connect()
       } catch (error) {
-        if (mine === newest)
+        if (mine === newest) {
           deps.feed({ kind: 'exited', code: 1, signal: null, stderr: describeError(error) })
+          deps.onExited?.(error)
+        }
         return
       }
       if (mine !== newest) return transport.close()
@@ -98,7 +103,11 @@ export function daemonPort(deps: DaemonDeps): DaemonPort {
         void Promise.resolve()
           .then(() => opened.done)
           .catch(() => undefined)
-          .then(() => deps.feed(exitOf(reason, deps.chance ?? Math.random)))
+          .then(() => {
+            if (mine !== newest) return
+            deps.feed(exitOf(reason, deps.chance ?? Math.random))
+            deps.onExited?.(reason)
+          })
       }
       current = watched(transport, ended)
       opened.done = deps.open(current)
@@ -106,6 +115,12 @@ export function daemonPort(deps: DaemonDeps): DaemonPort {
     async stop() {
       if (current !== null) current.close()
       else newest += 1
+    },
+    async dispose() {
+      newest += 1
+      const active = current
+      current = null
+      active?.close()
     },
   }
 }

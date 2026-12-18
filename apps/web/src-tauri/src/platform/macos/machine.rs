@@ -12,22 +12,28 @@ mod find;
 mod ws;
 
 use std::collections::HashMap;
+use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use serde_json::{Value, json};
-use tauri::State;
 use tauri::ipc::Channel;
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 
 use find::Unreached;
 pub(crate) use find::login_path;
-use ws::{Heard, Writer};
+use ws::{ConnectError, Heard, Writer};
 
 use super::keeper::Keeper;
 
 type SharedWriter = Arc<Mutex<Writer>>;
-type OpenLines = Arc<Mutex<HashMap<u32, SharedWriter>>>;
+struct OpenLine {
+    owner: String,
+    writer: SharedWriter,
+    raw: UnixStream,
+}
+type OpenLines = Arc<Mutex<HashMap<u32, OpenLine>>>;
 
 /// The connections open, by the number the page knows each by.
 #[derive(Default)]
@@ -78,14 +84,36 @@ fn running(listens: bool, start: impl FnOnce() -> Result<(), Unreached>) -> Resu
     if listens { Ok(()) } else { start() }
 }
 
-/// The socket's WebSocket at `target`, with `serve` started first when none answers.
-fn connected(keeper: &Keeper, target: &str) -> Result<(ws::Reader, Writer), Unreached> {
+/// The socket's WebSocket at `target`, with `serve` started first only when no daemon listens.
+fn connected(keeper: &Keeper, target: &str) -> Result<(ws::Reader, Writer, UnixStream), Unreached> {
     let socket = find::socket().ok_or(Unreached::NoHome)?;
-    if let Ok(pair) = ws::connect(&socket, target) {
-        return Ok(pair);
+    match ws::connect(&socket, target) {
+        Ok(triple) => return Ok(triple),
+        Err(ConnectError::Upgrade(why)) => return Err(Unreached::Socket(why.to_string())),
+        Err(ConnectError::Unreachable(_)) => {}
     }
     find::start(keeper)?;
-    ws::connect(&socket, target).map_err(|why| Unreached::Socket(why.to_string()))
+    ws::connect(&socket, target).map_err(|why| match why {
+        ConnectError::Unreachable(err) | ConnectError::Upgrade(err) => {
+            Unreached::Socket(err.to_string())
+        }
+    })
+}
+
+/// Closes and removes every daemon connection owned by window `label`.
+pub(super) fn forget(app: &AppHandle, label: &str) {
+    let lines = app.state::<Lines>();
+    let dropped: Vec<OpenLine> = {
+        let mut open = lines.open.lock().unwrap_or_else(PoisonError::into_inner);
+        let ids: Vec<u32> = open
+            .iter()
+            .filter_map(|(&id, line)| (line.owner == label).then_some(id))
+            .collect();
+        ids.into_iter().filter_map(|id| open.remove(&id)).collect()
+    };
+    for line in dropped {
+        let _ = line.raw.shutdown(Shutdown::Both);
+    }
 }
 
 /// Hands each message the daemon sends to `page`, answers its pings, removes `id` from `open`
@@ -107,95 +135,123 @@ fn read_loop(
     id: u32,
     mut deliver: impl FnMut(Value) -> bool,
 ) {
-    loop {
+    let (clean, words) = loop {
         match reader.next() {
             Heard::Text(text) => {
                 if !deliver(json!({ "text": text })) {
-                    break;
+                    break (true, "the page channel closed".to_owned());
                 }
             }
             Heard::Ping(payload) => {
                 let mut writer = writer.lock().unwrap_or_else(PoisonError::into_inner);
                 if writer.pong(&payload).is_err() {
-                    break;
+                    break (false, "localixd closed the connection".to_owned());
                 }
             }
-            Heard::Closed => break,
+            Heard::Closed { clean, words } => break (clean, words),
         }
-    }
+    };
     open.lock()
         .unwrap_or_else(PoisonError::into_inner)
         .remove(&id);
-    let _ = deliver(json!({ "end": "localixd closed the connection" }));
+    let _ = deliver(json!({ "end": { "clean": clean, "words": words } }));
 }
 
 /// Opens a connection to this Mac's localixd, or through it to `machine`, another machine of the
 /// account, its messages sent on `page`: its number.
 #[tauri::command]
 pub(crate) async fn machine_open(
+    window: WebviewWindow,
     lines: State<'_, Lines>,
     keeper: State<'_, Arc<Keeper>>,
     page: Channel<Value>,
     machine: Option<String>,
 ) -> Result<u32, String> {
     let target = target(machine.as_deref())?;
+    let owner = window.label().to_owned();
+    let app = window.app_handle().clone();
     let keeper = Arc::clone(&keeper);
     let connecting = Arc::clone(&keeper);
     let opened =
         tauri::async_runtime::spawn_blocking(move || connected(&connecting, &target)).await;
-    let (reader, writer) = opened
+    let (reader, writer, raw) = opened
         .map_err(|why| why.to_string())?
         .map_err(|why| why.said())?;
+    if app.get_webview_window(&owner).is_none() {
+        let _ = raw.shutdown(Shutdown::Both);
+        return Err("window closed".to_owned());
+    }
     // A connection is a moment to bring the kept copy up to date; the next `serve` starts it.
     keeper.update_soon();
     let writer = Arc::new(Mutex::new(writer));
     let id = lines.next.fetch_add(1, Ordering::Relaxed);
     let open = Arc::clone(&lines.open);
-    open.lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .insert(id, Arc::clone(&writer));
+    open.lock().unwrap_or_else(PoisonError::into_inner).insert(
+        id,
+        OpenLine {
+            owner,
+            writer: Arc::clone(&writer),
+            raw,
+        },
+    );
     if let Err(why) = std::thread::Builder::new()
         .name(format!("this-machine-{id}"))
         .spawn(move || read(reader, &writer, &open, id, &page))
     {
-        lines
+        if let Some(line) = lines
             .open
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .remove(&id);
+            .remove(&id)
+        {
+            let _ = line.raw.shutdown(Shutdown::Both);
+        }
         return Err(why.to_string());
     }
     Ok(id)
 }
 
-/// Sends one message's text on connection `id`.
+/// Sends one message's text on connection `id`, off the AppKit main thread.
 #[tauri::command]
-pub(crate) fn machine_send(lines: State<'_, Lines>, id: u32, text: String) -> Result<(), String> {
+pub(crate) async fn machine_send(
+    lines: State<'_, Lines>,
+    id: u32,
+    text: String,
+) -> Result<(), String> {
     let writer = lines
         .open
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .get(&id)
-        .cloned();
+        .map(|line| Arc::clone(&line.writer));
     let writer = writer.ok_or("the connection to localixd is closed")?;
-    let mut writer = writer.lock().unwrap_or_else(PoisonError::into_inner);
-    writer.text(&text).map_err(|why| why.to_string())
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut writer = writer.lock().unwrap_or_else(PoisonError::into_inner);
+        writer.text(&text).map_err(|why| why.to_string())
+    })
+    .await
+    .map_err(|why| why.to_string())?
 }
 
-/// Ends connection `id`.
+/// Ends connection `id` without blocking on any stalled write or the AppKit main thread.
 #[tauri::command]
-pub(crate) fn machine_close(lines: State<'_, Lines>, id: u32) {
-    let writer = lines
+pub(crate) async fn machine_close(lines: State<'_, Lines>, id: u32) -> Result<(), String> {
+    let removed = lines
         .open
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .remove(&id);
-    if let Some(writer) = writer {
-        writer
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .close();
+    if let Some(line) = removed {
+        let _ = tauri::async_runtime::spawn_blocking(move || {
+            if let Ok(mut writer) = line.writer.try_lock() {
+                writer.close();
+            } else {
+                let _ = line.raw.shutdown(Shutdown::Both);
+            }
+        })
+        .await;
     }
+    Ok(())
 }
 
 /// This Mac's home folder, where its projects are looked for first.
@@ -211,7 +267,7 @@ mod tests {
     use std::os::unix::net::UnixStream;
     use std::sync::{Arc, Mutex};
 
-    use super::{OpenLines, Unreached, read_loop, running, target, ws};
+    use super::{OpenLine, OpenLines, Unreached, read_loop, running, target, ws};
 
     #[test]
     fn a_serve_that_listens_is_left_alone_and_one_that_does_not_is_started() {
@@ -258,9 +314,16 @@ mod tests {
     #[test]
     fn a_closed_socket_is_removed_from_open_lines() -> std::io::Result<()> {
         let (client, server) = UnixStream::pair()?;
-        let (reader, writer) = ws::over_stream(client)?;
+        let (reader, writer, raw) = ws::over_stream(client)?;
         let writer = Arc::new(Mutex::new(writer));
-        let open: OpenLines = Arc::new(Mutex::new(HashMap::from([(7, Arc::clone(&writer))])));
+        let open: OpenLines = Arc::new(Mutex::new(HashMap::from([(
+            7,
+            OpenLine {
+                owner: "main".to_owned(),
+                writer: Arc::clone(&writer),
+                raw,
+            },
+        )])));
         drop(server);
 
         let mut sent = Vec::new();
@@ -276,6 +339,7 @@ mod tests {
         );
         assert_eq!(sent.len(), 1);
         assert!(sent[0].get("end").is_some());
+        assert_eq!(sent[0]["end"]["clean"], false);
         Ok(())
     }
 }

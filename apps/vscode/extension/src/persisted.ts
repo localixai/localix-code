@@ -27,6 +27,9 @@ const route = tagged<'kind', Route>('kind', {
   session: fields({ kind: literal('session'), session }),
 })
 
+/** Decodes a persisted panel route, or null when absent or invalid. */
+export const decodeRoute = (input: unknown): Route | null => route(input)
+
 const shape = fields({
   routes: record(route),
   open: array(fields({ id: session, cwd: string, cursor: orNull(string) })),

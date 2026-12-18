@@ -29,8 +29,8 @@ function size(execution: Execution): number {
   return execution.command.length + execution.output.length
 }
 
-export class TerminalRing {
-  private readonly byTerminal = new Map<string, Execution[]>()
+export class TerminalRing<K = string> {
+  private readonly byTerminal = new Map<K, Execution[]>()
 
   constructor(
     private readonly maxExecutions: number = MAX_EXECUTIONS,
@@ -38,7 +38,7 @@ export class TerminalRing {
   ) {}
 
   /** A command started in `terminal`; returns its record, to append to and end. */
-  start(terminal: string, command: string): Execution {
+  start(terminal: K, command: string): Execution {
     const list = this.byTerminal.get(terminal) ?? []
     const execution: Execution = { command: command.trim(), output: '', exit: null, done: false }
     list.push(execution)
@@ -47,7 +47,7 @@ export class TerminalRing {
     return execution
   }
 
-  append(terminal: string, execution: Execution, chunk: string): void {
+  append(terminal: K, execution: Execution, chunk: string): void {
     execution.output += stripAnsi(chunk)
     this.trim(terminal)
   }
@@ -58,15 +58,15 @@ export class TerminalRing {
   }
 
   /** The most recent command of `terminal`, or null when none was captured. */
-  last(terminal: string): Execution | null {
+  last(terminal: K): Execution | null {
     return this.byTerminal.get(terminal)?.at(-1) ?? null
   }
 
-  forget(terminal: string): void {
+  forget(terminal: K): void {
     this.byTerminal.delete(terminal)
   }
 
-  private trim(terminal: string): void {
+  private trim(terminal: K): void {
     const list = this.byTerminal.get(terminal)
     if (list === undefined) return
     let total = list.reduce((sum, execution) => sum + size(execution), 0)

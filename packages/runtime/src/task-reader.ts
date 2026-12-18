@@ -64,7 +64,8 @@ export interface TaskReader {
 export function taskReader(request: Request): TaskReader {
   let current: { epoch: number; stop: AbortController } | null = null
   /** The signal for a read of `epoch`; a read of an older one is cancelled as this begins. */
-  const begin = (epoch: number): AbortSignal => {
+  const begin = (epoch: number): AbortSignal | null => {
+    if (current !== null && epoch < current.epoch) return null
     if (current !== null && current.epoch !== epoch) current.stop.abort()
     if (current === null || current.epoch !== epoch)
       current = { epoch, stop: new AbortController() }
@@ -72,6 +73,7 @@ export function taskReader(request: Request): TaskReader {
   }
   const settle = async <T>(epoch: number, read: (signal: AbortSignal) => Promise<TaskRead<T>>) => {
     const signal = begin(epoch)
+    if (signal === null) return { at: 'stale' } as const
     const done = await read(signal).catch((error: unknown): TaskRead<T> => ({
       at: 'failed',
       problem: problemOf(error),

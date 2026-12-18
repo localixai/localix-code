@@ -22,6 +22,8 @@ export interface DaemonOnceDeps {
   readonly log: Log
 }
 
+const KILL_AFTER_MS = 3000
+
 export function daemonOnce(deps: DaemonOnceDeps): OnceConnect {
   return async (options) => {
     const found = await deps.locate()
@@ -33,13 +35,25 @@ export function daemonOnce(deps: DaemonOnceDeps): OnceConnect {
       windowsHide: true,
       stderr: (text) => deps.log.debug(`[localixd, commit message] ${text.trimEnd()}`),
     })
-    const conn = await connect({
-      transport,
-      client: deps.client,
-      handlers: options.handlers as unknown as ClientHandlers,
-      notifications: options.notifications,
-    })
-    const acp = conn.acp as unknown as Untyped
-    return { request: (method, params) => acp.request(method, params), close: () => conn.close() }
+    try {
+      const conn = await connect({
+        transport,
+        client: deps.client,
+        handlers: options.handlers as unknown as ClientHandlers,
+        notifications: options.notifications,
+      })
+      const acp = conn.acp as unknown as Untyped
+      return {
+        request: (method, params) => acp.request(method, params),
+        ended: conn.ended,
+        close: () => {
+          conn.close()
+          transport.close({ killAfterMs: KILL_AFTER_MS })
+        },
+      }
+    } catch (error) {
+      transport.close({ killAfterMs: KILL_AFTER_MS })
+      throw error
+    }
   }
 }

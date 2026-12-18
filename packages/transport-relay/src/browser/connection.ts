@@ -89,6 +89,8 @@ export class BrowserConnection {
   private state: Connection = DISCONNECTED
   private readonly inbox = new Inbox<ConnectionEvent>()
   private held: Held = {}
+  private activeAttempt = 0
+  private initText = ''
   private readonly waiting: string[] = []
   private sending: Promise<unknown> = Promise.resolve()
 
@@ -100,7 +102,8 @@ export class BrowserConnection {
 
   /** Opens attempt `attempt` with the SDK's `initialize` as message 1's. */
   start(attempt: number, initialize: string): void {
-    this.waiting.push(initialize)
+    this.activeAttempt = attempt
+    this.initText = initialize
     this.inbox.tell({ kind: 'connect', attempt, machine: this.target.machine })
     void this.run()
   }
@@ -112,7 +115,7 @@ export class BrowserConnection {
   }
 
   close(): void {
-    this.inbox.tell({ kind: 'close', attempt: this.state.attempt })
+    this.inbox.tell({ kind: 'close', attempt: this.state.attempt || this.activeAttempt })
   }
 
   private async run(): Promise<void> {
@@ -212,13 +215,20 @@ export class BrowserConnection {
     return { noise: machine.record.noise, first: opening(log.head, initialize), answer: readAnswer }
   }
 
+  private superseded(attempt: number, route: Route): boolean {
+    return (
+      this.state.attempt !== attempt ||
+      this.state.route !== route ||
+      this.state.stage !== 'handshaking'
+    )
+  }
+
   private async handshake(attempt: number): Promise<void> {
     const { route } = this.state
     const { keys } = this.held
     const frames = this.frames(route)
-    // Kept until answered: a handshake left for the relay sends it again there.
-    const initialize = this.waiting[0] ?? ''
-    const open = keys && frames ? this.opening(initialize) : null
+    // Kept apart from `waiting`: a handshake left for the relay sends it again there.
+    const open = keys && frames ? this.opening(this.initText) : null
     if (!keys || !frames || !open)
       return this.tell({ kind: 'handshake_failed', attempt, detail: 'no attempt held', route })
     try {
@@ -247,6 +257,8 @@ export class BrowserConnection {
           detail: 'the answer carries no head',
           route,
         })
+      // Drop a late answer whose route or attempt was already superseded (e.g. local → relay).
+      if (this.superseded(attempt, route)) return
       this.held = {
         ...this.held,
         awaiting,
@@ -256,7 +268,6 @@ export class BrowserConnection {
           opener: new Opener(this.crypto, finished.receive),
         },
       }
-      this.waiting.shift()
       this.tell({ kind: 'answered', attempt, route })
     } catch (error) {
       this.tell({ kind: 'handshake_failed', attempt, detail: String(error), route })
@@ -320,14 +331,16 @@ export class BrowserConnection {
     const frames = this.frames(route)
     if (!ciphers || !frames) return
     for (let frame = await frames.next(); frame !== null; frame = await frames.next()) {
+      let decoded: string
       try {
         if (typeof frame === 'string') throw new Error('a text frame on a stream')
-        this.delivery.message(UTF8.decode(await ciphers.opener.open(frame)))
+        decoded = UTF8.decode(await ciphers.opener.open(frame))
       } catch {
         // A frame that does not open ends the stream: there is no resynchronisation.
         frames.socket.close(4400, 'e2e_failed')
         return this.tell({ kind: 'closed', attempt, code: 4400, route })
       }
+      this.delivery.message(decoded)
     }
     this.tell({ kind: 'closed', attempt, code: frames.closed() ?? 0, route })
   }

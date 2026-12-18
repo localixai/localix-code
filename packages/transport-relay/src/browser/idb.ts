@@ -85,7 +85,11 @@ export async function within<T>(
   try {
     value = await work(step)
   } catch (error) {
-    step.abort()
+    try {
+      step.abort()
+    } catch {
+      // The transaction may already have aborted or committed.
+    }
     await settled.catch(() => undefined)
     throw error
   }

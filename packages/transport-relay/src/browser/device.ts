@@ -96,8 +96,9 @@ export class BrowserDevice {
     const effects: { readonly [K in DeviceEffect['kind']]: () => void } = {
       load: () => {
         if (account)
-          void deviceKeys(this.crypto, account.scope).then(() =>
-            this.tell({ kind: 'loaded', generation }),
+          void deviceKeys(this.crypto, account.scope).then(
+            () => this.tell({ kind: 'loaded', generation }),
+            () => this.tell({ kind: 'checked', generation, checked: { as: 'storage' } }),
           )
       },
       check: () => {

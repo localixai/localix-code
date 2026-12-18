@@ -98,6 +98,8 @@ export interface AccountLens {
   readonly post: (message: HostMessage) => void
   /** Tells the window the page's account as it is now. */
   readonly tell: () => void
+  /** Stops listening for further changes of the page's account. */
+  readonly stop: () => void
 }
 
 export function accountLens(
@@ -107,9 +109,10 @@ export function accountLens(
   let machine: LocalixAccountView = NO_ACCOUNT
   const opOf = (): ViewOp => ({ op: 'account', account: merged(machine, source.view()) })
   const tell = () => post({ type: 'ops', ops: [opOf()] })
-  source.subscribe(tell)
+  const stop = source.subscribe(tell)
   return {
     tell,
+    stop,
     post: (message) => {
       // Only the view's ops carry an account.
       if (!('ops' in message)) return post(message)

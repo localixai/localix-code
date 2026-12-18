@@ -3,14 +3,14 @@
 //! running in a process group of its own, whose log says when it listens and whose end is told
 //! once. Nothing here waits on a timer except the one grace a stop gives before it kills.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::fs;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, Receiver, Sender};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError};
 use std::thread;
 use std::time::Duration;
 
@@ -24,6 +24,15 @@ const LOG_LIMIT: u64 = 2 * 1024 * 1024;
 
 /// How long a stopped server has to end before its group is killed.
 const GRACE: Duration = Duration::from_secs(5);
+
+/// Active serve process groups, notified as soon as `child.wait()` reaps them so a pending `stop`
+/// cancels its `SIGKILL` escalation instead of signaling a recycled PID.
+type AliveMap = HashMap<u32, Arc<(Mutex<bool>, Condvar)>>;
+
+fn alive() -> &'static Mutex<AliveMap> {
+    static ALIVE: OnceLock<Mutex<AliveMap>> = OnceLock::new();
+    ALIVE.get_or_init(|| Mutex::new(HashMap::new()))
+}
 
 fn spawned(command: &proot::Command, stdin: Stdio) -> io::Result<Child> {
     Command::new(&command.program)
@@ -109,11 +118,17 @@ pub fn serve(
     log: &Path,
     ended: impl FnOnce(u32, String) + Send + 'static,
 ) -> io::Result<(u32, Receiver<Said>)> {
+    // Open the log before spawning so an unwritable path never orphans a running proot process.
+    let mut file = fs::File::create(log)?;
     let mut child = spawned(command, Stdio::null())?;
     let pid = child.id();
+    let done = Arc::new((Mutex::new(false), Condvar::new()));
+    alive()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(pid, Arc::clone(&done));
     let (ready, said) = mpsc::channel();
     let tail = Arc::new(Mutex::new(VecDeque::<String>::new()));
-    let mut file = fs::File::create(log)?;
     let stderr = child.stderr.take();
     let stdout = child.stdout.take();
     let listening = ready.clone();
@@ -145,6 +160,15 @@ pub fn serve(
     });
     thread::spawn(move || {
         drop(child.wait());
+        alive()
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&pid);
+        {
+            let mut exited = done.0.lock().unwrap_or_else(PoisonError::into_inner);
+            *exited = true;
+            done.1.notify_all();
+        }
         drop(reader.join());
         let last = tail
             .lock()
@@ -157,14 +181,29 @@ pub fn serve(
     Ok((pid, said))
 }
 
-/// Asks a process group to end, and kills what is left of it after the grace.
+/// Asks a process group to end, and kills what is left of it after the grace unless it has already
+/// been reaped.
 pub fn stop(pid: u32) {
     let Some(group) = i32::try_from(pid).ok().and_then(Pid::from_raw) else {
         return;
     };
+    let Some(done) = alive()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(&pid)
+        .cloned()
+    else {
+        return;
+    };
     let _ended = kill_process_group(group, Signal::TERM);
     thread::spawn(move || {
-        thread::sleep(GRACE);
-        let _ended = kill_process_group(group, Signal::KILL);
+        let exited = done.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let (exited, _) = done
+            .1
+            .wait_timeout_while(exited, GRACE, |done| !*done)
+            .unwrap_or_else(PoisonError::into_inner);
+        if !*exited {
+            let _ended = kill_process_group(group, Signal::KILL);
+        }
     });
 }

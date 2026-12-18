@@ -15,11 +15,14 @@ import type { Crypto } from '../crypto/port.ts'
 export function relayTransport(crypto: Crypto, target: Target): Transport {
   let listener: TransportListener | null = null
   let connection: BrowserConnection | null = null
+  let closed = false
   return {
     start: (given) => {
       listener = given
+      if (closed) given.end({ kind: 'closed', detail: 'closed before start', retryAfter: null })
     },
     send: (text) => {
+      if (closed) return
       if (connection) return connection.send(text)
       connection = new BrowserConnection(crypto, target, {
         message: (arrived) => listener?.message(arrived),
@@ -27,6 +30,11 @@ export function relayTransport(crypto: Crypto, target: Target): Transport {
       })
       connection.start(1, text)
     },
-    close: () => connection?.close(),
+    close: () => {
+      if (closed) return
+      closed = true
+      if (connection) connection.close()
+      else listener?.end({ kind: 'closed', detail: 'closed before send', retryAfter: null })
+    },
   }
 }

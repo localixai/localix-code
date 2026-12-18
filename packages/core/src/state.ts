@@ -31,7 +31,7 @@ export type TermAction = 'list' | 'open' | 'attach' | 'follow' | 'scroll' | 'res
 
 /** Per-terminal in-flight scroll and resize coalescing state (`terminal-flow.ts`). */
 export interface TermFlow {
-  readonly scrolling: boolean
+  readonly scrollFlight: number
   readonly pendingScroll: number
   readonly resizing: boolean
   readonly pendingSize: { readonly cols: number; readonly rows: number } | null
@@ -120,6 +120,7 @@ export type Tag =
       readonly action: TermAction
       readonly pane?: string
       readonly id?: string
+      readonly openSeq?: number
     }
   | { readonly kind: 'watch' }
   | {
@@ -279,6 +280,10 @@ export interface Conn {
   readonly awaiting: 'network' | 'token' | null
   /** Whether the host says the network is there. */
   readonly online: boolean
+  /** When the current connection process started (ms), for handshake liveness bounds. */
+  readonly spawnedAt: number | null
+  /** Local restart backoff ran out: a later wake or network return may try again. */
+  readonly exhausted: boolean
   /** When a doubted connection must have answered (`alive.ts`), or null while none is. */
   readonly doubted: number | null
 }
@@ -365,6 +370,12 @@ export interface CoreState {
   readonly looking: boolean
   /** In-flight scroll and resize coalescing per open terminal (`terminal-flow.ts`). */
   readonly termFlow: Readonly<Record<string, TermFlow>>
+  /** Latest open call sequence per pane, so superseded terminal opens are closed on arrival. */
+  readonly paneOpens: Readonly<Record<string, number>>
+  /** Resize requested while a pane was opening or recovering, applied once it is running. */
+  readonly panePendingSize: Readonly<
+    Record<string, { readonly cols: number; readonly rows: number }>
+  >
   /** The tasks beyond the view: the machine's cursor, the lists followed, the changes sent. */
   readonly tasks: TasksCore
   /** What the last `status` and `persist` effects said, to send them only on a change. */

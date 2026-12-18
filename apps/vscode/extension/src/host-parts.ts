@@ -28,6 +28,7 @@ export function titlesOf(parts: {
   const titles = new ViewTitles({
     state: () => features.decorations.viewState(),
     sidebar: pages.sidebar(),
+    exists: (view) => hub.has(view),
     activePanel: () => pages.activePanel(),
     describe: (view, title) => pages.describe(view, title),
   })

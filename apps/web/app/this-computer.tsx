@@ -71,15 +71,25 @@ function computersOf(account: PageAccount, opened: Opened, here: string | null) 
   const resetRefresh = () => {
     list.stop()
     void list.refresh()
+    void opened.session.refresh().catch(() => undefined)
   }
-  followWake(window, () => void list.refresh())
+  const shown = () => {
+    if (pageShown(window)) resetRefresh()
+  }
+  const focused = () => {
+    void list.refresh()
+    void opened.session.refresh().catch(() => undefined)
+  }
   followHidden(window, list.stop)
-  // Mobile Chrome may resume from sleep or switch networks without firing `hidden` first, leaving
-  // an old long-poll socket hanging: abort it and read fresh immediately on online/thaw/bfcache.
+  // Mobile and minimized desktop browsers may resume from sleep or switch networks without firing
+  // `hidden` first, leaving an old long-poll socket hanging or a session keep deadline overdue:
+  // abort stale long-polls, extend the session deadline, and read fresh on wake.
   window.addEventListener('online', resetRefresh)
+  window.addEventListener('focus', focused)
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) resetRefresh()
   })
+  document.addEventListener('visibilitychange', shown)
   document.addEventListener('resume', resetRefresh)
   if (pageShown(window)) void list.refresh()
   return list
@@ -174,6 +184,16 @@ export function browserWindow(platform: Platform): Promise<ReactNode> {
   }
   // Made first: it reads an answer from the issuer in the address, then puts the address back.
   const account = webAccount(WEB_ACCOUNT, refreshed, deviceName())
+  let activeScope: Opened['session']['scope'] | null = null
+  account.subscribe(() => {
+    const now = account.opened()?.session.scope ?? null
+    if (now !== null) activeScope = now
+    else if (activeScope !== null && account.gate.view().at === 'sign_in') {
+      const gone = activeScope
+      activeScope = null
+      void machines.signedOut(gone)
+    }
+  })
   const open = (opened: Opened) => openedWindow(platform, account, opened, machines)
   return Promise.resolve(<SignInFirst account={account} self="this browser" open={open} />)
 }

@@ -164,6 +164,8 @@ export class AccountGate {
   private shown: GateView = { at: 'working' }
   private readonly listeners = new Set<(view: GateView) => void>()
   private session: SignedIn | null = null
+  private lastOpened: Opened | null = null
+  private opening: Promise<void> | null = null
   /** Gives up the request to join under way, if one is. */
   private giveUp: AbortController | null = null
   private opened: (opened: Opened) => void = () => undefined
@@ -188,6 +190,11 @@ export class AccountGate {
   /** Where the gate stands now. */
   view(): GateView {
     return this.shown
+  }
+
+  /** The currently active opened session and computer list, or null when signed out. */
+  current(): Opened | null {
+    return this.lastOpened
   }
 
   /** Hears every change of the view; returns how to stop. */
@@ -239,6 +246,7 @@ export class AccountGate {
   /** The session is over: back to the ways in, `why` said. */
   signedOut(why: string | null = null): void {
     this.session = null
+    this.lastOpened = null
     this.show({ at: 'sign_in', ways: this.deps.account.ways, refused: why })
   }
 
@@ -248,7 +256,16 @@ export class AccountGate {
   }
 
   /** One pass of the way in: open when every step goes, else stopped or signed out. */
-  async open(): Promise<void> {
+  open(): Promise<void> {
+    if (this.opening !== null) return this.opening
+    const run = this.openOnce().finally(() => {
+      if (this.opening === run) this.opening = null
+    })
+    this.opening = run
+    return run
+  }
+
+  private async openOnce(): Promise<void> {
     this.show({ at: 'working' })
     const session = await this.signedIn()
     if (session === null) return
@@ -265,6 +282,7 @@ export class AccountGate {
     if (byLog.length === 0) return this.opens(opened)
     // The window is the person's from here; joining the account goes on behind it. Nothing is
     // asked of them until the log is read and a request really goes out.
+    this.lastOpened = opened
     this.opened(opened)
     this.show({ at: 'checking' })
     const ended = await this.joins(
@@ -342,6 +360,7 @@ export class AccountGate {
   }
 
   private opens(opened: Opened): void {
+    this.lastOpened = opened
     this.show({ at: 'open' })
     this.opened(opened)
     this.inLog(opened)

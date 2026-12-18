@@ -148,6 +148,16 @@ class PageView(
     slot.visibility = View.VISIBLE
   }
 
+  /** Pauses this page's WebView while the hosting activity is backgrounded. */
+  fun pause() {
+    if (!ended) web.onPause()
+  }
+
+  /** Resumes this page's WebView when the hosting activity returns to the foreground. */
+  fun resume() {
+    if (!ended) web.onResume()
+  }
+
   /** The page ends: its view and what it holds go. */
   fun end() {
     if (ended) return

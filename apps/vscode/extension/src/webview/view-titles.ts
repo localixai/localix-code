@@ -15,6 +15,8 @@ import { allowedActions, routeIn, routeTitle } from './route-title.ts'
 export interface TitlePorts {
   readonly state: () => ViewState
   readonly sidebar: ViewId
+  /** Whether `view` is still tracked (prevents late messages from re-adding closed panels). */
+  readonly exists?: (view: ViewId) => boolean
   /** The editor tab in front, if one of ours is. */
   readonly activePanel: () => ViewId | null
   /** Sets the page's native title text (the view's description, the tab's title). */
@@ -32,7 +34,10 @@ export class ViewTitles implements HubWatcher {
   /** A message posted to `view` (null: to every page) or an intent it sent. */
   seen(view: ViewId | null, message: HostMessage | Intent): void {
     const route = routeIn(message)
-    if (route !== null && view !== null) this.routes.set(view, route)
+    const live =
+      view !== null &&
+      (view === this.ports.sidebar || this.ports.exists === undefined || this.ports.exists(view))
+    if (route !== null && live) this.routes.set(view, route)
     this.refresh()
   }
 

@@ -67,7 +67,7 @@ function snapshot(sources: MentionSources, repositories: readonly RepoSummary[])
     terminals:
       terminal === undefined
         ? []
-        : [{ name: terminal.name, last: sources.terminals.lastCommand(terminal.name) }],
+        : [{ name: terminal.name, last: sources.terminals.lastCommand(terminal) }],
     repositories,
   }
 }

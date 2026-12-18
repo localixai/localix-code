@@ -172,6 +172,7 @@ impl Keeper {
                 tell(&self.app, &kept.label, &told);
                 if gone {
                     self.kept.remove(&id);
+                    super::forget(&id);
                 }
             }
         }

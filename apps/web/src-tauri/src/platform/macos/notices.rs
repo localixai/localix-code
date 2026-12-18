@@ -158,8 +158,19 @@ pub(super) fn follow(app: &AppHandle) {
             let told = app.state::<Told>();
             let label = (told.keys.lock().ok())
                 .and_then(|held| owner(&held, &key, front.as_deref()))
-                .unwrap_or_else(|| "main".into());
+                .or_else(|| {
+                    let windows = app.webview_windows();
+                    windows
+                        .get("main")
+                        .or_else(|| windows.values().next())
+                        .map(|window| window.label().to_owned())
+                });
+            let Some(label) = label else {
+                return;
+            };
+            let _ = app.show();
             if let Some(window) = app.get_webview_window(&label) {
+                let _ = window.unminimize();
                 let shown = window.show().and_then(|()| window.set_focus());
                 if let Err(error) = shown {
                     eprintln!("the window was not brought in front for a notice: {error}");

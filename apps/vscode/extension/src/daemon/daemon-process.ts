@@ -66,6 +66,9 @@ const ENDINGS: {
 export class DaemonProcess {
   private stdio: StdioTransport | null = null
   private locating = false
+  private disposed = false
+  private held = false
+  private generation = 0
   private ended: Promise<void> = Promise.resolve()
   private readonly ring = new StderrRing()
   /** Run when no binary is found (`npx --yes localixd@<v>`); an installed binary always wins. */
@@ -73,16 +76,18 @@ export class DaemonProcess {
 
   constructor(private readonly deps: DaemonDeps) {}
 
-  /** Finds the binary and starts it, unless a process runs or is being found already. */
+  /** Finds the binary and starts it, unless a process runs, is being found, is held for a restart, or was disposed. */
   async start(): Promise<void> {
-    if (this.stdio !== null || this.locating) {
+    if (this.disposed || this.held || this.stdio !== null || this.locating) {
       this.deps.log.debug('localixd is already running; a second start is ignored')
       return
     }
     this.locating = true
+    const gen = ++this.generation
     try {
       const found = await this.deps.locate()
       const env = await childEnv()
+      if (this.disposed || this.held || gen !== this.generation) return
       if (found.found) {
         this.fallback = null
         this.launch(found.path, ['acp'], env)
@@ -130,24 +135,53 @@ export class DaemonProcess {
     return this.ended
   }
 
+  /**
+   * Stops our child first (holding `start()` so handover exits cannot race a respawn), then
+   * optionally stops the shared daemon (`localixd stop`) so the caller can feed `retry` cleanly.
+   */
+  async stopForRestart(stopShared = false): Promise<void> {
+    this.held = true
+    try {
+      await this.stop()
+      if (stopShared && !this.disposed) await this.stopShared()
+    } finally {
+      this.held = false
+    }
+  }
+
+  /** Permanently shuts down the process on deactivation without emitting `exited` back to the core. */
+  dispose(): Promise<void> {
+    this.disposed = true
+    this.generation += 1
+    const stdio = this.stdio
+    this.stdio = null
+    stdio?.close({ killAfterMs: STOP_GRACE_MS })
+    return this.ended
+  }
+
   private launch(path: string, args: readonly string[], env: NodeJS.ProcessEnv): void {
+    const gen = ++this.generation
     this.ring.clear()
     this.deps.log.info(`starting ${path} ${args.join(' ')}`)
     let resolveEnded: () => void = NOTHING
     this.ended = new Promise((resolve) => {
       resolveEnded = resolve
     })
+    let current: StdioTransport | null = null
     const report = (reason: unknown): void => {
       const end = reason as TransportEnd
       const { code, signal, why, said } = (ENDINGS[end.kind] as (end: TransportEnd) => Ending)(end)
       if (said !== null) this.ring.push(`${said}\n`)
-      this.stdio = null
+      if (this.stdio === current) this.stdio = null
       this.deps.log.info(`localixd ended: ${why}`)
-      this.deps.emit({ kind: 'exited', code, signal, stderr: this.ring.text() })
+      if (!this.disposed && gen === this.generation) {
+        this.deps.emit({ kind: 'exited', code, signal, stderr: this.ring.text() })
+      }
       resolveEnded()
     }
-    const stdio = this.spawn(path, args, env)
+    const stdio = this.spawn(path, args, env, gen)
     if (stdio === null) return report({ kind: 'failed', message: `could not start ${path}` })
+    current = stdio
     this.stdio = stdio
     // The end is told after the connection delivered what arrived before it (wire order).
     const connection: { drained: Promise<void> | null } = { drained: null }
@@ -161,6 +195,7 @@ export class DaemonProcess {
     path: string,
     args: readonly string[],
     env: NodeJS.ProcessEnv,
+    gen: number,
   ): StdioTransport | null {
     try {
       return stdioTransport({
@@ -173,7 +208,9 @@ export class DaemonProcess {
         },
         onDropped: (count) =>
           this.deps.log.error(`${count} line(s) from localixd over 64 MiB were dropped`),
-        onSpawn: () => this.deps.emit({ kind: 'spawned' }),
+        onSpawn: () => {
+          if (!this.disposed && gen === this.generation) this.deps.emit({ kind: 'spawned' })
+        },
       })
     } catch (error) {
       this.deps.log.error(`localixd: ${error instanceof Error ? error.message : String(error)}`)

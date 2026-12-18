@@ -75,6 +75,8 @@ export interface PageClientDeps {
   readonly clock?: () => number
   /** The draw in [0, 1) a reconnection's wait is jittered by; `Math.random` when not given. */
   readonly chance?: () => number
+  /** Called right after an active connection's `exited` event has been fed to the core. */
+  readonly onExited?: (reason: unknown) => void
   /**
    * Tools this client serves the agent itself: named in each session's `mcpServers` as `server`
    * (`{ type: 'acp' }`), once per chat, the daemon relaying the agent's messages to `tools` of the
@@ -188,17 +190,15 @@ function bootLoop(
   for (const event of at.queued.splice(0)) loop.feed(event)
 }
 
-export function createPageClient(deps: PageClientDeps): PageClient {
-  const { log } = deps
-  let post = deps.post
-  const forwardPost = (message: HostMessage): void => post(message)
-  const clock = deps.clock ?? Date.now
-  const { queued, into, feed } = feedQueue()
-  const notes = new HostNotes()
-  const served = new Map<string, string>()
+function createLinkStack(
+  deps: PageClientDeps,
+  feed: (event: HostEvent) => void,
+  notes: HostNotes,
+  served: Map<string, string>,
+) {
   const link = new DaemonLink({
     feed,
-    log,
+    log: deps.log,
     notes,
     client: deps.client,
     ...(deps.mcp === undefined ? {} : { mcp: chatTools(deps.mcp, served) }),
@@ -208,13 +208,32 @@ export function createPageClient(deps: PageClientDeps): PageClient {
     connect: deps.connect,
     open: (t) => link.open(t),
     ...(deps.chance ? { chance: deps.chance } : {}),
+    ...(deps.onExited ? { onExited: deps.onExited } : {}),
   })
+  return { link, daemon }
+}
+
+export function createPageClient(deps: PageClientDeps): PageClient {
+  const { log } = deps
+  let post = deps.post
+  let closed = false
+  const forwardPost = (message: HostMessage): void => {
+    if (!closed) post(message)
+  }
+  const clock = deps.clock ?? Date.now
+  const { queued, into, feed: rawFeed } = feedQueue()
+  const feed = (event: HostEvent): void => {
+    if (!closed) rawFeed(event)
+  }
+  const notes = new HostNotes()
+  const served = new Map<string, string>()
+  const { link, daemon } = createLinkStack(deps, feed, notes, served)
   const request = link.request
   const chosen = folderOf(deps.folder ?? null)
   const { roots } = chosen
   const project = new ProjectWatch(request, notes, roots, log)
   const due = oneTimer(clock, () => feed({ kind: 'due' }))
-  const setFolder = folderSetter({ request, notes, chosen, feed, follow: () => project.follow() })
+  const folder = folderSetter({ request, notes, chosen, feed, follow: () => project.follow() })
   const handlers = effectHandlers({
     feed,
     daemon,
@@ -226,8 +245,8 @@ export function createPageClient(deps: PageClientDeps): PageClient {
     status: () => undefined,
     served: (key, chat) => void served.set(key, chat),
     persist: () => undefined,
-    timer: due.arm,
-    folder: setFolder,
+    timer: (at) => due.arm(closed ? null : at),
+    folder: folder.set,
     log,
   })
   const loop = createLoop<CoreState>({
@@ -242,25 +261,31 @@ export function createPageClient(deps: PageClientDeps): PageClient {
     folder: chosen.get,
     onConnected: (listener) => notes.onConnected(listener),
   }
-  // One set of readers: what the host says it can read is what a message's chips are read by.
   const readers = deps.readers(parts)
   const answers = deps.answers({ ...parts, readers })
   const intents = intentHandlers(answers, (view, intent) => feed({ kind: 'intent', view, intent }))
-  into.feed = (event) => loop.feed(event)
+  into.feed = (event) => {
+    if (!closed) loop.feed(event)
+  }
   bootLoop(loop, deps, { clock, answers, readers, first: chosen.get(), queued })
   return {
-    act: (intent) => routeIntent(intents, deps.view, intent),
+    act: (intent) => {
+      if (!closed) routeIntent(intents, deps.view, intent)
+    },
     request,
     project,
-    setFolder,
+    setFolder: folder.set,
     hostEvent: (event) => feed(event),
     rebindPost: (next) => {
       post = next
     },
     close: async () => {
+      if (closed) return
+      closed = true
       due.arm(null)
+      folder.dispose()
       project.dispose()
-      await daemon.stop()
+      await daemon.dispose()
     },
   }
 }

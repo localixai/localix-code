@@ -18,6 +18,7 @@ objc2 = "0.6.5"
 block2 = "0.6.2"
 objc2-foundation = { version = "0.3.2", default-features = false, features = [
   "std",
+  "block2",
   "NSObject",
   "NSString",
   "NSArray",
@@ -26,6 +27,8 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = [
   "NSError",
   "NSGeometry",
   "NSKeyValueObserving",
+  "NSNotification",
+  "NSOperation",
   "NSURL",
   "NSURLRequest",
   "NSUUID",
@@ -47,6 +50,7 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
   "NSResponder",
   "NSView",
   "NSWindow",
+  "NSWorkspace",
 ] }
 # The in-app browser's pages (`src/pages`): WebKit's own view, its store, its worlds and delegates.
 objc2-web-kit = { version = "0.3.2", default-features = false, features = [

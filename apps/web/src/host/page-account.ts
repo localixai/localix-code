@@ -100,11 +100,10 @@ export function pageAccount(deps: PageAccountDeps): PageAccount {
     wake: (again) => followWake(globalThis.window, again),
   })
   const pass = () => void gate.open().finally(() => (answer = globalThis.location.href))
-  void gate.ready.then((done) => {
-    opened = done
+  gate.subscribe(() => {
+    opened = gate.current()
     tell()
   })
-  gate.subscribe(tell)
   // Where a person is stuck on the way in, Sentry hears its kind (where the build names a project).
   followStuck(gate)
   let answered = false

@@ -145,10 +145,12 @@ export const FOLD_TURN: Folds<'state_update' | 'replay_complete'> = {
   },
   replay_complete: (tx, ctx) => {
     const history = metaOf('UpdateSessionNotification', ctx.params, 'ai.localix/history')
-    const older = history?.older ?? null
+    const current = liveOf(tx, ctx.session)
+    // An incremental `_ai.localix/after` replay omits `ai.localix/history`: keep what was known.
+    const older = history !== null ? (history.older ?? null) : (current?.older ?? null)
     setLive(tx, ctx.session, (live) => ({ older, turnCursor: ctx.cursor ?? live.cursor }))
     meta(tx, ctx.session, { open: 'live', history: older ? 'more' : 'complete' })
-    const current = tx.state.view.open[ctx.session]?.turn.state
-    if (current === 'idle') finalize(tx, ctx.session, ctx.at)
+    const currentTurn = tx.state.view.open[ctx.session]?.turn.state
+    if (currentTurn === 'idle') finalize(tx, ctx.session, ctx.at)
   },
 }

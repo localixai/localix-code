@@ -37,15 +37,28 @@ export class Keeper {
     this.cancel = this.deps.at(this.due(), () => void this.keep())
   }
 
-  /** A socket opened: kept open until the returned call, said once. */
-  opened(): () => void {
+  /** A socket opened: kept open until the returned call, said once. Pass `'auth'` when the relay
+   *  closed the socket for authentication expiry (so clock skew never blocks recovery), or
+   *  `'quiet'` when the client itself tore down the host. */
+  opened(): (how?: 'auth' | 'quiet') => void {
     this.open += 1
     let ended = false
-    return () => {
+    return (how) => {
       if (ended) return
       ended = true
-      this.open -= 1
-      if (this.deadline !== null && this.deps.now() >= this.due()) this.deps.lapsed()
+      this.open = Math.max(0, this.open - 1)
+      if (how === 'quiet') return
+      if (how === 'auth' || (this.deadline !== null && this.deps.now() >= this.due())) {
+        this.deps.lapsed()
+      }
+    }
+  }
+
+  /** Re-checks the deadline on page wake/resume in case the browser throttled the timer while
+   *  backgrounded; extends the deadline immediately if overdue. */
+  wake(): void {
+    if (this.open > 0 && this.deadline !== null && this.deps.now() >= this.due()) {
+      void this.keep()
     }
   }
 

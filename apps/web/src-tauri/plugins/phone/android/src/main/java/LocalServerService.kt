@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.util.Log
 import androidx.core.content.ContextCompat
 import app.tauri.plugin.Invoke
 
@@ -41,6 +42,12 @@ class LocalServerService : Service() {
     } else {
       startForeground(ID, notification)
     }
+    // If every holder let go while startForegroundService was in flight, stop cleanly after
+    // fulfilling startForeground so Android never throws ForegroundServiceDidNotStartInTimeException.
+    if (synchronized(held) { held.isEmpty() }) {
+      stopSelf(startId)
+      return START_NOT_STICKY
+    }
     if (wake == null) {
       val power = getSystemService(PowerManager::class.java)
       wake = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "localix:server").apply {
@@ -52,7 +59,7 @@ class LocalServerService : Service() {
   }
 
   override fun onDestroy() {
-    wake?.release()
+    wake?.let { if (it.isHeld) it.release() }
     wake = null
     super.onDestroy()
   }
@@ -89,6 +96,7 @@ class LocalServerService : Service() {
     const val TEXT = "text"
     /** The holder of the service: the servers. */
     const val SERVERS = "servers"
+    private const val TAG = "LocalServerService"
     private const val STOP = "ai.localix.code.phone.STOP_SERVERS"
     private const val CHANNEL = "servers"
     private const val ID = 7787
@@ -113,7 +121,13 @@ class LocalServerService : Service() {
         context.stopService(service)
       } else {
         service.putExtra(TEXT, words)
-        ContextCompat.startForegroundService(context, service)
+        try {
+          ContextCompat.startForegroundService(context, service)
+        } catch (error: Exception) {
+          // Android 12+ throws ForegroundServiceStartNotAllowedException if a start arrives
+          // while backgrounded; log instead of crashing the process.
+          Log.w(TAG, "could not start foreground service", error)
+        }
       }
     }
   }

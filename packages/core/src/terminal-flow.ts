@@ -18,7 +18,7 @@ import type { Tx } from './tx.ts'
 const MAX_PENDING_SCROLL = 10_000
 
 const IDLE: TermFlow = {
-  scrolling: false,
+  scrollFlight: 0,
   pendingScroll: 0,
   resizing: false,
   pendingSize: null,
@@ -64,17 +64,17 @@ const clampScroll = (rows: number): number =>
 export function queueScroll(tx: Tx, pane: string, id: string, by: number | null): void {
   const flow = flowOf(tx, id)
   if (by === null) {
-    setFlow(tx, id, { ...flow, scrolling: true, pendingScroll: 0 })
+    setFlow(tx, id, { ...flow, scrollFlight: flow.scrollFlight + 1, pendingScroll: 0 })
     ask(tx, '_ai.localix/terminals/scrollTo', { terminalId: id }, { action: 'scroll', pane, id })
     return
   }
   const delta = Math.trunc(by)
   if (delta === 0) return
-  if (flow.scrolling) {
+  if (flow.scrollFlight > 0) {
     setFlow(tx, id, { ...flow, pendingScroll: clampScroll(flow.pendingScroll + delta) })
     return
   }
-  setFlow(tx, id, { ...flow, scrolling: true, pendingScroll: 0 })
+  setFlow(tx, id, { ...flow, scrollFlight: 1, pendingScroll: 0 })
   ask(
     tx,
     '_ai.localix/terminals/scroll',
@@ -114,13 +114,18 @@ export function queueResize(
 export function onScrollSettled(tx: Tx, pane: string, id: string): void {
   const flow = tx.state.termFlow[id]
   if (flow === undefined) return
+  const remaining = Math.max(0, flow.scrollFlight - 1)
+  if (remaining > 0) {
+    setFlow(tx, id, { ...flow, scrollFlight: remaining })
+    return
+  }
   if (flow.pendingScroll !== 0 && showing(tx, id).length > 0) {
     const by = flow.pendingScroll
-    setFlow(tx, id, { ...flow, scrolling: true, pendingScroll: 0 })
+    setFlow(tx, id, { ...flow, scrollFlight: 1, pendingScroll: 0 })
     ask(tx, '_ai.localix/terminals/scroll', { terminalId: id, by }, { action: 'scroll', pane, id })
     return
   }
-  setFlow(tx, id, { ...flow, scrolling: false, pendingScroll: 0 })
+  setFlow(tx, id, { ...flow, scrollFlight: 0, pendingScroll: 0 })
 }
 
 /** Flushes the latest pending resize once the in-flight resize for `id` settles. */

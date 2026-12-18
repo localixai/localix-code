@@ -25,7 +25,7 @@ const TAIL_TURNS = 20
 /** Maximum number of hot open sessions kept in memory before evicting oldest idle unpinned ones. */
 const MAX_OPEN_SESSIONS = 8
 
-function touchOpen(tx: Tx, id: SessionId): void {
+export function touchOpen(tx: Tx, id: SessionId): void {
   const next = tx.state.openOrder.filter((entry) => entry !== id)
   next.push(id)
   tx.state = { ...tx.state, openOrder: next }
@@ -48,7 +48,7 @@ function isPinned(tx: Tx, id: SessionId): boolean {
   return PINNED_TURN[view.turn.state] || view.asks.length > 0
 }
 
-function evictOverflow(tx: Tx): void {
+export function evictOverflow(tx: Tx): void {
   while (Object.keys(tx.state.live).length > MAX_OPEN_SESSIONS) {
     const victim = tx.state.openOrder.find((id) => id in tx.state.live && !isPinned(tx, id))
     if (!victim) return
@@ -146,8 +146,13 @@ export function onResumed(tx: Tx, id: SessionId, result: unknown): void {
   })
 }
 
+/** JSON-RPC errors where retrying `session/resume` cannot succeed (not offered or gone). */
+const PERMANENT_RESUME: ReadonlySet<number> = new Set([-32601, -32002])
+
 export function onResumeFailed(tx: Tx, id: SessionId, error: CallError): void {
-  meta(tx, id, { open: 'live', history: 'complete' })
+  if (!PERMANENT_RESUME.has(error.code)) setLive(tx, id, () => ({ resumed: false }))
+  const history = liveOf(tx, id)?.older ? 'more' : 'complete'
+  meta(tx, id, { open: 'live', history })
   refusedOpen(tx, id, error)
 }
 
@@ -171,7 +176,7 @@ export function onHistory(tx: Tx, id: SessionId, result: unknown): void {
 }
 
 export function onHistoryFailed(tx: Tx, id: SessionId, error: CallError): void {
-  meta(tx, id, { history: 'complete' })
+  meta(tx, id, { history: liveOf(tx, id)?.older ? 'more' : 'complete' })
   refused(tx, 'Older history could not be read', id, error)
 }
 
@@ -198,8 +203,26 @@ export function detachAll(tx: Tx): void {
   tx.state = { ...tx.state, asks: {} }
   dropAccessAsks(tx)
   dropSignInTerminal(tx)
-  if (tx.state.view.agents.asking || tx.state.view.agents.waiting)
-    emit(tx, { op: 'agents', agents: { ...tx.state.view.agents, asking: null, waiting: null } })
+  const { agents } = tx.state.view
+  const staleAgents =
+    agents.asking !== null ||
+    agents.waiting !== null ||
+    agents.preparing.length > 0 ||
+    Object.keys(agents.busy).length > 0 ||
+    agents.catalog === 'loading'
+  if (staleAgents) {
+    emit(tx, {
+      op: 'agents',
+      agents: {
+        ...agents,
+        asking: null,
+        waiting: null,
+        busy: {},
+        preparing: [],
+        ...(agents.catalog === 'loading' ? { catalog: 'idle' as const } : {}),
+      },
+    })
+  }
 }
 
 /** `_ai.localix/session/gap`: after a restart or expiry the whole history follows again. */
@@ -210,7 +233,27 @@ export function onGap(tx: Tx, params: unknown): void {
   const view = id ? tx.state.view.open[id] : undefined
   if (!id || !view) return
   log(tx, 'info', `session ${id} skipped updates (${reason ?? '?'})`)
-  if (reason === 'behind') return
-  emit(tx, { op: 'session.open', session: { ...view, items: [], open: 'replaying' } })
+  if (reason === 'behind') {
+    if (tx.state.conn.greeted) resume(tx, id)
+    return
+  }
+  const asks = Object.fromEntries(
+    Object.entries(tx.state.asks).filter(([, ask]) => ask.session !== id),
+  ) as typeof tx.state.asks
+  tx.state = { ...tx.state, asks }
+  emit(tx, {
+    op: 'session.open',
+    session: {
+      ...view,
+      items: [],
+      asks: [],
+      plan: [],
+      subagents: [],
+      background: [],
+      suggestions: [],
+      history: 'loading',
+      open: 'replaying',
+    },
+  })
   setLive(tx, id, (live) => ({ ...newLive(live.cwd), resumed: true, sent: live.sent }))
 }

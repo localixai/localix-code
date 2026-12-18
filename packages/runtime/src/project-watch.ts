@@ -11,7 +11,7 @@ import { describeError } from './log.ts'
 
 export class ProjectWatch {
   private watched = new Set<string>()
-  private readonly stops: (() => void)[] = []
+  private readonly stops = new Set<() => void>()
 
   constructor(
     private readonly request: Request,
@@ -19,7 +19,7 @@ export class ProjectWatch {
     private readonly folders: () => readonly string[],
     private readonly log: Log,
   ) {
-    this.stops.push(
+    this.stops.add(
       notes.onConnected(() => {
         this.watched = new Set()
         void this.follow()
@@ -29,15 +29,23 @@ export class ProjectWatch {
 
   /** Hears each connection made: what was read before it (or before a drop) is read again. */
   onReached(listener: () => void): () => void {
-    const stop = this.notes.onConnected(listener)
-    this.stops.push(stop)
+    const raw = this.notes.onConnected(listener)
+    const stop = () => {
+      this.stops.delete(stop)
+      raw()
+    }
+    this.stops.add(stop)
     return stop
   }
 
   /** Hears every change localixd reports in the folders; returns how to stop. */
   onChanged(listener: (note: FilesChangedNotification) => void): () => void {
-    const stop = this.notes.onFilesChanged(listener)
-    this.stops.push(stop)
+    const raw = this.notes.onFilesChanged(listener)
+    const stop = () => {
+      this.stops.delete(stop)
+      raw()
+    }
+    this.stops.add(stop)
     return stop
   }
 
@@ -48,23 +56,27 @@ export class ProjectWatch {
     const added = [...now].filter((root) => !this.watched.has(root))
     this.watched = now
     await Promise.all([
-      ...gone.map((root) => this.ask('_ai.localix/files/unwatch', root)),
-      ...added.map((root) => this.ask('_ai.localix/files/watch', root)),
+      ...gone.map((root) => this.ask('_ai.localix/files/unwatch', root, now)),
+      ...added.map((root) => this.ask('_ai.localix/files/watch', root, now)),
     ])
   }
 
   dispose(): void {
-    for (const stop of this.stops.splice(0)) stop()
+    for (const stop of this.stops) stop()
+    this.stops.clear()
   }
 
   private async ask(
     method: '_ai.localix/files/watch' | '_ai.localix/files/unwatch',
     root: string,
+    generation: Set<string>,
   ): Promise<void> {
     try {
       await this.request(method, { root })
     } catch (error) {
-      if (method === '_ai.localix/files/watch') this.watched.delete(root)
+      if (method === '_ai.localix/files/watch' && this.watched === generation) {
+        this.watched.delete(root)
+      }
       this.log.warn(
         `${method === '_ai.localix/files/watch' ? 'watching' : 'unwatching'} ${root}: ${describeError(error)}`,
       )
