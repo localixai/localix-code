@@ -25,6 +25,8 @@ localixd-files = { path = "../files" }
 localixd-fs = { path = "../fs" }
 localixd-git = { path = "../git" }
 localixd-link = { path = "../link" }
+# Sans-IO MCP protocol and computer tools catalog (`localixd mcp`, R2, P1).
+localixd-mcp = { path = "../mcp" }
 localixd-trust = { path = "../trust" }
 localixd-http = { path = "../http" }
 localixd-harness = { path = "../harness" }

@@ -6,6 +6,15 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Added
+- `localixd mcp [--machine <machine>] [--local-only] [--tools <core|full>]`: a Model Context
+  Protocol server over stdio (supporting both the stateless `2026-07-28` revision and legacy
+  revisions back to `2024-11-05`) that exposes this computer and every other computer of the
+  signed-in account end-to-end encrypted through `localixd serve` and the Localix relay. Exposes
+  `list_computers`, `shell`, `read_file`, `write_file`, `edit_file`, `list_directory` and
+  `system_info` by default, plus persistent interactive terminals and read-only git inspection with
+  `--tools full`, enforced by each machine's `access.toml`.
+
 ## [0.11.3] - 2026-12-18
 
 ### Changed

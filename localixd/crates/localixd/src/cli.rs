@@ -31,6 +31,8 @@ pub enum Command {
         /// Another machine of the account, reached through `localixd serve`.
         machine: Option<String>,
     },
+    /// `mcp [--machine <machine>] [--local-only] [--tools <core|full>]`.
+    Mcp(crate::mcp_stdio::McpFlags),
     /// `stop`.
     Stop,
     /// `browsers [--remove]`.
@@ -214,6 +216,7 @@ fn dispatch(command: Command) -> ExitCode {
             };
             crate::serve::run(mode, &ListenFlags::default())
         }
+        Command::Mcp(flags) => crate::mcp_stdio::run(flags),
         Command::Stop => crate::stop::run(),
         Command::Browsers { remove } => crate::browsers::run(remove),
         Command::Harnesses { json } => crate::listing::run(json),

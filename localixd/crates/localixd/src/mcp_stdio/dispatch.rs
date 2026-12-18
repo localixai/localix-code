@@ -1,0 +1,155 @@
+//! Implements [`localixd_mcp::Tools`] over [`PoolHandle`]: validates tool arguments, resolves
+//! the target computer (this machine or a remote machine over E2E Noise), executes the call, and
+//! evicts broken connections automatically.
+
+use std::fmt::Write as _;
+
+use localixd_mcp::catalog::{self, Invocation, Refusal, ToolSet};
+use localixd_mcp::{Calling, Progress, Tool, ToolCall, ToolResult, Tools, UnknownTool};
+
+use super::client::RpcCallError;
+use super::pool::{PoolHandle, Target};
+use super::{files, git, shell, terminals};
+
+/// MCP tool provider backed by `localixd serve` and the Localix relay.
+pub(crate) struct DaemonTools {
+    pool: PoolHandle,
+    tools: ToolSet,
+    multi_computer: bool,
+}
+
+impl DaemonTools {
+    #[must_use]
+    pub(crate) const fn new(pool: PoolHandle, tools: ToolSet, multi_computer: bool) -> Self {
+        Self {
+            pool,
+            tools,
+            multi_computer,
+        }
+    }
+
+    async fn execute(
+        &self,
+        call: ToolCall,
+        progress: Option<&Progress<'_>>,
+    ) -> Result<ToolResult, UnknownTool> {
+        let routed = match catalog::invocation(&call, self.tools, self.multi_computer) {
+            Ok(routed) => routed,
+            Err(Refusal::UnknownTool) => return Err(UnknownTool),
+            Err(Refusal::BadArguments(why)) => return Ok(ToolResult::error(why)),
+        };
+        if routed.invocation == Invocation::ListComputers {
+            return Ok(match self.pool.list_computers().await {
+                Ok(text) => ToolResult::text(text),
+                Err(why) => ToolResult::error(why),
+            });
+        }
+        let target = match self.pool.resolve(routed.computer).await {
+            Ok(target) => target,
+            Err(why) => return Ok(ToolResult::error(why)),
+        };
+        let outcome = run_on(&target, routed.invocation, progress).await;
+        match outcome {
+            Ok(result) => Ok(result),
+            Err(error) => {
+                if error.disconnected {
+                    self.pool.evict(target.device_id);
+                }
+                Ok(ToolResult::error(error.message))
+            }
+        }
+    }
+}
+
+impl Tools for DaemonTools {
+    fn list(&self) -> Vec<Tool> {
+        catalog::definitions(self.tools, self.multi_computer)
+    }
+
+    fn call<'a>(&'a self, call: ToolCall, progress: Option<&'a Progress<'a>>) -> Calling<'a> {
+        Box::pin(self.execute(call, progress))
+    }
+}
+
+async fn run_on(
+    target: &Target,
+    invocation: Invocation,
+    progress: Option<&Progress<'_>>,
+) -> Result<ToolResult, RpcCallError> {
+    match invocation {
+        Invocation::ListComputers => Ok(ToolResult::error("unexpected list_computers dispatch")),
+        Invocation::SystemInfo => Ok(ToolResult::text(format_system_info(target))),
+        Invocation::Shell {
+            command,
+            cwd,
+            timeout_secs,
+        } => shell::run(target, &command, cwd.as_deref(), timeout_secs, progress).await,
+        Invocation::ReadFile {
+            path,
+            offset,
+            limit,
+        } => files::read(target, &path, offset, limit).await,
+        Invocation::WriteFile { path, content } => files::write(target, &path, &content).await,
+        Invocation::EditFile {
+            path,
+            old_text,
+            new_text,
+            replace_all,
+        } => files::edit(target, &path, &old_text, &new_text, replace_all).await,
+        Invocation::ListDirectory { path } => files::list(target, &path).await,
+        Invocation::TerminalOpen {
+            cwd,
+            command,
+            cols,
+            rows,
+        } => terminals::open(target, cwd.as_deref(), command.as_deref(), cols, rows).await,
+        Invocation::TerminalInput {
+            terminal_id,
+            text,
+            key,
+            ctrl,
+        } => terminals::input(target, &terminal_id, text.as_deref(), key.as_deref(), ctrl).await,
+        Invocation::TerminalWait {
+            terminal_id,
+            kind,
+            timeout_secs,
+        } => terminals::wait(target, &terminal_id, kind, timeout_secs).await,
+        Invocation::TerminalRead {
+            terminal_id,
+            history,
+            lines,
+        } => terminals::read(target, &terminal_id, history, lines).await,
+        Invocation::TerminalList => terminals::list(target).await,
+        Invocation::TerminalClose { terminal_id } => terminals::close(target, &terminal_id).await,
+        Invocation::GitStatus { path } => git::status(target, &path).await,
+        Invocation::GitDiff { path, staged, base } => {
+            git::diff(target, &path, staged, base.as_deref()).await
+        }
+        Invocation::GitLog { path, limit } => git::log(target, &path, limit).await,
+    }
+}
+
+fn format_system_info(target: &Target) -> String {
+    let info = &target.info;
+    let mut out = String::new();
+    let _infallible = writeln!(out, "name: {}", info.name.as_str());
+    let _infallible = writeln!(out, "hostname: {}", info.hostname);
+    match &info.os_name {
+        Some(pretty) => {
+            let _infallible = writeln!(out, "os: {} ({pretty})", info.os);
+        }
+        None => {
+            let _infallible = writeln!(out, "os: {}", info.os);
+        }
+    }
+    let _infallible = writeln!(out, "kernel: {}", info.kernel);
+    let _infallible = writeln!(out, "arch: {}", info.arch);
+    let _infallible = writeln!(out, "cpus: {}", u64::from(info.cpus));
+    let mib = u64::from(info.memory) / (1024 * 1024);
+    let _infallible = writeln!(out, "memory_mib: {mib}");
+    if let Some(home) = &info.home {
+        let _infallible = writeln!(out, "home: {home}");
+    }
+    let _infallible = write!(out, "localixd: {}", info.daemon.version);
+    out
+}

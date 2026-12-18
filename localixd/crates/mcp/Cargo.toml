@@ -1,0 +1,18 @@
+# The Model Context Protocol (2026-07-28 and legacy revisions back to 2024-11-05) and the
+# computer tools catalog, sans I/O (AGENTS.md R2, P1). Layer 1: depends on no crate of ours and
+# only on `serde_json`.
+[package]
+name = "localixd-mcp"
+description = "Sans-IO Model Context Protocol server and tool catalog for localixd."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Every MCP message, tool schema and argument map is JSON.
+serde_json.workspace = true
+
+[lints]
+workspace = true

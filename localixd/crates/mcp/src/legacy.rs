@@ -1,0 +1,42 @@
+//! Requests of the legacy era (`2025-11-25` and earlier): `initialize` agrees on a revision, then
+//! the requests come bare.
+
+use serde_json::{Value, json};
+
+use crate::error::{RpcError, result};
+use crate::message::Request;
+use crate::serve::{Body, Notify, Server, call_tool};
+use crate::tool::Tool;
+use crate::version::{LEGACY, is_legacy};
+
+pub(crate) async fn answer(server: &Server<'_>, request: &Request, notify: &Notify<'_>) -> Body {
+    let answered = match request.method.as_str() {
+        "initialize" => Ok(initialize(server, request)),
+        "ping" => Ok(json!({})),
+        "tools/list" => {
+            let tools: Vec<Value> = server.tools.list().iter().map(Tool::to_json).collect();
+            Ok(json!({ "tools": tools }))
+        }
+        "tools/call" => call_tool(server, request, notify).await.map(Value::Object),
+        other => Err(RpcError::method_not_found(other)),
+    };
+    Body::Reply(match answered {
+        Ok(value) => result(&request.id, value),
+        Err(error) => error.reply(Some(&request.id)),
+    })
+}
+
+/// The handshake: the client's revision when this server speaks it, else the newest legacy one.
+fn initialize(server: &Server<'_>, request: &Request) -> Value {
+    let asked = request
+        .params
+        .get("protocolVersion")
+        .and_then(Value::as_str);
+    let version = asked.filter(|v| is_legacy(v)).unwrap_or(LEGACY[0]);
+    json!({
+        "protocolVersion": version,
+        "capabilities": server.info.capabilities(),
+        "serverInfo": server.info.to_json(),
+        "instructions": server.info.instructions,
+    })
+}

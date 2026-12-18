@@ -1657,6 +1657,7 @@ dependencies = [
  "localixd-harness",
  "localixd-http",
  "localixd-link",
+ "localixd-mcp",
  "localixd-os",
  "localixd-process",
  "localixd-registry",
@@ -1910,6 +1911,13 @@ dependencies = [
  "thiserror",
  "voprf",
  "zeroize",
+]
+
+[[package]]
+name = "localixd-mcp"
+version = "0.11.3"
+dependencies = [
+ "serde_json",
 ]
 
 [[package]]
