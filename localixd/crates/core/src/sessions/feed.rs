@@ -58,10 +58,14 @@ fn send_kept(world: &mut World, conn: ConnId, folder: &str, json: &str) {
 impl Sessions {
     /// The session's stream, made with a fresh epoch when it has none.
     pub(super) fn ensure_stream(&mut self, world: &mut World, id: &SessionId) {
-        self.streams
-            .ensure(id, || epoch_of(world.random(), world.random()));
-        let live = &self.live;
-        self.streams.trim_empty(|other| live.get(other).is_some());
+        if self
+            .streams
+            .ensure(id, || epoch_of(world.random(), world.random()))
+        {
+            let live = &self.live;
+            self.streams
+                .trim_empty(live.len(), |other| live.get(other).is_some());
+        }
     }
 
     /// Makes `conn` a watcher of the session from where it starts: what the stream keeps since,

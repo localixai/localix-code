@@ -193,3 +193,30 @@ fn a_turn_folded_into_the_book_keeps_what_was_said_without_cursors() {
     assert_eq!(folded["update"]["_meta"]["ai.localix/place"]["turn"], "1");
     assert!(stream.whole());
 }
+
+#[test]
+fn trim_empty_skips_when_all_streams_are_live_and_evicts_idle_tombstones() {
+    let mut streams = Streams::new(STREAM_LIMITS);
+    for i in 0..4_200u64 {
+        let id = SessionId::new(format!("s-{i:04}"));
+        assert!(streams.ensure(&id, || epoch_of(1, i)));
+    }
+    let mut probed = 0usize;
+    streams.trim_empty(4_200, |_| {
+        probed += 1;
+        true
+    });
+    assert_eq!(probed, 0, "live-only tables must not be scanned");
+
+    let live_id = SessionId::new("s-0000".into());
+    streams.trim_empty(1, |id| id == &live_id);
+    assert!(streams.get(&live_id).is_some(), "live stream stays");
+    assert!(
+        streams.get(&SessionId::new("s-0001".into())).is_none(),
+        "idle tombstones past the cap are evicted"
+    );
+    assert!(
+        streams.get(&SessionId::new("s-4199".into())).is_some(),
+        "half the tombstone window stays warm"
+    );
+}

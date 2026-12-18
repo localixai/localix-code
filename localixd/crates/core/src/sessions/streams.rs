@@ -58,6 +58,8 @@ const MAX_EMPTY_STREAMS: usize = 4_096;
 pub(crate) struct Streams {
     by_id: BTreeMap<SessionId, Stream>,
     total: usize,
+    /// Number of entries in `by_id` currently holding `0` buffered bytes.
+    empty: usize,
     limits: Limits,
 }
 
@@ -72,6 +74,7 @@ impl Streams {
         Self {
             by_id: BTreeMap::new(),
             total: 0,
+            empty: 0,
             limits,
         }
     }
@@ -85,12 +88,15 @@ impl Streams {
         self.total
     }
 
-    /// Makes the session's stream with `epoch` if it has none.
-    pub(crate) fn ensure(&mut self, id: &SessionId, epoch: impl FnOnce() -> Epoch) {
-        if !self.by_id.contains_key(id) {
-            self.by_id
-                .insert(id.clone(), Stream::new(epoch(), self.limits, false));
+    /// Makes the session's stream with `epoch` if it has none; returns whether one was inserted.
+    pub(crate) fn ensure(&mut self, id: &SessionId, epoch: impl FnOnce() -> Epoch) -> bool {
+        if self.by_id.contains_key(id) {
+            return false;
         }
+        self.by_id
+            .insert(id.clone(), Stream::new(epoch(), self.limits, false));
+        self.empty += 1;
+        true
     }
 
     /// A stream for a session made just now: it holds the session's whole history.
@@ -98,34 +104,40 @@ impl Streams {
         self.drop(id);
         self.by_id
             .insert(id.clone(), Stream::new(epoch, self.limits, true));
+        self.empty += 1;
     }
 
     /// Forgets the session's stream.
     pub(crate) fn drop(&mut self, id: &SessionId) {
         if let Some(stream) = self.by_id.remove(id) {
+            if stream.bytes() == 0 {
+                self.empty = self.empty.saturating_sub(1);
+            }
             self.total -= stream.bytes();
         }
     }
 
-    /// Evicts empty, non-live stream tombstones once `by_id` grows past [`MAX_EMPTY_STREAMS`] (S6).
-    pub(crate) fn trim_empty(&mut self, is_live: impl Fn(&SessionId) -> bool) {
-        if self.by_id.len() <= MAX_EMPTY_STREAMS {
+    /// Evicts empty, non-live stream tombstones once idle empty entries pass [`MAX_EMPTY_STREAMS`]
+    /// (S6). Amortizes eviction down to `MAX_EMPTY_STREAMS / 2` so steady-state inserts stay O(1).
+    pub(crate) fn trim_empty(
+        &mut self,
+        live_count: usize,
+        mut is_live: impl FnMut(&SessionId) -> bool,
+    ) {
+        let idle_empty = self.empty.saturating_sub(live_count);
+        if idle_empty <= MAX_EMPTY_STREAMS {
             return;
         }
-        let mut excess = self.by_id.len() - MAX_EMPTY_STREAMS;
+        let target_evict = idle_empty.saturating_sub(MAX_EMPTY_STREAMS / 2);
         let victims: Vec<SessionId> = self
             .by_id
             .iter()
             .filter(|(id, stream)| stream.bytes() == 0 && !is_live(id))
-            .take(excess)
+            .take(target_evict)
             .map(|(id, _)| id.clone())
             .collect();
         for victim in victims {
             self.drop(&victim);
-            excess = excess.saturating_sub(1);
-            if excess == 0 {
-                break;
-            }
         }
     }
 
@@ -144,6 +156,11 @@ impl Streams {
         let before = stream.bytes();
         let result = change(stream);
         let after = stream.bytes();
+        match (before == 0, after == 0) {
+            (true, false) => self.empty = self.empty.saturating_sub(1),
+            (false, true) => self.empty += 1,
+            _ => {}
+        }
         self.total = (self.total + after).saturating_sub(before);
         if self.total > self.limits.total_bytes {
             self.trim();
@@ -168,6 +185,9 @@ impl Streams {
                 let Some(freed) = largest.shed() else { break };
                 self.total = self.total.saturating_sub(freed);
                 progressed = true;
+            }
+            if largest.bytes() == 0 {
+                self.empty += 1;
             }
             if !progressed {
                 return;

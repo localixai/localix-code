@@ -226,6 +226,9 @@ impl Sessions {
         self.held.used(id, &harness);
         self.streams
             .born(id, epoch_of(world.random(), world.random()));
+        let live = &self.live;
+        self.streams
+            .trim_empty(live.len(), |other| live.get(other).is_some());
         let from_start = JoinFrom::After {
             after: 0,
             replay_complete: false,
