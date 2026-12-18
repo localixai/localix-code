@@ -89,6 +89,12 @@ impl Adapters {
                 let Some(wire) = self.wires.clients.get_mut(&conn) else {
                     return;
                 };
+                if matches!(wire, ClientWire::V2)
+                    && !matches!(&frame, localixd_contracts::frame::Inbound::Request { method, .. } if method == "initialize")
+                {
+                    self.wires.made.push_back(Input::from_client(conn, frame));
+                    return;
+                }
                 let step = wire.arrived(frame);
                 self.lost(&step.lost);
                 let inputs = step.on.into_iter().map(|on| Input::from_client(conn, on));
@@ -101,6 +107,10 @@ impl Adapters {
                 let Some(wire) = self.wires.harnesses.get_mut(&conn) else {
                     return;
                 };
+                if matches!(wire, HarnessWire::V2) {
+                    self.wires.made.push_back(Input::from_harness(conn, frame));
+                    return;
+                }
                 let step = wire.arrived(frame);
                 self.lost(&step.lost);
                 let inputs = step.on.into_iter().map(|on| Input::from_harness(conn, on));
@@ -117,6 +127,10 @@ impl Adapters {
         let Some(wire) = self.wires.clients.get_mut(&conn) else {
             return;
         };
+        if matches!(wire, ClientWire::Opening | ClientWire::V2) {
+            self.send_client(conn, frame).await;
+            return;
+        }
         let step = wire.sending(frame);
         self.lost(&step.lost);
         let inputs = step
@@ -134,6 +148,10 @@ impl Adapters {
         let Some(wire) = self.wires.harnesses.get_mut(&conn) else {
             return;
         };
+        if matches!(wire, HarnessWire::V2) {
+            self.send_harness(conn, frame).await;
+            return;
+        }
         let step = wire.sending(frame);
         self.lost(&step.lost);
         let inputs = step

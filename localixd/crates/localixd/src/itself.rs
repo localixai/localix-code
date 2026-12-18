@@ -26,6 +26,8 @@ pub struct Itself {
     pub home: PathBuf,
     /// Its log's file; none when it writes to its error output.
     pub log_file: Option<PathBuf>,
+    /// Logger handle, flushed before reading `log_file` so recent lines are visible.
+    pub log: crate::log::Logger,
     /// The socket `serve` listens on; none on stdio.
     pub socket: Option<PathBuf>,
     /// The TCP address `serve` listens on; none when it listens on none.
@@ -56,6 +58,7 @@ impl Itself {
         Self {
             home: home.to_owned(),
             log_file: log.file().map(Path::to_owned),
+            log,
             socket: listening.map(|on| on.socket().to_owned()),
             tcp: listening.and_then(|on| on.tcp().map(str::to_owned)),
             program: crate::watch::program_file(env).ok(),
@@ -138,9 +141,13 @@ impl Itself {
                 entries: Vec::new(),
             });
         };
-        tokio::task::spawn_blocking(move || tail(&file, ask))
-            .await
-            .map_err(|failed| failed.to_string())?
+        let log = self.log;
+        tokio::task::spawn_blocking(move || {
+            log.flush();
+            tail(&file, ask)
+        })
+        .await
+        .map_err(|failed| failed.to_string())?
     }
 }
 

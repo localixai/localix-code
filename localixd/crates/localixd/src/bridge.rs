@@ -79,6 +79,9 @@ impl Owed {
 
     /// A line coming from `serve`: an answer settles its request.
     fn down(&mut self, line: &str) {
+        if (self.calls.is_empty() && self.initialize.is_none()) || !line.contains("\"id\"") {
+            return;
+        }
         let Ok(Envelope {
             id: Some(id),
             method: None,

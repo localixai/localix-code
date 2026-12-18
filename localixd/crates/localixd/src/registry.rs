@@ -329,7 +329,17 @@ pub async fn detected_at_start(
     home: &Path,
     env: &BTreeMap<String, String>,
 ) -> Vec<HarnessDefinition> {
-    let Some(cache) = read_cache(home) else {
+    let cache = read_cache(home);
+    detected_with_cache(home, env, cache.as_ref()).await
+}
+
+/// [`detected_at_start`], reusing an already-parsed registry cache so boot reads `registry.cache.json` once.
+pub async fn detected_with_cache(
+    home: &Path,
+    env: &BTreeMap<String, String>,
+    cache: Option<&RegistryCache>,
+) -> Vec<HarnessDefinition> {
+    let Some(cache) = cache else {
         return Vec::new();
     };
     let found = detect(&cache.entries, &machine(home, env)).await;

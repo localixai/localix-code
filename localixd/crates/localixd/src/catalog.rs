@@ -113,10 +113,13 @@ pub async fn check(
         log: catalog.log,
         mailbox: Some(mailbox),
     };
-    warm(given, network, &mut probes).await;
-    let found = boot::harnesses_with(&catalog.home, &env, &mut probes)
-        .await
-        .map_err(|error| error.to_string())?;
+    let outcome = warm(given, network, &mut probes).await;
+    let found = match (!outcome.changed).then_some(outcome.harnesses).flatten() {
+        Some(found) => found,
+        None => boot::harnesses_with(&catalog.home, &env, &mut probes)
+            .await
+            .map_err(|error| error.to_string())?,
+    };
     Ok(found.resolved.iter().map(boot::entry).collect())
 }
 

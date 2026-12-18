@@ -61,13 +61,43 @@ pub fn format_shell_output(raw: &str, succeeded: bool) -> FormattedOutput {
     } else {
         (SHELL_FAIL_HEAD_BYTES, SHELL_FAIL_TAIL_BYTES)
     };
-    let (entries, total_lines, shortened) = collapse_lines(trimmed);
-    let (head, tail, cut) = window(entries, head_limit, tail_limit);
-    let text = render_window(&head, cut, total_lines, &tail);
+    let mut win = Window::new(head_limit, tail_limit);
+    let mut pending: Option<Entry> = None;
+    let mut total_lines = 0_usize;
+    let mut shortened = false;
+    for raw_line in trimmed.split('\n') {
+        let line = raw_line.strip_suffix('\r').unwrap_or(raw_line);
+        total_lines = total_lines.saturating_add(1);
+        let (shown, was_cut) = shorten_line(line);
+        shortened |= was_cut;
+        if let Some(last) = &mut pending
+            && last.text == shown
+        {
+            if last.repeats == 0 {
+                last.cost = last.cost.saturating_add(REPEAT_NOTE_BYTES);
+            }
+            last.repeats = last.repeats.saturating_add(1);
+            continue;
+        }
+        if let Some(done) = pending.take() {
+            win.push(done);
+        }
+        let cost = shown.len().saturating_add(1);
+        pending = Some(Entry {
+            number: total_lines,
+            text: shown,
+            repeats: 0,
+            cost,
+        });
+    }
+    if let Some(done) = pending {
+        win.push(done);
+    }
+    let text = render_window(&win.head, win.cut, total_lines, &win.tail);
     FormattedOutput {
         text,
         total_lines,
-        cut: cut.is_some() || shortened,
+        cut: win.cut.is_some() || shortened,
     }
 }
 
@@ -112,33 +142,48 @@ pub fn format_shell_report(
     out
 }
 
-fn collapse_lines(text: &str) -> (Vec<Entry>, usize, bool) {
-    let mut entries: Vec<Entry> = Vec::new();
-    let mut total_lines = 0_usize;
-    let mut shortened = false;
-    for raw_line in text.split('\n') {
-        let line = raw_line.strip_suffix('\r').unwrap_or(raw_line);
-        total_lines = total_lines.saturating_add(1);
-        let (shown, was_cut) = shorten_line(line);
-        shortened |= was_cut;
-        if let Some(last) = entries.last_mut()
-            && last.text == shown
-        {
-            if last.repeats == 0 {
-                last.cost = last.cost.saturating_add(REPEAT_NOTE_BYTES);
-            }
-            last.repeats = last.repeats.saturating_add(1);
-            continue;
+struct Window {
+    head: Vec<Entry>,
+    head_bytes: usize,
+    head_limit: usize,
+    closed: bool,
+    tail: VecDeque<Entry>,
+    tail_bytes: usize,
+    tail_limit: usize,
+    cut: Option<Cut>,
+}
+
+impl Window {
+    const fn new(head_limit: usize, tail_limit: usize) -> Self {
+        Self {
+            head: Vec::new(),
+            head_bytes: 0,
+            head_limit,
+            closed: false,
+            tail: VecDeque::new(),
+            tail_bytes: 0,
+            tail_limit,
+            cut: None,
         }
-        let cost = shown.len().saturating_add(1);
-        entries.push(Entry {
-            number: total_lines,
-            text: shown,
-            repeats: 0,
-            cost,
-        });
     }
-    (entries, total_lines, shortened)
+
+    fn push(&mut self, entry: Entry) {
+        if !self.closed && self.head_bytes.saturating_add(entry.cost) <= self.head_limit {
+            self.head_bytes = self.head_bytes.saturating_add(entry.cost);
+            self.head.push(entry);
+            return;
+        }
+        self.closed = true;
+        self.tail_bytes = self.tail_bytes.saturating_add(entry.cost);
+        self.tail.push_back(entry);
+        while self.tail_bytes > self.tail_limit {
+            let Some(dropped) = self.tail.pop_front() else {
+                break;
+            };
+            self.tail_bytes = self.tail_bytes.saturating_sub(dropped.cost);
+            record_cut(&mut self.cut, &dropped);
+        }
+    }
 }
 
 fn shorten_line(line: &str) -> (String, bool) {
@@ -151,38 +196,6 @@ fn shorten_line(line: &str) -> (String, bool) {
         format!("{head} ... ({rest_chars} more characters on this line)"),
         true,
     )
-}
-
-fn window(
-    entries: Vec<Entry>,
-    head_limit: usize,
-    tail_limit: usize,
-) -> (Vec<Entry>, VecDeque<Entry>, Option<Cut>) {
-    let mut head = Vec::new();
-    let mut head_bytes = 0_usize;
-    let mut closed = false;
-    let mut tail = VecDeque::new();
-    let mut tail_bytes = 0_usize;
-    let mut cut: Option<Cut> = None;
-
-    for entry in entries {
-        if !closed && head_bytes.saturating_add(entry.cost) <= head_limit {
-            head_bytes = head_bytes.saturating_add(entry.cost);
-            head.push(entry);
-            continue;
-        }
-        closed = true;
-        tail_bytes = tail_bytes.saturating_add(entry.cost);
-        tail.push_back(entry);
-        while tail_bytes > tail_limit {
-            let Some(dropped) = tail.pop_front() else {
-                break;
-            };
-            tail_bytes = tail_bytes.saturating_sub(dropped.cost);
-            record_cut(&mut cut, &dropped);
-        }
-    }
-    (head, tail, cut)
 }
 
 fn record_cut(slot: &mut Option<Cut>, entry: &Entry) {

@@ -192,7 +192,7 @@ fn info(
     from: Caller,
     reply: Reply,
 ) -> Result<Value, localixd_contracts::acp::Error> {
-    let Reply::Read(ReadAnswer::Machine(facts)) = reply else {
+    let Reply::Read(ReadAnswer::Machine(Some(facts))) = reply else {
         return Err(localixd_contracts::acp::Error::internal_error().data("no machine facts"));
     };
     let daemon = crate::daemon::running(world)?;

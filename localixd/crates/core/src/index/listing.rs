@@ -19,18 +19,32 @@ pub(crate) const LIST_PAGE: usize = 200;
 /// Where a session stands in the list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Key {
+    /// Cached UTC instant of `updated_at`, computed once so `Ord::cmp` never re-parses ISO 8601.
+    millis: Option<u64>,
     /// Its last activity, ISO 8601 (ordered by UTC instant, then text and id).
     pub(crate) updated_at: String,
     /// Our id.
     pub(crate) id: SessionId,
 }
 
+impl Key {
+    pub(crate) fn new(updated_at: String, id: SessionId) -> Self {
+        let millis = moment::unix_millis(&updated_at);
+        Self {
+            millis,
+            updated_at,
+            id,
+        }
+    }
+}
+
 impl Ord for Key {
     /// Newest first by UTC instant (valid moments before missing/unparseable); ties broken by
     /// text and id so the order is total and consistent with `Eq`.
     fn cmp(&self, other: &Self) -> Ordering {
-        moment::unix_millis(&other.updated_at)
-            .cmp(&moment::unix_millis(&self.updated_at))
+        other
+            .millis
+            .cmp(&self.millis)
             .then_with(|| other.updated_at.cmp(&self.updated_at))
             .then_with(|| other.id.as_str().cmp(self.id.as_str()))
     }
@@ -106,10 +120,7 @@ pub(crate) fn encode(key: &Key) -> String {
 pub(crate) fn decode(text: &str) -> Result<Key, Error> {
     unbase64url(text)
         .and_then(|bytes| serde_json::from_slice::<Written>(&bytes).ok())
-        .map(|written| Key {
-            updated_at: written.u,
-            id: SessionId::new(written.i),
-        })
+        .map(|written| Key::new(written.u, SessionId::new(written.i)))
         .ok_or_else(|| {
             Error::invalid_params().data(
                 serde_json::json!({ "cursor": text, "reason": "not a cursor this daemon gave" }),
@@ -162,19 +173,16 @@ mod tests {
 
     #[test]
     fn a_cursor_decodes_to_what_it_encoded() {
-        let key = Key {
-            updated_at: "2026-11-28T10:00:00.000Z".to_owned(),
-            id: SessionId::new("s-1".to_owned()),
-        };
+        let key = Key::new(
+            "2026-11-28T10:00:00.000Z".to_owned(),
+            SessionId::new("s-1".to_owned()),
+        );
         assert_eq!(decode(&encode(&key)).ok(), Some(key));
     }
 
     #[test]
     fn mixed_iso_formats_and_missing_moments_sort_by_utc_instant() {
-        let key = |u: &str, id: &str| Key {
-            updated_at: u.to_owned(),
-            id: SessionId::new(id.to_owned()),
-        };
+        let key = |u: &str, id: &str| Key::new(u.to_owned(), SessionId::new(id.to_owned()));
         let mut keys = [
             key("", "missing"),
             key("2026-12-18T11:00:00+02:00", "offset-0900"),

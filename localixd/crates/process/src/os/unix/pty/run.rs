@@ -79,7 +79,10 @@ impl Terminal {
             settle: None,
         };
         // None when the system cannot be read at all: the group in front is still told, bare.
-        let mut system = System::new().ok();
+        let mut system = tokio::task::spawn_blocking(|| System::new().ok())
+            .await
+            .ok()
+            .flatten();
         loop {
             if state.ended
                 && let Some(status) = state.exited
@@ -160,7 +163,19 @@ impl Terminal {
         let Some(group) = front_group(self.master.get_ref()) else {
             return true;
         };
-        let mut now = front::read(system, group);
+        let mut taken = system.take();
+        let mut now = match tokio::task::spawn_blocking(move || {
+            let read = front::read(&mut taken, group);
+            (taken, read)
+        })
+        .await
+        {
+            Ok((returned, read)) => {
+                *system = returned;
+                read
+            }
+            Err(_) => return true,
+        };
         now.typing = master::typing(self.master.get_ref());
         if state.front.as_ref() == Some(&now) {
             return true;

@@ -114,7 +114,7 @@ proptest! {
 
     #[test]
     fn a_cursor_it_gave_decodes_to_what_it_encoded(moment in ".{0,30}", id in ".{0,30}") {
-        let key = Key { updated_at: moment, id: SessionId::new(id) };
+        let key = Key::new(moment, SessionId::new(id));
         prop_assert_eq!(decode(&encode(&key)).ok(), Some(key));
     }
 

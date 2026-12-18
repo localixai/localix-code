@@ -7,6 +7,7 @@
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read as _, Seek as _, SeekFrom, Write as _};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use localixd_os::{Native, PrivateFiles as _};
 
@@ -16,7 +17,7 @@ pub(super) fn pid_path(socket: &Path) -> PathBuf {
 }
 
 /// The pid file, its lock held until dropped.
-pub(super) struct Held(File);
+pub(super) struct Held(Arc<File>);
 
 impl Held {
     /// Opens the pid file (made 0600 when missing, narrowed when wider) and waits for its lock,
@@ -31,7 +32,10 @@ impl Held {
             file.lock()?;
             Ok::<_, io::Error>(file)
         });
-        locked.await.map_err(io::Error::other)?.map(Self)
+        locked
+            .await
+            .map_err(io::Error::other)?
+            .map(|file| Self(Arc::new(file)))
     }
 
     /// Opens an existing pid file and waits for its lock; none when there is no file (no daemon
@@ -47,23 +51,36 @@ impl Held {
             file.lock()?;
             Ok(Some(file))
         });
-        Ok(locked.await.map_err(io::Error::other)??.map(Self))
+        Ok(locked
+            .await
+            .map_err(io::Error::other)??
+            .map(|file| Self(Arc::new(file))))
     }
 
     /// The pid written in it; none when it holds no number.
-    pub(super) fn pid(&mut self) -> Option<u32> {
-        let mut text = String::with_capacity(16);
-        self.0.seek(SeekFrom::Start(0)).ok()?;
-        (&self.0).take(32).read_to_string(&mut text).ok()?;
-        text.trim().parse().ok()
+    pub(super) async fn pid(&self) -> Option<u32> {
+        let file = Arc::clone(&self.0);
+        tokio::task::spawn_blocking(move || {
+            let mut text = String::with_capacity(16);
+            (&*file).seek(SeekFrom::Start(0)).ok()?;
+            (&*file).take(32).read_to_string(&mut text).ok()?;
+            text.trim().parse().ok()
+        })
+        .await
+        .ok()
+        .flatten()
     }
 
-    /// Writes this process's pid in place of what was there.
-    pub(super) fn write_own(&mut self) -> io::Result<()> {
-        self.0.set_len(0)?;
-        self.0.seek(SeekFrom::Start(0))?;
-        self.0
-            .write_all(format!("{}\n", std::process::id()).as_bytes())?;
-        self.0.sync_data()
+    /// Writes this process's pid in place of what was there, off the runtime's threads.
+    pub(super) async fn write_own(&self) -> io::Result<()> {
+        let file = Arc::clone(&self.0);
+        tokio::task::spawn_blocking(move || {
+            file.set_len(0)?;
+            (&*file).seek(SeekFrom::Start(0))?;
+            (&*file).write_all(format!("{}\n", std::process::id()).as_bytes())?;
+            file.sync_data()
+        })
+        .await
+        .map_err(io::Error::other)?
     }
 }

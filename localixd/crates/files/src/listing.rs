@@ -44,19 +44,22 @@ pub const SKIPPED: &[&str] = &[".git", "node_modules"];
 /// How deep a walk goes at most.
 pub const WALK_DEPTH: usize = 64;
 
+/// Maximum folders queued in a walk (S6) so deep empty directory trees stay bounded.
+const MAX_WALK_FOLDERS: usize = 65_536;
+
 /// `git ls-files -z`'s output as a listing; `cut` when more than [`LISTING_BYTES`] came and git
 /// was stopped, so the last path may be partial and is dropped. A repository nested in the root
 /// and not tracked is listed as `folder/`: not a file. Names are read as UTF-8, a byte that is not
 /// replaced as `TextDecoder` replaces it.
 #[must_use]
 pub fn from_git(stdout: &[u8], cut: bool) -> Listing {
-    let mut parts: Vec<&[u8]> = stdout.split(|&byte| byte == 0).collect();
-    if cut {
-        parts.pop();
-    }
-    let mut files = Vec::with_capacity(parts.len().min(SEARCH_FILES));
+    let mut parts = stdout.split(|&byte| byte == 0).peekable();
+    let mut files = Vec::with_capacity(SEARCH_FILES.min(1024));
     let mut more = false;
-    for part in parts {
+    while let Some(part) = parts.next() {
+        if cut && parts.peek().is_none() {
+            break;
+        }
         if part.is_empty() || part.ends_with(b"/") {
             continue;
         }
@@ -150,6 +153,10 @@ impl Walk {
             if !folder_kind {
                 self.files.push(path);
             } else if !SKIPPED.contains(&name) {
+                if self.level.len().saturating_add(self.next.len()) >= MAX_WALK_FOLDERS {
+                    self.truncated = Some(true);
+                    return;
+                }
                 self.next.push(path);
             }
             if self.files.len() >= SEARCH_FILES {

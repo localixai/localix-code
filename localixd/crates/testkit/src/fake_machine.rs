@@ -42,7 +42,7 @@ pub(crate) fn facts(ask: AskId) -> Option<Input> {
         memory: Count::constant::<{ 16 * 1024 * 1024 * 1024 }>(),
         home: Some("/home/sim".to_owned()),
     };
-    Some(Input::Read(ask, ReadAnswer::Machine(Box::new(facts))))
+    Some(Input::Read(ask, ReadAnswer::Machine(Some(Box::new(facts)))))
 }
 
 /// The daemon's facts: fixed, as the machine's are.

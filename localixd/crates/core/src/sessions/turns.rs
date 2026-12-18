@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use super::feed::JoinFrom;
 use super::live::Work;
 use super::prompt_keys::{Once, stamp};
+use super::wait::PromptedWait;
 use super::{Sessions, Wait, Waiting};
 use crate::World;
 use crate::effect::StoreCall;
@@ -140,21 +141,34 @@ impl Sessions {
         self.prompts.taking(id, &key);
         let prompt = raw["prompt"].clone();
         raw["sessionId"] = harness_session.into();
-        let waiting = Wait::Prompted {
+        let err_id = id.clone();
+        let err_key = key.clone();
+        let waiting = Wait::Prompted(Box::new(PromptedWait {
             from,
             id: id.clone(),
             key,
             keyed,
             fresh,
             prompt,
-        };
+        }));
         if let Err(error) = world.ask_harness(
             &harness,
             "session/prompt",
             raw,
-            machine::Waiting::Sessions(Waiting(waiting.clone())),
+            machine::Waiting::Sessions(Waiting(waiting)),
         ) {
-            self.prompted(world, waiting, Err(error));
+            self.prompted(
+                world,
+                Wait::Prompted(Box::new(PromptedWait {
+                    from,
+                    id: err_id,
+                    key: err_key,
+                    keyed,
+                    fresh,
+                    prompt: Value::Null,
+                })),
+                Err(error),
+            );
         }
     }
 
@@ -165,17 +179,17 @@ impl Sessions {
         waiting: Wait,
         result: Result<Value, Error>,
     ) {
-        let Wait::Prompted {
+        let Wait::Prompted(prompted) = waiting else {
+            return;
+        };
+        let PromptedWait {
             from,
             id,
             key,
             keyed,
             fresh,
             prompt,
-        } = waiting
-        else {
-            return;
-        };
+        } = *prompted;
         if let Ok(answer) = &result {
             self.keep(world, &id);
             let message = answer["messageId"].as_str().unwrap_or_default().to_owned();

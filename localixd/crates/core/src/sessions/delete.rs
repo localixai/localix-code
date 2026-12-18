@@ -5,6 +5,7 @@ use localixd_contracts::acp::Error;
 use localixd_contracts::ids::SessionId;
 use serde_json::json;
 
+use super::wait::DeletedWait;
 use super::{Event, Sessions, Wait, Waiting};
 use crate::World;
 use crate::effect::StoreCall;
@@ -40,13 +41,13 @@ impl Sessions {
             self.cancel_asks(world, id);
         }
         let params = json!({ "sessionId": record.harness_session });
-        let waiting = Wait::Deleted {
+        let waiting = Wait::Deleted(Box::new(DeletedWait {
             from,
             id: id.clone(),
             harness: record.harness.clone(),
             harness_session: record.harness_session,
             cwd: record.cwd,
-        };
+        }));
         if let Err(error) = world.ask_harness(
             &record.harness,
             "session/delete",
@@ -59,16 +60,16 @@ impl Sessions {
 
     /// Deleted in its harness: nothing of it is kept, and the other machines hear.
     pub(super) fn deleted(&mut self, world: &mut World, waiting: Wait) {
-        let Wait::Deleted {
+        let Wait::Deleted(deleted) = waiting else {
+            return;
+        };
+        let DeletedWait {
             from,
             id,
             harness,
             harness_session,
             cwd,
-        } = waiting
-        else {
-            return;
-        };
+        } = *deleted;
         self.disarm_open(world, &id);
         self.cancel_asks(world, &id);
         if let Some(mut live) = self.live.remove(&id) {

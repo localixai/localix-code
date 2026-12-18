@@ -76,8 +76,8 @@ pub enum ReadAnswer {
     SessionTimes(std::collections::BTreeMap<String, String>),
     /// What a [`ReadCall::Files`] did, or why not.
     Files(Result<FilesDone, FilesFailure>),
-    /// What a [`ReadCall::Machine`] found.
-    Machine(Box<MachineFacts>),
+    /// What a [`ReadCall::Machine`] found, or `None` if no facts could be assembled (D3).
+    Machine(Option<Box<MachineFacts>>),
     /// What a [`ReadCall::Daemon`] found, or why the shell could not say.
     Daemon(Result<Box<DaemonFacts>, String>),
     /// What a [`ReadCall::Log`] found, or why the log's file could not be read (a missing file

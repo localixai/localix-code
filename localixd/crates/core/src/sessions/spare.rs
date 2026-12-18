@@ -21,6 +21,7 @@ use localixd_contracts::acp::Error;
 use localixd_contracts::ids::HarnessId;
 use serde_json::{Value, json};
 
+use super::wait::SparedWait;
 use super::{Sessions, Wait, Waiting};
 use crate::{Level, Log, World, machine};
 
@@ -99,11 +100,11 @@ impl Sessions {
             state: State::Making,
         };
         self.spares.kept.insert(harness.clone(), spare);
-        let waiting = Wait::Spared {
+        let waiting = Wait::Spared(Box::new(SparedWait {
             harness: harness.clone(),
             cwd: cwd.to_owned(),
             mcp: mcp.clone(),
-        };
+        }));
         let waiting = machine::Waiting::Sessions(Waiting(waiting));
         let params = json!({ "cwd": cwd, "mcpServers": mcp });
         if world

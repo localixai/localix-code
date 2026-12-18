@@ -81,11 +81,7 @@ pub async fn read(
                 "the daemon's files are not set up".to_owned(),
             )),
         }),
-        ReadCall::Machine => match crate::machine::facts().await {
-            Some(facts) => ReadAnswer::Machine(Box::new(facts)),
-            // No name could be made, which the plain names always are (`machine::name`).
-            None => return,
-        },
+        ReadCall::Machine => ReadAnswer::Machine(crate::machine::facts().await.map(Box::new)),
         ReadCall::Daemon => ReadAnswer::Daemon(match itself {
             Some(itself) => itself.facts().await.map(Box::new),
             None => Err(UNSET.to_owned()),

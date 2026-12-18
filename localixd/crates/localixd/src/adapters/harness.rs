@@ -19,83 +19,28 @@ const DRAIN_AFTER_EXIT: Duration = Duration::from_secs(2);
 
 impl Adapters {
     /// Starts a harness process in its own group and drives its pipes as ACP lines; its end
-    /// comes back as mail (S3).
-    pub(super) async fn spawn(&mut self, spawn: Spawn) {
+    /// comes back as mail (S3). Registers the wire and outbox immediately on the shell task so
+    /// frames emitted in the same step (`initialize`) queue without stalling the shell during
+    /// process spawn or Linux `ETXTBSY` retries (P2).
+    pub(super) fn spawn(&mut self, spawn: Spawn) {
         let conn = spawn.conn;
-        let Some((program, args)) = spawn.argv.split_first() else {
+        if spawn.argv.is_empty() {
             return self.not_started(conn, "an empty argv");
-        };
-        let started = Program::new(program).args(args).env(&spawn.env);
-        let Launched {
-            stdin,
-            stdout,
-            life,
-        } = match localixd_process::launch(&Launch::new(started)).await {
-            Ok(launched) => launched,
-            Err(error) => return self.not_started(conn, &error.to_string()),
-        };
-        let mut line =
-            Log::new(Level::Info, "harness.started").with("harness", spawn.harness.as_str());
-        if life.busy() > 0 {
-            line = line.with("busy_tries", life.busy());
         }
-        self.log.write(&line);
-        self.groups.started(life.id()).await;
-        let (sink, stream) = localixd_transport::over(stdout, stdin, HARNESS_MESSAGE_BYTES);
         let (outbox, inbox) = localixd_acp::outbox();
-        let deliver = ToCore {
-            conn,
-            mailbox: self.mailbox.clone(),
-        };
-        let (driven, log) = (outbox.clone(), self.log);
-        let pump = tokio::spawn(async move {
-            if let Err(error) =
-                localixd_acp::drive_harness((sink, stream), deliver, driven, inbox).await
-            {
-                log.write(&Log::new(Level::Warn, "harness.connection_failed").with("error", error));
-            }
-        });
         let (stop, stopped) = oneshot::channel::<()>();
-        let (mailbox, waited) = (self.mailbox.clone(), self.log);
-        let (kept, group) = (self.groups.clone(), life.id());
-        let cut = outbox.clone();
-        self.tasks.spawn(async move {
-            let finished = life.run(async { drop(stopped.await) }).await;
-            kept.ended(group).await;
-            let ended = match finished {
-                Ok(finished) => ended_of(&finished),
-                Err(error) => {
-                    waited
-                        .write(&Log::new(Level::Warn, "harness.wait_failed").with("error", error));
-                    Ended {
-                        code: None,
-                        signal: None,
-                        stopped: false,
-                    }
-                }
-            };
-            // Let `drive_harness` drain final stdout frames and deliver `Inbound::Closed` before
-            // `HarnessEvent::Ended` tears down the wire (D3, S6).
-            if tokio::time::timeout(DRAIN_AFTER_EXIT, pump).await.is_err() {
-                cut.cut();
-            }
-            drop(
-                mailbox
-                    .send(Mail::Input(Input::Harness(
-                        conn,
-                        HarnessEvent::Ended(ended),
-                    )))
-                    .await,
-            );
-        });
+        let (mailbox, log, groups) = (self.mailbox.clone(), self.log, self.groups.clone());
         self.wires.open_harness(conn);
         self.harnesses.insert(
             conn,
             Harness {
-                outbox,
+                outbox: outbox.clone(),
                 stop: Some(stop),
             },
         );
+        self.tasks.spawn(run_harness(
+            spawn, outbox, inbox, stopped, mailbox, log, groups,
+        ));
     }
 
     /// A harness that could not be started: the core hears it closed and ended directly via
@@ -113,6 +58,104 @@ impl Adapters {
         ] {
             self.wires.push(Input::Harness(conn, event));
         }
+    }
+}
+
+/// Launches a harness off the shell task, drives its ACP pipes, and reports its exit (S3, D3).
+async fn run_harness(
+    spawn: Spawn,
+    outbox: localixd_acp::Outbox<localixd_contracts::frame::ToHarness>,
+    inbox: localixd_acp::Inbox<localixd_contracts::frame::ToHarness>,
+    mut stopped: oneshot::Receiver<()>,
+    mailbox: super::Mailbox,
+    log: crate::log::Logger,
+    groups: crate::groups::Keeper,
+) {
+    let conn = spawn.conn;
+    let Some((program, args)) = spawn.argv.split_first() else {
+        return;
+    };
+    let started = Program::new(program).args(args).env(&spawn.env);
+    let launch = Launch::new(started);
+    let launched = tokio::select! {
+        launched = localixd_process::launch(&launch) => launched,
+        _ = &mut stopped => {
+            send_not_started(&mailbox, conn).await;
+            return;
+        }
+    };
+    let Launched {
+        stdin,
+        stdout,
+        life,
+    } = match launched {
+        Ok(launched) => launched,
+        Err(error) => {
+            log.write(
+                &Log::new(Level::Warn, "harness.not_started").with("error", error.to_string()),
+            );
+            send_not_started(&mailbox, conn).await;
+            return;
+        }
+    };
+    let mut line = Log::new(Level::Info, "harness.started").with("harness", spawn.harness.as_str());
+    if life.busy() > 0 {
+        line = line.with("busy_tries", life.busy());
+    }
+    log.write(&line);
+    groups.started(life.id()).await;
+    let (sink, stream) = localixd_transport::over(stdout, stdin, HARNESS_MESSAGE_BYTES);
+    let deliver = ToCore {
+        conn,
+        mailbox: mailbox.clone(),
+    };
+    let cut = outbox.clone();
+    let pump = tokio::spawn(async move {
+        if let Err(error) =
+            localixd_acp::drive_harness((sink, stream), deliver, outbox, inbox).await
+        {
+            log.write(&Log::new(Level::Warn, "harness.connection_failed").with("error", error));
+        }
+    });
+    let group = life.id();
+    let finished = life.run(async { drop(stopped.await) }).await;
+    groups.ended(group).await;
+    let ended = match finished {
+        Ok(finished) => ended_of(&finished),
+        Err(error) => {
+            log.write(&Log::new(Level::Warn, "harness.wait_failed").with("error", error));
+            Ended {
+                code: None,
+                signal: None,
+                stopped: false,
+            }
+        }
+    };
+    // Let `drive_harness` drain final stdout frames and deliver `Inbound::Closed` before
+    // `HarnessEvent::Ended` tears down the wire (D3, S6).
+    if tokio::time::timeout(DRAIN_AFTER_EXIT, pump).await.is_err() {
+        cut.cut();
+    }
+    drop(
+        mailbox
+            .send(Mail::Input(Input::Harness(
+                conn,
+                HarnessEvent::Ended(ended),
+            )))
+            .await,
+    );
+}
+
+async fn send_not_started(mailbox: &super::Mailbox, conn: HarnessConn) {
+    for event in [
+        HarnessEvent::Closed,
+        HarnessEvent::Ended(Ended {
+            code: None,
+            signal: None,
+            stopped: false,
+        }),
+    ] {
+        drop(mailbox.send(Mail::Input(Input::Harness(conn, event))).await);
     }
 }
 

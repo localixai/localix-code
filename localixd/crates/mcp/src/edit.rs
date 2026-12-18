@@ -4,8 +4,10 @@
 
 use std::fmt::Write as _;
 
-/// Maximum duplicate occurrences shown in an ambiguity diagnostic.
+/// Maximum duplicate occurrences shown with snippets in an ambiguity diagnostic.
 const MAX_AMBIGUOUS_SHOWN: usize = 5;
+/// Maximum line numbers listed in an ambiguity diagnostic header (S6).
+const MAX_AMBIGUOUS_NUMBERS: usize = 20;
 /// Maximum lines shown in a nearest-match diagnostic snippet.
 const MAX_NEAREST_LINES: usize = 16;
 
@@ -40,15 +42,23 @@ pub fn apply_edit(
 
 fn ambiguous_message(content: &str, positions: &[usize], old_text: &str) -> String {
     let lines: Vec<&str> = content.lines().collect();
-    let line_of = |offset: usize| {
-        content
-            .get(..offset)
-            .map_or(0, |before| before.matches('\n').count())
-    };
-    let numbers: Vec<String> = positions
+    let mut start_lines = Vec::with_capacity(positions.len().min(MAX_AMBIGUOUS_NUMBERS));
+    let mut cursor = 0_usize;
+    let mut line_no = 0_usize;
+    for &offset in positions.iter().take(MAX_AMBIGUOUS_NUMBERS) {
+        if let Some(chunk) = content.get(cursor..offset) {
+            line_no = line_no.saturating_add(chunk.matches('\n').count());
+            cursor = offset;
+        }
+        start_lines.push(line_no);
+    }
+    let mut numbers: Vec<String> = start_lines
         .iter()
-        .map(|&offset| (line_of(offset).saturating_add(1)).to_string())
+        .map(|&line| line.saturating_add(1).to_string())
         .collect();
+    if positions.len() > MAX_AMBIGUOUS_NUMBERS {
+        numbers.push("...".to_owned());
+    }
     let mut out = format!(
         "`old_text` occurs {} times (at lines {}): include surrounding lines to make it unique, \
          or set `replace_all: true`:\n",
@@ -56,11 +66,10 @@ fn ambiguous_message(content: &str, positions: &[usize], old_text: &str) -> Stri
         numbers.join(", ")
     );
     let span = old_text.lines().count().max(1);
-    for (idx, &offset) in positions.iter().take(MAX_AMBIGUOUS_SHOWN).enumerate() {
+    for (idx, &start_line) in start_lines.iter().take(MAX_AMBIGUOUS_SHOWN).enumerate() {
         if idx > 0 {
             out.push_str("   ---\n");
         }
-        let start_line = line_of(offset);
         let from = start_line.saturating_sub(1);
         let to = start_line.saturating_add(span).min(lines.len());
         for row in from..to {
@@ -158,5 +167,13 @@ mod tests {
         let err = apply_edit(file, "let x = 1;\nlet y = 99;", "let x = 2;", false).unwrap_err();
         assert!(err.contains("Closest matching lines"));
         assert!(err.contains("2\t    let x = 1;"));
+    }
+
+    #[test]
+    fn ambiguous_error_caps_listed_line_numbers() {
+        let file = "dup\n".repeat(40);
+        let err = apply_edit(&file, "dup", "new", false).unwrap_err();
+        assert!(err.contains("40 times"));
+        assert!(err.contains(", ...)"), "{err}");
     }
 }

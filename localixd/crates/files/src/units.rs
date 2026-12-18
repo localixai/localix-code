@@ -40,7 +40,8 @@ pub(crate) fn trim_js(text: &str) -> &str {
 pub(crate) fn lower_into(text: &str, into: &mut String) {
     into.clear();
     if text.is_ascii() {
-        into.extend(text.chars().map(|c| c.to_ascii_lowercase()));
+        into.push_str(text);
+        into.make_ascii_lowercase();
     } else {
         into.push_str(&text.to_lowercase());
     }

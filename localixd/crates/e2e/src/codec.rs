@@ -53,49 +53,77 @@ impl std::fmt::Debug for Body {
     }
 }
 
+/// Largest reusable deflate scratch capacity kept across messages so a one-off huge frame
+/// never pins tens of MiB on a long-lived stream.
+const SCRATCH_KEEP_MAX: usize = 256 * 1024;
+
 /// One direction's compressor, reused (and reset) across messages: its tables are large.
-pub(crate) struct Deflater(Box<CompressorOxide>);
+pub(crate) struct Deflater {
+    compressor: Box<CompressorOxide>,
+    scratch: Vec<u8>,
+}
 
 impl Deflater {
     pub(crate) fn new() -> Self {
         // Window bits 0: no zlib header, the raw format; strategy 0: the default.
-        Self(Box::new(CompressorOxide::new(
-            create_comp_flags_from_zip_params(LEVEL, 0, 0),
-        )))
+        Self {
+            compressor: Box::new(CompressorOxide::new(create_comp_flags_from_zip_params(
+                LEVEL, 0, 0,
+            ))),
+            scratch: Vec::new(),
+        }
     }
 
-    /// Appends `flags || body` to the empty `out`, deflated when that is smaller.
-    pub(crate) fn encode_into(&mut self, body: &[u8], out: &mut Vec<u8>) {
-        if body.len() >= COMPRESS_FROM && self.deflate_into(body, out) {
-            return;
+    /// Builds `flags || body` with trailing room for `tag_bytes`, deflated when that is smaller,
+    /// without returning a buffer retaining oversized uncompressed capacity.
+    pub(crate) fn encode(&mut self, body: &[u8], tag_bytes: usize) -> Vec<u8> {
+        if body.len() >= COMPRESS_FROM {
+            let shrunk = self.deflate_to_scratch(body);
+            if shrunk {
+                let mut out = Vec::with_capacity(self.scratch.len().saturating_add(tag_bytes));
+                out.extend_from_slice(&self.scratch);
+                self.trim_scratch();
+                return out;
+            }
+            self.trim_scratch();
         }
-        out.clear();
+        let mut out = Vec::with_capacity(1 + body.len().saturating_add(tag_bytes));
         out.push(0);
         out.extend_from_slice(body);
+        out
     }
 
-    /// Deflates into `out` after the flags; true only when it came out smaller than `body`.
-    fn deflate_into(&mut self, body: &[u8], out: &mut Vec<u8>) -> bool {
-        self.0.reset();
-        out.clear();
-        out.push(FLAG_DEFLATE);
+    fn trim_scratch(&mut self) {
+        self.scratch.clear();
+        if self.scratch.capacity() > SCRATCH_KEEP_MAX {
+            self.scratch = Vec::new();
+        }
+    }
+
+    /// Deflates into `self.scratch` after the flags; true only when it came out smaller than `body`.
+    fn deflate_to_scratch(&mut self, body: &[u8]) -> bool {
+        self.compressor.reset();
+        self.scratch.clear();
+        self.scratch.push(FLAG_DEFLATE);
         // Room for one byte less than the body: a stream that does not fit is not smaller.
-        out.resize(body.len(), 0);
+        self.scratch.resize(body.len(), 0);
         let (mut read, mut written) = (0, 1);
         loop {
-            let (Some(input), Some(output)) = (body.get(read..), out.get_mut(written..)) else {
+            let (Some(input), Some(output)) = (body.get(read..), self.scratch.get_mut(written..))
+            else {
                 return false;
             };
-            let (status, took, wrote) = compress(&mut self.0, input, output, TDEFLFlush::Finish);
+            let (status, took, wrote) =
+                compress(&mut self.compressor, input, output, TDEFLFlush::Finish);
             read += took;
             written += wrote;
             match status {
                 TDEFLStatus::Done => {
-                    out.truncate(written);
+                    self.scratch.truncate(written);
                     return true;
                 }
                 // More to come only while it still makes progress into the room left.
-                TDEFLStatus::Okay if took + wrote > 0 && written < out.len() => {}
+                TDEFLStatus::Okay if took + wrote > 0 && written < self.scratch.len() => {}
                 // Out of room, or a status miniz_oxide does not give at Finish: the body goes as
                 // it is, which the format always allows.
                 TDEFLStatus::Okay | TDEFLStatus::BadParam | TDEFLStatus::PutBufFailed => {

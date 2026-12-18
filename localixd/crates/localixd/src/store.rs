@@ -40,30 +40,35 @@ pub(crate) fn open(path: &Path, log: Logger) -> Result<SqliteStore, Error> {
     Ok(store)
 }
 
-/// The store's end the executor sends to, and its thread's handle for clean close on shutdown.
+/// The store's end the executor sends to, and its thread's handles for clean close on shutdown.
 #[derive(Debug)]
 pub struct StoreLink {
     send: Option<mpsc::Sender<(AskId, StoreCall)>>,
     task: Option<tokio::task::JoinHandle<()>>,
+    forwarder: Option<tokio::task::JoinHandle<()>>,
 }
 
 impl StoreLink {
-    /// Starts the store's thread over `store`, answering into `mailbox`.
+    /// Starts the store's thread over `store`, answering into `mailbox` through one bounded FIFO
+    /// forwarder task so a full mailbox neither deadlocks the SQLite thread nor spawns unbounded
+    /// tasks (P2, S6).
     #[must_use]
     pub fn start(mut store: SqliteStore, mailbox: Mailbox) -> Self {
         let (send, mut calls) = mpsc::channel::<(AskId, StoreCall)>(QUEUE);
-        let runtime = tokio::runtime::Handle::current();
+        let (reply_tx, mut reply_rx) = mpsc::channel::<Mail<crate::adapters::Accepted>>(QUEUE * 4);
+        let forwarder = tokio::spawn(async move {
+            while let Some(mail) = reply_rx.recv().await {
+                if mailbox.send(mail).await.is_err() {
+                    break;
+                }
+            }
+        });
         let task = tokio::task::spawn_blocking(move || {
             while let Some((ask, call)) = calls.blocking_recv() {
                 let answer = answer(&mut store, call);
                 let mail = Mail::Input(Input::Store(ask, answer));
-                // Avoid blocking the SQLite thread when `mailbox` is full so the shell cannot
-                // deadlock waiting on `calls` (P2).
-                if let Err(mpsc::error::TrySendError::Full(mail)) = mailbox.try_send(mail) {
-                    let mailbox = mailbox.clone();
-                    runtime.spawn(async move {
-                        drop(mailbox.send(mail).await);
-                    });
+                if reply_tx.blocking_send(mail).is_err() {
+                    break;
                 }
             }
             drop(store.close());
@@ -71,6 +76,7 @@ impl StoreLink {
         Self {
             send: Some(send),
             task: Some(task),
+            forwarder: Some(forwarder),
         }
     }
 
@@ -87,6 +93,9 @@ impl StoreLink {
         self.send.take();
         if let Some(task) = self.task.take() {
             drop(tokio::time::timeout(CLOSE_WITHIN, task).await);
+        }
+        if let Some(forwarder) = self.forwarder.take() {
+            forwarder.abort();
         }
     }
 }

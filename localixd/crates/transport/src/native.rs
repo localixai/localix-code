@@ -25,6 +25,8 @@ pub const NATIVE_PIECE_BYTES: usize = 128 * 1024;
 const LENGTH_BYTES: usize = 4;
 const ESCAPED: usize = 6;
 const AROUND: usize = 32;
+/// Maximum pieces allowed in a single reassembled line so empty `more: true` frames cannot spin forever (S6).
+const MAX_PIECES: usize = 4_096;
 
 /// One piece of a line, as it crosses.
 #[derive(Serialize, Deserialize)]
@@ -65,6 +67,7 @@ where
         most,
         piece: piece.max(4),
         joined: String::new(),
+        count: 0,
     };
     let incoming = FramedRead::new(read, codec.clone());
     let outgoing = FramedWrite::new(write, codec);
@@ -77,6 +80,7 @@ struct Pieces {
     most: usize,
     piece: usize,
     joined: String,
+    count: usize,
 }
 
 impl Pieces {
@@ -120,14 +124,29 @@ impl Decoder for Pieces {
             let body = bytes.split_to(length);
             let piece: Piece<'_> =
                 serde_json::from_slice(&body).map_err(|error| no_piece(&error))?;
-            if self.joined.len() + piece.text.len() > self.most {
+            self.count = self.count.saturating_add(1);
+            if self.count > MAX_PIECES {
+                return Err(invalid("a message split into too many pieces"));
+            }
+            if self.joined.len().saturating_add(piece.text.len()) > self.most {
                 return Err(invalid("a message longer than the daemon takes"));
             }
             self.joined.push_str(&piece.text);
             if !piece.more {
+                self.count = 0;
                 return Ok(Some(std::mem::take(&mut self.joined)));
             }
         }
+    }
+
+    fn decode_eof(&mut self, bytes: &mut BytesMut) -> io::Result<Option<String>> {
+        if let Some(line) = self.decode(bytes)? {
+            return Ok(Some(line));
+        }
+        if !bytes.is_empty() || !self.joined.is_empty() || self.count > 0 {
+            return Err(invalid("native messaging stream ended mid-message"));
+        }
+        Ok(None)
     }
 }
 

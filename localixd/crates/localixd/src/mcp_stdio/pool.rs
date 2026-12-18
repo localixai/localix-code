@@ -2,6 +2,7 @@
 //! (`active_computer`, per-computer `cwd`, polite `projects/close`) over `localixd serve` and the
 //! Localix relay (P2, S6).
 
+mod cache;
 mod dial;
 
 use std::collections::BTreeMap;
@@ -14,11 +15,10 @@ use tokio::sync::{mpsc, oneshot};
 use crate::log::Logger;
 
 use super::client::ClientHandle;
+use cache::RemoteCache;
 
 /// Bounded command channel for the pool actor (S6).
 const POOL_CHANNEL: usize = 64;
-/// Maximum cached remote machine connections (matches relay `machines_per_account`).
-const MAX_REMOTES: usize = 16;
 
 /// Startup workspace hints from CLI flags (`--machine`, `--project`, `--cwd`), applied lazily on
 /// the first tool call so `initialize` and `tools/list` never block on network or daemon startup.
@@ -100,7 +100,7 @@ impl PoolHandle {
             env,
             log,
             local: None,
-            remotes: BTreeMap::new(),
+            remotes: RemoteCache::default(),
             active_computer: None,
             cwds: BTreeMap::new(),
             opened: BTreeMap::new(),
@@ -178,7 +178,7 @@ struct PoolState {
     env: BTreeMap<String, String>,
     log: Logger,
     local: Option<Target>,
-    remotes: BTreeMap<String, Target>,
+    remotes: RemoteCache,
     active_computer: Option<String>,
     cwds: BTreeMap<Option<String>, String>,
     opened: BTreeMap<Option<String>, String>,
@@ -211,9 +211,7 @@ impl PoolState {
                 }
                 PoolMsg::Evict { device_id } => match device_id {
                     None => self.local = None,
-                    Some(id) => {
-                        let _removed = self.remotes.remove(&id);
-                    }
+                    Some(id) => self.remotes.remove(&id),
                 },
             }
         }
@@ -257,13 +255,14 @@ impl PoolState {
     }
 
     async fn apply_initial(&mut self) -> Result<(), String> {
-        let Some(init) = self.initial.take() else {
+        let Some(init) = self.initial.clone() else {
             return Ok(());
         };
         let target = self.resolve_machine(init.machine).await?;
         let device_id = target.device_id.clone();
-        self.active_computer.clone_from(&device_id);
         let (chosen, opened) = dial::resolve_initial_dir(&target, init.project, init.cwd).await?;
+        self.initial = None;
+        self.active_computer.clone_from(&device_id);
         if let Some(root) = opened {
             self.opened.insert(device_id.clone(), root);
         }
@@ -281,7 +280,7 @@ impl PoolState {
         if apply_initial && self.initial.is_some() {
             self.apply_initial().await?;
         } else if !apply_initial && asked.is_none() {
-            if let Some(machine) = self.initial.as_mut().and_then(|init| init.machine.take()) {
+            if let Some(machine) = self.initial.as_ref().and_then(|init| init.machine.clone()) {
                 let target = self.resolve_machine(Some(machine)).await?;
                 self.active_computer.clone_from(&target.device_id);
             }
@@ -316,20 +315,20 @@ impl PoolState {
         if dial::matches_local(&name, &local.info) {
             return Ok(local);
         }
+        if let Some(cached) = self.remotes.find_alive(&name) {
+            return Ok(cached);
+        }
         let machines = dial::remote_machines(&local.client).await?;
         let picked = dial::pick_machine(&name, &machines, &local.info)?;
         let id = picked.device.as_str().to_owned();
         if let Some(cached) = self.remotes.get(&id)
             && cached.client.is_alive()
         {
-            return Ok(cached.clone());
+            let target = cached.clone();
+            self.remotes.touch(&id);
+            return Ok(target);
         }
         let target = dial::dial_remote(&self.home, &id, &picked.name).await?;
-        if self.remotes.len() >= MAX_REMOTES
-            && let Some(oldest) = self.remotes.keys().next().cloned()
-        {
-            let _evicted = self.remotes.remove(&oldest);
-        }
         self.remotes.insert(id, target.clone());
         Ok(target)
     }

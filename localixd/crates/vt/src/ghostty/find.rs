@@ -12,6 +12,9 @@ use crate::frame::{Count, FindStep, Place as At, ScrollTo, Span};
 /// A cell of the screen and its history: the row from the top of history, and the column.
 type Place = (u64, u16);
 
+/// Maximum find matches retained for one terminal search (S6).
+const MAX_HITS: usize = 50_000;
+
 #[derive(Debug, Default)]
 pub(super) struct Found {
     /// Output came since the matches were found.
@@ -82,12 +85,28 @@ impl Core {
     /// one shown.
     pub(crate) fn found_in_view(&mut self, top: u64, lines: u16) -> (Vec<Span>, Option<Span>) {
         self.refind_if_stale();
+        if lines == 0 {
+            return (vec![], None);
+        }
         let columns = self.size().1;
         let bottom = top.saturating_add(u64::from(lines));
+        let last_row = bottom.saturating_sub(1);
+        let start = self.found.hits.partition_point(|(_, to)| to.0 < top);
         let mut spans = vec![];
         let mut shown = None;
-        for (index, (from, to)) in self.found.hits.iter().enumerate() {
-            for row in from.0.max(top)..=to.0.min(bottom.saturating_sub(1)) {
+        for (offset, (from, to)) in self
+            .found
+            .hits
+            .get(start..)
+            .unwrap_or_default()
+            .iter()
+            .enumerate()
+        {
+            if from.0 >= bottom {
+                break;
+            }
+            let index = start + offset;
+            for row in from.0.max(top)..=to.0.min(last_row) {
                 let first = if row == from.0 { from.1 } else { 0 };
                 let last = if row == to.0 {
                     to.1
@@ -130,6 +149,9 @@ impl Core {
         let needle = std::mem::take(&mut self.found.needle);
         if !needle.is_empty() {
             for line in self.lines() {
+                if self.found.hits.len() >= MAX_HITS {
+                    break;
+                }
                 hits_in(&line, &needle, true, &mut self.found.hits);
             }
         }
@@ -150,6 +172,9 @@ impl Core {
         let mut hits = vec![];
         if !needle.is_empty() {
             for line in self.lines() {
+                if hits.len() >= MAX_HITS {
+                    break;
+                }
                 hits_in(&line, &needle, !case, &mut hits);
             }
         }
@@ -227,7 +252,7 @@ fn hits_in(line: &[(char, Place)], needle: &[char], fold: bool, hits: &mut Vec<(
         chars.iter().copied().zip(0..).collect()
     };
     let mut at = 0;
-    while at + needle.len() <= hay.len() {
+    while at + needle.len() <= hay.len() && hits.len() < MAX_HITS {
         let found = (hay.get(at..at + needle.len()))
             .is_some_and(|window| window.iter().map(|(c, _)| c).eq(needle.iter()));
         if !found {

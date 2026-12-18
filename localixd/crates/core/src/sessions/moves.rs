@@ -16,6 +16,7 @@ use localixd_contracts::acp::Error;
 use localixd_contracts::ids::{HarnessId, SessionId};
 use serde_json::{Value, json};
 
+use super::wait::MoveSetWait;
 use super::{Event, Sessions, Wait, Waiting, picker};
 use crate::World;
 use crate::effect::StoreCall;
@@ -149,13 +150,13 @@ impl Sessions {
         };
         let params =
             json!({ "sessionId": theirs, "configId": config, "type": "id", "value": model });
-        let waiting = Wait::MoveSet {
+        let waiting = Wait::MoveSet(Box::new(MoveSetWait {
             from,
             id: id.clone(),
             harness: harness.clone(),
             theirs: theirs.clone(),
             made,
-        };
+        }));
         let waiting = machine::Waiting::Sessions(Waiting(waiting));
         if let Err(error) =
             world.ask_harness(&harness, "session/set_config_option", params, waiting)
@@ -168,16 +169,16 @@ impl Sessions {
     /// The new harness set the chosen model: the session moves with the options that result.
     /// One it refused ends the new session and leaves the old one as it was.
     pub(super) fn move_set(&mut self, world: &mut World, wait: Wait, result: Result<Value, Error>) {
-        let Wait::MoveSet {
+        let Wait::MoveSet(move_set) = wait else {
+            return;
+        };
+        let MoveSetWait {
             from,
             id,
             harness,
             theirs,
             mut made,
-        } = wait
-        else {
-            return;
-        };
+        } = *move_set;
         match result {
             Ok(set) => {
                 if let Some(options) = set.get("configOptions") {

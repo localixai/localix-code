@@ -11,17 +11,18 @@
 
 use std::collections::BTreeMap;
 use std::io::Write as _;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use localixd_contracts::time::Timestamp;
 use localixd_core::{Level, Log};
-use localixd_fs::append::{Appender, LOG_FILE_BYTES};
 
 use crate::access_log::{ACCESS_LOG, AccessEvent};
 
+mod sink;
 pub mod tap;
 
+use sink::LogSink;
 use tap::Tap;
 
 /// Writes log lines at or above a level, and access events when it keeps `access.log`; copied
@@ -30,17 +31,12 @@ use tap::Tap;
 pub struct Logger {
     /// The least a line must matter to be written; none for `off`.
     most: Option<Level>,
-    /// The log's file; none for stderr.
-    file: Option<&'static Appender>,
-    /// `access.log`, kept by `serve` alone.
-    access: Option<&'static Appender>,
+    /// The log's background writer; none for stderr.
+    file: Option<&'static LogSink>,
+    /// `access.log`, owned by one writer thread so rotation never races across tasks.
+    access: Option<&'static LogSink>,
     /// Where each line written also goes while the log is followed (`serve`, `acp --embedded`).
     tap: Option<&'static Tap>,
-}
-
-/// A file made once for the life of the process, shared by every copy of the logger.
-fn kept(path: PathBuf) -> &'static Appender {
-    Box::leak(Box::new(Appender::new(path, LOG_FILE_BYTES)))
 }
 
 /// The wall clock now; none for a clock past the year 9999, when a line goes without it.
@@ -79,7 +75,7 @@ impl Logger {
         let file = env
             .get("LOCALIXD_LOG_FILE")
             .filter(|path| !path.is_empty())
-            .map(|path| kept(PathBuf::from(path)));
+            .map(|path| LogSink::start(PathBuf::from(path), "localixd-log"));
         Self {
             file,
             ..Self::from_env(env.get("LOCALIXD_LOG").map(String::as_str))
@@ -88,9 +84,9 @@ impl Logger {
 
     /// The same logger, keeping `access.log` in the daemon's folder `home` too.
     #[must_use]
-    pub fn with_access_log(self, home: &std::path::Path) -> Self {
+    pub fn with_access_log(self, home: &Path) -> Self {
         Self {
-            access: Some(kept(home.join(ACCESS_LOG))),
+            access: Some(LogSink::start(home.join(ACCESS_LOG), "localixd-access")),
             ..self
         }
     }
@@ -109,8 +105,15 @@ impl Logger {
 
     /// The file it writes to; none for stderr.
     #[must_use]
-    pub fn file(&self) -> Option<&'static std::path::Path> {
-        self.file.map(Appender::path)
+    pub fn file(&self) -> Option<&'static Path> {
+        self.file.map(LogSink::path)
+    }
+
+    /// Waits boundedly for queued `daemon.log` lines to reach disk before tail reads or exit.
+    pub fn flush(&self) {
+        if let Some(sink) = self.file {
+            sink.flush();
+        }
     }
 
     /// The follow of its lines; none for a logger that is not [`Logger::followable`].
@@ -119,10 +122,9 @@ impl Logger {
         self.tap
     }
 
-    fn put(&self, line: &str) {
+    fn put(&self, line: String) {
         match self.file {
-            // A full disk or a folder gone: the line is lost, the daemon goes on.
-            Some(file) => drop(file.append(line.as_bytes())),
+            Some(sink) => sink.write(line.into_bytes()),
             None => drop(std::io::stderr().write_all(line.as_bytes())),
         }
     }
@@ -146,13 +148,13 @@ impl Logger {
             tap.put(&text);
         }
         text.push('\n');
-        self.put(&text);
+        self.put(text);
     }
 
     /// Appends an access event to `access.log`, when this logger keeps it.
     pub fn access(&self, event: &AccessEvent) {
         if let (Some(access), Some(at)) = (self.access, now()) {
-            drop(access.append(event.line(&at).as_bytes()));
+            access.write_sync(event.line(&at).into_bytes());
         }
     }
 }
@@ -233,8 +235,10 @@ fn secret_at(text: &str, at: usize) -> Option<(usize, Ends)> {
         "password=",
         "psk=",
     ] {
-        let head = rest.get(..query.len()).map(str::to_ascii_lowercase);
-        if head.as_deref() == Some(query) {
+        if rest
+            .get(..query.len())
+            .is_some_and(|head| head.eq_ignore_ascii_case(query))
+        {
             let ends: Ends = |ch| ch.is_whitespace() || "&\"'".contains(ch);
             return Some((at + query.len(), ends));
         }

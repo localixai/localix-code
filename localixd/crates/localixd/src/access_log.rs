@@ -177,8 +177,6 @@ impl Entry {
     #[must_use]
     pub fn shown(&self) -> Option<String> {
         let (at, event) = (self.text("at")?, self.text("event")?);
-        let rest: serde_json::Map<String, serde_json::Value> = serde_json::Map::new();
-        drop(rest);
         let mut json = String::from("{");
         let mut first = true;
         for (name, value) in self
@@ -204,15 +202,19 @@ impl Entry {
 #[must_use]
 pub fn read(home: &Path, device: Option<&str>) -> Vec<Entry> {
     let log = localixd_fs::append::Appender::new(home.join(ACCESS_LOG), 0);
-    let text = [log.aside(), log.path()]
-        .iter()
-        .map(|path| std::fs::read_to_string(path).unwrap_or_default())
-        .collect::<String>();
-    text.split('\n')
-        .filter(|line| !line.is_empty())
-        .filter_map(|line| serde_json::from_str::<Entry>(line).ok())
-        .filter(|entry| device.is_none_or(|device| entry.text("device") == Some(device)))
-        .collect()
+    let mut entries = Vec::new();
+    for path in [log.aside(), log.path()] {
+        let Ok(text) = std::fs::read_to_string(path) else {
+            continue;
+        };
+        entries.extend(
+            text.split('\n')
+                .filter(|line| !line.is_empty())
+                .filter_map(|line| serde_json::from_str::<Entry>(line).ok())
+                .filter(|entry| device.is_none_or(|device| entry.text("device") == Some(device))),
+        );
+    }
+    entries
 }
 
 /// Each device's last connection, as far as the log still goes back.

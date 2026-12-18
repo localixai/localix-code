@@ -38,10 +38,7 @@ pub(crate) struct Row {
 
 impl Row {
     pub(crate) fn key(&self) -> Key {
-        Key {
-            updated_at: self.updated_at.clone(),
-            id: self.id.clone(),
-        }
+        Key::new(self.updated_at.clone(), self.id.clone())
     }
 }
 
@@ -55,7 +52,7 @@ pub(crate) fn mark_of(title: Option<&str>, updated_at: Option<&str>) -> String {
 pub(crate) struct Rows {
     by_id: BTreeMap<SessionId, Row>,
     order: BTreeSet<Key>,
-    by_harness: BTreeMap<(HarnessId, String), SessionId>,
+    by_harness: BTreeMap<HarnessId, BTreeMap<String, SessionId>>,
 }
 
 impl Rows {
@@ -69,8 +66,7 @@ impl Rows {
 
     /// Our id of a harness session the index holds.
     pub(crate) fn find(&self, harness: &HarnessId, harness_session: &str) -> Option<&SessionId> {
-        self.by_harness
-            .get(&(harness.clone(), harness_session.to_owned()))
+        self.by_harness.get(harness)?.get(harness_session)
     }
 
     /// Adds the row, or replaces the one of its id.
@@ -78,10 +74,10 @@ impl Rows {
         self.remove(&row.id);
         self.order.insert(row.key());
         if let Some(harness_session) = &row.harness_session {
-            self.by_harness.insert(
-                (row.harness.clone(), harness_session.clone()),
-                row.id.clone(),
-            );
+            self.by_harness
+                .entry(row.harness.clone())
+                .or_default()
+                .insert(harness_session.clone(), row.id.clone());
         }
         self.by_id.insert(row.id.clone(), row);
     }
@@ -97,9 +93,13 @@ impl Rows {
     pub(crate) fn remove(&mut self, id: &SessionId) -> Option<Row> {
         let row = self.by_id.remove(id)?;
         self.order.remove(&row.key());
-        if let Some(harness_session) = &row.harness_session {
-            self.by_harness
-                .remove(&(row.harness.clone(), harness_session.clone()));
+        if let Some(harness_session) = &row.harness_session
+            && let Some(entries) = self.by_harness.get_mut(&row.harness)
+        {
+            entries.remove(harness_session);
+            if entries.is_empty() {
+                self.by_harness.remove(&row.harness);
+            }
         }
         Some(row)
     }

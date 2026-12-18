@@ -53,6 +53,14 @@ pub fn params<T: DeserializeOwned>(params: Value) -> Result<T, Error> {
     serde_json::from_value(params).map_err(|error| Error::invalid_params().data(error.to_string()))
 }
 
+/// Deserializes `params` by reference into `T` without cloning the underlying JSON tree.
+///
+/// # Errors
+/// `-32602` (Invalid params) with serde's reason as its data.
+pub fn params_ref<T: DeserializeOwned>(params: &Value) -> Result<T, Error> {
+    T::deserialize(params).map_err(|error| Error::invalid_params().data(error.to_string()))
+}
+
 macro_rules! families {
     ($(#[$doc:meta])* $name:ident { $($(#[$vdoc:meta])* $family:ident($ty:ty)),* $(,)? }) => {
         $(#[$doc])*

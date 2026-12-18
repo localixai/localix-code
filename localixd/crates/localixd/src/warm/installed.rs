@@ -19,11 +19,16 @@ use crate::progress::Progress;
 use crate::registry::this_platform;
 
 /// Upgrades each harness in `harnesses.installed.json` whose unpacked version differs from what
-/// `entries` now lists, reporting each as an install step of `report`.
-pub(super) async fn upgrade_installed(given: Warm<'_>, entries: &[Entry], report: &mut Report<'_>) {
+/// `entries` now lists, reporting each as an install step of `report`. Returns whether any
+/// harness was upgraded on disk.
+pub(super) async fn upgrade_installed(
+    given: Warm<'_>,
+    entries: &[Entry],
+    report: &mut Report<'_>,
+) -> bool {
     let Warm { home, env, log, .. } = given;
     let Ok(installed) = read_installed(home) else {
-        return;
+        return false;
     };
     let root = home.join("agents");
     let folder = root.to_string_lossy();
@@ -54,6 +59,7 @@ pub(super) async fn upgrade_installed(given: Warm<'_>, entries: &[Entry], report
         jobs.push((definition.id.clone(), at.to_owned(), entry, step));
     }
     let progress = Progress::none();
+    let mut upgraded = false;
     for (id, prior, entry, step) in jobs {
         report.run(step).await;
         let ended = install_entry(
@@ -67,6 +73,9 @@ pub(super) async fn upgrade_installed(given: Warm<'_>, entries: &[Entry], report
         .await
         .map(drop)
         .map_err(|error| error.to_string());
+        if ended.is_ok() {
+            upgraded = true;
+        }
         let said = match &ended {
             Ok(()) => Log::new(Level::Info, "harness.upgraded"),
             Err(why) => Log::new(Level::Warn, "harness.not_upgraded").with("error", why),
@@ -79,4 +88,5 @@ pub(super) async fn upgrade_installed(given: Warm<'_>, entries: &[Entry], report
         );
         report.end(step, ended).await;
     }
+    upgraded
 }

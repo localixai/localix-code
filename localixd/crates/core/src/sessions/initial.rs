@@ -11,6 +11,7 @@
 use localixd_contracts::ids::HarnessId;
 use serde_json::{Value, json};
 
+use super::wait::InitialWait;
 use super::{Sessions, Wait, Waiting, picker, remade};
 use crate::World;
 use crate::effect::{Level, Log};
@@ -37,11 +38,11 @@ impl Sessions {
             };
             let params = json!({ "sessionId": made["sessionId"], "configId": config, "type": kind, "value": value });
             let harness = making.1.clone();
-            let waiting = Wait::Initial {
-                making: Box::new(making.clone()),
+            let waiting = Wait::Initial(Box::new(InitialWait {
+                making: making.clone(),
                 made: made.clone(),
                 rest: rest.clone(),
-            };
+            }));
             let waiting = machine::Waiting::Sessions(Waiting(waiting));
             match world.ask_harness(&harness, "session/set_config_option", params, waiting) {
                 Ok(_) => return,

@@ -212,18 +212,25 @@ fn fill(event: vt::KeyEvent, key: &Key) {
     let _ = unsafe { vt::ghostty_key_event_set_unshifted_codepoint(event, unshifted) };
 }
 
-/// What `encode` writes, tried in 128 bytes and again in the room it asks for.
+/// What `encode` writes, tried on the stack in 128 bytes and again in the room it asks for.
 pub(super) fn encoded(
     mut encode: impl FnMut(*mut u8, usize, *mut usize) -> vt::Result::Type,
 ) -> Vec<u8> {
-    let mut bytes = vec![0u8; 128];
+    let mut stack = [0u8; 128];
     let mut written = 0usize;
-    let mut result = encode(bytes.as_mut_ptr(), bytes.len(), &raw mut written);
-    if result == vt::Result::OUT_OF_SPACE {
-        bytes.resize(written, 0);
-        result = encode(bytes.as_mut_ptr(), bytes.len(), &raw mut written);
+    let result = encode(stack.as_mut_ptr(), stack.len(), &raw mut written);
+    if result == vt::Result::SUCCESS {
+        return stack
+            .get(..written.min(stack.len()))
+            .unwrap_or_default()
+            .to_vec();
     }
-    match done(result, "to encode") {
+    if result != vt::Result::OUT_OF_SPACE || written == 0 {
+        return vec![];
+    }
+    let mut bytes = vec![0u8; written];
+    let retry = encode(bytes.as_mut_ptr(), bytes.len(), &raw mut written);
+    match done(retry, "to encode") {
         Ok(()) => {
             bytes.truncate(written);
             bytes

@@ -34,8 +34,7 @@ impl<K: Ord + Clone> Deadlines<K> {
     /// Forgets `key`; whether it was due.
     pub fn disarm(&mut self, key: &K) -> bool {
         self.by_key.remove(key).is_some_and(|at| {
-            self.by_moment
-                .retain(|(moment, due)| !(*moment == at && due == key));
+            self.by_moment.remove(&(at, key.clone()));
             true
         })
     }
@@ -55,14 +54,12 @@ impl<K: Ord + Clone> Deadlines<K> {
     /// Takes the earliest key due at or before `now`, if any: called until it gives none, so
     /// what one due key arms for the same moment is taken in the same pass.
     pub fn take_due(&mut self, now: Now) -> Option<K> {
-        let first = self
-            .by_moment
-            .first()
-            .filter(|(at, _)| *at <= now)
-            .cloned()?;
-        self.by_moment.remove(&first);
-        self.by_key.remove(&first.1);
-        Some(first.1)
+        if self.by_moment.first().is_none_or(|(at, _)| *at > now) {
+            return None;
+        }
+        let (_, key) = self.by_moment.pop_first()?;
+        self.by_key.remove(&key);
+        Some(key)
     }
 
     /// How many keys are due.

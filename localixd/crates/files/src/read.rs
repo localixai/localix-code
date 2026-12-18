@@ -78,11 +78,27 @@ pub fn answer(
     let binary = !is_text(&file.bytes);
     let too_large = !read_whole(file.size);
     let size = Count::new(file.size)?;
-    let data = (bytes && !too_large).then(|| Base64::new(file.bytes.clone()));
-    let text = (!binary && !too_large).then(|| match String::from_utf8(file.bytes) {
-        Ok(text) => text,
-        Err(bytes) => String::from_utf8_lossy(bytes.as_bytes()).into_owned(),
-    });
+    let want_data = bytes && !too_large;
+    let want_text = !binary && !too_large;
+    let (data, text) = match (want_data, want_text) {
+        (true, true) => {
+            let data = Some(Base64::new(file.bytes.clone()));
+            let text = Some(match String::from_utf8(file.bytes) {
+                Ok(text) => text,
+                Err(bytes) => String::from_utf8_lossy(bytes.as_bytes()).into_owned(),
+            });
+            (data, text)
+        }
+        (true, false) => (Some(Base64::new(file.bytes)), None),
+        (false, true) => (
+            None,
+            Some(match String::from_utf8(file.bytes) {
+                Ok(text) => text,
+                Err(bytes) => String::from_utf8_lossy(bytes.as_bytes()).into_owned(),
+            }),
+        ),
+        (false, false) => (None, None),
+    };
     Ok(FilesReadResult {
         size,
         modified,

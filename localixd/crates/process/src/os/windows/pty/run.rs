@@ -57,7 +57,10 @@ impl Terminal {
         let mut scratch = vec![0_u8; CHUNK];
         let (mut control, mut sink) = (Some(control), Some(sink));
         let mut state = State::default();
-        let mut system = System::new().ok();
+        let mut system = tokio::task::spawn_blocking(|| System::new().ok())
+            .await
+            .ok()
+            .flatten();
         let ended = self.process.ended();
         tokio::pin!(ended);
         loop {
@@ -137,10 +140,23 @@ impl Terminal {
         if state.exited.is_some() || state.closing {
             return true;
         }
-        let Some(pid) = front::newest(system, self.process.id()) else {
+        let leader = self.process.id();
+        let mut taken = system.take();
+        let Some(now) = (match tokio::task::spawn_blocking(move || {
+            let read =
+                front::newest(&mut taken, leader).map(|pid| foreground::read(&mut taken, pid));
+            (taken, read)
+        })
+        .await
+        {
+            Ok((returned, read)) => {
+                *system = returned;
+                read
+            }
+            Err(_) => None,
+        }) else {
             return true;
         };
-        let now = foreground::read(system, pid);
         if state.front.as_ref() == Some(&now) {
             return true;
         }

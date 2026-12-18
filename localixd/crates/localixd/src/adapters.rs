@@ -247,7 +247,7 @@ impl Executor for Adapters {
                     outbox.cut();
                 }
             }
-            Effect::Spawn(spawn) => self.spawn(*spawn).await,
+            Effect::Spawn(spawn) => self.spawn(*spawn),
             Effect::Harness(conn, frame) => self.carry_harness(conn, frame).await,
             Effect::Stop(conn) => {
                 if let Some(stop) = self

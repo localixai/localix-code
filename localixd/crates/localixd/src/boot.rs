@@ -133,18 +133,20 @@ pub async fn boot(
         learn_in: None,
         // How each harness says its usage, from its definition's `limits`: in its `_meta`, or in
         // its program's answer, which runs with the base environment alone (S3).
-        limits: resolved
-            .iter()
-            .filter_map(|harness| {
-                let base = localixd_config::environment::harness_environment(
-                    env,
-                    Native::base_environment(),
-                    &[],
-                );
-                let limits = crate::limits::limits(harness.limits.as_ref()?, &base)?;
-                Some((harness.info.id.clone(), limits))
-            })
-            .collect(),
+        limits: {
+            let base = localixd_config::environment::harness_environment(
+                env,
+                Native::base_environment(),
+                &[],
+            );
+            resolved
+                .iter()
+                .filter_map(|harness| {
+                    let limits = crate::limits::limits(harness.limits.as_ref()?, &base)?;
+                    Some((harness.info.id.clone(), limits))
+                })
+                .collect()
+        },
         // What the sessions read by path, from its definition's `unguardedModes` and `subagents`.
         rules: resolved
             .iter()
@@ -184,25 +186,35 @@ pub async fn harnesses_with(
     env: &BTreeMap<String, String>,
     probes: &mut Probes,
 ) -> Result<Harnesses, BootError> {
-    let config_path = home.join("harnesses.toml");
-    let config = match optional(&config_path)? {
-        Some(text) => UserConfig::parse(&text).map_err(|source| BootError::Config {
-            path: config_path,
-            source: Box::new(source),
-        })?,
-        None => UserConfig::default(),
-    };
-    let installed_path = home.join("harnesses.installed.json");
-    let installed = match optional(&installed_path)? {
-        Some(text) => Installed::parse(&text).map_err(|source| BootError::Config {
-            path: installed_path,
-            source: Box::new(source),
-        })?,
-        None => Installed::default(),
-    };
+    let home_dir = home.to_path_buf();
+    let (config, installed, cache) = tokio::task::spawn_blocking(move || {
+        let config_path = home_dir.join("harnesses.toml");
+        let config = match optional(&config_path)? {
+            Some(text) => UserConfig::parse(&text).map_err(|source| BootError::Config {
+                path: config_path,
+                source: Box::new(source),
+            })?,
+            None => UserConfig::default(),
+        };
+        let installed_path = home_dir.join("harnesses.installed.json");
+        let installed = match optional(&installed_path)? {
+            Some(text) => Installed::parse(&text).map_err(|source| BootError::Config {
+                path: installed_path,
+                source: Box::new(source),
+            })?,
+            None => Installed::default(),
+        };
+        let cache = crate::registry::read_cache(&home_dir);
+        Ok::<_, BootError>((config, installed, cache))
+    })
+    .await
+    .map_err(|error| BootError::Read {
+        path: home.to_path_buf(),
+        source: std::io::Error::other(error),
+    })??;
     // Found already installed here, from the registry's cache and with no network, each with
     // the registry's icon.
-    let detected = crate::registry::detected_at_start(home, env).await;
+    let detected = crate::registry::detected_with_cache(home, env, cache.as_ref()).await;
     // Each known adapter's `limits`, `subagents`, the agent it runs (`bind`) and the copy it
     // carries (`own`), from the built-in data (D1), where its definition has none; the person's
     // entries come after and may change them.
@@ -221,7 +233,7 @@ pub async fn harnesses_with(
     let sign_ins = localixd_registry::sign_in::built_in();
     let installed = localixd_registry::sign_in::ruled(&sign_ins, &installed);
     // An agent added before the registry had its icon takes the one fetched since.
-    let installed = match crate::registry::read_cache(home) {
+    let installed = match cache {
         Some(cache) => cache.fill_icons(installed),
         None => installed,
     };
@@ -232,9 +244,10 @@ pub async fn harnesses_with(
         installed: &installed,
         detected: &detected,
     };
-    let machine = machine(&merge_definitions(sources)?, env, probes).await;
+    let merged = merge_definitions(sources)?;
+    let machine = machine(&merged, env, probes).await;
     let mut resolved = resolve_harnesses(sources, &machine)?;
-    named::verify_executables(&mut resolved, env);
+    named::verify_executables(&mut resolved, &machine.found, env);
     Ok(Harnesses {
         resolved,
         default_harness: config.default_harness().cloned(),
@@ -248,15 +261,20 @@ async fn machine(
     env: &BTreeMap<String, String>,
     probes: &mut Probes,
 ) -> Machine {
-    let cwd = std::env::current_dir().unwrap_or_else(|_unknown| PathBuf::from("/"));
-    let path = env.get("PATH").map(String::as_str);
-    let found: BTreeMap<String, String> = commands_to_find(definitions)
-        .into_iter()
-        .filter_map(|command| {
-            let at = localixd_fs::command::find_command(&command, path, &cwd)?;
-            Some((command, at.to_string_lossy().into_owned()))
-        })
-        .collect();
+    let commands = commands_to_find(definitions);
+    let path = env.get("PATH").cloned();
+    let found: BTreeMap<String, String> = tokio::task::spawn_blocking(move || {
+        let cwd = std::env::current_dir().unwrap_or_else(|_unknown| PathBuf::from("/"));
+        commands
+            .into_iter()
+            .filter_map(|command| {
+                let at = localixd_fs::command::find_command(&command, path.as_deref(), &cwd)?;
+                Some((command, at.to_string_lossy().into_owned()))
+            })
+            .collect()
+    })
+    .await
+    .unwrap_or_default();
     let asks = versions_to_ask(definitions, &found).into_iter().collect();
     let versions = probes.versions(asks, path_of(env)).await;
     Machine {

@@ -132,14 +132,28 @@ pub struct Watch {
 impl Watch {
     /// Stops the watch: nothing more is reported under its tag, and the actor gives the folder
     /// back to the machine once nobody else listens under it. Never waits: a full command queue
-    /// takes the close from a task of its own (inside the runtime).
+    /// takes the close from a task of its own when inside a Tokio runtime.
     pub fn close(self) {
-        self.closing.store(true, Ordering::Release);
-        let close = Command::Close { id: self.id };
-        if let Err(TrySendError::Full(close)) = self.commands.try_send(close) {
-            let commands = self.commands;
-            drop(tokio::spawn(async move { commands.send(close).await }));
+        drop(self);
+    }
+
+    fn stop(&self) {
+        if self.closing.swap(true, Ordering::AcqRel) {
+            return;
         }
+        let close = Command::Close { id: self.id };
+        if let Err(TrySendError::Full(close)) = self.commands.try_send(close)
+            && let Ok(handle) = tokio::runtime::Handle::try_current()
+        {
+            let commands = self.commands.clone();
+            drop(handle.spawn(async move { commands.send(close).await }));
+        }
+    }
+}
+
+impl Drop for Watch {
+    fn drop(&mut self) {
+        self.stop();
     }
 }
 

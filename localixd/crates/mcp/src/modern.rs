@@ -15,14 +15,15 @@ use crate::version::{MODERN, SUPPORTED};
 /// How long a client may keep the discovery and the tool list.
 const TTL_MS: u64 = 300_000;
 
-pub(crate) async fn answer(server: &Server<'_>, request: &Request, notify: &Notify<'_>) -> Body {
-    let answered = match check(request) {
+pub(crate) async fn answer(server: &Server<'_>, request: Request, notify: &Notify<'_>) -> Body {
+    let id = request.id.clone();
+    let answered = match check(&request) {
         Ok(()) => route(server, request, notify).await,
         Err(error) => Err(error),
     };
     match answered {
         Ok(body) => body,
-        Err(error) => Body::Reply(error.reply(Some(&request.id))),
+        Err(error) => Body::Reply(error.reply(Some(&id))),
     }
 }
 
@@ -53,20 +54,21 @@ fn check(request: &Request) -> Result<(), RpcError> {
 
 async fn route(
     server: &Server<'_>,
-    request: &Request,
+    request: Request,
     notify: &Notify<'_>,
 ) -> Result<Body, RpcError> {
+    let id = request.id;
     let members = match request.method.as_str() {
         "server/discover" => discover(server),
         "tools/list" => {
             let tools: Vec<Value> = server.tools.list().iter().map(Tool::to_json).collect();
             cacheable(json!({ "tools": tools }))
         }
-        "tools/call" => call_tool(server, request, notify).await?,
-        "subscriptions/listen" => return Ok(Body::Listen(acknowledged(&request.id))),
+        "tools/call" => call_tool(server, request.params, notify).await?,
+        "subscriptions/listen" => return Ok(Body::Listen(acknowledged(&id))),
         other => return Err(RpcError::method_not_found(other)),
     };
-    Ok(Body::Reply(result(&request.id, complete(server, members))))
+    Ok(Body::Reply(result(&id, complete(server, members))))
 }
 
 fn discover(server: &Server<'_>) -> Map<String, Value> {

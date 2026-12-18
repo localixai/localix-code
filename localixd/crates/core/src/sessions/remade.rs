@@ -12,6 +12,7 @@ use localixd_contracts::acp::Error;
 use localixd_contracts::ids::{HarnessId, SessionId};
 use serde_json::{Value, json};
 
+use super::wait::ResetWait;
 use super::{Event, Sessions, Wait, Waiting};
 use crate::World;
 use crate::effect::{Level, Log, StoreCall};
@@ -108,12 +109,12 @@ impl Sessions {
         };
         let params = json!({ "sessionId": live.harness_session, "configId": config, "type": kind, "value": value });
         let harness = live.harness.clone();
-        let waiting = Wait::Reset {
+        let waiting = Wait::Reset(Box::new(ResetWait {
             id: id.clone(),
             replay,
             made: made.clone(),
             resets: resets.clone(),
-        };
+        }));
         let waiting = machine::Waiting::Sessions(Waiting(waiting));
         if let Err(error) =
             world.ask_harness(&harness, "session/set_config_option", params, waiting)
@@ -128,15 +129,15 @@ impl Sessions {
     /// The harness set an option again, or refused it: the option stays as the new session has it
     /// and the next one is set.
     pub(super) fn reset(&mut self, world: &mut World, wait: Wait, result: Result<Value, Error>) {
-        let Wait::Reset {
+        let Wait::Reset(reset) = wait else {
+            return;
+        };
+        let ResetWait {
             id,
             replay,
             mut made,
             resets,
-        } = wait
-        else {
-            return;
-        };
+        } = *reset;
         match result {
             Ok(set) => {
                 if let Some(options) = set.get("configOptions") {

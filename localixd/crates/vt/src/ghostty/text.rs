@@ -217,5 +217,6 @@ pub(super) fn format(formatter: vt::Formatter, selection: &vt::Selection) -> Str
         return String::new();
     }
     text.truncate(written);
-    String::from_utf8_lossy(&text).into_owned()
+    String::from_utf8(text)
+        .unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned())
 }

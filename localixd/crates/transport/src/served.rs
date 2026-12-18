@@ -133,10 +133,15 @@ where
 {
     let mut read = Vec::with_capacity(1024);
     let mut chunk = [0_u8; 1024];
+    let mut scan_from = 0_usize;
     let end = loop {
-        if let Some(at) = read.windows(4).position(|window| window == b"\r\n\r\n") {
-            break at;
+        if let Some(rel) = read
+            .get(scan_from..)
+            .and_then(|tail| tail.windows(4).position(|window| window == b"\r\n\r\n"))
+        {
+            break scan_from + rel;
         }
+        scan_from = read.len().saturating_sub(3);
         if read.len() > MOST_HEAD_BYTES {
             answer(
                 &mut stream,

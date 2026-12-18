@@ -5,8 +5,11 @@
 
 use std::collections::BTreeMap;
 
-use localixd_contracts::ext::git::{GitLines, GitOperation};
+use localixd_contracts::ext::git::{GIT_FILES, GitLines, GitOperation};
 use localixd_contracts::wire::{Count, MAX_SAFE};
+
+/// Maximum numstat records retained from one diff (S6).
+const MAX_NUMSTAT: usize = GIT_FILES * 4;
 
 /// The pseudo-refs asked for, one a line, in the order [`operation`] reads their answers.
 pub(crate) const UNDER_WAY: &[u8] = b"MERGE_HEAD\nREBASE_HEAD\nCHERRY_PICK_HEAD\nREVERT_HEAD\n";
@@ -34,6 +37,9 @@ pub fn parse_numstat(text: &str) -> BTreeMap<String, GitLines> {
         let lines = added.parse::<u64>().ok().zip(removed.parse::<u64>().ok());
         if let (Some(path), Some((added, removed))) = (path.filter(|path| !path.is_empty()), lines)
         {
+            if read.len() >= MAX_NUMSTAT {
+                break;
+            }
             read.insert(
                 path.to_owned(),
                 GitLines {

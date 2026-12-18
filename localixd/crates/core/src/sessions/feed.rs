@@ -60,6 +60,8 @@ impl Sessions {
     pub(super) fn ensure_stream(&mut self, world: &mut World, id: &SessionId) {
         self.streams
             .ensure(id, || epoch_of(world.random(), world.random()));
+        let live = &self.live;
+        self.streams.trim_empty(|other| live.get(other).is_some());
     }
 
     /// Makes `conn` a watcher of the session from where it starts: what the stream keeps since,
@@ -173,6 +175,10 @@ impl Sessions {
         if except.is_some() {
             self.flush(world, id);
             self.publish(world, id, note, at, except);
+            return;
+        }
+        if !self.mergers.contains_key(id) && !super::merge::can_merge(&note) {
+            self.publish(world, id, note, at, None);
             return;
         }
         let now = world.now();

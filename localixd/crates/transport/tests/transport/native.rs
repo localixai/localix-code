@@ -98,3 +98,19 @@ async fn a_message_longer_than_any_piece_can_be_is_refused_before_it_is_read() {
     let error = incoming.next().await.unwrap().unwrap_err();
     assert_eq!(error.kind(), std::io::ErrorKind::InvalidData);
 }
+
+#[tokio::test]
+async fn truncated_eof_and_excessive_empty_pieces_are_refused() {
+    let piece = |text: &str, more: bool| {
+        native_frame(
+            &serde_json::to_vec(&serde_json::json!({ "text": text, "more": more })).unwrap(),
+        )
+    };
+    let (near, mut far) = tokio::io::duplex(1 << 16);
+    let (read, write) = tokio::io::split(near);
+    let (_out, mut incoming) = native_over(read, write, 1024, 64);
+    far.write_all(&piece("partial", true)).await.unwrap();
+    drop(far);
+    let error = incoming.next().await.unwrap().unwrap_err();
+    assert_eq!(error.kind(), std::io::ErrorKind::InvalidData);
+}

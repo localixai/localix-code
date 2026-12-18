@@ -251,6 +251,7 @@ async fn serve(
     if let Some(link) = link {
         link.stop().await;
     }
+    log.flush();
     Ok(crate::restart::ending(core.restarting(), program))
 }
 

@@ -102,7 +102,11 @@ fn in_transaction(conn: &mut Connection, path: &Path, step: &Step) -> Result<(),
 fn checked(tx: &Transaction<'_>, path: &Path, to: u32) -> Result<(), Error> {
     let failed = step_failed(path, to);
     let mut keys = tx.prepare("pragma foreign_key_check").map_err(&failed)?;
-    let broken = keys.query_map([], |_row| Ok(())).map_err(&failed)?.count();
+    let broken = keys
+        .query_map([], |_row| Ok(()))
+        .map_err(&failed)?
+        .try_fold(0_usize, |count, row| row.map(|()| count.saturating_add(1)))
+        .map_err(&failed)?;
     if broken > 0 {
         return Err(Error::Check {
             path: path.to_path_buf(),

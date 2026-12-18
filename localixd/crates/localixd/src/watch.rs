@@ -291,6 +291,18 @@ impl Task {
                                 continue;
                             }
                             self.binary = None;
+                            let binary_keys: Vec<NamesKey> = self
+                                .followers
+                                .iter()
+                                .filter(|(_, follower)| matches!(follower, Follower::Binary))
+                                .map(|(key, _)| *key)
+                                .collect();
+                            let mut more = Vec::new();
+                            for key in binary_keys {
+                                self.followers.remove(&key);
+                                self.watches.unwatch_names(key, &mut more);
+                            }
+                            queue.extend(more);
                             Input::Retire
                         }
                         None => continue,

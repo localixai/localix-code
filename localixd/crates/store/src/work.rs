@@ -62,21 +62,25 @@ fn exec(
 }
 
 impl SqliteStore {
-    /// Everything kept of the work, the damaged rows left out.
+    /// Everything kept of the work, read in one deferred WAL snapshot, the damaged rows left out.
     ///
     /// # Errors
     /// [`Error::Sqlite`] when SQLite refuses the read.
     pub(crate) fn work(&self) -> Result<WorkKept, Error> {
-        let mut work = self.rows(WORK, rows::task)?;
+        let tx = self
+            .conn
+            .unchecked_transaction()
+            .map_err(Error::sqlite("begin reading work"))?;
+        let mut work = Self::rows_in(&tx, WORK, rows::task)?;
         let mut links: BTreeMap<WorkId, Vec<_>> = BTreeMap::new();
-        for (task, link) in self.rows(LINKS, rows::link)? {
+        for (task, link) in Self::rows_in(&tx, LINKS, rows::link)? {
             let held = links.entry(task).or_default();
             if held.len() < RESOURCES_MOST {
                 held.push(link);
             }
         }
         let mut steps: BTreeMap<WorkId, Vec<_>> = BTreeMap::new();
-        for (task, step) in self.rows(STEPS, rows::step)? {
+        for (task, step) in Self::rows_in(&tx, STEPS, rows::step)? {
             steps.entry(task).or_default().push(step);
         }
         for task in &mut work {
@@ -85,22 +89,23 @@ impl SqliteStore {
             kept.drain(..kept.len().saturating_sub(STEPS_KEPT));
             task.steps = kept;
         }
+        let projects = Self::rows_in(&tx, PROJECTS, rows::project)?;
+        let receipts = Self::rows_in(&tx, RECEIPTS, rows::receipt)?;
+        tx.finish().map_err(Error::sqlite("end reading work"))?;
         Ok(WorkKept {
-            projects: self.rows(PROJECTS, rows::project)?,
+            projects,
             work,
-            receipts: self.rows(RECEIPTS, rows::receipt)?,
+            receipts,
         })
     }
 
-    fn rows<T>(
-        &self,
+    /// Reads every row of `sql` inside the current transaction, skipping rows refused by `read`.
+    fn rows_in<T>(
+        tx: &Transaction<'_>,
         sql: &'static str,
         read: fn(&Row<'_>) -> rusqlite::Result<Option<T>>,
     ) -> Result<Vec<T>, Error> {
-        let mut statement = self
-            .conn
-            .prepare_cached(sql)
-            .map_err(Error::sqlite("read work"))?;
+        let mut statement = tx.prepare_cached(sql).map_err(Error::sqlite("read work"))?;
         let rows = statement
             .query_map([], read)
             .map_err(Error::sqlite("read work"))?;

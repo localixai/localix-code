@@ -15,7 +15,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::access::touches::{Touched, Touches};
-use crate::route::{Family, Parsed, params};
+use crate::route::{Family, Parsed, params, params_ref};
 
 /// A client's request about sessions.
 #[derive(Debug, PartialEq)]
@@ -46,11 +46,11 @@ pub enum Call {
     BrowserCall(Box<BrowserCallParams>),
 }
 
-/// Reads `given` as `T`, keeping it as it came.
+/// Reads `given` as `T`, keeping it as it came without cloning the JSON tree.
 fn kept<T: serde::de::DeserializeOwned>(
     given: Value,
 ) -> Result<(T, Value), localixd_contracts::acp::Error> {
-    params::<T>(given.clone()).map(|parsed| (parsed, given))
+    params_ref::<T>(&given).map(|parsed| (parsed, given))
 }
 
 impl Family for Call {

@@ -46,23 +46,35 @@ pub(crate) struct Offered {
     pub(crate) due: Option<Now>,
 }
 
-/// The key a plain text chunk merges by, or none for an update merging could change.
-fn key_of(note: &Value) -> Option<Key> {
-    let update = note.get("update")?;
+/// Whether `note` is a plain text chunk that can merge with adjacent chunks.
+pub(crate) fn can_merge(note: &Value) -> bool {
+    let Some(update) = note.get("update") else {
+        return false;
+    };
     let kind = Kind::of(update);
     if !kind.text_chunk() || note.get("_meta").is_some() || update.get("_meta").is_some() {
+        return false;
+    }
+    let Some(content) = update.get("content").and_then(Value::as_object) else {
+        return false;
+    };
+    content.keys().all(|key| key == "type" || key == "text")
+        && content.get("type").and_then(Value::as_str) == Some("text")
+        && content.get("text").is_some_and(Value::is_string)
+}
+
+/// The key a plain text chunk merges by, or none for an update merging could change.
+fn key_of(note: &Value) -> Option<Key> {
+    if !can_merge(note) {
         return None;
     }
-    let content = update.get("content")?.as_object()?;
-    let plain = content.keys().all(|key| key == "type" || key == "text");
-    let text = content.get("type").and_then(Value::as_str) == Some("text")
-        && content.get("text").is_some_and(Value::is_string);
-    (plain && text).then(|| Key {
+    let update = note.get("update")?;
+    Some(Key {
         session: note
             .get("sessionId")
             .and_then(Value::as_str)
             .map(str::to_owned),
-        kind,
+        kind: Kind::of(update),
         message: update
             .get("messageId")
             .and_then(Value::as_str)

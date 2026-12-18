@@ -186,8 +186,9 @@ pub(crate) const MOST_SUBAGENTS: usize = 1024;
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Table {
     by_id: BTreeMap<SessionId, Live>,
-    by_harness: BTreeMap<(HarnessId, String), SessionId>,
-    subagents: BTreeMap<(HarnessId, String), SessionId>,
+    by_harness: BTreeMap<HarnessId, BTreeMap<String, SessionId>>,
+    subagents: BTreeMap<HarnessId, BTreeMap<String, SessionId>>,
+    subagent_count: usize,
 }
 
 impl Table {
@@ -205,66 +206,90 @@ impl Table {
 
     /// The session a harness's own session id stands for.
     pub(crate) fn of(&self, harness: &HarnessId, harness_session: &str) -> Option<SessionId> {
-        self.by_harness
-            .get(&(harness.clone(), harness_session.to_owned()))
-            .cloned()
+        self.by_harness.get(harness)?.get(harness_session).cloned()
     }
 
     pub(crate) fn add(&mut self, id: SessionId, live: Live) {
-        self.by_harness.insert(
-            (live.harness.clone(), live.harness_session.clone()),
-            id.clone(),
-        );
+        self.by_harness
+            .entry(live.harness.clone())
+            .or_default()
+            .insert(live.harness_session.clone(), id.clone());
         self.by_id.insert(id, live);
     }
 
     pub(crate) fn remove(&mut self, id: &SessionId) -> Option<Live> {
         let live = self.by_id.remove(id)?;
-        self.by_harness
-            .remove(&(live.harness.clone(), live.harness_session.clone()));
-        self.subagents.retain(|_, parent| parent != id);
+        if let Some(entries) = self.by_harness.get_mut(&live.harness) {
+            entries.remove(&live.harness_session);
+            if entries.is_empty() {
+                self.by_harness.remove(&live.harness);
+            }
+        }
+        let mut removed = 0usize;
+        self.subagents.retain(|_, entries| {
+            let before = entries.len();
+            entries.retain(|_, parent| parent != id);
+            removed = removed.saturating_add(before.saturating_sub(entries.len()));
+            !entries.is_empty()
+        });
+        self.subagent_count = self.subagent_count.saturating_sub(removed);
         Some(live)
     }
 
     /// Follows the harness's session `child`, a subagent `parent` started; none past
     /// [`MOST_SUBAGENTS`], and never one of the harness's own sessions.
     pub(crate) fn follow_subagent(&mut self, harness: &HarnessId, child: &str, parent: &SessionId) {
-        let key = (harness.clone(), child.to_owned());
-        if self.by_harness.contains_key(&key)
-            || (self.subagents.len() >= MOST_SUBAGENTS && !self.subagents.contains_key(&key))
+        if self
+            .by_harness
+            .get(harness)
+            .is_some_and(|entries| entries.contains_key(child))
         {
             return;
         }
-        self.subagents.insert(key, parent.clone());
+        let existing = self
+            .subagents
+            .get(harness)
+            .is_some_and(|entries| entries.contains_key(child));
+        if !existing && self.subagent_count >= MOST_SUBAGENTS {
+            return;
+        }
+        let prev = self
+            .subagents
+            .entry(harness.clone())
+            .or_default()
+            .insert(child.to_owned(), parent.clone());
+        if prev.is_none() {
+            self.subagent_count = self.subagent_count.saturating_add(1);
+        }
     }
 
     /// The session that started the harness's session `child`, when that is a subagent's.
     pub(crate) fn parent_of(&self, harness: &HarnessId, child: &str) -> Option<SessionId> {
-        self.subagents
-            .get(&(harness.clone(), child.to_owned()))
-            .cloned()
+        self.subagents.get(harness)?.get(child).cloned()
     }
 
     /// The harness running subagent `child`, when `conn` watches the session that started it:
     /// who may stop that subagent's work (S1, by the parent's grant).
     pub(crate) fn subagent_watched_by(&self, child: &str, conn: ConnId) -> Option<HarnessId> {
-        self.subagents
-            .iter()
-            .find_map(|((harness, theirs), parent)| {
-                let watched = self
-                    .by_id
-                    .get(parent)
-                    .is_some_and(|live| live.peers.contains(&conn));
-                (theirs == child && watched).then(|| harness.clone())
-            })
+        self.subagents.iter().find_map(|(harness, entries)| {
+            let parent = entries.get(child)?;
+            let watched = self
+                .by_id
+                .get(parent)
+                .is_some_and(|live| live.peers.contains(&conn));
+            watched.then(|| harness.clone())
+        })
     }
 
     /// Whether a session of the harness keeps its process running: one watched, turning, with work
     /// beside a turn, or asking. A session held open after its last watcher left does not.
     pub(crate) fn holds(&self, harness: &HarnessId) -> bool {
-        self.by_id.values().any(|live| {
-            live.harness == *harness
-                && (!live.peers.is_empty() || live.busy() || !live.asks.is_empty())
+        self.by_harness.get(harness).is_some_and(|entries| {
+            entries.values().any(|id| {
+                self.by_id.get(id).is_some_and(|live| {
+                    !live.peers.is_empty() || live.busy() || !live.asks.is_empty()
+                })
+            })
         })
     }
 
@@ -287,10 +312,11 @@ impl Table {
 
     /// The sessions of one harness.
     pub(crate) fn in_harness(&self, harness: &HarnessId) -> Vec<SessionId> {
-        self.by_id
-            .iter()
-            .filter(|(_, live)| live.harness == *harness)
-            .map(|(id, _)| id.clone())
-            .collect()
+        let mut ids: Vec<SessionId> = self
+            .by_harness
+            .get(harness)
+            .map_or_else(Vec::new, |entries| entries.values().cloned().collect());
+        ids.sort();
+        ids
     }
 }

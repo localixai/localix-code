@@ -69,7 +69,7 @@ impl Socket {
                 .and_then(|made| made)
                 .map_err(failed)?;
         }
-        let mut held = holder::Held::take(path)
+        let held = holder::Held::take(path)
             .await
             .map_err(|source| TransportError::Io {
                 path: holder::pid_path(path),
@@ -81,7 +81,7 @@ impl Socket {
             }
             Ok(_) => {
                 if Native::dial(path).await.is_ok() {
-                    let pid = held.pid();
+                    let pid = held.pid().await;
                     return Err(TransportError::Running {
                         path: path.to_owned(),
                         pid,
@@ -93,10 +93,12 @@ impl Socket {
             Err(error) => return Err(failed(error)),
         }
         let listener = Native::bind(path).map_err(failed)?;
-        held.write_own().map_err(|source| TransportError::Io {
-            path: holder::pid_path(path),
-            source,
-        })?;
+        held.write_own()
+            .await
+            .map_err(|source| TransportError::Io {
+                path: holder::pid_path(path),
+                source,
+            })?;
         Ok(Self {
             listener,
             path: path.to_owned(),
@@ -115,13 +117,15 @@ impl Socket {
                 path: holder::pid_path(path),
                 source,
             })?;
-        let Some(mut held) = held else {
+        let Some(held) = held else {
             return Ok(None);
         };
         if Native::dial(path).await.is_err() {
             return Ok(None);
         }
-        Ok(Some(Holder { pid: held.pid() }))
+        Ok(Some(Holder {
+            pid: held.pid().await,
+        }))
     }
 
     /// The pid the last claim of the socket at `path` wrote, read under the claim's lock and
@@ -137,7 +141,10 @@ impl Socket {
                 path: holder::pid_path(path),
                 source,
             })?;
-        Ok(held.and_then(|mut held| held.pid()))
+        match held {
+            Some(held) => Ok(held.pid().await),
+            None => Ok(None),
+        }
     }
 
     /// Where it listens.

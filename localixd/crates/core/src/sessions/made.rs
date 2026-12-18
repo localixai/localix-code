@@ -13,6 +13,7 @@ use serde_json::{Map, Value, json};
 use super::epoch_of;
 use super::feed::JoinFrom;
 use super::live::Live;
+use super::wait::{MadeWait, StoredWait};
 use super::{Event, Sessions, Wait, Waiting, picker, rules};
 use crate::effect::StoreCall;
 use crate::machine::{self, Caller};
@@ -154,13 +155,13 @@ impl Sessions {
         }
         // A client's own (`acp`) servers reach the harness through the bridge (`bridge.rs`).
         let made = json!({ "cwd": cwd, "mcpServers": self.bridged_new(world, from, &mcp) });
-        let waiting = Wait::Made {
+        let waiting = Wait::Made(Box::new(MadeWait {
             from,
             harness: harness.clone(),
             cwd: cwd.clone(),
             mcp,
             initial,
-        };
+        }));
         let waiting = machine::Waiting::Sessions(Waiting(waiting));
         if let Err(error) = world.ask_harness(&harness, "session/new", made, waiting) {
             return world.answer(from.conn, from.req, Err(error));
@@ -183,31 +184,31 @@ impl Sessions {
             harness_session: harness_session.clone(),
             cwd: cwd.clone(),
         };
-        let waiting = Wait::Stored {
+        let waiting = Wait::Stored(Box::new(StoredWait {
             from,
             harness,
             harness_session,
             cwd,
             answer,
             mcp,
-        };
+        }));
         world.store(call, machine::Waiting::Sessions(Waiting(waiting)));
     }
 
     /// The session has the daemon's id: it is live, its stream born whole, the client watches
     /// it, the list is told, and the answer waits for the list.
     pub(super) fn stored(&mut self, world: &mut World, waiting: Wait, id: &SessionId) {
-        let Wait::Stored {
+        let Wait::Stored(stored) = waiting else {
+            return;
+        };
+        let StoredWait {
             from,
             harness,
             harness_session,
             cwd,
             answer,
             mcp,
-        } = waiting
-        else {
-            return;
-        };
+        } = *stored;
         self.bridge.made(from, id);
         let mut live = Live::new(harness.clone(), harness_session.clone(), cwd.clone());
         live.switchable = true;

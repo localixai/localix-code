@@ -105,7 +105,11 @@ fn cluster(cells: vt::RenderStateRowCells, text: &mut String) {
     if read != vt::Result::OUT_OF_SPACE {
         return;
     }
-    let need = buffer.len.min(MAX_CLUSTER_BYTES);
+    if buffer.len > MAX_CLUSTER_BYTES {
+        text.push(char::REPLACEMENT_CHARACTER);
+        return;
+    }
+    let need = buffer.len;
     if need <= bytes.len() {
         return;
     }

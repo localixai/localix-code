@@ -53,6 +53,9 @@ impl Processes for Unix {
     }
 
     async fn these(pids: &[u32]) -> Option<Vec<Row>> {
+        if pids.is_empty() {
+            return Some(Vec::new());
+        }
         if cfg!(target_os = "linux") {
             return proc::these(pids).await;
         }

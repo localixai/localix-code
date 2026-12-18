@@ -49,15 +49,23 @@ fn capped(value: usize, most: i64) -> i64 {
 /// weaker the more they are spread out. Counted so: each search starts one code unit
 /// past the last find, and the spread subtracts the query's UTF-16 length.
 fn subsequence(text: &str, query: &str) -> Option<i64> {
+    let ascii = text.is_ascii();
     let mut from = 0_usize;
+    let mut from16 = 0_usize;
     let mut at16 = 0_usize;
     let mut first16: Option<usize> = None;
     for wanted in query.chars() {
-        let found = text.get(from..)?.find(wanted)?.checked_add(from)?;
-        let found16 = index16(text, found);
+        let slice = text.get(from..)?;
+        let rel = slice.find(wanted)?;
+        let found16 = if ascii {
+            from.saturating_add(rel)
+        } else {
+            from16.saturating_add(len16(slice.get(..rel)?))
+        };
         first16.get_or_insert(found16);
         at16 = found16.saturating_add(1);
-        from = found.saturating_add(wanted.len_utf8());
+        from = from.saturating_add(rel).saturating_add(wanted.len_utf8());
+        from16 = found16.saturating_add(wanted.len_utf16());
     }
     let spread = i64::try_from(at16).ok()?
         - i64::try_from(first16.unwrap_or(0)).ok()?
@@ -67,6 +75,7 @@ fn subsequence(text: &str, query: &str) -> Option<i64> {
 
 struct Scored<'a> {
     path: &'a str,
+    len16: usize,
     kind: MatchKind,
     score: i64,
 }
@@ -75,7 +84,7 @@ struct Scored<'a> {
 fn better(a: &Scored<'_>, b: &Scored<'_>) -> Ordering {
     b.score
         .cmp(&a.score)
-        .then_with(|| len16(a.path).cmp(&len16(b.path)))
+        .then_with(|| a.len16.cmp(&b.len16))
         .then_with(|| cmp16(a.path, b.path))
 }
 
@@ -92,7 +101,12 @@ pub fn rank<'a, S: AsRef<str>>(files: &'a [S], query: &str, limit: usize) -> Vec
     let mut consider = |path: &'a str, kind: MatchKind, scored: &mut Vec<Scored<'a>>| {
         lower_into(path, &mut lower);
         if let Some(score) = score_of(&lower, &wanted) {
-            scored.push(Scored { path, kind, score });
+            scored.push(Scored {
+                path,
+                len16: len16(path),
+                kind,
+                score,
+            });
         }
     };
     for file in files {

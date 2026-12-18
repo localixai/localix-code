@@ -49,6 +49,10 @@ fn fallback_epoch() -> Epoch {
     Epoch::try_from("localixd-epoch".to_owned()).unwrap_or_else(|_never| fallback_epoch())
 }
 
+/// The most empty stream tombstones retained at once (S6); active sessions and streams holding
+/// buffered bytes are never evicted here.
+const MAX_EMPTY_STREAMS: usize = 4_096;
+
 /// Every session's stream, by our session id.
 #[derive(Debug, Clone)]
 pub(crate) struct Streams {
@@ -100,6 +104,28 @@ impl Streams {
     pub(crate) fn drop(&mut self, id: &SessionId) {
         if let Some(stream) = self.by_id.remove(id) {
             self.total -= stream.bytes();
+        }
+    }
+
+    /// Evicts empty, non-live stream tombstones once `by_id` grows past [`MAX_EMPTY_STREAMS`] (S6).
+    pub(crate) fn trim_empty(&mut self, is_live: impl Fn(&SessionId) -> bool) {
+        if self.by_id.len() <= MAX_EMPTY_STREAMS {
+            return;
+        }
+        let mut excess = self.by_id.len() - MAX_EMPTY_STREAMS;
+        let victims: Vec<SessionId> = self
+            .by_id
+            .iter()
+            .filter(|(id, stream)| stream.bytes() == 0 && !is_live(id))
+            .take(excess)
+            .map(|(id, _)| id.clone())
+            .collect();
+        for victim in victims {
+            self.drop(&victim);
+            excess = excess.saturating_sub(1);
+            if excess == 0 {
+                break;
+            }
         }
     }
 

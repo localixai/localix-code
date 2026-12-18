@@ -90,7 +90,12 @@ fn host_file(browser: &BrowserFolder) -> PathBuf {
 fn program(env: &BTreeMap<String, String>) -> Option<PathBuf> {
     let this = std::env::current_exe().ok()?;
     let link = Native::home(env).map(|home| Path::new(home).join(".local/bin/localixd"));
-    let same = |link: &Path| std::fs::canonicalize(link).ok() == std::fs::canonicalize(&this).ok();
+    let same = |link: &Path| {
+        matches!(
+            (std::fs::canonicalize(link), std::fs::canonicalize(&this)),
+            (Ok(a), Ok(b)) if a == b
+        )
+    };
     Some(link.filter(|link| same(link)).unwrap_or(this))
 }
 

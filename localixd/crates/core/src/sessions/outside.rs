@@ -21,6 +21,7 @@ use serde_json::json;
 
 use super::book::Bounds;
 use super::live::{Live, Work};
+use super::wait::CheckedWait;
 use super::{Sessions, Wait, Waiting};
 use crate::effect::{Level, Log};
 use crate::harnesses::HarnessEntry;
@@ -195,12 +196,12 @@ impl Sessions {
             }
             _ => return Some(work),
         };
-        let wait = Wait::Checked {
+        let wait = Wait::Checked(Box::new(CheckedWait {
             id: id.clone(),
-            work: Box::new(work),
+            work,
             tail,
             path: path.clone(),
-        };
+        }));
         Self::print(world, path, wait);
         None
     }
@@ -208,15 +209,15 @@ impl Sessions {
     /// The file printed again at use: the same serves the book with nothing asked of the
     /// harness; another drops it, closes the session there and replays it.
     pub(super) fn checked(&mut self, world: &mut World, wait: Wait, print: Option<Print>) {
-        let Wait::Checked {
+        let Wait::Checked(checked) = wait else {
+            return;
+        };
+        let CheckedWait {
             id,
             work,
             tail,
             path,
-        } = wait
-        else {
-            return;
-        };
+        } = *checked;
         if !self.same(&id, &path, print) {
             self.forget_kept(world, &id);
             self.close_idle(world, &id);
@@ -242,7 +243,7 @@ impl Sessions {
             }
             self.answer_state(world, &id, from);
         } else {
-            self.reopen(world, &id, *work, true);
+            self.reopen(world, &id, work, true);
         }
         self.pump(world, &id);
     }

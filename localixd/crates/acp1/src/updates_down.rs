@@ -141,9 +141,9 @@ fn message_down(update: &Value, chunk: &'static str, lost: &mut Vec<Loss>) -> Ve
 
 /// An update whose `content` is one block, `None` when v1 cannot say the block.
 fn block_field_down(update: Value, lost: &mut Vec<Loss>) -> Option<Value> {
-    let block = update.get("content").cloned().unwrap_or_default();
-    let block = content::block_down(block, lost)?;
     let mut map = json::object(update);
+    let block = map.remove("content").unwrap_or_default();
+    let block = content::block_down(block, lost)?;
     map.insert("content".into(), block);
     Some(Value::Object(map))
 }
@@ -181,11 +181,10 @@ fn tool_down(
     };
     map.insert("sessionUpdate".into(), kind.into());
     let (kept, evicted) = session.tools.entry(&id, Vec::new);
-    if let Some(Value::Array(items)) = map.get("content") {
-        kept.clone_from(items);
-    }
     if finished {
         kept.clear();
+    } else if let Some(Value::Array(items)) = map.get("content") {
+        kept.clone_from(items);
     }
     if evicted {
         lost.push(Loss::new("tool_call_update", Reason::OverBound));

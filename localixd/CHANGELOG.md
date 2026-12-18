@@ -17,6 +17,23 @@ Every change a person who runs localixd would notice. The format is
   `system_info`), plus persistent interactive terminals with `--tools full`, enforced by each
   machine's `access.toml`.
 
+### Changed
+- Optimized hot paths, startup latency, memory footprint, and SQLite hygiene across all layers:
+  `localixd mcp` reuses cached remote connections before querying the relay, preserves initial
+  workspace flags on transient startup errors, and uses LRU eviction; `daemon.log` appends run on a
+  dedicated bounded writer thread (flushed before log reads and shutdown) with zero-allocation
+  secret redaction; startup/refresh deduplicates `registry.cache.json` reads, `harness_environment`
+  builds, executable checks, and no-op `warm` resolutions; harness spawns, PTY foreground `sysinfo`
+  scans, and socket PID `fsync` run off the shell/async worker threads; core hot structures gain
+  O(log N) deadline disarm, cached UTC sort keys, nested zero-alloc harness session indexes, zero
+  redundant multi-MB prompt JSON clones, boxed `Wait` variants, fast-path non-mergeable updates,
+  bounded empty stream tombstones, and zero-alloc v2 wire / bridge pass-through; VT/E2E/files/MCP
+  bound find hits (with binary-searched viewport lookups), avoid retaining oversized deflate
+  capacities, stream `git ls-files`, shell output windows, and `format_lines`, and eliminate
+  unnecessary binary/tool-argument clones; and SQLite enforces WAL on disk with `temp_store=MEMORY`
+  and a 64 MiB `journal_size_limit`, reads work snapshots in one deferred transaction, propagates
+  `foreign_key_check` errors, and delivers store replies through a single FIFO forwarder task.
+
 ### Fixed
 - Hardened security, FFI soundness, OS/filesystem safety, and cryptographic hygiene across lower
   crates: archive member extraction now prevents case/trailing-dot alias traversal, exponential

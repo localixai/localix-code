@@ -114,8 +114,8 @@ impl Server<'_> {
         };
         let era = era(&request, header_version);
         let body = match era {
-            Era::Modern => modern::answer(self, &request, notify).await,
-            Era::Legacy => legacy::answer(self, &request, notify).await,
+            Era::Modern => modern::answer(self, request, notify).await,
+            Era::Legacy => legacy::answer(self, request, notify).await,
         };
         Answer { era, body }
     }
@@ -144,29 +144,31 @@ pub fn meta(params: &Map<String, Value>) -> Option<&Map<String, Value>> {
     params.get("_meta").and_then(Value::as_object)
 }
 
-/// Runs the tool a `tools/call` names; the members of its result.
+/// Runs the tool a `tools/call` names; the members of its result. Takes `params` by value so
+/// large tool arguments (such as `write_file` contents) are moved without cloning.
 pub(crate) async fn call_tool(
     server: &Server<'_>,
-    request: &Request,
+    mut params: Map<String, Value>,
     notify: &Notify<'_>,
 ) -> Result<Map<String, Value>, RpcError> {
-    let Some(name) = request.params.get("name").and_then(Value::as_str) else {
+    let Some(Value::String(name)) = params.remove("name") else {
         return Err(RpcError::invalid_params(
             "Invalid params for tools/call: `name` must be a string",
         ));
     };
-    let arguments = match request.params.get("arguments") {
+    let arguments = match params.remove("arguments") {
         None | Some(Value::Null) => Map::new(),
-        Some(Value::Object(arguments)) => arguments.clone(),
+        Some(Value::Object(arguments)) => arguments,
         Some(_) => {
             return Err(RpcError::invalid_params(
                 "Invalid params for tools/call: `arguments` must be an object",
             ));
         }
     };
-    let token = meta(&request.params)
+    let token = meta(&params)
         .and_then(|m| m.get("progressToken"))
-        .filter(|t| t.is_string() || t.is_i64() || t.is_u64());
+        .filter(|t| t.is_string() || t.is_i64() || t.is_u64())
+        .cloned();
     let sent = AtomicU64::new(0);
     let report = |line: &str| {
         let progress = sent.fetch_add(1, Ordering::Relaxed).saturating_add(1);
@@ -176,14 +178,14 @@ pub(crate) async fn call_tool(
             "params": { "progressToken": token, "progress": progress, "message": line },
         }));
     };
-    let call = ToolCall {
-        name: name.to_owned(),
-        arguments,
-    };
+    let err_name = name.clone();
+    let call = ToolCall { name, arguments };
     let progress = token.is_some().then_some(&report as &Progress<'_>);
     match server.tools.call(call, progress).await {
         Ok(result) => Ok(result.to_json()),
-        Err(UnknownTool) => Err(RpcError::invalid_params(format!("Unknown tool: {name}"))),
+        Err(UnknownTool) => Err(RpcError::invalid_params(format!(
+            "Unknown tool: {err_name}"
+        ))),
     }
 }
 

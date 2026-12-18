@@ -82,8 +82,25 @@ impl SqliteStore {
             .map_err(Error::sqlite("set the busy timeout"))?;
         let migrated = schema::prepare(&mut conn, path)?;
         // WAL, set after preparing, so a refused file is never changed.
-        conn.pragma_update_and_check(None, "journal_mode", "wal", |_row| Ok(()))
-            .map_err(Error::sqlite("set the journal mode"))?;
+        let disk = path != Path::new(":memory:");
+        conn.pragma_update_and_check(None, "journal_mode", "wal", |row| {
+            let mode: String = row.get(0)?;
+            if disk && !mode.eq_ignore_ascii_case("wal") {
+                return Err(rusqlite::Error::SqliteFailure(
+                    rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_IOERR),
+                    Some(format!("expected WAL journal_mode, got {mode}")),
+                ));
+            }
+            Ok(())
+        })
+        .map_err(Error::sqlite("set the journal mode"))?;
+        conn.pragma_update(None, "temp_store", "MEMORY")
+            .map_err(Error::sqlite("set temp store"))?;
+        if disk {
+            // Bound WAL file size after checkpoints so spikes do not leave multi-hundred-MiB logs (S6).
+            conn.pragma_update(None, "journal_size_limit", 67_108_864_i64)
+                .map_err(Error::sqlite("set journal size limit"))?;
+        }
         conn.pragma_update(None, "foreign_keys", "ON")
             .map_err(Error::sqlite("enable foreign keys"))?;
         Ok(Self { conn, migrated })

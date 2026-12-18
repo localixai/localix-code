@@ -201,27 +201,31 @@ pub fn split_parent(abs_path: &str) -> Option<(String, String)> {
     Some((dir, name.to_owned()))
 }
 
-/// Formats `text` as 1-indexed numbered lines from `offset` (1-based) up to `limit` lines.
+/// Formats `text` as 1-indexed numbered lines from `offset` (1-based; 0 clamped to 1) up to
+/// `limit` lines without allocating a line table for the whole file.
 #[must_use]
 pub fn format_lines(text: &str, offset: u64, limit: u64) -> String {
-    let all: Vec<&str> = text.lines().collect();
-    let total = u64::try_from(all.len()).unwrap_or(u64::MAX);
+    let offset = offset.max(1);
+    let start_idx = usize::try_from(offset.saturating_sub(1)).unwrap_or(usize::MAX);
+    let take = usize::try_from(limit).unwrap_or(usize::MAX);
+    let mut out = String::new();
+    let mut total = 0_usize;
+    let mut shown = 0_usize;
+    for line in text.lines() {
+        if total >= start_idx && shown < take {
+            let number = offset.saturating_add(u64::try_from(shown).unwrap_or(0));
+            let _infallible = writeln!(out, "{number:>6}\t{line}");
+            shown = shown.saturating_add(1);
+        }
+        total = total.saturating_add(1);
+    }
     if total == 0 {
         return "(empty file)".to_owned();
     }
-    let start_idx = usize::try_from(offset.saturating_sub(1)).unwrap_or(usize::MAX);
-    if start_idx >= all.len() {
+    if start_idx >= total {
         return format!("(offset {offset} is past the end of the file, which has {total} lines)");
     }
-    let take = usize::try_from(limit).unwrap_or(usize::MAX);
-    let slice = all.get(start_idx..).unwrap_or_default();
-    let shown = slice.len().min(take);
-    let mut out = String::new();
-    for (idx, line) in slice.iter().take(shown).enumerate() {
-        let number = offset.saturating_add(u64::try_from(idx).unwrap_or(0));
-        let _infallible = writeln!(out, "{number:>6}\t{line}");
-    }
-    let remaining = slice.len().saturating_sub(shown);
+    let remaining = total.saturating_sub(start_idx.saturating_add(shown));
     if remaining > 0 {
         let next = offset.saturating_add(u64::try_from(shown).unwrap_or(0));
         let _infallible = write!(
@@ -325,5 +329,15 @@ mod tests {
         );
         let amb = match_project("api", &projects).unwrap_err();
         assert!(amb.contains("several projects"));
+    }
+
+    #[test]
+    fn format_lines_clamps_zero_offset_and_streams_slices() {
+        let text = "one\ntwo\nthree\nfour\n";
+        assert_eq!(format_lines(text, 0, 2), format_lines(text, 1, 2));
+        assert!(
+            format_lines(text, 0, 2).starts_with("     1\tone\n     2\ttwo\n[... 2 more lines")
+        );
+        assert_eq!(format_lines("", 1, 10), "(empty file)");
     }
 }

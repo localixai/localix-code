@@ -21,6 +21,9 @@ use crate::pairing::{Nameplate, Psk};
 use crate::wire::{Close, Header, Opening, OpeningError};
 use crate::xx::{XxAwaitingThird, XxResponder};
 
+/// Maximum Noise handshake message size accepted before copying a pairing frame (S6).
+const MAX_PAIR_MESSAGE: usize = 65_535;
+
 /// What the browser's first frame asks for.
 #[must_use = "a first frame is answered or its stream closed"]
 pub enum First {
@@ -53,10 +56,15 @@ pub fn first(identity: &KeyPair, frame: &[u8]) -> Result<First, Close> {
                 first,
             }))
         }
-        Header::Pair(nameplate) => Ok(First::Pair(PairInvite {
-            nameplate,
-            message: opening.message.to_vec(),
-        })),
+        Header::Pair(nameplate) => {
+            if opening.message.len() > MAX_PAIR_MESSAGE {
+                return Err(Close::Failed);
+            }
+            Ok(First::Pair(PairInvite {
+                nameplate,
+                message: opening.message.to_vec(),
+            }))
+        }
     }
 }
 

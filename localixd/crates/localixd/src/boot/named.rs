@@ -11,7 +11,11 @@ use localixd_os::{Native, PrivateFiles as _};
 /// `env`'s `PATH` (or at its absolute path); one whose executable cannot be found is marked
 /// [`HarnessState::Missing`] naming the missing command, so a missing runtime (such as `node`)
 /// surfaces explicitly in the harness state instead of failing silently at spawn (LXD-047).
-pub(super) fn verify_executables(resolved: &mut [ResolvedHarness], env: &BTreeMap<String, String>) {
+pub(super) fn verify_executables(
+    resolved: &mut [ResolvedHarness],
+    found: &BTreeMap<String, String>,
+    env: &BTreeMap<String, String>,
+) {
     let cwd = std::env::current_dir().unwrap_or_else(|_unknown| PathBuf::from("/"));
     let path = env.get("PATH").map(String::as_str);
     for harness in resolved {
@@ -29,7 +33,9 @@ pub(super) fn verify_executables(resolved: &mut [ResolvedHarness], env: &BTreeMa
         else {
             continue;
         };
-        if localixd_fs::command::find_command(program, path, &cwd).is_some() {
+        if found.contains_key(program)
+            || localixd_fs::command::find_command(program, path, &cwd).is_some()
+        {
             continue;
         }
         harness.state = HarnessState::Missing {

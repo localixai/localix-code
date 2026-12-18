@@ -123,8 +123,7 @@ impl Sealer {
         if body.len() > self.options.max_body_bytes {
             return Err(E2eError::TooLarge("a body is over the limit"));
         }
-        let mut frame = Vec::with_capacity(1 + body.len() + TAG_BYTES);
-        self.deflater.encode_into(body, &mut frame);
+        let mut frame = self.deflater.encode(body, TAG_BYTES);
         self.cipher.encrypt(&mut frame)?;
         rekey_due(&mut self.cipher, self.options.rekey_every)?;
         Ok(frame)

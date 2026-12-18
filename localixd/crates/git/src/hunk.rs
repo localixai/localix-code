@@ -91,8 +91,8 @@ fn runs(body: &str) -> Vec<Run<'_>> {
         let removed = line.starts_with('-');
         if !removed && !line.starts_with('+') {
             found.extend(open.take());
-            old += 1;
-            new += 1;
+            old = old.saturating_add(1);
+            new = new.saturating_add(1);
             continue;
         }
         let run = open.get_or_insert_with(|| Run {
@@ -108,8 +108,8 @@ fn runs(body: &str) -> Vec<Run<'_>> {
         if side.1 == 0 {
             side.0 = *next;
         }
-        side.1 += 1;
-        *next += 1;
+        side.1 = side.1.saturating_add(1);
+        *next = next.saturating_add(1);
         run.rows.push(Row {
             line,
             no_end: false,
