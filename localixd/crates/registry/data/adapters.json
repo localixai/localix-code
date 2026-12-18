@@ -6,6 +6,7 @@
     "bind": { "CLAUDE_CODE_EXECUTABLE": "claude" },
     "own": ["--cli"],
     "url": "https://code.claude.com/docs/en/setup",
+    "sessionsAt": { "env": "CLAUDE_CONFIG_DIR", "home": "~/.claude", "under": "projects" },
     "limits": {
       "at": ["_meta", "_claude/rateLimit"],
       "each": ["unifiedWindows"],
@@ -21,6 +22,7 @@
       }
     },
     "turns": {
+      "activity": ["timestamp"],
       "began": [
         {
           "all": [{ "field": ["type"], "is": ["user"] }, { "field": ["isSidechain"], "is": ["false"] }],
@@ -84,6 +86,7 @@
     "bind": { "CODEX_PATH": "codex" },
     "own": ["cli"],
     "url": "https://learn.chatgpt.com/docs/codex/cli",
+    "sessionsAt": { "env": "CODEX_HOME", "home": "~/.codex", "under": "sessions" },
     "turns": {
       "began": [
         {

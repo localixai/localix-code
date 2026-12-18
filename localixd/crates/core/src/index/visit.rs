@@ -3,17 +3,19 @@
 //! its end drops what it no longer holds. A read for names touches only the sessions those names
 //! are of.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use localixd_contracts::ext::sessions::SessionOp;
 use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::store::SessionRecord;
 use serde::Deserialize;
 
-use super::Index;
+use super::moment;
 use super::reads::{Read, Want};
-use super::rows::{Row, mark_of};
-use crate::World;
+use super::rows::{Row, Rows, mark_of};
+use super::{Index, Waiting};
+use crate::io::{ReadCall, SessionTimesAsk};
+use crate::{World, machine};
 
 /// One entry of a harness's `session/list` page.
 #[derive(Debug, Clone, Deserialize)]
@@ -28,6 +30,56 @@ pub(crate) struct Info {
 }
 
 impl Index {
+    /// Store records arrived: read tail activity timestamps when the harness declares an activity
+    /// timestamp path and a sessions folder, otherwise visit the page directly.
+    pub(crate) fn records_ready(
+        &mut self,
+        world: &mut World,
+        harness: &HarnessId,
+        records: Vec<SessionRecord>,
+    ) {
+        let field = self
+            .marks
+            .get(harness)
+            .and_then(|marks| marks.activity.clone());
+        let root = world
+            .pool()
+            .entry(harness)
+            .and_then(|entry| entry.sessions_dir.clone());
+        if let (Some(field), Some(root)) = (field, root)
+            && let Some(read) = self.reads.get_mut(harness).and_then(|r| r.read.as_mut())
+        {
+            let sessions = sessions_to_time(&self.rows, harness, read);
+            if !sessions.is_empty() {
+                read.records = records;
+                let ask = SessionTimesAsk {
+                    root,
+                    field,
+                    sessions,
+                };
+                let waiting = machine::Waiting::Index(Waiting::Times(harness.clone()));
+                world.read(ReadCall::SessionTimes(ask), waiting);
+                return;
+            }
+        }
+        self.visit_page(world, harness, records, &BTreeMap::new());
+    }
+
+    /// Tail activity timestamps arrived: visit the page with them applied.
+    pub(crate) fn times_ready(
+        &mut self,
+        world: &mut World,
+        harness: &HarnessId,
+        times: &BTreeMap<String, String>,
+    ) {
+        let records = self
+            .reads
+            .get_mut(harness)
+            .and_then(|r| r.read.as_mut())
+            .map_or_default(|read| std::mem::take(&mut read.records));
+        self.visit_page(world, harness, records, times);
+    }
+
     /// One entry of a harness's list into the index; whether it told anything.
     pub(crate) fn visit(
         &mut self,
@@ -35,6 +87,7 @@ impl Index {
         harness: &HarnessId,
         info: Info,
         record: Option<SessionRecord>,
+        activity: Option<&str>,
         how: Visit,
     ) -> bool {
         let tombstoned = self
@@ -48,13 +101,15 @@ impl Index {
         if tombstoned || self.own_now(world.now(), &id) {
             return false;
         }
+        let effective = activity
+            .or(info.updated_at.as_deref())
+            .filter(|raw| !raw.is_empty())
+            .map(moment::normalize);
         if self.rows.get(&id).is_some() {
-            return self.moved(world, &id, &info, how);
+            return self.moved(world, &id, &info, effective.as_deref(), how);
         }
-        let updated_at = info
-            .updated_at
-            .clone()
-            .unwrap_or_else(|| super::stamp(world));
+        // A session with no timestamp sorts after dated ones rather than jumping to the top.
+        let updated_at = effective.clone().unwrap_or_default();
         // A session made here and held apart until its first turn stays made, whatever the
         // store's answer to this read said when the read raced its making.
         let origin = self.unturned.get(&id).map(|held| held.origin);
@@ -62,7 +117,7 @@ impl Index {
         let row = Row {
             id: id.clone(),
             harness: harness.clone(),
-            heard: Some(mark_of(info.title.as_deref(), info.updated_at.as_deref())),
+            heard: Some(mark_of(info.title.as_deref(), effective.as_deref())),
             harness_session: Some(info.session_id),
             cwd: info.cwd,
             title: info.title,
@@ -84,12 +139,19 @@ impl Index {
     }
 
     /// A row the index holds, listed again: told when what a list shows of it moved.
-    fn moved(&mut self, world: &mut World, id: &SessionId, info: &Info, how: Visit) -> bool {
+    fn moved(
+        &mut self,
+        world: &mut World,
+        id: &SessionId,
+        info: &Info,
+        effective: Option<&str>,
+        how: Visit,
+    ) -> bool {
         // A read for names leaves every session it was not told of as it is.
         if how.names && !how.named {
             return false;
         }
-        let mark = mark_of(info.title.as_deref(), info.updated_at.as_deref());
+        let mark = mark_of(info.title.as_deref(), effective);
         let before = self.rows.get(id).and_then(|row| row.heard.clone());
         let tells = before.as_ref() != Some(&mark) && (before.is_some() || how.named);
         self.rows.update(id, |row| {
@@ -97,8 +159,8 @@ impl Index {
             row.harness_session = Some(info.session_id.clone());
             if tells {
                 row.title = info.title.clone().or_else(|| row.title.take());
-                if let Some(updated_at) = &info.updated_at {
-                    row.updated_at.clone_from(updated_at);
+                if let Some(updated_at) = effective {
+                    updated_at.clone_into(&mut row.updated_at);
                 }
             }
         });
@@ -152,4 +214,21 @@ pub(crate) fn found(names: &mut BTreeSet<String>, harness_session: &str) -> bool
     let before = names.len();
     names.retain(|name| !name.contains(harness_session));
     names.len() != before
+}
+
+/// Which sessions on `read.page` need their file's tail timestamp checked: for a watch read
+/// (`Want::Names`), only the named or unseen ones; for a full or newest read, every session on
+/// the page.
+fn sessions_to_time(rows: &Rows, harness: &HarnessId, read: &Read) -> Vec<String> {
+    read.page
+        .iter()
+        .filter(|info| {
+            let Some(names) = &read.names else {
+                return true;
+            };
+            rows.find(harness, &info.session_id).is_none()
+                || names.iter().any(|name| name.contains(&info.session_id))
+        })
+        .map(|info| info.session_id.clone())
+        .collect()
 }

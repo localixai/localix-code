@@ -62,7 +62,7 @@ pub use io::{
     GitFailure, GitMaking, GitOp, GitPaths, ListingCall, MachineFacts, Print, ProjectRead,
     ReadAnswer, ReadCall, ReadSlice, RootKind, WatchCall, WatchEvent,
 };
-pub use io::{LINES_MOST_BYTES, Lines, LinesAsk, LinesPlace};
+pub use io::{LINES_MOST_BYTES, Lines, LinesAsk, LinesPlace, SessionTimesAsk};
 pub use io::{McpCall, McpCallId, McpReply};
 pub use localixd_contracts::access::DeviceGrant;
 pub use machine::{Caller, Due, Event, HarnessCaller, Machine, Reply, Unfilled, Waiting};

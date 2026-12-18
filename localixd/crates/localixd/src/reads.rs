@@ -67,6 +67,13 @@ pub async fn read(
             // A file that cannot be read now, or late, says nothing of a turn.
             ReadAnswer::Lines(read.ok().flatten())
         }
+        ReadCall::SessionTimes(ask) => {
+            let read = localixd_fs::bounded(crate::session_times::DEADLINE, move || {
+                Ok::<_, localixd_fs::Error>(crate::session_times::read(&ask))
+            })
+            .await;
+            ReadAnswer::SessionTimes(read.unwrap_or_default())
+        }
         ReadCall::Files(call) => ReadAnswer::Files(match &files {
             Some(files) => crate::files::carry(files, *call).await,
             // Only before `Adapters::serve_git`: a search must never run git with nothing set.

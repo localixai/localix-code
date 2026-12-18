@@ -168,6 +168,7 @@ fn adapter() -> Adapter {
         limits: None,
         subagents: None,
         turns: None,
+        sessions_at: None,
         bind: None,
         own: None,
         url: None,

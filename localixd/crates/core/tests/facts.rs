@@ -108,6 +108,7 @@ fn run(core: &mut Core, input: Input, answers: &mut Vec<(ReqId, Result<Value, i3
             | Effect::Read(
                 _,
                 ReadCall::Files(_)
+                | ReadCall::SessionTimes(_)
                 | ReadCall::Machine
                 | ReadCall::Daemon
                 | ReadCall::Log(_)

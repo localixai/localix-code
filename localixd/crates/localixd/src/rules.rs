@@ -74,6 +74,7 @@ pub fn turn_marks(marks: &turns::TurnMarks) -> TurnMarks {
                 )
             })
             .collect(),
+        activity: marks.activity.as_ref().map(|path| keys(path.items())),
     }
 }
 

@@ -170,7 +170,7 @@ impl Index {
             session_id: row.id.clone(),
             cwd: row.cwd.clone(),
             title: row.person_title.clone().or_else(|| row.title.clone()),
-            updated_at: Some(row.updated_at.clone()),
+            updated_at: (!row.updated_at.is_empty()).then(|| row.updated_at.clone()),
             meta: Some(meta),
         }
     }

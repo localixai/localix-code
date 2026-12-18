@@ -23,6 +23,7 @@ impl Rig {
             }
             ReadCall::Files(_)
             | ReadCall::Lines(_)
+            | ReadCall::SessionTimes(_)
             | ReadCall::Machine
             | ReadCall::Daemon
             | ReadCall::Log(_)

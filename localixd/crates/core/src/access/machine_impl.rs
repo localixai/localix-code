@@ -54,6 +54,7 @@ impl Machine for Access {
                         ReadAnswer::Folder(FolderRead::Missing | FolderRead::NotAFolder)
                         | ReadAnswer::Print(_)
                         | ReadAnswer::Lines(_)
+                        | ReadAnswer::SessionTimes(_)
                         | ReadAnswer::Files(_)
                         | ReadAnswer::Machine(_)
                         | ReadAnswer::Daemon(_)

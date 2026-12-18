@@ -123,7 +123,8 @@ fn settle(
                     | ReadCall::RegistryAgents
                     | ReadCall::Ask(_)
                     | ReadCall::Lineage(_)
-                    | ReadCall::Project(_),
+                    | ReadCall::Project(_)
+                    | ReadCall::SessionTimes(_),
                 )
                 | Effect::Git(..)
                 | Effect::Watch(_)

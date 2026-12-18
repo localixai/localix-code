@@ -11,24 +11,27 @@ use localixd_contracts::acp::Error;
 use localixd_contracts::ids::SessionId;
 use serde::{Deserialize, Serialize};
 
+use super::moment;
+
 /// How many sessions one page of `session/list` holds: read from memory, so pages are cheap.
 pub(crate) const LIST_PAGE: usize = 200;
 
 /// Where a session stands in the list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Key {
-    /// Its last activity, ISO 8601 (compared as text: one format, so as time).
+    /// Its last activity, ISO 8601 (ordered by UTC instant, then text and id).
     pub(crate) updated_at: String,
     /// Our id.
     pub(crate) id: SessionId,
 }
 
 impl Ord for Key {
-    /// Newest first; sessions of one moment by id, newest id first.
+    /// Newest first by UTC instant (valid moments before missing/unparseable); ties broken by
+    /// text and id so the order is total and consistent with `Eq`.
     fn cmp(&self, other: &Self) -> Ordering {
-        other
-            .updated_at
-            .cmp(&self.updated_at)
+        moment::unix_millis(&other.updated_at)
+            .cmp(&moment::unix_millis(&self.updated_at))
+            .then_with(|| other.updated_at.cmp(&self.updated_at))
             .then_with(|| other.id.as_str().cmp(self.id.as_str()))
     }
 }
@@ -164,5 +167,26 @@ mod tests {
             id: SessionId::new("s-1".to_owned()),
         };
         assert_eq!(decode(&encode(&key)).ok(), Some(key));
+    }
+
+    #[test]
+    fn mixed_iso_formats_and_missing_moments_sort_by_utc_instant() {
+        let key = |u: &str, id: &str| Key {
+            updated_at: u.to_owned(),
+            id: SessionId::new(id.to_owned()),
+        };
+        let mut keys = [
+            key("", "missing"),
+            key("2026-12-18T11:00:00+02:00", "offset-0900"),
+            key("2026-12-18T09:05:20Z", "whole-sec"),
+            key("2026-12-18T09:05:20.500Z", "half-sec"),
+            key("2026-12-18T09:05:20.944246941Z", "nanos"),
+        ];
+        keys.sort();
+        let ids: Vec<&str> = keys.iter().map(|item| item.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            ["nanos", "half-sec", "whole-sec", "offset-0900", "missing"]
+        );
     }
 }

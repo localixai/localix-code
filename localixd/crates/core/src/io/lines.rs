@@ -39,3 +39,15 @@ pub struct Lines {
     /// cut shorter): what came before is not known, so nothing here says a turn ended.
     pub fresh: bool,
 }
+
+/// A bounded read of the last real activity timestamp in each listed session's file under `root`
+/// (`ReadCall::SessionTimes`), using the JSON field `field` declared on the harness's `turns`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionTimesAsk {
+    /// The harness's `sessions_dir`.
+    pub root: String,
+    /// JSON object path holding an ISO 8601 activity timestamp.
+    pub field: Vec<String>,
+    /// The harness's session ids to look up.
+    pub sessions: Vec<String>,
+}

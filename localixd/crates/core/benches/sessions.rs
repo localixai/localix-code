@@ -128,6 +128,9 @@ impl Rig {
                 Effect::Read(ask, ReadCall::Lines(_)) => {
                     Some(Input::Read(ask, ReadAnswer::Lines(None)))
                 }
+                Effect::Read(ask, ReadCall::SessionTimes(_)) => {
+                    Some(Input::Read(ask, ReadAnswer::SessionTimes(BTreeMap::new())))
+                }
                 Effect::Client(conn, frame) => {
                     self.told.push((conn, frame));
                     None

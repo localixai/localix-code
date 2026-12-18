@@ -171,6 +171,10 @@ impl Daemon {
                 let answer = ReadAnswer::Lines(self.lines(&asked));
                 self.queue.push_back(Input::Read(ask, answer));
             }
+            Effect::Read(ask, ReadCall::SessionTimes(asked)) => {
+                let answer = ReadAnswer::SessionTimes(self.session_times(&asked));
+                self.queue.push_back(Input::Read(ask, answer));
+            }
             // The index's cases keep no print of any session file.
             Effect::Read(ask, ReadCall::Print(_)) => {
                 self.queue

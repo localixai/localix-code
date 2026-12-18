@@ -35,6 +35,7 @@ pub(crate) fn marks() -> TurnMarks {
             (mark("done"), TurnStop::EndTurn),
             (mark("stop"), TurnStop::Cancelled),
         ],
+        activity: None,
     }
 }
 
@@ -88,6 +89,34 @@ impl Daemon {
             more: false,
             fresh: kept.is_none(),
         })
+    }
+
+    /// A read of tail activity timestamps, as the shell answers it.
+    pub(crate) fn session_times(
+        &self,
+        asked: &localixd_core::SessionTimesAsk,
+    ) -> BTreeMap<String, String> {
+        let mut out = BTreeMap::new();
+        for id in &asked.sessions {
+            let found = self.files.iter().find(|(path, _)| path.contains(id));
+            if let Some((_, (_, lines))) = found {
+                for line in lines.iter().rev() {
+                    let Ok(val) = serde_json::from_str::<serde_json::Value>(line) else {
+                        continue;
+                    };
+                    let ts = asked
+                        .field
+                        .iter()
+                        .try_fold(&val, |here, key| here.get(key))
+                        .and_then(serde_json::Value::as_str);
+                    if let Some(ts) = ts {
+                        out.insert(id.clone(), ts.to_owned());
+                        break;
+                    }
+                }
+            }
+        }
+        out
     }
 
     /// The watch of `alpha`'s folder says these names changed.

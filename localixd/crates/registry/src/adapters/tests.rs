@@ -19,6 +19,12 @@ fn the_built_in_list_reads_whole() {
     let bound = BUILT_IN.matches("\"bind\"").count();
     assert_ne!(bound, 0);
     assert_eq!(list.iter().filter(|a| a.bind.is_some()).count(), bound);
+    let sessions = BUILT_IN.matches("\"sessionsAt\"").count();
+    assert_ne!(sessions, 0);
+    assert_eq!(
+        list.iter().filter(|a| a.sessions_at.is_some()).count(),
+        sessions
+    );
 }
 
 #[test]
@@ -40,7 +46,9 @@ fn a_definition_of_an_adapters_id_takes_its_rules_where_it_has_none() {
         definition("someone-else", false),
     ];
     let ruled = super::ruled(&list, &given, true);
-    assert!(ruled[0].limits.is_some() && ruled[0].subagents.is_some());
+    assert!(
+        ruled[0].limits.is_some() && ruled[0].subagents.is_some() && ruled[0].sessions_at.is_some()
+    );
     assert_eq!(ruled[1].limits, given[1].limits, "its own are kept");
     assert!(
         ruled[1].subagents.is_some(),

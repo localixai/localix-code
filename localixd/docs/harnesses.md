@@ -430,17 +430,22 @@ stop = "end_turn"
 The daemon reads each file the folder's watch names from where it last stopped, a bounded window
 of whole lines at a time; a turn begins and ends only by a line, so a long silent turn stays
 `running`, and silence never ends one. The first read of a file (after the daemon starts, or of a
-file replaced) takes where it stands without telling an end it did not see happen. A harness
-without `turns` has a session written outside shown `unknown`.
+file replaced) takes where it stands without telling an end it did not see happen. An optional
+`activity` field path (such as `activity = ["timestamp"]`) names the RFC 3339 timestamp field inside
+a session file's JSON lines: when set, the daemon reads the last timestamped line from each file's
+tail to establish the session's last activity time instead of relying on file modification time,
+which can move on metadata flushes. A harness without `turns` has a session written outside shown
+`unknown`.
 
 ### `sessionsAt`
 
 Where the harness keeps its sessions: the folder the variable `env` names when it is set, else
-`home` (`~` is the person's home), then `under` inside it. The daemon watches that folder, so a
-session the person continues in the agent's own CLI shows up in every client's list
-(`_ai.localix/sessions/changed`), and an idle session changed outside is closed in the harness so
-its next opening replays from the agent's files. A harness without `sessionsAt` is listed only by
-asking it (`session/list`).
+`home` (`~` is the person's home), then `under` inside it. Built-in adapters in
+`crates/registry/data/adapters.json` declare their `sessionsAt` so their external sessions are
+watched out of the box. The daemon watches that folder, so a session the person continues in the
+agent's own CLI shows up in every client's list (`_ai.localix/sessions/changed`), and an idle
+session changed outside is closed in the harness so its next opening replays from the agent's files.
+A harness without `sessionsAt` is listed only by asking it (`session/list`).
 
 ### `signIn`: how a terminal sign-in ends
 

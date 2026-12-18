@@ -26,7 +26,7 @@
 use std::collections::BTreeMap;
 
 use localixd_harness::definition::{
-    Arg, Argv, EnvName, Filled, HarnessDefinition, HttpsUrl, Requirement,
+    Arg, Argv, EnvName, Filled, HarnessDefinition, HttpsUrl, Requirement, SessionsAt,
 };
 use localixd_harness::rules::{LimitRules, SubagentRules};
 use serde::Deserialize;
@@ -55,6 +55,9 @@ pub struct Adapter {
     /// How its own session files mark a turn's beginning and end, when they do.
     #[serde(default)]
     pub turns: Option<localixd_harness::turns::TurnMarks>,
+    /// Where its own session files sit on disk, when known.
+    #[serde(default, rename = "sessionsAt")]
+    pub sessions_at: Option<SessionsAt>,
     /// The variables that get the path of a command on PATH: the agent the person installed,
     /// which the adapter runs in place of its own copy.
     #[serde(default)]
@@ -91,6 +94,9 @@ pub fn ruled(
                 }
                 if definition.turns.is_none() {
                     definition.turns.clone_from(&adapter.turns);
+                }
+                if definition.sessions_at.is_none() {
+                    definition.sessions_at.clone_from(&adapter.sessions_at);
                 }
                 if definition.bind.is_none() {
                     definition.bind.clone_from(&adapter.bind);

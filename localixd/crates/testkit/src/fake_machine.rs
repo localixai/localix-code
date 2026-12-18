@@ -141,6 +141,7 @@ pub(crate) fn read(
         ReadCall::Print(path) => ReadAnswer::Print(printed(&path)),
         // The fake machine's harnesses write no session files: nothing to read.
         ReadCall::Lines(_) => ReadAnswer::Lines(None),
+        ReadCall::SessionTimes(_) => ReadAnswer::SessionTimes(std::collections::BTreeMap::new()),
         // A project is the folder named, with no repository, never the home.
         ReadCall::Project(path) => ReadAnswer::Project(ProjectRead::Root {
             path,

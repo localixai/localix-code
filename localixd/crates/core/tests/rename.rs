@@ -69,6 +69,10 @@ fn a_rename_is_kept_listed_and_told_to_every_watcher_over_the_harnesss_title() {
     );
     rig.drain(one);
     rig.drain(two);
+    let before = rig.request(one, "session/list", json!({}));
+    let before_at =
+        Rig::answer_to(&rig.drain(one), before).unwrap()["sessions"][0]["updatedAt"].clone();
+    rig.now += 60_000;
     let req = rig.request(
         one,
         "_ai.localix/session/rename",
@@ -84,6 +88,10 @@ fn a_rename_is_kept_listed_and_told_to_every_watcher_over_the_harnesss_title() {
         assert_eq!(titles(got), ["Fix the checkout page"]);
         assert_eq!(listed(got), [json!("Fix the checkout page")]);
     }
+    let after = rig.request(one, "session/list", json!({}));
+    let after_at =
+        Rig::answer_to(&rig.drain(one), after).unwrap()["sessions"][0]["updatedAt"].clone();
+    assert_eq!(after_at, before_at, "renaming does not move updatedAt");
     // The harness names the session its own way: the watchers still read the person's title.
     rig.update("h-1", &info("ls output"));
     assert_eq!(titles(&rig.drain(two)), ["Fix the checkout page"]);

@@ -27,6 +27,8 @@ pub enum ReadCall {
     Print(String),
     /// A session file's new lines since the last read (`lines.rs`).
     Lines(super::LinesAsk),
+    /// Last activity timestamps from the tails of a harness's session files (`lines.rs`).
+    SessionTimes(super::SessionTimesAsk),
     /// A call on a folder's files (`_ai.localix/files/*`): a read, or a change the shell makes
     /// atomically (`FilesOp`).
     Files(Box<FilesCall>),
@@ -70,6 +72,8 @@ pub enum ReadAnswer {
     Print(Option<Print>),
     /// What a [`ReadCall::Lines`] read; `None` when no regular file is there or it cannot be read.
     Lines(Option<super::Lines>),
+    /// Last activity timestamp per harness session id found by [`ReadCall::SessionTimes`].
+    SessionTimes(std::collections::BTreeMap<String, String>),
     /// What a [`ReadCall::Files`] did, or why not.
     Files(Result<FilesDone, FilesFailure>),
     /// What a [`ReadCall::Machine`] found.

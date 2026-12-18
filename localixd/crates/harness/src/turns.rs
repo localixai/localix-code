@@ -58,7 +58,10 @@ pub struct TurnEnded {
 }
 
 /// A harness's turn marks (`turns` of its definition): an end is looked for before a beginning,
-/// so a line that is both (a person's interruption written as theirs) ends the turn.
+/// so a line that is both (a person's interruption written as theirs) ends the turn. When
+/// `activity` is given, the last line in the session file carrying a valid ISO 8601 timestamp at
+/// that path sets the session's `updatedAt` in the list, overriding file modification time when
+/// metadata writes carry no timestamp.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TurnMarks {
@@ -66,4 +69,11 @@ pub struct TurnMarks {
     pub began: Bounded<TurnBegan, 1, 8>,
     /// What ends one: 1 to 8.
     pub ended: Bounded<TurnEnded, 1, 8>,
+    /// Where a line names the moment of real activity (ISO 8601), when given.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub activity: Option<FieldPath>,
 }

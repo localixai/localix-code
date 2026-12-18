@@ -69,6 +69,7 @@ pub(crate) struct Read {
     /// Whether this page told anything.
     pub(crate) moved: bool,
     pub(crate) page: Vec<Info>,
+    pub(crate) records: Vec<SessionRecord>,
     pub(crate) next: Option<String>,
 }
 
@@ -77,7 +78,7 @@ pub(crate) struct Read {
 pub(crate) struct Reading {
     /// Whether the whole list was read once: until then the harness is `pending`.
     pub(crate) built: bool,
-    read: Option<Read>,
+    pub(crate) read: Option<Read>,
     /// What must be read once the read under way ends.
     due: Option<Want>,
     /// Sessions the daemon deleted while a read was under way, which it must not bring back.
@@ -150,6 +151,7 @@ impl Index {
             start,
             moved: false,
             page: Vec::new(),
+            records: Vec::new(),
             next: None,
         });
         self.ask_page(world, harness, None);
@@ -223,7 +225,7 @@ impl Index {
             })
             .collect();
         if keys.is_empty() {
-            return self.visit_page(world, harness, Vec::new());
+            return self.records_ready(world, harness, Vec::new());
         }
         let waiting = machine::Waiting::Index(Waiting::Records(harness.clone()));
         world.store(StoreCall::Records(keys), waiting);
@@ -235,6 +237,7 @@ impl Index {
         world: &mut World,
         harness: &HarnessId,
         records: Vec<SessionRecord>,
+        times: &BTreeMap<String, String>,
     ) {
         let mut records: BTreeMap<String, SessionRecord> = records
             .into_iter()
@@ -252,12 +255,13 @@ impl Index {
                 .as_mut()
                 .is_some_and(|names| found(names, &info.session_id));
             let record = records.remove(&info.session_id);
+            let activity = times.get(&info.session_id).map(String::as_str);
             let how = Visit {
                 named,
                 names: read.names.is_some(),
                 built,
             };
-            read.moved |= self.visit(world, harness, info, record, how);
+            read.moved |= self.visit(world, harness, info, record, activity, how);
         }
         let done = read.names.as_ref().is_some_and(BTreeSet::is_empty)
             || (read.want == Want::Newest && !read.moved);

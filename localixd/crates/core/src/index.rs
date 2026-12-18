@@ -12,6 +12,7 @@ mod changes;
 mod failed;
 mod listing;
 mod marks;
+mod moment;
 mod observed;
 mod outside;
 mod own;
@@ -44,6 +45,7 @@ use localixd_contracts::time::{Now, Timestamp};
 use serde_json::Value;
 
 pub use marks::{Mark, Seen, TurnMarks};
+pub use moment::valid_timestamp;
 pub use observed::OBSERVED_MOST;
 pub use own::OWN_WRITES_MS;
 
@@ -103,6 +105,8 @@ pub enum Waiting {
     Page(HarnessId),
     /// The store's records of the page's sessions met for the first time.
     Records(HarnessId),
+    /// The last activity timestamps of a page's sessions, read from their files' tails.
+    Times(HarnessId),
     /// The record of a session to rename.
     Renaming {
         /// Who asked.
@@ -302,7 +306,13 @@ impl Machine for Index {
             (Waiting::Lines(harness, name), _) => self.lines_read(world, (harness, name), None),
             (Waiting::Page(harness), Reply::Rpc(Ok(page))) => self.paged(world, &harness, page),
             (Waiting::Records(harness), Reply::Store(StoreAnswer::Records(records))) => {
-                self.visit_page(world, &harness, records);
+                self.records_ready(world, &harness, records);
+            }
+            (Waiting::Times(harness), Reply::Read(ReadAnswer::SessionTimes(times))) => {
+                self.times_ready(world, &harness, &times);
+            }
+            (Waiting::Times(harness), _) => {
+                self.times_ready(world, &harness, &BTreeMap::new());
             }
             (Waiting::Page(harness) | Waiting::Records(harness), reply) => {
                 let failure = match reply {

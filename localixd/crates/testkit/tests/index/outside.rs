@@ -78,3 +78,60 @@ fn a_session_made_and_one_deleted_outside_are_told_as_made_and_deleted() {
     let listed = ids(&daemon.list_all(client));
     assert!(!listed.contains(&gone.as_str().to_owned()));
 }
+
+#[test]
+fn activity_timestamp_overrides_polluted_mtime_and_suppresses_spurious_moves() {
+    let mut marks = crate::files::marks();
+    marks.activity = Some(vec!["timestamp".to_owned()]);
+    let rules = localixd_core::sessions::Rules {
+        turns: Some(marks),
+        ..localixd_core::sessions::Rules::default()
+    };
+    let mut daemon =
+        Daemon::with_rules(std::collections::BTreeMap::from([(harness(ALPHA), rules)]));
+    let old_h = daemon.agent(ALPHA).new_session("/work");
+    let new_h = daemon.agent(ALPHA).new_session("/work");
+    // Write real timestamps into the two session files: old_h is 18 days older, even though the
+    // harness will report a newer mtime for old_h after a metadata flush.
+    daemon.replace(
+        &format!("{old_h}.jsonl"),
+        &[
+            r#"{"type":"user","timestamp":"2026-11-30T20:52:45.034Z"}"#,
+            r#"{"type":"cost-state","sessionId":"old"}"#,
+        ],
+    );
+    daemon.replace(
+        &format!("{new_h}.jsonl"),
+        &[r#"{"type":"user","timestamp":"2026-12-18T09:05:20Z"}"#],
+    );
+    // Harness reports polluted mtime for old_h (newer than new_h).
+    daemon.agent(ALPHA).continued(&old_h, "Old session");
+    let client = daemon.client(owner());
+    daemon.list(client, json!({}));
+    let all = daemon.list_all(client);
+    let old_id = daemon.id_of(ALPHA, &old_h).unwrap();
+    let new_id = daemon.id_of(ALPHA, &new_h).unwrap();
+    // new_h must sort ahead of old_h despite old_h having a newer harness updatedAt, and its
+    // whole-second timestamp is normalized to UTC milliseconds.
+    assert_eq!(all[0]["sessionId"], new_id.as_str());
+    assert_eq!(all[0]["updatedAt"], "2026-12-18T09:05:20.000Z");
+    assert_eq!(all[1]["sessionId"], old_id.as_str());
+    assert_eq!(all[1]["updatedAt"], "2026-11-30T20:52:45.034Z");
+
+    // Another metadata write without a timestamp bumps harness updatedAt again: no update emitted,
+    // and order stays unchanged.
+    let changes_before = daemon.changes(client).len();
+    daemon.agent(ALPHA).continued(&old_h, "Old session");
+    daemon.write(
+        &format!("{old_h}.jsonl"),
+        &[r#"{"type":"api-request-route","sessionId":"old"}"#],
+    );
+    assert_eq!(
+        daemon.changes(client).len(),
+        changes_before,
+        "non-timestamped flush must not emit a spurious updated event"
+    );
+    let after = daemon.list_all(client);
+    assert_eq!(after[0]["sessionId"], new_id.as_str());
+    assert_eq!(after[1]["sessionId"], old_id.as_str());
+}

@@ -27,7 +27,7 @@ pub use files::{FolderRead, Print, ProjectRead, ReadAnswer, ReadCall, RootKind};
 pub use files_call::{FileRead, FilesCall, FilesDone, FilesFailure, FilesOp, ReadSlice};
 pub use git::{GitAnswer, GitCall, GitDone, GitFailure, GitMaking, GitOp, GitPaths};
 pub use harness_change::{ChangeFailure, HarnessChange};
-pub use lines::{LINES_MOST_BYTES, Lines, LinesAsk, LinesPlace};
+pub use lines::{LINES_MOST_BYTES, Lines, LinesAsk, LinesPlace, SessionTimesAsk};
 pub use machine_facts::MachineFacts;
 pub use mcp::{McpCall, McpCallId, McpReply};
 pub use terminal::Typing;

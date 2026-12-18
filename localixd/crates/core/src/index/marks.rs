@@ -27,6 +27,8 @@ pub struct TurnMarks {
     pub began: Vec<Mark>,
     /// What ends one, and why.
     pub ended: Vec<(Mark, TurnStop)>,
+    /// Where a line names the moment of real activity (ISO 8601), when given.
+    pub activity: Option<Path>,
 }
 
 /// What one line said of the turn.
@@ -120,6 +122,7 @@ mod tests {
                 },
                 TurnStop::Cancelled,
             )],
+            activity: None,
         }
     }
 

@@ -5,7 +5,7 @@
 //! the session's watchers after the step (`Event::Renamed`, a `session_info_update`).
 
 use localixd_contracts::acp::Error;
-use localixd_contracts::ext::sessions::SessionRenameParams;
+use localixd_contracts::ext::sessions::{SessionOp, SessionRenameParams};
 use localixd_contracts::ids::SessionId;
 use serde_json::json;
 
@@ -67,7 +67,13 @@ impl Index {
             return Self::store_failed(world, from, answer);
         }
         let kept = title.clone();
-        self.restamp(world, &id, |row| row.person_title = Some(kept));
+        // Renaming changes only the title; it is not activity and never moves the row to the top.
+        if let Some(row) = self.unturned.get_mut(&id) {
+            row.person_title = Some(kept);
+        } else if self.rows.get(&id).is_some() {
+            self.rows.update(&id, |row| row.person_title = Some(kept));
+            self.tell_row(world, &id, SessionOp::Updated);
+        }
         world.emit(machine::Event::Index(Event::Renamed { session: id, title }));
         world.answer(from.conn, from.req, Ok(json!({})));
     }
