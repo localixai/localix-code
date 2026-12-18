@@ -1,33 +1,37 @@
-//! Implements [`localixd_mcp::Tools`] over [`PoolHandle`]: validates tool arguments, resolves
-//! the target computer (this machine or a remote machine over E2E Noise) with its active working
-//! directory, executes the call, and evicts broken connections automatically.
+//! Implements [`localixd_mcp::Tools`] over any [`ComputerPool`]: validates tool arguments,
+//! resolves the target computer with its active working directory, executes the call, and evicts
+//! broken connections automatically.
 
 use std::fmt::Write as _;
 
 use localixd_mcp::catalog::{self, Invocation, Refusal, ToolSet};
 use localixd_mcp::{Calling, Progress, Tool, ToolCall, ToolResult, Tools, UnknownTool};
 
-use super::client::RpcCallError;
-use super::pool::{PoolHandle, Target};
-use super::{files, shell, terminals, workspace};
+use crate::client::RpcCallError;
+use crate::pool::{ComputerPool, Target};
+use crate::{files, shell, terminals, workspace};
 
-/// MCP tool provider backed by `localixd serve` and the Localix relay.
-pub(crate) struct DaemonTools {
-    pool: PoolHandle,
+/// MCP tool provider backed by any [`ComputerPool`] of `localixd serve` computers.
+pub struct DaemonTools<P> {
+    pool: P,
     tools: ToolSet,
     multi_computer: bool,
 }
 
-impl DaemonTools {
+impl<P> DaemonTools<P> {
+    /// Creates a tool provider over `pool` exposing `tools` (and multi-computer routing when
+    /// `multi_computer` is true).
     #[must_use]
-    pub(crate) const fn new(pool: PoolHandle, tools: ToolSet, multi_computer: bool) -> Self {
+    pub const fn new(pool: P, tools: ToolSet, multi_computer: bool) -> Self {
         Self {
             pool,
             tools,
             multi_computer,
         }
     }
+}
 
+impl<P: ComputerPool> DaemonTools<P> {
     async fn execute(
         &self,
         call: ToolCall,
@@ -69,7 +73,7 @@ impl DaemonTools {
     }
 }
 
-impl Tools for DaemonTools {
+impl<P: ComputerPool> Tools for DaemonTools<P> {
     fn list(&self) -> Vec<Tool> {
         catalog::definitions(self.tools, self.multi_computer)
     }

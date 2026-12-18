@@ -2,15 +2,8 @@
 //! computer and every other computer of the signed-in account, end-to-end encrypted through the
 //! Localix relay).
 
-mod client;
-mod dispatch;
-mod files;
-mod instructions;
 mod pool;
-mod shell;
 mod stdio_loop;
-mod terminals;
-mod workspace;
 
 use std::collections::BTreeMap;
 use std::io::Write as _;
@@ -19,11 +12,11 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use localixd_mcp::{ServerInfo, ToolSet, catalog};
+use localixd_mcp_runner::DaemonTools;
 use localixd_os::{Native, Places as _};
 use localixd_transport::{CLIENT_MESSAGE_BYTES, Lines};
 
 use crate::log::Logger;
-use dispatch::DaemonTools;
 use pool::{InitialWorkspace, PoolHandle};
 
 /// Command-line flags for `localixd mcp`.

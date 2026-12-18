@@ -7,15 +7,11 @@ use std::path::Path;
 
 use localixd_contracts::ext::machine::MachineInfoResult;
 use localixd_contracts::ext::machines::{AccountMachine, MachinesListResult};
-use localixd_contracts::ext::projects::{ProjectsListResult, ProjectsOpenResult};
-use localixd_mcp::text::{ProjectCandidate, match_project, resolve_path};
+use localixd_mcp_runner::{ClientHandle, Target};
 use localixd_transport::{CLIENT_MESSAGE_BYTES, Socket};
 use serde_json::json;
 
 use crate::log::Logger;
-
-use super::super::client::ClientHandle;
-use super::Target;
 
 pub(super) async fn dial_local(
     home: &Path,
@@ -176,48 +172,4 @@ pub(super) fn format_computers(
         }
     }
     out
-}
-
-pub(super) async fn resolve_initial_dir(
-    target: &Target,
-    project: Option<String>,
-    cwd: Option<String>,
-) -> Result<(Option<String>, Option<String>), String> {
-    let mut base = target.info.home.clone();
-    let has_project = project.is_some();
-    if let Some(project_query) = project {
-        let list: ProjectsListResult = target
-            .client
-            .call_typed("_ai.localix/projects/list", json!({}))
-            .await
-            .map_err(|error| error.message)?;
-        let candidates: Vec<ProjectCandidate> = list
-            .projects
-            .iter()
-            .map(|p| ProjectCandidate {
-                path: p.path.as_str().to_owned(),
-                name: p.name.clone(),
-            })
-            .collect();
-        let picked = match_project(&project_query, &candidates)?;
-        base = Some(picked.path.clone());
-    }
-    let chosen = match cwd {
-        Some(raw) => Some(resolve_path(
-            &raw,
-            base.as_deref(),
-            target.info.home.as_deref(),
-        )?),
-        None => base.filter(|_| has_project),
-    };
-    let opened = match &chosen {
-        Some(dir) => target
-            .client
-            .call_typed::<ProjectsOpenResult>("_ai.localix/projects/open", json!({ "path": dir }))
-            .await
-            .ok()
-            .map(|result| result.project.path.as_str().to_owned()),
-        None => None,
-    };
-    Ok((chosen, opened))
 }

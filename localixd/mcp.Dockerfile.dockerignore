@@ -1,0 +1,10 @@
+.git
+**/target
+**/node_modules
+apps
+packages
+site
+plugins
+map
+localixd/sdk
+localixd/fuzz

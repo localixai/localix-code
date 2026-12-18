@@ -351,3 +351,23 @@ pub fn web_token(issuer: &str, audience: &str, subject: &str, lasts_s: u64, n: u
     });
     key::sign(&key::key(), key::Typ::Access, &claims)
 }
+
+/// An access token of the fake issuer for a remote MCP resource (`code-mcp`).
+#[must_use]
+pub fn mcp_token(
+    issuer: &str,
+    resource: &str,
+    subject: &str,
+    client_id: &str,
+    lasts_s: u64,
+    n: u64,
+) -> String {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs());
+    let claims = serde_json::json!({
+        "iss": issuer, "sub": subject, "aud": resource, "client_id": client_id,
+        "iat": now, "exp": now + lasts_s, "jti": format!("mcp-{n}"),
+    });
+    key::sign(&key::key(), key::Typ::Access, &claims)
+}

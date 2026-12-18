@@ -12,8 +12,8 @@ use localixd_mcp::instructions::{
 use localixd_mcp::text::{resolve_path, split_parent};
 use serde_json::json;
 
-use super::client::RpcCallError;
-use super::pool::Target;
+use crate::client::RpcCallError;
+use crate::pool::Target;
 
 /// Reads instruction files along `repo_root -> cwd` and returns formatted `<project_instructions>`
 /// blocks within [`INSTRUCTION_TOTAL_LIMIT`].

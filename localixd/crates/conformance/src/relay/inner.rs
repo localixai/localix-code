@@ -62,12 +62,20 @@ fn settings(options: &Options) -> Settings {
 fn relay(options: &Options, address: &str, store: Arc<MemoryTrust>) -> Result<Arc<Relay>, Failure> {
     let address = Address::parse(address)
         .ok_or_else(|| Failure(format!("not a relay address: {address}")))?;
+    let mcp_resources: Vec<Address> = options
+        .mcp_resources
+        .iter()
+        .map(|url| {
+            Address::parse(url)
+                .ok_or_else(|| Failure(format!("not an mcp resource address: {url}")))
+        })
+        .collect::<Result<_, _>>()?;
     let policy = Policy {
         issuer: options.issuer.clone(),
         address,
         clients: vec![ClientId::new("localixd")],
         pages: vec![ClientId::new(PAGES)],
-        mcp_resources: Vec::new(),
+        mcp_resources,
     };
     let ticks = Arc::new(MonotonicTicks::new());
     let ports = GatePorts {

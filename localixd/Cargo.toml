@@ -253,6 +253,9 @@ tokio-rustls = { version = "=0.26.4", default-features = false, features = ["rin
 # WebSockets (a page's socket, a stream with no relay) under tokio-tungstenite 0.30.0, the copy it
 # already links.
 tungstenite = { version = "=0.30.0", default-features = false, features = ["handshake"] }
+# The HTTP server for `localixd-mcp-server` (`code-mcp`): the exact copy `relay-http` already
+# pins in this workspace's lockfile, HTTP/1.1 on tokio only.
+axum = { version = "=0.8.9", default-features = false, features = ["http1", "tokio"] }
 # The relay itself, Localix Code's (`../server`, its own workspace), for the link's conformance and
 # the browser rig only (`localixd-conformance`, R5): every link case runs against the real relay in
 # the process, its trust logs in memory and its issuer the fake one, so the daemon is held to the

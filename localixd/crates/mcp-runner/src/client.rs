@@ -1,5 +1,5 @@
-//! Single-owner actor managing one ACP JSON-RPC WebSocket connection to a local or remote
-//! `localixd serve` (P2: no locks, bounded channel).
+//! Single-owner actor managing one ACP JSON-RPC connection to a local or remote `localixd serve`
+//! (P2: no locks, bounded channel).
 
 use std::collections::BTreeMap;
 
@@ -14,17 +14,19 @@ const CHANNEL_DEPTH: usize = 64;
 
 /// A JSON-RPC error returned by `localixd serve` or a transport failure.
 #[derive(Debug, Clone)]
-pub(crate) struct RpcCallError {
+pub struct RpcCallError {
     /// JSON-RPC error code when the daemon answered with an error object.
-    pub(crate) code: Option<i64>,
+    pub code: Option<i64>,
     /// Human-readable error message.
-    pub(crate) message: String,
+    pub message: String,
     /// True when the underlying connection closed or broke (so the pool should evict it).
-    pub(crate) disconnected: bool,
+    pub disconnected: bool,
 }
 
 impl RpcCallError {
-    pub(crate) fn disconnected(message: impl Into<String>) -> Self {
+    /// Constructs a transport-disconnection error.
+    #[must_use]
+    pub fn disconnected(message: impl Into<String>) -> Self {
         Self {
             code: None,
             message: message.into(),
@@ -32,7 +34,9 @@ impl RpcCallError {
         }
     }
 
-    pub(crate) fn decode(message: impl Into<String>) -> Self {
+    /// Constructs a response-decoding error without marking the connection dead.
+    #[must_use]
+    pub fn decode(message: impl Into<String>) -> Self {
         Self {
             code: None,
             message: message.into(),
@@ -55,18 +59,34 @@ enum Command {
 
 /// Cheaply cloneable handle to an initialized ACP connection.
 #[derive(Clone, Debug)]
-pub(crate) struct ClientHandle {
+pub struct ClientHandle {
     tx: mpsc::Sender<Command>,
 }
 
 impl ClientHandle {
+    /// Builds the ACP v2 `initialize` JSON-RPC request frame with `id` and `client_name`.
+    #[must_use]
+    pub fn initialize_frame(id: u64, client_name: &str) -> String {
+        json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": 2,
+                "info": { "name": client_name, "version": env!("CARGO_PKG_VERSION") },
+                "capabilities": { "_meta": localixd_contracts::meta::advertisement() },
+            }
+        })
+        .to_string()
+    }
+
     /// Initializes ACP v2 over `lines` and spawns the single-owner connection task.
     ///
     /// # Errors
     /// Returns an error if the ACP `initialize` handshake fails.
-    pub(crate) async fn connect(lines: Lines) -> Result<Self, RpcCallError> {
+    pub async fn connect(lines: Lines) -> Result<Self, RpcCallError> {
         let (tx, rx) = mpsc::channel(CHANNEL_DEPTH);
-        tokio::spawn(actor(lines, rx));
+        tokio::spawn(actor(lines, rx, BTreeMap::new(), 1));
         let handle = Self { tx };
         let hello = json!({
             "protocolVersion": 2,
@@ -77,9 +97,26 @@ impl ClientHandle {
         Ok(handle)
     }
 
+    /// Attaches to `lines` whose `initialize` request (with `init_id`) was already delivered in
+    /// the Noise `IK` opening payload, waits for its JSON-RPC answer, and returns the live handle.
+    ///
+    /// # Errors
+    /// Returns an error if the peer closes or refuses `initialize`.
+    pub async fn attach_initialized(lines: Lines, init_id: u64) -> Result<Self, RpcCallError> {
+        let (tx, rx) = mpsc::channel(CHANNEL_DEPTH);
+        let (reply, wait) = oneshot::channel();
+        let mut pending = BTreeMap::new();
+        pending.insert(init_id, reply);
+        tokio::spawn(actor(lines, rx, pending, init_id.saturating_add(1)));
+        let _init = wait
+            .await
+            .map_err(|_closed| RpcCallError::disconnected("connection to localixd closed"))??;
+        Ok(Self { tx })
+    }
+
     /// Whether the underlying connection task is still alive.
     #[must_use]
-    pub(crate) fn is_alive(&self) -> bool {
+    pub fn is_alive(&self) -> bool {
         !self.tx.is_closed()
     }
 
@@ -87,11 +124,7 @@ impl ClientHandle {
     ///
     /// # Errors
     /// Returns [`RpcCallError`] if the connection closed or the daemon replied with an error.
-    pub(crate) async fn call(
-        &self,
-        method: &'static str,
-        params: Value,
-    ) -> Result<Value, RpcCallError> {
+    pub async fn call(&self, method: &'static str, params: Value) -> Result<Value, RpcCallError> {
         let (reply, rx) = oneshot::channel();
         self.tx
             .send(Command::Call {
@@ -109,7 +142,7 @@ impl ClientHandle {
     ///
     /// # Errors
     /// Returns [`RpcCallError`] on RPC/transport failure or unexpected response shape.
-    pub(crate) async fn call_typed<T: DeserializeOwned>(
+    pub async fn call_typed<T: DeserializeOwned>(
         &self,
         method: &'static str,
         params: Value,
@@ -120,14 +153,17 @@ impl ClientHandle {
     }
 
     /// Best-effort non-blocking request (used on `Drop` to close a cancelled terminal).
-    pub(crate) fn fire(&self, method: &'static str, params: Value) {
+    pub fn fire(&self, method: &'static str, params: Value) {
         let _full = self.tx.try_send(Command::Fire { method, params });
     }
 }
 
-async fn actor((mut sink, mut stream): Lines, mut rx: mpsc::Receiver<Command>) {
-    let mut pending: BTreeMap<u64, oneshot::Sender<Result<Value, RpcCallError>>> = BTreeMap::new();
-    let mut next_id: u64 = 1;
+async fn actor(
+    (mut sink, mut stream): Lines,
+    mut rx: mpsc::Receiver<Command>,
+    mut pending: BTreeMap<u64, oneshot::Sender<Result<Value, RpcCallError>>>,
+    mut next_id: u64,
+) {
     loop {
         tokio::select! {
             cmd = rx.recv() => {

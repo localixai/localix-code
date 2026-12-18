@@ -1658,6 +1658,8 @@ dependencies = [
  "localixd-http",
  "localixd-link",
  "localixd-mcp",
+ "localixd-mcp-runner",
+ "localixd-mcp-server",
  "localixd-os",
  "localixd-process",
  "localixd-registry",
@@ -1919,6 +1921,44 @@ name = "localixd-mcp"
 version = "0.12.0"
 dependencies = [
  "serde_json",
+]
+
+[[package]]
+name = "localixd-mcp-runner"
+version = "0.12.0"
+dependencies = [
+ "futures",
+ "localixd-contracts",
+ "localixd-mcp",
+ "localixd-transport",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "localixd-mcp-server"
+version = "0.12.0"
+dependencies = [
+ "axum",
+ "ed25519-dalek",
+ "futures",
+ "localixd-conformance",
+ "localixd-contracts",
+ "localixd-e2e",
+ "localixd-http",
+ "localixd-link",
+ "localixd-mcp",
+ "localixd-mcp-runner",
+ "localixd-process",
+ "localixd-transport",
+ "rsa",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "tokio",
+ "toml",
 ]
 
 [[package]]
@@ -2541,14 +2581,14 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "relay-application"
-version = "0.3.6"
+version = "0.4.0"
 dependencies = [
  "relay-domain",
 ]
 
 [[package]]
 name = "relay-crypto"
-version = "0.3.6"
+version = "0.4.0"
 dependencies = [
  "base64",
  "ed25519-dalek",
@@ -2562,11 +2602,11 @@ dependencies = [
 
 [[package]]
 name = "relay-domain"
-version = "0.3.6"
+version = "0.4.0"
 
 [[package]]
 name = "relay-http"
-version = "0.3.6"
+version = "0.4.0"
 dependencies = [
  "axum",
  "futures-util",
@@ -2582,7 +2622,7 @@ dependencies = [
 
 [[package]]
 name = "relay-memory"
-version = "0.3.6"
+version = "0.4.0"
 dependencies = [
  "relay-application",
  "relay-domain",
@@ -2590,7 +2630,7 @@ dependencies = [
 
 [[package]]
 name = "relay-testkit"
-version = "0.3.6"
+version = "0.4.0"
 dependencies = [
  "base64",
  "relay-application",
@@ -2602,7 +2642,7 @@ dependencies = [
 
 [[package]]
 name = "relay-wire"
-version = "0.3.6"
+version = "0.4.0"
 dependencies = [
  "base64",
  "relay-domain",

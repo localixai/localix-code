@@ -13,8 +13,8 @@ use localixd_mcp::catalog::WaitKind;
 use localixd_mcp::text::{resolve_path, truncate_output};
 use serde_json::{Value, json};
 
-use super::client::RpcCallError;
-use super::pool::Target;
+use crate::client::RpcCallError;
+use crate::pool::Target;
 
 pub(crate) async fn open(
     target: &Target,

@@ -14,9 +14,58 @@ use localixd_mcp::instructions::NO_INSTRUCTIONS_NOTE;
 use localixd_mcp::text::{ProjectCandidate, match_project, resolve_path};
 use serde_json::json;
 
-use super::client::RpcCallError;
-use super::instructions;
-use super::pool::{PoolHandle, Target};
+use crate::client::RpcCallError;
+use crate::instructions;
+use crate::pool::{ComputerPool, Target};
+
+/// Resolves startup `--project` / `--cwd` hints on `target`, opening the project best-effort.
+///
+/// # Errors
+/// Returns a human-readable error if the requested project cannot be matched or path resolution
+/// fails.
+pub async fn resolve_initial_dir(
+    target: &Target,
+    project: Option<String>,
+    cwd: Option<String>,
+) -> Result<(Option<String>, Option<String>), String> {
+    let mut base = target.info.home.clone();
+    let has_project = project.is_some();
+    if let Some(project_query) = project {
+        let list: ProjectsListResult = target
+            .client
+            .call_typed("_ai.localix/projects/list", json!({}))
+            .await
+            .map_err(|error| error.message)?;
+        let candidates: Vec<ProjectCandidate> = list
+            .projects
+            .iter()
+            .map(|p| ProjectCandidate {
+                path: p.path.as_str().to_owned(),
+                name: p.name.clone(),
+            })
+            .collect();
+        let picked = match_project(&project_query, &candidates)?;
+        base = Some(picked.path.clone());
+    }
+    let chosen = match cwd {
+        Some(raw) => Some(resolve_path(
+            &raw,
+            base.as_deref(),
+            target.info.home.as_deref(),
+        )?),
+        None => base.filter(|_| has_project),
+    };
+    let opened = match &chosen {
+        Some(dir) => target
+            .client
+            .call_typed::<ProjectsOpenResult>("_ai.localix/projects/open", json!({ "path": dir }))
+            .await
+            .ok()
+            .map(|result| result.project.path.as_str().to_owned()),
+        None => None,
+    };
+    Ok((chosen, opened))
+}
 
 pub(crate) async fn list_projects(target: &Target) -> Result<ToolResult, RpcCallError> {
     let result: ProjectsListResult = target
@@ -29,8 +78,8 @@ pub(crate) async fn list_projects(target: &Target) -> Result<ToolResult, RpcCall
     )))
 }
 
-pub(crate) async fn use_workspace(
-    pool: &PoolHandle,
+pub(crate) async fn use_workspace<P: ComputerPool>(
+    pool: &P,
     computer: Option<String>,
     project: Option<String>,
     path: Option<String>,
@@ -62,8 +111,8 @@ pub(crate) async fn use_workspace(
     outcome
 }
 
-async fn use_workspace_on(
-    pool: &PoolHandle,
+async fn use_workspace_on<P: ComputerPool>(
+    pool: &P,
     target: &Target,
     switching_computer_only: bool,
     inspecting_only: bool,

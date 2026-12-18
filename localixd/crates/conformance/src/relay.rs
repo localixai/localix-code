@@ -117,6 +117,7 @@ pub enum Lie {
 pub struct Options {
     issuer: String,
     web: Vec<String>,
+    mcp_resources: Vec<String>,
     step: Duration,
     whole: Duration,
     requests: usize,
@@ -129,6 +130,7 @@ impl Options {
         Self {
             issuer: issuer.to_owned(),
             web: Vec::new(),
+            mcp_resources: Vec::new(),
             step: Duration::from_secs(60),
             whole: Duration::from_secs(300),
             requests: 1000,
@@ -139,6 +141,13 @@ impl Options {
     #[must_use]
     pub fn web(mut self, origin: &str) -> Self {
         self.web.push(origin.to_owned());
+        self
+    }
+
+    /// Admitting MCP resource tokens whose audience is `resource` for listing and connecting.
+    #[must_use]
+    pub fn mcp_resource(mut self, resource: &str) -> Self {
+        self.mcp_resources.push(resource.to_owned());
         self
     }
 

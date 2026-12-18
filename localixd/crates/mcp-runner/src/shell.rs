@@ -13,8 +13,8 @@ use localixd_mcp::text::{last_non_empty_line, resolve_path, shown_path};
 use localixd_mcp::{Progress, ToolResult};
 use serde_json::json;
 
-use super::client::{ClientHandle, RpcCallError};
-use super::pool::Target;
+use crate::client::{ClientHandle, RpcCallError};
+use crate::pool::Target;
 
 /// Terminal width for one-shot commands (maximum `Cells`, minimizing line wrapping).
 const SHELL_COLS: u64 = 1000;

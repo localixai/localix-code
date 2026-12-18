@@ -56,8 +56,12 @@ const LAYERS: &[(&str, Option<&[&str]>)] = &[
     // The Windows side of its ports is made of `os`'s safe Windows pieces (R6, P5).
     ("process", Some(&["contracts", "os"])),
     ("http", Some(&["contracts", "os"])),
+    // Shared MCP tool executor over ACP connections (`localixd mcp` and `code-mcp`).
+    ("mcp-runner", Some(&["contracts", "mcp", "transport"])),
     // 3: the app
     ("localixd", None),
+    // Remote Streamable HTTP MCP server (`code-mcp`) over the Localix relay.
+    ("mcp-server", None),
     // tests
     // `test-program`'s raw console input on Windows is `os`'s (P5).
     ("testkit", Some(&["contracts", "core", "os"])),

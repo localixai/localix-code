@@ -2,20 +2,16 @@
 //! (`active_computer`, per-computer `cwd`, polite `projects/close`) over `localixd serve` and the
 //! Localix relay (P2, S6).
 
-mod cache;
 mod dial;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use localixd_contracts::ext::machine::MachineInfoResult;
+use localixd_mcp_runner::{ComputerPool, PoolFuture, RemoteCache, Target, resolve_initial_dir};
 use serde_json::json;
 use tokio::sync::{mpsc, oneshot};
 
 use crate::log::Logger;
-
-use super::client::ClientHandle;
-use cache::RemoteCache;
 
 /// Bounded command channel for the pool actor (S6).
 const POOL_CHANNEL: usize = 64;
@@ -27,33 +23,6 @@ pub(crate) struct InitialWorkspace {
     pub(crate) machine: Option<String>,
     pub(crate) project: Option<String>,
     pub(crate) cwd: Option<String>,
-}
-
-/// A resolved computer ready to handle tool calls, carrying its active working directory.
-#[derive(Clone, Debug)]
-pub(crate) struct Target {
-    /// Device id when targeting a remote machine; `None` for this computer.
-    pub(crate) device_id: Option<String>,
-    /// Initialized ACP connection handle.
-    pub(crate) client: ClientHandle,
-    /// Cached machine metadata (`name`, `hostname`, `os`, `home`, etc.).
-    pub(crate) info: MachineInfoResult,
-    /// Active working directory remembered for this computer, if set.
-    pub(crate) cwd: Option<String>,
-}
-
-impl Target {
-    /// Effective base directory for relative paths: active `cwd`, falling back to `home`.
-    #[must_use]
-    pub(crate) fn base_dir(&self) -> Option<&str> {
-        self.cwd.as_deref().or(self.info.home.as_deref())
-    }
-
-    /// Computer display name when targeting a remote machine; `None` for this computer.
-    #[must_use]
-    pub(crate) fn remote_label(&self) -> Option<&str> {
-        self.device_id.as_ref().map(|_| self.info.name.as_str())
-    }
 }
 
 enum PoolMsg {
@@ -76,7 +45,7 @@ enum PoolMsg {
     },
 }
 
-/// Handle to the connection pool & workspace context actor.
+/// Handle to the local-socket + relay connection pool actor.
 #[derive(Clone, Debug)]
 pub(crate) struct PoolHandle {
     tx: mpsc::Sender<PoolMsg>,
@@ -121,53 +90,47 @@ impl PoolHandle {
         rx.await
             .map_err(|_closed| "localixd mcp pool stopped".to_owned())?
     }
+}
 
-    /// Resolves `computer` (or the active computer), applying lazy startup flags first.
-    pub(crate) async fn resolve(&self, computer: Option<String>) -> Result<Target, String> {
-        self.ask(|reply| PoolMsg::Resolve {
+impl ComputerPool for PoolHandle {
+    fn resolve(&self, computer: Option<String>) -> PoolFuture<'_, Result<Target, String>> {
+        Box::pin(self.ask(|reply| PoolMsg::Resolve {
             computer,
             apply_initial: true,
             reply,
-        })
-        .await
+        }))
     }
 
-    /// Resolves `computer` for `use_workspace`, skipping lazy startup project/cwd when switching.
-    pub(crate) async fn resolve_for_switch(
+    fn resolve_for_switch(
         &self,
         computer: Option<String>,
-    ) -> Result<Target, String> {
-        self.ask(|reply| PoolMsg::Resolve {
+    ) -> PoolFuture<'_, Result<Target, String>> {
+        Box::pin(self.ask(|reply| PoolMsg::Resolve {
             computer,
             apply_initial: false,
             reply,
-        })
-        .await
+        }))
     }
 
-    /// Commits a workspace switch (active computer, optional cwd, optional opened project root).
-    pub(crate) async fn commit_workspace(
+    fn commit_workspace(
         &self,
         device_id: Option<String>,
         cwd: Option<String>,
         opened_project: Option<String>,
-    ) -> Result<(), String> {
-        self.ask(|reply| PoolMsg::CommitWorkspace {
+    ) -> PoolFuture<'_, Result<(), String>> {
+        Box::pin(self.ask(|reply| PoolMsg::CommitWorkspace {
             device_id,
             cwd,
             opened_project,
             reply,
-        })
-        .await
+        }))
     }
 
-    /// Lists this computer and all connected remote computers of the signed-in account.
-    pub(crate) async fn list_computers(&self) -> Result<String, String> {
-        self.ask(|reply| PoolMsg::ListComputers { reply }).await
+    fn list_computers(&self) -> PoolFuture<'_, Result<String, String>> {
+        Box::pin(self.ask(|reply| PoolMsg::ListComputers { reply }))
     }
 
-    /// Drops a dead cached connection so the next call dials afresh.
-    pub(crate) fn evict(&self, device_id: Option<String>) {
+    fn evict(&self, device_id: Option<String>) {
         let _full = self.tx.try_send(PoolMsg::Evict { device_id });
     }
 }
@@ -260,7 +223,7 @@ impl PoolState {
         };
         let target = self.resolve_machine(init.machine).await?;
         let device_id = target.device_id.clone();
-        let (chosen, opened) = dial::resolve_initial_dir(&target, init.project, init.cwd).await?;
+        let (chosen, opened) = resolve_initial_dir(&target, init.project, init.cwd).await?;
         self.initial = None;
         self.active_computer.clone_from(&device_id);
         if let Some(root) = opened {

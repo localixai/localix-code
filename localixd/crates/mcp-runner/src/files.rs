@@ -14,8 +14,8 @@ use localixd_mcp::edit::apply_edit;
 use localixd_mcp::text::{format_lines, resolve_path, shown_path, split_parent};
 use serde_json::json;
 
-use super::client::RpcCallError;
-use super::pool::Target;
+use crate::client::RpcCallError;
+use crate::pool::Target;
 
 /// Maximum directory entries printed to the model.
 const MAX_LIST_SHOW: usize = 2000;

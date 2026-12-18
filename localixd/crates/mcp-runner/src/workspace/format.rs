@@ -7,7 +7,7 @@ use localixd_contracts::ext::git::{GitState, GitStatusResult};
 use localixd_contracts::ext::projects::Project;
 use localixd_contracts::wire::Open;
 
-use super::super::pool::Target;
+use crate::pool::Target;
 
 /// Maximum top-level entries included in a `use_workspace` orientation snapshot.
 const MAX_PREVIEW_ENTRIES: usize = 40;
