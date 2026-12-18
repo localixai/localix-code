@@ -22,8 +22,11 @@ use localixd_e2e::device::DeviceKey;
 use localixd_link::status::LinkStatus;
 use localixd_link::{Control, DialId, Input, Link, StreamEvent, StreamKey};
 use tokio::sync::{mpsc, watch};
-use tokio::task::{AbortHandle, JoinHandle};
+use tokio::task::{AbortHandle, JoinHandle, JoinSet};
 use tokio::time::Instant;
+
+/// Maximum concurrent `/v1/local` streams tracked by the keeper (S6).
+const MAX_LOCAL_STREAMS: usize = 128;
 
 use super::files;
 use super::stream::Order;
@@ -104,6 +107,9 @@ pub(super) struct Keeper {
     pub(super) state: Option<watch::Sender<localixd_contracts::ext::remote::LinkState>>,
     /// Where dials go and the status file is written.
     pub(super) wire: Box<dyn Wire>,
+    /// Tracked `/v1/local` streams and their close handles so shutdown closes them cleanly (S6).
+    local_streams: JoinSet<()>,
+    local_orders: Vec<mpsc::Sender<Order>>,
 }
 
 /// Starts the keeper: the status file says the link is off, then a link is dialled if the person
@@ -156,6 +162,8 @@ pub(super) async fn start_on(
         renew: setup.renew,
         state: setup.state,
         wire,
+        local_streams: JoinSet::new(),
+        local_orders: Vec::new(),
     };
     // The status file is written once at the start: off, or the link begun.
     let first = token.borrow_and_update().clone();
@@ -163,8 +171,12 @@ pub(super) async fn start_on(
         Some(first) => keeper.follow(Some(first)).await,
         None => keeper.write_status().await,
     }
-    let running = Box::pin(keeper.run(mail, asks, token));
-    Ok((LinkHandle(own), desk, running))
+    let (done_tx, done) = watch::channel(false);
+    let running = Box::pin(async move {
+        keeper.run(mail, asks, token).await;
+        done_tx.send_replace(true);
+    });
+    Ok((LinkHandle { mail: own, done }, desk, running))
 }
 
 /// Runs a small blocking file step on the blocking pool.
@@ -213,6 +225,16 @@ impl Keeper {
             }
         }
         self.stop_current().await;
+        for order in self.local_orders.drain(..) {
+            let _closed = order.try_send(Order::Close);
+        }
+        drop(
+            tokio::time::timeout(std::time::Duration::from_secs(2), async {
+                while self.local_streams.join_next().await.is_some() {}
+            })
+            .await,
+        );
+        self.local_streams.abort_all();
     }
 
     /// The machine's clock: milliseconds since the keeper started.
@@ -259,6 +281,15 @@ impl Keeper {
             }
             KeeperMail::Say(text) => self.say(text),
             KeeperMail::Local(socket, via) => {
+                while self.local_streams.try_join_next().is_some() {}
+                self.local_orders.retain(|tx| !tx.is_closed());
+                if self.local_streams.len() >= MAX_LOCAL_STREAMS {
+                    let (mut sender, _) = socket.split();
+                    sender.close_now(1013, "too many local streams");
+                    return;
+                }
+                let (order_tx, orders) = mpsc::channel(1);
+                self.local_orders.push(order_tx);
                 let responder = super::answer::Responder {
                     identity: Arc::clone(&self.identity),
                     keeper: self.own.clone(),
@@ -268,7 +299,8 @@ impl Keeper {
                     via,
                     link: None,
                 };
-                tokio::spawn(super::local::serve(socket, responder));
+                self.local_streams
+                    .spawn(super::local::serve(socket, responder, orders));
             }
             KeeperMail::Stop => self.stopped = true,
         }

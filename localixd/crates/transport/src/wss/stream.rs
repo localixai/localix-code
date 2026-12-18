@@ -11,10 +11,12 @@
 //! [`StreamSender`], which waits while the socket holds more than [`MOST_BUFFERED`] toward a slow
 //! peer (a semaphore of bytes released as each frame is written). The task ends with the socket, or once both halves are dropped.
 
+use std::pin::Pin;
 use std::sync::Arc;
+use std::task::{Context, Poll};
 use std::time::Duration;
 
-use futures::{SinkExt as _, StreamExt as _};
+use futures::{Sink, SinkExt as _, StreamExt as _, ready};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot};
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
@@ -213,9 +215,42 @@ impl StreamFrames {
     }
 }
 
+/// One outbound frame progressing through `Sink::poll_ready` -> `start_send` -> `poll_flush`
+/// without blocking `close_now` or inbound reads (S1, S6).
+#[derive(Default)]
+struct Outbound {
+    pending: Option<(Vec<u8>, OwnedSemaphorePermit)>,
+    flushing: Option<OwnedSemaphorePermit>,
+}
+
+impl Outbound {
+    const fn idle(&self) -> bool {
+        self.pending.is_none() && self.flushing.is_none()
+    }
+}
+
+fn drive_out<S>(sink: &mut S, out: &mut Outbound, cx: &mut Context<'_>) -> Poll<Result<(), Error>>
+where
+    S: Sink<Message, Error = Error> + Unpin,
+{
+    if out.pending.is_some() {
+        ready!(Pin::new(&mut *sink).poll_ready(cx))?;
+        if let Some((frame, permit)) = out.pending.take() {
+            Pin::new(&mut *sink).start_send(Message::Binary(frame.into()))?;
+            out.flushing = Some(permit);
+        }
+    }
+    if out.flushing.is_some() {
+        ready!(Pin::new(&mut *sink).poll_flush(cx))?;
+        out.flushing = None;
+    }
+    Poll::Ready(Ok(()))
+}
+
 /// The stream's one task: frames out as they are sent, frames in as the reader makes room. The
 /// socket is read only while a place for the next frame is reserved, so a reader that does not
-/// read stops the reading here, never the writing.
+/// read stops the reading here, never the writing, and outbound writes never block `close_now` or
+/// inbound reads.
 async fn run<T>(
     socket: WebSocketStream<T>,
     commands: mpsc::Receiver<Out>,
@@ -226,31 +261,35 @@ async fn run<T>(
     T: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
     let (mut sink, mut source) = socket.split();
-    // The relay's one word may come only first.
     let mut may_word = words == Words::OneFirst;
     let mut commands = Some(commands);
     let mut close_now = Some(close_rx);
+    let mut out = Outbound::default();
     let mut reading = true;
     let mut slot = None;
     let end = loop {
-        if commands.is_none() && !reading && close_now.is_none() {
-            // Both halves are dropped: nobody needs the stream.
+        if let Some(rx) = &mut close_now {
+            match rx.try_recv() {
+                Ok((code, reason)) => break close(&mut sink, code, reason).await,
+                Err(oneshot::error::TryRecvError::Closed) => close_now = None,
+                Err(oneshot::error::TryRecvError::Empty) => {}
+            }
+        }
+        if commands.is_none() && out.idle() && !reading && close_now.is_none() {
             return;
         }
         tokio::select! {
-            biased;
             urgent = next_close(&mut close_now) => match urgent {
                 Some((code, reason)) => break close(&mut sink, code, reason).await,
                 None => close_now = None,
             },
-            command = next_command(&mut commands) => match command {
-                Some(Out::Frame(frame, permit)) => {
-                    let sent = sink.send(Message::Binary(frame.into())).await;
-                    drop(permit);
-                    if let Err(error) = sent {
-                        break failure(&error);
-                    }
+            sent = futures::future::poll_fn(|cx| drive_out(&mut sink, &mut out, cx)), if !out.idle() => {
+                if let Err(error) = sent {
+                    break failure(&error);
                 }
+            }
+            command = next_command(&mut commands), if out.idle() => match command {
+                Some(Out::Frame(frame, permit)) => out.pending = Some((frame, permit)),
                 Some(Out::Close(code, reason)) => break close(&mut sink, code, reason).await,
                 None => commands = None,
             },
@@ -289,11 +328,10 @@ async fn run<T>(
             },
         }
     };
-    // Drop `commands` before notifying the reader so any waiting sender unblocks immediately.
     drop(commands);
+    drop(out);
     match slot {
         Some(slot) => slot.send(In::End(end)),
-        // The reader may be gone or stalled; bound the wait so this task cannot hang.
         None => drop(tokio::time::timeout(CLOSE_WITHIN, heard.send(In::End(end))).await),
     }
 }
@@ -317,7 +355,7 @@ async fn next_command(commands: &mut Option<mpsc::Receiver<Out>>) -> Option<Out>
 /// The close frame sent, best effort and time-bounded: the stream ends here either way.
 async fn close<S>(sink: &mut S, code: u16, reason: String) -> StreamEnd
 where
-    S: futures::Sink<Message> + Unpin,
+    S: Sink<Message> + Unpin,
 {
     let frame = CloseFrame {
         code: code.into(),

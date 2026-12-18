@@ -61,7 +61,7 @@ async fn identify(
 ) -> Result<DeviceGrant, KeyRefusal> {
     let (reply, answer) = oneshot::channel();
     let ask = Ask::Identify { key, client, reply };
-    link.0.send(KeeperMail::Ask(ask)).await.unwrap();
+    link.mail.send(KeeperMail::Ask(ask)).await.unwrap();
     answer.await.unwrap()
 }
 

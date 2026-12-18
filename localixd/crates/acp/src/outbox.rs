@@ -95,6 +95,15 @@ impl<F> Outbox<F> {
         self.0.reserve().await.map(drop).map_err(|_closed| Gone)
     }
 
+    /// Reserves a guaranteed slot in the outbox so the caller can send without losing its slot to
+    /// concurrent senders.
+    ///
+    /// # Errors
+    /// [`Gone`] when the connection has ended.
+    pub async fn reserve(&self) -> Result<Permit<'_, F>, Gone> {
+        self.0.reserve().await.map(Permit).map_err(|_closed| Gone)
+    }
+
     /// How many lines the connection's transport has taken: a full connection whose count moves
     /// is slow, one whose count stands still has stopped reading.
     #[must_use]
@@ -124,6 +133,22 @@ impl<F> Outbox<F> {
 
     pub(crate) async fn keep(&self, msg: Msg<F>) -> bool {
         self.0.send(msg).await.is_ok()
+    }
+}
+
+/// A reserved slot in an [`Outbox`] that cannot be stolen before sending.
+pub struct Permit<'a, F>(mpsc::Permit<'a, Msg<F>>);
+
+impl<F> std::fmt::Debug for Permit<'_, F> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("Permit")
+    }
+}
+
+impl<F> Permit<'_, F> {
+    /// Sends `frame` into the reserved outbox slot without waiting.
+    pub fn send(self, frame: F) {
+        self.0.send(Msg::Frame(frame));
     }
 }
 

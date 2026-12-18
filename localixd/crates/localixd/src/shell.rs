@@ -80,23 +80,37 @@ pub async fn run<X: Executor>(
 ) -> Core {
     let started = Instant::now();
     let mut effects = Vec::with_capacity(64);
+    let timer = tokio::time::sleep(std::time::Duration::ZERO);
+    tokio::pin!(timer);
+    let mut armed: Option<Now> = None;
     loop {
         let input = if let Some(input) = executor.made() {
             input
         } else {
             let due = core.next_due();
-            tokio::select! {
-                biased;
-                mail = mailbox.recv() => match mail {
-                    Some(Mail::Input(input)) => input,
-                    Some(Mail::Open(connection)) => executor.open(connection),
-                    Some(Mail::Frame(frame)) => {
-                        executor.arrived(frame).await;
-                        continue;
+            let current = now(started);
+            if due.is_some_and(|at| at <= current) {
+                Input::Due
+            } else {
+                if due != armed {
+                    if let Some(at) = due {
+                        let deadline = started + std::time::Duration::from_millis(at.as_millis());
+                        timer.as_mut().reset(deadline);
                     }
-                    None => return core,
-                },
-                () = sleep_until(started, due) => Input::Due,
+                    armed = due;
+                }
+                tokio::select! {
+                    () = &mut timer, if armed.is_some() => Input::Due,
+                    mail = mailbox.recv() => match mail {
+                        Some(Mail::Input(input)) => input,
+                        Some(Mail::Open(connection)) => executor.open(connection),
+                        Some(Mail::Frame(frame)) => {
+                            executor.arrived(frame).await;
+                            continue;
+                        }
+                        None => return core,
+                    },
+                }
             }
         };
         executor.heard(&input);
@@ -118,15 +132,4 @@ pub async fn run<X: Executor>(
 /// The core's clock: milliseconds since the shell started.
 fn now(started: Instant) -> Now {
     Now::from_millis(u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX))
-}
-
-/// Waits for the due moment, or forever when nothing is due: no timer is armed then.
-async fn sleep_until(started: Instant, due: Option<Now>) {
-    match due {
-        Some(due) => {
-            let at = started + std::time::Duration::from_millis(due.as_millis());
-            tokio::time::sleep_until(at).await;
-        }
-        None => std::future::pending().await,
-    }
 }

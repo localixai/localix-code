@@ -97,11 +97,11 @@ async fn up(
 /// has taken it: an ask is answered after every mail before it.
 async fn unmarked(link: &LinkHandle, generation: u64) {
     let mail = KeeperMail::Unmarked { generation };
-    link.0.send(mail).await.unwrap();
+    link.mail.send(mail).await.unwrap();
     let (reply, answer) = oneshot::channel();
     let nameplate = "0".repeat(32);
     let ask = KeeperMail::Ask(Ask::Invite { nameplate, reply });
-    link.0.send(ask).await.unwrap();
+    link.mail.send(ask).await.unwrap();
     answer.await.unwrap();
 }
 

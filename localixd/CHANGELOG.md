@@ -18,6 +18,15 @@ Every change a person who runs localixd would notice. The format is
   machine's `access.toml`.
 
 ### Fixed
+- Eliminated runtime deadlocks, event-loop starvation, and broken harness backpressure across the
+  ACP/transport/shell layers: `localixd mcp` stdio loop writes immediate errors without
+  self-deadlocking on a full output queue, reaps panicking tool tasks via `JoinSet`, and drains
+  on exit; ACP client/harness connections enforce RAII transport credits and wake stalled sinks
+  immediately on `cut()` (preventing wedged harnesses from growing SDK queues unboundedly and
+  fixing quiet-close self-deadlock); the core shell loop hoists one timer and delivers elapsed
+  deadlines before `select!` without starvation; relayed WebSocket streams race outbound sends
+  against `4403` revocation, decryption failures, shutdown orders, and timeouts; and shutdown
+  cleanly drains adapter tasks, terminal groups, and tracked `/v1/local` streams.
 - A daemon launched outside a shell (by a browser native messaging host, `launchd`, or an app
   opened from the Dock) now probes the user's interactive login shell once at start (bounded,
   with a plain login-shell fallback) to load both `PATH` (placed ahead of bare system folders) and

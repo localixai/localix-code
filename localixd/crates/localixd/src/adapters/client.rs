@@ -1,11 +1,10 @@
 //! A client's connection task, and what the client's input ending means for it (ACP's stdio
 //! transport, "Shutdown": the client closes the agent's input to end the connection, and the agent
 //! exits once it has finished or stopped its work; D3: no request is dropped unanswered).
-//! `localixd-acp` answers every request read before the end; once only turns wait it says so, and
-//! here that decides: the connection that ends the daemon (`acp --embedded`'s stdio) shuts it
-//! down, which stops its harnesses, so a turn in flight fails as its harness ends (D6) and that is
-//! answered too; any other connection closes, and its turns go on in the daemon for whoever
-//! watches (D6).
+//! `localixd-acp` answers every request read before the end; once only turns wait: the connection
+//! that ends the daemon (`acp --embedded`'s stdio, `ends_daemon = true`) signals `quiet` so the
+//! daemon shuts down; any other connection (`quiet = None`) closes directly inside `serve_client`
+//! without sending through `outbox` (avoiding self-deadlock on a full outbox, P2, D6).
 //!
 //! The shell may cut a connection (a revoked device, a client too slow to keep up, `wire`): the
 //! connection then ends with nothing more written, its transport closing as it would on its own.
@@ -56,21 +55,21 @@ pub(super) async fn serve(serving: Serving) {
     } = serving;
     let (mailbox, conn) = (deliver.mailbox.clone(), deliver.conn);
     let closer = outbox.clone();
-    let (quiet, quieted) = oneshot::channel();
+    let (quiet, quieted) = if ends_daemon {
+        let (tx, rx) = oneshot::channel();
+        (Some(tx), Some(rx))
+    } else {
+        (None, None)
+    };
     let served = localixd_acp::serve_client((sink, stream), deliver, outbox, inbox, quiet);
     tokio::pin!(served);
     let mut shut_down = false;
     let outcome = tokio::select! {
         outcome = &mut served => Some(outcome),
         () = closer.cut_off() => tokio::time::timeout(CLOSE_WITHIN, &mut served).await.ok(),
-        Ok(()) = quieted => {
-            if ends_daemon {
-                shut_down = true;
-                shut_down_daemon(&mailbox).await;
-            } else {
-                // A connection that ended already has nothing left to close.
-                let _gone = closer.close().await;
-            }
+        () = wait_quiet(quieted) => {
+            shut_down = true;
+            shut_down_daemon(&mailbox).await;
             tokio::select! {
                 outcome = &mut served => Some(outcome),
                 () = closer.cut_off() => tokio::time::timeout(CLOSE_WITHIN, &mut served).await.ok(),
@@ -93,24 +92,34 @@ pub(super) async fn serve(serving: Serving) {
     }
 }
 
+async fn wait_quiet(rx: Option<oneshot::Receiver<()>>) {
+    match rx {
+        Some(rx) => {
+            if rx.await.is_err() {
+                std::future::pending::<()>().await;
+            }
+        }
+        None => std::future::pending().await,
+    }
+}
+
 /// The daemon ends (the core stops every harness, then exits); a shell gone has ended already.
 async fn shut_down_daemon(mailbox: &Mailbox) {
     drop(mailbox.send(Mail::Input(Input::Shutdown)).await);
 }
 
-/// Closes every client once what was sent to it is out, and waits for each to be written, at most
-/// [`FLUSH_WITHIN`].
+/// Closes every client concurrently once what was sent to it is out, and waits for each to be
+/// written, at most [`FLUSH_WITHIN`], so one stalled client cannot starve healthy ones (D3, S6).
 pub(super) async fn flush<'a>(
     clients: impl Iterator<Item = &'a Outbox<ToClient>>,
     connections: &mut JoinSet<()>,
 ) {
-    // Inside the bound: closing waits while a connection's outbox is full.
+    let closing = futures::future::join_all(clients.map(Outbox::close));
     let written = tokio::time::timeout(FLUSH_WITHIN, async {
-        for outbox in clients {
-            // A connection that ended already has nothing left to write.
-            let _gone = outbox.close().await;
-        }
-        while connections.join_next().await.is_some() {}
+        futures::future::join(closing, async {
+            while connections.join_next().await.is_some() {}
+        })
+        .await;
     });
     if written.await.is_err() {
         connections.abort_all();

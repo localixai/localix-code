@@ -178,6 +178,32 @@ async fn a_sender_waits_on_a_peer_that_does_not_read() {
 }
 
 #[tokio::test]
+async fn close_now_ends_a_stalled_stream_promptly() {
+    let (url, mut accepted) = serve(Relay::FINE).await;
+    let (mut sender, mut frames) = dial_stream(to(&url, 1024)).await.unwrap().split();
+    let _unread = accepted.recv().await.unwrap().socket;
+    let frame = vec![7; 1 << 20];
+    // Fill the socket's send buffer until outbound writes stall.
+    while tokio::time::timeout(Duration::from_millis(200), sender.send(frame.clone()))
+        .await
+        .is_ok()
+    {}
+    // Revocation (`close_now`) must interrupt the stalled write promptly without blocking.
+    sender.close_now(4403, "revoked");
+    let next = tokio::time::timeout(Duration::from_secs(5), frames.next())
+        .await
+        .expect("close_now must terminate a stalled stream promptly");
+    assert!(next.is_none());
+    assert_eq!(
+        frames.ended(),
+        Some(StreamEnd::Here {
+            code: 4403,
+            reason: "revoked".to_owned(),
+        })
+    );
+}
+
+#[tokio::test]
 async fn plain_ws_is_dialled_only_to_this_machine() {
     let refused = dial_control(to("ws://example.com/link", 1024))
         .await

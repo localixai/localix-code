@@ -1,7 +1,11 @@
 //! A harness process as the shell starts it, and what the shell says of one that could not start
 //! or has ended: the core hears each as the same `HarnessEvent`s, whatever the process's way out.
+//! The process lifecycle waits boundedly for `drive_harness` to drain trailing stdout frames and
+//! deliver `Inbound::Closed` before sending `HarnessEvent::Ended`, so trailing v1 frames are never
+//! dropped or misrouted and `Wires.harnesses` never leaks (D3, S6).
 
-use localixd_acp::Lines;
+use std::time::Duration;
+
 use localixd_core::{Ended, HarnessConn, HarnessEvent, Input, Level, Log, Spawn};
 use localixd_process::{Exit, Finished, Launch, Launched, Program, Signal};
 use localixd_transport::HARNESS_MESSAGE_BYTES;
@@ -9,6 +13,9 @@ use tokio::sync::oneshot;
 
 use super::{Adapters, Harness, ToCore};
 use crate::shell::Mail;
+
+/// How long to wait for stdout EOF after the harness process exits (a grandchild may inherit it).
+const DRAIN_AFTER_EXIT: Duration = Duration::from_secs(2);
 
 impl Adapters {
     /// Starts a harness process in its own group and drives its pipes as ACP lines; its end
@@ -30,8 +37,6 @@ impl Adapters {
         let mut line =
             Log::new(Level::Info, "harness.started").with("harness", spawn.harness.as_str());
         if life.busy() > 0 {
-            // Its program was busy for a moment (written just before, ETXTBSY) and was tried
-            // again: said once, on the line that says it started.
             line = line.with("busy_tries", life.busy());
         }
         self.log.write(&line);
@@ -43,9 +48,9 @@ impl Adapters {
             mailbox: self.mailbox.clone(),
         };
         let (driven, log) = (outbox.clone(), self.log);
-        self.tasks.spawn(async move {
+        let pump = tokio::spawn(async move {
             if let Err(error) =
-                localixd_acp::drive_harness(Lines::new(sink, stream), deliver, driven, inbox).await
+                localixd_acp::drive_harness((sink, stream), deliver, driven, inbox).await
             {
                 log.write(&Log::new(Level::Warn, "harness.connection_failed").with("error", error));
             }
@@ -53,8 +58,8 @@ impl Adapters {
         let (stop, stopped) = oneshot::channel::<()>();
         let (mailbox, waited) = (self.mailbox.clone(), self.log);
         let (kept, group) = (self.groups.clone(), life.id());
+        let cut = outbox.clone();
         self.tasks.spawn(async move {
-            // A dropped sender stops it too: the daemon is ending and nothing it started outlives it.
             let finished = life.run(async { drop(stopped.await) }).await;
             kept.ended(group).await;
             let ended = match finished {
@@ -69,6 +74,11 @@ impl Adapters {
                     }
                 }
             };
+            // Let `drive_harness` drain final stdout frames and deliver `Inbound::Closed` before
+            // `HarnessEvent::Ended` tears down the wire (D3, S6).
+            if tokio::time::timeout(DRAIN_AFTER_EXIT, pump).await.is_err() {
+                cut.cut();
+            }
             drop(
                 mailbox
                     .send(Mail::Input(Input::Harness(
@@ -78,6 +88,7 @@ impl Adapters {
                     .await,
             );
         });
+        self.wires.open_harness(conn);
         self.harnesses.insert(
             conn,
             Harness {

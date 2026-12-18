@@ -186,13 +186,16 @@ pub(crate) enum Ask {
 
 /// The keeper's address, for the folder's watch and the daemon's end.
 #[derive(Debug, Clone)]
-pub struct LinkHandle(mpsc::Sender<KeeperMail>);
+pub struct LinkHandle {
+    pub(crate) mail: mpsc::Sender<KeeperMail>,
+    pub(crate) done: tokio::sync::watch::Receiver<bool>,
+}
 
 impl LinkHandle {
     /// Says `text` to the relay on the link while it is up; lost when it is not, which the one
     /// who said it learns by its own deadline.
     pub async fn say(&self, text: String) {
-        drop(self.0.send(KeeperMail::Say(text)).await);
+        drop(self.mail.send(KeeperMail::Say(text)).await);
     }
 
     /// Answers and serves a page's own stream that the TCP port upgraded (`/v1/local`) as a
@@ -202,11 +205,20 @@ impl LinkHandle {
         socket: localixd_transport::StreamSocket,
         via: crate::access_log::Via,
     ) {
-        drop(self.0.send(KeeperMail::Local(socket, via)).await);
+        drop(self.mail.send(KeeperMail::Local(socket, via)).await);
     }
 
-    /// Stops dialling and closes the link and its streams.
+    /// Stops dialling, closes the link and its streams, and waits boundedly for the keeper to
+    /// finish stopping before shutdown proceeds (S6).
     pub async fn stop(&self) {
-        drop(self.0.send(KeeperMail::Stop).await);
+        drop(self.mail.send(KeeperMail::Stop).await);
+        let mut done = self.done.clone();
+        drop(
+            tokio::time::timeout(
+                std::time::Duration::from_secs(3),
+                done.wait_for(|finished| *finished),
+            )
+            .await,
+        );
     }
 }

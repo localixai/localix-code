@@ -54,7 +54,7 @@ fn served() -> Served {
     let connection = out.clone();
     let served = tokio::spawn(async move {
         let lines = (Box::pin(sink), stream);
-        let _ended = serve_client(lines, Shell(deliver), connection, inbox, quiet).await;
+        let _ended = serve_client(lines, Shell(deliver), connection, inbox, Some(quiet)).await;
     });
     Served {
         to_daemon,
@@ -111,4 +111,168 @@ async fn cut_with_an_answer_owed_writes_nothing() {
     served.outbox.cut();
     let lines = written(served).await;
     assert!(lines.is_empty(), "a cut connection wrote {lines:?}");
+}
+
+#[tokio::test]
+async fn drive_harness_enforces_credits_and_cut_on_stalled_transport() {
+    let (_to_harness, mut from_harness) = mpsc::channel::<io::Result<String>>(1);
+    // A transport sink that never accepts writes after the first buffered line.
+    let (tx, _rx_never_read) = mpsc::channel::<String>(1);
+    let sink = futures::sink::unfold(tx, |tx, line: String| async move {
+        tx.send(line)
+            .await
+            .map_err(|_gone| io::Error::new(io::ErrorKind::BrokenPipe, "closed"))?;
+        Ok::<_, io::Error>(tx)
+    });
+    let stream = futures::stream::poll_fn(move |ctx| from_harness.poll_recv(ctx));
+    let (out, inbox) = outbox::<localixd_acp::ToHarness>();
+    let (deliver, mut shell) = mpsc::channel(16);
+    let connection = out.clone();
+    let task = tokio::spawn(async move {
+        let _ended = localixd_acp::drive_harness(
+            (Box::pin(sink), stream),
+            Shell(deliver),
+            connection,
+            inbox,
+        )
+        .await;
+    });
+
+    // Sending more than BACKLOG + OUTBOX notifications must eventually report Busy::Full
+    // because drive_harness acquires Credits against the stalled transport.
+    let mut hit_full = false;
+    for _ in 0..(localixd_acp::BACKLOG + localixd_acp::OUTBOX + 16) {
+        let note = localixd_acp::ToHarness::Notify {
+            method: "session/cancel",
+            params: serde_json::json!({ "sessionId": "s1" }),
+        };
+        if matches!(out.try_send(note), Err(localixd_acp::Busy::Full(_))) {
+            hit_full = true;
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    assert!(
+        hit_full,
+        "stalled harness transport must backpressure outbox"
+    );
+
+    // Cutting the wedged harness ends drive_harness promptly and delivers Inbound::Closed.
+    out.cut();
+    tokio::time::timeout(Duration::from_secs(5), task)
+        .await
+        .expect("cut harness task did not exit")
+        .unwrap();
+    assert!(matches!(shell.recv().await, Some(Inbound::Closed)));
+}
+
+#[tokio::test]
+async fn quiet_client_with_full_outbox_exits_without_deadlock() {
+    let (to_daemon, mut from_client) = mpsc::channel::<io::Result<String>>(16);
+    let (to_client, mut written) = mpsc::channel::<String>(1);
+    let sink = futures::sink::unfold(to_client, |tx, line: String| async move {
+        tx.send(line)
+            .await
+            .map_err(|_gone| io::Error::new(io::ErrorKind::BrokenPipe, "closed"))?;
+        Ok::<_, io::Error>(tx)
+    });
+    let stream = futures::stream::poll_fn(move |ctx| from_client.poll_recv(ctx));
+    let (out, inbox) = outbox::<ToClient>();
+    let (deliver, mut shell) = mpsc::channel(16);
+    let connection = out.clone();
+    let task = tokio::spawn(async move {
+        let _ended = serve_client(
+            (Box::pin(sink), stream),
+            Shell(deliver),
+            connection,
+            inbox,
+            None,
+        )
+        .await;
+    });
+
+    // Negotiate ACP v1 so `session/prompt` is tracked as a turn (`owed.only_turns()`).
+    let init = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1}}"#;
+    to_daemon.send(Ok(init.to_owned())).await.unwrap();
+    let Some(Inbound::Request { req: init_req, .. }) = shell.recv().await else {
+        panic!("initialize did not reach shell");
+    };
+    out.try_send(ToClient::Answer {
+        req: init_req,
+        result: Ok(serde_json::json!({ "protocolVersion": 1 })),
+    })
+    .unwrap();
+    assert!(written.recv().await.is_some());
+
+    // Send a v1 turn request (`session/prompt`) so `owed.only_turns()` holds on EOF.
+    let prompt = r#"{"jsonrpc":"2.0","id":2,"method":"session/prompt","params":{"sessionId":"s1","prompt":[]}}"#;
+    to_daemon.send(Ok(prompt.to_owned())).await.unwrap();
+    assert!(matches!(shell.recv().await, Some(Inbound::Request { .. })));
+
+    // Saturate credits + outbox so `out.close()` would block if called on the same task.
+    for _ in 0..(localixd_acp::BACKLOG + localixd_acp::OUTBOX + 8) {
+        let note = ToClient::Notify {
+            method: "session/update",
+            params: serde_json::json!({}),
+        };
+        if matches!(out.try_send(note), Err(localixd_acp::Busy::Full(_))) {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+
+    // Close the client input stream while the outbox is full, then drain the client's output:
+    // `serve_client` with `quiet = None` must exit cleanly without self-deadlocking on `outbox`.
+    drop(to_daemon);
+    let drain = tokio::spawn(async move { while written.recv().await.is_some() {} });
+    tokio::time::timeout(Duration::from_secs(5), task)
+        .await
+        .expect("quiet client task deadlocked on full outbox")
+        .unwrap();
+    drain.await.unwrap();
+    assert!(matches!(shell.recv().await, Some(Inbound::Closed)));
+}
+
+#[tokio::test]
+async fn cut_stalled_client_exits_promptly() {
+    let (_to_daemon, mut from_client) = mpsc::channel::<io::Result<String>>(1);
+    let (to_client, _rx_never_read) = mpsc::channel::<String>(1);
+    let sink = futures::sink::unfold(to_client, |tx, line: String| async move {
+        tx.send(line)
+            .await
+            .map_err(|_gone| io::Error::new(io::ErrorKind::BrokenPipe, "closed"))?;
+        Ok::<_, io::Error>(tx)
+    });
+    let stream = futures::stream::poll_fn(move |ctx| from_client.poll_recv(ctx));
+    let (out, inbox) = outbox::<ToClient>();
+    let (deliver, mut shell) = mpsc::channel(16);
+    let connection = out.clone();
+    let task = tokio::spawn(async move {
+        let _ended = serve_client(
+            (Box::pin(sink), stream),
+            Shell(deliver),
+            connection,
+            inbox,
+            None,
+        )
+        .await;
+    });
+
+    for _ in 0..(localixd_acp::BACKLOG + localixd_acp::OUTBOX + 8) {
+        let note = ToClient::Notify {
+            method: "session/update",
+            params: serde_json::json!({}),
+        };
+        if matches!(out.try_send(note), Err(localixd_acp::Busy::Full(_))) {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+
+    out.cut();
+    tokio::time::timeout(Duration::from_secs(5), task)
+        .await
+        .expect("cut stalled client task did not exit")
+        .unwrap();
+    assert!(matches!(shell.recv().await, Some(Inbound::Closed)));
 }

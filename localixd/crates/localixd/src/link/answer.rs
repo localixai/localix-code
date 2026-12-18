@@ -220,12 +220,18 @@ fn served(
 }
 
 /// Closes a stream it will not serve, with the reason in the clear, and says so (the reason
-/// alone: never a frame).
+/// alone: never a frame), within a bound so a non-reading peer cannot hold the task (S6).
 async fn refuse(dialing: &Responder, sender: &mut StreamSender, close: Close) {
     dialing.log.access(&AccessEvent::Refused {
         via: dialing.via,
         status: None,
         reason: close.reason().to_owned(),
     });
-    sender.close(close.code(), close.reason()).await;
+    drop(
+        tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            sender.close(close.code(), close.reason()),
+        )
+        .await,
+    );
 }

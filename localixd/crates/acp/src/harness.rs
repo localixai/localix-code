@@ -1,8 +1,7 @@
 //! A harness's connection, driven as the SDK's raw client: the core's frames go out through the
 //! SDK and whatever the harness sends is handed to the shell as frames, the envelope taken off.
-//! The connection is version-neutral (the SDK's `Builder::new`, "for protocol-routing
-//! infrastructure that validates `initialize` itself"): the answer to `initialize` is handed over
-//! as it came, and the shell reads which version the harness picked and speaks it (D3).
+//! Outbound frames are credit-bounded against the transport (`Credited`, S6) so a wedged harness
+//! backpressures its outbox and can be cut without unbounded SDK queueing.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -18,27 +17,30 @@ use localixd_contracts::frame::{AskId, Inbound, ReqId, ToHarness};
 use serde_json::Value;
 use tokio::sync::oneshot;
 
+use crate::credit::{Credited, Credits};
 use crate::ids;
 use crate::outbox::{Inbox, Msg, Outbox};
 use crate::owed::Kind;
 use crate::{AcpError, Deliver};
 
-/// Drives one harness's connection until its output ends or the shell closes it, then delivers
-/// [`Inbound::Closed`].
+/// Drives one harness's connection over `(sink, stream)` until its output ends, the shell closes
+/// it, or the shell cuts it ([`Outbox::cut`]), then delivers [`Inbound::Closed`]. At most
+/// [`BACKLOG`](crate::BACKLOG) messages wait between the connection and its transport (S6).
 ///
 /// # Errors
 /// [`AcpError::Connection`] when the SDK ends the connection with an error.
 pub async fn drive_harness<O, I, D>(
-    lines: Lines<O, I>,
+    (sink, stream): (O, I),
     deliver: D,
     outbox: Outbox<ToHarness>,
     inbox: Inbox<ToHarness>,
 ) -> Result<(), AcpError>
 where
-    O: Sink<String, Error = std::io::Error> + Send + 'static,
+    O: Sink<String, Error = std::io::Error> + Send + Unpin + 'static,
     I: Stream<Item = std::io::Result<String>> + Send + 'static,
     D: Deliver,
 {
+    let lines = Lines::new(Credited::new(sink, inbox.1.clone()), stream);
     let numbers = Arc::new(AtomicU64::new(1));
     let handed = deliver.clone();
     let keeper = outbox.clone();
@@ -95,13 +97,13 @@ async fn run<D: Deliver>(
     outbox: &Outbox<ToHarness>,
     deliver: &D,
 ) {
+    let credits = inbox.1.clone();
     let mut kept: BTreeMap<ReqId, Box<Responder<Value>>> = BTreeMap::new();
-    // Each request of the core's in flight: its wire id, for a question tied to one (`ids`), and
-    // its cancellation, for the core withdrawing it.
     let mut sent: Sent = BTreeMap::new();
     loop {
         let msg = tokio::select! {
             biased;
+            () = credits.cut_off() => return,
             msg = inbox.0.recv() => msg,
             () = connection.incoming_closed() => None,
         };
@@ -115,8 +117,6 @@ async fn run<D: Deliver>(
                 sent.remove(&ask);
                 true
             }
-            // A harness withdrawing a question of its own: the adapter's number for it, while
-            // it is owed. The asker may be gone: nothing is to be told then.
             Some(Msg::Owed(named, answer)) => {
                 let req =
                     (kept.iter()).find_map(|(req, kept)| (*kept.id() == named).then_some(*req));
@@ -125,49 +125,18 @@ async fn run<D: Deliver>(
             }
             Some(Msg::Lookup(named, answer)) => {
                 let ask = (sent.iter()).find_map(|(ask, (id, _))| (*id == named).then_some(*ask));
-                // The asker may be gone: nothing is to be told then.
                 let _gone = answer.send(ask);
                 true
             }
-            Some(Msg::Frame(frame)) => match frame {
-                ToHarness::Initialize { ask, request } => match serde_json::to_value(&*request) {
-                    Ok(params) => {
-                        let out = (ask, "initialize", params);
-                        send(connection, (outbox, deliver), &mut sent, out).await
-                    }
-                    Err(error) => {
-                        let error = Error::internal_error().data(error.to_string());
-                        let result = Err(error);
-                        deliver.deliver(Inbound::Answer { ask, result }).await
-                    }
-                },
-                ToHarness::Request {
-                    ask,
-                    method,
-                    params,
-                } => {
-                    send(
-                        connection,
-                        (outbox, deliver),
-                        &mut sent,
-                        (ask, method, params),
-                    )
-                    .await
-                }
-                ToHarness::Notify { method, params } => UntypedMessage::new(method, params)
-                    .and_then(|message| connection.send_notification(message))
-                    .is_ok(),
-                ToHarness::Answer { req, result } => kept.remove(&req).is_none_or(|responder| {
-                    responder
-                        .respond_with_result(result.map_err(Into::into))
-                        .is_ok()
-                }),
-                // `$/cancel_request` under the harness's own wire id; none once it settled. Its
-                // answer, if it still comes, is delivered and the core drops it.
-                ToHarness::Withdraw(ask) => sent
-                    .remove(&ask)
-                    .is_none_or(|(_, handle)| handle.cancel().is_ok()),
-            },
+            Some(Msg::Frame(frame)) => {
+                let ways = Ways {
+                    connection,
+                    outbox,
+                    deliver,
+                    credits: &credits,
+                };
+                hand(frame, &ways, &mut kept, &mut sent).await
+            }
         };
         if !alive {
             return;
@@ -175,8 +144,91 @@ async fn run<D: Deliver>(
     }
 }
 
-/// The adapter's number for the harness's own request it knows by `named`, asked of the
-/// connection's task, which alone keeps the responders; none when nothing is owed under it.
+struct Ways<'a, D> {
+    connection: &'a ConnectionTo<Agent>,
+    outbox: &'a Outbox<ToHarness>,
+    deliver: &'a D,
+    credits: &'a Credits,
+}
+
+async fn hand<D: Deliver>(
+    frame: ToHarness,
+    ways: &Ways<'_, D>,
+    kept: &mut BTreeMap<ReqId, Box<Responder<Value>>>,
+    sent: &mut Sent,
+) -> bool {
+    let Ways {
+        connection,
+        outbox: _,
+        deliver,
+        credits,
+    } = *ways;
+    match frame {
+        ToHarness::Initialize { ask, request } => match serde_json::to_value(&*request) {
+            Ok(params) => send(ways, sent, (ask, "initialize", params)).await,
+            Err(error) => {
+                let error = Error::internal_error().data(error.to_string());
+                deliver
+                    .deliver(Inbound::Answer {
+                        ask,
+                        result: Err(error),
+                    })
+                    .await
+            }
+        },
+        ToHarness::Request {
+            ask,
+            method,
+            params,
+        } => send(ways, sent, (ask, method, params)).await,
+        ToHarness::Notify { method, params } => {
+            let Some(credit) = credits.take().await else {
+                return false;
+            };
+            if UntypedMessage::new(method, params)
+                .and_then(|message| connection.send_notification(message))
+                .is_ok()
+            {
+                credits.commit(credit);
+                true
+            } else {
+                false
+            }
+        }
+        ToHarness::Answer { req, result } => match kept.remove(&req) {
+            None => true,
+            Some(responder) => {
+                let Some(credit) = credits.take().await else {
+                    return false;
+                };
+                if responder
+                    .respond_with_result(result.map_err(Into::into))
+                    .is_ok()
+                {
+                    credits.commit(credit);
+                    true
+                } else {
+                    false
+                }
+            }
+        },
+        ToHarness::Withdraw(ask) => match sent.remove(&ask) {
+            None => true,
+            Some((_, handle)) => {
+                let Some(credit) = credits.take().await else {
+                    return false;
+                };
+                if handle.cancel().is_ok() {
+                    credits.commit(credit);
+                    true
+                } else {
+                    false
+                }
+            }
+        },
+    }
+}
+
 async fn owed_req(keeper: &Outbox<ToHarness>, named: RawJsonRpcId) -> Option<ReqId> {
     let (answer, answered) = oneshot::channel();
     if !keeper.keep(Msg::Owed(named, answer)).await {
@@ -185,9 +237,6 @@ async fn owed_req(keeper: &Outbox<ToHarness>, named: RawJsonRpcId) -> Option<Req
     answered.await.ok().flatten()
 }
 
-/// The core's number for the request of its that the harness knows by `named`, asked of the
-/// connection's task, which alone keeps the wire ids (one order, no lock, P2); none when the
-/// core has none in flight under it or the task is gone.
 async fn lookup(keeper: &Outbox<ToHarness>, named: RawJsonRpcId) -> Option<AskId> {
     let (answer, answered) = oneshot::channel();
     if !keeper.keep(Msg::Lookup(named, answer)).await {
@@ -196,45 +245,46 @@ async fn lookup(keeper: &Outbox<ToHarness>, named: RawJsonRpcId) -> Option<AskId
     answered.await.ok().flatten()
 }
 
-/// The core's requests in flight to the harness, each with its wire id and its cancellation.
 type Sent = BTreeMap<AskId, (RawJsonRpcId, RequestCancellationHandle)>;
 
-/// Sends the harness a request of the core's, keeping its wire id in `sent` until it settles;
-/// its answer is delivered as [`Inbound::Answer`], as it came (an `initialize` answer too: the
-/// shell reads the version in it). `false` when the connection or the shell is gone.
 async fn send<D: Deliver>(
-    connection: &ConnectionTo<Agent>,
-    (outbox, deliver): (&Outbox<ToHarness>, &D),
+    ways: &Ways<'_, D>,
     sent: &mut Sent,
     (ask, method, params): (AskId, &str, Value),
 ) -> bool {
-    match UntypedMessage::new(method, params) {
-        Ok(message) => {
-            let answer = answered(outbox, deliver, ask);
-            let request = connection.send_request(message);
-            sent.insert(ask, (request.id().clone(), request.cancellation_handle()));
-            request
-                .on_receiving_result(move |result| answer(result.map(Ok)))
-                .is_ok()
-        }
+    let message = match UntypedMessage::new(method, params) {
+        Ok(message) => message,
         Err(error) => {
-            deliver
+            return ways
+                .deliver
                 .deliver(Inbound::Answer {
                     ask,
                     result: Err(error.into()),
                 })
-                .await
+                .await;
         }
+    };
+    let Some(credit) = ways.credits.take().await else {
+        return false;
+    };
+    let answer = answered(ways.outbox, ways.deliver, ask);
+    let request = ways.connection.send_request(message);
+    sent.insert(ask, (request.id().clone(), request.cancellation_handle()));
+    if request
+        .on_receiving_result(move |result| answer(result.map(Ok)))
+        .is_ok()
+    {
+        ways.credits.commit(credit);
+        true
+    } else {
+        sent.remove(&ask);
+        false
     }
 }
 
-/// What the SDK gives a callback for one request: its result, or the SDK's error.
 type Outcome = Result<Result<Value, Error>, agent_client_protocol::Error>;
-
-/// What a callback hands back to the SDK once the answer is delivered.
 type Delivered = futures::future::BoxFuture<'static, Result<(), agent_client_protocol::Error>>;
 
-/// The callback that delivers a harness's answer to the core's request `ask`.
 fn answered<D: Deliver>(
     outbox: &Outbox<ToHarness>,
     deliver: &D,
@@ -243,9 +293,11 @@ fn answered<D: Deliver>(
     let (deliver, settled) = (deliver.clone(), outbox.clone());
     move |result| {
         Box::pin(async move {
-            settled.keep(Msg::Settled(ask)).await;
+            // Deliver the inbound answer before settling bookkeeping so outbound backpressure
+            // cannot stall an incoming harness answer to the core (P2, S6).
             let result = result.map_err(Error::from).and_then(|inner| inner);
             deliver.deliver(Inbound::Answer { ask, result }).await;
+            settled.keep(Msg::Settled(ask)).await;
             Ok(())
         })
     }

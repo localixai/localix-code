@@ -133,7 +133,7 @@ pub async fn open(
             }
         };
         match replacing {
-            Replaced::New(new) => daemon = new,
+            Replaced::New((to, from)) => daemon = (to, Box::pin(from.fuse())),
             Replaced::Kept => {
                 let received = outdated(received, idle);
                 return Ok((daemon, opened(first, received)));

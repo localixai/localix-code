@@ -25,7 +25,7 @@ pub use client::serve_client;
 pub use credit::BACKLOG;
 pub use harness::drive_harness;
 pub use localixd_contracts::frame::{Inbound, ToClient, ToHarness};
-pub use outbox::{Busy, Gone, Inbox, OUTBOX, Outbox, outbox};
+pub use outbox::{Busy, Gone, Inbox, OUTBOX, Outbox, Permit, outbox};
 
 use std::future::Future;
 

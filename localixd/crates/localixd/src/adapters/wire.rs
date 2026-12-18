@@ -5,10 +5,10 @@
 //! could not carry is logged by name, never by content (S7).
 //!
 //! A client that does not keep up holds no one else (S6, P2): a frame waits for room in its
-//! outbox at most [`SLOW_CLIENT`], and a client whose transport took nothing in that time is cut
-//! (`client.too_slow`); one that still moves is slow, not stopped, and waits again. The waits of
-//! one input share one deadline, so clients that stopped together cost the others one wait, not
-//! one each. A cut client's turns go on (D6); it comes back from its cursor as after any close.
+//! outbox at most [`SLOW_CLIENT`] without progress (and at most [`SLOW_CLIENT_MAX`] cumulatively
+//! per frame so a trickle-reading peer cannot stall the shell task); a client that stops reading
+//! is cut (`client.too_slow`). Reserved permits are held directly (`Outbox::reserve`) so a freed
+//! slot is never lost to concurrent senders.
 
 use std::collections::{BTreeMap, VecDeque};
 use std::time::Duration;
@@ -24,12 +24,14 @@ use super::Adapters;
 use crate::shell::Arrived;
 use crate::versions::{ClientWire, HarnessWire};
 
-/// How long the shell waits for room in a client's full outbox before it cuts that client: the
-/// most one client that stopped reading may hold the others, once.
+/// How long the shell waits for room in a client's full outbox before cutting that client.
 pub const SLOW_CLIENT: Duration = Duration::from_millis(250);
-/// How long the shell waits for room in a harness's full outbox before cutting and stopping it
-/// so a wedged harness cannot freeze the daemon (S6, P2).
+/// Cumulative cap on waiting for one slow-but-trickling client frame on the shell task (P2, S6).
+const SLOW_CLIENT_MAX: Duration = Duration::from_secs(1);
+/// How long the shell waits for room in a harness's full outbox without progress (S6, P2).
 const SLOW_HARNESS: Duration = Duration::from_secs(2);
+/// Cumulative cap on waiting for one slow-but-trickling harness frame on the shell task (P2, S6).
+const SLOW_HARNESS_MAX: Duration = Duration::from_secs(8);
 
 /// Each open connection's wire, and the inputs made for the core in order.
 #[derive(Debug, Default)]
@@ -37,12 +39,20 @@ pub(super) struct Wires {
     clients: BTreeMap<ConnId, ClientWire>,
     harnesses: BTreeMap<HarnessConn, HarnessWire>,
     made: VecDeque<Input>,
-    /// When the waits for full outboxes of the input being carried out end: set by the first,
-    /// shared by the rest, cleared once the input's effects are out ([`Wires::settled`]).
     full_until: Option<Instant>,
 }
 
 impl Wires {
+    /// Registers a new client connection's wire.
+    pub(super) fn open_client(&mut self, conn: ConnId) {
+        self.clients.insert(conn, ClientWire::default());
+    }
+
+    /// Registers a new harness connection's wire.
+    pub(super) fn open_harness(&mut self, conn: HarnessConn) {
+        self.harnesses.insert(conn, HarnessWire::default());
+    }
+
     /// Queues an input made directly on the shell task without sending through the mailbox (P2).
     pub(super) fn push(&mut self, input: Input) {
         self.made.push_back(input);
@@ -71,11 +81,15 @@ impl Wires {
 
 impl Adapters {
     /// A frame a connection delivered, through its wire: the core's inputs kept, the answers its
-    /// version gives at once sent back.
+    /// version gives at once sent back. Late frames for a connection already gone are ignored so
+    /// wires never leak or lose v1 translation state (D3, S6).
     pub(super) async fn take_frame(&mut self, frame: Arrived) {
         match frame {
             Arrived::Client(conn, frame) => {
-                let step = self.wires.clients.entry(conn).or_default().arrived(frame);
+                let Some(wire) = self.wires.clients.get_mut(&conn) else {
+                    return;
+                };
+                let step = wire.arrived(frame);
                 self.lost(&step.lost);
                 let inputs = step.on.into_iter().map(|on| Input::from_client(conn, on));
                 self.wires.made.extend(inputs);
@@ -84,7 +98,10 @@ impl Adapters {
                 }
             }
             Arrived::Harness(conn, frame) => {
-                let step = self.wires.harnesses.entry(conn).or_default().arrived(frame);
+                let Some(wire) = self.wires.harnesses.get_mut(&conn) else {
+                    return;
+                };
+                let step = wire.arrived(frame);
                 self.lost(&step.lost);
                 let inputs = step.on.into_iter().map(|on| Input::from_harness(conn, on));
                 self.wires.made.extend(inputs);
@@ -97,7 +114,10 @@ impl Adapters {
 
     /// A frame of the core's for a client, through its wire.
     pub(super) async fn carry_client(&mut self, conn: ConnId, frame: ToClient) {
-        let step = self.wires.clients.entry(conn).or_default().sending(frame);
+        let Some(wire) = self.wires.clients.get_mut(&conn) else {
+            return;
+        };
+        let step = wire.sending(frame);
         self.lost(&step.lost);
         let inputs = step
             .back
@@ -111,7 +131,10 @@ impl Adapters {
 
     /// A frame of the core's for a harness, through its wire.
     pub(super) async fn carry_harness(&mut self, conn: HarnessConn, frame: ToHarness) {
-        let step = self.wires.harnesses.entry(conn).or_default().sending(frame);
+        let Some(wire) = self.wires.harnesses.get_mut(&conn) else {
+            return;
+        };
+        let step = wire.sending(frame);
         self.lost(&step.lost);
         let inputs = step
             .back
@@ -123,32 +146,32 @@ impl Adapters {
         }
     }
 
-    /// Sends a client a frame; a connection gone drops it, its close comes back as mail. A full
-    /// outbox is waited for until the input's shared deadline (a moving transport earns a
-    /// [`SLOW_CLIENT`] of its own each time); a client that took nothing by then is cut and the
-    /// frame dropped with everything it was still owed: its close comes back as mail too.
-    async fn send_client(&mut self, conn: ConnId, mut frame: ToClient) {
+    /// Sends a client a frame; reserves a guaranteed permit when full so concurrent senders
+    /// cannot steal the slot, capped cumulatively at [`SLOW_CLIENT_MAX`] (P2, S6).
+    async fn send_client(&mut self, conn: ConnId, frame: ToClient) {
         let Some(outbox) = self.clients.get(&conn) else {
             return;
         };
-        let mut until = None;
+        let frame = match outbox.try_send(frame) {
+            Ok(()) | Err(Busy::Gone) => return,
+            Err(Busy::Full(frame)) => frame,
+        };
+        let started = Instant::now();
+        let cap = started + SLOW_CLIENT_MAX;
+        let mut deadline = *self
+            .wires
+            .full_until
+            .get_or_insert_with(|| started + SLOW_CLIENT);
         loop {
-            frame = match outbox.try_send(frame) {
-                Ok(()) | Err(Busy::Gone) => return,
-                Err(Busy::Full(frame)) => frame,
-            };
-            let deadline = *until.get_or_insert_with(|| {
-                *self
-                    .wires
-                    .full_until
-                    .get_or_insert_with(|| Instant::now() + SLOW_CLIENT)
-            });
             let written = outbox.written();
-            match tokio::time::timeout_at(deadline, outbox.room()).await {
-                Ok(Ok(())) => {}
+            match tokio::time::timeout_at(deadline.min(cap), outbox.reserve()).await {
+                Ok(Ok(permit)) => {
+                    permit.send(frame);
+                    return;
+                }
                 Ok(Err(_gone)) => return,
-                Err(_late) if outbox.written() > written => {
-                    until = Some(Instant::now() + SLOW_CLIENT);
+                Err(_late) if outbox.written() > written && Instant::now() < cap => {
+                    deadline = (Instant::now() + SLOW_CLIENT).min(cap);
                 }
                 Err(_late) => break,
             }
@@ -160,26 +183,29 @@ impl Adapters {
         }
     }
 
-    /// Sends a harness a frame; a process gone drops it, its end comes back as mail. A wedged
-    /// harness whose outbox stays full with no progress past [`SLOW_HARNESS`] is cut and stopped
-    /// so it cannot freeze the daemon (S6, P2).
-    async fn send_harness(&mut self, conn: HarnessConn, mut frame: ToHarness) {
+    /// Sends a harness a frame; a wedged harness whose outbox stays full past [`SLOW_HARNESS`]
+    /// without progress (or [`SLOW_HARNESS_MAX`] cumulatively) is cut and stopped (S6, P2).
+    async fn send_harness(&mut self, conn: HarnessConn, frame: ToHarness) {
         let Some(harness) = self.harnesses.get(&conn) else {
             return;
         };
-        let mut until = None;
+        let frame = match harness.outbox.try_send(frame) {
+            Ok(()) | Err(Busy::Gone) => return,
+            Err(Busy::Full(frame)) => frame,
+        };
+        let started = Instant::now();
+        let cap = started + SLOW_HARNESS_MAX;
+        let mut deadline = started + SLOW_HARNESS;
         loop {
-            frame = match harness.outbox.try_send(frame) {
-                Ok(()) | Err(Busy::Gone) => return,
-                Err(Busy::Full(frame)) => frame,
-            };
-            let deadline = *until.get_or_insert_with(|| Instant::now() + SLOW_HARNESS);
             let written = harness.outbox.written();
-            match tokio::time::timeout_at(deadline, harness.outbox.room()).await {
-                Ok(Ok(())) => {}
+            match tokio::time::timeout_at(deadline.min(cap), harness.outbox.reserve()).await {
+                Ok(Ok(permit)) => {
+                    permit.send(frame);
+                    return;
+                }
                 Ok(Err(_gone)) => return,
-                Err(_late) if harness.outbox.written() > written => {
-                    until = Some(Instant::now() + SLOW_HARNESS);
+                Err(_late) if harness.outbox.written() > written && Instant::now() < cap => {
+                    deadline = (Instant::now() + SLOW_HARNESS).min(cap);
                 }
                 Err(_late) => break,
             }

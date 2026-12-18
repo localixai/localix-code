@@ -86,6 +86,11 @@ impl TerminalsLink {
         self.open.remove(id);
     }
 
+    /// Drops every open terminal's control channel on shutdown so each PTY begins closing (S3).
+    pub(super) fn close_all(&mut self) {
+        self.open.clear();
+    }
+
     fn send(&self, id: &TerminalId, control: Control) {
         let Some(sender) = self.open.get(id) else {
             return;

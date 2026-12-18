@@ -31,6 +31,8 @@ use crate::shell::Mail;
 const LINES: usize = 64;
 /// Bound on sending a graceful close frame on a stream whose peer stopped reading (S6).
 const CLOSE_WITHIN: Duration = Duration::from_secs(2);
+/// How long one outbound sealed frame may wait for send-buffer room before closing (S6).
+const WRITE_WITHIN: Duration = Duration::from_secs(30);
 
 /// Where a served stream goes.
 pub(super) struct To {
@@ -182,9 +184,89 @@ async fn write(sender: &mut StreamSender, mut ways: Ways, log: &Logger) {
                     close_now(sender, Close::Failed, log);
                     return;
                 };
-                if sender.send(frame).await.is_err() {
+                if !send_frame(sender, frame, &mut ways, &mut revoked_open, log).await {
                     return;
                 }
+            }
+        }
+    }
+}
+
+enum SendOutcome {
+    Sent,
+    Closed,
+    Failed,
+    Revoked,
+    OrderClose,
+    TimedOut,
+}
+
+/// Sends one sealed frame while still listening for decryption failure, revocation (`4403`),
+/// keeper shutdown (`Order::Close`), or write timeout (`WRITE_WITHIN`) so a non-reading peer
+/// never stalls revocation or leaks reader tasks (S1, S6).
+async fn send_frame(
+    sender: &mut StreamSender,
+    frame: Vec<u8>,
+    ways: &mut Ways,
+    revoked_open: &mut bool,
+    log: &Logger,
+) -> bool {
+    let outcome = race_send(sender, frame, ways, revoked_open).await;
+    match outcome {
+        SendOutcome::Sent => true,
+        SendOutcome::Closed => false,
+        SendOutcome::Failed => {
+            close_now(sender, Close::Failed, log);
+            false
+        }
+        SendOutcome::Revoked => {
+            log.access(&AccessEvent::Revoked {
+                device: ways.device.clone(),
+                reason: "link stream closed".to_owned(),
+            });
+            close_now(sender, Close::Revoked, log);
+            false
+        }
+        SendOutcome::OrderClose => {
+            sender.close_now(1000, "");
+            false
+        }
+        SendOutcome::TimedOut => {
+            sender.close_now(1001, "write timed out");
+            false
+        }
+    }
+}
+
+async fn race_send(
+    sender: &mut StreamSender,
+    frame: Vec<u8>,
+    ways: &mut Ways,
+    revoked_open: &mut bool,
+) -> SendOutcome {
+    let sending = sender.send(frame);
+    tokio::pin!(sending);
+    let timeout = tokio::time::sleep(WRITE_WITHIN);
+    tokio::pin!(timeout);
+    loop {
+        tokio::select! {
+            biased;
+            failed = &mut ways.failure => {
+                return if failed.is_ok() { SendOutcome::Failed } else { SendOutcome::Closed };
+            }
+            revoked = &mut ways.revoked, if *revoked_open => {
+                if revoked.is_ok() {
+                    return SendOutcome::Revoked;
+                }
+                *revoked_open = false;
+            }
+            order = ways.orders.recv() => match order {
+                Some(Order::Adopt) => {}
+                Some(Order::Close) | None => return SendOutcome::OrderClose,
+            },
+            () = &mut timeout => return SendOutcome::TimedOut,
+            sent = &mut sending => {
+                return if sent.is_ok() { SendOutcome::Sent } else { SendOutcome::Closed };
             }
         }
     }

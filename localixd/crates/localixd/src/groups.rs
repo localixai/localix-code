@@ -20,7 +20,7 @@ use localixd_core::{Level, Log};
 use localixd_os::{Native, PrivateFiles as _};
 use localixd_process::{STOP_GRACE, stop_left_group};
 use serde_json::{Value, json};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 use tokio::task::JoinSet;
 
 use crate::log::Logger;
@@ -41,7 +41,10 @@ enum Note {
 
 /// Where the adapters tell of each harness's group; none for a run that keeps no file.
 #[derive(Debug, Clone, Default)]
-pub struct Keeper(Option<mpsc::Sender<Note>>);
+pub struct Keeper {
+    send: Option<mpsc::Sender<Note>>,
+    done: Option<watch::Receiver<bool>>,
+}
 
 impl Keeper {
     /// Starts the task that keeps this daemon's file in `home` and stops what earlier daemons of
@@ -49,8 +52,16 @@ impl Keeper {
     #[must_use]
     pub fn start(home: &Path, log: Logger) -> Self {
         let (send, notes) = mpsc::channel(NOTES);
-        tokio::spawn(keep(home.join(FOLDER), log, notes));
-        Self(Some(send))
+        let (done_tx, done) = watch::channel(false);
+        let folder = home.join(FOLDER);
+        tokio::spawn(async move {
+            keep(folder, log, notes).await;
+            done_tx.send_replace(true);
+        });
+        Self {
+            send: Some(send),
+            done: Some(done),
+        }
     }
 
     /// The harness led by `pid` started.
@@ -63,8 +74,22 @@ impl Keeper {
         self.note(pid.map(Note::Ended)).await;
     }
 
+    /// Closes this keeper's channel and waits briefly for pending group file updates to flush (S3).
+    pub async fn close(&mut self) {
+        self.send = None;
+        if let Some(mut done) = self.done.take() {
+            drop(
+                tokio::time::timeout(
+                    std::time::Duration::from_secs(2),
+                    done.wait_for(|finished| *finished),
+                )
+                .await,
+            );
+        }
+    }
+
     async fn note(&self, note: Option<Note>) {
-        if let (Some(send), Some(note)) = (&self.0, note) {
+        if let (Some(send), Some(note)) = (&self.send, note) {
             // The task gone (the daemon ending) has nothing more to keep.
             let _gone = send.send(note).await;
         }

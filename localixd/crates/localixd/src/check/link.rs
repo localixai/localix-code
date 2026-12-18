@@ -7,7 +7,7 @@
 use std::collections::VecDeque;
 use std::path::Path;
 
-use localixd_acp::{Deliver, Inbound, Lines, Outbox, ToHarness};
+use localixd_acp::{Deliver, Inbound, Outbox, ToHarness};
 use localixd_config::resolve::ResolvedHarness;
 use localixd_contracts::ProtocolVersion;
 use localixd_contracts::acp::{Error, Implementation, InitializeRequest};
@@ -83,8 +83,7 @@ impl Link {
         tokio::spawn(async move {
             // How the connection ended is what the check hears: a close, or no answer.
             let _ended =
-                localixd_acp::drive_harness(Lines::new(sink, stream), Heard(said), driven, inbox)
-                    .await;
+                localixd_acp::drive_harness((sink, stream), Heard(said), driven, inbox).await;
         });
         let (stop, stopped) = oneshot::channel::<()>();
         let life = tokio::spawn(life.run(async move { drop(stopped.await) }));

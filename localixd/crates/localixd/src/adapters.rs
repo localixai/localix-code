@@ -214,11 +214,20 @@ impl Adapters {
         self.groups = groups;
     }
 
-    /// Once the shell has ended: closes every client once what was sent to it is out, and waits
-    /// for each to be written, within a bound (the answers a client was sent reach it before the
-    /// daemon exits, D3).
+    /// Once the shell has ended: flushes client connections, closes open terminals and drains
+    /// background tasks so PTY process groups and harness-group files clean up before runtime
+    /// shutdown (S3, S6, D3), then closes the store.
     pub async fn flush(&mut self) {
         client::flush(self.clients.values(), &mut self.connections).await;
+        self.terminals.close_all();
+        self.tasks.abort_all();
+        drop(
+            tokio::time::timeout(std::time::Duration::from_secs(2), async {
+                while self.tasks.join_next().await.is_some() {}
+            })
+            .await,
+        );
+        self.groups.close().await;
         self.store.close().await;
     }
 }
@@ -305,6 +314,7 @@ impl Executor for Adapters {
         let conn = ConnId::new(self.next_conn);
         self.next_conn = self.next_conn.saturating_add(1);
         let (outbox, inbox) = localixd_acp::outbox();
+        self.wires.open_client(conn);
         self.clients.insert(conn, outbox.clone());
         let listener = accepted.listener.then(|| accepted.grant.device.clone());
         self.revocations.opened(conn, accepted.revoke, listener);
