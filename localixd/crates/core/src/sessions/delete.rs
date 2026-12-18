@@ -66,7 +66,10 @@ impl Sessions {
         else {
             return;
         };
-        self.live.remove(&id);
+        self.disarm_open(world, &id);
+        if let Some(mut live) = self.live.remove(&id) {
+            super::close::fail_queued(world, &id, &mut live);
+        }
         self.held.forget(&id);
         self.mergers.remove(&id);
         self.streams.drop(&id);

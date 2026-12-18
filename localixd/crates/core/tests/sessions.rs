@@ -13,6 +13,8 @@
 mod exit;
 #[path = "sessions/narrowed.rs"]
 mod narrowed;
+#[path = "sessions/open_errors.rs"]
+mod open_errors;
 #[path = "sessions/restart.rs"]
 mod restart;
 #[path = "sessions/rig.rs"]

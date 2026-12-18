@@ -114,8 +114,17 @@ impl HarnessV1 {
     pub fn to_harness(&mut self, frame: ToHarness) -> Step<ToHarness, Inbound> {
         match frame {
             // v1 has `$/cancel_request` too: a withdrawal is sent by the edge under the harness's
-            // wire id, and the request's entry goes with its answer, if one comes.
-            ToHarness::Initialize { .. } | ToHarness::Withdraw(_) => Step::on(frame),
+            // wire id, and the request's entry goes with its answer, if one comes. A withdrawn
+            // reopen stops after its close rather than starting a load the core already dropped.
+            ToHarness::Initialize { .. } => Step::on(frame),
+            ToHarness::Withdraw(ask) => {
+                if matches!(self.sent.get(&ask), Some(Sent::Reopen(..)))
+                    && let Some(Sent::Reopen(id, _)) = self.sent.remove(&ask)
+                {
+                    self.sent.insert(ask, Sent::Close(id));
+                }
+                Step::on(ToHarness::Withdraw(ask))
+            }
             ToHarness::Request {
                 ask,
                 method,

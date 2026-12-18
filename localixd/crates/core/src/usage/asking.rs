@@ -39,6 +39,14 @@ impl Usage {
         {
             return false;
         }
+        // A harness that cannot run here (missing runtime/command, unsupported) is not asked.
+        if world
+            .pool()
+            .entry(harness)
+            .is_some_and(|entry| entry.launch.is_none())
+        {
+            return false;
+        }
         let entry = self.entry(harness);
         if entry.is_some_and(|entry| entry.asking) {
             return false;

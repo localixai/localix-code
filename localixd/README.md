@@ -58,7 +58,10 @@ What the script checks and where it puts things: [Running localixd](docs/running
 installs its ACP adapter itself and keeps it at the registry's version (`npm install -g`; with a
 Node.js of its own in `~/.localixd/node` when you have none), telling your client each step, and
 an agent that speaks ACP by itself is found where it is, also when you install it while the
-daemon runs. To add another:
+daemon runs. When launched outside a shell (by a browser native messaging host, `launchd`, or an
+app), the daemon reads your login shell's `PATH` and environment once at start (bounded) so user
+tool directories and version managers are found, and reports any harness whose runtime is still
+missing instead of silently dropping its sessions. To add another:
 
 ```sh
 localixd harness available        # every agent the ACP registry lists

@@ -81,17 +81,21 @@ export function refused(tx: Tx, what: string, session: SessionId | null, error: 
  * not reopen chats never will, so the words say what to do and there is no Retry.
  */
 const CANNOT_REOPEN = -32601
+const NOT_FOUND = -32002
 const REOPEN_TEXT =
   'The agent cannot open this chat again: it does not reopen chats after it restarts. Start a new chat to go on.'
+const NOT_FOUND_TEXT =
+  'This session was not found by the agent: it may have been deleted or moved. Start a new chat to go on.'
 
-/** Opening a chat refused: plain words when its agent does not reopen chats, as above. */
+/** Opening a chat refused: plain words when its agent cannot reopen or no longer has the chat. */
 export function refusedOpen(tx: Tx, session: SessionId, error: CallError): void {
-  if (error.code !== CANNOT_REOPEN)
-    return refused(tx, 'The session could not be opened', session, error)
+  const plain =
+    error.code === CANNOT_REOPEN ? REOPEN_TEXT : error.code === NOT_FOUND ? NOT_FOUND_TEXT : null
+  if (plain === null) return refused(tx, 'The session could not be opened', session, error)
   log(tx, 'warn', `The session could not be opened: ${describe(error)} [${error.code}]`)
   if (!tx.state.view.open[session])
-    return effect(tx, { kind: 'notify', level: 'error', text: REOPEN_TEXT, session })
-  notice(tx, session, 'error', REOPEN_TEXT)
+    return effect(tx, { kind: 'notify', level: 'error', text: plain, session })
+  notice(tx, session, 'error', plain)
 }
 
 /** The agent did not take the person's message: refused as above, the message kept for Retry. */

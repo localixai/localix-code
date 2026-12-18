@@ -12,6 +12,11 @@ use std::path::Path;
 use super::Unix;
 use crate::shell::{Marked, Shell};
 
+/// Command that frames the shell's environment between [`crate::LOGIN_ENV_START`] and
+/// [`crate::LOGIN_ENV_END`], using NUL-delimited `env -0` when supported and falling back to
+/// line-delimited `env` otherwise.
+const PRINT_ENV: &str = "printf '\\n__LOCALIXD_ENV_START__\\0'; env -0 2>/dev/null || env; printf '\\0__LOCALIXD_ENV_END__\\n'";
+
 /// What zsh reads in place of the person's `.zshenv`.
 const ZSHENV: &str = include_str!("marks/zshenv");
 /// What bash reads in place of a login shell's files, which it reads itself.
@@ -95,8 +100,20 @@ impl Shell for Unix {
         }
     }
 
-    fn print_path() -> Option<&'static [&'static str]> {
-        Some(&["-lc", "printf %s \"$PATH\""])
+    fn login_env(program: &str) -> Option<&'static [&'static str]> {
+        let name = Path::new(program).file_name().and_then(|s| s.to_str());
+        match name {
+            // `+m` disables job control (MONITOR) so an interactive shell run in its own process
+            // group (`localixd-process`, S3) never stops on SIGTTIN/SIGTTOU when the daemon
+            // inherited a controlling terminal.
+            Some("zsh" | "bash") => Some(&["+m", "-i", "-l", "-c", PRINT_ENV]),
+            Some("fish") => Some(&["-i", "-l", "-c", PRINT_ENV]),
+            _ => Some(&["-l", "-c", PRINT_ENV]),
+        }
+    }
+
+    fn login_env_plain() -> Option<&'static [&'static str]> {
+        Some(&["-l", "-c", PRINT_ENV])
     }
 
     fn system_path() -> &'static [&'static str] {

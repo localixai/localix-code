@@ -233,8 +233,10 @@ pub async fn harnesses_with(
         detected: &detected,
     };
     let machine = machine(&merge_definitions(sources)?, env, probes).await;
+    let mut resolved = resolve_harnesses(sources, &machine)?;
+    named::verify_executables(&mut resolved, env);
     Ok(Harnesses {
-        resolved: resolve_harnesses(sources, &machine)?,
+        resolved,
         default_harness: config.default_harness().cloned(),
     })
 }

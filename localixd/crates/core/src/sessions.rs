@@ -35,6 +35,7 @@ mod merge;
 mod moves;
 mod narrowed;
 mod open;
+mod opening;
 mod options;
 mod options_of;
 mod outside;
@@ -81,6 +82,7 @@ pub(crate) use bridge::for_harness;
 pub use bridge_calls::{MCP_CALL_WITHIN_MS, MOST_MCP_CALLS, Relay};
 pub use call::{Call, HarnessCall, HarnessNote, Note, Update};
 pub use made::Making;
+pub use opening::OPEN_MS;
 pub use outside::OWN_WRITES_MS;
 pub use rules::{Match, Rules, Subagents};
 /// A fresh epoch for a stream, the session list's too.
@@ -125,6 +127,8 @@ pub enum Due {
     Learn,
     /// A call relayed to a client's MCP server waited as long as it may (`bridge_calls.rs`).
     Mcp(Relay),
+    /// A session opening waited longer than [`OPEN_MS`] without progress (`opening.rs`, S6).
+    Open,
 }
 
 /// What the sessions tell the other machines.
@@ -206,6 +210,8 @@ pub struct Sessions {
     rules: BTreeMap<HarnessId, Rules>,
     /// The MCP bridge: the client's own (`acp`) servers each harness reaches (`bridge.rs`).
     bridge: bridge::Bridge,
+    /// Deadlines for session openings waiting on a harness answer (`opening.rs`, S6).
+    opening: BTreeMap<SessionId, opening::Opening>,
 }
 
 impl Sessions {
@@ -356,6 +362,7 @@ impl Machine for Sessions {
             Due::Merge => self.merge_due(world),
             Due::Learn => self.learn_due(world),
             Due::Mcp(call) => self.mcp_due(world, call),
+            Due::Open => self.open_due(world),
         }
     }
 

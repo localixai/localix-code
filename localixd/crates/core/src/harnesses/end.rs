@@ -3,6 +3,7 @@
 //! cooldown and what was asked of it failed; stopped as the daemon ends.
 
 use localixd_contracts::acp::Error;
+use localixd_contracts::frame::AskId;
 use localixd_contracts::ids::HarnessId;
 
 use super::{Event, Phase, states};
@@ -12,6 +13,16 @@ use crate::machine;
 use crate::world::{Dest, World};
 
 impl World {
+    /// Drops an in-flight ask when its wait ends (a deadline, S6) and withdraws it on the harness
+    /// (`$/cancel_request` at the edge) so a late reply is ignored cleanly.
+    pub(crate) fn cancel_ask(&mut self, ask: AskId) {
+        if let Some(asked) = self.asks.remove(&ask)
+            && let Dest::Harness(conn) = asked.to
+        {
+            self.withdraw_harness(conn, ask);
+        }
+    }
+
     /// Lets the process serving `harness` go now: it is stopped, what was asked of it fails with
     /// `error`, and the next use starts another, while this one's end is still to come.
     pub(crate) fn let_go(&mut self, harness: &HarnessId, error: &Error) {

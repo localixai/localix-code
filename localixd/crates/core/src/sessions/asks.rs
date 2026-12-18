@@ -301,6 +301,7 @@ impl Sessions {
     pub(super) fn harness_ended(&mut self, world: &mut World, harness: &HarnessId) {
         self.tied_ended(world, harness);
         for id in self.live.in_harness(harness) {
+            self.disarm_open(world, &id);
             let name = super::picker::name_of(world.pool(), harness);
             self.fail_turn(world, &id, &format!("{name} stopped: its process ended"));
             let numbers: Vec<u64> = self.live.get_mut(&id).map_or_default(|live| {

@@ -62,8 +62,9 @@ impl Sessions {
             id: id.clone(),
             replay,
         }));
-        if let Err(error) = world.ask_harness(&harness, "session/resume", request, waiting) {
-            self.resumed(world, id, replay, Err(error));
+        match world.ask_harness(&harness, "session/resume", request, waiting) {
+            Ok(ask) => self.arm_open(world, id, ask, replay),
+            Err(error) => self.resumed(world, id, replay, Err(error)),
         }
     }
 
@@ -77,6 +78,7 @@ impl Sessions {
         replay: bool,
         result: Result<Value, Error>,
     ) {
+        self.disarm_open(world, id);
         match result {
             Ok(answer) => self.opened_with(world, id, replay, &answer),
             Err(_) if self.live.get(id).is_some_and(|live| !live.kept) => {
@@ -98,6 +100,7 @@ impl Sessions {
         replay: bool,
         error: Error,
     ) {
+        self.disarm_open(world, id);
         let Some(live) = self.live.get_mut(id) else {
             return;
         };
@@ -112,6 +115,13 @@ impl Sessions {
             world.answer(from.conn, from.req, Err(error));
         }
         self.pump(world, id);
+        if self
+            .live
+            .get(id)
+            .is_some_and(|live| live.unneeded() && live.queue.is_empty() && !live.open)
+        {
+            self.live.remove(id);
+        }
     }
 
     /// The session is open in its harness with `answer`'s options and commands: what waited for
@@ -142,19 +152,39 @@ impl Sessions {
         let (harness, joined, cwd) = (live.harness.clone(), live.replay_joined, live.cwd.clone());
         self.learn(world, &harness, answer.get("configOptions"));
         self.learn_commands(world, (&harness, &cwd), answer.get("availableCommands"));
-        if let Some(work) = work {
-            self.opened(world, id, work, replay && !joined);
-        }
+        let closed_mid_open =
+            work.is_some_and(|work| self.opened(world, id, work, replay && !joined));
+        let had_queued = self.live.get(id).is_some_and(|live| !live.queue.is_empty());
         self.pump(world, id);
+        if closed_mid_open
+            && !had_queued
+            && self
+                .live
+                .get(id)
+                .is_some_and(|live| live.unneeded() && live.queue.is_empty())
+        {
+            self.left(world, id, None);
+        }
     }
 
     /// What waited for the opening, now the session is open: a client joins (from the replay's
-    /// book when the harness answered before ending its replay), or a prompt goes on.
-    fn opened(&mut self, world: &mut World, id: &SessionId, work: Work, unjoined: bool) {
+    /// book when the harness answered before ending its replay), or a prompt goes on. Returns
+    /// `true` when an opening caller had already called `session/close` while opening so the
+    /// session may be released once nothing else is queued.
+    fn opened(&mut self, world: &mut World, id: &SessionId, work: Work, unjoined: bool) -> bool {
         let Work::Open { from, how, .. } = &work else {
-            return self.put_ready(world, id, work);
+            self.put_ready(world, id, work);
+            return false;
         };
         let from = *from;
+        if self
+            .closed
+            .get(&from.conn)
+            .is_some_and(|closed| closed.contains(id))
+        {
+            self.answer_state(world, id, from);
+            return true;
+        }
         if unjoined {
             let tail = match how {
                 How::Start(tail) | How::After(_, tail) => *tail,
@@ -183,6 +213,7 @@ impl Sessions {
             );
         }
         self.answer_state(world, id, from);
+        false
     }
 
     /// Whether `conn` already watches the session (it joined at its replay's end).

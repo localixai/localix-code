@@ -140,7 +140,9 @@ mod tests {
         let log = Logger::from_env(Some("off"));
         let catalog = Catalog::new(folder.clone(), env, log, Probes::default());
         let folders = catalog.reread_path().await;
-        let widened = <localixd_os::Native as localixd_os::Shell>::print_path().is_some();
+        let widened =
+            <localixd_os::Native as localixd_os::Shell>::login_env(&shell.to_string_lossy())
+                .is_some();
         if widened {
             assert_eq!(folders, ["/usr/bin", "/bin", "/opt/new/bin"]);
             assert_eq!(catalog.env()["PATH"], "/usr/bin:/bin:/opt/new/bin");

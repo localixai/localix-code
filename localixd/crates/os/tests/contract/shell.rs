@@ -16,23 +16,32 @@ fn an_environment_that_names_no_shell_is_given_one_that_runs() {
 }
 
 #[test]
-fn the_login_shell_prints_a_path() {
+fn the_login_shell_prints_its_environment() {
     // A system with no login shell has the person's `PATH` in the daemon's own.
-    let Some(print_path) = Native::print_path() else {
+    let program = Native::program(&BTreeMap::new());
+    let Some(args) = Native::login_env(&program) else {
         return;
     };
-    let program = Native::program(&BTreeMap::new());
     let printed = std::process::Command::new(&program)
-        .args(print_path)
+        .args(args)
         .env_clear()
         .env("PATH", std::env::join_paths(Native::system_path()).unwrap())
         .output()
         .unwrap();
     assert!(printed.status.success());
     let text = String::from_utf8_lossy(&printed.stdout);
-    let last = text.lines().last().unwrap_or_default();
+    let after_start = text
+        .split_once(localixd_os::LOGIN_ENV_START)
+        .map_or_default(|(_, rest)| rest);
+    let body = after_start
+        .split_once(localixd_os::LOGIN_ENV_END)
+        .map_or_default(|(inside, _)| inside);
+    let path = body
+        .split(['\0', '\n'])
+        .find_map(|entry| entry.strip_prefix("PATH="))
+        .unwrap_or_default();
     assert!(
-        std::env::split_paths(last).any(|dir| dir.is_absolute()),
+        std::env::split_paths(path).any(|dir| dir.is_absolute()),
         "{text}"
     );
 }

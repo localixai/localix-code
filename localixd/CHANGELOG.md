@@ -18,6 +18,16 @@ Every change a person who runs localixd would notice. The format is
   machine's `access.toml`.
 
 ### Fixed
+- A daemon launched outside a shell (by a browser native messaging host, `launchd`, or an app
+  opened from the Dock) now probes the user's interactive login shell once at start (bounded,
+  with a plain login-shell fallback) to load both `PATH` (placed ahead of bare system folders) and
+  missing environment variables, checks each configured harness's executable so a still-missing
+  runtime surfaces explicitly as `missing` instead of silently hiding sessions, and skips usage
+  polling for missing harnesses.
+- `session/load` and `session/resume` now always answer every caller with harness errors (such as
+  `-32002` session not found) even when raced with `session/close` or `session/delete`, enforce a
+  30 s inactivity deadline (`OPEN_MS`, extended while replay updates arrive) on stalled harness
+  opens, and cancel pending v1 reopen loads cleanly on withdrawal.
 - Session listings now sort by parsed UTC timestamp across heterogeneous ISO-8601 precisions and
   offsets (leaving sessions without a timestamp last instead of stamping the current time), keep
   `updatedAt` unchanged on `_ai.localix/session/rename`, watch external session directories for

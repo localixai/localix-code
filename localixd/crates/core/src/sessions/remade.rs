@@ -38,8 +38,9 @@ impl Sessions {
             replay,
         };
         let waiting = machine::Waiting::Sessions(Waiting(waiting));
-        if let Err(error) = world.ask_harness(&harness, "session/new", params, waiting) {
-            self.not_opened(world, id, replay, error);
+        match world.ask_harness(&harness, "session/new", params, waiting) {
+            Ok(ask) => self.arm_open(world, id, ask, replay),
+            Err(error) => self.not_opened(world, id, replay, error),
         }
     }
 
@@ -51,6 +52,7 @@ impl Sessions {
         (id, harness, replay): (&SessionId, &HarnessId, bool),
         result: Result<Value, Error>,
     ) {
+        self.disarm_open(world, id);
         let made = result.and_then(|answer| match answer["sessionId"].as_str() {
             Some(theirs) => Ok((theirs.to_owned(), answer)),
             None => Err(Error::internal_error().data("the harness gave no session id")),

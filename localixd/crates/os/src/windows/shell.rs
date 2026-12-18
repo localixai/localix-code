@@ -115,7 +115,11 @@ impl Shell for Windows {
         })
     }
 
-    fn print_path() -> Option<&'static [&'static str]> {
+    fn login_env(_program: &str) -> Option<&'static [&'static str]> {
+        None
+    }
+
+    fn login_env_plain() -> Option<&'static [&'static str]> {
         None
     }
 

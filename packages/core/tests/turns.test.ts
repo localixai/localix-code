@@ -85,11 +85,11 @@ describe('opening', () => {
     const driver = new Driver().ready()
     driver.intent({ type: 'session.open', id: SID })
     driver.fail('session/resume', -32002, 'Resource not found')
-    const items = driver.view.open[SID]?.items ?? []
-    expect(items.at(-1)).toMatchObject({ kind: 'notice', level: 'error' })
-    expect(
-      driver.of('log').some((effect) => 'text' in effect && effect.text.includes('-32002')),
-    ).toBe(true)
+    const last = driver.view.open[SID]?.items.at(-1)
+    expect(last).toMatchObject({ kind: 'notice', level: 'error' })
+    const said = last && 'text' in last ? last.text : ''
+    expect(said).toMatch(/not found.*Start a new chat/)
+    expect(driver.of('log').some((e) => 'text' in e && e.text.includes('-32002'))).toBe(true)
   })
 
   test('a chat its agent cannot open again says so in plain words', () => {

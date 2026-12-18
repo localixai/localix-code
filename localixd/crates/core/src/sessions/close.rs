@@ -3,6 +3,7 @@
 //! closed there.
 
 use localixd_contracts::access::{Capability, Decision};
+use localixd_contracts::acp::Error;
 use localixd_contracts::ids::SessionId;
 use serde_json::json;
 
@@ -22,7 +23,7 @@ impl Sessions {
         let Some(live) = self.live.get(id) else {
             return;
         };
-        if !live.peers.is_empty() || live.busy() {
+        if !live.peers.is_empty() || live.busy() || live.opening {
             if live.peers.is_empty() && live.running && may(world, from, Capability::SessionsCancel)
             {
                 self.cancel(world, id);
@@ -34,7 +35,7 @@ impl Sessions {
 
     /// The last watcher left an idle session: held when its harness's files are followed, else
     /// closed there.
-    fn left(&mut self, world: &mut World, id: &SessionId, from: Option<Caller>) {
+    pub(super) fn left(&mut self, world: &mut World, id: &SessionId, from: Option<Caller>) {
         let Some(harness) = self.live.get(id).map(|live| live.harness.clone()) else {
             return;
         };
@@ -72,11 +73,13 @@ impl Sessions {
 
     /// Closes a session in its harness and stops serving it; its stream stays.
     pub(super) fn close_there(&mut self, world: &mut World, id: &SessionId, from: Option<Caller>) {
+        self.disarm_open(world, id);
         self.held.forget(id);
         self.mergers.remove(id);
-        let Some(live) = self.live.remove(id) else {
+        let Some(mut live) = self.live.remove(id) else {
             return;
         };
+        fail_queued(world, id, &mut live);
         let params = json!({ "sessionId": live.harness_session });
         let waiting = machine::Waiting::Sessions(Waiting(Wait::Closed { from }));
         if live.open
@@ -89,6 +92,19 @@ impl Sessions {
         if let Some(from) = from {
             world.answer(from.conn, from.req, Ok(json!({})));
         }
+    }
+}
+
+/// Answers any queued opening/prompt waiters left on a removed live session so no client request
+/// is ever dropped unanswered (D3, LXD-047).
+pub(super) fn fail_queued(world: &mut World, id: &SessionId, live: &mut super::live::Live) {
+    while let Some(work) = live.queue.pop_front() {
+        let from = work.from();
+        world.answer(
+            from.conn,
+            from.req,
+            Err(Error::session_not_found(id.as_str().to_owned())),
+        );
     }
 }
 

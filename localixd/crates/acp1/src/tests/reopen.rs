@@ -154,3 +154,67 @@ fn a_harness_that_cannot_close_is_asked_to_load_as_before() {
         ["session/load"]
     );
 }
+
+#[test]
+fn a_reopen_load_error_reaches_the_core_and_clears_open_state() {
+    let mut harness = harness(true);
+    opened(&mut harness);
+    assert_eq!(
+        methods(&sent(&mut harness, 2, "session/resume", replay())),
+        ["session/close"]
+    );
+    let step = answer(&mut harness, 2, json!({}));
+    assert_eq!(methods(&step.back), ["session/load"]);
+    let error = localixd_contracts::acp::Error::new(-32002, "Session not found");
+    let step = harness.from_harness(Inbound::Answer {
+        ask: ask(2),
+        result: Err(error),
+    });
+    assert!(step.back.is_empty(), "{step:?}");
+    assert_eq!(step.on.len(), 1, "{step:?}");
+    let Inbound::Answer {
+        ask: answered,
+        result: Err(got),
+    } = &step.on[0]
+    else {
+        panic!("{step:?}");
+    };
+    assert_eq!((*answered, i32::from(got.code)), (ask(2), -32002));
+    assert_eq!(got.message, "Session not found");
+    // The failed load left the session closed, so the next replay asks to load directly.
+    assert_eq!(
+        methods(&sent(&mut harness, 3, "session/resume", replay())),
+        ["session/load"]
+    );
+}
+
+#[test]
+fn a_withdrawn_reopen_does_not_load_after_close() {
+    let mut harness = harness(true);
+    opened(&mut harness);
+    assert_eq!(
+        methods(&sent(&mut harness, 2, "session/resume", replay())),
+        ["session/close"]
+    );
+    let withdrew = harness.to_harness(ToHarness::Withdraw(ask(2)));
+    assert_eq!(withdrew.on, vec![ToHarness::Withdraw(ask(2))]);
+    let step = answer(&mut harness, 2, json!({}));
+    assert!(step.back.is_empty(), "no load after withdrawal: {step:?}");
+}
+
+#[test]
+fn a_withdrawn_load_still_tracks_open_if_harness_answers_ok() {
+    let mut harness = harness(true);
+    assert_eq!(
+        methods(&sent(&mut harness, 1, "session/resume", replay())),
+        ["session/load"]
+    );
+    let withdrew = harness.to_harness(ToHarness::Withdraw(ask(1)));
+    assert_eq!(withdrew.on, vec![ToHarness::Withdraw(ask(1))]);
+    // Late Ok answer still marks `s1` open so a later replay closes it first.
+    let _ = answer(&mut harness, 1, json!({}));
+    assert_eq!(
+        methods(&sent(&mut harness, 2, "session/resume", replay())),
+        ["session/close"]
+    );
+}

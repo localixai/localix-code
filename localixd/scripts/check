@@ -96,11 +96,11 @@ for check in $checks; do
     test)
       cargo nextest --version >/dev/null 2>&1 ||
         { echo "check: test needs cargo-nextest $nextest_version (cargo install cargo-nextest --locked)" >&2; exit 1; }
-      # The test kit's agents built before any test runs: every test process builds them once
-      # (crates/conformance/src/agents.rs), and nextest runs many at once, so one stale binary
-      # relinked by one process while another starts it fails that start. Built here, each of
-      # those builds is a no-op.
+      # The test kit's agents built before any test runs: on APFS even a fresh `cargo build`
+      # unlinks and re-clones uplifted binaries, racing with concurrent `nextest` processes
+      # inspecting or starting them (LS-CI-3). Export their directory so `agents.rs` reuses them.
       run test-agents cargo build --locked -p localixd-testkit --bins
+      export LOCALIXD_TESTKIT_DIR="${CARGO_TARGET_DIR:-$root/target}/debug"
       if [ -n "${CI:-}" ] || [ "${LOCALIXD_CHECK_SLOW:-}" = 1 ]; then
         run test cargo nextest run --workspace --locked
       else

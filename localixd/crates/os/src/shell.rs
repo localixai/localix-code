@@ -9,6 +9,13 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+/// Sentinel written before the login shell's environment output, framing it away from any shell
+/// startup banner (`Shell::login_env`, R6).
+pub const LOGIN_ENV_START: &str = "__LOCALIXD_ENV_START__";
+
+/// Sentinel written after the login shell's environment output (`Shell::login_env`, R6).
+pub const LOGIN_ENV_END: &str = "__LOCALIXD_ENV_END__";
+
 /// How a shell is made to say its marks: a file of the daemon's own it reads first, and what its
 /// start gains once that file is there.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,10 +57,16 @@ pub trait Shell {
     /// daemon's folder); none, it starts as it is and is read if it says them itself.
     fn marks(program: &str, folder: &Path) -> Option<Marked>;
 
-    /// The arguments after the program that make the login shell print its `PATH` and end; none
-    /// where the system has no login shell (Windows: a program started by the system has the
-    /// person's `PATH` already, so the daemon's own is the login one).
-    fn print_path() -> Option<&'static [&'static str]>;
+    /// The arguments after `program` that make the person's login shell print its environment
+    /// between [`LOGIN_ENV_START`] and [`LOGIN_ENV_END`] and end; none where the system has no
+    /// login shell (Windows: a program started by the system already has the person's `PATH` and
+    /// environment). Shells that put user `PATH` additions in interactive startup files (zsh,
+    /// bash, fish) are invoked interactively so version managers and user tool directories load.
+    fn login_env(program: &str) -> Option<&'static [&'static str]>;
+
+    /// Non-interactive login-shell fallback arguments for [`Self::login_env`], used when the
+    /// interactive invocation fails or times out; none where the system has no login shell.
+    fn login_env_plain() -> Option<&'static [&'static str]>;
 
     /// The folders a `PATH` holds when the system gave it and no shell of the person's added to
     /// it.

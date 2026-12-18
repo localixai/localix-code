@@ -95,8 +95,25 @@ fn asked() -> Command {
     command
 }
 
-/// Builds the test kit's binaries and gives each one's path, as cargo reports it.
+/// Builds the test kit's binaries and gives each one's path, as cargo reports it. When
+/// `LOCALIXD_TESTKIT_DIR` is set (by `scripts/check` after `test-agents`) and holds all three
+/// executables, uses them directly: on APFS, even a fresh `cargo build` unlinks and re-clones the
+/// uplifted binaries, which races with concurrent `nextest` processes inspecting or running them.
 fn build() -> BTreeMap<String, PathBuf> {
+    if let Some(dir) = std::env::var_os("LOCALIXD_TESTKIT_DIR") {
+        let dir = PathBuf::from(dir);
+        let suffix = std::env::consts::EXE_SUFFIX;
+        let ready: BTreeMap<String, PathBuf> = ["fake-agent", "fault-agent", "test-program"]
+            .into_iter()
+            .filter_map(|name| {
+                let path = dir.join(format!("{name}{suffix}"));
+                path.is_file().then(|| (name.to_owned(), path))
+            })
+            .collect();
+        if ready.len() == 3 {
+            return ready;
+        }
+    }
     let output = asked().output().unwrap();
     assert!(
         output.status.success(),

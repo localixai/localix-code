@@ -139,6 +139,7 @@ impl Sessions {
                 self.end_replay(world, id, to, tail);
                 return;
             }
+            self.touch_open(world, id);
             let placed = self.streams.counted(id, |stream| stream.record(message));
             // A tail's replay is held whole and cut at its end: only its newest part is sent.
             if let (Some(placed), None) = (placed, tail) {

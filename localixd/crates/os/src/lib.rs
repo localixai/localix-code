@@ -36,7 +36,7 @@ pub mod windows;
 pub use files::{FileId, PrivateFiles};
 pub use machine::{Machine, MachineSaid};
 pub use places::{BrowserFolder, PathStyle, Places};
-pub use shell::{Marked, Shell};
+pub use shell::{LOGIN_ENV_END, LOGIN_ENV_START, Marked, Shell};
 pub use tools::Tools;
 pub use trash::Trash;
 

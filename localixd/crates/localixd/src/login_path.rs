@@ -1,36 +1,69 @@
-//! The login shell's `PATH`, read once when a detached `serve`, or a daemon with a bare
-//! environment, boots. Harnesses are found on the daemon's `PATH` and start with it (S3's base
-//! set), and so does a `shell` terminal (`shell_marks.rs`); the `PATH` of a daemon started by the
-//! system or by an app opened from the Dock is the system's short one, without the version
-//! managers' folders a terminal has. So the person's login shell is asked for its own (the
-//! system's way, `localixd_os::Shell::print_path`, R6: literal arguments, one deadline, its
-//! output bounded) and its folders the daemon lacks are added after its own. A shell that fails,
-//! is late or prints no path changes nothing, said in the log.
+//! The login shell's `PATH` and environment, read once when a detached `serve`, or a daemon with
+//! a bare environment, boots (LXD-047, R6, S3, S6, S7). Harnesses are found on the daemon's
+//! `PATH` and start with its base environment, and so do `shell` terminals (`shell_marks.rs`);
+//! a daemon started by a browser native messaging host, `launchd`, or an app opened from the Dock
+//! inherits only the system's short `PATH` and lacks variables configured in the person's shell
+//! startup files. So the person's login shell is asked for its environment once at start
+//! (`localixd_os::Shell::login_env`, literal arguments, one deadline, bounded output; falling back
+//! to `login_env_plain` if an interactive startup file fails or times out). When the daemon's own
+//! `PATH` is bare, the shell's `PATH` comes first so user tools win over system directories; missing
+//! non-ephemeral variables from the shell are filled in without overwriting existing ones. A shell
+//! that fails, is late, or prints nothing readable changes nothing, said in the log without values
+//! (S7).
 
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 use std::time::Duration;
 
 use localixd_core::{Level, Log};
-use localixd_os::{Native, Shell as _};
+use localixd_os::{LOGIN_ENV_END, LOGIN_ENV_START, Native, Shell as _};
 use localixd_process::{Ended, Exit, Program, Run};
 
 use crate::log::Logger;
 
-/// How long the login shell may take: a shell that loads slowly is not waited for longer.
-const SHELL_WITHIN: Duration = Duration::from_secs(3);
+/// How long the interactive login shell may take: enough for version managers without stalling boot.
+const SHELL_WITHIN: Duration = Duration::from_secs(5);
 
-/// The most of the shell's output read: a `PATH` with a banner before it.
-const SHELL_OUTPUT_BYTES: usize = 64 * 1024;
+/// How long the non-interactive login-shell fallback may take when the interactive probe fails.
+const FALLBACK_WITHIN: Duration = Duration::from_secs(3);
+
+/// The most of the shell's output read: a full environment plus any startup banner (S6).
+const SHELL_OUTPUT_BYTES: usize = 256 * 1024;
+
+/// Shell-internal ephemeral variables never imported into the daemon's environment.
+const EPHEMERAL: [&str; 19] = [
+    "_",
+    "SHLVL",
+    "PWD",
+    "OLDPWD",
+    "PS1",
+    "PS2",
+    "PS3",
+    "PS4",
+    "PROMPT",
+    "RPROMPT",
+    "PIPESTATUS",
+    "RANDOM",
+    "SECONDS",
+    "LINENO",
+    "FUNCNAME",
+    "BASH_EXECUTION_STRING",
+    "ZSH_EXECUTION_STRING",
+    "ZDOTDIR",
+    "TERM_SESSION_ID",
+];
 
 /// Readies the daemon's environment `env` before anything is started with it. One that names no
 /// absolute `SHELL` is given the shell a new account gets. A bare one (a `PATH` of the system's
-/// folders alone, or none: the daemon was started by the system, or by an app opened from the
-/// Dock) is given the login shell's `PATH` after its own, and so is one of a `serve` started
-/// `detached`. One started from a terminal is kept as it is.
+/// folders alone, or none: the daemon was started by a native host, launchd, or an app opened from
+/// the Dock) is given the login shell's `PATH` (shell-first) and missing environment variables,
+/// and so is a `serve` started `detached` (keeping its own `PATH` first when non-bare). One
+/// started directly from a terminal with a non-bare `PATH` is kept as it is.
 pub async fn prepare(env: &mut BTreeMap<String, String>, detached: bool, log: Logger) {
     Native::name_default(env);
-    if detached || system_path(env.get("PATH").map_or("", String::as_str)) {
-        widen(env, log).await;
+    let bare = system_path(env.get("PATH").map_or("", String::as_str));
+    if detached || bare {
+        widen_env(env, bare, log).await;
     }
 }
 
@@ -44,67 +77,156 @@ fn system_path(path: &str) -> bool {
         })
 }
 
-/// Adds the login shell's `PATH` folders that `env`'s `PATH` lacks, after its own; where the
-/// system has no login shell, its `PATH` is the daemon's own already and nothing changes.
+/// Reads the login shell's environment again and merges its `PATH` folders and missing variables
+/// into `env`; where the system has no login shell, nothing changes.
 pub async fn widen(env: &mut BTreeMap<String, String>, log: Logger) {
-    let Some(print_path) = Native::print_path() else {
+    let bare = system_path(env.get("PATH").map_or("", String::as_str));
+    widen_env(env, bare, log).await;
+}
+
+async fn widen_env(env: &mut BTreeMap<String, String>, bare: bool, log: Logger) {
+    let shell = Native::program(env);
+    let Some(args) = Native::login_env(&shell) else {
         return;
     };
-    let shell = Native::program(env);
-    let run = Run::new(Program::new(&shell).args(print_path).env(env.iter()))
+    let mut read = ask_shell(&shell, args, env, SHELL_WITHIN, log).await;
+    if read.is_none()
+        && let Some(plain) = Native::login_env_plain()
+        && plain != args
+    {
+        read = ask_shell(&shell, plain, env, FALLBACK_WITHIN, log).await;
+    }
+    let Some(mut shell_env) = read else {
+        return;
+    };
+    let shell_path = shell_env.remove("PATH").unwrap_or_default();
+    let own = env.get("PATH").map_or("", String::as_str);
+    let (merged, added_path) = merge_path(own, &shell_path, bare);
+    if !merged.is_empty() {
+        env.insert("PATH".to_owned(), merged);
+    }
+    let added_env = merge_vars(env, shell_env);
+    log.write(
+        &Log::new(Level::Info, "path.widened")
+            .with("added", added_path)
+            .with("env_added", added_env),
+    );
+}
+
+async fn ask_shell(
+    shell: &str,
+    args: &[&str],
+    env: &BTreeMap<String, String>,
+    within: Duration,
+    log: Logger,
+) -> Option<BTreeMap<String, String>> {
+    let run = Run::new(Program::new(shell).args(args).env(env.iter()))
         .limit(SHELL_OUTPUT_BYTES)
-        .deadline(SHELL_WITHIN);
-    let said = match localixd_process::run(&run).await {
+        .deadline(within);
+    let stdout = match localixd_process::run(&run).await {
         Ok(output) if output.ended == Ended::Exit(Exit::Code(0)) && !output.cut => {
-            parse(&String::from_utf8_lossy(&output.stdout))
+            String::from_utf8_lossy(&output.stdout).into_owned()
         }
         Ok(output) => {
             let why = Log::new(Level::Warn, "path.shell_failed")
-                .with("shell", &shell)
+                .with("shell", shell)
                 .with("ended", format!("{:?}", output.ended));
             log.write(&why);
-            return;
+            return None;
         }
         Err(error) => {
             log.write(&Log::new(Level::Warn, "path.shell_failed").with("error", error));
-            return;
+            return None;
         }
     };
-    let Some(shell_path) = said else {
-        log.write(&Log::new(Level::Warn, "path.shell_unread").with("shell", &shell));
-        return;
-    };
-    let own = env.get("PATH").map_or("", String::as_str);
-    let merged = merge(own, &shell_path);
-    let before = own.split(':').filter(|dir| !dir.is_empty()).count();
-    let added = merged.split(':').count().saturating_sub(before);
-    log.write(&Log::new(Level::Info, "path.widened").with("added", added));
-    env.insert("PATH".to_owned(), merged);
+    let parsed = parse_env(&stdout);
+    if parsed.is_none() {
+        log.write(&Log::new(Level::Warn, "path.shell_unread").with("shell", shell));
+    }
+    parsed
 }
 
-/// The `PATH` the shell printed: its output's last line (a login banner may come first), when it
-/// names a folder.
-fn parse(stdout: &str) -> Option<String> {
+/// Parses the framed environment emitted by `Shell::login_env` (either NUL-delimited `env -0` or
+/// newline-delimited `env`), or a single `PATH` line when a stub shell prints only a path.
+fn parse_env(stdout: &str) -> Option<BTreeMap<String, String>> {
+    if let Some((_, after_start)) = stdout.split_once(LOGIN_ENV_START)
+        && let Some((body, _)) = after_start.split_once(LOGIN_ENV_END)
+    {
+        let sep = if body.contains('\0') { '\0' } else { '\n' };
+        let mut vars = BTreeMap::new();
+        for entry in body.split(sep) {
+            let entry = entry.trim_matches('\r');
+            if let Some((key, value)) = entry.split_once('=')
+                && valid_key(key)
+            {
+                vars.insert(key.to_owned(), value.to_owned());
+            }
+        }
+        return (!vars.is_empty()).then_some(vars);
+    }
     let last = stdout.lines().last()?.trim();
-    (last.contains('/') && !last.contains('\0')).then(|| last.to_owned())
+    let looks_like_path =
+        !last.contains('\0') && std::env::split_paths(last).any(|dir| dir.is_absolute());
+    looks_like_path.then(|| BTreeMap::from([("PATH".to_owned(), last.to_owned())]))
 }
 
-/// `own`'s folders first, then those of `shell` it lacks, each once.
-fn merge(own: &str, shell: &str) -> String {
-    let mut dirs: Vec<&str> = Vec::with_capacity(32);
-    for dir in own.split(':').chain(shell.split(':')) {
-        if !dir.is_empty() && !dirs.contains(&dir) {
-            dirs.push(dir);
+fn valid_key(key: &str) -> bool {
+    !key.is_empty() && !key.contains(['\0', '\n', '\r', '='])
+}
+
+/// Merges `own` and `shell` `PATH` entries once each; `shell` comes first when `bare` so user
+/// directories take precedence over the system's minimal `PATH`.
+fn merge_path(own: &str, shell: &str, bare: bool) -> (String, usize) {
+    let own_dirs: Vec<PathBuf> = std::env::split_paths(own)
+        .filter(|dir| !dir.as_os_str().is_empty())
+        .collect();
+    let shell_dirs: Vec<PathBuf> = std::env::split_paths(shell)
+        .filter(|dir| !dir.as_os_str().is_empty())
+        .collect();
+    let (first, second) = if bare {
+        (&shell_dirs, &own_dirs)
+    } else {
+        (&own_dirs, &shell_dirs)
+    };
+    let mut dirs: Vec<PathBuf> =
+        Vec::with_capacity(own_dirs.len().saturating_add(shell_dirs.len()));
+    for dir in first.iter().chain(second.iter()) {
+        if !dirs.contains(dir) {
+            dirs.push(dir.clone());
         }
     }
-    dirs.join(":")
+    let added = dirs.iter().filter(|dir| !own_dirs.contains(dir)).count();
+    let joined = std::env::join_paths(&dirs).ok().map_or_else(
+        || own.to_owned(),
+        |value| value.to_string_lossy().into_owned(),
+    );
+    (joined, added)
+}
+
+/// Inserts missing non-ephemeral variables from `shell_env` into `env`, never overwriting existing
+/// caller values or `LOCALIXD_*` overrides.
+fn merge_vars(env: &mut BTreeMap<String, String>, shell_env: BTreeMap<String, String>) -> usize {
+    let mut added = 0_usize;
+    for (key, value) in shell_env {
+        if env.contains_key(&key)
+            || key.starts_with("LOCALIXD_")
+            || EPHEMERAL.contains(&key.as_str())
+        {
+            continue;
+        }
+        env.insert(key, value);
+        added = added.saturating_add(1);
+    }
+    added
 }
 
 #[cfg(test)]
 mod tests {
-    use localixd_os::{Native, Shell as _};
+    use std::collections::BTreeMap;
 
-    use super::{merge, parse, system_path};
+    use localixd_os::{LOGIN_ENV_END, LOGIN_ENV_START, Native, Shell as _};
+
+    use super::{merge_path, merge_vars, parse_env, system_path};
 
     #[test]
     fn a_path_of_the_systems_folders_alone_is_bare() {
@@ -117,21 +239,60 @@ mod tests {
     }
 
     #[test]
-    fn the_last_line_is_the_path_and_a_banner_before_it_is_left() {
-        assert_eq!(
-            parse("Welcome!\n/a/bin:/usr/bin").as_deref(),
-            Some("/a/bin:/usr/bin")
+    fn framed_nul_env_ignores_banners_and_preserves_multiline_values() {
+        let raw = format!(
+            "Welcome banner!\n{LOGIN_ENV_START}\0PATH=/opt/nvm/bin:/usr/bin\0LANG=en_US.UTF-8\0MULTI=a\nb\0{LOGIN_ENV_END}\nbye\n"
         );
-        assert_eq!(parse("no path here"), None);
-        assert_eq!(parse(""), None);
+        let vars = parse_env(&raw).unwrap();
+        assert_eq!(vars["PATH"], "/opt/nvm/bin:/usr/bin");
+        assert_eq!(vars["LANG"], "en_US.UTF-8");
+        assert_eq!(vars["MULTI"], "a\nb");
     }
 
     #[test]
-    fn own_folders_come_first_and_the_shells_are_added_once() {
-        assert_eq!(
-            merge("/usr/bin:/bin", "/opt/n/bin:/usr/bin:/opt/n/bin"),
-            "/usr/bin:/bin:/opt/n/bin"
+    fn bare_path_fallback_reads_last_line_and_rejects_noise() {
+        let raw = "Welcome!\n/a/bin:/usr/bin";
+        let vars = parse_env(raw).unwrap();
+        assert_eq!(vars["PATH"], "/a/bin:/usr/bin");
+        assert_eq!(parse_env("no path here"), None);
+        assert_eq!(parse_env(""), None);
+    }
+
+    #[test]
+    fn bare_path_puts_shell_first_and_non_bare_keeps_own_first() {
+        let joined = |dirs: &[&str]| std::env::join_paths(dirs).unwrap().into_string().unwrap();
+        let (shell_first, added) = merge_path(
+            &joined(&["/usr/bin", "/bin"]),
+            &joined(&["/opt/n/bin", "/usr/bin", "/opt/n/bin"]),
+            true,
         );
-        assert_eq!(merge("", "/x"), "/x");
+        assert_eq!(shell_first, joined(&["/opt/n/bin", "/usr/bin", "/bin"]));
+        assert_eq!(added, 1);
+        let (own_first, added) = merge_path(
+            &joined(&["/my/bin", "/usr/bin"]),
+            &joined(&["/opt/n/bin", "/usr/bin"]),
+            false,
+        );
+        assert_eq!(own_first, joined(&["/my/bin", "/usr/bin", "/opt/n/bin"]));
+        assert_eq!(added, 1);
+    }
+
+    #[test]
+    fn merge_vars_fills_missing_without_overwriting_existing_or_ephemeral() {
+        let mut env = BTreeMap::from([("LANG".to_owned(), "C".to_owned())]);
+        let shell = BTreeMap::from([
+            ("LANG".to_owned(), "en_US.UTF-8".to_owned()),
+            ("NVM_DIR".to_owned(), "/home/u/.nvm".to_owned()),
+            ("LOCALIXD_HOME".to_owned(), "/bad".to_owned()),
+            ("SHLVL".to_owned(), "2".to_owned()),
+            ("PWD".to_owned(), "/elsewhere".to_owned()),
+        ]);
+        let added = merge_vars(&mut env, shell);
+        assert_eq!(added, 1);
+        assert_eq!(env["LANG"], "C");
+        assert_eq!(env["NVM_DIR"], "/home/u/.nvm");
+        assert!(!env.contains_key("LOCALIXD_HOME"));
+        assert!(!env.contains_key("SHLVL"));
+        assert!(!env.contains_key("PWD"));
     }
 }
