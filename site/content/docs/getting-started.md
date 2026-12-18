@@ -48,15 +48,14 @@ Open the app and sign in with GitHub or Google. Once it is set up, it asks once 
 
 ## On a server, or without the app
 
-A computer without the desktop app (a Linux server, a Mac you only reach over SSH) gets the same thing from three lines:
+A computer without the desktop app (a VPS, a dedicated server, a spare machine at home or a Mac you only reach over SSH) gets the same thing from two lines:
 
 ```sh
 curl -fsSL https://dl.localix.ai/install.sh | sh
-localixd login
 localixd remote on
 ```
 
-`localixd login` signs the computer in to your account and `localixd remote on` turns Remote Access on; `localixd remote off` and `localixd remote status` do what they say.
+The installer starts localixd and signs the computer in to your account. On a server with no desktop it prints a link and a code: open the link on any device where you are signed in and enter the code. On a desktop it opens the sign-in page instead. To sign in again later, run `localixd login --code`. `localixd remote on` turns Remote Access on; `localixd remote off` and `localixd remote status` do what they say.
 
 ## Open a project
 

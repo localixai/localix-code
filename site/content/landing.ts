@@ -18,11 +18,11 @@ const SHOTS = {
   board: 'The project’s board: cards in Backlog, Todo, Doing, Review and Done, with the agent’s chat beside it',
   git: 'Git beside the chat: the branch’s two changed files on the left and cart.ts’s diff in a tab, the agent’s promo code added to total()',
   chrome:
-    'A Kyoto trip ready for review beside the Localix Code chat in Chrome, with a garden suite for two and late check-in',
-  phone: 'Localix Code on an Android phone: the same chat, with the agent’s edits, the test run and the two changed files',
+    'A travel site’s cancellation rules in Chrome, with the Localix Code side panel explaining that a Suite booked 10 days out can still be cancelled for free and that today is the last day to move the dates for free',
+  phone: 'Localix Code on an Android phone: the same work session, with the agent’s edits, the test run and the two changed files',
   vscode: 'The same chat in VS Code: the explorer on the left, cart.ts with the agent’s edit in the centre, and the Localix Code chat in the Secondary Side Bar after it edited two files and ran the tests',
   computers:
-    'The Computers gallery in Localix Code: connected, offline and remote-access-off machines as cards with live project counts and quick Manage actions',
+    'The Computers page of Localix Code: two computers online, the MacBook Pro in use with its projects and a build server to switch to',
 };
 const shot = (name: keyof typeof SHOTS): Media => ({ kind: 'image', src: `/shots/${name}.webp`, alt: SHOTS[name], ...SHOT });
 
@@ -65,8 +65,8 @@ const CARDS: Card[] = [
   },
   {
     tag: 'Devices',
-    title: 'Start on the Mac, look in from your phone',
-    text: 'Sign in on another device and choose the machine: the agent keeps working where it runs, and the device you open catches up. Turn on Remote Access on the computer and every device signed in to your account reaches it, with no code; what passes between them is end-to-end encrypted.',
+    title: 'All your computers, every device',
+    text: 'Add each computer that runs your agents and switch between them in one window. Sign in on another device and the work is there: the agent keeps running where it runs, and what passes between devices is end-to-end encrypted.',
     links: [
       { href: `${DOCS}/devices`, label: 'Connect another device' },
       { href: `${DOCS}/sync`, label: 'How devices sync' },
@@ -77,8 +77,8 @@ const CARDS: Card[] = [
 
 const landing: LandingContent = {
   hero: {
-    title: { rest: 'Your coding agents on your machines' },
-    lede: 'Run Claude Code, Codex, Antigravity or any ACP agent on your own computer, and work with them from the Mac, a browser, Android, VS Code or Chrome. Your code stays on your machine.',
+    title: { rest: 'Start anywhere. Finish anywhere.' },
+    lede: 'Run Claude Code, Codex, Antigravity or any ACP agent on your own computers. Start a task on your Mac, answer the agent from your phone and review the changes in a browser, VS Code or Chrome.',
     under: 'Free and open source, MIT',
     links: [
       { label: 'Get started', href: `${DOCS}/getting-started` },
@@ -86,7 +86,7 @@ const landing: LandingContent = {
     ],
     picture: {
       src: '/shots/places.webp',
-      alt: 'Localix Code on the Mac, in VS Code and on an Android phone, on the same shop’s project, where the agent added a promo code, edited two files and ran the tests, and in Chrome beside a booking form the agent filled in',
+      alt: 'Localix Code on the Mac, in VS Code and on an Android phone, on the same shop’s project, where the agent added a promo code, edited two files and ran the tests, and in Chrome beside a travel site’s cancellation rules',
       width: 2400,
       height: 1500,
     },
@@ -98,7 +98,7 @@ const landing: LandingContent = {
       { name: 'Mac', text: 'Agents, terminals, files, diffs, Git and the project board in one window.', label: 'Download', href: '#start', image: { src: '/shots/window.webp', alt: SHOTS.window, ...SHOT } },
       { name: 'Web', text: 'The same window in any browser, connected to your computers.', label: 'Open code.localix.ai', href: 'https://code.localix.ai', image: { src: '/shots/computers.webp', alt: SHOTS.computers, ...SHOT } },
       { name: 'VS Code', text: 'An agent beside your code, your selection and a failed test.', label: 'Localix Code for VS Code', href: `${DOCS}/vscode`, image: { src: '/shots/vscode.webp', alt: SHOTS.vscode, ...PLACE } },
-      { name: 'Chrome', text: 'Ask about the page you are on, and let an agent work in it.', label: 'Localix Code for Chrome', href: `${DOCS}/chrome`, image: { src: '/shots/chrome.webp', alt: SHOTS.chrome, width: 1624, height: 1056 } },
+      { name: 'Chrome', text: 'Ask about the page you are on, and let an agent work in it.', label: 'Localix Code for Chrome', href: `${DOCS}/chrome`, image: { src: '/shots/chrome.webp', alt: SHOTS.chrome, ...SHOT } },
       { name: 'Android', text: 'Agents running on the phone itself, in Ubuntu inside the app.', label: 'Your Android as a server', href: `${DOCS}/android-server`, image: { src: '/shots/phone.webp', alt: SHOTS.phone, ...SHOT } },
     ],
   },
