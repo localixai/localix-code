@@ -1,6 +1,6 @@
 //! Implements [`localixd_mcp::Tools`] over [`PoolHandle`]: validates tool arguments, resolves
-//! the target computer (this machine or a remote machine over E2E Noise), executes the call, and
-//! evicts broken connections automatically.
+//! the target computer (this machine or a remote machine over E2E Noise) with its active working
+//! directory, executes the call, and evicts broken connections automatically.
 
 use std::fmt::Write as _;
 
@@ -9,7 +9,7 @@ use localixd_mcp::{Calling, Progress, Tool, ToolCall, ToolResult, Tools, Unknown
 
 use super::client::RpcCallError;
 use super::pool::{PoolHandle, Target};
-use super::{files, git, shell, terminals};
+use super::{files, shell, terminals, workspace};
 
 /// MCP tool provider backed by `localixd serve` and the Localix relay.
 pub(crate) struct DaemonTools {
@@ -44,6 +44,14 @@ impl DaemonTools {
                 Err(why) => ToolResult::error(why),
             });
         }
+        if let Invocation::UseWorkspace { project, path } = routed.invocation {
+            return Ok(
+                match workspace::use_workspace(&self.pool, routed.computer, project, path).await {
+                    Ok(result) => result,
+                    Err(error) => ToolResult::error(error.message),
+                },
+            );
+        }
         let target = match self.pool.resolve(routed.computer).await {
             Ok(target) => target,
             Err(why) => return Ok(ToolResult::error(why)),
@@ -77,7 +85,13 @@ async fn run_on(
     progress: Option<&Progress<'_>>,
 ) -> Result<ToolResult, RpcCallError> {
     match invocation {
-        Invocation::ListComputers => Ok(ToolResult::error("unexpected list_computers dispatch")),
+        Invocation::ListComputers | Invocation::UseWorkspace { .. } => {
+            Ok(ToolResult::error("unexpected workspace dispatch"))
+        }
+        Invocation::ListProjects => workspace::list_projects(target).await,
+        Invocation::SearchFiles { query, path, limit } => {
+            files::search(target, &query, path.as_deref(), limit).await
+        }
         Invocation::SystemInfo => Ok(ToolResult::text(format_system_info(target))),
         Invocation::Shell {
             command,
@@ -96,7 +110,7 @@ async fn run_on(
             new_text,
             replace_all,
         } => files::edit(target, &path, &old_text, &new_text, replace_all).await,
-        Invocation::ListDirectory { path } => files::list(target, &path).await,
+        Invocation::ListDirectory { path } => files::list(target, path.as_deref()).await,
         Invocation::TerminalOpen {
             cwd,
             command,
@@ -121,11 +135,6 @@ async fn run_on(
         } => terminals::read(target, &terminal_id, history, lines).await,
         Invocation::TerminalList => terminals::list(target).await,
         Invocation::TerminalClose { terminal_id } => terminals::close(target, &terminal_id).await,
-        Invocation::GitStatus { path } => git::status(target, &path).await,
-        Invocation::GitDiff { path, staged, base } => {
-            git::diff(target, &path, staged, base.as_deref()).await
-        }
-        Invocation::GitLog { path, limit } => git::log(target, &path, limit).await,
     }
 }
 
@@ -149,6 +158,9 @@ fn format_system_info(target: &Target) -> String {
     let _infallible = writeln!(out, "memory_mib: {mib}");
     if let Some(home) = &info.home {
         let _infallible = writeln!(out, "home: {home}");
+    }
+    if let Some(cwd) = &target.cwd {
+        let _infallible = writeln!(out, "active_cwd: {cwd}");
     }
     let _infallible = write!(out, "localixd: {}", info.daemon.version);
     out

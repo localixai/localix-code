@@ -1,5 +1,6 @@
-//! Remote E2E through the real in-process Localix Code relay (`Noise_IK`), live `access.toml`
-//! enforcement, and automatic `localixd serve` startup on a fresh home folder.
+//! Remote E2E through the real in-process Localix Code relay (`Noise_IK`), remote
+//! `use_workspace` context & per-computer `cwd` isolation, live `access.toml` enforcement, and
+//! automatic `localixd serve` startup on a fresh home folder.
 
 use std::path::Path;
 use std::time::Duration;
@@ -32,7 +33,6 @@ fn remote_machine_e2e_and_access_control_through_relay() {
     let remote_home = Home::new();
     serve::write_relay_by_account(&local_home, issuer.url(), &relay.url()).unwrap();
     serve::write_relay_by_account(&remote_home, issuer.url(), &relay.url()).unwrap();
-    std::fs::write(remote_home.path().join("machine.name"), "prod-box\n").unwrap();
     let _local_serve = Serve::start(bin, &local_home).unwrap();
     let _remote_serve = Serve::start(bin, &remote_home).unwrap();
     serve::sign_in(bin, &local_home, &issuer).unwrap();
@@ -44,6 +44,9 @@ fn remote_machine_e2e_and_access_control_through_relay() {
         .unwrap()
         .id();
     let remote_dir = tempfile::tempdir().unwrap();
+    let local_dir = tempfile::tempdir().unwrap();
+    std::fs::write(remote_dir.path().join("AGENTS.md"), "Remote prod rule.\n").unwrap();
+    std::fs::write(local_dir.path().join("local.txt"), "local-only\n").unwrap();
     let remote_file = remote_dir.path().join("remote.txt");
 
     let mut mcp = McpProc::spawn(local_home.path(), &[]);
@@ -51,50 +54,52 @@ fn remote_machine_e2e_and_access_control_through_relay() {
     assert!(!err, "{computers}");
     assert!(computers.contains(&remote_id), "{computers}");
 
+    let (ws, err) = mcp.call_tool(
+        "use_workspace",
+        &json!({
+            "computer": remote_id,
+            "path": remote_dir.path().display().to_string(),
+        }),
+    );
+    assert!(!err, "{ws}");
+    assert!(ws.contains("[remote]"), "{ws}");
+    assert!(ws.contains("Remote prod rule."), "{ws}");
+
+    // Relative paths and omitted `computer` now execute on `prod-box` inside `remote_dir`.
     let (written, err) = mcp.call_tool(
         "write_file",
         &json!({
-            "computer": remote_id,
-            "path": remote_file.display().to_string(),
+            "path": "remote.txt",
             "content": "encrypted-over-relay\n",
         }),
     );
     assert!(!err, "{written}");
+    assert!(written.contains("to remote.txt on "), "{written}");
     assert_eq!(
         std::fs::read_to_string(&remote_file).unwrap(),
         "encrypted-over-relay\n"
     );
 
-    let (sh, err) = mcp.call_tool(
-        "shell",
+    // One-off call on `local` does not switch the active computer or clobber remote cwd.
+    let (local_read, err) = mcp.call_tool(
+        "read_file",
         &json!({
-            "computer": remote_id,
-            "command": "cat remote.txt",
-            "cwd": remote_dir.path().display().to_string(),
+            "computer": "local",
+            "path": local_dir.path().join("local.txt").display().to_string(),
         }),
     );
+    assert!(!err, "{local_read}");
+    assert!(local_read.contains("local-only"), "{local_read}");
+
+    let (sh, err) = mcp.call_tool("shell", &json!({ "command": "cat remote.txt" }));
     assert!(!err, "{sh}");
-    assert!(sh.contains("exit code: 0"), "{sh}");
+    assert!(sh.contains("Exit code: 0"), "{sh}");
     assert!(sh.contains("encrypted-over-relay"), "{sh}");
 
-    assert_remote_access_denial(
-        bin,
-        &remote_home,
-        &mut mcp,
-        &remote_id,
-        remote_dir.path(),
-        &remote_file,
-    );
+    assert_remote_access_denial(bin, &remote_home, &mut mcp, &remote_id);
 }
 
-fn assert_remote_access_denial(
-    bin: &Path,
-    remote_home: &Home,
-    mcp: &mut McpProc,
-    remote_id: &str,
-    remote_dir: &Path,
-    remote_file: &Path,
-) {
+fn assert_remote_access_denial(bin: &Path, remote_home: &Home, mcp: &mut McpProc, remote_id: &str) {
     let access_path = remote_home.path().join("access.toml");
     let access = std::fs::read_to_string(&access_path).unwrap();
     let acct_id = access
@@ -121,7 +126,6 @@ fn assert_remote_access_denial(
             &json!({
                 "computer": remote_id,
                 "command": "echo nope",
-                "cwd": remote_dir.display().to_string(),
             }),
         );
         err
@@ -132,7 +136,7 @@ fn assert_remote_access_denial(
         "read_file",
         &json!({
             "computer": remote_id,
-            "path": remote_file.display().to_string(),
+            "path": "remote.txt",
         }),
     );
     assert!(!err, "read_file should still work: {still_read}");

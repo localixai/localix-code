@@ -18,21 +18,23 @@ pub const DEFAULT_TIMEOUT_SECS: u64 = 120;
 pub const MAX_TIMEOUT_SECS: u64 = 600;
 /// The most lines `read_file` returns when the call does not specify `limit`.
 pub const DEFAULT_READ_LINES: u64 = 2000;
+/// Default number of matches returned by `search_files`.
+pub const DEFAULT_SEARCH_LIMIT: u64 = 50;
+/// Maximum number of matches returned by `search_files`.
+pub const MAX_SEARCH_LIMIT: u64 = 200;
 /// Default terminal width in cells for interactive terminals.
 pub const DEFAULT_COLS: u64 = 120;
 /// Default terminal height in cells for interactive terminals.
 pub const DEFAULT_ROWS: u64 = 40;
 /// Default history lines read by `terminal_read`.
 pub const DEFAULT_TERMINAL_LINES: u64 = 200;
-/// Default number of commits returned by `git_log`.
-pub const DEFAULT_GIT_LOG_LIMIT: u64 = 20;
 
 /// Which set of tools the MCP server exposes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ToolSet {
-    /// Essential computer tools (`list_computers`, `shell`, files, `system_info`).
+    /// Essential computer tools (computers, projects/workspace, file search/read/write/edit, shell, system info).
     Core,
-    /// Core tools plus persistent interactive terminals and read-only git tools.
+    /// Core tools plus persistent interactive terminals managed by `localixd`.
     Full,
 }
 
@@ -59,7 +61,7 @@ pub enum WaitKind {
 /// A parsed tool invocation paired with its optional target computer name or device id.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RoutedInvocation {
-    /// Target computer name or device id (`None` means the default computer).
+    /// Target computer name or device id (`None` means the active computer).
     pub computer: Option<String>,
     /// The parsed tool invocation.
     pub invocation: Invocation,
@@ -70,18 +72,36 @@ pub struct RoutedInvocation {
 pub enum Invocation {
     /// List this computer and the account's other connected computers.
     ListComputers,
+    /// List pinned and recent projects known to `localixd`.
+    ListProjects,
+    /// Switch active computer/project/working directory and return orientation + instructions.
+    UseWorkspace {
+        /// Optional project name or path from `list_projects`.
+        project: Option<String>,
+        /// Optional directory path (absolute, `~`, or relative to current/project cwd).
+        path: Option<String>,
+    },
+    /// Fast filename search over a directory's warm index.
+    SearchFiles {
+        /// Filename substring/fuzzy query (empty returns shortest paths).
+        query: String,
+        /// Optional root folder; active working directory when absent.
+        path: Option<String>,
+        /// Maximum matches to return.
+        limit: u64,
+    },
     /// Run a one-shot command in the shell.
     Shell {
         /// The command line.
         command: String,
-        /// The working directory; the home directory when absent.
+        /// The working directory; the active working directory when absent.
         cwd: Option<String>,
         /// Maximum runtime in seconds.
         timeout_secs: u64,
     },
     /// Read a UTF-8 text file, numbered in line ranges.
     ReadFile {
-        /// File path.
+        /// File path (relative to the active working directory when not absolute).
         path: String,
         /// First 1-based line to return.
         offset: u64,
@@ -90,14 +110,14 @@ pub enum Invocation {
     },
     /// Write a file whole, creating missing parent directories.
     WriteFile {
-        /// File path.
+        /// File path (relative to the active working directory when not absolute).
         path: String,
         /// Whole new file content.
         content: String,
     },
     /// Replace exact text in a file.
     EditFile {
-        /// File path.
+        /// File path (relative to the active working directory when not absolute).
         path: String,
         /// Exact text to find.
         old_text: String,
@@ -108,14 +128,14 @@ pub enum Invocation {
     },
     /// List entries of a directory.
     ListDirectory {
-        /// Directory path.
-        path: String,
+        /// Directory path; active working directory when absent.
+        path: Option<String>,
     },
-    /// Describe the computer.
+    /// Describe the computer and its active working directory.
     SystemInfo,
     /// Open a persistent interactive terminal.
     TerminalOpen {
-        /// Working directory; home when absent.
+        /// Working directory; active working directory when absent.
         cwd: Option<String>,
         /// Optional command to run instead of the login shell.
         command: Option<String>,
@@ -159,27 +179,6 @@ pub enum Invocation {
     TerminalClose {
         /// Terminal id.
         terminal_id: String,
-    },
-    /// Read git repository status.
-    GitStatus {
-        /// Repository folder path.
-        path: String,
-    },
-    /// Read git unified diff patch.
-    GitDiff {
-        /// Repository folder path.
-        path: String,
-        /// Diff staged changes instead of the working tree.
-        staged: bool,
-        /// Optional base branch to diff commits against.
-        base: Option<String>,
-    },
-    /// Read recent git commits.
-    GitLog {
-        /// Repository folder path.
-        path: String,
-        /// Maximum number of commits.
-        limit: u64,
     },
 }
 
@@ -237,7 +236,7 @@ pub fn definitions(tools: ToolSet, multi_computer: bool) -> Vec<Tool> {
 fn with_computer(mut tool: Tool) -> Tool {
     let property = json!({
         "type": "string",
-        "description": "Target computer name or device id from `list_computers`. Omit to use the default computer.",
+        "description": "Target computer name or device id from `list_computers`. Omit to use the active computer.",
     });
     if let Some(properties) = tool
         .input_schema

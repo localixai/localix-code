@@ -1,5 +1,5 @@
 //! Extended MCP tool definitions (`--tools full`): persistent interactive terminals kept by
-//! `localixd` and read-only git inspection tools.
+//! `localixd`.
 
 use serde_json::json;
 
@@ -10,15 +10,9 @@ use crate::tool::{Effect, Tool};
 pub(crate) const EXTRA_INSTRUCTIONS: &str = "For long-running or interactive programs (REPLs, dev \
 servers, SSH, prompts), use `terminal_open`, `terminal_input`, `terminal_wait`, `terminal_read` \
 and `terminal_close` — these terminals stay alive in localixd and can also be viewed live from \
-Localix Code. Use `git_status`, `git_diff` and `git_log` to inspect repositories directly.";
+Localix Code.";
 
 pub(crate) fn definitions() -> Vec<Tool> {
-    let mut tools = terminal_tools();
-    tools.extend(git_tools());
-    tools
-}
-
-fn terminal_tools() -> Vec<Tool> {
     vec![
         terminal_open_tool(),
         terminal_input_tool(),
@@ -38,7 +32,7 @@ fn terminal_open_tool() -> Tool {
             `terminal_read` and `terminal_close`.",
         input_schema: schema(
             json!({
-                "cwd": path("Working directory. The home directory when absent."),
+                "cwd": path("Working directory. Active working directory when absent."),
                 "command": { "type": "string", "description": "Optional command line to run instead of the login shell." },
                 "cols": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "Width in columns. 120 when absent." },
                 "rows": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "Height in rows. 40 when absent." },
@@ -137,48 +131,4 @@ fn terminal_close_tool() -> Tool {
         effect: Effect::Changes,
         open_world: false,
     }
-}
-
-fn git_tools() -> Vec<Tool> {
-    vec![
-        Tool {
-            name: "git_status",
-            title: "Git status",
-            description: "Read the git branch, upstream ahead/behind counts, and staged, unstaged \
-                and untracked files of a repository.",
-            input_schema: schema(json!({ "path": path("Repository directory.") }), &["path"]),
-            effect: Effect::Reads,
-            open_world: false,
-        },
-        Tool {
-            name: "git_diff",
-            title: "Git diff",
-            description: "Read the unified diff of working-tree changes, staged changes, or \
-                commits since a base branch.",
-            input_schema: schema(
-                json!({
-                    "path": path("Repository directory."),
-                    "staged": { "type": "boolean", "description": "Show staged changes instead of working tree." },
-                    "base": { "type": "string", "description": "Optional branch name to diff against (cannot be combined with `staged`)." },
-                }),
-                &["path"],
-            ),
-            effect: Effect::Reads,
-            open_world: false,
-        },
-        Tool {
-            name: "git_log",
-            title: "Git log",
-            description: "Read recent commits in a git repository.",
-            input_schema: schema(
-                json!({
-                    "path": path("Repository directory."),
-                    "limit": { "type": "integer", "minimum": 1, "maximum": 200, "description": "Maximum commits to return. 20 when absent." },
-                }),
-                &["path"],
-            ),
-            effect: Effect::Reads,
-            open_world: false,
-        },
-    ]
 }

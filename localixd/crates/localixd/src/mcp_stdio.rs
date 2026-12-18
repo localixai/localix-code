@@ -5,11 +5,12 @@
 mod client;
 mod dispatch;
 mod files;
-mod git;
+mod instructions;
 mod pool;
 mod shell;
 mod stdio_loop;
 mod terminals;
+mod workspace;
 
 use std::collections::BTreeMap;
 use std::io::Write as _;
@@ -23,13 +24,17 @@ use localixd_transport::{CLIENT_MESSAGE_BYTES, Lines};
 
 use crate::log::Logger;
 use dispatch::DaemonTools;
-use pool::PoolHandle;
+use pool::{InitialWorkspace, PoolHandle};
 
 /// Command-line flags for `localixd mcp`.
 #[derive(Debug, Default, Clone)]
 pub struct McpFlags {
     /// Pin a default remote machine (name or 32-hex device id) when `computer` is omitted.
     pub machine: Option<String>,
+    /// Start in a named project from `list_projects` (resolved lazily on first call).
+    pub project: Option<String>,
+    /// Start in a directory path (relative to `--project` when set, else home/absolute).
+    pub cwd: Option<String>,
     /// Serve only this computer (omit `list_computers` and the `computer` parameter).
     pub local_only: bool,
     /// Tool set name (`core` or `full`).
@@ -43,6 +48,10 @@ pub struct McpConfig {
     pub home: PathBuf,
     /// Optional default target computer name or device id.
     pub default_machine: Option<String>,
+    /// Optional startup project name or path.
+    pub default_project: Option<String>,
+    /// Optional startup working directory path.
+    pub default_cwd: Option<String>,
     /// Whether to expose only this computer.
     pub local_only: bool,
     /// Active tool set.
@@ -108,7 +117,12 @@ pub async fn serve(
         instructions: catalog::instructions(config.tools, multi),
         extensions: Vec::new(),
     };
-    let pool = PoolHandle::start(config.home, config.default_machine, env, log);
+    let initial = InitialWorkspace {
+        machine: config.default_machine,
+        project: config.default_project,
+        cwd: config.default_cwd,
+    };
+    let pool = PoolHandle::start(config.home, initial, env, log);
     let tools = Arc::new(DaemonTools::new(pool, config.tools, multi));
     stdio_loop::run(info, tools, lines)
         .await
@@ -131,6 +145,8 @@ fn parse_flags(flags: McpFlags) -> Result<McpConfig, String> {
     Ok(McpConfig {
         home: PathBuf::new(),
         default_machine: flags.machine,
+        default_project: flags.project,
+        default_cwd: flags.cwd,
         local_only: flags.local_only,
         tools,
     })

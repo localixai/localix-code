@@ -1,13 +1,13 @@
-//! Single-owner actor pooling initialized ACP connections to the local `localixd serve` and to
-//! remote machines reached end-to-end encrypted through the Localix relay (P2, S6).
+//! Single-owner actor pooling initialized ACP connections and per-computer workspace context
+//! (`active_computer`, per-computer `cwd`, polite `projects/close`) over `localixd serve` and the
+//! Localix relay (P2, S6).
+
+mod dial;
 
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
 use std::path::PathBuf;
 
 use localixd_contracts::ext::machine::MachineInfoResult;
-use localixd_contracts::ext::machines::{AccountMachine, MachinesListResult};
-use localixd_transport::{CLIENT_MESSAGE_BYTES, Socket};
 use serde_json::json;
 use tokio::sync::{mpsc, oneshot};
 
@@ -20,7 +20,16 @@ const POOL_CHANNEL: usize = 64;
 /// Maximum cached remote machine connections (matches relay `machines_per_account`).
 const MAX_REMOTES: usize = 16;
 
-/// A resolved computer ready to handle tool calls.
+/// Startup workspace hints from CLI flags (`--machine`, `--project`, `--cwd`), applied lazily on
+/// the first tool call so `initialize` and `tools/list` never block on network or daemon startup.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct InitialWorkspace {
+    pub(crate) machine: Option<String>,
+    pub(crate) project: Option<String>,
+    pub(crate) cwd: Option<String>,
+}
+
+/// A resolved computer ready to handle tool calls, carrying its active working directory.
 #[derive(Clone, Debug)]
 pub(crate) struct Target {
     /// Device id when targeting a remote machine; `None` for this computer.
@@ -29,12 +38,35 @@ pub(crate) struct Target {
     pub(crate) client: ClientHandle,
     /// Cached machine metadata (`name`, `hostname`, `os`, `home`, etc.).
     pub(crate) info: MachineInfoResult,
+    /// Active working directory remembered for this computer, if set.
+    pub(crate) cwd: Option<String>,
+}
+
+impl Target {
+    /// Effective base directory for relative paths: active `cwd`, falling back to `home`.
+    #[must_use]
+    pub(crate) fn base_dir(&self) -> Option<&str> {
+        self.cwd.as_deref().or(self.info.home.as_deref())
+    }
+
+    /// Computer display name when targeting a remote machine; `None` for this computer.
+    #[must_use]
+    pub(crate) fn remote_label(&self) -> Option<&str> {
+        self.device_id.as_ref().map(|_| self.info.name.as_str())
+    }
 }
 
 enum PoolMsg {
     Resolve {
         computer: Option<String>,
+        apply_initial: bool,
         reply: oneshot::Sender<Result<Target, String>>,
+    },
+    CommitWorkspace {
+        device_id: Option<String>,
+        cwd: Option<String>,
+        opened_project: Option<String>,
+        reply: oneshot::Sender<Result<(), String>>,
     },
     ListComputers {
         reply: oneshot::Sender<Result<String, String>>,
@@ -44,7 +76,7 @@ enum PoolMsg {
     },
 }
 
-/// Handle to the connection pool actor.
+/// Handle to the connection pool & workspace context actor.
 #[derive(Clone, Debug)]
 pub(crate) struct PoolHandle {
     tx: mpsc::Sender<PoolMsg>,
@@ -55,43 +87,83 @@ impl PoolHandle {
     #[must_use]
     pub(crate) fn start(
         home: PathBuf,
-        default_machine: Option<String>,
+        initial: InitialWorkspace,
         env: BTreeMap<String, String>,
         log: Logger,
     ) -> Self {
         let (tx, rx) = mpsc::channel(POOL_CHANNEL);
+        let has_initial =
+            initial.machine.is_some() || initial.project.is_some() || initial.cwd.is_some();
         let state = PoolState {
             home,
-            default_machine,
+            initial: has_initial.then_some(initial),
             env,
             log,
             local: None,
             remotes: BTreeMap::new(),
+            active_computer: None,
+            cwds: BTreeMap::new(),
+            opened: BTreeMap::new(),
         };
         tokio::spawn(state.run(rx));
         Self { tx }
     }
 
-    /// Resolves `computer` (or the configured default) to a connected [`Target`].
-    pub(crate) async fn resolve(&self, computer: Option<String>) -> Result<Target, String> {
+    async fn ask<T>(
+        &self,
+        build: impl FnOnce(oneshot::Sender<Result<T, String>>) -> PoolMsg,
+    ) -> Result<T, String> {
         let (reply, rx) = oneshot::channel();
         self.tx
-            .send(PoolMsg::Resolve { computer, reply })
+            .send(build(reply))
             .await
             .map_err(|_closed| "localixd mcp pool stopped".to_owned())?;
         rx.await
             .map_err(|_closed| "localixd mcp pool stopped".to_owned())?
     }
 
+    /// Resolves `computer` (or the active computer), applying lazy startup flags first.
+    pub(crate) async fn resolve(&self, computer: Option<String>) -> Result<Target, String> {
+        self.ask(|reply| PoolMsg::Resolve {
+            computer,
+            apply_initial: true,
+            reply,
+        })
+        .await
+    }
+
+    /// Resolves `computer` for `use_workspace`, skipping lazy startup project/cwd when switching.
+    pub(crate) async fn resolve_for_switch(
+        &self,
+        computer: Option<String>,
+    ) -> Result<Target, String> {
+        self.ask(|reply| PoolMsg::Resolve {
+            computer,
+            apply_initial: false,
+            reply,
+        })
+        .await
+    }
+
+    /// Commits a workspace switch (active computer, optional cwd, optional opened project root).
+    pub(crate) async fn commit_workspace(
+        &self,
+        device_id: Option<String>,
+        cwd: Option<String>,
+        opened_project: Option<String>,
+    ) -> Result<(), String> {
+        self.ask(|reply| PoolMsg::CommitWorkspace {
+            device_id,
+            cwd,
+            opened_project,
+            reply,
+        })
+        .await
+    }
+
     /// Lists this computer and all connected remote computers of the signed-in account.
     pub(crate) async fn list_computers(&self) -> Result<String, String> {
-        let (reply, rx) = oneshot::channel();
-        self.tx
-            .send(PoolMsg::ListComputers { reply })
-            .await
-            .map_err(|_closed| "localixd mcp pool stopped".to_owned())?;
-        rx.await
-            .map_err(|_closed| "localixd mcp pool stopped".to_owned())?
+        self.ask(|reply| PoolMsg::ListComputers { reply }).await
     }
 
     /// Drops a dead cached connection so the next call dials afresh.
@@ -102,20 +174,36 @@ impl PoolHandle {
 
 struct PoolState {
     home: PathBuf,
-    default_machine: Option<String>,
+    initial: Option<InitialWorkspace>,
     env: BTreeMap<String, String>,
     log: Logger,
     local: Option<Target>,
     remotes: BTreeMap<String, Target>,
+    active_computer: Option<String>,
+    cwds: BTreeMap<Option<String>, String>,
+    opened: BTreeMap<Option<String>, String>,
 }
 
 impl PoolState {
     async fn run(mut self, mut rx: mpsc::Receiver<PoolMsg>) {
         while let Some(msg) = rx.recv().await {
             match msg {
-                PoolMsg::Resolve { computer, reply } => {
-                    let result = self.resolve(computer).await;
+                PoolMsg::Resolve {
+                    computer,
+                    apply_initial,
+                    reply,
+                } => {
+                    let result = self.resolve(computer, apply_initial).await;
                     let _gone = reply.send(result);
+                }
+                PoolMsg::CommitWorkspace {
+                    device_id,
+                    cwd,
+                    opened_project,
+                    reply,
+                } => {
+                    self.commit_workspace(device_id.as_deref(), cwd, opened_project);
+                    let _gone = reply.send(Ok(()));
                 }
                 PoolMsg::ListComputers { reply } => {
                     let result = self.list_computers().await;
@@ -131,173 +219,129 @@ impl PoolState {
         }
     }
 
+    fn commit_workspace(
+        &mut self,
+        device_id: Option<&str>,
+        cwd: Option<String>,
+        opened_project: Option<String>,
+    ) {
+        self.initial = None;
+        let key = device_id.map(str::to_owned);
+        self.active_computer.clone_from(&key);
+        if let Some(dir) = cwd {
+            self.cwds.insert(key.clone(), dir);
+        }
+        if let Some(root) = opened_project {
+            let previous = self.opened.insert(key, root.clone());
+            if let Some(old_root) = previous
+                && old_root != root
+                && let Some(target) = self.cached_target(device_id)
+            {
+                target
+                    .client
+                    .fire("_ai.localix/projects/close", json!({ "path": old_root }));
+            }
+        }
+    }
+
+    fn cached_target(&self, device_id: Option<&str>) -> Option<&Target> {
+        match device_id {
+            None => self.local.as_ref(),
+            Some(id) => self.remotes.get(id),
+        }
+    }
+
+    fn with_cwd(&self, mut target: Target) -> Target {
+        target.cwd = self.cwds.get(&target.device_id).cloned();
+        target
+    }
+
+    async fn apply_initial(&mut self) -> Result<(), String> {
+        let Some(init) = self.initial.take() else {
+            return Ok(());
+        };
+        let target = self.resolve_machine(init.machine).await?;
+        let device_id = target.device_id.clone();
+        self.active_computer.clone_from(&device_id);
+        let (chosen, opened) = dial::resolve_initial_dir(&target, init.project, init.cwd).await?;
+        if let Some(root) = opened {
+            self.opened.insert(device_id.clone(), root);
+        }
+        if let Some(dir) = chosen {
+            self.cwds.insert(device_id, dir);
+        }
+        Ok(())
+    }
+
+    async fn resolve(
+        &mut self,
+        asked: Option<String>,
+        apply_initial: bool,
+    ) -> Result<Target, String> {
+        if apply_initial && self.initial.is_some() {
+            self.apply_initial().await?;
+        } else if !apply_initial && asked.is_none() {
+            if let Some(machine) = self.initial.as_mut().and_then(|init| init.machine.take()) {
+                let target = self.resolve_machine(Some(machine)).await?;
+                self.active_computer.clone_from(&target.device_id);
+            }
+            self.initial = None;
+        }
+        let target = match asked {
+            Some(name) => self.resolve_machine(Some(name)).await?,
+            None => match self.active_computer.clone() {
+                None => self.ensure_local().await?,
+                Some(id) => self.resolve_machine(Some(id)).await?,
+            },
+        };
+        Ok(self.with_cwd(target))
+    }
+
     async fn ensure_local(&mut self) -> Result<Target, String> {
         if let Some(target) = &self.local
             && target.client.is_alive()
         {
             return Ok(target.clone());
         }
-        let socket = self.home.join("daemon.sock");
-        let lines = crate::autostart::reach(
-            &self.home,
-            &socket,
-            crate::autostart::LOCAL_URL,
-            &self.env,
-            self.log,
-        )
-        .await
-        .ok_or_else(|| "could not reach or start localixd serve".to_owned())?;
-        let client = ClientHandle::connect(lines)
-            .await
-            .map_err(|error| format!("localixd handshake failed: {}", error.message))?;
-        let info: MachineInfoResult = client
-            .call_typed("_ai.localix/machine/info", json!({}))
-            .await
-            .map_err(|error| format!("could not read local machine info: {}", error.message))?;
-        let target = Target {
-            device_id: None,
-            client,
-            info,
-        };
+        let target = dial::dial_local(&self.home, &self.env, self.log).await?;
         self.local = Some(target.clone());
         Ok(target)
     }
 
-    async fn resolve(&mut self, asked: Option<String>) -> Result<Target, String> {
+    async fn resolve_machine(&mut self, asked: Option<String>) -> Result<Target, String> {
         let local = self.ensure_local().await?;
-        let wanted = asked.or_else(|| self.default_machine.clone());
-        let Some(name) = wanted else {
+        let Some(name) = asked else {
             return Ok(local);
         };
-        if matches_local(&name, &local.info) {
+        if dial::matches_local(&name, &local.info) {
             return Ok(local);
         }
-        let machines = self.remote_machines(&local.client).await?;
-        let picked = pick_machine(&name, &machines, &local.info)?;
+        let machines = dial::remote_machines(&local.client).await?;
+        let picked = dial::pick_machine(&name, &machines, &local.info)?;
         let id = picked.device.as_str().to_owned();
         if let Some(cached) = self.remotes.get(&id)
             && cached.client.is_alive()
         {
             return Ok(cached.clone());
         }
-        self.dial_remote(&id, &picked.name).await
-    }
-
-    async fn dial_remote(&mut self, device_id: &str, name: &str) -> Result<Target, String> {
-        let socket = self.home.join("daemon.sock");
-        let url = format!("{}?machine={device_id}", crate::autostart::LOCAL_URL);
-        let lines = Socket::connect_to(&socket, &url, CLIENT_MESSAGE_BYTES)
-            .await
-            .map_err(|error| format!("could not reach `{name}` through localixd: {error}"))?;
-        let client = ClientHandle::connect(lines)
-            .await
-            .map_err(|error| format!("could not connect to `{name}`: {}", error.message))?;
-        let info: MachineInfoResult = client
-            .call_typed("_ai.localix/machine/info", json!({}))
-            .await
-            .map_err(|error| format!("could not read info of `{name}`: {}", error.message))?;
+        let target = dial::dial_remote(&self.home, &id, &picked.name).await?;
         if self.remotes.len() >= MAX_REMOTES
             && let Some(oldest) = self.remotes.keys().next().cloned()
         {
             let _evicted = self.remotes.remove(&oldest);
         }
-        let target = Target {
-            device_id: Some(device_id.to_owned()),
-            client,
-            info,
-        };
-        self.remotes.insert(device_id.to_owned(), target.clone());
+        self.remotes.insert(id, target.clone());
         Ok(target)
-    }
-
-    async fn remote_machines(&self, local: &ClientHandle) -> Result<Vec<AccountMachine>, String> {
-        let result: MachinesListResult = local
-            .call_typed("_ai.localix/machines/list", json!({}))
-            .await
-            .map_err(|error| error.message)?;
-        Ok(result.machines)
     }
 
     async fn list_computers(&mut self) -> Result<String, String> {
         let local = self.ensure_local().await?;
-        let mut out = String::new();
-        let _infallible = writeln!(
-            out,
-            "{} ({}) — this computer (hostname: {})",
-            local.info.name.as_str(),
-            local.info.os,
-            local.info.hostname
-        );
-        match self.remote_machines(&local.client).await {
-            Ok(machines) if machines.is_empty() => {
-                out.push_str("No other computers of this account are online right now.");
-            }
-            Ok(machines) => {
-                for machine in machines {
-                    let _infallible = writeln!(
-                        out,
-                        "{} — online (hostname: {}, id: {}, localixd {})",
-                        machine.name, machine.hostname, machine.device, machine.version
-                    );
-                }
-                if out.ends_with('\n') {
-                    let _popped = out.pop();
-                }
-            }
-            Err(why) => {
-                let _infallible = write!(out, "Other computers unavailable: {why}");
-            }
-        }
-        Ok(out)
-    }
-}
-
-fn matches_local(wanted: &str, info: &MachineInfoResult) -> bool {
-    wanted.eq_ignore_ascii_case("local")
-        || wanted.eq_ignore_ascii_case("this")
-        || wanted.eq_ignore_ascii_case(info.name.as_str())
-        || wanted.eq_ignore_ascii_case(&info.hostname)
-}
-
-fn pick_machine<'a>(
-    wanted: &str,
-    machines: &'a [AccountMachine],
-    local: &MachineInfoResult,
-) -> Result<&'a AccountMachine, String> {
-    if let Some(exact) = machines.iter().find(|m| m.device.as_str() == wanted) {
-        return Ok(exact);
-    }
-    let by_name: Vec<&AccountMachine> = machines
-        .iter()
-        .filter(|m| {
-            m.name.eq_ignore_ascii_case(wanted)
-                || m.hostname.eq_ignore_ascii_case(wanted)
-                || (wanted.len() >= 8 && m.device.as_str().starts_with(wanted))
-        })
-        .collect();
-    match by_name.as_slice() {
-        [one] => Ok(one),
-        [] => {
-            let mut names = vec![format!("{} (this computer)", local.name.as_str())];
-            names.extend(
-                machines
-                    .iter()
-                    .map(|m| format!("{} ({})", m.name, m.device)),
-            );
-            Err(format!(
-                "no connected computer matches `{wanted}`; available: {}",
-                names.join(", ")
-            ))
-        }
-        many => {
-            let list: Vec<String> = many
-                .iter()
-                .map(|m| format!("{} ({})", m.name, m.device))
-                .collect();
-            Err(format!(
-                "`{wanted}` matches several computers; pass the device id: {}",
-                list.join(", ")
-            ))
-        }
+        let remotes = dial::remote_machines(&local.client).await;
+        Ok(dial::format_computers(
+            &local.info,
+            remotes,
+            self.active_computer.as_deref(),
+            &self.cwds,
+        ))
     }
 }

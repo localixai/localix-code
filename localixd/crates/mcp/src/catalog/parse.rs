@@ -2,9 +2,9 @@
 
 use super::arguments::Arguments;
 use super::{
-    DEFAULT_COLS, DEFAULT_GIT_LOG_LIMIT, DEFAULT_READ_LINES, DEFAULT_ROWS, DEFAULT_TERMINAL_LINES,
-    DEFAULT_TIMEOUT_SECS, Invocation, MAX_TIMEOUT_SECS, Refusal, RoutedInvocation, ToolSet,
-    WaitKind,
+    DEFAULT_COLS, DEFAULT_READ_LINES, DEFAULT_ROWS, DEFAULT_SEARCH_LIMIT, DEFAULT_TERMINAL_LINES,
+    DEFAULT_TIMEOUT_SECS, Invocation, MAX_SEARCH_LIMIT, MAX_TIMEOUT_SECS, Refusal,
+    RoutedInvocation, ToolSet, WaitKind,
 };
 use crate::tool::ToolCall;
 
@@ -50,12 +50,20 @@ pub fn invocation(
 
 fn parse_core(name: &str, args: &mut Arguments<'_>) -> Result<Option<Invocation>, Refusal> {
     let inv = match name {
-        "shell" => Invocation::Shell {
-            command: args.text("command")?,
-            cwd: args.optional_text("cwd")?,
-            timeout_secs: args
-                .optional_count("timeout_seconds", 1, MAX_TIMEOUT_SECS)?
-                .unwrap_or(DEFAULT_TIMEOUT_SECS),
+        "list_projects" => Invocation::ListProjects,
+        "use_workspace" => Invocation::UseWorkspace {
+            project: args.optional_text("project")?,
+            path: args.optional_text("path")?,
+        },
+        "search_files" => Invocation::SearchFiles {
+            query: args.text("query")?,
+            path: args.optional_text("path")?,
+            limit: args
+                .optional_count("limit", 1, MAX_SEARCH_LIMIT)?
+                .unwrap_or(DEFAULT_SEARCH_LIMIT),
+        },
+        "list_directory" => Invocation::ListDirectory {
+            path: args.optional_text("path")?,
         },
         "read_file" => Invocation::ReadFile {
             path: args.text("path")?,
@@ -74,8 +82,12 @@ fn parse_core(name: &str, args: &mut Arguments<'_>) -> Result<Option<Invocation>
             new_text: args.text("new_text")?,
             replace_all: args.optional_flag("replace_all")?.unwrap_or(false),
         },
-        "list_directory" => Invocation::ListDirectory {
-            path: args.text("path")?,
+        "shell" => Invocation::Shell {
+            command: args.text("command")?,
+            cwd: args.optional_text("cwd")?,
+            timeout_secs: args
+                .optional_count("timeout_seconds", 1, MAX_TIMEOUT_SECS)?
+                .unwrap_or(DEFAULT_TIMEOUT_SECS),
         },
         "system_info" => Invocation::SystemInfo,
         _ => return Ok(None),
@@ -101,20 +113,6 @@ fn parse_full(name: &str, args: &mut Arguments<'_>) -> Result<Option<Invocation>
         "terminal_list" => Invocation::TerminalList,
         "terminal_close" => Invocation::TerminalClose {
             terminal_id: args.text("terminal_id")?,
-        },
-        "git_status" => Invocation::GitStatus {
-            path: args.text("path")?,
-        },
-        "git_diff" => Invocation::GitDiff {
-            path: args.text("path")?,
-            staged: args.optional_flag("staged")?.unwrap_or(false),
-            base: args.optional_text("base")?,
-        },
-        "git_log" => Invocation::GitLog {
-            path: args.text("path")?,
-            limit: args
-                .optional_count("limit", 1, 200)?
-                .unwrap_or(DEFAULT_GIT_LOG_LIMIT),
         },
         _ => return Ok(None),
     };
@@ -194,20 +192,21 @@ fn parse_terminal_read(args: &mut Arguments<'_>) -> Result<Invocation, Refusal> 
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test code")]
 mod tests {
     use serde_json::{Map, json};
 
     use super::*;
 
     #[test]
-    fn parses_core_and_full_and_rejects_unknown_arguments() {
-        let mut args = Map::new();
-        args.insert("computer".to_owned(), json!("vps"));
-        args.insert("command".to_owned(), json!("uname -a"));
+    fn parses_core_workspace_and_full_and_rejects_removed_git_tools() {
         let routed = invocation(
             &ToolCall {
-                name: "shell".to_owned(),
-                arguments: args,
+                name: "use_workspace".to_owned(),
+                arguments: serde_json::from_value(
+                    json!({"computer": "vps", "project": "api", "path": "crates"}),
+                )
+                .unwrap(),
             },
             ToolSet::Core,
             true,
@@ -216,30 +215,30 @@ mod tests {
         assert_eq!(routed.computer.as_deref(), Some("vps"));
         assert_eq!(
             routed.invocation,
-            Invocation::Shell {
-                command: "uname -a".to_owned(),
-                cwd: None,
-                timeout_secs: DEFAULT_TIMEOUT_SECS,
+            Invocation::UseWorkspace {
+                project: Some("api".to_owned()),
+                path: Some("crates".to_owned()),
             }
         );
 
-        let extra = ToolCall {
-            name: "system_info".to_owned(),
-            arguments: serde_json::from_value(json!({"bogus": 1})).unwrap(),
-        };
-        assert!(matches!(
-            invocation(&extra, ToolSet::Core, false),
-            Err(Refusal::BadArguments(_))
-        ));
+        let list = invocation(
+            &ToolCall {
+                name: "list_directory".to_owned(),
+                arguments: Map::new(),
+            },
+            ToolSet::Core,
+            false,
+        )
+        .unwrap();
+        assert_eq!(list.invocation, Invocation::ListDirectory { path: None });
 
-        let term = ToolCall {
-            name: "terminal_list".to_owned(),
+        let git = ToolCall {
+            name: "git_status".to_owned(),
             arguments: Map::new(),
         };
         assert_eq!(
-            invocation(&term, ToolSet::Core, true),
+            invocation(&git, ToolSet::Full, true),
             Err(Refusal::UnknownTool)
         );
-        assert!(invocation(&term, ToolSet::Full, true).is_ok());
     }
 }

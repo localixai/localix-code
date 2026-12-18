@@ -1,11 +1,15 @@
 //! One-shot `shell` tool executed through `localixd`'s `_ai.localix/terminals/*`: respects
-//! `terminals.shell` in `access.toml`, kills the entire process group on timeout or cancellation
-//! via an RAII drop guard, strips ANSI via `libghostty-vt`, and emits 5-second progress updates
-//! when requested.
+//! `terminals.shell` in `access.toml`, runs in the active working directory by default, kills the
+//! entire process group on timeout or cancellation via an RAII drop guard, strips ANSI via
+//! `libghostty-vt`, formats output with repeat collapsing and asymmetric head/tail limits, and
+//! emits 5-second progress updates when requested.
+
+use std::time::Instant;
 
 use localixd_contracts::ext::terminal_read::{TerminalsTextResult, TerminalsWaitResult};
 use localixd_contracts::ext::terminals::TerminalsOpenResult;
-use localixd_mcp::text::{last_non_empty_line, resolve_path, truncate_output};
+use localixd_mcp::output::format_shell_report;
+use localixd_mcp::text::{last_non_empty_line, resolve_path, shown_path};
 use localixd_mcp::{Progress, ToolResult};
 use serde_json::json;
 
@@ -69,19 +73,21 @@ pub(crate) async fn run(
     progress: Option<&Progress<'_>>,
 ) -> Result<ToolResult, RpcCallError> {
     let dir = match cwd {
-        Some(raw) => match resolve_path(raw, target.info.home.as_deref()) {
+        Some(raw) => match resolve_path(raw, target.base_dir(), target.info.home.as_deref()) {
             Ok(path) => path,
             Err(why) => return Ok(ToolResult::error(why)),
         },
-        None => match &target.info.home {
-            Some(home) => home.clone(),
+        None => match target.base_dir() {
+            Some(base) => base.to_owned(),
             None => {
                 return Ok(ToolResult::error(
-                    "the computer did not report a home directory: pass `cwd` explicitly",
+                    "no active working directory or home directory: call `use_workspace` or pass \
+                     `cwd` explicitly",
                 ));
             }
         },
     };
+    let started = Instant::now();
     let opened: TerminalsOpenResult = target
         .client
         .call_typed(
@@ -99,16 +105,17 @@ pub(crate) async fn run(
     let wait_outcome = wait_for_exit(&target.client, &id, timeout_secs, progress).await?;
     let output = read_output(&target.client, &id).await?;
     guard.close().await;
-    let body = truncate_output(&output);
-    if let Some(code) = wait_outcome {
-        Ok(ToolResult::text(format_result(code, &body)))
+    let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+    let shown = shown_path(&dir, target.base_dir());
+    let dir_label = match target.remote_label() {
+        Some(host) => format!("{shown} (on {host})"),
+        None => shown,
+    };
+    let report = format_shell_report(wait_outcome, elapsed_ms, &dir_label, &output, timeout_secs);
+    if wait_outcome.is_some() {
+        Ok(ToolResult::text(report))
     } else {
-        let mut msg = format!("command timed out after {timeout_secs}s and was terminated");
-        if !body.is_empty() {
-            msg.push('\n');
-            msg.push_str(&body);
-        }
-        Ok(ToolResult::error(msg))
+        Ok(ToolResult::error(report))
     }
 }
 
@@ -172,12 +179,4 @@ async fn read_output(client: &ClientHandle, terminal_id: &str) -> Result<String,
         )
         .await?;
     Ok(text.text)
-}
-
-fn format_result(exit_code: i64, output: &str) -> String {
-    if output.is_empty() {
-        format!("exit code: {exit_code}")
-    } else {
-        format!("exit code: {exit_code}\n{output}")
-    }
 }

@@ -7,13 +7,23 @@ Every change a person who runs localixd would notice. The format is
 ## [Unreleased]
 
 ### Added
-- `localixd mcp [--machine <machine>] [--local-only] [--tools <core|full>]`: a Model Context
-  Protocol server over stdio (supporting both the stateless `2026-07-28` revision and legacy
-  revisions back to `2024-11-05`) that exposes this computer and every other computer of the
-  signed-in account end-to-end encrypted through `localixd serve` and the Localix relay. Exposes
-  `list_computers`, `shell`, `read_file`, `write_file`, `edit_file`, `list_directory` and
-  `system_info` by default, plus persistent interactive terminals and read-only git inspection with
-  `--tools full`, enforced by each machine's `access.toml`.
+- `localixd mcp [--machine <machine>] [--project <project>] [--cwd <path>] [--local-only] [--tools <core|full>]`:
+  a Model Context Protocol server over stdio (supporting both the stateless `2026-07-28` revision
+  and legacy revisions back to `2024-11-05`) that exposes this computer and every other computer of
+  the signed-in account end-to-end encrypted through `localixd serve` and the Localix relay. Keeps
+  per-computer workspace context (`list_computers`, `list_projects`, `use_workspace` with a git
+  summary, directory preview and hierarchical project instructions with `@path` imports,
+  `search_files`, `list_directory`, `read_file`, `write_file`, `edit_file`, `shell` and
+  `system_info`), plus persistent interactive terminals with `--tools full`, enforced by each
+  machine's `access.toml`.
+
+### Fixed
+- Session listings now sort by parsed UTC timestamp across heterogeneous ISO-8601 precisions and
+  offsets (leaving sessions without a timestamp last instead of stamping the current time), keep
+  `updatedAt` unchanged on `_ai.localix/session/rename`, watch external session directories for
+  built-in adapters (`sessionsAt` in `adapters.json`), and resolve last-activity timestamps from
+  session JSONL tails via declarative `turns.activity` paths so non-activity file writes do not
+  promote stale sessions.
 
 ## [0.11.3] - 2026-12-18
 

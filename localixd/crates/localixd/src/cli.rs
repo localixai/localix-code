@@ -31,7 +31,7 @@ pub enum Command {
         /// Another machine of the account, reached through `localixd serve`.
         machine: Option<String>,
     },
-    /// `mcp [--machine <machine>] [--local-only] [--tools <core|full>]`.
+    /// `mcp [--machine <machine>] [--project <project>] [--cwd <path>] [--local-only] [--tools <core|full>]`.
     Mcp(crate::mcp_stdio::McpFlags),
     /// `stop`.
     Stop,

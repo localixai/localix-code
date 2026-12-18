@@ -1,15 +1,17 @@
-//! File MCP tools (`read_file`, `write_file`, `edit_file`, `list_directory`) mapped onto
-//! `_ai.localix/files/*`, preserving `localixd`'s folder grants (`access.toml`) and optimistic
-//! CAS writes (`FILE_CONFLICT`).
+//! File MCP tools (`search_files`, `list_directory`, `read_file`, `write_file`, `edit_file`)
+//! mapped onto `_ai.localix/files/*`, resolving relative paths against the target computer's
+//! active working directory and preserving `access.toml` grants and optimistic CAS writes.
 
 use std::fmt::Write as _;
 
 use localixd_contracts::ext::files::{
-    FILE_CONFLICT, FileKind, FilesListResult, FilesReadResult, FilesWriteResult,
+    FILE_CONFLICT, FileKind, FilesListResult, FilesReadResult, FilesSearchResult, FilesWriteResult,
+    MatchKind,
 };
 use localixd_contracts::wire::Open;
 use localixd_mcp::ToolResult;
-use localixd_mcp::text::{apply_edit, format_lines, resolve_path, split_parent};
+use localixd_mcp::edit::apply_edit;
+use localixd_mcp::text::{format_lines, resolve_path, shown_path, split_parent};
 use serde_json::json;
 
 use super::client::RpcCallError;
@@ -18,14 +20,51 @@ use super::pool::Target;
 /// Maximum directory entries printed to the model.
 const MAX_LIST_SHOW: usize = 2000;
 
+pub(crate) async fn search(
+    target: &Target,
+    query: &str,
+    raw_path: Option<&str>,
+    limit: u64,
+) -> Result<ToolResult, RpcCallError> {
+    let root = match resolve_dir(target, raw_path) {
+        Ok(dir) => dir,
+        Err(why) => return Ok(ToolResult::error(why)),
+    };
+    let answer: FilesSearchResult = target
+        .client
+        .call_typed(
+            "_ai.localix/files/search",
+            json!({ "root": root, "query": query, "limit": limit }),
+        )
+        .await?;
+    if answer.matches.is_empty() {
+        return Ok(ToolResult::text("(no matching files)"));
+    }
+    let mut out = String::new();
+    for item in &answer.matches {
+        let slash = matches!(item.kind, Open::Known(MatchKind::Dir));
+        if slash {
+            let _infallible = writeln!(out, "{}/", item.path);
+        } else {
+            let _infallible = writeln!(out, "{}", item.path);
+        }
+    }
+    if answer.truncated {
+        out.push_str("[... index truncated at 200,000 files; pass a narrower `path` ...]");
+    } else if out.ends_with('\n') {
+        let _popped = out.pop();
+    }
+    Ok(ToolResult::text(out))
+}
+
 pub(crate) async fn read(
     target: &Target,
     raw_path: &str,
     offset: u64,
     limit: u64,
 ) -> Result<ToolResult, RpcCallError> {
-    let (root, name) = match resolve_entry(target, raw_path) {
-        Ok(pair) => pair,
+    let (root, name, _abs) = match resolve_entry(target, raw_path) {
+        Ok(triple) => triple,
         Err(why) => return Ok(ToolResult::error(why)),
     };
     let answer: FilesReadResult = target
@@ -60,8 +99,8 @@ pub(crate) async fn write(
     raw_path: &str,
     content: &str,
 ) -> Result<ToolResult, RpcCallError> {
-    let (root, name) = match resolve_entry(target, raw_path) {
-        Ok(pair) => pair,
+    let (root, name, abs) = match resolve_entry(target, raw_path) {
+        Ok(triple) => triple,
         Err(why) => return Ok(ToolResult::error(why)),
     };
     let existing = target
@@ -103,8 +142,12 @@ pub(crate) async fn write(
         }
         Err(error) => return Ok(ToolResult::error(error.message)),
     };
+    let shown = shown_path(&abs, target.base_dir());
+    let where_on = target
+        .remote_label()
+        .map_or(String::new(), |host| format!(" on {host}"));
     Ok(ToolResult::text(format!(
-        "wrote {} bytes to {root}/{name}",
+        "wrote {} bytes to {shown}{where_on}",
         i64::from(written.size)
     )))
 }
@@ -116,8 +159,8 @@ pub(crate) async fn edit(
     new_text: &str,
     replace_all: bool,
 ) -> Result<ToolResult, RpcCallError> {
-    let (root, name) = match resolve_entry(target, raw_path) {
-        Ok(pair) => pair,
+    let (root, name, abs) = match resolve_entry(target, raw_path) {
+        Ok(triple) => triple,
         Err(why) => return Ok(ToolResult::error(why)),
     };
     let read: FilesReadResult = target
@@ -153,9 +196,13 @@ pub(crate) async fn edit(
             }),
         )
         .await;
+    let shown = shown_path(&abs, target.base_dir());
+    let where_on = target
+        .remote_label()
+        .map_or(String::new(), |host| format!(" on {host}"));
     match written {
         Ok(done) => Ok(ToolResult::text(format!(
-            "replaced {count} occurrence(s) in {root}/{name} ({} bytes)",
+            "replaced {count} occurrence(s) in {shown}{where_on} ({} bytes)",
             i64::from(done.size)
         ))),
         Err(error) if error.code == Some(i64::from(FILE_CONFLICT)) => Ok(ToolResult::error(
@@ -165,8 +212,11 @@ pub(crate) async fn edit(
     }
 }
 
-pub(crate) async fn list(target: &Target, raw_path: &str) -> Result<ToolResult, RpcCallError> {
-    let abs = match resolve_path(raw_path, target.info.home.as_deref()) {
+pub(crate) async fn list(
+    target: &Target,
+    raw_path: Option<&str>,
+) -> Result<ToolResult, RpcCallError> {
+    let abs = match resolve_dir(target, raw_path) {
         Ok(path) => path,
         Err(why) => return Ok(ToolResult::error(why)),
     };
@@ -214,9 +264,21 @@ pub(crate) async fn list(target: &Target, raw_path: &str) -> Result<ToolResult, 
     Ok(ToolResult::text(out))
 }
 
-fn resolve_entry(target: &Target, raw_path: &str) -> Result<(String, String), String> {
-    let abs = resolve_path(raw_path, target.info.home.as_deref())?;
-    split_parent(&abs).ok_or_else(|| format!("`{raw_path}` is a root directory, not a file"))
+fn resolve_dir(target: &Target, raw_path: Option<&str>) -> Result<String, String> {
+    match raw_path {
+        Some(raw) => resolve_path(raw, target.base_dir(), target.info.home.as_deref()),
+        None => target.base_dir().map(str::to_owned).ok_or_else(|| {
+            "no active working directory or home directory: call `use_workspace` or pass `path`"
+                .to_owned()
+        }),
+    }
+}
+
+fn resolve_entry(target: &Target, raw_path: &str) -> Result<(String, String, String), String> {
+    let abs = resolve_path(raw_path, target.base_dir(), target.info.home.as_deref())?;
+    let (parent, name) = split_parent(&abs)
+        .ok_or_else(|| format!("`{raw_path}` is a root directory, not a file"))?;
+    Ok((parent, name, abs))
 }
 
 /// Walks up from `dir` to find an existing ancestor folder and creates the missing suffix with

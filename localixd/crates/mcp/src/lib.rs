@@ -4,8 +4,11 @@
 //! message in and writes what comes back.
 
 pub mod catalog;
+pub mod edit;
 pub mod error;
+pub mod instructions;
 pub mod message;
+pub mod output;
 pub mod serve;
 pub mod text;
 pub mod tool;

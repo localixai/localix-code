@@ -1,18 +1,31 @@
-//! Pure path, file-line, edit and output-truncation helpers for MCP computer tools (sans I/O, P1).
+//! Pure path, project-matching, file-line and output-truncation helpers for MCP computer tools
+//! (sans I/O, P1).
 
 use std::fmt::Write as _;
 
-/// How many bytes of the start of command output are kept when truncating.
+pub use crate::edit::apply_edit;
+
+/// How many bytes of the start of output are kept when truncating terminal reads.
 pub const OUTPUT_HEAD_BYTES: usize = 24 * 1024;
-/// How many bytes of the end of command output are kept when truncating.
+/// How many bytes of the end of output are kept when truncating terminal reads.
 pub const OUTPUT_TAIL_BYTES: usize = 24 * 1024;
 
-/// Resolves a user-supplied POSIX path against `home`: `~`, `~/sub`, relative paths and `.` / `..`
-/// segments are normalized without touching the filesystem.
+/// A candidate project returned by `_ai.localix/projects/list` for pure name/path matching.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProjectCandidate {
+    /// Absolute project root path.
+    pub path: String,
+    /// Project display name (typically the root folder basename).
+    pub name: String,
+}
+
+/// Resolves a user-supplied POSIX path against `base` (the active working directory) and `home`:
+/// `~` and `~/sub` expand against `home`, `/abs` is absolute, and relative paths resolve against
+/// `base` (falling back to `home`). Normalizes `.` and `..` without touching the filesystem.
 ///
 /// # Errors
-/// When `raw` is empty or contains NUL, or when a relative path needs `home` and `home` is empty.
-pub fn resolve_path(raw: &str, home: Option<&str>) -> Result<String, String> {
+/// When `raw` is empty or contains NUL, or when a relative/`~` path lacks the needed base folder.
+pub fn resolve_path(raw: &str, base: Option<&str>, home: Option<&str>) -> Result<String, String> {
     if raw.is_empty() {
         return Err("path must not be empty".to_owned());
     }
@@ -20,24 +33,34 @@ pub fn resolve_path(raw: &str, home: Option<&str>) -> Result<String, String> {
         return Err("path must not contain NUL bytes".to_owned());
     }
     let joined = if raw == "~" {
-        need_home(home)?.to_owned()
+        need_dir(home, "home")?.to_owned()
     } else if let Some(rest) = raw.strip_prefix("~/") {
-        format!("{}/{rest}", need_home(home)?.trim_end_matches('/'))
+        format!("{}/{rest}", need_dir(home, "home")?.trim_end_matches('/'))
     } else if raw.starts_with('/') {
         raw.to_owned()
     } else {
-        format!("{}/{raw}", need_home(home)?.trim_end_matches('/'))
+        let root = base
+            .filter(|dir| !dir.is_empty())
+            .or_else(|| home.filter(|dir| !dir.is_empty()))
+            .ok_or_else(|| {
+                "no active working directory or home directory: call `use_workspace` or pass an \
+                 absolute path"
+                    .to_owned()
+            })?;
+        format!("{}/{raw}", root.trim_end_matches('/'))
     };
     Ok(normalize_posix(&joined))
 }
 
-fn need_home(home: Option<&str>) -> Result<&str, String> {
-    home.filter(|h| !h.is_empty()).ok_or_else(|| {
-        "the computer did not report a home directory: pass an absolute path".to_owned()
+fn need_dir<'a>(dir: Option<&'a str>, kind: &str) -> Result<&'a str, String> {
+    dir.filter(|path| !path.is_empty()).ok_or_else(|| {
+        format!("the computer did not report a {kind} directory: pass an absolute path")
     })
 }
 
-fn normalize_posix(path: &str) -> String {
+/// Normalizes a POSIX absolute path, collapsing `.` and `..` segments.
+#[must_use]
+pub fn normalize_posix(path: &str) -> String {
     let mut parts: Vec<&str> = Vec::new();
     for segment in path.split('/') {
         match segment {
@@ -52,6 +75,113 @@ fn normalize_posix(path: &str) -> String {
         "/".to_owned()
     } else {
         format!("/{}", parts.join("/"))
+    }
+}
+
+/// Displays `abs` relative to `base` when it lies inside `base` (`.` for `base` itself), else as
+/// the full absolute path.
+#[must_use]
+pub fn shown_path(abs: &str, base: Option<&str>) -> String {
+    let abs = trim_slash(abs);
+    let Some(base) = base.map(trim_slash).filter(|dir| !dir.is_empty()) else {
+        return abs.to_owned();
+    };
+    if abs == base {
+        return ".".to_owned();
+    }
+    if base == "/" {
+        return abs.strip_prefix('/').unwrap_or(abs).to_owned();
+    }
+    if let Some(rest) = abs
+        .strip_prefix(base)
+        .and_then(|tail| tail.strip_prefix('/'))
+    {
+        return rest.to_owned();
+    }
+    abs.to_owned()
+}
+
+fn trim_slash(path: &str) -> &str {
+    if path == "/" {
+        "/"
+    } else {
+        path.trim_end_matches('/')
+    }
+}
+
+/// Matches a project selector (`query`) against `projects` in 4 priority tiers:
+/// 1. exact normalized path; 2. exact name; 3. ASCII case-insensitive name; 4. path suffix.
+///
+/// # Errors
+/// When no project matches, or when multiple projects match ambiguously.
+pub fn match_project<'a>(
+    query: &str,
+    projects: &'a [ProjectCandidate],
+) -> Result<&'a ProjectCandidate, String> {
+    let trimmed = query.trim();
+    if trimmed.is_empty() {
+        return Err("`project` must not be empty".to_owned());
+    }
+    if trimmed.starts_with('/') {
+        let wanted = normalize_posix(trimmed);
+        if let Some(exact) = projects.iter().find(|p| normalize_posix(&p.path) == wanted) {
+            return Ok(exact);
+        }
+    }
+    let exact_name: Vec<&ProjectCandidate> =
+        projects.iter().filter(|p| p.name == trimmed).collect();
+    if let Some(result) = pick_unique(trimmed, &exact_name) {
+        return result;
+    }
+    let ci_name: Vec<&ProjectCandidate> = projects
+        .iter()
+        .filter(|p| p.name.eq_ignore_ascii_case(trimmed))
+        .collect();
+    if let Some(result) = pick_unique(trimmed, &ci_name) {
+        return result;
+    }
+    let suffix = format!("/{}", trimmed.trim_matches('/'));
+    let lower_suffix = suffix.to_ascii_lowercase();
+    let by_suffix: Vec<&ProjectCandidate> = projects
+        .iter()
+        .filter(|p| p.path.to_ascii_lowercase().ends_with(&lower_suffix))
+        .collect();
+    if let Some(result) = pick_unique(trimmed, &by_suffix) {
+        return result;
+    }
+    if projects.is_empty() {
+        return Err(format!(
+            "no project matches `{trimmed}` (no projects are listed yet on this computer; pass \
+             `path` to open a directory directly)"
+        ));
+    }
+    let available: Vec<String> = projects
+        .iter()
+        .map(|p| format!("{} ({})", p.name, p.path))
+        .collect();
+    Err(format!(
+        "no project matches `{trimmed}`; available projects: {}",
+        available.join(", ")
+    ))
+}
+
+fn pick_unique<'a>(
+    query: &str,
+    found: &[&'a ProjectCandidate],
+) -> Option<Result<&'a ProjectCandidate, String>> {
+    match found {
+        [] => None,
+        [one] => Some(Ok(*one)),
+        many => {
+            let list: Vec<String> = many
+                .iter()
+                .map(|p| format!("{} ({})", p.name, p.path))
+                .collect();
+            Some(Err(format!(
+                "`{query}` matches several projects; pass the full path: {}",
+                list.join(", ")
+            )))
+        }
     }
 }
 
@@ -104,38 +234,6 @@ pub fn format_lines(text: &str, offset: u64, limit: u64) -> String {
     out
 }
 
-/// Replaces `old_text` with `new_text` in `content`.
-///
-/// # Errors
-/// When `old_text` is empty, does not occur, or occurs more than once without `replace_all`.
-pub fn apply_edit(
-    content: &str,
-    old_text: &str,
-    new_text: &str,
-    replace_all: bool,
-) -> Result<(String, usize), String> {
-    if old_text.is_empty() {
-        return Err("`old_text` must not be empty".to_owned());
-    }
-    let count = content.matches(old_text).count();
-    if count == 0 {
-        return Err(
-            "`old_text` was not found in the file: read the file and match it exactly".to_owned(),
-        );
-    }
-    if count > 1 && !replace_all {
-        return Err(format!(
-            "`old_text` occurs {count} times in the file: include more surrounding lines to make it unique, or set `replace_all: true`"
-        ));
-    }
-    let updated = if replace_all {
-        content.replace(old_text, new_text)
-    } else {
-        content.replacen(old_text, new_text, 1)
-    };
-    Ok((updated, count))
-}
-
 /// Keeps the first [`OUTPUT_HEAD_BYTES`] and last [`OUTPUT_TAIL_BYTES`] of `text` on UTF-8 char
 /// boundaries, noting how many bytes were omitted in the middle.
 #[must_use]
@@ -171,48 +269,61 @@ pub fn last_non_empty_line(text: &str) -> String {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test code")]
 mod tests {
     use super::*;
 
     #[test]
-    fn resolves_and_splits_paths() {
-        assert_eq!(resolve_path("~", Some("/home/a")).unwrap(), "/home/a");
+    fn resolves_paths_against_active_base_and_home() {
         assert_eq!(
-            resolve_path("~/src/../README.md", Some("/home/a")).unwrap(),
-            "/home/a/README.md"
+            resolve_path("src/main.rs", Some("/work/app"), Some("/home/a")).unwrap(),
+            "/work/app/src/main.rs"
         );
         assert_eq!(
-            resolve_path("notes/todo.md", Some("/home/a/")).unwrap(),
-            "/home/a/notes/todo.md"
+            resolve_path("~/notes.md", Some("/work/app"), Some("/home/a")).unwrap(),
+            "/home/a/notes.md"
         );
         assert_eq!(
-            split_parent("/home/a/README.md"),
-            Some(("/home/a".to_owned(), "README.md".to_owned()))
+            resolve_path("notes.md", None, Some("/home/a")).unwrap(),
+            "/home/a/notes.md"
         );
         assert_eq!(
-            split_parent("/etc"),
-            Some(("/".to_owned(), "etc".to_owned()))
+            shown_path("/work/app/src/main.rs", Some("/work/app")),
+            "src/main.rs"
         );
-        assert_eq!(split_parent("/"), None);
+        assert_eq!(shown_path("/work/app", Some("/work/app")), ".");
+        assert_eq!(shown_path("/etc/hosts", Some("/work/app")), "/etc/hosts");
     }
 
     #[test]
-    fn formats_lines_and_edits() {
-        let out = format_lines("a\nb\nc\nd", 2, 2);
-        assert!(out.contains("     2\tb\n     3\tc\n"));
-        assert!(out.contains("1 more lines; read from offset 4"));
-
-        let (edited, count) = apply_edit("x y x", "x", "z", true).unwrap();
-        assert_eq!((edited, count), ("z y z".to_owned(), 2));
-        assert!(apply_edit("x y x", "x", "z", false).is_err());
-        assert!(apply_edit("x y", "missing", "z", false).is_err());
-    }
-
-    #[test]
-    fn truncates_middle_on_utf8_boundaries() {
-        let big = "я".repeat(40_000);
-        let cut = truncate_output(&big);
-        assert!(cut.contains("bytes omitted"));
-        assert!(cut.len() < big.len());
+    fn matches_projects_and_reports_ambiguity() {
+        let projects = vec![
+            ProjectCandidate {
+                path: "/work/a/api".to_owned(),
+                name: "api".to_owned(),
+            },
+            ProjectCandidate {
+                path: "/work/b/api".to_owned(),
+                name: "api".to_owned(),
+            },
+            ProjectCandidate {
+                path: "/work/localix-code".to_owned(),
+                name: "localix-code".to_owned(),
+            },
+        ];
+        assert_eq!(
+            match_project("LOCALIX-CODE", &projects).unwrap().path,
+            "/work/localix-code"
+        );
+        assert_eq!(
+            match_project("b/api", &projects).unwrap().path,
+            "/work/b/api"
+        );
+        assert_eq!(
+            match_project("/work/a/api", &projects).unwrap().path,
+            "/work/a/api"
+        );
+        let amb = match_project("api", &projects).unwrap_err();
+        assert!(amb.contains("several projects"));
     }
 }

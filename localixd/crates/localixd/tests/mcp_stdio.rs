@@ -1,6 +1,7 @@
 //! Black-box integration tests for `localixd mcp`: legacy and modern MCP over stdio, local file
-//! and shell tools, cancellation/timeout, `--tools full` terminals and git, and end-to-end
-//! encrypted remote execution through the real in-process Localix Code relay.
+//! and shell tools, workspace/project orientation and instructions, cancellation/timeout,
+//! `--tools full` terminals, and end-to-end encrypted remote execution through the real in-process
+//! Localix Code relay.
 
 #![allow(
     clippy::unwrap_used,
@@ -13,9 +14,10 @@
 mod harness;
 #[path = "mcp_stdio/remote.rs"]
 mod remote;
+#[path = "mcp_stdio/workspace.rs"]
+mod workspace;
 
 use std::path::Path;
-use std::process::Command;
 use std::time::{Duration, Instant};
 
 use harness::McpProc;
@@ -61,11 +63,14 @@ fn assert_protocol_and_list(mcp: &mut McpProc) {
         names,
         vec![
             "list_computers",
-            "shell",
+            "list_projects",
+            "use_workspace",
+            "search_files",
+            "list_directory",
             "read_file",
             "write_file",
             "edit_file",
-            "list_directory",
+            "shell",
             "system_info",
         ]
     );
@@ -84,7 +89,7 @@ fn assert_local_files_and_shell(mcp: &mut McpProc, work: &Path) {
     let nested_str = nested.display().to_string();
     let (written, err) = mcp.call_tool(
         "write_file",
-        &json!({ "path": nested_str, "content": "one\ntwo\nthree\n" }),
+        &json!({ "path": nested_str, "content": "one\ntwo\nthree\ntwo\n" }),
     );
     assert!(!err, "{written}");
 
@@ -94,16 +99,33 @@ fn assert_local_files_and_shell(mcp: &mut McpProc, work: &Path) {
     );
     assert!(!err, "{read}");
     assert!(read.contains("2\ttwo"), "{read}");
-    assert!(read.contains("1 more lines"), "{read}");
+    assert!(read.contains("2 more lines"), "{read}");
+
+    let (ambiguous, err) = mcp.call_tool(
+        "edit_file",
+        &json!({ "path": nested_str, "old_text": "two", "new_text": "TWO" }),
+    );
+    assert!(err, "expected ambiguity error, got {ambiguous}");
+    assert!(
+        ambiguous.contains("occurs 2 times (at lines 2, 4)"),
+        "{ambiguous}"
+    );
+
+    let (missed, err) = mcp.call_tool(
+        "edit_file",
+        &json!({ "path": nested_str, "old_text": "onx\ntwo", "new_text": "ONE\nTWO" }),
+    );
+    assert!(err, "expected miss error, got {missed}");
+    assert!(missed.contains("Closest match"), "{missed}");
 
     let (edited, err) = mcp.call_tool(
         "edit_file",
-        &json!({ "path": nested_str, "old_text": "two", "new_text": "TWO" }),
+        &json!({ "path": nested_str, "old_text": "one\ntwo", "new_text": "one\nTWO" }),
     );
     assert!(!err, "{edited}");
     assert_eq!(
         std::fs::read_to_string(&nested).unwrap(),
-        "one\nTWO\nthree\n"
+        "one\nTWO\nthree\ntwo\n"
     );
 
     let (dir, err) = mcp.call_tool(
@@ -121,7 +143,8 @@ fn assert_local_files_and_shell(mcp: &mut McpProc, work: &Path) {
         }),
     );
     assert!(!err, "{sh}");
-    assert!(sh.contains("exit code: 0"), "{sh}");
+    assert!(sh.contains("Exit code: 0"), "{sh}");
+    assert!(sh.contains("Wall time:"), "{sh}");
     assert!(sh.contains("hi-from-mcp"), "{sh}");
 }
 
@@ -147,7 +170,7 @@ fn cancel_and_timeout_stop_shell_and_local_only_hides_computers() {
         }),
     );
     assert!(err, "expected timeout error, got {timed}");
-    assert!(timed.contains("timed out"), "{timed}");
+    assert!(timed.contains("Timed out after:"), "{timed}");
 
     let started = Instant::now();
     let slow_id = mcp.start_request(
@@ -172,42 +195,19 @@ fn cancel_and_timeout_stop_shell_and_local_only_hides_computers() {
 }
 
 #[test]
-fn full_tools_expose_terminals_and_git() {
+fn full_tools_expose_terminals_without_git() {
     let home = Home::new();
     let _serve = Serve::start(Path::new(env!("CARGO_BIN_EXE_localixd")), &home).unwrap();
-    let repo = tempfile::tempdir().unwrap();
-    let root = repo.path().display().to_string();
-    let run_git = |args: &[&str]| {
-        let out = Command::new("git")
-            .args(args)
-            .current_dir(repo.path())
-            .env("GIT_AUTHOR_NAME", "Test")
-            .env("GIT_AUTHOR_EMAIL", "test@example.com")
-            .env("GIT_COMMITTER_NAME", "Test")
-            .env("GIT_COMMITTER_EMAIL", "test@example.com")
-            .output()
-            .unwrap();
-        assert!(out.status.success(), "git {args:?}: {out:?}");
-    };
-    run_git(&["init", "-q"]);
-    std::fs::write(repo.path().join("f.txt"), "hello\n").unwrap();
-    run_git(&["add", "f.txt"]);
-    run_git(&["commit", "-q", "-m", "initial"]);
-    std::fs::write(repo.path().join("f.txt"), "hello world\n").unwrap();
+    let work = tempfile::tempdir().unwrap();
+    let root = work.path().display().to_string();
 
     let mut mcp = McpProc::spawn(home.path(), &["--tools", "full"]);
 
-    let (status, err) = mcp.call_tool("git_status", &json!({ "path": root }));
-    assert!(!err, "{status}");
-    assert!(status.contains("f.txt"), "{status}");
-
-    let (diff, err) = mcp.call_tool("git_diff", &json!({ "path": root }));
-    assert!(!err, "{diff}");
-    assert!(diff.contains("+hello world"), "{diff}");
-
-    let (log, err) = mcp.call_tool("git_log", &json!({ "path": root, "limit": 5 }));
-    assert!(!err, "{log}");
-    assert!(log.contains("initial"), "{log}");
+    let unknown_git = mcp.request(
+        "tools/call",
+        &json!({ "name": "git_status", "arguments": { "path": root } }),
+    );
+    assert_eq!(unknown_git["error"]["code"], -32602);
 
     let (opened, err) = mcp.call_tool(
         "terminal_open",

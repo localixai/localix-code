@@ -24,15 +24,16 @@ pub(crate) async fn open(
     rows: u64,
 ) -> Result<ToolResult, RpcCallError> {
     let dir = match cwd {
-        Some(raw) => match resolve_path(raw, target.info.home.as_deref()) {
+        Some(raw) => match resolve_path(raw, target.base_dir(), target.info.home.as_deref()) {
             Ok(path) => path,
             Err(why) => return Ok(ToolResult::error(why)),
         },
-        None => match &target.info.home {
-            Some(home) => home.clone(),
+        None => match target.base_dir() {
+            Some(base) => base.to_owned(),
             None => {
                 return Ok(ToolResult::error(
-                    "the computer did not report a home directory: pass `cwd` explicitly",
+                    "no active working directory or home directory: call `use_workspace` or pass \
+                     `cwd` explicitly",
                 ));
             }
         },
