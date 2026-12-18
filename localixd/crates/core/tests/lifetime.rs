@@ -28,7 +28,7 @@ use std::collections::BTreeMap;
 
 use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::ext::harnesses::{HarnessSource, HarnessStateKind, HarnessSummary};
-use localixd_core::harnesses::IDLE_MS;
+use localixd_core::harnesses::{ASK_MS, IDLE_MS};
 use localixd_core::{ConnId, Ended, HarnessEntry, HarnessEvent, Input};
 use rig::{CWD, Rig};
 use serde_json::{Value, json};
@@ -148,4 +148,53 @@ fn a_harness_nothing_holds_stops_at_its_moment_never_during_a_turn_and_opens_aga
         "the session opens again in a new process"
     );
     assert_ne!(rig.harness.unwrap(), first);
+}
+
+#[test]
+fn non_turn_harness_ask_times_out_and_withdraws_after_ask_ms() {
+    let mut rig = Rig::new();
+    let me = rig.client();
+    let req = rig.request(me, "session/new", json!({ "cwd": CWD, "mcpServers": [] }));
+    let asked = rig.take("session/new");
+    at(&mut rig, ASK_MS);
+    assert_eq!(Rig::answer_to(&rig.drain(me), req), Err(-32603));
+    assert!(
+        rig.notified.iter().any(|(method, params)| {
+            *method == "$/cancel_request" && params["requestId"] == asked.ask.get()
+        }),
+        "timed out ask is withdrawn on the harness: {:?}",
+        rig.notified
+    );
+}
+
+#[test]
+fn harness_crash_clears_background_work_and_unblocks_retire() {
+    let mut rig = Rig::new();
+    let me = rig.client();
+    rig.new_session(me, "h-1");
+    let first = rig.harness.unwrap();
+    rig.update(
+        "h-1",
+        &json!({
+            "sessionUpdate": "state_update",
+            "state": "idle",
+            "background": [{ "id": "bg-1", "title": "indexing" }]
+        }),
+    );
+    assert!(rig.core.sessions().turning());
+    rig.feed(Input::Retire);
+    assert!(!rig.exited, "retire waits while background work runs");
+    rig.feed(Input::Harness(
+        first,
+        HarnessEvent::Ended(Ended {
+            code: Some(1),
+            signal: None,
+            stopped: false,
+        }),
+    ));
+    assert!(
+        !rig.core.sessions().turning(),
+        "background count is cleared when the harness process ends"
+    );
+    assert!(rig.exited, "retire completes once the crashed harness ends");
 }

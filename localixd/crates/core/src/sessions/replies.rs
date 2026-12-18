@@ -75,7 +75,7 @@ impl Sessions {
         };
         match (wait, reply) {
             (wait @ Wait::Stored { .. }, Reply::Store(StoreAnswer::Id(id))) => {
-                self.stored(world, wait, id);
+                self.stored(world, wait, &id);
             }
             (Wait::Found { id, work }, Reply::Store(StoreAnswer::Record(record))) => {
                 self.found(world, id, *work, record);
@@ -128,19 +128,27 @@ impl Sessions {
             (wait @ Wait::Checked { .. }, Reply::Read(ReadAnswer::Print(print))) => {
                 self.checked(world, wait, print);
             }
-            (wait, Reply::Rpc(Err(error))) => {
-                if let Some(from) = caller(&wait) {
-                    world.answer(from.conn, from.req, Err(error));
-                }
-            }
+            (wait, Reply::Rpc(Err(error))) => self.fail_wait(world, wait, error),
             (wait, reply) => {
                 world.log(
                     Log::new(Level::Warn, "session.reply_unexpected").with("reply", kind(&reply)),
                 );
-                if let Some(from) = caller(&wait) {
-                    world.answer(from.conn, from.req, Err(Error::internal_error()));
-                }
+                self.fail_wait(world, wait, Error::internal_error());
             }
+        }
+    }
+
+    fn fail_wait(&mut self, world: &mut World, wait: Wait, error: Error) {
+        if let Wait::Found { id, work } = wait {
+            self.fail_work(world, &id, &work, error);
+        } else if let Wait::Checked { id, work, .. } = wait {
+            if let Some(live) = self.live.get_mut(&id) {
+                live.opening = false;
+            }
+            self.fail_work(world, &id, &work, error);
+            self.pump(world, &id);
+        } else if let Some(from) = caller(&wait) {
+            world.answer(from.conn, from.req, Err(error));
         }
     }
 

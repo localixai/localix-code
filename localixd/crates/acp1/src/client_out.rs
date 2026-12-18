@@ -87,6 +87,13 @@ impl ClientV1 {
                     });
                 }
             }
+            Asked::End(id) => {
+                self.cancel_inserted(&id, &mut on);
+                on.push(ToClient::Answer {
+                    req,
+                    result: Ok(result),
+                });
+            }
             Asked::Pass => on.push(ToClient::Answer {
                 req,
                 result: Ok(result),
@@ -97,6 +104,19 @@ impl ClientV1 {
             back: Vec::new(),
             lost,
         }
+    }
+
+    /// Drains any pending v1 prompts for `id` with `cancelled` and drops its translator state.
+    fn cancel_inserted(&mut self, id: &str, on: &mut Vec<ToClient>) {
+        let ended = self.inserted.take_where(|_, session| session == id);
+        let cancelled = Ok(json!({ "stopReason": "cancelled" }));
+        for (prompt_req, _) in ended {
+            on.push(ToClient::Answer {
+                req: prompt_req,
+                result: cancelled.clone(),
+            });
+        }
+        self.sessions.remove(&id.to_owned());
     }
 
     /// A notification of the core's for the client.

@@ -166,3 +166,42 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn cyclic_session_list_cursor_fails_the_read_cleanly() {
+    let entry = HarnessEntry {
+        summary: HarnessSummary {
+            id: HarnessId::try_from("alpha".to_owned()).unwrap_or_else(|_| unreachable!()),
+            name: "Alpha".to_owned(),
+            description: None,
+            icon: None,
+            state: HarnessStateKind::Ready.into(),
+            source: Some(HarnessSource::Config.into()),
+        },
+        launch: Some(Launch {
+            argv: vec!["alpha".to_owned()],
+            env: BTreeMap::new(),
+        }),
+        sessions_dir: None,
+        checked: crate::Checked::default(),
+    };
+    let harness = entry.summary.id.clone();
+    let pool = Pool::new(vec![entry], None);
+    let mut world = World::new("0".to_owned(), pool, 1, 0);
+    let mut index = Index::default();
+    index.need(&mut world, &harness);
+    let page = serde_json::json!({ "sessions": [], "nextCursor": "same-cursor" });
+    index.paged(&mut world, &harness, page.clone());
+    assert!(
+        index
+            .reads
+            .get(&harness)
+            .and_then(|r| r.read.as_ref())
+            .is_some()
+    );
+    // Repeating the same cursor aborts the read with a recorded failure instead of looping forever.
+    index.paged(&mut world, &harness, page);
+    let reading = index.reads.get(&harness).unwrap_or_else(|| unreachable!());
+    assert!(reading.read.is_none());
+    assert!(reading.failure.is_some());
+}

@@ -2,6 +2,8 @@
 //! asked meanwhile queued in order, its answer making it ready or refused, its stop and its end,
 //! a process let go at once (refused, idle) while its end is still to come.
 
+use std::time::Duration;
+
 use localixd_contracts::ProtocolVersion;
 use localixd_contracts::acp::{
     ClientAuthCapabilities, ClientCapabilities, ElicitationCapabilities,
@@ -14,11 +16,25 @@ use serde_json::Value;
 
 use localixd_contracts::ext::harnesses::HarnessStateKind;
 
-use super::{Event, Phase, Queued, Running, Waiting, states};
+use super::{Due, Event, Phase, Queued, Running, Waiting, states};
 use crate::HarnessConn;
 use crate::effect::{Effect, Spawn};
 use crate::machine;
 use crate::world::{Dest, World};
+
+/// Deadline in milliseconds for a harness request; `None` when the caller manages its own
+/// deadline (`opening.rs` or `learning.rs`).
+const fn ask_deadline_ms(method: &str, waiting: &machine::Waiting) -> Option<u64> {
+    if let machine::Waiting::Sessions(sessions) = waiting
+        && sessions.has_own_deadline()
+    {
+        return None;
+    }
+    if matches!(method.as_bytes(), b"auth/login") {
+        return Some(super::AUTH_ASK_MS);
+    }
+    Some(super::ASK_MS)
+}
 
 impl World {
     /// Sends a harness a request, starting it first when it is not running; its answer reaches
@@ -35,7 +51,12 @@ impl World {
         waiting: machine::Waiting,
     ) -> Result<AskId, Error> {
         let conn = self.started(harness)?;
+        let deadline_ms = ask_deadline_ms(method, &waiting);
         let ask = self.ask(waiting, Dest::Harness(conn));
+        if let Some(ms) = deadline_ms {
+            let at = self.now.after(Duration::from_millis(ms));
+            self.deadlines.arm(at, machine::Due::Pool(Due::Ask(ask)));
+        }
         self.send_or_queue(
             harness,
             Queued::Request {
@@ -149,13 +170,29 @@ impl World {
             },
         );
         self.pool.by_conn.insert(conn, harness.clone());
+        let at = self.now.after(Duration::from_millis(super::INITIALIZE_MS));
+        self.deadlines
+            .arm(at, machine::Due::Pool(Due::Initialize(conn)));
     }
 
     /// A process of `harness` ended: the one waiting for it starts now, if none other still
-    /// ends.
+    /// ends. If the harness can no longer run (e.g. removed or missing after a refresh), the
+    /// waiting slot is released and its queued asks fail cleanly (D3, S6).
     pub(super) fn launch_waiting(&mut self, harness: &HarnessId) {
         if self.pool.by_conn.values().any(|alive| alive == harness) {
             return;
+        }
+        if !self
+            .pool
+            .running
+            .get(harness)
+            .is_some_and(|running| matches!(running.phase, Phase::Waiting(_)))
+        {
+            return;
+        }
+        if let Some(refused) = self.pool.refusal(harness, self.now) {
+            self.emit(machine::Event::Pool(Event::NotStarted(harness.clone())));
+            return self.let_go(harness, &refused);
         }
         let Some(running) = self.pool.running.get_mut(harness) else {
             return;
@@ -187,6 +224,8 @@ impl World {
     /// stops it, and what waited is failed by its end. The version it says of itself (`info`) is
     /// its version found when no version call found one (`_ai.localix/harnesses/list`).
     pub(crate) fn initialized(&mut self, conn: HarnessConn, result: Result<Value, Error>) {
+        self.deadlines
+            .disarm(&machine::Due::Pool(Due::Initialize(conn)));
         let Some(harness) = self.pool.by_conn.get(&conn).cloned() else {
             return;
         };

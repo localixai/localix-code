@@ -122,12 +122,8 @@ impl Sessions {
     ) {
         if self.live.get(&id).is_none() {
             let Some(record) = record else {
-                let from = work.from();
-                return world.answer(
-                    from.conn,
-                    from.req,
-                    Err(Error::session_not_found(id.as_str().to_owned())),
-                );
+                let error = Error::session_not_found(id.as_str().to_owned());
+                return self.fail_work(world, &id, &work, error);
             };
             let mut live = Live::new(record.harness, record.harness_session, record.cwd);
             live.kept = record.kept;

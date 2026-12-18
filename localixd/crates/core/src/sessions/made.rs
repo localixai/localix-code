@@ -196,7 +196,7 @@ impl Sessions {
 
     /// The session has the daemon's id: it is live, its stream born whole, the client watches
     /// it, the list is told, and the answer waits for the list.
-    pub(super) fn stored(&mut self, world: &mut World, waiting: Wait, id: SessionId) {
+    pub(super) fn stored(&mut self, world: &mut World, waiting: Wait, id: &SessionId) {
         let Wait::Stored {
             from,
             harness,
@@ -208,10 +208,10 @@ impl Sessions {
         else {
             return;
         };
-        self.bridge.made(from, &id);
+        self.bridge.made(from, id);
         let mut live = Live::new(harness.clone(), harness_session.clone(), cwd.clone());
         live.switchable = true;
-        live.open = true;
+        live.open = world.pool().ready(&harness);
         live.made_mcp = Some(mcp);
         live.options = answer["configOptions"]
             .as_array()
@@ -222,28 +222,31 @@ impl Sessions {
         self.learn(world, &harness, answer.get("configOptions"));
         self.learn_commands(world, (&harness, &cwd), answer.get("availableCommands"));
         self.live.add(id.clone(), live);
-        self.held.used(&id, &harness);
+        self.held.used(id, &harness);
         self.streams
-            .born(&id, epoch_of(world.random(), world.random()));
+            .born(id, epoch_of(world.random(), world.random()));
         let from_start = JoinFrom::After {
             after: 0,
             replay_complete: false,
             older: None,
         };
-        self.join(world, &id, from.conn, &from_start);
+        self.join(world, id, from.conn, &from_start);
         let mut state = Map::new();
         state.insert("sessionId".to_owned(), id.as_str().into());
-        if let Value::Object(rest) = self.state_for(world, &id, from.conn) {
+        if let Value::Object(rest) = self.state_for(world, id, from.conn) {
             state.extend(rest);
         }
         self.announcing
             .insert(id.clone(), (from, Value::Object(state)));
         world.emit(machine::Event::Sessions(Event::Created {
-            session: id,
+            session: id.clone(),
             harness,
             harness_session,
             cwd,
             making: Making::New,
         }));
+        if world.peers().get(from.conn).is_none() {
+            self.left(world, id, None);
+        }
     }
 }

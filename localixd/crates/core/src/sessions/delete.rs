@@ -1,6 +1,7 @@
 //! `session/delete`: a running turn cancelled and ended first, then deleted in its harness, and
 //! nothing of it kept; the other machines hear.
 
+use localixd_contracts::acp::Error;
 use localixd_contracts::ids::SessionId;
 use serde_json::json;
 
@@ -35,6 +36,8 @@ impl Sessions {
         if self.live.get(id).is_some_and(|live| live.running) {
             self.cancel(world, id);
             self.fail_turn(world, id, "the session was deleted");
+        } else if self.live.get(id).is_some_and(|live| !live.asks.is_empty()) {
+            self.cancel_asks(world, id);
         }
         let params = json!({ "sessionId": record.harness_session });
         let waiting = Wait::Deleted {
@@ -67,13 +70,19 @@ impl Sessions {
             return;
         };
         self.disarm_open(world, &id);
+        self.cancel_asks(world, &id);
         if let Some(mut live) = self.live.remove(&id) {
-            super::close::fail_queued(world, &id, &mut live);
+            self.fail_queued(world, &id, &mut live);
         }
         self.held.forget(&id);
         self.mergers.remove(&id);
+        self.seen.remove(&id);
+        self.retitling.remove(&id);
         self.streams.drop(&id);
-        self.prompts.forget(&id);
+        for waiter in self.prompts.forget(&id) {
+            let error = Error::session_not_found(id.as_str().to_owned());
+            world.answer(waiter.conn, waiter.req, Err(error));
+        }
         for sessions in self.watching.values_mut() {
             sessions.remove(&id);
         }

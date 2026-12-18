@@ -182,10 +182,12 @@ impl Projects {
             }
         }
         let next = self.list.opened(&root, repo, world.wall_millis());
-        self.held.entry(from.conn).or_default().insert(root.clone());
-        // Warmed again on every open: the files family holds a root once, and one whose watch
-        // the shell let go to make room is taken up again.
-        self.warm.remove(&root);
+        if world.peers().get(from.conn).is_some() {
+            self.held.entry(from.conn).or_default().insert(root.clone());
+            // Warmed again on every open: the files family holds a root once, and one whose watch
+            // the shell let go to make room is taken up again.
+            self.warm.remove(&root);
+        }
         self.write(world, from, Answer::Opened(root), next);
     }
 

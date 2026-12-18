@@ -103,7 +103,7 @@ pub enum Waiting {
     Kept(HarnessId),
 }
 
-/// What usage keeps due, each harness by its place among the pool's entries, fixed at boot.
+/// What usage keeps due, each harness by a stable slot assigned when armed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Due {
     /// The nearest reset of one of the harness's windows: the figure says nothing after it.
@@ -116,6 +116,9 @@ pub struct Usage {
     limits: BTreeMap<HarnessId, Limits>,
     entries: BTreeMap<HarnessId, Entry>,
     watchers: BTreeSet<ConnId>,
+    slots: BTreeMap<HarnessId, u32>,
+    by_slot: BTreeMap<u32, HarnessId>,
+    next_slot: u32,
 }
 
 impl Usage {
@@ -199,6 +202,8 @@ impl Machine for Usage {
     fn event(&mut self, world: &mut World, event: &machine::Event) {
         if let machine::Event::Auth(auth::Event::Signed(harness)) = event {
             self.forget(world, harness);
+        } else if let machine::Event::Pool(crate::harnesses::Event::Removed(harness)) = event {
+            self.disarm_reset(world, harness);
         }
     }
 

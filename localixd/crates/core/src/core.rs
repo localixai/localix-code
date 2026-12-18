@@ -5,7 +5,6 @@
 use std::collections::BTreeMap;
 
 use localixd_contracts::acp::Error;
-use localixd_contracts::frame::AskId;
 use localixd_contracts::time::Now;
 
 use crate::access::{self, Access, Gate, HoldId};
@@ -297,12 +296,6 @@ impl Core {
             Gate::Hold(hold) => {
                 self.held.insert(hold, (from, call));
             }
-        }
-    }
-
-    fn reply(&mut self, ask: AskId, reply: Reply) {
-        if let Some(asked) = self.world.asks.remove(&ask) {
-            self.route_reply(asked.waiting, reply);
         }
     }
 

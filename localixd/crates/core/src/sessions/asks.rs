@@ -304,11 +304,16 @@ impl Sessions {
             self.disarm_open(world, &id);
             let name = super::picker::name_of(world.pool(), harness);
             self.fail_turn(world, &id, &format!("{name} stopped: its process ended"));
-            let numbers: Vec<u64> = self.live.get_mut(&id).map_or_default(|live| {
-                live.open = false;
-                live.replay = None;
-                std::mem::take(&mut live.asks).into_iter().collect()
-            });
+            let (was_background, numbers): (usize, Vec<u64>) =
+                self.live.get_mut(&id).map_or_default(|live| {
+                    live.open = false;
+                    live.replay = None;
+                    let was_background = std::mem::take(&mut live.background);
+                    (
+                        was_background,
+                        std::mem::take(&mut live.asks).into_iter().collect(),
+                    )
+                });
             for number in numbers {
                 if let Some(open) = self.asks.open.remove(&number) {
                     for (conn, ask) in open.sent {
@@ -319,6 +324,9 @@ impl Sessions {
             self.streams
                 .counted(&id, super::stream::Stream::drop_replay);
             self.turned(world, &id);
+            if was_background > 0 {
+                self.settled(world, &id);
+            }
         }
     }
 }

@@ -21,6 +21,8 @@ use crate::{World, machine};
 
 /// Past this many names waiting, the whole list is read instead.
 const NAMES_KEPT: usize = 256;
+/// The most `session/list` pages read in one pass (S6): prevents runaway or cyclic pagination.
+const MAX_LIST_PAGES: usize = 1_000;
 
 /// What a read of one harness's list is for: its whole list (the first read, or a watch that
 /// does not know what changed), its newest pages until one holds nothing new, or the names of
@@ -71,6 +73,8 @@ pub(crate) struct Read {
     pub(crate) page: Vec<Info>,
     pub(crate) records: Vec<SessionRecord>,
     pub(crate) next: Option<String>,
+    pages: usize,
+    cursors: BTreeSet<String>,
 }
 
 /// One harness's reads.
@@ -153,6 +157,8 @@ impl Index {
             page: Vec::new(),
             records: Vec::new(),
             next: None,
+            pages: 0,
+            cursors: BTreeSet::new(),
         });
         self.ask_page(world, harness, None);
     }
@@ -267,6 +273,23 @@ impl Index {
             || (read.want == Want::Newest && !read.moved);
         match read.next.take() {
             Some(next) if !done => {
+                read.pages = read.pages.saturating_add(1);
+                if read.pages >= MAX_LIST_PAGES || !read.cursors.insert(next.clone()) {
+                    let why = if read.pages >= MAX_LIST_PAGES {
+                        "session/list exceeded page limit"
+                    } else {
+                        "session/list repeated a cursor"
+                    };
+                    if let Some(reading) = self.reads.get_mut(harness) {
+                        reading.read = Some(read);
+                    }
+                    let message = format!("{harness} answered session/list with an invalid cursor");
+                    return self.failed(
+                        world,
+                        harness,
+                        Failure::internal(harness, &message, why.to_owned()),
+                    );
+                }
                 if let Some(reading) = self.reads.get_mut(harness) {
                     reading.read = Some(read);
                 }

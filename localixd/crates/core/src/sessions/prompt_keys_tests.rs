@@ -34,25 +34,28 @@ fn s(id: &str) -> SessionId {
 #[test]
 fn a_prompt_sent_again_is_answered_as_the_first_never_put_again() {
     let mut keys = PromptKeys::default();
-    assert_eq!(keys.once(&s("s"), "k", caller(1)), Once::Put);
-    assert_eq!(keys.once(&s("s"), "k", caller(2)), Once::Wait);
+    assert_eq!(keys.once(&s("s"), "k", caller(1)), (Once::Put, Vec::new()));
+    assert_eq!(keys.once(&s("s"), "k", caller(2)), (Once::Wait, Vec::new()));
     let answer = json!({ "messageId": "m1" });
     assert_eq!(
         keys.answered(&s("s"), "k", &Ok(answer.clone())),
         vec![caller(2)]
     );
-    assert_eq!(keys.once(&s("s"), "k", caller(3)), Once::Answered(answer));
-    assert_eq!(keys.once(&s("t"), "k", caller(4)), Once::Put);
+    assert_eq!(
+        keys.once(&s("s"), "k", caller(3)),
+        (Once::Answered(answer), Vec::new())
+    );
+    assert_eq!(keys.once(&s("t"), "k", caller(4)), (Once::Put, Vec::new()));
 }
 
 #[test]
 fn a_refused_prompt_leaves_no_key_sent_again_it_is_put_again() {
     let mut keys = PromptKeys::default();
-    assert_eq!(keys.once(&s("s"), "k", caller(1)), Once::Put);
-    assert_eq!(keys.once(&s("s"), "k", caller(2)), Once::Wait);
+    assert_eq!(keys.once(&s("s"), "k", caller(1)), (Once::Put, Vec::new()));
+    assert_eq!(keys.once(&s("s"), "k", caller(2)), (Once::Wait, Vec::new()));
     let waiters = keys.answered(&s("s"), "k", &Err(Error::internal_error()));
     assert_eq!(waiters, vec![caller(2)]);
-    assert_eq!(keys.once(&s("s"), "k", caller(3)), Once::Put);
+    assert_eq!(keys.once(&s("s"), "k", caller(3)), (Once::Put, Vec::new()));
 }
 
 #[test]
@@ -63,7 +66,7 @@ fn keeps_the_most_recent_keys_per_session_and_sessions() {
     });
     let mut puts = 0;
     let mut send = |keys: &mut PromptKeys, session: &str, key: &str| {
-        if keys.once(&s(session), key, caller(0)) == Once::Put {
+        if keys.once(&s(session), key, caller(0)).0 == Once::Put {
             puts += 1;
             keys.answered(
                 &s(session),
@@ -119,7 +122,7 @@ fn a_refused_prompt_reports_nothing_the_next_message_is_not_its() {
     keys.taking(&session, "k");
     keys.dropped(&session, "k");
     assert_eq!(key_of(&echoed(&mut keys, &session, "m")), None);
-    keys.forget(&session);
+    assert_eq!(keys.forget(&session), Vec::new());
 }
 
 #[test]
@@ -145,4 +148,37 @@ fn one_the_harness_reported_before_taking_it_is_its_own() {
     );
     assert!(keys.took(&session, "k", "m1"));
     assert!(!keys.said_by_daemon(&session, &said("m1")));
+}
+
+#[test]
+fn forgetting_or_evicting_an_inflight_key_drains_duplicate_waiters() {
+    let mut keys = PromptKeys::new(KeyLimits {
+        per_session: 1,
+        sessions: 1,
+    });
+    assert_eq!(keys.once(&s("s"), "k1", caller(1)), (Once::Put, Vec::new()));
+    assert_eq!(
+        keys.once(&s("s"), "k1", caller(2)),
+        (Once::Wait, Vec::new())
+    );
+    // Evicting k1 within the same session drains caller(2).
+    assert_eq!(
+        keys.once(&s("s"), "k2", caller(3)),
+        (Once::Put, vec![caller(2)])
+    );
+    assert_eq!(
+        keys.once(&s("s"), "k2", caller(4)),
+        (Once::Wait, Vec::new())
+    );
+    // Evicting session s drains caller(4).
+    assert_eq!(
+        keys.once(&s("t"), "k3", caller(5)),
+        (Once::Put, vec![caller(4)])
+    );
+    assert_eq!(
+        keys.once(&s("t"), "k3", caller(6)),
+        (Once::Wait, Vec::new())
+    );
+    // Forgetting session t drains caller(6).
+    assert_eq!(keys.forget(&s("t")), vec![caller(6)]);
 }

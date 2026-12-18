@@ -43,11 +43,12 @@ impl Sessions {
                 rest: rest.clone(),
             };
             let waiting = machine::Waiting::Sessions(Waiting(waiting));
-            if world
-                .ask_harness(&harness, "session/set_config_option", params, waiting)
-                .is_ok()
-            {
-                return;
+            match world.ask_harness(&harness, "session/set_config_option", params, waiting) {
+                Ok(_) => return,
+                Err(error) if !world.pool().ready(&harness) => {
+                    return world.answer(making.0.conn, making.0.req, Err(error));
+                }
+                Err(_) => {}
             }
         }
         Self::made(world, making, made);
@@ -67,6 +68,9 @@ impl Sessions {
                 {
                     made["configOptions"] = options.clone();
                 }
+            }
+            Err(error) if !world.pool().ready(&making.1) => {
+                return world.answer(making.0.conn, making.0.req, Err(error));
             }
             Err(error) => world.log(
                 Log::new(Level::Debug, "session.initial_option_refused")

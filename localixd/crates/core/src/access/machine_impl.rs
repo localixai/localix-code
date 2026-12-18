@@ -78,28 +78,36 @@ impl Machine for Access {
             }
             Waiting::Devices(waiting) => Self::devices_failed(world, &waiting),
             Waiting::Looked(hold) => {
-                let Some(pending) = self.held.remove(&hold) else {
+                let Some(mut pending) = self.held.remove(&hold) else {
                     return;
                 };
-                // A record the store does not have, or cannot read, is a session nobody knows:
-                // nothing of a device's folders or harnesses to check it against.
                 let record = match reply {
                     Reply::Store(StoreAnswer::Record(record)) => record,
-                    Reply::Store(_) | Reply::Rpc(_) | Reply::Read(_) | Reply::Git(_) => None,
+                    Reply::Store(_) | Reply::Rpc(_) | Reply::Read(_) | Reply::Git(_) => {
+                        // Fail closed when the store could not be read (S1): never cache or fall
+                        // back to an empty target that matches every restricted device's grant.
+                        let error = Error::internal_error().data("could not verify session access");
+                        return Self::release(world, hold, Some(Err(error)));
+                    }
                 };
-                let place = record.map_or_else(AskTarget::default, |record| AskTarget {
-                    folder: Some(world.paths.normal(&record.cwd).unwrap_or(record.cwd)),
-                    harness: Some(record.harness),
-                });
-                if let Stage::Looking {
-                    reach:
-                        Reach {
-                            session: Some(id), ..
-                        },
-                    ..
-                } = &pending.stage
+                if let Some(record) = record
+                    && let Stage::Looking {
+                        reach:
+                            Reach {
+                                session: Some(id), ..
+                            },
+                        ..
+                    } = &pending.stage
                 {
-                    self.places.insert(id.clone(), place);
+                    let place = AskTarget {
+                        folder: Some(world.paths.normal(&record.cwd).unwrap_or(record.cwd)),
+                        harness: Some(record.harness),
+                    };
+                    self.places.put(id.clone(), place);
+                    self.places.bound(super::PLACES_MOST);
+                }
+                if let Stage::Looking { looked, .. } = &mut pending.stage {
+                    *looked = true;
                 }
                 let step = self.look(world, hold, pending);
                 Self::release(world, hold, step);
@@ -127,20 +135,32 @@ impl Machine for Access {
     }
 
     fn event(&mut self, world: &mut World, event: &machine::Event) {
-        if let machine::Event::Sessions(sessions::Event::Created {
-            session,
-            harness,
-            cwd,
-            ..
-        }) = event
-        {
-            let place = AskTarget {
-                folder: Some(world.paths.normal(cwd).unwrap_or_else(|| cwd.clone())),
-                harness: Some(harness.clone()),
-            };
-            self.places.insert(session.clone(), place);
-        } else if let machine::Event::Peer(conn) = event {
-            self.offer(world, *conn);
+        match event {
+            machine::Event::Sessions(sessions::Event::Created {
+                session,
+                harness,
+                cwd,
+                ..
+            }) => {
+                let place = AskTarget {
+                    folder: Some(world.paths.normal(cwd).unwrap_or_else(|| cwd.clone())),
+                    harness: Some(harness.clone()),
+                };
+                self.places.put(session.clone(), place);
+                self.places.bound(super::PLACES_MOST);
+            }
+            machine::Event::Sessions(sessions::Event::Deleted { session, .. }) => {
+                self.places.remove(session);
+            }
+            machine::Event::Peer(conn) => {
+                self.offer(world, *conn);
+            }
+            machine::Event::Sessions(_)
+            | machine::Event::Pool(_)
+            | machine::Event::Index(_)
+            | machine::Event::Access(_)
+            | machine::Event::Auth(_)
+            | machine::Event::Projects(_) => {}
         }
     }
 

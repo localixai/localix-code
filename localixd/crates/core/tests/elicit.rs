@@ -150,3 +150,56 @@ fn a_question_of_no_session_or_of_a_cancelled_turn_is_answered_cancel() {
         Ok(json!({ "action": "cancel" }))
     );
 }
+
+#[test]
+fn another_harness_cannot_consume_a_pending_elicitation_link() {
+    let mut rig = Rig::with_harnesses(&["alpha", "beta"]);
+    let links = rig.client_taking(&json!({ "url": {} }));
+    let _id = rig.new_session(links, "h-1");
+    let alpha = rig.harness.unwrap();
+    // Spawn beta as a second harness process.
+    let _beta_req = rig.request(
+        links,
+        "session/new",
+        json!({ "cwd": CWD, "mcpServers": [], "_meta": { "ai.localix/harness": { "id": "beta" } } }),
+    );
+    let beta = rig.take("session/new").conn;
+    assert_ne!(alpha, beta);
+    rig.drain(links);
+
+    rig.feed(localixd_core::Input::from_harness(
+        alpha,
+        localixd_contracts::frame::Inbound::Request {
+            req: ReqId::new(99),
+            method: "elicitation/create".into(),
+            params: link(),
+        },
+    ));
+    let put = asks(&rig.drain(links), "elicitation/create");
+    assert_eq!(put.len(), 1);
+    rig.answer_ask(links, put[0].0, json!({ "action": "accept" }));
+    rig.drain(links);
+
+    // Spoofed completion from beta is ignored and does NOT consume alpha's pending link.
+    rig.feed(localixd_core::Input::from_harness(
+        beta,
+        localixd_contracts::frame::Inbound::Notification {
+            method: "elicitation/complete".into(),
+            params: json!({ "elicitationId": "e-1" }),
+        },
+    ));
+    assert_eq!(rig.drain(links), Vec::<Got>::new());
+
+    // Genuine completion from alpha still reaches the watcher.
+    rig.feed(localixd_core::Input::from_harness(
+        alpha,
+        localixd_contracts::frame::Inbound::Notification {
+            method: "elicitation/complete".into(),
+            params: json!({ "elicitationId": "e-1" }),
+        },
+    ));
+    assert!(rig.drain(links).contains(&Got::Note(
+        "elicitation/complete",
+        json!({ "elicitationId": "e-1" })
+    )));
+}

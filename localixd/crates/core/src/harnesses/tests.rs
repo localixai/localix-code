@@ -16,6 +16,7 @@ use super::{CRASH_COOLDOWN_MS, Checked, HarnessEntry, IDLE_MS, Launch, Pool};
 use crate::effect::Effect;
 use crate::{HarnessConn, World, machine};
 
+mod deadlines;
 mod model;
 mod refresh;
 mod warm;
@@ -253,8 +254,14 @@ fn an_idle_harness_is_stopped_once_its_moment_comes_and_starts_again_when_asked(
     let (conn, init) = started(&effects)[0];
     initialize(&mut world, conn, init, Ok(json!({ "protocolVersion": 2 })));
     world.settle_idle(|_| false);
-    assert_eq!(world.deadlines.next(), None, "a request in flight holds it");
+    assert!(
+        !world.pool.idle.contains(&conn),
+        "a request in flight holds it"
+    );
     world.asks.remove(&asked);
+    world
+        .deadlines
+        .disarm(&machine::Due::Pool(super::Due::Ask(asked)));
     at(&mut world, 5);
     world.settle_idle(|_| true);
     assert_eq!(world.deadlines.next(), None, "a session holds it");

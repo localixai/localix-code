@@ -222,9 +222,8 @@ impl Sessions {
             self.close_idle(world, &id);
         }
         let Some(live) = self.live.get_mut(&id) else {
-            let from = work.from();
             let error = Error::session_not_found(id.as_str().to_owned());
-            return world.answer(from.conn, from.req, Err(error));
+            return self.fail_work(world, &id, &work, error);
         };
         live.opening = false;
         let open = live.open;
@@ -234,7 +233,13 @@ impl Sessions {
             .is_some_and(super::stream::Stream::whole);
         if open && whole {
             let from = work.from();
-            self.join_book(world, &id, from.conn, tail);
+            if !self
+                .closed
+                .get(&from.conn)
+                .is_some_and(|closed| closed.contains(&id))
+            {
+                self.join_book(world, &id, from.conn, tail);
+            }
             self.answer_state(world, &id, from);
         } else {
             self.reopen(world, &id, *work, true);

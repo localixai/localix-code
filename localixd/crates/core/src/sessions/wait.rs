@@ -4,11 +4,36 @@
 use localixd_contracts::ids::{HarnessId, SessionId};
 use serde_json::Value;
 
+use super::Waiting;
 use super::book::Bounds;
 use super::folder::Then;
 use super::live::Work;
 use crate::ConnId;
 use crate::machine::Caller;
+
+impl Waiting {
+    /// The client a call passed to a harness under its session was made for (`passed.rs`).
+    pub(crate) const fn passed_for(&self) -> Option<Caller> {
+        if let Wait::Passed { from } = &self.0 {
+            Some(*from)
+        } else {
+            None
+        }
+    }
+
+    /// Whether this harness wait already manages its own `S6` deadline (`opening.rs` or
+    /// `learning.rs`) or starts a turn (`Prompted`), so the pool's non-turn ask deadline is not
+    /// armed beside it.
+    pub(crate) const fn has_own_deadline(&self) -> bool {
+        matches!(
+            self.0,
+            Wait::Resumed { .. }
+                | Wait::Remade { .. }
+                | Wait::Learned { .. }
+                | Wait::Prompted { .. }
+        )
+    }
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Wait {

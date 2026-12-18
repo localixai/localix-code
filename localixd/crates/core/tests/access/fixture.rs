@@ -301,6 +301,17 @@ impl Daemon {
         self.feed(Input::Store(ask, StoreAnswer::Record(Some(record))));
     }
 
+    /// Answers the store's read of `id` with `answer` (missing or failed).
+    pub(crate) fn store_answer(&mut self, id: &str, answer: StoreAnswer) {
+        let at = self.sent.iter().position(
+            |effect| matches!(effect, Effect::Store(_, StoreCall::Get(of)) if of.as_str() == id),
+        );
+        let Some(Effect::Store(ask, _)) = at.map(|at| self.sent.remove(at)) else {
+            panic!("the store was not asked for {id}");
+        };
+        self.feed(Input::Store(ask, answer));
+    }
+
     /// How many harness processes were started.
     pub(crate) fn spawned(&self) -> usize {
         self.spawned

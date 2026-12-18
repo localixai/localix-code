@@ -6,7 +6,7 @@ use localixd_contracts::acp::Error;
 use localixd_contracts::frame::AskId;
 use localixd_contracts::ids::HarnessId;
 
-use super::{Event, Phase, states};
+use super::{Due, Event, Phase, states};
 use crate::HarnessConn;
 use crate::effect::Effect;
 use crate::machine;
@@ -16,11 +16,38 @@ impl World {
     /// Drops an in-flight ask when its wait ends (a deadline, S6) and withdraws it on the harness
     /// (`$/cancel_request` at the edge) so a late reply is ignored cleanly.
     pub(crate) fn cancel_ask(&mut self, ask: AskId) {
+        self.deadlines.disarm(&machine::Due::Pool(Due::Ask(ask)));
         if let Some(asked) = self.asks.remove(&ask)
             && let Dest::Harness(conn) = asked.to
         {
             self.withdraw_harness(conn, ask);
         }
+    }
+
+    /// A harness process failed to answer `initialize` within [`super::INITIALIZE_MS`]: it is
+    /// stopped, counted toward cooldown, and every queued ask fails cleanly (S6).
+    pub(crate) fn initialize_due(&mut self, conn: HarnessConn) {
+        let Some(harness) = self.pool.by_conn.get(&conn).cloned() else {
+            return;
+        };
+        let starting = self.pool.running.get(&harness).is_some_and(|running| {
+            running.conn == conn && matches!(running.phase, Phase::Starting(_))
+        });
+        if !starting {
+            return;
+        }
+        self.log(
+            crate::Log::new(crate::Level::Warn, "harness.initialize_timed_out")
+                .with("harness", harness.as_str()),
+        );
+        let now = self.now;
+        self.pool.ended_at(&harness, now);
+        self.emit(machine::Event::Pool(Event::NotStarted(harness.clone())));
+        let refusal = self
+            .pool
+            .entry(&harness)
+            .map_or_else(|| states::unknown(&harness), states::did_not_start);
+        self.let_go(&harness, &refusal);
     }
 
     /// Lets the process serving `harness` go now: it is stopped, what was asked of it fails with
@@ -29,6 +56,8 @@ impl World {
         let Some(running) = self.pool.running.remove(harness) else {
             return;
         };
+        self.deadlines
+            .disarm(&machine::Due::Pool(Due::Initialize(running.conn)));
         self.forget_idle(running.conn);
         if !matches!(running.phase, Phase::Waiting(_)) {
             self.out.push(Effect::Stop(running.conn));
@@ -62,6 +91,8 @@ impl World {
     /// harness is forgotten, its end counted (unless the daemon stopped it as it ends), and what
     /// was asked of it failed: a start, as one that did not start.
     pub(crate) fn harness_ended(&mut self, conn: HarnessConn) {
+        self.deadlines
+            .disarm(&machine::Due::Pool(Due::Initialize(conn)));
         let Some(harness) = self.pool.by_conn.remove(&conn) else {
             return;
         };

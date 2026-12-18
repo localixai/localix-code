@@ -100,8 +100,10 @@ impl Files {
         match then {
             Then::Op(op) => self.run(world, from, real, op),
             Then::Watch => {
-                self.watches.follow(world, from.conn, &real);
-                world.answer(from.conn, from.req, Ok(empty()));
+                if world.peers().get(from.conn).is_some() {
+                    self.watches.follow(world, from.conn, &real);
+                    world.answer(from.conn, from.req, Ok(empty()));
+                }
             }
             Then::Unwatch => {
                 self.watches.unfollow(world, from.conn, &real);

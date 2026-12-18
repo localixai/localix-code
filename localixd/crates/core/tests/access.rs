@@ -245,3 +245,33 @@ fn a_session_access_does_not_know_is_looked_up_in_the_store() {
     let error = daemon.outcome(phone, held).unwrap_err();
     assert_eq!(refused(&error), ("not-granted", "sessions.prompt"));
 }
+
+/// Neither a store read failure nor a probe for an unknown session may poison `Access::places`
+/// with an empty target that matches every restricted device (S1).
+#[test]
+fn store_failure_fails_closed_and_missing_session_is_never_cached() {
+    use localixd_core::StoreAnswer;
+    let mut daemon = Daemon::new();
+    let phone = daemon.client(chat(Some(vec![daemon.work()]), None));
+
+    // Store read failure fails closed with -32603 instead of letting the restricted device through.
+    let err_prompt = json!({ "sessionId": "s-err", "prompt": [{ "type": "text", "text": "hi" }] });
+    let held = daemon.send(phone, "session/prompt", err_prompt);
+    daemon.store_answer("s-err", StoreAnswer::Failed("disk full".to_owned()));
+    let error = daemon.outcome(phone, held).unwrap_err();
+    assert_eq!(error["code"], -32603);
+
+    // Pre-probing an unknown session returns None (not cached); once the session exists outside
+    // the device's granted folder, access queries the store again and refuses it.
+    let future = json!({ "sessionId": "s-future", "prompt": [{ "type": "text", "text": "hi" }] });
+    let probe = daemon.send(phone, "session/prompt", future.clone());
+    daemon.store_answer("s-future", StoreAnswer::Record(None));
+    // Sessions family also queries the store and answers session-not-found.
+    daemon.store_answer("s-future", StoreAnswer::Record(None));
+    assert_eq!(daemon.outcome(phone, probe).unwrap_err()["code"], -32002);
+
+    let second = daemon.send(phone, "session/prompt", future);
+    daemon.store_record("s-future", "/elsewhere", "alpha");
+    let error = daemon.outcome(phone, second).unwrap_err();
+    assert_eq!(refused(&error), ("not-granted", "sessions.prompt"));
+}

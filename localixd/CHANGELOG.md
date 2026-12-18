@@ -18,6 +18,16 @@ Every change a person who runs localixd would notice. The format is
   machine's `access.toml`.
 
 ### Fixed
+- Hardened core state-machine correctness, `S6` deadlines, and `D3` guarantees across `core` and
+  `acp1`: access-gate session lookups now fail closed on store errors, never cache nonexistent
+  session probes, evict deleted sessions, and cap cached places with an LRU; duplicate
+  `idempotencyKey` prompt waiters settle cleanly on every pre-prompt lookup/open/delete/eviction
+  failure; harnesses waiting on a stopping predecessor fail queued asks if their launch disappears;
+  harness `initialize` (30 s) and non-turn requests (60 s; 10 min for interactive `auth/login`)
+  have bounded `S6` deadlines and `session/list` pagination guards against cyclic or runaway
+  cursors; v1 `session/close` and `session/delete` cancel pending v1 prompts; and edge races across
+  crashed background work, open permissions, elicitation ownership, disconnected file/project
+  watches, usage reset slots, and observed file caps are fixed.
 - Eliminated runtime deadlocks, event-loop starvation, and broken harness backpressure across the
   ACP/transport/shell layers: `localixd mcp` stdio loop writes immediate errors without
   self-deadlocking on a full output queue, reaps panicking tool tasks via `JoinSet`, and drains

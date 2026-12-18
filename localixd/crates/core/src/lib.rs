@@ -19,6 +19,7 @@ mod effect;
 mod ids;
 mod input;
 mod io;
+mod lru;
 mod machine;
 mod peers;
 mod world;

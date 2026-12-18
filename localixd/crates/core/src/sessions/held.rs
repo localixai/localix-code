@@ -6,7 +6,7 @@
 
 use localixd_contracts::ids::{HarnessId, SessionId};
 
-use super::lru::Lru;
+use crate::lru::Lru;
 
 /// How many sessions nobody watches each harness keeps open.
 pub(crate) const HELD_PER_HARNESS: usize = 8;

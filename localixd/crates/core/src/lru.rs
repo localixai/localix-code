@@ -1,7 +1,8 @@
-//! Entries in the order they were last put or touched, the oldest first: the order the prompt keys
-//! and the held sessions are dropped in, bounded by a count (S6), never by a timer. Ordered maps
-//! only (no hashing order, `iter_over_hash_type`), so a run replays.
+//! Entries in the order they were last put or touched, the oldest first: the order the prompt keys,
+//! cached session places and held sessions are dropped in, bounded by a count (S6), never by a
+//! timer. Ordered maps only (no hashing order, `iter_over_hash_type`), so a run replays.
 
+use std::borrow::Borrow;
 use std::collections::BTreeMap;
 
 /// Values by key, in the order each was last put or touched.
@@ -28,15 +29,24 @@ impl<K: Ord + Clone, V> Lru<K, V> {
         self.by_key.len()
     }
 
-    pub(crate) fn get(&self, key: &K) -> Option<&V> {
+    pub(crate) fn get<Q: Ord + ?Sized>(&self, key: &Q) -> Option<&V>
+    where
+        K: Borrow<Q>,
+    {
         self.by_key.get(key).map(|(_, value)| value)
     }
 
-    pub(crate) fn get_mut(&mut self, key: &K) -> Option<&mut V> {
+    pub(crate) fn get_mut<Q: Ord + ?Sized>(&mut self, key: &Q) -> Option<&mut V>
+    where
+        K: Borrow<Q>,
+    {
         self.by_key.get_mut(key).map(|(_, value)| value)
     }
 
-    pub(crate) fn contains(&self, key: &K) -> bool {
+    pub(crate) fn contains<Q: Ord + ?Sized>(&self, key: &Q) -> bool
+    where
+        K: Borrow<Q>,
+    {
         self.by_key.contains_key(key)
     }
 
@@ -60,7 +70,10 @@ impl<K: Ord + Clone, V> Lru<K, V> {
         true
     }
 
-    pub(crate) fn remove(&mut self, key: &K) -> Option<V> {
+    pub(crate) fn remove<Q: Ord + ?Sized>(&mut self, key: &Q) -> Option<V>
+    where
+        K: Borrow<Q>,
+    {
         let (stamp, value) = self.by_key.remove(key)?;
         self.order.remove(&stamp);
         Some(value)
@@ -112,5 +125,18 @@ mod tests {
         lru.put("c", ());
         assert_eq!(lru.keys().copied().collect::<Vec<_>>(), ["a", "c"]);
         assert!(!lru.touch(&"z"));
+    }
+
+    #[test]
+    fn borrowed_lookups_avoid_owned_keys() {
+        let mut lru: Lru<String, u32> = Lru::default();
+        lru.put("alpha".to_owned(), 1);
+        assert_eq!(lru.get("alpha"), Some(&1));
+        assert!(lru.contains("alpha"));
+        if let Some(value) = lru.get_mut("alpha") {
+            *value = 2;
+        }
+        assert_eq!(lru.remove("alpha"), Some(2));
+        assert!(!lru.contains("alpha"));
     }
 }

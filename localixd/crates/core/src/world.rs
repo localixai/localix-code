@@ -314,18 +314,6 @@ impl World {
         self.asks.insert(ask, Asked { waiting, to });
         ask
     }
-
-    /// Takes the requests in flight to `to`, in the order they were sent: that peer is gone.
-    pub(crate) fn asks_to(&mut self, to: Dest) -> Vec<(AskId, Waiting)> {
-        let gone: Vec<AskId> = self
-            .asks
-            .iter()
-            .filter_map(|(ask, asked)| (asked.to == to).then_some(*ask))
-            .collect();
-        gone.into_iter()
-            .filter_map(|ask| self.asks.remove(&ask).map(|asked| (ask, asked.waiting)))
-            .collect()
-    }
 }
 
 /// Whether `peer` may be sent `method`: standard ACP always; the extension's only when it

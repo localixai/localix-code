@@ -72,6 +72,24 @@ impl World {
         }
     }
 
+    /// Takes the requests in flight to `to`, in the order they were sent: that peer is gone.
+    pub(crate) fn asks_to(&mut self, to: Dest) -> Vec<(AskId, crate::machine::Waiting)> {
+        let gone: Vec<AskId> = self
+            .asks
+            .iter()
+            .filter_map(|(ask, asked)| (asked.to == to).then_some(*ask))
+            .collect();
+        gone.into_iter()
+            .filter_map(|ask| {
+                if matches!(to, Dest::Harness(_)) {
+                    self.deadlines
+                        .disarm(&crate::machine::Due::Pool(crate::harnesses::Due::Ask(ask)));
+                }
+                self.asks.remove(&ask).map(|asked| (ask, asked.waiting))
+            })
+            .collect()
+    }
+
     /// Takes the waits of the requests to a harness that pass through a client's call `whose`
     /// names, in the order they were sent, each with the harness process it went to.
     fn passed(&mut self, whose: impl Fn(Caller) -> bool) -> Vec<(AskId, HarnessConn)> {
@@ -86,6 +104,8 @@ impl World {
             .collect();
         for (ask, _) in &found {
             self.asks.remove(ask);
+            self.deadlines
+                .disarm(&crate::machine::Due::Pool(crate::harnesses::Due::Ask(*ask)));
         }
         found
     }

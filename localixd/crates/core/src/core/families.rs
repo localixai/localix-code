@@ -3,10 +3,12 @@
 
 use super::Core;
 use localixd_contracts::acp::Error;
+use localixd_contracts::frame::AskId;
 use serde_json::json;
 
 use crate::machine::{Caller, Due, Machine, Reply, Waiting};
 use crate::route::Call;
+use crate::world::Dest;
 use crate::{harnesses, sessions};
 
 impl Core {
@@ -54,6 +56,18 @@ impl Core {
         }
     }
 
+    /// Delivers the reply to an in-flight ask, disarming its `S6` deadline if it went to a harness.
+    pub(super) fn reply(&mut self, ask: AskId, reply: Reply) {
+        if let Some(asked) = self.world.asks.remove(&ask) {
+            if matches!(asked.to, Dest::Harness(_)) {
+                self.world
+                    .deadlines
+                    .disarm(&Due::Pool(harnesses::Due::Ask(ask)));
+            }
+            self.route_reply(asked.waiting, reply);
+        }
+    }
+
     /// An answer to the family whose request it answers.
     pub(super) fn route_reply(&mut self, waiting: Waiting, reply: Reply) {
         match waiting {
@@ -87,6 +101,8 @@ impl Core {
     pub(super) fn due(&mut self, due: Due) {
         match due {
             Due::Pool(harnesses::Due::Idle(conn)) => self.world.idle_due(conn),
+            Due::Pool(harnesses::Due::Initialize(conn)) => self.world.initialize_due(conn),
+            Due::Pool(harnesses::Due::Ask(ask)) => self.harness_ask_due(ask),
             Due::Sessions(due) => self.sessions.due(&mut self.world, due),
             Due::Index(due) => self.index.due(&mut self.world, due),
             Due::Access(due) => self.access.due(&mut self.world, due),

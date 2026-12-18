@@ -115,10 +115,12 @@ impl Sessions {
             resets: resets.clone(),
         };
         let waiting = machine::Waiting::Sessions(Waiting(waiting));
-        if world
-            .ask_harness(&harness, "session/set_config_option", params, waiting)
-            .is_err()
+        if let Err(error) =
+            world.ask_harness(&harness, "session/set_config_option", params, waiting)
         {
+            if !world.pool().ready(&harness) {
+                return self.not_opened(world, id, replay, error);
+            }
             self.reapply(world, (id, replay), made, resets);
         }
     }
@@ -141,10 +143,19 @@ impl Sessions {
                     made["configOptions"] = options.clone();
                 }
             }
-            Err(error) => world.log(
-                Log::new(Level::Debug, "session.remade_option_refused")
-                    .with("code", i32::from(error.code)),
-            ),
+            Err(error) => {
+                if self
+                    .live
+                    .get(&id)
+                    .is_some_and(|live| !world.pool().ready(&live.harness))
+                {
+                    return self.not_opened(world, &id, replay, error);
+                }
+                world.log(
+                    Log::new(Level::Debug, "session.remade_option_refused")
+                        .with("code", i32::from(error.code)),
+                );
+            }
         }
         self.reapply(world, (&id, replay), made, resets);
     }

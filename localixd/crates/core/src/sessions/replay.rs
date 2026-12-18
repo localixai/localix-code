@@ -111,8 +111,7 @@ impl Sessions {
             self.streams.counted(id, super::stream::Stream::drop_replay);
         }
         if let Some(work) = work {
-            let from = work.from();
-            world.answer(from.conn, from.req, Err(error));
+            self.fail_work(world, id, &work, error);
         }
         self.pump(world, id);
         if self

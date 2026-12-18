@@ -12,7 +12,7 @@ use localixd_contracts::meta::MetaKey;
 use serde_json::{Map, Value, json};
 
 use super::kinds::Kind;
-use super::lru::Lru;
+use crate::lru::Lru;
 use crate::machine::Caller;
 
 /// The most resend keys kept, per session and sessions with keys: a client that did not hear
@@ -91,16 +91,25 @@ impl PromptKeys {
         }
     }
 
-    /// A prompt with `key` from `from`: put, waiting for the first, or answered as it was.
-    pub(crate) fn once(&mut self, session: &SessionId, key: &str, from: Caller) -> Once {
+    /// A prompt with `key` from `from`: put, waiting for the first, or answered as it was, along
+    /// with any duplicate waiters whose in-flight key was evicted past the bound (D3, S6).
+    pub(crate) fn once(
+        &mut self,
+        session: &SessionId,
+        key: &str,
+        from: Caller,
+    ) -> (Once, Vec<Caller>) {
+        let mut evicted = Vec::new();
         if !self.by_session.touch(session) {
             self.by_session.put(session.clone(), Lru::default());
-            self.by_session.bound(self.limits.sessions);
+            for (gone, _) in self.by_session.bound(self.limits.sessions) {
+                evicted.extend(self.drain_waiting(&gone));
+            }
         }
         let Some(keys) = self.by_session.get_mut(session) else {
-            return Once::Put;
+            return (Once::Put, evicted);
         };
-        match keys.get(&key.to_owned()) {
+        let once = match keys.get(key) {
             Some(Keyed::Done(answer)) => Once::Answered(answer.clone()),
             Some(Keyed::InFlight) => {
                 self.waiting
@@ -111,10 +120,17 @@ impl PromptKeys {
             }
             None => {
                 keys.put(key.to_owned(), Keyed::InFlight);
-                keys.bound(self.limits.per_session);
+                for (gone, state) in keys.bound(self.limits.per_session) {
+                    if matches!(state, Keyed::InFlight)
+                        && let Some(waiters) = self.waiting.remove(&(session.clone(), gone))
+                    {
+                        evicted.extend(waiters);
+                    }
+                }
                 Once::Put
             }
-        }
+        };
+        (once, evicted)
     }
 
     /// The first prompt with `key` was answered: kept when taken, forgotten when refused; who
@@ -126,12 +142,12 @@ impl PromptKeys {
         result: &Result<Value, Error>,
     ) -> Vec<Caller> {
         if let Some(keys) = self.by_session.get_mut(session)
-            && keys.get(&key.to_owned()) == Some(&Keyed::InFlight)
+            && keys.get(key) == Some(&Keyed::InFlight)
         {
             match result {
                 Ok(answer) => keys.put(key.to_owned(), Keyed::Done(answer.clone())),
                 Err(_) => {
-                    keys.remove(&key.to_owned());
+                    keys.remove(key);
                 }
             }
         }
@@ -140,10 +156,28 @@ impl PromptKeys {
             .unwrap_or_default()
     }
 
-    /// Forgets a session deleted.
-    pub(crate) fn forget(&mut self, session: &SessionId) {
+    /// Forgets a session deleted and returns any duplicate waiters that were waiting on its
+    /// in-flight prompt keys so none are dropped unanswered (D3).
+    pub(crate) fn forget(&mut self, session: &SessionId) -> Vec<Caller> {
         self.by_session.remove(session);
         self.echoes.remove(session);
+        self.drain_waiting(session)
+    }
+
+    fn drain_waiting(&mut self, session: &SessionId) -> Vec<Caller> {
+        let keys: Vec<(SessionId, String)> = self
+            .waiting
+            .keys()
+            .filter(|(id, _)| id == session)
+            .cloned()
+            .collect();
+        let mut waiters = Vec::new();
+        for key in keys {
+            if let Some(list) = self.waiting.remove(&key) {
+                waiters.extend(list);
+            }
+        }
+        waiters
     }
 
     fn echoes_of(&mut self, session: &SessionId) -> Option<&mut Echoes> {
@@ -169,7 +203,7 @@ impl PromptKeys {
         let Some(echoes) = self.echoes_of(session) else {
             return false;
         };
-        let before = echoes.by_message.get(&message.to_owned()).cloned();
+        let before = echoes.by_message.get(message).cloned();
         // An echo bound to another prompt in flight was that one's: it waits for its own again.
         if let Some(other) = before.as_ref().filter(|other| *other != key) {
             echoes.taking.insert(0, other.clone());

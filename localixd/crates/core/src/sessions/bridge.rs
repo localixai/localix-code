@@ -38,9 +38,9 @@ use serde_json::Value;
 
 use super::bridge_calls::InFlight;
 use super::bridge_rpc::Kind;
-use super::lru::Lru;
 use crate::ConnId;
 use crate::io::McpCallId;
+use crate::lru::Lru;
 use crate::machine::Caller;
 
 /// The most addresses kept, chats being made and servers' holders: past it the oldest go, and a

@@ -40,6 +40,12 @@ mod warm;
 
 /// How long a harness nothing holds keeps running when `daemon.toml` does not say: ten minutes.
 pub const IDLE_MS: u64 = 10 * 60_000;
+/// How long a harness process has to answer `initialize` before it is given up on (S6).
+pub const INITIALIZE_MS: u64 = 30_000;
+/// How long a non-turn request to a harness may wait before failing with a timeout (S6).
+pub const ASK_MS: u64 = 60_000;
+/// How long an interactive `auth/login` may wait for a person before timing out (S6).
+pub const AUTH_ASK_MS: u64 = 10 * 60_000;
 /// How many ends within [`CRASH_WINDOW_MS`] stop a harness being started for a while.
 pub const CRASHES: usize = 3;
 /// The window ends are counted in.
@@ -140,6 +146,10 @@ pub enum Waiting {
 pub enum Due {
     /// The harness process `conn` has been held by nothing for its idle time: it is stopped.
     Idle(HarnessConn),
+    /// The harness process `conn` did not answer `initialize` within [`INITIALIZE_MS`] (S6).
+    Initialize(HarnessConn),
+    /// A non-turn request `ask` to a harness did not receive an answer in time (S6).
+    Ask(AskId),
 }
 
 /// What the pool tells the other machines.

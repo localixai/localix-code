@@ -3,6 +3,8 @@
 //! asked of it fails after the step, in `Core::on`). What an update or answer said in its own
 //! `_meta` goes to usage, after the frame itself is routed.
 
+use localixd_contracts::acp::Error;
+use localixd_contracts::frame::AskId;
 use localixd_contracts::ids::HarnessId;
 use localixd_contracts::wire::Meta;
 
@@ -76,6 +78,27 @@ impl Core {
                 self.world.harness_ended(conn);
             }
         }
+    }
+
+    /// A non-turn harness request exceeded its `S6` deadline: withdrawn on the harness and routed
+    /// as a timeout error so no caller hangs forever (D3, S6).
+    pub(super) fn harness_ask_due(&mut self, ask: AskId) {
+        let Some(asked) = self.world.asks.remove(&ask) else {
+            return;
+        };
+        if let Dest::Harness(conn) = asked.to {
+            let harness = self
+                .world
+                .pool
+                .harness_of(conn)
+                .map_or("", HarnessId::as_str)
+                .to_owned();
+            self.world
+                .log(Log::new(Level::Warn, "harness.ask_timed_out").with("harness", harness));
+            self.world.withdraw_harness(conn, ask);
+        }
+        let error = Error::internal_error().data("the harness did not answer in time");
+        self.route_reply(asked.waiting, Reply::Rpc(Err(error)));
     }
 
     /// What a harness's update or answer said in its own `_meta`, to usage by its harness.

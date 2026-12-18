@@ -21,6 +21,7 @@ use localixd_contracts::acp::Error;
 use localixd_contracts::ids::SessionId;
 use localixd_contracts::protocol::{AGENT_ACCESS_V2, EXTENSION_ACCESS, MethodAccess, Target, row};
 
+use crate::lru::Lru;
 use crate::machine::{self, Caller};
 use crate::{ConnId, ReadCall, StoreCall, World, route};
 
@@ -124,13 +125,17 @@ impl Default for Settings {
     }
 }
 
+/// How many known session places access caches at once (S6): past it, the least recently used
+/// is dropped and read again from the store if named later.
+pub(super) const PLACES_MOST: usize = 4096;
+
 /// Access's machine.
 #[derive(Debug)]
 pub struct Access {
     home: Option<String>,
     ask_timeout: Duration,
     /// The folder and harness of each session the daemon made or looked up.
-    places: BTreeMap<SessionId, AskTarget>,
+    places: Lru<SessionId, AskTarget>,
     /// Capabilities a manager allowed for the rest of a connection.
     allowed: BTreeMap<ConnId, BTreeSet<Capability>>,
     held: BTreeMap<HoldId, Held>,
@@ -155,7 +160,7 @@ impl Access {
         Self {
             home: home.as_deref().and_then(|home| paths.normal(home)),
             ask_timeout,
-            places: BTreeMap::new(),
+            places: Lru::default(),
             allowed: BTreeMap::new(),
             held: BTreeMap::new(),
             next_hold: 0,
@@ -224,6 +229,7 @@ impl Access {
                 capability,
                 target,
                 reach,
+                looked: false,
             },
         };
         match self.look(world, hold, pending) {
@@ -240,13 +246,18 @@ impl Access {
             capability,
             target,
             reach,
+            looked,
         } = &pending.stage
         else {
             return self.advance(world, hold, pending);
         };
         let names_session = matches!(target, Target::Session | Target::Open | Target::Option);
+        if let Some(id) = &reach.session {
+            self.places.touch(id);
+        }
         let place = reach.session.as_ref().and_then(|id| self.places.get(id));
         if names_session
+            && !*looked
             && place.is_none()
             && let Some(id) = &reach.session
         {

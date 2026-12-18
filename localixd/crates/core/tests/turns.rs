@@ -232,3 +232,81 @@ fn a_question_asked_after_its_client_left_waits_and_the_next_to_open_answers_it_
         "answered once, by the first answer"
     );
 }
+
+#[test]
+fn duplicate_prompt_waiters_are_settled_when_lookup_or_reopen_fails() {
+    let mut rig = Rig::new();
+    let one = rig.client();
+    // 1. Unknown session: fails in `found` (StoreCall::Get returns None).
+    rig.store_held = Some(Vec::new());
+    let prompt = json!({
+        "sessionId": "s-missing",
+        "prompt": [{ "type": "text", "text": "hi" }],
+        "idempotencyKey": "k-miss"
+    });
+    let first = rig.request(one, "session/prompt", prompt.clone());
+    let dup = rig.request(one, "session/prompt", prompt);
+    rig.release_store();
+    let got = rig.drain(one);
+    assert_eq!(Rig::answer_to(&got, first), Err(-32002));
+    assert_eq!(Rig::answer_to(&got, dup), Err(-32002));
+
+    // 2. Cold session whose `session/resume` fails: fails in `not_opened`.
+    let id = rig.new_session(one, "h-1");
+    let prompt_keep = json!({ "sessionId": id, "prompt": [{ "type": "text", "text": "keep" }] });
+    let keep_req = rig.request(one, "session/prompt", prompt_keep);
+    let asked_keep = rig.take("session/prompt");
+    rig.answer(&asked_keep, json!({ "messageId": "m-keep" }));
+    assert!(Rig::answer_to(&rig.drain(one), keep_req).is_ok());
+    rig.update(
+        "h-1",
+        &json!({ "sessionUpdate": "state_update", "state": "idle", "stopReason": "end_turn" }),
+    );
+    let close_req = rig.request(one, "session/close", json!({ "sessionId": id }));
+    let close_ask = rig.take("session/close");
+    rig.answer(&close_ask, json!({}));
+    assert!(Rig::answer_to(&rig.drain(one), close_req).is_ok());
+
+    let two = rig.client();
+    let cold = json!({
+        "sessionId": id,
+        "prompt": [{ "type": "text", "text": "again" }],
+        "idempotencyKey": "k-cold"
+    });
+    let r1 = rig.request(two, "session/prompt", cold.clone());
+    let r2 = rig.request(two, "session/prompt", cold);
+    let resume_ask = rig.take("session/resume");
+    rig.feed(localixd_core::Input::from_harness(
+        resume_ask.conn,
+        localixd_contracts::frame::Inbound::Answer {
+            ask: resume_ask.ask,
+            result: Err(localixd_contracts::acp::Error::internal_error()),
+        },
+    ));
+    let got = rig.drain(two);
+    assert_eq!(Rig::answer_to(&got, r1), Err(-32603));
+    assert_eq!(Rig::answer_to(&got, r2), Err(-32603));
+}
+
+#[test]
+fn closing_a_session_with_an_open_permission_keeps_it_live() {
+    let mut rig = Rig::new();
+    let one = rig.client();
+    let id = rig.new_session(one, "h-1");
+    rig.harness_request(
+        77,
+        "session/request_permission",
+        json!({
+            "sessionId": "h-1",
+            "title": "Run?",
+            "options": [{ "optionId": "yes", "name": "Yes", "kind": "allow_once" }]
+        }),
+    );
+    let close = rig.request(one, "session/close", json!({ "sessionId": id }));
+    assert_eq!(Rig::answer_to(&rig.drain(one), close), Ok(json!({})));
+    assert!(
+        !rig.was_asked("session/close"),
+        "a session with an open question is not closed in its harness"
+    );
+    assert_eq!(rig.core.sessions().len(), 1);
+}

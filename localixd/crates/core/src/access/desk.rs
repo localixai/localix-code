@@ -42,6 +42,7 @@ pub(super) enum Stage {
         capability: Capability,
         target: Target,
         reach: Reach,
+        looked: bool,
     },
     /// Its needs are known; the `next` one is asked of the managers.
     Asking {

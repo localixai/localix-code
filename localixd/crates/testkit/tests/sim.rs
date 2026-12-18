@@ -14,10 +14,11 @@ use localixd_testkit::{Run, simulate};
 /// idle stops took a share, and each family keeps its floor below).
 const STEPS: usize = 240;
 
-/// Seeds a run of the suite tries, when none is named (400: bounded session opens (`OPEN_MS`,
-/// LXD-047) legitimately time out across `Op::Idle` jumps, so 400 seeds keep every family's
-/// success floor above its mark while also testing the timeout path).
-const SEEDS: u64 = 400;
+/// Seeds a run of the suite tries, when none is named (600: bounded harness starts, asks and
+/// session opens (`INITIALIZE_MS`, `ASK_MS`, `OPEN_MS`, S6) legitimately time out across `Op::Idle`
+/// jumps, so 600 seeds keep every family's success floor above its mark while exercising every
+/// timeout path).
+const SEEDS: u64 = 600;
 
 /// What a run must keep, beyond the log's own invariants.
 fn check(seed: u64, run: &Run) -> Result<(), String> {

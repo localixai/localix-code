@@ -38,7 +38,12 @@ impl Sessions {
             .as_ref()
             .map(|key| key.as_str().to_owned());
         if let Some(key) = &key {
-            match self.prompts.once(&id, key, from) {
+            let (once, evicted) = self.prompts.once(&id, key, from);
+            for waiter in evicted {
+                let error = Error::internal_error().data("prompt resend queue evicted");
+                world.answer(waiter.conn, waiter.req, Err(error));
+            }
+            match once {
                 Once::Put => {}
                 Once::Wait => return,
                 Once::Answered(answer) => return world.answer(from.conn, from.req, Ok(answer)),
@@ -92,18 +97,37 @@ impl Sessions {
         self.put(world, id, work);
     }
 
+    /// Fails a queued or pending `work` before it reached the harness, settling any duplicate
+    /// callers waiting on its prompt `idempotencyKey` so none are dropped unanswered (D3).
+    pub(super) fn fail_work(
+        &mut self,
+        world: &mut World,
+        id: &SessionId,
+        work: &Work,
+        error: Error,
+    ) {
+        let from = work.from();
+        if let Work::Prompt { key: Some(key), .. } = work {
+            let result = Err(error.clone());
+            for waiter in self.prompts.answered(id, key, &result) {
+                world.answer(waiter.conn, waiter.req, result.clone());
+            }
+        }
+        world.answer(from.conn, from.req, Err(error));
+    }
+
     /// Puts a prompt to the session's harness: the turn begins at once, so an opening that
     /// starts now joins it instead of replaying under it.
     fn put(&mut self, world: &mut World, id: &SessionId, work: Work) {
+        if self.live.get(id).is_none() {
+            let error = Error::session_not_found(id.as_str().to_owned());
+            return self.fail_work(world, id, &work, error);
+        }
         let Work::Prompt { from, mut raw, key } = work else {
             return;
         };
         let Some(live) = self.live.get_mut(id) else {
-            return world.answer(
-                from.conn,
-                from.req,
-                Err(Error::session_not_found(id.as_str().to_owned())),
-            );
+            return;
         };
         let fresh = !live.running;
         live.trailing = None;

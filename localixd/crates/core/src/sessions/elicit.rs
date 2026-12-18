@@ -59,17 +59,20 @@ impl Sessions {
         let Some(at) = self.asks.links.iter().position(|(id, _)| id == link) else {
             return;
         };
-        let Some((_, session)) = self.asks.links.remove(at) else {
+        let Some(session) = self.asks.links.get(at).map(|(_, session)| session) else {
             return;
         };
-        let Some(live) = self.live.get(&session) else {
+        let Some(live) = self.live.get(session) else {
+            self.asks.links.remove(at);
             return;
         };
-        // Only the harness that asked completes its own link.
+        // Only the harness that asked completes its own link; check before removing so another
+        // harness cannot consume a pending link.
         if world.pool().harness_of(conn) != Some(&live.harness) {
             return;
         }
         let watchers: Vec<ConnId> = live.peers.iter().copied().collect();
+        self.asks.links.remove(at);
         for watcher in watchers {
             let takes = world
                 .peers()

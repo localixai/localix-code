@@ -23,7 +23,7 @@ impl Sessions {
         let Some(live) = self.live.get(id) else {
             return;
         };
-        if !live.peers.is_empty() || live.busy() || live.opening {
+        if !live.peers.is_empty() || live.busy() || live.opening || !live.asks.is_empty() {
             if live.peers.is_empty() && live.running && may(world, from, Capability::SessionsCancel)
             {
                 self.cancel(world, id);
@@ -79,7 +79,7 @@ impl Sessions {
         let Some(mut live) = self.live.remove(id) else {
             return;
         };
-        fail_queued(world, id, &mut live);
+        self.fail_queued(world, id, &mut live);
         let params = json!({ "sessionId": live.harness_session });
         let waiting = machine::Waiting::Sessions(Waiting(Wait::Closed { from }));
         if live.open
@@ -93,18 +93,18 @@ impl Sessions {
             world.answer(from.conn, from.req, Ok(json!({})));
         }
     }
-}
-
-/// Answers any queued opening/prompt waiters left on a removed live session so no client request
-/// is ever dropped unanswered (D3, LXD-047).
-pub(super) fn fail_queued(world: &mut World, id: &SessionId, live: &mut super::live::Live) {
-    while let Some(work) = live.queue.pop_front() {
-        let from = work.from();
-        world.answer(
-            from.conn,
-            from.req,
-            Err(Error::session_not_found(id.as_str().to_owned())),
-        );
+    /// Answers any queued opening/prompt waiters left on a removed live session so no client
+    /// request or duplicate prompt waiter is ever dropped unanswered (D3, LXD-047).
+    pub(super) fn fail_queued(
+        &mut self,
+        world: &mut World,
+        id: &SessionId,
+        live: &mut super::live::Live,
+    ) {
+        while let Some(work) = live.queue.pop_front() {
+            let error = Error::session_not_found(id.as_str().to_owned());
+            self.fail_work(world, id, &work, error);
+        }
     }
 }
 

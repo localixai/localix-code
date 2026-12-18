@@ -39,6 +39,8 @@ pub(crate) enum Asked {
     SetMode(String),
     /// `session/set_config_option`.
     SetConfig(String),
+    /// `session/close` or `session/delete`: drains pending v1 prompts for the session on `Ok`.
+    End(String),
     /// Anything whose answer passes as it is.
     Pass,
 }
@@ -143,7 +145,10 @@ impl ClientV1 {
                 Asked::Setup(session),
                 session::setup_up(&params, &mut lost),
             ),
-            "session/list" | "session/delete" | "session/close" => (method, Asked::Pass, params),
+            "session/list" => (method, Asked::Pass, params),
+            "session/delete" | "session/close" => {
+                (method, session.map_or(Asked::Pass, Asked::End), params)
+            }
             "session/prompt" => {
                 let prompt =
                     content::blocks_up(params.get("prompt").unwrap_or(&Value::Null), &mut lost);
@@ -166,17 +171,11 @@ impl ClientV1 {
                 ),
                 None => return answer_back(req, Err(json::invalid_params("modeId"))),
             },
-            "session/set_config_option" => {
-                let mut map = json::object(params);
-                if json::text(&Value::Object(map.clone()), "type") != Some("boolean") {
-                    map.insert("type".into(), "id".into());
-                }
-                (
-                    "session/set_config_option",
-                    Asked::SetConfig(session.unwrap_or_default()),
-                    Value::Object(map),
-                )
-            }
+            "session/set_config_option" => (
+                "session/set_config_option",
+                Asked::SetConfig(session.unwrap_or_default()),
+                set_config_params(params),
+            ),
             _ if method.starts_with('_') => {
                 return Step::on(Inbound::Request {
                     req,
@@ -241,6 +240,15 @@ impl ClientV1 {
         }
         session
     }
+}
+
+/// Adds `type: "id"` for v1 `session/set_config_option` calls that are not boolean.
+fn set_config_params(params: Value) -> Value {
+    let mut map = json::object(params);
+    if map.get("type").and_then(Value::as_str) != Some("boolean") {
+        map.insert("type".into(), "id".into());
+    }
+    Value::Object(map)
 }
 
 /// An answer straight back to the client.

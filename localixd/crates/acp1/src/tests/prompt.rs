@@ -211,3 +211,34 @@ fn cancel_passes_both_ways() {
     rig::checked_to_harness(&step, None);
     assert_eq!(step.on.len(), 1);
 }
+
+#[test]
+fn closing_or_deleting_a_v1_session_cancels_pending_prompts() {
+    for method in ["session/close", "session/delete"] {
+        let mut client = rig::client(json!({}));
+        let _ = client.from_client(request(5, "session/prompt", prompt_params()));
+        let _ = client.to_client(ToClient::Answer {
+            req: req(5),
+            result: Ok(json!({ "messageId": "m" })),
+        });
+        let _ = client.from_client(request(6, method, json!({ "sessionId": "s1" })));
+        let step = client.to_client(ToClient::Answer {
+            req: req(6),
+            result: Ok(json!({})),
+        });
+        assert_eq!(
+            step.on,
+            vec![
+                ToClient::Answer {
+                    req: req(5),
+                    result: Ok(json!({ "stopReason": "cancelled" })),
+                },
+                ToClient::Answer {
+                    req: req(6),
+                    result: Ok(json!({})),
+                },
+            ],
+            "{method} must drain pending v1 prompts before answering"
+        );
+    }
+}

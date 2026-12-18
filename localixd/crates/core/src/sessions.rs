@@ -29,7 +29,6 @@ mod initial;
 mod kinds;
 mod learning;
 mod live;
-mod lru;
 mod made;
 mod merge;
 mod moves;
@@ -106,17 +105,6 @@ use wait::Wait;
 /// answers.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Waiting(Wait);
-
-impl Waiting {
-    /// The client a call passed to a harness under its session was made for (`passed.rs`).
-    pub(crate) const fn passed_for(&self) -> Option<Caller> {
-        if let Wait::Passed { from } = &self.0 {
-            Some(*from)
-        } else {
-            None
-        }
-    }
-}
 
 /// What the sessions keep due: the moment the oldest chunk waiting to be merged must go.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

@@ -46,17 +46,17 @@ impl Index {
             let key = (harness.clone(), name.clone());
             if !self.observed.contains_key(&key) && self.observed.len() >= OBSERVED_MOST {
                 let idle = self.observed.iter().find(|(_, seen)| !seen.reading);
-                if let Some(oldest) = idle.map(|(key, _)| key.clone()) {
-                    self.observed.remove(&oldest);
-                }
+                let Some(oldest) = idle.map(|(key, _)| key.clone()) else {
+                    continue;
+                };
+                self.observed.remove(&oldest);
             }
             let seen = self.observed.entry(key).or_default();
             if seen.reading {
                 seen.again = true;
             } else {
-                seen.reading = true;
                 let from = seen.place;
-                read(world, harness, name, from);
+                seen.reading = read(world, harness, name, from);
             }
         }
     }
@@ -111,8 +111,7 @@ impl Index {
         seen.place = Some(lines.place);
         let again = lines.more || std::mem::take(&mut seen.again);
         if again {
-            seen.reading = true;
-            read(world, &harness, &name, Some(lines.place));
+            seen.reading = read(world, &harness, &name, Some(lines.place));
         }
         if let Some(session) = &session {
             for (turn, stop) in ended {
@@ -213,15 +212,16 @@ fn made(world: &mut World) -> TurnId {
     TurnId::new(format!("t-{:016x}", world.random()))
 }
 
-/// Asks `name`'s new lines from `from`.
-fn read(world: &mut World, harness: &HarnessId, name: &str, from: Option<LinesPlace>) {
+/// Asks `name`'s new lines from `from`; returns `true` if a read was issued.
+fn read(world: &mut World, harness: &HarnessId, name: &str, from: Option<LinesPlace>) -> bool {
     let Some(root) = (world.pool().entry(harness)).and_then(|entry| entry.sessions_dir.clone())
     else {
-        return;
+        return false;
     };
     let path = format!("{}/{name}", root.trim_end_matches('/'));
     world.read(
         ReadCall::Lines(LinesAsk { path, from }),
         machine::Waiting::Index(Waiting::Lines(harness.clone(), name.to_owned())),
     );
+    true
 }
