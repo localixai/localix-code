@@ -34,6 +34,9 @@ const UNSAID_MS: u64 = 3_600_000;
 const RETRY_FIRST_MS: u64 = 5_000;
 const RETRY_MOST_MS: u64 = 300_000;
 
+/// What a session reports when the issuer rejects its DPoP proof (e.g. a clock skew past 60 s).
+pub(crate) const DPOP_REFUSED: &str = "the issuer refused the proof of this computer's key";
+
 /// Where the refresh stands.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Refresh {
@@ -55,6 +58,9 @@ pub(crate) struct Session {
     /// The access token, once refreshed; later phases send it.
     access: Option<Secret>,
     step: Refresh,
+    /// Wall-clock deadline (Unix ms) when the access token should be renewed, so system sleep
+    /// past expiry triggers an immediate refresh on wake even though monotonic `Now` paused.
+    refresh_wall_ms: Option<u64>,
     failures: u32,
     /// The UserInfo request in flight, asked after each refresh (`profile.rs`).
     pub(crate) profiling: Option<HttpId>,
@@ -84,6 +90,7 @@ impl Session {
             key,
             access: None,
             step: Refresh::At(now),
+            refresh_wall_ms: None,
             failures: 0,
             profiling: None,
             unread: None,
@@ -99,21 +106,37 @@ impl Session {
         (account, refresh, key): (LocalixAccount, Secret, DpopKey),
         tokens: &Tokens,
         (unread, relay): (Option<String>, Option<&str>),
-        now: Now,
+        (now, wall_ms): (Now, u64),
     ) -> Self {
-        let step = Refresh::At(refresh_at(tokens, now));
+        let delay = refresh_delay(tokens);
+        let delay_ms = u64::try_from(delay.as_millis()).unwrap_or(u64::MAX);
         Self {
             account,
             refresh,
             key,
             access: Some(tokens.access.clone()),
-            step,
+            step: Refresh::At(now.after(delay)),
+            refresh_wall_ms: Some(wall_ms.saturating_add(delay_ms)),
             failures: 0,
             profiling: None,
             unread,
             relay: relay.map(|origin| Relay::new(origin.to_owned(), now)),
             picture_from: None,
             picturing: None,
+        }
+    }
+
+    /// Pulls any scheduled refresh forward to `now` when the wall clock has jumped past its
+    /// deadline (for example after system sleep while monotonic `Now` paused).
+    pub(crate) fn sync_wall(&mut self, now: Now, wall_ms: u64) {
+        if self.refresh_wall_ms.is_some_and(|due| wall_ms >= due)
+            && matches!(self.step, Refresh::At(_))
+        {
+            self.step = Refresh::At(now);
+            self.refresh_wall_ms = None;
+        }
+        if let Some(relay) = &mut self.relay {
+            relay.sync_wall(now, wall_ms);
         }
     }
 
@@ -161,14 +184,12 @@ pub(crate) fn retry_after(failures: u32) -> Duration {
     Duration::from_millis(wait)
 }
 
-/// When an access token of `tokens`, given at `now`, is renewed.
-pub(crate) fn refresh_at(tokens: &Tokens, now: Now) -> Now {
+/// How long after issue an access token of `tokens` is renewed.
+pub(crate) fn refresh_delay(tokens: &Tokens) -> Duration {
     let lasts = tokens
         .expires_in
         .map_or(UNSAID_MS, |seconds| seconds.saturating_mul(1000));
-    now.after(Duration::from_millis(
-        lasts.saturating_sub(EARLY_MS).max(MIN_REFRESH_MS),
-    ))
+    Duration::from_millis(lasts.saturating_sub(EARLY_MS).max(MIN_REFRESH_MS))
 }
 
 impl Account {
@@ -233,10 +254,10 @@ impl Account {
                     // A refused proof of the key is said, not only retried: the person sees why
                     // the sign-in stopped renewing.
                     if error == "invalid_dpop_proof" {
-                        session.unread =
-                            Some("the issuer refused the proof of this computer's key".to_owned());
+                        session.unread = Some(DPOP_REFUSED.to_owned());
                     }
                     session.step = Refresh::At(now.after(retry_after(session.failures)));
+                    session.refresh_wall_ms = None;
                     session.failures = session.failures.saturating_add(1);
                 });
             }
@@ -264,15 +285,22 @@ impl Account {
 
     fn refreshed(&mut self, now: Now, tokens: &Tokens, out: &mut Vec<Effect>) {
         let mut rotated = None;
+        let delay = refresh_delay(tokens);
+        let delay_ms = u64::try_from(delay.as_millis()).unwrap_or(u64::MAX);
+        let wall_due = self.unix_ms(now).saturating_add(delay_ms);
         self.with_session(|session| {
             if let Some(refresh) = tokens.refresh.clone().filter(|new| *new != session.refresh) {
                 session.refresh = refresh;
                 let grant = (&session.refresh, &session.key);
                 rotated = Some(Stored::new(&session.account, Some(grant)));
             }
+            if session.unread.as_deref() == Some(DPOP_REFUSED) {
+                session.unread = None;
+            }
             session.access = Some(tokens.access.clone());
             session.failures = 0;
-            session.step = Refresh::At(refresh_at(tokens, now));
+            session.step = Refresh::At(now.after(delay));
+            session.refresh_wall_ms = Some(wall_due);
         });
         if let Some(stored) = rotated {
             out.push(Effect::Save(Some(stored)));

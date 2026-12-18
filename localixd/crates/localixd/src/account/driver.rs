@@ -7,8 +7,9 @@ use std::collections::{BTreeMap, VecDeque};
 
 use localixd_account::secrets::Secret;
 use localixd_account::{Account, Answer, CallId, Effect, Input, Page, PageId, Refusal};
-use localixd_contracts::ext::account::{AttemptId, AuthSnapshot};
+use localixd_contracts::ext::account::{AttemptId, AuthEndedWhy, AuthSnapshot};
 use localixd_contracts::time::Now;
+use localixd_contracts::wire::Open;
 use localixd_core::{AccountAnswer, AccountAsk, Level, Log};
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::AbortHandle;
@@ -33,36 +34,68 @@ pub(super) struct Ask {
     pub(super) reply: oneshot::Sender<AccountAnswer>,
 }
 
-/// The keeper's clock: the machine's `Now` counts from the keeper's start, and the wall clock
-/// at that start reads an ID token's expiry (as the core's `Boot.wall_ms`).
+/// How wall-clock UTC time is read: live from the system (immune to monotonic sleep drift) or
+/// anchored at a fixed simulation epoch.
+#[derive(Debug, Clone, Copy)]
+enum Wall {
+    System,
+    #[cfg(test)]
+    Fixed(u64),
+}
+
+fn system_wall_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| {
+            u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
+        })
+}
+
+/// The keeper's clock: monotonic `Now` counts from the keeper's start, while UTC wall time is
+/// read live on each input so DPoP `iat` and JWT expiry checks stay accurate after system sleep.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Clock {
     started: Instant,
-    wall_ms: u64,
+    wall: Wall,
 }
 
 impl Clock {
-    /// The clock from now, on the system's wall clock.
+    /// The clock from now, reading live UTC from the system wall clock.
     pub(super) fn start() -> Self {
-        let wall_ms = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |since| {
-                u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
-            });
-        Self::at(wall_ms)
+        Self {
+            started: Instant::now(),
+            wall: Wall::System,
+        }
     }
 
-    /// The clock from now, its wall reading `wall_ms` (the simulation's).
+    /// The clock from now, its wall reading anchored at `wall_ms` (the simulation's).
+    #[cfg(test)]
     pub(super) fn at(wall_ms: u64) -> Self {
         Self {
             started: Instant::now(),
-            wall_ms,
+            wall: Wall::Fixed(wall_ms),
         }
     }
 
     /// The wall clock at the start, in milliseconds since the Unix epoch.
-    pub(super) const fn wall_ms(self) -> u64 {
-        self.wall_ms
+    pub(super) fn wall_ms(self) -> u64 {
+        match self.wall {
+            Wall::System => system_wall_ms(),
+            #[cfg(test)]
+            Wall::Fixed(ms) => ms,
+        }
+    }
+
+    /// Current wall-clock reading (Unix ms) corresponding to monotonic `now`.
+    pub(super) fn wall_now_ms(self, now: Now) -> u64 {
+        match self.wall {
+            Wall::System => {
+                let _ = now;
+                system_wall_ms()
+            }
+            #[cfg(test)]
+            Wall::Fixed(start) => start.saturating_add(now.as_millis()),
+        }
     }
 
     /// The machine's moment now.
@@ -226,7 +259,9 @@ impl Desk {
         let mut inputs = VecDeque::from([input]);
         let mut effects = Vec::new();
         while let Some(input) = inputs.pop_front() {
-            account.on(self.clock.now(), input, &mut effects);
+            let now = self.clock.now();
+            account.set_wall_ms(now, self.clock.wall_now_ms(now));
+            account.on(now, input, &mut effects);
             for effect in effects.drain(..) {
                 if let Some(input) = self.carry(wire, back, told, effect).await {
                     inputs.push_back(input);
@@ -283,7 +318,11 @@ impl Desk {
     fn said(&self, snapshot: &AuthSnapshot) {
         let state = serde_json::to_value(&snapshot.state).unwrap_or_default();
         let state = state.as_str().unwrap_or("unknown").to_owned();
-        let level = if snapshot.problem.is_some() {
+        let failed = snapshot
+            .ended
+            .as_ref()
+            .is_some_and(|ended| ended.why == Open::Known(AuthEndedWhy::Failed));
+        let level = if snapshot.problem.is_some() || failed {
             Level::Warn
         } else {
             Level::Info
@@ -291,6 +330,15 @@ impl Desk {
         let mut line = Log::new(level, "account.changed").with("state", state);
         if let Some(problem) = &snapshot.problem {
             line = line.with("problem", problem);
+        }
+        if let Some(ended) = &snapshot.ended {
+            let why = serde_json::to_value(&ended.why).unwrap_or_default();
+            if let Some(why) = why.as_str() {
+                line = line.with("ended", why);
+            }
+            if let Some(message) = &ended.message {
+                line = line.with("message", message);
+            }
         }
         self.log.write(&line);
     }

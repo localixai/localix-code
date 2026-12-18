@@ -24,6 +24,10 @@ pub(crate) struct World {
     pub(crate) account: Account,
     pub(crate) issuer: Issuer,
     pub(crate) now: Now,
+    /// Extra wall-clock advance beyond monotonic `now` (simulating OS sleep/suspend).
+    pub(crate) wall_sleep_ms: u64,
+    /// Extra skew applied only to the issuer's clock (simulating genuine host clock drift).
+    pub(crate) issuer_skew_ms: u64,
     pub(crate) answers: BTreeMap<CallId, Vec<Answer>>,
     pub(crate) pages: BTreeMap<PageId, Vec<Page>>,
     pub(crate) ports: BTreeMap<AttemptId, u16>,
@@ -68,6 +72,8 @@ impl World {
             account: Account::new(settings, loaded, Now::default()),
             issuer: Issuer::new(ISSUER),
             now: Now::default(),
+            wall_sleep_ms: 0,
+            issuer_skew_ms: 0,
             answers: BTreeMap::new(),
             pages: BTreeMap::new(),
             ports: BTreeMap::new(),
@@ -83,8 +89,24 @@ impl World {
         }
     }
 
+    /// Simulates the OS sleeping for `by`: real UTC wall time and the issuer's clock advance,
+    /// while monotonic `self.now` pauses, and the shell passes the live wall clock to `Account`.
+    #[allow(dead_code)]
+    pub(crate) fn sleep_os(&mut self, by: Duration) {
+        let ms = u64::try_from(by.as_millis()).unwrap();
+        self.wall_sleep_ms = self.wall_sleep_ms.saturating_add(ms);
+        let wall = WALL_MS
+            .saturating_add(self.now.as_millis())
+            .saturating_add(self.wall_sleep_ms);
+        self.account.set_wall_ms(self.now, wall);
+    }
+
     pub(crate) fn feed(&mut self, input: Input) {
         let mut out = Vec::new();
+        let wall = WALL_MS
+            .saturating_add(self.now.as_millis())
+            .saturating_add(self.wall_sleep_ms);
+        self.account.set_wall_ms(self.now, wall);
         self.account.on(self.now, input, &mut out);
         let mut follow = Vec::new();
         for effect in out {
@@ -149,7 +171,11 @@ impl World {
         } else {
             "GET"
         };
-        let unix_s = (WALL_MS + self.now.as_millis()) / 1000;
+        let unix_s = (WALL_MS
+            .saturating_add(self.now.as_millis())
+            .saturating_add(self.wall_sleep_ms)
+            .saturating_add(self.issuer_skew_ms))
+            / 1000;
         let authorization = request
             .access
             .as_ref()

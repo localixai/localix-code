@@ -280,7 +280,13 @@ impl Account {
         ))));
         self.ended = None;
         let relay = self.settings.relay.as_deref();
-        let session = Session::fresh((account, refresh, key), tokens, (unread, relay), now);
+        let wall_ms = self.unix_ms(now);
+        let session = Session::fresh(
+            (account, refresh, key),
+            tokens,
+            (unread, relay),
+            (now, wall_ms),
+        );
         self.state = State::In(session);
     }
 }

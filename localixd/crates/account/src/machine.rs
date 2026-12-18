@@ -45,8 +45,11 @@ pub struct Account {
     pub(crate) next_http: u64,
     /// Proofs made so far: each proof's `jti` is made of it (`dpop::jti`).
     pub(crate) proofs: u64,
-    /// The moment of the input being handled: a proof's `iat`.
+    /// The moment of the input being handled: monotonic time since the machine started.
     pub(crate) at: Now,
+    /// The current wall-clock reading (Unix ms) at `at`, updated by the shell so DPoP `iat` and
+    /// JWT expiry checks stay accurate even when the OS sleeps and monotonic `Now` pauses.
+    wall_ms: u64,
     told: AuthSnapshot,
     /// The relay's token the shell was last given.
     relay_told: Option<Secret>,
@@ -72,6 +75,7 @@ impl Account {
             },
             Ok(Some(stored)) => Self::kept(&settings, &stored, now),
         };
+        let wall_ms = settings.wall_ms.saturating_add(now.as_millis());
         let mut account = Self {
             settings,
             state,
@@ -82,6 +86,7 @@ impl Account {
             next_http: 0,
             proofs: 0,
             at: now,
+            wall_ms,
             told: AuthSnapshot::signed_out(),
             relay_told: None,
         };
@@ -122,8 +127,20 @@ impl Account {
         }
     }
 
+    /// Updates the wall-clock reading (Unix ms) at `now`, pulling any refresh past its
+    /// wall-clock deadline forward so tokens renew immediately after system sleep.
+    pub fn set_wall_ms(&mut self, now: Now, wall_ms: u64) {
+        self.at = now;
+        self.wall_ms = wall_ms;
+        if let State::In(session) = &mut self.state {
+            session.sync_wall(now, wall_ms);
+        }
+    }
+
     /// `input` handled at `now`; what the shell must do is pushed to `out`.
     pub fn on(&mut self, now: Now, input: Input, out: &mut Vec<Effect>) {
+        let passed = now.as_millis().saturating_sub(self.at.as_millis());
+        self.wall_ms = self.wall_ms.saturating_add(passed);
         self.at = now;
         match input {
             Input::Status(call) => out.push(Effect::Answer(
@@ -258,7 +275,8 @@ impl Account {
 
     /// Milliseconds since the Unix epoch at `now`.
     pub(crate) const fn unix_ms(&self, now: Now) -> u64 {
-        self.settings.wall_ms.saturating_add(now.as_millis())
+        let ahead = now.as_millis().saturating_sub(self.at.as_millis());
+        self.wall_ms.saturating_add(ahead)
     }
 
     pub(crate) const fn attempt(&self) -> Option<&Attempt> {

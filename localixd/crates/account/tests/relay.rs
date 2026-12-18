@@ -177,3 +177,71 @@ fn a_renewal_the_issuer_refuses_needs_a_login_and_no_token_is_left() {
     assert_eq!(world.relay.last(), Some(&None));
     assert_eq!(world.account.next_due(), None, "nothing retried");
 }
+
+#[test]
+fn a_relay_token_renews_after_the_computer_sleeps_past_the_dpop_window() {
+    let mut world = signed_in(world::settings());
+    world.wait(Duration::ZERO);
+    let refused = world.account.relay_token().expect("held").clone();
+    assert_eq!(relay_asks(&world), 1);
+    // OS sleeps 10 minutes: monotonic `Now` pauses while real UTC and the issuer advance 600 s.
+    world.sleep_os(Duration::from_mins(10));
+    world.feed(Input::RelayRefused(refused.clone()));
+    world.wait(Duration::ZERO);
+    let fresh = world.account.relay_token().expect("held").clone();
+    assert_ne!(fresh, refused, "DPoP proof used post-sleep UTC wall clock");
+    assert_eq!(relay_asks(&world), 2);
+    assert_eq!(world.account.snapshot().problem, None);
+}
+
+#[test]
+fn a_browser_sign_in_succeeds_after_the_computer_sleeps() {
+    let mut world = World::with(world::settings(), Ok(None));
+    world.sleep_os(Duration::from_mins(10));
+    world.begin(AuthHow::Browser);
+    world.pump();
+    world.browser(1).unwrap();
+    world.pump();
+    let snapshot = world.account.snapshot();
+    assert_eq!(snapshot.state, Open::Known(AuthState::SignedIn));
+    assert_eq!(snapshot.problem, None);
+}
+
+#[test]
+fn tokens_refresh_immediately_when_wall_clock_jumps_past_expiry() {
+    let mut world = signed_in(world::settings());
+    world.wait(Duration::ZERO);
+    let first = world.account.relay_token().expect("held").clone();
+    // Sleep 2 hours past the 1-hour token lifetime without advancing monotonic `Now`.
+    world.sleep_os(Duration::from_hours(2));
+    assert_eq!(world.account.next_due(), Some(world.now));
+    world.wait(Duration::ZERO);
+    let refreshed = world.account.relay_token().expect("held").clone();
+    assert_ne!(refreshed, first);
+    assert_eq!(relay_asks(&world), 2);
+}
+
+#[test]
+fn a_refused_relay_dpop_proof_reports_a_problem_and_clears_on_recovery() {
+    let mut world = signed_in(world::settings());
+    world.wait(Duration::ZERO);
+    let held = world.account.relay_token().expect("held").clone();
+    // Host clock trails the issuer by 5 minutes: issuer rejects DPoP with `invalid_dpop_proof`.
+    world.issuer_skew_ms = 300_000;
+    world.feed(Input::RelayRefused(held));
+    world.wait(Duration::ZERO);
+    let problem = world
+        .account
+        .snapshot()
+        .problem
+        .expect("DPoP refusal surfaced on relay refresh");
+    assert!(
+        problem.contains("proof of this computer's key"),
+        "{problem}"
+    );
+    // Once the host clock is synced back, the next retry succeeds and clears the problem.
+    world.issuer_skew_ms = 0;
+    world.wait(Duration::from_secs(5));
+    assert_eq!(world.account.snapshot().problem, None);
+    assert_eq!(relay_asks(&world), 3);
+}

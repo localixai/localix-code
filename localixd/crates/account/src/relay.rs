@@ -17,7 +17,7 @@ use crate::io::{Effect, HttpId, Response};
 use crate::machine::{Account, State};
 use crate::oidc::{self, TokenAnswer, Tokens};
 use crate::secrets::Secret;
-use crate::session::{Refresh, refresh_at, retry_after};
+use crate::session::{DPOP_REFUSED, Refresh, refresh_delay, retry_after};
 use crate::stored::Stored;
 
 /// The relay's token of a kept sign-in.
@@ -28,6 +28,8 @@ pub(crate) struct Relay {
     /// The token, once one is held.
     pub(crate) token: Option<Secret>,
     pub(crate) step: Refresh,
+    /// Wall-clock deadline (Unix ms) for renewing the relay token across system sleep.
+    refresh_wall_ms: Option<u64>,
     failures: u32,
 }
 
@@ -38,7 +40,17 @@ impl Relay {
             origin,
             token: None,
             step: Refresh::At(now),
+            refresh_wall_ms: None,
             failures: 0,
+        }
+    }
+
+    pub(crate) fn sync_wall(&mut self, now: Now, wall_ms: u64) {
+        if self.refresh_wall_ms.is_some_and(|due| wall_ms >= due)
+            && matches!(self.step, Refresh::At(_))
+        {
+            self.step = Refresh::At(now);
+            self.refresh_wall_ms = None;
         }
     }
 
@@ -115,15 +127,26 @@ impl Account {
             TokenAnswer::Refused { error, .. } if error == "invalid_grant" => {
                 self.refresh_refused(out);
             }
-            TokenAnswer::Refused { .. } | TokenAnswer::Broken(_) => self.with_relay(|relay| {
-                relay.step = Refresh::At(now.after(retry_after(relay.failures)));
-                relay.failures = relay.failures.saturating_add(1);
-            }),
+            TokenAnswer::Refused { error, .. } | TokenAnswer::Broken(error) => {
+                self.with_session(|session| {
+                    if error == "invalid_dpop_proof" {
+                        session.unread = Some(DPOP_REFUSED.to_owned());
+                    }
+                    if let Some(relay) = &mut session.relay {
+                        relay.step = Refresh::At(now.after(retry_after(relay.failures)));
+                        relay.refresh_wall_ms = None;
+                        relay.failures = relay.failures.saturating_add(1);
+                    }
+                });
+            }
         }
     }
 
     fn relay_refreshed(&mut self, now: Now, tokens: &Tokens, out: &mut Vec<Effect>) {
         let mut rotated = None;
+        let delay = refresh_delay(tokens);
+        let delay_ms = u64::try_from(delay.as_millis()).unwrap_or(u64::MAX);
+        let wall_due = self.unix_ms(now).saturating_add(delay_ms);
         self.with_session(|session| {
             if let Some(refresh) = tokens.refresh.clone().filter(|new| *new != session.refresh) {
                 session.refresh = refresh;
@@ -132,11 +155,15 @@ impl Account {
                     Some((&session.refresh, &session.key)),
                 ));
             }
+            if session.unread.as_deref() == Some(DPOP_REFUSED) {
+                session.unread = None;
+            }
         });
         self.with_relay(|relay| {
             relay.token = Some(tokens.access.clone());
             relay.failures = 0;
-            relay.step = Refresh::At(refresh_at(tokens, now));
+            relay.step = Refresh::At(now.after(delay));
+            relay.refresh_wall_ms = Some(wall_due);
         });
         if let Some(stored) = rotated {
             out.push(Effect::Save(Some(stored)));
@@ -151,6 +178,7 @@ impl Account {
             let held = relay.token.as_ref() == Some(token);
             if held && matches!(relay.step, Refresh::At(_)) {
                 relay.step = Refresh::At(now);
+                relay.refresh_wall_ms = None;
             }
         });
     }

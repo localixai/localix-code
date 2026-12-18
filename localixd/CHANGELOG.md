@@ -35,6 +35,11 @@ Every change a person who runs localixd would notice. The format is
   `foreign_key_check` errors, and delivers store replies through a single FIFO forwarder task.
 
 ### Fixed
+- Account sign-in and relay token refresh now read live UTC wall time on every tick instead of
+  extrapolating from boot `wall_ms + Instant::elapsed()`, preventing `invalid_dpop_proof` failures
+  and machines getting stuck offline after system sleep or hibernate; expired tokens refresh
+  immediately when the wall clock advances past expiry, relay DPoP refusals are surfaced in
+  `auth/status`, and failed sign-in reasons are logged to `daemon.log`.
 - Hardened security, FFI soundness, OS/filesystem safety, and cryptographic hygiene across lower
   crates: archive member extraction now prevents case/trailing-dot alias traversal, exponential
   symlink DAG resolution, URL query/fragment misparsing, and Windows drive-letter escapes; regular
