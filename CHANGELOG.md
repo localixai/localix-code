@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.14.6
+
+- The phone's own server installs `localixd 0.12.0` (pinned with its SHA-256 digest and size).
+- Publishes the signed macOS auto-update manifest for the `0.14.5`/`0.14.6` + `localixd 0.12.0`
+  release.
+
 ## 0.14.5
 
 - Upgrades the bundled daemon to `localixd 0.12.0`:

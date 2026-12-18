@@ -1772,7 +1772,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "relay-application"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "ed25519-dalek",
  "relay-domain",
@@ -1781,7 +1781,7 @@ dependencies = [
 
 [[package]]
 name = "relay-crypto"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "base64 0.23.1",
  "ed25519-dalek",
@@ -1796,7 +1796,7 @@ dependencies = [
 
 [[package]]
 name = "relay-domain"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "ed25519-dalek",
  "hkdf",
@@ -1807,7 +1807,7 @@ dependencies = [
 
 [[package]]
 name = "relay-http"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -1829,7 +1829,7 @@ dependencies = [
 
 [[package]]
 name = "relay-issuer"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "relay-application",
  "reqwest 0.12.28",
@@ -1840,7 +1840,7 @@ dependencies = [
 
 [[package]]
 name = "relay-memory"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "relay-application",
  "relay-domain",
@@ -1848,7 +1848,7 @@ dependencies = [
 
 [[package]]
 name = "relay-postgres"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "relay-application",
  "relay-domain",
@@ -1860,7 +1860,7 @@ dependencies = [
 
 [[package]]
 name = "relay-server"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "axum",
  "relay-application",
@@ -1880,7 +1880,7 @@ dependencies = [
 
 [[package]]
 name = "relay-testkit"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "base64 0.23.1",
  "relay-application",
@@ -1892,7 +1892,7 @@ dependencies = [
 
 [[package]]
 name = "relay-wire"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "base64 0.23.1",
  "proptest",
@@ -2346,7 +2346,7 @@ dependencies = [
 
 [[package]]
 name = "server-rules"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "serde_json",
  "sha2",
@@ -2355,14 +2355,14 @@ dependencies = [
 
 [[package]]
 name = "session-application"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "session-domain",
 ]
 
 [[package]]
 name = "session-crypto"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "aes-gcm",
  "base64 0.23.1",
@@ -2374,11 +2374,11 @@ dependencies = [
 
 [[package]]
 name = "session-domain"
-version = "0.3.5"
+version = "0.3.6"
 
 [[package]]
 name = "session-http"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "axum",
  "hyper",
@@ -2393,7 +2393,7 @@ dependencies = [
 
 [[package]]
 name = "session-memory"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "session-application",
  "session-domain",
@@ -2402,7 +2402,7 @@ dependencies = [
 
 [[package]]
 name = "session-postgres"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "session-application",
  "session-domain",
@@ -2414,7 +2414,7 @@ dependencies = [
 
 [[package]]
 name = "session-server"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "sentry",
  "serde",
@@ -2433,7 +2433,7 @@ dependencies = [
 
 [[package]]
 name = "session-upstream"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "base64 0.23.1",
  "reqwest 0.12.28",
@@ -2449,7 +2449,7 @@ dependencies = [
 
 [[package]]
 name = "session-wire"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "base64 0.23.1",
  "serde",
@@ -2490,7 +2490,7 @@ dependencies = [
 
 [[package]]
 name = "shared-postgres"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "sqlx",
 ]

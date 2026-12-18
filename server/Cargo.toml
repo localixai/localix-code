@@ -21,7 +21,7 @@ resolver = "3"
 members = ["crates/*", "tests"]
 
 [workspace.package]
-version = "0.3.5"
+version = "0.3.6"
 edition = "2024"
 # The toolchain is pinned in rust-toolchain.toml, the daemon's; the MSRV is that toolchain.
 rust-version = "1.100"
