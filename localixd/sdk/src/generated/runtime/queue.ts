@@ -129,10 +129,17 @@ interface PortLike {
   unref?: () => void
 }
 
+/** A message channel's turn, made once for the module: every peer shares it (below). */
+let channelTurn: ((run: Run) => void) | undefined
+
 /**
  * The platform's turn of its event loop: `setImmediate` (Node, Bun, Deno), else a
  * `MessageChannel` (browsers, webviews, workers: no 4 ms clamp when turns follow each other),
  * else `setTimeout(run, 0)`. A function that throws, when the platform has none of them.
+ *
+ * The channel is one for the whole module, made at its first turn. A port with a listener is
+ * kept alive by the platform for as long as the page lives, so a channel per peer would keep
+ * every peer's ever made, with what its listener holds.
  */
 export function platformTurn(): (run: Run) => void {
   const g = globalThis as unknown as {
@@ -143,9 +150,10 @@ export function platformTurn(): (run: Run) => void {
   const { setImmediate, MessageChannel, setTimeout } = g
   if (setImmediate !== undefined) return (run) => void setImmediate.call(globalThis, run)
   if (MessageChannel !== undefined) {
+    if (channelTurn !== undefined) return channelTurn
     const runs: Run[] = []
     let port: PortLike | undefined
-    return (run) => {
+    channelTurn = (run) => {
       if (port === undefined) {
         const channel = new MessageChannel()
         channel.port1.onmessage = () => runs.shift()?.()
@@ -155,6 +163,7 @@ export function platformTurn(): (run: Run) => void {
       runs.push(run)
       port.postMessage(undefined)
     }
+    return channelTurn
   }
   if (setTimeout !== undefined) return (run) => void setTimeout.call(globalThis, run, 0)
   return () => {

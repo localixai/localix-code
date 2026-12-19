@@ -49,10 +49,10 @@
     "check": "bun run format:check && bun run lint && bun run check:generated && bun run typecheck && bun run test"
   },
   "devDependencies": {
-    "@localix-ai/flowapi": "0.4.0",
+    "@localix-ai/flowapi": "0.5.0",
     "@types/bun": "1.4.5",
-    "@types/node": "26.6.11",
-    "oxfmt": "0.81.0",
+    "@types/node": "26.6.12",
+    "oxfmt": "0.83.0",
     "oxlint": "1.96.0",
     "oxlint-tsgolint": "7.0.2009",
     "typescript": "7.0.2"
