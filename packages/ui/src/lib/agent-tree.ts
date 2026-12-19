@@ -18,6 +18,7 @@ export function listedSubagents(
   all: readonly SubagentView[],
   items: readonly Item[],
 ): SubagentView[] {
+  if (all.length === 0) return []
   const lastUser = items.findLastIndex((item) => 'parts' in item && 'echo' in item)
   const launchedAt = new Map(items.map((item, index) => [item.id as string, index]))
   return all.filter((one) => {

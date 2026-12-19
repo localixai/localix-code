@@ -1,14 +1,21 @@
 /**
- * A toast a finger throws away, and where it stands on a phone. It follows a drag sideways or
- * down, and past 64px or on a quick flick it is dismissed; otherwise it settles back (at once
- * under reduced motion). A mouse keeps the close button and the timer; only a touch or a pen
- * drags. On a phone it stands 8px above the composer (`.lx-composer`), read as each toast shows
- * and again whenever the composer changes size, so it never covers Send.
+ * A toast a finger throws away, and where it docks by viewport. On phones and compact touch
+ * screens it docks at the top centre so it clears bottom sheets, the composer and the keyboard,
+ * tracking drags sideways or up; on desktop it docks at the bottom centre and tracks drags
+ * sideways or down. Past 64px or on a quick flick the toast is dismissed; otherwise it settles
+ * back (at once under reduced motion). A mouse keeps the close button and the timer; only a touch
+ * or a pen drags.
  */
-import type { CSSProperties, PointerEvent } from 'react'
-import { useEffect, useRef, useState } from 'react'
+import type { PointerEvent } from 'react'
+import { useRef, useSyncExternalStore } from 'react'
 
-import { usePhone } from '../lib/screen.ts'
+import { matches, usePhone } from '../lib/screen.ts'
+
+/** Where the toaster docks on the viewport. */
+export type ToastPlace = 'top' | 'bottom'
+
+/** Compact touch devices (phones, unfolded foldables, small tablets) dock toasts at the top. */
+const COMPACT_TOUCH_QUERY = '(pointer: coarse) and (max-width: 63.99rem)'
 
 /** How far, or how fast, a finger throws a toast away. */
 const DISMISS_PX = 64
@@ -21,11 +28,16 @@ interface Start {
   readonly at: number
 }
 
-/** The offset a drag gives the toast: sideways either way, or down; never up into the page. */
-function offsetOf(start: Start, event: PointerEvent<HTMLElement>): { x: number; y: number } {
+/** The offset a drag gives the toast: sideways either way, or toward the edge it is docked to. */
+function offsetOf(
+  start: Start,
+  event: PointerEvent<HTMLElement>,
+  place: ToastPlace,
+): { x: number; y: number } {
   const dx = event.clientX - start.x
   const dy = event.clientY - start.y
-  return Math.abs(dx) >= Math.abs(dy) ? { x: dx, y: 0 } : { x: 0, y: Math.max(0, dy) }
+  if (Math.abs(dx) >= Math.abs(dy)) return { x: dx, y: 0 }
+  return { x: 0, y: place === 'top' ? Math.min(0, dy) : Math.max(0, dy) }
 }
 
 function paint(element: HTMLElement, offset: { x: number; y: number }, transition: string): void {
@@ -35,13 +47,13 @@ function paint(element: HTMLElement, offset: { x: number; y: number }, transitio
   element.style.opacity = `${Math.max(0.2, 1 - travelled / (DISMISS_PX * 3))}`
 }
 
-export function useToastSwipe(onDismiss: () => void, still: boolean) {
+export function useToastSwipe(onDismiss: () => void, still: boolean, place: ToastPlace = 'bottom') {
   const start = useRef<Start | null>(null)
   const end = (event: PointerEvent<HTMLElement>): void => {
     const from = start.current
     start.current = null
     if (!from) return
-    const offset = offsetOf(from, event)
+    const offset = offsetOf(from, event, place)
     const travelled = Math.hypot(offset.x, offset.y)
     const speed = travelled / Math.max(1, performance.now() - from.at)
     if (travelled > DISMISS_PX || (travelled > 16 && speed > FLICK_PX_PER_MS)) return onDismiss()
@@ -55,32 +67,29 @@ export function useToastSwipe(onDismiss: () => void, still: boolean) {
       start.current = { x: event.clientX, y: event.clientY, at: performance.now() }
     },
     onPointerMove: (event: PointerEvent<HTMLElement>) => {
-      if (start.current) paint(event.currentTarget, offsetOf(start.current, event), 'none')
+      if (start.current) paint(event.currentTarget, offsetOf(start.current, event, place), 'none')
     },
     onPointerUp: end,
     onPointerCancel: end,
   }
 }
 
-/** How high the composer's top stands above the screen's bottom, while toast `id` shows. */
-function useComposerClearance(id: number | undefined): number | undefined {
-  const [clearance, setClearance] = useState<{ readonly id: number; readonly px: number }>()
-  useEffect(() => {
-    const composer = id === undefined ? null : document.querySelector<HTMLElement>('.lx-composer')
-    if (id === undefined || !composer) return undefined
-    // An observed element reports its size once at once, so this is also the first reading.
-    const observer = new ResizeObserver(() => {
-      const top = composer.getBoundingClientRect().top
-      setClearance({ id, px: Math.max(0, window.innerHeight - top) })
-    })
-    observer.observe(composer)
-    return () => observer.disconnect()
-  }, [id])
-  return clearance !== undefined && clearance.id === id ? clearance.px : undefined
+function useCompactTouch(): boolean {
+  return useSyncExternalStore(
+    (changed) => {
+      if (typeof matchMedia !== 'function') return () => undefined
+      const list = matchMedia(COMPACT_TOUCH_QUERY)
+      list.addEventListener('change', changed)
+      return () => list.removeEventListener('change', changed)
+    },
+    () => matches(COMPACT_TOUCH_QUERY),
+    () => false,
+  )
 }
 
-/** Where the toast stands: 8px above the composer on a phone, else its own bottom. */
-export function useToastPlace(id: number | undefined): CSSProperties | undefined {
-  const clearance = useComposerClearance(usePhone() ? id : undefined)
-  return clearance === undefined ? undefined : { bottom: `${clearance + 8}px` }
+/** Where the toast docks: top centre on phones and compact touch screens, bottom centre else. */
+export function useToastPlace(): ToastPlace {
+  const phone = usePhone()
+  const compactTouch = useCompactTouch()
+  return phone || compactTouch ? 'top' : 'bottom'
 }

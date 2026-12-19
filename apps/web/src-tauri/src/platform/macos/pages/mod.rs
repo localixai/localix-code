@@ -22,7 +22,7 @@ use std::rc::Rc;
 
 use localix_macos::pages::{Frame, Page, Shown, Step};
 use objc2::MainThreadMarker;
-use tauri::{Manager, WebviewWindow};
+use tauri::{AppHandle, Manager, WebviewWindow};
 
 use crate::pages::asks::{Going, MOST_PAGES, Named, Place, Size};
 use crate::pages::geometry::{Host, Rect, fitted, slot_frame};
@@ -225,11 +225,8 @@ pub(crate) fn page_pick(id: String, ask: u64) -> Result<(), String> {
     .ok_or_else(|| format!("no page {id}"))
 }
 
-/// Window `label` closed: its pages go with it.
-pub(crate) fn forget(label: &str) {
-    if MainThreadMarker::new().is_none() {
-        return;
-    }
+/// Removes and settles every page belonging to window `label` on the main thread.
+fn forget_on_main(label: &str) {
     let gone: Vec<Kept> = PAGES.with_borrow_mut(|pages| {
         let ids: Vec<String> = pages
             .iter()
@@ -242,4 +239,14 @@ pub(crate) fn forget(label: &str) {
         kept.teller.settle("the window was closed");
     }
     drop(gone);
+}
+
+/// Window `label` closed: its pages go with it.
+pub(crate) fn forget(app: &AppHandle, label: &str) {
+    if MainThreadMarker::new().is_some() {
+        forget_on_main(label);
+    } else {
+        let label = label.to_owned();
+        let _ = app.run_on_main_thread(move || forget_on_main(&label));
+    }
 }

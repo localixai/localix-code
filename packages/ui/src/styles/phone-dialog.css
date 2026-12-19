@@ -90,6 +90,49 @@
   color: var(--lx-error);
 }
 
+/* Open Folder on a phone takes the full screen on the page's own ground so nothing of the list
+   behind it peeks over its top; the header's close button replaces the redundant stacked Cancel. */
+.lx-dialog[data-phone] .lx-dialog-card:has(.lx-folder-pick) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  max-height: 100dvh;
+  padding-top: env(safe-area-inset-top);
+  border-radius: 0;
+  background: var(--lx-ground);
+  box-shadow: none;
+}
+
+.lx-dialog[data-phone] .lx-dialog-card:has(.lx-folder-pick) .lx-dialog-x {
+  display: grid;
+}
+
+.lx-dialog[data-phone] .lx-dialog-card:has(.lx-folder-pick) .lx-dialog-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  padding-bottom: var(--lx-space-2);
+}
+
+.lx-dialog[data-phone] .lx-dialog-card:has(.lx-folder-pick) .lx-folder-pick {
+  flex: 1;
+  min-height: 0;
+}
+
+.lx-dialog[data-phone] .lx-dialog-card:has(.lx-folder-pick) .lx-folder-tree {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.lx-dialog[data-phone] .lx-dialog-card:has(.lx-folder-pick) .lx-dialog-acts > .lx-button-quiet {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lx-dialog[data-phone] .lx-dialog-card {
     animation: none;

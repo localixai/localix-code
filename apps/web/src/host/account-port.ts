@@ -39,6 +39,9 @@ export interface SignedIn {
   readonly forget: (device: string) => Promise<'removed' | 'linked'>
   /** Asks the account anew where the way holds a token (the token refreshed now); else nothing. */
   readonly refresh: () => Promise<void>
+  /** Refreshes the token only when stale or missing (e.g. waking from sleep); absent where the
+   *  session service holds no bearer in the page. */
+  readonly refreshIfStale?: () => Promise<void>
   /** A socket to a machine opened: held open until the returned call, so the session keeps its
    *  sockets alive while one is open. */
   readonly opened: () => (how?: 'auth' | 'quiet') => void

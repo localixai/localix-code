@@ -34,24 +34,59 @@ export function lineAt(
   }
 }
 
-function useLine(row: RefObject<HTMLDivElement | null>, tabs: RefObject<HTMLDivElement | null>) {
+function useLine(
+  row: RefObject<HTMLDivElement | null>,
+  tabs: RefObject<HTMLDivElement | null>,
+  count: number,
+) {
   const line = useRef<HTMLSpanElement>(null)
+  const boxes = useRef<{ readonly left: number; readonly width: number }[]>([])
+  const raf = useRef<number | null>(null)
   const [shown, setShown] = useState(0)
-  const place = useCallback(() => {
+  // Paint the indicator with a compositor-only transform so scrolling never forces layout or
+  // width repaints; tab offsets are cached and refreshed only on mount, tab change or resize.
+  const draw = useCallback(() => {
     const scroller = row.current
-    const bar = tabs.current
-    if (!scroller || !bar || !line.current) return
+    const indicator = line.current
+    if (!scroller || !indicator) return
     const at = scroller.scrollLeft / Math.max(scroller.clientWidth, 1)
-    const boxes = [...bar.querySelectorAll<HTMLElement>('[role="tab"]')].map((tab) => ({
+    const { left, width } = lineAt(boxes.current, at)
+    indicator.style.transform = `translate3d(${left}px, 0, 0) scaleX(${width})`
+    const next = Math.round(at)
+    setShown((prev) => (prev === next ? prev : next))
+  }, [row])
+  const measure = useCallback(() => {
+    const bar = tabs.current
+    if (!bar) return
+    boxes.current = [...bar.querySelectorAll<HTMLElement>('[role="tab"]')].map((tab) => ({
       left: tab.offsetLeft,
       width: tab.offsetWidth,
     }))
-    const { left, width } = lineAt(boxes, at)
-    line.current.style.transform = `translateX(${left}px)`
-    line.current.style.width = `${width}px`
-    setShown(Math.round(at))
-  }, [row, tabs])
-  useEffect(place, [place])
+    draw()
+  }, [tabs, draw])
+  const place = useCallback(() => {
+    if (raf.current !== null) return
+    raf.current = requestAnimationFrame(() => {
+      raf.current = null
+      draw()
+    })
+  }, [draw])
+  useEffect(() => {
+    measure()
+    const bar = tabs.current
+    const scroller = row.current
+    if (!bar || !scroller || typeof ResizeObserver === 'undefined') return undefined
+    const observer = new ResizeObserver(measure)
+    observer.observe(bar)
+    observer.observe(scroller)
+    return () => {
+      observer.disconnect()
+      if (raf.current !== null) {
+        cancelAnimationFrame(raf.current)
+        raf.current = null
+      }
+    }
+  }, [measure, row, tabs, count])
   return { line, shown, place }
 }
 
@@ -106,7 +141,7 @@ export function DrawerPages(props: {
   const { pages } = props
   const row = useRef<HTMLDivElement>(null)
   const tabs = useRef<HTMLDivElement>(null)
-  const { line, shown, place } = useLine(row, tabs)
+  const { line, shown, place } = useLine(row, tabs, pages.length)
   const { heading, setHeading, stop } = useHeading(shown, pages.length)
   useChosen(row, shown, { heading, stop }, props)
   // The tab pressed is the one chosen at once, as a phone's own tabs are, while the row slides.

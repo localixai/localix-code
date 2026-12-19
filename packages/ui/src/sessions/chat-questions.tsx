@@ -66,8 +66,8 @@ const QUESTIONS: { readonly [K in Kind]: (asked: Asked) => Question } = {
       const shown = showing(store, chat.id)
       store.host.post({ type: 'session.delete', id: chat.id })
       removed?.(chat.id)
-      if (shown) store.host.navigate({ kind: 'home' })
       close()
+      if (shown) store.host.navigate({ kind: 'home' })
     },
   }),
 }

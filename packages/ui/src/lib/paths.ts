@@ -43,6 +43,12 @@ export function relativeTo(path: string, root: string | null): string {
 }
 
 /** A folder's own name, for a session row or the new-chat picker. */
+/** Shortens a POSIX home prefix (`/Users/name/...`, `/home/name/...`) to `~/...` for calm display. */
+export function homePath(path: string): string {
+  const shortened = path.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, '~')
+  return shortened === '' ? path : shortened
+}
+
 export function folderName(path: string): string {
   return basename(path) || path
 }

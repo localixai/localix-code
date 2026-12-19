@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- The servers this app runs on the phone: the foreground service that keeps them alive, its
-         notification, the wake lock that lets a turn go on with the screen off, and the network's
-         resolvers written into each server's system. -->
+         notification, the wake lock that lets a turn go on with the screen off, the network's
+         resolvers written into each server's system, and package install permission for APK
+         downloads and updates. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application>
         <service

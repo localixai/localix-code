@@ -5,12 +5,15 @@
  * view is the page's to keep. A layer another part pushes on the side (Settings) stands in their
  * place, its Back where the views were (`side-stack.tsx`).
  */
+import type { LocalixAccountView } from '@localix-code/contracts'
 import { motion } from 'motion/react'
 import type { RefObject } from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
 import { MOTION } from '../motion/transitions.ts'
+import type { WorkspaceKeyId } from './key-table.ts'
+import { keyWords } from './keys.ts'
 import { SidebarViews, SideHead } from './window.tsx'
 import { AccountFoot, accountRead } from '../home/account-foot.tsx'
 import type { MenuAsk } from '../controls/menu.tsx'
@@ -23,7 +26,7 @@ import type { PageStore } from '../page/store.ts'
 import { draftChat } from './draft-chat.ts'
 import { useNewWork } from './new-work.ts'
 import { chatOf } from './route.ts'
-import { usePageSnapshot } from './snapshot.ts'
+import { usePageSelector } from './snapshot.ts'
 import { useTabNames } from './tab-names.ts'
 import { useReached } from '../home/use-reached.ts'
 import { RecentProjects } from './recent-projects.tsx'
@@ -82,6 +85,49 @@ export interface SideProps {
   readonly ways?: TreeWays
   /** Opens a project of the machine: with no project open, the side lists the recent ones. */
   readonly openProject?: ((path: string) => void) | undefined
+  /** Opens Settings as the side's layer (sidebar footer). */
+  readonly settings?: () => void
+  /** Shows or opens the project's terminal; null when no project is open. */
+  readonly terminal?: (() => void) | null
+}
+
+const footTitle = (label: string, id: WorkspaceKeyId): string => {
+  const shortcut = keyWords(id)
+  return shortcut === '' ? label : `${label} (${shortcut})`
+}
+
+function SideFoot(props: {
+  readonly account: LocalixAccountView | null
+  readonly terminal: (() => void) | null
+  readonly settings: (() => void) | undefined
+}) {
+  const { account, terminal, settings } = props
+  if (account === null && terminal === null && settings === undefined) return null
+  return (
+    <div className="lx-side-foot">
+      {account === null ? null : <AccountFoot account={account} />}
+      {terminal !== null || settings !== undefined ? (
+        <div className="lx-side-foot-acts">
+          {terminal === null ? null : (
+            <IconButton
+              icon="terminal"
+              label="Show Terminal"
+              title={footTitle('Show Terminal', 'show-terminal')}
+              onClick={terminal}
+            />
+          )}
+          {settings === undefined ? null : (
+            <IconButton
+              icon="gear"
+              label="Settings"
+              title={footTitle('Settings', 'settings')}
+              onClick={settings}
+            />
+          )}
+        </div>
+      ) : null}
+    </div>
+  )
 }
 
 function Sessions(props: {
@@ -92,20 +138,27 @@ function Sessions(props: {
   readonly openProject: ((path: string) => void) | undefined
 }) {
   const { store, folder, openProject } = props
-  const { view, route } = usePageSnapshot(store)
+  const { route, sessions, listing, harnesses, terminals } = usePageSelector(store, (snap) => ({
+    route: snap.route,
+    sessions: snap.view.sessions,
+    listing: snap.view.listing,
+    harnesses: snap.view.connection.harnesses,
+    terminals: snap.view.terminals.list,
+  }))
   const newWork = useNewWork()
-  const names = useTabNames(view.terminals.list)
+  const names = useTabNames(terminals)
   const { manage, questions } = useSessionManage(store)
+  // No project open: the sessions of every project, each with its folder's name.
+  const folders = useMemo(() => (folder === '' ? [] : [folder]), [folder])
   return (
     <>
       {questions}
       {folder === '' && openProject ? <RecentProjects store={store} open={openProject} /> : null}
       <SessionList
-        rows={view.sessions}
-        listing={view.listing}
-        harnesses={view.connection.harnesses}
-        // No project open: the sessions of every project, each with its folder's name.
-        folders={folder === '' ? [] : [folder]}
+        rows={sessions}
+        listing={listing}
+        harnesses={harnesses}
+        folders={folders}
         open={(row) => store.host.navigate({ kind: 'session', session: row.id })}
         start={null}
         held
@@ -115,7 +168,7 @@ function Sessions(props: {
         draft={draftChat(
           {
             route,
-            sessions: view.sessions,
+            sessions,
             folder,
             holds: newWork?.holds === true,
             docs: newWork?.docs,
@@ -184,10 +237,14 @@ function useVisitedViews(folder: string, view: SideView): ReadonlySet<SideView> 
 
 export function Side(props: SideProps) {
   const { store, folder, setView } = props
-  const { view: snapshot } = usePageSnapshot(store)
-  const offered = sideViews(folder, snapshot.projects)
+  const { projects, phase, account } = usePageSelector(store, (snap) => ({
+    projects: snap.view.projects,
+    phase: snap.view.connection.phase,
+    account: snap.view.account,
+  }))
+  const offered = sideViews(folder, projects)
   const view = shownView(props.view, offered)
-  const reached = useReached(snapshot.connection.phase)
+  const reached = useReached(phase)
   const visited = useVisitedViews(folder, view)
   // A layer on top of the side (Settings) draws in its place, in the same frame (`side-stack.tsx`).
   const top = useSideTop()
@@ -195,6 +252,8 @@ export function Side(props: SideProps) {
   const pages = SidePages(props)
   const showFiles = offered.includes('files') && (view === 'files' || visited.has('files'))
   const showGit = offered.includes('git') && (view === 'git' || visited.has('git'))
+  const footAccount =
+    props.account && (reached || accountRead(account) || phase === 'starting') ? account : null
   return (
     <>
       {top !== null ? <LayerSide layer={top} fold={props.fold} /> : null}
@@ -247,10 +306,11 @@ export function Side(props: SideProps) {
             {pages.git}
           </div>
         ) : null}
-        {props.account &&
-        (reached || accountRead(snapshot.account) || snapshot.connection.phase === 'starting') ? (
-          <AccountFoot account={snapshot.account} />
-        ) : null}
+        <SideFoot
+          account={footAccount}
+          terminal={props.terminal ?? null}
+          settings={props.settings}
+        />
       </motion.aside>
     </>
   )

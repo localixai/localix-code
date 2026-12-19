@@ -15,11 +15,11 @@ import { useShowAll } from '../activity/activity-context.tsx'
 const SHOWN = 30
 
 /** Each line's HTML, carrying the highlighter's state across lines; null when unknown. */
-function colour(code: CodeText): string[] | null {
-  const reader = code.language ? highlight.lines(code.language.toLowerCase()) : null
+function colour(language: string | null, lines: CodeText['lines']): string[] | null {
+  const reader = language ? highlight.lines(language.toLowerCase()) : null
   if (!reader) return null
   let state = reader.start
-  return code.lines.map((line) => {
+  return lines.map((line) => {
     const read = reader.line(line.text, state)
     state = read.end
     return read.html
@@ -36,9 +36,9 @@ export const CodeView = memo(function CodeView(props: {
   const { code, id, whole = false } = props
   const [shownAll, showAll] = useShowAll(id)
   const all = whole || shownAll
-  const html = useMemo(() => colour(code), [code])
   const total = code.lines.length
-  const lines = all ? code.lines : code.lines.slice(0, SHOWN)
+  const lines = useMemo(() => (all ? code.lines : code.lines.slice(0, SHOWN)), [all, code.lines])
+  const html = useMemo(() => colour(code.language, lines), [code.language, lines])
   const widest = String(code.lines.at(-1)?.number ?? 0).length
   return (
     <figure

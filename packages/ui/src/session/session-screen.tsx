@@ -1,17 +1,26 @@
 /**
  * The session route: the conversation and the dock, nothing over them (the view's title bar, or
  * the editor tab's, carries the title and the chat's actions). A session that is listed but not
- * open yet is asked for once and drawn as placeholders until it arrives; while its history
- * replays a quiet line says so.
+ * open yet is asked for once and drawn as quiet bottom-aligned placeholders inside the transcript
+ * slot while the dock stays mounted at the bottom from frame 0.
  */
-import type { ItemId, SessionId, SessionView, ViewState } from '@localix-code/contracts'
+import type {
+  ItemId,
+  OptionView,
+  PlanUsage,
+  SessionId,
+  SessionRow,
+  SessionView,
+  ViewState,
+} from '@localix-code/contracts'
 import { useEffect, useMemo, useRef } from 'react'
 
+import { useArrives } from '../controls/skeleton.tsx'
 import { subagentsOf } from '../lib/subagents.ts'
 import { useComposerSlot } from '../composer/composer-handle.tsx'
 import { DropZone } from '../composer/drop-zone.tsx'
 import { useHost } from '../host.tsx'
-import { BUSY, limitsFor } from '../lib/session-facts.ts'
+import { BUSY } from '../lib/session-facts.ts'
 import { useKeyboardSwipe } from '../lib/keyboard-swipe.ts'
 import { Dock } from '../dock/dock.tsx'
 import { OpeningLog } from './opening-log.tsx'
@@ -22,19 +31,8 @@ import { steadyItems } from './steady-items.ts'
 import { Transcript } from './transcript.tsx'
 import { MachineWait } from '../home/machine-wait.tsx'
 
-/** Placeholders where the chat will stand. No head: the open chat has none (the host's title bar
- *  names it), so the screen does not lose a line as the chat arrives. */
-function Opening({ title }: { readonly title: string }) {
-  return (
-    <section className="lx-session lx-session-opening" aria-busy="true" aria-label={title}>
-      <MachineWait>
-        <OpeningLog />
-      </MachineWait>
-    </section>
-  )
-}
-
 const EMPTY_ASKED: ReadonlySet<ItemId> = new Set()
+const EMPTY_LIMITS: readonly PlanUsage[] = []
 
 /** Asks the host to open the session once, and retries once when `session/list` first lists it. */
 function useOpenOnce(id: SessionId, open: boolean, listed: boolean) {
@@ -58,30 +56,75 @@ function useSteady(session: SessionView | undefined): SessionView | undefined {
   return items === session.items ? session : { ...session, items }
 }
 
-export function SessionScreen({
-  state,
-  id,
-}: {
-  readonly state: ViewState
-  readonly id: SessionId
-}) {
+/** Fallback options while a cold session opens, only when they match the session's harness. */
+function coldOptions(state: ViewState, row: SessionRow | undefined): readonly OptionView[] {
+  if (!row?.harness || state.draft.harness === row.harness.id) return state.draft.options
+  return []
+}
+
+/** Provisional session view kept while a cold session opens so `<Dock>` stays mounted at frame 0. */
+function provisionalSession(
+  id: SessionId,
+  row: SessionRow | undefined,
+  options: readonly OptionView[],
+): SessionView {
+  return {
+    id,
+    title: row?.title ?? '',
+    cwd: row?.cwd ?? '',
+    harness: row?.harness ?? null,
+    open: 'opening',
+    turn: { state: row?.turn ?? 'idle', since: null, stopReason: null },
+    items: [],
+    asks: [],
+    options,
+    commands: [],
+    plan: [],
+    usage: null,
+    history: 'loading',
+    queue: [],
+    queueHeld: false,
+    suggestions: [],
+    subagents: [],
+    background: [],
+  }
+}
+
+/** Whether the session still waits for its first tail commit, and what title the skeleton shows. */
+function openingTitle(
+  row: SessionRow | undefined,
+  session: SessionView | undefined,
+): string | null {
+  if (session && (session.open === 'live' || session.items.length > 0)) return null
+  return session?.title || row?.title || 'Opening chat'
+}
+
+function SessionBody({ state, id }: { readonly state: ViewState; readonly id: SessionId }) {
   const host = useHost()
   const slot = useComposerSlot()
-  // A swipe down over the chat puts the on-screen keyboard away.
-  useKeyboardSwipe()
-  const session = useSteady(state.open[id])
-  const listed = state.sessions.some((entry) => entry.id === id)
-  useOpenOnce(id, session !== undefined, listed)
+  const row = state.sessions.find((entry) => entry.id === id)
+  const live = useSteady(state.open[id])
+  useOpenOnce(id, live !== undefined, row !== undefined)
+  const waiting = openingTitle(row, live)
+  const arrives = useArrives(waiting !== null)
+  const fallback = coldOptions(state, row)
+  const session = useMemo<SessionView>(() => {
+    if (!live) return provisionalSession(id, row, fallback)
+    if (waiting !== null && live.options.length === 0 && fallback.length > 0) {
+      return { ...live, options: fallback }
+    }
+    return live
+  }, [live, id, row, waiting, fallback])
   const asked = useMemo(() => {
     const ids = new Set<ItemId>()
-    for (const ask of session?.asks ?? []) if ('tool' in ask && ask.tool) ids.add(ask.tool)
+    for (const ask of session.asks) if ('tool' in ask && ask.tool) ids.add(ask.tool)
     return ids.size === 0 ? EMPTY_ASKED : ids
-  }, [session?.asks])
-  const cwd = session ? session.cwd || null : null
-  const busy = session ? BUSY[session.turn.state] : false
+  }, [session.asks])
+  const cwd = session.cwd || null
+  const busy = BUSY[session.turn.state]
   const showThoughts = state.settings.showThoughts
   // Built from the session's stable parts only, so a streaming reply does not redraw every row.
-  const agent = session?.harness?.id
+  const agent = session.harness?.id
   const scope = useMemo<SessionScope>(
     () => ({
       id,
@@ -94,17 +137,29 @@ export function SessionScreen({
     }),
     [id, cwd, asked, busy, showThoughts, host, agent],
   )
-  if (!session) {
-    const row = state.sessions.find((entry) => entry.id === id)
-    return <Opening title={row?.title || 'Opening chat'} />
-  }
   const harness = session.harness
-  const icon = state.connection.harnesses.find((h) => h.id === harness?.id)?.icon ?? null
+  const harnessId = harness?.id ?? null
+  const icon = state.connection.harnesses.find((h) => h.id === harnessId)?.icon ?? null
+  const limits = useMemo(
+    () =>
+      harnessId === null
+        ? EMPTY_LIMITS
+        : state.limits.filter((limit) => limit.harness === harnessId),
+    [state.limits, harnessId],
+  )
   return (
     <SessionScopeProvider value={scope}>
       <DropZone slot={slot} className="lx-session">
         <SubagentsProvider session={id} all={subagentsOf(session)} items={session.items}>
-          <Transcript session={session} icon={icon} />
+          {waiting !== null ? (
+            <div className="lx-transcript lx-session-opening" aria-busy="true" aria-label={waiting}>
+              <MachineWait>
+                <OpeningLog />
+              </MachineWait>
+            </div>
+          ) : (
+            <Transcript session={session} icon={icon} className={arrives} />
+          )}
           <Dock
             workspace={state.workspace}
             session={session}
@@ -112,10 +167,22 @@ export function SessionScreen({
             harnesses={state.connection.harnesses}
             signedIn={state.agents.signedIn}
             busy={state.agents.busy}
-            limits={limitsFor(state, harness?.id ?? null)}
+            limits={limits}
           />
         </SubagentsProvider>
       </DropZone>
     </SessionScopeProvider>
   )
+}
+
+export function SessionScreen({
+  state,
+  id,
+}: {
+  readonly state: ViewState
+  readonly id: SessionId
+}) {
+  // A swipe down over the chat puts the on-screen keyboard away.
+  useKeyboardSwipe()
+  return <SessionBody key={id} state={state} id={id} />
 }

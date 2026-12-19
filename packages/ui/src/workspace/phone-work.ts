@@ -53,6 +53,7 @@ const diffPath = (doc: Doc): string | null =>
     file: () => null,
     terminal: () => null,
     compare: () => null,
+    image: () => null,
     board: () => null,
     page: () => null,
   })
@@ -98,6 +99,7 @@ export const staysOpenOnPhone = (doc: Doc): boolean =>
     file: () => false,
     diff: () => false,
     compare: () => false,
+    image: () => false,
     board: () => false,
     terminal: () => true,
     page: () => true,

@@ -4,14 +4,14 @@
  * (`_ai.localix/after`); older history page by page (`_ai.localix/session/history`); a gap in the
  * stream; and a session gone. Closing a page never closes a session (S22): nothing here cancels.
  */
-import type { ReplayFrom } from '@localix-ai/localixd-sdk'
-import type { Item, SessionId, SessionRow, SessionView } from '@localix-code/contracts'
+import type { ReplayFrom, SetSessionConfigOptionRequest } from '@localix-ai/localixd-sdk'
+import type { Item, OptionView, SessionId, SessionRow, SessionView } from '@localix-code/contracts'
 
 import { dropAccessAsks } from './access-asks.ts'
 import type { CallError } from './link.ts'
 import { refused, refusedOpen } from './errors.ts'
-import { foldInto } from './fold.ts'
-import { commandsOf, optionsOf } from './options.ts'
+import { flushReplay, foldInto } from './fold.ts'
+import { commandsOf, optionsOf, typedOf, withValue } from './options.ts'
 import { harnessOf } from './session-meta.ts'
 import { newLive, without } from './state.ts'
 import type { Tx } from './tx.ts'
@@ -20,8 +20,12 @@ import { list, obj, sessionOf, str } from './wire.ts'
 import { askSignIn } from './sign-in.ts'
 import { dropSignInTerminal } from './sign-in-terminal.ts'
 
-/** How many turns a cold open shows, and a page of older history holds. */
-const TAIL_TURNS = 20
+/** How many turns and bytes a cold open shows first, so large sessions open fast. */
+const INITIAL_TAIL_TURNS = 6
+const INITIAL_TAIL_BYTES = 384 * 1024
+/** How many turns and bytes each page of older history loads when scrolling up. */
+const HISTORY_PAGE_TURNS = 12
+const HISTORY_PAGE_BYTES = 512 * 1024
 /** Maximum number of hot open sessions kept in memory before evicting oldest idle unpinned ones. */
 const MAX_OPEN_SESSIONS = 8
 
@@ -87,9 +91,18 @@ function resume(tx: Tx, id: SessionId): void {
   const items = tx.state.view.open[id]?.items.length ?? 0
   const replayFrom: ReplayFrom =
     live.cursor && items > 0
-      ? { type: '_ai.localix/after', cursor: live.cursor, tail: { turns: TAIL_TURNS } }
-      : { type: '_ai.localix/tail', turns: TAIL_TURNS }
-  setLive(tx, id, () => ({ resumed: true }))
+      ? {
+          type: '_ai.localix/after',
+          cursor: live.cursor,
+          tail: { turns: INITIAL_TAIL_TURNS, bytes: INITIAL_TAIL_BYTES },
+        }
+      : { type: '_ai.localix/tail', turns: INITIAL_TAIL_TURNS, bytes: INITIAL_TAIL_BYTES }
+  setLive(tx, id, () => ({
+    resumed: true,
+    replayBuffer: [],
+    replayChildren: [],
+    replayReset: false,
+  }))
   meta(tx, id, { open: 'opening' })
   call(
     tx,
@@ -126,31 +139,63 @@ export function openSession(tx: Tx, id: SessionId, cwd: string | null): void {
   if (tx.state.conn.greeted) resume(tx, id)
 }
 
-/** Every open session not yet resumed on this connection. */
+/** Every open session not yet resumed on this connection, active routes first. */
 export function resumeAll(tx: Tx): void {
+  const active = new Set<SessionId>()
+  for (const route of Object.values(tx.state.routes)) {
+    if ('session' in route) active.add(route.session)
+  }
+  for (const id of active) {
+    if (id in tx.state.view.open && liveOf(tx, id)?.resumed === false) resume(tx, id)
+  }
   for (const { id } of Object.values(tx.state.view.open)) {
-    if (liveOf(tx, id)?.resumed === false) resume(tx, id)
+    if (!active.has(id) && liveOf(tx, id)?.resumed === false) resume(tx, id)
   }
 }
 
+/** Re-applies the person's chosen mode when a resume resets it to another value it still offers. */
+function restoreChosenMode(tx: Tx, id: SessionId, options: readonly OptionView[]): void {
+  const chosen = liveOf(tx, id)?.chosenMode
+  if (!chosen) return
+  const option = options.find((entry) => entry.id === chosen.option || entry.category === 'mode')
+  if (!option || option.value === chosen.value || !withValue(option, chosen.value)) return
+  const typed = typedOf(option, chosen.value)
+  if (!typed) return
+  const params = {
+    sessionId: id,
+    configId: option.id,
+    ...typed,
+  } as SetSessionConfigOptionRequest
+  call(tx, 'session/set_config_option', params, { kind: 'option', session: id })
+}
+
 export function onResumed(tx: Tx, id: SessionId, result: unknown): void {
+  const live = liveOf(tx, id)
+  if (live && (live.replayBuffer.length > 0 || live.replayReset)) flushReplay(tx, id, null)
   const answer = obj(result)
   const harness = harnessOf('ResumeSessionResponse', answer)
+  const options = optionsOf(list(answer, 'configOptions'))
   meta(tx, id, {
     open: 'live',
-    options: optionsOf(list(answer, 'configOptions')),
+    options,
     ...(answer && 'availableCommands' in answer
       ? { commands: commandsOf(list(answer, 'availableCommands')) }
       : {}),
     ...(harness ? { harness } : {}),
   })
+  restoreChosenMode(tx, id, options)
 }
 
 /** JSON-RPC errors where retrying `session/resume` cannot succeed (not offered or gone). */
 const PERMANENT_RESUME: ReadonlySet<number> = new Set([-32601, -32002])
 
 export function onResumeFailed(tx: Tx, id: SessionId, error: CallError): void {
-  if (!PERMANENT_RESUME.has(error.code)) setLive(tx, id, () => ({ resumed: false }))
+  setLive(tx, id, () => ({
+    ...(PERMANENT_RESUME.has(error.code) ? {} : { resumed: false }),
+    replayBuffer: [],
+    replayChildren: [],
+    replayReset: false,
+  }))
   const history = liveOf(tx, id)?.older ? 'more' : 'complete'
   meta(tx, id, { open: 'live', history })
   refusedOpen(tx, id, error)
@@ -161,7 +206,12 @@ export function requestOlder(tx: Tx, id: SessionId): void {
   const view = tx.state.view.open[id]
   if (!live?.older || !view || view.history === 'loading') return
   meta(tx, id, { history: 'loading' })
-  const params = { sessionId: id, before: live.older, turns: TAIL_TURNS }
+  const params = {
+    sessionId: id,
+    before: live.older,
+    turns: HISTORY_PAGE_TURNS,
+    bytes: HISTORY_PAGE_BYTES,
+  }
   call(tx, '_ai.localix/session/history', params, { kind: 'history', session: id })
 }
 
@@ -197,7 +247,13 @@ export function closeLocal(tx: Tx, id: SessionId): void {
 /** The daemon's process ended: questions are gone, every session opens again on the next one. */
 export function detachAll(tx: Tx): void {
   for (const { id } of Object.values(tx.state.view.open)) {
-    setLive(tx, id, () => ({ resumed: false, inFlight: false }))
+    setLive(tx, id, () => ({
+      resumed: false,
+      inFlight: false,
+      replayBuffer: [],
+      replayChildren: [],
+      replayReset: false,
+    }))
     meta(tx, id, { open: 'opening', asks: [] })
   }
   tx.state = { ...tx.state, asks: {} }
@@ -241,19 +297,14 @@ export function onGap(tx: Tx, params: unknown): void {
     Object.entries(tx.state.asks).filter(([, ask]) => ask.session !== id),
   ) as typeof tx.state.asks
   tx.state = { ...tx.state, asks }
-  emit(tx, {
-    op: 'session.open',
-    session: {
-      ...view,
-      items: [],
-      asks: [],
-      plan: [],
-      subagents: [],
-      background: [],
-      suggestions: [],
-      history: 'loading',
-      open: 'replaying',
-    },
-  })
-  setLive(tx, id, (live) => ({ ...newLive(live.cwd), resumed: true, sent: live.sent }))
+  // Keep the visible transcript steady while the replacement history buffers; `flushReplay` swaps
+  // in the fresh copy atomically once `replay_complete` arrives.
+  meta(tx, id, { open: 'replaying', ...(view.asks.length > 0 ? { asks: [] } : {}) })
+  setLive(tx, id, (live) => ({
+    ...newLive(live.cwd),
+    resumed: true,
+    replayReset: true,
+    sent: live.sent,
+    chosenMode: live.chosenMode,
+  }))
 }

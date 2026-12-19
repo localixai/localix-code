@@ -18,6 +18,9 @@ export function watchCues(store: PageStore): () => void {
       kept.set(id, seen)
       for (const cue of cues) feelTouch(cue)
     }
+    for (const id of kept.keys()) {
+      if (!Object.hasOwn(open, id)) kept.delete(id)
+    }
   }
   const stop = store.subscribe(look)
   look()

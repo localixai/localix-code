@@ -11,7 +11,7 @@ import { Menu } from '../controls/menu.tsx'
 import type { HostPlaces } from '../slots.tsx'
 import { PlacesProvider, useSlots } from '../slots.tsx'
 import type { PageStore } from '../page/store.ts'
-import type { Front, Terminals, Work } from './front.ts'
+import type { Front, Terminals } from './front.ts'
 import { keyWords, NEW_WORK_SESSION } from './keys.ts'
 import type { PhoneTitle } from './phone-work.ts'
 import { WindowBar } from './window.tsx'
@@ -24,13 +24,18 @@ import {
   useSectionPath,
   useSettingsAt,
 } from '../home/settings-at.ts'
-import { EventCenter, useLeadTo, useWindowEvents } from './event-center.tsx'
-import { HistoryMenu } from './history-menu.tsx'
-import { reopenedOf } from './tab-history.ts'
-import { usePageSnapshot } from './snapshot.ts'
+import type { ListEntry } from '../controls/option-list.tsx'
+import {
+  EventCenter,
+  eventEntry,
+  useEventLeads,
+  useLeadTo,
+  useWindowEvents,
+} from './event-center.tsx'
+import { DownloadsButton } from '../files/downloads-menu.tsx'
+import type { EventLead, WindowEvent } from './events.ts'
 import { bellSign } from './events.ts'
 import type { useFind } from './workspace-acts.ts'
-import { useTabNames } from './tab-names.ts'
 
 interface Command {
   readonly label: string
@@ -95,8 +100,6 @@ interface TitleBarProps {
   readonly store: PageStore
   readonly find: ReturnType<typeof useFind>
   readonly front: Front
-  /** The session's documents, for its History. */
-  readonly work: Work
   readonly terminal: Terminals
   readonly places: HostPlaces
   readonly toggle: () => void
@@ -107,6 +110,8 @@ interface TitleBarProps {
   readonly project: boolean
   /** The app's page on top of the work (Settings), by its title; null with none. */
   readonly layer: string | null
+  /** Opens the lab's tip page outside the app (`Buy Us a Coffee`). */
+  readonly support: () => void
 }
 
 /** Settings on a phone's top line: a page inside a section (a machine, its Log) by its name over
@@ -130,10 +135,13 @@ function PhoneBar(props: {
   readonly bar: TitleBarProps
   readonly phone: PhoneTitle
   readonly start: () => void
-  readonly events: readonly { readonly label: string; readonly run: () => void }[]
+  readonly rawEvents: readonly WindowEvent[]
+  readonly lead: (lead: EventLead) => void
+  readonly events: readonly { readonly entry: ListEntry; readonly run: () => void }[]
   readonly alert: boolean
 }) {
   const { bar, phone, start } = props
+  useEventLeads(props.rawEvents, props.lead)
   const { fresh, harness, ...title } = phone
   const settingsLine = useSettingsLine()
   const working = bar.layer === null
@@ -162,8 +170,6 @@ export function TitleBar(props: TitleBarProps) {
     store.receive({ type: 'focus' })
   }
   const events = useWindowEvents(store)
-  const { view } = usePageSnapshot(store)
-  const names = useTabNames(view.terminals.list)
   const lead = useLeadTo(store, front, places)
   if (props.phone !== null) {
     return (
@@ -171,8 +177,10 @@ export function TitleBar(props: TitleBarProps) {
         bar={props}
         phone={props.phone}
         start={start}
+        rawEvents={events}
+        lead={lead}
         alert={bellSign(events) === 'dot'}
-        events={events.map((event) => ({ label: event.title, run: () => lead(event.lead) }))}
+        events={events.map((event) => ({ entry: eventEntry(event), run: () => lead(event.lead) }))}
       />
     )
   }
@@ -190,16 +198,7 @@ export function TitleBar(props: TitleBarProps) {
               { label: 'New Terminal', run: terminal.add },
             ]}
           />
-          <HistoryMenu
-            docs={props.work.docs}
-            programs={names}
-            show={front.show}
-            again={(key) => {
-              props.work.change((now) => reopenedOf(now, key))
-              front.toDoc()
-            }}
-            openAsk={find.historyAsk}
-          />
+          <DownloadsButton />
           <EventCenter events={events} lead={lead} openAsk={find.eventsAsk} />
           <Actions
             name="More Window Actions"
@@ -212,6 +211,7 @@ export function TitleBar(props: TitleBarProps) {
               { label: 'Computers', run: () => places.page('machines') },
               { label: 'Agents', run: () => places.page('agents') },
               { label: 'Plan Usage', run: () => places.page('usage') },
+              { label: 'Buy Us a Coffee', run: props.support },
             ]}
           />
         </>

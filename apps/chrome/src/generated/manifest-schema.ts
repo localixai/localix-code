@@ -533,7 +533,7 @@ export type ChromeUrlOverrides = {
   newtab?: string;
 };
 
-export type Merged = {
+export type CommandsValue = {
   description?: string;
   /** Whether this command should work while Chrome does not have focus. Keyboard shortcut suggestions for global commands are limited to Ctrl+Shift+[0..9] */
   global?: boolean;

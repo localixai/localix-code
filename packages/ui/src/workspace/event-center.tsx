@@ -7,7 +7,7 @@
  * system's leads as its row does (`eventFired`). Where the host's app takes its own updates, one
  * ready to restart into is a row of its own, whose press restarts the app (`update-events.ts`).
  */
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 
 import type { ListEntry } from '../controls/option-list.tsx'
 import { Menu } from '../controls/menu.tsx'
@@ -19,11 +19,13 @@ import type { PageStore } from '../page/store.ts'
 import type { HostPlaces } from '../slots.tsx'
 import { useSlots } from '../slots.tsx'
 import { reviewJoins } from '../home/join-hold.ts'
-import type { EventLead, WindowEvent } from './events.ts'
+import type { EventKind, EventLead, WindowEvent } from './event-kinds.ts'
+import type { IconName } from '../lib/icon-names.ts'
 import { bellSign, eventsOf, LOOKS } from './events.ts'
 import type { Front } from './front.ts'
 import { keyWords } from './keys.ts'
-import { usePageSnapshot } from './snapshot.ts'
+import { replySessionOf } from './notification-policy.ts'
+import { usePageSelector } from './snapshot.ts'
 
 /** A host that takes no updates of its own: nothing to read, nothing ever told. */
 const NO_UPDATES: Pick<AppUpdates, 'subscribe' | 'snapshot'> = {
@@ -39,19 +41,31 @@ function useAppUpdate(): AppUpdateState | null {
 
 /** Every event now, read again as the page's view, the keeper or the app's updates change. */
 export function useWindowEvents(store: PageStore): readonly WindowEvent[] {
-  const { view } = usePageSnapshot(store)
+  const picked = usePageSelector(store, (snap) => ({
+    sessions: snap.view.sessions,
+    terminals: snap.view.terminals.list,
+    account: snap.view.account,
+    asks: snap.view.devices.asks,
+    phase: snap.view.connection.phase,
+    outdated: snap.view.connection.outdated ?? null,
+  }))
   const kept = useKeeper()
   const update = useAppUpdate()
-  return eventsOf({
-    sessions: view.sessions,
-    terminals: view.terminals.list,
-    account: view.account,
-    asks: view.devices.asks,
-    phase: view.connection.phase,
-    keeper: kept?.told ?? null,
-    update,
-    outdated: view.connection.outdated ?? null,
-  })
+  const keeper = kept?.told ?? null
+  return useMemo(
+    () =>
+      eventsOf({
+        sessions: picked.sessions,
+        terminals: picked.terminals,
+        account: picked.account,
+        asks: picked.asks,
+        phase: picked.phase,
+        keeper,
+        update,
+        outdated: picked.outdated,
+      }),
+    [picked, keeper, update],
+  )
 }
 
 type Ways = {
@@ -81,18 +95,24 @@ export function useLeadTo(store: PageStore, front: Front, places: HostPlaces) {
 let shown: { current: (key: string) => void } | null = null
 
 /**
- * A press on one of the window's notices outside the page (the system's, on macOS): the event of
- * that key is led to as its row in the Event Center leads; one that no longer waits leads nowhere.
+ * A press on one of the window's notices outside the page (the system's on macOS, Android, or a
+ * browser): the event of that key is led to as its row in the Event Center leads, and a completed
+ * reply notice (`chat:<id>:reply`) navigates straight to that chat.
  */
 export function eventFired(key: string): void {
   shown?.current(key)
 }
 
 /** Keeps what `eventFired` leads by to the events now on the screen. */
-function useEventLeads(events: readonly WindowEvent[], lead: (lead: EventLead) => void) {
+export function useEventLeads(events: readonly WindowEvent[], lead: (lead: EventLead) => void) {
   const leadBy = (key: string) => {
     const event = events.find((each) => each.key === key)
-    if (event) lead(event.lead)
+    if (event) {
+      lead(event.lead)
+      return
+    }
+    const reply = replySessionOf(key)
+    if (reply !== null) lead({ to: 'chat', id: reply })
   }
   const latest = useRef(leadBy)
   latest.current = leadBy
@@ -106,12 +126,29 @@ function useEventLeads(events: readonly WindowEvent[], lead: (lead: EventLead) =
 
 const NONE = 'none'
 
-const entryOf = (event: WindowEvent): ListEntry => ({
+const KIND_ICON: { readonly [K in EventKind]: IconName } = {
+  ask: 'warn',
+  waiting: 'warn',
+  said: 'terminal',
+  failed: 'terminal',
+  command: 'terminal',
+  finished: 'terminal',
+  update: 'download',
+  unupdated: 'warn',
+  working: 'tool',
+}
+
+/** One Event Center row as a menu entry: its section, its kind's icon in its tone, its title and detail. */
+export const eventEntry = (event: WindowEvent): ListEntry => ({
   id: event.key,
   label: event.title,
   detail: event.detail,
   group: LOOKS[event.kind].section,
-  lead: <span className="lx-event-dot" data-tone={LOOKS[event.kind].tone} aria-hidden="true" />,
+  lead: (
+    <span className="lx-event-mark" data-tone={LOOKS[event.kind].tone} aria-hidden="true">
+      <Icon name={KIND_ICON[event.kind]} size={14} />
+    </span>
+  ),
 })
 
 export function EventCenter(props: {
@@ -126,7 +163,7 @@ export function EventCenter(props: {
   const shortcut = keyWords('events')
   const name = shortcut === '' ? 'Event Center' : `Event Center (${shortcut})`
   const entries: readonly ListEntry[] = events.length
-    ? events.map(entryOf)
+    ? events.map(eventEntry)
     : [{ id: NONE, label: 'No new events', disabled: true }]
   return (
     <Menu

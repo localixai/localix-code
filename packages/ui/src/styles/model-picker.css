@@ -601,6 +601,36 @@
   height: 32px;
 }
 
+/* Effort and unguarded-mode tags beside the model name in the unified composer chip. */
+.lx-model-chip-effort {
+  flex: none;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+  white-space: nowrap;
+}
+
+.lx-model-chip-danger {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-1);
+  color: var(--lx-warning);
+  font-size: var(--lx-text-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* Agent options (Mode, Effort, switches, Remote Access) anchored cleanly under the model list. */
+.lx-model-options {
+  flex: none;
+  border-top: 1px solid var(--lx-line-soft);
+  padding: var(--lx-space-2) var(--lx-space-2) var(--lx-space-2);
+}
+
+.lx-model-drawer .lx-model-panel.lx-settings-panel {
+  padding: var(--lx-space-2);
+}
+
 /* Under a finger the picker is a sheet as the composer's menus are: as tall as what it holds, on
    the sheet's ground, a round search field 44 high, the agents' and providers' chips 36, models
    in rows of 52 at the body's size with no row lit before a touch (the check says which is
@@ -640,8 +670,42 @@
   }
 
   .lx-model-drawer .lx-model-list {
+    padding: var(--lx-space-2) var(--lx-space-3) var(--lx-space-4);
+  }
+
+  .lx-model-drawer .lx-model-options {
     padding: var(--lx-space-2) var(--lx-space-3)
-      calc(var(--lx-space-6) + env(safe-area-inset-bottom, 0px));
+      calc(var(--lx-space-5) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .lx-model-drawer .lx-model-panel:not(:has(.lx-model-options)) .lx-model-list {
+    padding-bottom: calc(var(--lx-space-6) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .lx-model-drawer .lx-model-panel.lx-settings-panel {
+    padding: 0 var(--lx-space-2) calc(var(--lx-space-5) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .lx-model-drawer .lx-setting {
+    min-height: calc(var(--lx-space-8) + var(--lx-space-6));
+    padding-inline: var(--lx-space-4);
+    border-radius: var(--lx-radius-4);
+    font-size: var(--lx-type-row, var(--lx-text-md));
+  }
+
+  .lx-model-drawer .lx-setting-value {
+    font-size: var(--lx-type-second, var(--lx-text-sm));
+  }
+
+  .lx-model-drawer .lx-option-back {
+    min-height: var(--lx-touch);
+    padding-inline: var(--lx-space-4);
+    font-size: var(--lx-type-place, var(--lx-text-lg));
+    font-weight: var(--lx-type-place-weight, 600);
+  }
+
+  .lx-model-drawer .lx-option-values {
+    padding: var(--lx-space-2) var(--lx-space-1);
   }
 
   /* No pointer to show it: the star stays, a finger's size, so a touch never stars unseen. */

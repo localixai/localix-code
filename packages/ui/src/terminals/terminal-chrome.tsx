@@ -6,6 +6,7 @@
 import type { Intent, ShownTerminal } from '@localix-code/contracts'
 
 import { Button, IconButton } from '../controls/button.tsx'
+import { Icon } from '../icons/icon.tsx'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
 
 /** How a program ended, in words. */
@@ -81,16 +82,18 @@ export function TerminalFloating({
         </Button>
       ) : null}
       {back ? (
-        <Button
+        <button
+          type="button"
           className="lx-tty-latest"
-          icon="chevron-down"
+          aria-label="Latest"
+          title="Latest"
           onClick={(event) => {
             event.stopPropagation()
             post({ type: 'term.scroll', by: null })
           }}
         >
-          Latest
-        </Button>
+          <Icon name="arrow-down" size={16} />
+        </button>
       ) : null}
     </div>
   )

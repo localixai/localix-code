@@ -10,7 +10,7 @@ import type { RefObject } from 'react'
 import { useMemo } from 'react'
 
 import { inFolders } from '../lib/paths.ts'
-import { usePageSnapshot } from './snapshot.ts'
+import { usePageSelector } from './snapshot.ts'
 import type { PageStore } from '../page/store.ts'
 import type { PaletteCommand, PaletteSources } from '../palette/palette-entries.ts'
 import type { Scope } from '../palette/palette.tsx'
@@ -61,24 +61,27 @@ function useCommands(props: WorkspacePaletteProps): readonly PaletteCommand[] {
   )
 }
 
-export function WorkspacePalette(props: WorkspacePaletteProps) {
+function OpenWorkspacePalette(props: WorkspacePaletteProps) {
   const { find, store, folder, openFile, openProject } = props
-  const { view } = usePageSnapshot(store)
+  const { sessions, projects } = usePageSelector(store, (snap) => ({
+    sessions: snap.view.sessions,
+    projects: snap.view.projects,
+  }))
   const commands = useCommands(props)
   const sources = useMemo<PaletteSources>(
     () => ({
       folder,
-      sessions: view.sessions
+      sessions: sessions
         .filter((row) => inFolders(row.cwd, [folder]))
         .map((row) => ({ id: row.id, title: row.title, updatedAt: row.updatedAt })),
-      projects: view.projects,
+      projects,
       commands,
       openSession: (id) =>
         store.host.navigate({ kind: 'session', session: id as SessionRow['id'] }),
       openProject,
       openFile,
     }),
-    [folder, view.sessions, view.projects, commands, store, openProject, openFile],
+    [folder, sessions, projects, commands, store, openProject, openFile],
   )
   return (
     <Palette
@@ -92,4 +95,9 @@ export function WorkspacePalette(props: WorkspacePaletteProps) {
       search={props.readers.files.search}
     />
   )
+}
+
+export function WorkspacePalette(props: WorkspacePaletteProps) {
+  if (!props.find.open) return null
+  return <OpenWorkspacePalette {...props} />
 }

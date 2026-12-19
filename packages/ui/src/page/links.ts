@@ -29,20 +29,21 @@ export function createLinkCache(post: (intent: Intent) => void): LinkCache {
     for (const [base, texts] of waiting) post({ type: 'links', base, candidates: [...texts] })
     waiting.clear()
   }
+  const forget = () => {
+    for (const key of known.keys()) {
+      if (known.size <= MAX_REMEMBERED) return
+      known.delete(key)
+    }
+  }
   const ask = (base: string | null, text: string) => {
     known.set(keyOf(base, text), null)
+    forget()
     const texts = waiting.get(base) ?? new Set<string>()
     texts.add(text)
     waiting.set(base, texts)
     if (due) return
     due = true
     nextFrame(flush)
-  }
-  const forget = () => {
-    for (const key of known.keys()) {
-      if (known.size <= MAX_REMEMBERED) return
-      known.delete(key)
-    }
   }
 
   return {

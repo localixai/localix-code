@@ -15,4 +15,10 @@ export type WorkspaceAsk =
   | { readonly kind: 'git' }
   | { readonly kind: 'branches' }
   | { readonly kind: 'compare'; readonly title: string; readonly files: readonly DiffFile[] }
+  | {
+      readonly kind: 'image'
+      readonly mime: string
+      readonly data: string
+      readonly name: string | null
+    }
   | { readonly kind: 'link'; readonly url: string }

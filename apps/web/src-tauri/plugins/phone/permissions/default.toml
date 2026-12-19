@@ -24,4 +24,11 @@ permissions = [
   "allow-update-check",
   "allow-update-app",
   "allow-update-set-auto",
+  "allow-download-begin",
+  "allow-download-write",
+  "allow-download-finish",
+  "allow-download-abort",
+  "allow-download-open",
+  "allow-download-share",
+  "allow-notices",
 ]

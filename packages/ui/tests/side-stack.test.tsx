@@ -141,7 +141,7 @@ test('on a phone a layer pushed shuts the drawer it was asked from', async () =>
   await act(async () => root.unmount())
 })
 
-test("on a phone the system's Back takes the section off, then the app's page, as Escape does", async () => {
+test('on a phone a direct section jump returns straight to the chat on Back; from the list Back returns to the list', async () => {
   // A phone's width, and a tab whose Back the window's route reads.
   Object.assign(globalThis, { matchMedia: () => PHONE_MEDIA })
   const tab = standInTab()
@@ -156,9 +156,19 @@ test("on a phone the system's Back takes the section off, then the app's page, a
   page.document.body.append(element)
   const root = createRoot(element as unknown as HTMLElement)
   await act(async () => root.render(<Phone />))
-  await act(async () => openSettings('machines'))
+  await act(async () => openSettings('usage'))
   expect(element.querySelector('.top')?.textContent).toBe('settings')
-  // Computers… asked for its section: Settings' list is one step, the section's page another.
+  // Jumping straight to Plan Usage pushes one step so Back returns directly to the chat.
+  expect(tab.addresses()).toEqual(['', '#/settings/usage'])
+  expect(over).toBe(true)
+  await act(async () => tab.arrive(-1))
+  expect(over).toBe(false)
+  expect(element.querySelector('.top')?.textContent).toBe('chat')
+  // Opening Settings list first, then choosing a section, steps back to the list and then the chat.
+  await act(async () => openSettings('settings'))
+  expect(element.querySelector('.top')?.textContent).toBe('settings')
+  expect(over).toBe(false)
+  await act(async () => askSettings('computers'))
   expect(tab.addresses()).toEqual(['', '#/settings', '#/settings/computers'])
   expect(over).toBe(true)
   await act(async () => tab.arrive(-1))

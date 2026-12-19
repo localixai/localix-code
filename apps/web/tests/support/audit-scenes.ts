@@ -36,12 +36,18 @@ export const SCENES: readonly Scene[] = [
 
     go: (page) => page.getByRole('button', { name: 'Hide the sidebar' }).first().click(),
   },
-  { name: 'localixd', go: (page) => foot(page, /^localixd/) },
+  {
+    name: 'localixd',
+    go: async (page) => {
+      await foot(page, /^Settings$/)
+      await row(page, 'Computers')
+    },
+  },
   {
     name: 'agents',
 
     go: async (page) => {
-      await foot(page, /^localixd/)
+      await foot(page, /^Settings$/)
       await row(page, 'Agents')
     },
   },
@@ -49,7 +55,7 @@ export const SCENES: readonly Scene[] = [
     name: 'usage',
 
     go: async (page) => {
-      await foot(page, /^localixd/)
+      await foot(page, /^Settings$/)
       await row(page, 'Plan Usage')
     },
   },

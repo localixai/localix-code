@@ -280,5 +280,12 @@ pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke<Wry>) -> bool + Send + Syn
         crate::update::commands::update_check,
         crate::update::commands::update_app,
         crate::update::commands::update_set_auto,
+        crate::downloads::download_begin,
+        crate::downloads::download_write,
+        crate::downloads::download_finish,
+        crate::downloads::download_abort,
+        crate::downloads::download_open,
+        crate::downloads::download_share,
+        crate::notices::notices,
     ]
 }

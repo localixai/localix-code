@@ -11,7 +11,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use localix_macos::pages::{Facts as NativeFacts, Heard, Listener};
+use localix_macos::pages::{Facts as NativeFacts, Failure, Heard, Listener};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
@@ -113,7 +113,8 @@ impl Teller {
     /// A hands call `ask` is made on the load the page shows now, which is its word.
     pub(crate) fn calling(&self, ask: u64) -> Option<String> {
         let epoch = self.seen.borrow().epoch();
-        self.waits.borrow_mut().call(ask, epoch.clone());
+        let evicted = self.waits.borrow_mut().call(&self.id, ask, epoch.clone());
+        self.tell_all(evicted);
         epoch
     }
 
@@ -130,7 +131,8 @@ impl Teller {
 
     /// A picture `ask` is being taken.
     pub(crate) fn shooting(&self, ask: u64) {
-        self.waits.borrow_mut().shot(ask);
+        let evicted = self.waits.borrow_mut().shot(&self.id, ask);
+        self.tell_all(evicted);
     }
 
     /// What picture `ask` came to.
@@ -198,14 +200,34 @@ impl Listener for Heeded {
                 teller.seen.borrow_mut().changed(facts_of(facts));
                 teller.tell_state();
             }
-            Heard::Failed(failure) => teller.failed(Unloaded::Error {
-                domain: failure.domain,
-                code: failure.code,
-                said: failure.said,
-            }),
+            Heard::Failed(failure) => {
+                let crashed = crash_reason(&failure).map(str::to_owned);
+                teller.failed(Unloaded::Error {
+                    domain: failure.domain,
+                    code: failure.code,
+                    said: failure.said,
+                });
+                if let Some(why) = crashed {
+                    teller.settle(&why);
+                }
+            }
             Heard::Download => teller.failed(Unloaded::Download),
             Heard::Posted(body) => teller.posted(&body),
         }
+    }
+}
+
+/// Returns the settlement message when a `Heard::Failed` reports a WebContent process crash
+/// (`plugins/macos/src/pages/delegate.rs`, `webViewWebContentProcessDidTerminate:`).
+fn crash_reason(failure: &Failure) -> Option<&str> {
+    if failure.domain == "LocalixPages" && failure.code == 1 {
+        Some(if failure.said.is_empty() {
+            "the page stopped working"
+        } else {
+            failure.said.as_str()
+        })
+    } else {
+        None
     }
 }
 

@@ -49,15 +49,19 @@ export async function thisMachineTransport(machine: string | null): Promise<Tran
   const held: Said[] = []
   let listener: TransportListener | null = null
   let open = true
+  let ended = false
   let id: number | null = null
   const page = new Channel<Said>((said) => {
     if (!open) return
-    if ('end' in said && id !== null) openIds.delete(id)
+    if ('end' in said) {
+      ended = true
+      if (id !== null) openIds.delete(id)
+    }
     if (listener === null) held.push(said)
     else open = hand(listener, said)
   })
   id = await invoke<number>('machine_open', { page, machine })
-  if (open) openIds.add(id)
+  if (open && !ended) openIds.add(id)
   const openedId = id
   return {
     send: (text) =>
@@ -67,7 +71,11 @@ export async function thisMachineTransport(machine: string | null): Promise<Tran
       }),
     start: (heard) => {
       listener = heard
-      for (const said of held.splice(0)) if (open) open = hand(heard, said)
+      for (const said of held.splice(0)) {
+        if (!open) break
+        open = hand(heard, said)
+        if (!open) openIds.delete(openedId)
+      }
     },
     close: () => {
       if (!open) return

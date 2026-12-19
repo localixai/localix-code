@@ -172,18 +172,29 @@ export function useGlide(root: RefObject<HTMLElement | null>, off: boolean): voi
     const row = root.current
     if (row === null || off || typeof ResizeObserver === 'undefined') return undefined
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const observed = new Set<HTMLElement>()
     let known = new Map<HTMLElement, Laid>()
     let size = { w: row.offsetWidth, h: row.offsetHeight }
     let seeded = false
     const observer = new ResizeObserver(() => {
       const resized = row.offsetWidth !== size.w || row.offsetHeight !== size.h
       size = { w: row.offsetWidth, h: row.offsetHeight }
+      const current = new Set<HTMLElement>()
       const found: Found[] = []
       for (const view of row.querySelectorAll<HTMLElement>('[data-glide]')) {
-        if (!known.has(view)) observer.observe(view)
+        current.add(view)
+        if (!observed.has(view)) {
+          observed.add(view)
+          observer.observe(view)
+        }
         const { laid, within, holder } = laidIn(view, row)
         // A view laid out to nothing (hidden) is out of sight: shown again, it comes.
         if (laid.w > 0 && laid.h > 0) found.push({ view, laid, holder, within })
+      }
+      for (const view of observed) {
+        if (current.has(view)) continue
+        observer.unobserve(view)
+        observed.delete(view)
       }
       const still = !seeded || resized || resizeHeld()
       known = still
@@ -192,6 +203,9 @@ export function useGlide(root: RefObject<HTMLElement | null>, off: boolean): voi
       seeded = true
     })
     observer.observe(row)
-    return () => observer.disconnect()
+    return () => {
+      observed.clear()
+      observer.disconnect()
+    }
   }, [root, off])
 }

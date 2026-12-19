@@ -4,20 +4,27 @@
  * (`agent-tabs.ts`, `model-sidebar.tsx`) beside the tab's pane (`pane.ts`): its models
  * (`model-list.tsx`) under a row of its providers (`model-providers.tsx`), in a chat that keeps its
  * agent the other agents' too, each starting a new chat (`elsewhere.ts`), or what the agent needs first, signing in or
- * installing it, done here (`model-panes.tsx`); the last tab adds an agent. The agent's settings
- * are a control of their own beside it (`agent-options.tsx`). The search field takes the focus on
- * open and keeps it: typing searches every agent's models, the keys move through the rail and the
- * list (`use-model-picker.ts`). Escape or a click outside closes it (on a phone, a swipe down); there is
- * no Close button, the drawer's edge is enough.
+ * installing it, done here (`model-panes.tsx`); the last tab adds an agent. Under the models sit
+ * the agent's options (`agent-rows.tsx`: Mode, Effort, switches, and Remote Access) which drill
+ * into their own subpages in place (`option-page.tsx`, `remote-page.tsx`). The search field takes
+ * the focus on open and keeps it: typing searches every agent's models, the keys move through the
+ * rail and the list (`use-model-picker.ts`). Escape or a click outside closes it (on a phone, a
+ * swipe down); there is no Close button, the drawer's edge is enough.
  */
-import type { SessionId } from '@localix-code/contracts'
+import type { OptionView, SessionId } from '@localix-code/contracts'
 import type { FC, KeyboardEvent, ReactNode } from 'react'
-import { useEffect, useId, useMemo } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 
 import { useAgents } from '../../agents-context.tsx'
 import { installing } from '../../home/agent-install.tsx'
 import { Codicon } from '../../icons/icon.tsx'
+import { PhoneOpen } from '../../machines/phone-open.tsx'
+import type { RemoteAccess } from '../../machines/remote-access.tsx'
+import { REMOTE_WORDS, useRemoteAccess } from '../../machines/remote-access.tsx'
+import { AgentRows, PageRow } from '../agent-rows.tsx'
+import { OptionPage } from '../option-page.tsx'
 import type { ModelFace } from '../picker-face.ts'
+import { RemotePage, remoteValue } from '../remote-page.tsx'
 import { ModelList, rowId } from './model-list.tsx'
 import { ModelProviders } from './model-providers.tsx'
 import { ModelSidebar } from './model-sidebar.tsx'
@@ -36,6 +43,7 @@ import { offerCaret } from '../../lib/caret.ts'
 export interface ModelPanelProps {
   readonly session: SessionId
   readonly face: ModelFace
+  readonly options?: readonly OptionView[]
   readonly favourites: readonly string[]
   readonly close: () => void
 }
@@ -173,18 +181,85 @@ function useAgentsFace(face: ModelFace): {
   }, [face, agents, harnesses, draftModel])
 }
 
+const REMOTE = 'remote'
+
+/** Agent options (Mode, Effort, toggles, Remote Access) tucked cleanly under the model list. */
+function OptionsFoot(props: {
+  readonly session: SessionId
+  readonly options: readonly OptionView[]
+  readonly remote: RemoteAccess | null
+  readonly openPage: (id: string) => void
+}) {
+  const { session, options, remote, openPage } = props
+  if (options.length === 0 && remote === null) return null
+  return (
+    <div className="lx-model-options lx-settings-panel">
+      <AgentRows
+        session={session}
+        options={options}
+        open={openPage}
+        tail={
+          remote ? (
+            <PageRow
+              name={REMOTE_WORDS.name}
+              value={remoteValue(remote)}
+              open={() => openPage(REMOTE)}
+            />
+          ) : null
+        }
+      />
+    </div>
+  )
+}
+
 export function ModelPanel(props: ModelPanelProps) {
-  const { session, favourites, close } = props
+  const { session, options = [], favourites, close } = props
   const { face, fresh } = useAgentsFace(props.face)
   const picker = useModelPicker({ session, face, favourites, close, fresh })
+  const remote = useRemoteAccess()
+  const [page, setPage] = useState<string | null>(null)
+  const [phone, setPhone] = useState(false)
+  const shown = options.find((option) => option.id === page)
+  const back = () => setPage(null)
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape') return
     event.preventDefault()
-    close()
+    if (page !== null) back()
+    else close()
   }
+  const showOptions = page === null && picker.query.trim() === '' && picker.tab !== ADD
+  const subpage =
+    page === REMOTE && remote ? (
+      <RemotePage remote={remote} back={back} done={close} openPhone={() => setPhone(true)} />
+    ) : shown && 'choices' in shown ? (
+      <OptionPage session={session} option={shown} back={back} />
+    ) : null
   return (
-    <div className="lx-model-panel" role="dialog" aria-label="Model" onKeyDown={onKeyDown}>
-      <Browser picker={picker} face={face} favourites={favourites} close={close} fresh={fresh} />
-    </div>
+    <>
+      <div
+        className={subpage ? 'lx-model-panel lx-settings-panel' : 'lx-model-panel'}
+        role="dialog"
+        aria-label="Model"
+        onKeyDown={onKeyDown}
+      >
+        {subpage ?? (
+          <>
+            <Browser
+              picker={picker}
+              face={face}
+              favourites={favourites}
+              close={close}
+              fresh={fresh}
+            />
+            {showOptions ? (
+              <OptionsFoot session={session} options={options} remote={remote} openPage={setPage} />
+            ) : null}
+          </>
+        )}
+      </div>
+      {remote?.address ? (
+        <PhoneOpen open={phone} close={() => setPhone(false)} address={remote.address} />
+      ) : null}
+    </>
   )
 }

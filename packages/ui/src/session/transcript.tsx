@@ -12,6 +12,7 @@
  */
 import type { HistoryState, ItemId, OpenState, SessionView } from '@localix-code/contracts'
 import { AnimatePresence, motion } from 'motion/react'
+import type { RefObject } from 'react'
 import { Fragment, useEffect, useMemo, useRef } from 'react'
 
 import { Icon } from '../icons/icon.tsx'
@@ -33,14 +34,19 @@ import { TurnLine } from './turn-line.tsx'
 import { TurnSummary } from './turn-summary.tsx'
 import { useFollow } from './use-follow.ts'
 
-/** Ids present when the screen opened or while history replayed: they do not rise in. */
+/** Ids present when the screen opened or committed by a replay: they do not rise in. */
 function useSettledIds(session: SessionView): ReadonlySet<ItemId> {
-  const settled = useRef<{ id: string; ids: Set<ItemId> } | null>(null)
+  const settled = useRef<{ id: string; open: OpenState; ids: Set<ItemId> } | null>(null)
   if (settled.current?.id !== session.id) {
-    settled.current = { id: session.id, ids: new Set(session.items.map((item) => item.id)) }
+    settled.current = {
+      id: session.id,
+      open: session.open,
+      ids: new Set(session.items.map((item) => item.id)),
+    }
   }
-  const replaying = session.open !== 'live'
+  const replaying = session.open !== 'live' || settled.current.open !== 'live'
   if (replaying) for (const item of session.items) settled.current.ids.add(item.id)
+  settled.current.open = session.open
   return settled.current.ids
 }
 
@@ -80,23 +86,39 @@ export function emptyFace(
   }
 }
 
-function Older(props: { readonly session: SessionView; readonly alone: boolean }) {
-  const { session, alone } = props
+/** Minimum overflow (px) before scrolling up auto-prefetches older history. */
+const PREFETCH_OVERFLOW = 48
+
+function Older(props: {
+  readonly session: SessionView
+  readonly alone: boolean
+  readonly scroller: RefObject<HTMLDivElement | null>
+  readonly pinned: boolean
+}) {
+  const { session, alone, scroller, pinned } = props
   const scope = useSessionScope()
   const sentinel = useRef<HTMLDivElement>(null)
   const more = session.history === 'more'
   useEffect(() => {
     const node = sentinel.current
-    if (!node || !more) return undefined
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) {
-        scope.post({ type: 'history.older', session: scope.id })
-      }
-    })
+    const root = scroller.current
+    if (!node || !root || !more || pinned) return undefined
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (
+          entries.some((entry) => entry.isIntersecting) &&
+          root.scrollHeight > root.clientHeight + PREFETCH_OVERFLOW
+        ) {
+          scope.post({ type: 'history.older', session: scope.id })
+        }
+      },
+      { root, rootMargin: '500px 0px 0px 0px' },
+    )
     observer.observe(node)
     return () => observer.disconnect()
-  }, [more, scope])
+  }, [more, pinned, scroller, scope])
   if (session.history === 'complete') return null
+  const loading = <ShimmerText>Loading earlier messages</ShimmerText>
   return (
     <div ref={sentinel} className="lx-older" data-alone={alone ? '' : undefined}>
       {more ? (
@@ -107,8 +129,10 @@ function Older(props: { readonly session: SessionView; readonly alone: boolean }
         >
           Load earlier messages
         </button>
+      ) : alone ? (
+        loading
       ) : (
-        <ShimmerText>Loading earlier messages</ShimmerText>
+        <span className="lx-older-wait">{loading}</span>
       )}
     </div>
   )
@@ -121,22 +145,27 @@ function Jump({ away, jump }: { readonly away: boolean; readonly jump: () => voi
         <motion.button
           type="button"
           className="lx-jump"
+          aria-label="Jump to latest"
+          title="Jump to latest"
           onClick={jump}
-          initial={{ opacity: 0, y: 6, scale: 0.96 }}
+          initial={{ opacity: 0, y: 6, scale: 0.92 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 4, scale: 0.98 }}
+          exit={{ opacity: 0, y: 4, scale: 0.94 }}
           transition={MOTION.item}
         >
-          <Icon name="arrow-up" size={12} className="lx-jump-icon" />
-          <span className="lx-jump-label">Jump to latest</span>
+          <Icon name="arrow-down" size={16} />
         </motion.button>
       ) : null}
     </AnimatePresence>
   )
 }
 
-export function Transcript(props: { readonly session: SessionView; readonly icon: string | null }) {
-  const { session, icon } = props
+export function Transcript(props: {
+  readonly session: SessionView
+  readonly icon: string | null
+  readonly className?: string | undefined
+}) {
+  const { session, icon, className } = props
   const scroller = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const items = useMemo(() => mainItems(session.items), [session.items])
@@ -150,7 +179,7 @@ export function Transcript(props: { readonly session: SessionView; readonly icon
   const answer = useMemo(() => lastAnswer(rows), [rows])
   const opened = subagents.shown ? subagents.byId.get(subagents.shown) : undefined
   const settled = useSettledIds(session)
-  const follow = useFollow(scroller, content, session.id, session.items[0]?.id)
+  const follow = useFollow(scroller, content, session.id, rows[0]?.id)
   const running = RUNNING[session.turn.state]
   const changes = useMemo(() => summariesByPlace(items, running), [items, running])
   // The live failure is said over the composer, with what can be done about it.
@@ -159,10 +188,15 @@ export function Transcript(props: { readonly session: SessionView; readonly icon
   const activity = useActivityHost(session.id)
   return (
     <ActivityProvider value={activity}>
-      <div className="lx-transcript">
+      <div className={className ? `lx-transcript ${className}` : 'lx-transcript'}>
         <div ref={scroller} className="lx-scroller" onScroll={follow.onScroll}>
           <div ref={content} className="lx-log" aria-busy={running}>
-            <Older session={session} alone={face.alone} />
+            <Older
+              session={session}
+              alone={face.alone}
+              scroller={scroller}
+              pinned={follow.pinned}
+            />
             {face.ask ? <p className="lx-empty-chat">Ask anything to start.</p> : null}
             {rows.map((row) => (
               <Fragment key={row.id}>

@@ -235,3 +235,71 @@ describe('downloading files in one call or slices', () => {
     expect(await huge.files.download('huge.iso')).toEqual({ tooLarge: 200 * 1024 * 1024 })
   })
 })
+
+test('streams slices directly into a native sink without buffering and aborts on change', async () => {
+  const events: string[] = []
+  const progress: [number, number][] = []
+  const total = 5_000_000
+  const streamed = daemon({
+    read: ({ offset, length }) => {
+      if (offset === undefined) {
+        return { size: total, modified: 7, binary: true, tooLarge: true }
+      }
+      const start = Number(offset)
+      const count = Math.min(total - start, Number(length))
+      return {
+        size: total,
+        modified: 7,
+        binary: true,
+        tooLarge: false,
+        data: `chunk-${start}-${count}`,
+      }
+    },
+  })
+  const result = await streamed.files.download('out/app.apk', {
+    onProgress: (done, size) => progress.push([done, size]),
+    sink: {
+      begin: async (size) => {
+        events.push(`begin:${size}`)
+      },
+      write: async (chunk) => {
+        events.push(`write:${chunk}`)
+      },
+      finish: async () => {
+        events.push('finish')
+      },
+      abort: async () => {
+        events.push('abort')
+      },
+    },
+  })
+  expect(result).toEqual({ streamed: total })
+  expect(events).toEqual([
+    `begin:${total}`,
+    'write:chunk-0-2097152',
+    'write:chunk-2097152-2097152',
+    'write:chunk-4194304-805696',
+    'finish',
+  ])
+  expect(progress.at(-1)).toEqual([total, total])
+
+  let aborted = false
+  const changed = daemon({
+    read: ({ offset }) =>
+      offset === undefined
+        ? { size: total, modified: 7, binary: true, tooLarge: true }
+        : { size: total, modified: 8, binary: true, tooLarge: false, data: 'x' },
+  })
+  const failed = await changed.files.download('out/app.apk', {
+    sink: {
+      begin: async () => undefined,
+      write: async () => undefined,
+      finish: async () => undefined,
+      abort: async () => {
+        aborted = true
+      },
+    },
+  })
+  expect(failed).toEqual({ note: 'This file changed while downloading. Try again.' })
+  expect(aborted).toBe(true)
+})

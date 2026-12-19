@@ -17,6 +17,7 @@ import type {
   SignInState,
   WorkspaceView,
 } from '@localix-code/contracts'
+import { memo } from 'react'
 
 import type { FolderSlot } from '../composer/folder-button.tsx'
 import type { DraftSlot } from '../composer/toolbar.tsx'
@@ -69,18 +70,60 @@ function Strips({ session }: { readonly session: SessionView }) {
   )
 }
 
-/** What takes the field's place: a question first, else the opened subagent; null for none. */
-function useInstead(session: SessionView) {
+/** What takes the field's place outside of asks: the opened subagent panel, else null. */
+function useSubagentInstead() {
   const subagents = useSubagents()
   const opened = subagents.shown ? subagents.byId.get(subagents.shown) : undefined
-  if (asking(session)) return <Asks session={session} />
   return opened ? <SubagentPanel key={opened.id} subagent={opened} /> : null
 }
 
-export function Dock(props: DockProps) {
+const DOCK_SESSION_KEYS = [
+  'id',
+  'open',
+  'asks',
+  'options',
+  'commands',
+  'plan',
+  'queue',
+  'queueHeld',
+  'suggestions',
+  'usage',
+  'harness',
+  'background',
+] as const
+
+/** Compares only the session slices Dock renders so 60fps streaming never redraws the composer. */
+function sameSessionForDock(a: SessionView, b: SessionView): boolean {
+  if (a === b) return true
+  if (a.turn.state !== b.turn.state || a.items.length > 0 !== b.items.length > 0) return false
+  for (const key of DOCK_SESSION_KEYS) if (a[key] !== b[key]) return false
+  const idle = !RUNNING[b.turn.state] && b.asks.length === 0
+  return !idle || a.items === b.items
+}
+
+const DOCK_PROP_KEYS = [
+  'settings',
+  'harnesses',
+  'limits',
+  'signedIn',
+  'busy',
+  'alert',
+  'workspace',
+  'draft',
+  'folder',
+] as const
+
+/** Custom comparator for `Dock`: skips re-rendering while an active turn streams transcript items. */
+export function sameDock(prev: DockProps, next: DockProps): boolean {
+  for (const key of DOCK_PROP_KEYS) if (prev[key] !== next[key]) return false
+  return sameSessionForDock(prev.session, next.session)
+}
+
+export const Dock = memo(function Dock(props: DockProps) {
   const { session, settings, harnesses, limits, workspace, draft, folder, signedIn } = props
   const busy = BUSY[session.turn.state]
-  const instead = useInstead(session)
+  const instead = useSubagentInstead()
+  const ask = asking(session) ? <Asks session={session} /> : null
   const suggest = !busy && !asking(session) && session.suggestions.length > 0
   const idle = !RUNNING[session.turn.state] && session.asks.length === 0
   // What the host said of the person's own act (a file not attached) comes first: it is what
@@ -91,7 +134,8 @@ export function Dock(props: DockProps) {
     harnesses,
     signedIn,
     ...(props.busy ? { busy: props.busy } : {}),
-    chat: draft ? null : { id: session.id, items: mainItems(session.items) },
+    // Live failures only surface while idle, so skip scanning `session.items` during streaming.
+    chat: draft || !idle ? null : { id: session.id, items: mainItems(session.items) },
     idle,
     limits,
     page: props.alert ?? null,
@@ -115,8 +159,10 @@ export function Dock(props: DockProps) {
         draft={draft}
         folder={folder}
         head={<Strips session={session} />}
+        ask={ask}
+        askCount={session.asks.length}
         instead={instead}
       />
     </div>
   )
-}
+}, sameDock)

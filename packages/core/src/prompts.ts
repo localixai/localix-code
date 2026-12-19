@@ -149,7 +149,10 @@ export function onPromptRetry(tx: Tx, session: SessionId, key: PromptKey): void 
 
 /** The agent refused the prompt: a notice saying why, holding the message's parts for Retry. */
 export function onPromptFailed(tx: Tx, session: SessionId, key: PromptKey, error: CallError): void {
-  setLive(tx, session, () => ({ inFlight: false }))
+  setLive(tx, session, (live) => ({
+    inFlight: false,
+    sent: live.sent.filter((entry) => entry !== key),
+  }))
   const shown = own(itemId, key)
   const item = tx.state.view.open[session]?.items.find((one) => one.id === shown)
   const parts = item && 'parts' in item ? item.parts : null

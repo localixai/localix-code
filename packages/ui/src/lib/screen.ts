@@ -7,8 +7,10 @@
  */
 import { useSyncExternalStore } from 'react'
 
-/** The window laid out for a phone or foldable/compact touch screen: one thing at a time, the side as a drawer. */
-export const PHONE_QUERY = '(max-width: 39.99rem), (pointer: coarse) and (max-width: 63.99rem)'
+/** The window narrower than 40rem (640px) is laid out for a phone: one thing at a time, the side
+ *  as a drawer. Unfolded foldables and tablets (>= 40rem) keep the two-pane split layout at
+ *  finger-friendly sizes via `COARSE_QUERY`. */
+export const PHONE_QUERY = '(max-width: 39.99rem)'
 /** The main pointer is a finger. */
 export const COARSE_QUERY = '(pointer: coarse)'
 

@@ -7,7 +7,7 @@ import { SkeletonBar } from '../controls/skeleton.tsx'
 
 export function OpeningLog() {
   return (
-    <div className="lx-log lx-log-skeleton" aria-hidden="true">
+    <div className="lx-log lx-log-skeleton lx-waiting" aria-hidden="true">
       <div className="lx-skeleton-user">
         <SkeletonBar width="58%" height={30} />
       </div>

@@ -142,9 +142,10 @@ function remoteEnded(tx: Tx, event: Exited, ended: Ended): void {
       setConnection(tx, {
         phase: 'stopped',
         problem: {
-          title: 'Signed out of the account; sign in to connect again',
+          title: 'Refreshing connection…',
           detail,
           actions: ['retry'],
+          passing: true,
         },
       })
     },

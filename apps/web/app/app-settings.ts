@@ -10,25 +10,36 @@ import type { AppSettings } from '@localix-code/ui'
 import type { UpdatesShell } from '../src/host/app-updates.ts'
 import { shellUpdates } from '../src/host/app-updates.ts'
 
+export interface OwnedAppSettings {
+  readonly app: AppSettings
+  readonly dispose: () => void
+}
+
 export async function appSettings(deps: {
   readonly shell: UpdatesShell
   readonly browse: (url: string) => Promise<void>
   readonly haptics: boolean
-}): Promise<AppSettings> {
+}): Promise<OwnedAppSettings> {
   const updates = shellUpdates(deps.shell)
   // The app runs without its updates' state: Settings then shows no Updates.
   const loaded = await updates.load().then(
     () => true,
     (error: unknown) => {
+      updates.dispose()
       consoleLog.warn(`the app's updates: ${String(error)}`)
       return false
     },
   )
   return {
-    version: updates.snapshot()?.version ?? '',
-    updates: loaded ? updates : null,
-    haptics: deps.haptics,
-    open: (url) =>
-      void deps.browse(url).catch((error: unknown) => consoleLog.warn(`${url}: ${String(error)}`)),
+    app: {
+      version: updates.snapshot()?.version ?? '',
+      updates: loaded ? updates : null,
+      haptics: deps.haptics,
+      open: (url) =>
+        void deps
+          .browse(url)
+          .catch((error: unknown) => consoleLog.warn(`${url}: ${String(error)}`)),
+    },
+    dispose: () => updates.dispose(),
   }
 }

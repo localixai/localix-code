@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test'
 
 import { Window } from 'happy-dom'
 
-import { followDoubt } from '../src/host/lifecycle.ts'
+import { followDoubt, followWake } from '../src/host/lifecycle.ts'
 
 let page: Window
 let woke = 0
@@ -60,4 +60,16 @@ test('stopped, nothing is heard', () => {
   stop()
   page.dispatchEvent(new page.Event('online'))
   expect(woke).toBe(0)
+})
+
+test('followWake also hears resume and persisted pageshow', () => {
+  let wakeCount = 0
+  const stopWake = followWake(page as unknown as globalThis.Window, () => (wakeCount += 1))
+  page.document.dispatchEvent(new page.Event('resume'))
+  shown(false)
+  shown(true)
+  expect(wakeCount).toBe(2)
+  stopWake()
+  page.document.dispatchEvent(new page.Event('resume'))
+  expect(wakeCount).toBe(2)
 })

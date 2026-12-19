@@ -236,9 +236,12 @@ export const target = (row: Row): string | null => byKind(row, TARGETS)
 /** The letters of a tracked file's change: all but untracked. */
 const TRACKED: ReadonlySet<Status> = new Set(['M', 'A', 'D', 'R', 'C', 'T', '!'])
 
+// Number of tracked changes waiting outside the index, so Commit Tracked can stage them.
+export const trackedCount = (state: State) =>
+  state.changes.filter((entry) => TRACKED.has(entry.status)).length
+
 // Whether anything tracked changed, so "Commit Tracked" can stage it.
-export const trackedChanges = (state: State) =>
-  state.changes.some((entry) => TRACKED.has(entry.status))
+export const trackedChanges = (state: State) => trackedCount(state) > 0
 
 /** What the commit button says and does now: Commit (something staged), Commit Tracked (nothing
  * staged, tracked files changed), or off with why. */

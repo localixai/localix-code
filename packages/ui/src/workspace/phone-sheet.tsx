@@ -44,6 +44,7 @@ const kindOf = (doc: Doc): 'page' | 'terminal' | 'text' =>
     diff: () => 'text',
     terminal: () => 'terminal',
     compare: () => 'text',
+    image: () => 'text',
     board: () => 'page',
     page: () => 'terminal',
   })

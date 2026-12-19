@@ -6,7 +6,7 @@
  * setting is.
  */
 import type { ActiveEditor, ContextRef } from '@localix-code/contracts'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { useHost } from '../host.tsx'
 import { refKey } from './draft-parts.ts'
@@ -34,10 +34,10 @@ export function useImplicit(enabled: boolean): Implicit {
       }),
     [host],
   )
-  const ref = enabled ? implicitRef(editor, sight) : null
+  const ref = useMemo(() => (enabled ? implicitRef(editor, sight) : null), [enabled, editor, sight])
   const key = ref ? refKey(ref) : null
   const included = key !== null && leftOut !== key
   const toggle = useCallback(() => setLeftOut((now) => (now === key ? null : key)), [key])
   const reset = useCallback(() => setLeftOut(null), [])
-  return { ref, included, toggle, reset }
+  return useMemo(() => ({ ref, included, toggle, reset }), [ref, included, toggle, reset])
 }

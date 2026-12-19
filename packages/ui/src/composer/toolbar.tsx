@@ -8,6 +8,7 @@
  * the model's name is cut at its end; nothing else gives way.
  */
 import type { HarnessView, SessionView, SettingsView } from '@localix-code/contracts'
+import { memo, useMemo } from 'react'
 
 import { useAgents } from '../agents-context.tsx'
 import { useHost } from '../host.tsx'
@@ -21,7 +22,6 @@ import { FolderButton } from './folder-button.tsx'
 import { ModelChip } from './model/model-chip.tsx'
 import { toolbarPlan } from './picker-face.ts'
 import { SendButton } from './send-button.tsx'
-import type { SendButtonProps } from './send-button.tsx'
 import { UsageRing } from './usage-ring.tsx'
 
 /** What the toolbar knows of a new chat beyond its options. */
@@ -29,20 +29,22 @@ export interface DraftSlot {
   readonly loading: boolean
 }
 
-/** The model picker's open state, kept by the composer so Cmd/Ctrl+. in the field opens it. */
-interface ModelSlot {
-  readonly open: boolean
-  readonly setOpen: (open: boolean) => void
-}
-
 export interface ToolbarProps {
   readonly session: SessionView
   readonly harnesses: readonly HarnessView[]
   readonly settings: SettingsView
-  readonly send: SendButtonProps
+  readonly stop: boolean
+  readonly ready: boolean
+  /** A turn runs and there is text: the press queues it behind the turn. */
+  readonly queues: boolean
+  /** Bumped on each send, so the arrow plays its launch. */
+  readonly sent: number
+  readonly press: () => void
   readonly mention: () => void
   readonly command: () => void
-  readonly model: ModelSlot
+  /** The model picker's open state, kept by the composer so Cmd/Ctrl+. in the field opens it. */
+  readonly modelOpen: boolean
+  readonly setModelOpen: (open: boolean) => void
   /** Gives the focus back to the composer's field when a picker closes. */
   readonly restore: () => void
   /** A new chat: its options may still be loading. */
@@ -54,27 +56,50 @@ export interface ToolbarProps {
 /** Sends `/compact` as a prompt, when the agent offers that command and there is a chat to compact. */
 function useCompact(session: SessionView): (() => void) | null {
   const host = useHost()
-  if (session.items.length === 0) return null
-  if (!session.commands.some((command) => command.name === 'compact')) return null
-  return () => {
-    const key = newPromptKey()
-    if (key)
-      host.post({
-        type: 'prompt',
-        session: session.id,
-        key,
-        parts: [{ kind: 'text', text: '/compact' }],
-      })
-  }
+  const hasItems = session.items.length > 0
+  const hasCompact = hasItems && session.commands.some((command) => command.name === 'compact')
+  return useMemo(() => {
+    if (!hasCompact) return null
+    return () => {
+      const key = newPromptKey()
+      if (key)
+        host.post({
+          type: 'prompt',
+          session: session.id,
+          key,
+          parts: [{ kind: 'text', text: '/compact' }],
+        })
+    }
+  }, [hasCompact, host, session.id])
 }
 
-export function Toolbar(props: ToolbarProps) {
-  const { session, harnesses, settings, send, model, restore, draft, folder } = props
+export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
+  const {
+    session,
+    harnesses,
+    settings,
+    stop,
+    queues,
+    ready,
+    sent,
+    press,
+    modelOpen,
+    setModelOpen,
+    restore,
+    draft,
+    folder,
+  } = props
   const { favourites } = useAgents()
-  const plan = toolbarPlan(session.options, { harnesses, own: session.harness })
+  const plan = useMemo(
+    () => toolbarPlan(session.options, { harnesses, own: session.harness }),
+    [session.options, harnesses, session.harness],
+  )
   const loading = draft?.loading === true && session.options.length === 0
   const compact = useCompact(session)
-  const options = plan.mode ? [plan.mode.option, ...plan.settings] : plan.settings
+  const options = useMemo(
+    () => (plan.mode ? [plan.mode.option, ...plan.settings] : plan.settings),
+    [plan],
+  )
   return (
     <div className="lx-composer-foot">
       <AddMenu mention={props.mention} command={props.command} />
@@ -97,19 +122,21 @@ export function Toolbar(props: ToolbarProps) {
           <ModelChip
             session={session.id}
             face={plan.model}
+            mode={plan.mode}
+            options={options}
             favourites={favourites}
             recents={settings.recentModels}
-            open={model.open}
-            setOpen={model.setOpen}
+            open={modelOpen}
+            setOpen={setModelOpen}
             restore={restore}
           />
         ) : null}
-        {loading ? null : (
+        {!loading && plan.model === null ? (
           <AgentOptions session={session.id} mode={plan.mode} options={options} restore={restore} />
-        )}
+        ) : null}
       </div>
       <UsageRing usage={session.usage} compact={draft ? null : compact} />
-      <SendButton {...send} />
+      <SendButton stop={stop} queues={queues} ready={ready} sent={sent} press={press} />
     </div>
   )
-}
+})

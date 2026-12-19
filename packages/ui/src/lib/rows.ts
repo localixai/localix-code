@@ -53,6 +53,8 @@ function own(builder: Builder, item: LoneItem): void {
 /** Text with nothing in it yet is no row: an empty reply between calls keeps the chain whole. */
 const hasWords = (markdown: string): boolean => markdown.trim().length > 0
 
+const EMPTY_TOOLS: readonly ToolItem[] = []
+
 type Placers = {
   readonly [K in Item['kind']]: (b: Builder, item: Extract<Item, { kind: K }>) => void
 }
@@ -70,7 +72,11 @@ const PLACE: Placers = {
     else builder.rows.push({ kind: 'item', id: item.id, item })
   },
   tool: (builder, item) => {
-    const step: Step = { kind: 'tool', tool: item, children: builder.children.get(item.id) ?? [] }
+    const step: Step = {
+      kind: 'tool',
+      tool: item,
+      children: builder.children.get(item.id) ?? EMPTY_TOOLS,
+    }
     if (builder.launches.has(item.id)) {
       close(builder)
       builder.rows.push({ kind: 'chain', id: item.id, steps: [step] })

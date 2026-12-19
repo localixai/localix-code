@@ -49,12 +49,12 @@ test('the crumbs, the Git view and the machine menu share one window', async ({ 
   await button('alpha').click()
   await menu('Close Project').click()
   // With no project open the window is still the workspace, never a blank page: the crumb says
-  // so, the side lists the machine's projects, the status bar stays, and the new chat is the lab's
-  // mark over start rows, the projects a press away.
+  // so, the side lists the machine's projects, and the new chat is the lab's mark over start rows,
+  // the projects a press away.
   await expect(button('No Project')).toBeVisible({ timeout: 12000 })
   const recent = page.getByRole('list', { name: 'Recent Projects' })
   await expect(recent.getByRole('button', { name: /^alpha/ })).toBeVisible()
-  await expect(page.getByRole('contentinfo', { name: 'Status' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Settings' })).toBeVisible()
   await expect(page.getByRole('list', { name: 'Open a project' })).toBeVisible()
   await recent.getByRole('button', { name: /^alpha/ }).click()
   await expect(button('alpha')).toBeVisible({ timeout: 12000 })

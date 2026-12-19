@@ -11,7 +11,6 @@ import { memo } from 'react'
 
 import { FileIcon } from '../../controls/file-icon.tsx'
 import { useHost } from '../../host.tsx'
-import { Icon } from '../../icons/icon.tsx'
 import { lineSuffix } from '../../lib/linkify.ts'
 import { basename, relativeTo } from '../../lib/paths.ts'
 import { fileContext } from '../../lib/vscode-context.ts'
@@ -55,12 +54,7 @@ export const FileAnchor = memo(function FileAnchor({ target, label, code }: File
     >
       {label === undefined ? (
         <>
-          <FileIcon
-            path={target.path}
-            folder={target.folder}
-            size={13}
-            fallback={<Icon name={target.folder ? 'folder' : 'file'} size={12} />}
-          />
+          <FileIcon path={target.path} folder={target.folder} size={13} />
           <span className="lx-file-link-name">{basename(target.path)}</span>
           {suffix ? <span className="lx-file-link-lines">{suffix}</span> : null}
         </>

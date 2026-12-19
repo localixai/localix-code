@@ -133,6 +133,54 @@ function runAsk(now: number): SessionView {
   })
 }
 
+const MULTILINE = [
+  'python3 -c "',
+  'import socket, json',
+  '',
+  'def recv_line(f):',
+  '    line = f.readline()',
+  '    return json.loads(line) if line else None',
+  '',
+  'def send(s, obj):',
+  "    s.sendall((json.dumps(obj) + '\\n').encode())",
+  '',
+  's = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)',
+  's.settimeout(5)',
+  "s.connect('/Users/example/.localixd/daemon.sock')",
+  "f = s.makefile('r', encoding='utf-8')",
+  "send(s, {'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {'protocolVersion': 2}})",
+  'print(recv_line(f))',
+  's.close()',
+  '"',
+].join('\n')
+
+function multilineRunAsk(now: number): SessionView {
+  const call: Item = tool('r2', {
+    title: 'Run',
+    tool: 'execute',
+    status: 'paused',
+    input: '{"command": "python3 -c',
+    startedAt: now - 1000,
+    endedAt: null,
+  })
+  return session('s1', [user('u1', 'Inspect the daemon socket.', now - 20_000), call], {
+    turn: waiting(now),
+    asks: [
+      {
+        kind: 'permission',
+        id: must(askId('p3')),
+        title: MULTILINE,
+        tool: iid('r2'),
+        options: [
+          { id: 'yes', name: 'Allow', choice: 'allow_once' },
+          { id: 'always', name: 'Always allow python3', choice: 'allow_always' },
+          { id: 'no', name: 'Deny', choice: 'reject_once' },
+        ],
+      },
+    ],
+  })
+}
+
 export const ASK_STORIES: Readonly<Record<string, (now: number) => Story>> = {
   questions: (now) =>
     story(
@@ -144,6 +192,7 @@ export const ASK_STORIES: Readonly<Record<string, (now: number) => Story>> = {
     ),
   'subagent-ask': (now) => story(now, subagentAsks(now)),
   'run-ask': (now) => story(now, runAsk(now)),
+  'multiline-run-ask': (now) => story(now, multilineRunAsk(now)),
   'link-ask': (now) =>
     story(
       now,

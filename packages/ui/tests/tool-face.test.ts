@@ -15,6 +15,7 @@ import {
   toolSubject,
   toolTitle,
 } from '../src/lib/tool-face.ts'
+import { toolFilePath, toolPlaces } from '../src/lib/tool-input.ts'
 import { id, tool } from './support/items.ts'
 
 const NONE: ReadonlySet<ItemId> = new Set()
@@ -163,4 +164,46 @@ test('window browser calls summarize action titles and subjects cleanly for remo
   })
   expect(toolSubject(shotBrowser, '/w')).toBe('browser')
   expect(toolTitle(shotBrowser, 'browser')).toBe('Screenshot')
+})
+
+test('toolFilePath and toolPlaces parse file paths across camelCase, snake_case, PascalCase, and truncated inputs', () => {
+  const camel = tool('c1', {
+    tool: 'edit',
+    title: 'Edit file',
+    input: JSON.stringify({ targetFile: '/w/src/app.tsx', StartLine: 12 }),
+  })
+  expect(toolFilePath(camel)).toBe('/w/src/app.tsx')
+  expect(toolPlaces(camel)).toEqual([{ path: '/w/src/app.tsx', line: 12 }])
+
+  const pascal = tool('c2', {
+    tool: 'read',
+    title: 'Read',
+    input: JSON.stringify({ Path: '/w/docs/ui.md', LineNumber: 5 }),
+  })
+  expect(toolFilePath(pascal)).toBe('/w/docs/ui.md')
+  expect(toolPlaces(pascal)).toEqual([{ path: '/w/docs/ui.md', line: 5 }])
+
+  const cut = tool('c3', {
+    tool: 'read',
+    title: 'Read',
+    input: '{"file_path": "/w/packages/ui/src/index.ts", "content": "very long...',
+  })
+  expect(toolFilePath(cut)).toBe('/w/packages/ui/src/index.ts')
+  expect(toolPlaces(cut)).toEqual([{ path: '/w/packages/ui/src/index.ts', line: null }])
+
+  const fromTitle = tool('c4', {
+    tool: 'read',
+    title: 'Read packages/ui/src/composer/agent-options.tsx',
+  })
+  expect(toolFilePath(fromTitle)).toBe('packages/ui/src/composer/agent-options.tsx')
+  expect(toolPlaces(fromTitle)).toEqual([
+    { path: 'packages/ui/src/composer/agent-options.tsx', line: null },
+  ])
+
+  const cmd = tool('c5', {
+    tool: 'execute',
+    title: 'Run',
+    input: JSON.stringify({ command: 'rg -n foo packages/ui/src/index.ts' }),
+  })
+  expect(toolFilePath(cmd)).toBeNull()
 })

@@ -6,7 +6,7 @@
  */
 import type { DraftPart, SessionView } from '@localix-code/contracts'
 import type { RefObject } from 'react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 
 import type { Draft } from '../host.tsx'
 import { useHost } from '../host.tsx'
@@ -57,6 +57,23 @@ function draftEdits(
   }
 }
 
+/** Ref-backed stable callbacks so toolbar and chip children do not re-render on each keystroke. */
+function useStableActs(acts: {
+  readonly press: () => void
+  readonly mention: () => void
+  readonly command: () => void
+  readonly detach: (index: number) => void
+}) {
+  const latest = useRef(acts)
+  latest.current = acts
+  return {
+    press: useCallback(() => latest.current.press(), []),
+    mention: useCallback(() => latest.current.mention(), []),
+    command: useCallback(() => latest.current.command(), []),
+    detach: useCallback((index: number) => latest.current.detach(index), []),
+  }
+}
+
 export function useComposer(session: SessionView, options: ComposerOptions) {
   const host = useHost()
   const input = useRef<HTMLTextAreaElement>(null)
@@ -99,28 +116,9 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
     stops,
     stop,
   })
-  const { attach, restore, detach } = draftEdits(update, input)
-  return {
-    input,
-    draft,
-    suggest,
-    implicit,
-    busy,
-    ready,
-    stops,
-    sent,
+  const { attach, restore, detach: rawDetach } = draftEdits(update, input)
+  const stable = useStableActs({
     press: () => (stops ? stop() : send()),
-    pick,
-    /** Back to a crumb's level (null: the top), from the breadcrumb. */
-    jump: (scope: string | null) => toLevel({ type: 'jump', scope }),
-    onKeyDown,
-    type: (text: string, at: number, composing: boolean) => {
-      update((now) => ({ ...now, text }))
-      if (!composing) suggest.refresh(text, at)
-    },
-    attach,
-    restore,
-    detach,
     mention: () => {
       input.current?.focus()
       const at = input.current?.selectionStart ?? draft.text.length
@@ -130,5 +128,28 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
       input.current?.focus()
       edit({ ...withCommand(draft.text), parts: draft.parts })
     },
+    detach: rawDetach,
+  })
+  return {
+    input,
+    draft,
+    suggest,
+    implicit,
+    busy,
+    ready,
+    stops,
+    sent,
+    pick,
+    /** Back to a crumb's level (null: the top), from the breadcrumb. */
+    jump: (scope: string | null) => toLevel({ type: 'jump', scope }),
+    onKeyDown,
+    type: (text: string, at: number) => {
+      update((now) => ({ ...now, text }))
+      // Refresh during IME composition too: Android keyboards compose whole words until Space.
+      suggest.refresh(text, at)
+    },
+    attach,
+    restore,
+    ...stable,
   }
 }

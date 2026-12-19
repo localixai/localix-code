@@ -54,9 +54,8 @@ export interface RefGlyphProps {
 
 export function RefGlyph({ glyph, size = 14, path = null }: RefGlyphProps) {
   const themed = THEMED[glyph]
-  const own = <Drawn glyph={glyph} size={size} />
-  if (!path || !themed) return own
-  return <FileIcon path={path} folder={themed === 'folder'} size={size} fallback={own} />
+  if (!path || !themed) return <Drawn glyph={glyph} size={size} />
+  return <FileIcon path={path} folder={themed === 'folder'} size={size} />
 }
 
 function Drawn({ glyph, size }: { readonly glyph: Glyph; readonly size: number }) {

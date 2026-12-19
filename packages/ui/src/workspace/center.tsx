@@ -22,7 +22,7 @@ import { docKey, fileOf, frontOf, terminalOf } from './docs.ts'
 import type { ShownNow } from './shown-terminal.ts'
 import { terminalAsk } from './shown-terminal.ts'
 import type { WorkspaceReaders } from './readers.ts'
-import { usePageSnapshot } from './snapshot.ts'
+import { usePageSelector } from './snapshot.ts'
 import { useEdges } from '../lib/use-edges.ts'
 import type { DocDrag } from './doc-drag.tsx'
 import { useRowDrop } from './doc-drag.tsx'
@@ -73,11 +73,10 @@ function useFrontInView(row: RefObject<HTMLDivElement | null>, front: string): v
 function useShownTerminal(
   store: PageStore,
   wanted: string | null,
-  shown: ShownNow,
+  shown: ShownNow & { readonly ready: boolean },
   pane: RefObject<HTMLDivElement | null>,
 ): void {
-  const ready = usePageSnapshot(store).view.connection.phase === 'ready'
-  const { id: shownId, opening, adding = false } = shown
+  const { ready, id: shownId, opening, adding = false } = shown
   useEffect(() => {
     // Asked of localixd only once it answers: a call before is dropped, and the tab stays blank.
     const asked = ready ? terminalAsk(wanted, { id: shownId, opening, adding }) : null
@@ -92,17 +91,39 @@ function useShownTerminal(
 /** The main pane shows the terminal of the tab in front when it is one alone. */
 function useMainTerminal(
   props: CenterProps,
+  terminal: {
+    readonly ready: boolean
+    readonly shownId: string | null
+    readonly opening: boolean
+  },
   chatFront: boolean,
   pane: RefObject<HTMLDivElement | null>,
 ) {
   const { store, docs } = props
-  const shown = shownIn(usePageSnapshot(store).view.terminals, MAIN_PANE)
   const front = frontOf(docs)
   const alone = frontSplit(docs) === null && !chatFront
   const wanted = front === null || !alone ? null : terminalOf(front)
-  const id = shown !== null && 'id' in shown.state ? shown.state.id : null
-  const opening = shown?.state.at === 'opening'
-  useShownTerminal(store, wanted, { id, adding: props.adding, opening }, pane)
+  useShownTerminal(
+    store,
+    wanted,
+    {
+      id: terminal.shownId,
+      adding: props.adding,
+      opening: terminal.opening,
+      ready: terminal.ready,
+    },
+    pane,
+  )
+}
+
+/** Stable string key of dirty file paths so typing in an already-dirty file does not re-render Center. */
+function dirtyKey(drafts: ReturnType<typeof draftsOf>): string {
+  const paths: string[] = []
+  for (const path of drafts.all().keys()) {
+    if (drafts.dirty(path)) paths.push(path)
+  }
+  paths.sort()
+  return paths.join('\0')
 }
 
 /** What closes a document (its draft let go) and a tab (a split with every pane). */
@@ -181,20 +202,28 @@ function CenterBody(
 
 export function Center(props: CenterProps) {
   const { store, readers, docs } = props
-  const { view } = usePageSnapshot(store)
+  const { ready, terminals, shownId, opening } = usePageSelector(store, (snap) => {
+    const shown = shownIn(snap.view.terminals, MAIN_PANE)
+    return {
+      ready: snap.view.connection.phase === 'ready',
+      terminals: snap.view.terminals.list,
+      shownId: shown !== null && 'id' in shown.state ? shown.state.id : null,
+      opening: shown?.state.at === 'opening',
+    }
+  })
   const drafts = draftsOf(readers.files)
-  // Every draft, so a tab's dot follows what is typed in any file.
-  useSyncExternalStore(drafts.subscribe, drafts.all)
+  // Subscribe only to the set of dirty paths so typing in an already-dirty file skips Center re-renders.
+  useSyncExternalStore(drafts.subscribe, () => dirtyKey(drafts))
   const pane = useRef<HTMLDivElement>(null)
   const room = useRoom(pane)
   const phone = usePhone()
   const split = frontSplit(docs)
   const narrow = split !== null && (phone || (room !== null && tooSmall(split, room)))
   // The chat is told a terminal by the name its tab has.
-  const programs = useTabNames(view.terminals.list)
+  const programs = useTabNames(terminals)
   const chat = props.chat
   const chatFront = chat?.front === true
-  useMainTerminal(props, chatFront, pane)
+  useMainTerminal(props, { ready, shownId, opening }, chatFront, pane)
   const row = useRef<HTMLDivElement>(null)
   const edges = useEdges(row)
   const rowDrop = useRowDrop(props.drag)

@@ -1,6 +1,7 @@
 package ai.localix.code.phone
 
 import android.app.Activity
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.view.View
@@ -16,10 +17,14 @@ import androidx.core.view.WindowInsetsCompat
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
+import app.tauri.plugin.Channel
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import org.json.JSONObject
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 
 /** The APK of the app's own update, downloaded and checked by the Rust side. */
 @InvokeArg
@@ -33,10 +38,60 @@ class SealArgs {
   lateinit var text: String
 }
 
+/** Arguments to start a streaming save into Android Downloads (`Downloads`). */
+@InvokeArg
+class DownloadBeginArgs {
+  lateinit var name: String
+  var mime: String = "application/octet-stream"
+}
+
+/** Arguments to append one Base64 chunk to an active download session. */
+@InvokeArg
+class DownloadWriteArgs {
+  lateinit var id: String
+  lateinit var data: String
+}
+
+/** Arguments naming an active download session to finish or abort. */
+@InvokeArg
+class DownloadIdArgs {
+  lateinit var id: String
+}
+
+/** Arguments to open or share a saved download URI. */
+@InvokeArg
+class DownloadOpenArgs {
+  lateinit var uri: String
+  var mime: String = "*/*"
+  var name: String = ""
+}
+
 /** What the foreground service shows; no text stops it. */
 @InvokeArg
 class KeepArgs {
   var text: String? = null
+}
+
+/** The channel Kotlin uses to emit tapped notification keys back to Rust (`Notices`). */
+@InvokeArg
+class NoticeListenArgs {
+  lateinit var events: Channel
+}
+
+/** One waiting notice from the page (`WaitingNotice`). */
+@InvokeArg
+class NoticeArg {
+  lateinit var key: String
+  lateinit var title: String
+  lateinit var body: String
+  var category: String? = null
+  var group: String? = null
+}
+
+/** The active waiting notices list synced from the page (`Notices`). */
+@InvokeArg
+class NoticesArgs {
+  var now: List<NoticeArg> = emptyList()
 }
 
 /**
@@ -67,7 +122,11 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   private var web: WebView? = null
   private val servers = LocalServers(activity)
   private val installer = AppInstaller(activity)
+  private val downloads = Downloads(activity)
+  private val notices = Notices(activity)
   private val back = (activity as? ComponentActivity)?.let { BackFollow(it) { web } }
+  /** Single background worker so download chunks and APK installs run strictly in order. */
+  private val io: ExecutorService = Executors.newSingleThreadExecutor()
   /** The edges' strips, as JSON in the page's pixels, as last measured; empty before the first. */
   @Volatile private var edges = ""
   /** The page's own ground as it last told it; none before it does. */
@@ -106,6 +165,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     // between the splash and the first screen.
     webView.setBackgroundColor(first)
     webView.addJavascriptInterface(Bridge(), "LocalixWindow")
+    notices.handleIntent(activity.intent)
   }
 
   /**
@@ -130,15 +190,32 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
    * before or nothing at all until a touch moves something: it is asked to lay itself out and
    * draw again once the window is back.
    */
+  override fun onPause(activity: AppCompatActivity) {
+    notices.setForeground(false)
+  }
+
   override fun onResume(activity: AppCompatActivity) {
+    notices.setForeground(true)
     web?.post {
       web?.requestLayout()
       web?.invalidate()
     }
   }
 
+  override fun onNewIntent(intent: Intent) {
+    notices.handleIntent(intent)
+  }
+
   override fun onDestroy(activity: AppCompatActivity) {
+    LocalServerService.stopWaiter = null
+    web?.removeJavascriptInterface("LocalixWindow")
+    activity.findViewById<View>(android.R.id.content)?.let { content ->
+      ViewCompat.setOnApplyWindowInsetsListener(content, null)
+    }
+    io.shutdownNow()
     installer.close()
+    downloads.closeAll()
+    notices.detach()
     web = null
   }
 
@@ -164,12 +241,31 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     invoke.resolve()
   }
 
+  /** Registers the channel used to report tapped Android notifications back to Rust. */
+  @Command
+  fun noticeListen(invoke: Invoke) {
+    notices.listen(invoke.parseArgs(NoticeListenArgs::class.java).events)
+    invoke.resolve()
+  }
+
+  /** Syncs the page's waiting notices with Android's NotificationManager (`Notices`). */
+  @Command
+  fun notices(invoke: Invoke) {
+    val items = invoke.parseArgs(NoticesArgs::class.java).now
+    val listening = notices.sync(items)
+    invoke.resolve(JSObject().put("listening", listening))
+  }
+
   /** Hands the app's checked update to Android's installer (`AppInstaller`). */
   @Command
   fun installApk(invoke: Invoke) {
     val path = invoke.parseArgs(ApkArgs::class.java).path
     // Writing a large APK into the session takes a moment: never on the main thread.
-    Thread { installer.install(path, invoke) }.start()
+    try {
+      io.execute { installer.install(path, invoke) }
+    } catch (_: RejectedExecutionException) {
+      invoke.reject("the app is closing")
+    }
   }
 
   /** Answered with what came of an update the installer asked the person about. */
@@ -204,6 +300,74 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   @Command
   fun waitStop(invoke: Invoke) {
     LocalServerService.stopWaiter = invoke
+  }
+
+  /** Starts a streaming save into `Downloads/Localix Code` (`Downloads`). */
+  @Command
+  fun downloadBegin(invoke: Invoke) {
+    val args = invoke.parseArgs(DownloadBeginArgs::class.java)
+    runDownload(invoke) { JSObject().put("id", downloads.begin(args.name, args.mime)) }
+  }
+
+  /** Appends one Base64 chunk to an open save session. */
+  @Command
+  fun downloadWrite(invoke: Invoke) {
+    val args = invoke.parseArgs(DownloadWriteArgs::class.java)
+    runDownload(invoke) {
+      downloads.write(args.id, args.data)
+      JSObject()
+    }
+  }
+
+  /** Finalizes a download session so it becomes visible in Files and posts a quiet notice. */
+  @Command
+  fun downloadFinish(invoke: Invoke) {
+    val args = invoke.parseArgs(DownloadIdArgs::class.java)
+    runDownload(invoke) { downloads.finish(args.id) }
+  }
+
+  /** Aborts an open download session and deletes its pending row or partial file. */
+  @Command
+  fun downloadAbort(invoke: Invoke) {
+    val args = invoke.parseArgs(DownloadIdArgs::class.java)
+    runDownload(invoke) {
+      downloads.abort(args.id)
+      JSObject()
+    }
+  }
+
+  /** Opens a saved download URI with the device's viewer or installer. */
+  @Command
+  fun downloadOpen(invoke: Invoke) {
+    val args = invoke.parseArgs(DownloadOpenArgs::class.java)
+    sealed(invoke) {
+      downloads.open(args.uri, args.mime)
+      ""
+    }
+  }
+
+  /** Shares a saved download URI through Android's Share sheet. */
+  @Command
+  fun downloadShare(invoke: Invoke) {
+    val args = invoke.parseArgs(DownloadOpenArgs::class.java)
+    sealed(invoke) {
+      downloads.share(args.uri, args.mime, args.name)
+      ""
+    }
+  }
+
+  private fun runDownload(invoke: Invoke, work: () -> JSObject) {
+    try {
+      io.execute {
+        try {
+          invoke.resolve(work())
+        } catch (error: Exception) {
+          invoke.reject(error.message ?: error.javaClass.simpleName)
+        }
+      }
+    } catch (_: RejectedExecutionException) {
+      invoke.reject("the app is closing")
+    }
   }
 
   /**

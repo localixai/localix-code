@@ -15,9 +15,12 @@ import { openPage } from './support/page.ts'
 
 const page = openPage()
 const frame = globalThis.requestAnimationFrame
+const cancelFrame = globalThis.cancelAnimationFrame
 globalThis.requestAnimationFrame = (run: FrameRequestCallback) => (run(0), 0)
+globalThis.cancelAnimationFrame = () => undefined
 afterAll(async () => {
   globalThis.requestAnimationFrame = frame
+  globalThis.cancelAnimationFrame = cancelFrame
   await page.happyDOM.close()
 })
 
@@ -125,4 +128,50 @@ test('session crumb adopts title and agent harness icon when a session starts', 
   expect(names()[2]).toBe('Fix auth flow')
   expect(lastStep()?.querySelector('.lx-harness-icon')).not.toBeNull()
   await unmount()
+})
+
+test('computer menu drops duplicate or blank details and keeps leading icons', async () => {
+  const servers = [
+    { id: 'm1', name: 'RSARYEV', detail: 'RSARYEV' },
+    { id: 'm2', name: 'Studio', detail: 'studio.local' },
+    { id: 'm3', name: 'Workbox', detail: '   ' },
+  ]
+  const store = createPageStore({ post: () => undefined, saved: null, save: () => undefined })
+  const node = document.createElement('div')
+  document.body.append(node)
+  const root = createRoot(node)
+  await act(async () => {
+    root.render(
+      <Crumbs
+        servers={servers}
+        server="m1"
+        pickServer={() => undefined}
+        addServer={() => undefined}
+        manageServer={() => undefined}
+        manageServers={() => undefined}
+        work={{ store, folder: '/w/shop', openProject: () => undefined }}
+      />,
+    )
+  })
+  const trigger = node.querySelector<HTMLButtonElement>('.lx-bar-step')
+  expect(trigger?.getAttribute('title')).toBe('RSARYEV')
+  await act(async () => {
+    trigger?.click()
+  })
+  const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+  const rows = items.map((item) => ({
+    label: item.querySelector('.lx-list-label')?.textContent,
+    detail: item.querySelector('.lx-list-detail')?.textContent ?? null,
+    hasLead: item.querySelector('.lx-list-lead .lx-icon') !== null,
+  }))
+  expect(rows).toEqual([
+    { label: 'RSARYEV', detail: null, hasLead: true },
+    { label: 'Studio', detail: 'studio.local', hasLead: true },
+    { label: 'Workbox', detail: null, hasLead: true },
+    { label: 'Manage Computer…', detail: null, hasLead: true },
+    { label: 'Add Computer…', detail: null, hasLead: true },
+    { label: 'Computers…', detail: null, hasLead: true },
+  ])
+  await act(async () => root.unmount())
+  node.remove()
 })

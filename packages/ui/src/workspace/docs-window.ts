@@ -44,6 +44,7 @@ const KIND_OF = (doc: Doc): DocTab['kind'] | null =>
     terminal: () => 'terminal',
     diff: () => null,
     compare: () => null,
+    image: () => null,
     board: () => null,
     page: () => null,
   })

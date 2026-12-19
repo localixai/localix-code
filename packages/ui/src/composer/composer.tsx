@@ -15,11 +15,12 @@ import type {
   SessionView,
   SettingsView,
 } from '@localix-code/contracts'
-import type { ReactNode } from 'react'
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import type { ReactNode, RefObject } from 'react'
+import { memo, useCallback, useEffect, useId, useRef, useState } from 'react'
 
 import { entryId } from '../controls/option-list.tsx'
 import { useHost } from '../host.tsx'
+import { Icon } from '../icons/icon.tsx'
 import type { FolderSlot } from './folder-button.tsx'
 import type { DraftSlot } from './toolbar.tsx'
 import { ChipRow } from './chip-row.tsx'
@@ -46,8 +47,13 @@ export interface ComposerProps {
   /** Strips in the frame's top: the plan, the agents, the work in the background. */
   readonly head?: ReactNode
   /**
-   * What takes the field's place while it is there: a question waiting on the person. The field
-   * and its toolbar step aside; the draft stays and comes back with them.
+   * A question waiting on the person: deferred into a calm header strip whenever the person is
+   * actively typing so incoming asks never steal focus or interrupt a draft in progress.
+   */
+  readonly ask?: ReactNode
+  readonly askCount?: number
+  /**
+   * What takes the field's place unconditionally (such as an opened subagent panel).
    */
   readonly instead?: ReactNode
 }
@@ -63,7 +69,7 @@ interface ChipsProps {
  * The row of chips: the implicit editor first, then what was attached; none when empty. The
  * editor's chip steps aside when the same lines are attached already, so one thing is one chip.
  */
-function Chips({ implicit, parts, detach, post }: ChipsProps) {
+const Chips = memo(function Chips({ implicit, parts, detach, post }: ChipsProps) {
   const editor = attachedAlready(implicit.ref, parts) ? null : implicit.ref
   if (editor === null && parts.length === 0) return null
   return (
@@ -82,10 +88,73 @@ function Chips({ implicit, parts, detach, post }: ChipsProps) {
       ))}
     </ChipRow>
   )
+})
+
+function AskWaitingStrip(props: { readonly count: number; readonly review: () => void }) {
+  const label = props.count === 1 ? 'Question waiting' : `${props.count} questions waiting`
+  return (
+    <div className="lx-ask-strip" role="status">
+      <Icon name="warn" size={14} className="lx-ask-strip-icon" />
+      <span className="lx-ask-strip-label">{label}</span>
+      <button type="button" className="lx-link-button" onClick={props.review}>
+        Review
+      </button>
+    </div>
+  )
+}
+
+function AskDeferBar(props: { readonly onType: () => void }) {
+  return (
+    <div className="lx-ask-defer">
+      <button type="button" className="lx-link-button" onClick={props.onType}>
+        Write first
+      </button>
+    </div>
+  )
+}
+
+function useAskDefer(
+  askCount: number,
+  sent: number,
+  activeTyping: boolean,
+): { readonly deferred: boolean; readonly setDeferred: (value: boolean) => void } {
+  const [deferred, setDeferred] = useState(false)
+  const prevAsks = useRef(askCount)
+  const prevSent = useRef(sent)
+  let next = deferred
+  if (askCount === 0) {
+    if (deferred) setDeferred(false)
+    next = false
+  } else if (prevAsks.current === 0 && activeTyping) {
+    if (!deferred) setDeferred(true)
+    next = true
+  } else if (sent !== prevSent.current && deferred) {
+    setDeferred(false)
+    next = false
+  }
+  prevAsks.current = askCount
+  prevSent.current = sent
+  return { deferred: next, setDeferred }
+}
+
+function isComposingDraft(
+  input: HTMLTextAreaElement | null,
+  draft: { readonly text: string; readonly parts: readonly DraftPart[] },
+): boolean {
+  if (draft.text.trim().length > 0 || draft.parts.length > 0) return true
+  return typeof document !== 'undefined' && document.activeElement === input
+}
+
+function useRestoreOnClear(active: boolean, input: RefObject<HTMLTextAreaElement | null>): void {
+  const stood = useRef(active)
+  useEffect(() => {
+    if (stood.current && !active) offerCaret(input.current)
+    stood.current = active
+  }, [active, input])
 }
 
 export function Composer(props: ComposerProps) {
-  const { session, settings, harnesses, draft, folder, head, instead } = props
+  const { session, settings, harnesses, draft, folder, head, ask, askCount = 0, instead } = props
   const host = useHost()
   const prefix = useId()
   const [modelOpen, setModelOpen] = useState(false)
@@ -95,37 +164,38 @@ export function Composer(props: ComposerProps) {
     implicitContext: settings.implicitContext,
     openModel: () => setModelOpen(true),
   })
+  const { deferred, setDeferred } = useAskDefer(
+    askCount,
+    c.sent,
+    isComposingDraft(c.input.current, c.draft),
+  )
+  const showingAsk = Boolean(ask) && !deferred
+  const activeInstead = showingAsk ? ask : instead
+  const showAskStrip = Boolean(ask) && deferred && !instead
   const restore = useCallback(() => offerCaret(c.input.current), [c.input])
   useComposerHandle({
     mention: c.mention,
     command: c.command,
-    attach: (parts) => {
-      c.attach(parts)
-      restore()
-    },
+    attach: (parts) => (c.attach(parts), restore()),
     restore: c.restore,
     model: () => setModelOpen(true),
   })
-  // The field comes back when what stood in its place goes: the caret goes back into it.
-  const stood = useRef(instead !== null && instead !== undefined)
-  useEffect(() => {
-    const now = instead !== null && instead !== undefined
-    if (stood.current && !now) offerCaret(c.input.current)
-    stood.current = now
-  }, [instead, c.input])
+  useRestoreOnClear(activeInstead !== null && activeInstead !== undefined, c.input)
   const open = c.suggest.open
   const activeId = open && open.items.length > 0 ? entryId(prefix, c.suggest.active) : undefined
-  if (instead) {
+  if (activeInstead) {
     return (
       <div className="lx-composer" data-instead="">
         {head}
-        {instead}
+        {showingAsk ? <AskDeferBar onType={() => setDeferred(true)} /> : null}
+        {activeInstead}
       </div>
     )
   }
   return (
     <div className="lx-composer">
       {head}
+      {showAskStrip ? <AskWaitingStrip count={askCount} review={() => setDeferred(false)} /> : null}
       {open ? (
         <SuggestPopup
           open={open}
@@ -149,17 +219,16 @@ export function Composer(props: ComposerProps) {
         settings={settings}
         mention={c.mention}
         command={c.command}
-        model={{ open: modelOpen, setOpen: setModelOpen }}
+        modelOpen={modelOpen}
+        setModelOpen={setModelOpen}
         restore={restore}
         draft={draft}
         folder={folder}
-        send={{
-          stop: c.stops,
-          queues: c.busy && c.ready,
-          ready: c.ready,
-          sent: c.sent,
-          press: c.press,
-        }}
+        stop={c.stops}
+        queues={c.busy && c.ready}
+        ready={c.ready}
+        sent={c.sent}
+        press={c.press}
       />
     </div>
   )

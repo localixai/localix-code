@@ -43,6 +43,7 @@ export function useStops(stops: readonly number[] | undefined, open: boolean) {
   if (lowest === undefined) return { content: {}, height: undefined }
   const height = stopHeight(lowest, full)
   const settle = (sheet: HTMLElement): void => {
+    delete sheet.dataset['rising']
     sheet.style.height = height
   }
   return {
@@ -60,6 +61,7 @@ export function useStops(stops: readonly number[] | undefined, open: boolean) {
         const from = start.current
         if (from === null || full) return
         const up = from - event.clientY
+        if (up > 0) event.currentTarget.dataset['rising'] = ''
         event.currentTarget.style.height = risingHeight(lowest, up)
         const past = risesPast(up)
         if (past && !risen.current) feelTouch('threshold')

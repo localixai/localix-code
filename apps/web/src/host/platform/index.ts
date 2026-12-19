@@ -3,7 +3,13 @@
  * browser's), and what it gives started: each capability that is there, none that is not.
  */
 import type { PageStore } from '@localix-code/ui'
-import { setComputerFiles, setTouchPlayer, watchCues, watchLinks } from '@localix-code/ui'
+import {
+  setComputerFiles,
+  setFileSaver,
+  setTouchPlayer,
+  watchCues,
+  watchLinks,
+} from '@localix-code/ui'
 
 import { browserPlatform } from './browser.ts'
 import { setDevicePages } from './device-pages.ts'
@@ -39,6 +45,7 @@ export function startPlatform(platform: Platform): {
   platform.menuBar?.(keeper)
   platform.followTitle?.()
   if (platform.computerFiles !== null) setComputerFiles(platform.computerFiles)
+  setFileSaver(platform.saveFile)
   setDevicePages(platform.pages)
   return {
     cues: (store) => (haptics === null ? () => undefined : watchCues(store)),

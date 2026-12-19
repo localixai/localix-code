@@ -9,9 +9,9 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 
-/** The composer's menus that float, by the name of the button that opens each (the model
- *  picker is a sheet of its own ground in a narrow window). */
-const MENUS = ['Set how the agent works', 'Add to the message']
+/** The composer's menus that float, by the name of the button that opens each (the unified model
+ *  and agent options picker is a sheet of its own ground in a narrow window). */
+const MENUS = ['Add to the message']
 
 /** How many pixels of two pictures of one size differ by more than a trace. */
 async function differing(page: Page, one: Buffer, two: Buffer): Promise<number> {

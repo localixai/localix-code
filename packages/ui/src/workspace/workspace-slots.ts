@@ -3,8 +3,6 @@
  * the app's Settings, the agents' window, the machines, what a new chat shows with no machine and
  * the window's stack of layers; and the lab's tip page, opened the app's way.
  */
-import type { ViewState } from '@localix-code/contracts'
-
 import type { AppSettings } from '../home/settings-app.tsx'
 import { SUPPORT_URL } from '../home/settings-app.tsx'
 import type { Slots } from '../slots.tsx'
@@ -12,7 +10,6 @@ import type { ReactNode } from 'react'
 
 import type { Keeper } from '../home/keeper.ts'
 import type { MachinesSlot } from '../machines/machine-list.ts'
-import type { PageStore } from '../page/store.ts'
 
 /** What of the workspace's props its pages are handed. */
 interface Offered {
@@ -46,20 +43,4 @@ export const offerSlots = (props: Offered, useLayer: Slots['useLayer']): Slots =
 export function supportOf(app: AppSettings | undefined): void {
   if (app) app.open(SUPPORT_URL)
   else window.open(SUPPORT_URL, '_blank', 'noopener,noreferrer')
-}
-
-/** The computer in the foot, by its name; pressed, Settings on the machine in use (or the
- *  computers list when no computer is connected). */
-export const daemonOf = (
-  store: PageStore,
-  view: ViewState,
-  machine?: string,
-  openMachines?: () => void,
-) => {
-  const missing = view.connection.phase === 'missing'
-  return {
-    name: missing ? (machine ?? 'No Computer') : (view.system?.name ?? machine ?? 'This Computer'),
-    open: () =>
-      missing && openMachines ? openMachines() : store.receive({ type: 'show', screen: 'daemon' }),
-  }
 }

@@ -41,7 +41,11 @@ const relayout = () => {
   requestAnimationFrame(() => window.dispatchEvent(new Event('resize')))
 }
 
-/** Syncs visual viewport height and virtual keyboard inset CSS vars for mobile browsers. */
+let lastViewportHeight: number | null = null
+let lastKeyboardHeight: number | null = null
+let lastKeyboardOpen: boolean | null = null
+
+/** Syncs visual viewport height and virtual keyboard inset CSS vars only when metrics change. */
 function syncVisualViewport(): void {
   const viewport = window.visualViewport
   if (viewport === null || viewport === undefined) return
@@ -51,11 +55,20 @@ function syncVisualViewport(): void {
     0,
     Math.round(window.innerHeight - viewport.height - viewport.offsetTop),
   )
-  root.style.setProperty('--viewport-height', `${height}px`)
-  root.style.setProperty('--keyboard-height', `${keyboard}px`)
+  if (height !== lastViewportHeight) {
+    lastViewportHeight = height
+    root.style.setProperty('--viewport-height', `${height}px`)
+  }
+  if (keyboard !== lastKeyboardHeight) {
+    lastKeyboardHeight = keyboard
+    root.style.setProperty('--keyboard-height', `${keyboard}px`)
+  }
   const open = keyboard > 80
-  root.toggleAttribute('data-keyboard', open)
-  if (open && window.scrollY !== 0) window.scrollTo(0, 0)
+  if (open !== lastKeyboardOpen) {
+    lastKeyboardOpen = open
+    root.toggleAttribute('data-keyboard', open)
+  }
+  if (open && window.scrollY > 0) window.scrollTo(0, 0)
 }
 
 const resume = () => {
@@ -69,7 +82,6 @@ export function watchResume(): void {
   if (viewport !== null && viewport !== undefined) {
     syncVisualViewport()
     viewport.addEventListener('resize', syncVisualViewport)
-    viewport.addEventListener('scroll', syncVisualViewport)
   }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') resume()

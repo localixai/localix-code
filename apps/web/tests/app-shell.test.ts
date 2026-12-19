@@ -70,6 +70,36 @@ describe('what the platform has', () => {
   })
 })
 
+describe('notices routing', () => {
+  test('routes to macOS command when on-disk is present and to the phone plugin otherwise', () => {
+    const invoked: string[] = []
+    const internals = {
+      metadata: {
+        currentWindow: { label: 'main' },
+        currentWebview: { windowLabel: 'main', label: 'main' },
+      },
+      invoke: (command: string) => {
+        invoked.push(command)
+        return Promise.resolve(0)
+      },
+      transformCallback: () => 1,
+    }
+    const before = Object.getOwnPropertyDescriptor(globalThis, 'window')
+    Object.assign(globalThis, { window: { __TAURI_INTERNALS__: internals } })
+    try {
+      const android = tauriPlatform(capabilitiesOf(['notices']))
+      const mac = tauriPlatform(capabilitiesOf(['notices', 'on-disk']))
+      android.notices?.([])
+      mac.notices?.([])
+      expect(invoked).toContain('plugin:localix-phone|notices')
+      expect(invoked).toContain('notices')
+    } finally {
+      if (before === undefined) Reflect.deleteProperty(globalThis, 'window')
+      else Object.defineProperty(globalThis, 'window', before)
+    }
+  })
+})
+
 /** What one press of Back does with something open over the page or not. */
 const press = (open: boolean, canGoBack: boolean) => {
   const done: string[] = []

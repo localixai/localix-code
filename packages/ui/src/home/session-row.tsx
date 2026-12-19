@@ -1,7 +1,8 @@
 /**
  * One line of the session list. In front, the harness's mark, or a spinner while it works: which
  * agent a chat is with stays in view, and opening a chat never changes its row. Then the title, and under it what
- * waits ("Waiting on you"), else the harness and whether it is at work ("Working"), then the
+ * waits ("Waiting on you"), else the harness outside a workspace's side (the leading mark and
+ * spinner already say which agent is running), then the
  * folder; at the end a glyph in the warning tone when a question waits on the person, else the
  * time it last changed. No coloured dots (the lab's rule). Given `manage`, the row is renamed in
  * place (a double click on it) and has a menu (`session-manage.tsx`).
@@ -11,6 +12,7 @@ import { memo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { HarnessIcon } from '../controls/harness-icon.tsx'
+import { useOptionalHost } from '../host.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { folderName } from '../lib/paths.ts'
 import { timeLabel } from '../lib/time.ts'
@@ -19,12 +21,19 @@ import { useHold } from '../lib/use-hold.ts'
 import type { SessionManage } from './session-manage.tsx'
 import { RenameField, SessionMenu } from './session-manage.tsx'
 
+const agentMark = (row: Row, icon: string | null): ReactNode =>
+  row.harness ? (
+    <HarnessIcon svg={icon} name={row.harness.name} size={14} />
+  ) : (
+    <Icon name="chat" size={14} />
+  )
+
 const LEAD: {
   readonly [S in TurnState]: (row: Row, now: number, icon: string | null) => ReactNode
 } = {
   running: () => <span className="lx-spinner" role="img" aria-label="Working" />,
-  waiting: (row, _now, icon) => <HarnessIcon svg={icon} name={row.harness?.name ?? ''} size={14} />,
-  idle: (row, _now, icon) => <HarnessIcon svg={icon} name={row.harness?.name ?? ''} size={14} />,
+  waiting: (row, _now, icon) => agentMark(row, icon),
+  idle: (row, _now, icon) => agentMark(row, icon),
 }
 
 const TRAIL: { readonly [S in TurnState]: (row: Row, now: number) => ReactNode } = {
@@ -45,13 +54,13 @@ const WORK_TRAIL: { readonly [S in TurnState]: (row: Row, now: number) => ReactN
   running: () => null,
 }
 
-/** A turn with nothing to tell: no second line in a workspace's side. */
-const QUIET: { readonly [S in TurnState]: boolean } = { idle: true, running: false, waiting: false }
+/** A turn with nothing to tell: no second line in a workspace's side (the spinner marks work). */
+const QUIET: { readonly [S in TurnState]: boolean } = { idle: true, running: true, waiting: false }
 
-/** The second line's first words: what waits, else the harness and whether it works. */
+/** The second line's first words: what waits, else the harness (running reads from the spinner). */
 const STATE: { readonly [S in TurnState]: (row: Row) => string | null } = {
   waiting: () => 'Waiting on you',
-  running: (row) => (row.harness ? `${row.harness.name} · Working` : 'Working'),
+  running: (row) => row.harness?.name ?? null,
   idle: (row) => row.harness?.name ?? null,
 }
 
@@ -91,6 +100,7 @@ function Meta(props: {
 
 export const SessionRow = memo(function SessionRow(props: SessionRowProps) {
   const { row, now, icon, open, showFolder, manage, work } = props
+  const host = useOptionalHost()
   const [renaming, setRenaming] = useState(false)
   const item = useRef<HTMLLIElement>(null)
   const hold = useHold(() =>
@@ -138,6 +148,12 @@ export const SessionRow = memo(function SessionRow(props: SessionRowProps) {
         onClick={(event) => (hold.held(event) ? undefined : open(row))}
         onDoubleClick={manage ? () => setRenaming(true) : undefined}
         {...(manage ? hold.pointer : {})}
+        onPointerDown={(event) => {
+          if (manage) hold.pointer.onPointerDown(event)
+          if (event.button === 0 && !work?.on && host) {
+            host.post({ type: 'session.open', id: row.id })
+          }
+        }}
         onContextMenu={manage ? hold.onContextMenu : undefined}
         {...drag}
       >

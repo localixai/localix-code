@@ -56,9 +56,14 @@ function begin(kind: StreamingKind, id: ItemId, markdown: string, ctx: Ctx) {
   return make(id, markdown, ctx)
 }
 
-/** The id of what the agent or a subagent says: a subagent's are its own, apart from the agent's. */
-function saidId(update: Obj, ctx: Ctx): ItemId | null {
-  return idOf(update, 'messageId', ctx.subagent === null ? '' : `${ctx.subagent}/`)
+/**
+ * The id of what the agent or a subagent says, scoped by kind and subagent so a wire `messageId`
+ * reused across a thought and an answer never merges the two into one item.
+ */
+function saidId(update: Obj, ctx: Ctx, kind: 'text' | 'thought'): ItemId | null {
+  const owner = ctx.subagent === null ? '' : `${ctx.subagent}/`
+  const scope = kind === 'thought' ? 'thought:' : ''
+  return idOf(update, 'messageId', `${owner}${scope}`)
 }
 
 /** A chunk of streaming text: appended to its item, or the item begun with it. */
@@ -69,8 +74,9 @@ interface Piece {
 }
 
 function stream(tx: Tx, ctx: Ctx, { kind, id, text }: Piece): void {
-  if (findItem(tx, ctx.session, id)) {
-    if (text.length > 0)
+  const prior = findItem(tx, ctx.session, id)
+  if (prior && prior.kind === kind) {
+    if (text.length > 0 && 'streaming' in prior && prior.streaming)
       emit(tx, { op: 'item.append', session: ctx.session, id, text, terminal: null })
     return
   }
@@ -81,7 +87,7 @@ function stream(tx: Tx, ctx: Ctx, { kind, id, text }: Piece): void {
 function whole(tx: Tx, ctx: Ctx, { kind, id, text: markdown }: Piece): void {
   const begun = begin(kind, id, markdown, ctx)
   const prior = findItem(tx, ctx.session, id)
-  const startedAt = prior && 'startedAt' in prior ? prior.startedAt : ctx.at
+  const startedAt = prior && prior.kind === kind && 'startedAt' in prior ? prior.startedAt : ctx.at
   const done: Item =
     'startedAt' in begun
       ? { ...begun, streaming: false, startedAt, endedAt: ctx.at }
@@ -155,21 +161,21 @@ export const FOLD_TEXT: Folds<
   user_message_chunk: (tx, ctx, update) => user(tx, ctx, update, true),
   user_message: (tx, ctx, update) => user(tx, ctx, update, false),
   agent_message_chunk: (tx, ctx, update) => {
-    const id = saidId(update, ctx)
+    const id = saidId(update, ctx, 'text')
     finalizeThoughts(tx, ctx)
     if (id) stream(tx, ctx, { kind: 'text', id, text: markdownOf(update['content']) })
   },
   agent_message: (tx, ctx, update) => {
-    const id = saidId(update, ctx)
+    const id = saidId(update, ctx, 'text')
     finalizeThoughts(tx, ctx)
     if (id) whole(tx, ctx, { kind: 'text', id, text: markdownOfAll(contentList(update)) })
   },
   agent_thought_chunk: (tx, ctx, update) => {
-    const id = saidId(update, ctx)
+    const id = saidId(update, ctx, 'thought')
     if (id) stream(tx, ctx, { kind: 'thought', id, text: markdownOf(update['content']) })
   },
   agent_thought: (tx, ctx, update) => {
-    const id = saidId(update, ctx)
+    const id = saidId(update, ctx, 'thought')
     if (id) whole(tx, ctx, { kind: 'thought', id, text: markdownOfAll(contentList(update)) })
   },
   compaction_update: (tx, ctx, update) => {

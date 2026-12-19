@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-download-write"
+description = "Enables the download_write command without any pre-configured scope."
+commands.allow = ["download_write"]
+
+[[permission]]
+identifier = "deny-download-write"
+description = "Denies the download_write command without any pre-configured scope."
+commands.deny = ["download_write"]

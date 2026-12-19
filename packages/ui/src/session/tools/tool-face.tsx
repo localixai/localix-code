@@ -5,6 +5,7 @@
  */
 import type { ReactNode } from 'react'
 
+import { FileIcon } from '../../controls/file-icon.tsx'
 import { Icon } from '../../icons/icon.tsx'
 import type { IconName } from '../../lib/icon-names.ts'
 import type { StepState } from '../../lib/tool-face.ts'
@@ -41,10 +42,12 @@ export interface FaceProps {
   readonly icon: IconName
   readonly title: ReactNode
   readonly subject: string
+  /** File path when `subject` names a file: renders its file-type icon beside the path. */
+  readonly file?: string | null
   readonly elapsed: number
 }
 
-export function ToolFace({ state, icon, title, subject, elapsed }: FaceProps) {
+export function ToolFace({ state, icon, title, subject, file = null, elapsed }: FaceProps) {
   const time = toolTime(elapsed)
   return (
     <>
@@ -52,7 +55,8 @@ export function ToolFace({ state, icon, title, subject, elapsed }: FaceProps) {
       <span className="lx-tool-title">{title}</span>
       {subject ? (
         <span className="lx-tool-subject" title={subject}>
-          {subject}
+          {file ? <FileIcon path={file} size={13} /> : null}
+          <span className="lx-tool-subject-text">{subject}</span>
         </span>
       ) : null}
       {time ? <span className="lx-tool-time">{time}</span> : null}

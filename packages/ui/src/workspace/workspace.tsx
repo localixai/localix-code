@@ -1,9 +1,9 @@
 /**
- * A project's workspace: the side (the project, its sessions, files and Git), the centre (the work
- * session's files, diffs and terminals) and the session's chat on the right, the shared chat page
- * drawn in the same tree. Each work session keeps its own documents (`docs-store.ts`): a terminal
- * opened from the foot joins the session in front, and a file or a change opens beside the ones it
- * has.
+ * A project's workspace: the side (the project, its sessions, files and Git, with Terminal and
+ * Settings in its foot), the centre (the work session's files, diffs and terminals) and the
+ * session's chat on the right, the shared chat page drawn in the same tree. Each work session
+ * keeps its own documents (`docs-store.ts`): a terminal joins the session in front, and a file or
+ * a change opens beside the ones it has.
  *
  * The host gives what differs between pages: how the project is read (`readers`), where the
  * documents are kept, whether the project can be switched, and what the chat asks of the
@@ -27,8 +27,6 @@ import { type DocsStore, useWorkDocs } from './docs-store.ts'
 import { frontOf } from './docs.ts'
 import { startsOf } from './empty-window.tsx'
 import type { OpenProject } from './chat-project.ts'
-import { useLeadTo } from './event-center.tsx'
-import { workOf } from './events.ts'
 import { useFront, useOver, useTerminals } from './front.ts'
 import type { LayoutStore } from './layout-store.ts'
 import { useLaidOut } from './layout-store.ts'
@@ -43,9 +41,8 @@ import { WindowAsks } from './window-asks.tsx'
 import { ShutSide } from './shut-side.tsx'
 import { useSideFold } from './side-fold.ts'
 import { LayerMain, openSettings } from './side-stack.tsx'
-import type { SideView } from './side.tsx'
-import { usePageSnapshot } from './snapshot.ts'
-import { StatusBar } from './status-bar.tsx'
+import { sideViews, type SideView } from './side.tsx'
+import { type PageSnapshot, usePageSelector } from './snapshot.ts'
 import type { Carry } from './tear-out.ts'
 import { windowWays } from './tear-way.ts'
 import { WindowScope } from './new-work-scope.tsx'
@@ -56,7 +53,7 @@ import { chatName } from './window-title.ts'
 import { WorkSide } from './work-side.tsx'
 import { useFind } from './workspace-acts.ts'
 import { WorkspacePalette } from './workspace-palette.tsx'
-import { daemonOf, offerSlots, supportOf } from './workspace-slots.ts'
+import { offerSlots, supportOf } from './workspace-slots.ts'
 
 /** The places, one object for the page's whole life, each calling the latest of `now`. */
 function useHostPlaces(now: HostPlaces): HostPlaces {
@@ -129,10 +126,23 @@ function useChanged(
 const pathsOf = (git: { readonly files: readonly { readonly path: string }[] }) =>
   [...new Set(git.files.map((file) => file.path))].toSorted(treeOrder)
 
+/** Fields the workspace chrome reads: excludes `view.open` so streaming never re-renders it. */
+const selectWindow = (snap: PageSnapshot) => ({
+  route: snap.route,
+  connection: snap.view.connection,
+  sessions: snap.view.sessions,
+  terminals: snap.view.terminals.list,
+  projects: snap.view.projects,
+  account: snap.view.account,
+  devices: snap.view.devices,
+  system: snap.view.system,
+})
+
 function useWindow(props: WorkspaceProps) {
   const { store, readers, folder } = props
-  const { view, route } = usePageSnapshot(store)
-  const reached = useReached(view.connection.phase)
+  const picked = usePageSelector(store, selectWindow)
+  const { route } = picked
+  const reached = useReached(picked.connection.phase)
   const work = useWorkDocs(props.docs, sessionOf(route))
   const root = useRef<HTMLDivElement>(null)
   const laidOut = useLaidOut(props.layout, root, work.docs.docs.length > 0)
@@ -145,7 +155,7 @@ function useWindow(props: WorkspaceProps) {
   const front = useFront(work, route, over.close, phone)
   const sideFold = useSideFold({ fits, phone, over, resize: laidOut.sideResize })
   const { toggle } = sideFold
-  const { changed, git } = useChanged(readers, view.sessions, side)
+  const { changed, git } = useChanged(readers, picked.sessions, side)
   const phoneWork = usePhoneWork({
     phone,
     drawer: over,
@@ -154,15 +164,15 @@ function useWindow(props: WorkspaceProps) {
     changed: pathsOf(git),
     layer: sideFold.top !== null,
   })
-  const phoneTitle = phoneTitleOf({ view, route, folder, machine: props.machine })
+  const phoneTitle = phoneTitleOf({ view: picked, route, folder, machine: props.machine })
   const terminal = useTerminals(store, work, folder, front)
-  useTellChat(store, folder, frontOf(work.docs), view.terminals.list)
+  useTellChat(store, folder, frontOf(work.docs), picked.terminals)
   const showSide = (next: SideView) => {
     sideFold.put(false)
     setSide(next)
     if (!fits) over.set(true)
   }
-  const asked = useWorkspaceAsks(props.asks, { open: front.open, showSide })
+  const asked = useWorkspaceAsks(props.asks, { open: front.open, showSide, root: folder })
   const switches = props.openProject !== undefined
   const find = useFind({
     store,
@@ -182,13 +192,13 @@ function useWindow(props: WorkspaceProps) {
     phoneTitle,
     starts: startsOf({ store, front, terminal, showSide, find, switches, host: props }),
     reached,
-    chatTitle: chatName({ sessions: view.sessions, chosen: chatOf(route) }, folder),
+    chatTitle: chatName({ sessions: picked.sessions, chosen: chatOf(route) }, folder),
     route,
     drawer: over,
     store,
     readers,
     folder,
-    view,
+    picked,
     work,
     root,
     ...laidOut,
@@ -214,7 +224,6 @@ const titleOf = (data: ReturnType<typeof useWindow>, props: WorkspaceProps) => (
   find: data.find,
   store: data.store,
   front: data.front,
-  work: data.work,
   terminal: data.terminal,
   places: data.places,
   toggle: data.toggle,
@@ -222,6 +231,7 @@ const titleOf = (data: ReturnType<typeof useWindow>, props: WorkspaceProps) => (
   phone: data.phone ? data.phoneTitle : null,
   project: data.folder !== '',
   layer: data.top === null ? null : 'Settings',
+  support: () => supportOf(props.app),
 })
 
 /** What a tab's menu does beyond closing: a terminal in its place, download, the Finder, a split. */
@@ -234,34 +244,18 @@ const tabWaysOf = (data: ReturnType<typeof useWindow>, props: WorkspaceProps) =>
   ...windowWays(data.work, sessionOf(data.route), props.newWindow),
 })
 
-/** The window's foot: the project's Git, the computer, its work at the moment, and Terminal. */
-function WorkFoot(props: {
-  readonly data: ReturnType<typeof useWindow>
-  readonly app: AppSettings | undefined
-  readonly machine?: string | undefined
-}) {
-  const { data, app, machine } = props
-  const leadTo = useLeadTo(data.store, data.front, data.places)
-  // A terminal that would not open is said as the page's toast, once.
-  useSaidOnce(data.terminal.failure)
-  // With no project open there is no Git, no work and no terminal: each is a project's.
-  const project = data.folder !== ''
-  const item = workOf(data.view.sessions, data.view.terminals.list, data.folder)
-  return (
-    <>
-      <WindowAsks view={data.view} shellOff={data.terminal.shellOff} />
-      <StatusBar
-        git={project ? data.git : { ...data.git, repository: false }}
-        showGit={() => data.showSide('git')}
-        terminal={project ? data.terminal.show : null}
-        daemon={daemonOf(data.store, data.view, machine, () => data.places.page('machines'))}
-        settings={() => data.places.page('settings')}
-        support={() => supportOf(app)}
-        work={project ? { item, show: leadTo } : null}
-      />
-    </>
-  )
-}
+/** What the collapsed left rail (`ShutSide`) renders beside the panes. */
+const shutOf = (data: ReturnType<typeof useWindow>, props: WorkspaceProps) => ({
+  open: data.toggle,
+  offered: sideViews(props.folder, data.picked.projects),
+  view: data.side,
+  showSide: data.showSide,
+  terminal: props.folder === '' ? null : data.terminal.show,
+  settings: () => data.places.page('settings'),
+  layer: data.top,
+  pull: data.pull,
+  account: props.ownAccount === true || !data.reached ? null : data.picked.account,
+})
 
 /** What the window's palette (⌘P) reaches. */
 const paletteOf = (data: ReturnType<typeof useWindow>, props: WorkspaceProps) => ({
@@ -279,6 +273,8 @@ const paletteOf = (data: ReturnType<typeof useWindow>, props: WorkspaceProps) =>
 export function Workspace(props: WorkspaceProps) {
   const data = useWindow(props)
   const { store, work, front, place, toggle, readers, changed } = data
+  // A terminal that would not open is said as the page's toast, once.
+  useSaidOnce(data.terminal.failure)
   // The window always holds its side, a project open or not (docs/windows.md, The side).
   const project = props.folder !== ''
   return (
@@ -290,15 +286,7 @@ export function Workspace(props: WorkspaceProps) {
           <div className="lx-window-page">
             <div ref={data.root} className="lx-work-row">
               {place === 'hidden' && props.rail === undefined && !data.phone ? (
-                <ShutSide
-                  open={toggle}
-                  docs={work.docs}
-                  front={front}
-                  chatTitle={data.chatTitle}
-                  project={project}
-                  pull={data.pull}
-                  account={props.ownAccount === true || !data.reached ? null : data.view.account}
-                />
+                <ShutSide {...shutOf(data, props)} />
               ) : null}
               <WorkSide
                 fold={toggle}
@@ -318,6 +306,8 @@ export function Workspace(props: WorkspaceProps) {
                 covered={data.laid.merged && front.chatFront}
                 changed={data.changed}
                 asked={data.asked}
+                settings={() => data.places.page('settings')}
+                terminal={project ? data.terminal.show : null}
                 phone={data.phone ? data : null}
               />
 
@@ -338,7 +328,9 @@ export function Workspace(props: WorkspaceProps) {
               />
               <LayerMain layer={data.top} store={store} nav={!data.fits} />
             </div>
-            {data.phone ? null : <WorkFoot data={data} app={props.app} machine={props.machine} />}
+            {data.phone ? null : (
+              <WindowAsks view={data.picked} shellOff={data.terminal.shellOff} />
+            )}
           </div>
         </div>
         {data.phone ? (

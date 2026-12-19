@@ -12,7 +12,7 @@ import type { ReactNode } from 'react'
 import { useId } from 'react'
 
 export function SettingsSection(props: {
-  readonly title?: string
+  readonly title?: ReactNode
   readonly description?: ReactNode
   readonly actions?: ReactNode
   readonly children: ReactNode

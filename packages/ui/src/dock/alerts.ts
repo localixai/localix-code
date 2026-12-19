@@ -105,16 +105,19 @@ function useSignInAlert(inputs: AlertInputs): Alert | null {
 function useAskOnFailure(inputs: AlertInputs, failed: Alert | null): void {
   const host = useHost()
   const asked = useRef<string | null>(null)
-  const { harness } = inputs
+  const harnessId = inputs.harness?.id ?? null
   // Only an agent that signs in at all can need one.
-  const signs = inputs.harnesses.some((each) => each.id === harness?.id && each.signIn.length > 0)
-  const unknown = harness !== null && UNKNOWN[inputs.signedIn[harness.id] ?? 'unknown']
-  const key = harness !== null && signs && unknown && failed ? `${harness.id}|${failed.text}` : null
+  const signs =
+    harnessId !== null &&
+    inputs.harnesses.some((each) => each.id === harnessId && each.signIn.length > 0)
+  const unknown = harnessId !== null && UNKNOWN[inputs.signedIn[harnessId] ?? 'unknown']
+  const key =
+    harnessId !== null && signs && unknown && failed ? `${harnessId}|${failed.text}` : null
   useEffect(() => {
-    if (key === null || harness === null || asked.current === key) return
+    if (key === null || harnessId === null || asked.current === key) return
     asked.current = key
-    host.post({ type: 'agent.check', id: harness.id })
-  })
+    host.post({ type: 'agent.check', id: harnessId })
+  }, [key, harnessId, host])
 }
 
 function useFailureAlert(inputs: AlertInputs): Alert | null {

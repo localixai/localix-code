@@ -12,6 +12,7 @@ import { DiffHunks } from '../files/diff-hunks.tsx'
 import { MachineWait } from '../home/machine-wait.tsx'
 import { LruMap } from '../lib/lru.ts'
 import { compareOf } from './compares.ts'
+import { imageOf } from './images.ts'
 import type { WorkspaceReaders } from './readers.ts'
 
 /** A diff read: Git's, none (the file is as committed again), or a read that failed. */
@@ -80,18 +81,43 @@ export function DiffDoc(props: {
   return (
     <div
       ref={scroller}
-      className="absolute inset-0 overflow-auto px-3 py-3"
+      className="lx-diff-doc"
       onScroll={(event) => diffScroll.set(cacheKey, event.currentTarget.scrollTop)}
     >
       {read === null ? (
         <MachineWait>
-          <SkeletonRows count={8} />
+          <div className="lx-diff-doc-pad">
+            <SkeletonRows count={8} />
+          </div>
         </MachineWait>
       ) : null}
-      {note !== null ? <p className="text-sm text-text-faint">{note}</p> : null}
+      {note !== null ? <p className="lx-diff-doc-note text-sm text-text-faint">{note}</p> : null}
       {read !== null && 'diff' in read && read.diff !== null && note === null ? (
         <DiffHunks file={read.diff} whole />
       ) : null}
+    </div>
+  )
+}
+
+/** An image opened from a chat chip (draft or sent), drawn with the media viewer's own look. */
+export function ImageDoc(props: { readonly id: string }) {
+  const image = imageOf(props.id)
+  const [failed, setFailed] = useState(false)
+  const name = image?.name ?? 'Image'
+  return (
+    <div className="lx-media" data-kind="picture">
+      {image === null ? (
+        <p className="lx-media-note">This image is shown from the chat: open it there again.</p>
+      ) : failed ? (
+        <p className="lx-media-note">This picture cannot be shown here.</p>
+      ) : (
+        <img
+          className="lx-media-picture"
+          src={`data:${image.mime};base64,${image.data}`}
+          alt={name}
+          onError={() => setFailed(true)}
+        />
+      )}
     </div>
   )
 }
@@ -100,19 +126,22 @@ export function DiffDoc(props: {
 export function CompareDoc(props: { readonly id: string }) {
   const files = compareOf(props.id)
   return (
-    <div className="absolute inset-0 overflow-auto px-3 py-3">
+    <div className="lx-diff-doc">
       {files === null ? (
-        <p className="text-sm text-text-faint">
+        <p className="lx-diff-doc-note text-sm text-text-faint">
           These changes are shown from the chat: open them there again.
         </p>
       ) : (
         files.map((file) => (
-          <section key={file.path} aria-label={file.path} className="mb-4">
-            <h3 className="mb-1 truncate text-xs font-medium text-text-soft" title={file.path}>
+          <section key={file.path} aria-label={file.path} className="lx-diff-doc-section">
+            <h3
+              className="lx-diff-doc-title truncate text-xs font-medium text-text-soft"
+              title={file.path}
+            >
               {file.path}
             </h3>
             {file.hunks.length === 0 ? (
-              <p className="text-sm text-text-faint">No changes in this file.</p>
+              <p className="lx-diff-doc-note text-sm text-text-faint">No changes in this file.</p>
             ) : (
               <DiffHunks file={file} whole />
             )}

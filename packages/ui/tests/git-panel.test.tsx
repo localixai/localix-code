@@ -44,9 +44,7 @@ const mount = (node: HTMLElement): Root => {
   return root
 }
 afterAll(async () => {
-  await act(async () => {
-    for (const root of roots) root.unmount()
-  })
+  await act(async () => roots.forEach((root) => root.unmount()))
   await page.happyDOM.close()
 })
 
@@ -137,15 +135,13 @@ test('a row stages, unstages and opens its diff; the panel reads again after', a
     Array.from(node.querySelectorAll('[role="treeitem"]')).find((one) =>
       one.textContent?.includes(name),
     ) as HTMLElement
-  await act(async () => {
-    ;(row('b.ts').querySelector('[data-ask="stage"]') as HTMLButtonElement).click()
-  })
-  await act(async () => {
-    ;(row('a.ts').querySelector('[data-ask="unstage"]') as HTMLButtonElement).click()
-  })
-  await act(async () => {
-    row('b.ts').click()
-  })
+  await act(async () =>
+    (row('b.ts').querySelector('[data-ask="stage"]') as HTMLButtonElement).click(),
+  )
+  await act(async () =>
+    (row('a.ts').querySelector('[data-ask="unstage"]') as HTMLButtonElement).click(),
+  )
+  await act(async () => row('b.ts').click())
   expect(asked).toEqual([
     { op: 'stage', paths: ['src/b.ts'] },
     { op: 'unstage', paths: ['src/a.ts'] },
@@ -154,24 +150,20 @@ test('a row stages, unstages and opens its diff; the panel reads again after', a
   expect(reads()).toBeGreaterThan(before)
 })
 
-test('the commit button commits what the message says; off with nothing to commit', async () => {
-  const asked: boolean[] = []
+async function drawCommit(state: State, message: string, commit = (_amend: boolean) => undefined) {
   const node = document.createElement('div')
   document.body.append(node)
-  await act(async () => {
-    mount(node).render(
-      <CommitBox
-        state={STATE}
-        message="Add a"
-        write={() => undefined}
-        commit={(amend) => asked.push(amend)}
-        busy={null}
-      />,
-    )
+  const props = { state, message, write: () => undefined, commit, busy: null }
+  await act(async () => mount(node).render(<CommitBox {...props} />))
+  return node
+}
+
+test('the commit button commits what the message says; off with nothing to commit', async () => {
+  const asked: boolean[] = []
+  const node = await drawCommit(STATE, 'Add a', (amend) => {
+    asked.push(amend)
   })
-  await act(async () => {
-    button(node, 'Commit').click()
-  })
+  await act(async () => button(node, 'Commit').click())
   expect(asked).toEqual([false])
   expect(commitOf(STATE, ' Add a ', false)).toEqual({
     op: 'commit',
@@ -195,9 +187,7 @@ test('a failed operation is a toast with Git’s line, never a block in the pane
   }
   const { git } = port([{ ...STATE, ahead: 0, upstream: null }], [failed])
   const { node } = await draw(git)
-  await act(async () => {
-    button(node, 'Publish').click()
-  })
+  await act(async () => button(node, 'Publish').click())
   expect(toastNow()).toMatchObject({
     text: 'Push rejected: error: failed to push. Pull first, then push.',
     look: 'error',
@@ -226,9 +216,7 @@ test('outside a repository it offers to initialize one; a tick reads again', asy
   const { git, asked, reads } = port([bare])
   const { node, render } = await draw(git)
   expect(node.textContent).toContain('No Git Repository')
-  await act(async () => {
-    button(node, 'Initialize Repository').click()
-  })
+  await act(async () => button(node, 'Initialize Repository').click())
   expect(asked).toEqual([{ op: 'init' }])
   const before = reads()
   await render(1)
@@ -303,4 +291,39 @@ test("a change's row drags as the project's file only where the project's folder
     mount(node).render(<GitPanel git={git} root="/work/app" tick={0} openDiff={() => undefined} />),
   )
   expect(node.querySelector('.gr-file')?.getAttribute('draggable')).toBe('true')
+})
+
+test('the sync button hides zero counters and keeps its accessible label', async () => {
+  for (const [behind, ahead, label, text] of [
+    [0, 0, 'Fetch', ''],
+    [0, 1, 'Push 1 Commit', '1'],
+    [2, 0, 'Pull 2 Commits', '2'],
+    [2, 3, 'Pull 2 Commits', '23'],
+  ] as const) {
+    const { node } = await draw(port([{ ...STATE, behind, ahead }]).git)
+    const sync = button(node, label)
+    expect(sync.textContent?.trim()).toBe(text)
+    expect(sync.getAttribute('title')).toBe(label)
+  }
+})
+
+test('the commit bar shows scope in its placeholder and an icon-only submit button', async () => {
+  const staged = await drawCommit(STATE, '')
+  const off = button(staged, 'Commit')
+  expect(staged.querySelector('textarea')?.getAttribute('placeholder')).toBe('Message · 1 staged')
+  expect(staged.querySelector('.git-compose-foot')).toBeNull()
+  expect(staged.querySelector('.git-compose')?.hasAttribute('data-multi')).toBe(false)
+  expect(off.classList.contains('go')).toBe(false)
+  expect([off.textContent?.trim(), Boolean(off.querySelector('.codicon-check'))]).toEqual([
+    '',
+    true,
+  ])
+  expect(off.title).toBe('Write a message to commit')
+  const tracked = await drawCommit({ ...STATE, staged: [] }, 'Fix\nBody')
+  const ready = button(tracked, 'Commit Tracked')
+  expect(tracked.querySelector('textarea')?.getAttribute('placeholder')).toBe('Message · 1 tracked')
+  expect(tracked.querySelector('.git-compose')?.hasAttribute('data-multi')).toBe(true)
+  expect([ready.classList.contains('go'), ready.textContent?.trim()]).toEqual([true, ''])
+  expect(ready.querySelector('.codicon-check')).not.toBeNull()
+  expect(ready.title).toContain('Commit Tracked')
 })

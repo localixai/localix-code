@@ -31,8 +31,14 @@ class LocalServerService : Service() {
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     if (intent?.action == STOP) {
-      stopWaiter?.resolve()
+      val waiter = stopWaiter
       stopWaiter = null
+      if (waiter != null) {
+        waiter.resolve()
+      } else {
+        synchronized(held) { held.clear() }
+        stopSelf()
+      }
       return START_NOT_STICKY
     }
     val text = intent?.getStringExtra(TEXT) ?: "Localix server running"
@@ -59,6 +65,7 @@ class LocalServerService : Service() {
   }
 
   override fun onDestroy() {
+    stopWaiter = null
     wake?.let { if (it.isHeld) it.release() }
     wake = null
     super.onDestroy()
@@ -124,6 +131,7 @@ class LocalServerService : Service() {
         try {
           ContextCompat.startForegroundService(context, service)
         } catch (error: Exception) {
+          synchronized(held) { held.remove(owner) }
           // Android 12+ throws ForegroundServiceStartNotAllowedException if a start arrives
           // while backgrounded; log instead of crashing the process.
           Log.w(TAG, "could not start foreground service", error)

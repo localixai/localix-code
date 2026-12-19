@@ -11,6 +11,17 @@
   flex-direction: column;
 }
 
+.lx-quota-head {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+}
+
+.lx-quota-head .lx-harness-icon {
+  flex: none;
+  color: var(--lx-fg-soft);
+}
+
 /* A window's share at its row's end, before its meter: figures of one width, so the meters of a
    group start on one line whatever each holds. */
 /* The share is the row's value: on a phone the Second role, never larger than the row's name. */
@@ -34,9 +45,9 @@
   align-self: center;
   width: 8rem;
   min-width: 3rem;
-  height: 4px;
+  height: 6px;
   overflow: hidden;
-  border-radius: 2px;
+  border-radius: var(--lx-radius-round);
   background: var(--lx-veil-3);
 }
 
@@ -151,6 +162,36 @@
 .lx-link-button.lx-usage-compact {
   align-self: flex-start;
   font-size: var(--lx-text-xs);
+}
+
+/* Plan Usage link at the foot of the session usage card: clear one-tap path to all agents' plans. */
+.lx-usage-plans {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lx-space-2);
+  width: 100%;
+  margin-top: var(--lx-space-1);
+  padding: var(--lx-space-2) 0 0;
+  border: 0;
+  border-top: 1px solid var(--lx-line-soft);
+  background: transparent;
+  color: var(--lx-fg-soft);
+  font: inherit;
+  font-size: var(--lx-text-xs);
+  font-weight: 500;
+  cursor: pointer;
+  transition: color var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+@media (hover: hover) {
+  .lx-usage-plans:hover {
+    color: var(--lx-fg);
+  }
+}
+
+.lx-usage-plans:active {
+  color: var(--lx-fg);
 }
 
 /* The ring: 14px, a faint track, a round cap, toned by how full it is. */

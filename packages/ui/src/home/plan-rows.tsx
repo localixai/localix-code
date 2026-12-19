@@ -17,6 +17,7 @@ import {
   updatedText,
   windowTitle,
 } from '@localix-code/view'
+import { HarnessIcon } from '../controls/harness-icon.tsx'
 import { RollingNumber } from '../motion/rolling-number.tsx'
 import { Group } from './daemon-rows.tsx'
 
@@ -78,6 +79,8 @@ export function PlanGroup(props: {
   readonly now: number
   /** The agent's name, the group's title. */
   readonly name: string
+  /** The agent's mark SVG from localixd; draws a monogram when absent. */
+  readonly icon?: string | null
   /** The plan and account the agent says it uses ("Claude Max · a@b.c"). */
   readonly whose?: string | null
 }) {
@@ -85,9 +88,15 @@ export function PlanGroup(props: {
   const stale = STALE[usage.state]
   const when = stale ? staleText(usage, now) : updatedText(usage, now)
   const note = [props.whose, when].filter(Boolean).join(' · ')
+  const head = (
+    <span className="lx-quota-head">
+      <HarnessIcon svg={props.icon ?? null} name={props.name} size={16} />
+      <span>{props.name}</span>
+    </span>
+  )
   return (
     <div className="lx-quota" data-stale={stale ? '' : undefined}>
-      <Group head={props.name} {...(note === '' ? {} : { note })}>
+      <Group head={head} {...(note === '' ? {} : { note })}>
         {usage.windows.map((window) => (
           <WindowRow key={window.id} window={window} now={now} />
         ))}

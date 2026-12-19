@@ -37,37 +37,36 @@ afterAll(() => page.happyDOM.close())
 const draw = (...args: Parameters<typeof drawIn> extends [unknown, ...infer R] ? R : never) =>
   drawIn(page.document as unknown as Document, ...args)
 
-test('the row holds +, the model, one control for how the agent works, the ring and Send', () => {
+test('the row holds +, the unified model/mode/effort control, the ring and Send', () => {
   const { element, done } = draw(row(optionsOf('auto')))
   const names = foot(element).map((one) => one.getAttribute('aria-label') ?? '')
   expect(names[0]).toBe('Add to the message')
   expect(names[1]?.startsWith('Model: ')).toBe(true)
-  expect(names[2]?.startsWith('Set how the agent works')).toBe(true)
-  expect(names.slice(3)).toEqual(['Usage', 'Send'])
+  expect(names.slice(2)).toEqual(['Usage', 'Send'])
   expect(names.some((name) => /^(Mode:|Model settings|Remote Access)/.test(name))).toBe(false)
   done()
 })
 
-test('at rest the control is its glyph and caret, its name the mode and what it opens', () => {
+test('at rest the unified chip shows model and effort, and names the mode in its label', () => {
   const { element, done } = draw(row(optionsOf('auto')))
   const button = control(element)
-  expect(button.textContent?.trim()).toBe('')
-  expect(button.getAttribute('aria-label')).toBe('Set how the agent works (Mode: Auto)')
-  expect(button.getAttribute('title')).toBe('Set how the agent works (Mode: Auto)')
+  expect(button.textContent).toContain('High')
+  expect(button.getAttribute('aria-label')).toContain('(Mode: Auto)')
+  expect(button.getAttribute('title')).toContain('Mode: Auto')
   expect(button.getAttribute('aria-haspopup')).toBe('dialog')
   expect(button.querySelector('.lx-mode-danger')).toBeNull()
   done()
 })
 
-test('a mode that acts unasked is named in the row, in the warning glyph', () => {
+test('a mode that acts unasked is named in the unified chip, in the warning glyph', () => {
   const { element, done } = draw(row(optionsOf('bypassPermissions')))
   const button = control(element)
-  expect(button.textContent?.trim()).toBe('Full access')
+  expect(button.textContent).toContain('Full access')
   expect(button.querySelector('.lx-mode-danger')).not.toBeNull()
   done()
 })
 
-test('its menu: Mode, the agent’s own settings, Remote Access, in that order', async () => {
+test('the unified sheet shows Mode, the agent’s own settings, and Remote Access under the models', async () => {
   const { element, done } = draw(row(optionsOf('auto')))
   await act(async () => control(element).click())
   expect(rows()).toEqual([
@@ -118,16 +117,16 @@ test('“+” only adds: Add Context… (@) and Use a Command (/), attaching whe
   done()
 })
 
-test('the keyboard reaches every row: the first takes the focus as the menu opens', async () => {
+test('the keyboard reaches every agent option row inside the unified sheet', async () => {
   const { element, done } = draw(row(optionsOf('auto')))
   await act(async () => control(element).click())
   const reached = Array.from(page.document.querySelectorAll('.lx-settings-panel .lx-setting'))
+  expect(reached.length).toBeGreaterThan(0)
   expect(reached.every((one) => one.getAttribute('tabindex') !== '-1')).toBe(true)
-  expect(page.document.activeElement?.textContent).toBe('ModeAuto')
   done()
 })
 
-test('under a coarse pointer the menu opens as a bottom sheet rather than a popover', async () => {
+test('under a coarse pointer the unified sheet opens as a bottom drawer rather than a popover', async () => {
   const previous = globalThis.matchMedia
   const previousEvent = globalThis.Event
   const previousCustomEvent = globalThis.CustomEvent
@@ -143,8 +142,7 @@ test('under a coarse pointer the menu opens as a bottom sheet rather than a popo
     const { element, done } = draw(row(optionsOf('auto')))
     await act(async () => control(element).click())
     expect(control(element).getAttribute('aria-expanded')).toBe('true')
-    // A coarse pointer routes through Drawer (TouchSheet), never the floating desktop Popover.
-    expect(page.document.querySelector('.lx-popover.lx-settings-pop')).toBeNull()
+    expect(page.document.querySelector('.lx-popover.lx-model-drawer')).toBeNull()
     done()
   } finally {
     globalThis.matchMedia = previous

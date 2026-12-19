@@ -130,6 +130,33 @@
   align-items: flex-end;
 }
 
+/* Compact single controls (choices, steppers, fields) stay right-aligned once the column reaches
+   22rem so Fold split and narrow panes avoid jumping controls left under their labels; wide rows
+   (Color mode) and multi-button action groups wait for 34rem. */
+@container (min-width: 22rem) {
+  .lx-settings-row:not(
+    .lx-settings-row-wide,
+    [data-inline='true'],
+    :has(> .lx-settings-row-control > .lx-settings-actions)
+  ) {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--lx-space-5);
+  }
+
+  .lx-settings-row:not(
+      .lx-settings-row-wide,
+      [data-inline='true'],
+      :has(> .lx-settings-row-control > .lx-settings-actions)
+    )
+    > .lx-settings-row-control {
+    flex-shrink: 0;
+    align-items: flex-end;
+    max-width: min(26rem, 60%);
+  }
+}
+
 @container (min-width: 34rem) {
   .lx-settings-row {
     flex-direction: row;

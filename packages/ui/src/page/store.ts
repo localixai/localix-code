@@ -39,6 +39,8 @@ export interface PageStore {
     readonly drafts: Readonly<Record<string, Draft>>
     readonly save: (saved: Saved) => void
   }) => void
+  /** Flushes any pending draft save timer and releases listeners. */
+  readonly dispose?: () => void
 }
 
 export interface StoreOptions {
@@ -86,7 +88,9 @@ function makeReceivers(at: {
   return {
     ops: (message) => {
       const snap = read()
-      write({ ...snap, view: applyAll(snap.view, message.ops) })
+      const view = applyAll(snap.view, message.ops)
+      if (view === snap.view) return
+      write({ ...snap, view })
       notify()
     },
     route: (message) => setRoute(message.route),
@@ -166,6 +170,13 @@ export function createPageStore({ post, saved, save }: StoreOptions): PageStore 
     links: { read: links.read, subscribe: links.subscribe },
   }
 
+  const flushSave = () => {
+    if (saving === undefined) return
+    clearTimeout(saving)
+    saving = undefined
+    persist()
+  }
+
   return {
     host,
     subscribe: (listener) => {
@@ -178,14 +189,14 @@ export function createPageStore({ post, saved, save }: StoreOptions): PageStore 
       receive(message)
     },
     rebindSaved: (next) => {
-      if (saving !== undefined) {
-        clearTimeout(saving)
-        saving = undefined
-        persist()
-      }
+      flushSave()
       currentSave = next.save
       drafts = { ...next.drafts }
       notify()
+    },
+    dispose: () => {
+      flushSave()
+      listeners.clear()
     },
   }
 }

@@ -20,6 +20,119 @@
   - **Shared UI**: re-fits terminal canvases on `visibilitychange` and keys `<TerminalView>` by
     terminal id; preserves chat scroll position across hidden/tab switches; cleans up temporary
     asked-terminal panes and back-gesture sheets reliably.
+- Mobile, foldable, and chat UX polish across Shared UI and Core:
+  - **Chat & Ask cards**: splits streaming thought and reply chunks cleanly so answers never append
+    inside reasoning blocks; gives Ask cards bounded height with scroll-safe approval buttons and
+    formatted shell command blocks; parses file paths across harness tool schemas and shows
+    file-type icons on tool links and chips; adds syntax highlighting to diff hunks and an
+    in-place fallback when opening diffs on mobile; lets both draft and sent image attachments open
+    in the built-in viewer.
+  - **Composer & Navigation**: unifies Model, Mode, Effort, switches, and Remote Access into one
+    composer chip and bottom sheet; remembers the last-used model/harness across New Session;
+    polishes the touch `+` Add sheet (Camera/Photos/Files cards + option rows); fixes Android IME
+    `/` command suggestion freezes; makes tap on the touch Usage ring open the context card with a
+    direct `Plan Usage ›` jump and clean single-step Back return; adds agent icons to Plan Usage
+    groups, Event Center per-kind icons, leading session icons/spinners, download progress feedback,
+    translucent mobile bars, lighter inline Git commit bar, and two-pane split layout on unfolded
+    foldables and tablets (`>= 40rem` with coarse-pointer safe-area clearance).
+  - **Session deletion & Back history**: coalesces rapid nested Dialog → Drawer closes in
+    `phone-back.ts` so `afterBack()` never stalls into a blank screen, and surfaces `session/delete`
+    refusals as page toasts.
+  - **Top bar, Git sidebar & Drawer tabs**: scrolls top-bar breadcrumbs sideways instead of
+    crushing names to stubs and keeps the active trailing step in view; softens the top-bar search
+    field onto a quiet recessed fill (no resting border) and collapses it to an icon button below
+    `52rem`; unifies the Git commit box into a single rounded card with an auto-growing field over
+    a slim scope-and-button footer, promotes the tree/list view toggle beside `⋯`, adds breathing
+    room before diff stats, and subtly styles section counts; animates the mobile drawer tab
+    underline with GPU `translate3d` + `scaleX`, `ResizeObserver`-cached measurements, and
+    `requestAnimationFrame`-coalesced scroll updates; removes the redundant `Harness · Working`
+    second line on running session rows now that the leading spinner already indicates work.
+  - **Native Downloads & Progress**: streams remote file downloads straight to
+    `Downloads/Localix Code` on Android (`MediaStore.Downloads` with `IS_PENDING`, collision
+    deduplication, quiet completion notification, and `Open`/`Share` intents) and atomically to
+    `~/Downloads` on macOS (`.part` rename, collision deduplication, safe `Open`/`Show in Finder`),
+    bypassing the silent `<a download>` failure in Android WebView; adds a session download ledger,
+    a quiet `Downloads` bar button with live progress ring (hidden until used, `Popover` on desktop
+    and `Drawer` on touch), an optional action button on toasts (`Open`/`Show` only after writing
+    succeeds), and a centered Download/progress/Open card for binary or too-large files.
+  - **Window Chrome, Git, Drawers, Settings & Bug Fixes**:
+    - Removes the bottom status bar across all devices, placing quiet `Terminal` and `Settings` icon
+      buttons in the sidebar footer and moving support into `⋯`; declutters the top bar to `+`,
+      contextual `↓` Downloads, `🔔`, and `⋯` (removing the redundant History button); redesigns
+      the collapsed left rail into uniform 16 px section shortcuts (`Sessions`, `Files`, `Git`,
+      `Terminal`, `Settings`, account) instead of duplicating open tabs.
+    - Lightens the Git commit box into a single-row translucent capsule whose placeholder carries
+      the change scope (`Message · N tracked`) with no interior divider, and hides zero ahead/behind
+      sync counters (`↑ 1` instead of `↓ 0 ↑ 1`).
+    - Unifies all touch bottom sheets onto an elevated translucent surface with crisp titles,
+      restored leading icons, grouped rows, and deduplicated computer subtitles.
+    - Fixes Settings alignment jumping on narrow/foldable split panes by aligning inline controls
+      from `22rem` and giving the terminal font preview its own full-width block.
+    - Resolves real MIME types for downloaded files (including `.apk` →
+      `application/vnd.android.package-archive` with `REQUEST_INSTALL_PACKAGES` on Android), slims
+      `FileFallback` buttons and suppresses redundant completion toasts when already shown inline,
+      deduplicates repeated file and image tab opens, and fixes multi-line composer clipping on
+      Android WebView.
+  - **Toasts, Git Commit, Large Sessions, Persistent Mode, Wake Reconnect & Native Notifications**:
+    - Docks toasts cleanly at top-center under the status bar on phones/compact touch (tracking
+      sideways or up to dismiss and never colliding with sheets, keyboards, or the composer) and at
+      bottom-center on desktop; aligns glyph, title + optional muted detail (`Saved <filename>` /
+      `Downloads/Localix Code · size`), action button, and close button on one horizontal
+      centerline.
+    - Replaces the Git commit bar's text button with a compact square `check` icon button (preserving
+      full `aria-label` and tooltip), freeing horizontal space in narrow sidebars.
+    - Eliminates the multi-second "streaming then jump" effect when opening large sessions by
+      buffering `session/resume` replay updates atomically until `replay_complete`, showing the
+      quiet `<OpeningLog>` skeleton while loading, and requesting a lean initial tail (6 turns /
+      384 KiB) with on-demand older history pages (12 turns / 512 KiB).
+    - Persists per-harness `mode` selections in `prefs` (`chat.modes`), carries mode across new
+      sessions and harness switches, and automatically restores a session's chosen mode if
+      `session/resume` resets it.
+    - Eliminates false `"Signed out of the account / ticket"` error screens after phone lock/sleep
+      by making `AccountSession.refresh()` single-flight, adding `refreshIfStale()` on wake/resume
+      and before relay connect, wiring `'auth'` socket exits to refresh in `token-account.ts`, and
+      keeping `on_token` recovery calm (`passing: true`).
+    - Adds a platform-agnostic native notification architecture (`notification-policy.ts`) with
+      completed-reply detection, active-chat focus suppression, reconnect/replay anti-storm,
+      minimum turn duration, cooldown, auto-retraction, and a Settings › Work › Notifications
+      preference (`All`, `Questions only`, `Off`), backed by strategies for macOS
+      (`UNUserNotificationCenter` thread grouping), Android (`NotificationManagerCompat` with
+      channels, grouping, lazy permission request, and tap routing), and Browser (badge, title, and
+      opt-in Web Notifications while hidden).
+  - **Memory Leaks, Render Performance, Seamless Sessions & Non-Intrusive Asks**:
+    - Fixes memory leaks across every layer: cancels pending `requestAnimationFrame` on hidden-tab
+      fallback in `next-frame.ts`; clears cached `CodeEditor` callbacks on unmount and clears
+      `retry` closures on finished downloads so old `Drafts`/`FilesPort`/`PageClient` graphs are
+      released; disposes sign-in/computer/update listeners cleanly on sign-out; bounds `live.patches`,
+      `live.orphans`, `daemon-window`/`window-hands` chat maps, `served`, `file-view`, and `links`;
+      and fixes native shell leaks in Android (`PhonePlugin.kt` static `stopWaiter` & single-thread
+      download executor, `LocalServerService.kt` wake lock release, `Downloads.kt` stream cleanup &
+      `applicationContext`, bounded `Notices.kt` `PendingIntent`s, `PageView.kt` popup cleanup) and
+      macOS (`downloads::forget` on window close, main-thread `pages::forget`, bounded `Waits`).
+    - Eliminates 60fps whole-window streaming re-renders via `usePageSelector` in `Workspace`,
+      `Side`, `Sessions`, `Center`, `EventCenter`, and closed `WorkspacePalette`; fixes `RowView`,
+      `TurnSummary`, `SubagentCard`, `Dock`, `Toolbar`, `FileTree`, and `ChangeTree` memoization;
+      skips `JSON.stringify` while streaming `AgentText`; slices `CodeView`/`DiffHunks` before
+      highlighting; adds `content-visibility: auto` to transcript and git rows; and defers
+      `localStorage` writes off drag `pointermove` loops.
+    - Makes session loading and switching seamless: keeps `<Dock>`/`<Composer>` mounted from frame
+      0, delays bottom-aligned skeleton bars (`--lx-t-in`) to eliminate fast-load flashes, keeps
+      transcripts steady atomically across `onGap` reconnects, prioritizes the active route in
+      `resumeAll`, navigates immediately from mobile drawer with `onPointerDown` prefetch, and
+      anchors scroll by visible row ID.
+    - Replaces JS `syncComposerHeight` reflows with a pure CSS-grid sizer, isolates `<Dock>` from
+      60fps `session.items` streaming updates (`sameDock` + memoized `limits`), switches
+      `ComposerField` to an IME-composition-safe ref-synced textarea so Android WebView typing
+      never scrambles letters or drops focus during streaming, and hardens `keyboard-swipe.ts` /
+      `tauri-ground.ts` against false focus drops.
+    - Replaces the `"Jump to latest"` / `"Latest"` floating text pills in chat and terminals with
+      sleek frosted translucent circular icon buttons matching the mobile top bar (with solid
+      Reduce Transparency / Increase Contrast fallbacks and 44 px touch targets).
+    - Wires `platform.notices` on Android phone (`phone.tsx` / `phone-machine.tsx`), adds an
+      actionable in-app toast when another session asks a question, groups notification controls and
+      Browser alerts permission into Settings › General › Notifications, and defers incoming asks
+      into a calm header strip (`Review` / `Write first`) whenever the user is actively typing in
+      the composer.
   - **macOS Desktop Shell**: emits `shell://wake` on system/screen wake and Dock reopen, pairs
     `app.show()` with `window.unminimize()`, wires desktop `Machines` wake/network recovery, moves
     socket send/close off the AppKit main thread with non-blocking shutdown and close-code

@@ -20,6 +20,7 @@ import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import app.tauri.plugin.JSObject
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 
 /**
@@ -162,6 +163,11 @@ class PageView(
   fun end() {
     if (ended) return
     ended = true
+    web.stopLoading()
+    if (messages) WebViewCompat.removeWebMessageListener(web, "localixPages")
+    web.webViewClient = WebViewClient()
+    web.webChromeClient = null
+    web.setDownloadListener(null)
     slot.removeAllViews()
     web.destroy()
   }
@@ -287,24 +293,33 @@ class PageView(
       if (!gesture) return false
       val catcher = WebView(activity)
       ownProfile(catcher)
-      var caught = false
-      fun catch(url: String) {
-        if (caught) return
-        caught = true
+      val done = AtomicBoolean(false)
+      fun destroyCatcher() {
+        catcher.stopLoading()
+        catcher.webViewClient = WebViewClient()
+        catcher.destroy()
+      }
+      val timeout = Runnable {
+        if (done.compareAndSet(false, true)) destroyCatcher()
+      }
+      fun catchUrl(url: String) {
+        if (!done.compareAndSet(false, true)) return
+        catcher.removeCallbacks(timeout)
         say("window", JSObject().put("url", url))
-        catcher.post { catcher.destroy() }
+        catcher.post { destroyCatcher() }
       }
       catcher.webViewClient = object : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-          catch(request.url.toString())
+          catchUrl(request.url.toString())
           return true
         }
 
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
           view.stopLoading()
-          catch(url)
+          catchUrl(url)
         }
       }
+      catcher.postDelayed(timeout, POPUP_TIMEOUT_MS)
       (result.obj as? WebView.WebViewTransport)?.webView = catcher
       result.sendToTarget()
       return true
@@ -317,6 +332,9 @@ class PageView(
 
     /** The profile every page shares, apart from the app's own. */
     const val PROFILE = "localix-pages"
+
+    /** How long a popup catcher WebView waits for its first navigation before self-destructing. */
+    const val POPUP_TIMEOUT_MS = 10_000L
 
     /** Puts `view` in the pages' profile, where the phone's web view has profiles; it must come
      * before anything else is done with the view. */

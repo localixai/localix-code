@@ -105,6 +105,9 @@ function windowHands(parts: WindowPagesParts, chat: string): WindowHands {
   }
 }
 
+/** Maximum chat page-hands entries retained in the per-window LRU cache. */
+const MAX_CHATS = 16
+
 /** The window's hands for every chat, one set each for the run, and the person's stop. */
 export function windowPages(parts: WindowPagesParts): {
   readonly hands: (chat: string) => WindowHands
@@ -114,9 +117,18 @@ export function windowPages(parts: WindowPagesParts): {
   return {
     hands: (chat) => {
       const known = made.get(chat)
-      if (known !== undefined) return known
+      if (known !== undefined) {
+        made.delete(chat)
+        made.set(chat, known)
+        return known
+      }
       const hands = windowHands(parts, chat)
       made.set(chat, hands)
+      while (made.size > MAX_CHATS) {
+        const oldest = made.keys().next().value
+        if (oldest === undefined) break
+        made.delete(oldest)
+      }
       return hands
     },
     stop: (id) => parts.probes.stop(id, STOPPED),

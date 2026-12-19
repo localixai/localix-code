@@ -66,6 +66,10 @@ export interface WorkSideProps {
   readonly changed: string
   /** What the chat's asks leave to show: the entry in Files, the branch menu in Git. */
   readonly asked: AskedShows
+  /** Opens Settings as the side's layer (sidebar footer). */
+  readonly settings: () => void
+  /** Shows or opens the project's terminal; null when no project is open. */
+  readonly terminal: (() => void) | null
   /** On a phone the side is the drawer: shown and hidden by `drawer`. */
   readonly phone: {
     readonly drawer: { readonly open: boolean; readonly set: (open: boolean) => void }
@@ -134,7 +138,13 @@ export function WorkSide(props: WorkSideProps) {
       close={frame.close}
       put={frame.put}
     >
-      <Side {...shared} fold={props.fold} sessionSearch={props.find.sessionSearch} />
+      <Side
+        {...shared}
+        fold={props.fold}
+        sessionSearch={props.find.sessionSearch}
+        settings={props.settings}
+        terminal={props.terminal}
+      />
     </SideFrame>
   )
 }

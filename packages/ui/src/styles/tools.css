@@ -26,14 +26,21 @@
 }
 
 .lx-tool-subject {
+  display: inline-flex;
   flex: 1;
+  align-items: center;
+  gap: var(--lx-space-1);
+  min-width: 0;
+  color: var(--lx-fg-faint);
+  font-family: var(--lx-mono);
+  font-size: var(--lx-text-xs);
+}
+
+.lx-tool-subject-text {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--lx-fg-faint);
-  font-family: var(--lx-mono);
-  font-size: var(--lx-text-xs);
 }
 
 .lx-tool-time {
@@ -232,7 +239,30 @@
   overflow: auto;
   font-family: var(--lx-mono);
   font-size: var(--lx-text-xs);
-  line-height: var(--lx-leading-hint);
+  line-height: 1.55;
+}
+
+/* A diff or compare document fills its pane edge-to-edge so added/removed washes reach the sides. */
+.lx-diff-doc {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding-block: var(--lx-space-1);
+}
+
+.lx-diff-doc-pad,
+.lx-diff-doc-note {
+  margin: 0;
+  padding: var(--lx-space-2) var(--lx-space-3);
+}
+
+.lx-diff-doc-section {
+  margin-bottom: var(--lx-space-4);
+}
+
+.lx-diff-doc-title {
+  margin: 0 0 var(--lx-space-1);
+  padding-inline: var(--lx-space-3);
 }
 
 /* A diff that is a document of its own (a tab, the phone's sheet): its whole length, scrolled by
@@ -243,10 +273,15 @@
 }
 
 .lx-diff-header {
-  padding: 0 var(--lx-space-3);
+  padding: var(--lx-space-1) var(--lx-space-3);
+  border-block: 1px solid var(--lx-line-soft);
   color: var(--lx-fg-faint);
   background: var(--lx-veil-1);
   white-space: pre;
+}
+
+.lx-diff-hunk:first-child > .lx-diff-header {
+  border-top: 0;
 }
 
 .lx-diff-line {
@@ -254,23 +289,30 @@
   grid-template-columns: 3.5ch 3.5ch 2ch 1fr;
   width: max-content;
   min-width: 100%;
+  padding-left: var(--lx-space-2);
+}
+
+.lx-diff-line[data-only] {
+  grid-template-columns: 3.5ch 2ch 1fr;
 }
 
 .lx-diff-line[data-kind='added'] {
   background: var(--lx-added-bg);
+  box-shadow: inset 2px 0 0 var(--lx-added);
 }
 
 .lx-diff-line[data-kind='removed'] {
   background: var(--lx-removed-bg);
+  box-shadow: inset 2px 0 0 var(--lx-removed);
 }
 
 .lx-diff-num {
-  padding-right: 0.5ch;
+  padding-right: 0.75ch;
   color: var(--lx-fg-faint);
   font-variant-numeric: tabular-nums;
   text-align: right;
   user-select: none;
-  opacity: 0.7;
+  opacity: 0.65;
 }
 
 .lx-diff-mark {
@@ -288,7 +330,7 @@
 }
 
 .lx-diff-code {
-  padding-right: var(--lx-space-3);
+  padding-right: var(--lx-space-4);
   white-space: pre;
 }
 

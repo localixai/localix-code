@@ -7,6 +7,7 @@
 import type { relayTransport } from '@localix-code/transport-relay'
 import type {
   ComputerFiles,
+  FileSaver,
   HandTouch,
   Keeper,
   LinkActions,
@@ -58,7 +59,8 @@ export interface Platform {
    *  token, the other machines' tokens, Android); null where the page keeps its own. */
   readonly kept: KeptShell | null
   /** Says what waits for the person outside the window: the system's notices while they are in
-   *  another app, and the Dock's count (macOS); null where nothing is said outside the page. */
+   *  another app or tab (macOS, Android, browser), and the Dock/app badge count; null where
+   *  nothing is said outside the page. */
   readonly notices: ((now: readonly WaitingNotice[]) => void) | null
   /** Shows this computer's files in the Finder and opens them in their own app (macOS, where the
    *  localixd it reaches runs here); null where a path is not this computer's. */
@@ -80,6 +82,9 @@ export interface Platform {
   /** The probe in each of those pages, which the agents' hands act through (macOS, TERM-136);
    *  null where the window has no pages, so no agent acts in one. */
   readonly pageProbes: PageProbes | null
+  /** Streams downloaded remote files straight to the device's Downloads folder (Android, macOS);
+   *  null in a browser where Blob `<a download>` handles saving. */
+  readonly saveFile: FileSaver | null
 }
 
 /** A picture of a page, as the hands' `shoot` gives it. */

@@ -19,12 +19,17 @@ export interface UpdatesShell {
 export interface ShellUpdates extends AppUpdates {
   /** Hears the shell's changes, then reads where updates stand. */
   readonly load: () => Promise<void>
+  /** Stops hearing the shell's update events. */
+  readonly dispose: () => void
 }
 
 export function shellUpdates(shell: UpdatesShell): ShellUpdates {
   let state: AppUpdateState | null = null
+  let unlisten: (() => void) | null = null
+  let disposed = false
   const listeners = new Set<() => void>()
   const take = (value: unknown): void => {
+    if (disposed) return
     const next = updateStateOf(value)
     if (next === null) return
     state = next
@@ -39,8 +44,20 @@ export function shellUpdates(shell: UpdatesShell): ShellUpdates {
     },
     snapshot: () => state,
     load: async () => {
-      await shell.listen(UPDATE_EVENT, take)
+      const stop = await shell.listen(UPDATE_EVENT, take)
+      if (disposed) {
+        stop()
+        return
+      }
+      unlisten?.()
+      unlisten = stop
       await ask('update_state')
+    },
+    dispose: () => {
+      disposed = true
+      unlisten?.()
+      unlisten = null
+      listeners.clear()
     },
     check: () => ask('update_check'),
     updateApp: () => ask('update_app'),

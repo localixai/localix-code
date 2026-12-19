@@ -106,8 +106,9 @@ export function SubagentsProvider(props: {
   // Readers drawn in this pass read the new items; the ones that were not are told after it.
   store.current = items
   useLayoutEffect(() => {
+    if (all.length === 0) return
     for (const listener of store.listeners) listener()
-  }, [store, items])
+  }, [store, items, all.length])
   const value = useMemo<Subagents>(
     () => ({
       all,

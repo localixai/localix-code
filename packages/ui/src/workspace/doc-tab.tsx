@@ -27,6 +27,7 @@ const glyphOf = (doc: Doc): IconName =>
     diff: () => 'diff',
     terminal: () => 'terminal',
     compare: () => 'diff',
+    image: () => 'image',
     board: () => 'board',
     page: () => 'globe',
   })
@@ -56,6 +57,7 @@ export function TabGlyph({ doc }: { readonly doc: Doc }) {
     diff: () => glyph,
     terminal: () => glyph,
     compare: () => glyph,
+    image: () => glyph,
     board: () => glyph,
     page: (d) => <PageGlyph id={d.id} />,
   })
@@ -69,6 +71,7 @@ export const labelOf = (doc: Doc, programs: ReadonlyMap<string, string>): string
     diff: (d) => fileName(d.path),
     terminal: (d) => programs.get(d.id) ?? 'Terminal',
     compare: (d) => d.title,
+    image: (d) => d.title,
     board: () => 'Board',
     page: (d) => programs.get(d.id) ?? hostOf(d.url),
   })

@@ -42,6 +42,8 @@ impl Platform for Android {
         "servers",
         "returns",
         "kept",
+        "notices",
         "pages",
+        "downloads",
     ];
 }

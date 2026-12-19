@@ -86,3 +86,44 @@ test('with no step to give back it runs at once', () => {
   afterBack(() => left.push('now'))
   expect(left).toEqual(['now'])
 })
+
+let setLayers: (next: [boolean, boolean]) => void = () => undefined
+
+function Nested() {
+  const [open, setOpen] = useState<[boolean, boolean]>([true, true])
+  setLayers = setOpen
+  usePhoneBack(true, [
+    { open: open[0], close: () => setOpen([false, false]) },
+    { open: open[1], close: () => setOpen(([a]) => [a, false]) },
+  ])
+  return null
+}
+
+test('rapid nested closes (dialog then drawer) coalesce cleanly and still run afterBack', async () => {
+  const { asked, arrive } = standIn()
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  roots.push(root)
+  await act(async () => root.render(<Nested />))
+  expect(asked).toEqual(['push', 'push'])
+  const left: string[] = []
+  // Dialog closes first (depth 2 -> 1), then before popstate arrives Drawer closes (1 -> 0).
+  await act(async () => setLayers([true, false]))
+  await act(async () => {
+    setLayers([false, false])
+    afterBack(() => left.push('opened another chat'))
+  })
+  // Must NOT fire a duplicate overlapping `go -2` while `go -1` is in flight.
+  expect(asked).toEqual(['push', 'push', 'go -1'])
+  // First popstate lands at depth 1 -> issues one clean follow-up `go -1`.
+  arrive({
+    lxDepth: 1,
+    lxDepthLoad: (globalThis.history.state as { lxDepthLoad: string }).lxDepthLoad,
+  })
+  expect(asked).toEqual(['push', 'push', 'go -1', 'go -1'])
+  expect(left).toEqual([])
+  // Second popstate lands at depth 0 -> flushes `afterBack`.
+  arrive(null)
+  expect(left).toEqual(['opened another chat'])
+})

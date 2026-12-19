@@ -51,7 +51,7 @@ import { onTurnUsage, onUsage } from './usage.ts'
 import { onGap, onHistory, onHistoryFailed, onResumed, onResumeFailed } from './open.ts'
 import { onOptionFailed, onOptionResult } from './options.ts'
 import { onPromptFailed, onPromptResult } from './prompts.ts'
-import { onDraftFailed, onDraftOptions } from './draft.ts'
+import { onDraftFailed, onDraftOptions, syncDraftFromRecent } from './draft.ts'
 import { onPeekFailed, onPeekResult, onPeekUpdate } from './handover-answer.ts'
 import { onCreated, onCreateFailed, onDeleted, onSessionCallFailed } from './sessions.ts'
 import { onFavourites, onFavouritesFailed, onStarFailed } from './favourites.ts'
@@ -120,7 +120,10 @@ const ANSWERS: Answers = {
   },
   projectClose: { ok: quiet, fail: quiet },
   prefs: {
-    ok: (tx, _tag, result) => onPrefs(tx, result),
+    ok: (tx, _tag, result) => {
+      onPrefs(tx, result)
+      syncDraftFromRecent(tx)
+    },
     fail: (tx, _tag, error) => onPrefsFailed(tx, error),
   },
   pref: {
@@ -203,7 +206,9 @@ const ANSWERS: Answers = {
   },
   delete: {
     ok: (tx, tag) => onDeleted(tx, tag.session),
-    fail: (tx, tag, error) => onSessionCallFailed(tx, 'delete', tag.session, error),
+    // Always surface delete failures as a page notification: the caller may already have left the
+    // session or deleted it from the drawer while another view is in front.
+    fail: (tx, _tag, error) => onSessionCallFailed(tx, 'delete', null, error),
   },
   rename: {
     ok: quiet,
@@ -267,7 +272,10 @@ const NOTIFICATIONS: Notes = {
   '_ai.localix/sessions/pending': onPending,
   '_ai.localix/usage/changed': (tx, params) => onUsage(tx, params, false),
   '_ai.localix/models/favorites_changed': (tx, params) => onFavourites(tx, params),
-  '_ai.localix/prefs/changed': (tx, params) => onPrefs(tx, params),
+  '_ai.localix/prefs/changed': (tx, params) => {
+    onPrefs(tx, params)
+    syncDraftFromRecent(tx)
+  },
   '_ai.localix/projects/changed': (tx, params) => onProjects(tx, params),
   ...TASK_NOTES,
   '_ai.localix/daemon/log': (tx, params) => onLogged(tx, params),

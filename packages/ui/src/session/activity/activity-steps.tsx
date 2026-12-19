@@ -20,6 +20,7 @@ import {
   toolSubject,
   toolTitle,
 } from '../../lib/tool-face.ts'
+import { toolFilePath } from '../../lib/tool-input.ts'
 import { Markdown } from '../items/markdown.tsx'
 import { useSessionScope } from '../session-context.tsx'
 import { ToolBody } from '../tools/tool-body.tsx'
@@ -56,6 +57,7 @@ export const ToolStep = memo(function ToolStep(props: {
       icon={KIND_FACES[tool.tool].icon}
       title={toolTitle(tool, subject)}
       subject={subject}
+      file={toolFilePath(tool)}
       elapsed={toolElapsed(tool)}
     />
   )

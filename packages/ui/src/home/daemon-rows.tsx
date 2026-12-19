@@ -18,7 +18,7 @@ import { feelTouch } from '../lib/feel.ts'
 import { usePanelHead } from './panel-head.tsx'
 
 export function Group(props: {
-  readonly head?: string
+  readonly head?: ReactNode
   /** What the group is for, under its title. */
   readonly note?: ReactNode
   /** What stands beside its title, on the right (a search over its rows). */

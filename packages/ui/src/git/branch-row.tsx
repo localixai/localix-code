@@ -85,6 +85,15 @@ export function BranchRow(props: Props) {
         )}
       </div>
       <Network {...props} />
+      <button
+        type="button"
+        className="btn plain ico git-view-mode"
+        aria-label={props.list ? 'View as Tree' : 'View as List'}
+        title={props.list ? 'View as Tree' : 'View as List'}
+        onClick={() => props.setList(!props.list)}
+      >
+        <Glyph name={props.list ? 'tree' : 'list'} />
+      </button>
       <Picker label="More Git Actions" entries={moreActions(props)} css="btn plain ico git-more">
         <Glyph name="more" />
       </Picker>
@@ -118,6 +127,8 @@ function Network({ state, busy, does }: Props) {
   const off = !!busy
   const sync = state.upstream ? syncing(state) : null
   const moving = !!busy && NETWORK.has(busy)
+  const behind = state.behind > 0
+  const ahead = state.ahead > 0
   return sync ? (
     <button
       type="button"
@@ -130,12 +141,20 @@ function Network({ state, busy, does }: Props) {
     >
       {moving ? (
         <Glyph name="sync" className="glyph git-turning" />
-      ) : state.ahead || state.behind ? (
+      ) : behind || ahead ? (
         <>
-          <Glyph name="pull" />
-          <span>{state.behind}</span>
-          <Glyph name="push" />
-          <span>{state.ahead}</span>
+          {behind && (
+            <span className="git-sync-count">
+              <Glyph name="pull" />
+              <span>{state.behind}</span>
+            </span>
+          )}
+          {ahead && (
+            <span className="git-sync-count">
+              <Glyph name="push" />
+              <span>{state.ahead}</span>
+            </span>
+          )}
         </>
       ) : (
         <Glyph name="sync" />

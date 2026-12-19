@@ -154,5 +154,9 @@ describe('the pages live', () => {
     pages.close('a')
     tell({ kind: 'state', id: 'a', state: STATE })
     expect(pages.live()).toEqual(['b'])
+    const heard: PageState[] = []
+    const stop = pages.follow('a', (state) => heard.push(state))
+    expect(heard).toEqual([])
+    stop()
   })
 })

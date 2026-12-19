@@ -1,22 +1,28 @@
 /*
- * The one toast (`toast/toaster.tsx`): a line at the bottom centre over the page, in the menus'
- * one material (`.lx-popover`'s fill, backdrop and shadow; solid where less transparency is asked
- * for, an outline under Increase Contrast). The layer takes the pointer only where the toast is.
- * The sentence wraps and is never cut. A serious failure's glyph is the error's colour; every
- * other glyph is quiet.
+ * The one toast (`toast/toaster.tsx`): a calm floating notice docked at the bottom centre on
+ * desktop and at the top centre on phones, in the menus' one material (`.lx-popover`'s fill,
+ * backdrop and shadow; solid where less transparency is asked for, a firmer hairline under
+ * Increase Contrast). The layer takes the pointer only where the toast is. Leading glyph, text
+ * stack, optional action and close share one horizontal centerline. The sentence wraps and is
+ * never cut. A serious failure's glyph is the error's colour; every other glyph is quiet.
  */
 .lx-toaster {
   position: fixed;
   inset-inline: var(--lx-space-4);
-  /* Clear of the window's status line, and of a phone's home indicator. */
-  bottom: max(calc(var(--lx-space-8) + var(--lx-space-5)), env(safe-area-inset-bottom));
+  bottom: max(var(--lx-space-4), env(safe-area-inset-bottom));
   z-index: var(--lx-z-toast);
   display: flex;
   justify-content: center;
   pointer-events: none;
 }
 
+.lx-toaster[data-place='top'] {
+  top: calc(env(safe-area-inset-top, 0px) + var(--lx-space-3));
+  bottom: auto;
+}
+
 .lx-toast-swipe {
+  max-width: 100%;
   pointer-events: auto;
   touch-action: none;
 }
@@ -24,11 +30,12 @@
 .lx-toast {
   position: relative;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--lx-space-3);
   min-height: var(--lx-toast-least);
-  max-width: var(--lx-toast-widest);
+  max-width: min(var(--lx-toast-widest), 100%);
   padding: var(--lx-space-3) var(--lx-space-4) var(--lx-space-3) var(--lx-space-3);
+  border: 1px solid var(--lx-line-soft);
   border-radius: var(--lx-radius-4);
   background: var(--lx-popover-bg);
   color: var(--lx-popover-fg);
@@ -53,17 +60,27 @@
   }
 }
 
+html:is([data-reduced], [data-contrast], [data-level='off']) .lx-toast {
+  background: var(--lx-popover-solid, var(--lx-popover-bg));
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 @media (prefers-contrast: more) {
   .lx-toast {
-    outline: 1px solid var(--lx-line);
-    outline-offset: -1px;
+    border-color: var(--lx-line);
   }
+}
+
+html[data-contrast] .lx-toast {
+  border-color: var(--lx-line);
 }
 
 .lx-toast-glyph {
   display: flex;
   flex: none;
-  margin-top: var(--lx-space-0);
+  align-items: center;
+  justify-content: center;
   color: var(--lx-fg-soft);
 }
 
@@ -71,14 +88,73 @@
   color: var(--lx-error);
 }
 
-.lx-toast-text {
+.lx-toast-body {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-width: 0;
-  align-self: center;
+  gap: var(--lx-space-0);
 }
 
-/* Close: an icon alone, quiet at rest; on a touch screen a 44px target around the same glyph. */
+.lx-toast-text {
+  min-width: 0;
+}
+
+.lx-toast-body[data-has-detail] .lx-toast-text {
+  font-weight: 500;
+}
+
+.lx-toast-detail {
+  min-width: 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: var(--lx-leading-hint);
+}
+
+.lx-toast-action {
+  position: relative;
+  flex: none;
+  height: var(--lx-space-7);
+  padding: 0 var(--lx-space-3);
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-veil-2);
+  color: var(--lx-fg);
+  font: inherit;
+  font-size: var(--lx-text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .lx-toast-action:hover {
+    background: var(--lx-veil-3);
+  }
+}
+
+.lx-toast-action:focus-visible {
+  outline: 1px solid var(--lx-focus);
+  outline-offset: -1px;
+}
+
+@media (pointer: coarse) {
+  .lx-toast-action {
+    height: var(--lx-space-8);
+  }
+  .lx-toast-action::before {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: max(100%, var(--lx-touch));
+    height: var(--lx-touch);
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* Close: an icon alone, quiet at rest; on a touch screen a 44px target centred on the glyph. */
 .lx-toast-close {
+  position: relative;
   display: flex;
   flex: none;
   align-items: center;
@@ -105,17 +181,20 @@
 }
 
 @media (pointer: coarse) {
-  .lx-toast-close {
+  .lx-toast-close::before {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 50%;
     width: var(--lx-touch);
     height: var(--lx-touch);
-    margin-block: calc((var(--lx-toast-least) - var(--lx-touch)) / 2 - var(--lx-space-3));
+    transform: translate(-50%, -50%);
   }
 }
 
-/* A timed toast's time left: a hairline shrinking to its start, paused while the toast is held. */
+/* A timed toast's time left: a hairline inset inside the rounded corners, shrinking to its start. */
 .lx-toast-line {
   position: absolute;
-  inset-inline: var(--lx-space-3);
+  inset-inline: var(--lx-radius-4);
   bottom: 0;
   height: var(--lx-space-0);
   border-radius: var(--lx-space-0);

@@ -225,7 +225,7 @@ describe('restarts', () => {
     expect(driver.last('session/resume')?.params?.['replayFrom']).toEqual({
       type: '_ai.localix/after',
       cursor: 'Kq3vX9mT2bLw:9',
-      tail: { turns: 20 },
+      tail: { turns: 6, bytes: 384 * 1024 },
     })
   })
 

@@ -23,15 +23,17 @@ import { harnessId } from '@localix-code/contracts'
 import type { CallError } from './link.ts'
 import { describe } from './errors.ts'
 import { commandsOf, optionsOf, typedOf, withValue } from './options.ts'
-import { noteModel } from './prefs.ts'
+import { noteMode, noteModel } from './prefs.ts'
 import { nextSeq } from './reads.ts'
 import { holdFolders } from './projects.ts'
 import { askEverySignIn, askSignIn } from './sign-in.ts'
+import { without } from './state.ts'
 import type { Tx } from './tx.ts'
 import { call, emit, log } from './tx.ts'
 import { list, obj } from './wire.ts'
 
 const MODEL = 'model'
+const MODE = 'mode'
 
 function setDraft(tx: Tx, change: Partial<DraftView>): void {
   emit(tx, { op: 'draft', draft: { ...tx.state.view.draft, ...change } })
@@ -107,6 +109,112 @@ function groupOf(option: OptionView | undefined, value: string | boolean): Harne
 const modelOf = (options: readonly OptionView[]) =>
   options.find((option) => option.category === MODEL)
 
+const modeOf = (options: readonly OptionView[]) =>
+  options.find((option) => option.category === MODE)
+
+/** Whether the person explicitly picked a valid value for `option` in this visit. */
+function hasExplicit(tx: Tx, option: OptionView): boolean {
+  if (!Object.hasOwn(tx.state.draft.chosen, option.id)) return false
+  const value = tx.state.draft.chosen[option.id]
+  return value !== undefined && withValue(option, value) !== null
+}
+
+/** Applies the remembered mode for `harness` unless overridden in this visit. */
+function applyRecentMode(
+  tx: Tx,
+  options: readonly OptionView[],
+  harness: HarnessId | null,
+): readonly OptionView[] {
+  const mode = modeOf(options)
+  if (!mode || hasExplicit(tx, mode)) return options
+  const remembered = tx.state.view.settings.recentModes[harness ?? 'default']
+  const next = remembered ? withValue(mode, remembered) : null
+  if (!next || next.value === mode.value) return options
+  return options.map((option) => (option.id === mode.id ? next : option))
+}
+
+/** Sets the draft's model option and, if it belongs to another harness, fetches that harness's options. */
+function applyDraftModel(tx: Tx, option: OptionView, value: string): void {
+  const next = withValue(option, value)
+  if (!next) return
+  const options = tx.state.view.draft.options
+  const harness = groupOf(option, value)
+  const switched = harness !== null && harness !== tx.state.view.draft.harness
+  const mode = switched ? modeOf(options) : undefined
+  const baseChosen = mode ? without(tx.state.draft.chosen, mode.id) : tx.state.draft.chosen
+  const chosen = { ...baseChosen, [option.id]: value }
+  tx.state = { ...tx.state, draft: { ...tx.state.draft, chosen } }
+  setDraft(tx, { options: options.map((entry) => (entry.id === option.id ? next : entry)) })
+  if (!switched) return
+  setDraft(tx, { harness })
+  askSignIn(tx, harness)
+  fetchDraft(tx)
+}
+
+/**
+ * Keeps the new chat draft aligned when the user picks a model in a live session or starts a chat
+ * on another agent's model, so clicking New Session opens with their last-picked agent and model.
+ */
+export function syncDraftModel(tx: Tx, value: string): void {
+  const model = modelOf(tx.state.view.draft.options)
+  if (!model || model.value === value) return
+  applyDraftModel(tx, model, value)
+}
+
+/**
+ * Applies remembered model and mode prefs when the draft has already loaded without an explicit
+ * local choice (for example when prefs arrive after the initial `session/options`).
+ */
+export function syncDraftFromRecent(tx: Tx): void {
+  const before = tx.state.view.draft.harness
+  const recent = tx.state.view.settings.recentModels[0]
+  const model = modelOf(tx.state.view.draft.options)
+  if (
+    recent &&
+    model &&
+    !Object.hasOwn(tx.state.draft.chosen, model.id) &&
+    model.value !== recent
+  ) {
+    applyDraftModel(tx, model, recent)
+  }
+  const draft = tx.state.view.draft
+  if (draft.harness !== before) return
+  const options = applyRecentMode(tx, draft.options, draft.harness)
+  if (options !== draft.options) setDraft(tx, { options })
+}
+
+/** Applies `recentModels[0]` to a cold draft response; returns true when it settled or refetched. */
+function applyRecentOnDraft(
+  tx: Tx,
+  options: readonly OptionView[],
+  harness: HarnessId | null,
+  commands: ReturnType<typeof commandsOf>,
+): boolean {
+  const model = modelOf(options)
+  const recent = tx.state.view.settings.recentModels[0]
+  if (
+    !model ||
+    tx.state.view.draft.harness !== null ||
+    Object.hasOwn(tx.state.draft.chosen, model.id)
+  )
+    return false
+  const nextModel = recent ? withValue(model, recent) : null
+  if (!recent || !nextModel) return false
+  const recentHarness = groupOf(model, recent)
+  tx.state = {
+    ...tx.state,
+    draft: { ...tx.state.draft, chosen: { ...tx.state.draft.chosen, [model.id]: recent } },
+  }
+  const withModel = options.map((option) => (option.id === model.id ? nextModel : option))
+  const target = recentHarness ?? harness ?? tx.state.view.draft.harness
+  const switched = recentHarness !== null && recentHarness !== harness
+  const nextOptions = switched ? withModel : applyRecentMode(tx, withModel, target)
+  setDraft(tx, { harness: target, options: nextOptions, commands, loading: false })
+  askSignIn(tx, target)
+  if (switched) fetchDraft(tx)
+  return true
+}
+
 export function onDraftOptions(tx: Tx, fetch: number, result: unknown): void {
   if (fetch !== tx.state.draft.fetch) return
   const answer = obj(result)
@@ -119,9 +227,11 @@ export function onDraftOptions(tx: Tx, fetch: number, result: unknown): void {
   // `session/options` answers carry no `ai.localix/harness`: the model's group says it.
   const harness = groupOf(model, model?.value ?? '')
   const commands = commandsOf(list(answer, 'availableCommands'))
+  if (applyRecentOnDraft(tx, options, harness, commands)) return
+  const target = harness ?? tx.state.view.draft.harness
   setDraft(tx, {
-    harness: harness ?? tx.state.view.draft.harness,
-    options,
+    harness: target,
+    options: applyRecentMode(tx, options, target),
     commands,
     loading: false,
   })
@@ -140,15 +250,17 @@ export function onDraftOption(tx: Tx, intent: Extract<CoreIntent, { type: 'draft
   const option = options.find((entry) => entry.id === intent.option)
   const next = option ? withValue(option, intent.value) : null
   if (!option || !next) return log(tx, 'warn', `the new chat has no '${intent.option}' to set so`)
+  if (option.category === MODEL && typeof intent.value === 'string') {
+    noteModel(tx, intent.value)
+    applyDraftModel(tx, option, intent.value)
+    return
+  }
+  if (option.category === MODE && typeof intent.value === 'string') {
+    noteMode(tx, tx.state.view.draft.harness ?? 'default', intent.value)
+  }
   const chosen = { ...tx.state.draft.chosen, [option.id]: intent.value }
   tx.state = { ...tx.state, draft: { ...tx.state.draft, chosen } }
   setDraft(tx, { options: options.map((entry) => (entry.id === option.id ? next : entry)) })
-  if (option.category === MODEL && typeof intent.value === 'string') noteModel(tx, intent.value)
-  const harness = option.category === MODEL ? groupOf(option, intent.value) : null
-  if (harness === null || harness === tx.state.view.draft.harness) return
-  setDraft(tx, { harness })
-  askSignIn(tx, harness)
-  fetchDraft(tx)
 }
 
 /** The draft's values as `session/new`'s initial ones, so the chat starts as chosen. */

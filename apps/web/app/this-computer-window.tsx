@@ -28,6 +28,7 @@ import { browseOf } from '../src/host/platform/index.ts'
 import type { Platform, ThisMachine, Transport } from '../src/host/platform/port.ts'
 import type { Listed, MachineSource } from '../src/host/machine-list.ts'
 import { carriedOf, windowOf } from '../src/host/window-place.ts'
+import type { OwnedAppSettings } from './app-settings.ts'
 import { appSettings } from './app-settings.ts'
 import { OtherAccountAsk } from './this-machine-account.tsx'
 import {
@@ -39,7 +40,7 @@ import type { Own } from './this-computer-list.tsx'
 import { ThisComputerApp, daemonOthers, THIS } from './this-computer-list.tsx'
 
 /** What the app adds to Settings where the shell takes its updates; none where it takes none. */
-function shellSettings(platform: Platform): Promise<AppSettings | null> {
+function shellSettings(platform: Platform): Promise<OwnedAppSettings | null> {
   const { updates } = platform
   if (updates === null) return Promise.resolve(null)
   return appSettings({ shell: updates, browse: browseOf(platform), haptics: false })
@@ -277,8 +278,10 @@ function LiveComputerWindow(props: {
   readonly named: Named
   readonly home: string
   readonly app: AppSettings | null
+  readonly disposeApp?: (() => void) | undefined
 }) {
-  const { platform, side, named, home, app } = props
+  const { platform, side, named, home, app, disposeApp } = props
+  useEffect(() => () => disposeApp?.(), [disposeApp])
   const pool = useWindowPool()
   const [tick, setTick] = useState(0)
   const reroute = useCallback(() => setTick((n) => n + 1), [])
@@ -328,14 +331,15 @@ function LiveComputerWindow(props: {
 export async function thisComputerWindow(platform: Platform, side: ThisSide): Promise<ReactNode> {
   const { machine } = side
   const named = side.named ?? MAC
-  const [found, app] = await Promise.all([machine?.home() ?? null, shellSettings(platform)])
+  const [found, settings] = await Promise.all([machine?.home() ?? null, shellSettings(platform)])
   return (
     <LiveComputerWindow
       platform={platform}
       side={side}
       named={named}
       home={found ?? ''}
-      app={app}
+      app={settings?.app ?? null}
+      disposeApp={settings?.dispose}
     />
   )
 }

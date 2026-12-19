@@ -10,12 +10,14 @@
  */
 import type { ReactNode, RefObject } from 'react'
 
+import type { ListEntry } from '../controls/option-list.tsx'
 import { Menu } from '../controls/menu.tsx'
+import { DownloadsButton } from '../files/downloads-menu.tsx'
 import { Icon } from '../icons/icon.tsx'
 
-/** One event of the bell's sheet. */
+/** One event of the bell's sheet: its full Event Center row and what brings it in front. */
 interface LineEvent {
-  readonly label: string
+  readonly entry: ListEntry
   readonly run: () => void
 }
 
@@ -96,14 +98,18 @@ function Lead(props: TitleLineProps) {
 /** The bell: the Event Center's events in the ui's one menu, a bottom sheet under a finger. */
 function Bell(props: { readonly events: readonly LineEvent[]; readonly alert: boolean }) {
   const { events } = props
+  const entries: readonly ListEntry[] = events.length
+    ? events.map(({ entry }, at) => ({ ...entry, id: String(at) }))
+    : [{ id: 'none', label: 'No new events', disabled: true }]
   return (
     <Menu
       label="Events"
       side="bottom"
       align="end"
       fixed
+      className="lx-event-center"
       // Keyed by place, not by words: two events may say the same.
-      entries={events.map(({ label }, at) => ({ id: String(at), label }))}
+      entries={entries}
       pick={({ id }) => events[Number(id)]?.run()}
       trigger={(trigger) => (
         <button
@@ -125,6 +131,7 @@ export function TitleLine(props: TitleLineProps) {
   return (
     <div className="lx-title-line">
       <Lead {...props} />
+      <DownloadsButton className="lx-line-button" iconSize={GLYPH} />
       {events.length > 0 ? <Bell events={events} alert={props.alert} /> : null}
       {start ? (
         <button type="button" className="lx-line-button" aria-label="New Session" onClick={start}>

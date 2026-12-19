@@ -27,6 +27,12 @@ pub(crate) struct Notice {
     key: String,
     title: String,
     body: String,
+    /// Optional notice category (`ask`, `reply`, `error`, `terminal`, `access`).
+    #[serde(default)]
+    category: Option<String>,
+    /// Optional grouping identifier so notices from the same chat or terminal stack together.
+    #[serde(default)]
+    group: Option<String>,
 }
 
 /// The keys each window's page told last (by the window's label), and whether the system was
@@ -118,6 +124,12 @@ fn post(center: &UNUserNotificationCenter, notice: &Notice) {
     let content = UNMutableNotificationContent::new();
     content.setTitle(&NSString::from_str(&notice.title));
     content.setBody(&NSString::from_str(&notice.body));
+    if let Some(group) = notice.group.as_deref().filter(|value| !value.is_empty()) {
+        content.setThreadIdentifier(&NSString::from_str(group));
+    }
+    if let Some(category) = notice.category.as_deref().filter(|value| !value.is_empty()) {
+        content.setCategoryIdentifier(&NSString::from_str(category));
+    }
     let request = UNNotificationRequest::requestWithIdentifier_content_trigger(
         &NSString::from_str(&notice.key),
         &content,

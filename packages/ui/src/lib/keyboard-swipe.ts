@@ -68,14 +68,26 @@ export class KeyboardWatch {
   }
 }
 
+/** Delay before trusting a viewport resize as a genuine keyboard dismissal on Android/Fold. */
+const KEYBOARD_SETTLE_MS = 180
+
+/** Whether the visual viewport still reports a soft keyboard inset open. */
+function visualKeyboardOpen(): boolean {
+  const viewport = window.visualViewport
+  if (!viewport) return false
+  return Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) > 40
+}
+
 /**
  * Puts the keyboard away when a swipe down crosses the chat's screen (its conversation, or the
- * empty chat's welcome) while a field has the keyboard up, and lets the field go when the system
- * put the keyboard away. Passive listeners for the page while a chat's screen is shown.
+ * empty chat's welcome) while a field has the keyboard up, and lets the field go only after a
+ * settled keyboard hide (never mid-IME composition or during transient toolbar resizes).
  */
 export function useKeyboardSwipe(): void {
   useEffect(() => {
     let start: Spot | null = null
+    let composing = false
+    let settle: ReturnType<typeof setTimeout> | undefined
     const begin = (event: TouchEvent): void => {
       const touch = event.touches[0]
       const one = event.touches.length === 1 && touch && overChat(event.target)
@@ -88,18 +100,39 @@ export function useKeyboardSwipe(): void {
       start = null
       typing()?.blur()
     }
-    // The page is as tall as the screen less the keyboard: grown back, the keyboard is gone.
+    const onComposeStart = (): void => {
+      composing = true
+      if (settle !== undefined) {
+        clearTimeout(settle)
+        settle = undefined
+      }
+    }
+    const onComposeEnd = (): void => {
+      composing = false
+    }
+    // The page is as tall as the screen less the keyboard: grown back and settled, the keyboard is gone.
     const watch = new KeyboardWatch()
     const resized = (): void => {
       const size = { width: innerWidth, height: innerHeight }
-      if (watch.seen(size, touchFirst() && typing() !== null)) typing()?.blur()
+      if (!watch.seen(size, touchFirst() && typing() !== null)) return
+      if (composing || visualKeyboardOpen()) return
+      if (settle !== undefined) clearTimeout(settle)
+      settle = setTimeout(() => {
+        settle = undefined
+        if (!composing && !visualKeyboardOpen()) typing()?.blur()
+      }, KEYBOARD_SETTLE_MS)
     }
     document.addEventListener('touchstart', begin, { passive: true })
     document.addEventListener('touchmove', move, { passive: true })
+    document.addEventListener('compositionstart', onComposeStart, true)
+    document.addEventListener('compositionend', onComposeEnd, true)
     addEventListener('resize', resized)
     return () => {
+      if (settle !== undefined) clearTimeout(settle)
       document.removeEventListener('touchstart', begin)
       document.removeEventListener('touchmove', move)
+      document.removeEventListener('compositionstart', onComposeStart, true)
+      document.removeEventListener('compositionend', onComposeEnd, true)
       removeEventListener('resize', resized)
     }
   }, [])

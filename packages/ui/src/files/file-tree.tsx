@@ -10,7 +10,7 @@
  * (`tree-drop.tsx`): the project's own entries moved, files from the computer written.
  */
 import type { KeyboardEvent, RefObject } from 'react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { LruMap } from '../lib/lru.ts'
 import { changeMarks, NO_MARKS } from './git-states.ts'
@@ -248,8 +248,13 @@ export function FileTree(props: FileTreeProps) {
   const hands = useTreeHands(props.manage, { open: tree.open, reread: tree.reread, pick: open })
   const drop = useTreeDrop(props.manage, { names: tree.names, reread: tree.reread })
   const [hovered, hover] = useDropHover()
-  const filter = treeFilter(folders, props.filter ?? '')
-  const rows = flattenTree({ folders, expanded, edit: hands?.edit ?? null, filter })
+  const query = props.filter ?? ''
+  const edit = hands?.edit ?? null
+  const filter = useMemo(() => treeFilter(folders, query), [folders, query])
+  const rows = useMemo(
+    () => flattenTree({ folders, expanded, edit, filter }),
+    [folders, expanded, edit, filter],
+  )
   const box = useReveal(props.reveal, tree.open, rows.length)
   const first = rows.find(isEntryRow)?.key
   const root = props.manage?.files.root ?? ''

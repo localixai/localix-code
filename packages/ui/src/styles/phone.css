@@ -43,9 +43,13 @@
   color: inherit;
 }
 
-.lx-line-button:active,
-.lx-line-button[aria-expanded='true'] {
+.lx-line-button:active {
   background: var(--lx-veil-3);
+  color: var(--lx-fg);
+}
+
+.lx-line-button[aria-expanded='true'] {
+  background: var(--lx-veil-2);
   color: var(--lx-fg);
 }
 
@@ -138,6 +142,77 @@ button.lx-line-title {
 .lx-window[data-phone] .lx-work-tabs,
 .lx-window[data-phone] .lx-corner {
   display: none;
+}
+
+.lx-window[data-phone] {
+  position: relative;
+}
+
+/* The top line floats lightly over the scrolling chat with a soft fade beneath it so content
+   slides under the controls without a hard horizontal edge; the scrim sits on `::before` so the
+   glyphs and title stay crisp. */
+.lx-window[data-phone] > .lx-title-line {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: var(--lx-z-sticky);
+  pointer-events: none;
+}
+
+.lx-window[data-phone] > .lx-title-line > * {
+  position: relative;
+  z-index: var(--lx-z-sticky);
+  pointer-events: auto;
+}
+
+.lx-window[data-phone] > .lx-title-line::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 calc(-1 * var(--lx-space-4)) 0;
+  z-index: var(--lx-z-base);
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    var(--lx-ground) 0%,
+    color-mix(in srgb, var(--lx-ground) 84%, transparent) 58%,
+    transparent 100%
+  );
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  -webkit-mask-image: linear-gradient(to bottom, var(--lx-fg) 68%, transparent 100%);
+  mask-image: linear-gradient(to bottom, var(--lx-fg) 68%, transparent 100%);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .lx-window[data-phone] > .lx-title-line::before {
+    inset: 0;
+    background: var(--lx-ground);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+
+html:is([data-reduced], [data-contrast], [data-level='off'])
+  .lx-window[data-phone]
+  > .lx-title-line::before {
+  inset: 0;
+  background: var(--lx-ground);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+/* Content clears the floating top line at rest while still scrolling underneath it. */
+.lx-window[data-phone] .lx-log {
+  padding-top: calc(var(--lx-line-band) + env(safe-area-inset-top) + var(--lx-space-2));
+}
+
+.lx-window[data-phone] .lx-empty-draft {
+  padding-top: calc(var(--lx-line-band) + env(safe-area-inset-top));
 }
 
 /* No tab band above the chat on a phone, so a merged chat still fills from the top line down. */
@@ -236,17 +311,20 @@ button.lx-line-title {
   margin-inline: var(--lx-space-4);
 }
 
-/* A menu under a finger, in the ui's one bottom sheet (`Drawer`): the grip 12px clear above and
-   under it, rows of 52px with the label at the body's size and a glyph 12px before it, clear of
-   the home bar. No row is lit before a key moves (`data-keyed`): a finger's press lights the row
-   it is on, and a chosen row says so by its check. */
+/* A menu under a finger, in the ui's one bottom sheet (`Drawer`): compact drag grip over the sheet
+   header, calm inset rounded rows of 52px with aligned leading icons, a quiet selected veil plus
+   trailing check mark, and tactile press feedback, clear of the home bar. */
 .lx-drawer[data-vaul-drawer] .lx-drawer-grip {
-  margin: var(--lx-space-4) auto;
+  margin: var(--lx-space-3) auto var(--lx-space-2);
+}
+
+.lx-drawer[data-vaul-drawer] .lx-drawer-grip:has(+ .lx-sheet-head) {
+  margin-bottom: var(--lx-space-0);
 }
 
 .lx-drawer .lx-menu-panel {
   max-height: 70dvh;
-  padding: 0 var(--lx-space-2) calc(var(--lx-space-2) + env(safe-area-inset-bottom));
+  padding: var(--lx-space-2) var(--lx-space-3) calc(var(--lx-space-4) + env(safe-area-inset-bottom));
 }
 
 .lx-drawer .lx-list-entry {
@@ -254,40 +332,47 @@ button.lx-line-title {
   font-size: var(--lx-text-base);
 }
 
-.lx-drawer[data-vaul-drawer] .lx-menu-panel {
+.lx-drawer[data-vaul-drawer] .lx-menu-panel.lx-add-sheet {
   padding-inline: var(--lx-space-1);
 }
 
-.lx-drawer[data-vaul-drawer] .lx-list-entry {
+.lx-drawer[data-vaul-drawer] .lx-menu-panel:not(.lx-add-sheet) .lx-list {
+  gap: var(--lx-space-0);
+}
+
+.lx-drawer[data-vaul-drawer] .lx-menu-panel:not(.lx-add-sheet) .lx-list-entry {
   gap: var(--lx-space-4);
   min-height: calc(var(--lx-space-8) + var(--lx-space-5) + var(--lx-space-1));
-  padding-inline: var(--lx-space-5);
+  padding: var(--lx-space-2) var(--lx-space-4);
   border-radius: var(--lx-radius-4);
-  font-size: var(--lx-text-md);
+  font-size: var(--lx-type-row, var(--lx-text-md));
+  line-height: var(--lx-leading-row);
+  transition:
+    background-color var(--lx-duration-fast) var(--lx-ease-soft),
+    transform var(--lx-duration-fast) var(--lx-ease-soft);
 }
 
-/* A row in the sheet is its words, as a phone's own lists are: a command's glyph is left out (its
-   words say it), an agent's own mark stays, and the chosen row's check stands at the row's end.
-   A group's name and a hairline start where the words start. */
-.lx-drawer[data-vaul-drawer] .lx-list-lead:has(> .lx-icon) {
-  display: none;
+.lx-drawer[data-vaul-drawer] .lx-menu-panel:not(.lx-add-sheet) .lx-list-lead {
+  --lx-glyph: var(--lx-agent-mark);
+  width: var(--lx-glyph-lg);
+  color: var(--lx-fg-soft);
 }
 
-.lx-drawer[data-vaul-drawer]
-  .lx-list:not(:has(.lx-list-lead > :not(.lx-icon)))
-  .lx-list-entry::before {
-  content: none;
+.lx-drawer[data-vaul-drawer] .lx-menu-panel:not(.lx-add-sheet) .lx-list-label {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .lx-drawer[data-vaul-drawer] .lx-list-heading {
-  padding: var(--lx-space-5) var(--lx-space-5) var(--lx-space-2);
+  padding: var(--lx-space-4) var(--lx-space-4) var(--lx-space-1);
   color: var(--lx-type-section-ink, var(--lx-fg-soft));
   font-size: var(--lx-type-section, var(--lx-text-sm));
   font-weight: var(--lx-type-section-weight, 600);
 }
 
 .lx-drawer[data-vaul-drawer] .lx-list-divider {
-  margin-inline: var(--lx-space-5);
+  margin: var(--lx-space-2) var(--lx-space-4);
+  background: var(--lx-line-soft);
 }
 
 .lx-drawer[data-vaul-drawer]
@@ -296,16 +381,62 @@ button.lx-line-title {
   background: transparent;
 }
 
-.lx-drawer[data-vaul-drawer] .lx-list-entry[data-selected] {
+.lx-drawer[data-vaul-drawer] .lx-menu-panel:not(.lx-add-sheet) .lx-list-entry[data-selected] {
   background: var(--lx-veil-2);
 }
 
-.lx-drawer[data-vaul-drawer] .lx-list-entry:active {
+.lx-drawer[data-vaul-drawer]
+  .lx-menu-panel:not(.lx-add-sheet)
+  .lx-list-entry[data-selected]
+  > .lx-list-lead {
+  color: var(--lx-fg);
+}
+
+.lx-drawer[data-vaul-drawer]
+  .lx-menu-panel:not(.lx-add-sheet)
+  .lx-list-entry[data-selected]::after {
+  content: '\eab2';
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--lx-fg);
+  font-family: codicon;
+  font-size: var(--lx-space-5);
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+}
+
+.lx-drawer[data-vaul-drawer]
+  .lx-menu-panel:not(.lx-add-sheet)
+  .lx-list-entry:active:not([aria-disabled='true']) {
   background: var(--lx-veil-3);
+  transform: scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-drawer[data-vaul-drawer]
+    .lx-menu-panel:not(.lx-add-sheet)
+    .lx-list-entry:active:not([aria-disabled='true']) {
+    transform: none;
+  }
 }
 
 .lx-drawer .lx-menu-filter {
   height: var(--lx-touch);
+  margin: var(--lx-space-1) var(--lx-space-1) var(--lx-space-2);
+  padding: 0 var(--lx-space-4);
+  border: 1px solid var(--lx-field-border);
+  border-radius: var(--lx-radius-round);
+  background: var(--lx-field-bg);
+}
+
+.lx-drawer .lx-menu-filter:focus-visible {
+  border-color: var(--lx-focus);
+}
+
+.lx-drawer .lx-menu-head {
+  padding: var(--lx-space-2) var(--lx-space-4) var(--lx-space-3);
 }
 
 /* A menu's head in the sheet takes the sheet's width, as its rows do. */
@@ -338,7 +469,8 @@ button.lx-line-title {
 
 .lx-window[data-phone] .lx-settings-nav {
   gap: var(--lx-space-7);
-  padding: var(--lx-space-3) var(--lx-space-5) var(--lx-space-8);
+  padding: calc(var(--lx-line-band) + env(safe-area-inset-top) + var(--lx-space-3))
+    var(--lx-space-5) var(--lx-space-8);
 }
 
 .lx-window[data-phone] .lx-settings-group-name {
@@ -390,7 +522,8 @@ button.lx-line-title {
    section's lead line 20 over the first. */
 .lx-window[data-phone] .lx-settings-page {
   gap: var(--lx-space-4);
-  padding: var(--lx-space-3) var(--lx-space-5) var(--lx-space-8);
+  padding: calc(var(--lx-line-band) + env(safe-area-inset-top) + var(--lx-space-3))
+    var(--lx-space-5) var(--lx-space-8);
 }
 
 .lx-window[data-phone] .lx-settings-page > .lx-prefs-head {
@@ -597,7 +730,7 @@ button.lx-line-title {
 
   /* Rows and fields a finger presses are 44px tall, wherever the pointer is coarse (the window,
      a sheet over it, a chat drawn alone); a question's answers too (dock.css). */
-  :is(.lx-start-row, .lx-acct, .lx-composer .lx-composer-input) {
+  :is(.lx-start-row, .lx-acct, .lx-composer .lx-composer-sizer, .lx-composer .lx-composer-input) {
     min-height: var(--lx-touch);
   }
 
@@ -610,10 +743,6 @@ button.lx-line-title {
 
   .lx-composer {
     min-height: 0;
-  }
-
-  .lx-composer .lx-composer-input {
-    max-height: min(11rem, calc(var(--viewport-height, 100dvh) * 0.28));
   }
 
   .lx-window:has(.lx-composer-input:focus) .lx-dock {

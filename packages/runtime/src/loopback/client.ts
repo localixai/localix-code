@@ -134,6 +134,17 @@ function folderOf(start: string | null) {
   }
 }
 
+const MAX_SERVED = 64
+
+function rememberServed(served: Map<string, string>, key: string, chat: string): void {
+  served.delete(key)
+  served.set(key, chat)
+  if (served.size > MAX_SERVED) {
+    const oldest = served.keys().next().value
+    if (oldest !== undefined) served.delete(oldest)
+  }
+}
+
 /**
  * The tools of the chat a relayed call names: its server id is the one declared for that chat
  * (`<id>/<chat>`), the chat its id or, for one made here, the key it was made under (`served`).
@@ -243,7 +254,7 @@ export function createPageClient(deps: PageClientDeps): PageClient {
     ...deps.ports,
     notify: (level, text) => log[level === 'warning' ? 'warn' : level](text),
     status: () => undefined,
-    served: (key, chat) => void served.set(key, chat),
+    served: (key, chat) => rememberServed(served, key, chat),
     persist: () => undefined,
     timer: (at) => due.arm(closed ? null : at),
     folder: folder.set,
@@ -283,6 +294,7 @@ export function createPageClient(deps: PageClientDeps): PageClient {
       if (closed) return
       closed = true
       due.arm(null)
+      served.clear()
       folder.dispose()
       project.dispose()
       await daemon.dispose()

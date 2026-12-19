@@ -34,7 +34,7 @@ import { onSubagentStop } from './child-sessions.ts'
 import { onRetry } from './ended.ts'
 import { onChangesOpen } from './changes.ts'
 import { onDiffOpen } from './diff.ts'
-import { onDraftFolder, onDraftOption } from './draft.ts'
+import { onDraftFolder, onDraftOption, syncDraftModel } from './draft.ts'
 import { openSession, requestOlder } from './open.ts'
 import { onOptionIntent } from './options.ts'
 import {
@@ -91,7 +91,15 @@ const INTENTS: Intents = {
   'queue.merge': (tx, _view, intent) => onQueueMerge(tx, intent.session),
   'prompt.retry': (tx, _view, intent) => onPromptRetry(tx, intent.session, intent.key),
   answer: (tx, _view, intent) => onAnswer(tx, intent),
-  option: (tx, _view, intent) => onOptionIntent(tx, intent),
+  option: (tx, _view, intent) => {
+    const option = tx.state.view.open[intent.session]?.options.find(
+      (entry) => entry.id === intent.option,
+    )
+    onOptionIntent(tx, intent)
+    if (option?.category === 'model' && typeof intent.value === 'string') {
+      syncDraftModel(tx, intent.value)
+    }
+  },
   'tool.cancel': (tx, _view, intent) => onToolCancel(tx, intent.session, intent.tool),
   'subagent.stop': (tx, _view, intent) => onSubagentStop(tx, intent.session, intent.subagent),
   'terminal.cancel': (tx, _view, intent) => onTerminalCancel(tx, intent.session, intent.terminal),

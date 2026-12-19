@@ -40,7 +40,10 @@ export function ShellOff(props: {
 /** The dialog while a terminal asked for is said to be off (`close`), for the machine in use. */
 export function ShellOffFor(props: {
   readonly close: (() => void) | null
-  readonly view: ViewState
+  readonly view: {
+    readonly connection: Pick<ViewState['connection'], 'device'>
+    readonly system: ViewState['system']
+  }
 }) {
   if (props.close === null) return null
   const { view } = props

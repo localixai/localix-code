@@ -10,15 +10,16 @@ import type {
   InitialSessionConfigOption,
   NewSessionRequest,
 } from '@localix-ai/localixd-sdk'
-import type { CoreIntent, ItemId, SessionId, ViewId } from '@localix-code/contracts'
+import type { CoreIntent, HarnessId, ItemId, SessionId, ViewId } from '@localix-code/contracts'
 
 import type { CallError } from './link.ts'
-import { initialOptions } from './draft.ts'
+import { initialOptions, syncDraftModel } from './draft.ts'
 import { describe, refused } from './errors.ts'
 import { launched, launchFailed } from './launch.ts'
 import { closeLocal, evictOverflow, freshView, touchOpen } from './open.ts'
 import { commandsOf, optionsOf } from './options.ts'
 import { onPrompt } from './prompts.ts'
+import { noteModel } from './prefs.ts'
 import { harnessOf } from './session-meta.ts'
 import { wantsSignIn } from './sign-in.ts'
 import type { Tag } from './state.ts'
@@ -27,6 +28,36 @@ import type { Tx } from './tx.ts'
 import { call, effect, emit, liveOf, mcpServers, post, servesTools } from './tx.ts'
 import { list, obj, sessionOf } from './wire.ts'
 import { remember } from './views.ts'
+
+/** Mode option carried into a new session started via a model pick, if known for `harness`. */
+function carriedMode(tx: Tx, harness: HarnessId | null): InitialSessionConfigOption | null {
+  const draft = tx.state.view.draft
+  const draftMode = draft.options.find((option) => option.category === 'mode')
+  if (
+    harness !== null &&
+    harness === draft.harness &&
+    !draft.loading &&
+    draftMode &&
+    typeof draftMode.value === 'string'
+  ) {
+    return { configId: draftMode.id, type: 'id', value: draftMode.value }
+  }
+  const remembered = harness ? tx.state.view.settings.recentModes[harness] : undefined
+  return remembered ? { configId: 'mode', type: 'id', value: remembered } : null
+}
+
+/** Initial options for `session/new`; remembers a model picked from another harness and keeps mode. */
+function newOptions(
+  tx: Tx,
+  harness: HarnessId | null,
+  model: Extract<CoreIntent, { type: 'session.new' }>['model'],
+): InitialSessionConfigOption[] {
+  if (!model) return initialOptions(tx)
+  const mode = carriedMode(tx, harness)
+  noteModel(tx, model.value)
+  syncDraftModel(tx, model.value)
+  return [{ configId: model.option, type: 'id', value: model.value }, ...(mode ? [mode] : [])]
+}
 
 export function onNew(tx: Tx, view: ViewId, intent: Extract<CoreIntent, { type: 'session.new' }>) {
   // A model picked in a started chat starts the new one in that chat's folder.
@@ -42,10 +73,8 @@ export function onNew(tx: Tx, view: ViewId, intent: Extract<CoreIntent, { type: 
     return launchFailed(tx, { view, launch }, 'localixd is not running yet; try again in a moment.')
   }
   const harness = intent.harness ?? tx.state.view.draft.harness
-  // A model picked for it is the one value it starts with: the draft's are another harness's.
-  const configOptions: InitialSessionConfigOption[] = intent.model
-    ? [{ configId: intent.model.option, type: 'id', value: intent.model.value }]
-    : initialOptions(tx)
+  // A model picked for it starts with that model and any remembered mode for its harness.
+  const configOptions = newOptions(tx, harness, intent.model)
   const served = `new-${tx.state.seq}`
   tx.state = { ...tx.state, seq: tx.state.seq + 1 }
   const params: NewSessionRequest = {
@@ -55,6 +84,23 @@ export function onNew(tx: Tx, view: ViewId, intent: Extract<CoreIntent, { type: 
     ...(harness ? { _meta: { 'ai.localix/harness': { id: harness } satisfies HarnessPick } } : {}),
   }
   call(tx, 'session/new', params, { kind: 'new', view, cwd, launch, served })
+}
+
+/** Records `chosenMode` on a new session when its mode matches a remembered or picked one. */
+function initialChosenMode(
+  tx: Tx,
+  harness: HarnessId | null,
+  options: readonly ReturnType<typeof optionsOf>[number][],
+) {
+  const mode = options.find((option) => option.category === 'mode')
+  if (!mode || typeof mode.value !== 'string') return null
+  const remembered = tx.state.view.settings.recentModes[harness ?? 'default']
+  const picked = Object.hasOwn(tx.state.draft.chosen, mode.id)
+    ? tx.state.draft.chosen[mode.id]
+    : undefined
+  return mode.value === remembered || mode.value === picked
+    ? { option: mode.id, value: mode.value }
+    : null
 }
 
 export function onCreated(tx: Tx, tag: Extract<Tag, { kind: 'new' }>, result: unknown): void {
@@ -69,14 +115,19 @@ export function onCreated(tx: Tx, tag: Extract<Tag, { kind: 'new' }>, result: un
   if (servesTools(tx)) effect(tx, { kind: 'served', key: tag.served, chat: id })
   const row = tx.state.view.sessions.find((entry) => entry.id === id)
   const harness = harnessOf('NewSessionResponse', answer) ?? row?.harness ?? null
+  const options = optionsOf(list(answer, 'configOptions'))
   const session = {
     ...freshView(id, { title: row?.title ?? '', cwd, harness }, 'live'),
     history: 'complete' as const,
-    options: optionsOf(list(answer, 'configOptions')),
+    options,
     commands: commandsOf(list(answer, 'availableCommands')),
   }
   if (!tx.state.view.open[id]) {
-    tx.state = { ...tx.state, live: { ...tx.state.live, [id]: { ...newLive(cwd), resumed: true } } }
+    const chosenMode = initialChosenMode(tx, harness?.id ?? null, options)
+    tx.state = {
+      ...tx.state,
+      live: { ...tx.state.live, [id]: { ...newLive(cwd), resumed: true, chosenMode } },
+    }
     emit(tx, { op: 'session.open', session })
   }
   touchOpen(tx, id)

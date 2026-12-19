@@ -5,10 +5,12 @@
  * its terminals take keys and draw code (Option as Meta, ligatures). What is set here is this
  * device's (`lib/preferences.ts`); a finished command's notice is localixd's, for every client.
  */
-import type { CommandNotice } from '@localix-code/contracts'
+import type { CommandNotice, NotificationMode } from '@localix-code/contracts'
 import { DEFAULT_SETTINGS } from '@localix-code/contracts'
-import { SettingsSection } from '@localix-code/ui-kit'
+import { SettingsRow, SettingsSection } from '@localix-code/ui-kit'
 
+import { useState } from 'react'
+import { Button } from '../controls/button.tsx'
 import { useHost } from '../host.tsx'
 import type { Preferences } from '../lib/preferences.ts'
 import {
@@ -33,6 +35,66 @@ const OPTION_WORDS = {
   both: 'Both',
   off: 'Off',
 } as const
+
+/** Which events trigger native system notifications outside the window. */
+const NOTIFICATION_WORDS: Choices = [
+  ['all', 'All'],
+  ['waiting', 'Questions only'],
+  ['off', 'Off'],
+]
+
+/**
+ * Notifications: which events send native system notices when away from a chat (completed
+ * replies, questions and terminals; questions only; or off). Shared by localixd across clients.
+ */
+export function NotificationsSetting({ value }: { readonly value: NotificationMode }) {
+  const host = useHost()
+  return (
+    <Choice
+      title="Notifications"
+      note="System notices when you are away from a chat: finished replies, questions and terminals."
+      value={value}
+      initial={DEFAULT_SETTINGS.notifications}
+      choices={NOTIFICATION_WORDS}
+      set={(next) => host.post({ type: 'setting', field: 'notifications', value: next })}
+    />
+  )
+}
+
+/**
+ * Browser notification permission row: lets web/PWA users grant browser Notification permission
+ * directly from Settings when Notifications are enabled. Hidden in native shells or where the
+ * browser has no `Notification` API.
+ */
+export function BrowserAlertsSetting({ mode }: { readonly mode: NotificationMode }) {
+  const available =
+    typeof Notification !== 'undefined' && typeof Notification.requestPermission === 'function'
+  const [permission, setPermission] = useState<NotificationPermission>(() =>
+    available ? Notification.permission : 'denied',
+  )
+  if (!available || mode === 'off') return null
+  const ask = () => {
+    void Promise.resolve(Notification.requestPermission()).then(
+      (next) => setPermission(next),
+      () => undefined,
+    )
+  }
+  const detail =
+    permission === 'granted'
+      ? 'This browser may show alerts while the tab is in the background.'
+      : permission === 'denied'
+        ? 'Blocked in this browser’s site settings.'
+        : 'Allow this browser to show alerts while the tab is in the background.'
+  return (
+    <SettingsRow label="Browser alerts" hint={detail} inline>
+      {permission === 'default' ? (
+        <Button small look="quiet" onClick={ask}>
+          Allow
+        </Button>
+      ) : null}
+    </SettingsRow>
+  )
+}
 
 /** When a finished command is told, in every copy of Localix Code's words. */
 const NOTICE_WORDS: Choices = [

@@ -32,6 +32,7 @@ export const computerReach =
     const byLog = admitsByLog(row)
     if (byLog) await deps.joined
     const { session } = deps.opened
+    await session.refreshIfStale?.().catch(() => undefined)
     return relayConnect({
       reach: session.reach,
       scope: session.scope,

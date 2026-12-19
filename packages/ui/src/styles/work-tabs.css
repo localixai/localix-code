@@ -1,4 +1,4 @@
-/* Tabs and status below the strip. */
+/* Tabs and split panes below the strip. */
 .lx-chat-stack {
   position: absolute;
   inset: 0;
@@ -71,65 +71,11 @@
   background: var(--lx-veil-3);
   color: var(--lx-fg);
 }
-.lx-chat-tab span,
-.lx-work-branch span {
+.lx-chat-tab span {
   max-width: 14rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.lx-work-foot {
-  display: flex;
-  align-items: center;
-  flex: none;
-  height: var(--lx-frame-status, var(--lx-space-7));
-  border-top: 1px solid var(--lx-line);
-  justify-content: space-between;
-  padding: 0 var(--lx-space-1);
-  font-size: var(--lx-text-xs);
-  color: var(--lx-fg-soft);
-  white-space: nowrap;
-}
-.lx-work-foot .st-side {
-  gap: var(--lx-space-0);
-}
-.lx-work-foot button {
-  height: var(--lx-space-6);
-  padding: 0 var(--lx-space-2);
-  font-weight: 400;
-  flex: none;
-}
-/* localixd's item while an update failed: the version keeps its words, a dot says it waits on
-   the person (docs/ui.md "The frame"), the window action's alert dot. */
-.lx-work-foot .lx-keeper-item[data-tone='warn'] {
-  position: relative;
-}
-.lx-work-foot .lx-keeper-item[data-tone='warn']::after {
-  content: '';
-  position: absolute;
-  top: var(--lx-space-1);
-  left: var(--lx-space-4);
-  width: var(--lx-space-1);
-  height: var(--lx-space-1);
-  border-radius: var(--lx-radius-round);
-  background: var(--lx-warning);
-}
-/* The project's work item: a 6 pt dot in the words' ink, orange while a session waits. */
-.lx-work-foot .lx-work-dot {
-  flex: none;
-  width: var(--lx-space-2);
-  height: var(--lx-space-2);
-  border-radius: var(--lx-radius-round);
-  background: currentColor;
-}
-.lx-work-foot .lx-work-item[data-waits] .lx-work-dot {
-  background: var(--lx-warning);
-}
-.lx-work-foot .lx-work-branch {
-  flex: 0 1 auto;
-}
-.lx-work-foot .st-side:last-child {
-  flex: none;
 }
 /* A split tab (`doc-tab.tsx`): the hairline between two of its panes' names, and the quiet mark
    after the pane a zoom draws alone, the fill glyph and how many panes are put by. */

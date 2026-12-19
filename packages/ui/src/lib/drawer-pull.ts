@@ -60,13 +60,13 @@ interface Release {
 }
 
 /** Glides the drawer from where the finger left it to open or shut at its speed, then `done`. */
-function glide({ parts, drag, speed, open }: Release, done: () => void) {
+function glide({ parts, drag, speed, open }: Release, done: () => void): number | null {
   const { sheet, scrim } = parts
   const shown = Math.min(drag.width, drag.shown)
   const ms = glideMs((open ? drag.width : 0) - shown, speed, reduced())
   if (!sheet || ms === 0) {
     done()
-    return
+    return null
   }
   const motion = (property: string): string => `${property} ${ms}ms ${SETTLE_EASE}`
   sheet.style.transition = motion('transform')
@@ -75,7 +75,7 @@ function glide({ parts, drag, speed, open }: Release, done: () => void) {
     scrim.style.transition = motion('opacity')
     scrim.style.opacity = open ? '1' : '0'
   }
-  window.setTimeout(done, ms)
+  return window.setTimeout(done, ms)
 }
 
 /**
@@ -172,14 +172,14 @@ export function follow(drag: Drag, now: Point, stamp: number, at: PullAt): boole
 export const restsAfterCancel = (drag: Drag): boolean => drag.base > 0
 
 /** Settles the drawer the finger let go: open or shut by its place and its speed. */
-function letGo(drag: Drag, at: PullAt, cancelled = false): void {
+function letGo(drag: Drag, at: PullAt, cancelled = false): number | null {
   cancelAnimationFrame(drag.frame)
   const speed = cancelled ? 0 : velocity(drag.samples)
   const stays = cancelled ? restsAfterCancel(drag) : restsOpen(drag)
   // A flick that settles it the other way from where it stands is felt as it lets go.
   if (stays !== drag.stays) feelTouch('threshold')
   const parts = at.parts()
-  glide({ parts, drag, speed, open: stays }, () => {
+  return glide({ parts, drag, speed, open: stays }, () => {
     flushSync(() => at.settle(stays))
     if (stays || at.kept) release(parts)
   })
@@ -194,7 +194,23 @@ export function useDrawerPull(at: PullAt): void {
   })
   useEffect(() => {
     let drag: Drag | null = null
+    let glideTimer: number | null = null
+    const cancelPending = (): void => {
+      if (drag !== null) {
+        cancelAnimationFrame(drag.frame)
+        drag = null
+      }
+      if (glideTimer !== null) {
+        clearTimeout(glideTimer)
+        glideTimer = null
+      }
+    }
+    const settle = (done: Drag, cancelled = false): void => {
+      if (glideTimer !== null) clearTimeout(glideTimer)
+      glideTimer = letGo(done, latest.current, cancelled)
+    }
     const begin = (event: TouchEvent): void => {
+      cancelPending()
       drag = dragOf(event, latest.current)
     }
     const move = (event: TouchEvent): void => {
@@ -202,12 +218,17 @@ export function useDrawerPull(at: PullAt): void {
       if (!drag || !touch) return
       // A held row's move is its drag (`use-hold.ts`), never the drawer's.
       if (holdKeepsFinger() && !drag.decided) {
+        cancelAnimationFrame(drag.frame)
         drag = null
         return
       }
       const now = { x: touch.clientX, y: touch.clientY }
-      if (!follow(drag, now, event.timeStamp, latest.current)) drag = null
-      else if (drag.decided && event.cancelable) event.preventDefault()
+      if (!follow(drag, now, event.timeStamp, latest.current)) {
+        cancelAnimationFrame(drag.frame)
+        drag = null
+      } else if (drag.decided && event.cancelable) {
+        event.preventDefault()
+      }
     }
     const end = (event: TouchEvent): void => {
       const done = drag
@@ -216,18 +237,19 @@ export function useDrawerPull(at: PullAt): void {
       const lift = liftedAt(event.changedTouches)
       if (lift && lift.x !== done.samples.at(-1)?.x)
         follow(done, lift, event.timeStamp, latest.current)
-      letGo(done, latest.current)
+      settle(done)
     }
     const cancel = (): void => {
       const done = drag
       drag = null
-      if (done?.decided) letGo(done, latest.current, true)
+      if (done?.decided) settle(done, true)
     }
     document.addEventListener('touchstart', begin, { passive: true })
     document.addEventListener('touchmove', move, { passive: false })
     document.addEventListener('touchend', end, { passive: true })
     document.addEventListener('touchcancel', cancel, { passive: true })
     return () => {
+      cancelPending()
       document.removeEventListener('touchstart', begin)
       document.removeEventListener('touchmove', move)
       document.removeEventListener('touchend', end)

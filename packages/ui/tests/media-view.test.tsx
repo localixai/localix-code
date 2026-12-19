@@ -67,10 +67,12 @@ test('a film and a sound play with the browser’s own controls', async () => {
   expect(sound.querySelector('audio')?.hasAttribute('controls')).toBe(true)
 })
 
-test('too large for the read, gone, or no bytes from the host: one quiet line', async () => {
-  expect((await draw('long.mp4', { tooLarge: 12 * 1024 * 1024 })).textContent).toBe(
+test('too large for the read shows centered fallback with Download; gone or no bytes stays quiet', async () => {
+  const big = await draw('long.mp4', { tooLarge: 12 * 1024 * 1024 })
+  expect(big.querySelector('.lx-file-fallback-note')?.textContent).toBe(
     'This file is too large to show here (12.0 MB).',
   )
+  expect(big.querySelector('button')?.textContent).toBe('Download')
   expect((await draw('a.png', { gone: true })).textContent).toBe('This file is no longer there.')
   expect((await draw('a.png', null)).querySelector('img')).toBeNull()
 })

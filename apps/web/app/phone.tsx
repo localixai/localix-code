@@ -9,9 +9,10 @@
  */
 import type { PhoneServer } from '@localix-code/contracts'
 import { consoleLog } from '@localix-code/runtime'
-import type { PageStore } from '@localix-code/ui'
+import type { PageStore, WaitingNotice } from '@localix-code/ui'
 import { cueOf, feelTouch, FirstScreen } from '@localix-code/ui'
 import type { ReactNode } from 'react'
+import { useEffect } from 'react'
 
 import { appAccount } from '../src/host/app-account.ts'
 import { APP_ACCOUNT } from '../src/host/account-place.ts'
@@ -99,15 +100,24 @@ export interface PhoneDeps {
   readonly haptics: boolean
   /** Watches an active machine store for reply/done/ask haptic cues. */
   readonly cues?: (store: PageStore) => () => void
+  /** Delivers waiting notices to Android's native NotificationManager when away. */
+  readonly notices?: ((now: readonly WaitingNotice[]) => void) | null
 }
 
 /** The phone's machines, once the shell said which servers it keeps and the account stood still. */
 const warn = (text: string) => consoleLog.warn(text)
 
+/** Disposes session-scoped phone listeners when the rendered window unmounts. */
+function Owned(props: { readonly dispose: () => void; readonly children: ReactNode }) {
+  useEffect(() => () => props.dispose(), [props.dispose])
+  return props.children
+}
+
 function setupPhoneAccount(
   deps: PhoneDeps,
   kept: ReturnType<typeof keptStore>,
   machines: Machines,
+  onSignOut: () => void,
 ) {
   let refreshComputers: (() => void) | null = null
   const account =
@@ -136,6 +146,7 @@ function setupPhoneAccount(
       const gone = activeScope
       activeScope = null
       refreshComputers = null
+      onSignOut()
       void machines.signedOut(gone)
     }
   })
@@ -144,7 +155,7 @@ function setupPhoneAccount(
     () =>
       void account
         ?.opened()
-        ?.session.refresh()
+        ?.session.refreshIfStale?.()
         .catch(() => undefined),
   )
   return {
@@ -163,19 +174,36 @@ export async function phoneWindow(deps: PhoneDeps): Promise<ReactNode> {
   feelInstalls(servers)
   const kept = keptStore(await deps.kept.read(), deps.kept, warn)
   const machines = new Machines()
+  let stopBuilt: (() => void) | null = null
+  const dropBuilt = () => {
+    const stop = stopBuilt
+    stopBuilt = null
+    stop?.()
+  }
+  const { account, scope, setRefresh } = setupPhoneAccount(deps, kept, machines, dropBuilt)
   followNetwork(window, machines)
   followDoubt(window, machines)
-  const { account, scope, setRefresh } = setupPhoneAccount(deps, kept, machines)
   const build = async (): Promise<ReactNode> => {
+    dropBuilt()
+    const cleanups: (() => void)[] = []
+    let disposed = false
+    const dispose = () => {
+      if (disposed) return
+      disposed = true
+      for (const stop of cleanups.splice(0)) stop()
+      if (stopBuilt === dispose) stopBuilt = null
+    }
+    stopBuilt = dispose
     const opened = account?.opened() ?? null
     const computers =
       opened === null
         ? null
         : phoneComputers(opened, {
-            wake: (again) => void followWake(window, again),
-            hidden: (stop) => void followHidden(window, stop),
+            wake: (again) => void cleanups.push(followWake(window, again)),
+            hidden: (stop) => void cleanups.push(followHidden(window, stop)),
             shown: () => pageShown(window),
           })
+    if (computers !== null) cleanups.push(computers.stop)
     setRefresh(computers ? () => void computers.refresh() : null)
     const reaches: Reaches = { servers, account, computers }
     const list = machinesNow(reaches)
@@ -185,22 +213,30 @@ export async function phoneWindow(deps: PhoneDeps): Promise<ReactNode> {
       storage: localStorage,
     })
     const shown = firstShown(run, reaches)
-    if (shown !== null) return shown
-    const app = await appSettings({
+    if (shown !== null) return <Owned dispose={dispose}>{shown}</Owned>
+    const settings = await appSettings({
       shell: deps.servers,
       browse: deps.browse,
       haptics: deps.haptics,
     })
-    if (run.kind === 'none' || list.length === 0)
-      return <PhoneNoMachine reaches={reaches} parts={noneParts(account)} app={app} />
-    return (
-      <LivePhoneMachine
-        reaches={reaches}
-        hub={{ machines, scope: scope() }}
-        app={app}
-        cues={deps.cues}
-      />
-    )
+    if (disposed) {
+      settings.dispose()
+      return null
+    }
+    cleanups.push(settings.dispose)
+    const node =
+      run.kind === 'none' || list.length === 0 ? (
+        <PhoneNoMachine reaches={reaches} parts={noneParts(account)} app={settings.app} />
+      ) : (
+        <LivePhoneMachine
+          reaches={reaches}
+          hub={{ machines, scope: scope() }}
+          app={settings.app}
+          cues={deps.cues}
+          notices={deps.notices}
+        />
+      )
+    return <Owned dispose={dispose}>{node}</Owned>
   }
   return account === null ? (
     build()

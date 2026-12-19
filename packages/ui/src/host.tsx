@@ -82,6 +82,11 @@ export function useHost(): UiHost {
   return host
 }
 
+/** The host when mounted inside a `HostProvider`, or null in isolated primitives/tests. */
+export function useOptionalHost(): UiHost | null {
+  return useContext(HostContext)
+}
+
 export function usePlace(): Place {
   return useContext(PlaceContext)
 }

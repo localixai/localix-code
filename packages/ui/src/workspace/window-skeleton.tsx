@@ -1,6 +1,6 @@
 /**
  * The window before its machine and account have answered: the window's own frame at its final
- * geometry (the bar, the side at its width, the panes, the foot; on a phone its top line), each
+ * geometry (the bar, the side at its width, the panes; on a phone its top line), each
  * part that waits for data drawn as the kit's skeleton. A host draws it as the page's first frame
  * where the person is most likely signed in (`docs/ui.md`, Waiting: structure first), so the
  * window that follows takes its place with nothing moving, never a sentence in the middle. The
@@ -29,7 +29,7 @@ function Crumbs({ at }: { readonly at: KeptPlace | null }) {
     )
   const names = [at.machine, at.project ?? 'No Project']
   return (
-    <nav className="lx-across lx-skeleton-crumbs" aria-label="Where you are" data-gives-way>
+    <nav className="lx-across lx-skeleton-crumbs" aria-label="Where you are">
       {names.map((name, index) => (
         <span key={index} className="lx-bar-step" data-here={index === 1 || undefined}>
           <span className="lx-bar-step-name">{name}</span>
@@ -130,12 +130,6 @@ export function WindowSkeleton(props: {
             {phone ? null : <Side width={props.side ?? SIDE} />}
             <Chat phone={phone} project={at === null || at.project !== null} />
           </div>
-          {phone ? null : (
-            <footer className="lx-work-foot">
-              <SkeletonBar width="6rem" height={8} />
-              <SkeletonBar width="5rem" height={8} />
-            </footer>
-          )}
         </div>
       </div>
     </div>

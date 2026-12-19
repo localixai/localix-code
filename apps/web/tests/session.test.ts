@@ -179,13 +179,38 @@ test('an error that says nothing of the grant keeps the session, each wait longe
   expect(s.clock.due?.at).toBe(s.clock.now + 5000)
 })
 
-test('two refreshes at once spend the refresh token once', async () => {
+test('two refreshes at once spend the refresh token once and notify once', async () => {
   const s = setUp()
   const session = await signedIn(s)
   const before = s.issuer.asked.length
   await Promise.all([session.refresh(), session.refresh(), session.refresh()])
   expect(s.issuer.asked.length - before).toBe(1)
-  expect(s.heard).not.toContain('ended')
+  expect(s.heard).toEqual(['refreshed'])
+})
+
+test('refreshIfStale skips fresh tokens and refreshes expired tokens after sleep', async () => {
+  const s = setUp()
+  const session = await signedIn(s)
+  const first = session.token()
+  const before = s.issuer.asked.length
+  // Still fresh before the scheduled refresh moment (540_000 ms): no network call.
+  s.clock.now = 120_000
+  await session.refreshIfStale()
+  expect(s.issuer.asked.length).toBe(before)
+  expect(session.token()).toBe(first)
+  expect(s.heard).toEqual([])
+  // Clock jumped past refreshAtMs during device sleep without firing the timer.
+  s.clock.now = 600_000
+  await Promise.all([session.refreshIfStale(), session.refreshIfStale()])
+  expect(s.issuer.asked.length).toBe(before + 1)
+  expect(session.token()).not.toBe(first)
+  expect(s.heard).toEqual(['refreshed'])
+  // After sign-out, refreshIfStale is a no-op.
+  await session.signOut()
+  const afterOut = s.issuer.asked.length
+  s.clock.now = 2_000_000
+  await session.refreshIfStale()
+  expect(s.issuer.asked.length).toBe(afterOut)
 })
 
 test('a reload with the issuer busy is out of reach, the token kept; gone, it is no session', async () => {

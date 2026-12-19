@@ -67,6 +67,7 @@ export type WorkspaceAnswers = Required<
     | 'file.open'
     | 'file.reveal'
     | 'ref.show'
+    | 'image.open'
     | 'changes.show'
     | 'changes.review'
     | 'branch.pick'
@@ -117,6 +118,8 @@ export function workspaceAnswers(deps: ShowsDeps): WorkspaceAnswers {
       const next = refAsk(intent.ref)
       if (next !== null) pathed(next)
     },
+    'image.open': (_view, intent) =>
+      ask({ kind: 'image', mime: intent.mime, data: intent.data, name: intent.name }),
     'changes.show': () => ask({ kind: 'git' }),
     // The branch chip opens the Git view with its branch row's menu open, to pick or make one;
     // the new chat's Review opens the view, its changes listed there to open one by one.

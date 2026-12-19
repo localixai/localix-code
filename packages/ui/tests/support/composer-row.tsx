@@ -3,7 +3,7 @@
  * a chat whose agent reports a mode, a model and its own settings as a real harness does, the
  * window on a computer it runs (Remote Access shown), and readers of what the row and its menu say.
  */
-import { act } from 'react'
+import { act, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 
@@ -136,19 +136,29 @@ const THIS: MachinesSlot = {
 
 const none = () => undefined
 
-export function row(options: readonly OptionView[]): ReactNode {
+function LiveRow({ options }: { readonly options: readonly OptionView[] }) {
+  const [open, setOpen] = useState(false)
   return (
     <Toolbar
       session={sessionOf(options)}
       harnesses={[]}
       settings={EMPTY_STATE.settings}
-      send={{ stop: false, ready: false, queues: false, sent: 0, press: none }}
+      stop={false}
+      ready={false}
+      queues={false}
+      sent={0}
+      press={none}
       mention={none}
       command={none}
-      model={{ open: false, setOpen: none }}
+      modelOpen={open}
+      setModelOpen={setOpen}
       restore={none}
     />
   )
+}
+
+export function row(options: readonly OptionView[]): ReactNode {
+  return <LiveRow options={options} />
 }
 
 export function draw(
@@ -160,7 +170,12 @@ export function draw(
   const posted: Intent[] = []
   const host = new Proxy({} as UiHost, {
     get: (_target, key) =>
-      key === 'post' ? (intent: Intent) => posted.push(intent) : () => undefined,
+      key === 'post'
+        ? (intent: Intent) => {
+            // Opening the unified model sheet refreshes agents in the background.
+            if (intent.type !== 'agents.refresh') posted.push(intent)
+          }
+        : () => undefined,
   })
   const element = document.createElement('div')
   document.body.append(element)
@@ -194,10 +209,12 @@ export const foot = (element: {
 export const control = (element: {
   querySelectorAll: Element['querySelectorAll']
 }): HTMLButtonElement => {
-  const found = foot(element).find((one) =>
-    one.getAttribute('aria-label')?.startsWith('Set how the agent works'),
+  const found = foot(element).find(
+    (one) =>
+      one.getAttribute('aria-label')?.startsWith('Model: ') ||
+      one.getAttribute('aria-label')?.startsWith('Set how the agent works'),
   )
-  if (found === undefined) throw new Error('no control for how the agent works')
+  if (found === undefined) throw new Error('no control for model and agent options')
   return found
 }
 

@@ -53,6 +53,7 @@ export interface CodeEditorProps {
 }
 
 const DARK = '(prefers-color-scheme: dark)'
+const NOOP = () => undefined
 
 interface EditorCallbacks {
   save: () => void
@@ -133,12 +134,17 @@ function acquireEditorEntry(args: {
   readonly first: string
   readonly dark: boolean
   readonly latest: { readonly current: CodeEditorProps }
+  readonly lastTyped: { current: string | null }
 }): KeptEditor {
-  const { path, name, first, dark, latest } = args
+  const { path, name, first, dark, latest, lastTyped } = args
+  const onType = (next: string) => {
+    lastTyped.current = next
+    latest.current.type(next)
+  }
   const existing = editorCache.get(path)
   if (existing) {
     existing.callbacks.save = () => latest.current.save()
-    existing.callbacks.type = (next) => latest.current.type(next)
+    existing.callbacks.type = onType
     existing.callbacks.select = (lines) => selected(path, lines)
     return existing
   }
@@ -147,7 +153,7 @@ function acquireEditorEntry(args: {
   const scheme = new Compartment()
   const callbacks: EditorCallbacks = {
     save: () => latest.current.save(),
-    type: (next) => latest.current.type(next),
+    type: onType,
     select: (lines) => selected(path, lines),
   }
   const extensions = extensionsFor(
@@ -177,17 +183,19 @@ export function CodeEditor(props: CodeEditorProps) {
   const { path, text } = props
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
+  const lastTyped = useRef<string | null>(null)
   // The handlers of the last draw, read when a key is pressed: the view is made once.
   const latest = useRef(props)
   latest.current = props
   useEffect(() => {
     const parent = host.current
     if (parent === null) return () => undefined
+    lastTyped.current = null
     const { text: first } = latest.current
     const name = path.split('/').at(-1) ?? path
     const system = matchMedia(DARK)
     const dark = () => pageDark(preferences(), system.matches)
-    const kept = acquireEditorEntry({ path, name, first, dark: dark(), latest })
+    const kept = acquireEditorEntry({ path, name, first, dark: dark(), latest, lastTyped })
     const made = new EditorView({ parent, state: kept.state })
     view.current = made
     const currentText = made.state.doc.toString()
@@ -208,9 +216,13 @@ export function CodeEditor(props: CodeEditorProps) {
     const unwatch = watchPreferences(follow)
     return () => {
       live = false
+      lastTyped.current = null
       kept.state = made.state
       kept.scrollTop = made.scrollDOM.scrollTop
       kept.scrollLeft = made.scrollDOM.scrollLeft
+      kept.callbacks.save = NOOP
+      kept.callbacks.type = NOOP
+      kept.callbacks.select = NOOP
       editorCache.set(path, kept)
       system.removeEventListener('change', follow)
       unwatch()
@@ -220,6 +232,11 @@ export function CodeEditor(props: CodeEditorProps) {
     }
   }, [path])
   useEffect(() => {
+    if (text === lastTyped.current) {
+      lastTyped.current = null
+      return
+    }
+    lastTyped.current = null
     const made = view.current
     if (made === null) return
     const now = made.state.doc.toString()

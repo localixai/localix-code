@@ -140,33 +140,33 @@ function Miniature(props: { readonly scheme: 'light' | 'dark'; readonly half?: b
 /** The terminals' font size: − and + by one, and two lines of a shell in the code font at it. */
 export function FontSize() {
   const size = useSyncExternalStore(watchFont, keptFont)
-  const sample = (
-    <span className="lx-pref-sample" aria-hidden="true" style={{ fontSize: `${size}px` }}>
-      <span className="lx-pref-sample-path">~/project</span>{' '}
-      <span className="lx-pref-sample-dim">$</span>
-      {' cargo test\nrunning 230 tests  '}
-      <span className="lx-pref-sample-path">ok</span>
-      {'  0O 1lI {}[]=> ->'}
-    </span>
-  )
   return (
-    <SettingsRow label="Terminal font size" hint={sample} inline>
-      <span className="lx-pref-control">
-        <Reset
-          shown={size !== FONT.first}
-          title="Terminal font size"
-          to={`${FONT.first} px`}
-          reset={() => keepFont(FONT.first)}
-        />
-        <Stepper
-          label="Terminal font size"
-          value={size}
-          says={`${size} px`}
-          least={FONT.least}
-          most={FONT.most}
-          set={keepFont}
-        />
-      </span>
-    </SettingsRow>
+    <div className="lx-pref-font-row">
+      <SettingsRow label="Terminal font size" inline>
+        <span className="lx-pref-control">
+          <Reset
+            shown={size !== FONT.first}
+            title="Terminal font size"
+            to={`${FONT.first} px`}
+            reset={() => keepFont(FONT.first)}
+          />
+          <Stepper
+            label="Terminal font size"
+            value={size}
+            says={`${size} px`}
+            least={FONT.least}
+            most={FONT.most}
+            set={keepFont}
+          />
+        </span>
+      </SettingsRow>
+      <pre className="lx-pref-sample" aria-hidden="true" style={{ fontSize: `${size}px` }}>
+        <span className="lx-pref-sample-path">~/project</span>{' '}
+        <span className="lx-pref-sample-dim">$</span>
+        {' cargo test\nrunning 230 tests  '}
+        <span className="lx-pref-sample-path">ok</span>
+        {'  0O 1lI {}[]=> ->'}
+      </pre>
+    </div>
   )
 }

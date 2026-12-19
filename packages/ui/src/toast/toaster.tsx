@@ -1,12 +1,13 @@
 /**
- * The one toast on the screen (`store.ts`): a short line at the bottom centre in a polite live
- * region, over the page, taking the pointer only where it is drawn. The sentence wraps and is
- * never cut, and it lies over what is there, moving nothing. It arrives on the settle spring, 16px
- * up from 94%, and only fades under reduced motion. Something done shows a check and leaves after
- * a glance; a calm failure an info glyph and leaves once read; a serious failure the warning glyph
- * in red, and stays until its close button. A timed toast draws its time as a line that pauses
- * while it is held. A finger throws it away (`swipe.ts`). Mounted once for every host, whatever
- * number of scopes a page draws (`Toasts`).
+ * The one toast on the screen (`store.ts`): a quiet notice docked at the bottom centre on desktop
+ * and at the top centre on phones in a polite live region, over the page, taking the pointer only
+ * where it is drawn. The sentence wraps and is never cut, and it lies over what is there, moving
+ * nothing. It arrives on the settle spring (dropping gently from above on phones, rising from
+ * below on desktop) from 94%, and only fades under reduced motion. Something done shows a check
+ * and leaves after a glance; a calm failure an info glyph and leaves once read; a serious failure
+ * the warning glyph in red, and stays until its close button. A timed toast draws its time as a
+ * line that pauses while it is held. A finger throws it away (`swipe.ts`). Mounted once for every
+ * host, whatever number of scopes a page draws (`Toasts`).
  */
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useId, useState, useSyncExternalStore } from 'react'
@@ -20,6 +21,7 @@ import { MOTION } from '../motion/transitions.ts'
 import { LEAVE_MS, useLeaveAfter } from './leave.ts'
 import type { Toast, ToastLook } from './store.ts'
 import { dismissToast, onToast, toastNow } from './store.ts'
+import type { ToastPlace } from './swipe.ts'
 import { useToastPlace, useToastSwipe } from './swipe.ts'
 
 /** What each look draws: its glyph and colour, and how long it stays (none: until closed). */
@@ -59,22 +61,30 @@ function ToastLine({ ms, held }: { readonly ms: number; readonly held: boolean }
   )
 }
 
+function toastMs(toast: Toast | null, look: Look | undefined): number | undefined {
+  if (look?.ms === undefined) return undefined
+  return toast?.action || toast?.detail ? Math.max(look.ms, LEAVE_MS.read) : look.ms
+}
+
 /** One toast: held while it is pointed at or focused, so it does not leave under the reader. */
 function ToastCard(props: {
   readonly toast: Toast
   readonly look: Look
+  readonly place: ToastPlace
   readonly held: boolean
   readonly hold: (on: boolean) => void
 }) {
-  const { toast, look, hold } = props
+  const { toast, look, place, hold } = props
+  const ms = toastMs(toast, look)
   const still = useReducedMotion() ?? false
-  const swipe = useToastSwipe(() => dismissToast(toast.id), still)
+  const swipe = useToastSwipe(() => dismissToast(toast.id), still, place)
+  const enterY = place === 'top' ? -14 : 16
   return (
     <div data-slot="toast-swipe" className="lx-toast-swipe" {...swipe}>
       <motion.div
         data-slot="toast"
         data-look={toast.look}
-        initial={still ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.94 }}
+        initial={still ? { opacity: 0 } : { opacity: 0, y: enterY, scale: 0.94 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         // It leaves quicker than it came, fade-only so dismissal feels crisp.
         exit={
@@ -94,9 +104,25 @@ function ToastCard(props: {
         <span className="lx-toast-glyph" aria-hidden="true">
           <Icon name={look.icon} size={15} />
         </span>
-        <span className="lx-toast-text">{toast.text}</span>
+        <span className="lx-toast-body" data-has-detail={toast.detail ? '' : undefined}>
+          <span className="lx-toast-text">{toast.text}</span>
+          {toast.detail ? <span className="lx-toast-detail">{toast.detail}</span> : null}
+        </span>
+        {toast.action ? (
+          <button
+            type="button"
+            className="lx-toast-action"
+            onClick={() => {
+              const run = toast.action?.run
+              dismissToast(toast.id)
+              run?.()
+            }}
+          >
+            {toast.action.label}
+          </button>
+        ) : null}
         <CloseToast id={toast.id} />
-        {look.ms === undefined ? null : <ToastLine ms={look.ms} held={props.held} />}
+        {ms === undefined ? null : <ToastLine ms={ms} held={props.held} />}
       </motion.div>
     </div>
   )
@@ -111,14 +137,14 @@ function Toaster() {
   // The toast held, by id: a new toast is never held by the old one's pointer.
   const [heldId, setHeldId] = useState<number>()
   const held = toast !== null && heldId === toast.id
-  useLeaveAfter(toast?.id, look?.ms, () => toast && dismissToast(toast.id), held)
-  const place = useToastPlace(toast?.id)
+  useLeaveAfter(toast?.id, toastMs(toast, look), () => toast && dismissToast(toast.id), held)
+  const place = useToastPlace()
   return createPortal(
     <div
       role={toast?.look === 'error' ? 'alert' : 'status'}
       aria-live={toast?.look === 'error' ? 'assertive' : 'polite'}
       data-toaster=""
-      style={place}
+      data-place={place}
       className="lx-toaster"
     >
       <AnimatePresence initial={false}>
@@ -127,6 +153,7 @@ function Toaster() {
             key={toast.id}
             toast={toast}
             look={look}
+            place={place}
             held={held}
             hold={(on) => setHeldId(on ? toast.id : undefined)}
           />

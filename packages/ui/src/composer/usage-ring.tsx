@@ -9,10 +9,11 @@
  */
 import type { UsageView } from '@localix-code/contracts'
 import { motion, useReducedMotion } from 'motion/react'
-import { useCallback, useRef, useState } from 'react'
+import { memo, useCallback, useRef, useState } from 'react'
 
 import { Popover } from '../controls/popover.tsx'
 import { useShowUsage } from '../home/history.tsx'
+import { useCoarse } from '../lib/screen.ts'
 import { contextShare } from '../lib/session-facts.ts'
 import { ringLevel } from '@localix-code/view'
 import { MOTION } from '../motion/transitions.ts'
@@ -71,9 +72,10 @@ export interface UsageRingProps {
   readonly compact?: (() => void) | null
 }
 
-export function UsageRing({ usage, compact = null }: UsageRingProps) {
+export const UsageRing = memo(function UsageRing({ usage, compact = null }: UsageRingProps) {
   const card = useCardOpen()
   const showUsage = useShowUsage()
+  const finger = useCoarse()
   const root = useRef<HTMLDivElement>(null)
   const share = contextShare(usage)
   const label = share === null ? 'Usage' : `${Math.round(share)}% context used`
@@ -81,6 +83,12 @@ export function UsageRing({ usage, compact = null }: UsageRingProps) {
     ? () => {
         card.close()
         compact()
+      }
+    : null
+  const onPlans = showUsage
+    ? () => {
+        card.close()
+        showUsage()
       }
     : null
   return (
@@ -93,7 +101,9 @@ export function UsageRing({ usage, compact = null }: UsageRingProps) {
         aria-haspopup="dialog"
         data-level={share === null ? undefined : ringLevel(share)}
         onClick={() => {
-          if (!showUsage) return card.toggle()
+          // Under a finger there is no hover: tapping opens this session's card with Plan Usage
+          // one tap away inside it. With a mouse, hover shows the card and click opens Plan Usage.
+          if (finger || !showUsage) return card.toggle()
           card.close()
           showUsage()
         }}
@@ -103,8 +113,8 @@ export function UsageRing({ usage, compact = null }: UsageRingProps) {
         <Ring share={share ?? 0} />
       </button>
       <Popover open={card.open} close={card.close} anchor={root} side="top" align="end">
-        <UsageCard usage={usage} share={share} compact={onCompact} />
+        <UsageCard usage={usage} share={share} compact={onCompact} openPlans={onPlans} />
       </Popover>
     </div>
   )
-}
+})

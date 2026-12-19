@@ -77,7 +77,11 @@ export function keptReads(
     slot.turn += 1
   }
   const dropAll = (): void => {
-    for (const slot of slots.values()) drop(slot)
+    for (const [key, slot] of slots) {
+      const idle = slot.flight === null
+      drop(slot)
+      if (idle) slots.delete(key)
+    }
   }
   const read = (method: string, params: unknown): Promise<unknown> => {
     const key = `${method} ${JSON.stringify(params)}`

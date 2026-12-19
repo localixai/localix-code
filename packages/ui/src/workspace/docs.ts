@@ -26,6 +26,8 @@ export type Doc =
   | { readonly kind: 'terminal'; readonly id: string }
   /** A turn's changes the chat showed (`compares.ts`): kept for this visit, not across a reload. */
   | { readonly kind: 'compare'; readonly id: string; readonly title: string }
+  /** An image opened from a chat chip (`images.ts`): kept for this visit, not across a reload. */
+  | { readonly kind: 'image'; readonly id: string; readonly title: string }
   /** The project's board: localixd's tasks of the workspace's folder (`board/`), open once. */
   | { readonly kind: 'board' }
   /** A web page in the in-app browser (`web/web-pages.ts`): its id, and the address it was last at,
@@ -61,6 +63,7 @@ export const pathOf = (doc: Doc): string | null =>
     diff: (d) => d.path,
     terminal: () => null,
     compare: () => null,
+    image: () => null,
     board: () => null,
     page: () => null,
   })
@@ -72,6 +75,7 @@ export const fileOf = (doc: Doc): string | null =>
     diff: () => null,
     terminal: () => null,
     compare: () => null,
+    image: () => null,
     board: () => null,
     page: () => null,
   })
@@ -83,6 +87,7 @@ export const terminalOf = (doc: Doc): string | null =>
     diff: () => null,
     terminal: (d) => d.id,
     compare: () => null,
+    image: () => null,
     board: () => null,
     page: () => null,
   })
@@ -94,17 +99,58 @@ export const pageOf = (doc: Doc): { readonly id: string; readonly url: string } 
     diff: () => null,
     terminal: () => null,
     compare: () => null,
+    image: () => null,
     board: () => null,
+    page: (d) => d,
+  })
+
+/** Normalizes slashes, collapses redundant segments, and strips a matching project `root` prefix
+ *  so absolute and project-relative paths for the same file share one tab key. */
+export function normalizeDocPath(path: string, root?: string): string {
+  let clean = path
+    .replaceAll('\\', '/')
+    .replace(/\/+/g, '/')
+    .replace(/(\/\.)+\//g, '/')
+  while (clean.startsWith('./')) clean = clean.slice(2)
+  if (root !== undefined && root !== '') {
+    const cleanRoot = root
+      .replaceAll('\\', '/')
+      .replace(/\/+/g, '/')
+      .replace(/(\/\.)+\//g, '/')
+      .replace(/\/+$/, '')
+    if (cleanRoot !== '' && clean.startsWith(`${cleanRoot}/`)) {
+      clean = clean.slice(cleanRoot.length + 1)
+      while (clean.startsWith('./')) clean = clean.slice(2)
+    }
+  }
+  return clean
+}
+
+const normalizedDoc = (doc: Doc): Doc =>
+  byKind<Doc>(doc, {
+    file: (d) => {
+      const path = normalizeDocPath(d.path)
+      return path === d.path ? d : { kind: 'file', path }
+    },
+    diff: (d) => {
+      const path = normalizeDocPath(d.path)
+      return path === d.path ? d : { kind: 'diff', path }
+    },
+    terminal: (d) => d,
+    compare: (d) => d,
+    image: (d) => d,
+    board: (d) => d,
     page: (d) => d,
   })
 
 /** A document's key, one per document: a file and its diff are two, a page is open once. */
 export const docKey = (doc: Doc): string =>
   byKind(doc, {
-    file: (d) => `f:${d.path}`,
-    diff: (d) => `d:${d.path}`,
+    file: (d) => `f:${normalizeDocPath(d.path)}`,
+    diff: (d) => `d:${normalizeDocPath(d.path)}`,
     terminal: (d) => `t:${d.id}`,
     compare: (d) => `c:${d.id}`,
+    image: (d) => `i:${d.id}`,
     board: () => 'b:board',
     page: (d) => `p:${d.id}`,
   })
@@ -115,9 +161,10 @@ export const frontOf = (now: WorkDocs): Doc | null =>
 
 /** `doc` brought to the front, added at the end when it is not open yet. */
 export function opened(now: WorkDocs, doc: Doc): WorkDocs {
-  const key = docKey(doc)
+  const next = normalizedDoc(doc)
+  const key = docKey(next)
   const there = now.docs.some((each) => docKey(each) === key)
-  const docs = there ? now.docs : [...now.docs, doc]
+  const docs = there ? now.docs : [...now.docs, next]
   return { ...now, docs, front: key, ...withSplits(focusedIn(now.splits, key)) }
 }
 
@@ -216,6 +263,7 @@ export function renamed(now: WorkDocs, from: string, to: string): WorkDocs {
       diff: (d) => ({ kind: 'diff', path: movedPath(d.path, from, to) }),
       terminal: (d) => d,
       compare: (d) => d,
+      image: (d) => d,
       board: (d) => d,
       page: (d) => d,
     })

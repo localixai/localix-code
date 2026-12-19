@@ -146,6 +146,47 @@
   font-size: var(--lx-text-xs);
 }
 
+/* Pending ask strip shown above the composer while the person finishes typing a message. */
+.lx-ask-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-height: var(--lx-space-7);
+  padding: var(--lx-space-1) var(--lx-space-3);
+  border-bottom: 1px solid var(--lx-line-soft);
+  color: var(--lx-warning);
+  font-size: var(--lx-text-xs);
+}
+
+.lx-ask-strip-icon {
+  flex: none;
+}
+
+.lx-ask-strip-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-ask-strip .lx-link-button {
+  flex: none;
+  margin-left: auto;
+  font-size: var(--lx-text-xs);
+}
+
+.lx-ask-defer {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--lx-space-1) var(--lx-space-3) 0;
+}
+
+.lx-ask-defer .lx-link-button {
+  font-size: var(--lx-text-xs);
+  color: var(--lx-fg-soft);
+}
+
 /* A question to the person, in the composer's place: the frame is the composer's own. */
 .lx-composer[data-instead] {
   border-color: var(--lx-line-strong);
@@ -156,12 +197,15 @@
   flex-direction: column;
   min-width: 0;
   max-height: min(45vh, 26rem);
+  max-height: min(45dvh, 26rem);
   padding: var(--lx-space-3) var(--lx-space-4) var(--lx-space-3);
+  overflow: hidden;
   outline: none;
 }
 
 .lx-ask-head {
   display: flex;
+  flex: none;
   align-items: center;
   gap: var(--lx-space-1);
   min-width: 0;
@@ -193,7 +237,10 @@
 }
 
 .lx-ask-title {
+  flex: none;
+  max-height: 4.5em;
   margin-top: var(--lx-space-1);
+  overflow-y: auto;
   font-size: var(--lx-text-md);
   font-weight: 600;
   line-height: 1.4;
@@ -202,6 +249,7 @@
 
 .lx-ask-body {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: var(--lx-space-2);
   min-height: 0;
@@ -234,13 +282,12 @@
 }
 
 .lx-ask-subject {
-  max-height: 140px;
   margin: 0;
   padding: var(--lx-space-2) var(--lx-space-3);
-  overflow: auto;
   border-radius: var(--lx-radius-2);
   background: var(--lx-code-bg);
   color: var(--lx-fg);
+  font-family: var(--lx-mono);
   font-size: var(--lx-text-xs);
   line-height: 1.5;
   white-space: pre-wrap;
@@ -296,6 +343,19 @@
   font-family: var(--lx-mono);
   font-size: var(--lx-text-xs);
   overflow-wrap: anywhere;
+}
+
+/* Decision rows pinned under the scrolling payload so they stay in reach on short viewports.
+   Never use a percentage of `.lx-ask` here: when the card has no body, a percentage caps the
+   intrinsic height and clips the choices themselves. */
+.lx-ask-choices {
+  flex: none;
+  max-height: min(14rem, 32dvh);
+  margin: var(--lx-space-2) calc(-1 * var(--lx-space-2)) 0;
+  padding: var(--lx-space-2) var(--lx-space-2) 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--lx-line-soft);
 }
 
 /* The answers, pinned under the body: what waits on the left, the choices on the right. Its rule

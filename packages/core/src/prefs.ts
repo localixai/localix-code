@@ -14,6 +14,7 @@ import {
   flagsOf,
   isFlagName,
   settingsOf,
+  withRecentMode,
   withRecentModel,
 } from '@localix-code/contracts'
 
@@ -81,6 +82,14 @@ export function noteModel(tx: Tx, value: string): void {
   const recent = tx.state.view.settings.recentModels
   if (recent[0] === value) return
   put(tx, PREFS.recentModels.key, withRecentModel(recent, value))
+}
+
+/** A mode picked for `harness`: kept per harness for every client. */
+export function noteMode(tx: Tx, harness: string, value: string): void {
+  if (!harness || !value) return
+  const recent = tx.state.view.settings.recentModes
+  if (recent[harness] === value) return
+  put(tx, PREFS.recentModes.key, withRecentMode(recent, harness, value))
 }
 
 /** A page flag set (`true`) or cleared (the key taken away, so an unset flag costs no key). */

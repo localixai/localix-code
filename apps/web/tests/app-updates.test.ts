@@ -18,6 +18,7 @@ const current = {
 function fakeShell(answers: Record<string, unknown>) {
   const heard = new Map<string, (payload: unknown) => void>()
   const calls: Array<{ command: string; args: unknown }> = []
+  let unlistened = 0
   const shell: UpdatesShell = {
     invoke: async (command, args) => {
       calls.push({ command, args })
@@ -25,10 +26,18 @@ function fakeShell(answers: Record<string, unknown>) {
     },
     listen: async (event, hear) => {
       heard.set(event, hear)
-      return () => undefined
+      return () => {
+        unlistened += 1
+        if (heard.get(event) === hear) heard.delete(event)
+      }
     },
   }
-  return { shell, calls, say: (event: string, payload: unknown) => heard.get(event)?.(payload) }
+  return {
+    shell,
+    calls,
+    unlistened: () => unlistened,
+    say: (event: string, payload: unknown) => heard.get(event)?.(payload),
+  }
 }
 
 test('the state loads with the app and follows its events', async () => {
@@ -78,4 +87,18 @@ test('each action asks the shell and takes its answer', async () => {
     'update_set_auto',
   ])
   expect(fake.calls.at(-1)?.args).toEqual({ on: false })
+})
+
+test('dispose unlistens update events and ignores subsequent notifications', async () => {
+  const fake = fakeShell({ update_state: current })
+  const updates = shellUpdates(fake.shell)
+  let told = 0
+  updates.subscribe(() => told++)
+  await updates.load()
+  expect(told).toBe(1)
+  updates.dispose()
+  expect(fake.unlistened()).toBe(1)
+  fake.say(UPDATE_EVENT, { ...current, version: '0.9.0' })
+  expect(told).toBe(1)
+  expect(updates.snapshot()?.version).toBe('0.4.0')
 })

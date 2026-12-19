@@ -56,14 +56,15 @@ export interface Asked {
 /** The ask, where it can be made: the layer drawn, else none (a browser). */
 let ask: ((url: string, at: Element | LinkBox | null) => void) | null = null
 /** What was last pressed, a chip's address being asked about where it was pressed. */
-let pressed: Element | null = null
+let pressed: WeakRef<Element> | null = null
 
 /** The address a chip, terminal or chat gives, asked about as a tapped link is; a browser opens a tab. */
 export function askAboutLink(url: string, at?: Element | LinkBox | null): void {
   const safe = outsideLink(url)
   if (safe === null) return
   if (ask !== null) {
-    const anchor = at !== undefined ? at : pressed?.isConnected === true ? pressed : null
+    const last = pressed?.deref() ?? null
+    const anchor = at !== undefined ? at : last?.isConnected === true ? last : null
     ask(safe, anchor)
   } else void globalThis.open?.(safe, '_blank', 'noopener,noreferrer')
 }
@@ -134,7 +135,7 @@ function LinkLayer({ actions }: { readonly actions: LinkActions }) {
     }
     ask = (url, at) => show(url, boxOf(at))
     const onPress = (event: PointerEvent) => {
-      pressed = event.target instanceof Element ? event.target : null
+      pressed = event.target instanceof Element ? new WeakRef(event.target) : null
     }
     const onClick = (event: MouseEvent): void => {
       const link = tappedLink(event.target)
@@ -155,6 +156,7 @@ function LinkLayer({ actions }: { readonly actions: LinkActions }) {
     return () => {
       document.removeEventListener('pointerdown', onPress, true)
       document.removeEventListener('click', onClick, true)
+      pressed = null
       ask = null
     }
   }, [actions])

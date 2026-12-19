@@ -70,6 +70,28 @@ function terminalBody(tx: Tx, session: SessionId, prior: readonly ToolBody[], id
   return shown ?? liveOf(tx, session)?.orphans[id] ?? blankTerminal(id)
 }
 
+/** Maximum parsed file patches retained per open session. */
+const MAX_PATCHES = 200
+
+function cappedPatches(
+  prior: Readonly<Record<string, PatchFile>>,
+  added: Readonly<Record<string, PatchFile>>,
+): Readonly<Record<string, PatchFile>> {
+  const next: Record<string, PatchFile> = { ...prior }
+  for (const [key, patch] of Object.entries(added)) {
+    delete next[key]
+    next[key] = patch
+  }
+  const keys = Object.keys(next)
+  if (keys.length <= MAX_PATCHES) return next
+  const kept: Record<string, PatchFile> = {}
+  for (const key of keys.slice(keys.length - MAX_PATCHES)) {
+    const patch = next[key]
+    if (patch !== undefined) kept[key] = patch
+  }
+  return kept
+}
+
 /** Bodies shown by the tool: terminals keep their output, patches and terminals are remembered. */
 function adopt(
   tx: Tx,
@@ -86,7 +108,7 @@ function adopt(
     return terminalBody(tx, session, prior, entry.terminal)
   })
   setLive(tx, session, (live) => ({
-    patches: { ...live.patches, ...patches },
+    patches: cappedPatches(live.patches, patches),
     terminals: { ...live.terminals, ...Object.fromEntries(terminals.map((id) => [id, tool])) },
     orphans: terminals.reduce((left, id) => without(left, id), live.orphans),
   }))

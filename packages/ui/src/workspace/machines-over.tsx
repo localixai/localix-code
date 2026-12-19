@@ -48,13 +48,20 @@ export function useMachineRows(props: CrumbsProps, view: ViewState | null): read
 /** Opens a machine's own page: the one in use's (`daemon`), another's by its id. */
 export function useMachineDetails(props: CrumbsProps): (row: MachineRow, current: boolean) => void {
   const places = usePlaces()
+  const closeDrawer = useCloseDrawer()
   return (row, current) => {
-    if (places === null) {
-      props.manageServers?.()
-      return
+    const open = () => {
+      if (places === null) {
+        props.manageServers?.()
+        return
+      }
+      places.page(current ? 'daemon' : 'machines')
+      if (!current) askMachine(row.id)
     }
-    places.page(current ? 'daemon' : 'machines')
-    if (!current) askMachine(row.id)
+    if (!closeDrawer) return open()
+    putPlacesOver(false)
+    closeDrawer()
+    afterBack(open)
   }
 }
 

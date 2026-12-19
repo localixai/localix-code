@@ -9,6 +9,7 @@ import type { BackgroundKind, SessionId, ToolItem } from '@localix-code/contract
 import { decodeOutput } from './bytes.ts'
 import type { Folds } from './fold-types.ts'
 import type { TerminalBody } from './state.ts'
+import { without } from './state.ts'
 import { blankTerminal, bounded, MAX_TERMINAL } from './tool-content.ts'
 import type { Tx } from './tx.ts'
 import { emit, findItem, liveOf, put, setLive } from './tx.ts'
@@ -31,9 +32,26 @@ function place(tx: Tx, session: SessionId, terminal: string): Place {
   return { tool, body: shown ?? live?.orphans[terminal] ?? blankTerminal(terminal) }
 }
 
+const MAX_ORPHANS = 64
+
+function boundedOrphans(
+  record: Readonly<Record<string, TerminalBody>>,
+): Readonly<Record<string, TerminalBody>> {
+  const keys = Object.keys(record)
+  if (keys.length <= MAX_ORPHANS) return record
+  const kept: Record<string, TerminalBody> = {}
+  for (const key of keys.slice(keys.length - MAX_ORPHANS)) {
+    const body = record[key]
+    if (body !== undefined) kept[key] = body
+  }
+  return kept
+}
+
 function store(tx: Tx, session: SessionId, { tool, body }: Place): void {
   if (!tool) {
-    return setLive(tx, session, (live) => ({ orphans: { ...live.orphans, [body.terminal]: body } }))
+    return setLive(tx, session, (live) => ({
+      orphans: boundedOrphans({ ...live.orphans, [body.terminal]: body }),
+    }))
   }
   const next = tool.body.map((entry) =>
     'terminal' in entry && entry.terminal === body.terminal ? body : entry,
@@ -52,8 +70,10 @@ interface Chunk {
 function read(tx: Tx, session: SessionId, { terminal, data, carry }: Chunk): string {
   const tails = liveOf(tx, session)?.tails ?? {}
   const { text, rest } = decodeOutput(data, carry ? (tails[terminal] ?? []) : [])
-  if (rest.length > 0 || terminal in tails) {
+  if (rest.length > 0) {
     setLive(tx, session, (live) => ({ tails: { ...live.tails, [terminal]: rest } }))
+  } else if (terminal in tails) {
+    setLive(tx, session, (live) => ({ tails: without(live.tails, terminal) }))
   }
   return text
 }
@@ -76,14 +96,24 @@ const TERMINAL_WORK: { readonly [K in BackgroundKind]: boolean } = {
   subagent: false,
 }
 
+function nextStoppable(
+  stoppable: Readonly<Record<string, boolean>>,
+  terminal: string,
+  capabilities: Obj | null,
+  exited: boolean,
+): Readonly<Record<string, boolean>> {
+  if (exited) return terminal in stoppable ? without(stoppable, terminal) : stoppable
+  if (capabilities) return { ...stoppable, [terminal]: 'cancel' in capabilities }
+  return stoppable
+}
+
 /** Whether it can be stopped alone, kept; an exit ends it as background work. */
 function work(tx: Tx, session: SessionId, terminal: string, update: Obj): void {
   const capabilities = child(update, 'capabilities')
   const exited = child(update, 'exitStatus') !== null
   setLive(tx, session, (live) => ({
-    stoppable: capabilities
-      ? { ...live.stoppable, [terminal]: 'cancel' in capabilities }
-      : live.stoppable,
+    stoppable: nextStoppable(live.stoppable, terminal, capabilities, exited),
+    tails: exited && terminal in live.tails ? without(live.tails, terminal) : live.tails,
     background: exited
       ? live.background.filter((entry) => !(entry.id === terminal && TERMINAL_WORK[entry.kind]))
       : live.background,

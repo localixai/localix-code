@@ -17,8 +17,8 @@ const ACCOUNT: readonly string[] = ['Settings', 'Localix Account']
 /** The model picker on Localix CLI, the agent the sign-in stories leave signed out. */
 const ON_LOCALIX_CLI: readonly string[] = ['Model:', 'Localix CLI']
 
-/** Remote Access is a page of the agent's options, opened from the composer's row. */
-const REMOTE: readonly string[] = ['Set how the agent works']
+/** Remote Access is a page of the agent's options inside the unified model sheet. */
+const REMOTE: readonly string[] = ['Model:']
 
 /** A story whose name alone would not show its state (owner 2026-12-14: «провалидировать
  *  полностью»: a frame showed its neighbour's state), or whose name reads badly as words. */

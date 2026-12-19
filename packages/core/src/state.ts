@@ -149,6 +149,22 @@ export type Tag =
 
 export type TerminalBody = Extract<ToolBody, { kind: 'terminal' }>
 
+/** One `session/update` held while a session replays, folded atomically when replay ends. */
+export interface BufferedUpdate {
+  readonly update: Readonly<Record<string, unknown>>
+  readonly at: number | null
+  readonly cursor: string | null
+  readonly params: Readonly<Record<string, unknown>> | null
+  /** Subagent session id when the update arrived on a child session; null for the chat itself. */
+  readonly subagent: string | null
+}
+
+/** A mode explicitly chosen by the person for a session, kept across reconnects. */
+interface ChosenMode {
+  readonly option: string
+  readonly value: string
+}
+
 /** What the core keeps of an open session beside its view. */
 export interface Live {
   readonly cwd: string
@@ -192,6 +208,14 @@ export interface Live {
   readonly held: Held | null
   /** The person's message coming in now, as the agent said it: its chips are read from it. */
   readonly said: { readonly id: ItemId; readonly parts: readonly PromptPart[] } | null
+  /** Updates buffered while `open !== 'live'`, folded in one pass when replay completes. */
+  readonly replayBuffer: readonly BufferedUpdate[]
+  /** Child subagent session ids announced inside `replayBuffer`, so their updates buffer too. */
+  readonly replayChildren: readonly string[]
+  /** When true, the next replay commit folds onto a fresh blank view instead of existing items. */
+  readonly replayReset: boolean
+  /** Mode explicitly picked on this session, re-applied if a resume resets it. */
+  readonly chosenMode: ChosenMode | null
 }
 
 /** Part `index` of the prompt `key` held in `session`, waiting for a chat's text. */
@@ -404,6 +428,10 @@ export function newLive(cwd: string): Live {
     stoppable: {},
     held: null,
     said: null,
+    replayBuffer: [],
+    replayChildren: [],
+    replayReset: false,
+    chosenMode: null,
   }
 }
 

@@ -56,6 +56,64 @@ pub struct Installed {
     pub message: Option<String>,
 }
 
+/// What Kotlin answers once a download is published to the device's Downloads folder.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SavedDownload {
+    /// Final unique filename in Downloads.
+    pub name: String,
+    /// `content://` or `file://` URI for Open / Share.
+    pub uri: String,
+    /// MIME type used when launching a viewer or share sheet.
+    pub mime: String,
+    /// Human-readable folder label (e.g. `Downloads/Localix Code`).
+    pub place: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct DownloadId {
+    id: String,
+}
+
+#[derive(Debug, Serialize)]
+struct DownloadBegin<'a> {
+    name: &'a str,
+    mime: &'a str,
+}
+
+#[derive(Debug, Serialize)]
+struct DownloadWrite<'a> {
+    id: &'a str,
+    data: &'a str,
+}
+
+#[derive(Debug, Serialize)]
+struct DownloadRef<'a> {
+    id: &'a str,
+}
+
+#[derive(Debug, Serialize)]
+struct DownloadOpen<'a> {
+    uri: &'a str,
+    mime: &'a str,
+    name: &'a str,
+}
+
+#[derive(Serialize)]
+struct NoticeListen {
+    events: tauri::ipc::Channel<serde_json::Value>,
+}
+
+#[derive(Debug, Serialize)]
+struct NoticeSync<'a> {
+    now: &'a [crate::notices::Notice],
+}
+
+#[derive(Debug, Deserialize)]
+struct NoticeSyncReply {
+    #[serde(default)]
+    listening: bool,
+}
+
 /// The Kotlin side, kept in the app's state as the plugin loads (`crate::init`).
 pub struct Bridge<R: Runtime>(pub(crate) PluginHandle<R>);
 
@@ -125,5 +183,74 @@ impl<R: Runtime> Bridge<R> {
     /// Hands the APK at `path` to Android's installer and waits until it asks the person or fails.
     pub fn install_apk(&self, path: &str) -> Result<Installed, BridgeError> {
         self.0.run_mobile_plugin("installApk", Apk { path })
+    }
+
+    /// Starts a streaming save into Android Downloads and returns its session id.
+    pub fn download_begin(&self, name: &str, mime: &str) -> Result<String, BridgeError> {
+        Ok(self
+            .0
+            .run_mobile_plugin::<DownloadId>("downloadBegin", DownloadBegin { name, mime })?
+            .id)
+    }
+
+    /// Appends one Base64-encoded chunk to an open download session.
+    pub fn download_write(&self, id: &str, data: &str) -> Result<(), BridgeError> {
+        self.0
+            .run_mobile_plugin::<serde_json::Value>("downloadWrite", DownloadWrite { id, data })?;
+        Ok(())
+    }
+
+    /// Finalizes a download session so it becomes visible in Files.
+    pub fn download_finish(&self, id: &str) -> Result<SavedDownload, BridgeError> {
+        self.0
+            .run_mobile_plugin("downloadFinish", DownloadRef { id })
+    }
+
+    /// Cancels an open download session and removes its pending row or partial file.
+    pub fn download_abort(&self, id: &str) -> Result<(), BridgeError> {
+        self.0
+            .run_mobile_plugin::<serde_json::Value>("downloadAbort", DownloadRef { id })?;
+        Ok(())
+    }
+
+    /// Opens a saved download URI with the device's viewer or installer.
+    pub fn download_open(&self, uri: &str, mime: &str) -> Result<(), BridgeError> {
+        self.0.run_mobile_plugin::<serde_json::Value>(
+            "downloadOpen",
+            DownloadOpen {
+                uri,
+                mime,
+                name: "",
+            },
+        )?;
+        Ok(())
+    }
+
+    /// Hands a saved download URI to Android's Share sheet.
+    pub fn download_share(&self, uri: &str, mime: &str, name: &str) -> Result<(), BridgeError> {
+        self.0.run_mobile_plugin::<serde_json::Value>(
+            "downloadShare",
+            DownloadOpen { uri, mime, name },
+        )?;
+        Ok(())
+    }
+
+    /// Registers the channel Kotlin uses to deliver notification taps back to Rust.
+    pub fn listen_notices(
+        &self,
+        events: tauri::ipc::Channel<serde_json::Value>,
+    ) -> Result<(), BridgeError> {
+        self.0
+            .run_mobile_plugin::<serde_json::Value>("noticeListen", NoticeListen { events })?;
+        Ok(())
+    }
+
+    /// Syncs the page's waiting notices with Android's native notification manager and reports
+    /// whether Kotlin currently has a tap channel attached.
+    pub fn sync_notices(&self, now: &[crate::notices::Notice]) -> Result<bool, BridgeError> {
+        Ok(self
+            .0
+            .run_mobile_plugin::<NoticeSyncReply>("notices", NoticeSync { now })?
+            .listening)
     }
 }

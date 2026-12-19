@@ -132,6 +132,10 @@ export class AccountSession {
   private access = ''
   private live = true
   private cancel: () => void = () => undefined
+  /** Moment (ms on `deps.now`'s clock) when the current access token should be refreshed. */
+  private refreshAtMs = 0
+  /** Single in-flight refresh promise shared across concurrent callers. */
+  private inFlight: Promise<void> | null = null
   /** How many refreshes in a row did not go: each waits longer before the next. */
   private missed = 0
   private constructor(
@@ -198,8 +202,29 @@ export class AccountSession {
     return this.access
   }
 
-  /** Asks a new token now; the session ends only when the issuer says the grant is gone. */
-  async refresh(): Promise<void> {
+  /** Asks a new token now; the session ends only when the issuer says the grant is gone.
+   *  Concurrent callers share one in-flight request so rotating refresh tokens are never spent
+   *  twice. */
+  refresh(): Promise<void> {
+    if (!this.live) return Promise.resolve()
+    if (this.inFlight !== null) return this.inFlight
+    const run = this.refreshOnce().finally(() => {
+      if (this.inFlight === run) this.inFlight = null
+    })
+    this.inFlight = run
+    return run
+  }
+
+  /** Refreshes only when no access token is held, a refresh is already under way, or the
+   *  scheduled refresh moment has passed (e.g. after device sleep paused timers). */
+  refreshIfStale(): Promise<void> {
+    if (!this.live) return Promise.resolve()
+    if (this.inFlight !== null) return this.inFlight
+    if (this.access === '' || this.deps.now() >= this.refreshAtMs) return this.refresh()
+    return Promise.resolve()
+  }
+
+  private async refreshOnce(): Promise<void> {
     if (!this.live) return
     // An issuer out of reach is an answer of its own: tried again later, the session kept.
     const answer = await relayToken(this.deps).catch((): TokenAnswer => null)
@@ -230,8 +255,9 @@ export class AccountSession {
 
   private took(access: string, expiresIn: number): void {
     this.access = access
+    this.refreshAtMs = refreshAt(this.deps.now(), expiresIn)
     this.cancel()
-    this.cancel = this.deps.at(refreshAt(this.deps.now(), expiresIn), () => void this.refresh())
+    this.cancel = this.deps.at(this.refreshAtMs, () => void this.refresh())
   }
 
   /** One more try, after a wait that doubles with each miss (5 s to 5 min): never at once, so

@@ -219,23 +219,25 @@ export function Menu(props: MenuProps) {
         'aria-expanded': open,
         onClick: () => setOpen((value) => !value),
       })}
-      {sheet ? (
-        <Drawer open={open} close={close} title={props.label} fit>
-          <MenuPanel props={props} choose={choose} shut={shut} />
-        </Drawer>
-      ) : (
-        <Popover
-          open={open}
-          close={close}
-          onEscape={shut}
-          anchor={root}
-          side={side}
-          align={align}
-          fixed={props.fixed}
-        >
-          <MenuPanel props={props} choose={choose} shut={shut} />
-        </Popover>
-      )}
+      {open ? (
+        sheet ? (
+          <Drawer open={open} close={close} title={props.label} head={{}} fit>
+            <MenuPanel props={props} choose={choose} shut={shut} />
+          </Drawer>
+        ) : (
+          <Popover
+            open={open}
+            close={close}
+            onEscape={shut}
+            anchor={root}
+            side={side}
+            align={align}
+            fixed={props.fixed}
+          >
+            <MenuPanel props={props} choose={choose} shut={shut} />
+          </Popover>
+        )
+      ) : null}
     </div>
   )
 }

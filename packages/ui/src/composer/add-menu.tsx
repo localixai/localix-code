@@ -4,7 +4,7 @@
  * where the host has one, else an `@` at the caret with its list; Attach Files or Photos… where
  * the host attaches from disk; Use a Command writes `/` at the start and opens the commands.
  */
-import { useState } from 'react'
+import { memo, useState } from 'react'
 
 import { useCan } from '../abilities.tsx'
 import { Menu } from '../controls/menu.tsx'
@@ -27,7 +27,7 @@ export interface AddMenuProps {
   readonly command: () => void
 }
 
-export function AddMenu({ mention, command }: AddMenuProps) {
+export const AddMenu = memo(function AddMenu({ mention, command }: AddMenuProps) {
   const host = useHost()
   const picks = useCan('context.pick')
   const attach = useCan('attach')
@@ -92,4 +92,4 @@ export function AddMenu({ mention, command }: AddMenuProps) {
       )}
     />
   )
-}
+})

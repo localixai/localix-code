@@ -16,6 +16,22 @@ const CONFLICT = -32010
 const DOWNLOAD_CHUNK_BYTES = 2 * 1024 * 1024
 /** Upper bound (128 MiB) on remote browser downloads held in memory before handing to a Blob. */
 const MAX_DOWNLOAD_BYTES = 128 * 1024 * 1024
+/** Upper bound (512 MiB) when streaming slices straight to the host's native file saver. */
+const MAX_STREAM_BYTES = 512 * 1024 * 1024
+
+/** Writes base64 file chunks straight to disk on a native shell without buffering in JS memory. */
+interface DownloadSink {
+  readonly begin: (size: number) => Promise<void>
+  readonly write: (chunkBase64: string) => Promise<void>
+  readonly finish: () => Promise<void>
+  readonly abort: () => Promise<void>
+}
+
+/** Optional hooks for download progress and native streaming writes. */
+export interface DownloadHooks {
+  readonly onProgress?: (done: number, total: number) => void
+  readonly sink?: DownloadSink
+}
 
 /** A file opened: its text and hash, gone from the disk, or why it has no text to show. */
 export type Opened =
@@ -23,10 +39,11 @@ export type Opened =
   | { readonly gone: true }
   | { readonly note: string }
 
-/** A file's bytes, for a picture, a film or a sound: the bytes, its size past the read's limit
- * (localixd sends no bytes then), gone, or why it was not read. */
+/** A file's bytes, for a picture, a film or a sound: the bytes, streamed byte count, its size
+ * past the read's limit (localixd sends no bytes then), gone, or why it was not read. */
 export type Bytes =
   | { readonly data: Uint8Array }
+  | { readonly streamed: number }
   | { readonly tooLarge: number }
   | { readonly gone: true }
   | { readonly note: string }
@@ -93,34 +110,133 @@ export function fileTarget(
   return { root: slash <= 0 ? '/' : clean.slice(0, slash), path: clean.slice(slash + 1) }
 }
 
-/** Reads a file larger than localixd's 4 MiB whole-read cap in slices, failing cleanly if the
- *  file changes mid-download. */
-async function readSlices(
-  request: Request,
-  target: { readonly root: string; readonly path: string },
-  size: number,
-  modified: number,
-): Promise<Bytes> {
-  const out = new Uint8Array(size)
-  let offset = 0
-  while (offset < size) {
-    const length = Math.min(DOWNLOAD_CHUNK_BYTES, size - offset)
-    const slice = await request('_ai.localix/files/read', {
-      ...target,
-      bytes: true,
-      offset,
-      length,
-    })
-    if (slice.size !== size || slice.modified !== modified) {
-      return { note: 'This file changed while downloading. Try again.' }
-    }
-    if (slice.data === undefined) return { note: NOTES.binary }
-    const chunk = decoded(slice.data)
-    if (chunk.length === 0) break
-    out.set(chunk.subarray(0, size - offset), offset)
-    offset += chunk.length
+interface SliceRead {
+  readonly request: Request
+  readonly target: { readonly root: string; readonly path: string }
+  readonly size: number
+  readonly modified: number
+  readonly hooks?: DownloadHooks | undefined
+}
+
+async function abortQuietly(sink: DownloadSink | undefined, begun: boolean): Promise<void> {
+  if (begun && sink !== undefined) await sink.abort().catch(() => undefined)
+}
+
+interface ChunkWrite {
+  readonly sink: DownloadSink | undefined
+  readonly out: Uint8Array | null
+  readonly data: string
+  readonly offset: number
+  readonly size: number
+  readonly length: number
+}
+
+async function writeChunk(chunk: ChunkWrite): Promise<number> {
+  if (chunk.sink !== undefined) {
+    await chunk.sink.write(chunk.data)
+    return Math.min(chunk.size, chunk.offset + chunk.length)
   }
-  return { data: out }
+  const bytes = decoded(chunk.data)
+  if (bytes.length === 0) return chunk.offset
+  chunk.out?.set(bytes.subarray(0, chunk.size - chunk.offset), chunk.offset)
+  return chunk.offset + bytes.length
+}
+
+function sliceProblem(
+  slice: { readonly size: number; readonly modified: number; readonly data?: string },
+  expected: { readonly size: number; readonly modified: number },
+): string | null {
+  if (slice.size !== expected.size || slice.modified !== expected.modified) {
+    return 'This file changed while downloading. Try again.'
+  }
+  return slice.data === undefined ? NOTES.binary : null
+}
+
+/** Reads a file larger than localixd's 4 MiB whole-read cap in slices, failing cleanly if the
+ *  file changes mid-download. Streams straight into `hooks.sink` when provided. */
+async function readSlices(ask: SliceRead): Promise<Bytes> {
+  const { request, target, size, modified, hooks } = ask
+  const sink = hooks?.sink
+  const out = sink === undefined ? new Uint8Array(size) : null
+  let begun = false
+  let offset = 0
+  try {
+    if (sink !== undefined) {
+      await sink.begin(size)
+      begun = true
+    }
+    hooks?.onProgress?.(0, size)
+    while (offset < size) {
+      const length = Math.min(DOWNLOAD_CHUNK_BYTES, size - offset)
+      const slice = await request('_ai.localix/files/read', {
+        ...target,
+        bytes: true,
+        offset,
+        length,
+      })
+      const problem = sliceProblem(slice, { size, modified })
+      if (problem !== null) {
+        await abortQuietly(sink, begun)
+        return { note: problem }
+      }
+      const next = await writeChunk({ sink, out, data: slice.data ?? '', offset, size, length })
+      if (next === offset) break
+      offset = next
+      hooks?.onProgress?.(offset, size)
+    }
+    if (sink !== undefined) {
+      await sink.finish()
+      return { streamed: offset }
+    }
+    return { data: out ?? new Uint8Array(0) }
+  } catch (error) {
+    await abortQuietly(sink, begun)
+    throw error
+  }
+}
+
+/** Streams a single whole-file read straight into `sink`, cleaning up on write errors. */
+async function writeWhole(sink: DownloadSink, data: string, size: number): Promise<Bytes> {
+  let begun = false
+  try {
+    await sink.begin(size)
+    begun = true
+    await sink.write(data)
+    await sink.finish()
+    return { streamed: size }
+  } catch (error) {
+    await abortQuietly(sink, begun)
+    throw error
+  }
+}
+
+async function downloadEntry(
+  request: Request,
+  root: string,
+  path: string,
+  hooks?: DownloadHooks,
+): Promise<Bytes> {
+  try {
+    const target = fileTarget(root, path)
+    const read = await request('_ai.localix/files/read', { ...target, bytes: true })
+    if (read.data !== undefined) {
+      if (hooks?.sink !== undefined) {
+        hooks.onProgress?.(0, read.size)
+        const streamed = await writeWhole(hooks.sink, read.data, read.size)
+        hooks.onProgress?.(read.size, read.size)
+        return streamed
+      }
+      hooks?.onProgress?.(read.size, read.size)
+      return { data: decoded(read.data) }
+    }
+    if (!read.tooLarge) return { note: NOTES.binary }
+    const limit = hooks?.sink !== undefined ? MAX_STREAM_BYTES : MAX_DOWNLOAD_BYTES
+    if (read.size > limit) return { tooLarge: read.size }
+    return await readSlices({ request, target, size: read.size, modified: read.modified, hooks })
+  } catch (error) {
+    if (kindOf(error) === 'missing') return { gone: true }
+    return { note: `This file could not be read: ${sayWhy(error)}` }
+  }
 }
 
 export function filesOf(request: Request, root: string) {
@@ -151,19 +267,8 @@ export function filesOf(request: Request, root: string) {
         return { note: `This file could not be read: ${sayWhy(error)}` }
       }
     },
-    download: async (path: string): Promise<Bytes> => {
-      try {
-        const target = fileTarget(root, path)
-        const read = await request('_ai.localix/files/read', { ...target, bytes: true })
-        if (read.data !== undefined) return { data: decoded(read.data) }
-        if (!read.tooLarge) return { note: NOTES.binary }
-        if (read.size > MAX_DOWNLOAD_BYTES) return { tooLarge: read.size }
-        return await readSlices(request, target, read.size, read.modified)
-      } catch (error) {
-        if (kindOf(error) === 'missing') return { gone: true }
-        return { note: `This file could not be read: ${sayWhy(error)}` }
-      }
-    },
+    download: (path: string, hooks?: DownloadHooks): Promise<Bytes> =>
+      downloadEntry(request, root, path, hooks),
     save: async (path: string, text: string, base: string | null): Promise<Saved> => {
       try {
         const kept = await request('_ai.localix/files/write', {

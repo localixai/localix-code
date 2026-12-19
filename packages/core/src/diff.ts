@@ -5,19 +5,60 @@
  * running, or a permission open on it) applied. When a patch no longer applies, the first
  * patch's own old lines and the last one's new lines are shown instead.
  */
-import type { CoreIntent } from '@localix-code/contracts'
+import type { CoreIntent, DiffFile } from '@localix-code/contracts'
 
 import { baseName } from './content.ts'
 import { readFile } from './reads.ts'
-import type { FileChange, Step } from './state.ts'
+import type { Sides } from './steps.ts'
 import { sides, span, stepsOf, toolTitle } from './steps.ts'
+import type { FileChange, Step } from './state.ts'
 import type { Tx } from './tx.ts'
 import { effect, log } from './tx.ts'
+
+const hunkText = (
+  file: DiffFile,
+  keep: (line: DiffFile['hunks'][number]['lines'][number]) => boolean,
+): string =>
+  file.hunks
+    .flatMap((hunk) => hunk.lines)
+    .filter(keep)
+    .map((line) => `${line.text}\n`)
+    .join('')
+
+/** Fallback sides from diff hunks already shown on tool items when `live.patches` has none. */
+function bodySides(tx: Tx, change: FileChange): Sides | null {
+  const items = tx.state.view.open[change.session]?.items ?? []
+  const files: DiffFile[] = []
+  for (const id of change.tools) {
+    const item = items.find((each) => each.id === id)
+    if (!item || !('body' in item)) continue
+    for (const body of item.body) {
+      if (!('files' in body)) continue
+      for (const file of body.files) {
+        if (file.path === change.path && file.hunks.length > 0) files.push(file)
+      }
+    }
+  }
+  const first = files.at(0)
+  const last = files.at(-1)
+  if (!first || !last) return null
+  return {
+    before: hunkText(first, (line) => line.old !== null),
+    after: hunkText(last, (line) => line.new !== null),
+  }
+}
 
 export function onDiffOpen(tx: Tx, intent: Extract<CoreIntent, { type: 'diff.open' }>): void {
   const change: FileChange = { session: intent.session, path: intent.path, tools: intent.tools }
   if (stepsOf(tx, change).length === 0) {
-    return log(tx, 'info', `no patch of ${intent.path} to show in a diff`)
+    const fallback = bodySides(tx, change)
+    if (fallback === null) return log(tx, 'info', `no patch of ${intent.path} to show in a diff`)
+    return effect(tx, {
+      kind: 'diff',
+      path: change.path,
+      title: baseName(change.path),
+      ...fallback,
+    })
   }
   readFile(tx, intent.path, { kind: 'diff', ...change })
 }

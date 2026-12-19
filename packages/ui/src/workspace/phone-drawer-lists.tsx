@@ -67,8 +67,8 @@ export function DrawerChats(props: {
         // No project open: the sessions of every project, each with its folder's name.
         folders={folder === '' ? [] : [folder]}
         open={(row) => {
+          store.host.navigate({ kind: 'session', session: row.id })
           close()
-          afterBack(() => store.host.navigate({ kind: 'session', session: row.id }))
         }}
         start={null}
         held

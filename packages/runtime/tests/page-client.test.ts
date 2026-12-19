@@ -96,7 +96,7 @@ describe('the page client', () => {
     })
     await turns(40)
     expect(connects).toBe(1)
-    expect(text()).toContain('sign in to connect again')
+    expect(text()).toContain('Refreshing connection…')
     page.hostEvent({ kind: 'network', online: true })
     await turns(40)
     expect(connects).toBe(1)

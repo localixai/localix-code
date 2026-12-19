@@ -36,7 +36,10 @@ export function AddSheet(props: AddSheetProps) {
   const prefix = useId()
   return (
     <Drawer open={open} close={close} title="Add to the message" fit>
-      <div className="lx-menu-panel">
+      <div className="lx-menu-panel lx-add-sheet">
+        <div className="lx-add-head" aria-hidden="true">
+          <span className="lx-add-title">Add to the message</span>
+        </div>
         {canAttach ? (
           <div className="lx-add-media" role="group" aria-label="Attach">
             {MEDIA_CARDS.map((card) => (
@@ -51,7 +54,9 @@ export function AddSheet(props: AddSheetProps) {
                   close()
                 }}
               >
-                <Icon name={card.icon} size={20} />
+                <span className="lx-add-card-icon" aria-hidden="true">
+                  <Icon name={card.icon} size={18} />
+                </span>
                 <span className="lx-add-card-label">{card.label}</span>
               </button>
             ))}
@@ -59,8 +64,36 @@ export function AddSheet(props: AddSheetProps) {
         ) : null}
         <OptionList
           entries={[
-            { id: 'context', label: 'Add Context…', detail: '@' },
-            { id: 'command', label: 'Use a Command', detail: '/' },
+            {
+              id: 'context',
+              lead: (
+                <span className="lx-add-glyph" aria-hidden="true">
+                  <Icon name="at" size={16} />
+                </span>
+              ),
+              label: 'Add Context…',
+              detail: (
+                <span className="lx-add-trail">
+                  <span className="lx-add-key">@</span>
+                  <Icon name="chevron-right" size={14} />
+                </span>
+              ),
+            },
+            {
+              id: 'command',
+              lead: (
+                <span className="lx-add-glyph" aria-hidden="true">
+                  <Icon name="slash" size={16} />
+                </span>
+              ),
+              label: 'Use a Command',
+              detail: (
+                <span className="lx-add-trail">
+                  <span className="lx-add-key">/</span>
+                  <Icon name="chevron-right" size={14} />
+                </span>
+              ),
+            },
           ]}
           active={-1}
           setActive={() => undefined}

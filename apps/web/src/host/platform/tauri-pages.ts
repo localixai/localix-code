@@ -88,6 +88,7 @@ export function tauriPages(shell: PagesShell): WebPages {
     void call(command, args).catch(() => undefined)
   const hearers: { readonly [K in Told['kind']]: (told: Extract<Told, { kind: K }>) => void } = {
     state: ({ id, state }) => {
+      if (!opened.has(id)) return
       states.set(id, state)
       for (const follower of followers.get(id) ?? []) follower(state)
     },
@@ -122,7 +123,10 @@ export function tauriPages(shell: PagesShell): WebPages {
       own.add(heard)
       const now = states.get(id)
       if (now !== undefined) heard(now)
-      return () => void own.delete(heard)
+      return () => {
+        own.delete(heard)
+        if (own.size === 0 && followers.get(id) === own) followers.delete(id)
+      }
     },
     find: (id, find: FindAsk) => {
       asks += 1

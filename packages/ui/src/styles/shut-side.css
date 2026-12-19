@@ -1,19 +1,26 @@
-/* The side shut, as the app's rail: 52px wide, its button where the side's was, a 32px tile for
-   the chat and each tab (the one in front filled, the one pointed at lit, a press sinking it),
-   the account's picture at the foot. */
+/* The side shut: a calm icon rail (48px desktop, 60px touch) with uniform 32px / 44px tiles,
+   top sidebar toggle, middle section jumps and Terminal, and Settings right above the account
+   picture at the foot. */
 .lx-shut-side {
   position: relative;
   display: flex;
   flex: none;
   flex-direction: column;
   align-items: center;
-  gap: var(--lx-space-3);
-  width: calc(var(--lx-space-8) + var(--lx-space-6));
+  gap: var(--lx-space-2);
+  width: calc(var(--lx-space-8) + var(--lx-space-5));
   padding: var(--lx-space-1) 0 var(--lx-space-3);
   border-right: 1px solid var(--lx-line);
 }
 
-.lx-shut-tabs {
+.lx-shut-rule {
+  flex: none;
+  width: var(--lx-space-5);
+  height: 1px;
+  background: var(--lx-line);
+}
+
+.lx-shut-nav {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -24,14 +31,23 @@
   scrollbar-width: none;
 }
 
+.lx-shut-foot {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--lx-space-1);
+}
+
 .lx-shut-tile {
   display: grid;
   flex: none;
   place-items: center;
   width: var(--lx-space-8);
   height: var(--lx-space-8);
+  padding: 0;
   border: 0;
-  border-radius: var(--lx-radius-3);
+  border-radius: var(--lx-radius-2);
   background: transparent;
   color: var(--lx-fg-soft);
   transition:
@@ -50,15 +66,55 @@
 .lx-shut-tile[data-on] {
   background: var(--lx-veil-3);
   color: var(--lx-fg);
+}
+
+html[data-contrast] .lx-shut-tile[data-on] {
   box-shadow: inset 0 0 0 1px var(--lx-line);
 }
 
 .lx-shut-tile:active {
-  background: var(--lx-veil-3);
+  background: var(--lx-veil-4);
+  color: var(--lx-fg);
   transition: none;
 }
 
 .lx-shut-tile:focus-visible {
   outline: 2px solid var(--lx-focus);
   outline-offset: -2px;
+}
+
+.lx-shut-side .lx-acct[data-size='rail'] {
+  width: var(--lx-space-8);
+  height: var(--lx-space-8);
+}
+
+.lx-shut-side .lx-acct[data-size='rail'] .lx-acct-pic,
+.lx-shut-side .lx-acct[data-size='rail'] .lx-acct-glyph {
+  width: var(--lx-space-7);
+  height: var(--lx-space-7);
+}
+
+@media (pointer: coarse) {
+  .lx-shut-side {
+    width: calc(var(--lx-touch) + var(--lx-space-5) + env(safe-area-inset-left, 0px));
+    padding: var(--lx-space-1) 0 calc(var(--lx-space-3) + env(safe-area-inset-bottom, 0px))
+      env(safe-area-inset-left, 0px);
+  }
+
+  .lx-shut-tile {
+    width: var(--lx-touch);
+    height: var(--lx-touch);
+    border-radius: var(--lx-radius-3);
+  }
+
+  .lx-shut-side .lx-acct[data-size='rail'] {
+    width: var(--lx-touch);
+    height: var(--lx-touch);
+  }
+
+  .lx-shut-side .lx-acct[data-size='rail'] .lx-acct-pic,
+  .lx-shut-side .lx-acct[data-size='rail'] .lx-acct-glyph {
+    width: calc(var(--lx-space-7) + var(--lx-space-1));
+    height: calc(var(--lx-space-7) + var(--lx-space-1));
+  }
 }

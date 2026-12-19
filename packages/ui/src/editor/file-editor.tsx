@@ -13,6 +13,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { Button } from '../controls/button.tsx'
 import { SkeletonRows } from '../controls/skeleton.tsx'
 import type { FilesPort } from '../files/files-port.ts'
+import { FileFallback } from '../files/file-fallback.tsx'
 import { FileText } from '../files/file-text.tsx'
 import { hasTextWay } from '../files/media.ts'
 import { MediaView } from '../files/media-view.tsx'
@@ -34,8 +35,7 @@ const ACTION_WORDS: Readonly<Record<NoticeAction, string>> = {
 /** The draft of `path` as it changes; undefined until it is first asked for. */
 function useFileDraft(files: FilesPort, path: string): DraftEntry | undefined {
   const drafts = draftsOf(files)
-  const all = useSyncExternalStore(drafts.subscribe, drafts.all)
-  return all.get(path)
+  return useSyncExternalStore(drafts.subscribe, () => drafts.get(path))
 }
 
 /** The one question the disk asks of the draft, with its answers. */
@@ -81,7 +81,9 @@ function FileBody(props: {
       </MachineWait>
     )
   }
-  if ('note' in entry) return <p className="px-4 py-3 text-sm text-text-faint">{entry.note}</p>
+  if ('note' in entry) {
+    return <FileFallback files={props.files} path={path} note={entry.note} />
+  }
   if (props.preview) {
     return (
       <div className="absolute inset-0 overflow-auto">

@@ -44,16 +44,29 @@ function SaveWord({ files, path }: { readonly files: FilesPort; readonly path: s
   )
 }
 
-/** Downloads a remote file to this device, disabled while the transfer is in progress. */
+/** Downloads a remote file to this device, showing a spinner while the transfer is in progress. */
 function DownloadButton({ files, path }: { readonly files: FilesPort; readonly path: string }) {
   const [busy, setBusy] = useState(false)
+  if (busy) {
+    return (
+      <button
+        type="button"
+        className="lx-icon-button lx-icon-button-sm"
+        aria-label="Downloading…"
+        title="Downloading…"
+        aria-busy="true"
+        disabled
+      >
+        <span className="lx-spinner" aria-hidden="true" />
+      </button>
+    )
+  }
   return (
     <IconButton
       icon="download"
-      label={busy ? 'Downloading…' : 'Download'}
-      title={busy ? 'Downloading…' : 'Download'}
+      label="Download"
+      title="Download"
       size="sm"
-      disabled={busy}
       onClick={() => {
         if (busy) return
         setBusy(true)

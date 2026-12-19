@@ -330,6 +330,8 @@ export interface SettingsView {
   readonly implicitContext: boolean
   /** Model values picked most recently first, at most 8. */
   readonly recentModels: readonly string[]
+  /** Mode values picked per harness (e.g. `auto`, `plan`), kept across new chats and reconnects. */
+  readonly recentModes: Readonly<Record<string, string>>
   /** The person's or the team's own rules for a generated commit message; empty for none. */
   readonly commitInstructions: string
   /**
@@ -337,11 +339,17 @@ export interface SettingsView {
    * news for them (Settings › Terminal › Finished commands); `off`: never.
    */
   readonly commandNotice: CommandNotice
+  /** Which events trigger native system notifications when away from the chat. */
+  readonly notifications: NotificationMode
 }
 
 /** The choices of when a finished command is told, as every copy of Localix Code keeps them. */
 export const COMMAND_NOTICES = ['10s', '30s', '1m', '5m', 'off'] as const
 export type CommandNotice = (typeof COMMAND_NOTICES)[number]
+
+/** Which events send native system notifications: everything, waiting/asks only, or none. */
+export const NOTIFICATION_MODES = ['all', 'waiting', 'off'] as const
+export type NotificationMode = (typeof NOTIFICATION_MODES)[number]
 
 /**
  * The new chat before it exists: the options it would start with, as the daemon offers them

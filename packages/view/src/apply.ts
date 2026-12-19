@@ -32,7 +32,9 @@ function withSession(
 ): ViewState {
   const session = state.open[id]
   if (!session) return state
-  return { ...state, open: { ...state.open, [id]: change(session) } }
+  const next = change(session)
+  if (next === session) return state
+  return { ...state, open: { ...state.open, [id]: next } }
 }
 
 function withoutKey<V>(record: Readonly<Record<SessionId, V>>, id: SessionId) {
@@ -63,12 +65,17 @@ function appendTerminal(body: readonly ToolBody[], terminal: string, text: strin
   )
 }
 
-/** The item with `text` appended, or the same item when it does not stream. */
+/** The item with `text` appended, or the same item when it is not actively streaming. */
 function appended(item: Item, text: string, terminal: string | null): Item {
   if (terminal !== null) {
     return 'body' in item ? { ...item, body: appendTerminal(item.body, terminal, text) } : item
   }
-  if (STREAMING.includes(item.kind) && 'markdown' in item) {
+  if (
+    STREAMING.includes(item.kind) &&
+    'streaming' in item &&
+    item.streaming &&
+    'markdown' in item
+  ) {
     return { ...item, markdown: item.markdown + text }
   }
   return item

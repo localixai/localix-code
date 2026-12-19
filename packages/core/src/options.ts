@@ -20,9 +20,9 @@ import type {
 import type { CallError } from './link.ts'
 import { refused } from './errors.ts'
 import type { Tx } from './tx.ts'
-import { call, log, meta } from './tx.ts'
+import { call, emit, log, meta, setLive } from './tx.ts'
 import type { Obj } from './wire.ts'
-import { noteModel } from './prefs.ts'
+import { noteMode, noteModel } from './prefs.ts'
 import { bool, child, knownTag, list, metaOf, obj, str } from './wire.ts'
 
 function valuesOf(entries: readonly Obj[]): Choices['groups'][number]['values'] {
@@ -158,6 +158,27 @@ export function withValue(option: OptionView, value: string | boolean): OptionVi
   return offer(option, value)
 }
 
+/** Keeps the draft's mode aligned when the person picks a mode in a live session of the same harness. */
+function syncDraftMode(tx: Tx, harness: string, optionId: string, value: string): void {
+  const draft = tx.state.view.draft
+  if ((draft.harness ?? 'default') !== harness) return
+  const target = draft.options.find((entry) => entry.id === optionId || entry.category === 'mode')
+  const next = target ? withValue(target, value) : null
+  if (!target || !next) return
+  tx.state = {
+    ...tx.state,
+    draft: { ...tx.state.draft, chosen: { ...tx.state.draft.chosen, [target.id]: value } },
+  }
+  if (target.value === value) return
+  emit(tx, {
+    op: 'draft',
+    draft: {
+      ...draft,
+      options: draft.options.map((entry) => (entry.id === target.id ? next : entry)),
+    },
+  })
+}
+
 export function onOptionIntent(tx: Tx, intent: Extract<CoreIntent, { type: 'option' }>): void {
   const session = tx.state.view.open[intent.session]
   const option = session?.options.find((entry) => entry.id === intent.option)
@@ -166,7 +187,15 @@ export function onOptionIntent(tx: Tx, intent: Extract<CoreIntent, { type: 'opti
   if (!typed) return log(tx, 'warn', `option '${option.id}' does not take that value`)
   const params = { sessionId: intent.session, configId: option.id, ...typed } as SetParams
   call(tx, 'session/set_config_option', params, { kind: 'option', session: intent.session })
-  if (option.category === 'model' && typeof intent.value === 'string') noteModel(tx, intent.value)
+  if (typeof intent.value !== 'string') return
+  const value = intent.value
+  if (option.category === 'model') noteModel(tx, value)
+  if (option.category === 'mode') {
+    const harness = session?.harness?.id ?? 'default'
+    noteMode(tx, harness, value)
+    syncDraftMode(tx, harness, option.id, value)
+    setLive(tx, intent.session, () => ({ chosenMode: { option: option.id, value } }))
+  }
 }
 
 export function onOptionResult(tx: Tx, id: SessionId, result: unknown): void {

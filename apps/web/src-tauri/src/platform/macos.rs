@@ -18,6 +18,7 @@
 //! Localix Account comes back from it by the app's scheme (`ai.localix.code:`, RFC 8252's
 //! private-use scheme, `tauri.macos.conf.json`), as on the phone.
 
+mod downloads;
 mod drop;
 mod keeper;
 mod look;
@@ -54,6 +55,7 @@ impl Platform for Macos {
             .plugin(tauri_plugin_deep_link::init())
             .manage(machine::Lines::default())
             .manage(drop::Dropped::default())
+            .manage(downloads::MacDownloads::default())
             .manage(notices::Told::default())
             .manage(Arc::new(keeper::Keeper::of_this_app()))
             .setup(|app| {
@@ -106,6 +108,12 @@ impl Platform for Macos {
                 windows::window_new,
                 pick::pick_folder,
                 open::open_safe_path,
+                downloads::download_begin,
+                downloads::download_write,
+                downloads::download_finish,
+                downloads::download_abort,
+                downloads::download_open,
+                downloads::download_reveal,
                 pages::page_open,
                 pages::page_close,
                 pages::page_place,
@@ -119,11 +127,12 @@ impl Platform for Macos {
             ])
             .on_menu_event(|app, event| menu::fired(app, event.id().as_ref()))
             .on_window_event(|window, event| {
-                // A window closed: its notices, pages and daemon sockets go with it.
+                // A window closed: its notices, pages, daemon sockets and downloads go with it.
                 if matches!(event, tauri::WindowEvent::Destroyed) {
                     notices::forget(window.app_handle(), window.label());
-                    pages::forget(window.label());
+                    pages::forget(window.app_handle(), window.label());
                     machine::forget(window.app_handle(), window.label());
+                    downloads::forget(window.app_handle(), window.label());
                 }
                 // Behind another or closed: where it is kept for the next launch.
                 if matches!(
@@ -149,7 +158,10 @@ impl Platform for Macos {
             RunEvent::Reopen { .. } => presence::reopened(app),
             // The app's own link pressed (a browser's Open Localix Code): its window in front.
             RunEvent::Opened { urls } => presence::opened(app, urls),
-            RunEvent::ExitRequested { .. } => placement::keep_all(app),
+            RunEvent::ExitRequested { .. } => {
+                placement::keep_all(app);
+                downloads::forget_all(app);
+            }
             _ => {}
         }
     }
@@ -168,5 +180,6 @@ impl Platform for Macos {
         "returns",
         "pages",
         "page-hands",
+        "downloads",
     ];
 }

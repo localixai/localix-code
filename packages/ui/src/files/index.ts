@@ -11,4 +11,14 @@ export { FileText, isMarkdown } from './file-text.tsx'
 export type { FileShown, FileTextProps, FileView } from './file-text.tsx'
 export { ChangeRows } from './change-rows.tsx'
 export type { ChangeRowsProps } from './change-rows.tsx'
-export type { FilesPort, Found, Opened, Saved } from './files-port.ts'
+export type {
+  Bytes,
+  DownloadHooks,
+  DownloadSink,
+  FilesPort,
+  Found,
+  Opened,
+  Saved,
+} from './files-port.ts'
+export { setFileSaver } from './download-file.ts'
+export type { FileSaver, SavedFile, SaveSession } from './download-file.ts'

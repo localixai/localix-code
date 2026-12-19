@@ -63,7 +63,12 @@ const ACCOUNT: { readonly [S in AccountState]: RemoteAccount } = {
 
 /** Remote access where the host runs the computer and localixd says it, with where the account
  *  stands; null elsewhere. */
-export function remoteIn(state: ViewState, slots: Slots): RemoteModel | null {
+export function remoteIn(
+  state: Pick<ViewState, 'account'> & {
+    readonly connection: Pick<ViewState['connection'], 'phase'>
+  },
+  slots: Slots,
+): RemoteModel | null {
   const { remote } = state.account
   const way = wayOf(slots)
   if (remote === null || !RUNS_HERE[way] || state.connection.phase !== 'ready') return null

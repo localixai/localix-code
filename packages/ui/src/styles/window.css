@@ -30,7 +30,7 @@
 }
 .lx-window #bar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(160px, 26vw, 300px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) clamp(160px, 22vw, 260px) minmax(0, 1fr);
   height: var(--lx-window-band);
   flex: none;
   align-items: center;
@@ -38,10 +38,9 @@
   gap: var(--lx-space-3);
   color: var(--lx-fg-soft);
 }
-.lx-window :is(#lead, #end, .grp, .st-side),
+.lx-window :is(#lead, #end, .grp),
 .lx-window-search,
 .lx-window-action,
-.lx-work-foot button,
 .lx-chat-tab,
 .lx-chat-tab > [role='tab'],
 .lx-files-band,
@@ -59,8 +58,7 @@
 }
 .lx-window-search,
 .lx-window-action,
-.lx-work-foot button,
-.lx-work-side .btn:not([role='tab']) {
+.lx-work-side .btn:not([role='tab']):not(.git-commit) {
   height: var(--lx-work-button);
   border-radius: var(--lx-radius-2);
   font-weight: 500;
@@ -94,67 +92,71 @@
   border: 1px solid var(--lx-fg-soft);
   border-radius: var(--lx-radius-round);
 }
-/* An Event Center row's dot, in its kind's tone. */
-.lx-event-dot {
-  width: var(--lx-space-2);
-  height: var(--lx-space-2);
-  border-radius: var(--lx-radius-round);
-  background: var(--lx-fg-soft);
+/* An Event Center row's glyph, tinted in its kind's tone. */
+.lx-event-mark {
+  display: inline-grid;
+  place-items: center;
+  width: var(--lx-space-4);
+  height: var(--lx-space-4);
+  color: var(--lx-fg-soft);
 }
-.lx-event-dot[data-tone='warn'] {
-  background: var(--lx-warning);
+.lx-event-mark[data-tone='warn'] {
+  color: var(--lx-warning);
 }
-.lx-event-dot[data-tone='error'] {
-  background: var(--lx-error);
+.lx-event-mark[data-tone='error'] {
+  color: var(--lx-error);
 }
-.lx-event-dot[data-tone='ok'] {
-  background: var(--lx-ok);
+.lx-event-mark[data-tone='ok'] {
+  color: var(--lx-ok);
 }
-.lx-event-dot[data-tone='info'] {
-  background: var(--lx-info);
+.lx-event-mark[data-tone='info'] {
+  color: var(--lx-info);
 }
 .lx-window-search {
   width: 100%;
-  /* At rest the field is a framed regular control, 24 tall, as the system's search field. */
-  height: var(--lx-space-7);
+  /* Recessed inside the bar: soft veil with no heavy outline at rest so it sits quietly beside
+     the crumbs and icons. Contrast mode restores a clear edge below. */
+  height: calc(var(--lx-space-7) + var(--lx-space-1));
   padding: 0 var(--lx-space-3);
-  box-shadow: inset 0 0 0 1px var(--lx-composer-border);
-  color: var(--lx-fg-faint);
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-veil-1);
+  box-shadow: none;
+  color: var(--lx-fg-soft);
   font-weight: 400;
   transition:
     background-color var(--lx-duration-fast) var(--lx-ease-soft),
     box-shadow var(--lx-duration-fast) var(--lx-ease-soft),
-    color var(--lx-duration-fast) var(--lx-ease-soft);
+    color var(--lx-duration-fast) var(--lx-ease-soft),
+    transform var(--lx-duration-fast) var(--lx-ease-soft);
+}
+html[data-contrast] .lx-window-search {
+  box-shadow: inset 0 0 0 1px var(--lx-line);
 }
 .lx-window-search kbd {
   font: inherit;
   font-size: var(--lx-text-xs);
+  color: var(--lx-fg-faint);
   margin-left: auto;
 }
-.lx-window
-  :is(
-    .lx-window-action,
-    .lx-window-search,
-    .lx-work-foot button,
-    .btn.plain
-  )[aria-expanded='true']:enabled {
+.lx-window :is(.lx-window-action, .lx-window-search, .btn.plain)[aria-expanded='true']:enabled {
   background: var(--lx-veil-3);
   color: var(--lx-fg);
 }
-@media (hover: hover) {
-  .lx-window
-    :is(.lx-window-action, .lx-window-search, .lx-work-foot button, .btn.plain):hover:enabled {
+@media (hover: hover) and (pointer: fine) {
+  .lx-window :is(.lx-window-action, .lx-window-search, .btn.plain):hover:enabled {
     background: var(--lx-veil-3);
     color: var(--lx-fg);
   }
   .lx-window .lx-window-search:hover:enabled {
-    background: var(--lx-veil-1);
-    box-shadow: inset 0 0 0 1px var(--lx-composer-border-hover);
+    background: var(--lx-veil-2);
+    box-shadow: inset 0 0 0 1px var(--lx-line-soft);
   }
 }
-.lx-window
-  :is(.lx-window-action, .lx-window-search, .lx-work-foot button, .btn.plain):active:enabled {
+.lx-window :is(.lx-window-action, .lx-window-search, .btn.plain):active:enabled {
   background: var(--lx-veil-4);
+}
+.lx-window .lx-window-search:active:enabled {
+  transform: scale(0.985);
 }
 .lx-window-body,
 .lx-window-page,
@@ -209,8 +211,25 @@
 .lx-window #side-views {
   flex: 1;
 }
+.lx-side-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-1);
+  padding: var(--lx-space-1) var(--lx-space-3);
+  border-top: 1px solid var(--lx-line);
+}
+.lx-side-foot-acts {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-0);
+  margin-inline-start: auto;
+}
 .lx-work-side .lx-acct-foot {
-  padding: var(--lx-space-0) var(--lx-space-3);
+  flex: 1;
+  min-width: 0;
+  padding: 0;
   border: 0;
 }
 .lx-work-side .lx-acct {
@@ -241,15 +260,16 @@
 .lx-work-side .files-tree [role='treeitem'] {
   font-size: var(--lx-text-base);
 }
-@container window (width < 44rem) {
+@container window (width < 52rem) {
   .lx-window #bar {
     grid-template-columns: minmax(0, 1fr) auto auto;
-    gap: var(--lx-space-0);
+    gap: var(--lx-space-1);
   }
   .lx-window-search {
     width: var(--lx-work-button);
     height: var(--lx-work-button);
     padding: 0;
+    background: transparent;
     box-shadow: none;
     justify-content: center;
   }
@@ -257,19 +277,25 @@
     display: none;
   }
 }
-@container window (width < 30rem) {
-  .lx-work-foot .lx-work-count {
-    display: none;
-  }
-  .lx-work-foot button {
-    padding-inline: var(--lx-space-1);
-  }
-}
 @media (pointer: coarse) {
   .lx-window {
     --lx-tab-band: var(--lx-touch);
     --lx-work-button: var(--lx-touch);
     --lx-window-band: var(--lx-touch);
+  }
+  /* Unfolded foldables and tablets show the split window under a finger: keep the bar clear of
+     the status bar and the sidebar foot clear of the gesture home bar. */
+  .lx-window:not([data-phone]) #bar {
+    height: calc(var(--lx-window-band) + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) calc(var(--lx-space-3) + env(safe-area-inset-right, 0px))
+      0 calc(var(--lx-space-3) + env(safe-area-inset-left, 0px));
+  }
+  .lx-window:not([data-phone]) .lx-side-foot {
+    padding-bottom: calc(var(--lx-space-1) + env(safe-area-inset-bottom, 0px));
+  }
+  .lx-side-foot-acts .lx-icon-button {
+    width: var(--lx-touch);
+    height: var(--lx-touch);
   }
   /* Keep the top-bar search slim inside the 44px bar so it never bulges against its edges,
      while its invisible ::before extends the tap target to 44px. */
@@ -286,16 +312,8 @@
     height: var(--lx-touch);
     transform: translateY(-50%);
   }
-  /* On touch tablets that still show the desktop frame, hide the status bar while the touch
-     keyboard is open so the composer never collides with it. */
-  .lx-window:has(.lx-composer-input:focus) .lx-work-foot {
-    display: none;
-  }
   .lx-work-side #side-segments .btn,
-  .lx-work-side .gr,
-  .lx-work-side .git-commit.btn,
-  .lx-work-foot,
-  .lx-work-foot button {
+  .lx-work-side .gr {
     min-height: var(--lx-touch);
   }
   /* A finger has no hover: a row's actions show on the row it picked alone, never on every row
@@ -308,10 +326,11 @@
   }
 }
 
-.lx-window
-  :where(.lx-window-search, .lx-window-action, .lx-work-foot button, .lx-chat-tab > [role='tab']) {
+.lx-window :where(.lx-window-search, .lx-window-action, .lx-chat-tab > [role='tab']) {
   appearance: none;
   border: 0;
+}
+.lx-window :where(.lx-window-action, .lx-chat-tab > [role='tab']) {
   background: transparent;
 }
 .lx-window #lead button {
@@ -347,7 +366,7 @@ html[data-buttons]:not([data-full]) .lx-window :is(#bar, .lx-title-line) {
 }
 /* The inactive window recedes (docs/ui.md "Focus and selection"): the chrome's glyphs dim; its
    accent, selection, ring and lines are the tokens' (`data-inactive`). */
-html[data-inactive] .lx-window :is(#bar, .lx-work-side, .lx-work-tabs, .lx-work-foot) svg {
+html[data-inactive] .lx-window :is(#bar, .lx-work-side, .lx-shut-side, .lx-work-tabs) svg {
   opacity: 0.6;
 }
 

@@ -5,10 +5,10 @@
     "packages/ui/src/styles/agents.css": 17,
     "packages/ui/src/styles/base.css": 3,
     "packages/ui/src/styles/composer-context.css": 12,
-    "packages/ui/src/styles/composer.css": 16,
+    "packages/ui/src/styles/composer.css": 15,
     "packages/ui/src/styles/controls.css": 52,
     "packages/ui/src/styles/daemon.css": 4,
-    "packages/ui/src/styles/dock.css": 22,
+    "packages/ui/src/styles/dock.css": 21,
     "packages/ui/src/styles/history.css": 23,
     "packages/ui/src/styles/home.css": 2,
     "packages/ui/src/styles/links.css": 10,
@@ -19,12 +19,12 @@
     "packages/ui/src/styles/suggest.css": 19,
     "packages/ui/src/styles/terminals.css": 4,
     "packages/ui/src/styles/tools.css": 12,
-    "packages/ui/src/styles/usage.css": 10,
+    "packages/ui/src/styles/usage.css": 9,
     "packages/ui/src/styles/welcome.css": 2
   },
   "tw-colour": {
     "packages/ui/src/controls/rail-button.tsx": 3,
-    "packages/ui/src/editor/file-editor.tsx": 4,
+    "packages/ui/src/editor/file-editor.tsx": 3,
     "packages/ui/src/files/change-rows.tsx": 4,
     "packages/ui/src/files/file-text.tsx": 1,
     "packages/ui/src/files/tree-row.tsx": 5,
@@ -35,7 +35,7 @@
     "packages/ui/src/workspace/side-frame.tsx": 3
   },
   "tw-space": {
-    "packages/ui/src/editor/file-editor.tsx": 7,
+    "packages/ui/src/editor/file-editor.tsx": 5,
     "packages/ui/src/files/change-rows.tsx": 6,
     "packages/ui/src/files/file-text.tsx": 6,
     "packages/ui/src/files/file-tree.tsx": 1,
@@ -43,7 +43,6 @@
     "packages/ui/src/files/tree-row.tsx": 7,
     "packages/ui/src/workspace/center.tsx": 4,
     "packages/ui/src/workspace/crumbs.tsx": 2,
-    "packages/ui/src/workspace/doc-tab.tsx": 4,
-    "packages/ui/src/workspace/doc-view.tsx": 6
+    "packages/ui/src/workspace/doc-tab.tsx": 4
   }
 }

@@ -9,6 +9,7 @@ import type { IconName } from './icon-names.ts'
 import { relativeTo } from './paths.ts'
 import type { Step } from './rows.ts'
 import { chainTools } from './rows.ts'
+import { inputSubjectMatch, toolFilePath, toolPlaces } from './tool-input.ts'
 import { windowSubject, windowTitle } from './window-face.ts'
 
 interface KindFace {
@@ -60,23 +61,18 @@ export function stepState(tool: ToolItem, asked: boolean): StepState {
   return asked ? 'waiting' : BY_STATUS[tool.status]
 }
 
-const SUBJECT_KEYS = ['command', 'file_path', 'path', 'pattern', 'query', 'url', 'description']
-
 /** The first of the input's well-known keys, or a `window` action summary, when input is JSON. */
 function inputSubject(input: string | null): string {
   const fromWindow = windowSubject(input)
   if (fromWindow !== null) return fromWindow
-  if (!input) return ''
-  try {
-    const parsed: unknown = JSON.parse(input)
-    if (typeof parsed !== 'object' || parsed === null) return ''
-    const record = parsed as Record<string, unknown>
-    const key = SUBJECT_KEYS.find((name) => typeof record[name] === 'string')
-    return key ? String(record[key]) : ''
-  } catch {
-    // Input cut to a bound by the core is not whole JSON; the call is then named by its title.
-    return ''
-  }
+  return inputSubjectMatch(input)?.value ?? ''
+}
+
+/** Full text of what a call is about (every line kept), for permission prompts. */
+export function toolDetail(tool: ToolItem, cwd: string | null): string {
+  for (const body of tool.body) if ('command' in body && body.command) return body.command
+  const place = tool.locations[0]
+  return place ? relativeTo(place.path, cwd) : relativeTo(inputSubject(tool.input), cwd)
 }
 
 /** What a call is about, on one line: its terminal's command, its first place, or its input. */
@@ -120,6 +116,8 @@ export function summarize(tools: readonly ToolItem[]): string {
 export interface ChainFace {
   readonly title: string
   readonly subject: string
+  /** The file path the subject names, when it is a file; draws its file-type icon. */
+  readonly file: string | null
   readonly icon: IconName
   readonly state: StepState
   /** A call is at work: the title shimmers and names it. */
@@ -134,6 +132,27 @@ function settledState(states: readonly StepState[]): StepState {
   return SETTLED.find((state) => states.includes(state)) ?? 'done'
 }
 
+/** A chain's line when no call is focused. */
+const EMPTY_FACE: ChainFace = {
+  title: '',
+  subject: '',
+  file: null,
+  icon: 'tool',
+  state: 'done',
+  live: false,
+  elapsed: 0,
+}
+
+function focusText(focus: ToolItem, live: boolean, cwd: string | null) {
+  const subject = toolSubject(focus, cwd)
+  const liveText = live ? liveLine(focus) : null
+  return {
+    title: toolTitle(focus, subject),
+    subject: liveText ?? subject,
+    file: liveText === null ? toolFilePath(focus) : null,
+  }
+}
+
 /** The one line a chain shows for all its calls. */
 export function chainFace(
   steps: readonly Step[],
@@ -145,19 +164,19 @@ export function chainFace(
   const waiting = states.lastIndexOf('waiting')
   const working = states.lastIndexOf('working')
   const focus = tools[waiting >= 0 ? waiting : working] ?? tools.at(-1)
-  const elapsed = tools.reduce((sum, tool) => sum + toolElapsed(tool), 0)
-  if (!focus) return { title: '', subject: '', icon: 'tool', state: 'done', live: false, elapsed }
-  const subject = toolSubject(focus, cwd)
+  if (!focus) return EMPTY_FACE
   const named = waiting >= 0 || working >= 0 || tools.length === 1
   const live = waiting < 0 && working >= 0
+  const elapsed = live ? 0 : tools.reduce((sum, tool) => sum + toolElapsed(tool), 0)
+  const words = named
+    ? focusText(focus, live, cwd)
+    : { title: summarize(tools), subject: '', file: null }
   return {
-    title: named ? toolTitle(focus, subject) : summarize(tools),
-    subject: named ? (live ? (liveLine(focus) ?? subject) : subject) : '',
+    ...words,
     icon: tools.length === 1 ? KIND_FACES[focus.tool].icon : 'list',
     state: waiting >= 0 ? 'waiting' : working >= 0 ? 'working' : settledState(states),
     live,
-    // A sum of finished calls beside the call at work would read as that call's time.
-    elapsed: live ? 0 : elapsed,
+    elapsed,
   }
 }
 
@@ -204,5 +223,5 @@ export function toolElapsed(tool: ToolItem): number {
 
 /** Whether a call has anything to open: a body, places, or its raw input or output. */
 export function hasDetail(tool: ToolItem): boolean {
-  return tool.body.length > 0 || tool.locations.length > 0 || !!tool.input || !!tool.output
+  return tool.body.length > 0 || toolPlaces(tool).length > 0 || !!tool.input || !!tool.output
 }

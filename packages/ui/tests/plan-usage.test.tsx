@@ -71,7 +71,9 @@ test('each agent is a group named for it, with the plan and account it says unde
       }}
     />,
   )
-  expect(html).toMatch(/<h2[^>]*class="lx-settings-section-title"[^>]*>Claude Code<\/h2>/)
+  expect(html).toMatch(
+    /<h2[^>]*class="lx-settings-section-title"[^>]*>.*lx-harness-icon.*Claude Code<\/span><\/span><\/h2>/,
+  )
   expect(html).toContain('Claude Max · a@example.com')
   expect(html).toContain('Codex (ChatGPT Plus) doesn’t report plan usage')
 })

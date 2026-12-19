@@ -26,6 +26,13 @@ const COMMANDS: &[&str] = &[
     "update_check",
     "update_app",
     "update_set_auto",
+    "download_begin",
+    "download_write",
+    "download_finish",
+    "download_abort",
+    "download_open",
+    "download_share",
+    "notices",
 ];
 
 fn main() {

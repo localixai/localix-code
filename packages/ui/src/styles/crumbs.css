@@ -26,7 +26,7 @@
   color: var(--lx-fg);
   transition: none;
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .lx-bar-step:hover {
     background: var(--lx-veil-2);
     color: var(--lx-fg);
@@ -48,26 +48,14 @@
   font-weight: 500;
 }
 
-/* In a narrow bar the step where the person is gives way first, and earlier steps follow with
-   ellipsis when room gets tighter so nothing clips off the left edge or runs under the search. */
-.lx-across[data-gives-way] > :is(.lx-menu, .lx-bar-step),
-.lx-across[data-gives-way] > .lx-menu > .lx-bar-step {
-  display: flex;
-  flex-shrink: 1;
-  min-width: 0;
-}
-
-.lx-across[data-gives-way] > :is(.lx-menu:has(> .lx-bar-step[data-here]), .lx-bar-step[data-here]),
-.lx-across[data-gives-way] > .lx-menu > .lx-bar-step[data-here] {
-  flex-shrink: 3;
-}
-
+/* Each step keeps its readable width inside the scrollable `.lx-across` row, capping only very
+   long names with an ellipsis so nothing collapses to one letter. */
 .lx-bar-step > .lx-icon {
   flex: none;
 }
 
 .lx-bar-step-name {
-  max-width: 20rem;
+  max-width: 14rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

@@ -76,11 +76,22 @@ describe('a remote connection that drops', () => {
     expect(spawns(driver.event({ kind: 'network', online: true }))).toBe(true)
   })
 
-  test('waits for a fresh token after a refused one', () => {
+  test('waits for a fresh token after a refused one, staying passing until token arrives', () => {
     const driver = new Driver().ready()
     expect(timerOf(driver.event(ended('authentication')), driver.now)).toBeNull()
+    expect(driver.view.connection).toMatchObject({
+      phase: 'stopped',
+      problem: {
+        title: 'Refreshing connection…',
+        actions: ['retry'],
+        passing: true,
+      },
+    })
     expect(spawns(driver.event({ kind: 'network', online: true }))).toBe(false)
     expect(spawns(driver.event({ kind: 'token' }))).toBe(true)
+    expect(driver.view.connection.phase).toBe('starting')
+    connectedAgain(driver)
+    expect(driver.view.connection.phase).toBe('ready')
   })
 })
 

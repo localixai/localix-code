@@ -8,12 +8,13 @@
 import { useEffect, useState } from 'react'
 
 import { sizeOf } from '../home/machine-section.tsx'
+import { FileFallback } from './file-fallback.tsx'
 import type { FilesPort } from './files-port.ts'
 import type { Media, MediaKind } from './media.ts'
 import { mediaOf } from './media.ts'
 
 /** What is drawn: a local address of the bytes, or why there is none; null while it reads. */
-type Shown = { readonly url: string } | { readonly note: string } | null
+type Shown = { readonly url: string } | { readonly note: string; readonly gone?: true } | null
 
 const CANNOT: Readonly<Record<MediaKind, string>> = {
   picture: 'This picture cannot be shown here.',
@@ -41,8 +42,8 @@ function useBytes(files: FilesPort, path: string, type: string, changed: unknown
         const size = sizeOf(bytes.tooLarge)
         setShown({ path, shown: { note: `This file is too large to show here (${size}).` } })
       } else if ('gone' in bytes) {
-        setShown({ path, shown: { note: 'This file is no longer there.' } })
-      } else setShown({ path, shown: { note: bytes.note } })
+        setShown({ path, shown: { note: 'This file is no longer there.', gone: true } })
+      } else if ('note' in bytes) setShown({ path, shown: { note: bytes.note } })
     })
     return () => {
       live = false
@@ -96,6 +97,8 @@ function noteOf(media: Media | null, shown: Shown, failed: boolean): string | nu
   return shown !== null && 'note' in shown ? shown.note : null
 }
 
+const isGone = (shown: Shown): boolean => shown !== null && 'gone' in shown && shown.gone
+
 export function MediaView(props: {
   readonly files: FilesPort
   readonly path: string
@@ -108,10 +111,21 @@ export function MediaView(props: {
   const name = path.split('/').at(-1) ?? path
   const url = shown !== null && 'url' in shown ? shown.url : null
   const note = noteOf(media, shown, failed !== null && failed === url)
+  if (note !== null) {
+    return isGone(shown) ? (
+      <div className="lx-media" data-kind={media?.kind}>
+        <p className="lx-media-note">{note}</p>
+      </div>
+    ) : (
+      <FileFallback files={files} path={path} note={note} />
+    )
+  }
   return (
     <div className="lx-media" data-kind={media?.kind}>
-      {note !== null ? <p className="lx-media-note">{note}</p> : null}
-      {note === null && url !== null && media !== null ? (
+      {url === null ? (
+        <span className="lx-spinner" role="status" aria-label="Loading file" />
+      ) : null}
+      {url !== null && media !== null ? (
         <Played kind={media.kind} url={url} name={name} failed={() => setFailed(url)} />
       ) : null}
     </div>

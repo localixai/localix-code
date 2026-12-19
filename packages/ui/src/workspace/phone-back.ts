@@ -68,8 +68,10 @@ export function usePhoneBack(on: boolean, layers: readonly BackLayer[]): void {
   const latest = useRef(layers)
   latest.current = layers
   const depth = useRef(depthOf(globalThis.history?.state))
-  // A step back the page took itself: its popstate is no person's Back.
-  const going = useRef(0)
+  // Target depth of an in-flight programmatic unwind; null when idle. Tracking one target instead
+  // of a counter guarantees rapid nested closes (e.g. Dialog then Drawer) never double-fire
+  // `history.go` or leak `steppingBack` if the browser coalesces popstate events.
+  const target = useRef<number | null>(null)
   const wanted = on ? layers.filter((layer) => layer.open).length : 0
   // Read after every render, not only as the count changes: Back may shut one layer and open
   // another in its place (a page back into the drawer it came from), which keeps the count but
@@ -79,32 +81,44 @@ export function usePhoneBack(on: boolean, layers: readonly BackLayer[]): void {
     if (history === undefined) return
     // The entry stood on says how deep the person is, unless a step of the page's own is under
     // way: another owner's entry (the route's) stands at none of these layers.
-    if (going.current === 0) depth.current = depthOf(history.state)
+    if (target.current === null) depth.current = depthOf(history.state)
     if (wanted > depth.current) {
+      if (target.current !== null) {
+        target.current = null
+        steppingBack = Math.max(0, steppingBack - 1)
+      }
       for (let next = depth.current + 1; next <= wanted; next += 1)
         history.pushState({ ...history.state, ...depthMark(next) }, '')
       depth.current = wanted
     } else if (wanted < depth.current) {
-      const actual = depthOf(history.state)
-      if (actual > wanted) {
-        going.current += 1
-        steppingBack += 1
-        history.go(wanted - actual)
+      if (target.current !== null) {
+        target.current = Math.min(target.current, wanted)
+      } else {
+        const actual = depthOf(history.state)
+        if (actual > wanted) {
+          target.current = wanted
+          steppingBack += 1
+          history.go(wanted - actual)
+        }
       }
       depth.current = wanted
     }
     // No step back was asked for: nothing can stop a load, so what waited leaves now.
-    if (going.current === 0) leave()
+    if (target.current === null) leave()
   })
   useEffect(() => {
     const back = () => {
       const to = depthOf(globalThis.history.state)
-      if (going.current > 0) {
-        going.current -= 1
+      if (target.current !== null) {
+        if (to > target.current) {
+          globalThis.history.go(target.current - to)
+          return
+        }
+        target.current = null
         steppingBack = Math.max(0, steppingBack - 1)
         depth.current = to
         // The page's own step back has arrived: a load begun now is not stopped by it.
-        if (going.current === 0) leave()
+        leave()
         return
       }
       const shut = shutBy(latest.current, to)
@@ -113,9 +127,9 @@ export function usePhoneBack(on: boolean, layers: readonly BackLayer[]): void {
     }
     addEventListener('popstate', back)
     return () => {
-      if (going.current > 0) {
-        steppingBack = Math.max(0, steppingBack - going.current)
-        going.current = 0
+      if (target.current !== null) {
+        steppingBack = Math.max(0, steppingBack - 1)
+        target.current = null
       }
       removeEventListener('popstate', back)
     }

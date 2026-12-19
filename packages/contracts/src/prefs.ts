@@ -9,8 +9,8 @@
  */
 import { array, boolean, string } from './decode.ts'
 import type { Decoder } from './decode.ts'
-import type { CommandNotice, PageFlags, SettingsView } from './state.ts'
-import { COMMAND_NOTICES } from './state.ts'
+import type { CommandNotice, NotificationMode, PageFlags, SettingsView } from './state.ts'
+import { COMMAND_NOTICES, NOTIFICATION_MODES } from './state.ts'
 
 /** A setting by its place in the view. */
 export type SettingField = keyof SettingsView
@@ -54,8 +54,27 @@ const recent: Decoder<readonly string[]> = (input) => {
   return list === null ? null : list.slice(0, MAX_RECENT_MODELS)
 }
 
+const MAX_RECENT_MODES = 16
+
+const recentModes: Decoder<Readonly<Record<string, string>>> = (input) => {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) return null
+  const out: Record<string, string> = {}
+  let count = 0
+  for (const [key, value] of Object.entries(input)) {
+    if (count >= MAX_RECENT_MODES) break
+    if (typeof key === 'string' && key !== '' && typeof value === 'string' && value !== '') {
+      out[key] = value
+      count += 1
+    }
+  }
+  return out
+}
+
 const notice: Decoder<CommandNotice> = (input) =>
   COMMAND_NOTICES.find((choice) => choice === input) ?? null
+
+const notificationMode: Decoder<NotificationMode> = (input) =>
+  NOTIFICATION_MODES.find((choice) => choice === input) ?? null
 
 /** The least a command runs, in milliseconds, for its end to be told; null: never told. */
 export const NOTICE_AFTER_MS: { readonly [N in CommandNotice]: number | null } = {
@@ -71,10 +90,12 @@ export const PREFS: { readonly [F in SettingField]: Pref<F> } = {
   showThoughts: { key: 'chat.show-thoughts', fallback: false, read: boolean },
   implicitContext: { key: 'chat.implicit-context', fallback: true, read: boolean },
   recentModels: { key: 'models.recent', fallback: [], read: recent },
+  recentModes: { key: 'chat.modes', fallback: {}, read: recentModes },
   commitInstructions: { key: 'git.commit-instructions', fallback: '', read: string },
   // Named `desktop.` from where it began; one setting for every copy of Localix Code on this
   // localixd, so the key stays.
   commandNotice: { key: 'desktop.command-notice', fallback: '30s', read: notice },
+  notifications: { key: 'desktop.notifications', fallback: 'all', read: notificationMode },
 }
 
 export const SETTING_FIELDS = Object.keys(PREFS) as readonly SettingField[]
@@ -95,8 +116,10 @@ export function settingsOf(prefs: Readonly<Record<string, unknown>>): SettingsVi
     showThoughts: fieldOf('showThoughts', prefs),
     implicitContext: fieldOf('implicitContext', prefs),
     recentModels: fieldOf('recentModels', prefs),
+    recentModes: fieldOf('recentModes', prefs),
     commitInstructions: fieldOf('commitInstructions', prefs),
     commandNotice: fieldOf('commandNotice', prefs),
+    notifications: fieldOf('notifications', prefs),
   }
 }
 
@@ -111,6 +134,17 @@ export function fitsSetting(field: SettingField, value: unknown): boolean {
 /** The recent list with `value` first, at most `MAX_RECENT_MODELS`. */
 export function withRecentModel(list: readonly string[], value: string): readonly string[] {
   return [value, ...list.filter((entry) => entry !== value)].slice(0, MAX_RECENT_MODELS)
+}
+
+/** The recent modes map with `harness` updated to `value`, bounded to `MAX_RECENT_MODES`. */
+export function withRecentMode(
+  modes: Readonly<Record<string, string>>,
+  harness: string,
+  value: string,
+): Readonly<Record<string, string>> {
+  const entries = Object.entries(modes).filter(([key]) => key !== harness)
+  entries.unshift([harness, value])
+  return Object.fromEntries(entries.slice(0, MAX_RECENT_MODES))
 }
 
 /** What a page changes of what localixd keeps for every client. */

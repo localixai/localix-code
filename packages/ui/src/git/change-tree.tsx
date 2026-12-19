@@ -4,6 +4,7 @@
  * hover, gets ⋯ on each row and a long press, both opening the row's sheet (`row-sheet.tsx`).
  */
 import {
+  memo,
   useEffect,
   type CSSProperties,
   type ReactNode,
@@ -105,7 +106,7 @@ function RowActions(props: {
   )
 }
 
-function TreeRow({
+const TreeRow = memo(function TreeRow({
   row,
   at,
   picked,
@@ -165,7 +166,7 @@ function TreeRow({
       )}
     </div>
   )
-}
+})
 
 // One tree: the rows, the pick (the keyboard's place), and what the person asks of a row.
 interface TreeProps {

@@ -90,6 +90,9 @@
 }
 
 .lx-log-skeleton {
+  flex: 1;
+  justify-content: flex-end;
+  width: 100%;
   gap: var(--lx-space-3);
 }
 
@@ -97,6 +100,15 @@
   display: flex;
   justify-content: flex-end;
   margin-bottom: var(--lx-space-4);
+}
+
+.lx-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 64px;
+}
+
+.lx-row[data-last] {
+  content-visibility: visible;
 }
 
 .lx-row[data-fresh] {
@@ -116,6 +128,11 @@
 .lx-older[data-alone] {
   /* Nothing to read yet: the line stands in the middle of the chat, as every empty place does. */
   margin: auto 0;
+}
+
+/* Delays the loading line over an existing transcript so fast history pages never flash it. */
+.lx-older-wait {
+  animation: lx-fade var(--lx-t-fade) var(--lx-ease-standard) var(--lx-t-in) both;
 }
 
 .lx-empty-chat {
@@ -305,27 +322,86 @@
   font-weight: 500;
 }
 
+/* Floating jump-to-latest button: a quiet frosted circle centered above the dock, matching the
+   top bar's translucent surface with a hairline edge and solid fallbacks. */
 .lx-jump {
   position: absolute;
   bottom: var(--lx-space-3);
   left: 50%;
   translate: -50% 0;
   z-index: var(--lx-z-sticky);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--lx-space-2);
-  height: var(--lx-control-md);
-  padding: 0 var(--lx-space-4);
-  border: 0;
+  display: grid;
+  place-items: center;
+  width: calc(var(--lx-space-8) + var(--lx-space-1));
+  height: calc(var(--lx-space-8) + var(--lx-space-1));
+  padding: 0;
+  border: 1px solid var(--lx-line-soft);
   border-radius: var(--lx-radius-round);
-  background: var(--lx-popover-bg);
-  -webkit-backdrop-filter: var(--lx-popover-backdrop, none);
-  backdrop-filter: var(--lx-popover-backdrop, none);
-  color: var(--lx-fg);
-  font-size: var(--lx-text-sm);
-  box-shadow: var(--lx-shadow-pop);
+  background: color-mix(in srgb, var(--lx-ground) 72%, transparent);
+  -webkit-backdrop-filter: blur(var(--lx-space-3)) saturate(1.4);
+  backdrop-filter: blur(var(--lx-space-3)) saturate(1.4);
+  color: var(--lx-fg-soft);
+  transition:
+    background-color var(--lx-duration-fast) var(--lx-ease-soft),
+    border-color var(--lx-duration-fast) var(--lx-ease-soft),
+    color var(--lx-duration-fast) var(--lx-ease-soft),
+    transform var(--lx-duration-fast) var(--lx-ease-soft);
 }
 
-.lx-jump-icon {
-  transform: rotate(180deg);
+@media (hover: hover) {
+  .lx-jump:hover {
+    border-color: var(--lx-line);
+    background: color-mix(in srgb, var(--lx-ground) 84%, var(--lx-fg) 6%);
+    color: var(--lx-fg);
+  }
+}
+
+.lx-jump:active {
+  border-color: var(--lx-line);
+  background: color-mix(in srgb, var(--lx-ground) 86%, var(--lx-fg) 10%);
+  color: var(--lx-fg);
+  transform: scale(0.94);
+}
+
+.lx-jump:focus-visible {
+  outline: var(--lx-space-0) solid var(--lx-focus);
+  outline-offset: var(--lx-space-0);
+  color: var(--lx-fg);
+}
+
+@media (pointer: coarse) {
+  .lx-jump::before {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--lx-space-1));
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .lx-jump {
+    background: var(--lx-popover-solid, var(--lx-raised, var(--lx-ground)));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .lx-jump {
+    border-color: var(--lx-line-strong);
+    background: var(--lx-popover-solid, var(--lx-raised, var(--lx-ground)));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    color: var(--lx-fg);
+  }
+}
+
+html:is([data-reduced], [data-contrast], [data-level='off']) .lx-jump {
+  background: var(--lx-popover-solid, var(--lx-raised, var(--lx-ground)));
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+html[data-contrast] .lx-jump {
+  border-color: var(--lx-line-strong);
+  color: var(--lx-fg);
 }

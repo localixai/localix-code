@@ -523,8 +523,10 @@ button.lx-places-title:active {
   pointer-events: none;
   bottom: 0;
   left: 0;
+  width: 1px;
   height: var(--lx-space-0);
   background: var(--lx-fg);
+  transform-origin: 0 0;
   will-change: transform;
 }
 
@@ -613,21 +615,28 @@ button.lx-places-title:active {
   width: var(--lx-space-6);
 }
 
-/* A row's two lines stand apart as a settings row's do. */
+/* A row's two lines stand apart as a settings row's do; its leading mark stays in front so the
+   agent's icon (or the session glyph before an agent starts) swaps cleanly with the spinner while
+   it works. */
 .lx-window[data-phone] .lx-nav-glass .lx-row-body {
   gap: var(--lx-space-0);
 }
 
-/* On a phone a row in the drawer is its words on the edge, as a phone's own lists are: a mark
-   that every row has (the agent's, a terminal's) says nothing, and its name is the row's second
-   line. Only a state is drawn, at the row's end: one at work, or one waiting on the person. */
 .lx-window[data-phone] .lx-nav-glass .lx-row-lead {
-  order: 1;
-  width: auto;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--lx-space-6);
+  color: var(--lx-fg-soft);
 }
 
-.lx-window[data-phone] .lx-nav-glass .lx-row-lead:not(:has(.lx-spinner), .lx-row-waiting) {
-  display: none;
+/* Under a finger a row's actions open by a long press (`useHold` clicks `[data-session-menu]`);
+   keep the hidden slot zero-sized so its invisible glyph never crowds the title or time. */
+.lx-window[data-phone] .lx-nav-glass .lx-row-menu-slot {
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
 
 /* The files on the same grid: the band's name on the edge and its ⋯ on the right edge, each
@@ -674,19 +683,19 @@ button.lx-places-title:active {
   background: var(--lx-veil-2);
 }
 
-/* Git on the same grid: the branch row and the message between the two edges; the changes' rows a
-   finger's height, a step of 12px for each level, and at their end fixed places: the counts, then
-   the letter on the right edge. A row's actions are a long press away (`row-sheet.tsx`). */
+/* Git on the same grid: the branch row and the light translucent commit bar between the two edges;
+   the changes' rows a finger's height, a step of 12px for each level, and at their end fixed
+   places: the counts, then the letter on the right edge. A row's actions are a long press away
+   (`row-sheet.tsx`). */
 .lx-nav-glass .git-compose {
-  padding-inline: var(--lx-nav-inset);
+  margin-inline: var(--lx-nav-inset);
+  padding: var(--lx-space-1);
+  border-radius: var(--lx-radius-4);
 }
 
 /* The branch row's first button keeps its own padding: its glyph lands on the edge. */
 .lx-nav-glass .lx-git > .side-band {
   padding-inline: calc(var(--lx-nav-inset) - var(--lx-space-1)) var(--lx-nav-inset);
-}
-
-.lx-nav-glass .lx-git > .side-band {
   height: var(--lx-touch);
   margin-bottom: 0;
 }
@@ -696,30 +705,33 @@ button.lx-places-title:active {
   height: var(--lx-touch);
 }
 
-.lx-nav-glass .git-compose {
-  gap: var(--lx-space-3);
-}
-
-/* The message a field a finger's height, framed by a hairline with no fill, that grows with its
-   lines; Commit under it in words, the drawer's width and a thumb's height (`commit-box.tsx`). */
-.lx-nav-glass .git-field.field {
-  align-items: center;
-  min-height: var(--lx-touch);
-  padding: var(--lx-space-2) var(--lx-space-4);
-  border: 1px solid var(--lx-line);
-  border-radius: var(--lx-radius-3);
-  background: transparent;
-}
-
-.lx-nav-glass .git-commit.btn {
+.lx-nav-glass .lx-git > .side-band .git-sync.btn {
+  min-width: var(--lx-touch);
   height: var(--lx-touch);
-  border-radius: var(--lx-radius-3);
-  font-size: var(--lx-type-row, var(--lx-text-md));
-  font-weight: 500;
+  justify-content: center;
 }
 
+.lx-nav-glass .git-field.field {
+  min-height: calc(var(--lx-space-8) + var(--lx-space-1));
+  padding: var(--lx-space-2) var(--lx-space-2) var(--lx-space-2) var(--lx-space-4);
+}
+
+/* Scrolled rows dissolve softly under the compose area instead of hard-clipping against it. */
 .lx-nav-glass .git-tree {
-  margin-top: var(--lx-space-3);
+  margin-top: 0;
+  padding-top: var(--lx-space-3);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    var(--lx-fg) var(--lx-space-3),
+    var(--lx-fg) 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    var(--lx-fg) var(--lx-space-3),
+    var(--lx-fg) 100%
+  );
 }
 
 .lx-nav-glass .gr {
@@ -855,9 +867,11 @@ button.lx-places-title:active {
   align-items: center;
   height: var(--lx-nav-pill);
   padding: 0 calc((var(--lx-nav-pill) - var(--lx-touch)) / 2);
-  border: 1px solid var(--lx-line);
+  border: 1px solid var(--lx-line-soft);
   border-radius: var(--lx-radius-round);
-  background: color-mix(in srgb, var(--lx-fg) 6%, var(--lx-bg));
+  background: color-mix(in srgb, var(--lx-ground) 82%, var(--lx-fg) 5%);
+  -webkit-backdrop-filter: blur(var(--lx-space-3));
+  backdrop-filter: blur(var(--lx-space-3));
   color: var(--lx-fg);
 }
 

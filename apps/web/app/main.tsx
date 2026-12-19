@@ -79,20 +79,19 @@ if (platform.thisMachine !== null) {
   // local and remote-through-Mac daemon host so minimizing or sleeping recovers immediately.
   const machine = platform.thisMachine
   const machines = new Machines()
+  const account = macAccount(platform)
+  if (account !== null) {
+    const refreshIfStale = () =>
+      void account
+        .opened()
+        ?.session.refreshIfStale?.()
+        .catch(() => undefined)
+    followWake(window, refreshIfStale)
+    platform.wake?.(refreshIfStale)
+  }
   followNetwork(window, machines)
   followDoubt(window, machines)
   platform.wake?.(() => machines.wake())
-  const account = macAccount(platform)
-  if (account !== null) {
-    followWake(
-      window,
-      () =>
-        void account
-          .opened()
-          ?.session.refresh()
-          .catch(() => undefined),
-    )
-  }
   if (account === null)
     thisComputerWindow(platform, { machine, machines }).then(show, fallBack("this Mac's window"))
   else
@@ -113,5 +112,6 @@ if (platform.thisMachine !== null) {
     returns: platform.returns,
     haptics: platform.haptics !== null,
     cues: started.cues,
+    notices: platform.notices,
   }).then(show, fallBack("this phone's machines"))
 else browserWindow(platform).then(show, fallBack('this computer'))

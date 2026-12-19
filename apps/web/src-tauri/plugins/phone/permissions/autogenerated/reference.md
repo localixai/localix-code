@@ -25,6 +25,13 @@ What the app's window allows the page of the phone plugin: the servers on this p
 - `allow-update-check`
 - `allow-update-app`
 - `allow-update-set-auto`
+- `allow-download-begin`
+- `allow-download-write`
+- `allow-download-finish`
+- `allow-download-abort`
+- `allow-download-open`
+- `allow-download-share`
+- `allow-notices`
 
 ## Permission Table
 
@@ -34,6 +41,162 @@ What the app's window allows the page of the phone plugin: the servers on this p
 <th>Description</th>
 </tr>
 
+
+<tr>
+<td>
+
+`localix-phone:allow-download-abort`
+
+</td>
+<td>
+
+Enables the download_abort command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`localix-phone:deny-download-abort`
+
+</td>
+<td>
+
+Denies the download_abort command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`localix-phone:allow-download-begin`
+
+</td>
+<td>
+
+Enables the download_begin command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`localix-phone:deny-download-begin`
+
+</td>
+<td>
+
+Denies the download_begin command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`localix-phone:allow-download-finish`
+
+</td>
+<td>
+
+Enables the download_finish command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`localix-phone:deny-download-finish`
+
+</td>
+<td>
+
+Denies the download_finish command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`localix-phone:allow-download-open`
+
+</td>
+<td>
+
+Enables the download_open command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`localix-phone:deny-download-open`
+
+</td>
+<td>
+
+Denies the download_open command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`localix-phone:allow-download-share`
+
+</td>
+<td>
+
+Enables the download_share command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`localix-phone:deny-download-share`
+
+</td>
+<td>
+
+Denies the download_share command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`localix-phone:allow-download-write`
+
+</td>
+<td>
+
+Enables the download_write command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`localix-phone:deny-download-write`
+
+</td>
+<td>
+
+Denies the download_write command without any pre-configured scope.
+
+</td>
+</tr>
 
 <tr>
 <td>
@@ -473,6 +636,32 @@ Enables the local_update command without any pre-configured scope.
 <td>
 
 Denies the local_update command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`localix-phone:allow-notices`
+
+</td>
+<td>
+
+Enables the notices command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`localix-phone:deny-notices`
+
+</td>
+<td>
+
+Denies the notices command without any pre-configured scope.
 
 </td>
 </tr>

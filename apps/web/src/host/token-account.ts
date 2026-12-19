@@ -62,8 +62,17 @@ function signedOf(session: AccountSession, deps: SessionDeps, of: ComputersOf): 
       return ask()
     },
     refresh: () => session.refresh(),
-    // The session's own timer keeps its token fresh, open sockets or none.
-    opened: () => () => undefined,
+    refreshIfStale: () => session.refreshIfStale(),
+    // Any authentication close or ticket refusal triggers a single-flight refresh so hosts
+    // waiting on a fresh token recover immediately without waiting for the next timer.
+    opened: () => {
+      let ended = false
+      return (how) => {
+        if (ended) return
+        ended = true
+        if (how === 'auth') void session.refresh()
+      }
+    },
     signOut: () => session.signOut(),
   }
 }

@@ -39,7 +39,9 @@ export interface AskFrameProps {
   readonly label: string
   readonly title: ReactNode
   readonly children?: ReactNode
-  /** The answers as buttons; none when the body lists them (`answer-rows.tsx`). */
+  /** Decision rows pinned under the scrolling body (`answer-rows.tsx`). */
+  readonly choices?: ReactNode
+  /** The answers as buttons; none when `choices` or the body lists them. */
   readonly footer?: ReactNode
   /** The primary answer, on Enter; none when Enter belongs to a field. */
   readonly onSubmit?: (() => void) | undefined
@@ -94,7 +96,7 @@ function keyAct(
 }
 
 export function AskFrame(props: AskFrameProps) {
-  const { place, label, title, children, footer, onRefuse, refuseLabel } = props
+  const { place, label, title, children, choices, footer, onRefuse, refuseLabel } = props
   const root = useRef<HTMLElement>(null)
   const still = useReducedMotion() ?? false
   useEffect(() => {
@@ -134,6 +136,7 @@ export function AskFrame(props: AskFrameProps) {
       />
       <div className="lx-ask-title">{title}</div>
       {children ? <div className="lx-ask-body">{children}</div> : null}
+      {choices ? <div className="lx-ask-choices">{choices}</div> : null}
       {footer ? <div className="lx-ask-footer">{footer}</div> : null}
     </motion.section>
   )

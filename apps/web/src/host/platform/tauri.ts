@@ -18,6 +18,7 @@ import type { ShellCapability } from './shell.ts'
 import { watchBackKey } from './tauri-back.ts'
 import { thisMachineHome, thisMachineTransport } from './tauri-machine.ts'
 import { tauriComputerFiles } from './tauri-drops.ts'
+import { createTauriFileSaver } from './tauri-downloads.ts'
 import { tauriKept } from './tauri-kept.ts'
 import { tauriKeeper } from './tauri-keeper.ts'
 import { followMenuBar } from './tauri-menu.ts'
@@ -51,19 +52,17 @@ const lookWindow = (light: boolean): void =>
     warn(`the window's look: ${String(error)}`),
   )
 
-/** What waits for the person, told to the shell for its notices and the Dock (macOS). */
-const tellNotices = (now: readonly WaitingNotice[]): void =>
-  void invoke('notices', { now }).catch((error: unknown) =>
-    warn(`what waits, told outside the window: ${String(error)}`),
-  )
-
 /** The notices' teller; a press on one of them leads to its event (`eventFired`). */
-function followNotices(): (now: readonly WaitingNotice[]) => void {
-  // The shell tells a notice's press to the window whose page listed it (`notices.rs`).
+function followNotices(command: string): (now: readonly WaitingNotice[]) => void {
+  // The shell tells a notice's press to the window whose page listed it (`notices.rs` on macOS,
+  // `plugins/phone/src/notices.rs` on Android).
   void getCurrentWebviewWindow()
     .listen<string>('notice', ({ payload }) => eventFired(payload))
     .catch((error: unknown) => warn(`a press on a notice: ${String(error)}`))
-  return tellNotices
+  return (now) =>
+    void invoke(command, { now }).catch((error: unknown) =>
+      warn(`what waits, told outside the window: ${String(error)}`),
+    )
 }
 
 /** This computer's files shown in the Finder and opened in their own app, through the opener. */
@@ -134,6 +133,22 @@ function watchShellWake(heard: () => void): () => void {
   }
 }
 
+function shellNotices(has: (one: ShellCapability) => boolean) {
+  if (!has('notices')) return null
+  return followNotices(has('on-disk') ? 'notices' : 'plugin:localix-phone|notices')
+}
+
+function shellSaver(has: (one: ShellCapability) => boolean) {
+  if (!has('downloads')) return null
+  const local = has('on-disk')
+  return createTauriFileSaver({
+    prefix: local ? '' : 'plugin:localix-phone|',
+    canReveal: local,
+    canShare: !local,
+    warn,
+  })
+}
+
 /** The platform the shell's `capabilities` make. */
 export function tauriPlatform(capabilities: ReadonlySet<ShellCapability>): Platform {
   const has = (one: ShellCapability) => capabilities.has(one)
@@ -166,7 +181,7 @@ export function tauriPlatform(capabilities: ReadonlySet<ShellCapability>): Platf
     computerFiles: given('computer-files', tauriComputerFiles),
     returns: given('returns', tauriReturns),
     kept: given('kept', tauriKept),
-    notices: has('notices') ? followNotices() : null,
+    notices: shellNotices(has),
     onDisk: given('on-disk', onDisk),
     updates: given('updates', shellCommands),
     newWindow: has('windows') ? (carry) => openAppWindow(carry, warn) : null,
@@ -175,5 +190,6 @@ export function tauriPlatform(capabilities: ReadonlySet<ShellCapability>): Platf
     // The agent's hands in those pages are a capability of their own: a shell whose pages carry no
     // probe (Android's) names `pages` alone, and the window tool offers no hands there.
     pageProbes: has('page-hands') ? shellProbes() : null,
+    saveFile: shellSaver(has),
   }
 }

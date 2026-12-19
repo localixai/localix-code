@@ -126,6 +126,9 @@ let last: SettingsPlace = 'general'
 let n = 0
 let at: SettingsAt = { place: last, here: false, machine: null, n }
 let over = false
+/** Whether the shown section was entered directly from outside Settings (so Back returns straight
+ *  to the chat instead of dropping into Settings' list). */
+let directSection = false
 // The way down the shown section's pages; [] at the section itself.
 const NO_PATH: readonly PanelHead[] = []
 let path = NO_PATH
@@ -146,6 +149,7 @@ function follow(): void {
     n,
   }
   const nextOver = shown !== null && shown.section !== null
+  if (!nextOver) directSection = false
   if (JSON.stringify(next) === JSON.stringify(at) && nextOver === over) return
   at = next
   over = nextOver
@@ -154,21 +158,20 @@ function follow(): void {
 followRoute(follow)
 
 /** Settings at `target`: a step where Settings was shut, down from Machines to a machine's page,
- *  or (narrow) down from its list to a section; else a change in place. */
+ *  or (narrow) down from its list to a section; else a change in place. Direct jumps to a section
+ *  push one step so Back returns directly to the chat instead of detouring through Settings' list. */
 function openAt(target: SettingsRoute): void {
   const now = routeNow()
   const shown = now.settings
+  if (shown === null) directSection = target.section !== null
+  else if (shown.section === null && target.section !== null) directSection = false
   // A machine's page is a step down from Machines at any width; narrow, a section from the list.
   const toPage = target.machine !== null || target.here
   const deeper =
     shown !== null &&
     ((toPage && shown.machine === null && !shown.here) ||
       (isPhone() && shown.section === null && target.section !== null))
-  // Narrow, a section asked for with Settings shut opens over its list, Back's step between.
-  const list = { section: null, machine: null, here: false }
-  if (shown === null && isPhone() && target.section !== null)
-    goTo({ ...now, settings: list }, 'step')
-  goTo({ ...routeNow(), settings: target }, shown === null || deeper ? 'step' : 'place')
+  goTo({ ...now, settings: target }, shown === null || deeper ? 'step' : 'place')
   n += 1
   follow()
 }
@@ -178,13 +181,17 @@ export function askSettings(place: SettingsPlace, here = false): void {
   openAt({ section: place, machine: null, here: place === 'computers' && here })
 }
 
-/** Narrow, back from the section's page to Settings' list (`false`); `true` shows the section. */
+/** Narrow, back from the section's page: to Settings' list when entered from it, or straight back
+ *  to the chat when jumped to directly; `true` shows the section. */
 export function putSectionOver(next: boolean): void {
   const now = routeNow()
   const shown = now.settings
   if (shown === null || next === (shown.section !== null)) return
   if (next) return askSettings(last)
-  goUp({ ...now, settings: { section: null, machine: null, here: false } })
+  goUp({
+    ...now,
+    settings: directSection ? null : { section: null, machine: null, here: false },
+  })
 }
 
 /** Back from a machine's page in Machines to its list. */
@@ -212,7 +219,14 @@ export function askMachine(id: string): void {
 export function askSettingsFor(page: AppPage): void {
   const place = PLACE_FOR[page]
   if (place !== null) return askSettings(place, page === 'daemon')
-  if (routeNow().settings !== null) return putSectionOver(false)
+  if (routeNow().settings !== null) {
+    if (directSection) {
+      directSection = false
+      openAt({ section: null, machine: null, here: false })
+      return
+    }
+    return putSectionOver(false)
+  }
   openAt({ section: isPhone() ? null : last, machine: null, here: false })
 }
 

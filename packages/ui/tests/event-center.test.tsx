@@ -109,13 +109,18 @@ test('an ask opens it; with nothing, one quiet line and no sign', async () => {
 })
 
 test('a press on a notice outside the page leads to its event, while it still waits', async () => {
+  if (chat === null) throw new Error('s-1')
   const led: EventLead[] = []
   await draw(<EventCenter events={events} lead={(lead) => led.push(lead)} openAsk={null} />)
   eventFired('terminal:t1:finished')
   eventFired('terminal:gone:said')
-  expect(led).toEqual([{ to: 'terminal', id: 't1' }])
+  eventFired('chat:s-1:reply')
+  expect(led).toEqual([
+    { to: 'terminal', id: 't1' },
+    { to: 'chat', id: chat },
+  ])
   await act(async () => root?.unmount())
   root = null
   eventFired('terminal:t1:finished')
-  expect(led).toHaveLength(1)
+  expect(led).toHaveLength(2)
 })

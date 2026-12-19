@@ -10,12 +10,31 @@ use super::hands::Outcome;
 use super::shot::Shooting;
 use super::teller::Told;
 
+/// At most this many pending requests wait on one page at once; older ones are settled.
+pub(crate) const MOST_WAITS: usize = 64;
+
 /// One thing that waits.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Waiting {
     /// A hands call, made on this load.
     Call(Option<String>),
     Shot,
+}
+
+fn settled(id: &str, ask: u64, was: Waiting, why: &str) -> Told {
+    match was {
+        Waiting::Call(epoch) => Told::Hands {
+            id: id.to_owned(),
+            ask,
+            epoch,
+            outcome: Outcome::Error(why.to_owned()),
+        },
+        Waiting::Shot => Told::Shot {
+            id: id.to_owned(),
+            ask,
+            shooting: Shooting::Error(why.to_owned()),
+        },
+    }
 }
 
 /// Everything that waits on one page.
@@ -25,14 +44,35 @@ pub(crate) struct Waits {
 }
 
 impl Waits {
-    /// Call `ask` is made on load `epoch`.
-    pub(crate) fn call(&mut self, ask: u64, epoch: Option<String>) {
-        self.by_ask.insert(ask, Waiting::Call(epoch));
+    /// Settles the oldest waiting asks so adding `incoming` stays within [`MOST_WAITS`].
+    fn trim_oldest(&mut self, id: &str, incoming: u64) -> Vec<Told> {
+        if self.by_ask.contains_key(&incoming) || self.by_ask.len() < MOST_WAITS {
+            return Vec::new();
+        }
+        let mut evicted = Vec::new();
+        while self.by_ask.len() >= MOST_WAITS {
+            let Some(&oldest) = self.by_ask.keys().min() else {
+                break;
+            };
+            if let Some(was) = self.by_ask.remove(&oldest) {
+                evicted.push(settled(id, oldest, was, "too many pending page requests"));
+            }
+        }
+        evicted
     }
 
-    /// Picture `ask` is being taken.
-    pub(crate) fn shot(&mut self, ask: u64) {
+    /// Call `ask` is made on load `epoch`, returning any oldest waits evicted by [`MOST_WAITS`].
+    pub(crate) fn call(&mut self, id: &str, ask: u64, epoch: Option<String>) -> Vec<Told> {
+        let evicted = self.trim_oldest(id, ask);
+        self.by_ask.insert(ask, Waiting::Call(epoch));
+        evicted
+    }
+
+    /// Picture `ask` is being taken, returning any oldest waits evicted by [`MOST_WAITS`].
+    pub(crate) fn shot(&mut self, id: &str, ask: u64) -> Vec<Told> {
+        let evicted = self.trim_oldest(id, ask);
         self.by_ask.insert(ask, Waiting::Shot);
+        evicted
     }
 
     /// Whether `ask` still waits.
@@ -107,19 +147,7 @@ impl Waits {
         let mut all: Vec<(u64, Waiting)> = self.by_ask.drain().collect();
         all.sort_unstable_by_key(|(ask, _)| *ask);
         all.into_iter()
-            .map(|(ask, was)| match was {
-                Waiting::Call(epoch) => Told::Hands {
-                    id: id.to_owned(),
-                    ask,
-                    epoch,
-                    outcome: Outcome::Error(why.to_owned()),
-                },
-                Waiting::Shot => Told::Shot {
-                    id: id.to_owned(),
-                    ask,
-                    shooting: Shooting::Error(why.to_owned()),
-                },
-            })
+            .map(|(ask, was)| settled(id, ask, was, why))
             .collect()
     }
 }

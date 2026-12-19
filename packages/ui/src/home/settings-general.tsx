@@ -12,7 +12,7 @@ import { setPreference, usePreferences } from '../lib/preferences.ts'
 import { useSlots } from '../slots.tsx'
 import { ChatSettings, CommitRules } from './chat-settings.tsx'
 import { SwitchRow } from './daemon-rows.tsx'
-import { FinishedCommands } from './settings-look.tsx'
+import { BrowserAlertsSetting, FinishedCommands, NotificationsSetting } from './settings-look.tsx'
 import { StarredModels } from './starred-models.tsx'
 
 export function GeneralSection({ state }: { readonly state: ViewState }) {
@@ -21,25 +21,29 @@ export function GeneralSection({ state }: { readonly state: ViewState }) {
   return (
     <>
       <ChatSettings state={state} />
-      <SettingsSection title="Work">
+      <SettingsSection title="Notifications">
+        <NotificationsSetting value={state.settings.notifications} />
+        <BrowserAlertsSetting mode={state.settings.notifications} />
         <FinishedCommands value={state.settings.commandNotice} />
-        {agentWindow === true ? (
+      </SettingsSection>
+      {agentWindow === true ? (
+        <SettingsSection title="Work">
           <SwitchRow
             name="Agent access"
             detail="Agents may open terminals, files and web pages beside the chat."
             on={prefs.agentAccess}
             toggle={() => setPreference('agentAccess', !prefs.agentAccess)}
           />
-        ) : null}
-        {agentWindow === true && prefs.agentAccess ? (
-          <SwitchRow
-            name="Chrome for agents"
-            detail="Agents may also work tabs of their own in your Chrome."
-            on={prefs.agentChrome}
-            toggle={() => setPreference('agentChrome', !prefs.agentChrome)}
-          />
-        ) : null}
-      </SettingsSection>
+          {prefs.agentAccess ? (
+            <SwitchRow
+              name="Chrome for agents"
+              detail="Agents may also work tabs of their own in your Chrome."
+              on={prefs.agentChrome}
+              toggle={() => setPreference('agentChrome', !prefs.agentChrome)}
+            />
+          ) : null}
+        </SettingsSection>
+      ) : null}
       <StarredModels state={state} />
       <CommitRules text={state.settings.commitInstructions} />
     </>

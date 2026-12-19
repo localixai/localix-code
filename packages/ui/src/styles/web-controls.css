@@ -8,17 +8,15 @@
 }
 .lx-work-side .git-field {
   display: flex;
-  box-shadow: inset 0 0 0 1px var(--lx-field-border);
-  border-radius: var(--lx-radius-2);
-  background: var(--lx-field-bg);
 }
-.lx-work-side .git-field:focus-within {
-  box-shadow: inset 0 0 0 1px var(--lx-focus);
+.lx-work-side .git-compose:focus-within {
+  border-color: var(--lx-composer-border-focus, var(--lx-focus));
+  box-shadow: none;
 }
 .lx-work-side .git-field textarea:focus-visible {
   outline: none;
 }
-.lx-work-side .btn:not(.plain) {
+.lx-work-side .btn:not(.plain):not(.git-commit) {
   background: var(--lx-veil-2);
   padding-inline: var(--lx-space-3);
 }
@@ -31,7 +29,7 @@
     opacity: 0.9;
   }
 }
-.lx-work-side .btn:disabled {
+.lx-work-side .btn:disabled:not(.git-commit) {
   opacity: 0.5;
   cursor: default;
 }

@@ -9,6 +9,7 @@
 import type { UsageView } from '@localix-code/contracts'
 
 import { formatCost, formatTokens, turnMetrics } from '@localix-code/view'
+import { Icon } from '../icons/icon.tsx'
 import { RollingNumber } from '../motion/rolling-number.tsx'
 
 function Line(props: {
@@ -63,9 +64,11 @@ export interface UsageCardProps {
   readonly usage: UsageView | null
   readonly share: number | null
   readonly compact: (() => void) | null
+  /** Opens Plan Usage for all agents; shown as a clear row under this session's context. */
+  readonly openPlans?: (() => void) | null
 }
 
-export function UsageCard({ usage, share, compact }: UsageCardProps) {
+export function UsageCard({ usage, share, compact, openPlans = null }: UsageCardProps) {
   return (
     <div className="lx-usage-card" role="dialog" aria-label="Usage">
       {said(usage, share) ? null : <p className="lx-usage-detail">Nothing used in this chat yet</p>}
@@ -81,6 +84,12 @@ export function UsageCard({ usage, share, compact }: UsageCardProps) {
       {compact ? (
         <button type="button" className="lx-link-button lx-usage-compact" onClick={compact}>
           Compact Now
+        </button>
+      ) : null}
+      {openPlans ? (
+        <button type="button" className="lx-usage-plans" onClick={openPlans}>
+          <span>Plan Usage</span>
+          <Icon name="chevron-right" size={14} />
         </button>
       ) : null}
     </div>

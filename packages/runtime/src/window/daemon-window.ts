@@ -269,19 +269,31 @@ const NO_OTHERS: Toolbox = {
   call: (name) => Promise.resolve({ text: `no tool ${name}`, isError: true }),
 }
 
+/** Maximum chat window toolboxes retained in the per-host LRU cache. */
+const MAX_CHATS = 16
+
 /**
  * Each chat's tools: its own window. With Agent access off a chat that asks what it has is given
  * nothing, and a call of one that had it is refused; on again, those that had it have it again.
  */
 export function daemonWindow(parts: DaemonWindowParts): (chat: string) => Toolbox {
-  // One tool per chat for the run: its listings' versions (`since`) are that chat's.
+  // One tool per chat for the run, bounded by LRU: its listings' versions (`since`) are that chat's.
   const made = new Map<string, Toolbox>()
   return (chat) => {
     const known = made.get(chat)
-    if (known !== undefined) return known
+    if (known !== undefined) {
+      made.delete(chat)
+      made.set(chat, known)
+      return known
+    }
     const tools = withWindow(chatWindow(parts, chat), NO_OTHERS)
     const own = { ...tools, list: () => (parts.allowed() ? tools.list() : []) }
     made.set(chat, own)
+    while (made.size > MAX_CHATS) {
+      const oldest = made.keys().next().value
+      if (oldest === undefined) break
+      made.delete(oldest)
+    }
     return own
   }
 }

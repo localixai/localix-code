@@ -15,6 +15,7 @@
   --git-20: 20px;
   --git-24: 24px;
   --git-28: 28px;
+  --git-128: 128px;
   --git-168: 168px;
   /* Its words by the phone's text roles (docs/ui.md), its own sizes elsewhere. */
   --git-text: var(--lx-type-row, var(--git-13));
@@ -81,20 +82,21 @@ html[data-inactive] .lx-git .gr .fi {
 }
 :where(.lx-git) .git-sync.btn {
   flex: none;
-  margin-left: auto;
   height: var(--git-28);
-  gap: var(--git-2);
+  gap: var(--git-4);
   padding: 0 var(--git-6);
   font-size: var(--git-text-second);
   line-height: calc(1em + var(--git-leading));
   font-variant-numeric: tabular-nums;
 }
+:where(.lx-git) .git-sync-count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--git-2);
+}
+:where(.lx-git) .git-view-mode.btn,
 :where(.lx-git) .git-more.btn {
   flex: none;
-  margin-left: auto;
-}
-:where(.lx-git) .git-sync + .git-more.btn {
-  margin-left: 0;
 }
 @keyframes git-turn {
   to {
@@ -104,19 +106,78 @@ html[data-inactive] .lx-git .gr .fi {
 :where(.lx-git) .git-turning {
   animation: git-turn 1s linear infinite;
 }
+/* One calm, frosted commit bar: inline message and compact Commit button at rest, wrapping
+   cleanly with no interior divider when narrow or multi-line; solid under reduced transparency
+   or higher contrast. */
 :where(.lx-git) .git-compose {
   flex: none;
   display: flex;
-  flex-direction: column;
-  gap: var(--git-6);
+  flex-wrap: wrap;
+  align-items: flex-end;
+  column-gap: var(--git-2);
+  row-gap: 0;
+  padding: var(--git-4);
+  border: 1px solid var(--lx-line-soft);
+  border-radius: var(--lx-radius-4);
+  background: var(--lx-veil-1);
+  -webkit-backdrop-filter: blur(var(--lx-space-4));
+  backdrop-filter: blur(var(--lx-space-4));
+  transition:
+    border-color var(--lx-duration-fast) var(--lx-ease-soft),
+    background-color var(--lx-duration-fast) var(--lx-ease-soft);
+}
+@media (hover: hover) {
+  :where(.lx-git) .git-compose:hover {
+    border-color: var(--lx-line);
+  }
+}
+:where(.lx-git) .git-compose:focus-within {
+  border-color: var(--lx-composer-border-focus, var(--lx-line-strong));
+  background: var(--lx-veil-2);
+}
+@media (prefers-reduced-transparency: reduce) {
+  :where(.lx-git) .git-compose {
+    background: var(--lx-raised, var(--lx-ground));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (prefers-contrast: more) {
+  :where(.lx-git) .git-compose {
+    border-color: var(--lx-line);
+    background: var(--lx-raised, var(--lx-ground));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+html:is([data-reduced], [data-contrast], [data-level='off']) :where(.lx-git) .git-compose {
+  background: var(--lx-raised, var(--lx-ground));
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-contrast] :where(.lx-git) .git-compose {
+  border-color: var(--lx-line);
 }
 :where(.lx-git) .git-field.field {
+  display: flex;
+  flex: 1 1 var(--git-128);
   min-width: 0;
   height: auto;
   min-height: var(--git-28);
   box-sizing: border-box;
-  align-items: flex-start;
-  padding: var(--git-6) var(--git-8);
+  align-items: center;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: var(--git-6) var(--git-6) var(--git-6) var(--git-8);
+}
+:where(.lx-git) .git-compose[data-multi] .git-field.field {
+  flex-basis: 100%;
+}
+:where(.lx-git) .git-field.field:focus-within {
+  border-color: transparent;
+  box-shadow: none;
 }
 :where(.lx-git) .git-field textarea {
   flex: 1;
@@ -141,17 +202,77 @@ html[data-inactive] .lx-git .gr .fi {
   color: var(--lx-fg-faint);
   opacity: 1;
 }
-:where(.lx-git) .git-commit.btn {
-  flex: none;
-  width: 100%;
-  height: var(--git-28);
-  justify-content: center;
-}
-:where(.lx-git) .git-commit.btn span {
-  min-width: 0;
+:where(.lx-git) .git-field textarea:placeholder-shown {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.lx-git .git-compose .git-commit.btn {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  margin-left: auto;
+  width: var(--git-28);
+  height: var(--git-28);
+  padding: 0;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--lx-radius-3);
+  background: transparent;
+  color: var(--lx-fg-faint);
+  cursor: pointer;
+  transition:
+    background-color var(--lx-duration-item) var(--lx-ease-soft),
+    color var(--lx-duration-item) var(--lx-ease-soft),
+    transform var(--lx-duration-fast) var(--lx-ease-soft);
+}
+.lx-git .git-compose .git-commit.btn:disabled {
+  cursor: default;
+}
+.lx-git .git-compose .git-commit.btn[aria-busy='true'] {
+  color: var(--lx-fg-soft);
+  cursor: progress;
+}
+.lx-git .git-compose .git-commit.btn:focus-visible {
+  outline: var(--git-2) solid var(--lx-focus);
+  outline-offset: calc(-1 * var(--git-2));
+}
+@media (pointer: coarse) {
+  :where(.lx-git) .git-field.field {
+    min-height: var(--lx-space-8);
+  }
+  .lx-git .git-compose .git-commit.btn {
+    position: relative;
+    width: var(--lx-space-8);
+    height: var(--lx-space-8);
+    padding: 0;
+    border-radius: var(--lx-radius-3);
+  }
+  .lx-git .git-compose .git-commit.btn::before {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: var(--lx-touch);
+    height: var(--lx-touch);
+    transform: translate(-50%, -50%);
+  }
+}
+.lx-git .git-compose .git-commit.btn.go {
+  background: var(--lx-ink);
+  color: var(--lx-on-ink);
+}
+@media (hover: hover) {
+  .lx-git .git-compose .git-commit.btn.go:hover {
+    background: color-mix(in srgb, var(--lx-ink) 88%, transparent);
+  }
+}
+.lx-git .git-compose .git-commit.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lx-git .git-compose .git-commit.btn:active:not(:disabled) {
+    transform: none;
+  }
 }
 :where(.lx-git) .git-tree {
   position: relative;
@@ -164,6 +285,8 @@ html[data-inactive] .lx-git .gr .fi {
 :where(.lx-git) .gr {
   --gr-indent: var(--git-12);
   height: var(--git-24);
+  content-visibility: auto;
+  contain-intrinsic-size: auto var(--git-24);
   display: flex;
   align-items: center;
   gap: var(--git-4);
@@ -228,10 +351,19 @@ html[data-inactive] .lx-git .gr .fi {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+:where(.lx-git) .gr-group {
+  margin-bottom: var(--git-2);
+}
+:where(.lx-git) .gr-group:not(:first-child) {
+  margin-top: var(--git-8);
+}
 :where(.lx-git) .gr-title {
-  color: var(--lx-type-section-ink, inherit);
-  font-size: var(--lx-type-section, inherit);
-  font-weight: 600;
+  color: var(--lx-type-section-ink, var(--lx-fg-soft));
+  font-size: var(--lx-type-section, var(--git-text-second));
+  font-weight: var(--lx-type-section-weight, 500);
+}
+:where(.lx-git) .gr[data-pick] .gr-title {
+  color: var(--lx-fg);
 }
 :where(.lx-git) .gr-name[data-gone] {
   color: var(--lx-fg-faint);
@@ -252,12 +384,19 @@ html[data-inactive] .lx-git .gr .fi {
   flex: none;
   display: flex;
   margin-left: auto;
+  padding-left: var(--git-8);
 }
 :where(.lx-git) .gr-count {
-  color: var(--lx-fg-soft);
+  color: var(--lx-fg-faint);
   font-size: var(--git-text-meta);
   line-height: calc(1em + var(--git-leading));
   font-variant-numeric: tabular-nums;
+}
+:where(.lx-git) .gr-group .gr-count {
+  padding: 0 var(--git-6);
+  border-radius: var(--lx-radius-round);
+  background: var(--lx-veil-1);
+  color: var(--lx-fg-soft);
 }
 :where(.lx-git) .gr-letter {
   flex: none;

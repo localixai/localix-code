@@ -1,7 +1,8 @@
 /**
- * A chat's row as a person reads and uses it: its second line says what waits, else the agent and
- * whether it works; a double click on a row that may be managed types over its title in place,
- * Return keeps the new title, Escape and an empty field keep the old one.
+ * A chat's row as a person reads and uses it: its second line says what waits, else the agent
+ * (without repeating Working, which the leading spinner already shows), and in a workspace's side
+ * only waiting rows add a second line; a double click on a row that may be managed types over its
+ * title in place, Return keeps the new title, Escape and an empty field keep the old one.
  */
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { Window } from 'happy-dom'
@@ -46,7 +47,11 @@ const row = (turn: TurnState, title = 'Fix the cart'): Row => ({
   origin: 'made',
 })
 
-async function drawn(shown: Row, manage?: SessionManage) {
+async function drawn(
+  shown: Row,
+  manage?: SessionManage,
+  options?: { readonly showFolder?: boolean; readonly work?: { readonly on: boolean } },
+) {
   const node = document.createElement('ul')
   document.body.append(node)
   const root = createRoot(node)
@@ -57,8 +62,9 @@ async function drawn(shown: Row, manage?: SessionManage) {
         now={0}
         icon={null}
         open={() => undefined}
-        showFolder
+        showFolder={options?.showFolder ?? true}
         manage={manage}
+        work={options?.work}
       />,
     )
   })
@@ -68,10 +74,17 @@ async function drawn(shown: Row, manage?: SessionManage) {
 const metaOf = (node: { querySelector: (s: string) => { textContent: string | null } | null }) =>
   node.querySelector('.lx-row-meta')?.textContent
 
-test('the second line says what waits, else the agent and whether it works', async () => {
+test('the second line says what waits, else the agent without repeating Working', async () => {
   expect(metaOf(await drawn(row('waiting')))).toBe('Waiting on youshop')
-  expect(metaOf(await drawn(row('running')))).toBe('Claude Code · Workingshop')
+  expect(metaOf(await drawn(row('running')))).toBe('Claude Codeshop')
   expect(metaOf(await drawn(row('idle')))).toBe('Claude Codeshop')
+})
+
+test('a workspace side row hides the second line while idle or running, keeping it when waiting', async () => {
+  const side = { showFolder: false, work: { on: true } }
+  expect(metaOf(await drawn(row('idle'), undefined, side))).toBeUndefined()
+  expect(metaOf(await drawn(row('running'), undefined, side))).toBeUndefined()
+  expect(metaOf(await drawn(row('waiting'), undefined, side))).toBe('Waiting on you')
 })
 
 test('an idle chat leads with its agent’s mark, also just after it changed; one at work spins', async () => {

@@ -12,6 +12,7 @@ import type { ReactNode } from 'react'
 import { Dialog } from '../controls/dialog.tsx'
 import { FileTree } from '../files/file-tree.tsx'
 import type { FolderState } from '../files/tree-rows.ts'
+import { homePath } from '../lib/paths.ts'
 import { FolderSteps } from './folder-steps.tsx'
 import type { FolderWalkProps } from './folder-walk.tsx'
 import { SearchField } from '../controls/fields.tsx'
@@ -76,7 +77,7 @@ function FolderDialog(props: FolderWalkProps & { readonly close: () => void; whe
             />
           </div>
           <p className="lx-folder-chosen" title={path ?? undefined}>
-            {path === null ? 'Choose a folder to open.' : path}
+            {path === null ? 'Choose a folder to open.' : homePath(path)}
           </p>
         </div>
       }

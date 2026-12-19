@@ -7,6 +7,7 @@
  * Ported from a MIT-licensed component collection (see `packages/ui/NOTICE.md`).
  */
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { memo } from 'react'
 
 import { Icon } from '../icons/icon.tsx'
 import { MOTION } from '../motion/transitions.ts'
@@ -21,7 +22,13 @@ export interface SendButtonProps {
   readonly press: () => void
 }
 
-export function SendButton({ stop, queues, ready, sent, press }: SendButtonProps) {
+export const SendButton = memo(function SendButton({
+  stop,
+  queues,
+  ready,
+  sent,
+  press,
+}: SendButtonProps) {
   const still = useReducedMotion() ?? false
   const live = stop || ready
   const label = stop ? 'Stop (Escape)' : queues ? 'Queue: sends when the turn ends' : 'Send'
@@ -67,4 +74,4 @@ export function SendButton({ stop, queues, ready, sent, press }: SendButtonProps
       </AnimatePresence>
     </motion.button>
   )
-}
+})

@@ -6,6 +6,7 @@
  */
 import { useCallback, useSyncExternalStore } from 'react'
 
+import { onResizeReleased, resizeHeld } from '../lib/held-resize.ts'
 import type { Doc, WorkDocs } from './docs.ts'
 import {
   closed,
@@ -61,11 +62,15 @@ export function createDocsStore(
   let all = readKept(keeping, key)
   let everyCache: readonly WorkDocs[] = Object.values(all)
   let warned = false
+  let dirty = false
+  let stopRelease: (() => void) | null = null
   const awaited = new Set<string>()
   const listeners = new Set<() => void>()
-  const commit = (nextAll: Readonly<Record<string, WorkDocs>>) => {
-    all = nextAll
-    everyCache = Object.values(all)
+  const flush = () => {
+    stopRelease?.()
+    stopRelease = null
+    if (!dirty) return
+    dirty = false
     try {
       keeping.setItem(key, JSON.stringify(all))
     } catch (error) {
@@ -73,6 +78,13 @@ export function createDocsStore(
         warn(`The open files and terminals are kept for this visit only: ${String(error)}`)
       warned = true
     }
+  }
+  const commit = (nextAll: Readonly<Record<string, WorkDocs>>) => {
+    all = nextAll
+    everyCache = Object.values(all)
+    dirty = true
+    if (!resizeHeld()) flush()
+    else if (stopRelease === null) stopRelease = onResizeReleased(flush)
     for (const listener of listeners) listener()
   }
   const store: DocsStore = {

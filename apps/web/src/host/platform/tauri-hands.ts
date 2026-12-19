@@ -144,6 +144,7 @@ export function tauriHands(shell: HandsShell, callMs: number = CALL_MS): PagePro
     stop: (page, why) => {
       calls.stop(page, why)
       shots.stop(page, why)
+      notices.drain(page)
     },
   }
 }

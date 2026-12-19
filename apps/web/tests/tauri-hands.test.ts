@@ -111,13 +111,17 @@ describe("the hands' link to the Mac's pages", () => {
     )
   })
 
-  test('what the page told is kept for its page until drained', async () => {
+  test('what the page told is kept for its page until drained or stopped', async () => {
     const { hands } = shell((one) =>
       replied(one, { ok: null, told: [{ kind: 'toast', text: 'Saved' }] }),
     )
     await hands.call('p1', 'act', {})
     expect(hands.told('p2')).toEqual([])
     expect(hands.told('p1')).toEqual([{ kind: 'toast', text: 'Saved' }])
+    expect(hands.told('p1')).toEqual([])
+
+    await hands.call('p1', 'act', {})
+    hands.stop('p1', 'closed')
     expect(hands.told('p1')).toEqual([])
   })
 })

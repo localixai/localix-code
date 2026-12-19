@@ -91,7 +91,15 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
     'subagents',
     'subagent-session',
   ],
-  Questions: ['questions', 'permission', 'form', 'subagent-ask', 'run-ask', 'link-ask'],
+  Questions: [
+    'questions',
+    'permission',
+    'form',
+    'subagent-ask',
+    'run-ask',
+    'multiline-run-ask',
+    'link-ask',
+  ],
   'Model picker': ['picker-signin', 'picker-waiting', 'picker-failed', 'picker-not-installed'],
   'Remote access': ['remote-off', 'remote-on', 'remote-signed-out', 'remote-hint'],
   Sessions: [
@@ -146,8 +154,8 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
   ],
 }
 
-/** The composer's control for how the agent works, by the start of its name. */
-const AGENT = 'Set how the agent works'
+/** The composer's unified control for model and agent options, by the start of its name. */
+const AGENT = 'Model:'
 
 /** What a control opens, drawn open (owner 2026-12-14: the model picker's rows were crooked where
  *  no frame showed it): a story, what is pressed or pointed at in it (`frame.tsx`), the label,
@@ -170,7 +178,6 @@ const OPENED: readonly (Shown & {
     label: 'Model picker, another agent',
     group: 'Model picker',
   },
-  { story: 'composer', press: [AGENT], label: 'Agent options', group: 'Opened' },
   { story: 'composer', press: [AGENT, 'ModeAsk'], label: 'Agent options, Mode', group: 'Opened' },
   {
     story: 'composer',

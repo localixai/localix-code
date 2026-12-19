@@ -12,7 +12,11 @@ import { AccessAsks } from '../home/access-ask.tsx'
 import { ShellOffFor } from './shell-off.tsx'
 
 export function WindowAsks(props: {
-  readonly view: ViewState
+  readonly view: {
+    readonly connection: Pick<ViewState['connection'], 'device'>
+    readonly devices: ViewState['devices']
+    readonly system: ViewState['system']
+  }
   /** Puts the shell's dialog away while a terminal asked for is off; null otherwise. */
   readonly shellOff: (() => void) | null
 }) {

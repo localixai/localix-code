@@ -64,7 +64,7 @@ function computersOf(account: PageAccount, opened: Opened, here: string | null) 
     shown: () => pageShown(window),
     entries: (rows) => accountList(rows, here, 'This Computer', facts),
   })
-  account.gate.subscribe(() => {
+  const unsubGate = account.gate.subscribe(() => {
     if (account.gate.view().at === 'sign_in') list.stop()
     list.changed()
   })
@@ -80,19 +80,39 @@ function computersOf(account: PageAccount, opened: Opened, here: string | null) 
     void list.refresh()
     void opened.session.refresh().catch(() => undefined)
   }
-  followHidden(window, list.stop)
+  const onPageShow = (event: PageTransitionEvent) => {
+    if (event.persisted) resetRefresh()
+  }
+  const unfollowHidden = followHidden(window, list.stop)
   // Mobile and minimized desktop browsers may resume from sleep or switch networks without firing
   // `hidden` first, leaving an old long-poll socket hanging or a session keep deadline overdue:
   // abort stale long-polls, extend the session deadline, and read fresh on wake.
   window.addEventListener('online', resetRefresh)
   window.addEventListener('focus', focused)
-  window.addEventListener('pageshow', (event) => {
-    if (event.persisted) resetRefresh()
-  })
+  window.addEventListener('pageshow', onPageShow)
   document.addEventListener('visibilitychange', shown)
   document.addEventListener('resume', resetRefresh)
   if (pageShown(window)) void list.refresh()
-  return list
+  let disposed = false
+  const dispose = () => {
+    if (disposed) return
+    disposed = true
+    list.stop()
+    unsubGate()
+    unfollowHidden()
+    window.removeEventListener('online', resetRefresh)
+    window.removeEventListener('focus', focused)
+    window.removeEventListener('pageshow', onPageShow)
+    document.removeEventListener('visibilitychange', shown)
+    document.removeEventListener('resume', resetRefresh)
+  }
+  return { list, dispose }
+}
+
+/** Disposes window-scoped account listeners when the opened window unmounts. */
+function Owned(props: { readonly dispose: () => void; readonly children: ReactNode }) {
+  useEffect(() => () => props.dispose(), [props.dispose])
+  return props.children
 }
 
 /** A computer taken off the account's list; the window reads the list again, and with none left
@@ -139,7 +159,7 @@ async function openedWindow(
   platform: Platform,
   account: PageAccount,
   opened: Opened,
-  machines: Machines,
+  hub: { readonly machines: Machines; readonly own: (dispose: () => void) => void },
 ): Promise<ReactNode> {
   const local = addressOf(location.search)
   if (opened.computers.length === 0) {
@@ -149,7 +169,12 @@ async function openedWindow(
   const { session } = opened
   const reach = { reach: session.reach(), scope: session.scope }
   const here = await findHere(reach, local, opened.computers)
-  const list = computersOf(account, opened, here)
+  const { list, dispose } = computersOf(account, opened, here)
+  if (account.opened() !== opened) {
+    dispose()
+    return null
+  }
+  hub.own(dispose)
   const web: WebSide = {
     account,
     others: list,
@@ -161,16 +186,17 @@ async function openedWindow(
       ended: () => void list.refresh(),
     }),
     left: () => location.reload(),
-    machines,
+    machines: hub.machines,
     scope: session.scope,
     join: showJoin,
     remove: removeOf(opened, list),
   }
-  return thisComputerWindow(platform, {
+  const node = await thisComputerWindow(platform, {
     machine: null,
     named: { name: 'This Computer', detail: 'Localix Code on this computer', self: 'This browser' },
     web,
   })
+  return <Owned dispose={dispose}>{node}</Owned>
 }
 
 export function browserWindow(platform: Platform): Promise<ReactNode> {
@@ -185,15 +211,26 @@ export function browserWindow(platform: Platform): Promise<ReactNode> {
   // Made first: it reads an answer from the issuer in the address, then puts the address back.
   const account = webAccount(WEB_ACCOUNT, refreshed, deviceName())
   let activeScope: Opened['session']['scope'] | null = null
+  let stopOpened: (() => void) | null = null
+  const dropOpened = () => {
+    const stop = stopOpened
+    stopOpened = null
+    stop?.()
+  }
   account.subscribe(() => {
     const now = account.opened()?.session.scope ?? null
     if (now !== null) activeScope = now
     else if (activeScope !== null && account.gate.view().at === 'sign_in') {
       const gone = activeScope
       activeScope = null
+      dropOpened()
       void machines.signedOut(gone)
     }
   })
-  const open = (opened: Opened) => openedWindow(platform, account, opened, machines)
+  const own = (dispose: () => void) => {
+    dropOpened()
+    stopOpened = dispose
+  }
+  const open = (opened: Opened) => openedWindow(platform, account, opened, { machines, own })
   return Promise.resolve(<SignInFirst account={account} self="this browser" open={open} />)
 }

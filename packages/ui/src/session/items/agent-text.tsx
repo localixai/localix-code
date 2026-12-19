@@ -14,7 +14,10 @@ export const AgentText = memo(function AgentText({ item }: { readonly item: Text
   const scope = useSessionScope()
   const [copied, setCopied] = useState(false)
   return (
-    <div className="lx-agent" data-vscode-context={messageContext(item.markdown)}>
+    <div
+      className="lx-agent"
+      data-vscode-context={item.streaming ? undefined : messageContext(item.markdown)}
+    >
       <Markdown text={item.markdown} streaming={item.streaming} />
       {item.streaming ? null : (
         <div className="lx-agent-actions">

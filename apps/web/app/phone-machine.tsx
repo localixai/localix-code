@@ -7,8 +7,14 @@
  * localixd is older than the page needs: `too-old.ts`).
  */
 import type { Scope } from '@localix-code/transport-relay'
-import { feelTouch, PhoneAgentsOffer, statusOf, StoppedCover } from '@localix-code/ui'
-import type { AppSettings, MachinesSlot, MachineWay, PageStore } from '@localix-code/ui'
+import { feelTouch, followEvents, PhoneAgentsOffer, statusOf, StoppedCover } from '@localix-code/ui'
+import type {
+  AppSettings,
+  MachinesSlot,
+  MachineWay,
+  PageStore,
+  WaitingNotice,
+} from '@localix-code/ui'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import { inPlaceHere, machineLocation } from '../src/host/machine-location.ts'
@@ -50,8 +56,9 @@ export function LivePhoneMachine(props: {
   readonly hub: { readonly machines: Machines; readonly scope: Scope | null }
   readonly app: AppSettings
   readonly cues?: ((store: PageStore) => () => void) | undefined
+  readonly notices?: ((now: readonly WaitingNotice[]) => void) | null | undefined
 }) {
-  const { reaches, hub, app, cues } = props
+  const { reaches, hub, app, cues, notices } = props
   const list = useMachines(reaches)
   const poolRef = useRef<WarmWindowPool | null>(null)
   if (poolRef.current === null) poolRef.current = new WarmWindowPool()
@@ -88,7 +95,7 @@ export function LivePhoneMachine(props: {
     },
   })
   const parts = { ...built, machine, location, chat: built.host }
-  return <Machine reaches={reaches} parts={parts} app={app} cues={cues} />
+  return <Machine reaches={reaches} parts={parts} app={app} cues={cues} notices={notices} />
 }
 
 type Parts = ReturnType<typeof machineWindow> & {
@@ -133,13 +140,16 @@ function Machine(props: {
   readonly app: AppSettings
   /** Watches the active store for reply/done/ask haptic cues. */
   readonly cues?: ((store: PageStore) => () => void) | undefined
+  /** Delivers waiting notices to the native Android shell when the app is away. */
+  readonly notices?: ((now: readonly WaitingNotice[]) => void) | null | undefined
 }) {
-  const { reaches, parts, cues } = props
+  const { reaches, parts, cues, notices } = props
   const list = useMachines(reaches)
   const { servers } = useSyncExternalStore(reaches.servers.subscribe, reaches.servers.snapshot)
   const { view } = useSyncExternalStore(parts.store.subscribe, parts.store.snapshot)
   const { machine, location, store, chat } = parts
   useEffect(() => cues?.(store), [cues, store])
+  useEffect(() => (notices ? followEvents(store, notices) : undefined), [notices, store])
   const server =
     machine.kind === 'phone' ? servers.find((each) => each.id === machine.own) : undefined
   const sheets = useSheets(reaches, server !== undefined && !server.installed ? server.id : null)

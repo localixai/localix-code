@@ -51,8 +51,7 @@ function removeKey(event: KeyboardEvent, remove: () => void): void {
 }
 
 /** What the editor's menu needs of a chip that names a file or a folder. */
-function contextOf(target: ContextRef): string | undefined {
-  const face = refFace(target)
+function contextOf(target: ContextRef, face: RefFace): string | undefined {
   if (face.open) return fileContext(face.open.path, face.open.lines, false, true)
   // A folder opens nothing in the editor but has a path its menu reveals.
   if (face.glyph === 'folder' && 'path' in target && typeof target.path === 'string') {
@@ -63,14 +62,15 @@ function contextOf(target: ContextRef): string | undefined {
 
 function RefBody({
   target,
+  face,
   post,
   remove,
 }: {
   readonly target: ContextRef
+  readonly face: RefFace
   readonly post: ChipProps['post']
   readonly remove?: () => void
 }) {
-  const face = refFace(target)
   const open = face.open
   const body = (
     <>
@@ -113,12 +113,15 @@ type Views = {
 
 const VIEWS: Views = {
   text: () => null,
-  ref: ({ part, post, remove }) => (
-    <span className="lx-chip" data-vscode-context={contextOf(part.ref)}>
-      <RefBody target={part.ref} post={post} remove={remove} />
-      <Remove remove={remove} name={refFace(part.ref).label} />
-    </span>
-  ),
+  ref: ({ part, post, remove }) => {
+    const face = refFace(part.ref)
+    return (
+      <span className="lx-chip" data-vscode-context={contextOf(part.ref, face)}>
+        <RefBody target={part.ref} face={face} post={post} remove={remove} />
+        <Remove remove={remove} name={face.label} />
+      </span>
+    )
+  },
   image: function ImageChip({ part, post, remove }) {
     const opens = useCan('image.open')
     const name = part.name ?? 'Pasted image'
@@ -173,7 +176,7 @@ export function ImplicitChip({ target, included, toggle, post }: ImplicitChipPro
   const verb = included ? 'Leave out' : 'Include'
   return (
     <span className="lx-chip lx-chip-implicit" data-off={included ? undefined : ''}>
-      <RefBody target={target} post={post} />
+      <RefBody target={target} face={face} post={post} />
       <button
         type="button"
         className="lx-chip-remove"

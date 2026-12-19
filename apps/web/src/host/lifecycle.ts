@@ -26,15 +26,22 @@ export function followNetwork(window: Window, machines: Machines): () => void {
  */
 export function followWake(window: Window, again: () => void): () => void {
   const shown = () => {
-    if (window.document.visibilityState === 'visible') again()
+    if (pageShown(window)) again()
+  }
+  const back = (event: PageTransitionEvent) => {
+    if (event.persisted) again()
   }
   window.addEventListener('online', again)
   window.addEventListener('focus', again)
+  window.addEventListener('pageshow', back)
   window.document.addEventListener('visibilitychange', shown)
+  window.document.addEventListener('resume', again)
   return () => {
     window.removeEventListener('online', again)
     window.removeEventListener('focus', again)
+    window.removeEventListener('pageshow', back)
     window.document.removeEventListener('visibilitychange', shown)
+    window.document.removeEventListener('resume', again)
   }
 }
 

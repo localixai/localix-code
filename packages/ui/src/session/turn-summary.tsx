@@ -3,6 +3,7 @@
  * link with its counts, Open diff and Undo (spanning every call of the turn that changed it).
  * Review all opens every change of the turn in one diff editor. More than five files start folded.
  */
+import type { ItemId } from '@localix-code/contracts'
 import { memo, useState } from 'react'
 
 import { useCan } from '../abilities.tsx'
@@ -43,6 +44,42 @@ function FileRow({ file }: { readonly file: FileChange }) {
       />
     </li>
   )
+}
+
+function sameIds(a: readonly ItemId[], b: readonly ItemId[]): boolean {
+  return a.length === b.length && a.every((id, at) => id === b[at])
+}
+
+function sameFile(a: FileChange, b: FileChange): boolean {
+  return (
+    a.path === b.path &&
+    a.op === b.op &&
+    a.added === b.added &&
+    a.removed === b.removed &&
+    sameIds(a.tools, b.tools)
+  )
+}
+
+function sameChanges(
+  a: { readonly changes: TurnChanges },
+  b: { readonly changes: TurnChanges },
+): boolean {
+  const left = a.changes
+  const right = b.changes
+  if (left === right) return true
+  if (
+    left.before !== right.before ||
+    left.added !== right.added ||
+    left.removed !== right.removed ||
+    left.files.length !== right.files.length ||
+    !sameIds(left.tools, right.tools)
+  ) {
+    return false
+  }
+  return left.files.every((file, at) => {
+    const other = right.files[at]
+    return other !== undefined && sameFile(file, other)
+  })
 }
 
 export const TurnSummary = memo(function TurnSummary({
@@ -91,4 +128,4 @@ export const TurnSummary = memo(function TurnSummary({
       </Collapse>
     </section>
   )
-})
+}, sameChanges)

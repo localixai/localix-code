@@ -5,6 +5,7 @@
  */
 import type { Intent, SessionId, SubagentStop, SubagentView } from '@localix-code/contracts'
 import { itemId } from '@localix-code/contracts'
+import { memo } from 'react'
 
 import { Icon } from '../../icons/icon.tsx'
 import { currentStep, PHASES, subagentName, subagentTime } from '../../lib/subagents.ts'
@@ -53,12 +54,30 @@ export function StopSubagent({ subagent }: { readonly subagent: SubagentView }) 
   )
 }
 
-export function SubagentCard({ subagent }: { readonly subagent: SubagentView }) {
+/** The live subagent's current step line; subscribes to session items only while running. */
+function LiveStep({
+  id,
+  title,
+  name,
+}: {
+  readonly id: string
+  readonly title: string
+  readonly name: string
+}) {
+  const step = currentStep(useSubagentItems(), id)
+  if (!step && title === name) return null
+  return <p className="lx-subagent-step">{step ?? title}</p>
+}
+
+export const SubagentCard = memo(function SubagentCard({
+  subagent,
+}: {
+  readonly subagent: SubagentView
+}) {
   const subagents = useSubagents()
   const live = PHASES[subagent.phase].live
   const now = useClock(live)
   const name = subagentName(subagent)
-  const step = currentStep(useSubagentItems(), subagent.id)
   const time = subagentTime(subagent, now)
   return (
     <div className="lx-subagent-card" data-phase={subagent.phase}>
@@ -68,8 +87,10 @@ export function SubagentCard({ subagent }: { readonly subagent: SubagentView }) 
         {subagent.background ? <span className="lx-subagent-tag">In background</span> : null}
         {time ? <span className="lx-tool-time lx-subagent-time">{time}</span> : null}
       </div>
-      {step || subagent.title !== name ? (
-        <p className="lx-subagent-step">{live ? (step ?? subagent.title) : subagent.title}</p>
+      {live ? (
+        <LiveStep id={subagent.id} title={subagent.title} name={name} />
+      ) : subagent.title !== name ? (
+        <p className="lx-subagent-step">{subagent.title}</p>
       ) : null}
       <div className="lx-subagent-actions">
         <button
@@ -84,4 +105,4 @@ export function SubagentCard({ subagent }: { readonly subagent: SubagentView }) 
       </div>
     </div>
   )
-}
+})

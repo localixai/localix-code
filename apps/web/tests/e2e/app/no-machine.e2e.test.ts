@@ -37,7 +37,7 @@ test.describe('a wide window', () => {
   test('is the workspace, with Settings and Machines in reach', async ({ page }) => {
     await page.goto(NOWHERE)
     await walkTheWays(page, true)
-    await page.getByRole('contentinfo', { name: 'Status' }).getByLabel('Settings').click()
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
     await page.getByRole('button', { name: /^No Machine/ }).click()
     await page.getByRole('menuitem', { name: 'Computers…' }).click()

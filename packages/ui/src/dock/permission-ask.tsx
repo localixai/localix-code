@@ -11,7 +11,7 @@ import { useState } from 'react'
 
 import { Icon } from '../icons/icon.tsx'
 import { basename, relativeTo } from '../lib/paths.ts'
-import { KIND_FACES, toolSubject } from '../lib/tool-face.ts'
+import { KIND_FACES, toolDetail } from '../lib/tool-face.ts'
 import { useCan } from '../abilities.tsx'
 import { useHost } from '../host.tsx'
 import type { AskViewProps } from './ask-frame.tsx'
@@ -42,13 +42,30 @@ function changedFiles(tool: ToolItem | null): readonly string[] {
   return tool.body.flatMap((body) => ('files' in body ? body.files.map((file) => file.path) : []))
 }
 
-/** The title, unless it only says the subject again: then the kind's question. */
-function titleOf(ask: PermissionAsk, tool: ToolItem | null, subject: string, files: number) {
+const LONG_TITLE = 72
+
+/** Whether an ask title is a command or long payload rather than a short question. */
+function isPayloadTitle(title: string, detail: string, tool: ToolItem | null): boolean {
+  if (title.includes('\n') || title.length > LONG_TITLE) return true
+  if (tool?.tool === 'execute' && detail === '' && !title.endsWith('?') && !/^Run\s/i.test(title))
+    return true
+  return detail !== '' && (title.includes(detail) || detail.includes(title))
+}
+
+/** Short question for the card header and the full command/payload for the scrolling body. */
+function askCopy(ask: PermissionAsk, tool: ToolItem | null, detail: string, files: number) {
   const title = ask.title.trim()
-  const repeats = subject !== '' && (title.includes(subject) || subject.includes(title))
-  if (!tool || !repeats) return title || 'Allow this?'
-  const face = KIND_FACES[tool.tool]
-  return files > 1 ? `${face.verb} ${files} ${face.unit}s?` : `${face.verb} this ${face.unit}?`
+  const payload = isPayloadTitle(title, detail, tool)
+  if (!title || payload) {
+    const face = tool ? KIND_FACES[tool.tool] : null
+    const question = face
+      ? files > 1
+        ? `${face.verb} ${files} ${face.unit}s?`
+        : `${face.verb} this ${face.unit}?`
+      : 'Allow this?'
+    return { title: question, body: detail || (payload ? title : '') }
+  }
+  return { title, body: detail }
 }
 
 function Files(props: { session: SessionView; tool: ItemId; files: readonly string[] }) {
@@ -91,8 +108,9 @@ function Files(props: { session: SessionView; tool: ItemId; files: readonly stri
 export function PermissionAskCard({ ask, session, place }: AskViewProps<PermissionAsk>) {
   const host = useHost()
   const tool = findTool(session, ask.tool)
-  const subject = tool ? toolSubject(tool, session.cwd) : ''
+  const detail = tool ? toolDetail(tool, session.cwd) : ''
   const files = changedFiles(tool)
+  const copy = askCopy(ask, tool, detail, files.length)
   const first = ask.options.findIndex((option) => option.choice === 'allow_once')
   const [marked, setMarked] = useState(Math.max(first, 0))
   const send = (answer: { kind: 'option'; option: string } | { kind: 'cancel' }) =>
@@ -104,7 +122,7 @@ export function PermissionAskCard({ ask, session, place }: AskViewProps<Permissi
     <AskFrame
       place={place}
       label="asks"
-      title={titleOf(ask, tool, subject, files.length)}
+      title={copy.title}
       onSubmit={() => answer(ask.options[marked])}
       onRefuse={() => (out ? answer(out) : send({ kind: 'cancel' }))}
       refuseLabel={out?.name ?? 'Refuse'}
@@ -115,22 +133,24 @@ export function PermissionAskCard({ ask, session, place }: AskViewProps<Permissi
         else answer(ask.options[act.pick])
         return true
       }}
+      choices={
+        <AnswerRows
+          label="Answers"
+          role="button"
+          rows={ask.options.map((option) => ({
+            id: option.id,
+            label: option.name,
+            quiet: REFUSES[option.choice],
+          }))}
+          picked={[]}
+          marked={marked}
+          setMarked={setMarked}
+          pick={(id) => answer(ask.options.find((option) => option.id === id))}
+        />
+      }
     >
-      {subject && files.length === 0 ? <pre className="lx-ask-subject">{subject}</pre> : null}
+      {copy.body && files.length === 0 ? <pre className="lx-ask-subject">{copy.body}</pre> : null}
       {tool && files.length > 0 ? <Files session={session} tool={tool.id} files={files} /> : null}
-      <AnswerRows
-        label="Answers"
-        role="button"
-        rows={ask.options.map((option) => ({
-          id: option.id,
-          label: option.name,
-          quiet: REFUSES[option.choice],
-        }))}
-        picked={[]}
-        marked={marked}
-        setMarked={setMarked}
-        pick={(id) => answer(ask.options.find((option) => option.id === id))}
-      />
     </AskFrame>
   )
 }

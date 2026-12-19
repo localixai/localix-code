@@ -22,6 +22,7 @@ export const offOf = (acts: KeyActs, able: KeyAble): readonly WorkspaceKeyId[] =
   )
 
 let off: readonly WorkspaceKeyId[] = []
+let offKey = ''
 const listeners = new Set<() => void>()
 
 /** The items that do nothing now. */
@@ -34,8 +35,10 @@ export function followMenuOff(listener: () => void): () => void {
 }
 
 function tell(next: readonly WorkspaceKeyId[]): void {
-  if (next.join() === off.join()) return
+  const key = next.join()
+  if (key === offKey) return
   off = next
+  offKey = key
   for (const listener of listeners) listener()
 }
 
@@ -43,7 +46,11 @@ function tell(next: readonly WorkspaceKeyId[]): void {
 export function useMenuOff(acts: KeyActs, able: KeyAble): void {
   const latest = useRef({ acts, able })
   latest.current = { acts, able }
-  useEffect(() => tell(offOf(acts, able)))
+  const next = offOf(acts, able)
+  const key = next.join()
+  const nextRef = useRef(next)
+  nextRef.current = next
+  useEffect(() => tell(nextRef.current), [key])
   useEffect(() => {
     const again = () => tell(offOf(latest.current.acts, latest.current.able))
     document.addEventListener('focusin', again)

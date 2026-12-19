@@ -3,6 +3,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
+  min-height: 0;
   border: 1px solid var(--lx-composer-border);
   border-radius: var(--lx-radius-4);
   background: var(--lx-composer-bg);
@@ -19,24 +20,55 @@
   border-color: var(--lx-composer-border-focus);
 }
 
+.lx-composer > .lx-chip-row {
+  flex: none;
+}
+
+.lx-composer > .lx-composer-field {
+  position: relative;
+  display: grid;
+  flex: 0 1 auto;
+  min-height: 0;
+}
+
+/* One pure-CSS grid sizer shares the exact cell and typography of the textarea so multi-line
+   growth needs zero JS scrollHeight reflows or scrollTop mutations during mobile IME typing. */
+.lx-composer-sizer,
 .lx-composer-input {
-  display: block;
+  grid-area: 1 / 1;
   width: 100%;
+  min-width: 0;
   min-height: 40px;
-  max-height: 240px;
+  max-height: min(15rem, 32dvh);
   margin: 0;
   padding: var(--lx-space-3) var(--lx-space-4) var(--lx-space-1);
-  resize: none;
   border: 0;
+  font: inherit;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  box-sizing: border-box;
+}
+
+.lx-composer-sizer {
+  visibility: hidden;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.lx-composer-input {
+  resize: none;
   outline: 0;
   background: transparent;
   color: var(--lx-field-fg);
-  line-height: 1.5;
   overflow-y: auto;
-  /* The field grows with its text by itself. Measured by hand it was first set to auto, which
-     collapsed it for a moment and moved the transcript's scroll on every key while a reply
-     streamed. */
-  field-sizing: content;
+}
+
+@media (pointer: coarse) {
+  .lx-composer .lx-composer-sizer,
+  .lx-composer .lx-composer-input {
+    max-height: min(10rem, 26dvh);
+  }
 }
 
 .lx-composer-input:focus-visible {
@@ -49,6 +81,7 @@
 
 .lx-composer-foot {
   display: flex;
+  flex: none;
   align-items: center;
   gap: var(--lx-space-1);
   min-width: 0;
@@ -361,6 +394,7 @@ button.lx-chip-main:focus-visible {
 
 /* A narrow side bar: the field keeps its text off the edges. */
 @container lx (max-width: 320px) {
+  .lx-composer-sizer,
   .lx-composer-input {
     padding-inline: var(--lx-space-3);
   }
@@ -398,13 +432,25 @@ button.lx-chip-main:focus-visible {
   }
 }
 
-/* The touch "+" bottom sheet (`add-sheet.tsx`): framed unfilled media capture cards over the
-   standard option list (`OptionList`). */
+/* The touch "+" bottom sheet (`add-sheet.tsx`): quiet header, three soft media tiles with
+   circular icon badges, and soft rounded option rows below with leading icon discs. */
+.lx-add-head {
+  display: flex;
+  justify-content: center;
+  padding: 0 var(--lx-space-5) var(--lx-space-4);
+}
+
+.lx-add-title {
+  color: var(--lx-fg);
+  font-size: var(--lx-text-md);
+  font-weight: 600;
+}
+
 .lx-add-media {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--lx-space-2);
-  padding: var(--lx-space-1) var(--lx-space-4) var(--lx-space-3);
+  gap: var(--lx-space-3);
+  padding: 0 var(--lx-space-4) var(--lx-space-3);
 }
 
 .lx-add-card {
@@ -413,28 +459,106 @@ button.lx-chip-main:focus-visible {
   align-items: center;
   justify-content: center;
   gap: var(--lx-space-2);
-  min-height: calc(var(--lx-touch) + var(--lx-space-7));
-  padding: var(--lx-space-3) var(--lx-space-2);
-  border: 1px solid var(--lx-line);
-  border-radius: var(--lx-radius-3);
-  background: transparent;
+  min-height: calc(var(--lx-touch) + var(--lx-space-8));
+  padding: var(--lx-space-4) var(--lx-space-2);
+  border: 1px solid var(--lx-line-soft);
+  border-radius: var(--lx-radius-4);
+  background: var(--lx-veil-1);
   color: var(--lx-fg);
-  transition: background-color var(--lx-duration-fast) var(--lx-ease-soft);
+  transition:
+    background-color var(--lx-duration-fast) var(--lx-ease-soft),
+    transform var(--lx-duration-fast) var(--lx-ease-soft);
 }
 
 .lx-add-card:active {
+  background: var(--lx-veil-3);
+  transform: scale(0.97);
+}
+
+.lx-add-card-icon {
+  display: grid;
+  place-items: center;
+  width: calc(var(--lx-space-7) + var(--lx-space-3));
+  height: calc(var(--lx-space-7) + var(--lx-space-3));
+  border-radius: var(--lx-radius-round);
   background: var(--lx-veil-2);
+  color: var(--lx-fg);
 }
 
 .lx-add-card-label {
   color: var(--lx-type-second-ink, var(--lx-fg-soft));
   font-size: var(--lx-type-second, var(--lx-text-sm));
-  font-weight: 400;
+  font-weight: 500;
   line-height: var(--lx-leading-hint);
+}
+
+.lx-add-sheet .lx-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-2);
+  padding: 0 var(--lx-space-4) var(--lx-space-2);
+}
+
+.lx-add-sheet .lx-list-entry {
+  gap: var(--lx-space-3);
+  border: 1px solid var(--lx-line-soft);
+  border-radius: var(--lx-radius-4);
+  background: var(--lx-veil-1);
+  padding-inline: var(--lx-space-3) var(--lx-space-4);
+}
+
+.lx-add-sheet .lx-list-lead {
+  width: auto;
+}
+
+.lx-add-sheet .lx-list-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.lx-add-glyph {
+  display: grid;
+  place-items: center;
+  width: var(--lx-space-8);
+  height: var(--lx-space-8);
+  border-radius: var(--lx-radius-round);
+  background: var(--lx-veil-2);
+  color: var(--lx-fg);
+}
+
+.lx-add-sheet .lx-list-detail {
+  flex: none;
+  margin-left: auto;
+}
+
+.lx-add-trail {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  color: var(--lx-fg-faint);
+}
+
+.lx-add-key {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--lx-space-6);
+  height: var(--lx-space-6);
+  padding-inline: var(--lx-space-1);
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-veil-2);
+  color: var(--lx-fg-soft);
+  font-family: var(--lx-mono);
+  font-size: var(--lx-text-xs);
 }
 
 @media (hover: hover) {
   .lx-add-card:hover {
-    background: var(--lx-veil-1);
+    background: var(--lx-veil-2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-add-card:active {
+    transform: none;
   }
 }

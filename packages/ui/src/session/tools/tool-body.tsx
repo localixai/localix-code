@@ -20,6 +20,7 @@ import { Fold } from '../../controls/fold.tsx'
 import { Icon } from '../../icons/icon.tsx'
 import { toolCode } from '../../lib/code-text.ts'
 import { toolSubject } from '../../lib/tool-face.ts'
+import { toolPlaces } from '../../lib/tool-input.ts'
 import { Markdown } from '../items/markdown.tsx'
 import { FileAnchor } from '../links/file-anchor.tsx'
 import { LinkedText } from '../links/path-link.tsx'
@@ -61,7 +62,7 @@ interface BodyProps<B extends Body> {
 
 /** Text: code when it is a file's or one fenced block, else the agent's Markdown. */
 function TextBody({ body, tool, index }: BodyProps<Extract<Body, { kind: 'text' }>>) {
-  const place = tool.locations[0]
+  const place = toolPlaces(tool)[0]
   const read = READS[tool.tool]
   const code = toolCode(body.markdown, {
     path: place?.path ?? (read ? toolSubject(tool, null) : null),
@@ -170,7 +171,7 @@ function Raw({ label, text }: { readonly label: string; readonly text: string | 
 
 /** Places worth listing: a diff or a terminal already names its own. */
 function placesToList(tool: ToolItem): readonly ToolLocation[] {
-  return tool.body.some((body) => 'files' in body) ? [] : tool.locations
+  return tool.body.some((body) => 'files' in body) ? [] : toolPlaces(tool)
 }
 
 export const ToolBody = memo(function ToolBody(props: {

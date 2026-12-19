@@ -1556,23 +1556,21 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   height: min(80vh, 680px);
   max-height: calc(100% - var(--lx-space-6));
   overflow: hidden;
-  /* A phone's sheet sets its own ground, corners and no frost (`--lx-sheet-*`, the token sheet's);
-     elsewhere it floats as a menu does. */
-  border-radius: var(--lx-sheet-radius, var(--lx-radius-4))
-    var(--lx-sheet-radius, var(--lx-radius-4)) 0 0;
-  background: var(--lx-sheet-bg, var(--lx-popover-bg));
-  -webkit-backdrop-filter: var(--lx-sheet-backdrop, var(--lx-popover-backdrop, none));
-  backdrop-filter: var(--lx-sheet-backdrop, var(--lx-popover-backdrop, none));
-  box-shadow:
-    0 -1px 0 var(--lx-sheet-edge, transparent),
-    var(--lx-shadow-pop);
+  /* A sheet rises over the page as an elevated surface with crisp rounded top corners. */
+  border-top: 1px solid var(--lx-line-soft);
+  border-radius: calc(var(--lx-radius-4) + var(--lx-space-3))
+    calc(var(--lx-radius-4) + var(--lx-space-3)) 0 0;
+  background: var(--lx-popover-bg);
+  -webkit-backdrop-filter: var(--lx-popover-backdrop, none);
+  backdrop-filter: var(--lx-popover-backdrop, none);
+  box-shadow: var(--lx-shadow-pop);
   color: var(--lx-popover-fg);
   animation: lx-drawer-rise var(--lx-duration-section) var(--lx-ease-emphasized) both;
 }
 
 .lx-drawer-grip {
   flex: none;
-  width: 36px;
+  width: 34px;
   height: 4px;
   margin: var(--lx-space-2) auto 0;
   border-radius: var(--lx-radius-round);
@@ -1601,8 +1599,8 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   align-items: center;
   gap: var(--lx-space-1);
   min-height: var(--lx-touch);
-  padding: 0 var(--lx-space-1) 0 var(--lx-space-4);
-  border-bottom: 1px solid var(--lx-line);
+  padding: 0 var(--lx-space-2) 0 var(--lx-space-6);
+  border-bottom: 1px solid var(--lx-line-soft);
   color: var(--lx-fg-soft);
 }
 
@@ -1613,8 +1611,9 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   gap: var(--lx-space-2);
   min-width: 0;
   color: var(--lx-fg);
-  font-size: var(--lx-text-base);
-  font-weight: 600;
+  font-size: var(--lx-type-place, var(--lx-text-lg));
+  font-weight: var(--lx-type-place-weight, 600);
+  letter-spacing: var(--lx-track-title);
   white-space: nowrap;
 }
 
@@ -1642,6 +1641,7 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 }
 
 .lx-drawer[data-vaul-drawer] {
+  --lx-list-lead: var(--lx-glyph-lg);
   position: fixed;
   inset: auto 0 var(--keyboard-height, 0);
   z-index: var(--lx-z-dialog);
@@ -1649,10 +1649,51 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   margin-inline: auto;
   overflow: clip;
   outline: none;
+  will-change: transform;
   animation-duration: var(--lx-duration-section);
   animation-timing-function: var(--lx-ease-emphasized);
   /* The slide in holds no end of its own: the finger's transforms take over from it. */
   animation-fill-mode: none;
+}
+
+/* Overlay touch drawers lift cleanly off the page ground with a frosted raised surface, crisp top
+   hairline and soft top shadow; full-height document sheets keep their opaque pane ground. */
+.lx-drawer[data-vaul-drawer]:not(.lx-phone-sheet) {
+  --lx-drawer-surface: light-dark(
+    var(--lx-raised),
+    color-mix(in srgb, var(--lx-raised) 96%, var(--lx-fg) 4%)
+  );
+  --lx-popover-bg: var(--lx-drawer-surface);
+  border-top: 1px solid var(--lx-line-soft);
+  background: color-mix(in srgb, var(--lx-drawer-surface) 94%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+  box-shadow:
+    inset 0 1px 0 var(--lx-veil-1),
+    0 -10px 28px var(--lx-shadow-color);
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .lx-drawer[data-vaul-drawer]:not(.lx-phone-sheet) {
+    border-top-color: var(--lx-line);
+    background: var(--lx-drawer-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+html:is([data-reduced], [data-contrast], [data-level='off'])
+  .lx-drawer[data-vaul-drawer]:not(.lx-phone-sheet) {
+  border-top-color: var(--lx-line);
+  background: var(--lx-drawer-surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .lx-drawer[data-vaul-drawer]:not(.lx-phone-sheet) {
+    background: var(--lx-drawer-surface);
+  }
 }
 
 .lx-drawer[data-vaul-drawer] .lx-drawer-grip {
@@ -1660,13 +1701,15 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   cursor: grab;
 }
 
-.lx-drawer[data-stops]:not(.vaul-dragging) {
-  transition: transform var(--lx-duration-section) var(--lx-ease-emphasized) !important;
+.lx-drawer[data-stops]:not(.vaul-dragging):not([data-rising]) {
+  transition:
+    transform var(--lx-duration-section) var(--lx-ease-emphasized),
+    height var(--lx-duration-section) var(--lx-ease-emphasized) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .lx-drawer[data-vaul-drawer],
-  .lx-drawer[data-stops]:not(.vaul-dragging),
+  .lx-drawer[data-stops]:not(.vaul-dragging):not([data-rising]),
   .lx-drawer-veil[data-touch] {
     transition: none !important;
     animation-duration: 0s !important;

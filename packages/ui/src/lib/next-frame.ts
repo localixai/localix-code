@@ -13,13 +13,17 @@ const LATE_MS = 100
 /** Runs `run` once: at the next frame, or `LATE_MS` later where no frame comes. */
 export function nextFrame(run: () => void): void {
   let done = false
+  let frame: number | null = null
   const late = setTimeout(() => once(), LATE_MS)
   const once = () => {
     if (done) return
     done = true
     clearTimeout(late)
+    if (frame !== null && typeof globalThis.cancelAnimationFrame === 'function') {
+      globalThis.cancelAnimationFrame(frame)
+    }
     run()
   }
-  // A frame that comes after the work ran finds it done and does nothing.
-  requestAnimationFrame(once)
+  // Cancel the pending animation frame once `once` runs so hidden windows do not pile up closures.
+  frame = requestAnimationFrame(once)
 }

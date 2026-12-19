@@ -9,12 +9,13 @@ import { useSyncExternalStore } from 'react'
 import type { FileView } from '../files/file-text.tsx'
 import { isMarkdown } from '../files/file-text.tsx'
 import { hasTextWay } from '../files/media.ts'
+import { LruMap } from '../lib/lru.ts'
 import { chordWords } from '../workspace/keys.ts'
 
 /** The chord that turns a drawn file, as the editor hears it. */
 export const TURN_KEYS = 'cmd+shift+v'
 
-const views = new Map<string, FileView>()
+const views = new LruMap<string, FileView>(100)
 const listeners = new Set<() => void>()
 
 const subscribe = (listener: () => void): (() => void) => {
@@ -26,7 +27,7 @@ const subscribe = (listener: () => void): (() => void) => {
 export const isDrawn = (path: string): boolean => isMarkdown(path) || hasTextWay(path)
 
 /** How `path` is shown now: drawn until it is turned. */
-export const viewOf = (path: string): FileView => views.get(path) ?? 'preview'
+export const viewOf = (path: string): FileView => views.peek(path) ?? 'preview'
 
 /** Shows `path` drawn or as its text. */
 export function showAs(path: string, view: FileView): void {

@@ -10,6 +10,8 @@ fn notice(key: &str) -> Notice {
         key: key.to_string(),
         title: format!("{key} title"),
         body: "Programs Say · Needs you".to_string(),
+        category: None,
+        group: None,
     }
 }
 
@@ -70,4 +72,19 @@ fn a_press_goes_to_the_front_window_when_it_lists_the_notice_else_to_one_that_do
 fn what_any_window_lists_is_counted_once() {
     let windows = held(&[("main", &["a", "b"]), ("w2", &["b", "c"])]);
     assert_eq!(all(&windows), keys(&["a", "b", "c"]));
+}
+
+#[test]
+fn notices_deserialize_with_optional_category_and_group() -> Result<(), serde_json::Error> {
+    let minimal: Notice =
+        serde_json::from_str(r#"{"key":"chat:s1:ask","title":"Cart","body":"Needs you"}"#)?;
+    assert_eq!(minimal.category, None);
+    assert_eq!(minimal.group, None);
+
+    let grouped: Notice = serde_json::from_str(
+        r#"{"key":"chat:s1:reply","title":"Cart","body":"Finished replying · shop","category":"reply","group":"chat:s1"}"#,
+    )?;
+    assert_eq!(grouped.category.as_deref(), Some("reply"));
+    assert_eq!(grouped.group.as_deref(), Some("chat:s1"));
+    Ok(())
 }

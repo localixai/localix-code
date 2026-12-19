@@ -20,7 +20,7 @@ import type { PageStore } from '../page/store.ts'
 import { initialTerminalSize, keptFont as terminalFont } from '../terminals/terminal-pad.ts'
 import { TerminalView } from '../terminals/terminal-view.tsx'
 import { TerminalDrop } from './doc-drag.tsx'
-import { CompareDoc, DiffDoc } from './doc-view.tsx'
+import { CompareDoc, DiffDoc, ImageDoc } from './doc-view.tsx'
 import type { Doc } from './docs.ts'
 import { byKind } from './docs.ts'
 import type { WorkspaceReaders } from './readers.ts'
@@ -122,6 +122,7 @@ export function PaneBody(props: PaneBodyProps) {
         diff: (d) => <DiffDoc readers={readers} path={d.path} changed={changed} />,
         terminal: (d) => terminal(d.id),
         compare: (d) => <CompareDoc id={d.id} />,
+        image: (d) => <ImageDoc id={d.id} />,
         board: () => <BoardDoc store={store} />,
         page: (d) => <WebDoc id={d.id} url={d.url} />,
       })}

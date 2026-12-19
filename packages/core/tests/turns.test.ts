@@ -35,14 +35,14 @@ function opened(): Driver {
 }
 
 describe('opening', () => {
-  test('a cold open resumes from the tail of 20 turns and goes opening → replaying → live', () => {
+  test('a cold open resumes from the lean initial tail and goes opening → replaying → live', () => {
     const driver = new Driver().ready()
     driver.intent({ type: 'session.open', id: SID })
     expect(driver.last('session/resume')?.params).toEqual({
       sessionId: SID,
       cwd: '/home/ana/shop',
       mcpServers: [],
-      replayFrom: { type: '_ai.localix/tail', turns: 20 },
+      replayFrom: { type: '_ai.localix/tail', turns: 6, bytes: 384 * 1024 },
     })
     expect(driver.view.open[SID]?.open).toBe('opening')
     driver.line(REPLAYED_USER)
@@ -70,11 +70,8 @@ describe('opening', () => {
     const driver = opened()
     driver.intent({ type: 'history.older', session: SID })
     expect(driver.view.open[SID]?.history).toBe('loading')
-    expect(driver.last('_ai.localix/session/history')?.params).toEqual({
-      sessionId: SID,
-      before: 'Kq3vX9mT2bLw.1.0',
-      turns: 20,
-    })
+    const older = { sessionId: SID, before: 'Kq3vX9mT2bLw.1.0', turns: 12, bytes: 512 * 1024 }
+    expect(driver.last('_ai.localix/session/history')?.params).toEqual(older)
     driver.answer('_ai.localix/session/history', HISTORY_RESULT)
     const session = driver.view.open[SID]
     expect(plain(session?.items.map((item) => item.id))).toEqual(['lxd1-m1', 'lxd1-m3'])

@@ -4,18 +4,17 @@
  * Each step is a switch to its siblings, a menu of them, so going to another server, project or
  * chat is one click and a few letters; the last step is where they are, bright. A step the person
  * is not under yet (no project on the connections' page) is left out; the place given (`place`)
- * stands last instead. A line narrower than its steps never wraps: the step where the person is
- * gives way first, its name ending in an ellipsis (`.lx-across[data-gives-way]`); an edge with
- * more past it fades, the last step is kept in sight, and a step's menu stands outside the row so
- * it is never clipped. In the phone's drawer they are one switch
- * instead (`place-rows.tsx`): the project over its machine, one sheet of both. Both faces build
- * their menus from `place-entries.tsx`.
+ * stands last instead. A line narrower than its steps scrolls sideways without squeezing names:
+ * the newest active step scrolls into view on change, an edge with more past it fades, and a
+ * step's menu stands outside the row so it is never clipped. In the phone's drawer they are one
+ * switch instead (`place-rows.tsx`): the project over its machine, one sheet of both. Both faces
+ * build their menus from `place-entries.tsx`.
  */
 import { chatName } from './window-title.ts'
 import { NEW_WORK_SESSION } from './keys.ts'
 import type { HarnessView, SessionRow } from '@localix-code/contracts'
 import type { ReactNode } from 'react'
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 
 import { HarnessIcon } from '../controls/harness-icon.tsx'
 import type { ListEntry } from '../controls/option-list.tsx'
@@ -55,9 +54,39 @@ function Slash() {
   )
 }
 
+/** A computer's detail only when it adds information beyond the computer's own name. */
+function distinctDetail(name: string, detail: string): string | undefined {
+  const trimmed = detail.trim()
+  if (trimmed === '' || trimmed.toLowerCase() === name.trim().toLowerCase()) return undefined
+  return trimmed
+}
+
+/** Computer menu entries with redundant details suppressed and consistent leading icons. */
+function serverMenuEntries(props: CrumbsProps, machines: (() => void) | undefined): ListEntry[] {
+  const byId = new Map(props.servers.map((each) => [each.id, each]))
+  return machineEntries(props, machines).map((entry, index) => {
+    const server = byId.get(entry.id)
+    if (server === undefined) {
+      return props.servers.length > 0 && index === props.servers.length
+        ? { ...entry, divided: true }
+        : entry
+    }
+    const detail = distinctDetail(server.name, server.detail)
+    return {
+      id: entry.id,
+      label: entry.label,
+      lead: entry.lead ?? <Icon name="computer" />,
+      ...(entry.checked === undefined ? {} : { checked: entry.checked }),
+      ...(entry.group === undefined ? {} : { group: entry.group }),
+      ...(detail === undefined ? {} : { detail }),
+    }
+  })
+}
+
 /** One step: its name and a chevron, a menu of the step's siblings. */
 function Step(props: {
   readonly label: string
+  readonly menuLabel?: string
   readonly entries: readonly ListEntry[]
   readonly pick: (id: string) => void
   readonly last: boolean
@@ -67,7 +96,7 @@ function Step(props: {
 }) {
   return (
     <Menu
-      label={props.label}
+      label={props.menuLabel ?? props.label}
       align="start"
       side="bottom"
       fixed
@@ -96,11 +125,20 @@ function ServerStep(props: CrumbsProps & { readonly last: boolean }) {
   // Inside a workspace the machines screen is its tab; elsewhere the host's own way to it.
   const places = usePlaces()
   const machines = places ? () => places.page('machines') : props.manageServers
+  const currentDetail =
+    current === undefined ? undefined : distinctDetail(current.name, current.detail)
+  const title =
+    current === undefined
+      ? undefined
+      : currentDetail === undefined
+        ? current.name
+        : `${current.name} on ${currentDetail}`
   return (
     <Step
       label={current?.name ?? 'No Computer'}
-      title={current === undefined ? undefined : `${current.name} on ${current.detail}`}
-      entries={machineEntries(props, machines)}
+      menuLabel="Computers"
+      title={title}
+      entries={serverMenuEntries(props, machines)}
       pick={(id) => pickMachine(props, machines, id)}
       last={props.last}
     />
@@ -114,6 +152,7 @@ function ProjectStep(props: ProjectMenu) {
   return (
     <Step
       label={none ? NO_PROJECT : baseName(props.folder)}
+      menuLabel="Projects"
       title={none ? NO_PROJECT : props.folder}
       lead={<Icon name="folder" size={13} />}
       entries={projectEntries(props)}
@@ -158,6 +197,7 @@ function ChatStep(props: {
     <Step
       lead={sessionLead(current, harnesses)}
       label={chatName({ sessions: props.sessions, chosen }, folder)}
+      menuLabel="Sessions"
       entries={entries}
       pick={(id) =>
         store.host.navigate(
@@ -202,20 +242,28 @@ function WorkSteps(props: {
   )
 }
 
-/** The crumbs as the head's one line: where it is narrower than its steps, the step where the
- *  person is gives way first, its name ending in an ellipsis. */
+/** The crumbs as the head's one line: scrolls sideways when narrower than its steps so no step
+ *  collapses to a stub, keeping the current trailing step in view whenever navigation changes. */
 function CrumbLine(props: CrumbsProps) {
   const row = useRef<HTMLElement>(null)
   const edges = useEdges(row)
   // The machine the window is on is always named first, even the only one: its menu is where
   // the account's machines are switched and added (TERM-122).
   const named = props.servers.length > 0 || props.work === null
+  const folder = props.work?.folder ?? ''
+  useEffect(() => {
+    const node = row.current
+    if (!node) return undefined
+    const frame = requestAnimationFrame(() => {
+      if (node.scrollWidth > node.clientWidth) node.scrollLeft = node.scrollWidth
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [props.server, folder, props.place])
   return (
     <nav
       ref={row}
       aria-label="Where you are"
       className="lx-across min-w-0 flex-1 gap-0.5"
-      data-gives-way
       data-fade-start={edges.start || undefined}
       data-fade-end={edges.end || undefined}
     >

@@ -161,26 +161,15 @@ every change of focus).
     Reduce Motion), the row scrolls while it is held near an edge with more past it, and let
     go it settles into its place. A press that moves less than 5 pt is a click, and Escape
     puts it back.
-- **The status bar** is the window's foot, 24 pt (`--lx-frame-status`), under the side and the
-  panes, a hairline over it (`packages/ui/src/workspace/status-bar.tsx`). It is told its
-  project's own Git from the first, whether or not the side shows its Git view. Its parts are one sideways row (`.across`): in a narrow window
-  it scrolls, and no part narrows or loses its words. Every part is a quiet button of
-  20 pt, a 14 pt glyph and 11 pt words in `--lx-fg-soft`, `--lx-veil-2` pointed at, the keyboard's ring
-  inside it, its tooltip saying where it goes, with its key where it has one:
-  - on the left, the cup (Buy Us a Coffee: the lab's tip page in the person's browser, as the
-    app menu's item; the one place in the window that asks for support) and Settings, both
-    `.btn.plain.ico`; then the shown project's branch (its name, else HEAD's commit; ↑ to push,
-    ↓ to pull), which shows the side's Git, and, while anything is uncommitted, the count of
-    changes (each file once, as the chat's changes chip counts them; its name says "N changed
-    files"), which opens Git Diff. A folder that is no repository shows neither;
-  - on the right, what runs for the whole app out of sight, one item each: the computer, where
-    the host's app keeps its engine (`Slots.keeper`) nothing at rest, "Updating…" with the
-    working ring while an update runs, "Update Failed" with its dot `--orange`, each opening
-    Settings; elsewhere the computer's name, opening its page. Never the engine's name or
-    version (TERM-150: the version is under the computer's Advanced). Then
-    the project's sessions at work ("2 working") or waiting on the person ("1 waiting", its
-    dot `--orange`, these first), which shows the first of them, and Terminal, which shows the
-    session's terminal as ⌃` does, or opens one where it has none.
+- **No bottom status bar**: the window has no permanent footer strip on any device. Branch and
+  uncommitted changes live in the chat composer chips and the Git view, the active computer leads
+  the top-bar crumbs, engine/session activity lives in the Event Center (`🔔`), and quiet `Terminal`
+  and `Settings` icon buttons sit in the sidebar footer beside the account row (and in the
+  collapsed left rail, which offers uniform 16 px section jumps for `Sessions`, `Files`, `Git`,
+  `Terminal`, `Settings`, and account instead of duplicating open tabs). Support (`Buy Us a
+  Coffee`) lives in the `⋯` menu.
+- **The top bar** keeps at most three quiet trailing actions at rest (`+`, `🔔`, `⋯`), with `↓`
+  (Downloads) appearing only once a download starts and `Q` collapsing there below `52rem`.
 - **Tiling** is the system's.
 - Don't draw window controls of our own. A copy that doesn't match exactly makes the app feel
   broken.
@@ -364,8 +353,15 @@ weight goes no further than 500 on a control and 600 on a title.
     folder, a 16 pt picture, the name; 12 pt further in for each folder it is under. The tree
     fills the sidebar body in the Files view, in place of the sessions and their search.
     Sessions, Files, and Git are equal-width tabs with one keyboard stop. Near the
-    sidebar's minimum width, the longer label gets more room. Git groups changed
-    paths into collapsible folders. It uses the Files view's icons, keeps status at the
+    sidebar's minimum width, the longer label gets more room. The Git branch row keeps sync
+    (showing only non-zero ahead/behind counts, or a quiet sync glyph when even), the tree/list
+    view toggle, and `⋯` together at its end. Above the list, the commit composer is one light
+    translucent capsule holding the borderless auto-growing message field (whose empty placeholder
+    carries the quiet scope, `Message · N tracked`) inline with a square check-icon commit button
+    (lit in `--lx-ink` only when ready, carrying its full label and shortcut in `aria-label` and
+    tooltip) and no interior divider. Git groups changed
+    paths into collapsible folders with a quiet count badge and clear spacing before diff stats.
+    It uses the Files view's icons, keeps status at the
     trailing edge, and opens a read-only diff when a file is selected. The diff aligns before
     and after in a wide pane and shows one column with two line-number gutters in a narrow
     one. Only edits carry a status tint, and raw Git headers are not shown. Tab labels
@@ -381,21 +377,20 @@ weight goes no further than 500 on a control and 600 on a title.
 - **The side** is 300 pt by default, 248 to 480 pt when dragged (`workspace/panes.ts`), and never
   more than half the window. Shut, it is a rail.
 - **The chat composer** is the pane's foot; nothing sits under it. Its frame holds the field and,
-  under it, the **foot row**, 28 pt, the same in every host and width (owner 2026-12-17: the row
-  of a mode, a settings glyph and a globe was too noisy): "+" for what to add (the window's menu:
-  Add Context… `@`, Attach Files or Photos… where the host attaches, Use a Command `/`), the
-  model chip (the agent's mark, 16 pt, the model's short name, one down chevron; the effort in
-  its tooltip), **one control for how the agent works** (`composer/agent-options.tsx`), then the
-  usage ring and Send at the trailing end, and nothing else. The control is the mode's glyph and
-  a caret at rest; a mode that lets the agent act unasked (full access) is named beside its glyph
-  in `--orange` for as long as it is chosen, so it is never out of sight. Its tooltip and name
-  say what it does and the mode ("Set how the agent works (Mode: Auto)"). It opens the ui's one
-  picker frame (a popover over it; the one sheet under a finger) with one row each, as the agent
-  reports them: Mode ›, Effort ›, each boolean a switch, each other choice ›, and Remote Access ›
-  where the window runs its computer (`composer/remote-page.tsx`); a choice opens its values in
-  the same box, each mode with its one-line description, and a pick applies at once. The row
+  under it, the **foot row**, 28 pt, the same in every host and width: "+" for what to add (the
+  window's menu on mice, or a bottom sheet under a finger with Camera / Photos / Files tiles above
+  Add Context… `@` and Use a Command `/`), the **unified model, mode and effort chip**
+  (`composer/model/model-chip.tsx`: the agent's mark, 16 pt, the model's short name, the active
+  effort level, a warning mode tag in `--orange` whenever the chosen mode lets the agent act
+  unasked, and one down chevron — falling back to `composer/agent-options.tsx` only when an agent
+  exposes options without a model), then the usage ring and Send at the trailing end, and nothing
+  else. Pressing the unified chip (or ⌘.) opens the ui's one picker frame (`composer/model/model-panel.tsx`,
+  a bottom sheet under a finger): the model browser above and the agent's options tucked cleanly
+  underneath — Mode ›, Effort ›, each boolean a switch, each other choice ›, and Remote Access ›
+  where the window runs its computer (`composer/remote-page.tsx`); a choice drills into its values
+  in place, each mode with its one-line description, and a pick applies at once. The row
   never wraps and nothing reaches under Send: where room runs out the model's name is cut at its
-  end, its mark kept; the control never gives way. No other label is cut. The field starts two lines tall and grows to `min(200px, 35vh)`,
+  end, its mark kept; no other label is cut. The field starts two lines tall and grows to `min(200px, 35vh)`,
   then scrolls; in a short window it grows less, leaving room to read the conversation. Its
   placeholder says what it takes: "Ask anything — / for commands, @ for files" in a new chat
   ("Ask anything" in a phone's window, its + offering the two), "Reply…" in one under way, "Type
@@ -532,6 +527,11 @@ weight goes no further than 500 on a control and 600 on a title.
   and its buttons at the end, always in their place. It never wraps.
 - Conversation and composer share a reading column. The person's message uses the same
   corner and edge as the composer, with a faint ink tint rather than a solid card.
+- **Jump to latest** (`.lx-jump` in the chat, `.lx-tty-latest` in a terminal) is a quiet frosted
+  translucent circular icon button (36 pt, 44 pt touch reach on coarse pointers, hairline edge,
+  solid fallback under Reduce Transparency or Increase Contrast) centered above the dock when
+  scrolled away from the end, carrying its label for assistive technology and tooltip rather than
+  a text pill.
 - **The usage ring** by Send is all of usage in one control: 14 pt, filled with the share of
   the context in use, no figure beside it, an empty ring when the agent gives no context size or
   nothing is used yet; `--lx-fg-soft`, `--orange` from 75%, `--red` from 90%. Pointed at or reached by
@@ -569,7 +569,8 @@ weight goes no further than 500 on a control and 600 on a title.
 - **A row that holds more than fits scrolls sideways** (`.across`): it has no bar of its own,
   an edge with more past it fades over 24 pt, a wheel turned up and down moves it, and the
   chosen item is kept in view. A row never wraps, narrows its items or puts the rest under a
-  menu, and a name in it is never cut. The window's row of documents, the status bar's items,
+  menu, and a name in it is never cut. The window's breadcrumbs (keeping the active trailing step
+  in view), the window's row of documents, the status bar's items,
   the side's bands (the Git view's repository and branch, the Files view's folder), the offer
   bar's sentence, the search's scopes and the chat's Git chips are this row. What a row's place acts on stays put at its end, out of what
   scrolls (the Git view's sync and More, an offer's buttons, a status line's). A button in
@@ -716,8 +717,10 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   description is a second line only where the items are few (a mode's).
 - **Shortcuts** show in the menu bar's menus, never in context menus, and in the window's search
   beside the commands it finds (below).
-- **The window's search** (⌘P, the field in the bar's centre; `packages/ui/src/palette/`) takes
-  what is typed in that field, and its list drops under it drawn as a
+- **The window's search** (⌘P, the field in the bar's centre; `packages/ui/src/palette/`) rests
+  on a quiet recessed veil with no resting border (restoring its edge under Increase Contrast),
+  collapses to a borderless icon button below `52rem`, and takes
+  what is typed in that field; its list drops under it drawn as a
   menu is: the window's own glass under it (`glass`, as the open list's), 28 pt rows with the
   picture of each type (the side's own: a session's glyph or file picture, a command's
   glyph, a folder), a section heading per type, the keys on the right as a menu shows them, the
@@ -752,11 +755,15 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   terminal's command, "Not opened: 128 terminals are open, the most this machine holds" beside
   it, and Dismiss alone, since nothing there would make room. It goes when a terminal opens in
   that project again.
-- **What waits for the person** has one list, the Event Center, and three quiet signs read from
-  it, never a source of their own: the 6 pt accent dot (on the center's button, and on a tab's
-  icon while the tab is out of sight), the Dock's count of what is new, and, only while the
-  person is in another app, a notice of the system's with no sound. A sign goes when the thing
-  no longer waits; none of them animates or takes the focus.
+- **What waits for the person** has one list, the Event Center, plus completed-reply tracking
+  (`notification-policy.ts`) governed by Settings → Work → Notifications (`desktop.notifications`:
+  All, Questions only, or Off). System notices run through each platform's own strategy (macOS
+  `UNUserNotificationCenter` with `threadIdentifier` grouping and Dock badge, Android
+  `NotificationManagerCompat` with per-category channels and tap routing, browser badge/title plus
+  opt-in Web Notifications while hidden). Anti-spam rules suppress notices for the active focused
+  chat, ignore baseline/reconnect snapshots, require a minimum turn duration for routine replies,
+  apply per-session cooldown, and retract notices automatically as soon as the person views the
+  session or answers. None of them animates or takes the focus.
 - **A program at work**, by its own report (OSC 7501), is a still ring of 8 pt on its tab's
   icon, in the dot's corner: the share it says it has done in `--lx-fg-soft`, the rest in `--lx-fg-faint`,
   as two arcs that meet and never overlap; with no share told, the whole ring in `--lx-fg-soft`. It
@@ -841,8 +848,11 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
 - **No "we"**, and no "your" or "my" where nothing is lost without it ("Projects", not "Your
   Projects"). An error says what happened near where it happened, without blame or codes.
 - **A failure in the shared pages** (`packages/ui`: the browser, the Mac's and the phone's app) is
-  their one toast at the bottom centre (`toast/store.ts`, `showToast`), red and kept until closed
-  only when serious; never a block drawn in the part's place. A field's own validation stays by
+  their one toast (`toast/store.ts`, `showToast`), docked at the bottom centre on desktop and at
+  the top centre under the status bar on phone/compact touch so it never collides with the composer,
+  keyboard, or full-screen sheets; every element (leading glyph, title and optional muted detail,
+  optional action button, and close glyph) aligns on one horizontal centreline. Red and kept until
+  closed only when serious; never a block drawn in the part's place. A field's own validation stays by
   its field, and a routine state (no repository, nothing to read) is no error at all.
 - **Settings**, never "Preferences". It opens with ⌘, from the app menu.
 - **An empty place is one quiet line**, centred, in `--lx-fg-soft`, of what would be there: "No
@@ -865,6 +875,14 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   into a session; off, every card shows. A board in no session has no such button.
 - **A file no tab shows** (a picture, a film, a PDF, an archive, picked in the tree) opens in
   the app the system opens it with, as the person picked it; the window draws no place for it.
+- **Files too large or binary in a tab, and remote downloads**: a file that cannot be shown inline
+  renders a centered view with its file icon, name, quiet reason, and a single Download / progress /
+  Open action when the host can download it (`file-fallback.tsx`). Remote downloads stream straight
+  to `Downloads/Localix Code` on Android and `~/Downloads` on macOS; the toast reports the saved
+  place and offers `Open` or `Show` only after the file is written. Once a download starts in a
+  session, a quiet `Downloads` button with a circular progress ring appears in the bar (desktop)
+  and phone top line, opening a popover (mouse) or bottom sheet (touch) with progress, destination,
+  and `Open` / `Show` / `Share` / `Retry` actions.
 - **The first exception is the window with no tab to show**: none left, or the project shown has
   none open, whatever the other projects hold out of sight. The whole pages' part is empty, so it
   offers what opens a tab, as a menu does: New Session, New Terminal, Board, Open Folder…, each with

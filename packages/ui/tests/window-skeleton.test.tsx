@@ -1,7 +1,8 @@
 /**
  * The page's first frame before the account and the machine have answered: the window's own
- * frame (its bar, the side, the foot), each part that waits a skeleton, never a sentence. Where
- * the window last stood is named in its bar; a window kept with no project holds no chat.
+ * frame (its bar, the side, the panes — with no bottom status bar), each part that waits a
+ * skeleton, never a sentence. Where the window last stood is named in its bar; a window kept with
+ * no project holds no chat.
  */
 import { afterAll, expect, test } from 'bun:test'
 import { act } from 'react'
@@ -28,7 +29,7 @@ test('nothing kept: the window’s frame with its parts waiting, and no words', 
   expect(window?.getAttribute('aria-busy')).toBe('true')
   expect(node.querySelector('#bar')).not.toBeNull()
   expect(node.querySelector('.lx-work-side .lx-skeleton-rows')).not.toBeNull()
-  expect(node.querySelector('.lx-work-foot')).not.toBeNull()
+  expect(node.querySelector('.lx-work-foot')).toBeNull()
   expect(node.querySelector('.lx-skeleton-composer')).not.toBeNull()
   expect(node.textContent).toBe('')
 })

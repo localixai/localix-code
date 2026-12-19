@@ -30,6 +30,7 @@ import { useDrawerPull } from '../lib/drawer-pull.ts'
 import type { DocsStore } from './docs-store.ts'
 import { CloseDrawer, CrumbsInRows } from './crumbs-face.ts'
 import { putPlacesOver, usePlacesOver } from './places-over.ts'
+import { afterBack } from './phone-back.ts'
 import { DrawerChats, DrawerTerminals } from './phone-drawer-lists.tsx'
 import type { SideProps, SideView } from './side.tsx'
 import { SidePages, shownView, sideViews } from './side.tsx'
@@ -49,6 +50,9 @@ export interface PhoneDrawerProps extends Omit<SideProps, 'fold' | 'sessionSearc
 }
 
 const glyph = (name: 'search' | 'cross' | 'gear') => <Icon name={name} size={20} />
+const FOOT_GLYPHS = { search: glyph('search'), stop: glyph('cross') }
+const NEW_GLYPH = <Icon name="edit" size={18} />
+const GEAR_GLYPH = glyph('gear')
 
 /** The drawer's pages: the side's views, then the terminals. */
 function pagesOf(
@@ -120,13 +124,15 @@ export function PhoneDrawer(props: PhoneDrawerProps) {
     setQuery(null)
     putPlacesOver(false)
   }, [open])
-  const go = (then: () => void) => () => {
+  const leave = (run: () => void) => {
     close()
-    then()
+    afterBack(run)
   }
   const offered = sideViews(props.folder, projects)
   const pages = pagesOf(props, offered, close)
   const chosen = pages.findIndex((page) => page.id === shownView(props.view, offered))
+  const start = { label: 'New Session', glyph: NEW_GLYPH, run: () => leave(props.newSession) }
+  const settings = [{ label: 'Settings', glyph: GEAR_GLYPH, run: () => leave(props.settings) }]
   return (
     <div
       ref={sheet}
@@ -163,14 +169,10 @@ export function PhoneDrawer(props: PhoneDrawerProps) {
           <DrawerFoot
             query={query}
             setQuery={setQuery}
-            start={{
-              label: 'New Session',
-              glyph: <Icon name="edit" size={18} />,
-              run: go(props.newSession),
-            }}
-            glyphs={{ search: glyph('search'), stop: glyph('cross') }}
+            start={start}
+            glyphs={FOOT_GLYPHS}
             searchLabel="Search Sessions"
-            actions={[{ label: 'Settings', glyph: glyph('gear'), run: props.settings }]}
+            actions={settings}
             end={props.account ? <AccountButton account={account} place="rail" /> : null}
           />
         </div>

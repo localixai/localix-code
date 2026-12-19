@@ -1,10 +1,11 @@
 /**
  * The browser as a platform: the hand's touches are the shared ui's own (the browser's short
  * vibration where the phone has one), links open via the app's link menu, Back is the browser's,
- * `<meta name="theme-color">` follows Appearance, and app badges / hidden-tab titles surface
- * waiting notifications cleanly on desktop and mobile web.
+ * `<meta name="theme-color">` follows Appearance, and app badges, hidden-tab titles, and opt-in
+ * Web Notifications surface waiting notices cleanly on desktop and mobile web.
  */
 import type { WaitingNotice } from '@localix-code/ui'
+import { eventFired } from '@localix-code/ui'
 
 import { openBrowserWindow } from '../window-place.ts'
 import type { Platform } from './port.ts'
@@ -41,6 +42,51 @@ function syncTabUnread(count: number): void {
 
 let lastUnread = 0
 let visibilityWired = false
+const openNotices = new Map<string, Notification>()
+let knownNoticeKeys = new Set<string>()
+
+function canWebNotify(): boolean {
+  return (
+    typeof document !== 'undefined' &&
+    document.hidden &&
+    typeof Notification !== 'undefined' &&
+    Notification.permission === 'granted'
+  )
+}
+
+function showWebNotice(notice: WaitingNotice): void {
+  try {
+    const shown = new Notification(notice.title, { body: notice.body, tag: notice.key })
+    shown.addEventListener('click', () => {
+      if (typeof window !== 'undefined') window.focus()
+      shown.close()
+      openNotices.delete(notice.key)
+      eventFired(notice.key)
+    })
+    shown.addEventListener('close', () => {
+      if (openNotices.get(notice.key) === shown) openNotices.delete(notice.key)
+    })
+    openNotices.set(notice.key, shown)
+  } catch {
+    // Some mobile browsers require a service worker to construct notifications; ignore quietly.
+  }
+}
+
+function syncWebNotices(now: readonly WaitingNotice[]): void {
+  const nextKeys = new Set(now.map((notice) => notice.key))
+  for (const [key, handle] of openNotices) {
+    if (!nextKeys.has(key)) {
+      handle.close()
+      openNotices.delete(key)
+    }
+  }
+  if (canWebNotify()) {
+    for (const notice of now) {
+      if (!knownNoticeKeys.has(notice.key)) showWebNotice(notice)
+    }
+  }
+  knownNoticeKeys = nextKeys
+}
 
 function browserNotices(now: readonly WaitingNotice[]): void {
   lastUnread = now.length
@@ -54,6 +100,7 @@ function browserNotices(now: readonly WaitingNotice[]): void {
     document.addEventListener('visibilitychange', () => syncTabUnread(lastUnread))
   }
   syncTabUnread(lastUnread)
+  syncWebNotices(now)
 }
 
 export const browserPlatform: Platform = {
@@ -85,4 +132,5 @@ export const browserPlatform: Platform = {
   followTitle: null,
   pages: null,
   pageProbes: null,
+  saveFile: null,
 }

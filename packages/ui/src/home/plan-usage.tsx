@@ -23,9 +23,10 @@ export function PlanUsageBlock(props: {
   readonly accounts?: Readonly<Record<HarnessId, readonly AccountView[]>>
 }) {
   const now = useClock(false)
+  const harnessOf = (usage: PlanUsage) =>
+    props.harnesses.find((harness) => harness.id === usage.harness)
   const account = (usage: PlanUsage) => accountOf(props.accounts?.[usage.harness])
-  const harnessName = (usage: PlanUsage) =>
-    props.harnesses.find((harness) => harness.id === usage.harness)?.name ?? usage.harness
+  const harnessName = (usage: PlanUsage) => harnessOf(usage)?.name ?? usage.harness
   /** In a note, the agent with its plan: "Codex (ChatGPT Plus)". */
   const name = (usage: PlanUsage) => {
     const plan = account(usage)?.label
@@ -56,6 +57,7 @@ export function PlanUsageBlock(props: {
           usage={usage}
           now={now}
           name={harnessName(usage)}
+          icon={harnessOf(usage)?.icon ?? null}
           whose={whose(usage)}
         />
       ))}

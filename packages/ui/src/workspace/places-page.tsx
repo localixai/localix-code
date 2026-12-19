@@ -11,6 +11,7 @@ import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
 import { SwipeRow } from '../controls/swipe-row.tsx'
+import { homePath } from '../lib/paths.ts'
 import { IN_USE, REACHED, rowLine } from '../machines/machine-rows.ts'
 import type { MachineRow } from '../machines/machine-rows.ts'
 import { showToast } from '../toast/store.ts'
@@ -79,7 +80,7 @@ function ProjectRowOf(props: {
     <SwipeRow label={row.name} acts={acts}>
       <PlaceRow
         label={row.name}
-        detail={row.path}
+        detail={homePath(row.path)}
         current={open}
         run={() => {
           leave()

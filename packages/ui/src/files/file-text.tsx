@@ -5,6 +5,7 @@
  * the view: in the phone's sheet, in a tab of the web's workspace.
  */
 import { reads } from '@localix-code/view/language'
+import { useMemo } from 'react'
 
 import { SkeletonRows } from '../controls/skeleton.tsx'
 import { fileCode } from '../lib/code-text.ts'
@@ -29,6 +30,9 @@ export interface FileTextProps {
 }
 
 export function FileText({ path, shown, view = 'preview' }: FileTextProps) {
+  const preview = view === 'preview' && isMarkdown(path)
+  const text = !preview && shown !== null && 'text' in shown ? shown.text : null
+  const code = useMemo(() => (text === null ? null : fileCode(path, text)), [path, text])
   // While the file is read, its lines wait as the editor's do.
   if (shown === null)
     return (
@@ -39,7 +43,7 @@ export function FileText({ path, shown, view = 'preview' }: FileTextProps) {
       </MachineWait>
     )
   if ('note' in shown) return <p className="px-4 py-3 text-sm text-text-faint">{shown.note}</p>
-  if (view === 'preview' && isMarkdown(path)) {
+  if (preview || code === null) {
     return (
       <div className="lx-file-preview mx-auto max-w-[720px] px-4 py-3">
         <Markdown text={shown.text} />
@@ -48,7 +52,7 @@ export function FileText({ path, shown, view = 'preview' }: FileTextProps) {
   }
   return (
     <div className="lx-file-code">
-      <CodeView code={fileCode(path, shown.text)} id={`file:${path}`} whole />
+      <CodeView code={code} id={`file:${path}`} whole />
     </div>
   )
 }

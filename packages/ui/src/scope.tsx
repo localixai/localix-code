@@ -7,9 +7,10 @@
  * that read the computer have nothing yet is worked out here once (`home/machine-wait.tsx`), and
  * so is the remote access of the computer the host runs (`machines/remote-access.tsx`).
  */
-import type { ViewState } from '@localix-code/contracts'
+import type { ConnectionView, ViewState } from '@localix-code/contracts'
 import { MotionConfig } from 'motion/react'
 import type { ReactNode } from 'react'
+import { useMemo, useRef } from 'react'
 
 import { AbilitiesProvider } from './abilities.tsx'
 import { AgentsProvider } from './agents-context.tsx'
@@ -19,10 +20,12 @@ import { MachineWaitProvider, waitingOf } from './home/machine-wait.tsx'
 import type { Place, UiHost } from './host.tsx'
 import { HostProvider, PlaceProvider } from './host.tsx'
 import { placeOptions } from './lib/session-facts.ts'
+import type { MachinesSlot } from './machines/machine-list.ts'
 import { RemoteAccessProvider, remoteIn } from './machines/remote-access.tsx'
 import type { Slots } from './slots.tsx'
 import { SlotsProvider, useSlots } from './slots.tsx'
 import { Toasts } from './toast/toaster.tsx'
+import { shallowEqual } from './workspace/snapshot.ts'
 
 export interface UiScopeProps {
   readonly state: ViewState
@@ -32,12 +35,14 @@ export interface UiScopeProps {
   readonly children: ReactNode
 }
 
+/** Stable fallback when a scope passes no slots of its own. */
+const EMPTY_SLOTS: Slots = {}
+
 /** Why the window's places have nothing yet, from the connection and the host's word for the
  *  computer it is on (`home/machine-wait.tsx`). */
-function waitingIn(state: ViewState, slots: Slots) {
-  const machines = slots.machines
+function waitingIn(connection: ConnectionView, machines: MachinesSlot | undefined) {
   return waitingOf({
-    connection: state.connection,
+    connection,
     entry: machines?.list.find((entry) => entry.id === machines.current),
     self: machines?.self ?? 'This device',
     now: Date.now(),
@@ -62,9 +67,27 @@ function withWindow(slots: Slots, around: Slots): Slots {
   return { ...slots, ...Object.fromEntries(kept.map((key) => [key, around[key]])) }
 }
 
-export function UiScope({ state, host, place, slots: own = {}, children }: UiScopeProps) {
-  const slots = withWindow(own, useSlots())
+/** Keeps the previous slots object when every slot entry is unchanged across renders. */
+function useStableSlots(next: Slots): Slots {
+  const prev = useRef(next)
+  if (!shallowEqual(prev.current, next)) prev.current = next
+  return prev.current
+}
+
+export function UiScope({ state, host, place, slots: own = EMPTY_SLOTS, children }: UiScopeProps) {
+  const slots = useStableSlots(withWindow(own, useSlots()))
   const draftModel = placeOptions(state.draft.options).model
+  const { account, connection } = state
+  const { machines } = slots
+  const waiting = useMemo(() => waitingIn(connection, machines), [connection, machines])
+  const remote = useMemo(
+    () =>
+      remoteIn(
+        { account, connection: { phase: connection.phase } },
+        machines ? { machines } : EMPTY_SLOTS,
+      ),
+    [account, connection.phase, machines],
+  )
   return (
     <MotionConfig reducedMotion="user">
       <HostProvider value={host}>
@@ -79,8 +102,8 @@ export function UiScope({ state, host, place, slots: own = {}, children }: UiSco
                 computer={state.system?.name ?? null}
               >
                 <FlagsProvider value={state.flags}>
-                  <MachineWaitProvider value={waitingIn(state, slots)}>
-                    <RemoteAccessProvider value={remoteIn(state, slots)}>
+                  <MachineWaitProvider value={waiting}>
+                    <RemoteAccessProvider value={remote}>
                       <IconThemeProvider>
                         {children}
                         <Toasts />

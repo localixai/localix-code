@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-download-finish"
+description = "Enables the download_finish command without any pre-configured scope."
+commands.allow = ["download_finish"]
+
+[[permission]]
+identifier = "deny-download-finish"
+description = "Denies the download_finish command without any pre-configured scope."
+commands.deny = ["download_finish"]

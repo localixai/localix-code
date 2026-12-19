@@ -39,18 +39,22 @@ const GONE_NOTE = 'This file was deleted or moved.'
 /** Maximum number of clean (unsaved-free) file drafts held in memory per project. */
 const MAX_CLEAN_DRAFTS = 16
 
+function isEvictable(item: DraftEntry): boolean {
+  if ('note' in item) return true
+  const draft = draftOf(item)
+  return draft !== null && !dirty(draft)
+}
+
 function trimCleanDrafts(next: Map<string, DraftEntry>, keepPath: string): void {
   let clean = 0
   for (const item of next.values()) {
-    const draft = draftOf(item)
-    if (draft !== null && !dirty(draft)) clean += 1
+    if (isEvictable(item)) clean += 1
   }
   if (clean <= MAX_CLEAN_DRAFTS) return
   for (const [key, item] of next) {
     if (clean <= MAX_CLEAN_DRAFTS) break
     if (key === keepPath) continue
-    const draft = draftOf(item)
-    if (draft !== null && !dirty(draft)) {
+    if (isEvictable(item)) {
       next.delete(key)
       clean -= 1
     }

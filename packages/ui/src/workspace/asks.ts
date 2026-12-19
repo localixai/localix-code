@@ -17,7 +17,9 @@ import { askAboutLink } from '../page/link-leave.tsx'
 import { newPageId, useOpenInside } from '../web/in-app.ts'
 import { useWebPages } from '../web/web-context.ts'
 import { keepCompare } from './compares.ts'
+import { keepImage } from './images.ts'
 import type { Doc } from './docs.ts'
+import { normalizeDocPath } from './docs.ts'
 import type { SideView } from './side.tsx'
 
 export interface WorkspaceAsks {
@@ -49,6 +51,8 @@ interface Hands {
   readonly reveal: (path: string) => void
   /** Opens the Git view's branch menu. */
   readonly branches: () => void
+  /** The project root folder, used to collapse absolute project paths onto relative tab keys. */
+  readonly root?: string | undefined
 }
 
 type Carry = {
@@ -61,14 +65,16 @@ type Carry = {
 /** How each ask is carried out, one entry per kind so a new kind is given one. */
 const CARRY: Carry = {
   file: (ask, hands) => {
-    hands.open({ kind: 'file', path: ask.path })
-    if (ask.lines !== null) goTo(ask.path, ask.lines)
+    const path = normalizeDocPath(ask.path, hands.root)
+    hands.open({ kind: 'file', path })
+    if (ask.lines !== null) goTo(path, ask.lines)
     // Only project-relative paths exist in the project's Files tree.
-    if (!ask.path.startsWith('/')) hands.reveal(ask.path)
+    if (!path.startsWith('/')) hands.reveal(path)
   },
   reveal: (ask, hands) => {
+    const path = normalizeDocPath(ask.path, hands.root)
     hands.showSide('files')
-    hands.reveal(ask.path)
+    hands.reveal(path)
   },
   terminal: (ask, hands) => hands.open({ kind: 'terminal', id: ask.terminal }),
   git: (_ask, hands) => hands.showSide('git'),
@@ -78,6 +84,8 @@ const CARRY: Carry = {
   },
   compare: (ask, hands) =>
     hands.open({ kind: 'compare', id: keepCompare(ask.files), title: ask.title }),
+  image: (ask, hands) =>
+    hands.open({ kind: 'image', id: keepImage(ask), title: ask.name ?? 'Image' }),
   link: (ask) => askAboutLink(ask.url),
 }
 

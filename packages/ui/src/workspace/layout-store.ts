@@ -8,6 +8,7 @@
 import { useState, useSyncExternalStore } from 'react'
 import type { RefObject } from 'react'
 
+import { onResizeReleased, resizeHeld } from '../lib/held-resize.ts'
 import type { Keeping } from './docs-store.ts'
 import type { Fit } from './panes.ts'
 import {
@@ -72,7 +73,28 @@ function readKept(keeping: Keeping, key: string): Layout {
 
 export function createLayoutStore(keeping: Keeping, key: string): LayoutStore {
   let layout = readKept(keeping, key)
+  let dirty = false
+  let stopRelease: (() => void) | null = null
   const listeners = new Set<() => void>()
+  const flush = () => {
+    stopRelease?.()
+    stopRelease = null
+    if (!dirty) return
+    dirty = false
+    try {
+      keeping.setItem(key, JSON.stringify(layout))
+    } catch {
+      // Full or refused (private mode): the layout holds for this visit, which is all it is.
+    }
+  }
+  const write = () => {
+    dirty = true
+    if (!resizeHeld()) {
+      flush()
+      return
+    }
+    if (stopRelease === null) stopRelease = onResizeReleased(flush)
+  }
   return {
     subscribe: (listener) => {
       listeners.add(listener)
@@ -84,11 +106,7 @@ export function createLayoutStore(keeping: Keeping, key: string): LayoutStore {
       if (read.side === layout.side && read.chat === layout.chat && read.view === layout.view)
         return
       layout = read
-      try {
-        keeping.setItem(key, JSON.stringify(layout))
-      } catch {
-        // Full or refused (private mode): the layout holds for this visit, which is all it is.
-      }
+      write()
       for (const listener of listeners) listener()
     },
   }
