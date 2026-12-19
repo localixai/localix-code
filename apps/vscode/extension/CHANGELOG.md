@@ -5,6 +5,16 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+## [0.12.6] - 2026-12-19
+
+### Changed
+
+- Updates the embedded chat UI and shared core: upgrades `@localix-ai/flowdown` to `0.11.5`,
+  isolates the composer dock from 60fps streaming updates, fixes memory leaks across UI/runtime/core
+  and generated `@localix-ai/localixd-sdk` peers (`@localix-ai/flowapi` `0.5.0`), makes session
+  opening and switching seamless, persists per-harness chat `mode`, and polishes Ask deferral,
+  diff highlighting, and floating jump controls.
+
 ### Fixed
 
 - Reconnects reliably after window focus or panel visibility changes by feeding `wake` into the

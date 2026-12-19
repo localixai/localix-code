@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.14.7
+
+- Updates `@localix-ai/flowdown` to `0.11.5`, `@localix-ai/flowapi` to `0.5.0` (sharing one
+  `MessageChannel` per module in generated peers), and refreshes workspace dependencies across
+  CodeMirror, Sentry, Radix, Tailwind, Vite, and tooling.
+
 - Fixes background/minimize recovery and full-layer client stability across Web, macOS desktop,
   Android, Chrome, and VS Code:
   - **Core & Runtime**: prevents zombie reconnects and stale exit events after window/client
