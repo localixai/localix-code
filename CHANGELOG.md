@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.15.1
+
+- The phone's own server installs localixd 0.13.0, the release 0.15.0 takes; 0.15.0's
+  update manifest was refused for the older pin, so 0.15.1 is the version apps update to.
+
 ## 0.15.0
 
 - The relay and the session service run as one server, `code-server` (`server/`), one image

@@ -163,8 +163,9 @@ here reaches a server.
 The former macOS app's workflow is on the branch `archive/old-apps`. Localix Code for VS Code releases on its own tag
 (above).
 
-The daemon, the app and the extension can be tagged together: `git push origin
-localixd-v<daemon> v<app> vscode-v<extension>`. The app's Mac build and the extension's build run
+The daemon, the app and the extension can be tagged together, each tag pushed on its own: GitHub
+starts no workflow for tags when more than three are pushed at once (`for t in localixd-v<daemon>
+server-v<server> v<app> vscode-v<extension>; do git push origin "$t"; done`). The app's Mac build and the extension's build run
 beside the daemon's release, and each publishes only once its daemon is on dl.localix.ai and npm;
 a daemon not out within the 90 minutes fails that release's publishing job with the reason, and
 `gh run rerun <id> --failed` takes it up again once the daemon is out.
