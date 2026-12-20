@@ -35,9 +35,11 @@ export type SiteConfig = {
   image: { path: string; alt: string; width?: number; height?: number };
   /** The bar over every page: its links, on the right, and the one action after them, a filled
    *  pill. On a phone only the first link and the action show. */
-  bar: { links: NavLink[]; action?: NavLink };
-  /** Under every page: one line, and links. */
-  footer: { note: string; links: NavLink[] };
+  bar: { brand?: { parent?: NavLink; label: string }; links: NavLink[]; action?: NavLink };
+  /** Under every page: one line, links, and an optional ecosystem strip linking sibling sites. */
+  footer: { note: string; links: NavLink[]; ecosystem?: { label?: string; links: NavLink[] } };
+  /** Child sitemaps for a hub site. */
+  sitemaps?: string[];
   /** Who makes the product, and the page of everything they make: signed first in the footer,
    *  before its line, and the way there from every page. */
   maker?: NavLink;
@@ -135,8 +137,13 @@ export type LandingContent = {
   docs?: { title: string };
   /** The latest releases, read from CHANGELOG.md; `more` is the link at the heading's right. */
   releases?: { title: string; more?: NavLink };
+  /** Contextual links to sibling products or libraries, shown above the closing steps. */
+  related?: { title: string; aside?: string; items: RelatedItem[] };
   /** The page's end: how to start, in numbered steps, and where to go; the first link is the
    *  filled action, unless the site has `downloads`: then the download is, before the links. Its
    *  address on the page is `#start`. */
   closing: { title: string; aside?: string; steps: { title: string; text: string }[]; links: NavLink[] };
 };
+
+/** A related product or library linked from the landing. */
+export type RelatedItem = { name: string; text: string; href: string; label?: string };

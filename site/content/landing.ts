@@ -111,6 +111,16 @@ const landing: LandingContent = {
     cards: CARDS,
   },
   docs: { title: 'Documentation' },
+  related: {
+    title: 'Part of Localix Lab',
+    aside: 'Tools and libraries built alongside Localix Code',
+    items: [
+      { name: 'Localix CLI', text: 'Lightweight, fast coding agent for your terminal, editor and CI.', href: 'https://localix.ai/cli' },
+      { name: 'localix-twin', text: 'Give your AI agent its own macOS, Linux, Android or iOS screen.', href: 'https://localix.ai/twin' },
+      { name: 'Claude Code plugins', text: 'Session routing, token savings, check loops and automated app testing.', href: 'https://localix.ai/plugins' },
+      { name: 'flowdown', text: 'The streaming Markdown renderer behind Localix Code replies.', href: 'https://localix.ai/flowdown' },
+    ],
+  },
   closing: {
     title: 'Start in three steps',
     aside: 'Free · MIT license',
