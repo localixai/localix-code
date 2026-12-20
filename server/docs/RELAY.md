@@ -1,7 +1,8 @@
 # The relay contract, `localix-relay/1`
 
-`relay-server` joins a person's machines (`localixd`) to their clients over WebSockets. It is
-Localix Code's, in this repository's `server/`. It admits a socket by the account's access token
+The relay joins a person's machines (`localixd`) to their clients over WebSockets. It is Localix
+Code's, in this repository's `server/`, served by `code-server` with the session service
+([SESSION.md](SESSION.md)). It admits a socket by the account's access token
 and a proof of the device's Ed25519 key, keeps each account's trust log (the devices it trusts,
 signed by those devices), keeps each machine's link, passes a new device's enrollment between it
 and the account's trusted devices, routes a guest (a device outside the account, with a pairing
@@ -48,8 +49,8 @@ an id of another form, is `404`.
 ## Admission (every WebSocket but a guest's)
 
 1. **The subprotocol.** The request is a WebSocket upgrade (`Upgrade: websocket`,
-   `Sec-WebSocket-Version: 13`, a key) whose `Sec-WebSocket-Protocol` offers `localix-relay.v1`;
-   anything else, a plain request included, is `426`. The `101` names `localix-relay.v1`.
+   `Sec-WebSocket-Version: 13`, a key) whose `Sec-WebSocket-Protocol` offers `localix-relay.v2`;
+   anything else, a plain request included, is `426`. The `101` names `localix-relay.v2`.
 2. **The bearer token.** `Authorization: Bearer <access token>`: an RS256 JWT of the configured
    issuer (RFC 9068, `typ: at+jwt`, a `kid` the issuer publishes) with `iss` the issuer, `aud`
    the relay's address (a string, or an array holding it), `client_id` on the configured list,
@@ -110,8 +111,8 @@ The head of an empty log is 64 zeros wherever a head is sent.
 
 ## Admission by the log
 
-This is how a machine whose hello says `admission: "log"`, or says nothing of it (every machine
-released before the word), admits; a machine in `account` admission is below. A device the
+This is how a machine whose hello says `admission: "log"` admits; a machine in `account`
+admission is below. A device the
 account's log holds is **trusted**; any other, not yet added or removed, is
 **pending**. A pending device may hold its link (to enroll, or to post the genesis of an empty
 log) and use `/v1/log`; every stream it would be an end of closes `4403 untrusted`:
@@ -154,10 +155,10 @@ account, not by the log.
 
 After the proof the machine sends one text frame, at most 8 KiB:
 `{"hello":{"name","hostname","version","noise":"<base64url X25519 public key, 32 bytes>",
-"admission"?,"platform"?}}`.
+"admission","platform"?}}`.
 `name` and `hostname` are 1 to 255 characters and `version` 1 to 64, trimmed, without control
-characters. `admission` is `"account"` or `"log"` ("Admission by the account"); absent or null is
-`"log"`, any other value a bad hello. `platform` is `"macos"`, `"linux"`, `"windows"` or
+characters. `admission` is `"account"` or `"log"` ("Admission by the account"); absent, null or
+any other value is a bad hello. `platform` is `"macos"`, `"linux"`, `"windows"` or
 `"android"`, what the machine runs on; absent, null or another word is not said. Other keys inside
 `hello` are ignored. A hello that is missing after `hello` seconds, unreadable or too long closes
 `1007 bad hello`. Once placed, the link's row in the account's computers is written from the
@@ -281,7 +282,7 @@ with `retryAfterMs`, and is not kept.
 
 A page (a browser) is a device of the account like a machine (`browser` in its trust log), with
 its own Ed25519 key, but it never holds a link: it reaches a machine and enrolls, nothing more.
-The relay serves pages only with `[[pages]]` in its configuration: one table per pages' client
+The relay serves pages only with `[[relay.pages]]` in its configuration: one table per pages' client
 (none of `clients`), each with the origins served for that client alone. The Web's page comes
 through Localix Code's session service (`code-web`, `https://code.localix.ai`); the installed
 app signs in itself and presents its own token (`localix-web`; its own page's origin is
@@ -380,8 +381,8 @@ proof; the relay sends it no challenge:
 - `GET /v1/reach/<device>` is routed to that machine while it holds its link, else `4404 offline`.
 
 Either is then a client's stream to the machine as in [Streams](#streams): its spare, or `open` on
-its link and its dial, and the machine's end is held to the log as any. A machine whose hello
-named an admission is told first that the client is `{"client":"guest"}`. The machine's own
+its link and its dial, and the machine's end is held to the log as any. The machine is told
+first that the client is `{"client":"guest"}`. The machine's own
 handshake is the guest's whole admission: it lets in only a key it holds a device for, or a
 pairing that proves the code. The relay learns the nameplate and nothing of the code. A guest's
 streams and bytes count under its address (the connection's peer, an IPv4 address mapped into
@@ -448,14 +449,12 @@ paired with it at once and the link hears nothing; otherwise the link is sent `o
 client waits up to `pairing` seconds for the machine to dial `/v1/stream/<id>` with the same
 device, else `4404 offline`. A dial of an id the device was not sent is `4404 offline` too.
 
-**The relay's word on the client.** When the machine's hello named an `admission` (either word:
-that is how a machine says it reads this), the relay's first frame to the machine's end of every
-stream it pairs, before any binary frame, is one text frame: `{"client":"member"}` when the
+**The relay's word on the client.** The relay's first frame to the machine's end of every stream
+it pairs, before any binary frame, is one text frame: `{"client":"member"}` when the
 client was admitted by a bearer token or a page's ticket of the machine's own account,
 `{"client":"guest"}` for `/v1/pair` and `/v1/reach`. It goes on the stream's own socket, for a
 spare taken and for a dialled stream alike, and nothing of the client is read before it is sent,
-so bytes the client sent before the machine's end was there follow it. A machine whose hello
-named no `admission` is sent no such frame.
+so bytes the client sent before the machine's end was there follow it.
 
 `/v1/stream/spare` needs the device's link (`4404 offline` without one). The newest spare of a
 device is kept; an older one is closed `1000`, as is a spare whose link goes, and a spare that
@@ -486,7 +485,8 @@ frame closes `1001 silent`. A stream's two ends are watched apart.
   device in debt, and the relay reads none of its streams again until the debt is paid. The first
   time in an episode (until the bucket is full again) its link, if it has one, gets `throttled`
   with the wait.
-- `max_frame_bytes` (32 MiB): one message on any socket.
+- `max_frame_bytes` (64 KiB): one message on any socket; a stream's frame is one record of its
+  channels (localixd `docs/channels.md`, "Records"), which is at most that.
 - `connections` (10000): open sockets; past it, `503`.
 
 ## Restarts
@@ -506,7 +506,7 @@ seconds, what is left is closed `1012` and the process exits 0.
 | HTTP 403 | | an origin not served; a page's token writing the log; a ticket for another purpose, machine or origin, or for a machine the log does not hold |
 | HTTP 404 | | an unknown path, an id that is not 32 hex; `PUT /v1/machines/self` with no row of the token's grant |
 | HTTP 409 | | an entry built on a stale tip; `DELETE /v1/computers/<device>` of a machine on its link |
-| HTTP 426 | | not a WebSocket upgrade offering `localix-relay.v1` |
+| HTTP 426 | | not a WebSocket upgrade offering `localix-relay.v2` |
 | HTTP 429 | | past `computers_held` requests for the computers held at once |
 | HTTP 503 | | the issuer's keys not read yet, `connections` reached, a drain, the store down |
 | 1000 | | the other end of a stream went; a spare replaced, let go or sent data |
@@ -550,8 +550,8 @@ stream, a link ended by its token or the log) is a `warn`; a request with no tok
 end as it should be (a client left, a link replaced, a restart) are `info`; the store or the
 issuer failing is an `error`.
 
-With `RELAY_SENTRY_DSN` set, the log's `error` events, a panic and the error the relay stopped on
-go to that Sentry project (release `relay-server@<version>`), nothing below `error`, with no
+With `CODE_SENTRY_DSN` set, the log's `error` events, a panic and the error the server stopped on
+go to that Sentry project (release `code-server@<version>`), nothing below `error`, with no
 default personal data (`send_default_pii` off) and no request attached; unset or empty, no client
 is made, and a value that is not a DSN stops the start. `/metrics` counts sockets by endpoint,
 open sockets, refusals by reason, bytes, streams paired and open, replacements and machines on
@@ -559,46 +559,68 @@ their link, with no id.
 
 ## Configuration
 
-`relay-server --config <file.toml>` serves; `relay-server migrate` brings the Postgres store to
-head with `RELAY_SERVER_DATABASE_OWNER_URL` and stops. Unknown keys are refused, and so is a
-pages' client named twice or an origin listed under two; times are seconds.
+The relay and the session service ([SESSION.md](SESSION.md)) are one binary, `code-server`, with
+one file: `code-server --config <file.toml>` serves both on `bind`, the relay under `relay.url`'s
+path and the session service under `session.path`; `code-server migrate` brings both contexts'
+Postgres schemas to head with `CODE_SERVER_DATABASE_OWNER_URL` and stops. Unknown keys are
+refused, and so is a pages' client named twice or an origin listed under two; times are seconds.
+One process serves a database: on Postgres it takes a session-level advisory lock at start on
+a connection of its own and holds it while it serves, so a second process on the same database
+stops before it listens (it says another serves the database), and a process whose lock
+connection ends drains and stops with an error. What a process holds in memory (the links, the
+streams, the pages' tickets, the tokens it holds) is so the whole truth. It is replaced by
+stopping it first (the deployment's `Recreate`), its drain sending the machines away for a
+moment ("Restarts"); the listen backlog is 511, so the machines coming back at once are not
+dropped at the door.
+
+`GET /ready` (outside both paths, for the deployment's probe) is `200 ready` while both stores
+answer and no restart has begun its drain; `503` else.
 
 ```toml
-issuer = "https://id.localix.ai"         # whose access tokens are taken
-url = "https://code.localix.ai/relay"         # the address: the tokens' aud, the proof's binding, the endpoints' prefix
+issuer = "https://id.localix.ai"         # whose access tokens are taken, and the session's issuer
 bind = "0.0.0.0:8080"
-metrics_bind = "127.0.0.1:9464"         # loopback only
+metrics_bind = "127.0.0.1:9464"         # loopback only; both contexts' metrics
+
+[relay]
+url = "https://code.localix.ai/relay"   # the address: the tokens' aud, the proof's binding, the endpoints' prefix
 clients = ["localixd"]                  # client_id allow-list
+trusted_proxies = []                    # optional: addresses whose X-Forwarded-For is believed
 
-[store]                                 # required: where the trust logs are kept
-kind = "postgres"                       # or "memory", gone when the process exits
-max_connections = 10                    # optional, postgres only
-acquire_timeout = 5                     # optional, postgres only
-
-[[pages]]                               # optional, one per pages' client: without any no page is served
+[[relay.pages]]                         # optional, one per pages' client: without any no page is served
 client = "code-web"                     # the session service's client, never one of `clients`
 origins = ["https://code.localix.ai"]    # https://host[:port], http on a loopback host, or tauri://localhost; each origin under one client
 
-[[pages]]
+[[relay.pages]]
 client = "localix-web"                  # the installed app's own sign-in
 origins = ["https://tauri.localhost", "tauri://localhost"]
 
-[mcp]                                   # optional: MCP resource URLs admitted on read/connect endpoints
+[relay.mcp]                             # optional: MCP resource URLs admitted on read/connect endpoints
 resources = ["https://mcp.localix.ai/computer"]
+
+[session]                               # SESSION.md, "Configuration"
+client = "code-web"
+origin = "https://code.localix.ai"
+path = "/auth"
+
+[store]                                 # required: where the trust logs, computers and sessions are kept
+kind = "postgres"                       # or "memory", gone when the process exits
+relay_max_connections = 10              # optional, postgres only: the relay's pool
+session_max_connections = 10            # optional, postgres only: the session service's pool
+acquire_timeout = 5                     # optional, postgres only
 
 [limits]                                # optional; the defaults
 streams_per_device = 32
 machines_per_account = 16
 bytes_per_second = 8388608
 burst_bytes = 33554432
-max_frame_bytes = 33554432
+max_frame_bytes = 65536
 connections = 10000
 enroll_requests = 10
 enroll_requests_per_device = 5
 enroll_refusals = 3
 computers_held = 8                      # requests for the computers an account holds at once
 
-[timing]                                # optional; the defaults
+[relay_timing]                          # optional; the defaults
 proof = 10
 hello = 10
 ping = 15
@@ -613,13 +635,17 @@ enroll_block = 3600
 enroll_reveal = 60
 enroll_outcome = 600
 computers_wait = 25                     # the longest a request for the computers is held
+
+[session_timing]                        # optional; SESSION.md, "Configuration"
 ```
 
 With `kind = "postgres"` the relay reads `RELAY_SERVER_DATABASE_URL`, the runtime role `code_app`
 of Localix Code's database `code`: it reads and writes the trust logs (`relay.trust_entries`),
 the enrollments and their bounds (`relay.enrollments`, `relay.enroll_bounds`), the account's
-computers (`relay.computers`) and nothing else,
-and serving never migrates. `relay-server migrate` applies the migrations this binary
+computers (`relay.computers`), the pages' one-time tickets (`relay.tickets`, kept as their
+digest, at most 256 live for an account, so a ticket asked of one process opens a socket at
+another) and nothing else,
+and serving never migrates. `code-server migrate` applies the migrations this binary
 embeds (`crates/relay-postgres/migrations`, AGENTS.md "Migrations") as the database's owner; a
 schema other than the one the binary was built for stops the start. The log is cached in the
 process; every write is a compare-and-swap on the log's place, so two writers never both take one.
@@ -669,6 +695,16 @@ bytes of `0x21` (B) and `0x22` (A).
 | transcript T | `7a69a129f2185f8af289e794daf7298913b0f9cea8d0f36b3058c45b198e302d` |
 | code | `659230` |
 
+## Standards
+
+| Part | Follows | Where it departs, and why |
+| --- | --- | --- |
+| Sockets | WebSocket, RFC 6455 (its closing handshake, section 5.5.1); codes 4000 to 4999 for the relay's own reasons | |
+| Tokens | JWT access tokens, RFC 9068; the relay's address as the audience, RFC 8707; JWT best practices, RFC 8725 (RS256 alone, `kid` required); the issuer's JWKS, RFC 7517 | |
+| A device's proof | | Its own: the relay's fresh challenge signed with the device key over the token's digest (Admission, 3), fresher than a DPoP proof's window (RFC 9449) and bound to this relay's address |
+| Refusals | Problem details, RFC 9457 (`application/problem+json`), the relay's word kept as the extension member `error`; `Retry-After`, RFC 9110 10.2.3, on `503` and `429` | A WebSocket's refusal after the upgrade is a close code, not a body |
+| What streams carry | Nothing of the relay's: localixd `docs/channels.md` (channels with credit after RFC 4254 and RFC 9000) | |
+
 ## Choices this contract makes
 
 Where the protocol note left a point open, the relay does this:
@@ -695,7 +731,6 @@ Where the protocol note left a point open, the relay does this:
   a `platform` of another word is read as not said, since it only picks a picture.
 - A bearer with no proof is known as a machine by its grant (`gid`), the grant its link opened
   with; a token without one is no machine's (`PUT /v1/machines/self` `404`).
-- A stream's first frame to a machine that named an admission is the relay's word on its client;
-  a machine that named none would close on a text frame, so it is sent none.
+- A stream's first frame to the machine is the relay's word on its client.
 - A computer is `online` while its link is held on this relay; its row's `seen` is written when
   the link opens and when it ends, never on a timer.

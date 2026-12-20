@@ -1,8 +1,9 @@
 //! Unit tests of the memory store: a flow is taken once; a second lease on a session waits for
-//! the first and then reads its rotated token; ending a session by its sid or account.
+//! the first and then reads its rotated token; ending a session by its sid or account; a lease
+//! on a session that ended meanwhile writes nothing.
 
 use super::MemoryStore;
-use session_application::SessionStore;
+use session_application::{LeaseResult, SessionStore};
 use session_domain::{Account, Flow, Profile, ReturnPath, Session, SessionId, Sid, Sub, Timestamp};
 use std::time::Duration;
 
@@ -51,10 +52,19 @@ async fn a_second_lease_waits_for_the_first_and_reads_its_token() {
         .await
         .unwrap();
     let id = SessionId::from_bytes([1; 16]);
-    let first = store.lease(&id).await.unwrap().unwrap();
+    let now = Timestamp::from_secs(200);
+    let until = Timestamp::from_secs(230);
+    let LeaseResult::Acquired(first) = store.lease(&id, "w1", now, until).await.unwrap() else {
+        panic!("expected acquired lease");
+    };
     let (other, id2) = (std::sync::Arc::clone(&store), id.clone());
-    let second =
-        tokio::spawn(async move { other.lease(&id2).await.unwrap().unwrap().sealed().to_vec() });
+    let second = tokio::spawn(async move {
+        let LeaseResult::Acquired(lease) = other.lease(&id2, "w1", now, until).await.unwrap()
+        else {
+            panic!("expected second lease after first commits");
+        };
+        lease.sealed().to_vec()
+    });
     assert!(
         tokio::time::timeout(Duration::from_millis(50), async {
             while !second.is_finished() {
@@ -65,7 +75,7 @@ async fn a_second_lease_waits_for_the_first_and_reads_its_token() {
         .is_err(),
         "the second lease did not wait"
     );
-    first.commit(vec![9]).await.unwrap();
+    drop(first.commit(vec![9], None).await.unwrap());
     assert_eq!(second.await.unwrap(), vec![9]);
 }
 
@@ -80,8 +90,10 @@ async fn sessions_end_by_sid_or_account() {
         .put_session([2; 32], session(2, "s2"), ZERO)
         .await
         .unwrap();
+    let now = Timestamp::from_secs(200);
     let ended = store.end_sid("https://id", &Sid::new("s1")).await.unwrap();
-    assert_eq!(ended, vec![SessionId::from_bytes([1; 16])]);
+    assert_eq!(ended.len(), 1);
+    assert_eq!(ended[0].id, SessionId::from_bytes([1; 16]));
     assert!(store.session([2; 32]).await.unwrap().is_some());
     assert_eq!(
         store
@@ -91,11 +103,37 @@ async fn sessions_end_by_sid_or_account() {
             .len(),
         1
     );
-    assert!(
+    assert!(matches!(
         store
-            .lease(&SessionId::from_bytes([2; 16]))
+            .lease(
+                &SessionId::from_bytes([2; 16]),
+                "w1",
+                now,
+                Timestamp::from_secs(230),
+            )
             .await
-            .unwrap()
-            .is_none()
-    );
+            .unwrap(),
+        LeaseResult::Gone
+    ));
+}
+
+#[tokio::test]
+async fn a_lease_on_a_session_that_ended_writes_nothing_and_ends_nothing() {
+    let store = MemoryStore::default();
+    let id = SessionId::from_bytes([7; 16]);
+    store
+        .put_session([7; 32], session(7, "s7"), ZERO)
+        .await
+        .unwrap();
+    let (now, until) = (Timestamp::from_secs(100), Timestamp::from_secs(130));
+    let LeaseResult::Acquired(held) = store.lease(&id, "w1", now, until).await.unwrap() else {
+        panic!("expected the lease");
+    };
+    // Signing out does not wait for a refresh: the row goes while the lease is held.
+    assert!(store.end(&id).await.unwrap().is_some());
+    assert!(held.commit(vec![9], Some([1; 32])).await.is_err());
+    assert!(store.session([7; 32]).await.unwrap().is_none());
+    let LeaseResult::Gone = store.lease(&id, "w2", now, until).await.unwrap() else {
+        panic!("an ended session gives no lease");
+    };
 }

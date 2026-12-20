@@ -1,0 +1,22 @@
+# Shared compact JWS (RS256) verification helper of no context: used by both `relay-crypto`
+# (RFC 9068 access tokens) and `session-upstream` (ID and logout tokens) without duplicating
+# header/key-pointer/typ rules. Layer: infrastructure.
+[package]
+name = "shared-jws"
+description = "Compact JWS RS256 parser and verifier with explicit TokenKind rules."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# JWT segments and RSA JWK numbers are base64url without padding.
+base64.workspace = true
+# RS256 signature verification only (RFC 7518 3.3).
+rsa = { workspace = true, features = ["std"] }
+# JWT headers and claims are JSON objects.
+serde_json = { workspace = true, features = ["std"] }

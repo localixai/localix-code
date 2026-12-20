@@ -49,13 +49,10 @@ impl Admission {
     }
 }
 
-/// The relay's word to a machine on a stream's client (docs/RELAY.md, "Streams"): a machine that
-/// named an admission hears whether the client is a member of its account or a guest; one that
-/// named none hears nothing.
+/// The relay's word to a machine on a stream's client (docs/RELAY.md, "Streams"): whether the
+/// client is a member of its account or a guest.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClientWord {
-    /// The machine named no admission: nothing is said.
-    Unsaid,
     /// A client admitted by a token or a page's ticket of the machine's account.
     Member,
     /// A guest, at `/v1/pair` or `/v1/reach`.

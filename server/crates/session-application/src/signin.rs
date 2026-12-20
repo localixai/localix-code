@@ -27,6 +27,8 @@ pub struct CallbackAsk {
     pub code: Option<String>,
     /// `error`.
     pub error: Option<String>,
+    /// `iss`: the issuer that answered (RFC 9207), when it says.
+    pub iss: Option<String>,
 }
 
 /// Where a callback lands the browser, and the session it made.
@@ -108,6 +110,14 @@ impl SessionService {
         else {
             return Ok(Landing::told(&root, &Outcome::Forged));
         };
+        // An answer that names another issuer is not this sign-in's (RFC 9207, RFC 9700 4.4).
+        if ask
+            .iss
+            .as_deref()
+            .is_some_and(|iss| iss != self.settings.issuer)
+        {
+            return Ok(Landing::told(&flow.back, &Outcome::Forged));
+        }
         if let Some(error) = ask.error {
             return Ok(Landing::told(&flow.back, &Outcome::issuer(&error)));
         }

@@ -32,6 +32,7 @@ impl Issuer for Fake {
         let tokens = Tokens {
             access: String::from("at-0"),
             exp: Some(self.now().secs() + 600),
+            gid: Some(String::from("grant-0")),
             expires_in: 600,
             refresh: Some(String::from("rt-0")),
             id_token: Some(String::from("id")),
@@ -133,6 +134,7 @@ pub(crate) fn settings() -> Settings {
             max: Seconds::new(5000),
         },
         profile: Seconds::new(50),
+        lease: Seconds::new(30),
     }
 }
 
@@ -148,9 +150,10 @@ pub(crate) fn service() -> (SessionService, Arc<Fakes>) {
         sealer: Arc::clone(&f) as _,
         store: Arc::clone(&f) as _,
         issuer: Arc::clone(&f) as _,
-        relay: f,
+        relay: Arc::clone(&f) as _,
     };
-    (SessionService::new(ports, settings()), fakes)
+    let service = SessionService::new(ports, settings()).with_events(f);
+    (service, fakes)
 }
 
 /// Tokens as the issuer answers a refresh: access `at`, refresh `rt`, lasting 600 s from `now`.
@@ -162,6 +165,7 @@ pub(crate) fn tokens(at: &str, rt: &str, now: u64) -> Refreshed {
     Ok(Tokens {
         access: at.to_owned(),
         exp: Some(now + 600),
+        gid: Some(String::from("grant-test")),
         expires_in: 600,
         refresh: Some(rt.to_owned()),
         id_token: None,
@@ -207,6 +211,7 @@ pub(crate) fn signed_in(s: &SessionService, fakes: &Fakes) -> String {
         state: Some(flow.state),
         code: Some(String::from("c")),
         error: None,
+        iss: None,
     };
     let landing = now_of(s.callback(Some(&started.cookie), ask, None)).unwrap();
     landing.session.unwrap().0

@@ -1,18 +1,21 @@
 // The session service's acceptance environment (docs/SESSION.md): the stand-in provider
-// (lib/oidc.mjs), a stand-in relay that records every request and answers as the case scripts it,
-// and the session-server binary (SESSION_SERVER_BIN, set by scripts/acceptance) configured
-// against both on free ports, its flows and sessions on the run's store (a database of its own on
-// Postgres), all stopped when the test file ends. The helpers speak as a browser and a page do:
-// cookies by name, the same-origin headers a page's fetch carries, redirects not followed.
+// (lib/oidc.mjs) and the code-server binary (CODE_SERVER_BIN, set by scripts/acceptance)
+// configured against it on a free port, its relay at `/relay` of the same process, which the
+// session service reaches in the process with no HTTP hop; its flows, sessions and trust logs on
+// the run's store (a database of its own on Postgres), all stopped when the test file ends. The
+// helpers speak as a browser and a page do: cookies by name, the same-origin headers a page's
+// fetch carries, redirects not followed; and as a machine does to the relay (lib/relay.mjs).
 import { after } from 'node:test'
 import { spawn } from 'node:child_process'
-import { createServer } from 'node:http'
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
 import { freePort } from './issuer.mjs'
+import { device, proofOverDigest } from './relay.mjs'
+import { dialWs } from './ws.mjs'
+import { trust } from './trust.mjs'
 import { startOidc } from './oidc.mjs'
 import { createDatabase, currentStore, postgresInfo, urlsOf } from './postgres.mjs'
 
@@ -27,92 +30,170 @@ process.on('exit', () => {
 })
 
 function binary() {
-  const bin = process.env.SESSION_SERVER_BIN || join(ROOT, 'target/debug/session-server')
-  if (!existsSync(bin)) throw new Error(`the session-server binary is not built (${bin}); scripts/acceptance builds it`)
+  const bin = process.env.CODE_SERVER_BIN || join(ROOT, 'target/debug/code-server')
+  if (!existsSync(bin)) throw new Error(`the code-server binary is not built (${bin}); scripts/acceptance builds it`)
   return bin
-}
-
-// The stand-in relay at `/relay`: every request recorded ({ method, path, query, headers, body }),
-// and `answers[path]` ({ status, body, headers?, delayMs? }, or 'drop' to close without an answer)
-// its reply, after `delayMs` when given.
-async function startRelay() {
-  const port = await freePort()
-  const relay = { base: `http://127.0.0.1:${port}/relay`, seen: [], answers: {} }
-  const defaults = {
-    '/v1/machines': { status: 200, body: '{"machines":[{"id":"m1","name":"studio"}]}' },
-    '/v1/log': { status: 200, body: '{"seq":0,"entries":[]}' },
-    '/v1/ticket': { status: 200, body: `{"ticket":"${randomBytes(16).toString('base64url')}","expires_in":30}` },
-    '/v1/renew': { status: 200, body: '{"exp":1900000000}' },
-  }
-  const server = createServer((req, res) => {
-    const chunks = []
-    req.on('data', (c) => chunks.push(c))
-    req.on('end', () => {
-      const url = new URL(req.url, relay.base)
-      const path = url.pathname.replace(/^\/relay/, '')
-      relay.seen.push({ method: req.method, path, query: url.search, headers: req.headers, body: Buffer.concat(chunks).toString('utf8') })
-      const answer = relay.answers[path] ?? defaults[path] ?? { status: 404, body: '{"error":"not_found"}' }
-      if (answer === 'drop') return req.socket.destroy()
-      setTimeout(() => {
-        res.writeHead(answer.status, { 'content-type': 'application/json', ...(answer.headers ?? {}) })
-        res.end(answer.body)
-      }, answer.delayMs ?? 0)
-    })
-  })
-  await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve))
-  relay.close = () => new Promise((resolve) => server.close(() => resolve()))
-  return relay
 }
 
 // The service's `[store]` on the run's store, and the environment that names its database.
 async function sessionStore() {
-  if (currentStore() !== 'postgres') return { line: 'kind = "memory"', env: {} }
+  if (currentStore() !== 'postgres') return { lines: ['kind = "memory"'], env: {} }
   const info = postgresInfo()
-  const database = await createDatabase(info, binary(), 'SESSION_SERVER_DATABASE_OWNER_URL')
-  return { line: 'kind = "postgres"\nmax_connections = 4', env: { SESSION_SERVER_DATABASE_URL: urlsOf(info, database).session } }
+  const database = await createDatabase(info, binary(), 'CODE_SERVER_DATABASE_OWNER_URL')
+  const urls = urlsOf(info, database)
+  return {
+    lines: ['kind = "postgres"', 'relay_max_connections = 4', 'session_max_connections = 4'],
+    env: { RELAY_SERVER_DATABASE_URL: urls.app, SESSION_SERVER_DATABASE_URL: urls.session },
+  }
 }
 
-// Starts the provider, the relay and session-server with `timing` (its optional table); `issuer`
-// overrides the issuer's address (one that does not answer). A case that runs the real relay
-// hands in the provider (`provided`: { op, secret }), the relay's address (`relayBase`) and the
-// port the service listens on, so the relay can serve its origin. Resolves to the environment.
-export async function startSession({ timing = {}, issuer = null, provided = null, relayBase = null, port: chosen = null } = {}) {
-  const secret = provided?.secret ?? randomBytes(24).toString('hex')
-  const op = provided?.op ?? (await startOidc({ client: CLIENT, secret }))
-  const relay = relayBase ? { base: relayBase, seen: [], answers: {}, close: async () => undefined } : await startRelay()
-  const [port, metricsPort] = [chosen ?? (await freePort()), await freePort()]
-  const origin = `http://localhost:${port}`
-  const dir = mkdtempSync(join(tmpdir(), 'session-test-'))
-  const store = await sessionStore()
+// One process's configuration: the public and metrics ports, the relay at `<origin>/relay` and
+// the session service at `origin`, the store and the optional tables (`{ name: { key: value } }`).
+function configText({ issuer, port, metricsPort, origin, store, tables }) {
   const lines = [
-    `issuer = "${issuer ?? op.issuer}"`, `client = "${CLIENT}"`, `origin = "${origin}"`, `path = "${PATH}"`,
-    `relay = "${relay.base}"`, `bind = "127.0.0.1:${port}"`, `metrics_bind = "127.0.0.1:${metricsPort}"`,
-    '', '[store]', store.line, '', '[timing]', ...Object.entries(timing).map(([k, v]) => `${k} = ${v}`),
+    `issuer = "${issuer}"`,
+    `bind = "127.0.0.1:${port}"`,
+    `metrics_bind = "127.0.0.1:${metricsPort}"`,
+    '',
+    '[relay]',
+    `url = "${origin}/relay"`,
+    'clients = ["localixd"]',
+    '',
+    '[[relay.pages]]',
+    `client = "${CLIENT}"`,
+    `origins = ["${origin}"]`,
+    '',
+    '[session]',
+    `client = "${CLIENT}"`,
+    `origin = "${origin}"`,
+    `path = "${PATH}"`,
+    '',
+    '[store]',
+    ...store.lines,
   ]
-  const config = join(dir, 'session.toml')
-  writeFileSync(config, `${lines.join('\n')}\n`)
-  const env = { ...process.env, TZ: 'UTC', SESSION_SERVER_CLIENT_SECRET: secret, SESSION_SERVER_SEAL_KEY: randomBytes(32).toString('base64url'), ...store.env }
-  const child = spawn(binary(), ['--config', config], { cwd: dir, env, stdio: ['ignore', 'pipe', 'pipe'] })
-  live.add(child)
+  for (const [table, values] of Object.entries(tables)) {
+    if (Object.keys(values).length > 0) lines.push('', `[${table}]`, ...Object.entries(values).map(([k, v]) => `${k} = ${v}`))
+  }
+  return `${lines.join('\n')}\n`
+}
+
+// A code-server process on `config` in `dir` with the environment `vars`, its public port at
+// `root`: `start()` spawns it and resolves once `/auth/ready` answers `200`; `stop(signal)` ends
+// it and waits until it is gone; `output()` is the tail of what it wrote.
+function serverProcess({ dir, config, vars, root }) {
+  const proc = { root, child: null, gone: Promise.resolve() }
   let output = ''
-  const keep = (chunk) => {
-    output = (output + chunk.toString('utf8')).slice(-4000)
+  proc.output = () => output
+  proc.start = async () => {
+    const child = spawn(binary(), ['--config', config], { cwd: dir, env: vars, stdio: ['ignore', 'pipe', 'pipe'] })
+    live.add(child)
+    proc.child = child
+    proc.gone = new Promise((resolve) => child.on('exit', resolve)).then(() => live.delete(child))
+    const keep = (chunk) => {
+      output = (output + chunk.toString('utf8')).slice(-8000)
+    }
+    child.stdout.on('data', keep)
+    child.stderr.on('data', keep)
+    for (let i = 0; i < 300; i += 1) {
+      if ((await fetch(`${root}${PATH}/ready`).catch(() => null))?.status === 200) return proc
+      if (child.exitCode !== null) throw new Error(`code-server exited ${child.exitCode}: ${output}`)
+      await wait(50)
+    }
+    throw new Error(`code-server was not ready within 15 s: ${output}`)
   }
-  child.stdout.on('data', keep)
-  child.stderr.on('data', keep)
-  const h = { op, relay, origin, root: `http://127.0.0.1:${port}`, metrics: `http://127.0.0.1:${metricsPort}/metrics`, output: () => output }
-  for (let i = 0; i < 200; i += 1) {
-    if ((await get(h, '/ready').catch(() => null))?.status === 200) break
-    if (child.exitCode !== null) throw new Error(`session-server exited ${child.exitCode}: ${output}`)
-    await wait(50)
+  proc.stop = async (signal = 'SIGTERM') => {
+    if (proc.child && proc.child.exitCode === null && proc.child.signalCode === null) proc.child.kill(signal)
+    await proc.gone
   }
+  return proc
+}
+
+// What a case speaks to the process through: its public port (`root`) and the relay there as
+// lib/relay.mjs and lib/trust.mjs take it (`env`: its socket URL and HTTP base on that port, and
+// `address`, the relay's address, which proofs are bound to).
+function viewOf(base, port) {
+  const relay = { url: `ws://127.0.0.1:${port}/relay` }
+  return { ...base, root: `http://127.0.0.1:${port}`, env: { relay, origin: `http://127.0.0.1:${port}/relay`, address: base.relay.base } }
+}
+
+// The provider, its client's secret and the seal key of the server.
+async function provider() {
+  const secret = randomBytes(24).toString('hex')
+  const op = await startOidc({ client: CLIENT, secret })
+  const vars = { ...process.env, TZ: 'UTC', SESSION_SERVER_CLIENT_SECRET: secret, SESSION_SERVER_SEAL_KEY: randomBytes(32).toString('base64url') }
+  return { op, vars }
+}
+
+// Starts the provider and code-server with `timing` (its `[session_timing]`), `limits` and
+// `relayTiming` (the relay's `[limits]` and `[relay_timing]`); `issuer` overrides the issuer's
+// address (one that does not answer).
+export async function startSession({ timing = {}, limits = {}, relayTiming = {}, issuer = null } = {}) {
+  const { op, vars } = await provider()
+  const [port, metricsPort] = [await freePort(), await freePort()]
+  const origin = `http://localhost:${port}`
+  const dir = mkdtempSync(join(tmpdir(), 'code-session-test-'))
+  const store = await sessionStore()
+  const tables = { session_timing: timing, limits, relay_timing: relayTiming }
+  const config = join(dir, 'code-server.toml')
+  writeFileSync(config, configText({ issuer: issuer ?? op.issuer, port, metricsPort, origin, store, tables }))
+  const proc = serverProcess({ dir, config, vars: { ...vars, ...store.env }, root: `http://127.0.0.1:${port}` })
   after(async () => {
-    child.kill('SIGTERM')
-    live.delete(child)
-    await Promise.all([op.close(), relay.close()])
+    await proc.stop()
+    await op.close()
     rmSync(dir, { recursive: true, force: true })
   })
-  return h
+  await proc.start()
+  const h = viewOf({ op, relay: { base: `${origin}/relay` }, origin }, port)
+  // A second process on the same store, on ports of its own: resolves to its exit code and output
+  // once it stops, or `null` for a code when it was still running after 15 s (then stopped).
+  const beside = async () => {
+    const [p, m] = [await freePort(), await freePort()]
+    const other = join(dir, 'beside.toml')
+    writeFileSync(other, configText({ issuer: issuer ?? op.issuer, port: p, metricsPort: m, origin, store, tables }))
+    const child = spawn(binary(), ['--config', other], { cwd: dir, env: { ...vars, ...store.env }, stdio: ['ignore', 'pipe', 'pipe'] })
+    live.add(child)
+    let output = ''
+    child.stderr.on('data', (chunk) => (output += chunk.toString('utf8')))
+    const code = await Promise.race([new Promise((resolve) => child.on('exit', resolve)), wait(15000).then(() => null)])
+    if (code === null) child.kill('SIGKILL')
+    live.delete(child)
+    return { code, output }
+  }
+  return { ...h, beside, metrics: `http://127.0.0.1:${metricsPort}/metrics`, output: proc.output }
+}
+
+// An access token of the issuer for the relay of `h`, for the account of `who`: a machine's
+// (`localixd`, as a daemon holds one) unless `client` names another, `code-web` a page's.
+export function relayToken(h, who, client = 'localixd') {
+  const now = Math.floor(Date.now() / 1000)
+  return h.op.mint({ sub: who.sub, aud: h.relay.base, client_id: client, iat: now, exp: now + 600, jti: randomBytes(8).toString('hex') })
+}
+
+// A page's socket to `device` at the relay, dialled from the page's origin with the `ticket` the
+// service answered and proven as the key `page` over its `tokenDigest`: the dial's answer.
+export async function dialPage(h, device, { ticket, tokenDigest }, page) {
+  const r = await dialWs(`${h.env.relay.url}/v1/connect/${device}?ticket=${ticket}`, { headers: [['Origin', h.origin]] })
+  if (r.status !== 101) return r
+  const challenge = Buffer.from(JSON.parse((await r.socket.next()).text).challenge, 'base64url')
+  const sig = page.sign(proofOverDigest(h.relay.base, challenge, Buffer.from(tokenDigest, 'base64url')))
+  r.socket.sendText(JSON.stringify({ proof: { key: Buffer.from(page.publicKey).toString('base64url'), sig: sig.toString('base64url') } }))
+  return r
+}
+
+// A page of `who`'s account at `h` with its socket to `machine` open: signed in (unless
+// `session` is given), a key of its own put in the account's log, a ticket asked and the socket
+// dialled with it and proven. Resolves to
+// { session, page, ticket (the service's answer), socket }.
+export async function openPage(h, who, machine, { session = null } = {}) {
+  const page = device()
+  await trust(h.env, relayToken(h, who), page)
+  const cookie = session ?? (await signIn(h, who)).session
+  const asked = await post(h, '/ticket', { purpose: 'connect', device: machine.id }, cookie)
+  if (asked.status !== 200) throw new Error(`the ticket answered ${asked.status}`)
+  const ticket = await asked.json()
+  const r = await dialPage(h, machine.id, ticket, page)
+  if (r.status !== 101) throw new Error(`the page's socket answered ${r.status}`)
+  return { session: cookie, page, ticket, socket: r.socket }
 }
 
 // The cookies a response sets: name -> { value, attributes (the raw `Set-Cookie`) }.
@@ -128,10 +209,10 @@ export function cookiesOf(res) {
 
 // A request to the service's `path` (under `/auth`, or absolute when it starts with `http`), as a
 // browser sends it: `cookies` by name, no redirect followed.
-export async function request(h, method, path, { cookies = {}, headers = {}, body } = {}) {
+export async function request(h, method, path, { cookies = {}, headers = {}, body, signal } = {}) {
   const cookie = Object.entries(cookies).filter(([, v]) => v).map(([k, v]) => `${k}=${v}`).join('; ')
   const url = path.startsWith('http') ? path : `${h.root}${PATH}${path}`
-  return fetch(url, { method, redirect: 'manual', headers: { ...(cookie ? { cookie } : {}), ...headers }, body })
+  return fetch(url, { method, redirect: 'manual', headers: { ...(cookie ? { cookie } : {}), ...headers }, body, signal })
 }
 
 export const get = (h, path, options) => request(h, 'GET', path, options)

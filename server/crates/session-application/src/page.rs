@@ -102,6 +102,15 @@ impl SessionService {
         Ok(self.token(&session.id, Audience::Relay, margin).await?)
     }
 
+    /// Makes sure a token for the relay is held for the session of `secret`, a refresh's when
+    /// none is: the step of a long-held request that must not be cancelled.
+    ///
+    /// # Errors
+    /// `SignedOut` or `Unavailable`.
+    pub async fn relay_ready(&self, secret: Option<&str>) -> Result<(), Refusal> {
+        self.relay_token(secret, MARGIN).await.map(drop)
+    }
+
     /// The account's machines, the relay's body as it came.
     ///
     /// # Errors

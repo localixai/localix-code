@@ -45,7 +45,7 @@ const RELAY_POSTGRES: &[&str] = &[
     "relay-wire",
     "shared-postgres",
 ];
-const ALL: &[&str] = &[
+const CODE_SERVER: &[&str] = &[
     "relay-domain",
     "relay-application",
     "relay-wire",
@@ -54,17 +54,6 @@ const ALL: &[&str] = &[
     "relay-postgres",
     "relay-issuer",
     "relay-http",
-];
-
-const SESSION_INNER: &[&str] = &["session-domain", "session-application", "session-wire"];
-/// The session service's Postgres adapter also takes the neutral migration runner.
-const SESSION_POSTGRES: &[&str] = &[
-    "session-domain",
-    "session-application",
-    "session-wire",
-    "shared-postgres",
-];
-const SESSION_ALL: &[&str] = &[
     "session-domain",
     "session-application",
     "session-wire",
@@ -75,19 +64,42 @@ const SESSION_ALL: &[&str] = &[
     "session-http",
 ];
 
+const RELAY_CRYPTO: &[&str] = &[
+    "relay-domain",
+    "relay-application",
+    "relay-wire",
+    "shared-jws",
+];
+
+const SESSION_INNER: &[&str] = &["session-domain", "session-application", "session-wire"];
+/// The session service's Postgres adapter also takes the neutral migration runner.
+const SESSION_POSTGRES: &[&str] = &[
+    "session-domain",
+    "session-application",
+    "session-wire",
+    "shared-postgres",
+];
+const SESSION_UPSTREAM: &[&str] = &[
+    "session-domain",
+    "session-application",
+    "session-wire",
+    "shared-jws",
+];
+
 /// LS-ARCH-1, LS-ARCH-2: each workspace crate (package name = directory under `crates/`), its
 /// layer, and the workspace crates its normal and build dependencies may name.
 pub(crate) const CRATES: &[(&str, Layer, &[&str])] = &[
     ("relay-domain", Layer::Core, &[]),
     ("relay-application", Layer::Application, &["relay-domain"]),
     ("relay-wire", Layer::Protocol, &["relay-domain"]),
-    ("relay-crypto", Layer::Infrastructure, INNER),
+    ("relay-crypto", Layer::Infrastructure, RELAY_CRYPTO),
     ("relay-memory", Layer::Infrastructure, INNER),
     ("relay-postgres", Layer::Infrastructure, RELAY_POSTGRES),
     ("relay-issuer", Layer::Infrastructure, INNER),
     ("relay-http", Layer::Interface, INNER),
-    ("relay-server", Layer::Bootstrap, ALL),
     ("relay-testkit", Layer::Tests, INNER),
+    // The load rig (docs/CAPACITY.md): drives the built binary over sockets, naming only the kit.
+    ("relay-loadgen", Layer::Tests, &["relay-testkit"]),
     ("session-domain", Layer::Core, &[]),
     (
         "session-application",
@@ -98,12 +110,13 @@ pub(crate) const CRATES: &[(&str, Layer, &[&str])] = &[
     ("session-crypto", Layer::Infrastructure, SESSION_INNER),
     ("session-memory", Layer::Infrastructure, SESSION_INNER),
     ("session-postgres", Layer::Infrastructure, SESSION_POSTGRES),
-    ("session-upstream", Layer::Infrastructure, SESSION_INNER),
+    ("session-upstream", Layer::Infrastructure, SESSION_UPSTREAM),
     ("session-http", Layer::Interface, SESSION_INNER),
-    ("session-server", Layer::Bootstrap, SESSION_ALL),
-    // A context's adapter's helper with no context of its own: the migration runner, the schema
-    // check and the pool both Postgres adapters share (no table, no SQL of a context).
+    // Unified composition root joining both bounded contexts in-process.
+    ("code-server", Layer::Bootstrap, CODE_SERVER),
+    // Neutral helpers of no context shared by both contexts' adapters.
     ("shared-postgres", Layer::Infrastructure, &[]),
+    ("shared-jws", Layer::Infrastructure, &[]),
     ("server-rules", Layer::Rules, &[]),
 ];
 

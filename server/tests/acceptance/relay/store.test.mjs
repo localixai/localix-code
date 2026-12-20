@@ -40,3 +40,10 @@ test('relay store: GET /v1/ready answers 200 ready with no token while the store
   assert.equal(res.status, 200)
   assert.equal(await res.text(), 'ready')
 })
+
+test('code-server: GET /ready, the one probe, answers 200 ready while both stores answer', LIMIT, async () => {
+  const e = await env()
+  const res = await fetch(new URL('/ready', e.origin))
+  assert.equal(res.status, 200)
+  assert.equal(await res.text(), 'ready')
+})

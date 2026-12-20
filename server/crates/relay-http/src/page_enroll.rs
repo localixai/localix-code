@@ -88,7 +88,8 @@ pub(crate) async fn serve(relay: Arc<Relay>, mut ws: HeldWs, who: Who) {
     let device = &who.proven.device;
     relay.page_sockets.hold(device, conn, tx);
     let mut turn = Turn::default();
-    let why = run(&relay, &mut ws.ws, &who, (&mut rx, &mut turn)).await;
+    let fate = ws.take_grant();
+    let why = run(&relay, &mut ws.ws, &who, fate, (&mut rx, &mut turn)).await;
     relay.page_sockets.leave(device, conn);
     trail::page_enrol_ended(device, why);
     ws.close(why).await;
@@ -113,11 +114,13 @@ async fn run(
     relay: &Relay,
     ws: &mut Ws,
     who: &Who,
+    grant: Option<Watch>,
     (rx, turn): (&mut mpsc::Receiver<LinkCmd>, &mut Turn),
 ) -> Close {
     let within = Duration::from_millis(relay.settings.hello.millis());
     let (account, device) = (&who.proven.account, &who.proven.device);
-    let mut fate = relay.fates.watch(account, device, Some(who.admitted.exp));
+    let mut fate =
+        grant.unwrap_or_else(|| relay.fates.watch(account, device, Some(who.admitted.exp)));
     let mut live = Liveness::new(relay.settings.liveness, relay.ticks.now());
     let mut phase = relay.phase.subscribe();
     loop {

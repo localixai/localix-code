@@ -106,5 +106,6 @@ test('relay trust vectors: a relay takes chain 1 to 3 with the recorded heads, a
   }
   // The vector's key expired at 2026-01-01T00:00:00Z: a relay past that answers `expired`.
   assert.ok(Date.now() / 1000 >= 1_767_225_600)
-  assert.deepEqual(await postLog(e, other, TWO[2]), { status: 400, json: { error: 'expired' } })
+  const expired = await postLog(e, other, TWO[2])
+  assert.deepEqual([expired.status, expired.json.error], [400, 'expired'])
 })

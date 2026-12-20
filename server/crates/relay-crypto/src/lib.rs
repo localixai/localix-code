@@ -6,7 +6,6 @@
 //! time or the random source.
 
 mod clock;
-mod jwt;
 mod token;
 
 pub use clock::{MonotonicTicks, SystemClock};

@@ -88,6 +88,7 @@ async fn listed(relay: &Relay, who: &Who, hello: &Hello) -> Result<(), Close> {
         .map(|(d, _)| d)
         .collect();
     let grant = who.admitted.grant.clone();
+    let _serial = relay.account_locks.hold(account).await;
     let written = relay.computers.linked(account, device, hello, grant, &held);
     let listed = written.await.map_err(|_down| {
         trail::computer_unwritten(device, "linked");

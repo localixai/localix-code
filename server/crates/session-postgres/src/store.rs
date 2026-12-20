@@ -1,12 +1,14 @@
 //! `SessionStore` in Postgres: flows and sessions by the digest of their cookie in schema
-//! `session`; a flow taken out by one `DELETE … RETURNING`, so a state is good once however many
-//! callbacks present it; ended rows purged in bounded batches by the writes of their kind.
+//! `session`; a flow taken out by one `DELETE ... RETURNING`; cross-process refresh leases fenced
+//! by `(lease_owner, lease_until, lease_epoch)` with no database connection held across upstream
+//! HTTP; an ended session returned by its `DELETE`, so the process closes its sockets (`ended.rs`).
 
+use crate::ended;
 use crate::lease::PgLease;
 use crate::row::{
     CALL_BUDGET, LEASE_BUDGET, SESSION_COLUMNS, SessionRow, bounded, down, session, stored,
 };
-use session_application::{Lease, SessionStore, StoreCall, StoreDown};
+use session_application::{LeaseResult, Revoked, SessionStore, StoreCall, StoreDown};
 use session_domain::{Flow, Profile, ReturnPath, Session, SessionId, Sid, Sub, Timestamp};
 use sqlx::PgPool;
 use std::collections::BTreeMap;
@@ -55,39 +57,59 @@ impl PgStore {
         lock
     }
 
-    async fn ended(
+    async fn end_tx(
         &self,
         sql: &'static str,
         a: &str,
-        b: &str,
-    ) -> Result<Vec<SessionId>, StoreDown> {
-        let ids: Vec<String> = sqlx::query_scalar(sql)
-            .bind(a)
-            .bind(b)
-            .fetch_all(&self.pool)
-            .await
-            .map_err(down)?;
-        Ok(ids.into_iter().map(SessionId::restore).collect())
+        b: Option<&str>,
+    ) -> Result<Vec<Revoked>, StoreDown> {
+        ended::end(&self.pool, sql, a, b).await
     }
 
-    async fn leased(&self, id: &SessionId) -> Result<Option<Box<dyn Lease>>, StoreDown> {
+    async fn leased(
+        &self,
+        id: &SessionId,
+        owner: &str,
+        now: Timestamp,
+        until: Timestamp,
+    ) -> Result<LeaseResult, StoreDown> {
         let lock = self.session_lock(id.as_str());
         let guard = lock.lock_owned().await;
-        let sealed: Option<Vec<u8>> =
-            sqlx::query_scalar("SELECT sealed FROM session.sessions WHERE id = $1")
+        let acquired: Option<(Vec<u8>, i64)> = sqlx::query_as(
+            "UPDATE session.sessions \
+             SET lease_owner = $2, lease_until = $3, lease_epoch = lease_epoch + 1 \
+             WHERE id = $1 AND (lease_owner IS NULL OR lease_until <= $4) \
+             RETURNING sealed, lease_epoch",
+        )
+        .bind(id.as_str())
+        .bind(owner)
+        .bind(stored(until))
+        .bind(stored(now))
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(down)?;
+        if let Some((sealed, epoch)) = acquired {
+            return Ok(LeaseResult::Acquired(Box::new(PgLease {
+                pool: self.pool.clone(),
+                id: id.as_str().to_owned(),
+                owner: owner.to_owned(),
+                epoch,
+                sealed,
+                guard,
+            })));
+        }
+        drop(guard);
+        let exists: Option<i32> =
+            sqlx::query_scalar("SELECT 1 FROM session.sessions WHERE id = $1")
                 .bind(id.as_str())
                 .fetch_optional(&self.pool)
                 .await
                 .map_err(down)?;
-        let Some(sealed) = sealed else {
-            return Ok(None);
-        };
-        Ok(Some(Box::new(PgLease {
-            pool: self.pool.clone(),
-            id: id.as_str().to_owned(),
-            sealed,
-            guard,
-        })))
+        Ok(if exists.is_some() {
+            LeaseResult::Busy
+        } else {
+            LeaseResult::Gone
+        })
     }
 }
 
@@ -215,36 +237,53 @@ impl SessionStore for PgStore {
         })
     }
 
-    fn end<'a>(&'a self, id: &'a SessionId) -> StoreCall<'a, ()> {
-        let pool = &self.pool;
+    fn end<'a>(&'a self, id: &'a SessionId) -> StoreCall<'a, Option<Revoked>> {
         self.call(async move {
-            sqlx::query("DELETE FROM session.sessions WHERE id = $1")
-                .bind(id.as_str())
-                .execute(pool)
-                .await
-                .map(drop)
-                .map_err(down)
+            Ok(self
+                .end_tx(
+                    "DELETE FROM session.sessions WHERE id = $1 RETURNING id, sub, grant_digest",
+                    id.as_str(),
+                    None,
+                )
+                .await?
+                .into_iter()
+                .next())
         })
     }
 
-    fn end_sid<'a>(&'a self, issuer: &'a str, sid: &'a Sid) -> StoreCall<'a, Vec<SessionId>> {
-        self.call(self.ended(
-            "DELETE FROM session.sessions WHERE issuer = $1 AND sid = $2 RETURNING id",
+    fn end_sid<'a>(&'a self, issuer: &'a str, sid: &'a Sid) -> StoreCall<'a, Vec<Revoked>> {
+        self.call(self.end_tx(
+            "DELETE FROM session.sessions WHERE issuer = $1 AND sid = $2 RETURNING id, sub, grant_digest",
             issuer,
-            sid.as_str(),
+            Some(sid.as_str()),
         ))
     }
 
-    fn end_sub<'a>(&'a self, issuer: &'a str, sub: &'a Sub) -> StoreCall<'a, Vec<SessionId>> {
-        self.call(self.ended(
-            "DELETE FROM session.sessions WHERE issuer = $1 AND sub = $2 RETURNING id",
+    fn end_sub<'a>(&'a self, issuer: &'a str, sub: &'a Sub) -> StoreCall<'a, Vec<Revoked>> {
+        self.call(self.end_tx(
+            "DELETE FROM session.sessions WHERE issuer = $1 AND sub = $2 RETURNING id, sub, grant_digest",
             issuer,
-            sub.as_str(),
+            Some(sub.as_str()),
         ))
     }
 
-    fn lease<'a>(&'a self, id: &'a SessionId) -> StoreCall<'a, Option<Box<dyn Lease>>> {
-        bounded(&self.pool, LEASE_BUDGET, self.leased(id))
+    fn first_sight<'a>(
+        &'a self,
+        issuer: &'a str,
+        jti: &'a str,
+        times: (Timestamp, Timestamp),
+    ) -> StoreCall<'a, bool> {
+        self.call(ended::first_sight(&self.pool, (issuer, jti), times))
+    }
+
+    fn lease<'a>(
+        &'a self,
+        id: &'a SessionId,
+        owner: &'a str,
+        now: Timestamp,
+        until: Timestamp,
+    ) -> StoreCall<'a, LeaseResult> {
+        bounded(&self.pool, LEASE_BUDGET, self.leased(id, owner, now, until))
     }
 
     fn ready(&self) -> StoreCall<'_, ()> {

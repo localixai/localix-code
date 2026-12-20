@@ -13,7 +13,7 @@ use crate::upgrade::status;
 use axum::body::{Body, to_bytes};
 use axum::http::{HeaderValue, Request, Response, StatusCode, header};
 use relay_application::NotTaken;
-use relay_wire::{LOG_BODY_MOST, log_error_json, log_page_json, log_tip_json, read_entry_body};
+use relay_wire::{LOG_BODY_MOST, log_error_json, log_tip_json, read_entry_body};
 use std::sync::Arc;
 
 /// `GET /v1/log`.
@@ -25,12 +25,9 @@ pub(crate) async fn read(relay: Arc<Relay>, req: Request<Body>) -> Response<Body
     let Some(after) = after(req.uri().query()) else {
         return json(StatusCode::BAD_REQUEST, log_error_json("malformed"));
     };
-    match relay.trust.page(&admitted.account, after).await {
-        Ok(page) => json(
-            StatusCode::OK,
-            log_page_json(&page.state, &page.entries, page.more),
-        ),
-        Err(_down) => status(StatusCode::SERVICE_UNAVAILABLE),
+    match relay.log_page(&admitted, after).await {
+        Ok(body) => json(StatusCode::OK, body),
+        Err(refused) => refused.answer(),
     }
 }
 
@@ -84,15 +81,17 @@ fn after(query: Option<&str>) -> Option<u64> {
     Some(after)
 }
 
-/// `body` as JSON with `code`, never cached.
+/// `body` as JSON with `code`, never cached; a refusal's as problem details (RFC 9457).
 pub(crate) fn json(code: StatusCode, body: String) -> Response<Body> {
     let mut response = Response::new(Body::from(body));
     *response.status_mut() = code;
     let h = response.headers_mut();
-    h.insert(
-        header::CONTENT_TYPE,
-        HeaderValue::from_static("application/json"),
-    );
+    let kind = if code.is_client_error() {
+        relay_wire::PROBLEM
+    } else {
+        "application/json"
+    };
+    h.insert(header::CONTENT_TYPE, HeaderValue::from_static(kind));
     h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     response
 }

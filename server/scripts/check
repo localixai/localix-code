@@ -31,7 +31,7 @@ describe() {
     test) echo "cargo test --locked --workspace (unit tests, and the relay over real WebSockets)" ;;
     wasm) echo "cargo build --locked (the pure crates) --target wasm32-unknown-unknown (R3)" ;;
     deny) echo "cargo deny check (advisories, licences, sources, R7)" ;;
-    acceptance) echo "scripts/acceptance (relay-server and session-server against docs/RELAY.md and docs/SESSION.md, R8)" ;;
+    acceptance) echo "scripts/acceptance (code-server against docs/RELAY.md and docs/SESSION.md, R8)" ;;
     *) return 1 ;;
   esac
 }

@@ -2,7 +2,7 @@
 //! answering `400` with the refusal's label, `409` with the tip a stale entry missed, one `201`
 //! of two racing entries, and an enrollment key that adds one device, never two, never late.
 
-use super::book::{device_entry, entry};
+use super::book::{device_entry, entry, refusal};
 use super::harness::{Device, Lab};
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -58,10 +58,7 @@ async fn the_log_reads_empty_then_in_pages_after_a_seq() {
         serde_json::json!([])
     );
     let (status, error) = read(&lab, "?after=one").await;
-    assert_eq!(
-        (status, error),
-        (400, serde_json::json!({"error": "malformed"}))
-    );
+    assert_eq!((status, error), refusal(400, "malformed"));
 }
 
 #[tokio::test]
@@ -90,11 +87,7 @@ async fn a_refused_entry_is_400_with_its_label_and_a_stale_one_409_with_the_tip(
     ];
     for (bytes, label) in refused {
         let answer = lab.post("a", &bytes).await;
-        assert_eq!(
-            answer,
-            (400, serde_json::json!({ "error": label })),
-            "{label}"
-        );
+        assert_eq!(answer, refusal(400, label), "{label}");
     }
     let again = lab.book("a", |book| book.last().clone());
     let stale = lab.append("a", &again).await;
@@ -135,12 +128,12 @@ async fn an_enrollment_key_adds_one_device_and_none_after_it_expires() {
     let twice = lab
         .append("a", &added_by(&lab, &key, &Device::new(5)))
         .await;
-    assert_eq!(twice, (400, serde_json::json!({"error": "key_consumed"})));
+    assert_eq!(twice, refusal(400, "key_consumed"));
     let (late, body) = enroll_key(6, 1);
     assert_eq!(lab.append_body("a", body).await.0, 201);
     tokio::time::sleep(std::time::Duration::from_secs(2)).await;
     let expired = lab
         .append("a", &added_by(&lab, &late, &Device::new(7)))
         .await;
-    assert_eq!(expired, (400, serde_json::json!({"error": "expired"})));
+    assert_eq!(expired, refusal(400, "expired"));
 }

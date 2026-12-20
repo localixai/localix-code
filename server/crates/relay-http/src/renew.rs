@@ -7,11 +7,12 @@
 
 use crate::bearer::admit_either;
 use crate::log::json;
+use crate::ops::Refused;
 use crate::relay::Relay;
 use crate::upgrade::status;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, Response, StatusCode};
-use relay_wire::{TICKET_ASK_MOST, read_renew_ask, renew_json};
+use relay_wire::{TICKET_ASK_MOST, log_error_json, read_renew_ask, renew_json};
 use std::sync::Arc;
 
 /// `POST /v1/renew`.
@@ -29,15 +30,9 @@ pub(crate) async fn renew(relay: Arc<Relay>, req: Request<Body>) -> Response<Bod
     let Some(device) = read_renew_ask(&body) else {
         return status(StatusCode::BAD_REQUEST);
     };
-    let grant = admitted
-        .grant
-        .as_deref()
-        .map(|g| relay.gate.sha256(g.as_bytes()));
-    let renewal = (admitted.exp, grant);
-    match relay.fates.renewed(&admitted.account, &device, renewal) {
-        Ok(_open) => json(StatusCode::OK, renew_json(admitted.exp)),
-        Err(crate::fate::OtherGrant) => {
-            json(StatusCode::FORBIDDEN, relay_wire::log_error_json("grant"))
-        }
+    match relay.renew(&admitted, &device) {
+        Ok(exp) => json(StatusCode::OK, renew_json(exp)),
+        Err(Refused::Status(403)) => json(StatusCode::FORBIDDEN, log_error_json("grant")),
+        Err(refused) => refused.answer(),
     }
 }

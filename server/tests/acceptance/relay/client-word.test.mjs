@@ -17,7 +17,7 @@ const GUEST = { client: 'guest' }
 
 // The next frame of a machine's end: the relay's word, parsed, or a binary frame's bytes.
 async function first(ws) {
-  const m = await ws.next(5000)
+  const m = await ws.nextRaw(5000)
   if (m.type === 'text') return JSON.parse(m.text)
   assert.equal(m.type, 'binary', `expected a frame, got ${JSON.stringify(m)}`)
   return m.data
@@ -127,7 +127,7 @@ test('relay: a guest at /v1/pair is guest, on a dialled stream and on a spare', 
   for (const ws of [guest, end, second, spare, linkWs]) ws.destroy()
 })
 
-test("relay: a machine whose hello named admission log is told too; one that named none hears no such frame, only the client's bytes", LIMIT, async () => {
+test('relay: a machine whose hello says admission log is told the word too', LIMIT, async () => {
   const e = await env()
   const { access } = await e.token()
   const said = device()
@@ -135,16 +135,5 @@ test("relay: a machine whose hello named admission log is told too; one that nam
   const client = await proven(e, `/v1/connect/${said.id}`, access, device())
   const saidEnd = await dialled(e, access, said, saidLink)
   await heard(client, saidEnd, MEMBER)
-  const silent = device()
-  const silentLink = await link(e, access, silent)
-  const other = await proven(e, `/v1/connect/${silent.id}`, access, device())
-  const end = await dialled(e, access, silent, silentLink)
-  const bytes = randomBytes(16)
-  other.sendBinary(bytes)
-  assert.deepEqual(await first(end), bytes)
-  const spare = await spareOf(e, access, silent)
-  const guest = await guestAt(e, `/v1/reach/${silent.id}`)
-  guest.sendBinary(bytes)
-  assert.deepEqual(await first(spare), bytes)
-  for (const ws of [client, saidEnd, saidLink, other, end, silentLink, spare, guest]) ws.destroy()
+  for (const ws of [client, saidEnd, saidLink]) ws.destroy()
 })

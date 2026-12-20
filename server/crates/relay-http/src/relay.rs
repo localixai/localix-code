@@ -145,6 +145,8 @@ pub struct Relay {
     /// The enrolment sockets of pages, by device: where the steps for a page go.
     pub(crate) page_sockets: PageSockets,
     pub(crate) fates: Fates,
+    /// Serializes a link's row and a computer's forget per account.
+    pub(crate) account_locks: crate::locks::AccountLocks,
     pub(crate) settings: Settings,
     pub(crate) trusted_proxies: TrustedProxies,
     pub(crate) clock: Arc<dyn Clock>,
@@ -202,6 +204,7 @@ impl Relay {
             pages: ports.pages,
             page_sockets: PageSockets::default(),
             fates: Fates::default(),
+            account_locks: crate::locks::AccountLocks::default(),
             settings,
             trusted_proxies,
             clock: ports.clock,
@@ -232,14 +235,27 @@ impl Relay {
         }
     }
 
-    /// `GET /metrics`, for the loopback address alone.
-    pub fn metrics_router(self: &Arc<Self>) -> Router {
-        routes::metrics(Arc::clone(self))
+    /// Renders the relay's Prometheus metrics as text.
+    #[must_use]
+    pub fn metrics_text(&self) -> String {
+        self.metrics
+            .render(self.presence.machine_count(), self.watches.held())
+    }
+
+    /// Whether the trust store answers (`GET /v1/ready`).
+    pub async fn ready(&self) -> bool {
+        self.trust.ready().await.is_ok()
     }
 
     /// Fetches the issuer's keys ahead of the first socket; whether they are known.
     pub async fn warm(&self) -> bool {
         self.gate.warm().await
+    }
+
+    /// Whether it serves as usual: no restart has begun its drain.
+    #[must_use]
+    pub fn serving(&self) -> bool {
+        *self.phase.borrow() == Phase::Serving
     }
 
     /// Moves to `phase`.

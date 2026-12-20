@@ -64,6 +64,19 @@ impl HeldWs {
         self.guard.grant = Some(watch);
     }
 
+    /// Takes the page grant watch so the socket's task watches grant renewal and revocation itself.
+    pub(crate) fn take_grant(&mut self) -> Option<Watch> {
+        self.guard.grant.take()
+    }
+
+    /// Resolves when this socket's page grant is revoked (never resolves for non-grant sockets).
+    pub(crate) async fn wait_grant_revoked(&mut self) {
+        match self.guard.grant.as_mut() {
+            Some(watch) => watch.wait_revoked().await,
+            None => std::future::pending().await,
+        }
+    }
+
     /// Splits into the raw WebSocket and the guards that must be held until closing finishes.
     pub(crate) fn into_parts(self) -> (Ws, WsGuard) {
         (self.ws, self.guard)
@@ -74,5 +87,12 @@ impl HeldWs {
         let (ws, guard) = self.into_parts();
         close(ws, why).await;
         drop(guard);
+    }
+}
+
+impl WsGuard {
+    /// Takes the page grant watch, if this socket was opened under a page grant.
+    pub(crate) fn take_grant(&mut self) -> Option<Watch> {
+        self.grant.take()
     }
 }

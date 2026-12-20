@@ -3,10 +3,10 @@
 //! unknown keys makes one fetch, not one each. Active-key reads take a shared lock and never block
 //! on an in-flight JWKS refresh.
 
-use crate::jws::public_key;
 use rsa::pkcs1v15::VerifyingKey;
 use rsa::sha2::Sha256;
 use serde::Deserialize;
+use shared_jws::public_key;
 use std::time::{Duration, Instant};
 use tokio::sync::{Mutex, RwLock};
 

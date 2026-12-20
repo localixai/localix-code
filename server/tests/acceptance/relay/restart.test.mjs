@@ -1,5 +1,6 @@
 // relay restart: on SIGTERM the relay tells each link when to dial again and closes it 1012,
-// refuses new sockets with 503, lets the open streams finish, and exits once they have
+// refuses new sockets with 503 (and `/ready` says not ready), lets the open streams finish, and
+// exits once they have
 // (docs/RELAY.md, "Restarts").
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -29,6 +30,8 @@ test('relay: a restart notifies the links, drains the streams and exits', LIMIT,
 
   const late = await dialWs(`${e.relay.url}/v1/link`, { headers: bearer(access) })
   assert.equal(late.status, 503, `a socket during the drain answered ${late.status}`)
+  const probe = await fetch(new URL('/ready', e.origin))
+  assert.equal(probe.status, 503, 'the pod said ready while it drained')
   const bytes = randomBytes(1000)
   client.sendBinary(bytes)
   const m = await end.next()

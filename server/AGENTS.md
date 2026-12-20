@@ -1,11 +1,15 @@
 # AGENTS.md: server
 
-The guide for any agent working in `server/`: Localix Code's server side, two contexts. The relay
-joins a person's machines (`localixd`) to their other devices, `docs/RELAY.md` its wire; the
-session service (`session-server`) signs a browser in to Localix Code and holds the account's
-tokens for the page at code.localix.ai, `docs/SESSION.md` its wire. The two share no crate but
-`shared-postgres`, a helper of no context (the migration runner, the schema check and the pool
-both Postgres adapters take), and each is deployed alone. A Cargo workspace of its own (its own `Cargo.toml`,
+The guide for any agent working in `server/`: Localix Code's server side, two bounded contexts
+served by one unified binary (`code-server`). The relay joins a person's machines (`localixd`) to
+their other devices, `docs/RELAY.md` its wire; the session service signs a browser in to Localix
+Code and holds the account's tokens for the page at code.localix.ai, `docs/SESSION.md` its wire.
+The two contexts share no crate except two context-free helpers: `shared-postgres` (migration
+runner, schema check, pool) and `shared-jws` (compact RS256 JWS parsing with explicit
+`TokenKind`). Both are composed in-process by `code-server` with no internal HTTP hop, separate
+Postgres pools/roles (`code_app` and `code_session`), separate `/auth` (no CORS) and `/relay`
+(CORS) routers, refresh leases fenced by `(lease_owner, lease_until, lease_epoch)`, and one
+process per database (below, "One process"). A Cargo workspace of its own (its own `Cargo.toml`,
 `Cargo.lock`, `rust-toolchain.toml` and `target/`), apart from the daemon's (`../localixd`). It
 moved here from the private `localix-platform` on 2026-12-14: the relay is Code's alone, and the
 daemon, the page and the relay now change in one repository. `docs/RELAY.md` and
@@ -26,8 +30,8 @@ Dependencies point inward only; the table is data in `tests/repo/map.rs` (LS-ARC
 | protocol | `relay-wire` | The wire read into types and answers written: the frames, the headers, the log's bodies, the pairing frames |
 | infrastructure | `relay-crypto`, `relay-memory`, `relay-postgres`, `relay-issuer` | The ports' adapters: Ed25519, SHA-256, RS256 access tokens, randomness and the clocks; the trust logs, enrollments and computers in memory and in Postgres (the migrations of database `code`); the issuer's JWKS over HTTPS |
 | interface | `relay-http` | The endpoints and WebSockets |
-| bootstrap | `relay-server` | The binary: configuration, `migrate`, the wiring, errors to Sentry |
-| tests | `relay-testkit` (a dev-dependency only), `server-rules` (`tests/`) | An issuer on fixed keys for tests; the repository's rules |
+| bootstrap | `code-server` | The one binary of both contexts (below): configuration, `migrate`, the wiring, errors to Sentry, the one-process lock (`single.rs`) |
+| tests | `relay-testkit` (a dev-dependency only), `relay-loadgen`, `server-rules` (`tests/`) | An issuer on fixed keys for tests; the load rig that drives the built binary and measures it (`docs/CAPACITY.md`); the repository's rules |
 
 The session service's context, by the same layers (`docs/SESSION.md`):
 
@@ -36,9 +40,9 @@ The session service's context, by the same layers (`docs/SESSION.md`):
 | core (`no_std`) | `session-domain` | The account, a session and its life, a sign-in's flow, the return path and the outcome a page reads, the profile, ID and logout tokens' claims checked, a ticket's purpose |
 | application | `session-application` | Use cases over ports (the store with its lease on one session's refresh token, the issuer, the relay, the clock, randomness, digests, the sealer): sign-in, the tokens held and refreshed one at a time, the page's reads, sign-out and the back-channel |
 | protocol | `session-wire` | The page's asks and every answer to it; the issuer's discovery, token, UserInfo and JWT payloads; the relay's ticket and renewal |
-| infrastructure | `session-crypto`, `session-memory`, `session-postgres`, `session-upstream` | The clock, randomness, SHA-256 and AES-256-GCM sealing; flows and sessions in memory and in Postgres (schema `session` of database `code`); the issuer (RS256 over its JWKS) and the relay over HTTPS |
+| infrastructure | `session-crypto`, `session-memory`, `session-postgres`, `session-upstream` | The clock, randomness, SHA-256 and AES-256-GCM sealing; flows and sessions in memory and in Postgres (schema `session` of database `code`); the issuer over HTTPS (RS256 over its JWKS); the relay is reached in the process |
 | interface | `session-http` | `/auth/*`, the two cookies, the same-origin check, `/metrics` |
-| bootstrap | `session-server` | The binary: configuration, the two secrets from the environment, `migrate`, the wiring, errors to Sentry |
+| bootstrap | `code-server` | The same binary: the two secrets from the environment, the in-process bridge to the relay (`bridge.rs`), which closes an ended session's sockets, `/ready` |
 
 `shared-postgres` (infrastructure, no context) holds what both Postgres adapters run the same way:
 the pool, the migration runner under an advisory lock, and the schema check at start. It names no
@@ -72,26 +76,38 @@ they test: run them (`localixd/scripts/check`, `bun run test:relay`) before call
 | R5 | LS-ERR-2, LS-TYPE-2, LS-TYPE-3, LS-TYPE-5 | Each crate's errors are its own enums; ids are newtypes parsed at the edge (`Sub`, `DeviceId`, `StreamId`, `Nameplate`); own enums are matched without a `_` arm. | clippy `wildcard_enum_match_arm`, **review** |
 | R6 | LS-EVID-2, LS-REPO-3 | Unit tests sit beside their file as `x_tests.rs`. | `tests/repo.rs` `arch_unit_tests_sit_beside_their_file` |
 | R7 | LS-DEP-1, LS-DEP-2, LS-DEP-3 | Every dependency is pinned exactly, the version the daemon's workspace pins where both take one, with its reason beside it; `Cargo.lock` is committed; `cargo deny` passes; none unused. | **review**; `deny.toml`; cargo `unused_dependencies` |
-| R8 | LS-EVID-6 | The relay is held to `docs/RELAY.md` over HTTP and WebSockets, in the process and as the binary; the session service to `docs/SESSION.md` over HTTP as the binary, against a stand-in issuer and relay, each case named after the sentence it proves. | `crates/relay-http/tests/sockets/`, `tests/acceptance/relay/`, `tests/acceptance/session/` (`scripts/acceptance`) |
+| R8 | LS-EVID-6 | The relay is held to `docs/RELAY.md` over HTTP and WebSockets, in the process and as the binary; the session service to `docs/SESSION.md` over HTTP as the binary, against a stand-in issuer and the binary's own relay, each case named after the sentence it proves. | `crates/relay-http/tests/sockets/`, `tests/acceptance/relay/`, `tests/acceptance/session/` (`scripts/acceptance`) |
 | R9 | LS-REPO-1, LS-REPO-2 | At most 300 lines of working code a file, 80 a function, cognitive complexity 8. | `tests/repo.rs` `arch_files_are_small`; `clippy.toml` |
 | R10 | LS-DOC-3, LS-DOC-7 | Every file opens with `//!`; English only; no outside project an idea came from is named. | `tests/repo.rs` `arch_every_file_says_what_it_is`, `arch_english_only`; **review** |
 | R11 | LS-RS-1, LS-GATE-5 | Every crate takes the workspace lints; an exception is `#[expect(…, reason)]` on one item. | `tests/repo.rs` `arch_every_crate_takes_the_workspace_lints`, `arch_workspace_lints_are_at_least_the_template` |
 | R12 | LS-SEC-3 | No `unsafe`. | `unsafe_code = "forbid"` |
-| R13 | LS-SEC-1 | A token is read only as RS256 with a known `kid`, never a key source of its own; tickets are kept as their digest; the log names no token, ticket, hello or frame, and no guest's address. The session service keeps a cookie only as its SHA-256 and a refresh token only sealed, takes its two secrets from the environment alone, and logs no cookie, token, ticket, code, state or email. An error event to Sentry (`RELAY_SENTRY_DSN`, `SESSION_SENTRY_DSN`) carries no default personal data and no request, and nothing below `error` goes. | **review**; `relay-crypto` and `session-upstream` unit tests; `tests/acceptance/session/` |
+| R13 | LS-SEC-1 | A token is read only as RS256 with a known `kid`, never a key source of its own; tickets are kept as their digest; the log names no token, ticket, hello or frame, and no guest's address. The session service keeps a cookie only as its SHA-256 and a refresh token only sealed, takes its two secrets from the environment alone, and logs no cookie, token, ticket, code, state or email. An error event to Sentry (`CODE_SENTRY_DSN`) carries no default personal data and no request, and nothing below `error` goes. | **review**; `relay-crypto` and `session-upstream` unit tests; `tests/acceptance/session/` |
 | R14 | LS-GATE-1, LS-GATE-4 | The hooks call `scripts/check`, nothing of their own; a person runs the same before a tag. CI checks nothing: it releases (the repository's CONTRIBUTING.md, "Releasing"). | `../lefthook.yml` |
-| R15 | LS-CORE-2, LS-EVT-1 | The store ports return boxed futures; nothing blocks on a future but the binary's `main`; no timer, sleep, interval or background task. A wait for one known moment (a proof's deadline, a socket's next ping, its silence or its token's deadline, a drain) is a `timeout`/`timeout_at` in the task that owns it. | `tests/repo/storage.rs` `arch_store_ports_are_async_and_never_blocked_on`, `arch_no_background_task`; clippy `disallowed-methods` |
+| R15 | LS-CORE-2, LS-EVT-1 | The store ports return boxed futures; nothing blocks on a future but a binary's `main` (the server's, the load rig's); no timer, sleep, interval or periodic task. The tasks are a connection's and a request's under `/auth` (run to its end, `session-http` `detach.rs`), each waiting on events alone, and the binary's wait for the end of its one-process lock's connection (`code-server` `single.rs`); a wait for one known moment (a proof's deadline, a socket's next ping, its silence or its token's deadline, a drain) is a `timeout`/`timeout_at` in the task that owns it; a stream's direction keeps one timer armed across its frames instead (`relay-http` `pump_flow.rs`, re-armed only when it fires or a sooner moment comes), since a timer made per frame took the runtime's timer lock per frame (docs/CAPACITY.md, 2026-12-20). | `tests/repo/storage.rs` `arch_store_ports_are_async_and_never_blocked_on`, `arch_no_background_task` (`sleep_until` in `pump_flow.rs` alone); clippy `disallowed-methods` |
+
+## One process
+
+One `code-server` serves a database. What it keeps in memory (the machines' links, the streams,
+the pages' tickets, the tokens it holds, the sockets each session opened) is the whole truth only
+while no other process serves the same database, so nothing in the code asks another process or
+tells one. On Postgres the binary takes a session-level advisory lock at start and holds it while
+it serves (`single.rs`): a second process stops before it listens, and the loss of the lock's
+connection drains and stops the process. The deployment replaces it with `strategy: Recreate`.
+One process on every core of a large machine is the scale this server is built for; its numbers
+are in `docs/CAPACITY.md`. A store port stays a trait, so a shared adapter could take its place if
+several processes were ever needed, but none is written ahead of that need.
 
 ## Migrations
 
 The trust logs and the sessions live in Localix Code's own database, `code`, apart from Localix
-ID's. Three roles: the owner (`code_owner`) applies the migrations with `relay-server migrate`
-(`RELAY_SERVER_DATABASE_OWNER_URL`) and `session-server migrate`
-(`SESSION_SERVER_DATABASE_OWNER_URL`); the relay's runtime role (`code_app`, schema `public`,
-`RELAY_SERVER_DATABASE_URL`) and the session service's (`code_session`, schema `session`,
-`SESSION_SERVER_DATABASE_URL`) read and write their own rows and nothing else. All three are made
-with the database, before the first `migrate`. The files are `crates/<context>-postgres/migrations/NNNN_<slug>.sql`,
-each set embedded in its binary and applied under a lock of its own; the session service's table
-of applied migrations is `session._sqlx_migrations`, the relay's `public._sqlx_migrations`.
+ID's. Three roles: the owner (`code_owner`) applies both contexts' migrations with
+`code-server migrate` (`CODE_SERVER_DATABASE_OWNER_URL`); the relay's runtime role (`code_app`,
+schema `relay`, `RELAY_SERVER_DATABASE_URL`) and the session service's (`code_session`, schema
+`session`, `SESSION_SERVER_DATABASE_URL`) read and write their own rows and nothing else, each
+through a pool of its own. All three are made with the database, before the first `migrate`. The
+files are `crates/<context>-postgres/migrations/NNNN_<slug>.sql`, each set embedded in the binary
+and applied under a lock of its own; the session service's table of applied migrations is
+`session._sqlx_migrations`, the relay's `public._sqlx_migrations`.
 
 | Id | Lab id | Rule | Checked by |
 | --- | --- | --- | --- |
@@ -106,19 +122,16 @@ of applied migrations is `session._sqlx_migrations`, the relay's `public._sqlx_m
 | `scripts/check --fast` | shellcheck, fmt, clippy (pedantic, `-D warnings`), the repository's rules; seconds on a warm build |
 | `scripts/check` | the fast checks, every test, the pure crates' wasm build, `cargo deny`; `--all` adds `scripts/acceptance` |
 | `scripts/check --only a,b` | named checks: `shell`, `fmt`, `clippy`, `rules`, `test`, `wasm`, `deny`, `acceptance` |
-| `scripts/acceptance` | builds `relay-server` and `session-server` and runs `tests/acceptance/relay/` and `tests/acceptance/session/` against them, on the memory store and, with Docker, on Postgres (`postgres:18.7-alpine`, one container for the run); Node 22 or later |
-| `cargo run -p relay-server -- --config <relay.toml>` | the relay (`docs/RELAY.md`, "Configuration"); `RELAY_SENTRY_DSN` optional |
-| `cargo run -p relay-server -- migrate` | its Postgres to head, with `RELAY_SERVER_DATABASE_OWNER_URL` |
-| `cargo run -p session-server -- --config <session.toml>` | the session service (`docs/SESSION.md`, "Configuration"), with `SESSION_SERVER_CLIENT_SECRET` and `SESSION_SERVER_SEAL_KEY` set; `SESSION_SENTRY_DSN` optional |
-| `cargo run -p session-server -- migrate` | its Postgres to head, with `SESSION_SERVER_DATABASE_OWNER_URL` |
-| `docker build server/` from the repository's root | the relay's image (`Dockerfile`, bases pinned by digest), as the local stand builds it |
-| `docker build -f server/session.Dockerfile server/` | the session service's image, on the same bases |
+| `scripts/acceptance` | builds `code-server` and runs `tests/acceptance/relay/` and `tests/acceptance/session/` against it, on the memory store and, with Docker, on Postgres (`postgres:18.7-alpine`, one container for the run); Node 22 or later |
+| `cargo run -p code-server -- --config <code-server.toml>` | the relay and the session service in one process (`docs/RELAY.md` and `docs/SESSION.md`, "Configuration"), with `SESSION_SERVER_CLIENT_SECRET` and `SESSION_SERVER_SEAL_KEY` set, and on Postgres `RELAY_SERVER_DATABASE_URL` and `SESSION_SERVER_DATABASE_URL`; `CODE_SENTRY_DSN` optional |
+| `target/release/relay-loadgen <links\|storm\|streams\|pages> …` | the load rig against the release binary, one scenario at a time (`docs/CAPACITY.md`, which records its runs) |
+| `cargo run -p code-server -- migrate` | both schemas to head, with `CODE_SERVER_DATABASE_OWNER_URL` |
+| `docker build server/` from the repository's root | the image (`Dockerfile`, bases pinned by digest), as the local stand builds it |
 
-The relay's and the session service's images are released with the Web's by a `server-v<version>`
-tag, the version this workspace's `Cargo.toml` (`[workspace.package]`) holds:
-`.github/workflows/server-release.yml` pushes `ghcr.io/localixai/localix-code-relay:<version>` and
-`ghcr.io/localixai/localix-code-session:<version>` (and `:<commit>`) for linux/amd64, each with a
-build provenance attestation, once the tag is on main
+The image is released with the Web's by a `server-v<version>` tag, the version this workspace's
+`Cargo.toml` (`[workspace.package]`) holds: `.github/workflows/server-release.yml` pushes
+`ghcr.io/localixai/localix-code-server:<version>` (and `:<commit>`) for linux/amd64, with a build
+provenance attestation, once the tag is on main
 (the repository's CONTRIBUTING.md, "Releasing"). A version is published once; a fix is the next.
 
 The toolchain is `rust-toolchain.toml`'s, the daemon's. No workflow runs the checks: `scripts/check` is run by hand before a change is called done, and

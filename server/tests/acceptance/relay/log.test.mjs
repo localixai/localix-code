@@ -21,9 +21,12 @@ async function founded() {
   return { e, token, book, founder }
 }
 
+// A refusal's status and its `error` (the relay's word, in its problem details).
+const errorOf = (r) => [r.status, r.json?.error]
+
 // Posts `bytes` and asserts `400 {"error": label}` and the log's tip unchanged.
 async function refused(e, token, book, bytes, label) {
-  assert.deepEqual(await postLog(e, token, bytes), { status: 400, json: { error: label } }, label)
+  assert.deepEqual(errorOf(await postLog(e, token, bytes)), [400, label], label)
   const tip = await readLog(e, token, book.seq)
   assert.equal(tip.json.seq, book.seq, `${label} moved the log`)
 }
@@ -49,7 +52,11 @@ test('relay trust log: an empty log, a genesis, and its pages after a seq', LIMI
   assert.deepEqual(Buffer.from(page.json.entries[0], 'base64url'), genesis)
   assert.equal((await readLog(e, token, 1)).json.entries.length, 1)
   assert.deepEqual((await readLog(e, token, 2)).json.entries, [])
-  for (const after of ['x', '-1', '1.5']) assert.deepEqual((await readLog(e, token, after)).json, { error: 'malformed' })
+  for (const after of ['x', '-1', '1.5']) assert.equal((await readLog(e, token, after)).json.error, 'malformed')
+  // A refusal is problem details (RFC 9457), the relay's word kept as its `error`.
+  const bad = await readLog(e, token, 'x')
+  assert.equal(bad.headers.get('content-type'), 'application/problem+json')
+  assert.deepEqual(bad.json, { type: 'about:blank', title: 'Bad Request', status: 400, error: 'malformed' })
   const res = await fetch(`${e.origin}/v1/log`)
   assert.equal(res.status, 401)
 })
@@ -80,9 +87,9 @@ test('relay trust log: every refusal is 400 with its label and changes nothing',
   const fresh = (await e.token()).access
   const lone = device()
   const wrongStart = entry({ logId: randomBytes(16), seq: 1, prev: Buffer.alloc(32), kind: KIND.add, signer: lone, body: deviceBody(randomBytes(16), lone) }).e
-  assert.deepEqual(await postLog(e, fresh, wrongStart), { status: 400, json: { error: 'no_genesis' } })
+  assert.deepEqual(errorOf(await postLog(e, fresh, wrongStart)), [400, 'no_genesis'])
   for (const body of ['{}', '{"entry":"!!"}', 'not json', JSON.stringify({ entry: 'AA', more: 1 })]) {
-    assert.deepEqual(await postLog(e, token, null, { body }), { status: 400, json: { error: 'malformed' } }, body)
+    assert.deepEqual(errorOf(await postLog(e, token, null, { body })), [400, 'malformed'], body)
   }
 })
 

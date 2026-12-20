@@ -18,6 +18,17 @@ pub(crate) struct Book {
     devices: Vec<[u8; 32]>,
 }
 
+/// A refusal as the relay answers one (RFC 9457 problem details, `docs/RELAY.md`): its status,
+/// and the body with the relay's word in `error`.
+pub(crate) fn refusal(status: u16, error: &str) -> (u16, serde_json::Value) {
+    let title = axum::http::StatusCode::from_u16(status)
+        .ok()
+        .and_then(|code| code.canonical_reason())
+        .unwrap_or_default();
+    let body = serde_json::json!({ "type": "about:blank", "title": title, "status": status, "error": error });
+    (status, body)
+}
+
 /// A device's entry for `log`: its keys, a name and `linux`, and its proof of possession.
 pub(crate) fn device_entry(log: &[u8; 16], key: &SigningKey) -> DeviceEntry {
     let name = LogText::new(LogField::Name, "box").unwrap();

@@ -34,7 +34,7 @@ async fn a_pages_token_is_taken_for_its_three_requests_and_nothing_else() {
         .await;
     assert_eq!(write.status, 403);
     for path in ["/v1/link", "/v1/stream/spare"] {
-        let dialled = lab.dial(path, Some(&page), Some("localix-relay.v1")).await;
+        let dialled = lab.dial(path, Some(&page), Some("localix-relay.v2")).await;
         assert_eq!(dialled.err(), Some(StatusCode::UNAUTHORIZED), "{path}");
     }
     let device = lab.token("a");

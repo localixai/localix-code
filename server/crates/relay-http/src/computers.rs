@@ -11,14 +11,14 @@
 
 use crate::bearer::{admit, admit_either, admit_list};
 use crate::log::json;
+use crate::ops::ComputersList;
 use crate::relay::Relay;
-use crate::socket::until;
 use crate::upgrade::status;
-use crate::watches::{Holder, revision};
+use crate::watches::revision;
 use axum::body::{Body, to_bytes};
 use axum::http::{HeaderValue, Request, Response, StatusCode, header};
 use relay_application::StoreDown;
-use relay_domain::{DeviceId, Moment, Span, Sub};
+use relay_domain::{DeviceId, Sub};
 use relay_wire::{REMOTE_MOST, computers_json, read_remote};
 use std::sync::Arc;
 
@@ -75,15 +75,9 @@ pub(crate) async fn forget(
         Ok((admitted, _page)) => admitted.account,
         Err(turned) => return turned.answer(),
     };
-    if relay.presence.admission_of(&account, &device).is_some() {
-        return status(StatusCode::CONFLICT);
-    }
-    match relay.computers.forget(&account, &device).await {
-        Ok(()) => {
-            relay.watches.changed(&account);
-            status(StatusCode::NO_CONTENT)
-        }
-        Err(_down) => status(StatusCode::SERVICE_UNAVAILABLE),
+    match relay.forget_computer(&account, &device).await {
+        Ok(()) => status(StatusCode::NO_CONTENT),
+        Err(refused) => refused.answer(),
     }
 }
 
@@ -98,45 +92,19 @@ pub(crate) async fn list(relay: Arc<Relay>, req: Request<Body>) -> Response<Body
         Ok((admitted, _page)) => admitted,
         Err(turned) => return turned.answer(),
     };
-    let account = &admitted.account;
-    let wait = match wait_of(req.uri().query()) {
-        Ok(None) => return answered(listed(&relay, account).await),
-        Ok(Some(wait)) => wait,
-        Err(()) => return status(StatusCode::BAD_REQUEST),
+    let Ok(wait) = wait_of(req.uri().query()) else {
+        return status(StatusCode::BAD_REQUEST);
     };
-    let Some(mut holder) = relay.watches.hold(account) else {
-        relay.metrics.refused("computers_held");
-        return status(StatusCode::TOO_MANY_REQUESTS);
-    };
-    let left = admitted.exp.saturating_sub(relay.clock.now().secs());
-    let most = relay.wait.millis().min(left.saturating_mul(1000));
-    let deadline = relay.ticks.now().after(Span::from_millis(most));
-    held(&relay, account, &wait, (&mut holder, deadline)).await
-}
-
-/// The list once its revision is other than `wait`, or `304` when nothing changed by `deadline`:
-/// read again on each wake of `holder`, never on a timer.
-async fn held(
-    relay: &Relay,
-    account: &Sub,
-    wait: &str,
-    (holder, deadline): (&mut Holder, Moment),
-) -> Response<Body> {
-    loop {
-        let (body, revision) = match listed(relay, account).await {
-            Ok(listed) => listed,
-            Err(StoreDown) => return status(StatusCode::SERVICE_UNAVAILABLE),
-        };
-        if revision != wait {
-            return with_revision(json(StatusCode::OK, body), &revision);
-        }
-        let woken = tokio::select! {
-            standing = holder.changed() => standing,
-            () = until(relay.ticks.as_ref(), deadline) => false,
-        };
-        if !woken {
-            return with_revision(status(StatusCode::NOT_MODIFIED), &revision);
-        }
+    match relay.computers_of(&admitted, wait.as_deref()).await {
+        Ok(ComputersList {
+            revision,
+            body: Some(body),
+        }) => with_revision(json(StatusCode::OK, body), &revision),
+        Ok(ComputersList {
+            revision,
+            body: None,
+        }) => with_revision(status(StatusCode::NOT_MODIFIED), &revision),
+        Err(refused) => refused.answer(),
     }
 }
 
@@ -163,7 +131,7 @@ fn wait_of(query: Option<&str>) -> Result<Option<String>, ()> {
 
 /// The account's computers as `GET /v1/computers` answers them, in the order of their device
 /// ids, so equal lists are equal bytes, and their revision.
-async fn listed(relay: &Relay, account: &Sub) -> Result<(String, String), StoreDown> {
+pub(crate) async fn listed(relay: &Relay, account: &Sub) -> Result<(String, String), StoreDown> {
     let mut rows = relay.computers.list(account).await?;
     rows.sort_by(|a, b| a.device.as_str().cmp(b.device.as_str()));
     let mut on = relay.presence.machines(account);
@@ -178,14 +146,6 @@ async fn listed(relay: &Relay, account: &Sub) -> Result<(String, String), StoreD
     let body = computers_json(&listed);
     let revision = revision(relay.gate.sha256(body.as_bytes()));
     Ok((body, revision))
-}
-
-/// The list's answer, or `503` while the store cannot be reached.
-fn answered(listed: Result<(String, String), StoreDown>) -> Response<Body> {
-    match listed {
-        Ok((body, revision)) => with_revision(json(StatusCode::OK, body), &revision),
-        Err(StoreDown) => status(StatusCode::SERVICE_UNAVAILABLE),
-    }
 }
 
 /// `response` naming the list's `revision`, never cached.

@@ -10,18 +10,18 @@
 #   protocol        relay-wire          the frames, headers and bodies read into types
 #   infrastructure  relay-crypto, relay-memory, relay-postgres, relay-issuer: the ports' adapters
 #   interface       relay-http          the endpoints and WebSockets
-#   bootstrap       relay-server        the binary
-#   tests           relay-testkit (a dev-dependency), server-rules (`tests/`)
+#   bootstrap       code-server         the one binary of both contexts
+#   tests           relay-testkit (a dev-dependency), relay-loadgen (the load rig), server-rules
 #
 #   and the session service's own onion: session-domain (core), session-application,
 #   session-wire (protocol), session-crypto, session-memory, session-postgres, session-upstream
-#   (infrastructure), session-http (interface), session-server (bootstrap)
+#   (infrastructure), session-http (interface); shared-jws and shared-postgres serve both
 [workspace]
 resolver = "3"
 members = ["crates/*", "tests"]
 
 [workspace.package]
-version = "0.4.3"
+version = "0.5.0"
 edition = "2024"
 # The toolchain is pinned in rust-toolchain.toml, the daemon's; the MSRV is that toolchain.
 rust-version = "1.100"
@@ -41,6 +41,7 @@ relay-issuer = { path = "crates/relay-issuer" }
 relay-http = { path = "crates/relay-http" }
 relay-testkit = { path = "crates/relay-testkit" }
 shared-postgres = { path = "crates/shared-postgres" }
+shared-jws = { path = "crates/shared-jws" }
 session-domain = { path = "crates/session-domain" }
 session-application = { path = "crates/session-application" }
 session-wire = { path = "crates/session-wire" }
@@ -84,7 +85,7 @@ sqlx = { version = "=0.9.1", default-features = false, features = ["postgres", "
 # The log on stderr: adapters record why they failed, the binary prints it.
 tracing = { version = "=0.1.44", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "=0.3.23", default-features = false, features = ["fmt", "std", "registry"] }
-# Errors to Sentry, when the deployment names a project (RELAY_SENTRY_DSN, SESSION_SENTRY_DSN):
+# Errors to Sentry, when the deployment names a project (CODE_SENTRY_DSN):
 # the lab's account service's pin and features. `panic` for a task that panics, `tracing` for the
 # log's errors, `backtrace` and `contexts` for where and on what it happened; sent by reqwest over
 # rustls, the TLS stack already in the tree, never native-tls. Writing the envelopes by hand on

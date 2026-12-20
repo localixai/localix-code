@@ -16,6 +16,7 @@ workspace = true
 [dependencies]
 relay-domain.workspace = true
 relay-application.workspace = true
+shared-jws.workspace = true
 # RS256 verification of the issuer's access tokens (RFC 7518 3.3): verification only.
 rsa = { workspace = true, features = ["std"] }
 # Every hash of the relay: the proof's token digest, device ids, the trust log's entries.
@@ -24,8 +25,7 @@ sha2.workspace = true
 ed25519-dalek.workspace = true
 # Stream ids, challenges, tickets and restart delays: the operating system's random source.
 getrandom.workspace = true
-# A JWT's three parts are base64url; its header and claims JSON.
-base64.workspace = true
+# Access token claims JSON.
 serde_json = { workspace = true, features = ["std"] }
 
 [dev-dependencies]

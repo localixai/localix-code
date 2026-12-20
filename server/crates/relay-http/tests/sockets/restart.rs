@@ -25,7 +25,7 @@ async fn a_drain_tells_links_ends_spares_and_leaves_streams_until_the_close() {
     assert_eq!(closed(&mut spare).await, (1012, "restarting".into()));
     let token = lab.token("a");
     let refused = lab
-        .dial("/v1/link", Some(&token), Some("localix-relay.v1"))
+        .dial("/v1/link", Some(&token), Some("localix-relay.v2"))
         .await
         .err();
     assert_eq!(refused, Some(StatusCode::SERVICE_UNAVAILABLE));

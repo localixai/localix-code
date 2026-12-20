@@ -1,5 +1,5 @@
 //! The HTTP half of a WebSocket's admission (docs/RELAY.md, "Admission"): a WebSocket request that
-//! offers `localix-relay.v1`, or `426`; a bearer access token the gate admits, or `401` (`503`
+//! offers `localix-relay.v2`, or `426`; a bearer access token the gate admits, or `401` (`503`
 //! while the issuer's keys are not known yet; `bearer.rs`); a place among the open sockets and a relay that is
 //! serving, or `503`. A page's socket carries a ticket in its address instead of a bearer
 //! (docs/RELAY.md, "Pages"): taken out at once, `401` when unknown, used or expired, `403` when
@@ -156,6 +156,11 @@ fn redeem(relay: &Relay, req: &Request<Body>, purpose: &Purpose) -> Result<Admit
     }
 }
 
+/// The read buffer every socket starts with. Most sockets are idle links and spares that carry a
+/// few small text frames, and the library's default (128 KiB, allocated up front) made one idle
+/// link cost 107 to 146 KiB (docs/CAPACITY.md); a stream's buffer grows to the frames it carries.
+const READ_BUFFER: usize = 4 * 1024;
+
 /// Answers `101` and hands the socket, wrapped in `HeldWs` with its open permit, to `serve`.
 pub(crate) fn switch<A, F, S>(relay: &Relay, accepted: Accepted<A>, serve: S) -> Response<Body>
 where
@@ -166,7 +171,8 @@ where
     let frame = relay.settings.max_frame;
     let config = WebSocketConfig::default()
         .max_message_size(Some(frame))
-        .max_frame_size(Some(frame));
+        .max_frame_size(Some(frame))
+        .read_buffer_size(READ_BUFFER);
     let Accepted {
         admitted,
         permit,
@@ -250,9 +256,32 @@ fn challenge(value: &'static str) -> Response<Body> {
     response
 }
 
-/// An empty answer of `code`.
+/// An answer of `code`: a refusal's body is problem details (RFC 9457), and one the client may
+/// try again after says when (`Retry-After`, RFC 9110 10.2.3).
 pub(crate) fn status(code: StatusCode) -> Response<Body> {
-    let mut response = Response::new(Body::empty());
+    let refused = code.is_client_error() || code.is_server_error();
+    let body = if refused {
+        let title = code.canonical_reason().unwrap_or_default();
+        Body::from(relay_wire::problem_json(code.as_u16(), title, None))
+    } else {
+        Body::empty()
+    };
+    let mut response = Response::new(body);
     *response.status_mut() = code;
+    let h = response.headers_mut();
+    if refused {
+        h.insert(
+            header::CONTENT_TYPE,
+            HeaderValue::from_static(relay_wire::PROBLEM),
+        );
+    }
+    let again = match code {
+        StatusCode::SERVICE_UNAVAILABLE => Some("5"),
+        StatusCode::TOO_MANY_REQUESTS => Some("1"),
+        _ => None,
+    };
+    if let Some(seconds) = again {
+        h.insert(header::RETRY_AFTER, HeaderValue::from_static(seconds));
+    }
     response
 }

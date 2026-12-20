@@ -17,10 +17,10 @@ const BLOCKING: &[&str] = &[
     "futures::executor",
     "pollster",
 ];
-/// The files that may block on a future: each binary's entry point, which starts the runtime.
+/// The files that may block on a future: the binary's entry point, which starts the runtime.
 const ENTRIES: &[&str] = &[
-    "crates/relay-server/src/main.rs",
-    "crates/session-server/src/main.rs",
+    "crates/code-server/src/main.rs",
+    "crates/relay-loadgen/src/main.rs",
 ];
 /// What waits on time or runs beside the requests.
 const TIMERS: &[&str] = &[
@@ -92,7 +92,10 @@ pub(crate) fn background_work(root: &Path) -> Vec<String> {
             ));
         }
     }
-    wrong.extend(naming(root, TIMERS, &|_, _| false));
+    // A stream's direction keeps one re-armed timer across its frames (AGENTS.md R15).
+    wrong.extend(naming(root, TIMERS, &|file, w| {
+        file == "crates/relay-http/src/pump_flow.rs" && w == "sleep_until("
+    }));
     let migrations = POSTGRES
         .iter()
         .flat_map(|a| sql_files(&root.join(a).join("migrations")));

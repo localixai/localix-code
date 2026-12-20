@@ -2,9 +2,7 @@
 # "Releasing"): the images code.localix.ai runs, pushed to GHCR for linux/amd64, the platform's
 # servers' architecture.
 #
-#   ghcr.io/localixai/localix-code-relay   server/Dockerfile: relay-server (server/AGENTS.md)
-#   ghcr.io/localixai/localix-code-session server/session.Dockerfile: session-server, which signs
-#                                          a browser in (server/docs/SESSION.md)
+#   ghcr.io/localixai/localix-code-server  server/Dockerfile: unified code-server (relay + session)
 #   ghcr.io/localixai/localix-code-web     apps/web/Dockerfile: the page (`bun run build:app`)
 #                                          served as static files by nginx on 8080
 #   ghcr.io/localixai/localix-code-mcp     localixd/mcp.Dockerfile: code-mcp, the remote
@@ -78,14 +76,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: relay
-            image: ghcr.io/localixai/localix-code-relay
+          - name: server
+            image: ghcr.io/localixai/localix-code-server
             context: server
             file: server/Dockerfile
-          - name: session
-            image: ghcr.io/localixai/localix-code-session
-            context: server
-            file: server/session.Dockerfile
           - name: web
             image: ghcr.io/localixai/localix-code-web
             context: apps/web

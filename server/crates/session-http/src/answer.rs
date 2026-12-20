@@ -7,7 +7,7 @@ use crate::cookies::Cookie;
 use axum::body::Body;
 use axum::http::{HeaderValue, Response, StatusCode, header};
 use session_application::Refusal;
-use session_wire::error_body;
+use session_wire::{PROBLEM, error_body};
 
 /// An answer of `status` with a JSON `body`.
 pub(crate) fn json(status: StatusCode, body: Vec<u8>) -> Response<Body> {
@@ -22,9 +22,17 @@ pub(crate) fn json(status: StatusCode, body: Vec<u8>) -> Response<Body> {
     response
 }
 
-/// A refusal: `status` with `{"error": code}`.
+/// A refusal: `status` with problem details whose `error` is `code` (RFC 9457); one the page may
+/// ask again after says when (`Retry-After`).
 pub(crate) fn refusal(status: StatusCode, code: &str) -> Response<Body> {
-    json(status, error_body(code))
+    let title = status.canonical_reason().unwrap_or_default();
+    let mut response = json(status, error_body(status.as_u16(), title, code));
+    let headers = response.headers_mut();
+    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(PROBLEM));
+    if status == StatusCode::SERVICE_UNAVAILABLE {
+        headers.insert(header::RETRY_AFTER, HeaderValue::from_static("5"));
+    }
+    response
 }
 
 /// A use case's refusal as the contract answers it; signed out also clears the cookie.

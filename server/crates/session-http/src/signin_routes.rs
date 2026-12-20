@@ -29,6 +29,7 @@ pub(crate) struct CallbackQuery {
     state: Option<String>,
     code: Option<String>,
     error: Option<String>,
+    iss: Option<String>,
 }
 
 /// `GET /auth/signin`.
@@ -72,6 +73,7 @@ pub(crate) async fn callback(
         state: q.state,
         code: q.code,
         error: q.error,
+        iss: q.iss,
     };
     let flow = cookies::read(&headers, cookies::FLOW);
     let old = cookies::read(&headers, cookies::SESSION);

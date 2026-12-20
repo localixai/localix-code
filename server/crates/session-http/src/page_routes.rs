@@ -69,6 +69,13 @@ pub(crate) async fn computers(
     let answer = match wire::read_wait(query.as_deref()) {
         Ok(wait) => {
             let secret = cookies::read(&headers, cookies::SESSION);
+            // The token step runs to its end whatever the page does (`detach.rs`); the wait
+            // that follows takes the token it left held.
+            let (warm, s) = (Arc::clone(&app), secret.clone());
+            let warmed = tokio::spawn(async move { warm.service.relay_ready(s.as_deref()).await });
+            if let Ok(Err(refusal)) = warmed.await {
+                return counted(&app, "computers", refused(refusal));
+            }
             let listed = app
                 .service
                 .computers(secret.as_deref(), wait.as_deref())

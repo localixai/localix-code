@@ -81,6 +81,13 @@ pub fn payload_exp(token: &str) -> Option<u64> {
     payload(token)?.get("exp").and_then(Value::as_u64)
 }
 
+/// The `gid` (grant id) of an access token, read without its signature: the service records only
+/// its SHA-256 digest so ending the session revokes only that grant's WebSockets.
+#[must_use]
+pub fn payload_gid(token: &str) -> Option<String> {
+    text(&payload(token)?, "gid")
+}
+
 #[cfg(test)]
 #[path = "jwt_tests.rs"]
 mod tests;

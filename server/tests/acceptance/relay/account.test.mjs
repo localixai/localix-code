@@ -30,7 +30,7 @@ async function opened(e, token, machine, linkWs, client = device()) {
 
 // The relay's word that the stream's client is a member of the account (docs/RELAY.md, "Streams").
 async function member(end) {
-  const m = await end.next()
+  const m = await end.nextRaw()
   assert.equal(m.type, 'text', `expected the relay's word, got ${JSON.stringify(m)}`)
   assert.deepEqual(JSON.parse(m.text), { client: 'member' })
 }
@@ -124,15 +124,18 @@ test('relay account admission: an entry that removes it, or a client of its stre
   for (const ws of [client, end, linkWs]) ws.destroy()
 })
 
-test('relay account admission: a hello whose admission is another word closes 1007 bad hello', LIMIT, async () => {
+test('relay account admission: a hello whose admission is another word, or none, closes 1007 bad hello', LIMIT, async () => {
   const e = await env()
   const { access } = await e.token()
-  const ws = await proven(e, '/v1/link', access, device(), { pending: true })
-  ws.sendText(JSON.stringify({ hello: { ...hello('box'), admission: 'anyone' } }))
-  await assertClosed(ws, 1007, 'bad hello')
+  const { admission: _said, ...none } = hello('box')
+  for (const h of [{ ...hello('box'), admission: 'anyone' }, none]) {
+    const ws = await proven(e, '/v1/link', access, device(), { pending: true })
+    ws.sendText(JSON.stringify({ hello: h }))
+    await assertClosed(ws, 1007, 'bad hello')
+  }
 })
 
-test('relay account admission: a machine that says log, or nothing, is admitted by the log as before', LIMIT, async () => {
+test('relay account admission: a machine that says log is admitted by the log', LIMIT, async () => {
   const e = await env()
   const { access } = await e.token()
   const said = device()

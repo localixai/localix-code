@@ -4,7 +4,6 @@
 //! RS256 with a known `kid` and no key source of its own, `typ` `at+jwt` (RFC 9068 2.1), and the
 //! claims the relay judges.
 
-use crate::jwt::{parse, public_key};
 use ed25519_dalek::{Signature, VerifyingKey};
 use relay_application::{Entropy, IssuerKey, TokenRead, TokenReader};
 use relay_domain::{Crypto, TokenClaims};
@@ -12,6 +11,7 @@ use rsa::pkcs1v15::VerifyingKey as RsaVerifyingKey;
 use rsa::sha2::Sha256 as RsaSha256;
 use serde_json::{Map, Value};
 use sha2::{Digest as _, Sha256};
+use shared_jws::{Parsed, TokenKind, parse, public_key};
 use std::collections::BTreeMap;
 use std::sync::{OnceLock, PoisonError, RwLock};
 
@@ -26,7 +26,7 @@ fn rsa_cache() -> &'static RsaKeyCache {
 }
 
 /// Checks whether `parsed` was signed by the RSA key `(n, e)`, caching the parsed verifying key.
-fn verify_cached(parsed: &crate::jwt::Parsed, n: &str, e: &str) -> bool {
+fn verify_cached(parsed: &Parsed, n: &str, e: &str) -> bool {
     let cache = rsa_cache();
     {
         let map = cache.read().unwrap_or_else(PoisonError::into_inner);
@@ -100,18 +100,14 @@ impl TokenReader for AccessTokenReader {
         let Some(parsed) = parse(token) else {
             return TokenRead::Bad;
         };
-        let typ = parsed.header.get("typ").and_then(Value::as_str);
-        let typed = typ.is_some_and(|t| {
-            t.eq_ignore_ascii_case("at+jwt") || t.eq_ignore_ascii_case("application/at+jwt")
-        });
-        let Some(kid) = parsed.rs256_kid().filter(|_| typed) else {
+        let Some(kid) = parsed.rs256_kid(TokenKind::Access) else {
             return TokenRead::Bad;
         };
         let Some(key) = keys.iter().find(|k| k.kid == kid) else {
             return TokenRead::UnknownKey;
         };
         let signed = verify_cached(&parsed, &key.n, &key.e);
-        match claims(&parsed.claims).filter(|_| signed) {
+        match claims(parsed.claims()).filter(|_| signed) {
             Some(claims) => TokenRead::Claims(claims),
             None => TokenRead::Bad,
         }

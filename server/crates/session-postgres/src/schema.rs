@@ -25,7 +25,7 @@ fn session() -> Migrations {
     }
 }
 
-/// Brings the database at `owner_url` to the session service's head (`session-server migrate`).
+/// Brings the database at `owner_url` to the session service's head (`code-server migrate`).
 ///
 /// # Errors
 /// As `shared_postgres::migrate`.

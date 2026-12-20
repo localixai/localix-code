@@ -7,13 +7,14 @@ use relay_domain::{ClientId, Timestamp};
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::http::StatusCode;
 
-const PROTOCOL: Option<&str> = Some("localix-relay.v1");
+const PROTOCOL: Option<&str> = Some("localix-relay.v2");
 
 #[tokio::test]
 async fn a_socket_without_the_subprotocol_is_426() {
     let lab = Lab::start().await;
     let token = lab.token("a");
-    for protocol in [None, Some("localix-relay.v2"), Some("chat")] {
+    // None, the version before, and another: each is 426.
+    for protocol in [None, Some("localix-relay.v1"), Some("chat")] {
         let refused = lab.dial("/v1/link", Some(&token), protocol).await.err();
         assert_eq!(refused, Some(StatusCode::UPGRADE_REQUIRED), "{protocol:?}");
     }

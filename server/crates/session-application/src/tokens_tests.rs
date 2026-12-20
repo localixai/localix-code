@@ -122,3 +122,22 @@ fn current_throttles_touch_updates_within_sixty_seconds() {
     let after = now_of(s.current(Some(&cookie))).unwrap().unwrap();
     assert_eq!(after.used.secs(), t0.secs() + 60);
 }
+
+#[test]
+fn a_relay_refresh_records_its_grant_and_signing_out_revokes_that_grant_alone() {
+    let (s, fakes) = service();
+    let cookie = signed_in(&s, &fakes);
+    let id = now_of(s.current(Some(&cookie))).unwrap().unwrap().id;
+    fakes
+        .refresh
+        .lock()
+        .unwrap()
+        .push(tokens("relay-1", "rt-1", 1000));
+    now_of(s.token(&id, Audience::Relay, Seconds::new(60))).unwrap();
+    now_of(s.sign_out(Some(&cookie))).unwrap();
+    let revoked = fakes.revoked.lock().unwrap().clone();
+    assert_eq!(revoked.len(), 1);
+    assert_eq!(revoked[0].id, id);
+    let digest = crate::ports::Digests::digest(&crate::testkit::Fake(fakes), "grant-test");
+    assert_eq!(revoked[0].grant_digest, Some(digest));
+}

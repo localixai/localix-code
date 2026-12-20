@@ -119,10 +119,16 @@ pub fn read_wait(query: Option<&str>) -> Result<Option<String>, BadWait> {
     Ok(found)
 }
 
-/// A refusal: `{"error":"<code>"}`.
+/// The media type of a refusal's body (RFC 9457).
+pub const PROBLEM: &str = "application/problem+json";
+
+/// A refusal of `status`, titled `title`: problem details (RFC 9457) whose `error`, an extension
+/// member, is the service's own word for why (docs/SESSION.md).
 #[must_use]
-pub fn error_body(code: &str) -> Vec<u8> {
-    json!({ "error": code }).to_string().into_bytes()
+pub fn error_body(status: u16, title: &str, code: &str) -> Vec<u8> {
+    json!({ "type": "about:blank", "title": title, "status": status, "error": code })
+        .to_string()
+        .into_bytes()
 }
 
 #[cfg(test)]

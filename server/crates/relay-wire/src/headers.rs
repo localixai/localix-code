@@ -1,9 +1,9 @@
 //! The two request headers the relay reads (docs/RELAY.md, "Admission"):
-//! `Sec-WebSocket-Protocol`, which must offer `localix-relay.v1`, and `Authorization`, whose
+//! `Sec-WebSocket-Protocol`, which must offer `localix-relay.v2`, and `Authorization`, whose
 //! bearer token is the access token.
 
 /// The relay's one subprotocol.
-pub const SUBPROTOCOL: &str = "localix-relay.v1";
+pub const SUBPROTOCOL: &str = "localix-relay.v2";
 
 /// Whether the values of `Sec-WebSocket-Protocol` (each a comma-separated list) offer ours.
 pub fn offers_subprotocol<'a>(values: impl IntoIterator<Item = &'a str>) -> bool {

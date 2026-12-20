@@ -1,7 +1,7 @@
 //! Unit tests of the claims read: `aud` as a string or an array, the logout event and a nonce
 //! noticed, an access token's `exp`.
 
-use super::{id_claims, logout_claims, payload_exp};
+use super::{id_claims, logout_claims, payload_exp, payload_gid};
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde_json::json;
@@ -33,4 +33,15 @@ fn a_logout_tokens_event_and_nonce_are_noticed() {
     let with_nonce = logout_claims(&token(&json!({"events": {}, "nonce":"n"}))).unwrap();
     assert!(!with_nonce.event && with_nonce.nonce);
     assert_eq!(payload_exp(&token(&json!({"exp": 77}))), Some(77));
+}
+
+#[test]
+fn an_access_tokens_grant_id_is_read_when_it_is_a_string() {
+    assert_eq!(
+        payload_gid(&token(&json!({"gid": "g-1"}))),
+        Some("g-1".into())
+    );
+    assert_eq!(payload_gid(&token(&json!({"gid": 7}))), None);
+    assert_eq!(payload_gid(&token(&json!({}))), None);
+    assert_eq!(payload_gid("not a token"), None);
 }

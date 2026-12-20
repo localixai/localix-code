@@ -1,7 +1,10 @@
 //! In-test fakes of the ports, answering at once: a clock the case moves, counted randomness, a
 //! toy digest and sealer, a store in a map; the issuer's and the relay's are `testkit_upstream`.
 
-use crate::ports::{Clock, Digests, Lease, Randomness, Sealer, SessionStore, StoreCall};
+use crate::ports::{
+    Clock, Digests, Lease, LeaseResult, Randomness, Revoked, Sealer, SessionEvents, SessionStore,
+    StoreCall,
+};
 use crate::upstream::{Refreshed, Relayed, UserInfo};
 use session_domain::{
     Flow, IdClaims, LogoutClaims, Profile, Session, SessionId, Sid, Sub, Timestamp,
@@ -41,6 +44,12 @@ pub(crate) struct Fakes {
     /// The relay's answer to a computer taken off; none is `204`.
     pub(crate) forget: Mutex<Option<Relayed<()>>>,
     pub(crate) discovered: AtomicU64,
+    /// The logout `jti`s seen, as the store keeps them.
+    pub(crate) seen: Mutex<BTreeMap<String, Timestamp>>,
+    /// Each session's relay grant digest, as a committed refresh recorded it.
+    pub(crate) grants: Mutex<BTreeMap<SessionId, [u8; 32]>>,
+    /// The sessions told ended, in order (`SessionEvents`).
+    pub(crate) revoked: Mutex<Vec<Revoked>>,
 }
 
 impl Fakes {
@@ -109,11 +118,26 @@ impl Lease for FakeLease {
     fn sealed(&self) -> &[u8] {
         &self.2
     }
-    fn commit(self: Box<Self>, sealed: Vec<u8>) -> StoreCall<'static, ()> {
+    fn commit(
+        self: Box<Self>,
+        sealed: Vec<u8>,
+        grant: Option<[u8; 32]>,
+    ) -> StoreCall<'static, crate::ports::Settled> {
         if let Some(s) = self.0.sessions.lock().unwrap().get_mut(&self.1) {
             s.sealed = sealed;
+            if let Some(g) = grant {
+                self.0.grants.lock().unwrap().insert(s.id.clone(), g);
+            }
         }
-        Box::pin(ready(Ok(())))
+        Box::pin(ready(Ok(Box::new(()) as crate::ports::Settled)))
+    }
+    fn forget(self: Box<Self>) -> StoreCall<'static, Option<Revoked>> {
+        let gone = self.0.sessions.lock().unwrap().remove(&self.1);
+        Box::pin(ready(Ok(gone.map(|s| Revoked {
+            id: s.id,
+            sub: s.account.sub,
+            grant_digest: None,
+        }))))
     }
     fn release(self: Box<Self>) -> StoreCall<'static, ()> {
         Box::pin(ready(Ok(())))
@@ -131,15 +155,26 @@ impl Fake {
             .find(|(_, s)| &s.id == id)
             .map(|(d, s)| (*d, s.clone()))
     }
-    fn end_where(&self, keep: impl Fn(&Session) -> bool) -> Vec<SessionId> {
+    fn end_where(&self, keep: impl Fn(&Session) -> bool) -> Vec<Revoked> {
         let mut all = self.0.sessions.lock().unwrap();
-        let gone = all
+        let grants = self.0.grants.lock().unwrap();
+        let gone: Vec<Revoked> = all
             .values()
             .filter(|s| !keep(s))
-            .map(|s| s.id.clone())
+            .map(|s| Revoked {
+                id: s.id.clone(),
+                sub: s.account.sub.clone(),
+                grant_digest: grants.get(&s.id).copied(),
+            })
             .collect();
         all.retain(|_, s| keep(s));
         gone
+    }
+}
+
+impl SessionEvents for Fake {
+    fn revoked(&self, events: &[Revoked]) {
+        self.0.revoked.lock().unwrap().extend_from_slice(events);
     }
 }
 
@@ -186,20 +221,38 @@ impl SessionStore for Fake {
         }
         done(())
     }
-    fn end<'a>(&'a self, id: &'a SessionId) -> StoreCall<'a, ()> {
-        self.end_where(|s| &s.id != id);
-        done(())
+    fn end<'a>(&'a self, id: &'a SessionId) -> StoreCall<'a, Option<Revoked>> {
+        done(self.end_where(|s| &s.id != id).into_iter().next())
     }
-    fn end_sid<'a>(&'a self, issuer: &'a str, sid: &'a Sid) -> StoreCall<'a, Vec<SessionId>> {
+    fn end_sid<'a>(&'a self, issuer: &'a str, sid: &'a Sid) -> StoreCall<'a, Vec<Revoked>> {
         done(self.end_where(|s| !(s.account.issuer == issuer && &s.sid == sid)))
     }
-    fn end_sub<'a>(&'a self, issuer: &'a str, sub: &'a Sub) -> StoreCall<'a, Vec<SessionId>> {
+    fn end_sub<'a>(&'a self, issuer: &'a str, sub: &'a Sub) -> StoreCall<'a, Vec<Revoked>> {
         done(self.end_where(|s| !(s.account.issuer == issuer && &s.account.sub == sub)))
     }
-    fn lease<'a>(&'a self, id: &'a SessionId) -> StoreCall<'a, Option<Box<dyn Lease>>> {
-        let found = self
-            .find(id)
-            .map(|(d, s)| Box::new(FakeLease(Arc::clone(&self.0), d, s.sealed)) as Box<dyn Lease>);
+    fn first_sight<'a>(
+        &'a self,
+        _issuer: &'a str,
+        jti: &'a str,
+        (now, until): (Timestamp, Timestamp),
+    ) -> StoreCall<'a, bool> {
+        let mut seen = self.0.seen.lock().unwrap();
+        let fresh = seen.get(jti).is_none_or(|u| u.has_passed(now));
+        if fresh {
+            seen.insert(jti.to_owned(), until);
+        }
+        done(fresh)
+    }
+    fn lease<'a>(
+        &'a self,
+        id: &'a SessionId,
+        _owner: &'a str,
+        _now: Timestamp,
+        _until: Timestamp,
+    ) -> StoreCall<'a, LeaseResult> {
+        let found = self.find(id).map_or(LeaseResult::Gone, |(d, s)| {
+            LeaseResult::Acquired(Box::new(FakeLease(Arc::clone(&self.0), d, s.sealed)))
+        });
         done(found)
     }
     fn ready(&self) -> StoreCall<'_, ()> {

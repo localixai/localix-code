@@ -6,15 +6,13 @@
 
 mod answer;
 mod cookies;
+mod detach;
 mod guard;
 mod issuer_routes;
 mod metrics;
 mod page_routes;
-mod serve;
 mod signin_routes;
 mod trail;
-
-pub use serve::{connection, connection_guarded};
 
 use axum::Router;
 use axum::routing::{delete, get, post};
@@ -39,17 +37,42 @@ impl App {
             metrics: Metrics::default(),
         })
     }
+
+    /// Drops held tokens for `revoked` sessions ended by another process.
+    pub fn evict(&self, revoked: &[session_application::Revoked]) {
+        self.service.evict(revoked);
+    }
+
+    /// The account of the session the request's cookie names, read alone (no mark, no end):
+    /// where the request belongs in a server of several processes.
+    pub async fn account_of(&self, headers: &axum::http::HeaderMap) -> Option<String> {
+        let secret = cookies::read(headers, cookies::SESSION);
+        let sub = self.service.account_of(secret.as_deref()).await?;
+        Some(sub.as_str().to_owned())
+    }
+
+    /// Whether the session store answers.
+    pub async fn ready(&self) -> bool {
+        self.service.ready().await
+    }
+
+    /// Renders this service's Prometheus metrics as text.
+    #[must_use]
+    pub fn metrics_text(&self) -> String {
+        self.metrics.render()
+    }
 }
 
 /// The public endpoints under `path` (`/auth`).
 pub fn router(app: &Arc<App>, path: &str) -> Router {
     let at = |end: &str| format!("{path}{end}");
+    // Every route but the held list runs in its own task (`detach.rs`).
+    let held = Router::new().route(&at("/computers"), get(page_routes::computers));
     Router::new()
         .route(&at("/signin"), get(signin_routes::signin))
         .route(&at("/callback"), get(signin_routes::callback))
         .route(&at("/session"), get(page_routes::session))
         .route(&at("/machines"), get(page_routes::machines))
-        .route(&at("/computers"), get(page_routes::computers))
         .route(
             &at("/computers/{device}"),
             delete(page_routes::forget_computer),
@@ -60,13 +83,8 @@ pub fn router(app: &Arc<App>, path: &str) -> Router {
         .route(&at("/signout"), post(page_routes::signout))
         .route(&at("/backchannel"), post(issuer_routes::backchannel))
         .route(&at("/ready"), get(issuer_routes::ready))
+        .layer(axum::middleware::from_fn(detach::detached))
+        .merge(held)
         .fallback(answer::not_found)
-        .with_state(Arc::clone(app))
-}
-
-/// `GET /metrics`.
-pub fn metrics_router(app: &Arc<App>) -> Router {
-    Router::new()
-        .route("/metrics", get(metrics::render))
         .with_state(Arc::clone(app))
 }

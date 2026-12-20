@@ -4,13 +4,12 @@ use super::{bearer, offers_subprotocol};
 
 #[test]
 fn the_subprotocol_is_found_in_any_list_and_only_exactly() {
-    assert!(offers_subprotocol(["localix-relay.v1"]));
-    assert!(offers_subprotocol(["chat, localix-relay.v1"]));
-    assert!(offers_subprotocol(["chat", " localix-relay.v1 "]));
-    assert!(!offers_subprotocol([
-        "localix-relay.v2",
-        "LOCALIX-RELAY.V1"
-    ]));
+    assert!(offers_subprotocol(["localix-relay.v2"]));
+    assert!(offers_subprotocol(["chat, localix-relay.v2"]));
+    assert!(offers_subprotocol(["chat", " localix-relay.v2 "]));
+    // The version before, and another case, are not this one.
+    assert!(!offers_subprotocol(["localix-relay.v1"]));
+    assert!(!offers_subprotocol(["LOCALIX-RELAY.V2"]));
     assert!(!offers_subprotocol([]));
 }
 

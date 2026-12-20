@@ -13,6 +13,7 @@ mod headers;
 mod log;
 mod machines;
 mod pairing;
+mod problem;
 mod ticket;
 
 pub use computers::{REMOTE_MOST, computers_json, read_remote};
@@ -31,6 +32,7 @@ pub use log::{
 };
 pub use machines::machines_json;
 pub use pairing::{PAIRING_MOST, Pairing, read_pairing};
+pub use problem::{PROBLEM, problem_json};
 pub use ticket::{
     TICKET_ASK_MOST, read_renew_ask, read_ticket, read_ticket_ask, renew_json, ticket_json,
 };

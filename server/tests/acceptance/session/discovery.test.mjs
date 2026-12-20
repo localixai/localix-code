@@ -10,7 +10,7 @@ const h = await startSession({ issuer: `http://127.0.0.1:${await freePort()}`, t
 test('while the issuer\'s discovery has not been read, 503', LIMIT, async () => {
   const res = await get(h, '/signin')
   assert.equal(res.status, 503)
-  assert.deepEqual(await res.json(), { error: 'unavailable' })
+  assert.equal((await res.json()).error, 'unavailable')
   assert.equal(res.headers.get('set-cookie'), null)
 })
 

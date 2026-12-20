@@ -1,5 +1,5 @@
 // The relay's acceptance environment (docs/RELAY.md): a test issuer (lib/issuer.mjs) and the relay
-// binary (RELAY_SERVER_BIN, set by scripts/acceptance) configured against it on a free port, its
+// binary (CODE_SERVER_BIN, set by scripts/acceptance) configured against it on a free port, its
 // trust logs on the run's store (a database of its own on Postgres), both stopped when the test
 // file ends. A device is an Ed25519
 // key made with node:crypto; it proves itself as the wire says, so these cases check the relay
@@ -24,7 +24,7 @@ const ROOT = join(import.meta.dirname, '../../..')
 // Every case gets the same generous limit; scripts/acceptance also bounds the whole run.
 export const LIMIT = { timeout: 30000 }
 
-export const SUBPROTOCOL = 'localix-relay.v1'
+export const SUBPROTOCOL = 'localix-relay.v2'
 const PROOF_DOMAIN = Buffer.from('localix-relay/1 proof', 'ascii')
 const PKCS8_ED25519 = Buffer.from('302e020100300506032b657004220420', 'hex')
 
@@ -38,11 +38,15 @@ const sha256 = (bytes) => createHash('sha256').update(bytes).digest()
 
 // The bytes a device signs: the domain, a zero byte, the origin's length (u16, big-endian), the
 // origin, the challenge and SHA-256 of the bearer token.
-export function proofMessage(origin, challenge, token) {
+export const proofMessage = (origin, challenge, token) => proofOverDigest(origin, challenge, sha256(Buffer.from(token, 'ascii')))
+
+// The same bytes over a token's `digest` alone: what a page signs with the `tokenDigest` the
+// session service answered with its ticket, the token itself never seen.
+export function proofOverDigest(origin, challenge, digest) {
   const o = Buffer.from(origin, 'utf8')
   const len = Buffer.alloc(2)
   len.writeUInt16BE(o.length, 0)
-  return Buffer.concat([PROOF_DOMAIN, Buffer.from([0]), len, o, Buffer.from(challenge), sha256(Buffer.from(token, 'ascii'))])
+  return Buffer.concat([PROOF_DOMAIN, Buffer.from([0]), len, o, Buffer.from(challenge), Buffer.from(digest)])
 }
 
 // A device: its Ed25519 key from a 32-byte seed (random by default), its raw public key, and its
@@ -62,8 +66,8 @@ export function device(seed = randomBytes(32)) {
 const tomlValue = (v) => (Array.isArray(v) ? `[${v.map(tomlValue).join(', ')}]` : typeof v === 'number' ? String(v) : JSON.stringify(String(v)))
 
 function relayBinary() {
-  const bin = process.env.RELAY_SERVER_BIN || join(ROOT, 'target/debug/relay-server')
-  if (!existsSync(bin)) throw new Error(`the relay-server binary is not built (${bin}); scripts/acceptance builds it`)
+  const bin = process.env.CODE_SERVER_BIN || join(ROOT, 'target/debug/code-server')
+  if (!existsSync(bin)) throw new Error(`the code-server binary is not built (${bin}); scripts/acceptance builds it`)
   return bin
 }
 
@@ -77,40 +81,65 @@ async function answers(url) {
   }
 }
 
-// The relay's `[store]` on the run's store, and the environment that names its database.
+// The server's `[store]` on the run's store, and the environment that names its database.
 async function relayStore() {
-  if (currentStore() !== 'postgres') return { line: 'store = { kind = "memory" }', env: {} }
+  if (currentStore() !== 'postgres') return { lines: ['[store]', 'kind = "memory"'], env: {} }
   const info = postgresInfo()
   const database = await createDatabase(info, relayBinary())
-  return { line: 'store = { kind = "postgres", max_connections = 4 }', env: { RELAY_SERVER_DATABASE_URL: urlsOf(info, database).app }, database }
+  const urls = urlsOf(info, database)
+  return {
+    lines: ['[store]', 'kind = "postgres"', 'relay_max_connections = 4', 'session_max_connections = 4'],
+    env: { RELAY_SERVER_DATABASE_URL: urls.app, SESSION_SERVER_DATABASE_URL: urls.session },
+    database,
+  }
 }
 
 // The path of the relay's address in every case.
 export const RELAY_PATH = '/relay'
 
-// Starts relay-server for `issuer` at `port`; `limits` and `timing` are its optional tables.
+// Starts unified code-server for `issuer` at `port`; `limits` and `timing` are its optional tables.
 // `restart()` kills it and starts it again on the same configuration and store.
 export async function startRelay({ issuer, port, limits = {}, timing = {}, pages = [] }) {
   const metricsPort = await freePort()
-  const dir = mkdtempSync(join(tmpdir(), 'relay-test-'))
-  // The relay's address carries a path, as it does beside the account service
-  // (https://code.localix.ai/relay): every case's endpoints are under it.
+  const dir = mkdtempSync(join(tmpdir(), 'code-server-test-'))
   const origin = `http://127.0.0.1:${port}${RELAY_PATH}`
   const store = await relayStore()
-  const lines = [`issuer = ${tomlValue(issuer)}`, `url = ${tomlValue(origin)}`, `bind = ${tomlValue(`127.0.0.1:${port}`)}`, `metrics_bind = ${tomlValue(`127.0.0.1:${metricsPort}`)}`, `clients = ${tomlValue([DAEMON])}`, store.line]
-  for (const p of pages) lines.push('', '[[pages]]', `client = ${tomlValue(p.client)}`, `origins = ${tomlValue(p.origins)}`)
-  for (const [table, values] of [['limits', limits], ['timing', timing]]) {
+  const lines = [
+    `issuer = ${tomlValue(issuer)}`,
+    `bind = ${tomlValue(`127.0.0.1:${port}`)}`,
+    `metrics_bind = ${tomlValue(`127.0.0.1:${metricsPort}`)}`,
+    '',
+    '[relay]',
+    `url = ${tomlValue(origin)}`,
+    `clients = ${tomlValue([DAEMON])}`,
+  ]
+  for (const p of pages) lines.push('', '[[relay.pages]]', `client = ${tomlValue(p.client)}`, `origins = ${tomlValue(p.origins)}`)
+  lines.push(
+    '',
+    '[session]',
+    `client = ${tomlValue(WEB)}`,
+    `origin = ${tomlValue(`http://127.0.0.1:${port}`)}`,
+    'path = "/auth"',
+    '',
+    ...store.lines,
+  )
+  for (const [table, values] of [['limits', limits], ['relay_timing', timing]]) {
+    if (Object.keys(values).length === 0) continue
     lines.push('', `[${table}]`)
     for (const [k, v] of Object.entries(values)) lines.push(`${k} = ${tomlValue(v)}`)
   }
-  const config = join(dir, 'relay.toml')
+  const config = join(dir, 'code-server.toml')
   writeFileSync(config, `${lines.join('\n')}\n`)
+  const sessionSecrets = {
+    SESSION_SERVER_CLIENT_SECRET: randomBytes(24).toString('hex'),
+    SESSION_SERVER_SEAL_KEY: randomBytes(32).toString('base64url'),
+  }
   const h = { origin, url: `ws://127.0.0.1:${port}${RELAY_PATH}`, root: `http://127.0.0.1:${port}`, metrics: `http://127.0.0.1:${metricsPort}/metrics`, store: currentStore() }
   let output = ''
   let exited = null
   const spawnOne = () => {
     exited = null
-    const child = spawn(relayBinary(), ['--config', config], { cwd: dir, env: { ...process.env, TZ: 'UTC', ...store.env }, stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn(relayBinary(), ['--config', config], { cwd: dir, env: { ...process.env, TZ: 'UTC', ...sessionSecrets, ...store.env }, stdio: ['ignore', 'pipe', 'pipe'] })
     live.add(child)
     const keep = (chunk) => {
       output = (output + chunk.toString('utf8')).slice(-4000)
@@ -125,12 +154,12 @@ export async function startRelay({ issuer, port, limits = {}, timing = {}, pages
   h.exited = () => exited
   const ready = async () => {
     for (let attempt = 0; attempt < 300; attempt += 1) {
-      if (exited !== null) throw new Error(`relay-server exited with ${exited.code ?? exited.signal}; its output:\n${output}`)
+      if (exited !== null) throw new Error(`code-server exited with ${exited.code ?? exited.signal}; its output:\n${output}`)
       if ((await answers(`${origin}/v1/machines`)) && (await answers(h.metrics))) return h
       await wait(50)
     }
     await h.stop()
-    throw new Error(`relay-server did not answer within 15 s; its output:\n${output}`)
+    throw new Error(`code-server did not answer within 15 s; its output:\n${output}`)
   }
   h.stop = async () => {
     if (exited === null) h.signal('SIGKILL')
@@ -200,7 +229,8 @@ export function useRelay({ limits, timing, ttl = {}, pages = false } = {}) {
 export const bearer = (token) => [['Authorization', `Bearer ${token}`]]
 
 // Dials `path` with `token` and answers the challenge as `dev`; returns the open socket after the
-// proof, asserted upgraded. `tamper(message)` may change the signed bytes. The device is made one
+// proof (bound to `env.address`, the relay's address, when it is not `env.origin`, where `env`
+// is one process of several behind one address), asserted upgraded. `tamper(message)` may change the signed bytes. The device is made one
 // of its account's log first, unless `pending`.
 export async function proven(env, path, token, dev, { tamper = (m) => m, pending = false } = {}) {
   if (!pending) await trust(env, token, dev)
@@ -212,15 +242,14 @@ export async function proven(env, path, token, dev, { tamper = (m) => m, pending
   assert.equal(first.type, 'text', `the first frame is ${JSON.stringify(first)}`)
   const challenge = Buffer.from(JSON.parse(first.text).challenge, 'base64url')
   assert.equal(challenge.length, 32)
-  const sig = dev.sign(tamper(proofMessage(env.origin, challenge, token)))
+  const sig = dev.sign(tamper(proofMessage(env.address ?? env.origin, challenge, token)))
   ws.sendText(JSON.stringify({ proof: { key: b64url(dev.publicKey), sig: b64url(sig) } }))
   return ws
 }
 
-// A machine's hello; `admission` and `platform` are said only when given.
-export function hello(name = 'laptop', { noise = randomBytes(32), admission, platform } = {}) {
-  const said = { name, hostname: `${name}.local`, version: '0.9.0', noise: b64url(noise) }
-  if (admission !== undefined) said.admission = admission
+// A machine's hello: it says how it admits (`log` unless given), and `platform` only when given.
+export function hello(name = 'laptop', { noise = randomBytes(32), admission = 'log', platform } = {}) {
+  const said = { name, hostname: `${name}.local`, version: '0.9.0', noise: b64url(noise), admission }
   if (platform !== undefined) said.platform = platform
   return said
 }

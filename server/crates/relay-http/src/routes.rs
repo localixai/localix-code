@@ -21,12 +21,10 @@ use crate::{computers, link, log, page_enroll, renew, spare, stream, ticket, tra
 use axum::Router;
 use axum::body::Body;
 use axum::extract::{Path, State};
-use axum::http::{HeaderValue, Request, Response, StatusCode, header};
+use axum::http::{Request, Response, StatusCode};
 use axum::routing::{delete, get, post, put};
 use relay_application::Admitted;
-use relay_domain::Admission as Admits;
 use relay_domain::{DeviceId, Nameplate, Purpose, StreamId};
-use relay_wire::machines_json;
 use std::future::Future;
 use std::sync::Arc;
 
@@ -76,23 +74,6 @@ pub(crate) fn not_found() -> Response<Body> {
     status(StatusCode::NOT_FOUND)
 }
 
-/// `GET /metrics`.
-pub(crate) fn metrics(relay: Arc<Relay>) -> Router {
-    let render = |State(relay): Shared| async move {
-        let mut response = Response::new(Body::from(
-            relay
-                .metrics
-                .render(relay.presence.machine_count(), relay.watches.held()),
-        ));
-        let kind = HeaderValue::from_static("text/plain; version=0.0.4");
-        response.headers_mut().insert(header::CONTENT_TYPE, kind);
-        response
-    };
-    Router::new()
-        .route("/metrics", get(render))
-        .with_state(relay)
-}
-
 async fn ready(State(relay): Shared) -> Response<Body> {
     match relay.trust.ready().await {
         Ok(()) => Response::new(Body::from("ready")),
@@ -105,16 +86,10 @@ async fn machines(State(relay): Shared, req: Request<Body>) -> Response<Body> {
         Ok((admitted, _page)) => admitted,
         Err(turned) => return turned.answer(),
     };
-    let mut list = relay.presence.machines(&admitted.account);
-    // A machine that admits by the account is listed for every token of it; the log is read only
-    // for the others.
-    if list.iter().any(|m| m.hello.admission() == Admits::Log) {
-        let Ok(state) = relay.trust.state(&admitted.account).await else {
-            return status(StatusCode::SERVICE_UNAVAILABLE);
-        };
-        list.retain(|m| m.hello.admission() == Admits::Account || state.trusts(&m.device));
+    match relay.machines_of(&admitted).await {
+        Ok(body) => json(StatusCode::OK, body),
+        Err(refused) => refused.answer(),
     }
-    json(StatusCode::OK, machines_json(&list))
 }
 
 /// `DELETE /v1/computers/<device>`; an id that cannot be one is `404`.
@@ -238,9 +213,11 @@ where
         Ok(proven) => {
             trail::proved(name, &proven.device);
             let page = relay.gate.is_page_client(&admitted.client);
-            let grant = admitted.grant.as_deref().filter(|_| page);
-            if let Some(g) = grant {
-                let digest = relay.gate.sha256(g.as_bytes());
+            if page {
+                let digest = admitted
+                    .grant
+                    .as_deref()
+                    .map(|g| relay.gate.sha256(g.as_bytes()));
                 let (account, device) = (&proven.account, &proven.device);
                 ws.hold_grant(relay.fates.granted(account, device, (admitted.exp, digest)));
             }

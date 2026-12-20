@@ -2,13 +2,9 @@
 //! sees and logs"): requests counted by endpoint and status, with no id; on their own loopback
 //! listener.
 
-use crate::App;
-use axum::body::Body;
-use axum::extract::State;
-use axum::http::{HeaderValue, Response, header};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Mutex, PoisonError};
 
 /// Requests by endpoint and status.
 #[derive(Default)]
@@ -35,12 +31,4 @@ impl Metrics {
         }
         out
     }
-}
-
-/// `GET /metrics`.
-pub(crate) async fn render(State(app): State<Arc<App>>) -> Response<Body> {
-    let mut response = Response::new(Body::from(app.metrics.render()));
-    let kind = HeaderValue::from_static("text/plain; version=0.0.4");
-    response.headers_mut().insert(header::CONTENT_TYPE, kind);
-    response
 }

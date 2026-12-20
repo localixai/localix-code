@@ -11,6 +11,7 @@ fn ask(state: &str, code: Option<&str>, error: Option<&str>) -> CallbackAsk {
         state: Some(state.to_owned()),
         code: code.map(str::to_owned),
         error: error.map(str::to_owned),
+        iss: None,
     }
 }
 
@@ -194,4 +195,29 @@ fn signing_in_again_ends_the_old_session() {
     assert!(landing.session.is_some());
     assert_eq!(now_of(s.current(Some(&old))), Ok(None));
     assert_eq!(fakes.asked("revoke"), ["revoke rt-0"]);
+}
+
+#[test]
+fn an_answer_naming_another_issuer_is_forged_and_makes_no_session() {
+    let (s, fakes) = service();
+    let started = now_of(s.start(SignInAsk::read(None, None, Some("/x"))))
+        .unwrap()
+        .unwrap();
+    let flow = fakes
+        .flows
+        .lock()
+        .unwrap()
+        .values()
+        .next()
+        .cloned()
+        .unwrap();
+    good_issuer(&fakes, &flow.nonce);
+    let mut other = ask(&flow.state, Some("c"), None);
+    other.iss = Some("https://elsewhere.example".to_owned());
+    let landing = now_of(s.callback(Some(&started.cookie), other, None)).unwrap();
+    assert!(
+        landing.session.is_none(),
+        "a session from another issuer's answer"
+    );
+    assert!(landing.location.contains("forged"), "{}", landing.location);
 }

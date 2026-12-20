@@ -23,7 +23,7 @@ test('relay: a second machine of an account over the limit closes 4429 limited',
   const { access } = await e.token()
   const first = await link(e, access, device())
   const second = await proven(e, '/v1/link', access, device())
-  second.sendText(JSON.stringify({ hello: { name: 'b', hostname: 'b', version: '1', noise: randomBytes(32).toString('base64url') } }))
+  second.sendText(JSON.stringify({ hello: { name: 'b', hostname: 'b', version: '1', noise: randomBytes(32).toString('base64url'), admission: 'log' } }))
   await assertClosed(second, 4429, 'limited')
   const other = (await e.token()).access
   const theirs = await link(e, other, device())

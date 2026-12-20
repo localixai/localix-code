@@ -35,7 +35,7 @@ test('relay: the interop vector signs to the recorded bytes with node:crypto', L
 test('relay: a request without the subprotocol, or not a WebSocket, is 426', LIMIT, async () => {
   const e = await env()
   const { access } = await e.token()
-  for (const protocols of [[], ['localix-relay.v2'], ['chat']]) {
+  for (const protocols of [[], ['localix-relay.v1'], ['chat']]) {
     const r = await dialWs(`${e.relay.url}/v1/link`, { headers: bearer(access), protocols })
     assert.equal(r.status, 426, `protocols ${JSON.stringify(protocols)} answered ${r.status}`)
   }
@@ -119,7 +119,8 @@ test('relay: a proven link is listed for its account alone, with its hello', LIM
   assert.equal(mine.headers.get('cache-control'), 'no-store')
   const m = mine.json.find((x) => x.device === dev.id)
   assert.deepEqual(Object.keys(m).sort(), ['device', 'hostname', 'name', 'noise', 'since', 'version'])
-  assert.deepEqual({ name: m.name, hostname: m.hostname, version: m.version, noise: m.noise }, h)
+  const { admission: _admits, ...said } = h
+  assert.deepEqual({ name: m.name, hostname: m.hostname, version: m.version, noise: m.noise }, said)
   assert.ok(Number.isInteger(m.since) && Math.abs(m.since - Date.now() / 1000) < 60, `since is ${m.since}`)
   const stranger = (await e.token()).access
   assert.deepEqual((await machines(e, stranger)).json, [])

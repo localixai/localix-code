@@ -169,7 +169,7 @@ fn a_link_is_found_by_the_grant_it_opened_with_and_says_whether_it_reads_the_cli
         [
             Some(ClientWord::Member),
             Some(ClientWord::Guest),
-            Some(ClientWord::Unsaid)
+            Some(ClientWord::Member)
         ]
     );
 }

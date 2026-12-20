@@ -99,7 +99,7 @@ pub(crate) async fn route(relay: Arc<Relay>, ws: HeldWs, client: Client, machine
 }
 
 /// One try: the spare, or `open` on the link and the wait for the machine's dial.
-async fn attempt(relay: &Arc<Relay>, ws: HeldWs, client: &Client, machine: &DeviceId) -> Tried {
+async fn attempt(relay: &Arc<Relay>, mut ws: HeldWs, client: &Client, machine: &DeviceId) -> Tried {
     let me = &client.device;
     let id = relay.presence.stream_id();
     let (tx, rx) = oneshot::channel();
@@ -136,7 +136,15 @@ async fn attempt(relay: &Arc<Relay>, ws: HeldWs, client: &Client, machine: &Devi
     let _asked = link.try_send(LinkCmd::Open(id.clone()));
     drop(link);
     let pairing = Duration::from_millis(relay.settings.pairing.millis());
-    if let Ok(Ok((socket, machine_exp))) = timeout(pairing, rx).await {
+    let paired = tokio::select! {
+        res = timeout(pairing, rx) => res,
+        () = ws.wait_grant_revoked() => {
+            relay.presence.abandon(machine, &id);
+            relay.presence.release(machine, me);
+            return Tried::Refused(ws, Close::Token);
+        }
+    };
+    if let Ok(Ok((socket, machine_exp))) = paired {
         let ends = (
             End {
                 socket: ws,

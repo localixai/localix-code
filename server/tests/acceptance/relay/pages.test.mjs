@@ -203,7 +203,7 @@ test('relay pages: a page\'s socket is held to the grant its ticket was issued u
   const body = JSON.stringify({ device: page.id })
   const other = await e.pageToken(user, { gid: 'grant-two' })
   const refused = await call(e, 'POST', '/v1/renew', { token: other, body })
-  assert.deepEqual([refused.status, refused.json], [403, { error: 'grant' }])
+  assert.deepEqual([refused.status, refused.json.error], [403, 'grant'])
   const same = await e.pageToken(user, { gid: 'grant-one' })
   assert.equal((await call(e, 'POST', '/v1/renew', { token: same, body })).status, 200)
   ws.close?.()

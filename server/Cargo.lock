@@ -317,6 +317,37 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a"
 
 [[package]]
+name = "code-server"
+version = "0.5.0"
+dependencies = [
+ "axum",
+ "base64 0.23.1",
+ "hyper",
+ "hyper-util",
+ "relay-application",
+ "relay-crypto",
+ "relay-domain",
+ "relay-http",
+ "relay-issuer",
+ "relay-memory",
+ "relay-postgres",
+ "sentry",
+ "serde",
+ "session-application",
+ "session-crypto",
+ "session-domain",
+ "session-http",
+ "session-memory",
+ "session-postgres",
+ "session-upstream",
+ "sqlx",
+ "tokio",
+ "toml",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "const-oid"
 version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1772,7 +1803,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "relay-application"
-version = "0.4.3"
+version = "0.5.0"
 dependencies = [
  "ed25519-dalek",
  "relay-domain",
@@ -1781,9 +1812,8 @@ dependencies = [
 
 [[package]]
 name = "relay-crypto"
-version = "0.4.3"
+version = "0.5.0"
 dependencies = [
- "base64 0.23.1",
  "ed25519-dalek",
  "getrandom 0.4.3",
  "relay-application",
@@ -1792,11 +1822,12 @@ dependencies = [
  "rsa",
  "serde_json",
  "sha2",
+ "shared-jws",
 ]
 
 [[package]]
 name = "relay-domain"
-version = "0.4.3"
+version = "0.5.0"
 dependencies = [
  "ed25519-dalek",
  "hkdf",
@@ -1807,7 +1838,7 @@ dependencies = [
 
 [[package]]
 name = "relay-http"
-version = "0.4.3"
+version = "0.5.0"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -1829,7 +1860,7 @@ dependencies = [
 
 [[package]]
 name = "relay-issuer"
-version = "0.4.3"
+version = "0.5.0"
 dependencies = [
  "relay-application",
  "reqwest 0.12.28",
@@ -1839,8 +1870,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "relay-loadgen"
+version = "0.5.0"
+dependencies = [
+ "axum",
+ "base64 0.23.1",
+ "ed25519-dalek",
+ "futures-util",
+ "relay-testkit",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "tokio-tungstenite",
+]
+
+[[package]]
 name = "relay-memory"
-version = "0.4.3"
+version = "0.5.0"
 dependencies = [
  "relay-application",
  "relay-domain",
@@ -1848,7 +1894,7 @@ dependencies = [
 
 [[package]]
 name = "relay-postgres"
-version = "0.4.3"
+version = "0.5.0"
 dependencies = [
  "relay-application",
  "relay-domain",
@@ -1859,28 +1905,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "relay-server"
-version = "0.4.3"
-dependencies = [
- "axum",
- "relay-application",
- "relay-crypto",
- "relay-domain",
- "relay-http",
- "relay-issuer",
- "relay-memory",
- "relay-postgres",
- "sentry",
- "serde",
- "tokio",
- "toml",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
 name = "relay-testkit"
-version = "0.4.3"
+version = "0.5.0"
 dependencies = [
  "base64 0.23.1",
  "relay-application",
@@ -1892,7 +1918,7 @@ dependencies = [
 
 [[package]]
 name = "relay-wire"
-version = "0.4.3"
+version = "0.5.0"
 dependencies = [
  "base64 0.23.1",
  "proptest",
@@ -2346,7 +2372,7 @@ dependencies = [
 
 [[package]]
 name = "server-rules"
-version = "0.4.3"
+version = "0.5.0"
 dependencies = [
  "serde_json",
  "sha2",
@@ -2355,14 +2381,14 @@ dependencies = [
 
 [[package]]
 name = "session-application"
-version = "0.4.3"
+version = "0.5.0"
 dependencies = [
  "session-domain",
 ]
 
 [[package]]
 name = "session-crypto"
-version = "0.4.3"
+version = "0.5.0"
 dependencies = [
  "aes-gcm",
  "base64 0.23.1",
@@ -2374,11 +2400,11 @@ dependencies = [
 
 [[package]]
 name = "session-domain"
-version = "0.4.3"
+version = "0.5.0"
 
 [[package]]
 name = "session-http"
-version = "0.4.3"
+version = "0.5.0"
 dependencies = [
  "axum",
  "hyper",
@@ -2393,7 +2419,7 @@ dependencies = [
 
 [[package]]
 name = "session-memory"
-version = "0.4.3"
+version = "0.5.0"
 dependencies = [
  "session-application",
  "session-domain",
@@ -2402,7 +2428,7 @@ dependencies = [
 
 [[package]]
 name = "session-postgres"
-version = "0.4.3"
+version = "0.5.0"
 dependencies = [
  "session-application",
  "session-domain",
@@ -2413,27 +2439,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "session-server"
-version = "0.4.3"
-dependencies = [
- "sentry",
- "serde",
- "session-application",
- "session-crypto",
- "session-domain",
- "session-http",
- "session-memory",
- "session-postgres",
- "session-upstream",
- "tokio",
- "toml",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
 name = "session-upstream"
-version = "0.4.3"
+version = "0.5.0"
 dependencies = [
  "base64 0.23.1",
  "reqwest 0.12.28",
@@ -2443,13 +2450,14 @@ dependencies = [
  "session-application",
  "session-domain",
  "session-wire",
+ "shared-jws",
  "tokio",
  "tracing",
 ]
 
 [[package]]
 name = "session-wire"
-version = "0.4.3"
+version = "0.5.0"
 dependencies = [
  "base64 0.23.1",
  "serde",
@@ -2489,8 +2497,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "shared-jws"
+version = "0.5.0"
+dependencies = [
+ "base64 0.23.1",
+ "rsa",
+ "serde_json",
+]
+
+[[package]]
 name = "shared-postgres"
-version = "0.4.3"
+version = "0.5.0"
 dependencies = [
  "sqlx",
 ]

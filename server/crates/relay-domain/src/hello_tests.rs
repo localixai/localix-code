@@ -45,16 +45,13 @@ fn an_empty_or_control_character_field_is_refused() {
 }
 
 #[test]
-fn a_hello_says_its_admission_only_when_it_named_one() {
-    let silent = Hello::new("n", "h", "v", [0; 32])
-        .unwrap()
-        .running(Some(crate::Platform::Linux));
-    assert!(!silent.says_admission());
-    assert_eq!(silent.admission(), crate::Admission::Log);
-    assert_eq!(silent.platform(), Some(crate::Platform::Linux));
-    let said = Hello::new("n", "h", "v", [0; 32])
-        .unwrap()
-        .admitting(crate::Admission::Log, None);
-    assert!(said.says_admission());
-    assert_eq!(said.admission(), crate::Admission::Log);
+fn a_hello_admits_by_the_log_until_it_says_otherwise() {
+    let made = Hello::new("n", "h", "v", [0; 32]).unwrap();
+    assert_eq!(
+        (made.admission(), made.platform()),
+        (crate::Admission::Log, None)
+    );
+    let said = made.admitting(crate::Admission::Account, Some(crate::Platform::Linux));
+    assert_eq!(said.admission(), crate::Admission::Account);
+    assert_eq!(said.platform(), Some(crate::Platform::Linux));
 }

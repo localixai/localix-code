@@ -57,7 +57,7 @@ function readFrames(buf) {
 
 // Opens `url` (ws://) with `headers` ([[name, value]]) and `protocols`. Resolves to
 // { status, headers, socket } where `socket` is a Ws when the answer was 101, else null.
-export function dialWs(url, { headers = [], protocols = ['localix-relay.v1'], timeout = 10000 } = {}) {
+export function dialWs(url, { headers = [], protocols = ['localix-relay.v2'], timeout = 10000 } = {}) {
   const u = new URL(url)
   const key = randomBytes(16).toString('base64')
   return new Promise((resolve, reject) => {
@@ -163,8 +163,16 @@ export class Ws {
     if (!this.socket.destroyed) this.socket.write(bytes, () => undefined)
   }
 
-  // The next message, or { type: 'timeout' } after `ms`.
-  next(ms = 10000) {
+  // The next message, or { type: 'timeout' } after `ms`; the relay's word on a stream's client,
+  // which begins a machine's end of every stream (docs/RELAY.md, "Streams"), is passed over:
+  // `nextRaw` reads it (relay/client-word.test.mjs).
+  async next(ms = 10000) {
+    const m = await this.nextRaw(ms)
+    return m.type === 'text' && m.text.startsWith('{"client":') ? this.nextRaw(ms) : m
+  }
+
+  // The next message as it came, or { type: 'timeout' } after `ms`.
+  nextRaw(ms = 10000) {
     if (this.queue.length) return Promise.resolve(this.queue.shift())
     if (this.ended) return Promise.resolve(this.closed ?? { type: 'end' })
     return new Promise((resolve) => {

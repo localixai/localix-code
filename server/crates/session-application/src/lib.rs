@@ -18,7 +18,8 @@ mod testkit_upstream;
 
 pub use page::{SessionView, TicketAnswer};
 pub use ports::{
-    Clock, CookieDigest, Digests, Lease, Randomness, Sealer, SessionStore, StoreCall, StoreDown,
+    Clock, CookieDigest, Digests, Lease, LeaseResult, NoEvents, Randomness, Revoked, Sealer,
+    SessionEvents, SessionStore, Settled, StoreCall, StoreDown,
 };
 pub use service::{Ports, Refusal, SessionService, Settings};
 pub use signin::{CallbackAsk, Landing, Started};

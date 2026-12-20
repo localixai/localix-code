@@ -22,7 +22,7 @@ fn relay() -> Migrations {
     }
 }
 
-/// Brings the database at `owner_url` to the relay's head (`relay-server migrate`).
+/// Brings the database at `owner_url` to the relay's head (`code-server migrate`).
 ///
 /// # Errors
 /// As `shared_postgres::migrate`.

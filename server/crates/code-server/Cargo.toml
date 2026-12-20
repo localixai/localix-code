@@ -1,0 +1,46 @@
+# The unified Localix Code server binary (`code-server`): composes both bounded contexts
+# (`relay-*` and `session-*`) in one process with an in-process bridge (no internal HTTP),
+# separate Postgres pools/roles, separate `/auth` (no CORS) and `/relay` (CORS) routers, shared
+# graceful shutdown, and cross-pod revocation listening. Layer: bootstrap.
+[package]
+name = "code-server"
+description = "Unified Localix Code server combining the relay and browser session service."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+relay-domain.workspace = true
+relay-application.workspace = true
+relay-http.workspace = true
+relay-crypto.workspace = true
+relay-memory.workspace = true
+relay-postgres.workspace = true
+relay-issuer.workspace = true
+session-domain.workspace = true
+session-application.workspace = true
+session-http.workspace = true
+session-crypto.workspace = true
+session-memory.workspace = true
+session-postgres.workspace = true
+session-upstream.workspace = true
+axum.workspace = true
+base64.workspace = true
+hyper = { workspace = true, features = ["client"] }
+hyper-util.workspace = true
+serde = { workspace = true, features = ["std"] }
+sqlx.workspace = true
+tokio = { workspace = true, features = ["signal", "io-util"] }
+toml.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+sentry.workspace = true
+
+[[bin]]
+name = "code-server"
+path = "src/main.rs"

@@ -55,13 +55,15 @@ pub(crate) async fn next_frame(ws: &mut Client) -> String {
     .await
 }
 
-/// The next binary frame, skipping pings and pongs.
+/// The next binary frame, skipping pings and pongs, and the relay's word on a stream's client
+/// that begins a machine's end of every stream (`client.rs` holds the word itself).
 pub(crate) async fn next_binary(ws: &mut Client) -> Vec<u8> {
     within("a binary frame", async {
         loop {
             match next(ws).await {
                 Some(Message::Binary(data)) => return data.to_vec(),
                 Some(Message::Ping(_) | Message::Pong(_)) => {}
+                Some(Message::Text(word)) if word.starts_with(r#"{"client":"#) => {}
                 other => panic!("a binary frame, got {other:?}"),
             }
         }

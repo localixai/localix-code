@@ -35,6 +35,9 @@ export async function startOidc({ client, secret }) {
     asked: null,
     // The access tokens' life, in seconds.
     life: 3600,
+    // An `aud` the access tokens a refresh answers carry instead of the `resource` asked, while
+    // set: a token the relay refuses.
+    audience: null,
   }
   const codes = new Map()
   const families = new Map()
@@ -58,8 +61,8 @@ export async function startOidc({ client, secret }) {
     return { status: 303, headers: { location: back.toString() } }
   }
 
-  const tokens = (mint, who, resource, refresh) => {
-    const at = mint({ sub: who.sub, aud: resource ?? op.issuer, client_id: client, exp: now() + op.life, iat: now(), jti: token() })
+  const tokens = (mint, who, resource, refresh, gid = who.gid ?? `grant-${who.sid}`) => {
+    const at = mint({ sub: who.sub, aud: resource ?? op.issuer, client_id: client, gid, exp: now() + op.life, iat: now(), jti: token() })
     access.set(at, who)
     return { access_token: at, token_type: 'Bearer', expires_in: op.life, refresh_token: refresh }
   }
@@ -88,7 +91,7 @@ export async function startOidc({ client, secret }) {
     held.current = false
     const next = token()
     families.set(next, { ...held, current: true })
-    return json(200, tokens(mint, held.who, form.get('resource'), next))
+    return json(200, tokens(mint, held.who, op.audience ?? form.get('resource'), next))
   }
 
   const tokenEndpoint = async (req, body, mint) => {

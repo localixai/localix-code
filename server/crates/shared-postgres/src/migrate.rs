@@ -1,4 +1,4 @@
-//! `relay-server migrate` and `session-server migrate` (AGENTS.md, "Migrations"): with the owner's URL,
+//! `code-server migrate`, for each context (AGENTS.md, "Migrations"): with the owner's URL,
 //! every embedded migration not yet applied, in order, on one session bounded by `lock_timeout`
 //! and `statement_timeout`. An applied migration it does not embed is a newer schema and is left
 //! alone; an applied one whose checksum differs stops it before it applies anything.

@@ -32,7 +32,7 @@ fn the_answers_and_frames_carry_hex_heads() {
     );
     assert_eq!(
         parsed(&log_error_json("bad_pop")),
-        json!({ "error": "bad_pop" })
+        json!({ "type": "about:blank", "title": "Bad Request", "status": 400, "error": "bad_pop" })
     );
     assert_eq!(
         auth_ok_frame(1_700_000_000),

@@ -3,7 +3,7 @@
 //! and one end's close reaching the other: its own code and reason when it is `1000` or an
 //! application's (`4000` to `4999`), `1000` for any other.
 
-use super::harness::{Client, Device, Lab, MIB, closed, next_binary, next_text};
+use super::harness::{Client, Device, Lab, closed, next_binary, next_text};
 use futures_util::SinkExt as _;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
@@ -40,7 +40,8 @@ fn frames(seed: u8) -> Vec<Vec<u8>> {
     vec![
         vec![seed],
         (0..=255).collect(),
-        vec![seed; 70_000],
+        // Past the 4 KiB a socket's buffer starts with, within the 64 KiB a frame holds.
+        vec![seed; 60_000],
         Vec::new(),
         vec![0x01, 0xff, seed],
     ]
@@ -86,14 +87,14 @@ async fn a_text_frame_on_a_stream_closes_its_sender_1003_and_the_other_1000() {
 }
 
 #[tokio::test]
-async fn a_frame_of_32_mib_passes_and_one_byte_more_closes_1008() {
+async fn a_frame_of_64_kib_passes_and_one_byte_more_closes_1008() {
     let lab = Lab::start().await;
     let (_link, mut client, mut stream) = paired(&lab).await;
-    let whole = vec![7u8; 32 * MIB];
+    let whole = vec![7u8; 64 * 1024];
     client.send(Message::binary(whole.clone())).await.unwrap();
     assert_eq!(next_binary(&mut stream).await.len(), whole.len());
     // The relay refuses the frame by its header and closes while the rest is still being sent.
-    let _cut = stream.send(Message::binary(vec![8u8; 32 * MIB + 1])).await;
+    let _cut = stream.send(Message::binary(vec![8u8; 64 * 1024 + 1])).await;
     assert_eq!(
         closed(&mut stream).await,
         (1008, "message too large".into())

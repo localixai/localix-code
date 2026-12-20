@@ -6,7 +6,7 @@
 //! its time refused with the new device told `cancel timeout`. Every kept request is answered
 //! `held` first.
 
-use super::book::device_entry;
+use super::book::{device_entry, refusal};
 use super::harness::{Client, Device, Lab, next_frame, next_text, settings};
 use super::trust::{idle, pending_link, tip};
 use base64::Engine as _;
@@ -166,6 +166,6 @@ async fn an_add_posted_past_the_request_s_time_is_refused_and_the_new_device_tol
     });
     let body = json!({ "entry": b64(add.bytes()), "rid": b64(&[1; 16]) }).to_string();
     let answer = lab.call("POST", "/v1/log", &lab.token("a"), &body).await;
-    assert_eq!(answer, (400, json!({ "error": "enrollment" })));
+    assert_eq!(answer, refusal(400, "enrollment"));
     assert_eq!(step(&mut new_link, "cancel").await["reason"], "timeout");
 }

@@ -7,12 +7,9 @@
 use crate::bearer::admit_either;
 use crate::log::json;
 use crate::relay::Relay;
-use crate::trust;
 use crate::upgrade::status;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, Response, StatusCode, header};
-use relay_application::NoTicket;
-use relay_domain::{Close, Purpose};
 use relay_wire::{TICKET_ASK_MOST, read_ticket_ask, ticket_json};
 use std::sync::Arc;
 
@@ -39,17 +36,8 @@ pub(crate) async fn issue(relay: Arc<Relay>, req: Request<Body>) -> Response<Bod
     let Some(purpose) = read_ticket_ask(&body) else {
         return status(StatusCode::BAD_REQUEST);
     };
-    if let Purpose::Connect(machine) = &purpose {
-        match trust::reaches(&relay, &admitted.account, machine, None).await {
-            Ok(_admission) => {}
-            Err(Close::Unavailable) => return status(StatusCode::SERVICE_UNAVAILABLE),
-            Err(_untrusted) => return status(StatusCode::FORBIDDEN),
-        }
-    }
-    let now = relay.gate.unix_now();
-    match relay.pages.issue(&admitted, purpose, &origin, now) {
+    match relay.issue_ticket(&admitted, purpose, &origin).await {
         Ok((ticket, lives)) => json(StatusCode::OK, ticket_json(&ticket, lives)),
-        Err(NoTicket::Ended) => status(StatusCode::UNAUTHORIZED),
-        Err(NoTicket::Full) => status(StatusCode::SERVICE_UNAVAILABLE),
+        Err(refused) => refused.answer(),
     }
 }

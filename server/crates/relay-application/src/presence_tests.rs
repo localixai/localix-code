@@ -85,7 +85,7 @@ fn a_device_s_budget_lasts_while_it_holds_a_stream() {
         .unwrap();
     assert!(matches!(
         (route, word),
-        (Route::Open(9), ClientWord::Unsaid)
+        (Route::Open(9), ClientWord::Member)
     ));
     assert_eq!(presence.link_of(&device(1)), Some(9));
     assert_eq!(presence.pace(&device(2), 100), Pace::Pass);

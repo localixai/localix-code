@@ -4,7 +4,7 @@
 //! for the exchange, the rotated token is written before the lease goes, and a request that waited
 //! finds the fresh token held. `invalid_grant` ends the session; no answer leaves it as it was.
 
-use crate::ports::Lease;
+use crate::ports::{Lease, LeaseResult};
 use crate::service::SessionService;
 use crate::upstream::TokenFailure;
 use session_domain::{Seconds, SessionId, Timestamp};
@@ -73,9 +73,19 @@ impl SessionService {
         if let Some(held) = self.fresh(id, audience, margin) {
             return Ok(held);
         }
-        let lease = self.ports.store.lease(id).await;
-        let lease = lease.map_err(|_down| TokenFailure::Unavailable)?;
-        let lease = lease.ok_or(TokenFailure::Gone)?;
+        let now = self.now();
+        let until = now.after(self.settings.lease);
+        let lease = self
+            .ports
+            .store
+            .lease(id, &self.lease_owner, now, until)
+            .await
+            .map_err(|_down| TokenFailure::Unavailable)?;
+        let lease = match lease {
+            LeaseResult::Acquired(lease) => lease,
+            LeaseResult::Busy => return Err(TokenFailure::Unavailable),
+            LeaseResult::Gone => return Err(TokenFailure::Gone),
+        };
         // A request that waited for the lease finds what the one before it refreshed.
         if let Some(held) = self.fresh(id, audience, margin) {
             let _released = lease.release().await;
@@ -92,42 +102,66 @@ impl SessionService {
         lease: Box<dyn Lease>,
     ) -> Result<Held, TokenFailure> {
         let Some(refresh) = self.ports.sealer.open(id, lease.sealed()) else {
-            let _released = lease.release().await;
-            let _forgotten = self.forget(id).await;
+            self.forget_leased(id, lease).await?;
             return Err(TokenFailure::Gone);
         };
         let resource = match audience {
             Audience::Issuer => None,
             Audience::Relay => Some(self.settings.relay.as_str()),
         };
-        let answer = self.ports.issuer.refresh(&refresh, resource).await;
-        let tokens = match answer {
+        let tokens = match self.ports.issuer.refresh(&refresh, resource).await {
             Ok(tokens) => tokens,
-            Err(failure) => {
-                let _released = lease.release().await;
-                if failure == TokenFailure::Gone {
-                    self.forget(id)
-                        .await
-                        .map_err(|_down| TokenFailure::Unavailable)?;
-                }
-                return Err(failure);
-            }
+            Err(failure) => return self.refresh_failed(id, lease, failure).await,
         };
         let next = tokens.refresh.as_deref().unwrap_or(&refresh);
         let sealed = self.ports.sealer.seal(id, next);
         let exp = self.exp_of(tokens.exp, tokens.expires_in);
-        // Cache before committing/releasing the lease so a waiter unblocked by `commit` sees the
-        // fresh token at once instead of starting a second refresh.
-        self.hold(id, audience, tokens.access.clone(), exp);
-        if lease.commit(sealed).await.is_err() {
-            let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
-            held.remove(&(id.clone(), audience));
+        let grant = match audience {
+            Audience::Relay => tokens.gid.as_deref().map(|g| self.ports.digests.digest(g)),
+            Audience::Issuer => None,
+        };
+        // The token is published only once its rotation is stored under the lease; the local
+        // single-flight is held until then, so a waiter finds it and asks no second refresh.
+        let Ok(settled) = lease.commit(sealed, grant).await else {
             return Err(TokenFailure::Unavailable);
-        }
+        };
+        self.hold(id, audience, tokens.access.clone(), exp);
+        drop(settled);
         Ok(Held {
             token: tokens.access,
             exp,
         })
+    }
+
+    async fn refresh_failed(
+        &self,
+        id: &SessionId,
+        lease: Box<dyn Lease>,
+        failure: TokenFailure,
+    ) -> Result<Held, TokenFailure> {
+        if failure != TokenFailure::Gone {
+            let _released = lease.release().await;
+            return Err(failure);
+        }
+        self.forget_leased(id, lease).await?;
+        Err(failure)
+    }
+
+    /// Ends the session `id` under `lease`: a worker whose lease was taken over ends nothing.
+    async fn forget_leased(
+        &self,
+        id: &SessionId,
+        lease: Box<dyn Lease>,
+    ) -> Result<(), TokenFailure> {
+        self.drop_held(core::slice::from_ref(id));
+        let ended = lease
+            .forget()
+            .await
+            .map_err(|_down| TokenFailure::Unavailable)?;
+        if let Some(revoked) = ended {
+            self.drop_and_notify(core::slice::from_ref(&revoked));
+        }
+        Ok(())
     }
 
     /// An access token's end: its `exp`, else `expires_in` from now.

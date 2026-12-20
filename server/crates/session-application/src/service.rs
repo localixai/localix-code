@@ -2,10 +2,12 @@
 //! stored), the back-channel's recent `jti`s, and the session a cookie names: an ended one is
 //! deleted when met, a live one is marked used.
 
-use crate::ports::{Clock, Digests, Randomness, Sealer, SessionStore, StoreDown};
+use crate::ports::{
+    Clock, Digests, NoEvents, Randomness, Revoked, Sealer, SessionEvents, SessionStore, StoreDown,
+};
 use crate::tokens::Held;
 use crate::upstream::{Issuer, Relay};
-use session_domain::{Life, Seconds, Session, SessionId, Timestamp};
+use session_domain::{Life, Seconds, Session, SessionId, Sub, Timestamp};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -43,6 +45,9 @@ pub struct Settings {
     pub life: Life,
     /// How old a kept profile may be before UserInfo is asked again.
     pub profile: Seconds,
+    /// How long a refresh lease is held before another worker may take it over: longer than
+    /// the issuer's deadline, so a live exchange is never taken over.
+    pub lease: Seconds,
 }
 
 /// Why a page's request is not answered as asked.
@@ -74,20 +79,30 @@ const TOUCH_INTERVAL: Seconds = Seconds::new(60);
 pub struct SessionService {
     pub(crate) ports: Ports,
     pub(crate) settings: Settings,
+    pub(crate) lease_owner: String,
+    pub(crate) events: Arc<dyn SessionEvents>,
     pub(crate) held: Mutex<BTreeMap<(SessionId, crate::Audience), Held>>,
-    pub(crate) seen: Mutex<BTreeMap<String, Timestamp>>,
 }
 
 impl SessionService {
     /// The service over `ports` with `settings`.
     #[must_use]
     pub fn new(ports: Ports, settings: Settings) -> Self {
+        let lease_owner = ports.random.session_id().as_str().to_owned();
         Self {
             ports,
             settings,
+            lease_owner,
+            events: Arc::new(NoEvents),
             held: Mutex::new(BTreeMap::new()),
-            seen: Mutex::new(BTreeMap::new()),
         }
+    }
+
+    /// Attaches a revocation hook (for example, an in-process relay) called when sessions end.
+    #[must_use]
+    pub fn with_events(mut self, events: Arc<dyn SessionEvents>) -> Self {
+        self.events = events;
+        self
     }
 
     /// The settings.
@@ -127,16 +142,43 @@ impl SessionService {
         Ok(Some(session))
     }
 
+    /// The account of the cookie `secret`'s session, read alone: nothing is marked or forgotten.
+    /// Where a page's request belongs in a server of several processes; the owner then reads
+    /// the session as usual.
+    pub async fn account_of(&self, secret: Option<&str>) -> Option<Sub> {
+        let digest = self.ports.digests.digest(secret?);
+        let session = self.ports.store.session(digest).await.ok()??;
+        Some(session.account.sub)
+    }
+
     /// The seconds the cookie of `session` has left now.
     #[must_use]
     pub fn left(&self, session: &Session) -> Seconds {
         session.left(self.now(), self.settings.life)
     }
 
-    /// Forgets the session `id` and the tokens held for it.
+    /// Forgets the session `id`, drops tokens held for it, and notifies revocation listeners.
     pub(crate) async fn forget(&self, id: &SessionId) -> Result<(), StoreDown> {
         self.drop_held(core::slice::from_ref(id));
-        self.ports.store.end(id).await
+        if let Some(revoked) = self.ports.store.end(id).await? {
+            self.events.revoked(core::slice::from_ref(&revoked));
+        }
+        Ok(())
+    }
+
+    /// Drops held tokens for `revoked` sessions and notifies listeners.
+    pub(crate) fn drop_and_notify(&self, revoked: &[Revoked]) {
+        self.evict(revoked);
+        if !revoked.is_empty() {
+            self.events.revoked(revoked);
+        }
+    }
+
+    /// Lets the tokens held for the `revoked` sessions go: what another process ended, told by
+    /// the store's notice, is forgotten here too.
+    pub fn evict(&self, revoked: &[Revoked]) {
+        let ids: Vec<SessionId> = revoked.iter().map(|r| r.id.clone()).collect();
+        self.drop_held(&ids);
     }
 
     /// Lets the tokens held for `ids` go.

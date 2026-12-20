@@ -1,8 +1,11 @@
 # The session contract, `localix-code-session/1`
 
-`session-server` signs a person's browser in to Localix Code. It is Localix Code's, in this
+The session service signs a person's browser in to Localix Code. It is Localix Code's, in this
 repository's `server/`, a context of its own beside the relay ([RELAY.md](RELAY.md)): the two
-share no crate but the workspace's adapters' pins, and each is deployed alone. It is an OpenID
+share no crate but two helpers of no context (`shared-postgres`, `shared-jws`), and one binary,
+`code-server`, serves both. The service reaches the relay in that process: what this file calls
+the relay's `GET /v1/machines` (or `/v1/computers`, `/v1/log`, `/v1/ticket`, `/v1/renew`) is
+that endpoint's own operation, asked with the account's token for the relay, with no HTTP hop. It is an OpenID
 Connect client of Localix ID (`code-web`, a `web_server`: confidential, with a secret) and holds
 the account's tokens itself. The page at code.localix.ai never sees a token: its browser holds
 one cookie, and asks this service for the four things a page needs of an account: who is signed
@@ -19,7 +22,7 @@ relay, and the encrypted channel to a machine. This service is no proxy of the r
 the three reads below and nothing else, and it never sees what a stream carries.
 
 This file states the wire exactly; `tests/acceptance/session/` holds the service to it over HTTP
-against a stand-in issuer and relay.
+against a stand-in issuer, with the real relay of the same `code-server`.
 
 ## Address
 
@@ -119,7 +122,7 @@ Every request below is the page's own: `GET`s need the session cookie; a change 
 equal to the page's) and the header `X-Localix-Code: 1`, which no cross-site form or script can
 add. A change without them is `403 {"error":"cross_site"}` and changes nothing. Every answer is JSON with
 `Cache-Control: no-store`. No session answers `401 {"error":"signed_out"}` (and clears the
-cookie); the issuer, the relay or the store out of reach answers `503 {"error":"unavailable"}`.
+cookie); the issuer or the store out of reach (or the relay's store) answers `503 {"error":"unavailable"}`.
 A `POST`'s body is read only once the same-origin check passed.
 
 - `GET /auth/session` is `200` always:
@@ -137,8 +140,8 @@ A `POST`'s body is read only once the same-origin check passed.
 - `GET /auth/computers` is the relay's `GET /v1/computers` for the account, its body passed as
   it came (`200`) with the relay's `Revision` header, or the relay's refusal as
   `502 {"error":"relay"}`. `GET /auth/computers?wait=<revision>` asks the relay's held request
-  with that `wait` and is held as long as the relay holds it (the call is given a minute past the
-  service's own `upstream` deadline): it answers the relay's `200` with the new list and its
+  with that `wait` and is held as long as the relay holds it (no `upstream` deadline bounds it: the
+  relay is in the process, and its own bound, `relay_timing.computers_wait`, ends the wait): it answers the relay's `200` with the new list and its
   `Revision`, or the relay's `304` as `304` with the same `Revision` and no body. A `wait` that is
   not 1 to 64 letters and digits, or given twice, is `400 {"error":"malformed"}`, the relay not
   asked.
@@ -186,9 +189,9 @@ discovery and keys, each session's relay token, the back-channel's seen `jti`s. 
 account's profile and machines' names and the trust log's public entries; never a device's
 private key, a code, or what a stream carries. Logs carry the first 8 characters of an id and a
 refusal's reason, never a cookie, a token, a ticket, a `code`, a `state` or an email. The store,
-the issuer or the relay failing to answer is an `error`. With `SESSION_SENTRY_DSN` set, the log's
-`error` events, a panic and the error the service stopped on go to that Sentry project (release
-`session-server@<version>`), nothing below `error`, with no default personal data
+the issuer or the relay failing to answer is an `error`. With `CODE_SENTRY_DSN` set, the log's
+`error` events, a panic and the error the server stopped on go to that Sentry project (release
+`code-server@<version>`), nothing below `error`, with no default personal data
 (`send_default_pii` off) and no request attached; unset or empty, no client is made, and a value
 that is not a DSN stops the start.
 `/metrics` (on `metrics_bind` only) counts requests by endpoint and status
@@ -196,50 +199,62 @@ that is not a DSN stops the start.
 
 ## Configuration
 
-`session-server --config <file.toml>` serves; `session-server migrate` brings the Postgres store
-to head with `SESSION_SERVER_DATABASE_OWNER_URL` and stops. Unknown keys are refused; times are
-seconds. The issuer and the relay are `https://`, or `http://` on a loopback host, with no
-trailing slash; the origin is the same with no path; `path` is `/segment[/segment]`; `idle` is at
-most `max`; every time is above zero. The client's secret and the sealing key are never in the file: `SESSION_SERVER_CLIENT_SECRET`
-and `SESSION_SERVER_SEAL_KEY` (32 bytes as base64url) are read from the environment, and the
-service refuses to start without either.
+One file serves the relay and this service: [RELAY.md](RELAY.md), "Configuration", has it whole
+and the commands (`code-server --config`, `code-server migrate`). This service reads `issuer`,
+`[session]`, `[store]` and `[session_timing]`, and takes the relay's address from `relay.url`.
+Unknown keys are refused; times are seconds. The issuer is `https://`, or `http://` on a loopback
+host, with no trailing slash (its path may be of any case); the origin is the same with no path;
+`path` is `/segment[/segment]`, other than the relay's path; `idle` is at most `max`; every time
+is above zero. The client's secret and the sealing key are never in the file:
+`SESSION_SERVER_CLIENT_SECRET` and `SESSION_SERVER_SEAL_KEY` (32 bytes as base64url) are read
+from the environment, and the server refuses to start without either.
 
 ```toml
-issuer = "https://id.localix.ai"          # the account service
-client = "code-web"                       # this service's client there (a web_server)
+[session]
+client = "code-web"                       # this service's client at the issuer (a web_server)
 origin = "https://code.localix.ai"        # the page's origin: cookies, redirects, the same-origin check
 path = "/auth"                            # where the service answers under it
-relay = "https://code.localix.ai/relay"   # the relay: the resource of the token, and where it is called
-bind = "0.0.0.0:8081"
-metrics_bind = "127.0.0.1:9465"           # loopback only
 
-[store]
-kind = "postgres"                         # or "memory", gone when the process exits
-max_connections = 10
-acquire_timeout = 5
-
-[timing]                                  # optional; the defaults
+[session_timing]                          # optional; the defaults
 flow = 600
 idle = 2592000
 max = 7776000
 profile = 86400
 keys_refetch = 30
-upstream = 10                             # the longest a call to the issuer or the relay waits
+upstream = 10                             # the longest a call to the issuer waits
 ```
+
+A refresh holds its session's lease three times `upstream`: no other request takes it over while
+an exchange can still answer. Every request under `path` runs to its end even when the page goes
+away, so a refresh token the issuer rotated is always stored (a held `GET /computers?wait=` alone
+stops waiting when the page goes).
 
 With `kind = "postgres"` the service reads `SESSION_SERVER_DATABASE_URL`, the runtime role
 `code_session` of Localix Code's database `code` (schema `session`: DML only); serving never
-migrates.
+migrates. One process serves the database ([RELAY.md](RELAY.md), "Configuration"): a session it
+ends has its sockets closed and its tokens forgotten in the same process, at once. The
+back-channel's seen `jti`s are kept in the database, so a logout token replayed after a restart
+is still refused.
 
 ## What the relay and the issuer are asked to hold
 
 - The issuer registers `code-web` as a `web_server` with the redirect URI `<origin>/auth/callback`,
   the back-channel URI `<origin>/auth/backchannel`, the relay's address among its `resources`,
   and the name "Localix Code".
-- The relay takes `code-web` as its pages' client: the tokens this service presents for
-  `/v1/machines`, `/v1/log`, `/v1/ticket` and `/v1/renew` are that client's, and a ticket is
+- The relay takes `code-web` as its pages' client: the tokens this service asks the relay's
+  `/v1/machines`, `/v1/log`, `/v1/ticket` and `/v1/renew` with (in the process) are that client's, and a ticket is
   issued for the origin the service names (the page's), which the page's socket then comes from
   ([RELAY.md](RELAY.md), "Pages").
+
+## Standards
+
+| Part | Follows |
+| --- | --- |
+| The pattern | A backend for the front end: the browser holds cookies alone, the tokens stay with the service (`draft-ietf-oauth-browser-based-apps`, "Backend For Frontend") |
+| Signing in | OpenID Connect Core 1.0, the code flow; PKCE S256, RFC 7636; the authorization response's `iss` checked when the issuer sends it, RFC 9207; the OAuth security best practice, RFC 9700 (exact redirect URI, state and nonce, refresh tokens held server-side and rotated) |
+| Cookies | `__Host-` prefix, `Secure`, `HttpOnly`, `SameSite=Lax`, RFC 6265bis |
+| Signing out | OpenID Connect Back-Channel Logout 1.0 (each `jti` taken once) |
+| Refusals | Problem details, RFC 9457, the service's word kept as `error`; `Retry-After` on `503` |
 
 ## Choices this contract makes
 

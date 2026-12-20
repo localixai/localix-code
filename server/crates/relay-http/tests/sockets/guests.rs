@@ -8,7 +8,7 @@ use futures_util::SinkExt as _;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::http::StatusCode;
 
-const PROTOCOL: Option<&str> = Some("localix-relay.v1");
+const PROTOCOL: Option<&str> = Some("localix-relay.v2");
 const PLATE: &str = "0121137c3eb14b8d52a51d92c8b59e12";
 
 /// A guest's socket on `path`, upgraded with no token.

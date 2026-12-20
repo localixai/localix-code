@@ -181,14 +181,13 @@ impl<H: Handles> Registry<H> {
         device: &DeviceId,
         member: bool,
     ) -> Option<ClientWord> {
-        let machine = self
-            .machines
+        self.machines
             .get(device)
             .filter(|m| m.account == *account)?;
-        Some(match (machine.hello.says_admission(), member) {
-            (false, _) => ClientWord::Unsaid,
-            (true, true) => ClientWord::Member,
-            (true, false) => ClientWord::Guest,
+        Some(if member {
+            ClientWord::Member
+        } else {
+            ClientWord::Guest
         })
     }
 

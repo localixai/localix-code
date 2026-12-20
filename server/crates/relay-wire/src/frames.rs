@@ -1,6 +1,6 @@
 //! The text frames (docs/RELAY.md, "Frames"): `{"challenge":…}`, `{"open":…}`,
 //! `{"restarting":{"inMs":…}}` and `{"throttled":{"retryAfterMs":…}}` written by the relay;
-//! `{"proof":{"key","sig"}}` and `{"hello":{"name","hostname","version","noise","admission"?,
+//! `{"proof":{"key","sig"}}` and `{"hello":{"name","hostname","version","noise","admission",
 //! "platform"?}}` read from a
 //! device. A frame read holds exactly one member; a `hello` is at most `HELLO_MOST` bytes and may
 //! carry members it does not know, so a newer daemon can say more.
@@ -94,20 +94,15 @@ pub fn read_hello(text: &str) -> Option<Hello> {
     }
     let frame: HelloFrame = serde_json::from_str(text).ok()?;
     let h = frame.hello;
-    let admission = match h.admission.as_deref() {
-        None => None,
-        Some(word) => Some(Admission::parse(word)?),
-    };
+    // Every machine says how it admits (docs/RELAY.md, "The link"): no word is a bad hello.
+    let admission = Admission::parse(h.admission.as_deref()?)?;
     let platform = h
         .platform
         .as_ref()
         .and_then(serde_json::Value::as_str)
         .and_then(Platform::parse);
     let hello = Hello::new(&h.name, &h.hostname, &h.version, fixed::<32>(&h.noise)?).ok()?;
-    Some(match admission {
-        Some(admission) => hello.admitting(admission, platform),
-        None => hello.running(platform),
-    })
+    Some(hello.admitting(admission, platform))
 }
 
 /// Exactly `N` bytes of base64url without padding.

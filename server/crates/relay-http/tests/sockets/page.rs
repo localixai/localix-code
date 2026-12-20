@@ -83,7 +83,7 @@ impl Lab {
         let h = request.headers_mut();
         h.insert(
             "sec-websocket-protocol",
-            HeaderValue::from_static("localix-relay.v1"),
+            HeaderValue::from_static("localix-relay.v2"),
         );
         h.insert("origin", HeaderValue::from_str(origin).unwrap());
         let stream = TcpStream::connect(("127.0.0.1", self.port)).await.unwrap();

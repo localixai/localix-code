@@ -99,17 +99,17 @@ export async function take(env, token, book, bytes, { rid } = {}) {
 // The account a token is of: its `sub`.
 const subOf = (token) => JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8')).sub
 
-// The books of the accounts these cases made devices for, by relay and `sub`; each account's
-// appends one at a time.
+// The books of the accounts these cases made devices for, by the relay's address and `sub`; each
+// account's appends one at a time.
 const accounts = new Map()
 
 // The book of `token`'s account at the relay of `env`, when it has one.
-export const bookOf = (env, token) => accounts.get(`${env.origin} ${subOf(token)}`)?.book
+export const bookOf = (env, token) => accounts.get(`${env.address ?? env.origin} ${subOf(token)}`)?.book
 
 // Makes `dev` one of `token`'s account's log: the genesis when there is none, else an `add`
 // signed by the founder. Done once per device.
 export function trust(env, token, dev) {
-  const at = `${env.origin} ${subOf(token)}`
+  const at = `${env.address ?? env.origin} ${subOf(token)}`
   const account = accounts.get(at) ?? { book: null, devices: new Set(), queue: Promise.resolve() }
   accounts.set(at, account)
   const step = account.queue.then(async () => {
@@ -130,5 +130,5 @@ export function trust(env, token, dev) {
 
 // Forgets that `dev` is in its account's log, after a case removed it.
 export function forget(env, token, dev) {
-  accounts.get(`${env.origin} ${subOf(token)}`)?.devices.delete(dev.id)
+  accounts.get(`${env.address ?? env.origin} ${subOf(token)}`)?.devices.delete(dev.id)
 }

@@ -130,7 +130,7 @@ test('relay enrollment kept: the add and the outcome are one write; a request no
   const book = bookOf(s.e, s.access)
   const add = book.next(KIND.add, deviceBody(s.logId, s.n.dev))
   const early = await postLog(s.e, s.access, null, { body: JSON.stringify({ entry: Buffer.from(add).toString('base64url'), rid: req.rid }) })
-  assert.deepEqual([early.status, early.json], [400, { error: 'enrollment' }])
+  assert.deepEqual([early.status, early.json.error], [400, 'enrollment'])
   assert.equal((await readLog(s.e, s.access, 0)).json.seq, book.seq)
   s.nLink.sendText(s.n.reveal(acc, s.logId, s.a.publicKey).frame)
   const checked = one.check(await step(s.aLink, 'rev'))
@@ -139,7 +139,7 @@ test('relay enrollment kept: the add and the outcome are one write; a request no
   const late = await postLog(s.e, s.access, null, {
     body: JSON.stringify({ entry: Buffer.from(book.next(KIND.add, checked.body)).toString('base64url'), rid: req.rid }),
   })
-  assert.deepEqual([late.status, late.json], [400, { error: 'enrollment' }])
+  assert.deepEqual([late.status, late.json.error], [400, 'enrollment'])
   assert.equal((await readLog(s.e, s.access, 0)).json.seq, book.seq)
 })
 
@@ -154,7 +154,7 @@ test('relay enrollment kept: an add the log refuses ends the request trust_confl
   const r = await postLog(s.e, s.access, null, {
     body: JSON.stringify({ entry: Buffer.from(book.next(KIND.add, broken)).toString('base64url'), rid: req.rid }),
   })
-  assert.deepEqual([r.status, r.json], [400, { error: 'bad_pop' }])
+  assert.deepEqual([r.status, r.json.error], [400, 'bad_pop'])
   assert.deepEqual(await step(s.nLink, 'cancel'), { rid: req.rid, reason: 'trust_conflict' })
   assert.deepEqual(await step(s.aLink, 'cancel'), { rid: req.rid, reason: 'trust_conflict' })
 })

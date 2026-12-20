@@ -51,7 +51,8 @@ pub(crate) fn settings() -> Settings {
             per_second: 8 * 1024 * 1024,
             burst: 32 * 1024 * 1024,
         },
-        max_frame: 32 * MIB,
+        // One record of a stream's channels (localixd docs/channels.md), the relay's default.
+        max_frame: 64 * 1024,
         liveness: Timing {
             ping: Span::from_millis(500),
             // Far past any wait of a test on a busy runner: a socket the test does not read for a
@@ -265,7 +266,7 @@ impl Lab {
     /// Dials `path` as `device` with `token` and answers the challenge.
     pub(crate) async fn as_token(&self, path: &str, token: &str, device: &Device) -> Client {
         let mut ws = self
-            .dial(path, Some(token), Some("localix-relay.v1"))
+            .dial(path, Some(token), Some("localix-relay.v2"))
             .await
             .unwrap();
         let proof = device.prove(&self.origin, &next_text(&mut ws).await, token);
@@ -293,7 +294,7 @@ impl Lab {
 pub(crate) fn hello(name: &str) -> String {
     let noise = URL_SAFE_NO_PAD.encode([9u8; 32]);
     format!(
-        r#"{{"hello":{{"name":"{name}","hostname":"{name}.local","version":"0.9.0","noise":"{noise}"}}}}"#
+        r#"{{"hello":{{"name":"{name}","hostname":"{name}.local","version":"0.9.0","admission":"log","noise":"{noise}"}}}}"#
     )
 }
 

@@ -32,7 +32,8 @@ test('relay: a connect opens a stream on the link and carries binary frames both
   const machine = device()
   const linkWs = await link(e, access, machine)
   const [client, end] = await opened(e, access, machine, linkWs)
-  const up = randomBytes(70000)
+  // Past the 4 KiB a socket's buffer starts with, within the 64 KiB a frame holds.
+  const up = randomBytes(60000)
   client.sendBinary(up)
   assert.deepEqual(await binary(end), up)
   const down = randomBytes(5)
@@ -115,7 +116,7 @@ test('relay: a newer link of the same device replaces the older with 4409 and st
   const machine = device()
   const first = await link(e, access, machine)
   const second = await proven(e, '/v1/link', access, machine)
-  second.sendText(JSON.stringify({ hello: { name: 'again', hostname: 'again.local', version: '1', noise: randomBytes(32).toString('base64url') } }))
+  second.sendText(JSON.stringify({ hello: { name: 'again', hostname: 'again.local', version: '1', noise: randomBytes(32).toString('base64url'), admission: 'log' } }))
   await assertClosed(first, 4409, 'replaced')
   const listed = (await machines(e, access)).json.filter((m) => m.device === machine.id)
   assert.equal(listed.length, 1)

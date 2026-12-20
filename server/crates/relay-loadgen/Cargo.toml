@@ -1,0 +1,32 @@
+# The relay's load rig (docs/CAPACITY.md): it runs the built `code-server` against an issuer of
+# its own on the test kit's keys and drives it as machines, clients and pages do over real sockets
+# (links held, streams echoed, a reconnect storm, pages' tickets), measuring the server's memory,
+# throughput and added latency. A tool of the tests, never shipped. Layer: tests.
+[package]
+name = "relay-loadgen"
+description = "The relay's load rig: links, streams, a reconnect storm and pages against code-server."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+relay-testkit.workspace = true
+# The issuer's discovery and JWKS, served on loopback.
+axum.workspace = true
+base64.workspace = true
+# The devices' proofs.
+ed25519-dalek.workspace = true
+futures-util.workspace = true
+serde_json = { workspace = true, features = ["std"] }
+sha2.workspace = true
+tokio = { workspace = true, features = ["process", "io-util", "fs"] }
+tokio-tungstenite.workspace = true
+
+[[bin]]
+name = "relay-loadgen"
+path = "src/main.rs"

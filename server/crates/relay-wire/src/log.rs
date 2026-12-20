@@ -54,10 +54,10 @@ pub fn log_tip_json(seq: u64, head: &[u8; 32]) -> String {
     json!({ "seq": seq, "head": hex(head) }).to_string()
 }
 
-/// `{"error":"<reason>"}`: why an entry was refused (400).
+/// Why an entry was refused (400): problem details whose `error` is the reason.
 #[must_use]
 pub fn log_error_json(reason: &str) -> String {
-    json!({ "error": reason }).to_string()
+    crate::problem_json(400, "Bad Request", Some(reason))
 }
 
 /// `{"log":{"seq":N,"head":"<hex>"}}`: the log's tip, after `hello` and after every entry.

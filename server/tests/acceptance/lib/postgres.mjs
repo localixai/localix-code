@@ -2,7 +2,7 @@
 // postgres:18.7-alpine container started by scripts/acceptance on a port Docker picks, with Localix
 // Code's three roles, code_owner (the migrations), code_app (the relay at run time) and
 // code_session (the session service at run time). Each server of a case gets a database of its
-// own, migrated by the built binary (`relay-server migrate`, `session-server migrate`). The test files reach
+// own, migrated by the built binary (`code-server migrate`). The test files reach
 // the container through CODE_TEST_POSTGRES and need no driver. A container left by a killed run is
 // removed by the next one.
 import { execFile, spawnSync } from 'node:child_process'
@@ -117,8 +117,8 @@ function sql(info, text) {
 }
 
 // A new database for one server, owned by code_owner and brought to head by `bin migrate` with the
-// owner's URL in `ownerVar` (the relay's unless told): its name.
-export async function createDatabase(info, bin, ownerVar = 'RELAY_SERVER_DATABASE_OWNER_URL') {
+// owner's URL in `ownerVar` (`CODE_SERVER_DATABASE_OWNER_URL` for unified `code-server`): its name.
+export async function createDatabase(info, bin, ownerVar = 'CODE_SERVER_DATABASE_OWNER_URL') {
   const name = `code_${randomBytes(6).toString('hex')}`
   const made = await sql(info, `CREATE DATABASE ${name} OWNER ${OWNER};`)
   if (made.status !== 0) throw new Error(`CREATE DATABASE ${name} failed: ${made.stderr}`)

@@ -32,6 +32,8 @@ pub struct Tokens {
     pub access: String,
     /// Its `exp`, when it could be read; else `expires_in` from now.
     pub exp: Option<u64>,
+    /// The grant id (`gid`) of the access token, when present.
+    pub gid: Option<String>,
     /// `expires_in`.
     pub expires_in: u64,
     /// The refresh token, rotated on every use.

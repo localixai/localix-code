@@ -3,7 +3,6 @@
 //! one configured; the authorization address; the code and refresh grants with
 //! `client_secret_basic`; UserInfo; revocation; and its tokens' signatures checked.
 
-use crate::jws::parse;
 use crate::keys::{Keys, read_jwks};
 use crate::trail;
 use reqwest::redirect::Policy;
@@ -13,6 +12,7 @@ use session_application::{
 };
 use session_domain::{IdClaims, LogoutClaims};
 use session_wire::{Discovery, read_discovery, read_token_error, read_tokens, read_userinfo};
+use shared_jws::{TokenKind, parse};
 use std::time::Duration;
 use tokio::sync::Mutex;
 
@@ -65,7 +65,7 @@ impl HttpIssuer {
             .redirect(Policy::none())
             .connect_timeout(CONNECT_TIMEOUT)
             .timeout(config.deadline)
-            .user_agent("localix-code-session")
+            .user_agent("localix-code-server")
             .build()?;
         Ok(Self {
             http,
@@ -139,8 +139,10 @@ impl HttpIssuer {
         if status.is_success() {
             let t = read_tokens(&body).ok_or(TokenFailure::Unavailable)?;
             let exp = session_wire::payload_exp(&t.access_token);
+            let gid = session_wire::payload_gid(&t.access_token);
             return Ok(Tokens {
                 exp,
+                gid,
                 access: t.access_token,
                 expires_in: t.expires_in,
                 refresh: t.refresh_token,
@@ -156,10 +158,11 @@ impl HttpIssuer {
         })
     }
 
-    /// The claims part of `token` when its signature is a key of the issuer's set.
-    async fn verified<'t>(&self, token: &'t str) -> Option<&'t str> {
+    /// The claims part of `token` when its signature is a key of the issuer's set and its header
+    /// matches `expected`.
+    async fn verified<'t>(&self, token: &'t str, expected: TokenKind) -> Option<&'t str> {
         let parsed = parse(token)?;
-        let kid = parsed.rs256_kid()?;
+        let kid = parsed.rs256_kid(expected)?;
         let fetch = || async {
             let uri = self.discovery().await?.jwks_uri;
             let (status, body) = self.body(self.http.get(uri)).await?;
@@ -249,11 +252,13 @@ impl Issuer for HttpIssuer {
     }
 
     fn id_claims<'a>(&'a self, token: &'a str) -> UpstreamCall<'a, Option<IdClaims>> {
-        Box::pin(async move { session_wire::id_claims(self.verified(token).await?) })
+        Box::pin(async move { session_wire::id_claims(self.verified(token, TokenKind::Id).await?) })
     }
 
     fn logout_claims<'a>(&'a self, token: &'a str) -> UpstreamCall<'a, Option<LogoutClaims>> {
-        Box::pin(async move { session_wire::logout_claims(self.verified(token).await?) })
+        Box::pin(async move {
+            session_wire::logout_claims(self.verified(token, TokenKind::Logout).await?)
+        })
     }
 }
 

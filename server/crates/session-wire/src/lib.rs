@@ -11,9 +11,9 @@ mod relay;
 pub use issuer::{
     Discovery, TokenAnswer, read_discovery, read_token_error, read_tokens, read_userinfo,
 };
-pub use jwt::{id_claims, logout_claims, payload_exp};
+pub use jwt::{id_claims, logout_claims, payload_exp, payload_gid};
 pub use page::{
-    BadWait, MAX_ASK, error_body, keep_body, read_keep, read_ticket_ask, read_wait, session_body,
-    signed_out_body, ticket_body,
+    BadWait, MAX_ASK, PROBLEM, error_body, keep_body, read_keep, read_ticket_ask, read_wait,
+    session_body, signed_out_body, ticket_body,
 };
 pub use relay::{read_renewed, read_ticket, renew_body, ticket_ask_body};

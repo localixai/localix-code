@@ -41,28 +41,89 @@ pub trait SessionStore: Send + Sync {
         profile: Profile,
         at: Timestamp,
     ) -> StoreCall<'a, ()>;
-    /// Forgets the session `id`.
-    fn end<'a>(&'a self, id: &'a SessionId) -> StoreCall<'a, ()>;
-    /// Forgets every session of the issuer's session `sid`, giving their ids.
-    fn end_sid<'a>(&'a self, issuer: &'a str, sid: &'a Sid) -> StoreCall<'a, Vec<SessionId>>;
-    /// Forgets every session of the account `sub`, giving their ids.
-    fn end_sub<'a>(&'a self, issuer: &'a str, sub: &'a Sub) -> StoreCall<'a, Vec<SessionId>>;
-    /// Holds the session `id`'s refresh token for one exchange: no other lease on it is given
-    /// until this one is committed or released, in this process or another. None: it is gone.
-    fn lease<'a>(&'a self, id: &'a SessionId) -> StoreCall<'a, Option<Box<dyn Lease>>>;
+    /// Forgets the session `id`, recording a durable revocation at `at`.
+    fn end<'a>(&'a self, id: &'a SessionId) -> StoreCall<'a, Option<Revoked>>;
+    /// Forgets every session of the issuer's session `sid`, recording revocations at `at`.
+    fn end_sid<'a>(&'a self, issuer: &'a str, sid: &'a Sid) -> StoreCall<'a, Vec<Revoked>>;
+    /// Forgets every session of the account `sub`, recording revocations at `at`.
+    fn end_sub<'a>(&'a self, issuer: &'a str, sub: &'a Sub) -> StoreCall<'a, Vec<Revoked>>;
+    /// Records the back-channel logout token `jti` of `issuer` as seen until `until`; whether it
+    /// was not seen (or its last sighting ended) before `now`. Shared by every process.
+    fn first_sight<'a>(
+        &'a self,
+        issuer: &'a str,
+        jti: &'a str,
+        times: (Timestamp, Timestamp),
+    ) -> StoreCall<'a, bool>;
+    /// Atomically acquires a cross-process refresh lease on session `id` owned by `owner` until
+    /// `until` (evaluated against `now`). No database transaction is held while refreshing.
+    fn lease<'a>(
+        &'a self,
+        id: &'a SessionId,
+        owner: &'a str,
+        now: Timestamp,
+        until: Timestamp,
+    ) -> StoreCall<'a, LeaseResult>;
     /// Whether the store answers.
     fn ready(&self) -> StoreCall<'_, ()>;
 }
 
-/// One session's refresh token, held for an exchange.
+/// A session that ended, carrying enough information to revoke its open WebSockets.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Revoked {
+    /// The ended session's id.
+    pub id: SessionId,
+    /// The account subject.
+    pub sub: Sub,
+    /// SHA-256 digest of the session's `gid`, if a relay token was issued for it.
+    pub grant_digest: Option<[u8; 32]>,
+}
+
+/// Outcome of trying to acquire a session's refresh lease.
+pub enum LeaseResult {
+    /// The caller now holds the lease.
+    Acquired(Box<dyn Lease>),
+    /// Another worker currently holds an unexpired lease on this session.
+    Busy,
+    /// The session no longer exists.
+    Gone,
+}
+
+/// Hook notified synchronously after sessions end, so an in-process relay closes their sockets.
+pub trait SessionEvents: Send + Sync {
+    /// Called with every session ended by sign-out, back-channel logout, or `invalid_grant`.
+    fn revoked(&self, _events: &[Revoked]) {}
+}
+
+/// No-op [`SessionEvents`] used when no relay shares the process.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct NoEvents;
+
+impl SessionEvents for NoEvents {}
+
+/// One session's refresh token, held for an exchange. Every write is fenced by the lease: a
+/// worker whose lease another took over writes nothing.
 pub trait Lease: Send {
     /// The sealed refresh token as stored when the lease was taken.
     fn sealed(&self) -> &[u8];
-    /// Stores the rotated token, sealed, and lets the lease go.
-    fn commit(self: Box<Self>, sealed: Vec<u8>) -> StoreCall<'static, ()>;
+    /// Stores the rotated token, sealed, with the digest of the relay grant (`gid`) when the
+    /// exchange named one; `StoreDown` when the lease was lost. The answer holds the lease's
+    /// local single-flight until it drops, so the caller publishes the fresh token to waiters
+    /// only after the write held.
+    fn commit(
+        self: Box<Self>,
+        sealed: Vec<u8>,
+        grant: Option<[u8; 32]>,
+    ) -> StoreCall<'static, Settled>;
+    /// Ends the session while the lease is still held (the issuer refused it as gone), recording
+    /// its revocation at `at`; none when the lease was lost or the session already ended.
+    fn forget(self: Box<Self>) -> StoreCall<'static, Option<Revoked>>;
     /// Lets the lease go with nothing changed.
     fn release(self: Box<Self>) -> StoreCall<'static, ()>;
 }
+
+/// What a committed lease leaves held until dropped: the adapter's local single-flight.
+pub type Settled = Box<dyn Send>;
 
 /// The wall clock.
 pub trait Clock: Send + Sync {

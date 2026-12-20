@@ -52,7 +52,7 @@ fn a_proof_is_read_only_whole_and_of_the_right_lengths() {
 fn a_hello_is_read_with_its_noise_key_and_bounded() {
     let noise = URL_SAFE_NO_PAD.encode([9; 32]);
     let text = format!(
-        r#"{{"hello":{{"name":"Desk","hostname":"desk.local","version":"0.9.0","noise":"{noise}","later":true}}}}"#
+        r#"{{"hello":{{"name":"Desk","hostname":"desk.local","version":"0.9.0","noise":"{noise}","admission":"log","later":true}}}}"#
     );
     let hello = read_hello(&text).unwrap();
     assert_eq!((hello.name(), hello.noise()), ("Desk", &[9; 32]));
@@ -75,9 +75,8 @@ fn hello_with(more: &str) -> Option<relay_domain::Hello> {
 }
 
 #[test]
-fn a_hello_says_how_it_admits_and_what_it_runs_on_or_is_log_with_no_platform() {
+fn a_hello_says_how_it_admits_and_what_it_runs_on_and_one_that_does_not_is_bad() {
     let said = hello_with(r#","admission":"account","platform":"macos""#).unwrap();
-    assert!(said.says_admission());
     assert_eq!(said.admission(), Admission::Account);
     assert_eq!(said.platform(), Some(Platform::Macos));
     let log = hello_with(r#","admission":"log","platform":"linux""#).unwrap();
@@ -85,13 +84,9 @@ fn a_hello_says_how_it_admits_and_what_it_runs_on_or_is_log_with_no_platform() {
         (log.admission(), log.platform()),
         (Admission::Log, Some(Platform::Linux))
     );
+    // Every machine says how it admits: a hello without the word is a bad hello.
     for silent in ["", r#","admission":null,"platform":null"#] {
-        let hello = hello_with(silent).unwrap();
-        assert!(!hello.says_admission());
-        assert_eq!(
-            (hello.admission(), hello.platform()),
-            (Admission::Log, None)
-        );
+        assert!(hello_with(silent).is_none(), "{silent}");
     }
 }
 
@@ -99,7 +94,7 @@ fn a_hello_says_how_it_admits_and_what_it_runs_on_or_is_log_with_no_platform() {
 fn an_admission_of_another_word_is_a_bad_hello_and_a_platform_of_another_is_not_said() {
     assert!(hello_with(r#","admission":"anyone""#).is_none());
     assert!(hello_with(r#","admission":true"#).is_none());
-    let other = hello_with(r#","platform":"plan9""#).unwrap();
+    let other = hello_with(r#","admission":"log","platform":"plan9""#).unwrap();
     assert_eq!(other.platform(), None);
 }
 
