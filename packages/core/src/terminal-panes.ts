@@ -12,13 +12,16 @@ import type { TermAction } from './state.ts'
 import { without } from './state.ts'
 import type { Tx } from './tx.ts'
 import { call, emit } from './tx.ts'
-import { obj, str } from './wire.ts'
+import { num, obj, str } from './wire.ts'
 
 /** The capability a shell needs of the device's grant. */
 const SHELL = 'terminals.shell'
 
 /** The daemon's code for a device whose grant does not reach the terminal. */
 export const FORBIDDEN = -32003
+
+/** The daemon's code for an open past the terminals that may run at once (`TerminalsFull`). */
+const TERMINALS_FULL = -32015
 
 const NOT_GIVEN: Readonly<Record<string, string>> = {
   denied: 'The machine’s owner said no to a terminal for this device.',
@@ -27,9 +30,31 @@ const NOT_GIVEN: Readonly<Record<string, string>> = {
   timeout: 'Nobody on the machine answered in time. Open Localix Code there, then try again.',
 }
 
-export const failedWhy = (error: CallError): string =>
-  (error.code === FORBIDDEN ? NOT_GIVEN[str(obj(error.data), 'reason') ?? ''] : undefined) ??
-  error.message
+/** As many terminals run as may run: how many, and what to do. */
+function full(most: number | null): string {
+  const running =
+    most === null
+      ? 'Every terminal this computer allows is running.'
+      : `${most} terminals are running, as many as this computer allows.`
+  return `${running} Close one, then try again.`
+}
+
+/** Words the daemon gave, begun as a sentence; none when it gave none. */
+const sentence = (text: string | null): string | null =>
+  text === null || text === '' ? null : text.charAt(0).toUpperCase() + text.slice(1)
+
+/**
+ * Why a terminal call failed, in words a person acts on: a grant's refusal said as the machine's
+ * owner would, the terminals that may run all running said with what to do, else the reason the
+ * daemon gave (an older daemon gives that limit as an internal error with its reason), else the
+ * error's own message. Never the wire's bare "Internal error" where a reason came with it.
+ */
+export function failedWhy(error: CallError): string {
+  const data = obj(error.data)
+  if (error.code === FORBIDDEN) return NOT_GIVEN[str(data, 'reason') ?? ''] ?? error.message
+  if (error.code === TERMINALS_FULL) return full(num(data, 'most'))
+  return sentence(str(data, 'reason')) ?? error.message
+}
 
 /** A shell being opened: `asked` where the grant leaves it to the machine's owner. */
 export const opening = (tx: Tx): ShownTerminal['state'] =>

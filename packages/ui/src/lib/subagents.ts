@@ -41,12 +41,23 @@ export function ownItems(
   subagents: readonly SubagentView[],
   owner: string | null,
 ): { readonly items: Item[]; readonly anchors: ReadonlyMap<ItemId, string> } {
-  const ids = new Set<string>(items.map((item) => item.id))
   const anchors = new Map<ItemId, string>()
+  const mine = new Set(subagents.filter((one) => one.parent === owner).map((one) => one.id))
+  if (mine.size === 0) return { items: items.filter((item) => item.subagent === owner), anchors }
+  // One pass over a chat of thousands of items, run on every streamed word: which of the owner's
+  // subagents a call among the items launched, and each one's first item.
+  const launched = new Set<string>()
+  const first = new Map<string, ItemId>()
+  for (const item of items) {
+    if (mine.has(item.id)) launched.add(item.id)
+    const by = item.subagent
+    if (by !== null && mine.has(by) && !first.has(by)) first.set(by, item.id)
+  }
   for (const subagent of subagents) {
-    if (subagent.parent !== owner || ids.has(subagent.id)) continue
-    const first = items.find((item) => item.subagent === subagent.id)
-    if (first) anchors.set(first.id, subagent.id)
+    const at = first.get(subagent.id)
+    if (mine.has(subagent.id) && !launched.has(subagent.id) && at !== undefined) {
+      anchors.set(at, subagent.id)
+    }
   }
   return { items: items.filter((item) => item.subagent === owner || anchors.has(item.id)), anchors }
 }

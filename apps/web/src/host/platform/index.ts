@@ -6,6 +6,7 @@ import type { PageStore } from '@localix-code/ui'
 import {
   setComputerFiles,
   setFileSaver,
+  setClipboardReader,
   setTouchPlayer,
   watchCues,
   watchLinks,
@@ -37,6 +38,7 @@ export function startPlatform(platform: Platform): {
 } {
   const { haptics, links, backKey, ground, resume, look, keeper } = platform
   if (haptics !== null) setTouchPlayer(haptics)
+  if (platform.clipboard !== null) setClipboardReader(platform.clipboard)
   if (links !== null) watchLinks(links)
   backKey?.()
   if (ground !== null) followGround(ground, true)

@@ -32,16 +32,27 @@ export class FrameError extends Error {
 export interface FrameOptions {
   readonly maxBodyBytes: number
   readonly rekeyEvery: bigint
+  /** Whether a body of 1 KiB or more is deflated when that is smaller. */
+  readonly deflate: boolean
 }
 
 export const DEFAULT_OPTIONS: FrameOptions = {
   maxBodyBytes: MAX_BODY_BYTES,
   rekeyEvery: REKEY_EVERY,
+  deflate: true,
 }
 
-/** `flags || body`: deflated when the body is at least 1 KiB and that comes out smaller. */
-async function encodeBody(crypto: Crypto, body: Uint8Array): Promise<Uint8Array> {
-  if (body.length >= COMPRESS_FROM) {
+/** A stream of channels' records (localixd `docs/channels.md`, "Records"): bodies of at most 65 519
+ *  bytes, never deflated here, since a `messages` channel deflates its own bodies. */
+export const RECORD_OPTIONS: FrameOptions = {
+  maxBodyBytes: 65_536 - 1 - TAG_BYTES,
+  rekeyEvery: REKEY_EVERY,
+  deflate: false,
+}
+
+/** `flags || body`: deflated when allowed, the body is at least 1 KiB and that comes out smaller. */
+async function encodeBody(crypto: Crypto, body: Uint8Array, deflate: boolean): Promise<Uint8Array> {
+  if (deflate && body.length >= COMPRESS_FROM) {
     const deflated = await crypto.deflateRaw(body)
     if (deflated.length + 1 <= body.length) return concat(Uint8Array.of(FLAG_DEFLATE), deflated)
   }
@@ -110,7 +121,9 @@ export class Sealer {
       if (body.length > this.options.maxBodyBytes) {
         throw new FrameError('too_large', 'a body is over the limit')
       }
-      const frame = await this.cipher.encrypt(await encodeBody(this.crypto, body))
+      const frame = await this.cipher.encrypt(
+        await encodeBody(this.crypto, body, this.options.deflate),
+      )
       await rekeyDue(this.cipher, this.options.rekeyEvery)
       return frame
     })

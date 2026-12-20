@@ -105,6 +105,7 @@ function browserNotices(now: readonly WaitingNotice[]): void {
 
 export const browserPlatform: Platform = {
   haptics: null,
+  clipboard: null,
   links: {
     open: async (url) => {
       globalThis.open?.(url, '_blank', 'noopener,noreferrer')

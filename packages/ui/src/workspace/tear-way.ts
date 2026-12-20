@@ -1,8 +1,9 @@
 /**
  * The tab row's ways out of its window: torn out (`tear-out.ts`), the document of the tab (the
- * pane in use of a split) goes to a new window with its work session and this window closes it;
- * carried into another open window (`tab-carry.ts`), that window takes it and this one closes it on
- * its word. So one tab is in one window at a time. None where the host opens no other window.
+ * pane in use of a split) goes to a new window with its work session and this window lets it go;
+ * carried into another open window (`tab-carry.ts`), that window takes it and this one lets it go on
+ * its word. So one tab is in one window at a time, and a terminal's shell lives on in the window it
+ * went to. None where the host opens no other window.
  */
 import { useEffect, useRef } from 'react'
 
@@ -21,7 +22,7 @@ function tearWay(
     const doc = work.docs.docs.find((each) => docKey(each) === key)
     if (doc === undefined) return
     newWindow({ doc, session })
-    work.close(key)
+    work.release(key)
   }
 }
 
@@ -36,9 +37,10 @@ export function windowWays(
   return tearOut === undefined ? {} : { tearOut, session }
 }
 
-/** Closes each tab of this window another window took, while the page has other windows. */
+/** Lets go of each tab of this window another window took, its terminal's shell kept, while the
+ *  page has other windows. */
 export function useTakenAway(work: Work, windows: boolean): void {
-  const close = useRef(work.close)
-  close.current = work.close
-  useEffect(() => (windows ? followTaken((key) => close.current(key)) : undefined), [windows])
+  const release = useRef(work.release)
+  release.current = work.release
+  useEffect(() => (windows ? followTaken((key) => release.current(key)) : undefined), [windows])
 }

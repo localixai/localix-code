@@ -209,3 +209,43 @@ test('sameDock ignores streaming session.items updates while a turn is running',
   }
   expect(sameDock(streamed, ended)).toBe(false)
 })
+
+test("typing never rewrites the field's own text node: React holds no value of its own for it", async () => {
+  const input = createRef<HTMLTextAreaElement>()
+  const makeComposer = (text: string) =>
+    ({
+      input,
+      draft: { text, parts: [] },
+      suggest: {
+        open: null,
+        active: 0,
+        setActive: () => undefined,
+        refresh: () => undefined,
+        focus: () => undefined,
+      },
+      busy: false,
+      type: () => undefined,
+      attach: () => undefined,
+      onKeyDown: () => undefined,
+    }) as unknown as ReturnType<typeof useComposer>
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  const render = (text: string) =>
+    act(async () => {
+      root.render(
+        <ComposerField c={makeComposer(text)} commands={[]} activeId={undefined} underWay />,
+      )
+    })
+  await render('h')
+  const field = input.current
+  // Every key changes the draft; the textarea's default (its text child) must stay as it began.
+  for (const text of ['he', 'hel', 'hell', 'hello']) {
+    if (field) field.value = text
+    await render(text)
+  }
+  expect(field?.defaultValue).toBe('h')
+  expect(field?.value).toBe('hello')
+  await act(async () => root.unmount())
+  host.remove()
+})

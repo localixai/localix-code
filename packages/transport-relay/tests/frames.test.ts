@@ -61,6 +61,7 @@ test('a large body goes deflated and comes back whole; one past the limit is ref
   const small = new Sealer(webCrypto, new CipherState(webCrypto, KEY), {
     maxBodyBytes: 4,
     rekeyEvery: 2n ** 20n,
+    deflate: true,
   })
   expect(await fault(small.seal(utf8('12345')))).toBe('too_large')
 })

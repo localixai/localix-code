@@ -1656,18 +1656,18 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   animation-fill-mode: none;
 }
 
-/* Overlay touch drawers lift cleanly off the page ground with a frosted raised surface, crisp top
-   hairline and soft top shadow; full-height document sheets keep their opaque pane ground. */
+/* Overlay touch drawers are the window's dark glass (docs/ui.md: a sheet is the page's ground):
+   dark, the page's own black a little clear over a blur of the dimmed page, never a grey of its
+   own, so its foot meets the system's bar under it in one black; light, the raised white. A crisp
+   top hairline and a soft top shadow lift it; full-height document sheets keep their opaque
+   pane ground (TERM-155). */
 .lx-drawer[data-vaul-drawer]:not(.lx-phone-sheet) {
-  --lx-drawer-surface: light-dark(
-    var(--lx-raised),
-    color-mix(in srgb, var(--lx-raised) 96%, var(--lx-fg) 4%)
-  );
+  --lx-drawer-surface: light-dark(var(--lx-raised), var(--lx-ground));
   --lx-popover-bg: var(--lx-drawer-surface);
   border-top: 1px solid var(--lx-line-soft);
-  background: color-mix(in srgb, var(--lx-drawer-surface) 94%, transparent);
-  -webkit-backdrop-filter: blur(24px) saturate(1.4);
-  backdrop-filter: blur(24px) saturate(1.4);
+  background: color-mix(in srgb, var(--lx-drawer-surface) 86%, transparent);
+  -webkit-backdrop-filter: var(--lx-glass-blur, blur(30px) saturate(1.6));
+  backdrop-filter: var(--lx-glass-blur, blur(30px) saturate(1.6));
   box-shadow:
     inset 0 1px 0 var(--lx-veil-1),
     0 -10px 28px var(--lx-shadow-color);

@@ -190,11 +190,16 @@ export function useFollow(
   const setters = useRef<FollowSetters>({ setAway, setIsPinned, toEnd })
   setters.current = { setAway, setIsPinned, toEnd }
 
+  const lastHeight = useRef(0)
   const onScroll = useCallback(() => {
     const node = scroller.current
     if (!node || node.clientHeight === 0 || node.scrollHeight === 0) return
     const gap = node.scrollHeight - node.scrollTop - node.clientHeight
-    const up = node.scrollTop < lastTop.current
+    // A scroll the content's own change made (rows replaced on reopen, a shorter chat clamping
+    // the scroll) is not the person moving up: only a move at an unchanged height lets go.
+    const reflowed = lastHeight.current !== 0 && node.scrollHeight !== lastHeight.current
+    lastHeight.current = node.scrollHeight
+    const up = !reflowed && node.scrollTop < lastTop.current
     lastTop.current = node.scrollTop
     const nextPinned = gap < PINNED_GAP || (pinned.current && !up)
     pinned.current = nextPinned

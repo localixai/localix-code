@@ -10,12 +10,14 @@ import { onResizeReleased, resizeHeld } from '../lib/held-resize.ts'
 import type { Doc, WorkDocs } from './docs.ts'
 import {
   closed,
+  docKey,
   fronted,
   moved,
   NO_DOCS,
   opened,
   reopened,
   sessionsOf,
+  terminalOf,
   withTerminals,
 } from './docs.ts'
 
@@ -117,12 +119,30 @@ export function createDocsStore(
   return store
 }
 
-/** One session's documents, and the ways to change them. */
-export function useWorkDocs(store: DocsStore, session: string) {
+/** Whether some session of `store` has terminal `id` open. */
+const heldBy = (store: DocsStore, id: string): boolean =>
+  store.every().some((work) => work.docs.some((doc) => terminalOf(doc) === id))
+
+/**
+ * One session's documents, and the ways to change them. A terminal's shell ends with its tab
+ * (docs/windows.md): closing the tab of a terminal no session has open any longer tells `ended`
+ * its id, for the page to close it on the daemon; `release` lets a tab go to another window, its
+ * shell kept.
+ */
+export function useWorkDocs(store: DocsStore, session: string, ended?: (terminal: string) => void) {
   const docs = useSyncExternalStore(store.subscribe, () => store.get(session))
   const change = useCallback(
     (how: (now: WorkDocs) => WorkDocs) => store.change(session, how),
     [store, session],
+  )
+  const close = useCallback(
+    (key: string) => {
+      const doc = store.get(session).docs.find((each) => docKey(each) === key)
+      change((now) => closed(now, key))
+      const id = doc === undefined ? null : terminalOf(doc)
+      if (id !== null && !heldBy(store, id)) ended?.(id)
+    },
+    [store, session, change, ended],
   )
   return {
     session,
@@ -130,7 +150,10 @@ export function useWorkDocs(store: DocsStore, session: string) {
     change,
     changeIn: store.change,
     open: useCallback((doc: Doc) => change((now) => opened(now, doc)), [change]),
-    close: useCallback((key: string) => change((now) => closed(now, key)), [change]),
+    close,
+    release: useCallback((key: string) => change((now) => closed(now, key)), [change]),
+    /** Whether some session has terminal `id` open. */
+    held: useCallback((id: string) => heldBy(store, id), [store]),
     reopen: useCallback(() => change(reopened), [change]),
     show: useCallback((key: string) => change((now) => fronted(now, key)), [change]),
     move: useCallback(

@@ -18,7 +18,7 @@ import { useNewWork } from './new-work.ts'
 import { afterBack } from './phone-back.ts'
 import { RecentProjects } from './recent-projects.tsx'
 import { sessionOf } from './route.ts'
-import { usePageSnapshot } from './snapshot.ts'
+import { usePageSelector } from './snapshot.ts'
 import { useTabNames } from './tab-names.ts'
 
 /** Filters daemon terminals to the active session's own terminals only, matching desktop tabs. */
@@ -44,9 +44,17 @@ export function DrawerChats(props: {
   readonly newSession: () => void
 }) {
   const { store, folder, close, openProject } = props
-  const { view, route } = usePageSnapshot(store)
+  // The lists' own slices, as the side beside the panes reads them (`side.tsx`): a streamed word
+  // changes none of them, so the drawer's lists stay as they are while a chat writes.
+  const { route, sessions, listing, harnesses, terminals } = usePageSelector(store, (snap) => ({
+    route: snap.route,
+    sessions: snap.view.sessions,
+    listing: snap.view.listing,
+    harnesses: snap.view.connection.harnesses,
+    terminals: snap.view.terminals.list,
+  }))
   const newWork = useNewWork()
-  const names = useTabNames(view.terminals.list)
+  const names = useTabNames(terminals)
   const { manage, questions } = useSessionManage(store)
   return (
     <>
@@ -61,9 +69,9 @@ export function DrawerChats(props: {
         />
       ) : null}
       <SessionList
-        rows={view.sessions}
-        listing={view.listing}
-        harnesses={view.connection.harnesses}
+        rows={sessions}
+        listing={listing}
+        harnesses={harnesses}
         // No project open: the sessions of every project, each with its folder's name.
         folders={folder === '' ? [] : [folder]}
         open={(row) => {
@@ -74,11 +82,12 @@ export function DrawerChats(props: {
         held
         query={props.query}
         manage={manage}
+        swipe
         draft={phoneDraft(
           draftChat(
             {
               route,
-              sessions: view.sessions,
+              sessions,
               folder,
               holds: newWork?.holds === true,
               docs: newWork?.docs,
@@ -106,9 +115,11 @@ export function DrawerTerminals(props: {
   readonly docs: DocsStore
   readonly terminals: { readonly open: (id: string) => void; readonly add: () => void }
 }) {
-  const { view, route } = usePageSnapshot(props.store)
-  const session = sessionOf(route)
+  const { session, list } = usePageSelector(props.store, (snap) => ({
+    session: sessionOf(snap.route),
+    list: snap.view.terminals.list,
+  }))
   const activeDocs = useSyncExternalStore(props.docs.subscribe, () => props.docs.get(session))
-  const own = scopeDrawerTerminals(view.terminals.list, activeDocs)
+  const own = scopeDrawerTerminals(list, activeDocs)
   return <TerminalList list={own} open={props.terminals.open} start={props.terminals.add} />
 }

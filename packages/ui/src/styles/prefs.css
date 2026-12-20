@@ -229,20 +229,21 @@
 }
 
 /* A wide page (a stream or a table: a machine's log) takes the whole place, and scrolls on its own
-   under the section's head. */
-.lx-settings-page:has(.lx-dpage[data-wide]) {
+   under the section's head. The page marks its settings pages itself (`data-wide`,
+   `lib/mark-ancestors.ts`): a `:has()` here would restyle the page on every key typed. */
+.lx-settings-page[data-wide] {
   overflow: hidden;
 }
 
-.lx-settings-page:has(.lx-dpage[data-wide]) > :not(.lx-settings-back) {
+.lx-settings-page[data-wide] > :not(.lx-settings-back) {
   max-width: none;
   margin-inline-start: 0;
 }
 
 /* The section's body stands between the page and what it holds (`SectionBody`): both it and the
    panel in it take the room, so the stream scrolls inside and the page does not. */
-.lx-settings-page:has(.lx-dpage[data-wide]) > .lx-settings-body,
-.lx-settings-page:has(.lx-dpage[data-wide]) :is(.lx-settings-body, .lx-settings-page) > .lx-prefs {
+.lx-settings-page[data-wide] > .lx-settings-body,
+.lx-settings-page[data-wide] :is(.lx-settings-body, .lx-settings-page) > .lx-prefs {
   flex: 1;
   min-height: 0;
 }

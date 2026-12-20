@@ -278,7 +278,9 @@ Android), never a face of the page's. Each role is a token (`--lx-type-<role>`, 
   7.2, 4.6; light 12.6, 7.4, 4.9 on the page; `apps/catalog/tests/type-roles.e2e.test.ts`). Figures
   that change are tabular (a plan's share and times, a stepper, a diff's counts).
 - **No fill, card or well under a row or a group**: rows stand on the page's ground, divided by
-  hairlines; a sheet is the page's ground too. A control's own shape (a switch, a field, Send)
+  hairlines; a sheet is the page's ground too (a menu's or picker's sheet over the dimmed page is
+  that ground as glass, a little clear over a blur, so its foot meets the system's bar in one
+  black). A control's own shape (a switch, a field, Send)
   is the only drawn surface.
 - **A value is never larger or heavier than its row's name**, and a hint is a line or two: what
   takes more is said once in the section's lead. A value at a settings row's end is one look
@@ -299,7 +301,8 @@ Android), never a face of the page's. Each role is a token (`--lx-type-<role>`, 
   All that is done to a machine stands on its one page (Settings' Computers): its state, Start or
   Stop, its facts, then its acts, what removes it last and in the error tone. The line's end holds
   the shown tab's own acts instead of a band over the tab's list.
-- **A row's actions slide out from its end** (`SwipeRow`, scroll-snap): one row open at a time, a
+- **A row's actions slide out from its end** (`SwipeRow`, scroll-snap; a project, a computer, and
+  a chat in the drawer's Sessions: Stop while it works, Rename, Delete): one row open at a time, a
   press outside or Escape shuts it, a long press opens it too, and its buttons are real ones in
   the row's order; the swipe never acts by itself. An action is a quiet glyph on the page's
   ground (what removes in the error tone), never a filled block.

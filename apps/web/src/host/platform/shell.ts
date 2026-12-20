@@ -7,6 +7,7 @@
 
 export const SHELL_CAPABILITIES = [
   'haptics',
+  'clipboard',
   'window-feel',
   'links',
   'back-key',

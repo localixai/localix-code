@@ -16,6 +16,7 @@ import { SwitchMark } from '../controls/switch.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { feelTouch } from '../lib/feel.ts'
 import { usePanelHead } from './panel-head.tsx'
+import { useMarkAncestors } from '../lib/mark-ancestors.ts'
 
 export function Group(props: {
   readonly head?: ReactNode
@@ -144,8 +145,16 @@ export function Page(props: {
     claim([{ title: props.title, back: () => back.current() }])
     return () => claim([])
   }, [claim, props.title])
+  const page = useRef<HTMLDivElement>(null)
+  // A wide page takes its settings pages' whole place (`prefs.css`, `[data-wide]`).
+  useMarkAncestors(page, {
+    selector: '.lx-settings-page',
+    attribute: 'data-wide',
+    on: props.wide === true,
+    every: true,
+  })
   return (
-    <div className="lx-dpage" data-wide={props.wide === true ? '' : undefined}>
+    <div ref={page} className="lx-dpage" data-wide={props.wide === true ? '' : undefined}>
       {claim ? null : (
         <div className="lx-dpage-head">
           <IconButton icon="back" size="sm" label="Back" onClick={props.back} />

@@ -102,15 +102,9 @@
   margin-bottom: var(--lx-space-4);
 }
 
-.lx-row {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 64px;
-}
-
-.lx-row[data-last] {
-  content-visibility: visible;
-}
-
+/* No `content-visibility` on rows: it makes the browser check every row's visibility on each
+   frame, which a long chat pays on every key typed. The transcript keeps only its newest rows in
+   the page instead (`session/row-window.ts`), and their real sizes keep the scroll true. */
 .lx-row[data-fresh] {
   animation: lx-rise var(--lx-duration-section) var(--lx-ease-soft) both;
 }

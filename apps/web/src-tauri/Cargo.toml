@@ -4,7 +4,7 @@
 # window's bridge, the phone's own servers) is the phone plugin (`plugins/phone`).
 [package]
 name = "localix-code"
-version = "0.14.7"
+version = "0.15.0"
 edition = "2024"
 rust-version = "1.92"
 description = "Localix Code: your coding agents through localixd, on the Mac and the phone"
@@ -29,6 +29,8 @@ tauri-plugin-opener = "=2.7.3"
 # Android, the phone plugin (the window's bridge, the phone's own servers).
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
 tauri-plugin-haptics = "=2.4.2"
+# The system clipboard read natively: a phone's WebView refuses the page's own read.
+tauri-plugin-clipboard-manager = "=2.5.0"
 
 # What only macOS attaches (`src/platform/macos.rs`): the window clear over its material, and the
 # system's accessibility settings read as the window's told states.

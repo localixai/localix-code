@@ -5,6 +5,15 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+## [0.12.7] - 2026-12-20
+
+### Changed
+
+- Takes localixd 0.13.0 and its SDK, whose streams through the relay carry channels
+  (`localix-relay.v2`); the extension itself reaches the daemon on this computer as before.
+- Shares the app's ui: a chat's acts slide out from its row on a narrow touch screen, and sheets
+  under a finger are the window's dark glass.
+
 ## [0.12.6] - 2026-12-19
 
 ### Changed

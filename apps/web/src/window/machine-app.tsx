@@ -24,7 +24,7 @@ import {
   AddMachine,
   Crumbs,
   FolderPicker,
-  usePageSnapshot,
+  usePageSelector,
   WebPagesContext,
   Workspace,
 } from '@localix-code/ui'
@@ -107,7 +107,12 @@ const ownParts = (parts: MachineAppParts, add: () => void) => ({
  * home folder the machine says, then beside the projects it lists, the root only with neither.
  */
 function useWalkStart(store: PageStore, root: string) {
-  const { projects, system } = usePageSnapshot(store).view
+  // The projects and the machine's home alone: the window around every chat is not drawn again by
+  // a word streamed into one.
+  const { projects, system } = usePageSelector(store, (snap) => ({
+    projects: snap.view.projects,
+    system: snap.view.system,
+  }))
   const home = system?.home ?? null
   return useMemo(() => {
     const recent = projects.map((project) => ({ name: project.name, path: project.path }))
@@ -130,7 +135,7 @@ function AddHere(props: {
   readonly close: () => void
 }) {
   const { store, enrollKey, machines } = props.parts
-  const { account } = usePageSnapshot(store).view
+  const account = usePageSelector(store, (snap) => snap.view.account)
   return (
     <AddMachine
       open={props.open}

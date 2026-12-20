@@ -112,6 +112,7 @@ async function typedOver(key: string, text: string) {
   const manage: SessionManage = {
     rename: (_row, title) => renamed.push(title),
     remove: () => undefined,
+    stop: () => undefined,
   }
   const node = await drawn(row('idle'), manage)
   expect(node.querySelector('[data-session-menu]')).not.toBeNull()

@@ -26,7 +26,7 @@ import { useCrumbRows } from './crumbs-face.ts'
 import { chatOf } from './route.ts'
 import type { CrumbsProps, CrumbWork } from './crumbs-props.ts'
 import type { PageStore } from '../page/store.ts'
-import { usePageSnapshot } from './snapshot.ts'
+import { usePageSelector } from './snapshot.ts'
 import { usePlaces } from '../slots.tsx'
 import type { ProjectMenu } from './place-entries.tsx'
 import {
@@ -215,13 +215,20 @@ function WorkSteps(props: {
   readonly addServer: (() => void) | undefined
 }) {
   const { store, folder, openProject, openFolder } = props.work
-  const { view, route } = usePageSnapshot(store)
+  // What the steps name: the crumbs over a chat, and the drawer's head, stay as they are while it
+  // streams.
+  const { projects, sessions, harnesses, chosen } = usePageSelector(store, (snap) => ({
+    projects: snap.view.projects,
+    sessions: snap.view.sessions,
+    harnesses: snap.view.connection.harnesses,
+    chosen: chatOf(snap.route),
+  }))
   return (
     <>
       <ProjectStep
         closeProject={props.work.closeProject}
         folder={folder}
-        projects={view.projects}
+        projects={projects}
         open={openProject}
         openFolder={openFolder}
         addServer={props.addServer}
@@ -232,9 +239,9 @@ function WorkSteps(props: {
           <ChatStep
             store={store}
             folder={folder}
-            sessions={view.sessions}
-            harnesses={view.connection.harnesses}
-            chosen={chatOf(route)}
+            sessions={sessions}
+            harnesses={harnesses}
+            chosen={chosen}
           />
         </>
       )}

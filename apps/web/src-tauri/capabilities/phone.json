@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/mobile-schema.json",
   "identifier": "phone",
-  "description": "The page's window on Android: Tauri's core defaults, opening a web or mail link the person chose in the phone's own app, the phone's haptics (each command `src/host/app/haptics.ts` plays; the plugin's `default` set allows none), the phone plugin's own commands, and the address the app was opened by (the account's sign-in coming back by the app's own scheme).",
+  "description": "The page's window on Android: Tauri's core defaults, opening a web or mail link the person chose in the phone's own app, the phone's haptics (each command `src/host/app/haptics.ts` plays; the plugin's `default` set allows none), the clipboard's text read (the WebView refuses the page's own read: a terminal's Paste), the phone plugin's own commands, and the address the app was opened by (the account's sign-in coming back by the app's own scheme).",
   "platforms": ["android"],
   "windows": ["main"],
   "permissions": [
@@ -13,6 +13,7 @@
     "haptics:allow-selection-feedback",
     "haptics:allow-impact-feedback",
     "haptics:allow-notification-feedback",
+    "clipboard-manager:allow-read-text",
     "localix-phone:default",
     "deep-link:default"
   ]

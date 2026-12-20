@@ -25,6 +25,9 @@ import type { ServersShell } from '../phone/servers.ts'
 export interface Platform {
   /** Plays the hand's touches; null where nothing can be felt. */
   readonly haptics: ((touch: HandTouch) => void) | null
+  /** Reads the system clipboard's text by the app (Android: its WebView refuses the page's own
+   *  read); null where the page reads it itself. */
+  readonly clipboard: (() => Promise<string>) | null
   /** Links that leave the page, asked about and opened outside it; null where a link opens a tab. */
   readonly links: LinkActions | null
   /** Takes the system's Back key for the page (Android); null where Back is the browser's. */

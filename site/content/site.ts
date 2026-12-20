@@ -48,7 +48,7 @@ const site: SiteConfig = {
     '@type': 'SoftwareApplication',
     applicationCategory: 'DeveloperApplication',
     operatingSystem: 'macOS, Android, Linux, Web',
-    softwareVersion: '0.14.7',
+    softwareVersion: '0.15.0',
     downloadUrl: `${RELEASE}/Localix-Code-macos.dmg`,
     sameAs: GITHUB,
     screenshot: 'https://localix.ai/code/shots/places.webp',

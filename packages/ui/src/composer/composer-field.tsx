@@ -8,7 +8,7 @@
  */
 import type { CommandView } from '@localix-code/contracts'
 import type { ClipboardEvent, RefObject } from 'react'
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { slashToken } from '../lib/composer-text.ts'
 import { usePhoneWindow } from '../lib/screen.ts'
@@ -107,6 +107,10 @@ export function ComposerField({ c, commands, activeId, underWay }: ComposerField
   const text = c.draft.text
   const painted = slashToken(text, commands) !== null
   const { composing, record } = useSyncedField(c.input, text, c.type)
+  // The field's text is set once, as it mounts; after that `useSyncedField` writes an edit from
+  // elsewhere. Were React handed every draft as its default, it would rewrite the field's text node
+  // on each key, and the page would be restyled for it (TERM-152).
+  const [initial] = useState(text)
   const paste = (event: ClipboardEvent) => {
     if (!hasImage(event.clipboardData)) return
     event.preventDefault()
@@ -124,7 +128,7 @@ export function ComposerField({ c, commands, activeId, underWay }: ComposerField
         data-painted={painted ? '' : undefined}
         rows={1}
         enterKeyHint={phone ? 'enter' : 'send'}
-        defaultValue={text}
+        defaultValue={initial}
         placeholder={placeholderOf({ busy: c.busy, underWay, short: phone })}
         aria-label="Message"
         aria-autocomplete="list"

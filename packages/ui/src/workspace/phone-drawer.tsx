@@ -24,7 +24,7 @@ import type { DrawerPage } from '../drawer/drawer-pages.tsx'
 import { DrawerPages } from '../drawer/drawer-pages.tsx'
 import { AccountButton } from '../home/account-foot.tsx'
 import { Icon } from '../icons/icon.tsx'
-import { usePageSnapshot } from './snapshot.ts'
+import { usePageSelector } from './snapshot.ts'
 import { useDragAway } from '../drag/drag-away.ts'
 import { useDrawerPull } from '../lib/drawer-pull.ts'
 import type { DocsStore } from './docs-store.ts'
@@ -106,7 +106,11 @@ export function PhoneDrawer(props: PhoneDrawerProps) {
   // The end of the top line, where the shown page puts its acts (`drawer-acts.ts`).
   const [acts, setActs] = useState<HTMLElement | null>(null)
   const sheet = useDrawerFocus(open)
-  const { account, projects } = usePageSnapshot(props.store).view
+  // Only what the drawer itself draws: a word streamed into a chat does not draw it again.
+  const { account, projects } = usePageSelector(props.store, (snap) => ({
+    account: snap.view.account,
+    projects: snap.view.projects,
+  }))
   const close = () => set(false)
   useDrawerPull({
     open,

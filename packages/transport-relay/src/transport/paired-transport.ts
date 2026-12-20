@@ -15,6 +15,7 @@ import { pairedKeys } from '../browser/paired.ts'
 import type { Frames } from '../browser/relay.ts'
 import type { SealedStream } from '../browser/sealed-stream.ts'
 import { E2E_FAILED, sealedStream } from '../browser/sealed-stream.ts'
+import { Dialled } from '../channels/dialled.ts'
 import type { Crypto } from '../crypto/port.ts'
 import { IK_HEADER, beginIk, ikPrologue } from '../noise/ik.ts'
 import { concat, utf8 } from '../protocol/bytes.ts'
@@ -81,7 +82,8 @@ async function openPairedStream(ctx: PairedOpening): Promise<SealedStream | null
     ephemeral: await crypto.agreementKey(),
     prologue: ikPrologue(),
   }
-  const { first, awaiting } = await beginIk(crypto, start, utf8(initialize))
+  const { dialled, payload } = await Dialled.open(crypto, new Uint8Array(0), utf8(initialize))
+  const { first, awaiting } = await beginIk(crypto, start, payload)
   frames.socket.send(concat(Uint8Array.of(IK_HEADER), first).slice())
   const reply = await nextWithin(frames.next(), HANDSHAKE_MS)
   if (abortIfClosing()) return null
@@ -91,18 +93,23 @@ async function openPairedStream(ctx: PairedOpening): Promise<SealedStream | null
     return null
   }
   const finished = await awaiting.finish(reply)
+  dialled.answered(finished.payload)
   if (abortIfClosing()) return null
-  return sealedStream(crypto, frames, finished, {
-    message: onMessage,
-    ended: (code) =>
-      end(
-        isClosing()
-          ? ended('closed', 'closed on this side')
-          : code === E2E_FAILED
-            ? ended('protocol', 'a frame did not open')
-            : ended('transient', `the stream closed ${String(code)}`),
-      ),
-  })
+  return sealedStream(
+    crypto,
+    { frames, finished, dialled },
+    {
+      message: onMessage,
+      ended: (code) =>
+        end(
+          isClosing()
+            ? ended('closed', 'closed on this side')
+            : code === E2E_FAILED
+              ? ended('protocol', 'a frame did not open')
+              : ended('transient', `the stream closed ${String(code)}`),
+        ),
+    },
+  )
 }
 
 export function pairedTransport(crypto: Crypto, paired: Paired): Transport {

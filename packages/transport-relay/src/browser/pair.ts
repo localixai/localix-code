@@ -18,7 +18,8 @@ import { pairingCode, pairingKeys } from '../protocol/identity.ts'
 import { reachLocal } from './local.ts'
 import type { Paired } from './paired.ts'
 import { pairedKeys, pin } from './paired.ts'
-import { sealedStream } from './sealed-stream.ts'
+import { type Served, sealedStream } from './sealed-stream.ts'
+import { Dialled } from '../channels/dialled.ts'
 
 /** Why a pairing did not happen, each a thing the person can act on. */
 export type PairFailure =
@@ -100,22 +101,28 @@ export async function pairThisComputer(crypto: Crypto, ask: PairAsk): Promise<Pa
 }
 
 /** Sends the SDK's `initialize` sealed and waits for the machine's first sealed frame. */
-function answeredInitialize(
+async function answeredInitialize(
   crypto: Crypto,
-  frames: Parameters<typeof sealedStream>[1],
-  finished: Parameters<typeof sealedStream>[2],
+  frames: Served['frames'],
+  finished: Served['finished'],
 ): Promise<void> {
+  // A pairing's device opens its `acp` channel in its first record (localixd `docs/channels.md`).
+  const params = initializeParams({ name: 'localix-web-pairing', version: '0.1.0' })
+  const initialize = JSON.stringify({ jsonrpc: '2.0', id: 0, method: 'initialize', params })
+  const { dialled, payload } = await Dialled.open(crypto, new Uint8Array(0), utf8(initialize))
   return new Promise((done, failed) => {
-    const stream = sealedStream(crypto, frames, finished, {
-      message: () => done(),
-      ended: (closed) =>
-        failed(
-          closed === E2E_FAILED
-            ? new PairError('wrong_code', 'the code is not the invite’s')
-            : new PairError('protocol', `closed ${String(closed)} before the answer`),
-        ),
-    })
-    const params = initializeParams({ name: 'localix-web-pairing', version: '0.1.0' })
-    stream.send(JSON.stringify({ jsonrpc: '2.0', id: 0, method: 'initialize', params }))
+    sealedStream(
+      crypto,
+      { frames, finished, dialled, first: payload },
+      {
+        message: () => done(),
+        ended: (closed) =>
+          failed(
+            closed === E2E_FAILED
+              ? new PairError('wrong_code', 'the code is not the invite’s')
+              : new PairError('protocol', `closed ${String(closed)} before the answer`),
+          ),
+      },
+    )
   })
 }

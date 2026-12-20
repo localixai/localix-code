@@ -9,7 +9,7 @@
  * documents are kept, whether the project can be switched, and what the chat asks of the
  * workspace (`asks.ts`).
  */
-import { useMemo, useRef } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import type { ReactNode } from 'react'
 
 import { remoteDownloader } from '../files/download-file.ts'
@@ -143,7 +143,9 @@ function useWindow(props: WorkspaceProps) {
   const picked = usePageSelector(store, selectWindow)
   const { route } = picked
   const reached = useReached(picked.connection.phase)
-  const work = useWorkDocs(props.docs, sessionOf(route))
+  // A terminal's shell ends with its tab: closed on the daemon once no session has it open.
+  const endShell = useCallback((id: string) => store.host.post({ type: 'term.close', id }), [store])
+  const work = useWorkDocs(props.docs, sessionOf(route), endShell)
   const root = useRef<HTMLDivElement>(null)
   const laidOut = useLaidOut(props.layout, root, work.docs.docs.length > 0)
   const { side, setSide, laid } = laidOut

@@ -19,6 +19,7 @@ impl Platform for Android {
     fn attach(builder: Builder<Wry>) -> Builder<Wry> {
         builder
             .plugin(tauri_plugin_haptics::init())
+            .plugin(tauri_plugin_clipboard_manager::init())
             .plugin(tauri_plugin_localix_phone::init())
             .plugin(tauri_plugin_localix_phone::init_pages())
             .plugin(tauri_plugin_deep_link::init())
@@ -35,6 +36,7 @@ impl Platform for Android {
 
     const CAPABILITIES: &'static [&'static str] = &[
         "haptics",
+        "clipboard",
         "window-feel",
         "links",
         "back-key",

@@ -2,6 +2,56 @@
 
 ## Unreleased
 
+## 0.15.0
+
+- The relay and the session service run as one server, `code-server` (`server/`), one image
+  `ghcr.io/localixai/localix-code-server` and one configuration file in place of two: the session
+  service asks the relay in the process with no HTTP hop, `code-server migrate` brings both
+  schemas to head, and `GET /ready` is the one probe (both stores answer, not draining). One
+  process serves a database: a second one on the same database stops at start, and the listen
+  backlog takes a reconnect storm without dropping machines at the door. A sign-out or a
+  back-channel logout closes that session's sockets, and only that session's: a session that
+  held no relay grant no longer ends the account's other pages. A page that goes away during a
+  token refresh no longer ends its session: the rotated token is always stored, where before the
+  session ended at the next refresh. During a restart's drain a new socket is answered `503`.
+- The relay speaks `localix-relay.v2`: a stream's frame is one record of its channels, at most
+  64 KiB (localixd `docs/channels.md`); every machine's hello says how it admits, and the relay's
+  word on a stream's client always comes first on the machine's end. A client of the version
+  before is answered `426` and told to update.
+- The relay and the session service refuse with problem details (RFC 9457,
+  `application/problem+json`): `type`, `title`, `status`, and the word a client acts on in
+  `error`; a `503` and a `429` say when to try again in `Retry-After`. The session service checks
+  the issuer an answer to its sign-in names (RFC 9207), so an answer from another issuer makes no
+  session.
+- A terminal's screen reaches a phone or a page on a channel of its own beside the chat's, so
+  typing echoes at once while a long answer loads.
+- On a phone a chat's acts slide out from its row in the drawer's Sessions, as a project's do
+  (a long press opens them too): Stop while it works, Rename, and Delete, which asks first.
+  Before, they hid behind a long press on a menu few would find.
+- A phone's sheets (the model picker, a chat's menus) are the window's dark glass, the page's own
+  black a little clear over a blur, in place of a grey of their own, so a sheet's foot meets the
+  system's bar under it.
+- Add Your Computer offers one way, the Mac app (Download for Mac, or Open Localix Code where it
+  is already here), with the command line still under Without the App; the link to Localix Code
+  for VS Code is gone from it.
+- The relay holds an idle machine in 21 KiB instead of 107 to 146 (a socket's read buffer starts
+  at 4 KiB and grows to the frames it carries), and a stream no longer makes timers or waits anew
+  for each frame: small frames take 43% less CPU each and their p99 round trip went from 45 to
+  17 ms, 16 KiB frames move 35% more (`server/docs/CAPACITY.md`, which `relay-loadgen` measures).
+
+- Typing in a long chat no longer slows down with its length: the transcript keeps only its
+  newest rows in the page (60, then 60 more each time you read up, before older history is asked
+  of the daemon) instead of `content-visibility` over every row, whose per-frame visibility checks
+  ran on each key. Reopening a chat no longer jumps: rows keep their real sizes, and a scroll the
+  content's own change makes (rows replaced, a shorter chat) no longer counts as reading up.
+
+- Closing a terminal's tab ends its shell on the computer, as the tab's close always said; a tab
+  torn out or carried to another window, or a terminal another session still has open, keeps it.
+  The Terminal button takes a running shell of the project that no session shows before it opens
+  another, so pressing it in each session no longer piles up shells. A terminal the computer
+  would not open says why and what to do ("16 terminals are running, as many as this computer
+  allows. Close one, then try again."), never "Internal error".
+
 ## 0.14.7
 
 - Updates `@localix-ai/flowdown` to `0.11.5`, `@localix-ai/flowapi` to `0.5.0` (sharing one

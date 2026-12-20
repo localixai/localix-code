@@ -11,7 +11,7 @@ import { SkeletonRows } from '../controls/skeleton.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { dirname, folderName } from '../lib/paths.ts'
 import type { PageStore } from '../page/store.ts'
-import { usePageSnapshot } from './snapshot.ts'
+import { usePageSelector } from './snapshot.ts'
 import { MachineWait } from '../home/machine-wait.tsx'
 
 /** Whether the machine's lists are still on their way: it has not answered, or its chats are
@@ -23,10 +23,13 @@ export function RecentProjects(props: {
   readonly store: PageStore
   readonly open: (path: string) => void
 }) {
-  const { view } = usePageSnapshot(props.store)
-  const { projects } = view
+  const { projects, connection, listing } = usePageSelector(props.store, (snap) => ({
+    projects: snap.view.projects,
+    connection: snap.view.connection,
+    listing: snap.view.listing,
+  }))
   // Still being read with the chats: the group's rows wait at their places, as the chats' do.
-  if (projects.length === 0 && listsYet(view))
+  if (projects.length === 0 && listsYet({ connection, listing }))
     return (
       // The chats under it say why the computer has nothing yet: this group says it once with them.
       <MachineWait say="nothing">

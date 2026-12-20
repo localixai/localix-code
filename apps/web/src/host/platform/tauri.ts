@@ -31,6 +31,7 @@ import { watchResume } from './tauri-ground.ts'
 import { playTouch } from './tauri-haptics.ts'
 import { windowLight } from './window-bridge.ts'
 import { followTitle, openAppWindow } from './tauri-windows.ts'
+import { readText } from '@tauri-apps/plugin-clipboard-manager'
 
 const warn = (text: string) => consoleLog.warn(text)
 
@@ -156,6 +157,7 @@ export function tauriPlatform(capabilities: ReadonlySet<ShellCapability>): Platf
   const given = <T>(one: ShellCapability, value: T): T | null => (has(one) ? value : null)
   return {
     haptics: has('haptics') ? (touch) => playTouch(touch, has('window-feel'), warn) : null,
+    clipboard: has('clipboard') ? () => readText() : null,
     links: has('links')
       ? {
           open: (url) => openUrl(url),

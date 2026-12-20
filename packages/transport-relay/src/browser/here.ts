@@ -13,7 +13,9 @@ import type { Crypto } from '../crypto/port.ts'
 import { IK_HEADER, beginIk, ikPrologue } from '../noise/ik.ts'
 import { concat, unbase64url } from '../protocol/bytes.ts'
 import type { Log } from '../trust/log.ts'
-import { byAccount, opening } from '../trust/payload.ts'
+import { byAccount, byLog } from '../trust/payload.ts'
+import { Dialled } from '../channels/dialled.ts'
+import { utf8 } from '../protocol/bytes.ts'
 import { KEY_MISMATCH, notHere, reachLocal } from './local.ts'
 import { syncLog } from './log-sync.ts'
 import type { Reach } from './relay.ts'
@@ -75,18 +77,18 @@ function knockWith(id: string, ask: HereAsk, log: Log | null) {
   const listed = ask.listed?.[id]
   if (listed !== undefined) {
     const noise = unbase64url(listed)
-    return noise?.length === 32 ? { noise, first: byAccount(null, INITIALIZE).first } : null
+    return noise?.length === 32 ? { noise, params: byAccount(null).params } : null
   }
   const machine = log?.state?.devices.get(id)
   // Not a device of the log as this page holds it: nothing to knock with.
   if (log === null || machine === undefined) return null
-  return { noise: machine.record.noise, first: opening(log.head, INITIALIZE) }
+  return { noise: machine.record.noise, params: byLog(log.head).params }
 }
 
 export async function machineHere(crypto: Crypto, ask: HereAsk): Promise<string | null> {
   const keys = await deviceKeys(crypto, ask.scope)
-  const byLog = ask.machines.some((id) => ask.listed?.[id] === undefined)
-  const log = byLog ? await syncLog(crypto, ask.reach, ask.scope) : null
+  const someByLog = ask.machines.some((id) => ask.listed?.[id] === undefined)
+  const log = someByLog ? await syncLog(crypto, ask.reach, ask.scope) : null
   return firstHere(ask.machines, async (id): Promise<Knock | null> => {
     const knock = knockWith(id, ask, log)
     if (knock === null) return null
@@ -98,7 +100,8 @@ export async function machineHere(crypto: Crypto, ask: HereAsk): Promise<string 
       ephemeral: await crypto.agreementKey(),
       prologue: ikPrologue(),
     }
-    const { first, awaiting } = await beginIk(crypto, start, knock.first)
+    const { payload } = await Dialled.open(crypto, knock.params, utf8(INITIALIZE))
+    const { first, awaiting } = await beginIk(crypto, start, payload)
     frames.socket.send(concat(Uint8Array.of(IK_HEADER), first).slice())
     const reply = await nextWithin(frames.next(), ANSWER_MS)
     frames.socket.close(1000)

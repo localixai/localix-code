@@ -3,30 +3,59 @@
  * height collapse and rows rising in. Under reduced motion every one of them is still.
  */
 .lx-shimmer {
-  --lx-shimmer-base: var(--lx-fg-faint);
-  --lx-shimmer-shine: var(--lx-fg);
+  position: relative;
   display: inline-block;
-  background-image: linear-gradient(
-    90deg,
-    var(--lx-shimmer-base) 0%,
-    var(--lx-shimmer-base) var(--lx-shimmer-from, 41%),
-    var(--lx-shimmer-shine) 50%,
-    var(--lx-shimmer-base) var(--lx-shimmer-to, 59%),
-    var(--lx-shimmer-base) 100%
-  );
-  background-size: 250% 100%;
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
-  animation: lx-shine var(--lx-shimmer-duration, 1.8s) linear infinite;
+  max-width: 100%;
+  color: var(--lx-fg-faint);
 }
 
-@keyframes lx-shine {
+/* The band: a window `--lx-shimmer-band` of the text wide sliding across it, its edges faded,
+   holding the text again in the bright ink (`::before`, the text's own width, so it wraps as the
+   text does), which slides back as far so each bright letter stays on its faint one. Only `transform` moves, so the compositor runs it with no paint a frame. */
+.lx-shimmer-band {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: calc(var(--lx-shimmer-band, 0.45) * 100%);
+  overflow: hidden;
+  pointer-events: none;
+  /* Only the alpha masks: the ink token is opaque enough to show the bright letters whole. */
+  mask-image: linear-gradient(90deg, transparent, var(--lx-fg) 50%, transparent);
+  animation: lx-band var(--lx-shimmer-duration, 1.8s) linear infinite;
+  will-change: transform;
+}
+
+.lx-shimmer-band::before {
+  content: attr(data-text);
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  width: calc(100% / var(--lx-shimmer-band, 0.45));
+  overflow: hidden;
+  color: var(--lx-fg);
+  white-space: inherit;
+  text-overflow: inherit;
+  animation: lx-band-back var(--lx-shimmer-duration, 1.8s) linear infinite;
+  will-change: transform;
+}
+
+/* From just before the text's start to just past its end, in the band's own widths. */
+@keyframes lx-band {
   from {
-    background-position: 100% 0;
+    transform: translateX(-100%);
   }
   to {
-    background-position: -50% 0;
+    transform: translateX(calc(100% / var(--lx-shimmer-band, 0.45)));
+  }
+}
+
+/* The copy back by as much, in the text's widths. */
+@keyframes lx-band-back {
+  from {
+    transform: translateX(calc(var(--lx-shimmer-band, 0.45) * 100%));
+  }
+  to {
+    transform: translateX(-100%);
   }
 }
 
@@ -220,9 +249,10 @@
 
 @media (prefers-reduced-motion: reduce) {
   .lx-shimmer {
-    animation: none;
-    background: none;
     color: var(--lx-fg-soft);
+  }
+  .lx-shimmer-band {
+    display: none;
   }
   .lx-spinner,
   .lx-skeleton,

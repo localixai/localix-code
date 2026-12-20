@@ -17,6 +17,8 @@ import { ChatQuestions } from '../sessions/chat-questions.tsx'
 export interface SessionManage {
   readonly rename: (row: Row, title: string) => void
   readonly remove: (row: Row) => void
+  /** Ends the chat's turn at work (`cancel`), as its Stop does. */
+  readonly stop: (row: Row) => void
 }
 
 const MENU = [
@@ -104,6 +106,7 @@ export function useSessionManage(store: PageStore) {
   const manage: SessionManage = {
     rename: (row, title) => store.host.post({ type: 'session.rename', id: row.id, title }),
     remove: (row) => setQuestion({ kind: 'delete', chat: { id: row.id, title: titleOf(row) } }),
+    stop: (row) => store.host.post({ type: 'cancel', session: row.id }),
   }
   const questions = (
     <ChatQuestions store={store} question={question} close={() => setQuestion(null)} />

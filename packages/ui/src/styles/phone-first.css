@@ -154,10 +154,12 @@
 }
 
 /* A way one step away (another way to install, what the system said): a quiet summary, its ring
-   a step clear of the words, which keep the column's edge; what it opens under it. */
+   a step clear of the words, which keep the column's edge; what it opens under it. It is a
+   control to touch, so it is as tall as one, which also sets it clear of a button above. */
 .lx-first-more > summary {
   display: flex;
   align-items: center;
+  min-height: calc(var(--lx-space-8) + var(--lx-space-3));
   gap: var(--lx-space-1);
   list-style: none;
   width: fit-content;

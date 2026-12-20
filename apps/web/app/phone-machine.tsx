@@ -7,7 +7,14 @@
  * localixd is older than the page needs: `too-old.ts`).
  */
 import type { Scope } from '@localix-code/transport-relay'
-import { feelTouch, followEvents, PhoneAgentsOffer, statusOf, StoppedCover } from '@localix-code/ui'
+import {
+  feelTouch,
+  followEvents,
+  PhoneAgentsOffer,
+  statusOf,
+  StoppedCover,
+  usePageSelector,
+} from '@localix-code/ui'
 import type {
   AppSettings,
   MachinesSlot,
@@ -146,7 +153,9 @@ function Machine(props: {
   const { reaches, parts, cues, notices } = props
   const list = useMachines(reaches)
   const { servers } = useSyncExternalStore(reaches.servers.subscribe, reaches.servers.snapshot)
-  const { view } = useSyncExternalStore(parts.store.subscribe, parts.store.snapshot)
+  // The connection alone: the phone's whole window under this is not drawn again by a word
+  // streamed into a chat (TERM-152).
+  const connection = usePageSelector(parts.store, (snap) => snap.view.connection)
   const { machine, location, store, chat } = parts
   useEffect(() => cues?.(store), [cues, store])
   useEffect(() => (notices ? followEvents(store, notices) : undefined), [notices, store])
@@ -156,7 +165,7 @@ function Machine(props: {
   const shown = list.find((each) => each.id === machine.id) ?? machine
   const stopped = server?.phase === 'stopped' || server?.phase === 'failed'
   // A too-old localixd the app has no newer one for: the problem says so, and offers no Install.
-  const failed = view.connection.phase === 'failed' ? view.connection.problem : null
+  const failed = connection.phase === 'failed' ? connection.problem : null
   const way = tooOldWay(server, failed)
   useEffect(() => {
     if (way === 'none-newer') chat.hostEvent({ kind: 'newest', said: NO_NEWER })
@@ -166,7 +175,7 @@ function Machine(props: {
     <StoppedCover
       servers={reaches.servers}
       id={machine.own}
-      connection={view.connection.phase}
+      connection={connection.phase}
       reconnect={() => chat.act({ type: 'daemon', action: 'retry' })}
     />
   )

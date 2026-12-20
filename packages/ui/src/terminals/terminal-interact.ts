@@ -18,6 +18,8 @@ import { useMaybeSessionScope } from '../session/session-context.tsx'
 import { copyTerminalSelection, hasSelectionIn } from './terminal-copy.ts'
 import type { TerminalLink, TerminalLinkTarget } from './terminal-links.ts'
 import { cellAtPointer, findTerminalLink, markBox } from './terminal-links.ts'
+import { ClipboardRefused, readClipboard } from '../lib/clipboard.ts'
+import { showToast } from '../toast/store.ts'
 
 /** A touch shorter and stiller than this is a tap that opens the keyboard; longer stays selection. */
 const TAP = { ms: 400, px: 10 }
@@ -94,6 +96,10 @@ export function useBodyFocus(
   return { onClick, onTouchStart, onTouchEnd }
 }
 
+/** What a paste that got no text says. */
+const pasteRefusal = (why: unknown): string =>
+  why instanceof ClipboardRefused ? `Nothing pasted: ${why.message}` : 'Nothing pasted.'
+
 /** Clipboard helpers for copying selected terminal text and pasting from system clipboard. */
 export function useTerminalClipboard(
   shown: ShownTerminal,
@@ -106,12 +112,12 @@ export function useTerminalClipboard(
       copyTerminalSelection(shown.screen, body.current?.querySelector('.lx-signin-screen') ?? null),
     [shown.screen, body],
   )
+  // A refused read is said, never taken for an empty clipboard (TERM-152).
   const paste = useCallback(() => {
-    if (!running || !navigator.clipboard?.readText) return
-    void navigator.clipboard
-      .readText()
+    if (!running) return
+    readClipboard()
       .then((text) => (text === '' ? undefined : type([{ type: 'paste', text }])))
-      .catch(() => undefined)
+      .catch((why: unknown) => showToast(pasteRefusal(why), 'error'))
   }, [running, type])
   return { copy, paste }
 }

@@ -139,7 +139,7 @@ v<version>` says beforehand what the gate will say of the version.
 
 ### The server's images
 
-The relay and the session service (`server/`) and the Web (`apps/web` served by nginx) release
+The server (`server/`: the relay and the session service, one `code-server`) and the Web (`apps/web` served by nginx) release
 together as images on a
 tag `server-v<version>` by `.github/workflows/server-release.yml` (its header says why each step
 is there), for linux/amd64, the platform's servers. The version is `server/Cargo.toml`'s
@@ -147,9 +147,8 @@ is there), for linux/amd64, the platform's servers. The version is `server/Cargo
 above passed on that tree, `git tag server-v<version> && git push origin server-v<version>`.
 
 1. `gate`: the tag is on `main` and names that version.
-2. `images`, on the lab's `docker` runners, the three side by side:
-   `ghcr.io/localixai/localix-code-relay` from `server/Dockerfile`,
-   `ghcr.io/localixai/localix-code-session` from `server/session.Dockerfile`, and
+2. `images`, on the lab's `docker` runners, side by side:
+   `ghcr.io/localixai/localix-code-server` from `server/Dockerfile`, and
    `ghcr.io/localixai/localix-code-web` from `apps/web/Dockerfile` after `bun install
    --frozen-lockfile` and `bun run build:app` (no `LOCALIX_ACCOUNT`: Localix ID and the relay at
    `https://code.localix.ai/relay`). Each is pushed as `:<version>` and `:<commit>` with a build

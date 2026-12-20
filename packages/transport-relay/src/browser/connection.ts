@@ -19,13 +19,14 @@ import type { FailureKind } from '../core/failure.ts'
 import type { Route } from '../core/connection.ts'
 import { statusKind } from '../core/failure.ts'
 import type { Crypto } from '../crypto/port.ts'
-import { Opener, Sealer } from '../noise/frames.ts'
+import { Opener, RECORD_OPTIONS, Sealer } from '../noise/frames.ts'
 import type { IkAwaiting } from '../noise/ik.ts'
 import { IK_HEADER, beginIk, ikPrologue } from '../noise/ik.ts'
 import { concat, unbase64url, utf8 } from '../protocol/bytes.ts'
 import type { Head, Log } from '../trust/log.ts'
 import { Conflict } from '../trust/log.ts'
-import { byAccount, opening, readAnswer } from '../trust/payload.ts'
+import { byAccount, byLog } from '../trust/payload.ts'
+import { Dialled, linesOf } from '../channels/dialled.ts'
 import { holdsKeys } from '../trust/state.ts'
 import { AdmissionCarrier } from './admit.ts'
 import { StorageError } from './idb.ts'
@@ -64,8 +65,6 @@ export interface Delivery {
   readonly end: (reason: RelayEnd) => void
 }
 
-const UTF8 = new TextDecoder('utf-8', { fatal: true })
-
 function failureOf(error: unknown): { kind: FailureKind; detail: string } {
   if (error instanceof Conflict)
     return { kind: error.refused ? 'protocol' : 'trust', detail: error.message }
@@ -83,6 +82,8 @@ interface Held {
   awaiting?: IkAwaiting
   machineHead?: Head
   ciphers?: { sealer: Sealer; opener: Opener }
+  /** The page's `acp` channel (localixd `docs/channels.md`). */
+  dialled?: Dialled
 }
 
 export class BrowserConnection {
@@ -205,14 +206,14 @@ export class BrowserConnection {
 
   /** The machine's key and how the page opens to it: by the log, with its head; by the account,
    *  alone, to the key the relay listed. Null when the attempt holds neither. */
-  private opening(initialize: string) {
+  private opening() {
     const { log } = this.held
     const by = this.target.byAccount
     const noise = by ? unbase64url(by.noise) : null
-    if (by) return noise?.length === 32 ? { noise, ...byAccount(null, initialize) } : null
+    if (by) return noise?.length === 32 ? { noise, ...byAccount(null) } : null
     const machine = log?.state?.devices.get(this.target.machine)
     if (!log || !machine) return null
-    return { noise: machine.record.noise, first: opening(log.head, initialize), answer: readAnswer }
+    return { noise: machine.record.noise, ...byLog(log.head) }
   }
 
   private superseded(attempt: number, route: Route): boolean {
@@ -228,7 +229,7 @@ export class BrowserConnection {
     const { keys } = this.held
     const frames = this.frames(route)
     // Kept apart from `waiting`: a handshake left for the relay sends it again there.
-    const open = keys && frames ? this.opening(this.initText) : null
+    const open = keys && frames ? this.opening() : null
     if (!keys || !frames || !open)
       return this.tell({ kind: 'handshake_failed', attempt, detail: 'no attempt held', route })
     try {
@@ -238,7 +239,8 @@ export class BrowserConnection {
         ephemeral: await this.crypto.agreementKey(),
         prologue: ikPrologue(),
       }
-      const { first, awaiting } = await beginIk(this.crypto, start, open.first)
+      const { dialled, payload } = await Dialled.open(this.crypto, open.params, utf8(this.initText))
+      const { first, awaiting } = await beginIk(this.crypto, start, payload)
       frames.socket.send(concat(Uint8Array.of(IK_HEADER), first).slice())
       const reply = await frames.next()
       if (reply === null) {
@@ -249,7 +251,7 @@ export class BrowserConnection {
       if (typeof reply === 'string')
         return this.tell({ kind: 'handshake_failed', attempt, detail: 'a text answer', route })
       const finished = await awaiting.finish(reply)
-      const machineHead = open.answer(finished.payload)
+      const machineHead = open.answer(dialled.answered(finished.payload))
       if (!machineHead)
         return this.tell({
           kind: 'handshake_failed',
@@ -264,9 +266,10 @@ export class BrowserConnection {
         awaiting,
         machineHead,
         ciphers: {
-          sealer: new Sealer(this.crypto, finished.send),
-          opener: new Opener(this.crypto, finished.receive),
+          sealer: new Sealer(this.crypto, finished.send, RECORD_OPTIONS),
+          opener: new Opener(this.crypto, finished.receive, RECORD_OPTIONS),
         },
+        dialled,
       }
       this.tell({ kind: 'answered', attempt, route })
     } catch (error) {
@@ -311,36 +314,44 @@ export class BrowserConnection {
   }
 
   private flush(): void {
-    const { ciphers } = this.held
+    const { ciphers, dialled } = this.held
     const frames = this.frames(this.state.route)
-    if (!ciphers || !frames) return
+    if (!ciphers || !dialled || !frames) return
     const { attempt, route } = this.state
     for (const text of this.waiting.splice(0)) {
-      this.sending = this.sending
-        .then(async () => frames.socket.send((await ciphers.sealer.seal(utf8(text))).slice()))
-        .catch(() => {
-          frames.socket.close(4400, 'e2e_failed')
-          this.tell({ kind: 'closed', attempt, code: 4400, route })
-        })
+      this.sending = this.sending.then(() => dialled.send(utf8(text)))
     }
+    this.sending = this.sending
+      .then(async () => {
+        for (let record = dialled.nextRecord(); record !== null; record = dialled.nextRecord()) {
+          frames.socket.send((await ciphers.sealer.seal(record)).slice())
+        }
+      })
+      .catch(() => {
+        frames.socket.close(4400, 'e2e_failed')
+        this.tell({ kind: 'closed', attempt, code: 4400, route })
+      })
   }
 
   private async pump(attempt: number): Promise<void> {
     const { route } = this.state
-    const { ciphers } = this.held
+    const { ciphers, dialled } = this.held
     const frames = this.frames(route)
-    if (!ciphers || !frames) return
+    if (!ciphers || !dialled || !frames) return
     for (let frame = await frames.next(); frame !== null; frame = await frames.next()) {
-      let decoded: string
+      let messages: string[]
       try {
         if (typeof frame === 'string') throw new Error('a text frame on a stream')
-        decoded = UTF8.decode(await ciphers.opener.open(frame))
+        const heard = await dialled.receive(await ciphers.opener.open(frame))
+        messages = linesOf(heard)
       } catch {
-        // A frame that does not open ends the stream: there is no resynchronisation.
+        // A frame that does not open, or a record the channels refuse, ends the stream.
         frames.socket.close(4400, 'e2e_failed')
         return this.tell({ kind: 'closed', attempt, code: 4400, route })
       }
-      this.delivery.message(decoded)
+      // Credit the channel gave back goes out with whatever waits.
+      this.flush()
+      for (const message of messages) this.delivery.message(message)
     }
     this.tell({ kind: 'closed', attempt, code: frames.closed() ?? 0, route })
   }

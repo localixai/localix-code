@@ -6,7 +6,8 @@
  * reduced-motion setting everywhere.
  */
 import type { Route, ViewState } from '@localix-code/contracts'
-import type { FC } from 'react'
+import type { ComponentProps, FC } from 'react'
+import { useRef } from 'react'
 
 import type { AskedScreen, Place, UiHost } from './host.tsx'
 import { useHost } from './host.tsx'
@@ -21,6 +22,7 @@ import { SessionScreen } from './session/session-screen.tsx'
 import type { Slots } from './slots.tsx'
 import { Corner, useSlots } from './slots.tsx'
 import { UiScope } from './scope.tsx'
+import { useMarkAncestors } from './lib/mark-ancestors.ts'
 import { useWelcome } from './welcome/use-welcome.ts'
 import { Welcome } from './welcome/welcome.tsx'
 
@@ -57,17 +59,24 @@ function Screen({ state, route }: { readonly state: ViewState; readonly route: R
   return (
     <>
       <View state={state} route={route} />
-      {face === 'kept' ? (
-        <div className="lx-down">
-          <ConnectionScreen connection={state.connection} post={host.post} />
-        </div>
-      ) : null}
+      {face === 'kept' ? <Down connection={state.connection} post={host.post} /> : null}
       {face === 'mending' ? (
         <p className="lx-mending" role="status">
           {state.connection.problem?.title}
         </p>
       ) : null}
     </>
+  )
+}
+
+/** The connection's page over the kept screen; what it covers is put away (`history.css`). */
+function Down(props: ComponentProps<typeof ConnectionScreen>) {
+  const box = useRef<HTMLDivElement>(null)
+  useMarkAncestors(box, { selector: '.lx-app', attribute: 'data-covered' })
+  return (
+    <div ref={box} className="lx-down">
+      <ConnectionScreen {...props} />
+    </div>
   )
 }
 

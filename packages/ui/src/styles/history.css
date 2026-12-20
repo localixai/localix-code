@@ -236,8 +236,10 @@
 /* What the history (or the connection's page) covers is put away while it is open: on a window of glass the page has no
    ground of its own, so the chat would show through the panel; and what is under it must take
    no click, key or pointer. Its scroll is kept for when the panel shuts. Over the daemon's page
-   the corner's actions stay (the panel's head takes the corner's line: `base.css`). */
-.lx-app:has(> .lx-history, > .lx-down) > :not(.lx-history, .lx-down, .lx-corner) {
+   the corner's actions stay (the panel's head takes the corner's line: `base.css`). The panel and
+   the page mark the app themselves (`data-covered`, `lib/mark-ancestors.ts`): a `:has()` here
+   would restyle the whole page on every key typed. */
+.lx-app[data-covered] > :not(.lx-history, .lx-down, .lx-corner) {
   visibility: hidden;
 }
 

@@ -6,7 +6,8 @@
 import type { FC } from 'react'
 import { memo } from 'react'
 
-import type { LoneItem, Row, Step } from '../lib/rows.ts'
+import type { LoneItem, Row } from '../lib/rows.ts'
+import { sameRow } from '../lib/rows.ts'
 import { PartBoundary } from '../controls/part-boundary.tsx'
 import { ActivityLine } from './activity/activity-line.tsx'
 import { AgentText } from './items/agent-text.tsx'
@@ -69,37 +70,10 @@ export const RowView = memo(function RowView({
       </PartBoundary>
     </div>
   )
-}, sameRow)
+}, sameProps)
 
 type Props = { row: Row; fresh: boolean; last?: boolean }
 
-function sameStep(a: Step, b: Step): boolean {
-  if (a === b) return true
-  if ('thought' in a && 'thought' in b) return a.thought === b.thought
-  if ('tool' in a && 'tool' in b) {
-    return (
-      a.tool === b.tool &&
-      a.children.length === b.children.length &&
-      a.children.every((child, at) => child === b.children[at])
-    )
-  }
-  return false
-}
-
-function sameSteps(a: readonly Step[], b: readonly Step[]): boolean {
-  return (
-    a.length === b.length &&
-    a.every((step, at) => {
-      const other = b[at]
-      return other !== undefined && sameStep(step, other)
-    })
-  )
-}
-
-function sameRow(a: Props, b: Props): boolean {
-  if (a.fresh !== b.fresh || a.last !== b.last || a.row.id !== b.row.id) return false
-  if ('item' in a.row && 'item' in b.row) return a.row.item === b.row.item
-  if ('steps' in a.row && 'steps' in b.row) return sameSteps(a.row.steps, b.row.steps)
-  if ('subagent' in a.row && 'subagent' in b.row) return a.row.subagent === b.row.subagent
-  return false
+function sameProps(a: Props, b: Props): boolean {
+  return a.fresh === b.fresh && a.last === b.last && sameRow(a.row, b.row)
 }

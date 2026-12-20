@@ -5,19 +5,23 @@
  * and the turn's line at the foot. Rows that arrive after the screen opened rise in; rows that
  * were there, or came with the history's replay, do not. A finished turn that changed files ends
  * with its summary (`turn-summary.tsx`), and the last one with its footer (`turn-footer.tsx`:
- * the harness, when it ended, its tokens). Each row skips layout and paint while
- * off screen (`content-visibility`), so a long session stays fast. A chain's line unfolds its
+ * the harness, when it ended, its tokens). Only the newest rows are in the page
+ * (`row-window.ts`), more as the person reads up, and a streamed word builds again only the rows
+ * from the one it falls in (`rows-memo.ts`), so a long session stays fast. A chain's line unfolds its
  * steps where it stands (`activity/`). Only the session's own items are here; an opened
  * subagent's take the chat's place (`subagents/`).
  */
-import type { HistoryState, ItemId, OpenState, SessionView } from '@localix-code/contracts'
+import type { HistoryState, Item, ItemId, OpenState, SessionView } from '@localix-code/contracts'
 import { AnimatePresence, motion } from 'motion/react'
 import type { RefObject } from 'react'
 import { Fragment, useEffect, useMemo, useRef } from 'react'
 
 import { Icon } from '../icons/icon.tsx'
 import { liveError } from '../lib/live-error.ts'
-import { lastAnswer, toRows } from '../lib/rows.ts'
+import type { Row } from '../lib/rows.ts'
+import { lastAnswer } from '../lib/rows.ts'
+import type { RowsMemo } from '../lib/rows-memo.ts'
+import { rowsAfter } from '../lib/rows-memo.ts'
 import { RUNNING } from '../lib/session-facts.ts'
 import { mainItems, ownItems } from '../lib/subagents.ts'
 import type { TurnChanges } from '../lib/turn-changes.ts'
@@ -33,6 +37,7 @@ import { TurnFooter } from './turn-footer.tsx'
 import { TurnLine } from './turn-line.tsx'
 import { TurnSummary } from './turn-summary.tsx'
 import { useFollow } from './use-follow.ts'
+import { useRowWindow } from './row-window.ts'
 
 /** Ids present when the screen opened or committed by a replay: they do not rise in. */
 function useSettledIds(session: SessionView): ReadonlySet<ItemId> {
@@ -48,6 +53,22 @@ function useSettledIds(session: SessionView): ReadonlySet<ItemId> {
   if (replaying) for (const item of session.items) settled.current.ids.add(item.id)
   settled.current.open = session.open
   return settled.current.ids
+}
+
+/**
+ * The chat's rows, built again on each streamed word only from the row it falls in, the rows
+ * before it kept as the same objects (`rows-memo.ts`).
+ */
+function useRows(
+  items: readonly Item[],
+  launches: ReadonlySet<string>,
+  anchors: ReadonlyMap<ItemId, string>,
+): readonly Row[] {
+  const memo = useRef<RowsMemo | null>(null)
+  return useMemo(() => {
+    memo.current = rowsAfter(memo.current, items, launches, anchors)
+    return memo.current.rows
+  }, [items, launches, anchors])
 }
 
 /** Where the last turn's summary goes: after every row. */
@@ -94,11 +115,17 @@ function Older(props: {
   readonly alone: boolean
   readonly scroller: RefObject<HTMLDivElement | null>
   readonly pinned: boolean
+  /** Older rows kept out of the page: shown first, before history is asked of the daemon. */
+  readonly hidden: number
+  readonly grow: () => void
 }) {
-  const { session, alone, scroller, pinned } = props
+  const { session, alone, scroller, pinned, hidden, grow } = props
   const scope = useSessionScope()
   const sentinel = useRef<HTMLDivElement>(null)
-  const more = session.history === 'more'
+  const local = hidden > 0
+  const more = local || session.history === 'more'
+  const latest = useRef(() => undefined as void)
+  latest.current = local ? grow : () => scope.post({ type: 'history.older', session: scope.id })
   useEffect(() => {
     const node = sentinel.current
     const root = scroller.current
@@ -109,24 +136,20 @@ function Older(props: {
           entries.some((entry) => entry.isIntersecting) &&
           root.scrollHeight > root.clientHeight + PREFETCH_OVERFLOW
         ) {
-          scope.post({ type: 'history.older', session: scope.id })
+          latest.current()
         }
       },
       { root, rootMargin: '500px 0px 0px 0px' },
     )
     observer.observe(node)
     return () => observer.disconnect()
-  }, [more, pinned, scroller, scope])
-  if (session.history === 'complete') return null
+  }, [more, pinned, scroller, hidden])
+  if (!local && session.history === 'complete') return null
   const loading = <ShimmerText>Loading earlier messages</ShimmerText>
   return (
     <div ref={sentinel} className="lx-older" data-alone={alone ? '' : undefined}>
       {more ? (
-        <button
-          type="button"
-          className="lx-link-button"
-          onClick={() => scope.post({ type: 'history.older', session: scope.id })}
-        >
+        <button type="button" className="lx-link-button" onClick={() => latest.current()}>
           Load earlier messages
         </button>
       ) : alone ? (
@@ -175,8 +198,10 @@ export function Transcript(props: {
     [session.items, subagents.all],
   )
   const launches = useMemo(() => new Set(subagents.byId.keys()), [subagents.byId])
-  const rows = useMemo(() => toRows(own.items, launches, own.anchors), [own, launches])
-  const answer = useMemo(() => lastAnswer(rows), [rows])
+  const all = useRows(own.items, launches, own.anchors)
+  const answer = useMemo(() => lastAnswer(all), [all])
+  const shown = useRowWindow(all, session.id)
+  const rows = shown.rows
   const opened = subagents.shown ? subagents.byId.get(subagents.shown) : undefined
   const settled = useSettledIds(session)
   const follow = useFollow(scroller, content, session.id, rows[0]?.id)
@@ -184,7 +209,7 @@ export function Transcript(props: {
   const changes = useMemo(() => summariesByPlace(items, running), [items, running])
   // The live failure is said over the composer, with what can be done about it.
   const failure = liveError(items, !running && session.asks.length === 0)
-  const face = emptyFace(rows.length, session.history, session.open, running)
+  const face = emptyFace(all.length, session.history, session.open, running)
   const activity = useActivityHost(session.id)
   return (
     <ActivityProvider value={activity}>
@@ -196,6 +221,8 @@ export function Transcript(props: {
               alone={face.alone}
               scroller={scroller}
               pinned={follow.pinned}
+              hidden={shown.hidden}
+              grow={shown.grow}
             />
             {face.ask ? <p className="lx-empty-chat">Ask anything to start.</p> : null}
             {rows.map((row) => (
@@ -214,7 +241,7 @@ export function Transcript(props: {
               icon={icon}
               name={session.harness?.name ?? ''}
               tokens={session.usage?.lastTurn ?? null}
-              said={rows.length > 0}
+              said={all.length > 0}
             />
           </div>
         </div>

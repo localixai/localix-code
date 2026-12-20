@@ -5,13 +5,17 @@
  * spinner already say which agent is running), then the
  * folder; at the end a glyph in the warning tone when a question waits on the person, else the
  * time it last changed. No coloured dots (the lab's rule). Given `manage`, the row is renamed in
- * place (a double click on it) and has a menu (`session-manage.tsx`).
+ * place (a double click on it) and has a menu (`session-manage.tsx`); in a phone's list (`swipe`)
+ * its acts slide out from its end instead (`SwipeRow`, TERM-155): Stop while it works, Rename,
+ * and Delete in the error tone.
  */
 import type { SessionRow as Row, TurnState } from '@localix-code/contracts'
 import { memo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { HarnessIcon } from '../controls/harness-icon.tsx'
+import type { SwipeAct } from '../controls/swipe-row.tsx'
+import { SwipeRow } from '../controls/swipe-row.tsx'
 import { useOptionalHost } from '../host.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { folderName } from '../lib/paths.ts'
@@ -75,6 +79,27 @@ export interface SessionRowProps {
   readonly manage?: SessionManage | undefined
   /** Drawn in a workspace's side (`session-work.tsx`): `on` when its chat is the one shown. */
   readonly work?: { readonly on: boolean } | undefined
+  /** In a phone's list: the acts slide out from the row's end in place of its menu. */
+  readonly swipe?: boolean | undefined
+}
+
+/** Whether a chat in this state may be stopped: only one at work. */
+const STOPS: { readonly [S in TurnState]: boolean } = {
+  running: true,
+  waiting: false,
+  idle: false,
+}
+
+/** A phone row's acts, in the order they slide out. */
+function swipeActs(row: Row, manage: SessionManage, rename: () => void): SwipeAct[] {
+  const stop: SwipeAct[] = STOPS[row.turn]
+    ? [{ label: 'Stop', icon: 'stop', run: () => manage.stop(row) }]
+    : []
+  return [
+    ...stop,
+    { label: 'Rename', icon: 'edit', run: rename },
+    { label: 'Delete', icon: 'trash', run: () => manage.remove(row), danger: true },
+  ]
 }
 
 function Meta(props: {
@@ -98,15 +123,18 @@ function Meta(props: {
   )
 }
 
-export const SessionRow = memo(function SessionRow(props: SessionRowProps) {
-  const { row, now, icon, open, showFolder, manage, work } = props
+/** The row's face, the button that opens its chat: a press opens it, a double click renames it
+ *  where it is managed, and a long press opens its menu unless its acts slide out. */
+function RowButton(
+  props: SessionRowProps & { readonly rename: () => void; readonly menu: boolean },
+) {
+  const { row, now, icon, open, showFolder, manage, work, menu } = props
   const host = useOptionalHost()
-  const [renaming, setRenaming] = useState(false)
-  const item = useRef<HTMLLIElement>(null)
+  const face = useRef<HTMLButtonElement>(null)
   const hold = useHold(() =>
-    item.current?.querySelector<HTMLButtonElement>('[data-session-menu]')?.click(),
+    face.current?.closest('li')?.querySelector<HTMLButtonElement>('[data-session-menu]')?.click(),
   )
-  const title = row.title.trim() || 'Untitled session'
+  const title = titleOf(row)
   // A session drags as itself (`drag/`): its title where a drop takes text.
   const drag = useDragSource(() => ({
     payload: { session: { id: row.id, title } },
@@ -115,58 +143,91 @@ export const SessionRow = memo(function SessionRow(props: SessionRowProps) {
   }))
   const folder = row.cwd && showFolder ? folderName(row.cwd) : null
   const trails = work ? WORK_TRAIL : TRAIL
-  const lead = <span className="lx-row-lead">{LEAD[row.turn](row, now, icon)}</span>
+  return (
+    <button
+      ref={face}
+      type="button"
+      className="lx-session-button"
+      onClick={(event) => (hold.held(event) ? undefined : open(row))}
+      onDoubleClick={manage ? props.rename : undefined}
+      {...(menu ? hold.pointer : {})}
+      onPointerDown={(event) => {
+        if (menu) hold.pointer.onPointerDown(event)
+        if (event.button === 0 && !work?.on && host) {
+          host.post({ type: 'session.open', id: row.id })
+        }
+      }}
+      onContextMenu={menu ? hold.onContextMenu : undefined}
+      {...drag}
+    >
+      <span className="lx-row-lead">{LEAD[row.turn](row, now, icon)}</span>
+      <span className="lx-row-body">
+        <span className="lx-row-main">
+          <span className="lx-row-title">{title}</span>
+          {trails[row.turn](row, now)}
+        </span>
+        <Meta row={row} folder={folder} work={work !== undefined} />
+      </span>
+    </button>
+  )
+}
+
+/** The row while its title is typed over in place. */
+function Renaming(props: {
+  readonly row: Row
+  readonly lead: ReactNode
+  readonly meta: ReactNode
+  readonly done: (given: string | null) => void
+}) {
+  return (
+    <li className="lx-session-row">
+      <div className="lx-session-button" data-renaming="">
+        {props.lead}
+        <span className="lx-row-body">
+          <RenameField row={props.row} done={props.done} />
+          {props.meta}
+        </span>
+      </div>
+    </li>
+  )
+}
+
+const titleOf = (row: Row): string => row.title.trim() || 'Untitled session'
+
+export const SessionRow = memo(function SessionRow(props: SessionRowProps) {
+  const { row, manage, work } = props
+  const [renaming, setRenaming] = useState(false)
+  const rename = () => setRenaming(true)
   if (renaming && manage) {
+    const folder = row.cwd && props.showFolder ? folderName(row.cwd) : null
     return (
-      <li className="lx-session-row">
-        <div className="lx-session-button" data-renaming="">
-          {lead}
-          <span className="lx-row-body">
-            <RenameField
-              row={row}
-              done={(given) => {
-                setRenaming(false)
-                if (given !== null) manage.rename(row, given)
-              }}
-            />
-            <Meta row={row} folder={folder} work={work !== undefined} />
-          </span>
-        </div>
-      </li>
+      <Renaming
+        row={row}
+        lead={<span className="lx-row-lead">{LEAD[row.turn](row, props.now, props.icon)}</span>}
+        meta={<Meta row={row} folder={folder} work={work !== undefined} />}
+        done={(given) => {
+          setRenaming(false)
+          if (given !== null) manage.rename(row, given)
+        }}
+      />
     )
   }
+  const swiped = manage !== undefined && props.swipe === true
+  const button = <RowButton {...props} rename={rename} menu={manage !== undefined && !swiped} />
   return (
     <li
-      ref={item}
       className="lx-session-row"
       data-managed={manage ? '' : undefined}
       data-on={work?.on || undefined}
     >
-      <button
-        type="button"
-        className="lx-session-button"
-        onClick={(event) => (hold.held(event) ? undefined : open(row))}
-        onDoubleClick={manage ? () => setRenaming(true) : undefined}
-        {...(manage ? hold.pointer : {})}
-        onPointerDown={(event) => {
-          if (manage) hold.pointer.onPointerDown(event)
-          if (event.button === 0 && !work?.on && host) {
-            host.post({ type: 'session.open', id: row.id })
-          }
-        }}
-        onContextMenu={manage ? hold.onContextMenu : undefined}
-        {...drag}
-      >
-        {lead}
-        <span className="lx-row-body">
-          <span className="lx-row-main">
-            <span className="lx-row-title">{title}</span>
-            {trails[row.turn](row, now)}
-          </span>
-          <Meta row={row} folder={folder} work={work !== undefined} />
-        </span>
-      </button>
-      {manage ? <SessionMenu row={row} manage={manage} rename={() => setRenaming(true)} /> : null}
+      {manage && swiped ? (
+        <SwipeRow label={titleOf(row)} acts={swipeActs(row, manage, rename)}>
+          {button}
+        </SwipeRow>
+      ) : (
+        button
+      )}
+      {manage && !swiped ? <SessionMenu row={row} manage={manage} rename={rename} /> : null}
     </li>
   )
 })

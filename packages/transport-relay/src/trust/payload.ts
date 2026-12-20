@@ -1,9 +1,10 @@
 /**
  * What a page and a machine tell each other in the `IK` handshake between them (localixd
- * `docs/link.md`, "Opening: IK"; `crates/trust/src/payload.rs`): where each one's copy of the log
- * stands, so one behind catches up from the relay and two shown different logs are seen. The
- * first message carries `{"trust":{"logId","seq","head"},"acp":<initialize>}`, the answer
- * `{"trust":{…}}`; a log with no entry says `{"seq":0}` alone. Reading is strict.
+ * `docs/link.md`, "Opening: IK"; `docs/channels.md`, "The handshake"; `crates/trust/src/payload.rs`):
+ * where each one's copy of the log stands, so one behind catches up from the relay and two shown
+ * different logs are seen. The page's `acp` channel opens with `{"trust":{"logId","seq","head"}}`
+ * as its params, and the machine accepts it with its own; a log with no entry says `{"seq":0}`
+ * alone. Reading is strict.
  */
 import { utf8 } from '../protocol/bytes.ts'
 import type { Fields } from '../protocol/json.ts'
@@ -30,14 +31,13 @@ function readHead(fields: Fields | null): Head | null {
     : null
 }
 
-/** Message 1's payload: the page's head and its `initialize`, whose JSON text must be one object. */
-export function opening(head: Head, initialize: string): Uint8Array {
-  const acp = objectOf(parsed(initialize))
-  if (!acp) throw new Error('the initialize is not a JSON object')
-  return utf8(JSON.stringify({ trust: headJson(head), acp }))
+/** The `acp` channel's params when the page opens it: where the page's log stands. */
+export function trustParams(head: Head): Uint8Array {
+  return utf8(JSON.stringify({ trust: headJson(head) }))
 }
 
-/** The machine's head from message 2's payload, or null when it is not exactly one. */
+/** The machine's head from the params it accepted the channel with, or null when it is not
+ *  exactly one. */
 export function readAnswer(payload: Uint8Array): Head | null {
   if (payload.length > MAX_PAYLOAD_BYTES) return null
   let text: string
@@ -51,26 +51,29 @@ export function readAnswer(payload: Uint8Array): Head | null {
   return readHead(objectOf(fields['trust']))
 }
 
-/** How a device opens to a machine that admits by the account (TERM-150), and reads its answer. */
-export interface ByAccount {
-  readonly first: Uint8Array
-  /** The machine's head from message 2's payload (none said: `NO_HEAD`), or null when it is not
-   *  the answer this opening asks for. */
-  readonly answer: (payload: Uint8Array) => Head | null
+/** How a device opens its `acp` channel to a machine, and reads the params it is accepted with. */
+export interface Opening {
+  readonly params: Uint8Array
+  /** The machine's head from its params (none said: `NO_HEAD`), or null when they are not the
+   *  answer this opening asks for. */
+  readonly answer: (params: Uint8Array) => Head | null
+}
+
+/** By the log: the page's head said, the machine's read back. */
+export function byLog(head: Head): Opening {
+  return { params: trustParams(head), answer: readAnswer }
 }
 
 /**
  * The opening to a machine that admits every device of its account (localixd `docs/link.md`,
  * "Opening: IK"): a device its log holds (`head`, where this device's copy stands) opens as every
- * device of the log does, the machine reading its head; one the log does not hold (`null`) opens
- * alone, its `initialize` as it is, the way a device of the machine's own does, and message 2
- * carries nothing.
+ * device of the log does; one the log does not hold (`null`) opens with no params, the way a
+ * device of the machine's own does, and is accepted with none.
  */
-export function byAccount(head: Head | null, initialize: string): ByAccount {
-  if (head !== null) return { first: opening(head, initialize), answer: readAnswer }
-  if (!objectOf(parsed(initialize))) throw new Error('the initialize is not a JSON object')
+export function byAccount(head: Head | null): Opening {
+  if (head !== null) return byLog(head)
   return {
-    first: utf8(initialize),
-    answer: (payload) => (payload.length === 0 ? NO_HEAD : null),
+    params: new Uint8Array(0),
+    answer: (params) => (params.length === 0 ? NO_HEAD : null),
   }
 }

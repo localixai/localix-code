@@ -26,6 +26,7 @@ import { SessionList } from './session-list.tsx'
 import { touchFirst } from '../lib/caret.ts'
 import { useSlots } from '../slots.tsx'
 import type { AppPage, HostPlaces } from '../slots.tsx'
+import { useMarkAncestors } from '../lib/mark-ancestors.ts'
 
 /** Which panel is over the screen: the chat history, or Settings on the section asked for. */
 type Shown = 'chats' | 'settings'
@@ -152,6 +153,8 @@ function Panel({ shown, state, close }: PanelProps) {
     if (field && !touchFirst()) field.focus({ preventScroll: true })
     else box.current?.focus({ preventScroll: true })
   }, [])
+  // What the panel covers is put away while it is open (`history.css`, `[data-covered]`).
+  useMarkAncestors(box, { selector: '.lx-app', attribute: 'data-covered' })
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape') return
     const field = event.target instanceof HTMLInputElement ? event.target : null

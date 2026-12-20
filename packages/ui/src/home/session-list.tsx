@@ -52,6 +52,8 @@ export interface SessionListProps {
   readonly held?: boolean
   /** Rename and delete from each row; absent, rows only open their chats. */
   readonly manage?: SessionManage | undefined
+  /** A phone's list: each row's acts slide out from its end (`SwipeRow`). */
+  readonly swipe?: boolean | undefined
   /** The list's own search field, for a key that puts the keyboard in it. */
   readonly searchRef?: RefObject<HTMLInputElement | null> | undefined
   /** Drawn as a workspace's side draws its sessions (`session-work.tsx`). */
@@ -248,7 +250,15 @@ export function SessionList(props: SessionListProps) {
   const draft = draftShown(query, props.draft)
   const emptyHere = isEmpty(query, own.length + others.length, listing, draft)
   const showFolder = scope.all || folders.length > 1
-  const shared = { harnesses, now, open: openHere, showFolder, manage: props.manage, work }
+  const shared = {
+    harnesses,
+    now,
+    open: openHere,
+    showFolder,
+    manage: props.manage,
+    swipe: props.swipe,
+    work,
+  }
   return (
     <section className="lx-sessions" aria-label="Sessions" data-look={work ? 'work' : undefined}>
       <ListHead

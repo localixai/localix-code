@@ -203,6 +203,7 @@ module.exports = {
       '@tailwindcss/vite',
       // The app around the page on a phone (TERM-120): its Tauri shell, its API and plugins.
       '@tauri-apps/api',
+      '@tauri-apps/plugin-clipboard-manager',
       '@tauri-apps/plugin-haptics',
       '@tauri-apps/plugin-opener',
       '@tauri-apps/plugin-deep-link',

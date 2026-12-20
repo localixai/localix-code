@@ -18,7 +18,7 @@ import type { Doc, WorkDocs } from './docs.ts'
 import { docKey, opened, terminalOf } from './docs.ts'
 import { useLooking } from './looking.ts'
 import { splitBeside } from './splits.ts'
-import { usePageSnapshot } from './snapshot.ts'
+import { usePageSelector } from './snapshot.ts'
 
 export type Work = ReturnType<typeof useWorkDocs>
 
@@ -99,7 +99,8 @@ export function useFront(work: Work, route: Route, shut: () => void, docsOver = 
 export interface Terminals {
   readonly adding: boolean
   readonly failure: string | null
-  /** The foot's Terminal: the session's own brought in front, else a new one in the project. */
+  /** The foot's Terminal: the session's own brought in front, else a shell of the project no
+   *  session has open, else a new one in the project. */
   readonly show: () => void
   /** New Terminal: another shell in the project, beside those the session has. */
   readonly add: () => void
@@ -139,7 +140,12 @@ export function useTerminals(
   folder: string,
   front: Front,
 ): Terminals {
-  const { view } = usePageSnapshot(store)
+  // The terminals and the connection alone: the workspace that asks this is not drawn again by a
+  // word streamed into a chat.
+  const view = usePageSelector(store, (snap) => ({
+    terminals: snap.view.terminals,
+    connection: snap.view.connection,
+  }))
   const ready = view.connection.phase === 'ready'
   // The core lists the terminals as each connection is made, and follows them: none asked here.
   useLooking(store)
@@ -178,8 +184,13 @@ export function useTerminals(
   }
   const show = () => {
     const own = work.docs.docs.find((doc) => terminalOf(doc) !== null)
-    if (own === undefined) add()
-    else front.show(docKey(own))
+    if (own !== undefined) return front.show(docKey(own))
+    // A shell of the project that runs with no session showing it is taken before another opens.
+    const left = list?.find(
+      (entry) => entry.end === null && entry.cwd === folder && !work.held(entry.id),
+    )
+    if (left === undefined) add()
+    else front.open({ kind: 'terminal', id: left.id })
   }
   return {
     show,

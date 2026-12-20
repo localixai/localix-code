@@ -1,17 +1,12 @@
 /**
  * Add Your Computer (TERM-150): the new chat of an account with no computer, or whose computers
  * are all gone, drawn as the first screens are (`FirstLook`), centred and steady. One short
- * sentence; the primary, Download for Mac (or Open Localix Code where it is already on this
- * computer); a second way, Localix Code for VS Code; and, closed at first, Without the App: the
+ * sentence; the one way, Download for Mac (or Open Localix Code where it is already on this
+ * computer); and, closed at first, Without the App: the
  * three lines a server runs, as one script with one Copy. What it opens lies under the column
  * without moving it. Only under that disclosure is the engine named.
  */
-import {
-  APP_REMOTE_LINK,
-  MAC_DOWNLOAD,
-  VSCODE_LISTING,
-  WITHOUT_THE_APP,
-} from '@localix-code/contracts'
+import { APP_REMOTE_LINK, MAC_DOWNLOAD, WITHOUT_THE_APP } from '@localix-code/contracts'
 
 import { LinkButton } from '../controls/button.tsx'
 import { CopyButton } from '../controls/copy-command.tsx'
@@ -63,9 +58,6 @@ export function AddComputer({ installed = false }: { readonly installed?: boolea
               Download for Mac
             </LinkButton>
           )}
-          <LinkButton href={VSCODE_LISTING} block>
-            Localix Code for VS Code
-          </LinkButton>
           <FirstMore summary="Without the App">
             <Script />
           </FirstMore>

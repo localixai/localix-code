@@ -12,7 +12,7 @@ import type { ProjectRow } from '@localix-code/contracts'
 import { inFolders } from '../lib/paths.ts'
 import type { PageStore } from '../page/store.ts'
 import { chatOf } from './route.ts'
-import { usePageSnapshot } from './snapshot.ts'
+import { usePageSelector } from './snapshot.ts'
 
 /** The host's way to open a project, the chat to show there given where there is one. */
 export type OpenProject = (path: string, chat?: string) => void
@@ -30,12 +30,18 @@ export function useChatBringsProject(
   folder: string,
   open: OpenProject | undefined,
 ): void {
-  const { view, route } = usePageSnapshot(store)
+  // The side that holds this is drawn again by what it reads: the chats and projects listed, never
+  // a word streamed into a chat.
+  const { route, sessions, projects } = usePageSelector(store, (snap) => ({
+    route: snap.route,
+    sessions: snap.view.sessions,
+    projects: snap.view.projects,
+  }))
   const chosen = chatOf(route)
   // The row of the chat chosen, once the machine lists it, while no project is open.
   const row =
-    folder === '' && chosen !== null ? view.sessions.find((each) => each.id === chosen) : undefined
-  const path = row && row.cwd !== '' ? projectOfChat(row.cwd, view.projects) : null
+    folder === '' && chosen !== null ? sessions.find((each) => each.id === chosen) : undefined
+  const path = row && row.cwd !== '' ? projectOfChat(row.cwd, projects) : null
   useEffect(() => {
     if (path !== null && chosen !== null) open?.(path, chosen)
   }, [path, chosen, open])

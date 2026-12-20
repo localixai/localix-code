@@ -8,7 +8,7 @@ import { base64url, unbase64url } from './bytes.ts'
 import { objectOf, parsed, wholeOf } from './json.ts'
 
 /** The subprotocol every socket to the relay asks. */
-export const SUBPROTOCOL = 'localix-relay.v1'
+export const SUBPROTOCOL = 'localix-relay.v2'
 
 /** What a ticket is for: a stream to one machine, or the page's enrolment. */
 export type Purpose =
