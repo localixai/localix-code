@@ -135,7 +135,7 @@ on Linux), so a relay behind a private CA the machine trusts works.
 
 Every WebSocket to the relay is admitted the same way.
 
-1. The upgrade asks the subprotocol `localix-relay.v1` (`Sec-WebSocket-Protocol`); a relay that
+1. The upgrade asks the subprotocol `localix-relay.v2` (`Sec-WebSocket-Protocol`); a relay that
    does not speak it answers 426.
 2. It carries `Authorization: Bearer <token>`: an access token of the account's issuer whose
    `aud` is the relay's address and whose `client_id` is `localixd`, not expired. Any other is 401.
@@ -462,7 +462,7 @@ A page on the machine it opens needs no relay: the daemon's loopback TCP port ta
 stream a relay would carry, opened by the page itself. Nothing else differs: the same device keys,
 the same trust log, the same `IK` and sealed frames, the same grant.
 
-- `GET /v1/local` on the TCP port is a WebSocket upgrade with the subprotocol `localix-relay.v1`,
+- `GET /v1/local` on the TCP port is a WebSocket upgrade with the subprotocol `localix-relay.v2`,
   as every relay socket; without it, `426`. Its binary frames are a relay stream's after admission:
   the page's first is `0x01 || message 1` ([Opening: IK](#opening-ik)), then sealed frames, and it
   ends by the [close codes](#close-codes).
@@ -641,28 +641,36 @@ The opening device is the initiator, with its own static X25519 key and the code
 A wrong code fails message 3: `4400 e2e_failed`. Once message 3 opens, the device is a device of
 the machine's own, `web-` and the first 8 hex characters of the SHA-256 of its public key (more
 when two keys share them), with the invite's profile. The device then pins the machine's static
-key from message 2 and sends `initialize` as its first sealed frame.
+key from message 2 and opens its `acp` channel in its first record, `initialize` as the channel's
+first message ([channels.md](channels.md)).
 
 ### Opening: IK
 
 A paired browser opens every later stream with `IK` to the key it pinned; another machine of the
 account, to the key the trust log holds for this one.
 
-1. Device: `0x01 || message 1`, whose payload is its `initialize` request as UTF-8 JSON. Between
-   two machines of the account it is `{"trust": <head>, "acp": <initialize>}`, where the head is
-   where the sender's log stands, `{"logId", "seq", "head"}` (`{"seq": 0}` with no log).
+1. Device: `0x01 || message 1`, whose payload is the first record of the stream's channels
+   ([channels.md](channels.md), "The handshake"): its `acp` channel opened and its `initialize`
+   request as the channel's first message. Between two machines of the account the channel's
+   params are `{"trust": <head>}`, where the head is where the sender's log stands, `{"logId",
+   "seq", "head"}` (`{"seq": 0}` with no log). A payload that starts with `{` is a device of the
+   version before channels, closed `4426 update`.
 2. Machine: message 1 opens only under its own key; one that does not (another key was pinned, or
    the relay changed it) closes `4400 key_mismatch`. A device key that is no device here closes
    `4403 unknown_key`, a revoked or removed one `4403 revoked`. Between machines, the static key
    must be a device's of the log, and the two heads are compared: the one behind reads the relay
    first, and one place of the log held two ways closes `4403 split`
-   ([trust.md](trust.md#on-each-machine)). Otherwise it answers message 2, empty or, between
-   machines, `{"trust": <head>}`, and then the `initialize` answer as its first sealed frame.
+   ([trust.md](trust.md#on-each-machine)). Otherwise it answers message 2, whose payload is a
+   record accepting the `acp` channel (between machines with `{"trust": <head>}` as its params),
+   and then the `initialize` answer as the channel's first message.
 
 ### Sealed frames
 
 After the handshake both ends split Noise's keys: the initiator sends under the first and reads
-under the second; the machine the other way. Each ACP message is one binary frame:
+under the second; the machine the other way. Each binary frame is one record of the stream's
+channels ([channels.md](channels.md), "Records"): its body one or more channel frames, its flags
+`0` (a `messages` channel deflates its own bodies), at most 65 536 bytes in all. The format of a
+sealed frame is this:
 
 ```text
 frame     = AES-256-GCM(key, nonce, plaintext, associated data = empty) || 16-byte tag

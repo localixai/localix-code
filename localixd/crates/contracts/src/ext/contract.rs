@@ -25,7 +25,9 @@ use crate::ext::terminal_frame::{
 use crate::ext::terminal_input::{TerminalInput, TerminalMods};
 use crate::ext::terminal_read::{TerminalTextFrom, TerminalWaitFor};
 use crate::ext::terminal_view::{TerminalFind, TerminalSelect};
-use crate::ext::terminals::{TerminalEnd, TerminalEntry, TerminalEnvVar, TerminalSource};
+use crate::ext::terminals::{
+    TERMINALS_FULL, TerminalEnd, TerminalEntry, TerminalEnvVar, TerminalSource, TerminalsFull,
+};
 use crate::ext::trust::{TrustDevice, TrustEnrollKey, TrustJoining, TrustRequest, TrustState};
 use crate::ext::usage::HarnessUsage;
 use crate::ext::work::{
@@ -149,4 +151,5 @@ pub fn visit(visit: &mut impl Visit) {
     visit.error::<BrowserRefusal>(NO_BROWSER, "BrowserRefusal");
     visit.error::<WorkConflict>(WORK_CONFLICT, "WorkConflict");
     visit.error::<ComputerRefusal>(COMPUTER_REFUSED, "ComputerRefusal");
+    visit.error::<TerminalsFull>(TERMINALS_FULL, "TerminalsFull");
 }

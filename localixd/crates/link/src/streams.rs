@@ -16,8 +16,9 @@ pub const SPARE_SEGMENT: &str = "spare";
 
 /// How much of a refused id is said (`id.slice(0, 32)`).
 const SAID_ID_CHARS: usize = 32;
-/// Most concurrent streams held by the link at once (S6).
-pub(crate) const MAX_STREAMS: usize = 256;
+/// Most concurrent streams held by the link at once (S6): the relay's own bound on a device, so a
+/// stream past it is never dialled only to be refused `4429`.
+pub(crate) const MAX_STREAMS: usize = localixd_contracts::relay::STREAMS_PER_DEVICE;
 
 /// Where one stream is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

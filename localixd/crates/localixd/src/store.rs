@@ -1,7 +1,10 @@
 //! The store on a thread of its own (async-spawn-blocking): SQLite is synchronous, so its one
 //! connection lives off the async threads, takes the core's calls in order from a bounded
-//! channel, and sends each answer to the shell's mailbox. Opening it says in the log when the
-//! file was migrated, and where the copy of it as it was is kept (AGENTS.md M6).
+//! channel, and sends each answer back on a bounded lane of its own, never the shell's mailbox.
+//! The shell reads that lane whenever it waits, for the next mail or for room in the store's
+//! queue: so the store always has somewhere to put an answer while the shell waits for it, and the
+//! three can never wait on one another (LXD-048, `tests/pipelined.rs`). Opening it says in the log
+//! when the file was migrated, and where the copy of it as it was is kept (AGENTS.md M6).
 
 use std::path::Path;
 use std::time::Duration;
@@ -14,12 +17,12 @@ use localixd_core::{Input, Level, Log, StoreAnswer, StoreCall};
 use localixd_store::{Error, SqliteStore};
 use tokio::sync::mpsc;
 
-use crate::adapters::Mailbox;
 use crate::log::Logger;
-use crate::shell::Mail;
 
 /// How many calls wait for the store before the shell waits to send another.
 const QUEUE: usize = 256;
+/// How many answers wait for the shell before the store's thread waits to send another.
+const ANSWERS: usize = 256;
 /// Bound on waiting for pending SQLite writes and `store.close()` during shutdown.
 const CLOSE_WITHIN: Duration = Duration::from_secs(2);
 
@@ -40,34 +43,24 @@ pub(crate) fn open(path: &Path, log: Logger) -> Result<SqliteStore, Error> {
     Ok(store)
 }
 
-/// The store's end the executor sends to, and its thread's handles for clean close on shutdown.
+/// The store's end the executor sends to, the lane its answers come back on, and its thread.
 #[derive(Debug)]
 pub struct StoreLink {
     send: Option<mpsc::Sender<(AskId, StoreCall)>>,
+    answers: mpsc::Receiver<Input>,
     task: Option<tokio::task::JoinHandle<()>>,
-    forwarder: Option<tokio::task::JoinHandle<()>>,
 }
 
 impl StoreLink {
-    /// Starts the store's thread over `store`, answering into `mailbox` through one bounded FIFO
-    /// forwarder task so a full mailbox neither deadlocks the SQLite thread nor spawns unbounded
-    /// tasks (P2, S6).
+    /// Starts the store's thread over `store`.
     #[must_use]
-    pub fn start(mut store: SqliteStore, mailbox: Mailbox) -> Self {
+    pub fn start(mut store: SqliteStore) -> Self {
         let (send, mut calls) = mpsc::channel::<(AskId, StoreCall)>(QUEUE);
-        let (reply_tx, mut reply_rx) = mpsc::channel::<Mail<crate::adapters::Accepted>>(QUEUE * 4);
-        let forwarder = tokio::spawn(async move {
-            while let Some(mail) = reply_rx.recv().await {
-                if mailbox.send(mail).await.is_err() {
-                    break;
-                }
-            }
-        });
+        let (back, answers) = mpsc::channel::<Input>(ANSWERS);
         let task = tokio::task::spawn_blocking(move || {
             while let Some((ask, call)) = calls.blocking_recv() {
-                let answer = answer(&mut store, call);
-                let mail = Mail::Input(Input::Store(ask, answer));
-                if reply_tx.blocking_send(mail).is_err() {
+                let answered = Input::Store(ask, answer(&mut store, call));
+                if back.blocking_send(answered).is_err() {
                     break;
                 }
             }
@@ -75,28 +68,61 @@ impl StoreLink {
         });
         Self {
             send: Some(send),
+            answers,
             task: Some(task),
-            forwarder: Some(forwarder),
         }
     }
 
-    /// Hands the store one call; a store gone answers nothing, and the shell is ending then.
-    pub async fn call(&self, ask: AskId, call: StoreCall) {
-        if let Some(send) = &self.send {
-            drop(send.send((ask, call)).await);
+    /// Hands the store one call. While its queue is full the answers that come meanwhile are
+    /// given to `heard`, so the store's thread is never stopped by the shell that waits on it. A
+    /// store gone answers nothing, and the shell is ending then.
+    pub async fn call(&mut self, ask: AskId, call: StoreCall, mut heard: impl FnMut(Input)) {
+        let Some(send) = &self.send else { return };
+        loop {
+            tokio::select! {
+                biased;
+                permit = send.reserve() => {
+                    if let Ok(permit) = permit {
+                        permit.send((ask, call));
+                    }
+                    return;
+                }
+                Some(input) = self.answers.recv() => heard(input),
+            }
+        }
+    }
+
+    /// The store's next answer; pending while none comes, and forever once the store is closed.
+    pub async fn answered(&mut self) -> Input {
+        match self.answers.recv().await {
+            Some(input) => input,
+            None => std::future::pending().await,
         }
     }
 
     /// Closes the store channel and waits up to [`CLOSE_WITHIN`] for queued writes and
-    /// `SqliteStore::close` to finish before the runtime shuts down.
+    /// `SqliteStore::close` to finish before the runtime shuts down; answers still coming are
+    /// read and dropped meanwhile, so the thread is never held by a full lane.
     pub async fn close(&mut self) {
         self.send.take();
-        if let Some(task) = self.task.take() {
-            drop(tokio::time::timeout(CLOSE_WITHIN, task).await);
-        }
-        if let Some(forwarder) = self.forwarder.take() {
-            forwarder.abort();
-        }
+        let Some(mut task) = self.task.take() else {
+            return;
+        };
+        let answers = &mut self.answers;
+        drop(
+            tokio::time::timeout(CLOSE_WITHIN, async {
+                loop {
+                    tokio::select! {
+                        _ended = &mut task => return,
+                        answer = answers.recv() => if answer.is_none() {
+                            drop(task.await);
+                            return;
+                        },
+                    }
+                }
+            })
+            .await,
+        );
     }
 }
 

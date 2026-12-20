@@ -315,7 +315,8 @@ pub struct TerminalsScrollParams {
 }
 
 /// `_ai.localix/terminals/exited`: a terminal's program ended, to each connection attached; one a
-/// client closed is told `closed`, with no code or signal.
+/// client closed, or one ended before that the daemon let go of for a new terminal, is told
+/// `closed`, with no code or signal.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
 pub struct TerminalExited {
@@ -336,8 +337,9 @@ pub struct TerminalExited {
         skip_serializing_if = "Option::is_none"
     )]
     pub signal: Option<SafeInt>,
-    /// `true` when it ended because a client closed it (`terminals/close`): the end was asked
-    /// for, so neither a code nor a signal is told, and it is gone. Absent otherwise.
+    /// `true` when it is gone: it ended because a client closed it (`terminals/close`), the end
+    /// asked for, or it had ended before and the daemon let go of it to make room for a new
+    /// terminal; neither a code nor a signal is told. Absent otherwise.
     #[serde(
         default,
         deserialize_with = "present",
@@ -386,7 +388,22 @@ pub struct TerminalSecret {
     pub reading: bool,
 }
 
+/// The daemon's own code: a terminal was not opened, as many run as may run at once (`data`:
+/// [`TerminalsFull`]). A terminal whose program ended holds no place.
+pub const TERMINALS_FULL: i32 = -32015;
+
+/// The `data` of a [`TERMINALS_FULL`] error.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+pub struct TerminalsFull {
+    /// How many terminals may run at once (`daemon.toml`'s `[terminals] open`).
+    pub most: Count,
+    /// Why, in words a person reads, with what to do: close one.
+    pub reason: String,
+}
+
 crate::wire::objects!(
+    TerminalsFull,
     TerminalEnvVar,
     TerminalsOfProcessParams,
     TerminalsOfProcessResult,

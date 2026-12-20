@@ -34,7 +34,7 @@ impl<const MIN: u32, const MAX: u32> From<Within<MIN, MAX>> for u32 {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Terminals {
-    /// How many may be open at once, 1 to 256; absent, 16.
+    /// How many may run at once, 1 to 256; absent, 16; one whose program ended holds no place.
     #[serde(
         default,
         deserialize_with = "present",

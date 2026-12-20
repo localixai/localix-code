@@ -180,16 +180,21 @@ impl Adapters {
             .wires
             .full_until
             .get_or_insert_with(|| started + SLOW_CLIENT);
+        let mut written = outbox.written();
         loop {
-            let written = outbox.written();
             match tokio::time::timeout_at(deadline.min(cap), outbox.reserve()).await {
                 Ok(Ok(permit)) => {
                     permit.send(frame);
+                    // A client that took this one is reading: the input's later frames to it wait
+                    // from now, never from a moment its earlier frames already used up (LXD-048).
+                    self.wires.full_until = Some(Instant::now() + SLOW_CLIENT);
                     return;
                 }
                 Ok(Err(_gone)) => return,
                 Err(_late) if outbox.written() > written && Instant::now() < cap => {
+                    written = outbox.written();
                     deadline = (Instant::now() + SLOW_CLIENT).min(cap);
+                    self.wires.full_until = Some(deadline);
                 }
                 Err(_late) => break,
             }

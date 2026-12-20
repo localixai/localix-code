@@ -57,6 +57,8 @@ mod sign_in_flows;
 mod tail;
 #[path = "conformance/terminal_agents.rs"]
 mod terminal_agents;
+#[path = "conformance/terminal_room.rs"]
+mod terminal_room;
 #[path = "conformance/terminal_view.rs"]
 mod terminal_view;
 #[path = "conformance/terminals.rs"]
@@ -91,6 +93,7 @@ fn run(case: &str, body: fn(&mut Daemon) -> Outcome) -> Outcome {
         sign_in_flows::prepare(case, home)?;
         terminals::prepare(case, home)?;
         terminal_agents::prepare(case, home)?;
+        terminal_room::prepare(case, home)?;
         v1::prepare(case, home)
     })?;
     body(&mut daemon)?;
@@ -115,6 +118,7 @@ fn run(case: &str, body: fn(&mut Daemon) -> Outcome) -> Outcome {
         .or_else(|| sign_in_flows::shape(case))
         .or_else(|| terminals::shape(case))
         .or_else(|| terminal_agents::shape(case))
+        .or_else(|| terminal_room::shape(case))
         .or_else(|| acp::shape(case))
         .unwrap_or_else(|| cases::shape(case));
     let lines = daemon
@@ -191,6 +195,7 @@ cases!(
     sign_in_code_pasted_here,
     terminals_opened_attached_closed,
     terminals_input_encoded_and_frames_whole,
+    terminals_full_until_one_ended,
     terminals_viewed_selected_found,
     terminals_restored_settled_cleared,
     models_starred_told_and_kept,

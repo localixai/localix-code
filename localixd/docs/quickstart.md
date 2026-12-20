@@ -76,7 +76,7 @@ passes bytes. The
 minimum, as Localix Code's relay (`server/` of this repository) serves it:
 
 ```text
-every upgrade                Sec-WebSocket-Protocol: localix-relay.v1 (else 426)
+every upgrade                Sec-WebSocket-Protocol: localix-relay.v2 (else 426)
                              Authorization: Bearer <the account's token, aud = your origin> (else 401)
   send text {"challenge": "<32 random bytes>"}; read {"proof": {key, sig}} within 10 s
   verify the Ed25519 signature (else close 4403 proof); the device is the key's id

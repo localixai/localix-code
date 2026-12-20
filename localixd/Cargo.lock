@@ -1639,13 +1639,14 @@ checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
 name = "localixd"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "futures",
  "localixd-account",
  "localixd-acp",
  "localixd-acp1",
  "localixd-bench",
+ "localixd-channels",
  "localixd-config",
  "localixd-conformance",
  "localixd-contracts",
@@ -1682,7 +1683,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-account"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "localixd-conformance",
  "localixd-contracts",
@@ -1698,7 +1699,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-acp"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "agent-client-protocol",
  "futures",
@@ -1710,7 +1711,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-acp1"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "agent-client-protocol-schema",
  "localixd-conformance",
@@ -1722,7 +1723,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-bench"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "criterion",
  "localixd-contracts",
@@ -1731,8 +1732,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "localixd-channels"
+version = "0.13.0"
+dependencies = [
+ "miniz_oxide",
+ "proptest",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "localixd-config"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "localixd-bench",
  "localixd-contracts",
@@ -1747,7 +1758,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-conformance"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "agent-client-protocol-schema",
  "ed25519-dalek",
@@ -1777,7 +1788,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-contracts"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "agent-client-protocol-schema",
  "flowschema",
@@ -1792,7 +1803,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-core"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "localixd-bench",
  "localixd-contracts",
@@ -1805,7 +1816,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-e2e"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -1825,7 +1836,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-files"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "localixd-bench",
  "localixd-contracts",
@@ -1835,7 +1846,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-fs"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "bzip2",
  "flate2",
@@ -1855,7 +1866,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-git"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "localixd-bench",
  "localixd-contracts",
@@ -1866,7 +1877,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-harness"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "localixd-contracts",
  "serde",
@@ -1877,7 +1888,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-http"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "localixd-os",
  "rustls",
@@ -1891,7 +1902,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-link"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "localixd-contracts",
  "proptest",
@@ -1902,7 +1913,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-login"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "argon2",
  "hkdf 0.13.0",
@@ -1918,14 +1929,14 @@ dependencies = [
 
 [[package]]
 name = "localixd-mcp"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "localixd-mcp-runner"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "futures",
  "localixd-contracts",
@@ -1938,11 +1949,12 @@ dependencies = [
 
 [[package]]
 name = "localixd-mcp-server"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "axum",
  "ed25519-dalek",
  "futures",
+ "localixd-channels",
  "localixd-conformance",
  "localixd-contracts",
  "localixd-e2e",
@@ -1963,7 +1975,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-os"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "rustix",
  "tempfile",
@@ -1973,7 +1985,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-process"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "localixd-os",
  "proptest",
@@ -1986,7 +1998,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-registry"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "localixd-bench",
  "localixd-contracts",
@@ -1999,7 +2011,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-store"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "localixd-bench",
  "localixd-contracts",
@@ -2015,7 +2027,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-testkit"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "agent-client-protocol-schema",
  "localixd-conformance",
@@ -2031,7 +2043,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-transport"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "futures",
  "localixd-os",
@@ -2049,7 +2061,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-trust"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "hkdf 0.13.0",
  "localixd-contracts",
@@ -2063,7 +2075,7 @@ dependencies = [
 
 [[package]]
 name = "localixd-vt"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "ghostty-vt-sys",
  "localixd-contracts",
@@ -2581,16 +2593,15 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "relay-application"
-version = "0.4.3"
+version = "0.5.0"
 dependencies = [
  "relay-domain",
 ]
 
 [[package]]
 name = "relay-crypto"
-version = "0.4.3"
+version = "0.5.0"
 dependencies = [
- "base64",
  "ed25519-dalek",
  "getrandom 0.4.3",
  "relay-application",
@@ -2598,15 +2609,16 @@ dependencies = [
  "rsa",
  "serde_json",
  "sha2 0.11.3",
+ "shared-jws",
 ]
 
 [[package]]
 name = "relay-domain"
-version = "0.4.3"
+version = "0.5.0"
 
 [[package]]
 name = "relay-http"
-version = "0.4.3"
+version = "0.5.0"
 dependencies = [
  "axum",
  "futures-util",
@@ -2622,7 +2634,7 @@ dependencies = [
 
 [[package]]
 name = "relay-memory"
-version = "0.4.3"
+version = "0.5.0"
 dependencies = [
  "relay-application",
  "relay-domain",
@@ -2630,7 +2642,7 @@ dependencies = [
 
 [[package]]
 name = "relay-testkit"
-version = "0.4.3"
+version = "0.5.0"
 dependencies = [
  "base64",
  "relay-application",
@@ -2642,7 +2654,7 @@ dependencies = [
 
 [[package]]
 name = "relay-wire"
-version = "0.4.3"
+version = "0.5.0"
 dependencies = [
  "base64",
  "relay-domain",
@@ -3073,6 +3085,15 @@ dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
  "digest 0.11.3",
+]
+
+[[package]]
+name = "shared-jws"
+version = "0.5.0"
+dependencies = [
+ "base64",
+ "rsa",
+ "serde_json",
 ]
 
 [[package]]

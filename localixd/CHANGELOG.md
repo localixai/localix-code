@@ -6,7 +6,22 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-20
+
 ### Added
+- Channels inside every end-to-end stream (`docs/channels.md`, `localix-channels/1`): a stream
+  carries many channels, each a conversation with one service of the machine, with credit
+  counted in bytes per channel and an interactive channel's data sent before a bulk one's, in
+  records of at most 64 KiB. ACP is the `acp` channel; a terminal's screen, a port on the
+  machine's loopback and a file's bytes come next as services of their own. The crate
+  `localixd-channels` holds it, sans-IO, with vectors the page is held to byte for byte. A device
+  of the version before channels is closed `4426 update`.
+- A terminal's frames reach a device on a `terminals` channel of their own, beside `acp`, so a
+  key's echo no longer waits behind a long answer such as a session's history.
+- A device sees a site the person runs on the machine: a `tcp` channel to a port on its loopback
+  (`docs/channels.md`, "Ports"), for a device that may run a shell here, read from `access.toml`
+  at each open. Bytes pass by credit both ways, a slow device holding back only its own port;
+  `REJECT 403`, `400` or `502` says why a port was not opened.
 - Remote Streamable HTTP MCP server (`code-mcp`, `localixd-mcp-server`) exposing `localixd`
   computers over HTTPS with Localix Account OAuth 2.1 (RFC 9728 Protected Resource Metadata,
   Bearer and DPoP) and end-to-end `Noise_IK` encryption through the relay.
@@ -30,6 +45,24 @@ Every change a person who runs localixd would notice. The format is
   hints on resource lists and reads, SEP-2164 `-32602` (`data.uri`) resource-not-found errors in
   modern mode (keeping `-32002` in legacy mode), RFC 9110 OWS trimming and `Mcp-Name` validation
   for `resources/read`, and loopback `Host` header validation in `code-mcp` against DNS rebinding.
+
+### Fixed
+- A client that sends many requests without waiting for the answers no longer stops the
+  daemon: the store answers on a lane of its own that the shell always reads, so the shell, its
+  mailbox and the store can no longer wait on one another (it stopped after about 1800 such
+  requests). Typing and resizes sent to a terminal whose program is busy writing are kept in
+  order and sent on, never dropped. A read or a git run whose task fails answers its request with
+  the failure instead of leaving it waiting, and a folder that stops answering (a mount gone) is
+  answered as missing within the read deadline. A client that is reading is no longer cut while a
+  long reply is sent to it. Writing `access.log` no longer holds the daemon for up to half a
+  second a line.
+- A terminal whose program ended no longer holds one of the 16 places (`[terminals] open`): shells
+  that were exited no longer stop a new one from opening. When a new terminal needs the place of an
+  ended one, the oldest ended one is let go of and those who hear of it are told
+  `_ai.localix/terminals/exited` with `closed: true`, so what the daemon keeps stays bounded.
+- With as many terminals running as may run, `_ai.localix/terminals/open` is refused with its own
+  code, `-32015` (`TerminalsFull`: `most` and a `reason` that says to close one), instead of
+  `-32603` "Internal error".
 
 ## [0.12.0] - 2026-12-18
 

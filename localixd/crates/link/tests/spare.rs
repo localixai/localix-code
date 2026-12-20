@@ -11,6 +11,7 @@
 #[path = "support/run.rs"]
 mod support;
 
+use localixd_contracts::relay::STREAMS_PER_DEVICE;
 use localixd_link::{Control, Effect, Input, Report, StreamEvent, Target};
 use support::{Run, failed, nothing, settings, stream_url};
 
@@ -152,7 +153,7 @@ fn open_stream_enforces_max_streams_cap() {
     s.spare = false;
     let (mut run, _) = Run::start(s);
     run.control(1, Control::Opened);
-    for idx in 0..256 {
+    for idx in 0..STREAMS_PER_DEVICE {
         let out = run.control(1, Control::Text(format!(r#"{{"open":"stream-{idx:04}"}}"#)));
         assert_eq!(stream_dials(&out).len(), 1);
     }
@@ -170,15 +171,15 @@ fn open_stream_enforces_max_streams_cap() {
 fn fill_spare_respects_max_streams_and_resumes_when_a_slot_frees() {
     let mut run = up();
     nothing(run.stream(1, StreamEvent::Opened));
-    // Fill the remaining 255 slots with opened client streams (total = 256).
-    for idx in 0..255 {
+    // Fill the remaining slots with opened client streams, the spare the first.
+    for idx in 0..STREAMS_PER_DEVICE - 1 {
         let out = run.control(1, Control::Text(format!(r#"{{"open":"stream-{idx:04}"}}"#)));
         assert_eq!(stream_dials(&out).len(), 1);
         let key = idx + 2;
         let adopted = run.stream(key, StreamEvent::Opened);
         assert!(matches!(adopted.as_slice(), [Effect::Adopt { .. }]));
     }
-    // Adopting the ready spare at cap must NOT dial a 257th stream.
+    // Adopting the ready spare at the cap must dial no stream past it.
     let adopted = run.stream(1, StreamEvent::FirstFrame);
     assert_eq!(
         adopted,

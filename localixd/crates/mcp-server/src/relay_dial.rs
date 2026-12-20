@@ -12,8 +12,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures::{SinkExt as _, StreamExt as _};
+use localixd_channels::{Dialled, Heard};
 use localixd_contracts::ext::machine::MachineInfoResult;
-use localixd_contracts::relay::{PROTOCOL, RelayUrl, close};
+use localixd_contracts::relay::{PROTOCOL, RECORD_BYTES, RelayUrl, close};
 use localixd_e2e::device::DeviceKey;
 use localixd_e2e::ik::IkInitiator;
 use localixd_e2e::wire::Header;
@@ -106,7 +107,7 @@ async fn dial_inner(
         bearer: token,
         protocol: PROTOCOL,
         admit: &admit,
-        most: CLIENT_MESSAGE_BYTES,
+        most: RECORD_BYTES,
     })
     .await
     .map_err(|err| format_dial_error(&computer.name, &err))?;
@@ -114,8 +115,10 @@ async fn dial_inner(
     let init_frame = ClientHandle::initialize_frame(1, "code-mcp");
     let header = Header::Open;
     let prologue = header.prologue();
+    let (mut dialled, first) = Dialled::open(b"", init_frame.as_bytes())
+        .map_err(|refused| format!("e2e handshake with `{}` failed: {refused}", computer.name))?;
     let (awaiting, opening) = IkInitiator::new(Start::new(&keys.noise, &prologue), &peer_noise)
-        .and_then(|start| start.write_first(init_frame.as_bytes()))
+        .and_then(|start| start.write_first(&first))
         .map_err(|error| format!("e2e handshake with `{}` failed: {error}", computer.name))?;
     if sender.send(header.frame(&opening)).await.is_err() {
         return Err(format_closed(&computer.name, &stream_frames));
@@ -123,11 +126,14 @@ async fn dial_inner(
     let Some(answer) = stream_frames.next().await else {
         return Err(format_closed(&computer.name, &stream_frames));
     };
-    let (session, _theirs) = awaiting
+    let (session, theirs) = awaiting
         .read_answer(&answer)
         .map_err(|error| format!("e2e answer from `{}` failed: {error}", computer.name))?;
-    let channel = session.into_channel(FrameOptions::default());
-    let lines = spawn_noise_bridge(sender, stream_frames, channel);
+    dialled
+        .answered(&theirs)
+        .map_err(|unanswered| format!("computer `{}`: {unanswered}", computer.name))?;
+    let channel = session.into_channel(FrameOptions::records());
+    let lines = spawn_noise_bridge(sender, stream_frames, (channel, dialled));
     let client = ClientHandle::attach_initialized(lines, 1)
         .await
         .map_err(|error| {
@@ -153,10 +159,12 @@ async fn dial_inner(
     })
 }
 
+/// The client's lines carried as messages of the `acp` channel, both ways, by one task that owns
+/// the channel; it ends when either side does.
 fn spawn_noise_bridge(
     mut sender: StreamSender,
-    frames: StreamFrames,
-    channel: FrameChannel,
+    mut frames: StreamFrames,
+    (channel, mut dialled): (FrameChannel, Dialled),
 ) -> Lines {
     let (client_io, bridge_io) = tokio::io::duplex(BRIDGE_BUFFER_BYTES);
     let (client_read, client_write) = tokio::io::split(client_io);
@@ -165,29 +173,41 @@ fn spawn_noise_bridge(
     let (mut to_client, mut from_client) = over(bridge_read, bridge_write, CLIENT_MESSAGE_BYTES);
     let (mut sealer, mut opener) = channel.split();
     tokio::spawn(async move {
-        while let Some(Ok(line)) = from_client.next().await {
-            let Ok(frame) = sealer.seal(line.as_bytes()) else {
-                break;
-            };
-            if sender.send(frame).await.is_err() {
-                break;
+        'carry: loop {
+            tokio::select! {
+                line = from_client.next() => {
+                    let Some(Ok(line)) = line else { break };
+                    if dialled.send(line.as_bytes()).is_err() {
+                        break;
+                    }
+                }
+                frame = frames.next() => {
+                    let Some(frame) = frame else { break };
+                    let Ok(body) = opener.open(frame) else { break };
+                    let Ok(heard) = dialled.receive(&body.into_vec()) else { break };
+                    for one in heard {
+                        let body = match one {
+                        Heard::Line(body) => body,
+                        Heard::Ended => break 'carry,
+                        Heard::Accepted(_) | Heard::Bytes(..) | Heard::Done(_) | Heard::Closed(..) => continue,
+                    };
+                        let Ok(line) = String::from_utf8(body) else { break 'carry };
+                        if to_client.send(line).await.is_err() {
+                            break 'carry;
+                        }
+                    }
+                }
+            }
+            while let Some(record) = dialled.next_record() {
+                let Ok(frame) = sealer.seal(&record) else {
+                    break 'carry;
+                };
+                if sender.send(frame).await.is_err() {
+                    break 'carry;
+                }
             }
         }
         sender.close(1000, "").await;
-    });
-    tokio::spawn(async move {
-        let mut frames = frames;
-        while let Some(frame) = frames.next().await {
-            let Ok(plain) = opener.open(frame) else {
-                break;
-            };
-            let Ok(line) = String::from_utf8(plain.into_vec()) else {
-                break;
-            };
-            if to_client.send(line).await.is_err() {
-                break;
-            }
-        }
         drop(to_client.close().await);
     });
     client_lines

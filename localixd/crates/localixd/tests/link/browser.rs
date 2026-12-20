@@ -1,8 +1,10 @@
 //! A browser's side of a link stream, as the web speaks it (docs/link.md, "End to end"): `XXpsk3`
 //! under a pairing code, pinning the daemon's static key once its first frame opens, `IK` to that
-//! key with `initialize` in message 1, then ACP sealed one message a frame.
+//! key with its `acp` channel and `initialize` in message 1 (docs/channels.md), then ACP as
+//! messages of that channel in sealed records.
 //! Every message it opens is checked against the ACP v2 schema and kept for the trace.
 
+use localixd_channels::{Dialled, Heard};
 use localixd_conformance::relay::acp_v2_mismatches;
 use localixd_conformance::{Closed, Direction, Failure, Outcome, Received, StreamEnd};
 use localixd_e2e::ik::IkInitiator;
@@ -12,7 +14,7 @@ use localixd_e2e::{
     E2eError, FrameChannel, FrameOptions, KeyPair, Nameplate, PairingCode, Psk, PublicKey, Start,
 };
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::time::Duration;
 
 /// How long a browser waits for the daemon's next frame.
@@ -129,8 +131,14 @@ impl Browser {
             .write_third(name.as_bytes())
             .map_err(|error| e2e(&error))?;
         stream.send(&third);
-        let mut session = Session::new(stream, session.into_channel(FrameOptions::default()));
-        session.send(&initialize())?;
+        // A pairing's device opens its `acp` channel in its first record (docs/channels.md).
+        let first = initialize();
+        let (dialled, record) = Dialled::open(b"", first.to_string().as_bytes())
+            .map_err(|refused| Failure(format!("the first record: {refused}")))?;
+        let channel = session.into_channel(FrameOptions::records());
+        let mut session = Session::new(stream, channel, dialled);
+        session.seal(&record)?;
+        session.asked(&first);
         match session.answer(0)? {
             Ok(answer) => {
                 session.initialized = answer;
@@ -158,16 +166,22 @@ impl Browser {
         let header = Header::Open;
         let prologue = header.prologue();
         let first = initialize();
+        let (mut dialled, record) = Dialled::open(b"", first.to_string().as_bytes())
+            .map_err(|refused| Failure(format!("message 1: {refused}")))?;
         let (awaiting, message) = IkInitiator::new(Start::new(&self.keys, &prologue), pinned)
-            .and_then(|start| start.write_first(first.to_string().as_bytes()))
+            .and_then(|start| start.write_first(&record))
             .map_err(|error| e2e(&error))?;
         stream.send(&header.frame(&message));
         let answer = match next(&mut stream)? {
             Ok(frame) => frame,
             Err(closed) => return Ok(Attempt::Closed(closed)),
         };
-        let (session, _empty) = awaiting.read_answer(&answer).map_err(|error| e2e(&error))?;
-        let mut session = Session::new(stream, session.into_channel(FrameOptions::default()));
+        let (session, accepted) = awaiting.read_answer(&answer).map_err(|error| e2e(&error))?;
+        dialled
+            .answered(&accepted)
+            .map_err(|unanswered| Failure(format!("message 2: {unanswered}")))?;
+        let channel = session.into_channel(FrameOptions::records());
+        let mut session = Session::new(stream, channel, dialled);
         session.asked(&first);
         match session.answer(0)? {
             Ok(answer) => {
@@ -179,10 +193,15 @@ impl Browser {
     }
 }
 
-/// A served stream: sealed ACP both ways.
+/// A served stream: ACP as messages of its `acp` channel, in sealed records, both ways.
 pub(crate) struct Session {
     pub(crate) stream: StreamEnd,
     channel: FrameChannel,
+    dialled: Dialled,
+    /// Messages a record brought that were not read yet.
+    unread: VecDeque<Vec<u8>>,
+    /// What records brought of the byte streams this browser opened, not read yet.
+    pub(crate) streams: VecDeque<Heard>,
     /// Every message both ways, opened, in order.
     pub(crate) messages: Vec<(Direction, Value)>,
     /// Methods by the ids they were asked under, to check each answer by its method's type.
@@ -192,10 +211,13 @@ pub(crate) struct Session {
 }
 
 impl Session {
-    fn new(stream: StreamEnd, channel: FrameChannel) -> Self {
+    fn new(stream: StreamEnd, channel: FrameChannel, dialled: Dialled) -> Self {
         Self {
             stream,
             channel,
+            dialled,
+            unread: VecDeque::new(),
+            streams: VecDeque::new(),
             messages: Vec::new(),
             methods: BTreeMap::new(),
             next_id: 1,
@@ -218,13 +240,19 @@ impl Session {
         self.messages.push((Direction::ToDaemon, message.clone()));
     }
 
-    fn send(&mut self, message: &Value) -> Result<(), Failure> {
-        let frame = self
-            .channel
-            .seal(message.to_string().as_bytes())
-            .map_err(|error| e2e(&error))?;
-        self.stream.send(&frame);
+    pub(super) fn send(&mut self, message: &Value) -> Result<(), Failure> {
+        self.dialled
+            .send(message.to_string().as_bytes())
+            .map_err(|refused| Failure(format!("a message: {refused}")))?;
+        self.flush()?;
         self.asked(message);
+        Ok(())
+    }
+
+    /// Seals one record and sends it.
+    fn seal(&mut self, record: &[u8]) -> Result<(), Failure> {
+        let frame = self.channel.seal(record).map_err(|error| e2e(&error))?;
+        self.stream.send(&frame);
         Ok(())
     }
 
@@ -260,64 +288,16 @@ impl Session {
         }
     }
 
-    /// Opens frames until the daemon tells `method`; its params.
-    pub(crate) fn told(&mut self, method: &str) -> Result<Value, Failure> {
-        loop {
-            match self.heard()? {
-                Ok(message) if message["method"] == method && message.get("id").is_none() => {
-                    return Ok(message["params"].clone());
-                }
-                Ok(_) => {}
-                Err(closed) => {
-                    return Err(Failure(format!("{method}: the stream closed: {closed:?}")));
-                }
-            }
-        }
-    }
-
-    /// The daemon's request `method` of this browser, among what it already sent (a request may
-    /// come before the answer a request waited for) or else the next: its id and params.
-    pub(crate) fn asked_by_daemon(&mut self, method: &str) -> Result<(Value, Value), Failure> {
-        let asks = |message: &Value| message["method"] == method && message.get("id").is_some();
-        if let Some(message) = self.daemon_messages().find(|message| asks(message)) {
-            return Ok((message["id"].clone(), message["params"].clone()));
-        }
-        loop {
-            match self.heard()? {
-                Ok(message) if message["method"] == method && message.get("id").is_some() => {
-                    return Ok((message["id"].clone(), message["params"].clone()));
-                }
-                Ok(_) => {}
-                Err(closed) => return Err(Failure(format!("{method}: closed: {closed:?}"))),
-            }
-        }
-    }
-
-    /// Answers a request the daemon asked of this browser.
-    pub(crate) fn reply(&mut self, id: &Value, result: &Value) -> Outcome {
-        self.send(&json!({ "jsonrpc": "2.0", "id": id, "result": result }))
-    }
-
-    /// Opens frames until the stream closes; how it closed.
-    pub(crate) fn closed(&mut self) -> Result<Closed, Failure> {
-        loop {
-            if let Err(closed) = self.heard()? {
-                return Ok(closed);
-            }
-        }
-    }
-
     /// The next message, opened, checked and kept; or the close.
-    fn heard(&mut self) -> Result<Result<Value, Closed>, Failure> {
-        let frame = match next(&mut self.stream)? {
-            Ok(frame) => frame,
-            Err(closed) => return Ok(Err(closed)),
+    pub(super) fn heard(&mut self) -> Result<Result<Value, Closed>, Failure> {
+        let body = loop {
+            if let Some(body) = self.unread.pop_front() {
+                break body;
+            }
+            if let Err(closed) = self.take_record()? {
+                return Ok(Err(closed));
+            }
         };
-        let body = self
-            .channel
-            .open(frame)
-            .map_err(|error| e2e(&error))?
-            .into_vec();
         let message: Value = serde_json::from_slice(&body)
             .map_err(|error| Failure(format!("a sealed frame is not JSON: {error}")))?;
         let answering = message["id"]
@@ -344,3 +324,10 @@ impl Session {
             .map(|(_, message)| message)
     }
 }
+
+#[path = "browser/asks.rs"]
+mod asks;
+#[path = "browser/ports.rs"]
+mod ports;
+#[path = "browser/records.rs"]
+mod records;

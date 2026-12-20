@@ -57,6 +57,14 @@ impl std::fmt::Debug for Body {
 /// never pins tens of MiB on a long-lived stream.
 const SCRATCH_KEEP_MAX: usize = 256 * 1024;
 
+/// `0 || body`, undeflated, with trailing room for `tag_bytes`.
+pub(crate) fn plain(body: &[u8], tag_bytes: usize) -> Vec<u8> {
+    let mut out = Vec::with_capacity(1 + body.len().saturating_add(tag_bytes));
+    out.push(0);
+    out.extend_from_slice(body);
+    out
+}
+
 /// One direction's compressor, reused (and reset) across messages: its tables are large.
 pub(crate) struct Deflater {
     compressor: Box<CompressorOxide>,
@@ -87,10 +95,7 @@ impl Deflater {
             }
             self.trim_scratch();
         }
-        let mut out = Vec::with_capacity(1 + body.len().saturating_add(tag_bytes));
-        out.push(0);
-        out.extend_from_slice(body);
-        out
+        plain(body, tag_bytes)
     }
 
     fn trim_scratch(&mut self) {
@@ -141,11 +146,13 @@ impl std::fmt::Debug for Deflater {
 }
 
 /// One direction's decompressor, reset per message.
-pub(crate) struct Inflater(Box<InflateState>);
+/// One direction's decompressor, made at the first deflated body: its state is large, and most
+/// streams receive none.
+pub(crate) struct Inflater(Option<Box<InflateState>>);
 
 impl Inflater {
-    pub(crate) fn new() -> Self {
-        Self(InflateState::new_boxed(DataFormat::Raw))
+    pub(crate) const fn new() -> Self {
+        Self(None)
     }
 
     /// The body of an opened plaintext: as it is, or inflated to at most `limit` bytes.
@@ -168,7 +175,10 @@ impl Inflater {
 
     /// The whole stream, ended and nothing after it; `TooLarge` as soon as it passes `limit`.
     fn inflate(&mut self, data: &[u8], limit: usize) -> Result<Vec<u8>, E2eError> {
-        self.0.reset(DataFormat::Raw);
+        let state = self
+            .0
+            .get_or_insert_with(|| InflateState::new_boxed(DataFormat::Raw));
+        state.reset(DataFormat::Raw);
         let first = data
             .len()
             .saturating_mul(4)
@@ -179,7 +189,7 @@ impl Inflater {
             let (Some(input), Some(output)) = (data.get(read..), out.get_mut(written..)) else {
                 return Err(E2eError::Inflate);
             };
-            let step = inflate(&mut self.0, input, output, MZFlush::None);
+            let step = inflate(state, input, output, MZFlush::None);
             read += step.bytes_consumed;
             written += step.bytes_written;
             if written > limit {

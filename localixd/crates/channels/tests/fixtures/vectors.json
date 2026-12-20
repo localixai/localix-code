@@ -1,0 +1,147 @@
+{
+  "README": "localix-channels/1 frames (docs/channels.md): each case's hex is the frame as written; the daemon and the page are both held to it byte for byte.",
+  "frames": [
+    {
+      "name": "open acp",
+      "frame": {
+        "open": {
+          "id": 1,
+          "service": "acp",
+          "params": "{}"
+        }
+      },
+      "hex": "01000000010006036163707b7d"
+    },
+    {
+      "name": "accept",
+      "frame": {
+        "accept": {
+          "id": 1,
+          "params": ""
+        }
+      },
+      "hex": "02000000010000"
+    },
+    {
+      "name": "reject",
+      "frame": {
+        "reject": {
+          "id": 3,
+          "code": 403,
+          "reason": "not allowed"
+        }
+      },
+      "hex": "0300000003000d01936e6f7420616c6c6f776564"
+    },
+    {
+      "name": "data",
+      "frame": {
+        "data": {
+          "id": 1,
+          "bytes": "68656c6c6f"
+        }
+      },
+      "hex": "0400000001000568656c6c6f"
+    },
+    {
+      "name": "credit",
+      "frame": {
+        "credit": {
+          "id": 2,
+          "bytes": 65536
+        }
+      },
+      "hex": "0500000002000400010000"
+    },
+    {
+      "name": "end",
+      "frame": {
+        "end": {
+          "id": 5
+        }
+      },
+      "hex": "06000000050000"
+    },
+    {
+      "name": "reset",
+      "frame": {
+        "reset": {
+          "id": 7,
+          "code": 413,
+          "reason": "too large"
+        }
+      },
+      "hex": "0700000007000b019d746f6f206c61726765"
+    },
+    {
+      "name": "goaway",
+      "frame": {
+        "goaway": {
+          "code": 503,
+          "reason": "stopping"
+        }
+      },
+      "hex": "0800000000000a01f773746f7070696e67"
+    },
+    {
+      "name": "ping",
+      "frame": {
+        "ping": "0102030405060708"
+      },
+      "hex": "090000000000080102030405060708"
+    },
+    {
+      "name": "pong",
+      "frame": {
+        "pong": "0102030405060708"
+      },
+      "hex": "0a0000000000080102030405060708"
+    }
+  ],
+  "messages": [
+    {
+      "name": "plain",
+      "body": "7b7d",
+      "deflate": false,
+      "hex": "00000003007b7d"
+    }
+  ],
+  "refused": [
+    {
+      "name": "unknown type",
+      "hex": "0b000000010000"
+    },
+    {
+      "name": "data of no bytes",
+      "hex": "04000000010000"
+    },
+    {
+      "name": "credit of no bytes",
+      "hex": "0500000001000400000000"
+    },
+    {
+      "name": "ping on a channel",
+      "hex": "090000000100080000000000000000"
+    },
+    {
+      "name": "open on channel 0",
+      "hex": "0100000000000403616370"
+    },
+    {
+      "name": "open with no service",
+      "hex": "0100000001000100"
+    },
+    {
+      "name": "end that carries bytes",
+      "hex": "0600000001000178"
+    },
+    {
+      "name": "shorter than its header",
+      "hex": "010000"
+    },
+    {
+      "name": "longer than its record",
+      "hex": "0400000001000a616263"
+    }
+  ]
+}

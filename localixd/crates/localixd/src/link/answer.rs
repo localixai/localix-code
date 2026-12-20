@@ -2,11 +2,16 @@
 //! ([`super::stream`]) or one a page opened on the TCP port ([`super::local`]). Its first frame
 //! opens `IK` under this machine's key (a device here, or a machine of the account whose trust
 //! log agrees) or pairs under an invite's code (`XXpsk3`); a stream let in becomes a [`Served`]
-//! for [`super::sealed`]. Every refusal is closed with its reason in the clear and said in
+//! for [`super::sealed`]. An open's message 1 carries the first record of the stream's channels
+//! (`docs/channels.md`, "The handshake"): the device's `acp` channel opened, with its
+//! `initialize`, and between machines where its trust log stands in the channel's params; message
+//! 2 answers with the channel accepted, and where this machine's log stands. Every refusal is closed with its reason in the clear and said in
 //! `access.log`, as the way it came. Nothing a frame holds is ever logged.
 
 use std::sync::Arc;
 
+pub(super) use localixd_channels::ACP;
+use localixd_channels::{ChannelId, Class, Delivered, Endpoint, Role};
 use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::link_e2e::PairingHello;
 use localixd_core::{Level, Log};
@@ -47,14 +52,27 @@ pub(super) struct Responder {
     pub link: Option<u64>,
 }
 
-/// A stream whose browser proved its key: the device's grant and the sealed channel.
+/// A stream whose browser proved its key: the device's grant, the sealed records both ways and
+/// the stream's channels.
 pub(super) struct Served {
     /// What the device may do.
     pub grant: DeviceGrant,
     /// The keys both ways.
     pub channel: FrameChannel,
-    /// The browser's first ACP message, carried in an open's first handshake message.
-    pub first: Option<Vec<u8>>,
+    /// The stream's channels, as the handshake left them.
+    pub endpoint: Endpoint,
+    /// The `acp` channel an open's message 1 opened, and the messages it carried; none for a
+    /// pairing, whose device opens it in its first record.
+    pub acp: Option<Acp>,
+}
+
+/// A stream's `acp` channel as the handshake opened it, and the messages it carried.
+pub(super) type Acp = (ChannelId, Vec<Vec<u8>>);
+
+/// An open's channels after message 1: its `acp` channel accepted and its first messages.
+struct Opening {
+    endpoint: Endpoint,
+    acp: Acp,
 }
 
 /// Asks the keeper; `None` once it is gone (the daemon is ending).
@@ -87,9 +105,11 @@ pub(super) async fn handshake(
                 Err(KeyRefusal::UnknownKey) => Close::UnknownKey,
                 Err(KeyRefusal::Revoked) => Close::Revoked,
                 Ok(grant) => match admit(dialing, verdict, &key).await {
-                    Ok((opened, first)) => {
+                    Ok((opened, opening)) => {
                         sender.send(opened.reply).await.ok()?;
-                        return Some(served(dialing, grant, opened.channel, Some(first)));
+                        let acp = Some(opening.acp);
+                        let ends = (opening.endpoint, acp);
+                        return Some(served(dialing, grant, opened.channel, ends));
                     }
                     Err(close) => close,
                 },
@@ -137,15 +157,16 @@ async fn whose(dialing: &Responder, frames: &StreamFrames) -> Client {
 }
 
 /// Lets an open in: a browser as it is; a machine of the account only once its trust log and
-/// this one's agree (`docs/link.md`, "Opening"). Its message 1 says where its log stands beside
-/// its `initialize`; a log further on is caught up with first, and one that is not in this
+/// this one's agree (`docs/link.md`, "Opening"). Its message 1's `acp` channel says in its params
+/// where its log stands; a log further on is caught up with first, and one that is not in this
 /// machine's history is a split, closed `4403 split` and kept for the person to settle. Message 2
-/// says where this machine's log stands. Answers the reply and the client's first ACP message.
+/// accepts the channel saying where this machine's log stands.
 async fn admit(
     dialing: &Responder,
     verdict: respond::IkVerdict,
     key: &[u8; 32],
-) -> Result<(respond::Opened, Vec<u8>), Close> {
+) -> Result<(respond::Opened, Opening), Close> {
+    let (mut endpoint, id, params) = opened_acp(verdict.payload())?;
     let trust = dialing.trust.as_ref();
     let machine = trust.is_some_and(|trust| {
         let now = trust.now();
@@ -154,18 +175,59 @@ async fn admit(
             .and_then(|state| state.by_noise(key))
             .is_some()
     });
-    let (Some(trust), true) = (trust, machine) else {
-        let opened = verdict.admit(FrameOptions::default())?;
-        let first = opened.first.clone();
-        return Ok((opened, first));
+    let answer = match (trust, machine) {
+        (Some(trust), true) => {
+            let head = payload::read_answer(&params).ok_or(Close::Failed)?;
+            if trust.peer(head).await == Standing::Split {
+                return Err(Close::Split);
+            }
+            payload::answer(&trust.now().log.head())
+        }
+        (Some(_) | None, false) | (None, true) => Vec::new(),
     };
-    let (head, first) = payload::read_opening(verdict.payload()).ok_or(Close::Failed)?;
-    if trust.peer(head).await == Standing::Split {
-        return Err(Close::Split);
+    let early = endpoint
+        .accept(id, (&answer, Class::Interactive), ACP)
+        .map_err(|_refused| Close::Protocol)?;
+    let first = early
+        .into_iter()
+        .filter_map(|delivered| match delivered {
+            Delivered::Message { body, .. } => Some(body),
+            Delivered::Opened { .. }
+            | Delivered::Accepted { .. }
+            | Delivered::Closed { .. }
+            | Delivered::Bytes { .. }
+            | Delivered::Ended { .. }
+            | Delivered::GoAway
+            | Delivered::Pong(_) => None,
+        })
+        .collect();
+    let reply = endpoint.session().next_record().unwrap_or_default();
+    let opened = verdict.admit_saying(FrameOptions::records(), &reply)?;
+    let opening = Opening {
+        endpoint,
+        acp: (id, first),
+    };
+    Ok((opened, opening))
+}
+
+/// The channels of an open's message 1: an `acp` channel, opened first, with its params; a
+/// payload of the version before channels (the `initialize` itself, JSON) is told to update.
+fn opened_acp(payload: &[u8]) -> Result<(Endpoint, ChannelId, Vec<u8>), Close> {
+    if payload.first() == Some(&b'{') {
+        return Err(Close::Outdated);
     }
-    let ours = payload::answer(&trust.now().log.head());
-    let opened = verdict.admit_saying(FrameOptions::default(), &ours)?;
-    Ok((opened, first))
+    let mut endpoint = Endpoint::new(Role::Machine);
+    let delivered = endpoint
+        .receive(payload)
+        .map_err(|_broken| Close::Protocol)?;
+    match delivered.into_iter().next() {
+        Some(Delivered::Opened {
+            id,
+            service,
+            params,
+        }) if service == "acp" => Ok((endpoint, id, params)),
+        Some(_) | None => Err(Close::Protocol),
+    }
 }
 
 /// The pairing's third message: the browser proves the code, says its name, and is made a
@@ -176,7 +238,7 @@ async fn pair(
     third: &[u8],
     invite: crate::invites::HeldInvite,
 ) -> Option<Result<Served, Close>> {
-    let paired = match awaiting.read_third(third, FrameOptions::default()) {
+    let paired = match awaiting.read_third(third, FrameOptions::records()) {
         Ok(paired) => paired,
         Err(close) => return Some(Err(close)),
     };
@@ -193,7 +255,10 @@ async fn pair(
     })
     .await?;
     Some(match enrolled {
-        Ok(grant) => Ok(served(dialing, grant, paired.channel, None)),
+        Ok(grant) => {
+            let ends = (Endpoint::new(Role::Machine), None);
+            Ok(served(dialing, grant, paired.channel, ends))
+        }
         Err(said) => {
             let log = Log::new(Level::Warn, "link.enrol_failed").with("error", said);
             dialing.log.write(&log);
@@ -206,7 +271,7 @@ fn served(
     dialing: &Responder,
     grant: DeviceGrant,
     channel: FrameChannel,
-    first: Option<Vec<u8>>,
+    (endpoint, acp): (Endpoint, Option<Acp>),
 ) -> Served {
     dialing.log.access(&AccessEvent::Connect {
         device: grant.device.to_string(),
@@ -215,7 +280,8 @@ fn served(
     Served {
         grant,
         channel,
-        first,
+        endpoint,
+        acp,
     }
 }
 

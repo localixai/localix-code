@@ -4,10 +4,8 @@
 //! when the machine is not online or is another account's, and does not say which.
 
 use localixd_contracts::ext::machines::MachineId;
-use localixd_contracts::relay::{RelayUrl, close};
-use localixd_transport::{
-    CLIENT_MESSAGE_BYTES, DialError, StreamEnd, StreamFrames, StreamSender, dial_stream,
-};
+use localixd_contracts::relay::{RECORD_BYTES, RelayUrl, close};
+use localixd_transport::{DialError, StreamEnd, StreamFrames, StreamSender, dial_stream};
 
 use super::Admission;
 use super::admit::dial_to;
@@ -64,7 +62,7 @@ pub(crate) async fn connect(
 ) -> Result<(StreamSender, StreamFrames), Unreached> {
     let url = relay.connect(device.as_str());
     let admit = |challenge: &str| admission.answer(token, challenge, None);
-    match dial_stream(dial_to(&url, token, &admit, CLIENT_MESSAGE_BYTES)).await {
+    match dial_stream(dial_to(&url, token, &admit, RECORD_BYTES)).await {
         Ok(socket) => Ok(socket.split()),
         Err(DialError::Refused { status: 401 }) => Err(Unreached::Token),
         Err(DialError::Closed { code }) if code == close::OFFLINE => Err(Unreached::Offline),

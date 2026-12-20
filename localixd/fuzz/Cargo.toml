@@ -34,6 +34,7 @@ localixd-registry = { path = "../crates/registry" }
 localixd-acp1 = { path = "../crates/acp1" }
 localixd-vt = { path = "../crates/vt" }
 localixd-trust = { path = "../crates/trust" }
+localixd-channels = { path = "../crates/channels" }
 # The config targets share their properties with the crate's stable tests, which read JSON.
 serde_json = "=1.0.157"
 
@@ -260,6 +261,13 @@ bench = false
 [[bin]]
 name = "turn_marks"
 path = "fuzz_targets/turn_marks.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "channels_records"
+path = "fuzz_targets/channels_records.rs"
 test = false
 doc = false
 bench = false

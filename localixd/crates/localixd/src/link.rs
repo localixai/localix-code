@@ -37,6 +37,7 @@ mod stream;
 mod wire;
 
 use localixd_contracts::access::DeviceGrant;
+use localixd_contracts::ids::DeviceId;
 use localixd_link::{Control, DialId, StreamEvent, StreamKey};
 use tokio::sync::{mpsc, oneshot};
 
@@ -163,6 +164,13 @@ pub(crate) enum Ask {
         client: localixd_link::frames::Client,
         /// The device's grant, or why it is refused.
         reply: oneshot::Sender<Result<DeviceGrant, KeyRefusal>>,
+    },
+    /// A device's grant as the files say now, if it is let in now: a port's open reads it.
+    Grant {
+        /// The device.
+        device: DeviceId,
+        /// Its grant; none when it is not let in.
+        reply: oneshot::Sender<Option<DeviceGrant>>,
     },
     /// The invite of a nameplate, taken once.
     Invite {

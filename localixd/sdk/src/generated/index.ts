@@ -447,6 +447,7 @@ export type {
   TerminalsListResult,
   TerminalsOpenParams,
   TerminalsOpenResult,
+  TerminalsFull,
   TerminalsResizeParams,
   TerminalsResizeResult,
   TerminalsScrollParams,

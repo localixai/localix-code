@@ -203,7 +203,7 @@ async fn serve(
         None
     };
     let (send, mailbox) = mpsc::channel(MAILBOX);
-    let mut adapters = Adapters::new(send.clone(), StoreLink::start(store, send.clone()), log);
+    let mut adapters = Adapters::new(send.clone(), StoreLink::start(store), log);
     let held = if claimed.is_some() {
         let given = (started.seed, &settings);
         Some(keep::keep(&mut adapters, (&home, env, log), &send, given).await?)

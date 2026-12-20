@@ -213,8 +213,14 @@ impl Rig {
     fn open(&mut self, conn: u64) {
         let params = json!({"source": {"kind": "shell"}, "cwd": "/w", "cols": 80, "rows": 24});
         let said = self.call(conn, "_ai.localix/terminals/open", params);
+        let running = self.model.iter().filter(|k| !k.gone && !k.ended).count();
+        if running >= TERMINALS {
+            return assert_eq!(said, Err(-32015), "at most {TERMINALS} run");
+        }
+        // An ended one holds no place: the oldest is let go of for the new one.
         if self.model.iter().filter(|k| !k.gone).count() >= TERMINALS {
-            return assert_eq!(said, Err(-32603), "at most {TERMINALS} terminals");
+            let oldest = self.model.iter_mut().find(|k| !k.gone && k.ended);
+            oldest.unwrap().gone = true;
         }
         let id: TerminalId = serde_json::from_value(said.unwrap()["terminalId"].clone()).unwrap();
         assert!(

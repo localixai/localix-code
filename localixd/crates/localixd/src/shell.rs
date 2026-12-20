@@ -2,6 +2,8 @@
 //! bounded mailbox (async-bounded-channel: an adapter that outpaces the core waits, S6), arms one
 //! timer, for the moment [`Core::next_due`] names and no other, and hands every effect to the
 //! [`Executor`], which reaches the adapters. Nothing else touches the core, so nothing locks.
+//! While it waits for mail it also does the executor's waiting work ([`Executor::waiting`]): an
+//! adapter's answers on a lane of its own, and calls that waited for room in an adapter's channel.
 //! A connection a listener accepted is mail too: the executor registers it and the core hears
 //! it opened before any of its frames, which come later through the same mailbox. A frame comes
 //! as the wire carried it ([`Mail::Frame`]): the executor speaks the connection's ACP version
@@ -62,6 +64,13 @@ pub trait Executor {
     /// frames went out), in order; none when nothing waits.
     fn made(&mut self) -> Option<Input>;
 
+    /// What the shell does while it waits for its next mail (LXD-048): it reads the answers an
+    /// adapter gives on a lane of its own (the store's), so that adapter never waits on the mailbox
+    /// the shell may be waiting to empty, and sends on what waited for room in an adapter's
+    /// channel (a terminal's typing), so the shell itself never waits on one. Resolves with an
+    /// answer; pending while none comes. Safe to drop at any await.
+    fn waiting(&mut self) -> impl Future<Output = Input>;
+
     /// Called once every effect of one input is carried out: what is said once for many of them
     /// (`access.log`'s revocations) is said now.
     fn settled(&mut self) {}
@@ -101,6 +110,7 @@ pub async fn run<X: Executor>(
                 }
                 tokio::select! {
                     () = &mut timer, if armed.is_some() => Input::Due,
+                    input = executor.waiting() => input,
                     mail = mailbox.recv() => match mail {
                         Some(Mail::Input(input)) => input,
                         Some(Mail::Open(connection)) => executor.open(connection),

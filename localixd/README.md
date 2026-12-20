@@ -139,7 +139,8 @@ localixd acp --machine <device>
   and sends each client what changes, with the title, folder, bell, notes and status its program
   reports, the process in front, and in zsh and bash where each command starts and ends. An
   agent's tool reads one without viewing it: its text, its screen, and a wait for a text, a
-  prompt or a command's end.
+  prompt or a command's end. Sixteen run at once (`daemon.toml` sets it); one whose program ended
+  holds no place, and one past the limit is refused saying so (`-32015`).
 - **Your client's own tools.** A client can serve an MCP server itself, a browser's tools say,
   and every agent that takes `http` MCP servers reaches it as a server on this machine (one that
   takes only `stdio` ones starts its chat without it); while the client is closed, the agent is

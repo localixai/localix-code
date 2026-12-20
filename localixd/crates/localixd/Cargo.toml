@@ -38,6 +38,7 @@ localixd-store = { path = "../store" }
 localixd-transport = { path = "../transport" }
 # Devices: a browser key's fingerprint and pairing codes (`devices`, `devices_command`).
 localixd-e2e = { path = "../e2e" }
+localixd-channels = { path = "../channels" }
 # A browser key as `devices.json` keys it: its SHA-256 (`devices/hex.rs`).
 sha2.workspace = true
 # The system under the adapters (AGENTS.md R6): private files, the person's places, their shell.

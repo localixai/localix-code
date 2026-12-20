@@ -9,6 +9,7 @@
 //! says why rather than a closed connection.
 
 use futures::{SinkExt as _, StreamExt as _};
+use localixd_channels::{Dialled, Heard};
 use localixd_contracts::ext::machines::MachineId;
 use localixd_e2e::ik::IkInitiator;
 use localixd_e2e::wire::Header;
@@ -19,6 +20,12 @@ use serde_json::{Value, json};
 
 use super::connect::Unreached;
 use crate::trust::TrustHandle;
+
+/// A machine reached: the sealed records both ways and the `acp` channel.
+pub(crate) struct Reached {
+    channel: FrameChannel,
+    dialled: Dialled,
+}
 
 /// Why the machine was not reached, as the client's `initialize` is answered.
 pub(crate) fn refusal(first: &str, words: &str) -> String {
@@ -45,14 +52,12 @@ pub(crate) async fn open(
     (identity, key): (&KeyPair, &PublicKey),
     (first, trust): (&str, Option<&TrustHandle>),
     device: &MachineId,
-) -> Result<FrameChannel, String> {
+) -> Result<Reached, String> {
     let header = Header::Open;
     let prologue = header.prologue();
-    let said = match trust {
-        Some(trust) => payload::opening(&trust.now().log.head(), first)
-            .map_err(|_unwritten| "the client's first message is not JSON".to_owned())?,
-        None => first.as_bytes().to_vec(),
-    };
+    let params = trust.map(|trust| payload::answer(&trust.now().log.head()));
+    let opening = Dialled::open(params.as_deref().unwrap_or_default(), first.as_bytes());
+    let (mut dialled, said) = opening.map_err(|refused| format!("e2e: {refused}"))?;
     let opened = IkInitiator::new(Start::new(identity, &prologue), key)
         .and_then(|start| start.write_first(&said));
     let (awaiting, message) = opened.map_err(|error| format!("e2e: {error}"))?;
@@ -65,19 +70,24 @@ pub(crate) async fn open(
     let (session, theirs) = awaiting
         .read_answer(&answer)
         .map_err(|error| format!("e2e: {error}"))?;
-    let Some(trust) = trust else {
-        return Ok(session.into_channel(FrameOptions::default()));
-    };
-    let theirs = payload::read_answer(&theirs).ok_or_else(|| {
-        format!("machine {device} did not say where its trust log stands: update localixd on it")
-    })?;
-    if trust.peer(theirs).await == Standing::Split {
-        return Err(format!(
-            "machine {device} was shown another trust log than this machine: the relay showed \
-             two logs (localixd devices)"
-        ));
+    let params = dialled
+        .answered(&theirs)
+        .map_err(|unanswered| format!("machine {device}: {unanswered}"))?;
+    let channel = session.into_channel(FrameOptions::records());
+    if let Some(trust) = trust {
+        let theirs = payload::read_answer(&params).ok_or_else(|| {
+            format!(
+                "machine {device} did not say where its trust log stands: update localixd on it"
+            )
+        })?;
+        if trust.peer(theirs).await == Standing::Split {
+            return Err(format!(
+                "machine {device} was shown another trust log than this machine: the relay \
+                 showed two logs (localixd devices)"
+            ));
+        }
     }
-    Ok(session.into_channel(FrameOptions::default()))
+    Ok(Reached { channel, dialled })
 }
 
 /// What a stream closed before the machine answered says.
@@ -98,29 +108,49 @@ fn closed(frames: &StreamFrames, device: &MachineId) -> String {
     }
 }
 
-/// Carries `client` to the machine and back over `channel` until either side ends.
+/// Carries `client` to the machine and back as messages of the `acp` channel until either side
+/// ends.
 pub(crate) async fn carry(
     (mut to_client, mut from_client): Lines,
     (mut sender, mut frames): (StreamSender, StreamFrames),
-    channel: FrameChannel,
+    reached: Reached,
 ) {
+    let Reached {
+        channel,
+        mut dialled,
+    } = reached;
     let (mut sealer, mut opener) = channel.split();
-    loop {
+    'carry: loop {
         tokio::select! {
             line = from_client.next() => {
                 let Some(Ok(line)) = line else { break };
-                let Ok(frame) = sealer.seal(line.as_bytes()) else { break };
-                if sender.send(frame).await.is_err() {
+                if dialled.send(line.as_bytes()).is_err() {
                     break;
                 }
             }
             frame = frames.next() => {
                 let Some(frame) = frame else { break };
                 let Ok(body) = opener.open(frame) else { break };
-                let Ok(line) = String::from_utf8(body.into_vec()) else { break };
-                if to_client.send(line).await.is_err() {
-                    break;
+                let Ok(heard) = dialled.receive(&body.into_vec()) else { break };
+                for one in heard {
+                    let body = match one {
+                        Heard::Line(body) => body,
+                        Heard::Ended => break 'carry,
+                        Heard::Accepted(_) | Heard::Bytes(..) | Heard::Done(_) | Heard::Closed(..) => continue,
+                    };
+                    let Ok(line) = String::from_utf8(body) else { break 'carry };
+                    if to_client.send(line).await.is_err() {
+                        break 'carry;
+                    }
                 }
+            }
+        }
+        while let Some(record) = dialled.next_record() {
+            let Ok(frame) = sealer.seal(&record) else {
+                break 'carry;
+            };
+            if sender.send(frame).await.is_err() {
+                break 'carry;
             }
         }
     }

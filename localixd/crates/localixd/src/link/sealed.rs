@@ -1,45 +1,113 @@
-//! A served stream: every frame from the browser is opened and becomes one ACP message for the
-//! core, and every message the core writes is sealed and sent as one binary frame, so the relay
-//! carries bytes it cannot read, change, drop, repeat or reorder unseen. The stream reaches the
-//! shell as a client connection of its device, like any other ([`Accepted`]). Two tasks, one each
-//! way, so a slow core never stops the browser's frames being read, nor a slow browser the core's
-//! being sealed; each way is one channel, so frames leave in the order they were written and nonces
-//! are taken in that order.
+//! A served stream (`docs/channels.md`): every frame from the device is opened into a record of
+//! the stream's channels, and what this side sends goes out packed into records, sealed, so the
+//! relay carries bytes it cannot read, change, drop, repeat or reorder unseen. The stream's `acp`
+//! channel reaches the shell as a client connection of its device, like any other
+//! ([`Accepted`]): its messages go to the core in order, the core's answers go back as messages of
+//! that channel. A channel to a service this daemon does not serve is refused `404`; a stream
+//! holds one `acp` channel. One reading task opens frames, so a slow core never stops them being
+//! read; this one task owns the channels, and while a message waits for the core it reads no
+//! further record, which holds the device back through the relay.
 //!
-//! How it closes: a frame that does not open, `4400 e2e_failed`; the device revoked (the core
-//! closed its connection after `access.toml` changed, and the adapters said why first),
-//! `4403 revoked`; the keeper closing the link, `1000`. Nothing a frame holds is ever logged.
+//! How it closes: a frame that does not open, `4400 e2e_failed`; a record the channels refuse,
+//! `4400 protocol`; the device revoked (the core closed its connection after `access.toml`
+//! changed, and the adapters said why first), `4403 revoked`; the keeper closing the link, `1000`.
+//! Nothing a frame holds is ever logged.
 
+mod conn;
+mod ports;
+mod records;
+mod send;
+
+use std::collections::VecDeque;
 use std::io;
-use std::time::Duration;
 
-use futures::{Sink, Stream};
-use localixd_core::{Level, Log};
+use crate::link::KeeperMail;
+use localixd_channels::{ChannelId, Endpoint};
+use localixd_contracts::access::DeviceGrant;
+use localixd_contracts::ids::DeviceId;
 use localixd_e2e::wire::Close;
 use localixd_e2e::{Opener, Sealer};
 use localixd_transport::{StreamFrames, StreamSender};
 use tokio::sync::{mpsc, oneshot};
 
-use super::answer::Served;
+use super::answer::{ACP, Served};
 use super::stream::{Held, Order};
-use crate::access_log::AccessEvent;
 use crate::adapters::{Accepted, Mailbox};
 use crate::log::Logger;
 use crate::shell::Mail;
+use conn::{recv, reserve, sink, stream};
+use send::{Sent, Ways};
 
-/// How many messages wait each way before their sender waits (S6).
-const LINES: usize = 64;
-/// Bound on sending a graceful close frame on a stream whose peer stopped reading (S6).
-const CLOSE_WITHIN: Duration = Duration::from_secs(2);
-/// How long one outbound sealed frame may wait for send-buffer room before closing (S6).
-const WRITE_WITHIN: Duration = Duration::from_secs(30);
+/// How many opened records, and how many messages each way, wait before their sender waits (S6).
+const QUEUE: usize = 64;
 
 /// Where a served stream goes.
 pub(super) struct To {
     /// The shell's mailbox.
     pub mailbox: Mailbox,
+    /// The keeper, which reads a device's grant anew.
+    pub keeper: mpsc::Sender<KeeperMail>,
     /// The log.
     pub log: Logger,
+}
+
+/// The stream's `acp` channel, as the shell's client connection.
+struct Conn {
+    id: ChannelId,
+    /// The connection's input; gone once the device ended the channel.
+    to_core: Option<mpsc::Sender<io::Result<String>>>,
+    from_core: mpsc::Receiver<String>,
+}
+
+/// What one turn of the carrier came to.
+enum Step {
+    /// Go on.
+    Go,
+    /// Close the stream at once with this reason.
+    Close(Close),
+    /// The device was revoked.
+    Revoked,
+    /// The core let the connection go: the stream ends as it should.
+    Done,
+    /// The keeper closed the link.
+    Bye,
+    /// The device left: nothing more to say.
+    Over,
+}
+
+/// What woke the carrier.
+enum Woke {
+    Failed(bool),
+    Revoked(bool),
+    Order(Option<Order>),
+    Room(Option<mpsc::OwnedPermit<io::Result<String>>>),
+    Body(Option<Vec<u8>>),
+    Line(Option<String>),
+    Port(Option<ports::PortEvent>),
+}
+
+/// The one task that owns a served stream's channels.
+struct Carrier {
+    mailbox: Mailbox,
+    endpoint: Endpoint,
+    sealer: Sealer,
+    /// The device's grant, until its `acp` channel is the shell's.
+    grant: Option<DeviceGrant>,
+    conn: Option<Conn>,
+    /// The `terminals` channel this side opened at the first terminal frame
+    /// (`docs/channels.md`, "Services"): frames go there, beside the `acp` channel, so a key's
+    /// echo never waits behind a long answer.
+    terminals: Option<ChannelId>,
+    /// The device's `tcp` channels to this machine's ports.
+    ports: ports::Ports,
+    /// The device, whose grant a port's open reads anew.
+    device: DeviceId,
+    /// The keeper, which reads it.
+    keeper: mpsc::Sender<KeeperMail>,
+    /// Messages of the `acp` channel waiting for the core to take them.
+    inbound: VecDeque<Vec<u8>>,
+    bodies: mpsc::Receiver<Vec<u8>>,
+    ways: Ways,
 }
 
 /// Serves the stream until either end closes it.
@@ -51,52 +119,57 @@ pub(super) async fn serve(
     orders: mpsc::Receiver<Order>,
     to: To,
 ) {
-    let (sealer, opener) = served.channel.split();
-    let (to_core, from_browser) = mpsc::channel::<io::Result<String>>(LINES);
-    let (to_browser, from_core) = mpsc::channel::<String>(LINES);
-    let (revoke, revoked) = oneshot::channel();
-    let device = served.grant.device.to_string();
-    let accepted = Accepted {
-        lines: (Box::pin(sink(to_browser)), Box::pin(stream(from_browser))),
-        grant: served.grant,
-        ends_daemon: false,
-        revoke: Some(revoke),
-        listener: false,
-    };
-    if to.mailbox.send(Mail::Open(accepted)).await.is_err() {
-        return;
-    }
-    // An open's first handshake message carried the browser's first ACP message.
-    if let Some(first) = served.first {
-        let Ok(text) = String::from_utf8(first) else {
-            return close(&mut sender, Close::Failed, &to.log).await;
-        };
-        if to_core.send(Ok(text)).await.is_err() {
-            return;
-        }
-    }
+    let Served {
+        grant,
+        channel,
+        endpoint,
+        acp,
+    } = served;
+    let device = grant.device.clone();
+    let (sealer, opener) = channel.split();
+    let (to_bodies, bodies) = mpsc::channel(QUEUE);
     let (failed, failure) = oneshot::channel();
-    let reader = tokio::spawn(read(frames, held, opener, to_core, failed));
+    let reader = tokio::spawn(read(frames, held, opener, to_bodies, failed));
     let ways = Ways {
-        sealer,
-        from_core,
-        revoked,
-        device,
         failure,
+        revoked: None,
         orders,
+        device: grant.device.to_string(),
     };
-    write(&mut sender, ways, &to.log).await;
+    let mut carrier = Carrier {
+        mailbox: to.mailbox.clone(),
+        endpoint,
+        sealer,
+        grant: Some(grant),
+        conn: None,
+        terminals: None,
+        ports: ports::Ports::new(),
+        device,
+        keeper: to.keeper,
+        inbound: VecDeque::new(),
+        bodies,
+        ways,
+    };
+    let connected = match acp {
+        Some((id, first)) => {
+            carrier.inbound.extend(first);
+            carrier.connect(id).await
+        }
+        None => true,
+    };
+    if connected {
+        carrier.run(&mut sender, &to.log).await;
+    }
     reader.abort();
 }
 
-/// The browser's frames opened, in order, to the core; a frame that does not open (or is not
-/// UTF-8) says so on `failed` and ends this way. The browser leaving ends it too, and the core
-/// then hears the connection close.
+/// The device's frames opened, in order, to the carrier; a frame that does not open says so on
+/// `failed` and ends this way. The device leaving ends it too.
 async fn read(
     mut frames: StreamFrames,
     mut held: Held,
     mut opener: Opener,
-    to_core: mpsc::Sender<io::Result<String>>,
+    to_carrier: mpsc::Sender<Vec<u8>>,
     failed: oneshot::Sender<()>,
 ) {
     loop {
@@ -107,201 +180,154 @@ async fn read(
                 None => return,
             },
         };
-        let text = opener
-            .open(frame)
-            .ok()
-            .and_then(|body| String::from_utf8(body.into_vec()).ok());
-        let Some(text) = text else {
+        let Ok(body) = opener.open(frame) else {
             let _gone = failed.send(());
             return;
         };
-        if to_core.send(Ok(text)).await.is_err() {
+        if to_carrier.send(body.into_vec()).await.is_err() {
             return;
         }
     }
 }
 
-/// What the writing way listens to.
-struct Ways {
-    sealer: Sealer,
-    from_core: mpsc::Receiver<String>,
-    revoked: oneshot::Receiver<()>,
-    /// The device the stream is, for `access.log` when it is revoked.
-    device: String,
-    failure: oneshot::Receiver<()>,
-    orders: mpsc::Receiver<Order>,
-}
+impl Carrier {
+    /// Makes the `acp` channel `id` a client connection of the device for the shell.
+    async fn connect(&mut self, id: ChannelId) -> bool {
+        let Some(grant) = self.grant.take() else {
+            return false;
+        };
+        let (to_core, from_device) = mpsc::channel(QUEUE);
+        let (to_device, from_core) = mpsc::channel(QUEUE);
+        let (revoke, revoked) = oneshot::channel();
+        let accepted = Accepted {
+            lines: (Box::pin(sink(to_device)), Box::pin(stream(from_device))),
+            grant,
+            ends_daemon: false,
+            revoke: Some(revoke),
+            listener: false,
+        };
+        if self.mailbox.send(Mail::Open(accepted)).await.is_err() {
+            return false;
+        }
+        self.ways.revoked = Some(revoked);
+        self.conn = Some(Conn {
+            id,
+            to_core: Some(to_core),
+            from_core,
+        });
+        true
+    }
 
-/// The core's messages sealed, in order, to the browser, until something ends the stream.
-async fn write(sender: &mut StreamSender, mut ways: Ways, log: &Logger) {
-    let mut revoked_open = true;
-    loop {
-        tokio::select! {
-            // In this order, never by chance: the reading way says a frame did not open and
-            // then ends, which lets the core go and so ends `from_core` too. Both can be ready
-            // at once, and the failure is the cause: it closes `4400`, never the plain `1000`.
-            biased;
-            failed = &mut ways.failure => {
-                // `Ok`: a frame did not open. `Err`: the reading way ended, the browser gone.
-                if failed.is_ok() {
-                    close_now(sender, Close::Failed, log);
+    async fn run(&mut self, sender: &mut StreamSender, log: &Logger) {
+        loop {
+            let step = self.step().await;
+            let ended = match step {
+                Step::Go => false,
+                Step::Bye => {
+                    sender.close_now(1000, "");
+                    true
                 }
+                Step::Close(close) => {
+                    send::close_now(sender, close, log);
+                    true
+                }
+                Step::Revoked => {
+                    send::revoke(sender, &self.ways.device, log);
+                    true
+                }
+                Step::Done => {
+                    self.flush(sender, log).await;
+                    send::end(sender).await;
+                    true
+                }
+                Step::Over => true,
+            };
+            if ended || matches!(self.flush(sender, log).await, Sent::Over) {
                 return;
             }
-            revoked = &mut ways.revoked, if revoked_open => {
-                if revoked.is_ok() {
-                    log.access(&AccessEvent::Revoked {
-                        device: ways.device,
-                        reason: "link stream closed".to_owned(),
-                    });
-                    close_now(sender, Close::Revoked, log);
-                    return;
-                }
-                revoked_open = false;
-            }
-            order = ways.orders.recv() => match order {
-                Some(Order::Adopt) => {}
-                Some(Order::Close) | None => {
-                    sender.close_now(1000, "");
-                    return;
-                }
-            },
-            line = ways.from_core.recv() => {
-                let Some(text) = line else {
-                    // The core let the connection go: revoked if the adapters said so first.
-                    if revoked_open && ways.revoked.try_recv().is_ok() {
-                        log.access(&AccessEvent::Revoked {
-                            device: ways.device,
-                            reason: "link stream closed".to_owned(),
-                        });
-                        close_now(sender, Close::Revoked, log);
-                        return;
-                    }
-                    drop(tokio::time::timeout(CLOSE_WITHIN, sender.close(1000, "")).await);
-                    return;
-                };
-                let Ok(frame) = ways.sealer.seal(text.as_bytes()) else {
-                    close_now(sender, Close::Failed, log);
-                    return;
-                };
-                if !send_frame(sender, frame, &mut ways, &mut revoked_open, log).await {
-                    return;
-                }
+        }
+    }
+
+    /// Seals and sends every record ready.
+    async fn flush(&mut self, sender: &mut StreamSender, log: &Logger) -> Sent {
+        let Self {
+            endpoint,
+            sealer,
+            ways,
+            ..
+        } = self;
+        let sent = send::records(
+            sender,
+            sealer,
+            || endpoint.session().next_record(),
+            (ways, log),
+        )
+        .await;
+        self.ports_sent();
+        sent
+    }
+
+    /// Waits for the next thing to do and does it.
+    async fn step(&mut self) -> Step {
+        match self.woke().await {
+            Woke::Failed(true) => Step::Close(Close::Failed),
+            Woke::Failed(false) | Woke::Body(None) => Step::Over,
+            Woke::Revoked(true) => Step::Revoked,
+            Woke::Revoked(false) | Woke::Order(Some(Order::Adopt)) | Woke::Port(None) => Step::Go,
+            Woke::Order(Some(Order::Close) | None) => Step::Bye,
+            Woke::Room(permit) => self.hand_on(permit),
+            Woke::Body(Some(body)) => self.take(&body).await,
+            Woke::Line(Some(text)) => self.answer(&text),
+            Woke::Line(None) => self.core_gone(),
+            Woke::Port(Some(event)) => {
+                self.port_event(event);
+                Step::Go
             }
         }
     }
-}
 
-enum SendOutcome {
-    Sent,
-    Closed,
-    Failed,
-    Revoked,
-    OrderClose,
-    TimedOut,
-}
-
-/// Sends one sealed frame while still listening for decryption failure, revocation (`4403`),
-/// keeper shutdown (`Order::Close`), or write timeout (`WRITE_WITHIN`) so a non-reading peer
-/// never stalls revocation or leaks reader tasks (S1, S6).
-async fn send_frame(
-    sender: &mut StreamSender,
-    frame: Vec<u8>,
-    ways: &mut Ways,
-    revoked_open: &mut bool,
-    log: &Logger,
-) -> bool {
-    let outcome = race_send(sender, frame, ways, revoked_open).await;
-    match outcome {
-        SendOutcome::Sent => true,
-        SendOutcome::Closed => false,
-        SendOutcome::Failed => {
-            close_now(sender, Close::Failed, log);
-            false
-        }
-        SendOutcome::Revoked => {
-            log.access(&AccessEvent::Revoked {
-                device: ways.device.clone(),
-                reason: "link stream closed".to_owned(),
-            });
-            close_now(sender, Close::Revoked, log);
-            false
-        }
-        SendOutcome::OrderClose => {
-            sender.close_now(1000, "");
-            false
-        }
-        SendOutcome::TimedOut => {
-            sender.close_now(1001, "write timed out");
-            false
-        }
-    }
-}
-
-async fn race_send(
-    sender: &mut StreamSender,
-    frame: Vec<u8>,
-    ways: &mut Ways,
-    revoked_open: &mut bool,
-) -> SendOutcome {
-    let sending = sender.send(frame);
-    tokio::pin!(sending);
-    let timeout = tokio::time::sleep(WRITE_WITHIN);
-    tokio::pin!(timeout);
-    loop {
+    /// What comes first: the reader's failure, a revocation, the keeper's word, room in the
+    /// core's input for a waiting message, an opened record (none while a message waits), or the
+    /// core's answer.
+    async fn woke(&mut self) -> Woke {
+        let waiting = !self.inbound.is_empty();
+        let (to_core, from_core) = match self.conn.as_mut() {
+            Some(conn) => (conn.to_core.clone(), Some(&mut conn.from_core)),
+            None => (None, None),
+        };
         tokio::select! {
             biased;
-            failed = &mut ways.failure => {
-                return if failed.is_ok() { SendOutcome::Failed } else { SendOutcome::Closed };
-            }
-            revoked = &mut ways.revoked, if *revoked_open => {
-                if revoked.is_ok() {
-                    return SendOutcome::Revoked;
-                }
-                *revoked_open = false;
-            }
-            order = ways.orders.recv() => match order {
-                Some(Order::Adopt) => {}
-                Some(Order::Close) | None => return SendOutcome::OrderClose,
-            },
-            () = &mut timeout => return SendOutcome::TimedOut,
-            sent = &mut sending => {
-                return if sent.is_ok() { SendOutcome::Sent } else { SendOutcome::Closed };
-            }
+            failed = &mut self.ways.failure => Woke::Failed(failed.is_ok()),
+            revoked = send::revoked(&mut self.ways.revoked) => Woke::Revoked(revoked),
+            order = self.ways.orders.recv() => Woke::Order(order),
+            permit = reserve(to_core.as_ref()), if waiting => Woke::Room(permit),
+            body = self.bodies.recv(), if !waiting => Woke::Body(body),
+            line = recv(from_core) => Woke::Line(line),
+            event = self.ports.events.recv() => Woke::Port(event),
         }
     }
-}
 
-async fn close(sender: &mut StreamSender, close: Close, log: &Logger) {
-    let said = Log::new(Level::Info, "link.stream_closed")
-        .with("code", close.code())
-        .with("reason", close.reason());
-    log.write(&said);
-    drop(tokio::time::timeout(CLOSE_WITHIN, sender.close(close.code(), close.reason())).await);
-}
+    /// Gives the core the next message waiting for it.
+    fn hand_on(&mut self, permit: Option<mpsc::OwnedPermit<io::Result<String>>>) -> Step {
+        let Some(body) = self.inbound.pop_front() else {
+            return Step::Go;
+        };
+        let Ok(text) = String::from_utf8(body) else {
+            return Step::Close(Close::Failed);
+        };
+        if let Some(permit) = permit {
+            permit.send(Ok(text));
+        }
+        Step::Go
+    }
 
-fn close_now(sender: &mut StreamSender, close: Close, log: &Logger) {
-    let said = Log::new(Level::Info, "link.stream_closed")
-        .with("code", close.code())
-        .with("reason", close.reason());
-    log.write(&said);
-    sender.close_now(close.code(), close.reason());
-}
-
-/// The core's side of the outgoing way: each message the connection writes.
-fn sink(to_browser: mpsc::Sender<String>) -> impl Sink<String, Error = io::Error> + Send {
-    futures::sink::unfold(to_browser, |to_browser, line: String| async move {
-        to_browser
-            .send(line)
-            .await
-            .map_err(|_gone| io::Error::new(io::ErrorKind::BrokenPipe, "the stream closed"))?;
-        Ok::<_, io::Error>(to_browser)
-    })
-}
-
-/// The core's side of the incoming way: each opened message, ending when the browser leaves.
-fn stream(
-    mut from_browser: mpsc::Receiver<io::Result<String>>,
-) -> impl Stream<Item = io::Result<String>> + Send {
-    futures::stream::poll_fn(move |context| from_browser.poll_recv(context))
+    /// The core let the connection go: revoked when the adapters said so first.
+    fn core_gone(&mut self) -> Step {
+        let revoked = self
+            .ways
+            .revoked
+            .as_mut()
+            .is_some_and(|said| said.try_recv().is_ok());
+        if revoked { Step::Revoked } else { Step::Done }
+    }
 }

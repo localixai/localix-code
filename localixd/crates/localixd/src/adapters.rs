@@ -14,7 +14,9 @@ use tokio::task::JoinSet;
 
 mod client;
 mod harness;
+mod owed;
 mod revocations;
+mod tasks;
 mod terminals;
 mod wire;
 
@@ -258,25 +260,12 @@ impl Executor for Adapters {
                     let _ended_already = stop.send(());
                 }
             }
-            Effect::Store(ask, call) => self.store.call(ask, call).await,
-            Effect::Read(ask, call) => {
-                self.tasks.spawn(crate::reads::read(
-                    self.mailbox.clone(),
-                    self.files.clone(),
-                    self.catalog.clone(),
-                    self.itself.clone(),
-                    ask,
-                    call,
-                ));
+            Effect::Store(ask, call) => {
+                let wires = &mut self.wires;
+                self.store.call(ask, call, |input| wires.push(input)).await;
             }
-            Effect::Git(ask, call) => {
-                self.tasks.spawn(crate::git::git(
-                    self.mailbox.clone(),
-                    ask,
-                    self.git.clone(),
-                    call,
-                ));
-            }
+            Effect::Read(ask, call) => self.read(ask, call),
+            Effect::Git(ask, call) => self.git(ask, call),
             Effect::Watch(call) => self.watch.call(call).await,
             // Before `serve_git` nothing searches, so there is no listing to keep.
             Effect::Listing(call) => {
@@ -339,6 +328,15 @@ impl Executor for Adapters {
 
     fn made(&mut self) -> Option<Input> {
         self.wires.made()
+    }
+
+    async fn waiting(&mut self) -> Input {
+        loop {
+            tokio::select! {
+                input = self.store.answered() => return input,
+                () = self.terminals.flush() => {}
+            }
+        }
     }
 
     fn settled(&mut self) {

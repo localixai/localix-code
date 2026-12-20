@@ -240,13 +240,9 @@ impl Terminals {
         }
     }
 
-    /// `open`: bounded, its source read, then its folder's real path asked for.
+    /// `open`: bounded (`room.rs`), its source read, then its folder's real path asked for.
     pub(super) fn open(&mut self, world: &mut World, from: Caller, params: TerminalsOpenParams) {
-        let most = self.limits.open;
-        if self.open.len().saturating_add(self.opening) >= most {
-            let error = Error::internal_error().data(json!({
-                "reason": format!("at most {most} terminals are open at once: close one"),
-            }));
+        if let Err(error) = self.room(world) {
             return world.answer(from.conn, from.req, Err(error));
         }
         // A client on this machine signs in by its browser; one elsewhere by a code (`flows.rs`).

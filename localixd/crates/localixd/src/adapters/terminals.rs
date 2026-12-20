@@ -2,7 +2,11 @@
 //! no thread and no poll (E5). The core's calls reach a terminal's task through its bounded
 //! control channel; its program's process id, its output, and the process in front of it (with
 //! how the terminal takes typing) come back as mail, and a full mailbox holds the program's
-//! output back (S6). Closing drops the channel, which stops the program's group (SIGHUP, then SIGKILL);
+//! output back (S6). A call that finds the channel full (the task is waiting to hand on output)
+//! waits in a lane of the terminal's own: the typing in order, bounded, and only the newest size;
+//! the shell sends it on when the channel has room, while it waits for its next mail, so neither
+//! a keystroke nor a resize is lost and the shell never waits on a terminal (LXD-048).
+//! Closing drops the channel, which stops the program's group (SIGHUP, then SIGKILL);
 //! the daemon ending aborts the tasks, and each terminal's group goes with it (S3).
 
 use std::collections::BTreeMap;
@@ -24,12 +28,38 @@ use crate::shell::Mail;
 
 /// The calls kept for one terminal while its task is busy handing on output.
 const CONTROL: usize = 256;
+/// The most typing kept for one terminal while its channel is full: a paste far past any a person
+/// makes; past it the rest is dropped and said.
+const TYPED_MOST: usize = 1 << 20;
 
-/// Every open terminal's control channel.
+/// Every open terminal's control channel, and what waits for room in each.
 pub(super) struct TerminalsLink {
     mailbox: Mailbox,
     log: Logger,
     open: BTreeMap<TerminalId, mpsc::Sender<Control>>,
+    waiting: BTreeMap<TerminalId, Waiting>,
+}
+
+/// What waits for room in one terminal's channel: the typing in order, the newest size.
+#[derive(Default)]
+struct Waiting {
+    typed: Vec<u8>,
+    size: Option<Size>,
+}
+
+impl Waiting {
+    /// The next call to send: the typing first, as it was typed before any later size.
+    fn next(&mut self) -> Option<Control> {
+        if self.typed.is_empty() {
+            self.size.take().map(Control::Resize)
+        } else {
+            Some(Control::Input(std::mem::take(&mut self.typed)))
+        }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.typed.is_empty() && self.size.is_none()
+    }
 }
 
 /// A terminal's output, handed to the shell as mail.
@@ -65,39 +95,87 @@ impl TerminalsLink {
             mailbox,
             log,
             open: BTreeMap::new(),
+            waiting: BTreeMap::new(),
         }
     }
 
     /// Carries out one call of the core's. Never waits on a terminal's task: the shell's task
     /// would wait on one that waits on the shell's mailbox. A call that finds the channel full
-    /// is dropped and said in the log (S6).
+    /// waits in the terminal's lane ([`Self::flush`]).
     pub(super) fn call(&mut self, tasks: &mut JoinSet<()>, call: TerminalCall) {
         match call {
             TerminalCall::Open(open) => self.open(tasks, *open),
             TerminalCall::Input(id, bytes) => self.send(&id, Control::Input(bytes.into_vec())),
             TerminalCall::Resize(id, size) => self.send(&id, Control::Resize(size_of(size))),
             // Its channel dropped is its close, whatever is queued before it.
-            TerminalCall::Close(id) => drop(self.open.remove(&id)),
+            TerminalCall::Close(id) => {
+                self.open.remove(&id);
+                self.waiting.remove(&id);
+            }
         }
     }
 
     /// The core heard a terminal's end: its channel is let go.
     pub(super) fn gone(&mut self, id: &TerminalId) {
         self.open.remove(id);
+        self.waiting.remove(id);
     }
 
     /// Drops every open terminal's control channel on shutdown so each PTY begins closing (S3).
     pub(super) fn close_all(&mut self) {
         self.open.clear();
+        self.waiting.clear();
     }
 
-    fn send(&self, id: &TerminalId, control: Control) {
+    /// Sends `control` now, or keeps it in the terminal's lane behind what already waits there.
+    fn send(&mut self, id: &TerminalId, control: Control) {
         let Some(sender) = self.open.get(id) else {
             return;
         };
-        if sender.try_send(control).is_err() {
-            let line = Log::new(Level::Warn, "terminal.call_dropped").with("terminal", id.as_str());
-            self.log.write(&line);
+        let control = match self.waiting.get(id) {
+            Some(_) => control,
+            None => match sender.try_send(control) {
+                Ok(()) | Err(mpsc::error::TrySendError::Closed(_)) => return,
+                Err(mpsc::error::TrySendError::Full(control)) => control,
+            },
+        };
+        let waiting = self.waiting.entry(id.clone()).or_default();
+        match control {
+            Control::Input(bytes) if waiting.typed.len() + bytes.len() > TYPED_MOST => {
+                let line = Log::new(Level::Warn, "terminal.typing_dropped")
+                    .with("terminal", id.as_str())
+                    .with("bytes", bytes.len());
+                self.log.write(&line);
+            }
+            Control::Input(bytes) => waiting.typed.extend_from_slice(&bytes),
+            Control::Resize(size) => waiting.size = Some(size),
+            Control::Close => {}
+        }
+    }
+
+    /// Waits until a terminal whose lane holds something has room, and sends it its next call;
+    /// pending while no lane holds anything. Safe to drop at any await: a call is taken out of
+    /// its lane only once its room is held.
+    pub(super) async fn flush(&mut self) {
+        let ready: Vec<_> = self
+            .waiting
+            .keys()
+            .filter_map(|id| Some((id.clone(), self.open.get(id)?.clone())))
+            .map(|(id, sender)| Box::pin(async move { (id, sender.reserve_owned().await) }))
+            .collect();
+        if ready.is_empty() {
+            return std::future::pending().await;
+        }
+        let ((id, room), _, _) = futures::future::select_all(ready).await;
+        let Some(waiting) = self.waiting.get_mut(&id) else {
+            return;
+        };
+        match (room, waiting.next()) {
+            (Ok(room), Some(control)) => drop(room.send(control)),
+            (Err(_), _) | (Ok(_), None) => {}
+        }
+        if self.waiting.get(&id).is_some_and(Waiting::is_empty) {
+            self.waiting.remove(&id);
         }
     }
 
@@ -190,3 +268,6 @@ fn ended_of(exit: Exit) -> Ended {
         stopped: false,
     }
 }
+
+#[cfg(test)]
+mod tests;

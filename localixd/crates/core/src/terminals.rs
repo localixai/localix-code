@@ -15,7 +15,8 @@
 //! decided here, against the terminal's own need, for every device but the one that opened it;
 //! a harness's sign-in is reached by the connection that opened it alone, and ends with it
 //! (`alone.rs`). A connection going away otherwise only stops viewing (D6). Everything is bounded (S6): [`TERMINALS`]
-//! open at once, each screen's history by the engine, what one `input` carries by the contract.
+//! running at once, an ended one let go of for a new one (`room.rs`), each screen's history by
+//! the engine, what one `input` carries by the contract.
 
 mod alone;
 mod call;
@@ -28,6 +29,7 @@ mod reached;
 mod reads;
 mod records;
 mod regrant;
+mod room;
 mod said;
 mod screen;
 mod settle;
@@ -68,7 +70,8 @@ use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
 use crate::{ConnId, HarnessConn, Level, Log, World};
 use localixd_vt::Engine;
 
-/// The most terminals open at once, those still opening counted, unless `daemon.toml` says.
+/// The most terminals running at once, those still opening or being closed counted, unless
+/// `daemon.toml` says; one whose program ended holds no place (`room.rs`).
 pub const TERMINALS: usize = 16;
 /// The rows of history each terminal keeps above its screen, unless `daemon.toml` says.
 pub const HISTORY_LINES: usize = 10_000;
@@ -116,11 +119,11 @@ pub struct Opening {
     restored: Option<Vec<u8>>,
 }
 
-/// How many terminals may be open at once and how much history each keeps (S6): the
+/// How many terminals may run at once and how much history each keeps (S6): the
 /// daemon's own, or what `daemon.toml`'s `[terminals]` says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TerminalLimits {
-    /// Open at once, those still opening counted.
+    /// Running at once, those still opening or being closed counted (`room.rs`).
     pub open: usize,
     /// Rows of history above each screen.
     pub history_lines: usize,
@@ -141,7 +144,7 @@ impl Default for TerminalLimits {
 /// The terminals family's machine.
 #[derive(Debug, Default)]
 pub struct Terminals {
-    /// The open terminals, oldest first; at most `limits.open`.
+    /// The open terminals, oldest first; at most `limits.open`, ended ones counted.
     open: Vec<Terminal>,
     /// How many may be open, and the history each keeps.
     limits: TerminalLimits,
@@ -187,7 +190,7 @@ impl Terminals {
         self.home = home;
     }
 
-    /// How many terminals are open, those being closed counted.
+    /// How many terminals are kept, those being closed and those ended counted.
     #[must_use]
     pub fn count(&self) -> usize {
         self.open.len()

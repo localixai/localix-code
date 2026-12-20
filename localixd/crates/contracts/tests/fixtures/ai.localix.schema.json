@@ -237,7 +237,7 @@
       "_ai.localix/terminals/open": {
         "request": "#/$defs/TerminalsOpenParams",
         "result": "#/$defs/TerminalsOpenResult",
-        "description": "Opens a terminal: a program in a pseudo-terminal of its own on the daemon's machine, run from literal argv (never a shell, but the shell source) with the base environment, the harness definition's variables and the terminal's own (TERM=xterm-256color, COLORTERM=truecolor, CLICOLOR=1, TERM_PROGRAM, TERM_PROGRAM_VERSION; NO_COLOR, FORCE_COLOR and CLICOLOR_FORCE taken out; a LANG where the system gives none and the environment names no locale), in cwd (absolute, a folder that exists, not the daemon's own: -32602 otherwise); a sign-in method's program may name none and runs in its harness's home. What it needs is its source's: a harness without a terminal command, a sign-in method that is not a terminal one, or a harness that has not said its methods yet, is -32602 with the reason. A terminal sign-in method is run this way, source { \"kind\": \"signIn\", \"harnessId\", \"methodId\" }; a zero exit status is a sign-in made. A shell source with a command runs that command line as the system's plain shell runs one (sh -c), the terminal ending with it; env (shell only) is the program's whole environment in place of the base set; restore is the text of an earlier screen, shown faint before the program's first output. The daemon keeps the terminal's screen and its history; the opener is attached and sent a full _ai.localix/terminals/frame after the answer. At most 16 terminals are open at once."
+        "description": "Opens a terminal: a program in a pseudo-terminal of its own on the daemon's machine, run from literal argv (never a shell, but the shell source) with the base environment, the harness definition's variables and the terminal's own (TERM=xterm-256color, COLORTERM=truecolor, CLICOLOR=1, TERM_PROGRAM, TERM_PROGRAM_VERSION; NO_COLOR, FORCE_COLOR and CLICOLOR_FORCE taken out; a LANG where the system gives none and the environment names no locale), in cwd (absolute, a folder that exists, not the daemon's own: -32602 otherwise); a sign-in method's program may name none and runs in its harness's home. What it needs is its source's: a harness without a terminal command, a sign-in method that is not a terminal one, or a harness that has not said its methods yet, is -32602 with the reason. A terminal sign-in method is run this way, source { \"kind\": \"signIn\", \"harnessId\", \"methodId\" }; a zero exit status is a sign-in made. A shell source with a command runs that command line as the system's plain shell runs one (sh -c), the terminal ending with it; env (shell only) is the program's whole environment in place of the base set; restore is the text of an earlier screen, shown faint before the program's first output. The daemon keeps the terminal's screen and its history; the opener is attached and sent a full _ai.localix/terminals/frame after the answer. At most 16 terminals run at once (daemon.toml's [terminals] open); one more is refused with -32015, how many may run and why. A terminal whose program ended holds no place: the oldest ended one is let go of when a new one needs its place, told _ai.localix/terminals/exited with closed."
       },
       "_ai.localix/terminals/list": {
         "request": "#/$defs/TerminalsListParams",
@@ -960,6 +960,12 @@
       "message": "using the computer was refused",
       "data": {
         "$ref": "#/$defs/ComputerRefusal"
+      }
+    },
+    "-32015": {
+      "message": "as many terminals run as may run at once",
+      "data": {
+        "$ref": "#/$defs/TerminalsFull"
       }
     }
   },
@@ -6218,7 +6224,7 @@
         "closed": {
           "type": "boolean",
           "const": true,
-          "description": "`true` when it ended because a client closed it (`terminals/close`): the end was asked for, so neither a code nor a signal is told, and it is gone. Absent otherwise."
+          "description": "`true` when it is gone: it ended because a client closed it (`terminals/close`), the end asked for, or it had ended before and the daemon let go of it to make room for a new terminal; neither a code nor a signal is told. Absent otherwise."
         }
       },
       "required": ["terminalId"],
@@ -6541,6 +6547,23 @@
       "required": ["terminalId"],
       "x-side": "agent",
       "x-method": "_ai.localix/terminals/open"
+    },
+    "TerminalsFull": {
+      "description": "Why a terminal was not opened: as many run as may run at once. A terminal whose program ended holds no place.",
+      "type": "object",
+      "properties": {
+        "most": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "How many terminals may run at once (`daemon.toml`'s `[terminals] open`)."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Why, in words a person reads, with what to do: close one."
+        }
+      },
+      "required": ["most", "reason"]
     },
     "TerminalsResizeParams": {
       "type": "object",

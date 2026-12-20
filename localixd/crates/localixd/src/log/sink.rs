@@ -1,6 +1,8 @@
 //! Bounded single-writer background sink for `daemon.log` and `access.log` (P2, S6): owns the
 //! `Appender` exclusively on one thread so rotation never races across tasks and `daemon.log`
-//! appends never stall the shell task on disk I/O.
+//! appends never stall the shell task on disk I/O. Writing never waits, `access.log`'s lines
+//! included (LXD-048): one queue keeps them in order, and a reader that must see every line
+//! written so far (the log's tail, the process's exit) flushes first, off the async threads.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -15,7 +17,6 @@ const FLUSH_WITHIN: Duration = Duration::from_millis(500);
 
 enum LogMsg {
     Line(Vec<u8>),
-    WriteSync(Vec<u8>, mpsc::SyncSender<()>),
     Flush(mpsc::SyncSender<()>),
 }
 
@@ -36,10 +37,6 @@ impl LogSink {
                 while let Ok(msg) = rx.recv() {
                     match msg {
                         LogMsg::Line(bytes) => drop(appender.append(&bytes)),
-                        LogMsg::WriteSync(bytes, done) => {
-                            drop(appender.append(&bytes));
-                            let _sent = done.send(());
-                        }
                         LogMsg::Flush(done) => {
                             let _sent = done.send(());
                         }
@@ -56,13 +53,6 @@ impl LogSink {
     pub(super) fn write(&self, bytes: Vec<u8>) {
         // Full disk or stalled I/O: the line is dropped rather than stalling the daemon.
         drop(self.tx.try_send(LogMsg::Line(bytes)));
-    }
-
-    pub(super) fn write_sync(&self, bytes: Vec<u8>) {
-        let (done, waited) = mpsc::sync_channel(1);
-        if self.tx.try_send(LogMsg::WriteSync(bytes, done)).is_ok() {
-            let _waited = waited.recv_timeout(FLUSH_WITHIN);
-        }
     }
 
     pub(super) fn flush(&self) {

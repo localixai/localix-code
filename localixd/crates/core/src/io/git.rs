@@ -128,6 +128,15 @@ pub enum GitAnswer {
     Ended(Result<GitDone, GitFailure>),
 }
 
+impl GitAnswer {
+    /// The answer of a git run that ended before it said anything (its task panicked or was
+    /// stopped), so the request that waits on it is answered rather than held (LXD-048).
+    #[must_use]
+    pub fn failed(why: &str) -> Self {
+        Self::Ended(Err(GitFailure::Failed(why.to_owned())))
+    }
+}
+
 /// What a git call ended with, one per kind of answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GitDone {

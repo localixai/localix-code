@@ -1,0 +1,117 @@
+//! A port of the machine seen from a paired browser (`docs/channels.md`, "Ports"): refused `403`
+//! while the device may not run a shell here; once the person allows it (the files read at the
+//! open, S1), the browser opens a `tcp` channel to a server listening on the machine's loopback,
+//! its bytes reach the server and the server's come back, both ends close; a port with nothing on
+//! it is refused `502`, a port number that is no port `400`.
+
+use std::io::{Read as _, Write as _};
+use std::net::TcpListener;
+
+use crate::rig::{Rig, ran_ok};
+use localixd_channels::Heard;
+use localixd_conformance::{Failure, Outcome, ensure};
+
+/// A listener on the machine's loopback; its port.
+fn listening() -> Result<(TcpListener, u16), Failure> {
+    let listener =
+        TcpListener::bind("127.0.0.1:0").map_err(|error| Failure(format!("bind: {error}")))?;
+    let port = listener
+        .local_addr()
+        .map_err(|error| Failure(format!("address: {error}")))?
+        .port();
+    Ok((listener, port))
+}
+
+/// Waits until the daemon told the browser its grant allows the shell.
+fn granted_the_shell(web: &mut crate::browser::Session) -> Outcome {
+    for _ in 0..100 {
+        let changed = web.told("_ai.localix/access/changed")?;
+        if changed["access"]["decisions"]["terminals.shell"] == "allow" {
+            return Ok(());
+        }
+    }
+    Err(Failure("the browser was never granted the shell".into()))
+}
+
+/// A port with nothing on it: bound, then let go.
+fn free_port() -> Result<u16, Failure> {
+    let listener =
+        TcpListener::bind("127.0.0.1:0").map_err(|error| Failure(format!("bind: {error}")))?;
+    listener
+        .local_addr()
+        .map(|address| address.port())
+        .map_err(|error| Failure(format!("address: {error}")))
+}
+
+pub(crate) fn link_a_browser_reaches_a_port_of_the_machine(rig: &mut Rig) -> Outcome {
+    let (_browser, mut web) = rig.paired()?;
+    let (listener, port) = listening()?;
+    let io = |what: &str| {
+        let what = what.to_owned();
+        move |error: std::io::Error| Failure(format!("{what}: {error}"))
+    };
+
+    let early = web.open_port(port)?;
+    let said = web.stream_said()?;
+    ensure(
+        matches!(&said, Heard::Closed(id, 403, _) if *id == early),
+        || format!("a device that may not run a shell: {said:?}"),
+    )?;
+    let device = web.device().ok_or_else(|| Failure("no device".into()))?;
+    ran_ok(
+        &rig.command(&["devices", "allow", &device, "terminals.shell"])?,
+        "devices allow",
+    )?;
+    granted_the_shell(&mut web)?;
+
+    let id = web.open_port(port)?;
+    let said = web.stream_said()?;
+    ensure(said == Heard::Accepted(id), || format!("open: {said:?}"))?;
+    let (mut socket, _) = listener.accept().map_err(io("accept"))?;
+
+    // The browser's bytes reach the server whole, and its end ends the server's reading.
+    let page = b"GET / HTTP/1.1\r\nhost: localhost\r\n\r\n".repeat(2000);
+    web.send_bytes(id, &page)?;
+    web.end_stream(id)?;
+    let mut heard = Vec::new();
+    socket
+        .read_to_end(&mut heard)
+        .map_err(io("the server reads"))?;
+    ensure(heard == page, || {
+        format!("the server heard {} of {} bytes", heard.len(), page.len())
+    })?;
+
+    // The server's answer, larger than a channel's window, comes back whole, then its end.
+    let answer = page.to_ascii_uppercase().repeat(5);
+    socket.write_all(&answer).map_err(io("the server writes"))?;
+    drop(socket);
+    let mut back = Vec::new();
+    loop {
+        match web.stream_said()? {
+            Heard::Bytes(from, bytes) if from == id => back.extend(bytes),
+            Heard::Done(from) if from == id => break,
+            other @ (Heard::Line(_)
+            | Heard::Ended
+            | Heard::Accepted(_)
+            | Heard::Bytes(..)
+            | Heard::Done(_)
+            | Heard::Closed(..)) => return Err(Failure(format!("on the port: {other:?}"))),
+        }
+    }
+    ensure(back == answer, || {
+        format!("the answer: {} bytes of {}", back.len(), answer.len())
+    })?;
+
+    let nothing = web.open_port(free_port()?)?;
+    let said = web.stream_said()?;
+    ensure(
+        matches!(&said, Heard::Closed(id, 502, _) if *id == nothing),
+        || format!("a port with nothing on it: {said:?}"),
+    )?;
+    let bad = web.open_stream_raw("tcp", br#"{"port":0}"#)?;
+    let said = web.stream_said()?;
+    ensure(
+        matches!(&said, Heard::Closed(id, 400, _) if *id == bad),
+        || format!("port 0: {said:?}"),
+    )
+}

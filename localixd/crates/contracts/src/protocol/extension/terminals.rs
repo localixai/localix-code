@@ -7,7 +7,7 @@ use super::super::{DONE, Support, done};
 pub(super) const TERMINALS: &[(&str, Support)] = &[
     (
         "_ai.localix/terminals/open",
-        done("a PTY of its own, literal argv; at most `TERMINALS` open"),
+        done("a PTY of its own, literal argv; at most `TERMINALS` running (`-32015`)"),
     ),
     (
         "_ai.localix/terminals/list",

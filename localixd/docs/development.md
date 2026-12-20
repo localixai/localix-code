@@ -14,6 +14,7 @@ crates/
   link         1  the link to the relay as a state machine: dials, backoff, silence, spares
   account      1  the Localix Account sign-in as a state machine: OIDC, PKCE, device grant, renewal
   e2e          1  Noise IK and XXpsk3, sealed frames, pairing codes, fingerprints, the device key
+  channels     1  many channels in one end-to-end stream: frames, credit, records' order, messages
   trust        1  the account's trust log: entries, their rule, sync and standing; the enrolment's code
   files        1  paths kept inside a root, search ranking, watch folding, session-file lines
   git          1  what to ask git and what its answers mean

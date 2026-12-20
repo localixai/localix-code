@@ -38,6 +38,17 @@ impl Keeper {
                     drop(reply.send(found));
                 });
             }
+            Ask::Grant { device, reply } => {
+                let (home, env) = (self.home.clone(), self.env.clone());
+                tokio::spawn(async move {
+                    let read = blocking(move || {
+                        crate::devices::read_view(&home, &env).map_err(|error| error.to_string())
+                    });
+                    let read = tokio::time::timeout(READ_WITHIN, read).await;
+                    let grant = (read.ok().and_then(Result::ok)).and_then(|v| v.admitted(&device));
+                    drop(reply.send(grant));
+                });
+            }
             Ask::Invite { nameplate, reply } => {
                 let taken = self.invites.take(&nameplate, files::unix_millis());
                 if taken.is_some() {

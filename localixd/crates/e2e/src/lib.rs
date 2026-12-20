@@ -44,7 +44,9 @@ pub use codec::{Body, COMPRESS_FROM, FLAG_DEFLATE};
 pub use dh::KEY_BYTES;
 pub use error::{E2eError, Failure};
 pub use fingerprint::Fingerprint;
-pub use frame::{FrameChannel, FrameOptions, MAX_BODY_BYTES, Opener, REKEY_EVERY, Sealer};
+pub use frame::{
+    FrameChannel, FrameOptions, MAX_BODY_BYTES, Opener, RECORD_BODY_BYTES, REKEY_EVERY, Sealer,
+};
 pub use handshake::{MAX_HANDSHAKE_MESSAGE, Pattern, Session, Start};
 pub use keys::{KeyPair, PKCS8_BYTES, PublicKey, random};
 pub use pairing::{

@@ -203,7 +203,7 @@ async fn changes(fast: &mut Client, report: &mut Report, mut told: usize) {
 /// One run with `stalled` clients that stop reading after `initialize`.
 async fn scenario(stalled: usize) -> Report {
     let (post, mailbox) = mpsc::channel(MAILBOX);
-    let store = StoreLink::start(SqliteStore::open_in_memory().unwrap(), post.clone());
+    let store = StoreLink::start(SqliteStore::open_in_memory().unwrap());
     let mut adapters = Adapters::new(post.clone(), store, Logger::from_env(Some("off")));
     let shell = tokio::spawn(async move {
         shell::run(Core::new(boot(7)), mailbox, &mut adapters).await;

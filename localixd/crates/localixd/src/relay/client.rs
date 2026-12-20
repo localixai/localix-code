@@ -212,18 +212,18 @@ impl Machines {
                 .await
                 .map_err(|unreached| unreached.words(&device))?;
             let keys = (self.identity.as_ref(), &key);
-            let channel = pipe::open(
+            let reached = pipe::open(
                 (&mut socket.0, &mut socket.1),
                 keys,
                 (&first, (!self.by_account()).then_some(&self.trust)),
                 &device,
             )
             .await?;
-            Ok::<_, String>((socket, channel))
+            Ok::<_, String>((socket, reached))
         };
         match tokio::time::timeout(CARRY_WITHIN, opened).await {
-            Ok(Ok((socket, channel))) => {
-                pipe::carry((to_client, from_client), socket, channel).await;
+            Ok(Ok((socket, reached))) => {
+                pipe::carry((to_client, from_client), socket, reached).await;
             }
             Ok(Err(words)) => pipe::refuse(&mut to_client, &first, &words).await,
             Err(_late) => {

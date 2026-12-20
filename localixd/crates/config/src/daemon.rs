@@ -19,7 +19,7 @@
 //! learn = true                  # ask each agent its models, modes and commands (the default)
 //!
 //! [terminals]
-//! open = 16                     # terminals open at once (the default)
+//! open = 16                     # terminals running at once (the default)
 //! history_lines = 10000         # rows of history each keeps (the default)
 //! history_mib = 16              # and the most memory that history takes (the default)
 //!

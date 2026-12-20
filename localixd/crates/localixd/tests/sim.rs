@@ -62,6 +62,11 @@ impl Executor for Fake {
         self.made.pop_front()
     }
 
+    /// The fake world answers through the mailbox alone.
+    async fn waiting(&mut self) -> Input {
+        std::future::pending().await
+    }
+
     fn heard(&mut self, input: &Input) {
         self.world.log_mut().trace.push(format!("{input:?}"));
         if let Input::Client(conn, ClientEvent::Closed) = input {

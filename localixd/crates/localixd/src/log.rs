@@ -154,7 +154,7 @@ impl Logger {
     /// Appends an access event to `access.log`, when this logger keeps it.
     pub fn access(&self, event: &AccessEvent) {
         if let (Some(access), Some(at)) = (self.access, now()) {
-            access.write_sync(event.line(&at).into_bytes());
+            access.write(event.line(&at).into_bytes());
         }
     }
 }

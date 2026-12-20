@@ -9448,7 +9448,7 @@ export type TerminalsExitedNotification = {
   terminalId: string;
   code?: number;
   signal?: number;
-  /** `true` when it ended because a client closed it (`terminals/close`): the end was asked for, so neither a code nor a signal is told, and it is gone. Absent otherwise. */
+  /** `true` when it is gone: it ended because a client closed it (`terminals/close`), the end asked for, or it had ended before and the daemon let go of it to make room for a new terminal; neither a code nor a signal is told. Absent otherwise. */
   closed?: true;
   [key: string]: unknown;
 };
@@ -9567,6 +9567,17 @@ export type TerminalsOpenResult = {
   _meta?: {
     [key: string]: unknown;
   };
+  [key: string]: unknown;
+};
+
+/**
+ * Why a terminal was not opened: as many run as may run at once. A terminal whose program ended holds no place.
+ */
+export type TerminalsFull = {
+  /** How many terminals may run at once (`daemon.toml`'s `[terminals] open`). */
+  most: number;
+  /** Why, in words a person reads, with what to do: close one. */
+  reason: string;
   [key: string]: unknown;
 };
 

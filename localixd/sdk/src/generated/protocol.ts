@@ -471,7 +471,7 @@ export interface AgentRequests {
    */
   "_ai.localix/devices/set": { params: T.DevicesSetParams; result: T.DevicesSetResult };
   /**
-   * Opens a terminal: a program in a pseudo-terminal of its own on the daemon's machine, run from literal argv (never a shell, but the shell source) with the base environment, the harness definition's variables and the terminal's own (TERM=xterm-256color, COLORTERM=truecolor, CLICOLOR=1, TERM_PROGRAM, TERM_PROGRAM_VERSION; NO_COLOR, FORCE_COLOR and CLICOLOR_FORCE taken out; a LANG where the system gives none and the environment names no locale), in cwd (absolute, a folder that exists, not the daemon's own: -32602 otherwise); a sign-in method's program may name none and runs in its harness's home. What it needs is its source's: a harness without a terminal command, a sign-in method that is not a terminal one, or a harness that has not said its methods yet, is -32602 with the reason. A terminal sign-in method is run this way, source { "kind": "signIn", "harnessId", "methodId" }; a zero exit status is a sign-in made. A shell source with a command runs that command line as the system's plain shell runs one (sh -c), the terminal ending with it; env (shell only) is the program's whole environment in place of the base set; restore is the text of an earlier screen, shown faint before the program's first output. The daemon keeps the terminal's screen and its history; the opener is attached and sent a full _ai.localix/terminals/frame after the answer. At most 16 terminals are open at once.
+   * Opens a terminal: a program in a pseudo-terminal of its own on the daemon's machine, run from literal argv (never a shell, but the shell source) with the base environment, the harness definition's variables and the terminal's own (TERM=xterm-256color, COLORTERM=truecolor, CLICOLOR=1, TERM_PROGRAM, TERM_PROGRAM_VERSION; NO_COLOR, FORCE_COLOR and CLICOLOR_FORCE taken out; a LANG where the system gives none and the environment names no locale), in cwd (absolute, a folder that exists, not the daemon's own: -32602 otherwise); a sign-in method's program may name none and runs in its harness's home. What it needs is its source's: a harness without a terminal command, a sign-in method that is not a terminal one, or a harness that has not said its methods yet, is -32602 with the reason. A terminal sign-in method is run this way, source { "kind": "signIn", "harnessId", "methodId" }; a zero exit status is a sign-in made. A shell source with a command runs that command line as the system's plain shell runs one (sh -c), the terminal ending with it; env (shell only) is the program's whole environment in place of the base set; restore is the text of an earlier screen, shown faint before the program's first output. The daemon keeps the terminal's screen and its history; the opener is attached and sent a full _ai.localix/terminals/frame after the answer. At most 16 terminals run at once (daemon.toml's [terminals] open); one more is refused with -32015, how many may run and why. A terminal whose program ended holds no place: the oldest ended one is let go of when a new one needs its place, told _ai.localix/terminals/exited with closed.
    */
   "_ai.localix/terminals/open": { params: T.TerminalsOpenParams; result: T.TerminalsOpenResult };
   /**
@@ -1178,6 +1178,10 @@ export interface ProtocolErrorData {
    * using the computer was refused
    */
   "-32014": T.ComputerRefusal;
+  /**
+   * as many terminals run as may run at once
+   */
+  "-32015": T.TerminalsFull;
 }
 
 /** An error the protocol defines, by its code. */
@@ -1186,7 +1190,8 @@ export type ProtocolError =
   | { code: -32011; message: string; data: T.GitRefusal }
   | { code: -32012; message: string; data: T.BrowserRefusal }
   | { code: -32013; message: string; data: T.WorkConflict }
-  | { code: -32014; message: string; data: T.ComputerRefusal };
+  | { code: -32014; message: string; data: T.ComputerRefusal }
+  | { code: -32015; message: string; data: T.TerminalsFull };
 
 /** The message each error code of the protocol is sent with. */
 export const errorMessages = {
@@ -1195,6 +1200,7 @@ export const errorMessages = {
   "-32012": "no connection serves the machine's browser",
   "-32013": "the task changed since it was read",
   "-32014": "using the computer was refused",
+  "-32015": "as many terminals run as may run at once",
 } as const;
 
 /**

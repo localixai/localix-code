@@ -1,0 +1,21 @@
+[package]
+name = "localixd-channels"
+description = "localix-channels/1: many channels in one end-to-end encrypted stream, sans-IO"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# A `messages` channel's bodies of 1 KiB or more are deflate-raw when smaller (R2's pure
+# vendors, as e2e took it for its frames before).
+miniz_oxide.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

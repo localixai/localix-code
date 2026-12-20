@@ -12,7 +12,7 @@
 use std::num::NonZeroU64;
 
 use crate::cipher::{CipherState, TAG_BYTES};
-use crate::codec::{Body, Deflater, Inflater};
+use crate::codec::{Body, COMPRESS_FROM, Deflater, Inflater, plain};
 use crate::error::{E2eError, Failure};
 
 /// The largest body, before compression: a frame of it, flags and tag included, is exactly the
@@ -29,6 +29,7 @@ pub const REKEY_EVERY: NonZeroU64 = match NonZeroU64::new(1 << 20) {
 pub struct FrameOptions {
     max_body_bytes: usize,
     rekey_every: NonZeroU64,
+    deflate: bool,
 }
 
 impl Default for FrameOptions {
@@ -36,11 +37,28 @@ impl Default for FrameOptions {
         Self {
             max_body_bytes: MAX_BODY_BYTES,
             rekey_every: REKEY_EVERY,
+            deflate: true,
         }
     }
 }
 
+/// The largest body of a record of channels (`docs/channels.md`, "Records"): a sealed frame of at
+/// most 65 536 bytes, its tag and flags taken out.
+pub const RECORD_BODY_BYTES: usize = 65_536 - 1 - TAG_BYTES;
+
 impl FrameOptions {
+    /// The options of a stream of channels' records: bodies of at most [`RECORD_BODY_BYTES`],
+    /// never deflated here (a `messages` channel deflates its own bodies), so no compressor is
+    /// ever made for the stream.
+    #[must_use]
+    pub const fn records() -> Self {
+        Self {
+            max_body_bytes: RECORD_BODY_BYTES,
+            rekey_every: REKEY_EVERY,
+            deflate: false,
+        }
+    }
+
     /// The largest body a seal takes and an open inflates to.
     #[must_use]
     pub const fn with_max_body_bytes(self, max_body_bytes: usize) -> Self {
@@ -91,7 +109,8 @@ fn rekey_due(cipher: &mut CipherState, every: NonZeroU64) -> Result<(), E2eError
 #[derive(Debug)]
 pub struct Sealer {
     cipher: CipherState,
-    deflater: Deflater,
+    /// Made at the first body worth deflating: its tables are large, and most streams send none.
+    deflater: Option<Deflater>,
     options: FrameOptions,
     ended: Ended,
 }
@@ -102,7 +121,7 @@ impl Sealer {
     pub fn new(cipher: CipherState, options: FrameOptions) -> Self {
         Self {
             cipher,
-            deflater: Deflater::new(),
+            deflater: None,
             options,
             ended: Ended::default(),
         }
@@ -123,7 +142,13 @@ impl Sealer {
         if body.len() > self.options.max_body_bytes {
             return Err(E2eError::TooLarge("a body is over the limit"));
         }
-        let mut frame = self.deflater.encode(body, TAG_BYTES);
+        let mut frame = if self.options.deflate && body.len() >= COMPRESS_FROM {
+            self.deflater
+                .get_or_insert_with(Deflater::new)
+                .encode(body, TAG_BYTES)
+        } else {
+            plain(body, TAG_BYTES)
+        };
         self.cipher.encrypt(&mut frame)?;
         rekey_due(&mut self.cipher, self.options.rekey_every)?;
         Ok(frame)

@@ -132,7 +132,7 @@ fn local(head: &Head, way: Way) -> Decision {
     if head.method() == "GET" && head.is_upgrade() && speaks {
         Decision::Local
     } else {
-        let said = "a WebSocket upgrade under localix-relay.v1 is needed";
+        let said = "a WebSocket upgrade under localix-relay.v2 is needed";
         Decision::Answer(Response::text(426, said))
     }
 }

@@ -2524,6 +2524,7 @@ Error answers are JSON-RPC errors with ACP's codes; a v1 client gets the same co
 | `-32012` | no connection serves the machine's browser (`data`: `BrowserRefusal`)                                      |
 | `-32013` | a task changed since the revision a change gave (`data`: `WorkConflict`)                                   |
 | `-32014` | using the computer was refused (`data`: `ComputerRefusal`, its `reason`)                                   |
+| `-32015` | a terminal not opened: as many run as may run at once (`data`: `TerminalsFull`)                            |
 | `-32022` | `initialize` asked for a version the daemon does not speak (`data.supported`)                              |
 | `-32800` | the request was cancelled                                                                                  |
 
@@ -2533,6 +2534,10 @@ Error answers are JSON-RPC errors with ACP's codes; a v1 client gets the same co
 
 ```json localix BrowserRefusal
 { "reason": "no_browser" }
+```
+
+```json localix TerminalsFull
+{ "most": 16, "reason": "at most 16 terminals may run at once: close one, then open another" }
 ```
 
 ```json localix GitRefusal

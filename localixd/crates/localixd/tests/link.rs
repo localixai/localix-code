@@ -43,6 +43,8 @@ mod members;
 mod own;
 #[path = "link/pairing.rs"]
 mod pairing;
+#[path = "link/ports.rs"]
+mod ports;
 #[path = "link/remote.rs"]
 mod remote;
 #[path = "link/remote_set.rs"]
@@ -147,6 +149,7 @@ cases!(
     lies::link_trust_split_is_found,
     work::link_work_kept_in_step_with_a_client_on_the_machine,
     remote::link_remote_answers_reads_a_diff_and_types_on_in_a_terminal,
+    ports::link_a_browser_reaches_a_port_of_the_machine,
     sign_in::link_sign_in_by_a_code_from_another_device,
     identity::link_machine_named_alike_on_the_machine_and_through_the_relay,
     web::link_web_page_enrolls_and_reaches_the_machine,

@@ -117,7 +117,7 @@ impl<'a> Page<'a> {
         let failed = |error: &dyn std::fmt::Display| Failure(error.to_string());
         let mut request = url.into_client_request().map_err(|error| failed(&error))?;
         let headers = request.headers_mut();
-        let protocol = "localix-relay.v1".parse().map_err(|error| failed(&error))?;
+        let protocol = "localix-relay.v2".parse().map_err(|error| failed(&error))?;
         headers.insert("sec-websocket-protocol", protocol);
         headers.insert("origin", origin.parse().map_err(|error| failed(&error))?);
         let socket = TcpStream::connect(&host).map_err(|error| failed(&error))?;

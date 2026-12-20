@@ -136,7 +136,7 @@ adapters = false    # absent, the adapter of an agent on PATH is installed (harn
 learn = false       # absent, each agent is asked what it offers before any session (harnesses.md)
 ```
 
-At most 16 terminals are open at once, and each keeps 10,000 rows of history above its screen,
+At most 16 terminals run at once (one whose program ended holds no place), and each keeps 10,000 rows of history above its screen,
 or 16 MiB of it when that comes first ([terminals](terminals.md)). `daemon.toml` sets them, for
 the terminals opened after the daemon's next start:
 

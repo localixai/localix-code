@@ -9,11 +9,10 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
 
+use localixd_contracts::relay::RECORD_BYTES;
 use localixd_e2e::KeyPair;
 use localixd_link::{DialFailure, StreamEvent, StreamKey};
-use localixd_transport::{
-    CLIENT_MESSAGE_BYTES, DialError, StreamFrames, StreamSender, dial_stream,
-};
+use localixd_transport::{DialError, StreamFrames, StreamSender, dial_stream};
 use tokio::sync::mpsc;
 
 use super::KeeperMail;
@@ -88,11 +87,11 @@ pub(super) struct Held {
 }
 
 impl Held {
-    /// Holds one more; false once more than twice a message waits.
+    /// Holds one more; false once more than two records wait (before the handshake, S6).
     fn push(&mut self, frame: Vec<u8>) -> bool {
         self.bytes = self.bytes.saturating_add(frame.len());
         self.frames.push_back(frame);
-        self.bytes <= CLIENT_MESSAGE_BYTES.saturating_mul(2)
+        self.bytes <= RECORD_BYTES.saturating_mul(2)
     }
 
     /// The oldest held frame.
@@ -113,7 +112,7 @@ pub(super) fn spawn(dialing: Dialing) -> mpsc::Sender<Order> {
 async fn run(dialing: Dialing, mut orders: mpsc::Receiver<Order>) {
     let token = &dialing.token;
     let admit = |challenge: &str| dialing.admission.answer(token, challenge, None);
-    let to = dial_to(&dialing.url, token, &admit, CLIENT_MESSAGE_BYTES);
+    let to = dial_to(&dialing.url, token, &admit, RECORD_BYTES);
     let dialled = tokio::select! {
         dialled = dial_stream(to) => dialled,
         // Given up (its dial took too long, or the link stopped): nothing was opened.
@@ -140,6 +139,7 @@ async fn run(dialing: Dialing, mut orders: mpsc::Receiver<Order>) {
             Some(Ok(Some(served))) => {
                 let to = super::sealed::To {
                     mailbox: dialing.mailbox.clone(),
+                    keeper: dialing.keeper.clone(),
                     log: dialing.log,
                 };
                 super::sealed::serve(sender, frames, held, served, orders, to).await;

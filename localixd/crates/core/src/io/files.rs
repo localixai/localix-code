@@ -60,6 +60,32 @@ pub enum ReadCall {
     Lineage(u32),
 }
 
+impl ReadCall {
+    /// The answer of a read that ended before it said anything (its task panicked or was
+    /// stopped): nothing known, or `why`, in the shape its call is answered, so the request that
+    /// waits on it is answered rather than held (LXD-048).
+    #[must_use]
+    pub fn failed(&self, why: &str) -> ReadAnswer {
+        let why = why.to_owned();
+        match self {
+            Self::Folder(_) => ReadAnswer::Folder(FolderRead::Missing),
+            Self::Project(_) => ReadAnswer::Project(ProjectRead::Missing),
+            Self::Print(_) => ReadAnswer::Print(None),
+            Self::Lines(_) => ReadAnswer::Lines(None),
+            Self::SessionTimes(_) => ReadAnswer::SessionTimes(std::collections::BTreeMap::new()),
+            Self::Files(_) => ReadAnswer::Files(Err(FilesFailure::Failed(why))),
+            Self::Machine => ReadAnswer::Machine(None),
+            Self::Daemon => ReadAnswer::Daemon(Err(why)),
+            Self::Log(_) => ReadAnswer::Log(Err(why)),
+            Self::Harnesses { .. } => ReadAnswer::Harnesses(Err(why)),
+            Self::HarnessChange(_) => ReadAnswer::HarnessChanged(Err(ChangeFailure::Failed(why))),
+            Self::RegistryAgents => ReadAnswer::RegistryAgents(Err(why)),
+            Self::Ask(_) => ReadAnswer::Asked(Err(AskFailure::NotStarted(why))),
+            Self::Lineage(pid) => ReadAnswer::Lineage(vec![*pid]),
+        }
+    }
+}
+
 /// A read's answer.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ReadAnswer {

@@ -27,6 +27,9 @@ const LAYERS: &[(&str, Option<&[&str]>)] = &[
     // Its DPoP proofs are signed by e2e's Ed25519 (R2, 2026-12-15).
     ("account", Some(&["contracts", "e2e"])),
     ("e2e", Some(&[])),
+    // Many channels in one end-to-end stream (`docs/channels.md`, LXD-049): frames, credit, the
+    // order of records; messages deflated as e2e's frames were (R2, 2026-12-20).
+    ("channels", Some(&[])),
     // A password login keys e2e's sealed frames (R2).
     ("login", Some(&["e2e"])),
     // The account's device trust log: entries signed by e2e's device key, the short code's
@@ -77,6 +80,7 @@ const PURE: &[&str] = &[
     "link",
     "account",
     "e2e",
+    "channels",
     "login",
     "trust",
     "vt",

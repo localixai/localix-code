@@ -58,7 +58,7 @@ pub(super) async fn open(
         .into_client_request()
         .map_err(|error| failed(&error))?;
     let have = request.headers_mut();
-    let protocol = "localix-relay.v1".parse().map_err(|error| failed(&error))?;
+    let protocol = "localix-relay.v2".parse().map_err(|error| failed(&error))?;
     have.insert("sec-websocket-protocol", protocol);
     for (name, value) in headers {
         have.insert(*name, value.parse().map_err(|error| failed(&error))?);

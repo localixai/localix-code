@@ -128,7 +128,10 @@ pub enum Close {
     /// The two machines were shown different trust logs of their account (`docs/trust.md`):
     /// neither serves the other until a person settles it.
     Split,
-    /// The first byte is no kind this daemon knows.
+    /// A frame of the channels inside the stream that their protocol refuses
+    /// (`docs/channels.md`, "Codes").
+    Protocol,
+    /// The first byte is no kind this daemon knows, or a device of the version before channels.
     Outdated,
 }
 
@@ -137,7 +140,7 @@ impl Close {
     #[must_use]
     pub const fn code(self) -> u16 {
         match self {
-            Self::Failed | Self::KeyMismatch => 4400,
+            Self::Failed | Self::KeyMismatch | Self::Protocol => 4400,
             Self::UnknownKey | Self::Revoked | Self::NoInvite | Self::Split => 4403,
             Self::Outdated => 4426,
         }
@@ -154,6 +157,7 @@ impl Close {
             Self::NoInvite => "no_invite",
             Self::Split => "split",
             Self::Outdated => "update",
+            Self::Protocol => "protocol",
         }
     }
 }

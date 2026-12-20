@@ -11,7 +11,15 @@ pub const DEFAULT_RELAY: &str = "https://code.localix.ai/relay";
 
 /// The WebSocket subprotocol of every connection to the relay (`Sec-WebSocket-Protocol`); a
 /// relay that does not speak it answers 426.
-pub const PROTOCOL: &str = "localix-relay.v1";
+pub const PROTOCOL: &str = "localix-relay.v2";
+
+/// The most one frame of a relay stream holds: one record of the stream's channels
+/// (`docs/channels.md`, "Records"), what the relay passes and no more.
+pub const RECORD_BYTES: usize = 65_536;
+
+/// The most streams a device is an end of at once at the relay, its own spare included (the
+/// relay's `streams_per_device`, `server/docs/RELAY.md`, "Limits").
+pub const STREAMS_PER_DEVICE: usize = 32;
 
 /// The relay's close codes, each with the reason it sends.
 pub mod close {

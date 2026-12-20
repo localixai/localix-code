@@ -4,7 +4,8 @@
 //! (text, colours, wide characters, the other screen, held frames, any bytes); a program's end
 //! is the last thing its viewers hear of it; one whose device may not reach a terminal hears
 //! nothing and is refused (S1); a connection leaving only stops viewing (D6); at most
-//! [`TERMINALS`] are open, or the limits `daemon.toml` gives; `list` says what the model holds;
+//! [`TERMINALS`] run, or the limits `daemon.toml` gives, an ended one let go of for a new one
+//! (`room.rs`); `list` says what the model holds;
 //! every call is answered once; a cleared terminal's viewers keep its screen; a settled wait
 //! ends once, as its rule says; a line read unseen is told once per change (`settle_steps.rs`).
 
@@ -16,6 +17,7 @@ mod lossless;
 mod reads;
 mod regrant;
 mod rig;
+mod room;
 mod said;
 mod settle_steps;
 mod settled;
@@ -119,7 +121,7 @@ fn the_limits_given_hold_how_many_are_open_and_the_history_each_keeps() {
     );
     assert_eq!(
         rig.call(1, "_ai.localix/terminals/open", params),
-        Err(-32603),
+        Err(-32015),
         "at most 2"
     );
     let id: TerminalId = serde_json::from_value(first["terminalId"].clone()).unwrap();

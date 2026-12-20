@@ -46,6 +46,7 @@ pub(super) async fn serve(
     };
     let to = sealed::To {
         mailbox: responder.mailbox.clone(),
+        keeper: responder.keeper.clone(),
         log: responder.log,
     };
     sealed::serve(sender, frames, held, served, orders, to).await;
